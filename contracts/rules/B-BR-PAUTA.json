@@ -1,0 +1,14 @@
+[
+{"rule": "B-BR-PAUTA-01", "title": "The public preview reads only the most recent current", "doc": "docs/product/pauta.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-02", "title": "A private request uses an existing free account's live", "doc": "docs/product/pauta.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-03", "title": "Only an active paid term can generate the formatted", "doc": "docs/product/pauta.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-04", "title": "Affiliate attribution is disabled for launch", "doc": "docs/product/pauta.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-PAY-01", "title": "One BRL 49.90 monthly card subscription", "doc": "docs/product/pauta-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-PAY-07", "title": "A signed, paid Pauta session without an active,", "doc": "docs/product/pauta-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-PAY-08", "title": "A restricted, read-only check returns three", "doc": "docs/product/pauta-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-WEB-01", "title": "Discovery", "doc": "docs/product/pauta-editor.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-WEB-02", "title": "Try before purchase", "doc": "docs/product/pauta-editor.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-WEB-03", "title": "Editorial integrity", "doc": "docs/product/pauta-editor.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-WEB-04", "title": "Purchase and access", "doc": "docs/product/pauta-editor.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAUTA-WEB-05", "title": "Accessibility", "doc": "docs/product/pauta-editor.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

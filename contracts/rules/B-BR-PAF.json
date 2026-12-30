@@ -1,0 +1,8 @@
+[
+{"rule": "B-BR-PAF-01", "title": "A disabled deployment sets no affiliate cookie, creates no", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAF-02", "title": "Only the owner key opens the affiliate routes", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAF-03", "title": "A link of the form", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAF-04", "title": "At authenticated checkout an explicit code wins over a", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAF-05", "title": "Credit only a verified Pauta invoice through the billing", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PAF-06", "title": "Administrative totals show attributed checkouts by source, credited", "doc": "docs/product/pauta-affiliates.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

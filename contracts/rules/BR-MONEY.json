@@ -1,0 +1,13 @@
+[
+{"rule": "BR-MONEY-001", "title": "Amounts are integer centavos of BRL.", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-002", "title": "Quantities are integers in the smallest unit", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-003", "title": "Unit prices are integer milli-BRL per unit", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-004", "title": "The paid total is never recomputed", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-005", "title": "Arithmetic consistency", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-006", "title": "Required and derived fields", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-007", "title": "Allocations preserve the whole", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-008", "title": "Ratios come from sums", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-009", "title": "Incompatible units are never added", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-010", "title": "Bounds", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-MONEY-011", "title": "One oracle for two languages", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

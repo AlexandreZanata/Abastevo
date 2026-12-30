@@ -1,0 +1,8 @@
+[
+{"rule": "BR-AUD-001", "title": "Every change is recorded", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUD-002", "title": "Append-only", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUD-003", "title": "Sensitive reads are recorded", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUD-004", "title": "No content in the trail", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUD-005", "title": "Acting for someone is visible", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUD-006", "title": "Who can read it", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

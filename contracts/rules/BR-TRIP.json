@@ -1,0 +1,6 @@
+[
+{"rule": "BR-TRIP-001", "title": "Scoped execution", "doc": "docs/enterprise/modules/trips.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRIP-002", "title": "One active asset use", "doc": "docs/enterprise/modules/trips.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRIP-003", "title": "Evidence survives closure", "doc": "docs/enterprise/modules/trips.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRIP-004", "title": "Operational time", "doc": "docs/enterprise/modules/trips.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

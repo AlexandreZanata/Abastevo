@@ -1,0 +1,14 @@
+[
+{"rule": "BR-FIND-001", "title": "A finding describes a difference", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-002", "title": "Evidence is attached", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-003", "title": "Types come from the catalog", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-004", "title": "One open finding per subject", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-005", "title": "Every finding has a responsible person", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-006", "title": "A decision needs a justification", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-007", "title": "Nobody decides on their own record", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-008", "title": "A finding changes nothing by itself", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-009", "title": "Severity orders the review", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-010", "title": "Thresholds are bounded configuration", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-011", "title": "Reprocessing is identifiable", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-FIND-012", "title": "Detection waits for accepted records", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

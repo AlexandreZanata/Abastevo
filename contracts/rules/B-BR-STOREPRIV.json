@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-STOREPRIV-01", "title": "", "doc": "docs/security/android-terms-acceptance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

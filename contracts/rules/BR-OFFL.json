@@ -1,0 +1,20 @@
+[
+{"rule": "BR-OFFL-001", "title": "Local identifiers are final", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-002", "title": "The queue is durable", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-003", "title": "Organization context is sealed", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-004", "title": "Exactly one acknowledgement", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-005", "title": "Delivery is at least once; effects are once", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-006", "title": "Facts are kept; authority is decided", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-007", "title": "Order follows dependencies", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-008", "title": "Two times, one authority", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-009", "title": "Device time is evidence, not proof", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-010", "title": "Four visible states", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-011", "title": "Intake after access ends", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-012", "title": "Revocation reasons differ", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-013", "title": "No silent loss on the device", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-014", "title": "No remote-wipe promise", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-015", "title": "Attachments follow their operation", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-016", "title": "Reference data shows its age", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-017", "title": "Online-only actions say so", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-OFFL-018", "title": "Limits", "doc": "docs/enterprise/offline-sync.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

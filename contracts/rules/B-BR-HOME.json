@@ -1,0 +1,5 @@
+[
+{"rule": "B-BR-HOME-SAVINGS-01", "title": "the city's price difference in reais (Home)", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HOME-SAVINGS-02", "title": "/ BUC-HOME-SAVINGS-02 — Compare a detour", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HOME-SAVINGS-03", "title": "/ BUC-HOME-SAVINGS-03 — Personal discounts", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

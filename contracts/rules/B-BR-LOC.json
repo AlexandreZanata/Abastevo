@@ -1,0 +1,7 @@
+[
+{"rule": "B-BR-LOC-01", "title": "Station pre-selection when contributing", "doc": "docs/product/device-location.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LOC-02", "title": "City from the device", "doc": "docs/product/device-location.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LOC-03", "title": "City follow", "doc": "docs/product/device-location.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LOC-04", "title": "Privacy", "doc": "docs/product/device-location.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LOC-05", "title": "Presence evidence for Abastevo Coins", "doc": "docs/product/device-location.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

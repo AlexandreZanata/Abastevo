@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-ENF-01", "title": "A workbook without rows, or without the known columns, is refused", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ENF-02", "title": "A workbook with over a fifth fewer rows than the published edition is held with", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ENF-03", "title": "(form)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ENF-04", "title": "(company)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

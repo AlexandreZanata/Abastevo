@@ -1,0 +1,20 @@
+[
+{"rule": "B-BR-001", "title": "Provenance", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-002", "title": "Exact money", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-002a", "title": "ANP XLSX float noise (owner-approved 2026-10-26)", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-003", "title": "Append-only facts", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-004", "title": "Attribution", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-005", "title": "Idempotency", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-006", "title": "Independent support", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-007", "title": "Deterministic consensus", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-008", "title": "Freshness", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-009", "title": "Payment isolation", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-010", "title": "Evidence ownership", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-011", "title": "Privacy", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-012", "title": "Moderation", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-013", "title": "ANP revisions", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-014", "title": "Unknown location", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-015", "title": "Quotas", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-016", "title": "Retention", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-017", "title": "Public station names carry no CPF (2026-10-26)", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

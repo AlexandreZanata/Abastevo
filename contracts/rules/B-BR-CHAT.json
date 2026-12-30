@@ -1,0 +1,17 @@
+[
+{"rule": "B-BR-CHAT-01", "title": "A separate, opt-in web portal grants a named, preconfigured", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-02", "title": "Reuse key login, active web session checks and the frozen", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-03", "title": "A read returns only the latest published weekly ANP sample", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-04", "title": "Keep pending work and hashed grants in bounded volatile", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-05", "title": "Support both the 2025-11-25 initialization handshake", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-06", "title": "Only the originating grant can check a budget's status", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-07", "title": "The web panel identifies registered clients, lets the", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-08", "title": "Refuse startup without a private listener, the built", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-09", "title": "Install the dedicated", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-10", "title": "Default public clients use", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-11", "title": "Accept one optional", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-12", "title": "Operators must mark an individual OAuth registration", "doc": "docs/product/chat-connect.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-OPS-01", "title": "The signed API image carries the portal and a", "doc": "docs/operations/chat-activation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-OPS-02", "title": "Only the connector endpoints of the dedicated www", "doc": "docs/operations/chat-activation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-CHAT-OPS-03", "title": "After rollout, the API and connector must match the", "doc": "docs/operations/chat-activation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

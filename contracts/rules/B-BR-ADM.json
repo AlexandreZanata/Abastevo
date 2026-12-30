@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-ADM-13", "title": "/ BUC-ADM-13", "doc": "docs/product/admin-accounts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADM-14", "title": "/ BUC-ADM-14", "doc": "docs/product/admin-accounts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADM-15", "title": "/ BUC-ADM-15", "doc": "docs/product/admin-accounts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADM-16", "title": "", "doc": "docs/product/admin-accounts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

@@ -1,0 +1,11 @@
+[
+{"rule": "B-BR-PARITY-01", "title": "Android on", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-02", "title": "What is equal and what may differ", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-03", "title": "Texts", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-04", "title": "The gate", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-05", "title": "What counts as a change", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-06", "title": "Shared rules", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-07", "title": "Screens", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-08", "title": "Look", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PARITY-09", "title": "Only open work", "doc": "docs/ios/parity.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

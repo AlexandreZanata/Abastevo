@@ -1,0 +1,13 @@
+[
+{"rule": "B-BR-HELP-01", "title": "Who can open a report", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-02", "title": "Text", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-03", "title": "Attachments", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-04", "title": "Isolation", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-05", "title": "Capacity", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-06", "title": "States", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-07", "title": "Answers", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-08", "title": "Computer access", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-09", "title": "Screen recording", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-10", "title": "Retention and privacy", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HELP-11", "title": "Recovery without attachment storage", "doc": "docs/product/helpdesk.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

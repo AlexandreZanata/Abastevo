@@ -1,0 +1,18 @@
+[
+{"rule": "BR-API-001", "title": "Free public access preserved", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-002", "title": "Source attribution mandatory", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-003", "title": "Official-only separation", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-004", "title": "Dedicated verifier secret", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-005", "title": "Least privilege and immediate revocation", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-006", "title": "Exact monetary units", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-007", "title": "Hard-cap quota semantics", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-008", "title": "Anti-abuse on free tier", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-009", "title": "Minimum cohort for benchmarks", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-010", "title": "Zero request-coordinate retention", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-011", "title": "Isolated billing scope", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-012", "title": "History depth enforcement", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-013", "title": "Immediate rights withdrawal", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-014", "title": "Honest SLA & kill switches", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-015", "title": "Complete pagination", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-API-016", "title": "Listed stations only", "doc": "docs/enterprise/modules/commercial-api.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

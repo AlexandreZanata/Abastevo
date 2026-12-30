@@ -1,0 +1,12 @@
+[
+{"rule": "B-BR-HEALTH-01", "title": "Every source of the list has one row for each UTC day in", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-02", "title": "The first state that fits is given", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-03", "title": "A source is late on the day after its limit, not on it", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-04", "title": "The age is counted from the data, as", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-05", "title": "A source that is switched off is", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-06", "title": "A source gets at most one request a day, to its known address, by a named client", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-07", "title": "The check runs once a day, after 11:00 UTC, only where the database accepts writes", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-08", "title": "The freight table is late when the mean price of diesel S10 of the newest survey week is more than 5% away from the price in its act", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-09", "title": "An alert speaks when the list of sources with a problem changes, and again after 30 days", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-HEALTH-10", "title": "The administration panel shows the same states to the owner and to whom the owner gave", "doc": "docs/operations/source-health.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

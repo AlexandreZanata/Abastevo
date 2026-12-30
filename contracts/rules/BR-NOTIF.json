@@ -1,0 +1,3 @@
+[
+{"rule": "BR-NOTIF-001", "title": "Current scoped recipient", "doc": "docs/enterprise/modules/imports-notifications-integrations.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

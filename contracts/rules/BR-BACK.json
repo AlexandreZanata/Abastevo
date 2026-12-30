@@ -1,0 +1,6 @@
+[
+{"rule": "BR-BACK-001", "title": "Explicit consumer power", "doc": "docs/enterprise/modules/back-office.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-BACK-002", "title": "Approved support window", "doc": "docs/enterprise/modules/back-office.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-BACK-003", "title": "Audited sensitive reads", "doc": "docs/enterprise/modules/back-office.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-BACK-004", "title": "Separate decisions", "doc": "docs/enterprise/modules/back-office.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

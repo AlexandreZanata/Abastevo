@@ -1,0 +1,20 @@
+[
+{"rule": "BR-CHECK-001", "title": "Templates are versioned", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-002", "title": "Applicable template", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-003", "title": "Three answers", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-004", "title": "The outcome is computed, not chosen", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-005", "title": "Critical-item policy", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-006", "title": "Decided on the device from the cached policy", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-007", "title": "Rechecked on the server", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-008", "title": "A disagreement discards nothing", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-009", "title": "Each issue is a damage", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-010", "title": "A block belongs to the asset", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-011", "title": "Release is explicit and made by someone else", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-012", "title": "A run is evidence of one moment", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-013", "title": "A return run never holds a trip open", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-014", "title": "Reports never wait", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-015", "title": "Descriptions are bounded and guided", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-016", "title": "Photos are organization documents", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-017", "title": "Treatment ends in a recorded outcome", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-CHECK-018", "title": "An incident carries no cost", "doc": "docs/enterprise/modules/maintenance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

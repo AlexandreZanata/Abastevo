@@ -1,0 +1,6 @@
+[
+{"rule": "BR-DOC-001", "title": "Independent checks", "doc": "docs/enterprise/modules/documents.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DOC-002", "title": "Scoped evidence", "doc": "docs/enterprise/modules/documents.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DOC-003", "title": "Exact allocation", "doc": "docs/enterprise/modules/documents.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DOC-004", "title": "Reviewed retention", "doc": "docs/enterprise/modules/documents.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

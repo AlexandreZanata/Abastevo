@@ -1,0 +1,17 @@
+[
+{"rule": "BR-RPT-001", "title": "Every export is a job", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-002", "title": "An export repeats the screen's authorization", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-003", "title": "Sensitive columns need their own permission", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-004", "title": "Files are private and expire", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-005", "title": "Every export is audited", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-006", "title": "Cells cannot become formulas", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-007", "title": "An export states its basis", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-008", "title": "Machine formats carry exact values", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-009", "title": "Limits fail loudly", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-010", "title": "Content is deterministic", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-011", "title": "A new file-format dependency is a decision", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-012", "title": "The full export is complete and restricted", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-013", "title": "The audit viewer reads and never edits", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-014", "title": "A schedule runs with each recipient's rights", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-RPT-015", "title": "A logbook report says what it is not", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

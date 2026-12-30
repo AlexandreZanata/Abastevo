@@ -1,0 +1,5 @@
+[
+{"rule": "B-BR-WEEK-IMPORT-01", "title": "/ BUC-WEEK-IMPORT-01 (UC-001, UC-007, UC-009)", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-WEEK-LOCAL-01", "title": "/ BUC-WEEK-LOCAL-01 (UC-009)", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-WEEK-STATIONS-01", "title": "/ BUC-WEEK-STATIONS-01 (UC-007)", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

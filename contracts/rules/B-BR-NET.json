@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-NET-01", "title": "/ BUC-NET-01", "doc": "docs/architecture/android-stack.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

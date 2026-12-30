@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-ANP-DATE-01", "title": "", "doc": "docs/architecture/data-sources.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-ANP-EVIDENCE-01", "title": "", "doc": "docs/architecture/data-sources.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-ANP-LOCAL-01", "title": "Read and judge each workbook before starting its", "doc": "docs/architecture/data-sources.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ANP-REDISCOVERY-01", "title": "", "doc": "docs/architecture/data-sources.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

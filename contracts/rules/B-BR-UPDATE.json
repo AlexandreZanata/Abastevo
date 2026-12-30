@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-UPDATE-01", "title": "New version notice", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,18 @@
+[
+{"rule": "B-BR-FQ-01", "title": "16", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-02", "title": "Exact historical identity", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-03", "title": "Lossless samples and assays", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-04", "title": "Versioned official facts", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-05", "title": "Complete-run visibility", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-06", "title": "Honest procedural status", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-07", "title": "Public and private authorization", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-08", "title": "Claims versus checked purchases", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-09", "title": "Temporal correlation", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-10", "title": "Independent community signals", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-11", "title": "Score sufficiency and isolation", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-12", "title": "Reproducible dated explanations", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-13", "title": "Fuel scope", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-14", "title": "Privacy and retention", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-15", "title": "Review and recovery", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FQ-16", "title": "Measurable complete access", "doc": "docs/product/stations/fuel-quality.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]
