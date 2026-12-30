@@ -6,6 +6,7 @@ import { endDateError, isUuid, reasonError, toEndOfDayIso } from './validators.j
 
 export const TEAM_PATH = '/admin/team/';
 const TEAM = '/v1/admin/team';
+const REVOKE_ALL = '/v1/admin/sessions/revoke-all';
 
 // The server owns the catalog; a permission without a name here still shows.
 const PERMISSIONS: Record<string, string> = {
@@ -67,12 +68,16 @@ export class TeamView {
   private readonly commands = new Commands('team-status', 'team-error');
   private readonly creating = new Map<string, string>();
 
-  constructor(private readonly api: AdminApi) {
+  // `signedOut` goes to the login page with a message.
+  constructor(private readonly api: AdminApi, private readonly signedOut: (message: string) => void) {
     button(node('team-actions'), 'Convidar pessoa', () => this.withTeam(() => this.editMember(null)), 'btn-dark').setAttribute('data-quick', '4');
     button(node('team-actions'), 'Criar cargo', () => this.withTeam(() => this.editRole(null)));
+    button(node('team-actions'), 'Encerrar todas as sessões', () => this.confirmReason('Encerrar todas as sessões',
+      'Todas as pessoas da equipe, você incluído, saem do painel agora e precisam entrar de novo. Isto não troca nenhuma chave. Se uma chave vazou, troque a chave antes: quem tem a chave entra outra vez.',
+      (reason) => this.endSessions(reason)));
   }
 
-  // These two buttons are there before the team is. A form asked for too early
+  // The first two buttons are there before the team is. A form asked for too early
   // opens with the list, so it never misses the roles and permissions to choose.
   private withTeam(open: () => void): void {
     if (this.state === 'ready') return open();
@@ -308,6 +313,15 @@ export class TeamView {
       if (ticket !== this.generation) return;
       this.closeEditor();
       await this.load(done);
+    });
+  }
+
+  // It ends the session that asked too, also when another page is open by then.
+  private endSessions(reason: string): void {
+    const same = this.api.thisSession();
+    this.send(REVOKE_ALL, { reason }, [], async (operation) => {
+      await this.api.send(REVOKE_ALL, { reason }, operation);
+      if (same()) this.signedOut('Todas as sessões foram encerradas. Entre de novo para continuar.');
     });
   }
 

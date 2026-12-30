@@ -77,7 +77,9 @@ only.
   leaves with a confirmation, a new sign-in or the page.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
-  keeps the name for the audit.
+  keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out
+  everybody, the owner included, with a reason. It changes no key, and the page
+  says that a leaked key is replaced first.
 - **BO-09** Role names are unique; a role has 1 to 32 permissions of the
   catalog. Editing uses the revision that was read; a stale one is `409`. A role
   in use can be archived, and then opens nothing.

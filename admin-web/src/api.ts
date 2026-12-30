@@ -220,6 +220,12 @@ export class AdminApi {
     this.csrfToken = null;
   }
 
+  // Later says if the session of now is still the open one.
+  thisSession(): () => boolean {
+    const token = this.csrfToken;
+    return () => token !== null && token === this.csrfToken;
+  }
+
   // The code goes only when the server asked for it (B-BR-BO-61).
   async login(key: string, code = ''): Promise<{ expiresAt: string }> {
     const body = await this.request<{ csrf_token: string; expires_at: string }>(

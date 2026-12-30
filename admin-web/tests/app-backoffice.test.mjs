@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderShell } from '../scripts/portal.mjs';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
 
@@ -13,13 +13,14 @@ after(() => app.cleanup());
 
 // Logs in and opens one route. The handler answers every call of the view.
 async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [], home = true } = {}) {
+  let logins = 0;
   const page = await app.mount({
     home,
     background: background === null ? [] : ['/v1/admin/overview', '/v1/admin/second-factor', ...background],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') {
         return jsonResponse(200, init.method === 'POST'
-          ? { csrf_token: 'fixture-session', expires_at: '2026-12-22T20:00:00Z' }
+          ? { csrf_token: `fixture-session-${logins += 1}`, expires_at: '2026-12-22T20:00:00Z' }
           : { key_fingerprint: 'fixture', expires_at: '2026-12-22T20:00:00Z', ...who });
       }
       return handler(input, init);
@@ -420,6 +421,55 @@ test('a refused change says why in words, beside the button of its form', async 
   }
   await press(form, 'Cancelar');
   assert.equal(page.byId('team-form-error').textContent, '');
+});
+
+// BO-08.
+test('the owner ends every session with a reason and goes back to the sign-in', async () => {
+  let refusal = jsonResponse(503, { error: { code: 'admin.unavailable' } });
+  // The button needs no list: it must work while the team does not load.
+  const { page, sent, form, reason } = await openTeam({
+    read: () => jsonResponse(503, { error: { code: 'admin.unavailable' } }),
+    refuse: () => refusal ?? new Response(null, { status: 204 }),
+  });
+  await press(page.byId('team-actions'), 'Encerrar todas as sessões');
+  assert.match(form.textContent, /você incluído.*entrar de novo.*chave vazou, troque a chave antes/s);
+  await press(form, 'Confirmar');
+  assert.match(page.byId('team-form-error').textContent, /10 a 500/);
+  assert.equal(sent.length, 0);
+  reason('Notebook perdido na rua');
+  await press(form, 'Confirmar');
+  assert.equal(page.window.location.pathname, '/admin/team/', 'nothing ended yet');
+  assert.match(page.byId('team-form-error').textContent, /Serviço indisponível/);
+  refusal = null;
+  await press(form, 'Confirmar');
+  assert.deepEqual(sent.map(([path, body]) => [path, body]), Array(2).fill(['/v1/admin/sessions/revoke-all', { reason: 'Notebook perdido na rua' }]));
+  assert.match(sent[0][2], /^[0-9a-f-]{36}$/);
+  assert.equal(sent[0][2], sent[1][2]);
+  assert.equal(page.window.location.pathname, '/admin/login/');
+  assert.equal(page.byId('login-status').textContent, 'Todas as sessões foram encerradas. Entre de novo para continuar.');
+  assert.equal(page.byId('logout-warning').hidden, true);
+  const { auditName } = await import(pathToFileURL(`${app.outDir}/audit.js`).href);
+  assert.match(auditName('admin.sessions.revoke-all'), /^Todas as sessões/);
+});
+
+test('the end of every session follows its session, not the page', async () => {
+  for (const again of [false, true]) {
+    let release;
+    const { page, form, reason } = await openTeam({ refuse: () => new Promise((resolve) => { release = () => resolve(new Response(null, { status: 204 })); }) });
+    await press(page.byId('team-actions'), 'Encerrar todas as sessões');
+    reason('Notebook perdido na rua');
+    await press(form, 'Confirmar');
+    page.window.popTo('/admin/support/');
+    if (again) {
+      page.window.popTo('/admin/login/');
+      page.byId('admin-key').value = 'fixture-login';
+      page.byId('login-form').dispatch('submit');
+      await settle();
+    }
+    release();
+    await settle();
+    assert.equal(page.window.location.pathname, again ? '/admin/overview/' : '/admin/login/');
+  }
 });
 
 // The answers of the server wait until the test lets them go.

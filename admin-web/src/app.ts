@@ -40,7 +40,7 @@ const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const coinsView = new CoinsView(api, allows);
 const defenseView = new DefenseView(api);
-const teamView = new TeamView(api);
+const teamView = new TeamView(api, (message) => session.close(message));
 const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
