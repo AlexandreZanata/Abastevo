@@ -901,4 +901,8 @@ func TestWorkOrderAndDispenseCostsFollowTheUnitDay(t *testing.T) {
 	if got := x.value(t, `SELECT string_agg(f.reporting_day::text,',' ORDER BY f.occurred_at) FROM org_internal_fuelings f JOIN org_operating_cost_entries c ON (c.org_id,c.source_id,c.reporting_day)=(f.org_id,f.id,f.reporting_day) WHERE f.org_id=$1`); got != first.Format(time.DateOnly)+","+first.AddDate(0, 1, -1).Format(time.DateOnly) {
 		t.Fatal("internal fueling days", got)
 	}
+	// At 03:00 UTC the first dispense belongs to the new month in the
+	// operating unit but still to the closed month at headquarters.
+	checkStatementDay(t, x.legalFixtureState, x.vehicle.AssetID, first.Format(time.DateOnly), true)
+	checkStatementDay(t, x.legalFixtureState, x.vehicle.AssetID, first.AddDate(0, 0, -1).Format(time.DateOnly), false)
 }

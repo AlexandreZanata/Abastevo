@@ -336,12 +336,12 @@ func readReportPDF(ctx context.Context, tx pgx.Tx, org string, r *reportPDF, par
 			r.trip(row.ID, row.AssetID, row.ReportingDay, row.OccurredAt.Time)
 		}
 	case FuelingStatementPDFKind:
-		rows, err := queries.ReportFuelings(ctx, intelligence.ReportFuelingsParams{OrgID: org, Cutoff: cutoff, StartDay: s.start, EndDay: s.end, Zone: r.zone, AssetID: s.asset, RowLimit: s.limit()})
+		rows, err := queries.ReportFuelings(ctx, intelligence.ReportFuelingsParams{OrgID: org, Cutoff: cutoff, StartDay: s.start, EndDay: s.end, AssetID: s.asset, RowLimit: s.limit()})
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			r.fueling(row.ID, row.AssetID, row.Product, row.Unit, row.Quantity, row.PaidCentavos, row.OccurredAt.Time, row.SourceKind)
+			r.fueling(row.ID, row.AssetID, row.Product, row.Unit, row.Quantity, row.PaidCentavos, row.OccurredAt.Time, row.SourceKind, row.ReportingDay)
 		}
 	case PeriodSummaryPDFKind:
 		start, _ := params["period_start"].(string)

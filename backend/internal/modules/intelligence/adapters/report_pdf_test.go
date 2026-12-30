@@ -31,7 +31,7 @@ func demoReport(kind string, count int) reportPDF {
 		case TripLogbookPDFKind:
 			r.trip(id, asset, at.Format("2006-01-02"), at)
 		case FuelingStatementPDFKind:
-			r.fueling(id, asset, []string{"DIESEL_S10", "GASOLINE_REGULAR", "ETHANOL"}[i%3], "L", int64(48000+i*1400), int64(31152+i*735), at, []string{"INTERNAL_TANK", "EXTERNAL"}[i%2])
+			r.fueling(id, asset, []string{"DIESEL_S10", "GASOLINE_REGULAR", "ETHANOL"}[i%3], "L", int64(48000+i*1400), int64(31152+i*735), at, []string{"INTERNAL_TANK", "EXTERNAL"}[i%2], at.In(r.location).Format(time.DateOnly))
 		}
 	}
 	if kind == PeriodSummaryPDFKind {
@@ -212,7 +212,7 @@ func TestReportLabelsCoverFuelAndCostVocabulary(t *testing.T) {
 		if !ok {
 			t.Fatal("unadmitted fixture", product)
 		}
-		r.fueling(demoExport, demoExport, product, unit, 1234, 12501, r.asOf, "EXTERNAL")
+		r.fueling(demoExport, demoExport, product, unit, 1234, 12501, r.asOf, "EXTERNAL", r.asOf.Format(time.DateOnly))
 		row := r.rows[len(r.rows)-1]
 		if row.columns[1] == product || !strings.HasPrefix(row.columns[2], "1,234 ") || row.columns[3] != "R$ 125,01" || !strings.Contains(row.source, "prod="+product) {
 			t.Error("incomplete fueling label", product)

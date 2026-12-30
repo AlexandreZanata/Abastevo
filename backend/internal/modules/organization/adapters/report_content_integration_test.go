@@ -153,6 +153,42 @@ func TestTripLogbookListsTripsApprovedAtItsInstant(t *testing.T) {
 	check(databaseInstant(t, x.legalFixtureState), map[string]bool{approved: true, amended: true, late: true})
 }
 
+// BR-RPT-007 and BR-TIME-004 use the day fixed at intake, even if headquarters
+// moves across the date line before a finance user requests an index.
+func TestFuelingStatementRetainsReportingDayAfterZoneChange(t *testing.T) {
+	a := fuelingAmendsFixture(t)
+	id, at := a.buy(t, "80000", "51920", "184190000", nil)
+	day := a.read(t, id)["reporting_day"].(string)
+	zone := "Pacific/Kiritimati"
+	if at.UTC().Add(14*time.Hour).Format(time.DateOnly) == day {
+		zone = "Pacific/Pago_Pago"
+	}
+	if err := settingsSchemaWrite(t, a.legalFixtureState, `jsonb_set(v.settings_values,'{time_zone}','"`+zone+`"')`, true); err != nil {
+		t.Fatal(err)
+	}
+	var local string
+	if err := a.f.Admin.QueryRow(t.Context(), `SELECT ($2::timestamptz AT TIME ZONE time_zone)::date::text FROM organizations WHERE org_id=$1`, a.scope.OrgID().String(), at).Scan(&local); err != nil || local == day {
+		t.Fatal("expected distinct reporting and headquarters dates", err)
+	}
+	checkStatementDay(t, a.legalFixtureState, a.vehicle.AssetID, day, true)
+	checkStatementDay(t, a.legalFixtureState, a.vehicle.AssetID, local, false)
+}
+
+func checkStatementDay(t *testing.T, fx legalFixtureState, asset, day string, present bool) {
+	t.Helper()
+	params, err := json.Marshal(map[string]string{"period_start": day, "period_end": day, "asset_id": asset})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := reportContent(t, fx, intelligencepg.FuelingStatementPDFKind, databaseInstant(t, fx), exports.DefaultLimits(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(file.Bytes, []byte("volume=1 first=1 last=1 sha256=")) != present || bytes.Contains(file.Bytes, []byte("volume=")) != present {
+		t.Errorf("fueling statement on %s: expected single entry=%t", day, present)
+	}
+}
+
 // BR-RPT-012, B-BR-EMP-585: the complete package holds every audit event up to
 // its instant, and its manifest says what each table shows.
 func TestCompletePackageHoldsEveryAuditEventUpToItsInstant(t *testing.T) {

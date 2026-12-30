@@ -27,6 +27,8 @@ type reportPDF struct {
 	paid                                     int64
 	index                                    bool
 	partDigest                               string
+	vehicleFilter                            string
+	pendingDay                               bool
 	invalid                                  bool
 }
 type reportEntry struct {
@@ -114,7 +116,7 @@ var reportProducts = map[string]string{
 	"ELECTRIC_AC":            "Recarga CA", "ELECTRIC_DC": "Recarga CC",
 }
 
-func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int64, at time.Time, source string) {
+func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int64, at time.Time, source, day string) {
 	if !domain.ValidID(id) || !domain.ValidID(asset) || at.IsZero() || cents < 0 || quantity < 1 || math.MaxInt64-r.paid < cents {
 		r.invalid = true
 		return
@@ -129,6 +131,12 @@ func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int
 	if name == "" {
 		name = product
 	}
+	reference := "Dia pendente"
+	if day != "" {
+		reference = "Dia " + displayDay(day)
+	} else {
+		r.pendingDay = true
+	}
 	suffix := map[string]string{"L": "L", "M3": "m³", "KWH": "kWh"}[unit]
 	if suffix == "" {
 		suffix = unit
@@ -136,8 +144,8 @@ func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int
 	r.rows = append(r.rows, reportEntry{
 		asset: asset, amount: cents, internal: source == "INTERNAL_TANK",
 		columns: [4]string{at.In(r.location).Format("02/01/2006 15:04"), name, displayNumber(quantity, 3) + " " + suffix, amountBRL(cents)},
-		detail:  origin + "    /    Veículo " + asset + "    /    Registro " + id,
-		source:  fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s", id, source, asset, product, quantity, unit, cents, at.UTC().Format(time.RFC3339)),
+		detail:  origin + "  /  " + reference + "  /  Veículo " + asset + "  /  ID " + id,
+		source:  fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s day=%s", id, source, asset, product, quantity, unit, cents, at.UTC().Format(time.RFC3339), day),
 	})
 }
 

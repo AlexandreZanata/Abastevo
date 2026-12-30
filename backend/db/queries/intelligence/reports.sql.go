@@ -29,22 +29,24 @@ func (q *Queries) ReportCounts(ctx context.Context, orgID string) (ReportCountsR
 }
 
 const ReportFuelings = `-- name: ReportFuelings :many
-SELECT id::text, asset_id::text, product, unit, quantity, paid_centavos, occurred_at, source_kind
+SELECT id::text, asset_id::text, product, unit, quantity, paid_centavos, occurred_at, source_kind,
+       COALESCE(reporting_day::text,'')::text AS reporting_day
 FROM (
   SELECT f.id,f.asset_id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity) AS quantity,
-         COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid_centavos,f.occurred_at,'EXTERNAL' AS source_kind
-  FROM org_fuelings f JOIN LATERAL (
+         COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid_centavos,f.occurred_at,'EXTERNAL' AS source_kind,e.reporting_day
+  FROM org_fuelings f
+  LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
+  JOIN LATERAL (
     SELECT r.state,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
     WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id) AND r.recorded_at<=$1::timestamptz ORDER BY r.sequence DESC LIMIT 1
   ) h ON true WHERE f.org_id=$2::text::uuid AND f.occurred_at<=$1::timestamptz AND h.state='APPROVED'
   UNION ALL
-  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$2::text::uuid AND occurred_at<=$1::timestamptz AND created_at<=$1::timestamptz AND review_state='APPROVED'
+  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind,reporting_day FROM org_internal_fuelings WHERE org_id=$2::text::uuid AND occurred_at<=$1::timestamptz AND created_at<=$1::timestamptz AND review_state='APPROVED'
 ) s
 WHERE ($3::text='' OR asset_id=NULLIF($3::text,'')::uuid)
- AND ($4::text='' OR
-    (occurred_at>=NULLIF($4::text,'')::date::timestamp AT TIME ZONE $5::text AND
-     occurred_at<(NULLIF($6::text,'')::date+1)::timestamp AT TIME ZONE $5::text))
-ORDER BY occurred_at DESC,id,source_kind LIMIT $7::int
+ AND ($4::text='' OR reporting_day IS NULL OR
+      reporting_day BETWEEN NULLIF($4::text,'')::date AND NULLIF($5::text,'')::date)
+ORDER BY occurred_at DESC,id,source_kind LIMIT $6::int
 `
 
 type ReportFuelingsParams struct {
@@ -52,7 +54,6 @@ type ReportFuelingsParams struct {
 	OrgID    string             `json:"org_id"`
 	AssetID  string             `json:"asset_id"`
 	StartDay string             `json:"start_day"`
-	Zone     string             `json:"zone"`
 	EndDay   string             `json:"end_day"`
 	RowLimit int32              `json:"row_limit"`
 }
@@ -66,15 +67,17 @@ type ReportFuelingsRow struct {
 	PaidCentavos int64              `json:"paid_centavos"`
 	OccurredAt   pgtype.Timestamptz `json:"occurred_at"`
 	SourceKind   string             `json:"source_kind"`
+	ReportingDay string             `json:"reporting_day"`
 }
 
+// A legacy purchase without its expense projection has no reporting day.
+// Return it to the issuer, which refuses to certify a partial date range.
 func (q *Queries) ReportFuelings(ctx context.Context, arg ReportFuelingsParams) ([]ReportFuelingsRow, error) {
 	rows, err := q.db.Query(ctx, ReportFuelings,
 		arg.Cutoff,
 		arg.OrgID,
 		arg.AssetID,
 		arg.StartDay,
-		arg.Zone,
 		arg.EndDay,
 		arg.RowLimit,
 	)
@@ -94,6 +97,7 @@ func (q *Queries) ReportFuelings(ctx context.Context, arg ReportFuelingsParams) 
 			&i.PaidCentavos,
 			&i.OccurredAt,
 			&i.SourceKind,
+			&i.ReportingDay,
 		); err != nil {
 			return nil, err
 		}

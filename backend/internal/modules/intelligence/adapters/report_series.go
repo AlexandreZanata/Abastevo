@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	exportapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
@@ -75,6 +76,9 @@ func (s reportSeries) document(ctx context.Context, r reportPDF) (reportPDF, err
 	if len(r.rows) > volumeRows*volumeLimit {
 		return reportPDF{}, domain.ErrTooLarge
 	}
+	if r.pendingDay {
+		return reportPDF{}, exportapp.ErrUnavailable
+	}
 	if r.invalid {
 		return reportPDF{}, domain.ErrInvalid
 	}
@@ -127,6 +131,11 @@ func (s reportSeries) document(ctx context.Context, r reportPDF) (reportPDF, err
 			volume.paid, volume.internal = total, internal
 			volume.rows = rows
 			volume.basis = fmt.Sprintf("Volume %d de %d   /   %s   /   Índice %s", n, parts, period, domain.ReportSerial(s.indexID))
+			volume.vehicleFilter = s.asset
+			if volume.kind == TripLogbookPDFKind {
+				// The part digest occupies the logbook's usual footnote.
+				volume.columns[2] = "Veículo (ID curto)"
+			}
 			volume.partDigest = digest
 		}
 	}

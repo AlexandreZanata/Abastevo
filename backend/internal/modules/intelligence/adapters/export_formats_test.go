@@ -7,8 +7,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
-// B-BR-EMP-585/857: the logbook, the statement and the complete package take no
-// filter, so a filter is refused instead of being ignored.
+// B-BR-EMP-585/857: refuse incomplete periods and unsupported options instead
+// of silently ignoring them. The complete package admits no filters.
 func TestReportsWithoutFiltersRefuseThem(t *testing.T) {
 	canonical := func(kind, raw string) ([]byte, error) {
 		for _, format := range ExportFormats(nil, nil) {

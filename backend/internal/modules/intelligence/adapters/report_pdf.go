@@ -217,7 +217,12 @@ func (p *sheet) paint(r reportPDF, serial string, page, pages int) error {
 		p.label(x, 328, 300, 20, regular, muted, card.label)
 		p.label(x, 374, 300, 32, bold, ink, card.value)
 	}
-	p.label(72, 447, 1046, 21, bold, blue, r.basis)
+	if r.vehicleFilter != "" {
+		p.label(72, 427, 1046, 21, bold, blue, r.basis)
+		p.label(72, 454, 1046, 18, regular, muted, "Filtro por veículo   /   "+r.vehicleFilter)
+	} else {
+		p.label(72, 447, 1046, 21, bold, blue, r.basis)
+	}
 	p.box(72, 470, 1046, 58, ink)
 	x := [4]int{90, 355, 637, 865}
 	w := [4]int{250, 268, 215, 239}

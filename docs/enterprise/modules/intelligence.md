@@ -129,7 +129,14 @@ a QR on every page. With empty parameters the logbook and statement each show th
 records, ordered by occurrence descending and identifier, with the limit printed.
 For a complete series, pass inclusive reporting days `period_start` and
 `period_end` with an optional `asset_id`. This requests a PDF index, including
-for an empty period. A single cutoff orders the records. Each index entry
+for an empty period. The trip uses its recorded start day. An external
+fueling uses the day on its expense and an internal one uses the recorded
+tank dispense day. Updating the company time zone never moves these records
+between periods. The statement labels the recorded day separately from
+the local time at headquarters. A legacy purchase awaiting expense projection
+can appear in the unfiltered list with a pending day. A date-filtered series
+for that scope must wait for the projection to avoid certifying a partial list.
+A single cutoff orders the records. Each index entry
 commits to an ordered group of at most 200 rows with a SHA-256 fingerprint,
 its one-based row interval and count, plus the amount paid or vehicle count.
 More than 200 groups fails the export. No extra row is discarded to fit.
@@ -140,7 +147,8 @@ rights and a live READY index. The issuer reruns the original filters at the
 index cutoff and reproduces the published index using the original export
 identifier. If any byte differs, the part fails and the requester needs a
 fresh index. Each part has a distinct receipt and cites its parent serial and
-row fingerprint. The export worker consumes the bounded output buffer once.
+row fingerprint. Both the index and each volume identify the selected asset
+when the request filters by asset. The export worker consumes the bounded output buffer once.
 No template, page, file or receipt is cached across requesters.
 
 Approval and corrected quantities use the admitted export rules. The summary
