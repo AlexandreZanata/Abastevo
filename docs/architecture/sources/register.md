@@ -299,8 +299,7 @@ missing from this page.
 
 ## SRC-SENATRAN
 
-**PENDING for public distribution.** Local source review only, separate
-from EVS-23. For B-BR-MARKET-INGEST and B-BR-MARKET-MODELS, retain the
+**Scoped to factual geographic aggregates.** Separate from EVS-23. For B-BR-MARKET-INGEST and B-BR-MARKET-MODELS, retain the
 competence, exact source URLs, hashes, coverage and visible attribution
 “Dados da Senatran / Ministério dos Transportes”. Identify Abastevo's
 calculations and show different denominators where the populations differ.
@@ -312,9 +311,13 @@ calculations and show different denominators where the populations differ.
   Annual HTML evidence SHA-256, respectively,
   `0998842d11fb2992ee30d710dd1cb83e47ead7a74e4b8d2714eba8ced75be6e8` and
   `811c08c9fb153c1b2b2e17638369b1ceb0d1402f187a60988d538bc97f95b239`.
-  This notice alone does not resolve reuse of a derived dataset. Obtain
-  maintainer review of the terms for the exact factual extracts, API,
-  public derivatives and commercial reuse before release.
+  Do not reproduce or modify the annual pages or spreadsheets. For the
+  independently organized numeric aggregates, rely on article 4 of
+  [Decree 8777/2016 as amended](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm)
+  and the distinction between data and protected selection or arrangement in
+  [Law 9610/1998, article 7, XIII and paragraph 2](https://www.planalto.gov.br/ccivil_03/leis/l9610.htm).
+  Limit paid scope to the analysis service. Retain free aggregate access.
+  Recheck any new third-party notices or changes in scope before publication.
 * The [RENAVAM package](https://dados.transportes.gov.br/dataset/registro-nacional-de-veiculos-automotores-renavam)
   declares `other-pd` in CKAN. The [ranking profile](../../product/market-models.md)
   records metadata evidence and archive details. Do not extend that label
@@ -328,3 +331,11 @@ calculations and show different denominators where the populations differ.
   personal information or owner lookup is needed. If terms, rights or
   coverage change, hold new distribution for review and restore an eligible
   prior edition or remove affected data and links.
+
+## SRC-IBGE-MESH
+
+The [2025 IBGE municipal mesh methodology](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf)
+specifies attribution and a license compatible with CC BY 4.0, including
+commercial reuse. Credit IBGE and identify the Abastevo simplification.
+The [projections](../../product/market-pro.md) are thematic illustrations
+only. The two original archive hashes are pinned by the offline converter.

@@ -560,6 +560,8 @@ export function loadSite(root, options = {}) {
 
   // Toll pages by state and consumption pages by brand, one per area in the data.
   const market = addMarketPages({ dir: options.marketDir, pricesFile: options.pricesFile, locale: defaultLocale, add });
+  if (market) add({ route: '/mercado/pro/', kind: 'market-pro', title: 'Mapa de oportunidades e comparação de frotas por cidade',
+    description: 'Compare até cinco cidades e explore a frota por tipo de veículo no mapa do Abastevo Mercado Pro. Faça 10 análises gratuitas por mês, sem cartão.', lastmod: market.meta.reviewed });
   if (market && !registry.has(manifest.market?.route)) errors.push('manifest: invalid market route');
   addRoadPages({ registry, roads, locales, add, checkText: (where, field, value, bounds) => checkText(errors, where, field, value, bounds) });
 

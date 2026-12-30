@@ -36,6 +36,10 @@ test('history breaks the curve at missing months and handles a zero denominator'
   const chart = historyChart({ '2025-12': 100, '2026-01': null, '2026-02': 50 });
   assert.doesNotMatch(chart, /NaN|Infinity|<polyline/);
   assert.match(chart, /<circle/);
+  assert.match(chart, /data-fleet-chart/);
+  assert.match(chart, /dez\/25/);
+  assert.match(chart, /fev\/26/);
+  assert.doesNotMatch(historyChart({ '2026-01': 0, '2026-02': 0 }), /NaN|Infinity/);
   assert.equal(percent(0), '0%');
   assert.equal(percent(-2.75), '−2,75%');
   assert.equal(percent(null), '—');

@@ -1,3 +1,4 @@
+import { addProAssets, renderMarketPro } from './content/market-pro.mjs';
 import fs from 'node:fs';
 import { writeSocialImages } from './social-images.mjs';
 import path from 'node:path';
@@ -334,6 +335,15 @@ export function build(options = {}) {
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
     if (site.market) {
+      addProAssets(site.market, uf => fs.readFileSync(path.join(root, 'content/market-geometry', uf + '.json'), 'utf8'), (name, content) => {
+        addRoadAsset(name, content);
+        return './' + roadAssets.get(name).name;
+      });
+      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css']) {
+        const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+        const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
+        addRoadAsset(name, content);
+      }
       addRoadAsset('market-places.json', JSON.stringify(site.market.search));
       addRoadAsset('market.js', fs.readFileSync(path.join(tmpDir, 'market.js'), 'utf8'));
       addRoadAsset('market.css', fs.readFileSync(path.join(staticDir, 'assets', 'market.css'), 'utf8'));
@@ -583,6 +593,8 @@ export function build(options = {}) {
         html = renderTool(site, entry, origin, locale);
       } else if (['page', 'term', 'reading-hub'].includes(entry.kind)) {
         html = renderPage(site, entry, origin, locale, chatGuides);
+      } else if (entry.kind === 'market-pro') {
+        html = renderMarketPro(site, entry, origin, locale);
       } else if (entry.kind === 'market') {
         html = renderMarket(site, entry, origin, locale);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {

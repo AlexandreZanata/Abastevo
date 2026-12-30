@@ -34,6 +34,15 @@ coverage, national and municipal balances and visual output. Reapplying the
 same release must be deterministic. Failure and concurrent preparation leave
 the previous edition readable. Restore a retained manifest to roll back.
 
+## Explore with a free account
+
+[Mercado Pro](market-pro.md) adds a no-card trial and a professional
+subscription alongside the public pages. See [allowance and billing](market-subscription.md),
+[native ingestion](market-rust.md), [source monitoring](market-health.md)
+and the [primary host package](../../infra/market/README.md). The static
+preview can display the fixed example without a database. The custom
+queries and account lifecycle require the account API and PostGIS.
+
 ## Read the same edition locally
 
 The static landing owns `/mercado/`, `/mercado/{uf}/` and

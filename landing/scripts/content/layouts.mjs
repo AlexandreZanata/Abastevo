@@ -1,3 +1,4 @@
+import { marketFeature } from './market-feature.mjs';
 // HTML layouts for generated landing pages (guides, hubs, tools, E-E-A-T
 // pages), the shared footer columns and the home integration sections.
 // Every interpolated value is escaped; JSON-LD is serialized with <, > and &
@@ -1101,12 +1102,7 @@ export function renderHomeMain(template, site, locale, storeState) {
     .replace('{{HOME_SEARCH_ACTION}}', () => esc(localeRoute(locale, 'search')))
     .replace('<!-- HOME_MARKET -->', () => {
       if (!site.market || locale.prefix) return '';
-      const { month, places } = site.market;
-      return `<a class="market-feature" href="/mercado/">
-        <span><strong>Abastevo Mercado</strong><span>Quantos veículos há na sua cidade? Consulte a frota por tipo, marca e modelo.</span></span>
-        <span><strong>${new Intl.NumberFormat('pt-BR').format(places.BR.total)}</strong><span>veículos no Brasil · Senatran · ${month}</span></span>
-        <span class="pill-light">Explorar a frota ${CARD_ARROW}</span>
-      </a>`;
+      return marketFeature(site.market, CARD_ARROW);
     })
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))

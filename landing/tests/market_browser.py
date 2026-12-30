@@ -86,7 +86,10 @@ def check_layout(page, capture):
 def journey(page):
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto("/")
-    page.locator(".market-feature").click()
+    expect(page.locator('.market-feature a[href="/mercado/pro/"]')).to_contain_text(
+        "Testar grátis"
+    )
+    page.locator('.market-feature a[href="/mercado/"]').click()
     expect(page).to_have_url(origin + ROUTES["brasil"])
     page.locator('.market-list a[href="/mercado/mt/"]').click()
     page.locator('.market-list a[href="/mercado/mt/sorriso/"]').click()

@@ -12541,3 +12541,183 @@ AV-012496	add	landing	css	.landing-home .topbar :is(.nav-button, .topnav a, .pil
 AV-012497	add	landing	css	.landing-home .topbar-actions .hide-sm	landing/static/assets/market.css
 AV-012498	add	landing	css	.topbar .language-picker summary	landing/static/assets/market.css
 AV-012499	add	landing	css	.topbar .language-picker-code	landing/static/assets/market.css
+AV-012463	move	landing	css	.landing-home .mf-links a:first-child	landing/static/assets/styles.css
+AV-012464	move	landing	css	.landing-home .market-feature figure	landing/static/assets/styles.css
+AV-012465	move	landing	css	.mf-total strong	landing/static/assets/styles.css
+AV-012466	move	landing	css	.mf-links svg	landing/static/assets/styles.css
+AV-012467	move	landing	css	.landing-home .mf-links a:first-child:hover	landing/static/assets/styles.css
+AV-012469	move	landing	renderer	marketFeature	landing/scripts/content/market-feature.mjs
+AV-012500	add	landing	css	.market-account	landing/static/assets/market-account.css
+AV-012501	add	landing	css	.market-account .ma-actions	landing/static/assets/market-account.css
+AV-012502	add	landing	css	.market-account .ma-actions button	landing/static/assets/market-account.css
+AV-012503	add	landing	css	.market-account .ma-balance	landing/static/assets/market-account.css
+AV-012504	add	landing	css	.market-account .ma-handoff	landing/static/assets/market-account.css
+AV-012505	add	landing	css	.market-account .ma-intro	landing/static/assets/market-account.css
+AV-012506	add	landing	css	.market-account .ma-links	landing/static/assets/market-account.css
+AV-012507	add	landing	css	.market-account .ma-links a	landing/static/assets/market-account.css
+AV-012508	add	landing	css	.market-account .ma-note	landing/static/assets/market-account.css
+AV-012509	add	landing	css	.market-account .ma-note:empty	landing/static/assets/market-account.css
+AV-012510	add	landing	css	.market-account .ma-note[data-error]	landing/static/assets/market-account.css
+AV-012511	add	landing	css	.market-account .ma-panel	landing/static/assets/market-account.css
+AV-012512	add	landing	css	.market-account .ma-plan	landing/static/assets/market-account.css
+AV-012513	add	landing	css	.market-account .ma-plan strong	landing/static/assets/market-account.css
+AV-012514	add	landing	css	.market-account .ma-purchase	landing/static/assets/market-account.css
+AV-012515	add	landing	css	.market-account .ma-tabs	landing/static/assets/market-account.css
+AV-012516	add	landing	css	.market-account .ma-tabs [aria-pressed=true]	landing/static/assets/market-account.css
+AV-012517	add	landing	css	.market-account .ma-tabs button	landing/static/assets/market-account.css
+AV-012518	add	landing	css	.market-account :is(button, .ma-handoff)	landing/static/assets/market-account.css
+AV-012519	add	landing	css	.market-account :is(button, input, a):focus-visible	landing/static/assets/market-account.css
+AV-012520	add	landing	css	.market-account :is(button[type=submit], .ma-handoff)	landing/static/assets/market-account.css
+AV-012521	add	landing	css	.market-account :is(h2, p)	landing/static/assets/market-account.css
+AV-012522	add	landing	css	.market-account [hidden]	landing/static/assets/market-account.css
+AV-012523	add	landing	css	.market-account button:disabled	landing/static/assets/market-account.css
+AV-012524	add	landing	css	.market-account form	landing/static/assets/market-account.css
+AV-012525	add	landing	css	.market-account h2	landing/static/assets/market-account.css
+AV-012526	add	landing	css	.market-account input:not([type=checkbox])	landing/static/assets/market-account.css
+AV-012527	add	landing	css	.market-account input[type=checkbox]	landing/static/assets/market-account.css
+AV-012528	add	landing	css	.market-account label	landing/static/assets/market-account.css
+AV-012529	add	landing	css	.market-account label.ma-check	landing/static/assets/market-account.css
+AV-012530	add	landing	css	.market-account p	landing/static/assets/market-account.css
+AV-012531	add	landing	css	#conta	landing/static/assets/market-pro.css
+AV-012532	add	landing	css	#regions	landing/static/assets/market-pro.css
+AV-012533	add	landing	css	#regions .picked	landing/static/assets/market-pro.css
+AV-012534	add	landing	css	#regions path	landing/static/assets/market-pro.css
+AV-012535	add	landing	css	#regions path:hover	landing/static/assets/market-pro.css
+AV-012536	add	landing	css	#regions.zoomed	landing/static/assets/market-pro.css
+AV-012537	add	landing	css	.mp-action span	landing/static/assets/market-pro.css
+AV-012538	add	landing	css	.mp-brand	landing/static/assets/market-pro.css
+AV-012539	add	landing	css	.mp-brand b	landing/static/assets/market-pro.css
+AV-012540	add	landing	css	.mp-caption	landing/static/assets/market-pro.css
+AV-012541	add	landing	css	.mp-caption span:first-child	landing/static/assets/market-pro.css
+AV-012542	add	landing	css	.mp-chips	landing/static/assets/market-pro.css
+AV-012543	add	landing	css	.mp-chips button	landing/static/assets/market-pro.css
+AV-012544	add	landing	css	.mp-comparison	landing/static/assets/market-pro.css
+AV-012545	add	landing	css	.mp-controls	landing/static/assets/market-pro.css
+AV-012546	add	landing	css	.mp-controls label	landing/static/assets/market-pro.css
+AV-012547	add	landing	css	.mp-controls select	landing/static/assets/market-pro.css
+AV-012548	add	landing	css	.mp-detail	landing/static/assets/market-pro.css
+AV-012549	add	landing	css	.mp-detail dd	landing/static/assets/market-pro.css
+AV-012550	add	landing	css	.mp-detail dl	landing/static/assets/market-pro.css
+AV-012551	add	landing	css	.mp-detail dt	landing/static/assets/market-pro.css
+AV-012552	add	landing	css	.mp-detail strong	landing/static/assets/market-pro.css
+AV-012553	add	landing	css	.mp-filters	landing/static/assets/market-pro.css
+AV-012554	add	landing	css	.mp-geo	landing/static/assets/market-pro.css
+AV-012555	add	landing	css	.mp-grid	landing/static/assets/market-pro.css
+AV-012556	add	landing	css	.mp-hero	landing/static/assets/market-pro.css
+AV-012557	add	landing	css	.mp-level-0	landing/static/assets/market-pro.css
+AV-012558	add	landing	css	.mp-level-1	landing/static/assets/market-pro.css
+AV-012559	add	landing	css	.mp-level-2	landing/static/assets/market-pro.css
+AV-012560	add	landing	css	.mp-level-3	landing/static/assets/market-pro.css
+AV-012561	add	landing	css	.mp-level-4	landing/static/assets/market-pro.css
+AV-012562	add	landing	css	.mp-list	landing/static/assets/market-pro.css
+AV-012563	add	landing	css	.mp-list button	landing/static/assets/market-pro.css
+AV-012564	add	landing	css	.mp-list button:focus-visible	landing/static/assets/market-pro.css
+AV-012565	add	landing	css	.mp-list button[aria-pressed=true]	landing/static/assets/market-pro.css
+AV-012566	add	landing	css	.mp-matches	landing/static/assets/market-pro.css
+AV-012567	add	landing	css	.mp-matches:not(:empty)	landing/static/assets/market-pro.css
+AV-012568	add	landing	css	.mp-scale	landing/static/assets/market-pro.css
+AV-012569	add	landing	css	.mp-scale i	landing/static/assets/market-pro.css
+AV-012570	add	landing	css	.mp-scale span:first-child	landing/static/assets/market-pro.css
+AV-012571	add	landing	css	.mp-scale span:last-child	landing/static/assets/market-pro.css
+AV-012572	add	landing	css	.mp-scroll	landing/static/assets/market-pro.css
+AV-012573	add	landing	css	.mp-scroll :is(td,th)	landing/static/assets/market-pro.css
+AV-012574	add	landing	css	.mp-scroll svg	landing/static/assets/market-pro.css
+AV-012575	add	landing	css	.mp-scroll table	landing/static/assets/market-pro.css
+AV-012576	add	landing	css	.mp-scroll th	landing/static/assets/market-pro.css
+AV-012577	add	landing	css	.mp-scroll thead th	landing/static/assets/market-pro.css
+AV-012578	add	landing	css	.mp-scroll tr:hover :is(td,th)	landing/static/assets/market-pro.css
+AV-012579	add	landing	css	.mp-scroll tr>:first-child	landing/static/assets/market-pro.css
+AV-012580	add	landing	css	.mp-side	landing/static/assets/market-pro.css
+AV-012581	add	landing	css	.mp-start	landing/static/assets/market-pro.css
+AV-012582	add	landing	css	.mp-start .mp-action	landing/static/assets/market-pro.css
+AV-012583	add	landing	css	.mp-tabs	landing/static/assets/market-pro.css
+AV-012584	add	landing	css	.mp-tabs button	landing/static/assets/market-pro.css
+AV-012585	add	landing	css	.mp-tabs button[aria-pressed=true]	landing/static/assets/market-pro.css
+AV-012586	add	landing	css	.mp-tool button	landing/static/assets/market-pro.css
+AV-012587	add	landing	css	.mp-tool button:disabled	landing/static/assets/market-pro.css
+AV-012588	add	landing	css	.mp-tool button:not(:disabled):hover	landing/static/assets/market-pro.css
+AV-012589	add	landing	css	.mp-tool form	landing/static/assets/market-pro.css
+AV-012590	add	landing	css	.mp-tool input	landing/static/assets/market-pro.css
+AV-012591	add	landing	css	.mp-tool label	landing/static/assets/market-pro.css
+AV-012592	add	landing	css	.mp-tool select	landing/static/assets/market-pro.css
+AV-012593	add	landing	css	.mp-zoom	landing/static/assets/market-pro.css
+AV-012594	add	landing	css	.mp-zoom button	landing/static/assets/market-pro.css
+AV-012595	add	landing	css	.mpro	landing/static/assets/market-pro.css
+AV-012596	add	landing	css	.mpro .mp-action	landing/static/assets/market-pro.css
+AV-012597	add	landing	css	.mpro .mp-action:hover	landing/static/assets/market-pro.css
+AV-012598	add	landing	css	.mpro .mp-controls h2	landing/static/assets/market-pro.css
+AV-012599	add	landing	css	.mpro .mp-feedback:not(:empty)	landing/static/assets/market-pro.css
+AV-012600	add	landing	css	.mpro .mp-hero h1	landing/static/assets/market-pro.css
+AV-012601	add	landing	css	.mpro .mp-hero p	landing/static/assets/market-pro.css
+AV-012602	add	landing	css	.mpro .mp-note	landing/static/assets/market-pro.css
+AV-012603	add	landing	css	.mpro .mp-tool .mp-action:not(:disabled):hover	landing/static/assets/market-pro.css
+AV-012604	add	landing	css	.market .market-invite p	landing/static/assets/market.css
+AV-012605	add	landing	css	.market-axis	landing/static/assets/market.css
+AV-012606	add	landing	css	.market-axis span:nth-child(even):not(:last-child)	landing/static/assets/market.css
+AV-012607	add	landing	css	.market-invite	landing/static/assets/market.css
+AV-012608	add	landing	css	.market-invite a	landing/static/assets/market.css
+AV-012609	add	landing	css	.market-invite a:hover	landing/static/assets/market.css
+AV-012610	add	landing	css	.market-invite strong	landing/static/assets/market.css
+AV-012611	add	landing	css	.market-plot > div:first-child	landing/static/assets/market.css
+AV-012612	add	landing	css	.market-plot circle	landing/static/assets/market.css
+AV-012613	add	landing	css	.market-plot circle.selected	landing/static/assets/market.css
+AV-012614	add	landing	css	.market-plot:not(:has(.selected)) circle:last-child	landing/static/assets/market.css
+AV-012615	add	landing	css	.market-readout	landing/static/assets/market.css
+AV-012616	add	landing	css	.market-readout select	landing/static/assets/market.css
+AV-012617	add	landing	css	.market-series	landing/static/assets/market.css
+AV-012618	add	landing	css	.landing-home .market-feature h2	landing/static/assets/styles.css
+AV-012619	add	landing	css	.landing-home .market-feature p	landing/static/assets/styles.css
+AV-012620	add	landing	css	.landing-home .market-feature small	landing/static/assets/styles.css
+AV-012621	add	landing	css	.landing-home .mf-brand	landing/static/assets/styles.css
+AV-012622	add	landing	css	.landing-home .mf-links	landing/static/assets/styles.css
+AV-012623	add	landing	css	.landing-home .mf-links a	landing/static/assets/styles.css
+AV-012624	add	landing	css	.market-feature figcaption	landing/static/assets/styles.css
+AV-012625	add	landing	css	.market-feature figure	landing/static/assets/styles.css
+AV-012626	add	landing	css	.mf-brand span	landing/static/assets/styles.css
+AV-012627	add	landing	css	.mf-brand svg	landing/static/assets/styles.css
+AV-012628	add	landing	css	.mf-graphic	landing/static/assets/styles.css
+AV-012629	add	landing	css	.mf-source	landing/static/assets/styles.css
+AV-012630	add	landing	css	.mf-total	landing/static/assets/styles.css
+AV-012631	add	landing	css	.mf-total span	landing/static/assets/styles.css
+AV-012632	add	landing	renderer	marketFeature.bars	landing/scripts/content/market-feature.mjs
+AV-012633	add	landing	renderer	marketFeature.growth	landing/scripts/content/market-feature.mjs
+AV-012634	add	landing	renderer	renderMarketPro	landing/scripts/content/market-pro.mjs
+AV-012635	add	landing	renderer	renderMarketPro.main	landing/scripts/content/market-pro.mjs
+AV-012636	add	landing	renderer	renderMarketPro.states	landing/scripts/content/market-pro.mjs
+AV-012637	add	landing	renderer	renderMarketPro.types	landing/scripts/content/market-pro.mjs
+AV-012638	add	landing	renderer	historyChart.ticks	landing/scripts/content/market.mjs
+AV-012639	add	landing	renderer	element	landing/src/market-account.ts
+AV-012640	add	landing	renderer	element.item	landing/src/market-account.ts
+AV-012641	add	landing	renderer	field	landing/src/market-account.ts
+AV-012642	add	landing	renderer	mountAccount	landing/src/market-account.ts
+AV-012643	add	landing	renderer	mountAccount.busy	landing/src/market-account.ts
+AV-012644	add	landing	renderer	mountAccount.enter	landing/src/market-account.ts
+AV-012645	add	landing	renderer	mountAccount.exit	landing/src/market-account.ts
+AV-012646	add	landing	renderer	mountAccount.render	landing/src/market-account.ts
+AV-012647	add	landing	renderer	mountAccount.run	landing/src/market-account.ts
+AV-012648	add	landing	renderer	mountAccount.say	landing/src/market-account.ts
+AV-012649	add	landing	renderer	mountAccount.showSignIn	landing/src/market-account.ts
+AV-012650	add	landing	renderer	mountAccount.stripe	landing/src/market-account.ts
+AV-012651	add	landing	renderer	mountAccount.submit	landing/src/market-account.ts
+AV-012652	add	landing	renderer	comparison	landing/src/market-pro.ts
+AV-012653	add	landing	renderer	comparison.breakdown	landing/src/market-pro.ts
+AV-012654	add	landing	renderer	comparison.chart	landing/src/market-pro.ts
+AV-012655	add	landing	renderer	comparison.line	landing/src/market-pro.ts
+AV-012656	add	landing	renderer	get	landing/src/market-pro.ts
+AV-012657	add	landing	renderer	html	landing/src/market-pro.ts
+AV-012658	add	landing	renderer	html.el	landing/src/market-pro.ts
+AV-012659	add	landing	renderer	renderMap	landing/src/market-pro.ts
+AV-012660	add	landing	renderer	renderMap.inspect	landing/src/market-pro.ts
+AV-012661	add	landing	renderer	renderMap.path	landing/src/market-pro.ts
+AV-012662	add	landing	renderer	renderMap.redraw	landing/src/market-pro.ts
+AV-012663	add	landing	renderer	renderMap.redraw.populate	landing/src/market-pro.ts
+AV-012664	add	landing	renderer	renderMap.title	landing/src/market-pro.ts
+AV-012665	add	landing	renderer	setupViewport	landing/src/market-pro.ts
+AV-012666	add	landing	renderer	setupViewport.change	landing/src/market-pro.ts
+AV-012667	add	landing	renderer	start	landing/src/market-pro.ts
+AV-012668	add	landing	renderer	start.refreshChips	landing/src/market-pro.ts
+AV-012669	add	landing	renderer	start.reset	landing/src/market-pro.ts
+AV-012670	add	landing	renderer	enable	landing/src/market.ts
+AV-012671	add	landing	renderer	highlight	landing/src/market.ts
+AV-012672	add	landing	token	--green	landing/static/assets/market-pro.css
+AV-012673	add	landing	token	--subtle	landing/static/assets/market-pro.css

@@ -201,7 +201,12 @@ export function checkDist(options = {}) {
       errors.push(`${rel} (${content.length} bytes) exceeds the ${HTML_PAGE_BUDGET}-byte HTML page budget`);
     }
 
-    if (route.startsWith('/mercado/')) {
+    if (route === '/mercado/pro/') {
+      if (!content.includes('id="mapa"') || !content.includes('id="comparacao"') || !content.includes('id="conta"') ||
+          !content.includes('Sem cartão') || !/src="\/assets\/market-pro\.[a-f0-9]{8}\.js"/.test(content)) {
+        errors.push('Mercado Pro tools or trial missing');
+      }
+    } else if (route.startsWith('/mercado/')) {
       if ((content.match(/<h1\b/g) || []).length !== 1 || !content.includes('"BreadcrumbList"') ||
           !content.includes('data-market-search') || !content.includes('class="market-history"') ||
           !content.includes('/assets/social/mercado.png') || !/src="\/assets\/market\.[a-f0-9]{8}\.js"/.test(content)) {
@@ -621,12 +626,12 @@ export function checkDist(options = {}) {
   if (emittedRoutes.has('/mercado/')) {
     try {
       const index = JSON.parse(fs.readFileSync(path.join(distDir, 'mercado/routes.json'), 'utf8'));
-      const expected = new Set([...emittedRoutes].filter((route) => route.startsWith('/mercado/')));
+      const expected = new Set([...emittedRoutes].filter((route) => route.startsWith('/mercado/') && route !== '/mercado/pro/'));
       if (index.version !== 1 || index.routes.BR !== '/mercado/' ||
           Object.values(index.routes).some((route) => !expected.delete(route)) || expected.size) {
         errors.push('Mercado route index differs from emitted pages');
       }
-      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-places', 'json', 90]]) {
+      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-places', 'json', 90], ['market-pro', 'css', 6], ['market-pro', 'js', 12], ['market-account', 'js', 10], ['market-account', 'css', 6]]) {
         const name = assetNames.find((file) => file.startsWith(prefix + '.') && file.endsWith('.' + ext));
         const bytes = fs.readFileSync(path.join(assetsDir, name));
         const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);

@@ -1,0 +1,335 @@
+import { mountAccount } from './market-account.js';
+
+type City = [string,string,string];
+type Opportunity = { id:string; name:string; total:number; count:number; previous:number|null };
+type Category = { name:string; count:number; percent:number|null; previous?:number };
+type Fleet = { id:string; name:string; uf:string; total:number; annual:{delta:number;percent:number|null}|null;
+  history:Record<string,number|null>; types:Category[]; models:{top:Category[]}; brands:{top:Category[]} };
+type Sample = { files:Record<string,string>; month:string; map:Opportunity[]; cities:Fleet[] };
+type Mesh = {box:number[];paths:Record<string,string>};
+const ns = 'http://www.w3.org/2000/svg';
+const number = Intl.NumberFormat('pt-BR');
+const decimal = Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
+const quantity = (n:number|null) => n === null ? '—' : number.format(n);
+const percent = (n:number|null) => n === null ? '—' : decimal.format(n)+'%';
+const signed = (n:number|null,ratio=false) => (n && n>0?'+':'')+(ratio?percent(n):quantity(n));
+const fold = (text:string) => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const get = <T extends Element=HTMLElement>(selector:string) => document.querySelector<T>(selector)!;
+const html = <K extends keyof HTMLElementTagNameMap>(tag:K,text='') => {
+  const el = document.createElement(tag);
+  el.textContent=text;
+  return el;
+};
+function button(text:string,action:()=>void):HTMLButtonElement {
+  const el=html('button',text);
+  el.type='button';
+  el.addEventListener('click',action);
+  return el;
+}
+async function asset<T>(file:string):Promise<T> {
+  if (!/^\.\/market-[a-zA-Z-]+(?:\.[0-9a-f]{8})?\.json$/.test(file)) throw Error('Arquivo inválido.');
+  const response=await fetch(new URL(file,import.meta.url),{redirect:'error',referrerPolicy:'no-referrer',credentials:'omit'});
+  if (!response.ok) throw Error('Não foi possível abrir os dados. Recarregue a página.');
+  return response.json();
+}
+const detail=get('.mp-detail');
+const list=get('.mp-list');
+const filter=get<HTMLInputElement>('.mp-side input');
+const metric=get<HTMLSelectElement>('#metric');
+const svg=get<SVGSVGElement>('#regions');
+const feedback=get('.mp-feedback');
+const scale=get('.mp-scale');
+const colors=['#d7f4dd','#90dbac','#46b181','#147854','#054934'];
+const delta=(r:Opportunity) => r.previous==null ? null : r.count-r.previous;
+const growth=(r:Opportunity) => !r.previous ? null : 100*(r.count-r.previous)/r.previous;
+const share=(r:Opportunity) => !r.total ? null : r.count/r.total*100;
+function value(r:Opportunity):number|null {
+  if(metric.value==='growth') return growth(r);
+  if(metric.value==='delta') return delta(r);
+  if(metric.value==='share') return share(r);
+  return r.count;
+}
+function display(n:number|null):string {
+  if(metric.value==='growth') return signed(n,true);
+  if(metric.value==='delta') return signed(n);
+  return metric.value==='share'?percent(n):quantity(n);
+}
+
+function setupViewport(): (box:number[])=>void {
+  let original=[0,0,1,1],zoom=1,cx=0,cy=0;
+  const change=(z:number,x=cx,y=cy) => {
+    const [left,top,width,height]=original;
+    zoom=Math.max(1,Math.min(10,z));
+    const w=width/zoom,h=height/zoom;
+    cx=Math.max(left+w/2,Math.min(left+width-w/2,x));
+    cy=Math.max(top+h/2,Math.min(top+height-h/2,y));
+    svg.setAttribute('viewBox',[cx-w/2,cy-h/2,w,h].join(' '));
+    svg.classList.toggle('zoomed',zoom>1);
+  };
+  const buttons=document.querySelectorAll('.mp-zoom button');
+  buttons[0].addEventListener('click',()=>{
+    const b=svg.querySelector<SVGPathElement>('.picked')?.getBBox();
+    if(b && zoom===1) change(2,b.x+b.width/2,b.y+b.height/2);
+    else change(zoom*2);
+  });
+  buttons[1].addEventListener('click',()=>change(zoom/2));
+  buttons[2].addEventListener('click',()=>change(1));
+  let drag:number[]|undefined;
+  svg.addEventListener('pointerdown',e=>{
+    if (zoom<=1) return;
+    drag=[e.clientX,e.clientY,cx,cy];
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove',e=>{
+    if (!drag) return;
+    const ratio=svg.getScreenCTM()?.a || 1;
+    change(zoom,drag[2]-(e.clientX-drag[0])/ratio,drag[3]-(e.clientY-drag[1])/ratio);
+  });
+  svg.addEventListener('lostpointercapture',()=>{drag=undefined;});
+  return box=>{original=box;change(1);};
+}
+const viewport=setupViewport();
+function renderMap(mesh:Mesh,rows:Opportunity[]) {
+  viewport(mesh.box);
+  svg.replaceChildren();
+  filter.value='';
+  const paths=new Map<string,SVGPathElement>();
+  const buttons=new Map<string,HTMLButtonElement>();
+  let selected='';
+  function inspect(r:Opportunity,reveal=false) {
+    paths.get(selected)?.classList.remove('picked');
+    buttons.get(selected)?.setAttribute('aria-pressed','false');
+    selected=r.id;
+    const path=paths.get(selected)!;
+    path.classList.add('picked');
+    svg.append(path);
+    const item=buttons.get(selected);
+    item?.setAttribute('aria-pressed','true');
+    if (reveal && item) list.scrollTop=item.offsetTop-list.clientHeight/2;
+    detail.replaceChildren(html('strong',r.name));
+    const dl=html('dl');
+    for (const [title,text] of [['Veículos',quantity(r.count)],['Frota local',percent(share(r))],['Em 12 meses',signed(delta(r))],['Variação',signed(growth(r),true)]]) {
+      const cell=html('div');
+      cell.append(html('dt',title),html('dd',text));dl.append(cell);
+    }
+    detail.append(dl);
+  }
+  for(const r of rows) {
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d',mesh.paths[r.id]);
+    path.setAttribute('fill-rule','evenodd');
+    path.setAttribute('vector-effect','non-scaling-stroke');
+    const title=document.createElementNS(ns,'title');
+    title.textContent=r.name;path.append(title);
+    path.addEventListener('pointerdown',()=>inspect(r,true));
+    paths.set(r.id,path);svg.append(path);
+  }
+  function redraw() {
+    const ordered=rows.slice().sort((a,b)=>((value(b)??-Infinity)-(value(a)??-Infinity))||a.name.localeCompare(b.name,'pt-BR'));
+    const valid=ordered.map(value).filter((n):n is number=>n!==null).reverse();
+    const thresholds=colors.slice(1).map((_,i)=>valid[Math.floor((i+1)*valid.length/5)]);
+    scale.replaceChildren(html('span',display(valid[0]??null)));
+    for(const [i] of colors.entries()){
+      const mark=html('i');
+      mark.className='mp-level-'+i;
+      scale.append(mark);
+    }
+    scale.append(html('span',display(valid.at(-1)??null)));
+    for(const row of ordered) {
+      const n=value(row);
+      const level=n===null?-1:thresholds.filter(t=>n>t).length;
+      paths.get(row.id)!.setAttribute('fill',colors[level]??'#d9dedd');
+    }
+    function populate() {
+      const query=fold(filter.value);
+      const items=document.createDocumentFragment();
+      buttons.clear();
+      for(const [i,row] of ordered.entries()){
+        if(query && !fold(row.name+' '+row.id).includes(query))continue;
+        const item=button('',()=>inspect(row));
+        item.append(html('small',String(i+1)),html('span',row.name),html('b',display(value(row))));
+        item.setAttribute('aria-pressed',String(row.id===selected));
+        buttons.set(row.id,item);items.append(item);
+      }
+      list.replaceChildren(items);
+      if (!buttons.size) list.append(html('p','Nenhuma localidade encontrada.'));
+      list.scrollTop=0;
+    }
+    filter.oninput=populate;
+    populate();inspect(ordered[0],true);
+  }
+  metric.onchange=redraw;
+  redraw();
+}
+
+function comparison(rows:Fleet[]):void {
+  const root=get('.mp-comparison');
+  root.replaceChildren(html('h2','Perfil das frotas'));
+  const scroll=html('div');scroll.className='mp-scroll';scroll.tabIndex=0;
+  const table=html('table');
+  const head=table.createTHead().insertRow();
+  head.append(html('th','Indicador'));
+  rows.forEach(r=>head.append(html('th',r.name+' · '+r.uf)));
+  const body=table.createTBody();
+  const add=(title:string,cells:string[])=>{
+    const row=body.insertRow();
+    const label=html('th',title);label.scope='row';row.append(label);
+    cells.forEach(n=>row.append(html('td',n)));
+  };
+  add('Veículos registrados',rows.map(r=>quantity(r.total)));
+  add('Variação em 12 meses',rows.map(r=>signed(r.annual?.delta??null)));
+  add('Crescimento em 12 meses',rows.map(r=>signed(r.annual?.percent??null,true)));
+  const history=body.insertRow();history.append(html('th','Evolução em 13 meses'));
+  for(const r of rows){
+    const chart=document.createElementNS(ns,'svg');
+    chart.setAttribute('viewBox','0 0 160 54');
+    const points=Object.entries(r.history).sort().map(([,n])=>n);
+    const known=points.filter((n):n is number=>n!==null);
+    const min=Math.min(...known),range=Math.max(1,Math.max(...known)-min);
+    const line=document.createElementNS(ns,'path');
+    line.setAttribute('d',points.map((n,i)=>n===null?'':(points[i-1]==null?'M':'L')+(3+154*i/Math.max(1,points.length-1))+','+(50-46*(n-min)/range)).join(''));
+    chart.setAttribute('role','img');
+    chart.setAttribute('aria-label',known.map(quantity).join(', '));
+    chart.append(line);history.insertCell().append(chart);
+  }
+  for(const field of ['brands','models'] as const) {
+    for(let i=0;i<3;i++)add((i+1)+'º · '+(field==='brands'?'Marca':'Modelo'),rows.map(r=>{
+      const item=r[field].top[i];
+      return item?item.name+' · '+percent(item.percent):'—';
+    }));
+  }
+  scroll.append(table);root.append(scroll);
+  const hint=html('p','Os gráficos mostram a tendência de cada cidade em escala própria. Deslize a tabela para ver todas as colunas.');
+  hint.className='mp-note';root.append(hint);
+  const controls=html('div');controls.className='mp-controls';
+  const by=html('select');by.setAttribute('aria-label','Medida por tipo');
+  for(const title of ['Participação local','Quantidade','Variação em 12 meses','Crescimento em %'])by.append(html('option',title));
+  controls.append(html('h2','Frota por tipo'),by);
+  const area=html('div');area.className='mp-scroll';area.tabIndex=0;
+  const types=html('table');types.append(table.tHead!.cloneNode(true));area.append(types);
+  root.append(controls,area);
+  const typeBody=types.createTBody();
+  function breakdown() {
+    typeBody.replaceChildren();
+    for(const t of rows[0].types){
+      const tr=typeBody.insertRow();tr.append(html('th',t.name));
+      for(const r of rows){
+        const item=r.types.find(x=>x.name===t.name);
+        const diff=item?.previous==null?null:item.count-item.previous;
+        const measures=item?[percent(item.percent),quantity(item.count),signed(diff),signed(item.previous && diff!=null?100*diff/item.previous:null,true)]:[];
+        tr.append(html('td',measures[by.selectedIndex]??'—'));
+      }
+    }
+  }
+  by.onchange=breakdown;breakdown();
+}
+
+async function start():Promise<void>{
+  const sample=await asset<Sample>('./market-example.json');
+  const mapForm=get<HTMLFormElement>('#mapa form');
+  const compareForm=get<HTMLFormElement>('#comparacao form');
+  const search=get<HTMLInputElement>('#comparacao input');
+  const matches=get('.mp-matches');
+  const chips=get('.mp-chips');
+  const scope=get('[data-scope]');
+  const tabs=[...document.querySelectorAll<HTMLButtonElement>('.mp-tabs button')];
+  const titles=['Exemplo gratuito · Mato Grosso','Exemplo gratuito · Três cidades de MT'];
+  let cities:City[]|undefined,selected:City[]=[];
+  let token=0,signedIn=false,tab=0;
+  const meshes=new Map<string,Mesh>();
+  async function geometry(key:string) {
+    const mesh=meshes.get(key)??await asset<Mesh>(sample.files[key]);
+    if(mesh.box.length!==4||!mesh.box.every(Number.isSafeInteger)||!mesh.paths)throw Error('Mapa indisponível.');
+    meshes.set(key,mesh);return mesh;
+  }
+  const mt=await geometry('MT');
+  function reset() {
+    ++token;mapForm.reset();metric.selectedIndex=0;
+    titles[0]='Exemplo gratuito · Mato Grosso';titles[1]='Exemplo gratuito · Três cidades de MT';
+    scope.textContent=titles[tab];
+    get('[data-title]').textContent='Frota em Mato Grosso';
+    renderMap(mt,sample.map);comparison(sample.cities);
+    selected=sample.cities.map(r=>[r.id,r.name,r.uf]);
+    search.value='';matches.replaceChildren();feedback.textContent='';refreshChips();
+  }
+  const account=mountAccount(get('#conta'),active=>{
+    signedIn=active;
+    if(!active)reset();
+  });
+  for (const [i,el] of tabs.entries())el.onclick=()=>{
+    tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    tab=i;get('#mapa').hidden=tab!==0;get('#comparacao').hidden=tab!==1;
+    scope.textContent=titles[tab];feedback.textContent='';
+  };
+  function refreshChips(){
+    chips.replaceChildren();
+    for(const [id,name,uf] of selected){
+      const chip=button(name+' · '+uf+' ×',()=>{
+        selected=selected.filter(row=>row[0]!==id);refreshChips();search.focus();
+      });
+      chip.setAttribute('aria-label','Remover '+name+' de '+uf);chips.append(chip);
+    }
+    search.disabled=selected.length>=5;
+    get<HTMLButtonElement>('#comparacao [type=submit]').disabled=selected.length<2;
+  }
+  search.oninput=async()=>{
+    matches.replaceChildren();
+    const query=fold(search.value);
+    if(query.length<2)return;
+    try{
+      cities??=await asset<City[]>('./market-cities.json');
+      if(query!==fold(search.value))return;
+      const found=cities.filter(([id,name,uf])=>!selected.some(c=>c[0]===id)&&fold(name+uf).includes(query))
+        .sort((a,b)=>fold(a[1]).indexOf(query)-fold(b[1]).indexOf(query)||a[1].localeCompare(b[1],'pt-BR'));
+      if(!found.length)matches.append(html('p','Nenhuma cidade encontrada.'));
+      for(const city of found.slice(0,8))matches.append(button(city[1]+' · '+city[2],()=>{
+        if (selected.length>=5||selected.some(c=>c[0]===city[0]))return;
+        selected.push(city);search.value='';matches.replaceChildren();refreshChips();search.focus();
+      }));
+    }catch{matches.textContent='Falha ao carregar cidades. Tente novamente.';}
+  };
+  for(const [i,form] of [mapForm,compareForm].entries()){
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const data=new FormData(form);
+      const uf=String(data.get('uf')),segment=String(data.get('type'));
+      const ids=selected.map(c=>c[0]);
+      const demo=i===0?uf==='MT'&&!segment:ids.length===sample.cities.length&&sample.cities.every(r=>ids.includes(r.id));
+      if(!demo&&!signedIn){account.signIn();return;}
+      const current=++token;
+      feedback.textContent='Preparando consulta…';
+      const submit=form.querySelector<HTMLButtonElement>('[type=submit]')!;
+      submit.disabled=true;
+      try{
+        if(i===0){
+          const mesh=await geometry(uf);
+          if(current!==token)return;
+          const result=demo?{month:sample.month,rows:sample.map}:await account.analyze<Opportunity>('opportunities',{uf,type:segment});
+          if(current!==token)return;
+          if(!result.rows.length||result.rows.length!==Object.keys(mesh.paths).length||result.rows.some(row=>!Object.hasOwn(mesh.paths,row.id))||result.month!==sample.month)throw Error('A edição mudou. Atualize a página para abrir o mapa.');
+          const title=(segment||'Todos os veículos')+' · '+(uf==='BR'?'Brasil':uf);
+          get('[data-title]').textContent=title;
+          titles[0]=demo?'Exemplo gratuito · Mato Grosso':'Sua análise · '+title;
+          renderMap(mesh,result.rows);
+        }else{
+          if(ids.length<2||ids.length>5)throw Error('Selecione de duas a cinco cidades.');
+          const result=demo?{month:sample.month,rows:sample.cities}:await account.analyze<Fleet>('compare',{cities:ids});
+          if(current!==token)return;
+          if(result.month!==sample.month||result.rows.length!==ids.length||!ids.every(id=>result.rows.some(r=>r.id===id)))throw Error('Recarregue a página para obter a edição mais recente.');
+          comparison(ids.map(id=>result.rows.find(r=>r.id===id)!));
+          titles[1]=demo?'Exemplo gratuito · Três cidades de MT':'Sua análise · '+ids.length+' cidades';
+        }
+        scope.textContent=titles[tab];feedback.textContent=demo?'Exemplo aberto. Nenhuma análise usada.':'Consulta concluída.';
+      }catch(error){if(current===token)feedback.textContent=error instanceof Error?error.message:'Consulta indisponível.';}
+      finally{submit.disabled=i===1&&selected.length<2;}
+    };
+  }
+  reset();
+  get('.mp-tool').hidden=false;
+  get<HTMLAnchorElement>('.mp-start a').onclick=e=>{if(!signedIn){e.preventDefault();account.signIn();}};
+  if(location.hash==='#conta')get('#conta').scrollIntoView();
+}
+start().catch(()=>{
+  get('.mp-tool').hidden=false;
+  get('.mp-tool').replaceChildren(html('p','Não foi possível abrir as análises. Recarregue a página ou consulte a frota pública abaixo.'));
+});

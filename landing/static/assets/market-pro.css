@@ -1,0 +1,87 @@
+/* Dedicated styles for the no-card trial, regional explorer and comparison. */
+.mpro { --green:#086346; --subtle:#eff8f3; font-variant-numeric:tabular-nums; }
+.mp-hero { padding:clamp(1.5rem,4vw,3.5rem) 0; }
+.mp-brand, .mp-start, .mpro .mp-action, .mp-caption, .mp-controls, .mp-tabs, .mp-scale, .mp-chips, .mp-matches { display:flex; gap:.75rem; align-items:center; }
+.mp-brand { font:800 1.2rem var(--display); letter-spacing:-.03em; }
+.mp-brand b { background:#121c18; color:#a5f7c7; padding:.22rem .625rem; border-radius:.5rem; font-size:.875rem; }
+.mpro .mp-hero h1 { font:800 clamp(2.25rem,5vw,4.5rem)/1.06 var(--display); letter-spacing:-.055em; margin:1rem 0; }
+.mpro .mp-hero p { font-size:clamp(1.125rem,1.8vw,1.375rem); max-width:54ch; line-height:1.45; }
+.mp-start { margin-top:1.375rem; gap:1.125rem; flex-wrap:wrap; font-weight:600; line-height:1.3; }
+.mp-tool button, .mp-tool input, .mp-tool select { border:1px solid #bfcbc6; border-radius:.75rem; background:white; font:inherit; font-size:1rem; padding:.65rem .875rem; min-height:46px; color:var(--ink); max-width:100%; }
+.mp-tool button, .mp-tool select { cursor:pointer; }
+.mp-tool button:disabled { cursor:default; opacity:.55; }
+.mp-tool button:not(:disabled):hover { background:var(--subtle); }
+.mpro .mp-action { min-height:48px; padding:.75rem 1.4rem; border:none; text-decoration:none; border-radius:99px; background:#121c18; color:white; justify-content:center; font-weight:700; }
+.mpro .mp-action:hover, .mpro .mp-tool .mp-action:not(:disabled):hover { background:var(--green); }
+.mp-action span { font-size:1.25rem; }
+.mp-tabs { border-bottom:1px solid var(--line); gap:clamp(.5rem,3vw,2.5rem); }
+.mp-tabs button { padding:.875rem 0; border:0; border-radius:0; color:var(--muted); border-bottom:3px solid transparent; font:750 clamp(.975rem,2.5vw,1.375rem) var(--display); letter-spacing:-.025em; }
+.mp-tabs button[aria-pressed=true] { color:var(--green); border-bottom-color:currentColor; }
+.mp-caption, .mp-controls { justify-content:space-between; flex-wrap:wrap; }
+.mp-caption { margin:1.375rem 0; font-size:1rem; gap:.25rem 1rem; color:var(--muted); }
+.mp-caption span:first-child { font-weight:750; color:var(--green); }
+.mp-tool form { background:#f3f6f4; padding:clamp(1rem,2vw,1.5rem); border-radius:1.125rem; }
+.mp-filters, .mp-grid { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; }
+.mp-tool label { display:grid; gap:.375rem; min-width:0; font-weight:650; }
+.mp-tool select,.mp-tool input { width:100%; font-weight:450; min-width:0; }
+.mp-controls { margin:1.625rem 0 1rem; }
+.mpro .mp-controls h2 { margin:0; }
+.mp-controls label { display:flex; align-items:center; gap:.875rem; white-space:nowrap; }
+.mp-controls select { width:auto; }
+.mp-grid { grid-template-columns:minmax(0,1.55fr) minmax(18rem,1fr); align-items:stretch; gap:1.375rem; }
+.mp-geo { position:relative; background:#f5f8f6; border-radius:1.125rem; overflow:hidden; }
+#regions { display:block; width:100%; height:clamp(21rem,33vw,30rem); padding:1rem; user-select:none; }
+#regions.zoomed { touch-action:none; cursor:move; }
+#regions path { stroke:white; stroke-width:.7px; cursor:pointer; }
+#regions path:hover, #regions .picked { stroke:#0d2318; stroke-width:2px; fill:#f7bc5f; }
+.mp-zoom { position:absolute; right:.75rem; bottom:.75rem; display:flex; gap:.25rem; }
+.mp-zoom button { min-width:44px; min-height:44px; font-weight:700; padding:.375rem .65rem; }
+.mp-scale { justify-content:center; gap:0; padding:1rem .25rem; font-size:.9rem; }
+.mp-scale i { height:.625rem; width:9%; }
+.mp-scale span:first-child { padding-right:.75rem; }
+.mp-scale span:last-child { padding-left:.75rem; }
+.mp-level-0 { background:#d7f4dd; }
+.mp-level-1 { background:#90dbac; }
+.mp-level-2 { background:#46b181; }
+.mp-level-3 { background:#147854; }
+.mp-level-4 { background:#054934; }
+.mp-detail { padding:1rem 1.25rem; background:#121c18; color:white; border-radius:1rem; }
+.mp-detail strong { font:750 1.2rem var(--display); }
+.mp-detail dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem; margin:.75rem 0 0; }
+.mp-detail dt { font-size:.875rem; color:#cdddd4; }
+.mp-detail dd { margin:0; font-size:1.125rem; font-weight:700; }
+.mp-side { contain:size; min-height:0; min-width:0; display:flex; flex-direction:column; gap:.75rem; }
+.mp-list { position:relative; overflow:auto; min-height:0; height:0; flex:1 1 0; scrollbar-width:thin; }
+.mp-list button { width:100%; min-height:50px; border:none; border-bottom:1px solid var(--line); border-radius:0; display:grid; grid-template-columns:1.75rem 1fr auto; text-align:left; align-items:center; gap:.4rem; padding:.5rem; overflow-wrap:anywhere; }
+.mp-list button:focus-visible { outline-offset:-3px; }
+.mp-list button[aria-pressed=true] { background:#d7f4dd; }
+.mpro .mp-note { font-size:.955rem; margin-top:.75rem; line-height:1.45; }
+.mpro .mp-feedback:not(:empty) { margin-top:.875rem; font-weight:700; color:var(--green); }
+#conta { margin:2.5rem 0; padding:clamp(1.25rem,4vw,3rem) 0; border-top:1px solid var(--line); }
+.mp-chips,.mp-matches { flex-wrap:wrap; gap:.5rem; }
+.mp-chips { margin:1rem 0; }
+.mp-chips button { border-radius:2rem; }
+.mp-matches:not(:empty) { margin-top:.75rem; }
+.mp-comparison { margin-top:1.875rem; }
+.mp-scroll { overflow:auto; }
+.mp-scroll table { border-collapse:separate; border-spacing:0; width:100%; }
+.mp-scroll :is(td,th) { min-width:11rem; padding:.875rem .75rem; text-align:right; vertical-align:middle; border-bottom:1px solid var(--line); }
+.mp-scroll th { background:white; }
+.mp-scroll tr>:first-child { position:sticky; left:0; text-align:left; min-width:8rem; border-right:1px solid var(--line); }
+.mp-scroll thead th { background:#eaf5ef; color:#084832; }
+.mp-scroll tr:hover :is(td,th) { background:var(--subtle); }
+.mp-scroll svg { width:9rem; height:auto; fill:none; stroke:var(--green); stroke-width:2.5; }
+@media(max-width:68rem) {
+  .mp-detail dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:50rem) {
+  .mp-grid,.mp-filters { grid-template-columns:minmax(0,1fr); }
+  .mp-side { contain:none; }
+  .mp-list { flex:none; height:16rem; }
+  .mp-controls label { display:grid; gap:.375rem; white-space:normal; width:100%; }
+  .mp-controls select { width:100%; }
+  .mp-scroll :is(td,th) { min-width:9rem; padding:.75rem .5rem; }
+  .mp-scroll tr>:first-child { width:36vw; min-width:6rem; max-width:8rem; overflow-wrap:anywhere; }
+  .mp-start { gap:.75rem; font-size:.95rem; }
+  .mp-start .mp-action { padding:.7rem 1.1rem; }
+}

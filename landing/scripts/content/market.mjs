@@ -41,23 +41,41 @@ function search() {
 }
 
 export function historyChart(history) {
-  const values = Object.values(history);
-  const known = values.filter((v) => v !== null);
+  const months = Object.keys(history).sort();
+  const values = months.map(m => history[m]);
+  const known = values.filter(n => n !== null);
+  if (!known.length) return '';
+  const label = (m) => 'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')[Number(m.slice(-2)) - 1] + '/' + m.slice(2,4);
   const low = Math.min(...known);
   const high = Math.max(...known);
+  const rough = Math.max(1, (high - low) / 4);
+  const unit = Math.max(1, 10 ** (Math.floor(Math.log10(rough)) - 1));
+  const base = Math.max(0, Math.floor(low / unit) * unit - (low === high ? 2 : 0) * unit);
+  const step = Math.max(1, Math.ceil((high - base) / (4 * unit))) * unit;
   const segments = [[]];
+  const choices = [];
   for (const [i, n] of values.entries()) {
     if (n === null) { segments.push([]); continue; }
-    const x = 10 + 980 * i / Math.max(1, values.length - 1);
-    const y = high === low ? 76 : 140 - 130 * (n - low) / (high - low);
-    segments.at(-1).push([Math.round(x), Math.round(y)]);
+    const x = Math.round(1000 * i / Math.max(1, values.length - 1));
+    const y = 210 - Math.round(50 * (n - base) / step);
+    segments.at(-1).push([x, y]);
+    choices.push(`<option value="${x}"${i === values.length - 1 ? ' selected' : ''}>${label(months[i])} · ${count(n)} veículos</option>`);
   }
-  const curve = segments.map((points) => points.length > 1
-    ? `<polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` : '').join('');
-  const markers = segments.flat().map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('');
-  return `<div class="market-plot" aria-hidden="true"><div><span>${count(high)}</span><span>${count(low)}</span></div>
-    <svg viewBox="0 0 1000 150" preserveAspectRatio="none" focusable="false">
-    <path d="M0 10H1000 M0 75H1000 M0 140H1000" fill="none" stroke="var(--line)"/>${curve}${markers}</svg></div>`;
+  const curve = segments.map(points => points.length > 1
+    ? `<polygon points="${points[0][0]},210 ${points.join(' ')} ${points.at(-1)[0]},210" fill="currentColor" opacity=".09"/>
+      <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : '').join('');
+  const markers = segments.flat().map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4"/>`).join('');
+  const ticks = [4,3,2,1,0].map(n => `<span>${count(base + n * step)}</span>`).join('');
+  const labels = Array.from(new Set([0, ...[.25,.5,.75].map(p => Math.round((months.length-1)*p)), months.length-1]));
+  return `<div class="market-series" data-fleet-chart>
+    <div class="market-readout"><strong>Veículos com placa</strong><select aria-label="Consultar mês no gráfico" hidden>${choices.join('')}</select></div>
+    <div class="market-plot" aria-hidden="true"><div>${ticks}</div>
+      <svg viewBox="0 0 1000 220" preserveAspectRatio="none" focusable="false">
+        <path d="M0 10H1000 M0 60H1000 M0 110H1000 M0 160H1000 M0 210H1000" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+        ${curve}<line x1="1000" x2="1000" y1="10" y2="210" stroke="currentColor" stroke-dasharray="5 4"/>${markers}
+      </svg>
+      <div class="market-axis">${labels.map(i => `<span>${label(months[i])}</span>`).join('')}</div></div>
+  </div>`;
 }
 
 function evolution({ history }, locale) {
@@ -67,8 +85,7 @@ function evolution({ history }, locale) {
   const limited = months.length - absent.length < 2;
   const rows = months.map((key) => [date(key), history[key] === null ? 'Sem dados' : count(history[key])]);
   return section('evolucao', 'Evolução da frota', `
-    ${limited ? '<p>Há poucos meses disponíveis para mostrar a tendência.</p>' : `${historyChart(history)}
-    <div class="market-range"><span>${date(months[0])}</span><span>${date(months.at(-1))}</span></div>`}
+    ${limited ? '<p>Há poucos meses disponíveis para mostrar a tendência.</p>' : historyChart(history)}
     ${absent.length ? `<p>Meses sem dados: ${absent.map(date).join(', ')}.</p>` : ''}
     <details class="market-history"${limited ? ' open' : ''}><summary>Ver tabela mês a mês</summary>
       ${table({ caption: 'Evolução mensal da frota', columns: ['Mês', 'Veículos registrados'], rows })}
@@ -125,7 +142,7 @@ function priceLinks(place, market, locale) {
     country: 'Ver preços de combustíveis no Brasil', search: 'Consultar postos e preços' }[scope];
   return section('precos', 'Preços de combustíveis', `
     <p>${place.id !== place.uf && scope === 'state' ? 'Não há pesquisa municipal neste catálogo de preços. ' : ''}A pesquisa da ANP tem datas e cobertura próprias.</p>
-    <a class="road-button" href="${route}">${esc(label)}</a>
+    <a class="road-button"${scope === 'search' ? ` data-prices="${place.id}" data-uf="${place.uf}" data-location="${esc(place.name)}"` : ''} href="${route}">${esc(label)}</a>
     <ul class="road-links"><li><a href="/consumo-de-carros/">Consumo de carros no Inmetro</a></li><li><a href="/revendas/">Simular gastos com um veículo</a></li></ul>`);
 }
 
@@ -154,6 +171,8 @@ export function renderMarket(site, entry, origin, locale) {
         <li><a href="#evolucao">Evolução</a></li><li><a href="#tipos">Tipos</a></li>
         <li><a href="#rankings">Marcas e modelos</a></li><li><a href="#precos">Combustíveis</a></li></ul></nav>
       ${evolution(place, locale)}
+      <aside class="market-invite"><div><strong>Em quais cidades a frota cresce mais?</strong><p>Explore o mapa e compare até cinco cidades. São 10 análises grátis por mês, sem cartão.</p></div>
+        <a href="/mercado/pro/">Testar Mercado Pro <span aria-hidden="true">→</span></a></aside>
       ${types(place)}
       ${rankings(place, market.month)}
       ${priceLinks(place, market, locale)}

@@ -1,0 +1,43 @@
+# Mercado Pro explorations
+
+## B-BR-MPRO-04 — valid analysis
+
+Only compare two to five distinct municipal IBGE codes from this edition.
+The same set in a different order counts once. A map selects BR or a UF and
+one published vehicle type or all vehicles. Sorting, changing the displayed
+metric, zooming and inspecting a feature are local actions. Invalid regions,
+type names and incomplete requests must fail before metering. Require an
+authenticated, rate-limited account for custom queries. Never cache private
+responses or send credentials in search parameters.
+
+Compute share against the local plated total, year-on-year absolute change
+against the same month twelve months earlier and relative change only with
+a positive baseline. Show missing data explicitly. Rank only comparable
+values. Never treat observed fleet as a forecast or revenue estimate.
+Keep the RENAVAM model universe separate from the plated denominator.
+
+## BUC-MPRO-02 — explore
+
+The homepage highlights the monthly no-card allowance. Visitors can inspect
+a fixed public example with the same controls, then sign in or create an
+account and explicitly submit their own selections. Subscription terms and
+remaining free uses are visible before submission. See market-subscription.md.
+The geographic pages, including the accessible historical table, stay public.
+
+## Map data
+
+Use the 2025 IBGE municipal and state meshes, SIRGAS 2000, simplified for
+small-screen thematic visualization. Use the IBGE identity in the fleet
+catalog, including the Federal District. Exclude features outside that catalog.
+Shapes are illustrative and unsuitable for surveying. Load only the selected
+area from our origin. Verify geographic coverage at build time.
+
+Source: https://geoftp.ibge.gov.br/organizacao_do_territorio/malhas_territoriais/malhas_municipais/municipio_2025/Brasil/
+
+
+The offline geometry converter uses the existing operator environment with
+Shapely 2.1.2 (BSD-3-Clause, GEOS LGPL). No runtime dependency is shipped.
+Verify the pinned hashes before parsing and constrain input to the two 2025
+archives. Save BR_Municipios_2025.zip as BR.zip and BR_UF_2025.zip as UF.zip
+in a private directory. Run `python3 tools/market-prep/geometry.py DIR`.
+Recheck licenses and visual coverage before changing source years.
