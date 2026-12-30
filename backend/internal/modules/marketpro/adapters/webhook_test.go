@@ -92,3 +92,46 @@ func TestMalformedMarketEvidence(t *testing.T) {
 		t.Fatal("other product")
 	}
 }
+
+func TestWebhookRefusesAmbiguousJSONAndUsesOriginalSignature(t *testing.T) {
+	s := New(nil, sampleConfig())
+	now := time.Now()
+	other := sampleEvent("other", "invoice.paid", `{"id":"in_other","object":"invoice","livemode":false}`, now.Unix())
+	for _, pair := range [][2]string{
+		{`"id":"evt_other"`, `"id":"duplicate","id":"evt_other"`},
+		{`"id":"in_other"`, `"ID":"duplicate","id":"in_other"`},
+		{`"id":"in_other"`, `"\u0069d":"duplicate","id":"in_other"`},
+		{`"object":"event"`, `"pending_webhooks":1,"pending_webhooks":2,"object":"event"`},
+		{`"object":"event"`, `"pending_webhooks":-1,"object":"event"`},
+		{`"object":"event"`, `"ignored":"\ud800","object":"event"`},
+	} {
+		changed := bytes.Replace(other, []byte(pair[0]), []byte(pair[1]), 1)
+		if got := deliver(s, changed, s.cfg.WebhookSecret, now); got != 400 {
+			t.Errorf("accepted ambiguous signed field %s, status=%d", pair[1], got)
+		}
+	}
+	request := httptest.NewRequest(http.MethodPost, "/v1/market/pro/webhook", bytes.NewReader(append([]byte(" "), other...)))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Stripe-Signature", webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: other, Secret: s.cfg.WebhookSecret, Timestamp: now}).Header)
+	w := httptest.NewRecorder()
+	s.Webhook(w, request)
+	if w.Code != 400 {
+		t.Fatal("verified normalized payload instead of signed bytes")
+	}
+}
+
+func TestReceiptPreservesSignedValues(t *testing.T) {
+	a, err := receiptDigest([]byte(`{"description":"🚗","pending_webhooks":2,"data":{"value":9007199254740993,"text":"\\ud800"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := receiptDigest([]byte(` { "data": {"text":"\\ud800","value":9007199254740993},"description":"\ud83d\ude97"} `))
+	if err != nil || !bytes.Equal(a, b) {
+		t.Fatal("equivalent strings or ordering changed receipt", err)
+	}
+	for _, raw := range []string{`{"pending_webhooks":null}`, `{"x":"\udf00"}`, `{"x":"\ud900\u0041"}`, `{"x":"` + string([]byte{0xff}) + `"}`, `{"x":[{"id":"one","id":"two"}]}`, `{}{}`} {
+		if _, err := receiptDigest([]byte(raw)); err == nil {
+			t.Error("ambiguous content")
+		}
+	}
+}

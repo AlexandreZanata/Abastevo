@@ -168,6 +168,12 @@ func (s *Service) Analyze(ctx context.Context, owner string, query []byte, rende
 	return denied
 }
 
+const (
+	checkoutLifetime      = time.Hour
+	minimumStripeLifetime = 30 * time.Minute
+	issuanceMargin        = time.Minute
+)
+
 func (s *Service) Checkout(ctx context.Context, owner string) (string, error) {
 	if !s.cfg.Sales || s.cfg.SecretKey == "" {
 		return "", domain.ErrConflict
@@ -176,19 +182,32 @@ func (s *Service) Checkout(ctx context.Context, owner string) (string, error) {
 	err := s.owner(ctx, owner, func(q *db.Queries, a account) error {
 		order = a.order
 		if order.ID.Valid {
-			// Never recycle an issued session from a local clock or redirect. Only a
-			// signed expiration or a fully ended contract can release a reservation.
-			switch {
-			case a.status.Active:
+			if a.status.Active {
 				return domain.ErrConflict
-			case a.status.State == "pending" && s.now().Before(order.ReservedAt.Time.Add(time.Hour)):
-				return nil
-			case a.status.State == "cancelled", len(order.SessionDigest) == 0:
-				if err := q.Archive(ctx, order.ID); err != nil {
-					return err
+			}
+			switch a.status.State {
+			case "pending":
+				// Keep an issued Stripe session through its original deadline. A
+				// timeout alone never proves that an issued session was abandoned.
+				deadline := order.ReservedAt.Time.Add(checkoutLifetime)
+				if order.SessionDigest != nil {
+					if s.now().Before(deadline) {
+						return nil
+					}
+					return domain.ErrConflict
 				}
+				// No link has been released. A new creation needs at least 30
+				// minutes remaining, plus time for transit and timestamp rounding.
+				if s.now().Before(deadline.Add(-minimumStripeLifetime - issuanceMargin)) {
+					return nil
+				}
+			case "cancelled":
+				// Paid coverage has already ended.
 			default:
 				return domain.ErrConflict
+			}
+			if err := q.Archive(ctx, order.ID); err != nil {
+				return err
 			}
 		}
 		var err error
@@ -199,7 +218,7 @@ func (s *Service) Checkout(ctx context.Context, owner string) (string, error) {
 		return "", err
 	}
 	// Outside the lock, all retries share the exact Stripe request and key.
-	id, url, err := s.stripe.checkout(ctx, order.ID.String(), order.ReservedAt.Time.Add(time.Hour).Unix())
+	id, url, err := s.stripe.checkout(ctx, order.ID.String(), order.ReservedAt.Time.Add(checkoutLifetime).Unix())
 	if err != nil {
 		return "", err
 	}

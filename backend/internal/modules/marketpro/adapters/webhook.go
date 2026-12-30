@@ -67,14 +67,18 @@ func (s *Service) Webhook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	digest, err := receiptDigest(body)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	fact, err := s.observe(event)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	if fact != nil {
-		sum := sha256.Sum256(body)
-		err = s.record(r.Context(), event.ID, sum[:], fact)
+		err = s.record(r.Context(), event.ID, digest, body, fact)
 		if errors.Is(err, domain.ErrConflict) {
 			w.WriteHeader(http.StatusConflict)
 			return
@@ -96,7 +100,7 @@ func (s *Service) digest(ref string) []byte {
 
 type observation func(context.Context, *db.Queries) error
 
-func (s *Service) record(ctx context.Context, id string, hash []byte, fact observation) error {
+func (s *Service) record(ctx context.Context, id string, hash, signedBody []byte, fact observation) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -114,7 +118,12 @@ func (s *Service) record(ctx context.Context, id string, hash []byte, fact obser
 			return err
 		}
 		if !bytes.Equal(previous, hash) {
-			return domain.ErrConflict
+			// Older receipts retain only a raw digest. Accept an exact replay but
+			// never grant access again or infer equality from the event ID alone.
+			legacy := sha256.Sum256(signedBody)
+			if !bytes.Equal(previous, legacy[:]) {
+				return domain.ErrConflict
+			}
 		}
 		return nil
 	}
