@@ -24,11 +24,11 @@ changes the current position of its origin without rewriting prior flows.
 Authorized reads remain available after settlement admission ends.
 
 **B-BR-FIS-012 / BUC-FIS-REFUND.** SETTLE records an externally observed
-partial or full payment up to the outstanding balance. The net paid
-amount is all settlements less refunds and compensating reversals.
-A RETURN or REVERSAL of the underlying journal entry reduces its due to
-zero. Any net paid amount then becomes an overpayment. REFUND records
-its partial or full return. REVERSE compensates one SETTLE or REFUND
+partial or full payment up to the outstanding balance. Compute cleared
+principal from settlements and write-offs less refunds, adjusting for
+reversals. Only actual cash payments can support a refund. A full RETURN
+or REVERSAL of the underlying journal entry reduces its due to zero. Any net paid amount then becomes an overpayment. REFUND records
+its partial or full return. REVERSE compensates one SETTLE, REFUND or WRITE_OFF
 exactly once using stored values. It corrects a mistaken record and
 invalidates its match. Never allow negative net payments, payment above
 the amount due, or a new settlement on a reversed source. A
@@ -88,7 +88,8 @@ Apply the same direct finance and Fiscal grants as `cash/read`. Signed
 clients with `cash.read` pay for each successful page. Filter on the
 effective direction and method of the movement. Count as pending only
 SETTLE and REFUND without MATCH or REVERSE at the snapshot. MATCH has
-zero flow and never appears here. REVERSE keeps the original method and
+zero flow and never appears here. Exclude write-offs and their reversals
+for the same reason. A cash reversal keeps the original method and
 its own opposite direction. Never expose a statement reference, digest
 or actor. No filter changes a posting, a match or the account balance.
 
@@ -140,20 +141,23 @@ With two or more [establishments](establishments.md#requests), `cash/read`,
   Return up to 50 `{entry_id,entry_kind,sku,origin_day,reporting_day,event}`
   rows ordered by reporting day, event instant and operation UUID, all
   descending. Days are company-local YYYY-MM-DD. Entry kind and SKU
-  follow the source account. Event has the history shape excluding MATCH.
+  follow the source account. Only events with positive cash amounts other than MATCH appear.
 - `cash/history` accepts `{entry_id,cursor?}`. Response
   `{item,events,more,next_cursor}`. Each of up to 50 newest-first events
   is `{operation_id,kind,original_id,amount_centavos,direction,method,
-  recorded_at,matched,reversed}`. Kind is SETTLE, REFUND, REVERSE or MATCH.
+  recorded_at,matched,reversed}` with optional [components](settlements.md#panel-contract).
+  Kind is SETTLE, REFUND, WRITE_OFF, REVERSE or MATCH.
   Original ID is empty unless MATCH or REVERSE. Direction IN or OUT
-  describes the actual cash flow or the flow being matched. MATCH repeats
+  describes cash flow or the direction cleared for a noncash event. MATCH repeats
   the linked amount for display only. Method PIX, CASH, CARD, TRANSFER or
-  OTHER. Only SETTLE and REFUND can be matched or reversed. A reversed
+  OTHER. Only SETTLE and REFUND can be matched. Either can be reversed,
+  as can WRITE_OFF. A reversed
   transaction shows matched=false. Never send a reference or digest back.
   All cursors are private, up to 2048 characters. Empty iff no more pages.
   A part of a larger bank transaction also has `transaction_centavos`, and
   an event with a declared [day](corrections.md#day-of-the-fact) has `occurred_on`.
-- `cash/record` accepts `{schema_version:1,operation_id,entry_id,revision,kind}`
+- For SETTLE, REFUND, MATCH and REVERSE, `cash/record` accepts
+  `{schema_version:1,operation_id,entry_id,revision,kind}`
   plus the following exclusive fields. SETTLE and REFUND require
   `amount_centavos,method,reference` and accept `transaction_centavos` with
   the total of a [divided transaction](corrections.md#bank-transactions). MATCH requires
@@ -163,6 +167,9 @@ With two or more [establishments](establishments.md#requests), `cash/read`,
   Return the existing `{operation_id,replayed}` receipt. Refresh after
   success. A 409 requires a fresh review. Retry uncertain delivery with
   the original ID and identical request. A period lock blocks changes.
+  The [panel commands](settlements.md#panel-contract) WRITE_OFF and
+  ALLOCATE also use this route. ALLOCATE names each entry in its own
+  allocation and has no top-level `entry_id`.
 
 ## Synthetic statement import
 
