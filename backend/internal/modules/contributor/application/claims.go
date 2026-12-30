@@ -199,6 +199,19 @@ type ApproveResult struct {
 	Login string              `json:"login"`
 }
 
+// refuseOwn keeps a person from deciding for the app account linked to them
+// (B-BR-CTB-15).
+func (s *Service) refuseOwn(ctx context.Context, tx pgx.Tx, m adminapp.Mutation, accountID string) error {
+	own, err := s.Runner.LinkedAccount(ctx, tx, m.SessionID)
+	if err != nil {
+		return err
+	}
+	if own == accountID {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
 // ApproveClaim creates the CONTRIBUTOR grant (when absent) and the GitHub link
 // in the same transaction as the claim decision and audit rows.
 func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID string, override bool) (ApproveResult, error) {
@@ -220,6 +233,9 @@ func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID
 	out, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		claim, err := s.Store.LockClaim(ctx, tx, claimID)
 		if err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
+		if err := s.refuseOwn(ctx, tx, m, claim.AccountID); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		if claim.State != domain.ClaimPending || !domain.ClaimOpen(claim, now) {
@@ -323,6 +339,9 @@ func (s *Service) RejectClaim(ctx context.Context, m adminapp.Mutation, claimID 
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		if err := s.refuseOwn(ctx, tx, m, claim.AccountID); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		if claim.State != domain.ClaimPending || !domain.ClaimOpen(claim, now) {
 			return adminapp.MutationResult{}, nil, domain.ErrClaimState
 		}
@@ -373,6 +392,9 @@ func (s *Service) LinkGitHub(ctx context.Context, m adminapp.Mutation, accountID
 	var mutationErr error
 	var out adminapp.MutationResult
 	out, mutationErr = s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
+		if err := s.refuseOwn(ctx, tx, m, accountID); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		if _, err := s.Grants.LockEligibleAccount(ctx, tx, accountID); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
@@ -424,6 +446,9 @@ func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountI
 	}
 	var out domain.Profile
 	result, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
+		if err := s.refuseOwn(ctx, tx, m, accountID); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		var err error
 		out, err = s.Store.SetProfileHidden(ctx, tx, accountID, hidden, reason)
 		if err != nil {

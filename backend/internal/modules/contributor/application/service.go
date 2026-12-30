@@ -70,6 +70,8 @@ type Roles interface {
 }
 
 type MutationRunner interface {
+	// LinkedAccount is the app account of the person who acts, or empty.
+	LinkedAccount(ctx context.Context, tx pgx.Tx, sessionID string) (string, error)
 	Mutate(context.Context, adminapp.Mutation, func(context.Context, pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error)) (adminapp.MutationResult, error)
 }
 
