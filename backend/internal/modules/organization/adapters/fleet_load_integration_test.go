@@ -51,6 +51,7 @@ func (m *measurement) observeReads(ctx context.Context, fleets []*capacityFleet,
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	n := 0
+	pageAfter := make([]string, len(fleets))
 	for {
 		select {
 		case <-ctx.Done():
@@ -67,12 +68,17 @@ func (m *measurement) observeReads(ctx context.Context, fleets []*capacityFleet,
 			m.queryFailures++
 		}
 		if n%10 == 0 {
-			for _, f := range fleets {
-				ages, status := f.readPanel(ctx, router)
-				if status != 200 && ctx.Err() == nil {
-					m.queryFailures++
+			for i, f := range fleets {
+				page, status := f.panelPage(ctx, router, pageAfter[i], 100)
+				if ctx.Err() != nil {
+					return
 				}
-				m.observeAges(ages, started)
+				if status != http.StatusOK {
+					m.queryFailures++
+					continue
+				}
+				pageAfter[i] = *page.Next
+				m.observeAges(page.ages(), started)
 			}
 		}
 		n++
@@ -80,11 +86,50 @@ func (m *measurement) observeReads(ctx context.Context, fleets []*capacityFleet,
 }
 
 func fleetP95(values []time.Duration) time.Duration {
+	return fleetQuantile(values, 95)
+}
+
+func fleetQuantile(values []time.Duration, percentile int) time.Duration {
 	slices.Sort(values)
 	if len(values) == 0 {
 		return 0
 	}
-	return values[(len(values)*95-1)/100].Round(time.Microsecond)
+	return values[(len(values)*percentile-1)/100].Round(time.Microsecond)
+}
+
+func (m *measurement) complete(expected, prepared int) bool {
+	return expected > 0 && prepared == expected && m.accepted == expected &&
+		m.refused == m.retries && m.queryFailures == 0 && len(m.reads) > 0 && len(m.currentAges) > 0
+}
+
+func TestFleetQuantilesUseNearestRank(t *testing.T) {
+	values := make([]time.Duration, 100)
+	for i := range values {
+		values[i] = time.Duration(len(values)-i) * time.Millisecond
+	}
+	if fleetP95(values) != 95*time.Millisecond || fleetQuantile(values, 99) != 99*time.Millisecond {
+		t.Fatal("unexpected fleet latency quantile")
+	}
+}
+
+func TestFleetWaveCannotPassOnPartialTraffic(t *testing.T) {
+	samples := []time.Duration{time.Second}
+	m := measurement{accepted: 2, refused: 1, retries: 1, reads: samples, currentAges: samples}
+	if !m.complete(2, 2) || m.complete(3, 2) || m.complete(2, 1) {
+		t.Fatal("expected a full wave with one recovered retry")
+	}
+	m.accepted, m.refused = 1, 2
+	if m.complete(2, 2) {
+		t.Fatal("lost operation passed")
+	}
+	m.accepted, m.refused, m.queryFailures = 2, 1, 1
+	if m.complete(2, 2) {
+		t.Fatal("failed read passed")
+	}
+	m.queryFailures, m.currentAges = 0, nil
+	if m.complete(2, 2) {
+		t.Fatal("only previous observations were available")
+	}
 }
 
 // One outstanding delivery per device. A new proof wraps the same operation
@@ -197,27 +242,35 @@ func runFleetWave(t *testing.T, fleets []*capacityFleet, db *pgxpool.Pool, route
 	elapsed := time.Since(started)
 	cancel()
 	poll.Wait()
-	for _, f := range fleets {
-		ages, code := f.readPanel(t.Context(), router)
-		if code != 200 {
-			t.Error("final panel refused", code)
-		}
-		m.observeAges(ages, started)
-	}
 	after := db.Stat()
+	workCPU := capacityCPU() - cpu
+	// Keep the quiescent fleet snapshot separate from periodic samples.
+	snapshotStarted := time.Now()
+	var finalAges []time.Duration
+	for _, f := range fleets {
+		ages, err := f.reconcilePanel(t.Context(), router, 100, reconnect)
+		if err != nil {
+			t.Error(err)
+		}
+		finalAges = append(finalAges, ages...)
+	}
+	t.Logf("finalTrips=%d finalAgeP95=%v finalAgeP99=%v snapshotDuration=%v", len(finalAges), fleetP95(finalAges), fleetQuantile(finalAges, 99), time.Since(snapshotStarted))
 	peak := 0
 	for _, q := range m.bySecond {
 		peak = max(peak, q)
 	}
 	t.Logf("fleets=%d vehicles=%d reconnect=%t cycles=%d prepared=%d accepted=%d refused=%d replayed=%d duration=%v peakRPS=%d retries=%d pendingP95=%v writeP95=%v public=%d publicP95=%v panelSamples=%d panelAgeP95=%v currentSamples=%d currentAgeP95=%v failedReads=%d processCPU=%v peakHeapMiB=%.1f poolWait=%v queued=%d",
-		len(fleets), n, reconnect, cycles, prepared.Load(), m.accepted, m.refused, m.replays, elapsed, peak, m.retries, fleetP95(m.pending), fleetP95(m.writes), len(m.reads), fleetP95(m.reads), len(m.panelAges), fleetP95(m.panelAges), len(m.currentAges), fleetP95(m.currentAges), m.queryFailures, capacityCPU()-cpu, float64(m.heap.Load())/(1<<20), after.EmptyAcquireWaitTime()-before.EmptyAcquireWaitTime(), after.EmptyAcquireCount()-before.EmptyAcquireCount())
+		len(fleets), n, reconnect, cycles, prepared.Load(), m.accepted, m.refused, m.replays, elapsed, peak, m.retries, fleetP95(m.pending), fleetP95(m.writes), len(m.reads), fleetP95(m.reads), len(m.panelAges), fleetP95(m.panelAges), len(m.currentAges), fleetP95(m.currentAges), m.queryFailures, workCPU, float64(m.heap.Load())/(1<<20), after.EmptyAcquireWaitTime()-before.EmptyAcquireWaitTime(), after.EmptyAcquireCount()-before.EmptyAcquireCount())
+	t.Logf("pendingP99=%v writeP99=%v publicP99=%v panelAgeP99=%v currentAgeP99=%v",
+		fleetQuantile(m.pending, 99), fleetQuantile(m.writes, 99), fleetQuantile(m.reads, 99),
+		fleetQuantile(m.panelAges, 99), fleetQuantile(m.currentAges, 99))
 	if firstFailure != "" {
 		t.Log("first refusal", firstFailure)
 	}
 	if reconnect {
 		fleets[0].verifyReconnect(t, ids)
 	}
-	if m.accepted == 0 || len(m.reads) == 0 || len(m.panelAges) == 0 || m.accepted+m.refused != int(prepared.Load())+m.retries {
+	if !m.complete(n*cycles, int(prepared.Load())) || len(finalAges) != n {
 		t.Fatal("incomplete load run")
 	}
 	if reconnect && (m.accepted != n || m.replays != 50) {

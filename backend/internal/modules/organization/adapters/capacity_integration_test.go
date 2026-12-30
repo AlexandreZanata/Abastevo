@@ -3,6 +3,7 @@
 package adapters_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -199,36 +199,176 @@ func (f *capacityFleet) verifyReconnect(t *testing.T, ids []string) {
 	}
 }
 
-func (f *capacityFleet) readPanel(ctx context.Context, router http.Handler) ([]time.Duration, int) {
+type capacityPage struct {
+	Items []struct {
+		Trip string     `json:"trip_id"`
+		At   *time.Time `json:"collected_at"`
+	} `json:"items"`
+	Next *string `json:"next_trip_id"`
+}
+
+func (f *capacityFleet) panelPage(ctx context.Context, router http.Handler, after string, limit int) (capacityPage, int) {
 	path := deviceTestOrigin + "/v1/orgs/" + f.x.scope.OrgID().String() + "/tracking/live/list"
-	req := httptest.NewRequestWithContext(ctx, http.MethodPost, path, strings.NewReader(`{"since_revision":0,"limit":100}`))
+	body, err := json.Marshal(map[string]any{"page_after": after, "limit": limit})
+	if err != nil {
+		return capacityPage{}, 0
+	}
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", deviceTestOrigin)
 	req.AddCookie(f.panel.cookie)
 	req.Header.Set("X-CSRF", f.panel.csrf)
 	out := httptest.NewRecorder()
 	router.ServeHTTP(out, req)
-	var data struct {
-		Items []struct {
-			At *time.Time `json:"collected_at"`
+	if out.Code != http.StatusOK {
+		return capacityPage{}, out.Code
+	}
+	// Status zero denotes a malformed response, never a successful read.
+	var page capacityPage
+	if json.Unmarshal(out.Body.Bytes(), &page) != nil || page.Items == nil || page.Next == nil || len(page.Items) > limit {
+		return capacityPage{}, 0
+	}
+	last := after
+	for _, item := range page.Items {
+		if item.Trip <= last {
+			return capacityPage{}, 0
+		}
+		last = item.Trip
+	}
+	if *page.Next != "" && (*page.Next != last || len(page.Items) != limit) {
+		return capacityPage{}, 0
+	}
+	return page, http.StatusOK
+}
+
+func (page capacityPage) ages() []time.Duration {
+	now := time.Now()
+	var ages []time.Duration
+	for _, item := range page.Items {
+		if item.At != nil {
+			ages = append(ages, now.Sub(*item.At))
 		}
 	}
-	if out.Code != 200 || json.Unmarshal(out.Body.Bytes(), &data) != nil {
-		return nil, out.Code
+	return ages
+}
+
+func (f *capacityFleet) readPanel(ctx context.Context, router http.Handler) ([]time.Duration, int) {
+	page, status := f.panelPage(ctx, router, "", 100)
+	return page.ages(), status
+}
+
+// After writers stop, match the last scheduled fix of every trip exactly
+// once. A reconnection batch includes a second fix three seconds later.
+func (f *capacityFleet) reconcilePanel(ctx context.Context, router http.Handler, limit int, reconnect bool) ([]time.Duration, error) {
+	want := make(map[string]time.Time, len(f.clients))
+	for _, c := range f.clients {
+		last := c.x.at(0)
+		if reconnect {
+			last = c.x.at(3)
+		}
+		want[c.x.trip] = last
+	}
+	if len(want) != len(f.clients) || len(want) == 0 {
+		return nil, fmt.Errorf("invalid synthetic trip roster")
 	}
 	var ages []time.Duration
-	for _, item := range data.Items {
-		if item.At != nil {
-			ages = append(ages, time.Since(*item.At))
+	after := ""
+	for {
+		page, code := f.panelPage(ctx, router, after, limit)
+		if code != http.StatusOK {
+			return nil, fmt.Errorf("invalid final panel page: status %d", code)
+		}
+		for _, item := range page.Items {
+			at, ok := want[item.Trip]
+			if !ok || item.At == nil || !item.At.Equal(at) {
+				return nil, fmt.Errorf("unexpected trip or wrong final GPS fix")
+			}
+			delete(want, item.Trip)
+		}
+		ages = append(ages, page.ages()...)
+		after = *page.Next
+		if after == "" {
+			break
+		}
+		if len(want) == 0 {
+			return nil, fmt.Errorf("unexpected extra panel page")
 		}
 	}
-	return ages, 200
+	if len(want) != 0 {
+		return nil, fmt.Errorf("missing %d final trip positions", len(want))
+	}
+	return ages, nil
 }
 
 func readPublic(ctx context.Context, router http.Handler) int {
 	out := httptest.NewRecorder()
 	router.ServeHTTP(out, httptest.NewRequestWithContext(ctx, "GET", "/v1/community/feed?state=SP&municipality_code=3550308&fuel_product=GASOLINE_REGULAR", nil))
 	return out.Code
+}
+
+func TestCapacityPanelRejectsInvalidSuccess(t *testing.T) {
+	f := capacityFleet{panel: matrixPerson{cookie: &http.Cookie{Name: "synthetic", Value: "demo"}}}
+	for name, body := range map[string]string{
+		"invalid json":   "{",
+		"missing page":   "{}",
+		"missing cursor": `{"items":[]}`,
+		"missing trip":   `{"items":[{"collected_at":"2030-01-01T12:00:00Z"}],"next_trip_id":""}`,
+		"invalid time":   `{"items":[{"trip_id":"a","collected_at":"bad"}],"next_trip_id":""}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(body))
+			})
+			if _, status := f.readPanel(t.Context(), h); status == http.StatusOK {
+				t.Fatal("invalid panel response counted as a successful read")
+			}
+		})
+	}
+}
+
+func TestCapacityPanelRequiresEveryFinalFix(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	f := capacityFleet{panel: matrixPerson{cookie: &http.Cookie{Name: "sample", Value: "fixture"}}}
+	for _, trip := range []string{"a", "b"} {
+		f.clients = append(f.clients, &capacityClient{x: trackingState{trip: trip, tripAt: now.Add(-time.Microsecond)}})
+	}
+	row := func(trip string, at time.Time) string {
+		return fmt.Sprintf(`{"trip_id":%q,"collected_at":%q}`, trip, at.Format(time.RFC3339Nano))
+	}
+	a, b := row("a", now), row("b", now)
+	for _, test := range []struct {
+		name, first, next, second string
+		ok                        bool
+	}{
+		{"complete", a, "a", b, true},
+		{"missing trip", a, "", "", false},
+		{"other company", a, "a", row("c", now), false},
+		{"repeated trip", a, "a", a, false},
+		{"wrong cursor", a, "b", b, false},
+		{"earlier cycle", a, "a", row("b", now.Add(-3*time.Second)), false},
+		{"no fix", a, "a", `{"trip_id":"b","collected_at":null}`, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				var body struct {
+					After *string `json:"page_after"`
+					Limit int     `json:"limit"`
+				}
+				if json.NewDecoder(req.Body).Decode(&body) != nil || body.After == nil || body.Limit != 1 {
+					t.Fatal("expected a bounded roster request")
+				}
+				if *body.After == "" {
+					fmt.Fprintf(w, `{"items":[%s],"next_trip_id":%q}`, test.first, test.next)
+				} else {
+					fmt.Fprintf(w, `{"items":[%s],"next_trip_id":""}`, test.second)
+				}
+			})
+			ages, err := f.reconcilePanel(t.Context(), h, 1, false)
+			if (err == nil) != test.ok || test.ok && len(ages) != 2 {
+				t.Fatalf("ages=%d err=%v", len(ages), err)
+			}
+		})
+	}
 }
 
 func TestCapacityControls(t *testing.T) {
@@ -264,6 +404,9 @@ func TestCapacityControls(t *testing.T) {
 		if status != 200 || len(ages) != len(f.clients) {
 			t.Fatal(status, len(ages))
 		}
+		if _, err := f.reconcilePanel(t.Context(), router, 2, false); err != nil {
+			t.Fatal(err)
+		}
 	}
 	one.reconnectFence(t, router)
 	var ids []string
@@ -277,6 +420,9 @@ func TestCapacityControls(t *testing.T) {
 		ids = append(ids, op.ID())
 	}
 	one.verifyReconnect(t, ids)
+	if _, err := one.reconcilePanel(t.Context(), router, 2, true); err != nil {
+		t.Fatal(err)
+	}
 	if code := readPublic(t.Context(), public); code != 200 {
 		t.Fatal("public", code)
 	}

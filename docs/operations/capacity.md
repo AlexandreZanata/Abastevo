@@ -252,12 +252,22 @@ an expired proof and requires a fresh session for the same account.
 `ANPFUEL_MEASURE_VEHICLES` selects one
 size. Two scheduled fixes per vehicle are separated by three seconds. API
 handlers run in-process, backed by PostGIS. Anonymous community reads and
-one authenticated panel per fleet run alongside them. The first page shows
-up to 100 positions. The bounded sender group queues excess samples so
+one authenticated panel per fleet run alongside them. The panel samples
+one roster page of up to 100 positions at a time, advances by trip ID and
+returns to the first page when the cursor is exhausted. A vehicle may be
+sampled several times. The bounded sender group queues excess samples so
 admission latency alone cannot describe freshness. Compare pending time,
 screen age, refusals and total drain time. Process CPU includes the synthetic
-clients. Sample PostGIS and container usage separately. An accepted count
-does not establish sustained three-second service. The single-fleet 500
+clients. Sample PostGIS and container usage separately.
+
+After the senders drain, read every roster page through the authenticated
+endpoint. Each expected trip must appear once with its last scheduled fix.
+The final p95 and p99 measure that snapshot at page receipt, separately from
+periodic observations and write latency. The run fails on a malformed
+response, a failed read, missing current samples, a missing or foreign trip,
+a superseded fix, or an operation still refused after retries. A recovered
+retry counts once. An accepted count does not establish sustained
+three-second service. The single-fleet 500
 trial also schedules offline deliveries with a shared 16-second minimum and
 0–15 seconds of jitter, loses every tenth response deliberately, signs each
 retry anew and checks persisted effects, receipts and geofence crossings.
