@@ -298,6 +298,14 @@ the schema is not the one it was built for.
   time, so a screen recording never delays a price photo. The
   [daily check of the sources](source-health.md) (`source-health`) has one because
   a source may answer slowly.
+  Contributor erasure (`privacy-erasure`) and account reconciliation
+  (`account-erasure-reconcile`) each have a serial lane. An erasure waiting
+  on the deleting account cannot occupy the general lane and delay visits
+  or rewards. Both use the same durable queue, leases and retry rules.
+  Account reconciliation executes the contributor erasure inline. Its
+  durable backup becomes eligible at the end of the repair budget so it
+  cannot race the first attempt. A completed request replays as a no-op.
+  Direct erasure requests and downstream price recomputations stay immediate.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,

@@ -18,6 +18,11 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 	// payment-inbox retains its dedicated slot; native imports are excluded from general work.
 	// A photo check has its own slot, so no long general job delays a photo.
 	kinds := []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"}
+	// Account reconciliation can enqueue an erasure that waits for the
+	// same deletion. Keep that wait off the general dispatcher.
+	if _, registered := handlers["privacy-erasure"]; registered {
+		kinds = append(kinds, "privacy-erasure")
+	}
 	fixedExcluded := []string{"quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery", "quality-enforcement-import", "quality-enforcement-discovery", "org-export-build", "org-export-cleanup", "org-document-safety"}
 	excluded := append(append([]string(nil), kinds...), fixedExcluded...)
 	excluded = append(excluded, nativeKinds...)
