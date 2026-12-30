@@ -12,9 +12,11 @@ from collections import Counter
 from market_audit import workbook
 from market_audit.places import Geography, match
 from market_audit.report import Problem, Report, relative
+from market_audit.verify import FLOOR, JUMP
 from market_audit.workbook import Unreadable, fold
 
 LISTED = 15
+DRIFT = 1000  # one thousandth of the fleet of a UF or of Brazil
 NOTE = (
     "Movement is the change of the registered fleet between two months. It is "
     "not sales, new registrations or revenue."
@@ -358,6 +360,8 @@ class Comparison:
                 for e in (a, b)
             ],
         }
+        self.relation()
+        self.leaders()
         if a.month != b.month and plated and plated * renavam < 0:
             report.row(
                 "denominators",
@@ -370,6 +374,70 @@ class Comparison:
                 observed=new["modelTotal"] + new["modelUnassigned"],
                 note=f"plated fleet changed by {plated}",
             )
+
+    def relation(self):
+        """The distance between the two bases, which other editions keep stable."""
+
+        def gap(place):
+            return place["modelTotal"] - place["total"]
+
+        self.report.check("bases-relation", len(self.shared))
+        for code in self.shared:
+            old, new = self.a.places[code], self.b.places[code]
+            if len(code) == 7 or not old["total"] or not new["total"]:
+                continue
+            change = gap(new) / new["total"] - gap(old) / old["total"]
+            if abs(change) * DRIFT > 1:
+                self.report.row(
+                    "bases-relation",
+                    "bases-relation-changed",
+                    "review",
+                    month=self.b.month,
+                    source="models",
+                    code=code,
+                    place=new["name"],
+                    expected=gap(old),
+                    observed=gap(new),
+                    note="RENAVAM count minus plated fleet, in each edition",
+                )
+
+    def leaders(self):
+        """National brands, models and parts without a name that break their series.
+
+        A name outside the list has at most the count of the last listed one.
+        """
+        old, new = self.a.places["BR"], self.b.places["BR"]
+        pairs = [("unassigned", old["modelUnassigned"], new["modelUnassigned"])]
+        for kind, unknown in (("brands", "unknownBrands"), ("models", "unknownModels")):
+            pairs.append((unknown, old[kind]["unknown"], new[kind]["unknown"]))
+            lists = [
+                {t["name"]: t["count"] for t in p[kind]["top"]} for p in (old, new)
+            ]
+            limits = [
+                min(names.values(), default=0) if place[kind]["other"] else 0
+                for names, place in zip(lists, (old, new))
+            ]
+            for name in sorted(lists[0].keys() | lists[1].keys()):
+                x, y = lists[0].get(name), lists[1].get(name)
+                if x is None:
+                    x = min(limits[0], y)
+                if y is None:
+                    y = min(limits[1], x)
+                pairs.append((name, x, y))
+        self.report.check("national-ranking", len(pairs))
+        for name, x, y in pairs:
+            if abs(y - x) >= FLOOR and abs(y - x) * JUMP > max(x, y):
+                self.report.row(
+                    "national-ranking",
+                    "national-break",
+                    "review",
+                    month=self.b.month,
+                    source="models",
+                    code="BR",
+                    type=name,
+                    expected=x,
+                    observed=y,
+                )
 
     def basis(self, month):
         """Type counts of the earlier month as the later edition states them."""

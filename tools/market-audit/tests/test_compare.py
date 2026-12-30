@@ -193,6 +193,37 @@ class Compared(Case):
         self.assertEqual(self.compare(september(), self.corpus("again", corpus)), 3)
         self.assertIn("repeated-month", self.classes())
 
+    def test_two_bases_that_stop_agreeing(self):
+        """Seen in October 2026: 221 places with two counts became 4,342."""
+
+        def equal(places, _):
+            for place in places.values():
+                place["modelTotal"] = place["total"]
+
+        before = self.corpus("before", Corpus("2026-09"), mutate=equal)
+        self.assertEqual(self.compare(before, support.shared()), 3)
+        self.assertIn("bases-relation-changed", self.classes())
+
+    def test_a_brand_that_leaves_the_national_list(self):
+        world, corpus = World(), Corpus()
+        text = world.model_text("2026-10").decode().replace("VW/", "VOLKS/")
+        corpus.set_models(text.encode())
+        self.assertEqual(self.compare(september(), self.corpus("lost", corpus)), 3)
+        rows = [r for r in self.rows() if r["class"] == "national-break"]
+        self.assertLessEqual({"unknownBrands", "Volkswagen"}, {r["type"] for r in rows})
+
+    def test_the_unassigned_rows_that_disappear(self):
+        def mutate(places, _):
+            places["BR"]["modelUnassigned"] = 0
+
+        before = self.corpus(
+            "before",
+            Corpus("2026-09"),
+            mutate=lambda p, _: p["BR"].update(modelUnassigned=5000),
+        )
+        self.assertEqual(self.compare(before, self.after(mutate=mutate)), 3)
+        self.assertIn("national-break", self.classes())
+
     def test_rules_of_a_denominator_changed(self):
         def mutate(_, manifest):
             for source in manifest["sources"]:
