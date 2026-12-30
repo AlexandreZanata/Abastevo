@@ -1,427 +1,273 @@
 package com.anpfuel.app.games
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.sp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
-import com.anpfuel.app.ui.designsystem.Button
-import com.anpfuel.app.ui.designsystem.OutlinedButton
-import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
-import com.anpfuel.domain.games.ArcadeSession
-import com.anpfuel.domain.games.GameAction
+import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.domain.games.GameId
-import com.anpfuel.domain.games.GamePhase
-import com.anpfuel.domain.games.RunEnd
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-internal val LocalArcadeFrames = staticCompositionLocalOf<ArcadeFrames> { DisplayArcadeFrames }
+internal val GameId.title: Int
+    get() = when (this) {
+        GameId.TILES -> R.string.game_tiles_title
+        GameId.CARGO -> R.string.game_cargo_title
+        GameId.SOLITAIRE -> R.string.game_solitaire_title
+        GameId.CHECKERS -> R.string.game_checkers_title
+        GameId.DOMINOES -> R.string.game_dominoes_title
+    }
 
-private enum class SaveState { NONE, SAVING, SAVED, FAILED }
+private val GameId.cover: Int
+    get() = when (this) {
+        GameId.TILES -> R.drawable.game_cover_2048
+        GameId.CARGO -> R.drawable.game_cover_cargo
+        GameId.SOLITAIRE -> R.drawable.game_cover_solitaire
+        GameId.CHECKERS -> R.drawable.game_cover_checkers
+        GameId.DOMINOES -> R.drawable.game_cover_domino
+    }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The ground of the table of each game, as light, body and shade. */
+private val GameId.ground: Brush
+    get() = when (this) {
+        GameId.TILES -> tableLight(0f to Color(0xFFD2422F), 0.7f to Color(0xFFA92617), 1f to Color(0xFF8D1C10))
+        GameId.CARGO -> tableLight(0f to Color(0xFF2A6596), 0.65f to Color(0xFF17456F), 1f to Color(0xFF0E3050))
+        GameId.SOLITAIRE -> tableLight(0f to Color(0xFF1C7A56), 0.65f to Color(0xFF0E5B3E), 1f to Color(0xFF083A27))
+        GameId.CHECKERS -> tableLight(0f to Color(0xFFFFC845), 0.65f to Color(0xFFEDA616), 1f to Color(0xFFCF860A))
+        GameId.DOMINOES -> tableLight(0f to Color(0xFF3A2A1E), 0.7f to Color(0xFF1D1510), 1f to Color(0xFF120D0A))
+    }
+
+/**
+ * The games page and, over it, the open game. Every game keeps itself in [store], so nothing is lost on the way.
+ * [onPlaying] tells the host when a game is open, which has its own buttons at the bottom.
+ */
 @Composable
-fun GamesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier, preferences: GamesPreferences? = null) {
+fun GamesScreen(onNavigateBack: () -> Unit, modifier: Modifier = Modifier, onPlaying: (Boolean) -> Unit = {}, store: GamesStore? = null) {
     val context = LocalContext.current
-    val store = remember(context.applicationContext, preferences) { preferences ?: GamesPreferences(context) }
-    val scope = rememberCoroutineScope()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Deliberately not saveable: recreation never reconstructs an unfinished run.
-    var selected by remember { mutableStateOf<GameId?>(null) }
-    var bests by remember { mutableStateOf<Map<GameId, Int>>(emptyMap()) }
-    var options by remember { mutableStateOf(GameOptions()) }
-    var loaded by remember { mutableStateOf(false) }
-    val session = remember(selected) { selected?.let { ArcadeSession(it, System.nanoTime().toInt()) } }
-    val frames = LocalArcadeFrames.current
-    val view = remember(session, context, frames) { session?.let { ArcadeView(context, it, frames) } }
-    var phase by remember(session) { mutableStateOf(session?.phase ?: GamePhase.READY) }
-    var saveState by remember(session) { mutableStateOf(SaveState.NONE) }
+    val games = remember(context.applicationContext, store) { store ?: GamesStore(context) }
+    var open by rememberSaveable { mutableStateOf<GameId?>(null) }
+    var options by remember(games) { mutableStateOf(games.options) }
+    val onOptions: (GameOptions) -> Unit = { options = it; games.options = it }
+    val close = { open = null }
+    BackHandler(enabled = open != null, onBack = close)
+    val isPlaying = open != null
+    val reportPlaying by rememberUpdatedState(onPlaying)
+    DisposableEffect(isPlaying) {
+        reportPlaying(isPlaying)
+        onDispose { reportPlaying(false) }
+    }
+    when (open) {
+        null -> GamesPage(games, options, onOptions, onOpen = { open = it }, onNavigateBack, modifier)
+        GameId.TILES -> TilesScreen(games, options, onOptions, close, modifier)
+        GameId.CARGO -> CargoScreen(games, options, onOptions, close, modifier)
+        GameId.SOLITAIRE -> SolitaireScreen(games, options, onOptions, close, modifier)
+        GameId.CHECKERS -> CheckersScreen(games, options, onOptions, close, modifier)
+        GameId.DOMINOES -> DominoScreen(games, options, onOptions, close, modifier)
+    }
+}
 
-    LaunchedEffect(store) {
-        val saved = withContext(Dispatchers.IO) {
-            store.options() to GameId.entries.associateWith { store.records.best(it) }
-        }
-        options = saved.first; bests = saved.second; loaded = true
-    }
-
-    fun saveFinished(game: ArcadeSession) {
-        val gameId = game.gameId
-        val completedScore = game.simulation.score
-        saveState = SaveState.SAVING
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            // Navigating away may discard UI state, but an acknowledged completion
-            // must finish its tiny disk commit while this process remains alive.
-            val saved = withContext(NonCancellable + Dispatchers.IO) {
-                store.records.record(gameId, GamePhase.FINISHED, completedScore)
-            }
-            bests = bests + (gameId to saved.best)
-            saveState = if (saved.saved) SaveState.SAVED else SaveState.FAILED
-        }
-    }
-
-    SideEffect {
-        view?.muted = options.muted
-        view?.reducedMotion = options.reducedMotion
-        view?.lowPower = options.lowPower
-        view?.onPhaseChanged = { next ->
-            phase = next
-            if (next == GamePhase.FINISHED && session != null) saveFinished(session)
-        }
-    }
-    DisposableEffect(view, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) view?.pause()
-        }
-        lifecycle.addObserver(observer)
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.pause()
-        onDispose { lifecycle.removeObserver(observer); view?.dispose() }
-    }
-
-    val back: () -> Unit = {
-        if (phase == GamePhase.RUNNING) view?.pause()
-        else if (selected != null) selected = null
-        else onNavigateBack()
-    }
-    BackHandler(enabled = selected != null, onBack = back)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun GamesPage(
+    store: GamesStore,
+    options: GameOptions,
+    onOptions: (GameOptions) -> Unit,
+    onOpen: (GameId) -> Unit,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier,
+) {
+    var showsOptions by rememberSaveable { mutableStateOf(false) }
+    val last = remember(store) { store.last() }
+    val records = remember(store) { GameId.entries.associateWith(store::record) }
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { AnpTopAppBar(title = { Text(if (selected == null) stringResource(R.string.games_title) else gameTitle(selected!!)) }, onNavigateUp = back) },
-    ) { padding ->
-        if (session == null || view == null) {
-            GamesSelector(
-                bests = bests, loaded = loaded, options = options,
-                onSelect = { selected = it },
-                onOptions = { options = it; store.saveOptions(it) },
-                modifier = Modifier.padding(padding),
+        topBar = {
+            AnpTopAppBar(
+                title = { Text(stringResource(R.string.games_title)) },
+                onNavigateUp = onNavigateBack,
+                actions = { BarButton(Icons.Filled.Tune, stringResource(R.string.games_options), "games_options") { showsOptions = true } },
             )
-        } else {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(8.dp)) {
-                val stage: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))) {
-                        AndroidView(
-                            factory = { view },
-                            update = {
-                                val playing = phase == GamePhase.RUNNING
-                                it.isFocusable = playing
-                                it.isClickable = playing
-                                it.importantForAccessibility = if (playing) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                                    else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                            },
-                            modifier = Modifier.fillMaxSize().testTag("games_playfield"),
-                        )
-                        if (phase != GamePhase.RUNNING) {
-                            GameOverlay(
-                                session, phase, bests[session.gameId] ?: 0, saveState,
-                                onStart = view::start, onResume = view::resumeGame,
-                                onRestart = { saveState = SaveState.NONE; view.restart() },
-                                onSelect = { selected = null }, onRetrySave = { saveFinished(session) },
-                            )
+        },
+    ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            val rows = when {
+                maxWidth >= 600.dp -> listOf(GameId.entries.take(3), GameId.entries.drop(3))
+                maxWidth < 330.dp || LocalDensity.current.fontScale > 1.4f -> GameId.entries.map(::listOf)
+                else -> GameId.entries.chunked(2)
+            }
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).widthIn(max = 760.dp).fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Hero(last ?: GameId.TILES, waiting = last != null) { onOpen(last ?: GameId.TILES) }
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.games_heading), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.games_offline), Modifier.align(Alignment.Bottom), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val widest = rows.maxOf { it.size }
+                rows.forEach { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEachIndexed { index, game ->
+                            // The last game takes the room that is left in its row.
+                            val share = if (index == row.lastIndex) widest - index else 1
+                            GameCard(game, record(game, records.getValue(game)), if (row.size == 1) 94.dp else 123.dp, atEnd = row.size == 1 || share > 1, Modifier.weight(share.toFloat()).fillMaxHeight()) { onOpen(game) }
                         }
                     }
                 }
-                if (maxWidth > maxHeight) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) { stage() }
-                        // Keep the native stage at the same composition position.
-                        // Moving it between Row/Column on start detaches and pauses it.
-                        if (phase == GamePhase.RUNNING) {
-                            Column(Modifier.width(200.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                                GameControls(session.gameId, phase, view::action, view::pause)
-                            }
-                        }
-                    }
+            }
+        }
+    }
+    if (showsOptions) OptionsSheet(options, onOptions, null) { showsOptions = false }
+}
+
+@Composable
+private fun record(game: GameId, best: Int): String = when {
+    best == 0 -> stringResource(R.string.games_first)
+    game == GameId.TILES -> stringResource(R.string.games_best, formatNumber(best))
+    game == GameId.CARGO -> pluralStringResource(R.plurals.games_best_rows, best, best)
+    game == GameId.SOLITAIRE -> stringResource(R.string.games_best_time, formatTime(best))
+    else -> pluralStringResource(R.plurals.games_wins, best, best)
+}
+
+/** The game that waits for the player, or the first one of the page. */
+@Composable
+private fun Hero(game: GameId, waiting: Boolean, onOpen: () -> Unit) {
+    val chrome = LocalAbastevoChromeColors.current
+    Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("games_hero"), shape = RoundedCornerShape(20.dp), color = Color.Black, contentColor = Color.White) {
+        Box(Modifier.heightIn(min = 148.dp)) {
+            Box(
+                Modifier.matchParentSize().wrapContentWidth(Alignment.End).width(HERO_ART).fillMaxHeight()
+                    .background(game.ground, RoundedCornerShape(topStart = 74.dp, bottomStart = 74.dp)).clipToBounds(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (game == GameId.TILES) {
+                    Image(painterResource(R.drawable.game_hero_2048), null, Modifier.requiredSize(HERO_ART, 148.dp))
                 } else {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { stage() }
-                        if (phase == GamePhase.RUNNING) {
-                            Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
-                                GameControls(session.gameId, phase, view::action, view::pause)
-                            }
-                        }
-                    }
+                    Cover(game, Modifier.requiredSize(212.dp, 140.dp).offset(y = 12.dp), Alignment.Center)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun GamesSelector(
-    bests: Map<GameId, Int>, loaded: Boolean, options: GameOptions,
-    onSelect: (GameId) -> Unit, onOptions: (GameOptions) -> Unit, modifier: Modifier,
-) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.games_heading), style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.games_subtitle), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer).padding(12.dp))
-        }
-        Text(stringResource(R.string.games_no_rank), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= 640.dp) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for (game in GameId.entries) {
-                        GameCard(game, bests[game] ?: 0, loaded, { onSelect(game) }, Modifier.weight(1f))
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for (game in GameId.entries) GameCard(game, bests[game] ?: 0, loaded, { onSelect(game) })
-                }
-            }
-        }
-        val settingsContainer = MaterialTheme.colorScheme.surfaceContainerLow
-        Card(shape = AnpContainerDefaults.containerShape(), colors = CardDefaults.cardColors(
-            containerColor = settingsContainer), border = AnpContainerDefaults.borderStroke(settingsContainer)) {
             Column(Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.games_settings), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                if (loaded) {
-                    GameOption(stringResource(R.string.games_muted), options.muted) { onOptions(options.copy(muted = it)) }
-                    GameOption(stringResource(R.string.games_reduced_motion), options.reducedMotion) { onOptions(options.copy(reducedMotion = it)) }
-                    GameOption(stringResource(R.string.games_low_power), options.lowPower) { onOptions(options.copy(lowPower = it)) }
+                Text(stringResource(if (waiting) R.string.games_resume_from else R.string.games_begin_with), Modifier.padding(end = HERO_ART - 8.dp), color = chrome.contentMuted, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(game.title), Modifier.padding(end = HERO_ART - 16.dp), color = GameColors.Cream, style = TitleStyle.copy(fontSize = 30.sp, lineHeight = 36.sp))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.background(chrome.selected, RoundedCornerShape(14.dp)).heightIn(min = 48.dp).padding(start = 12.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = chrome.onSelected)
+                    Text(stringResource(if (waiting) R.string.games_continue else R.string.games_play), color = chrome.onSelected, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
     }
 }
 
+private val HERO_ART = 176.dp
+private val TitleStyle = SignStyle.copy(letterSpacing = (-0.3).sp, textAlign = TextAlign.Start)
+
 @Composable
-private fun GameCard(game: GameId, best: Int, loaded: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    Card(modifier.fillMaxWidth(), shape = AnpContainerDefaults.containerShape(),
-        border = AnpContainerDefaults.borderStroke(containerColor),
-        colors = CardDefaults.cardColors(containerColor = containerColor)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2.65f)) {
-            GameArtwork(game, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0B1830)))))
-            Text(gameTitle(game), color = Color.White, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
-        }
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(if (game == GameId.FLIGHT) R.string.games_flight_summary else R.string.games_run_summary),
-                style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.EmojiEvents, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(if (loaded) stringResource(R.string.games_local_best, best) else stringResource(R.string.games_loading),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(onChoose, enabled = loaded, shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("games_choose_${game.name}")) {
-                Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.games_choose, gameTitle(game)))
-            }
-        }
-    }
+private fun Cover(game: GameId, modifier: Modifier, alignment: Alignment) {
+    Image(painterResource(game.cover), null, modifier, alignment = alignment, contentScale = ContentScale.FillHeight)
 }
 
 @Composable
-private fun GameOption(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChecked).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+private fun GameCard(game: GameId, record: String, artHeight: Dp, atEnd: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onOpen,
+        modifier = modifier.testTag("games_open_" + game.name),
+        shape = RoundedCornerShape(18.dp), color = scheme.surface,
+        border = AnpContainerDefaults.borderStroke(scheme.surface),
     ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun GameOverlay(
-    session: ArcadeSession, phase: GamePhase, best: Int, saveState: SaveState,
-    onStart: () -> Unit, onResume: () -> Unit, onRestart: () -> Unit,
-    onSelect: () -> Unit, onRetrySave: () -> Unit,
-) {
-    Box(Modifier.fillMaxSize().background(Color(0x990B1830)), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().clip(AnpContainerDefaults.containerShape())
-                .background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(when (phase) {
-                    GamePhase.READY -> Icons.Default.SportsEsports
-                    GamePhase.PAUSED -> Icons.Default.Pause
-                    else -> Icons.Default.EmojiEvents
-                }, null, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp))
-                Text(stringResource(when (phase) {
-                    GamePhase.READY -> R.string.games_how_to
-                    GamePhase.PAUSED -> R.string.games_paused
-                    else -> R.string.games_finish
-                }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).semantics { heading() })
-            }
-            when (phase) {
-                GamePhase.READY -> {
-                    Text(stringResource(if (session.gameId == GameId.FLIGHT) R.string.games_flight_tutorial else R.string.games_run_tutorial),
-                        style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.games_limit_notice), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onStart, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("games_start"), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.games_start))
-                    }
-                }
-                GamePhase.PAUSED -> {
-                    Text(stringResource(R.string.games_pause_notice))
-                    Button(onResume, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("games_resume"), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.games_continue))
-                    }
-                    OutlinedButton(onRestart, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.games_restart))
-                    }
-                }
-                GamePhase.FINISHED -> {
-                    Text(stringResource(if (session.simulation.end == RunEnd.TIME_LIMIT) R.string.games_time_limit else R.string.games_collision))
-                    Text(stringResource(R.string.games_score, session.simulation.score), style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("games_final_score"))
-                    Text(stringResource(R.string.games_local_best, best), style = MaterialTheme.typography.titleMedium)
-                    when (saveState) {
-                        SaveState.SAVING -> Text(stringResource(R.string.games_saving))
-                        SaveState.FAILED -> {
-                            Text(stringResource(R.string.games_save_failed))
-                            OutlinedButton(onRetrySave, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_retry_save)) }
-                        }
-                        else -> Unit
-                    }
-                    Button(onRestart, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("games_restart"),
-                        shape = RoundedCornerShape(14.dp), enabled = saveState != SaveState.SAVING) {
-                        Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.games_restart))
-                    }
-                }
-                else -> Unit
-            }
-            TextButton(onSelect, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.games_select_other)) }
-        }
-    }
-}
-
-@Composable
-private fun GameControls(game: GameId, phase: GamePhase, onAction: (GameAction) -> Unit, onPause: () -> Unit) {
-    val running = phase == GamePhase.RUNNING
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val narrow = maxWidth < 280.dp
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (game == GameId.FLIGHT) {
-                ArcadeButton(R.string.games_fly, Icons.Default.ArrowUpward, GameAction.IMPULSE, running, onAction, Modifier.fillMaxWidth())
-            } else if (narrow) {
-                ArcadeButton(R.string.games_left, Icons.AutoMirrored.Filled.ArrowBack, GameAction.LEFT, running, onAction, Modifier.fillMaxWidth())
-                ArcadeButton(R.string.games_right, Icons.AutoMirrored.Filled.ArrowForward, GameAction.RIGHT, running, onAction, Modifier.fillMaxWidth())
-                ArcadeButton(R.string.games_jump, Icons.Default.ArrowUpward, GameAction.JUMP, running, onAction, Modifier.fillMaxWidth())
-                ArcadeButton(R.string.games_slide, Icons.Default.ArrowDownward, GameAction.SLIDE, running, onAction, Modifier.fillMaxWidth())
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArcadeButton(R.string.games_left, Icons.AutoMirrored.Filled.ArrowBack, GameAction.LEFT, running, onAction, Modifier.weight(1f))
-                    ArcadeButton(R.string.games_right, Icons.AutoMirrored.Filled.ArrowForward, GameAction.RIGHT, running, onAction, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArcadeButton(R.string.games_jump, Icons.Default.ArrowUpward, GameAction.JUMP, running, onAction, Modifier.weight(1f))
-                    ArcadeButton(R.string.games_slide, Icons.Default.ArrowDownward, GameAction.SLIDE, running, onAction, Modifier.weight(1f))
+        Column {
+            Box(Modifier.fillMaxWidth().height(artHeight).background(game.ground).clipToBounds()) {
+                Cover(game, Modifier.fillMaxSize(), if (atEnd) Alignment.CenterEnd else Alignment.Center)
+                val dark = game == GameId.CHECKERS
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                    FittedText(
+                        stringResource(game.title),
+                        TitleStyle.copy(
+                            color = if (dark) Color(0xFF7A1A0E) else GameColors.Cream,
+                            shadow = Shadow(if (dark) Color(0xFFFFE7A6) else Color(0xCC000000), Offset(0f, with(density) { (if (dark) 1 else 2).dp.toPx() }), if (dark) 0.1f else with(density) { 5.dp.toPx() }),
+                        ),
+                        25f, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 5.dp).fillMaxWidth().height(30.dp), Alignment.CenterStart,
+                    )
                 }
             }
-            OutlinedButton(onPause, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("games_pause"),
-                shape = RoundedCornerShape(14.dp), enabled = running) {
-                Icon(Icons.Default.Pause, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.games_pause))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(record, Modifier.weight(1f).padding(end = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                Box(Modifier.size(32.dp).background(scheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = scheme.onPrimary)
+                }
             }
         }
     }
 }
-
-@Composable
-private fun ArcadeButton(label: Int, icon: ImageVector, action: GameAction, enabled: Boolean,
-    onAction: (GameAction) -> Unit, modifier: Modifier) {
-    Button({ onAction(action) }, modifier.heightIn(min = 52.dp).testTag("games_action_${action.name}"),
-        shape = RoundedCornerShape(14.dp), enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-        Icon(icon, null, Modifier.size(22.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(label), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun gameTitle(game: GameId): String = stringResource(if (game == GameId.FLIGHT) R.string.games_flight_title else R.string.games_run_title)
