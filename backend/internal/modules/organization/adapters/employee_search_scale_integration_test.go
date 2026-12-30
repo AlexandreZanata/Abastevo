@@ -36,6 +36,9 @@ func TestEmployeeSearchBeyondTwentyPagesThroughCompanyHTTP(t *testing.T) {
 
 	// The same name and registration are valid in a second company.
 	other := devicesFixtureOn(t, legalFixtureFor(t, fx.f, fx.onboarding, fx.actor, fx.flags))
+	// The router validates both companies against the first fixture's frozen
+	// clock. A later fixture must not issue a session in its future.
+	other.accounts.Clock = fx.accounts.Clock
 	peer := matrixNewPerson(t, other, router)
 	matrixAssign(t, other, peer, "OWNER", "ORG", "ACTIVE")
 	base := "/v1/orgs/" + other.scope.OrgID().String() + "/employees/"
