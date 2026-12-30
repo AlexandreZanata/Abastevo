@@ -12721,3 +12721,4 @@ AV-012670	add	landing	renderer	enable	landing/src/market.ts
 AV-012671	add	landing	renderer	highlight	landing/src/market.ts
 AV-012672	add	landing	token	--green	landing/static/assets/market-pro.css
 AV-012673	add	landing	token	--subtle	landing/static/assets/market-pro.css
+AV-012674	add	landing	renderer	addMarketNotice	landing/scripts/build.mjs

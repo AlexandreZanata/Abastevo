@@ -121,6 +121,22 @@ ${paragraphs}
       </aside>`);
 }
 
+// Product information accompanies the signed policy and terms without
+// changing the text or the version accepted in the apps.
+function addMarketNotice(html, locale, privacy) {
+  if (!html.includes('</article>')) throw new Error('Missing legal article');
+  const section = privacy ? 'marketPrivacy' : 'marketPlan';
+  const label = key => escapeHtml(t(locale, section + '.' + key));
+  return html.replace('</article>', () => `</article>
+      <aside id="mercado-pro" class="legal-article policy-summary" aria-labelledby="mercado-pro-title">
+        <h2 id="mercado-pro-title">${label('title')}</h2>
+        <p class="article-meta">${escapeHtml(formatDateLong('2026-12-30', locale))} · ${escapeHtml(t(locale, 'ai.disclosure'))}</p>
+        <p>${label('free')}</p>
+        <p>${label('paid')}</p>
+        <p>${label('manage')} <a href="/mercado/pro/#conta" hreflang="pt-BR">${label('account')}</a></p>
+      </aside>`);
+}
+
 function renderShareActions(entry, locale, origin) {
   const url = origin + entry.route;
   const label = (key) => escapeHtml(t(locale, `share.${key}`));
@@ -604,7 +620,11 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
-      if ((entry.translationOf || entry.route) === '/privacidade/') html = addChatNotice(html, locale);
+      const original = entry.translationOf || entry.route;
+      if (original === '/privacidade/') html = addChatNotice(html, locale);
+      if (site.market && (original === '/privacidade/' || original === '/termos/')) {
+        html = addMarketNotice(html, locale, original === '/privacidade/');
+      }
       const preview = socialImages.get(entry.route);
       if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
       html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);

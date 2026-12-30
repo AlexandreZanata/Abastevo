@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-28"
+    "reviewedAt": "2026-12-30"
   },
   "ai": {
     "status": "Guía de conexión",
@@ -318,6 +318,20 @@
       "description": "Entiende la encuesta semanal de la ANP y lee los precios con fuente, fecha y forma de pago. Distingue los datos oficiales de los de la comunidad.",
       "intro": "De dónde vienen las cifras de abastevo y qué conclusiones puedes sacar de ellas."
     }
+  },
+  "marketPlan": {
+    "title": "Abastevo Mercado Pro · Plan y cancelación",
+    "free": "La cuenta gratuita incluye 10 análisis distintos por mes entre mapas y comparaciones. El saldo se renueva a la medianoche UTC del primer día de cada mes. Repetir una consulta en el mismo mes es gratis. Al llegar al límite puedes esperar al mes siguiente sin registrar una tarjeta ni pagar nada.",
+    "paid": "La suscripción es opcional. Al completar la compra en Stripe, pagas 49,90 BRL con tarjeta y autorizas la renovación mensual por el mismo importe hasta que canceles. Una vez confirmado el pago, la cuenta de la compra puede realizar análisis sin límite mensual. Siguen vigentes los límites de frecuencia.",
+    "manage": "Para evitar el próximo cobro, entra en la cuenta de la compra, elige Administrar suscripción (Gerenciar assinatura) y confirma la cancelación en Stripe. Mantienes el acceso hasta el final del período pagado. Cancela la renovación antes de eliminar la cuenta.",
+    "account": "Abrir mi cuenta de Mercado Pro en portugués"
+  },
+  "marketPrivacy": {
+    "title": "Abastevo Mercado Pro · Datos de la cuenta",
+    "free": "Para calcular el resultado, Abastevo recibe las ciudades o la región y el tipo de vehículo que elegiste. Para reconocer consultas repetidas, guardamos en tu cuenta hasta 10 códigos derivados de las consultas gratuitas. El saldo se renueva cada mes. Reemplazamos el registro anterior al procesar el primer análisis del nuevo mes y lo borramos al eliminar la cuenta.",
+    "paid": "Si te suscribes, Stripe recibe tus datos de contacto y pago durante la compra. Abastevo recibe los identificadores de compra, cliente y suscripción y el estado del pago para activar y administrar el plan. Abastevo no recibe el número completo de la tarjeta.",
+    "manage": "Para limitar abusos, contamos las solicitudes por cuenta y por identificador temporal derivado de la dirección IP. La página mantiene la sesión en la memoria de la pestaña. Si compartes la computadora, elige Salir (Sair) al terminar.",
+    "account": "Ver saldo y suscripción en portugués"
   },
   "chatPrivacy": {
     "title": "Conexión opcional con un chat de IA",

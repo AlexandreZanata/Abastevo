@@ -10,6 +10,7 @@ import http.client
 import json
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -22,6 +23,101 @@ ALLOWED = {
     "/v1/accounts/keys/login",
     *(PRO + op for op in ("catalog", "status", "opportunities", "compare", "logout")),
 }
+
+
+def simulated_sales(page):
+    """Only synthetic local responses. Never visit a payment link."""
+    now = datetime.now(timezone.utc)
+    end = (now + timedelta(days=28)).isoformat()
+    status = {
+        "state": "free",
+        "active": False,
+        "cancelling": False,
+        "can_manage": False,
+        "free_limit": 10,
+        "free_used": 0,
+        "free_remaining": 10,
+        "free_renews_at": end,
+        "start": "",
+        "end": "",
+    }
+    requests = []
+    proof = {"family_id": "synthetic", "access_token": "synthetic"}
+    checkout = "https://checkout.stripe.com/c/pay/cs_test_example"
+    portal = "https://billing.stripe.com/p/session/synthetic"
+
+    def simulate(route):
+        req = route.request
+        path = urlsplit(req.url).path
+        if path == "/v1/accounts/keys/login":
+            return route.fulfill(
+                json={
+                    "account": {"account_id": "example"},
+                    "session": {
+                        **proof,
+                        "account_id": "example",
+                        "access_expires_at": end,
+                    },
+                }
+            )
+        if path == PRO + "catalog":
+            return route.fulfill(
+                json={
+                    "sales": True,
+                    "amount_centavos": 4990,
+                    "interval": "month",
+                    "currency": "BRL",
+                    "free_limit": 10,
+                }
+            )
+        if path == "/v1/usage/web":
+            return route.fulfill(status=204)
+        assert req.method == "POST" and req.post_data_json == proof
+        requests.append(path)
+        if path == PRO + "status":
+            return route.fulfill(json=status)
+        if path == PRO + "logout":
+            return route.fulfill(status=204)
+        assert path in (PRO + "checkout", PRO + "portal")
+        return route.fulfill(
+            json={"url": checkout if path == PRO + "checkout" else portal}
+        )
+
+    page.route(SITE + "/v1/**", simulate)
+    page.goto(SITE + "/mercado/pro/?pagamento=sucesso")
+    account = page.locator("#conta")
+    expect(account).to_contain_text("Se já pagou")
+    expect(page).to_have_url(SITE + "/mercado/pro/")
+    account.get_by_label("Chave da conta").fill("a" * 32)
+    account.get_by_text("Entrar com a chave").click()
+    buy = account.get_by_role("button", name="Assinar Mercado Pro")
+    buy.click()
+    expect(account).to_contain_text("Confirme o valor")
+    assert requests == [PRO + "status"]
+    expect(account.locator('a[href="/termos/#mercado-pro"]')).to_be_visible()
+    expect(account.locator('a[href="/privacidade/#mercado-pro"]')).to_be_visible()
+    account.get_by_label("Aceito a cobrança").check()
+    buy.click()
+    handoff = account.locator(".ma-handoff")
+    expect(handoff).to_have_attribute("href", checkout)
+    expect(handoff).to_have_attribute("rel", "noopener noreferrer")
+    expect(account).to_contain_text("Saldo de 10 de 10")
+    status.update(
+        state="active", active=True, can_manage=True, start=now.isoformat(), end=end
+    )
+    account.get_by_text("Atualizar status").click()
+    expect(account).to_contain_text("Mercado Pro ativo")
+    expect(account).not_to_contain_text("Faça 10 análises")
+    expect(handoff).not_to_have_attribute("href", checkout)
+    expect(buy).to_be_hidden()
+    account.get_by_text("Gerenciar assinatura").click()
+    expect(handoff).to_have_attribute("href", portal)
+    status.update(cancelling=True)
+    account.get_by_text("Atualizar status").click()
+    expect(account).to_contain_text("sem renovação")
+    expect(handoff).to_be_hidden()
+    assert requests.count(PRO + "checkout") == requests.count(PRO + "portal") == 1
+    account.get_by_role("button", name="Sair", exact=True).click()
 
 
 def verify(root, port):
@@ -97,6 +193,7 @@ def verify(root, port):
         panel = page.locator("#conta")
         balance = panel.locator(".ma-balance")
         expect(submit).to_be_visible()
+        expect(panel).to_contain_text("Novas assinaturas estão pausadas")
         region.select_option("MT")
         submit.click()
         expect(feedback).to_contain_text("Nenhuma análise usada")
@@ -166,11 +263,12 @@ def verify(root, port):
         assert response.value.status == 204
         expect(panel.get_by_role("button", name="Entrar com a chave")).to_be_visible()
         expect(page.locator("#mapa [data-title]")).to_have_text("Frota em Mato Grosso")
+        simulated_sales(page)
         assert not failures, failures
         context.close()
         browser.close()
     print(
-        "Passed local signup, login, free example, 10 analyses, replays, refusal and logout."
+        "Passed local signup, login, 10 analyses, replays, refusal, logout and simulated billing UI."
     )
 
 

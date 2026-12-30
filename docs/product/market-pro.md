@@ -24,6 +24,16 @@ account and explicitly submit their own selections. Subscription terms and
 remaining free uses are visible before submission. See market-subscription.md.
 The geographic pages, including the accessible historical table, stay public.
 
+## B-BR-MPRO-06 — account and billing notices
+
+Link the specific allowance, renewal, cancellation and data-use notices
+from the account panel before Checkout, including for existing accounts.
+Keep these product notes outside the versioned articles accepted by the
+apps. Explain the shared free budget, when it resets, the separate choice
+to buy, the data used to detect repeats and the role of Stripe. A free
+account can see when sales are paused. A subscriber can still manage
+renewal then. Never present the free budget as a cap on paid access.
+
 ## Map data
 
 Use the 2025 IBGE municipal and state meshes, SIRGAS 2000, simplified for

@@ -319,6 +319,20 @@
       "intro": "De onde vêm os números que você vê no abastevo, o que eles comprovam e o que não comprovam."
     }
   },
+  "marketPlan": {
+    "title": "Abastevo Mercado Pro · Plano e cancelamento",
+    "free": "A conta gratuita permite 10 análises diferentes por mês, somando mapas e comparações. O saldo renova no primeiro dia do mês, à meia-noite UTC. Repetir a consulta no mesmo mês é grátis. Ao atingir o limite, você pode aguardar a renovação sem cadastrar cartão nem pagar nada.",
+    "paid": "A assinatura é opcional. Ao concluir a compra na Stripe, você paga R$ 49,90 no cartão e autoriza a renovação mensal pelo mesmo valor até cancelar. Assim que o pagamento for confirmado, a conta usada na compra poderá fazer análises sem limite mensal. Os limites de frequência continuam valendo.",
+    "manage": "Para interromper a próxima cobrança, entre na conta da compra, escolha “Gerenciar assinatura” e confirme o cancelamento na Stripe. Você mantém o acesso até o fim do período pago. Cancele a renovação antes de excluir a conta.",
+    "account": "Abrir minha conta no Mercado Pro"
+  },
+  "marketPrivacy": {
+    "title": "Abastevo Mercado Pro · Dados da conta",
+    "free": "Para calcular a análise, o Abastevo recebe as cidades ou a região e o tipo de veículo escolhidos. Para reconhecer repetições, guardamos com a conta até 10 códigos derivados das consultas gratuitas. A contagem reinicia a cada mês. Substituímos o registro anterior ao processar a primeira análise do novo mês e o apagamos na exclusão da conta.",
+    "paid": "Se você assinar, a Stripe recebe os dados de pagamento e contato no checkout. O Abastevo recebe identificadores da compra, do cliente e da assinatura e a situação dos pagamentos para liberar e administrar o plano. O número completo do cartão fica fora do Abastevo.",
+    "manage": "Para limitar abusos, usamos contadores por conta e por identificador temporário derivado do IP. A página mantém a sessão na memória da aba. Em um computador compartilhado, escolha “Sair” ao terminar.",
+    "account": "Consultar saldo e assinatura"
+  },
   "chatPrivacy": {
     "title": "Conexão opcional com um chat de IA",
     "choice": "Quando houver um conector configurado, digite sua chave apenas no Abastevo. Antes de autorizar, confira o nome do chat e o endereço de retorno. Se recusar, o chat não recebe acesso. A conexão não entrega sua chave, seu perfil ou dados de empresas ao chat.",

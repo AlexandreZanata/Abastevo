@@ -96,11 +96,15 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
   root.classList.add('market-account');
   const intro = element('div', '', 'ma-intro');
   const heading = element('h2', 'Teste grátis, sem cartão');
-  const summary = element('p', 'Faça 10 análises por mês com sua conta Abastevo. Repetir a mesma consulta no mês não gasta outra análise.');
+  const free = 'Faça 10 análises por mês com sua conta Abastevo. Repetir a mesma consulta no mês não gasta outra análise.';
+  const summary = element('p', free);
   const offer = element('p', '', 'ma-plan');
   const price = element('strong', 'Mercado Pro · R$ 49,90/mês');
-  offer.append(price, 'Sem franquia mensal. Cancele na Stripe quando quiser.');
-  intro.append(heading, summary, offer);
+  const availability = element('span');
+  offer.append(price, availability);
+  const details = element('p', '', 'ma-links');
+  details.append(link('Plano e cancelamento', '/termos/#mercado-pro'), link('Uso dos dados', '/privacidade/#mercado-pro'));
+  intro.append(heading, summary, offer, details);
   const panel = element('div', '', 'ma-panel');
   const auth = element('div');
   const tabs = element('div', '', 'ma-tabs');
@@ -156,7 +160,7 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
 
   let proof: Proof | undefined;
   let state: Membership | undefined;
-  let sales = false;
+  let sales: boolean | 'loading' | 'unknown' = 'loading';
   let running: AbortController | undefined;
   let sessionEnd = 0;
   let epoch = 0;
@@ -182,8 +186,14 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
   function render() {
     const s = state;
     manage.hidden = !s?.can_manage;
-    purchase.hidden = !s || !sales || s.active || !['free', 'pending', 'cancelled'].includes(s.state) || !handoff.hidden;
+    purchase.hidden = !s || sales !== true || s.active || !['free', 'pending', 'cancelled'].includes(s.state) || !handoff.hidden;
     heading.textContent = s?.active ? 'Mercado Pro ativo' : proof ? 'Sua conta Abastevo' : 'Teste grátis, sem cartão';
+    summary.textContent = s?.active ? 'Explore o mapa e compare cidades sem limite mensal de análises.' : free;
+    if (sales === 'loading') availability.textContent = 'Consultando disponibilidade…';
+    else if (sales === 'unknown') availability.textContent = 'Não foi possível consultar o plano. Atualize a página para tentar de novo.';
+    else availability.textContent = sales
+        ? 'Sem limite mensal de análises. Cancele a renovação na Stripe quando quiser.'
+        : 'Novas assinaturas estão pausadas. O acesso gratuito continua disponível.';
     offer.hidden = !!s?.active;
     intro.hidden = !created.hidden;
     if (!s) {
@@ -295,7 +305,7 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
 
   async function stripe(kind: 'checkout' | 'portal') {
     const current = proof;
-    check(current && state && (kind === 'portal' ? state.can_manage : sales && !state.active && accept.checked && !purchase.hidden));
+    check(current && state && (kind === 'portal' ? state.can_manage : sales === true && !state.active && accept.checked && !purchase.hidden));
     const result = object(await request(api + kind, current));
     if (current !== proof) return;
     const href = hostedSession(result.url, kind);
@@ -360,9 +370,13 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
   void request(api + 'catalog').then(value => {
     const c = object(value);
     check(c.amount_centavos === 4990 && c.currency === 'BRL' && c.interval === 'month' && c.free_limit === 10);
-    sales = c.sales === true;
+    check(typeof c.sales === 'boolean');
+    sales = c.sales;
     render();
-  }).catch(() => { sales = false; });
+  }).catch(() => {
+    sales = 'unknown';
+    render();
+  });
 
   function signIn() {
     if (!created.hidden) generated.focus();
@@ -404,7 +418,8 @@ export function mountAccount(root: HTMLElement, onSession: (active: boolean) => 
         throw new Notice(expired);
       }
       if (error instanceof Failure && error.code === 'market-pro.quota') {
-        throw new Notice('As 10 análises grátis deste mês acabaram. Repita uma consulta já feita ou confira o plano Pro.');
+        throw new Notice('As 10 análises grátis deste mês acabaram. Repita uma consulta já feita ou ' +
+          (sales === true ? 'confira o plano Pro.' : 'aguarde a renovação do saldo.'));
       }
       throw new Notice(failure(error));
     }
