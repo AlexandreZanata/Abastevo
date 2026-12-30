@@ -7,7 +7,7 @@
     <string name="enterprise_tracking_policy_unknown">位置記録は利用できません: この端末では会社のポリシーをまだ読み込んでいません。接続して更新してください。</string>
     <string name="enterprise_tracking_policy_refresh">位置記録ポリシーを更新</string>
     <string name="enterprise_tracking_policy_failed">現在ポリシーを読み込めません。最後に読み込んだものが引き続き使われます。</string>
-    <string name="enterprise_tracking_notice">位置記録中、アプリはこの運行の間、停止するまでこのスマートフォンの位置だけを記録します。会社のお知らせのバージョン: %1$s。</string>
+    <string name="enterprise_tracking_notice">位置記録中、アプリはこの運行の間、停止するまでこのスマートフォンの位置だけを記録します。会社のお知らせのバージョン: %1$s。 移動中に正確な位置情報を許可している場合、3 秒ごとに位置情報の送信を試みます。</string>
     <string name="enterprise_tracking_start">位置記録を開始</string>
     <string name="enterprise_tracking_resume">位置記録を再開</string>
     <string name="enterprise_tracking_resume_question">位置記録を再開しますか?</string>
@@ -41,4 +41,21 @@
     <string name="enterprise_tracking_gap_provider_disabled">%1$s から位置情報がオフです。この間は何も記録されません。</string>
     <string name="enterprise_tracking_gap_mock_location">%1$s から疑似位置を無視しています。この間は何も記録されません。</string>
     <string name="enterprise_tracking_gaps_count">この運行の信号なしの区間: %1$d</string>
+    <string name="enterprise_tracking_signal">GPS 信号</string>
+    <string name="enterprise_tracking_signal_waiting">位置の記録はまだありません</string>
+    <string name="enterprise_tracking_recorded">最終記録 %1$s · 精度 ±%2$d m</string>
+    <string name="enterprise_tracking_age">%1$d 秒前に記録</string>
+    <string name="enterprise_tracking_economy">バッテリー残量低下 · 移動中は 30 秒間隔</string>
+    <string name="enterprise_tracking_dropped">前回のバッチ以降の除外 · 精度不足 %1$d · 遅延 %2$d · 異常移動 %3$d · 模擬位置 %4$d</string>
+    <string name="enterprise_tracking_signal_help">安全に駐車してから、開けた場所で位置情報の設定を確認してください。</string>
+    <string name="enterprise_tracking_buffer">オフライン容量</string>
+    <string name="enterprise_tracking_capacity">バッチ待ち %1$d / %2$d 件</string>
+    <string name="enterprise_tracking_runway">3 秒ごとの記録で残り約 %1$d 分</string>
+    <string name="enterprise_tracking_pressure">ストレージ不足のためリアルタイム送信を制限しています。</string>
+    <string name="enterprise_tracking_overflow">容量不足で %1$d 件の位置を記録できませんでした</string>
+    <string name="enterprise_tracking_delivery">受信確認</string>
+    <string name="enterprise_tracking_confirmed">最後に承認されたバッチ · %1$s までの記録 · 受信 %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">承認済みバッチはまだありません</string>
+    <string name="enterprise_tracking_receipts">承認 %1$d · 保留 %2$d · 未承認 %3$d</string>
+    <string name="enterprise_tracking_send_queue">送信可能な会社の保留データを送信</string>
 </resources>

@@ -1,0 +1,283 @@
+import type { Connections } from './connections.js';
+import { canReplace, coverage, normalize, reception, trackerIssue, type Tracker, type Vehicle } from './trackers.js';
+import { moment } from './format.js';
+
+const installation = {
+  covered: 'Com conexão ativa', pending: 'Ativação pendente', missing: 'Sem rastreador', unknown: 'A conferir',
+};
+const signals = {
+  recent: 'No intervalo', late: 'Acima do intervalo', never: 'Sem recepção', clock: 'Confira o relógio', inactive: 'Conexão inativa',
+};
+const caption = (v: Vehicle) => [v.name, v.fleet_number, v.plate].filter(Boolean).join(' · ');
+
+export function mountTrackers(parent: HTMLElement, browser: Window, source: Connections) {
+  const doc = parent.ownerDocument;
+  const make = <T extends keyof HTMLElementTagNameMap>(container: HTMLElement, tag: T, text = '', style = '', id = '') => {
+    const el = doc.createElement(tag);
+    el.textContent = text;
+    if (style) el.className = style;
+    if (id) el.id = 'trackers-' + id;
+    container.append(el);
+    return el;
+  };
+  const action = (container: HTMLElement, title: string, id: string, click: () => void, full = '') => {
+    const button = make(container, 'button', title, 'button-quiet', id);
+    button.type = 'button'; button.onclick = click;
+    if (full) button.setAttribute('aria-label', full);
+    return button;
+  };
+  const field = <T extends 'input'|'select'>(parent: HTMLElement, type: T, id: string, title: string) => {
+    const label = make(parent, 'label', title);
+    const el = make(label, type, '', '', id);
+    el.autocomplete = 'off';
+    label.htmlFor = el.id;
+    return el;
+  };
+  const option = (list: HTMLSelectElement, value: string, title: string) => {
+    make(list, 'option', title).value = value;
+  };
+
+  const panel = make(parent, 'section', '', '', 'panel');
+  panel.hidden = true;
+  panel.setAttribute('aria-labelledby', 'trackers-title');
+  const bar = make(panel, 'div', '', 'section-heading');
+  make(bar, 'h3', 'Rastreadores GPS', '', 'title');
+  const load = action(bar, 'Consultar rastreadores', 'load', () => void source.loadTrackers());
+  const note = make(panel, 'p', 'Vincule o aparelho a um veículo ativo e confira a última transmissão aceita.', 'field-help');
+  const board = make(panel, 'div', '', '', 'board');
+  board.hidden = true;
+  const summary = make(board, 'dl', '', '', 'summary');
+  const completeness = make(board, 'p', '', 'field-help', 'scope');
+  const controls = make(board, 'div', '', 'state-actions');
+  const add = action(controls, 'Cadastrar rastreador', 'add', () => open());
+  add.className = 'button-primary';
+  const tab = action(controls, 'Ver cobertura', 'coverage', () => changeView(!byVehicle));
+  const fold = action(controls, 'Recolher lista', 'fold', () => expand(results.hidden === true));
+  const fleet = make(controls, 'a', 'Abrir frota', 'button-quiet', 'fleet');
+  fleet.href = '#fleet';
+  const map = make(controls, 'a', 'Abrir mapa', 'button-quiet', 'map');
+  map.href = '#ops';
+
+  const form = make(board, 'form', '', 'delivery-card', 'form');
+  form.hidden = true; form.autocomplete = 'off';
+  form.setAttribute('aria-labelledby', 'trackers-form-title');
+  const heading = make(form, 'h4', '', '', 'form-title');
+  const inputs = make(form, 'div', '', 'field-grid');
+  const asset = field(inputs, 'select', 'asset', 'Veículo ativo');
+  const label = field(inputs, 'input', 'label', 'Nome do rastreador');
+  const provider = field(inputs, 'input', 'provider', 'Código do provedor');
+  const device = field(inputs, 'input', 'device', 'Código do aparelho');
+  const seconds = field(inputs, 'input', 'seconds', 'Intervalo esperado em segundos');
+  for (const input of [asset, label, provider, device, seconds]) input.required = true;
+  for (const input of [label, provider, device]) input.spellcheck = false;
+  label.maxLength = 100;
+  provider.maxLength = device.maxLength = 64;
+  provider.pattern = '[a-z][a-z0-9]*(-[a-z0-9]+)*';
+  device.pattern = '[A-Za-z0-9][A-Za-z0-9._\\-]*';
+  seconds.type = 'number'; seconds.min = '3'; seconds.max = '3600'; seconds.step = '1';
+  const additional = action(inputs, 'Carregar mais veículos', 'more-options', () => void source.loadTrackers('vehicles'));
+  const binding = make(form, 'p', '', 'field-help', 'binding');
+  make(form, 'p', 'Use os códigos fornecidos pelo integrador. Nunca informe senhas ou chaves. O intervalo de 3 a 3.600 segundos serve para conferir a recepção. Ele não altera a frequência do aparelho.', 'field-help');
+  const error = make(form, 'p', '', 'form-error'); error.setAttribute('role', 'alert');
+  const actions = make(form, 'div', '', 'state-actions');
+  const save = make(actions, 'button', 'Salvar rastreador', 'button-primary', 'save');
+  save.type = 'submit';
+  action(actions, 'Cancelar', 'cancel', () => { close(); (add.hidden ? tab : add).focus(); });
+
+  const results = make(board, 'div', '', '', 'results');
+  fold.setAttribute('aria-controls', results.id);
+  const filters = make(results, 'div', '', 'field-grid');
+  const search = field(filters, 'input', 'search', 'Buscar nos itens carregados');
+  search.type = 'search'; search.maxLength = 160; search.placeholder = 'Veículo, aparelho ou provedor';
+  const filter = field(filters, 'select', 'filter', 'Recepção');
+  const status = make(results, 'p', '', 'field-help', 'status'); status.setAttribute('role', 'status');
+  const list = make(results, 'ul', '', 'record-list', 'list');
+  const pager = make(results, 'div', '', 'state-actions');
+  const more = action(pager, 'Carregar mais rastreadores', 'more', () => void source.loadTrackers('trackers'));
+  const next = action(pager, 'Carregar mais veículos', 'next', () => void source.loadTrackers('vehicles'));
+  let selected: Tracker | undefined, byVehicle = false;
+  let current = source.state.board, saved = source.state.saved;
+  let replacing = false, submitting = false;
+
+  function close() {
+    selected = undefined; replacing = submitting = false; form.reset(); form.hidden = true;
+    error.textContent = heading.textContent = binding.textContent = '';
+    asset.replaceChildren();
+  }
+
+  function vehicles(preset: string) {
+    asset.replaceChildren();
+    option(asset, '', 'Selecione um veículo');
+    const board = source.state.board;
+    if (!board) return;
+    const bound = new Set(board.items.filter(t => t !== selected).map(t => t.asset_id));
+    for (const vehicle of board.vehicles) if (!bound.has(vehicle.id)) option(asset, vehicle.id, caption(vehicle));
+    if (selected && !board.vehicles.some(v => v.id === selected?.asset_id)) {
+      option(asset, selected.asset_id, selected.asset_label);
+    }
+    asset.value = preset;
+    additional.hidden = !board.nextVehicles || !!selected?.connection;
+  }
+
+  function open(row?: Tracker, preselect = '', replace = false) {
+    if (!current || source.locked) return;
+    close();
+    selected = row; replacing = replace;
+    form.hidden = false;
+    save.textContent = replace ? 'Confirmar substituição' : 'Salvar rastreador';
+    heading.textContent = replace ? 'Substituir aparelho de ' + row?.label : row ? 'Editar ' + row.label : 'Cadastrar rastreador';
+    vehicles(row?.asset_id ?? preselect);
+    asset.disabled = provider.readOnly = !!row?.connection;
+    device.readOnly = !replace && !!row?.connection;
+    asset.dataset.bound = String(asset.disabled);
+    label.value = row?.label ?? '';
+    device.value = replace ? '' : row?.device_code ?? '';
+    provider.value = row?.provider ?? '';
+    seconds.value = row ? String(row.expected_seconds) : '3';
+    binding.textContent = replace ?
+      'Informe o novo código. O aparelho ' + row?.device_code + ' sairá da lista e a conexão permanecerá desativada.' : row?.connection ?
+      'O vínculo protege o veículo e os códigos. Você pode ajustar o nome e o intervalo.' :
+      'O provedor usa letras minúsculas, números e hífens. O código do aparelho também aceita maiúsculas, ponto e sublinhado. A ativação depende da aprovação do provedor para este veículo.';
+    (replace ? device : asset.value ? label : asset).focus();
+  }
+
+  form.oninput = () => { error.textContent = ''; };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!source.hardware || source.locked || !current) return;
+    const draft = { asset_id: asset.value, label: label.value.trim(), provider: provider.value.trim(),
+      device_code: device.value.trim(), expected_seconds: seconds.valueAsNumber };
+    const issue = trackerIssue(current, draft, selected, replacing);
+    if (issue) { error.textContent = issue; return; }
+    const company = source.state.authority?.organization.name;
+    const prompt = replacing ? 'Substituir ' + selected?.device_code + ' por ' + draft.device_code : 'Salvar “' + draft.label + '”';
+    if (browser.confirm(prompt + ' para ' + asset.selectedOptions[0]?.textContent + ' em ' + company + '?')) {
+      submitting = true;
+      void source.saveTracker(draft, browser.crypto.randomUUID(), selected, replacing);
+    }
+  };
+  function expand(open: boolean) {
+    results.hidden = !open;
+    fold.textContent = open ? 'Recolher lista' : 'Expandir lista';
+    fold.setAttribute('aria-expanded', String(open));
+  }
+  function changeView(fleet: boolean) {
+    expand(true);
+    byVehicle = fleet;
+    tab.textContent = fleet ? 'Ver rastreadores' : 'Ver cobertura';
+    search.value = '';
+    filter.replaceChildren();
+    filter.parentElement!.firstChild!.textContent = fleet ? 'Cobertura do veículo' : 'Recepção';
+    option(filter, '', fleet ? 'Todos os veículos' : 'Todas as situações');
+    for (const [key, value] of Object.entries(fleet ? installation : signals)) option(filter, key, value);
+    renderRows();
+  }
+
+  function card(t: Tracker, row: HTMLLIElement) {
+    const c = t.connection;
+    const link = !c ? 'Aguardando aprovação' : !c.current ? 'Aprovação vencida' : c.state === 'CONFIGURED' ?
+      'Pronto para ativar' : c.state === 'DISABLED' ? 'Desativado' : c.state === 'DEGRADED' ? 'Com falhas' : 'Ativo';
+    const state = reception(t);
+    const top = make(row, 'div', '', 'tracker-head');
+    make(top, 'strong', t.label + ' · ' + t.asset_label);
+    make(top, 'span', link, 'tracker-state').dataset.state = state;
+    make(row, 'p', t.provider + ' · ' + t.device_code + ' · Intervalo de ' + t.expected_seconds + ' s', 'field-help');
+    if (!c?.current) make(row, 'p', 'Após a aprovação para o veículo, edite e salve novamente para vincular.');
+    else if (state !== 'inactive') {
+      const received = t.last_received_at ? ' · Último lote aceito em ' + moment(t.last_received_at) : '';
+      make(row, 'p', signals[state] + received + ' · Consulta em ' + moment(new Date(t.checked).toISOString()));
+    }
+    const buttons = make(row, 'div', '', 'state-actions');
+    action(buttons, 'Editar', '', () => open(t), 'Editar ' + t.label);
+    if (!c) return;
+    if (canReplace(t)) action(buttons, 'Substituir aparelho', '', () => open(t, '', true), 'Substituir aparelho de ' + t.label);
+    if (state !== 'inactive') action(buttons, 'Conferir sinal', '', () => void source.probeTracker(t), 'Conferir sinal de ' + t.label);
+    for (const method of ['activate', 'disable'] as const) {
+      if (!source.permits(c, method)) continue;
+      const verb = method === 'activate' ? 'Ativar' : 'Desativar';
+      action(buttons, verb, '', () => {
+        if (!source.locked && browser.confirm(verb + ' o rastreador “' + t.label + '” de ' + t.asset_label +
+          ' em ' + source.state.authority?.organization.name + '?')) void source.set(c.id, method, browser.crypto.randomUUID());
+      }, verb + ' ' + t.label);
+    }
+  }
+
+  function renderRows() {
+    list.replaceChildren();
+    if (!current) return;
+    const query = normalize(search.value);
+    const indexed = new Map(current.vehicles.map(v => [v.id,caption(v)]));
+    const matches = (state: string, values: string[]) => (!filter.value || filter.value === state) &&
+      normalize(values.join(' ')).includes(query);
+    if (byVehicle) {
+      for (const { tracker, vehicle, state } of coverage(current)) {
+        if (!matches(state, [caption(vehicle), tracker?.device_code ?? '', tracker?.provider ?? '', tracker?.label ?? ''])) continue;
+        const row = make(list, 'li');
+        make(row, 'strong', caption(vehicle));
+        make(row, 'p', [installation[state], tracker?.label, tracker?.provider].filter(Boolean).join(' · '));
+        if (tracker) action(row, 'Editar rastreador', '', () => open(tracker), 'Editar rastreador de ' + vehicle.name);
+        else if (state === 'missing') action(row, 'Cadastrar rastreador', '', () => open(undefined,vehicle.id), 'Cadastrar para ' + vehicle.name);
+      }
+    } else {
+      for (const t of current.items) {
+        if (matches(reception(t), [t.label, t.asset_label, indexed.get(t.asset_id) ?? '', t.provider, t.device_code])) card(t, make(list, 'li'));
+      }
+    }
+    const count = list.children.length;
+    status.textContent = !current.vehicles.length && !current.items.length ?
+      'Nenhum veículo ativo. Consulte a frota para verificar os cadastros.' : count ? (byVehicle ? 'Veículos exibidos · ' : 'Rastreadores exibidos · ') + count :
+      query || filter.value ? 'Nenhum resultado nos itens carregados.' :
+      byVehicle ? 'Nenhum veículo ativo encontrado.' : 'Ainda não há rastreadores. Selecione um veículo ativo para cadastrar.';
+  }
+  filter.onchange = search.oninput = renderRows;
+  changeView(false);
+
+  return () => {
+    const state = source.state;
+    panel.hidden = !source.hardware;
+    const nextBoard = state.board;
+    note.hidden = !!nextBoard;
+    board.hidden = !nextBoard;
+    map.hidden = !state.authority?.permissions?.includes('gps.location.read_live');
+    load.textContent = nextBoard ? 'Atualizar rastreadores' : 'Consultar rastreadores';
+    if (!nextBoard) {
+      saved = ''; current = null; close(); changeView(false); summary.replaceChildren();
+      status.textContent = completeness.textContent = '';
+      return;
+    }
+    if (current !== nextBoard) {
+      current = nextBoard;
+      const rows = coverage(current);
+      add.hidden = !current.nextVehicles && rows.every(r => !!r.tracker);
+      fleet.hidden = !add.hidden;
+      fold.hidden = !rows.length && !current.items.length;
+      if (fold.hidden) expand(true);
+      summary.replaceChildren();
+      for (const [title, count] of [
+        ['Veículos ativos', rows.length],
+        ['Com conexão ativa', rows.filter(r => r.state === 'covered').length],
+        ['Ativação pendente', rows.filter(r => r.state === 'pending').length],
+        ['Sem rastreador', current.cursor ? '—' : rows.filter(r => r.state === 'missing').length],
+      ] as const) {
+        const metric = make(summary, 'div');
+        make(metric, 'dt', title); make(metric, 'dd', String(count));
+      }
+      completeness.textContent = [current.nextVehicles ? 'Totais dos veículos carregados.' : 'Veículos ativos da empresa.',
+        current.cursor ? 'Carregue os demais rastreadores antes de concluir que falta um aparelho.' : '',
+        'O sinal considera lotes aceitos em viagem autorizada. Uma pausa pode interromper os envios.'].filter(Boolean).join(' ');
+      more.hidden = !current.cursor;
+      next.hidden = !current.nextVehicles;
+      if (saved !== state.saved) {
+        saved = state.saved; close(); changeView(false);
+      } else {
+        if (selected && !current.items.includes(selected)) close();
+        if (!form.hidden) vehicles(asset.value);
+        renderRows();
+      }
+    }
+    if (submitting) {
+      error.textContent = state.busy ? '' : state.message;
+      if (!state.busy) submitting = false;
+    }
+  };
+}

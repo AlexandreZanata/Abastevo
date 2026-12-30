@@ -467,7 +467,7 @@ func (s *Store) Process(ctx context.Context, source app.Source, op protocol.Oper
 		if _, e := fresh(); e != nil {
 			return e
 		}
-		result = final
+		result = final.WithNewReceipt()
 		return nil
 	})
 	if !errors.Is(e, app.ErrSourceDenied) && errors.Is(e, errPendingRollback) && ctx.Err() == nil {

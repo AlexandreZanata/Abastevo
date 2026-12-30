@@ -207,3 +207,47 @@ export class FleetCommands {
     }
   }
 }
+
+// One tank may accept several fuels. Each projection visits a tank once,
+// irrespective of the number of eligible products.
+export function tankPlan(assets: Asset[], product: string) {
+  const totals = new Map<string, bigint>();
+  const items: { asset: Asset; volumes: Map<string, bigint> }[] = [];
+  let unknown = 0;
+  for (const asset of assets) {
+    if (asset.state !== 'ACTIVE' || asset.kind === 'IMPLEMENT') continue;
+    const volumes = new Map<string, bigint>();
+    if (!asset.tanks.length) unknown++;
+    for (const tank of asset.tanks) {
+      if (product && !tank.products.includes(product)) continue;
+      const amount = BigInt(tank.capacity_milli);
+      volumes.set(tank.unit, (volumes.get(tank.unit) ?? 0n) + amount);
+      totals.set(tank.unit, (totals.get(tank.unit) ?? 0n) + amount);
+    }
+    if (volumes.size) items.push({ asset, volumes });
+  }
+  return { items, totals, unknown };
+}
+
+// Authorized assignment periods are half-open. Never infer an uncovered
+// interval when an omitted page could supply a driver.
+export function driverWindow(assignments: Assignment[], start: number, end: number, partial: boolean) {
+  if (partial || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  const windows = assignments.filter(a => a.state !== 'ENDED').map(a => ({
+    start: Date.parse(a.valid_from), end: a.valid_to ? Date.parse(a.valid_to) : end, open: !a.valid_to,
+  })).sort((a, b) => a.start - b.start);
+  const gaps: { start: string; end: string }[] = [];
+  function gap(from: number, until: number) {
+    gaps.push({ start: new Date(from).toISOString(), end: new Date(until).toISOString() });
+  }
+  let cursor = start, coveredBy = 0;
+  for (const range of windows) {
+    if (!Number.isFinite(range.start) || !Number.isFinite(range.end) || !range.open && range.end <= range.start) return null;
+    if (range.start >= end || range.end <= start) continue;
+    coveredBy++;
+    if (range.start > cursor) gap(cursor, range.start);
+    cursor = Math.max(cursor, range.end);
+  }
+  if (cursor < end) gap(cursor, end);
+  return { gaps, coveredBy };
+}

@@ -93,7 +93,13 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     make(parent, 'dt', '', name); make(parent, 'dd', '', value);
   };
 
-  const reports = panel('exports', 'Minhas exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
+  const reports = panel('exports', 'Relatórios e exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
+  const studio = make(reports.section, 'section', 'pdf-studio');
+  make(studio, 'h3', '', 'Emitir um PDF');
+  make(studio, 'p', '', 'Cada emissão tem um número de série e um QR Code por página. Quem receber o arquivo pode conferir a cópia sem entrar na empresa.');
+  const cards = area(studio, 'report-options');
+  const publicCheck = button(reports.section, 'verify-reports', 'Verificar autenticidade de um PDF');
+  publicCheck.onclick = () => { browser.open('/empresas/verificar/', '_blank', 'noopener,noreferrer'); };
   const create = form(reports.section, 'exports-create');
   const kinds = dropdown(create, 'exports-kind', 'Relatório', {});
   kinds.required = true;
@@ -118,6 +124,9 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const refresh = button(actions, 'exports-refresh', 'Atualizar pedido');
   const download = button(actions, 'exports-download', 'Baixar arquivo'); download.className = 'button-primary';
 
+  const verify = button(actions, 'exports-verify', 'Conferir esta emissão');
+  verify.hidden = true;
+
   const audit = panel('audit', 'Pesquisar auditoria', 'Consulte os registros mais recentes. Todos os filtros são opcionais. As datas usam o horário local deste aparelho.');
   const query = form(audit.section, 'audit-query');
   const grid = area(query, 'field-grid');
@@ -138,6 +147,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
 
   function choose() {
     const kind = kinds.value;
+    for (const card of cards.querySelectorAll('button')) card.setAttribute('aria-pressed', String(card.value === kind));
     fields.replaceChildren(); request.hidden = !known(FORMATS, kind);
     hint.textContent = known(FORMATS, kind) ? help[kind] : '';
     switch (kind) {
@@ -192,6 +202,21 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
       audit.company.textContent = c.audits ? authority!.organization.name : '';
       create.reset(); lookup.reset(); query.reset();
       const allowed = Object.keys(FORMATS).filter(k => c.allowed(k));
+      cards.replaceChildren();
+      for (const key of allowed) {
+        const format = key as Format;
+        if (FORMATS[format][2] !== 'application/pdf') continue;
+        const card = button(cards, '', '');
+        card.value = key;
+        make(card, 'span', '', 'PDF', 'eyebrow');
+        make(card, 'strong', '', FORMATS[format][0]);
+        make(card, 'span', '', help[format], 'field-help');
+        card.onclick = () => {
+          kinds.value = key; choose();
+          (fields.querySelector<HTMLInputElement>('input') ?? request).focus();
+        };
+      }
+      studio.hidden = !cards.childElementCount;
       options(kinds, { '': 'Escolha o relatório', ...Object.fromEntries(allowed.map(k => [k, FORMATS[k as Format][0]])) });
       choose();
     }
@@ -207,6 +232,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         const item = make(list, 'li');
         make(item, 'strong', '', FORMATS[row.kind][0]);
         make(item, 'p', '', dateTime(row.requested) + ' · ' + JOBS[row.state]);
+        if (row.serial) make(item, 'p', '', 'Série · ' + row.serial, 'field-help');
         const open = button(item, '', 'Ver pedido');
         open.setAttribute('aria-label', 'Ver pedido de ' + FORMATS[row.kind][0] + ' de ' + moment(row.requested));
         open.onclick = () => { void c.read(row.id); };
@@ -216,6 +242,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     if (selected !== job) {
       selected = job;
       data.replaceChildren(); title.textContent = ''; detailHelp.textContent = '';
+      verify.hidden = true; verify.onclick = null;
       if (job) {
         title.textContent = FORMATS[job.kind][0];
         pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
@@ -226,6 +253,12 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         if (job.file) {
           pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (job.file.rows === 1 ? ' registro' : ' registros'));
           pair(data, 'Validade', dateTime(job.file.expires));
+        }
+        if (job.serial) {
+          pair(data, 'Número de série', job.serial);
+          const reference = '/empresas/verificar/#' + job.serial + '/1';
+          verify.onclick = () => { browser.open(reference, '_blank', 'noopener,noreferrer'); };
+          verify.hidden = false;
         }
         pair(data, 'ID do pedido', job.id);
         detailHelp.textContent = job.failure || (job.state === 'EXPIRED' || job.file && Date.parse(job.file.expires) <= Date.now()
@@ -254,7 +287,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     for (const panel of [audit, reports]) {
       for (const element of panel.section.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('input,button,select')) {
         // The schedules inside this section lock their own controls.
-        if (!element.closest('#schedules-panel')) element.disabled = !!busy || (create.contains(element) && c.retryable);
+        if (!element.closest('#schedules-panel')) element.disabled = !!busy || ((create.contains(element) || studio.contains(element)) && c.retryable);
       }
     }
   }

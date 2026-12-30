@@ -43,7 +43,7 @@ Managers need to know what the fleet costs and consumes, where a record deserves
 ## 2. Scope
 
 - **Basic (F3):** export jobs with private files and expiring access; CSV and spreadsheet exports of operational lists.
-- **Next (F6):** indicator registry; read models by organization, unit, cost centre, driver, vehicle, trip, supplier and period; price comparison with stored reference and methodology; dashboards and drill-downs; findings with detection, review, justification and outcome; reprocessing; PDF reports; scheduled reports; full organization data export; audit trail viewer.
+- **Next (F6):** indicator registry; read models by organization, unit, cost centre, driver, vehicle, trip, supplier and period; price comparison with stored reference and methodology; dashboards and drill-downs; findings with detection, review, justification and outcome; reprocessing; additional scheduled report formats; full organization data export; audit trail viewer.
 - **Later:** indicators defined by the organization as combinations of registry indicators; consolidated reading across an organization group ([organizations](organizations.md)); station-announced and negotiated prices as reference sources when [station-commerce](station-commerce.md) exists.
 - **Out of scope:** fraud scores, automatic penalties or blocks, rankings of employees, forecasts shown as facts, accounting layouts (they use the export infrastructure and are specified in [expenses-finance](expenses-finance.md)), and market datasets ([data](data.md)), which never read organization records (BR-SRC-005).
 
@@ -111,12 +111,104 @@ Reports and exports:
 - **BR-RPT-007 — An export states its basis.** Organization, requester, generation instant, time zone, period, filters, review basis ("somente aprovados" or "inclui pendentes"), indicator method versions and row count are stated inside a spreadsheet or PDF and in the manifest that accompanies a CSV; `INSUFFICIENT_DATA` is written as that text with its reason, never as 0 or an empty numeric cell.
 - **BR-RPT-008 — Machine formats carry exact values.** CSV and spreadsheet exports carry integer base units (centavos, millilitres, metres, seconds) in columns named with the unit, beside optional formatted columns; a PDF shows formatted values rounded half-up at display.
 - **BR-RPT-009 — Limits fail loudly.** A requester has at most 3 jobs that are not terminal (default), and a job has a row ceiling (default 500 000) and a time ceiling; a job over a ceiling ends `FAILED` with `EXPORT_TOO_LARGE` and is never delivered truncated; export jobs run on their own serial dispatcher.
-- **BR-RPT-010 — Content is deterministic.** The same parameters and "as of" instant produce the same rows in the same order (reporting day, then identifier), so two runs can be compared.
+- **BR-RPT-010 — Content is deterministic.** The same input records, parameters and reference instant produce the same rows in the format's documented order. The default order is reporting day, then identifier. An independent PDF issuance has its own serial and QR, so the bytes differ across jobs.
 - **BR-RPT-011 — A new file-format dependency is a decision.** CSV and ZIP use the standard library; PDF or spreadsheet generation that needs a new dependency is admitted only by a recorded review inside the task that needs it (CX-10); until then the format is not offered and the request fails with `EXPORT_FORMAT_UNAVAILABLE`.
 - **BR-RPT-012 — The full export is complete and restricted.** The full organization data export contains every category of organization-owned record with a manifest (file, row count and SHA-256 per category), excludes secrets and other organizations' data, needs `rpt.export.run` and `org.settings.manage` at organization scope with fresh authentication (BR-AUTH-010), includes document files only for a requester who holds `doc.document.view_content` at organization scope, and notifies every organization owner when it is requested.
 - **BR-RPT-013 — The audit viewer reads and never edits.** Members with `audit.event.read` list audit events inside their scope by actor, action, target and period; the viewer shows references, bounded reasons and the name of who acted only (BR-AUD-004, B-BR-EMP-869), and exporting the list is itself an audited export (BR-AUD-006).
 - **BR-RPT-014 — A schedule runs with each recipient's rights.** A scheduled report creates one export job per recipient under that recipient's permission and scope at run time; a recipient who lost the right is skipped and the schedule owner is told; a schedule whose owner lost the right is paused; delivery is a notification with a link to the panel, never a file attachment.
 - **BR-RPT-015 — A logbook report says what it is not.** A trip logbook report states on every page that it is an operational record and not a time or journey record, and it computes no working hours (EDR-028).
+
+- **BR-RPT-016 — Each published PDF has one receipt.** Manual and scheduled jobs use the same issuer. A new server-generated export UUID gives a distinct public serial, including for each recipient of a schedule. The serial remains stable on a retry. A failed, unfinished or legacy export has no registered serial. The requester sees `report_serial` in their own ready or expired job view only when a matching receipt exists.
+- **BR-RPT-017 — External verification discloses no document.** The public check accepts a serial, an optional page number and an optional full-file SHA-256. It never receives the file. Possession of a serial discloses the UTC issuance time, number of pages and the two reference digests of the selected page. A complete matching file digest is required for `VERIFIED`. A copied QR, a matching page, a photograph or a print cannot prove file integrity.
+
+### PDF issuance and verification
+
+The admitted PDF reports are `rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf` and
+`rpt.period_summary.pdf`. Each has a Portuguese A4 layout, selectable text and
+a QR on every page. The logbook and statement each show the latest 200 eligible
+records, ordered by occurrence descending and identifier, with the limit printed.
+Approval and corrected quantities use the admitted export rules. The summary
+uses the competence basis and rejects cash, a reversed interval and invalid days.
+Its optional period applies to operating cost. Work orders and open findings are
+organization-wide counts at generation. Pending amounts, if requested, are
+separate. The report shows the reference instant in company time. The receipt
+records actual publication time. The job fails if its output exceeds the row,
+time or byte limit or text cannot fit on the page.
+
+The issuer takes the first 32 lowercase hex digits of SHA-256 over UTF-8
+`abastevo-report-v1:` followed by the lowercase server-assigned export UUID.
+The QR contains `https://abastevo.com.br/empresas/verificar/#<serial>/<page>`
+with one-based decimal page numbers. The serial is an identifier, never a
+download capability. Private read, membership, export and storage rules still
+apply. A retry producing different bytes must replace the provisional object
+under the existing lease protocol before the new file can be published.
+
+The worker inspects only its own generated bytes. The fenced transition to
+`READY`, receipt insertion and cleanup scheduling share one database
+transaction after object storage succeeds. The insert trigger checks the
+current tenant's newly published PDF, kind, serial, file digest and publication
+time. The runtime may only insert and read receipts. The append-only
+`report_issuances` projection keeps the SHA-256 of the serial, file digest,
+publication timestamp and two arrays of page digests. It has no organization,
+user, job identifier, content or storage reference. These fingerprints persist
+after the private download expires so a recipient can still verify a retained
+copy. No old job is backfilled.
+
+The [anonymous verification contract](../../../contracts/openapi/v1.yaml)
+uses `POST /v1/reports/verify` and a no-store JSON response. Hash the *original*
+file locally, including the header, cross-reference table, trailer and any
+trailing bytes. The maximum file size is 16 MiB. Request bodies are limited to
+512 bytes. Supply lowercase hexadecimal digests. Unknown serials and unknown
+pages return the same 404. A serial-only lookup returns `REGISTERED`. A
+different file digest returns `MISMATCH`, including for reordered pages,
+re-saved files, changed fonts, overlays or appended objects. A page check
+cannot override this result. Verification relies on the live Abastevo HTTPS
+service and its issuance ledger. It does not provide an offline digital
+signature or establish that the underlying business entries were truthful.
+
+#### Reference format v1
+
+The first two lines are `%PDF-1.4` and
+`%ABASTEVO-REPORT 1 <serial> <page-count>`. All delimiters use ASCII LF.
+There are 1–32 pages. For each page, in ascending order, the uncompressed
+content stream comes first and the lossless RGB image stream second. Each
+has a comment immediately before the PDF stream keyword, of the form
+`%ABASTEVO-<layer> <page> <length>\nstream\n`. Page and length use decimal
+integers without padding. Read exactly that many bytes, followed by
+`\nendstream\n`. Validate lengths, counts and order before hashing.
+
+- `TEXT` hashes the exact stream bytes including drawing instructions, the
+  Unicode ActualText labels, coordinates, complete source identifiers and
+  base-unit values. There is no whitespace or character normalization during
+  verification.
+- `IMAGE` hashes the decompressed zlib stream. The complete page image
+  contains every visible element including the QR and is 1190 × 1684 pixels
+  at 144 dpi. Read left to right, top to bottom, unsigned 8-bit RGB without
+  padding or alpha, exactly 6,011,880 bytes. Reject any other size. This is
+  a reproducible pixel reference independent of viewer zoom or print settings.
+  For an independent comparison, extract the embedded image (for example
+  with `pdfimages -png`) and hash the decoded RGB bytes. A rendered screenshot
+  can be resampled even at 144 dpi. Hashing a PNG file includes its container
+  and compression and therefore does not give the reference digest.
+
+#### Dependency review (BR-RPT-011)
+
+The renderer writes its small, fixed PDF object graph directly in Go.
+`github.com/skip2/go-qrcode` (MIT, pinned commit `da1b6568686e`) encodes
+only a fixed first-party URL, the generated serial and bounded page index.
+`golang.org/x/image` v0.46.0 (BSD-3-Clause) rasterizes the bundled Go Regular,
+Bold and Mono fonts with their own redistribution terms. These are the only
+font inputs. Neither package parses uploaded files, follows URLs, runs a
+browser or loads system fonts. Database text is normalized to NFC, unsupported
+glyphs and controls are printed as code points and PDF strings are hex encoded.
+The dependencies are pinned by Go checksums. Include the
+[redistribution notices](../../../backend/THIRD_PARTY_REPORTS.md) with binaries.
+
+For synthetic fixtures only, set `ABASTEVO_SYNTHETIC_REPORT_DIR` to a writable,
+disposable absolute directory and run
+`go test -count=1 -run '^TestReportProofMatchesEveryTextStreamAndEveryReferencePixel$' ./internal/modules/intelligence/adapters`
+in `backend`. The test writes the three example reports and
+`pdf-vectors.json` with mock receipts, without creating a public issuance.
 
 ## 5. Use cases
 
@@ -138,7 +230,7 @@ Reports and exports:
 
 **UC-RPT-01 — Export a list.** Actor: member with `rpt.export.run` and the read permission of the list, in the same scope. Main flow: on a list or indicator table choose "Exportar" → choose CSV or spreadsheet and the columns (EMP-RPT-002 admits CSV for assets, meter readings and the employee register with fixed columns) → the server creates the job with the current filters → the dialog polls the job → when `READY` the member downloads through a short-lived capability → the download is audited. Alternatives: small CSV → `READY` in the same response; too many open jobs → `EXPORT_QUEUE_FULL`; over the row ceiling → `FAILED` with `EXPORT_TOO_LARGE` and advice to narrow the filter; the member closes the dialog → the job continues and appears in "Minhas exportações" with a notification when ready. Result: a file that states its basis and expires.
 
-**UC-RPT-02 — Generate a PDF report.** Actor: as UC-RPT-01. Main flow: choose a report (trip logbook, fueling statement, period summary) and its parameters → job created → the worker renders the report with the header block of BR-RPT-007 → download. Alternatives: PDF generation not yet admitted (BR-RPT-011) → `EXPORT_FORMAT_UNAVAILABLE`, with the spreadsheet offered instead; an indicator in the summary has no data → printed as "dados insuficientes" with the reason. Result: a formatted document for people, with the same numbers as the panel.
+**UC-RPT-02 — Generate and check a PDF report.** The requester in UC-RPT-01 selects a trip logbook, fueling statement or period summary and confirms the parameters. The worker publishes the private file and its receipt together. After the requester downloads the original, a recipient can scan any page or select the file on the public verification page. A serial alone confirms registration. A file mismatch remains a mismatch even when an individual page matches. A failed job has no public receipt.
 
 **UC-RPT-03 — Schedule a report.** Actor: member with `rpt.export.run`. Main flow: choose a report or export, a cadence (weekly or monthly) and recipients among members → at each run one job per recipient is created under that recipient's rights → each recipient receives a notification with a link. Alternatives: a recipient lost the right → skipped, owner told; the owner lost the right → schedule paused, owner and administrators told; the organization is suspended → runs stop. Result: recurring exports that never widen anyone's access.
 
@@ -386,7 +478,7 @@ A type is evaluated only when its inputs exist. A missing baseline, a missing ca
 |---|---|---|---|
 | CSV | Lists, indicator tables, audit list, error-free machine reading | Standard library, as the existing CSV writers do | UTF-8 with byte-order mark, comma separator, header with stable column names; BR-RPT-006, BR-RPT-008; delivered with its manifest in a ZIP package (`application/zip`, `<list>.csv` + `manifest.json`, EMP-RPT-002) |
 | Spreadsheet (XLSX) | The same lists for people who work in spreadsheets | Proposed: a minimal in-repository writer on the standard ZIP and XML packages (one data sheet and one "Sobre este relatório" sheet, strings and numbers only, no formulas, macros or external links), mirroring decision D06 for reading; confirmed or replaced by the recorded review in EMP-RPT-002 (CX-10) EMP-RPT-002 did not admit it (no reviewed writer); the kinds stay `EXPORT_FORMAT_UNAVAILABLE`. | Text cells typed as strings |
-| PDF | Trip logbook, fueling statement, period summary | No standard-library option. EMP-RPT-003 starts with a recorded decision among a reviewed library, a minimal in-repository writer for text and tables, or a print-ready panel page printed by the browser (which cannot be scheduled) | Header block with the basis; no remote resources |
+| PDF | Trip logbook, fueling statement, period summary | In-repository Go writer with bundled fonts and a QR encoder. See [PDF issuance and verification](#pdf-issuance-and-verification) | A4, private delivery, page proofs and an independent public verification page |
 | ZIP | Full export and multi-file exports | Standard library | `manifest.json` with file, row count and SHA-256 per category |
 
 Full export categories: organization and structure; employees, memberships and role assignments; assets, meters and readings; missions, trips and logbook events; track summaries (raw fixes only while retained); fuelings and consumption intervals; documents (metadata, and files on request); expenses, allocations, payables and payments; budgets; maintenance; internal stock; findings and price comparisons; audit events; notification history. Never included: credentials, activation and voucher codes, key hashes, integration secrets, platform-internal records, and anything of another organization.

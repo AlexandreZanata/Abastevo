@@ -22,7 +22,7 @@ function row(raw: unknown) {
     positive(v.revision) && amount(v.due_centavos) && amount(v.paid_centavos) && amount(v.remaining_centavos));
   const due = BigInt(v.due_centavos), paid = BigInt(v.paid_centavos), left = due > paid ? due - paid : 0n;
   check(v.remaining_centavos === String(left) && v.state === situation(due, paid));
-  return { id: v.expense_id, employee: v.employee_name || 'Funcionário ' + v.employee_id.slice(-8), category: v.category, day: v.reporting_day,
+  return { id: v.expense_id, employeeId: v.employee_id, employee: v.employee_name || 'Funcionário ' + v.employee_id.slice(-8), category: v.category, day: v.reporting_day,
     revision: v.revision, due: v.due_centavos, paid: v.paid_centavos, left: v.remaining_centavos, state: situation(due, paid) };
 }
 export function parseReimbursement(raw: unknown, id: string) {

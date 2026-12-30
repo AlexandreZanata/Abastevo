@@ -53,10 +53,12 @@ val Trip.crossing: TripCrossing get() {
 fun Trip.elapsed(toleranceMillis: Long): TripElapsed {
     if (toleranceMillis < 0) throw invalid()
     val end = finished ?: return TripElapsed(TripElapsedStatus.NOT_FINISHED, null, null, null)
-    // Exact seconds and non-negative nanoseconds of two validated instants (finish is never before start).
-    val between = Duration.between(started.declared.occurredAt, end.declared.occurredAt)
-    val a = started.clock
-    val b = end.clock
+    return checkedElapsed(Duration.between(started.declared.occurredAt, end.declared.occurredAt), started.clock, end.clock, toleranceMillis)
+}
+
+/** Apply the same clock evidence rule to an operational trip and its local review. */
+internal fun checkedElapsed(between: Duration, a: TripRunClock?, b: TripRunClock?, toleranceMillis: Long): TripElapsed {
+    require(!between.isNegative && toleranceMillis >= 0)
     if (a == null || b == null) return TripElapsed(TripElapsedStatus.DECLARED, between.seconds, between.nano, null)
     if (a.bootId != b.bootId) return TripElapsed(TripElapsedStatus.GAP, null, null, TripGapReason.BOOT_CHANGED)
     // Both counts are non-negative, so the difference cannot overflow.

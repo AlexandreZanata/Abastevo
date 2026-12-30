@@ -1,3 +1,4 @@
+import { budgetReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
 import { Budgets, CATEGORY, DIMENSION, KIND } from './budgets.js';
 import { cents } from './expensereviews.js';
@@ -37,6 +38,7 @@ export function mountBudgets(doc: Document, browser: Window, api: CompanyTranspo
   button(change, 'overrun-save', 'Salvar regra');
   const readAt = make(panel, 'p', 'read-at', '', 'field-help');
   const rows = make(panel, 'ul', 'list', '', 'record-list');
+  const analyze = budgetReview(rows);
   const next = button(panel, 'next', 'Mais limites', () => { void c.list(true); });
   let created = '', seen: unknown = null, ruled: Budgets['state']['rule'] = null;
   let last: Budgets['state']['authority'] = null, previous: Budgets['state']['choices'] = [];
@@ -98,6 +100,7 @@ export function mountBudgets(doc: Document, browser: Window, api: CompanyTranspo
     }
     if (state.created && state.created !== created) { limit.value = ''; add.open = false; }
     created = state.created;
+    analyze(state);
     update(state, c.retryable);
     submit.disabled ||= specific && !choices.length;
   }

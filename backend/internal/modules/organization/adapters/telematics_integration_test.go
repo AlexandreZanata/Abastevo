@@ -45,6 +45,7 @@ func activeTelematics(t *testing.T) (trackingState, connpg.Access, string, strin
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
 	if _, err := x.f.Admin.Exec(ctx, "GRANT SELECT ON org_connector_approvals TO "+role+
 		"; GRANT SELECT,INSERT,UPDATE ON org_connections TO "+role+
+		"; GRANT SELECT,INSERT,UPDATE ON org_vehicle_trackers TO "+role+
 		"; GRANT SELECT,INSERT ON org_telematics_evidence TO "+role); err != nil {
 		t.Fatal(err)
 	}
@@ -257,11 +258,23 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 			t.Fatal("failed to prepare private configuration")
 		}
 	}
+	router := trackRouter(t, x)
+	owner := trackLogin(t, x.person, router)
+	base := "/v1/orgs/" + org + "/integrations/trackers/"
+	created := matrixCall(t, x.deviceFixtureState, router, owner, base+"save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "asset_id": x.vehicle.AssetID,
+		"label": "Synthetic receiver", "provider": "synthetic-provider", "device_code": "V2-001", "expected_seconds": 3,
+	}, 200, "", "", nil)["tracker"].(map[string]any)
+	if created["connection"].(map[string]any)["id"] != connection || created["last_received_at"] != nil {
+		t.Fatal("existing approved connection was not reused")
+	}
 	batch := onboardingID(t)
+	device := "V2-001"
+	bearing := 127
 	signed := func(lat int) []byte {
 		t.Helper()
-		raw, err := json.Marshal(map[string]any{"schema_version": 2, "batch_id": batch, "trip_id": x.trip, "asset_id": x.vehicle.AssetID,
-			"observations": []map[string]any{{"observed_at": x.at(0).Add(40 * time.Microsecond), "quality": "PRECISE", "lat_e7": lat, "lon_e7": 200, "accuracy_m": 6}}})
+		raw, err := json.Marshal(map[string]any{"schema_version": 2, "batch_id": batch, "trip_id": x.trip, "asset_id": x.vehicle.AssetID, "device_code": device,
+			"observations": []map[string]any{{"observed_at": x.at(0).Add(40 * time.Microsecond), "quality": "PRECISE", "lat_e7": lat, "lon_e7": 200, "accuracy_m": 6, "speed_cm_s": 1320, "bearing_deg": bearing}}})
 		if err != nil {
 			t.Fatal("failed to prepare synthetic message")
 		}
@@ -286,6 +299,16 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 		cfg[field] = saved
 	}
 	write()
+	device = "V2-002"
+	if _, err := submit(signed(100)); err == nil {
+		t.Fatal("signed fix from a different device accepted")
+	}
+	device = "V2-001"
+	bearing = 360
+	if _, err := submit(signed(100)); err == nil {
+		t.Fatal("invalid movement accepted")
+	}
+	bearing = 127
 	if _, err := submit(wire[:len(wire)-1]); err == nil {
 		t.Fatal("unsigned payload change accepted")
 	}
@@ -313,8 +336,10 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 	}
 	// Exercise the same revision cursor that drives the visible web map.
 	// The next signed phone sample must replace the hardware fix exactly once.
-	router := trackRouter(t, x)
-	owner := trackLogin(t, x.person, router)
+	registry := matrixCall(t, x.deviceFixtureState, router, owner, base+"list", map[string]any{}, 200, "", "", nil)
+	if registry["trackers"].([]any)[0].(map[string]any)["last_received_at"] == nil {
+		t.Fatal("GPS health did not update after receipt")
+	}
 	list := func(since float64) map[string]any {
 		t.Helper()
 		return matrixCall(t, x.deviceFixtureState, router, owner, "/v1/orgs/"+org+"/tracking/live/list",
@@ -330,6 +355,9 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 		if item["source"] != source || item["trip_id"] != x.trip || item["revision"] != page["max_revision"] {
 			t.Fatal("unexpected live source or revision")
 		}
+		if source == "VEHICLE_GPS" && (item["speed_cm_s"] != 1320.0 || item["bearing_deg"] != 127.0) {
+			t.Fatal("movement missing from hardware position")
+		}
 		return page["max_revision"].(float64)
 	}
 	revision := assertSource(list(0), "VEHICLE_GPS")
@@ -340,6 +368,51 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 	latest := assertSource(list(revision), "PHONE")
 	if latest <= revision || len(list(latest)["items"].([]any)) != 0 {
 		t.Fatal("the live cursor failed to advance or repeated an unchanged position")
+	}
+	conn := "/v1/orgs/" + org + "/integrations/connections/" + connection + "/"
+	update := func(action string, revision int) {
+		t.Helper()
+		matrixCall(t, x.deviceFixtureState, router, owner, conn+action, map[string]any{
+			"schema_version": 1, "operation_id": onboardingID(t), "revision": revision,
+		}, 200, "", "", nil)
+	}
+	replace := map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "tracker_id": created["id"], "revision": 1, "asset_id": x.vehicle.AssetID,
+		"label": "New receiver", "provider": "synthetic-provider", "device_code": "V2-002", "expected_seconds": 3, "replace_connection_revision": 2,
+	}
+	matrixCall(t, x.deviceFixtureState, router, owner, base+"save", replace, 409, "CONFLICT", "", nil)
+	update("disable", 2)
+	if _, err := submit(wire); err == nil {
+		t.Fatal("disabled connection accepted a retry")
+	}
+	matrixCall(t, x.deviceFixtureState, router, owner, base+"save", replace, 409, "CONFLICT", "", nil)
+	replace["replace_connection_revision"] = 3
+	replaced := matrixCall(t, x.deviceFixtureState, router, owner, base+"save", replace, 200, "", "", nil)["tracker"].(map[string]any)
+	if replaced["id"] != replace["operation_id"] || replaced["last_received_at"] != nil || replaced["revision"] != 1.0 ||
+		replaced["connection"].(map[string]any)["state"] != "DISABLED" {
+		t.Fatal("replacement reused old history or authorization")
+	}
+	var historical int
+	if err := x.f.Admin.QueryRow(ctx, `SELECT count(*) FROM org_vehicle_trackers t JOIN org_telematics_evidence e
+ ON (e.org_id,e.tracker_id)=(t.org_id,t.id) WHERE t.org_id=$1 AND t.replaced_by=$2 AND t.device_code=$3`, org, replaced["id"], device).Scan(&historical); err != nil || historical != 1 {
+		t.Fatal("lost historic equipment or receipt", err)
+	}
+	update("activate", 3)
+	if _, err := submit(wire); err == nil {
+		t.Fatal("retired device accepted after reactivation")
+	}
+	replay := matrixCall(t, x.deviceFixtureState, router, owner, base+"save", replace, 200, "", "", nil)
+	if replay["replayed"] != true || replay["tracker"].(map[string]any)["connection"].(map[string]any)["state"] != "ACTIVE" {
+		t.Fatal("replacement replay lost current state")
+	}
+	device, batch = "V2-002", onboardingID(t)
+	wire = signed(100)
+	if duplicate, err := submit(wire); err != nil || duplicate {
+		t.Fatal("new device was not admitted", err)
+	}
+	current := matrixCall(t, x.deviceFixtureState, router, owner, base+"list", map[string]any{}, 200, "", "", nil)["trackers"].([]any)
+	if len(current) != 1 || current[0].(map[string]any)["id"] != replaced["id"] || current[0].(map[string]any)["last_received_at"] == nil {
+		t.Fatal("wrong tracker shown after replacement")
 	}
 	x.lifecycle(t, x.syncFixtureState, tripapp.PauseOperationType, 1, 30)
 	if _, err := submit(wire); err == nil {

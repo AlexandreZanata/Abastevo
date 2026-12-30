@@ -390,6 +390,38 @@ func (q *Queries) InsertExport(ctx context.Context, arg InsertExportParams) erro
 	return err
 }
 
+const issueReport = `-- name: IssueReport :execrows
+INSERT INTO report_issuances (serial_hash, file_sha256, issued_at, text_sha256, image_sha256)
+SELECT $1::text, j.object_sha256, j.ready_at, $2::text[], $3::text[]
+FROM org_export_jobs j
+WHERE j.org_id=$4::text::uuid AND j.id=$5::text::uuid
+  AND j.state='READY' AND j.object_sha256=$6::text
+`
+
+type IssueReportParams struct {
+	SerialHash  string   `json:"serial_hash"`
+	TextSha256  []string `json:"text_sha256"`
+	ImageSha256 []string `json:"image_sha256"`
+	OrgID       string   `json:"org_id"`
+	ID          string   `json:"id"`
+	FileSha256  string   `json:"file_sha256"`
+}
+
+func (q *Queries) IssueReport(ctx context.Context, arg IssueReportParams) (int64, error) {
+	result, err := q.db.Exec(ctx, issueReport,
+		arg.SerialHash,
+		arg.TextSha256,
+		arg.ImageSha256,
+		arg.OrgID,
+		arg.ID,
+		arg.FileSha256,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listExportsForRequester = `-- name: ListExportsForRequester :many
 SELECT CAST(id AS text) AS id, kind, parameters, parameters_digest, state, attempts, max_attempts, COALESCE(failure_code, '')::text AS failure_code,
  COALESCE(object_sha256, '')::text AS object_sha256, COALESCE(object_bytes, 0)::bigint AS object_bytes, COALESCE(row_count, 0)::bigint AS row_count, media_type,
@@ -600,6 +632,30 @@ func (q *Queries) RecordProvisionalExport(ctx context.Context, arg RecordProvisi
 	return result.RowsAffected(), nil
 }
 
+const registeredFiles = `-- name: RegisteredFiles :many
+SELECT file_sha256 FROM report_issuances WHERE file_sha256=ANY($1::text[])
+`
+
+func (q *Queries) RegisteredFiles(ctx context.Context, files []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, registeredFiles, files)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var file_sha256 string
+		if err := rows.Scan(&file_sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, file_sha256)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releaseExport = `-- name: ReleaseExport :execrows
 UPDATE org_export_jobs SET state='QUEUED', lease_token=NULL, lease_expires_at=NULL
 WHERE org_id= CAST($1::text AS UUID) AND id= CAST($2::text AS UUID) AND state='RUNNING'
@@ -618,4 +674,28 @@ func (q *Queries) ReleaseExport(ctx context.Context, arg ReleaseExportParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reportProof = `-- name: ReportProof :one
+SELECT file_sha256, issued_at, text_sha256, image_sha256
+FROM report_issuances WHERE serial_hash=$1::text
+`
+
+type ReportProofRow struct {
+	FileSha256  string             `json:"file_sha256"`
+	IssuedAt    pgtype.Timestamptz `json:"issued_at"`
+	TextSha256  []string           `json:"text_sha256"`
+	ImageSha256 []string           `json:"image_sha256"`
+}
+
+func (q *Queries) ReportProof(ctx context.Context, serialHash string) (ReportProofRow, error) {
+	row := q.db.QueryRow(ctx, reportProof, serialHash)
+	var i ReportProofRow
+	err := row.Scan(
+		&i.FileSha256,
+		&i.IssuedAt,
+		&i.TextSha256,
+		&i.ImageSha256,
+	)
+	return i, err
 }

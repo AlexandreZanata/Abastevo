@@ -1,3 +1,4 @@
+import { validBoundary, validPoint, type Point } from './fieldops.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { type Authority, record, isUuid, may } from './model.js';
 import { CanvasPanelMapAdapter, ListFallbackMapAdapter, type MapGeofenceShape, type MapLiveMarker, type PanelMapPort, type PanelMapScene } from './mapport.js';
@@ -75,12 +76,41 @@ export interface ReplayData {
   logbook: Array<{ kind: string; occurredAt: string; summary: string }>;
 }
 
-export interface RoutePlanData {
+export interface RouteWaypoint {
+  sequence:number; label:string; source:string; lat_e7:number; lon_e7:number;
+  note?:string; station_id?:string; place_id?:string;
+}
+export type Options = Record<'avoid_toll'|'avoid_motorway'|'avoid_unpaved'|'avoid_ferry',boolean>;
+export interface Itinerary {
+  ownerId: string; ownerKind: 'TRIP'|'MISSION'; revision: number|null;
+  waypoints: RouteWaypoint[]; options: Options; heavyAssetNotice: boolean; plannedDistanceM: number|null;
+}
+export interface RoutePlanData extends Itinerary {
   revision: number;
-  plannedDistanceM: number | null;
-  plannedDistanceSource: string | null;
-  heavyAssetNotice: boolean;
-  waypoints: Array<{ sequence: number; label: string; source: string; lat_e7: number; lon_e7: number }>;
+  plannedDistanceSource: 'MANUAL'|'ENGINE'|null;
+}
+export function validStops(points: RouteWaypoint[]) {
+  return points.length>=2 && points.length<=102 &&
+    new Set(points.map(p=>p?.lat_e7+':'+p?.lon_e7)).size===points.length &&
+    points.every(p=>p && typeof p.label==='string' && p.label.trim() && [...p.label.trim()].length<=160 &&
+      validPoint({latE7:p.lat_e7,lonE7:p.lon_e7}) &&
+      (!p.note || typeof p.note==='string' && [...p.note].length<=280) &&
+      (p.source==='COORDINATES' || p.source==='OFFLINE_MAP_SEARCH' ||
+        p.source==='STATION_CATALOG' && isUuid(p.station_id) || p.source==='ORGANIZATION_PLACE' && isUuid(p.place_id)));
+}
+function parsePlan(raw:unknown,ownerKind:Itinerary['ownerKind'],ownerId:string):RoutePlanData {
+  const p=record(raw), o=record(p.options), src=p.planned_distance_source??null;
+  const waypoints=p.waypoints as RouteWaypoint[];
+  if (p.owner_id!==ownerId || p.owner_kind!==ownerKind || !Number.isSafeInteger(p.revision) || Number(p.revision)<1 ||
+      !Array.isArray(waypoints) || !validStops(waypoints) || waypoints.some((v,i)=>v.sequence!==i+1) ||
+      typeof p.heavy_asset_notice!=='boolean' || typeof o.avoid_toll!=='boolean' || typeof o.avoid_ferry!=='boolean' ||
+      typeof o.avoid_motorway!=='boolean' || typeof o.avoid_unpaved!=='boolean' ||
+      (p.planned_distance_m==null ? src!==null : src!=='MANUAL' && src!=='ENGINE' || !measurement(p.planned_distance_m,100_000_000)))
+    throw new ApiError('unavailable');
+  return {ownerKind,ownerId,waypoints,revision:Number(p.revision),options:{avoid_toll:o.avoid_toll,
+    avoid_ferry:o.avoid_ferry,avoid_motorway:o.avoid_motorway,avoid_unpaved:o.avoid_unpaved},
+    plannedDistanceM:asNum(p.planned_distance_m),plannedDistanceSource:src as RoutePlanData['plannedDistanceSource'],
+    heavyAssetNotice:p.heavy_asset_notice};
 }
 
 interface FenceEvent {
@@ -218,7 +248,7 @@ export class OperationsApi implements OperationsSource {
       return {
         collectedAt: asStr(p.collected_at), receivedAt: asStr(p.received_at),
         latE7: degree(p.lat_e7, 90), lonE7: degree(p.lon_e7, 180),
-        accuracyM: asNum(p.accuracy_m) ?? 0, speedCmS: measurement(p.speed_cm_s, 100_000), coarse: p.coarse === true,
+        accuracyM: measurement(p.accuracy_m,10_000) ?? NaN, speedCmS: measurement(p.speed_cm_s, 100_000), coarse: p.coarse === true,
       };
     }).sort((a, b) => elapsedMs(a.collectedAt, b.collectedAt));
     const transitions = record(raw.session).transitions;
@@ -290,31 +320,15 @@ export class OperationsApi implements OperationsSource {
 
   async readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null }> {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/routes/plans/read`, { owner_kind: ownerKind, owner_id: ownerId }));
-    if (!raw.plan) return { plan: null };
-    const p = record(raw.plan);
-    return {
-      plan: {
-        revision: asNum(p.revision) ?? 1,
-        plannedDistanceM: asNum(p.planned_distance_m),
-        plannedDistanceSource: typeof p.planned_distance_source === 'string' ? p.planned_distance_source : null,
-        heavyAssetNotice: p.heavy_asset_notice === true,
-        waypoints: Array.isArray(p.waypoints) ? p.waypoints as RoutePlanData['waypoints'] : [],
-      },
-    };
+    if (raw.owner_kind!==ownerKind || raw.owner_id!==ownerId || !('plan' in raw)) throw new ApiError('unavailable');
+    return {plan:raw.plan===null ? null : parsePlan(raw.plan,ownerKind,ownerId)};
   }
 
-  async saveRoutePlan(orgId: string, payload: Record<string, unknown>): Promise<{ plan: RoutePlanData }> {
-    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/routes/plans/save`, payload));
-    const p = record(raw.plan);
-    return {
-      plan: {
-        revision: asNum(p.revision) ?? 1,
-        plannedDistanceM: asNum(p.planned_distance_m),
-        plannedDistanceSource: typeof p.planned_distance_source === 'string' ? p.planned_distance_source : null,
-        heavyAssetNotice: p.heavy_asset_notice === true,
-        waypoints: Array.isArray(p.waypoints) ? p.waypoints as RoutePlanData['waypoints'] : [],
-      },
-    };
+  async saveRoutePlan(orgId:string, payload:Record<string,unknown>) {
+    const raw=record(await this.api.privatePost(`/v1/orgs/${orgId}/routes/plans/save`,payload));
+    const plan=parsePlan(raw.plan,payload.owner_kind as Itinerary['ownerKind'],String(payload.owner_id));
+    if (plan.revision!==Number(payload.revision??0)+1) throw new ApiError('unavailable');
+    return {plan};
   }
 }
 
@@ -602,6 +616,20 @@ export class OperationsController {
       ...(previous?.unitId && { unit_id: previous.unitId }) }, previous?.id);
   }
 
+  async savePolygon(operationId:string, name:string, vertices:Point[], onEnter:boolean, onExit:boolean,
+                    dwell:number, editing?:MapGeofenceShape) {
+    const current = this.state.geofences.find(g=>g.id===editing?.id && g.revision===editing?.revision && g.kind==='POLYGON');
+    if (editing && !current) {
+      this.state={...this.state,message:'A cerca mudou. Abra a versão atual antes de editar.'};
+      this.onRender(this.state); return;
+    }
+    if (!name.trim() || !validBoundary(vertices) || !Number.isSafeInteger(dwell) ||
+        dwell!==0 && (dwell<60 || dwell>86400) || !onEnter && !onExit && !dwell) return;
+    await this.#saveFence(operationId,{name:name.trim(),kind:'POLYGON',vertices:vertices.map(p=>({lat_e7:p.latE7,lon_e7:p.lonE7})),
+      on_enter:onEnter,on_exit:onExit,dwell_seconds:dwell,enabled:current?.enabled??true,
+      ...(current && {revision:current.revision,recipients:current.recipients}),...(current?.unitId && {unit_id:current.unitId})},current?.id);
+  }
+
   async toggleFence(operationId: string, fence: MapGeofenceShape) {
     if (!this.state.geofences.includes(fence) || !fence.revision || !isUuid(fence.id)) return;
     await this.#saveFence(operationId, { revision: fence.revision, name: fence.name, kind: fence.kind, enabled: !fence.enabled,
@@ -630,27 +658,42 @@ export class OperationsController {
     }
   }
 
-  async saveManualRoute(operationId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string, originLabel: string, oLat: number, oLon: number, destLabel: string, dLat: number, dLon: number, distanceM: number | null, revision: number | null): Promise<void> {
-    const auth = this.state.authority;
-    if (!auth || this.state.phase === 'loading') return;
-    this.state = { ...this.state, phase: 'loading', message: 'Salvando plano de rota…' };
+  async loadItinerary(kind:Itinerary['ownerKind'], id:string) {
+    return this.#itinerary(kind,id);
+  }
+  async saveItinerary(operationId:string, plan:Itinerary) {
+    if (!isUuid(operationId) || !validStops(plan.waypoints) ||
+        plan.revision!==null && (!Number.isSafeInteger(plan.revision) || plan.revision<1) ||
+        plan.plannedDistanceM!==null && !measurement(plan.plannedDistanceM,100_000_000)) return false;
+    return this.#itinerary(plan.ownerKind,plan.ownerId,{
+      schema_version:1, operation_id:operationId, owner_kind:plan.ownerKind, owner_id:plan.ownerId,
+      ...(plan.revision!==null && {revision:plan.revision}),
+      waypoints:plan.waypoints.map((p,i)=>({...p,sequence:i+1})),options:plan.options,
+      ...(plan.plannedDistanceM!==null && {planned_distance_m:plan.plannedDistanceM,planned_distance_source:'MANUAL'}),
+      heavy_asset_notice:plan.heavyAssetNotice,
+    });
+  }
+  async #itinerary(kind:Itinerary['ownerKind'], id:string, body?:Record<string,unknown>) {
+    const auth=this.state.authority;
+    if (!auth?.permissions?.includes('route.plan.manage') || !isUuid(id) || this.state.phase==='loading') return false;
+    const generation=++this.generation;
+    this.polling=false;
+    this.state={...this.state,phase:'loading',routePlan:null,message:body?'Salvando plano de rota…':'Consultando roteiro…'};
     this.onRender(this.state);
     try {
-      const res = await this.source.saveRoutePlan(auth.organization.id, {
-        schema_version: 1, operation_id: operationId, revision, owner_kind: ownerKind, owner_id: ownerId,
-        waypoints: [
-          { sequence: 1, label: originLabel, source: 'COORDINATES', lat_e7: oLat, lon_e7: oLon },
-          { sequence: 2, label: destLabel, source: 'COORDINATES', lat_e7: dLat, lon_e7: dLon },
-        ],
-        options: { avoid_toll: false, avoid_motorway: false, avoid_ferry: false, avoid_unpaved: false },
-        planned_distance_m: distanceM, planned_distance_source: distanceM ? 'MANUAL' : null, heavy_asset_notice: false,
-      });
-      if (this.state.authority !== auth) return;
-      this.state = { ...this.state, phase: 'ready', routePlan: res.plan, message: `Plano de rota revisão ${res.plan.revision} salvo.` };
+      const {plan}=body ? await this.source.saveRoutePlan(auth.organization.id,body) :
+        await this.source.readRoutePlan(auth.organization.id,kind,id);
+      if (generation!==this.generation) return false;
+      if (plan && (plan.ownerId!==id || plan.ownerKind!==kind)) throw new ApiError('unavailable');
+      this.state={...this.state,phase:'ready',routePlan:plan,message:plan ?
+        'Plano de rota · revisão '+plan.revision+(body?' salva.':' carregada.'):'Nenhum roteiro salvo para este vínculo.'};
     } catch (err) {
-      if (this.state.authority !== auth) return;
-      this.#failed(err);
+      if (generation!==this.generation) return false;
+      if (err instanceof ApiError && ['invalid','conflict'].includes(err.kind)) {
+        this.state={...this.state,phase:'ready',message:opsErrorMessage(err)};
+      } else this.#failed(err);
+      this.onRender(this.state); return false;
     }
-    this.onRender(this.state);
+    this.onRender(this.state); return true;
   }
 }

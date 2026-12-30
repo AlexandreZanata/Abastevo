@@ -197,3 +197,13 @@ type Rotation struct {
 	NewKeyID      string
 	Existed       bool
 }
+
+// ScopedNonce separates proof opportunities restricted to one operation and
+// source from ordinary identity-v1 challenges. It is used only for storage
+// and verification of the nonce hash, never as a new signature input.
+func ScopedNonce(scope, nonce string) string {
+	if scope == "" {
+		return nonce
+	}
+	return scope + "\x00" + nonce
+}

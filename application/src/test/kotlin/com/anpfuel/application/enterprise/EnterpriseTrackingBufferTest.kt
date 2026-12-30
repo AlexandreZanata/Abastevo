@@ -29,7 +29,7 @@ class EnterpriseTrackingBufferTest {
             assertEquals(TrackingBeginResult.STARTED, collector.begin(x.a.partition, session))
         }
         /** Moves [seconds] at about 14 m/s and reports one fresh fix. */
-        fun move(seconds: Long, metres: Double = seconds * 14.0, accuracy: Float? = 8f, mock: Boolean = false, speed: Float = 14f) {
+        fun move(seconds: Long, metres: Double = seconds * 14.0, accuracy: Float? = 8f, mock: Boolean = false, speed: Float? = 14f) {
             x.platform.wall += seconds * 1000; x.platform.elapsed += seconds * 1000; x.f.wall = x.platform.wall
             lon += metres / 108_000.0
             x.platform.sink!!(TrackingFixSample(-15.6, lon, accuracy, speed, 90f, x.platform.wall, x.platform.elapsed, mock))
@@ -38,7 +38,7 @@ class EnterpriseTrackingBufferTest {
         suspend fun view() = x.session(trip)!!
     }
 
-    @Test fun `foreground delivery sends the first precise fix immediately and groups moving reports every thirty seconds`() = runTest {
+    @Test fun `foreground delivery sends the first precise fix immediately and sends each eligible moving report every three seconds`() = runTest {
         val d = Drive(TrackingFixture()); d.begin()
         backgroundScope.launch { d.collector.run() }
         d.move(1, mock = true); runCurrent()
@@ -46,15 +46,63 @@ class EnterpriseTrackingBufferTest {
         d.move(5); runCurrent()
         assertEquals(1, d.x.server.batches.single().fixes.size)
         assertEquals(0, d.view().pendingFixes)
-        repeat(2) { d.move(10); runCurrent() }
-        assertEquals(1, d.x.deliveries)
-        assertEquals(2, d.view().pendingFixes)
-        d.move(10); runCurrent()
-        assertEquals(listOf(1, 3), d.x.server.batches.map { it.fixes.size })
-        assertEquals(listOf(1L, 2L), d.x.server.batches.map { it.sequence })
+        repeat(20) { i ->
+            d.move(3); runCurrent()
+            assertEquals(i+2, d.x.deliveries)
+            assertEquals(i+2L, d.x.server.batches.last().sequence)
+            assertEquals(1, d.x.server.batches.last().fixes.size)
+        }
         assertEquals(0, d.view().pendingFixes)
         assertTrue(d.collector.tick()); runCurrent()
+        assertEquals(21, d.x.deliveries)
+    }
+
+    @Test fun `yard motion and detectable displacement without reported speed arrive every three seconds but noise does not`() = runTest {
+        val d = Drive(TrackingFixture()); d.begin()
+        backgroundScope.launch { d.collector.run() }
+        d.move(1, metres = 0.0, accuracy = 2f, speed = 0f); runCurrent()
+        d.move(3, metres = 2.0, accuracy = 2f, speed = 0.7f); runCurrent()
         assertEquals(2, d.x.deliveries)
+        d.move(3, metres = 4.0, accuracy = 2f, speed = null); runCurrent()
+        assertEquals(3, d.x.deliveries)
+        assertNull(d.x.server.batches.last().fixes.single().speedCmPerSecond)
+        d.move(3, metres = 0.4, accuracy = 2f, speed = 0f); runCurrent()
+        d.move(3, metres = 0.4, accuracy = 2f, speed = null); runCurrent()
+        assertEquals(3, d.x.deliveries)
+        d.x.platform.batteryLow = true
+        d.move(3, metres = 4.0, accuracy = 2f, speed = null); runCurrent()
+        assertEquals(3, d.x.deliveries)
+        assertEquals(0, d.view().pendingFixes)
+    }
+
+    @Test fun `driver sees signal quality and discard reasons without coordinates, buffer runway and actual accepted receipts`() = runTest {
+        val d = Drive(TrackingFixture()); d.begin()
+        backgroundScope.launch { d.collector.run() }
+        d.move(1, mock = true); runCurrent()
+        val rejected = d.collector.activity.value!!.health!!.value!!
+        assertEquals(1L, rejected.dropped.mock)
+        assertNull(rejected.recordedAt)
+        assertNull(rejected.confirmedAt)
+        d.move(3); runCurrent()
+        val confirmed = d.view().health!!
+        assertEquals(8, confirmed.accuracyMetres)
+        assertEquals(0, confirmed.pending)
+        assertEquals(1, confirmed.accepted)
+        assertEquals(0, confirmed.waiting)
+        assertEquals(confirmed.recordedAt, confirmed.confirmedAt)
+        assertNotNull(confirmed.receivedAt)
+        assertEquals(100, confirmed.capacityMinutes)
+        assertEquals("TrackingHealth(redacted)", confirmed.toString())
+        d.x.storagePressure = true
+        d.move(3); runCurrent()
+        val limited = d.collector.activity.value!!.health!!.value!!
+        assertTrue(limited.storagePressure)
+        assertEquals(1, limited.pending)
+        assertEquals(99, limited.capacityMinutes)
+        assertEquals(confirmed.confirmedAt, limited.confirmedAt)
+        assertNotEquals(limited.recordedAt, limited.confirmedAt)
+        assertEquals(3L, limited.ageSeconds(d.x.platform.wall + 3_000))
+        assertNull(limited.ageSeconds(d.x.platform.wall - 3_000))
     }
 
     @Test fun `economy approximate hidden notification and vault pressure prevent live delivery`() = runTest {
@@ -120,6 +168,9 @@ class EnterpriseTrackingBufferTest {
         }
         assertEquals(1, d.view().batches.size)
         assertEquals(11, d.view().pendingFixes)
+        assertEquals(1, d.view().health!!.waiting)
+        assertEquals(0, d.view().health!!.accepted)
+        assertNull(d.view().health!!.confirmedAt)
         x.f.elapsed += 10_000
         d.move(10); runCurrent()
         assertTrue(d.collector.tick()); runCurrent()
@@ -132,7 +183,7 @@ class EnterpriseTrackingBufferTest {
         val d = Drive(TrackingFixture()); d.begin()
         d.move(1); d.move(5); d.move(5); d.move(5)
         assertEquals(4, d.collector.drain())
-        assertEquals(2, d.view().pendingFixes, "first fix and the 10-second record")
+        assertEquals(4, d.view().pendingFixes, "each eligible report is durable")
         assertTrue(d.view().batches.isEmpty())
         repeat(12) { d.move(5) }
         assertTrue(d.collector.tick())
@@ -141,7 +192,7 @@ class EnterpriseTrackingBufferTest {
         val batch = TrackingBatchOperations.read(d.x.operation(view.batches.single().operationId))
         assertEquals(1L, batch.sequence)
         assertEquals(listOf(view.records.first().operationId), batch.dependsOn, "depends on the start that opened the period")
-        assertEquals(batch.fixes.size.toLong(), 8L)
+        assertEquals(16L, batch.fixes.size.toLong())
         assertEquals("boot-7", batch.bootId)
         assertEquals(1, d.x.deliveries)
         assertEquals(EnterpriseSyncStatus.ACCEPTED, d.view().batches.single().sync)

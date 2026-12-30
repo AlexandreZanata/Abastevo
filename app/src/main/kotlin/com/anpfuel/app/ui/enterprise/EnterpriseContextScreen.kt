@@ -583,6 +583,7 @@ fun EnterpriseContextScreen(
                 onRefresh = { if (tripsMatch) tripViewModel.refreshTrackingPolicy(renderedEpoch, tripState.generation) },
                 // EMP-GPS-015: a stored recording session that this phone does not collect says so on its card.
                 collecting = { trackingActivity?.sessionId },
+                activity = trackingActivity?.takeIf { tripsMatch && it.partition == renderedSelected.partition },
             ),
             // EMP-TRIP-021: the missions inbox, answers, planned starts and the trip lifecycle, with the same exact-partition guards.
             missionsEnabled = BuildConfig.ENTERPRISE_MISSION_UI_ENABLED,

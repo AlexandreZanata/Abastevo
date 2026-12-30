@@ -3,6 +3,7 @@
 // after "#", so a reload and the back button return to it.
 
 import type { Authority } from './model.js';
+import { trackerAccess } from './trackers.js';
 
 // Every section belongs to one group of the menu, by the prefix of its title.
 const GROUPS: Record<string, string[]> = {
@@ -21,8 +22,8 @@ const FIND: Record<string, string> = {
   delegations: 'férias substituto', structure: 'filial unidade equipe centro de custo', fleet: 'carro caminhão máquina placa hodômetro', vehicles: 'agenda reserva bloqueio baixa',
   suppliers: 'oficina posto', imports: 'excel csv', approvals: 'aprovar revisar pendência', missions: 'viagem planejar rota entrega', fuels: 'combustível diesel gasolina nota cupom',
   expenses: 'gasto nota recibo pedágio', checks: 'vistoria inspeção incidente avaria', ops: 'mapa gps ao vivo cerca', gps: 'gps rastreamento privacidade', maintenance: 'oficina conserto ordem de serviço estoque',
-  intel: 'relatório indicador alerta', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório agendar enviar', payables: 'pagar boleto fornecedor',
-  connections: 'integração api chave', support: 'ajuda', subscription: 'plano assinatura cobrança', data: 'exportar excluir privacidade lgpd', agreements: 'posto convênio desconto autorização',
+  intel: 'relatório indicador alerta', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório pdf série qr code verificar autenticidade agendar enviar', payables: 'pagar boleto fornecedor',
+  connections: 'integração api chave telemetria provedor', support: 'ajuda', subscription: 'plano assinatura cobrança', data: 'exportar excluir privacidade lgpd', agreements: 'posto convênio desconto autorização',
 };
 
 export function mountSections(doc: Document, browser: Window) {
@@ -118,6 +119,9 @@ export function mountSections(doc: Document, browser: Window) {
     render(operational: boolean, authority?: Authority): void {
       const moved = !ready;
       ready = operational;
+      const integrations = entries.get('connections');
+      if (integrations) integrations.link.dataset.find = FIND.connections +
+        (trackerAccess(authority) ? ' rastreador rastreadores gps sinal cobertura' : '');
       if (moved || requested() !== current) current = entries.has(requested()) ? requested() : '';
       for (const part of doc.querySelectorAll<HTMLElement>('[data-needs]')) {
         part.dataset.denied = String(!authority?.permissions?.includes(part.dataset.needs!));

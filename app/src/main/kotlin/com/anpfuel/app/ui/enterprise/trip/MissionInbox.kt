@@ -136,7 +136,7 @@ internal fun LazyListScope.missionsSection(
 }
 
 @Composable
-private fun MissionSummary(mission: MissionView) {
+internal fun MissionSummary(mission: MissionView) {
     val item = mission.item
     if (item != null) {
         Text(item.title, style = MaterialTheme.typography.titleSmall)

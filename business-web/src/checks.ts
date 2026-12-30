@@ -126,6 +126,30 @@ export function reportOrder(reports: ReportSummary[]): ReportSummary[] {
   const rank = (r: ReportSummary): number => OPEN.includes(r.state) ? (r.blocksUse ? 0 : 1) : 2;
   return reports.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(x => x.r);
 }
+// A numbered item is only meaningful within one revision of one template.
+// Preserve released/older evidence without inferring the current vehicle state.
+export function recurringIssues(rows: Run[], minimum: number) {
+  const cases = new Map<string, { first: Run; last: Run; item: number; count: number; critical: number }>();
+  for (const r of new Map(rows.map(r => [r.id, r])).values()) {
+    for (const item of r.issues) {
+      const key = [r.assetId, r.templateId, r.version, item].join('/');
+      const group = cases.get(key) ?? { first: r, last: r, item, count: 0, critical: 0 };
+      group.count++;
+      if (r.critical.includes(item)) group.critical++;
+      if (Date.parse(r.completedAt) < Date.parse(group.first.completedAt)) group.first = r;
+      if (Date.parse(r.completedAt) > Date.parse(group.last.completedAt)) group.last = r;
+      cases.set(key, group);
+    }
+  }
+  return [...cases.values()].filter(r => r.count >= minimum)
+    .sort((a, b) => b.critical - a.critical || b.count - a.count || Date.parse(b.last.completedAt) - Date.parse(a.last.completedAt));
+}
+
+export function waitingReports(rows: ReportSummary[], hours: number, now: number) {
+  return rows.filter(r => OPEN.includes(r.state) && now - Date.parse(r.updatedAt) >= hours * 3_600_000)
+    .sort((a, b) => Number(b.blocksUse) - Number(a.blocksUse) || Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
+}
+
 export function allowedActions(state: ReportState): ReportAction[] {
   switch (state) {
     case 'REPORTED': return ['ACKNOWLEDGE', 'TREAT', 'RESOLVE', 'DISMISS'];

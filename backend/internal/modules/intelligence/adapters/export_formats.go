@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -23,6 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -95,7 +95,7 @@ func (f f6ExportFormat) Canonical(raw []byte) ([]byte, error) {
 			if !ok {
 				return nil, domain.ErrInvalid
 			}
-			if _, err := time.Parse("2006-01-02", s); err != nil {
+			if parsed, err := time.Parse(time.DateOnly, s); err != nil || parsed.Year() < 1 || parsed.Format(time.DateOnly) != s {
 				return nil, domain.ErrInvalid
 			}
 		case "include_pending":
@@ -104,12 +104,17 @@ func (f f6ExportFormat) Canonical(raw []byte) ([]byte, error) {
 			}
 		case "basis":
 			s, ok := v.(string)
-			if !ok || (s != "COMPETENCE" && s != "CASH") {
+			if !ok || s != "COMPETENCE" {
 				return nil, domain.ErrInvalid
 			}
 		default:
 			return nil, domain.ErrInvalid
 		}
+	}
+	start, _ := vals["period_start"].(string)
+	end, _ := vals["period_end"].(string)
+	if end != "" && start > end {
+		return nil, domain.ErrInvalid
 	}
 	return canonical, nil
 }
@@ -192,12 +197,9 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 		switch f.spec.kind {
 		case AccountingCompetenceCSVKind, AccountingCashCSVKind:
 			return produceAccountingCSV(ctx, tx, sink, org, orgTZ, accountingBasis(f.spec.kind), in.AsOf, params)
-		case TripLogbookPDFKind:
-			return produceTripLogbookPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf)
-		case FuelingStatementPDFKind:
-			return produceFuelingStatementPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf)
-		case PeriodSummaryPDFKind:
-			return producePeriodSummaryPDF(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.AsOf, params)
+		case TripLogbookPDFKind, FuelingStatementPDFKind, PeriodSummaryPDFKind:
+			r := newReport(f.spec.kind, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, in.AsOf)
+			return produceReportPDF(ctx, tx, sink, org, r, params)
 		case FullOrganizationZIPKind:
 			return produceFullZIP(ctx, tx, sink, org, orgName, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
 		default:
@@ -280,190 +282,42 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	return rows.Err()
 }
 
-// Report pages are US Letter with Courier, whose glyphs all advance 0.6 em, so
-// the characters of a line are its width.
-const (
-	pdfColumns  = 88 // 532 pt between the 40 pt margins, 6 pt a character
-	pdfPageRows = 51 // from 760 pt down to 60 pt, 14 pt a line
-)
-
-var pdfTextEscape = strings.NewReplacer(`\`, `\\`, `(`, `\(`, `)`, `\)`)
-
-// pdfRows breaks a line into rows of a page, after a space when there is one.
-// The rows joined are the line, with '?' for what the font cannot show.
-func pdfRows(line string) []string {
-	text := strings.Map(func(r rune) rune {
-		if r < 32 || r > 126 {
-			return '?'
-		}
-		return r
-	}, line)
-	var rows []string
-	for len(text) > pdfColumns {
-		cut := strings.LastIndexByte(text[:pdfColumns], ' ') + 1
-		if cut == 0 {
-			cut = pdfColumns
-		}
-		rows, text = append(rows, text[:cut]), text[cut:]
-	}
-	return append(rows, text)
-}
-
-// buildDeterministicPDF writes every line on as many pages as they need. The
-// foot of each page holds the notice, if any, and the page number.
-func buildDeterministicPDF(notice string, lines []string) []byte {
-	var rows []string
-	for _, line := range lines {
-		rows = append(rows, pdfRows(line)...)
-	}
-	pages := slices.Collect(slices.Chunk(rows, pdfPageRows))
-	kids := make([]string, len(pages))
-	objs := []string{"<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"}
-	for i, page := range pages {
-		var stream strings.Builder
-		stream.WriteString("BT\n/F1 10 Tf\n40 760 Td\n14 TL\n")
-		for _, row := range page {
-			stream.WriteString("(" + pdfTextEscape.Replace(row) + ") Tj\nT*\n")
-		}
-		foot := strings.TrimSpace(fmt.Sprintf("%s Page %d of %d", notice, i+1, len(pages)))
-		stream.WriteString("ET\nBT\n/F1 10 Tf\n40 40 Td\n(" + pdfTextEscape.Replace(foot) + ") Tj\nET\n")
-		id := len(objs) + 1
-		kids[i] = fmt.Sprintf("%d 0 R", id)
-		objs = append(objs,
-			fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents %d 0 R /Resources << /Font << /F1 3 0 R >> >> >>", id+1),
-			fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", stream.Len(), stream.String()))
-	}
-	objs[1] = fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(pages))
-
-	var out bytes.Buffer
-	out.WriteString("%PDF-1.4\n")
-	offsets := make([]int, len(objs))
-	for i, obj := range objs {
-		offsets[i] = out.Len()
-		fmt.Fprintf(&out, "%d 0 obj\n%s\nendobj\n", i+1, obj)
-	}
-	xref := out.Len()
-	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(objs)+1)
-	for _, offset := range offsets {
-		fmt.Fprintf(&out, "%010d 00000 n \n", offset)
-	}
-	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objs)+1, xref)
-	return out.Bytes()
-}
-
-func writePDFLines(sink *domain.Sink, notice string, lines []string) error {
-	for range lines {
-		if err := sink.CountRow(); err != nil {
+func produceReportPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org string, r reportPDF, params map[string]any) error {
+	queries := intelligence.New(tx)
+	cutoff := pgtype.Timestamptz{Time: r.asOf, Valid: true}
+	switch r.kind {
+	case TripLogbookPDFKind:
+		rows, err := queries.ReportTrips(ctx, intelligence.ReportTripsParams{OrgID: org, Cutoff: cutoff})
+		if err != nil {
 			return err
 		}
-	}
-	_, err := sink.Write(buildDeterministicPDF(notice, lines))
-	return err
-}
-
-// logbookNotice is printed on every page of the trip logbook (BR-RPT-015).
-const logbookNotice = "Operational record, not a time or journey record."
-
-// produceTripLogbookPDF lists the most recent completed trips that had an
-// approval at asOf. A later amendment that is not approved leaves the approved
-// revision in effect (BR-AMD-002), so the trip stays.
-func produceTripLogbookPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time) error {
-	lines := []string{
-		"ABASTEVO EMPRESAS - TRIP LOGBOOK REPORT",
-		fmt.Sprintf("Org: %s (%s) TZ: %s", orgName, org, orgTZ),
-		fmt.Sprintf("Export: %s AsOf: %s Review: APPROVED_AND_COMPLETED", exportID, asOf.UTC().Format(time.RFC3339)),
-		"------------------------------------------------------------------------",
-	}
-	rows, err := tx.Query(ctx, `
-		SELECT t.id::text, t.asset_id::text, t.reporting_day::text, t.state, t.occurred_at FROM org_trips t
-		WHERE t.org_id=$1::uuid AND t.state='COMPLETED' AND EXISTS(SELECT 1 FROM org_trip_review_entries e
-		  WHERE (e.org_id,e.trip_id)=(t.org_id,t.id) AND e.kind='APPROVE' AND e.recorded_at<=$2)
-		ORDER BY t.occurred_at DESC, t.id LIMIT 200`, org, asOf)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, aid, rday, st string
-		var at time.Time
-		if err := rows.Scan(&id, &aid, &rday, &st, &at); err != nil {
+		for _, row := range rows {
+			r.trip(row.ID, row.AssetID, row.ReportingDay, row.OccurredAt.Time)
+		}
+	case FuelingStatementPDFKind:
+		rows, err := queries.ReportFuelings(ctx, intelligence.ReportFuelingsParams{OrgID: org, Cutoff: cutoff})
+		if err != nil {
 			return err
 		}
-		lines = append(lines, fmt.Sprintf("trip=%s asset=%s day=%s state=%s at=%s", id, aid, rday, st, at.UTC().Format(time.RFC3339)))
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if rows.CommandTag().RowsAffected() == 0 {
-		lines = append(lines, "No approved and completed trip.")
-	}
-	return writePDFLines(sink, logbookNotice, lines)
-}
-
-func produceFuelingStatementPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time) error {
-	lines := []string{
-		"ABASTEVO EMPRESAS - FUELING STATEMENT",
-		fmt.Sprintf("Org: %s (%s) TZ: %s", orgName, org, orgTZ),
-		fmt.Sprintf("Export: %s AsOf: %s Basis: APPROVED_ONLY", exportID, asOf.UTC().Format(time.RFC3339)),
-		"------------------------------------------------------------------------",
-	}
-	rows, err := tx.Query(ctx, `
-		SELECT id::text, asset_id::text, product, unit, quantity, paid_centavos, occurred_at, source_kind
-		FROM (
-		  SELECT f.id,f.asset_id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity) AS quantity,
-		         COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid_centavos,f.occurred_at,'EXTERNAL' AS source_kind
-		  FROM org_fuelings f JOIN LATERAL (
-		    SELECT r.state,r.corrected_quantity,r.corrected_paid_centavos FROM org_fueling_review_entries r
-		    WHERE (r.org_id,r.fueling_id)=(f.org_id,f.id) AND r.recorded_at<=$2 ORDER BY r.sequence DESC LIMIT 1
-		  ) h ON true WHERE f.org_id=$1::uuid AND f.occurred_at<=$2 AND h.state='APPROVED'
-		  UNION ALL
-		  SELECT id, asset_id, product, unit, quantity_milli AS quantity, cost_centavos AS paid_centavos, occurred_at, 'INTERNAL_TANK' AS source_kind FROM org_internal_fuelings WHERE org_id=$1::uuid AND occurred_at<=$2 AND review_state='APPROVED'
-		) s ORDER BY occurred_at DESC, id LIMIT 200`, org, asOf)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, aid, prod, unit, src string
-		var qty, cents int64
-		var at time.Time
-		if err := rows.Scan(&id, &aid, &prod, &unit, &qty, &cents, &at, &src); err != nil {
+		for _, row := range rows {
+			r.fueling(row.ID, row.AssetID, row.Product, row.Unit, row.Quantity, row.PaidCentavos, row.OccurredAt.Time, row.SourceKind)
+		}
+	case PeriodSummaryPDFKind:
+		start, _ := params["period_start"].(string)
+		end, _ := params["period_end"].(string)
+		totals, err := costTotals(ctx, tx, org, &r.asOf, costWindow{start: start, end: end}, false, observedUsage{})
+		if err != nil {
 			return err
 		}
-		lines = append(lines, fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s", id, src, aid, prod, qty, unit, cents, at.UTC().Format(time.RFC3339)))
+		counts, err := queries.ReportCounts(ctx, org)
+		if err != nil {
+			return err
+		}
+		r.summary(totals, counts.Orders, counts.Findings, params)
+	default:
+		return domain.ErrInvalid
 	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	return writePDFLines(sink, "", lines)
-}
-
-func producePeriodSummaryPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID string, asOf time.Time, params map[string]any) error {
-	start, _ := params["period_start"].(string)
-	end, _ := params["period_end"].(string)
-	totals, err := costTotals(ctx, tx, org, &asOf, costWindow{start: start, end: end}, false, observedUsage{})
-	if err != nil {
-		return err
-	}
-	var woCount, openFindings int64
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid`, org).Scan(&woCount); err != nil {
-		return err
-	}
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_findings WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org).Scan(&openFindings); err != nil {
-		return err
-	}
-	lines := []string{
-		"ABASTEVO EMPRESAS - PERIOD SUMMARY REPORT",
-		fmt.Sprintf("Org: %s (%s) TZ: %s", orgName, org, orgTZ),
-		fmt.Sprintf("Export: %s AsOf: %s Method: kpi-v1", exportID, asOf.UTC().Format(time.RFC3339)),
-		fmt.Sprintf("Approved operating cost: %d centavos", totals["ALL"].amount),
-		fmt.Sprintf("Work Orders Count: %d", woCount),
-		fmt.Sprintf("Open Findings Count: %d", openFindings),
-	}
-	if include, _ := params["include_pending"].(bool); include {
-		lines = append(lines, fmt.Sprintf("Pending operating cost: %d centavos", totals["ALL"].pending))
-	}
-	return writePDFLines(sink, "", lines)
+	return r.write(ctx, sink)
 }
 
 type zipSinkWriter struct{ sink *domain.Sink }

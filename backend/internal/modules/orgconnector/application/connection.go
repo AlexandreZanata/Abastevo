@@ -24,14 +24,16 @@ const (
 	Disable
 	PreviewStatement
 	ConfirmStatement
+	ListTrackers
+	SaveTracker
 )
 
 func Policy(action Action) access.Policy {
 	policy := access.Policy{Permission: "integ.connection.manage", Capability: "integrations", Fresh: true}
 	switch action {
-	case List:
+	case List, ListTrackers:
 		policy.Fresh, policy.Effect = false, access.Read
-	case Configure, Activate:
+	case Configure, Activate, SaveTracker:
 		policy.Effect = access.ConfigurationWrite
 	case Disable:
 		policy.Effect = access.ReduceAccess
@@ -104,6 +106,7 @@ type Page struct {
 }
 
 type Commands interface {
+	TrackerCommands
 	Change(context.Context, kernel.OrgScope, organization.CompanyActor, string, Change) (Result, error)
 	List(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, int) (Page, error)
 }

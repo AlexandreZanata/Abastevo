@@ -23,7 +23,7 @@ function fixture(handler,permissions=authority.permissions){
  c.select({...authority,permissions});
  return {c,calls,lost};
 }
-test('company POST paths admit exactly six integration actions, never vendor, public or accounting transports',async()=>{
+test('company POST paths admit only the six connection actions and two tracker actions, never vendor, public or accounting transports',async()=>{
  const sent=[];
  const api=new CompanyApi(async(path)=>{
   if(path.endsWith('/session/read'))return json({},401);
@@ -35,7 +35,10 @@ test('company POST paths admit exactly six integration actions, never vendor, pu
  for(const suffix of ['list','configure',id+'/activate',id+'/disable',card+'preview',card+'confirm'])await api.privatePost(base+suffix,{});
  for(const suffix of ['approvals','configure/','list?all','id/activate',id+'/delete',id+'/webhook',id+'/accounting/'+op,card+'preview/',card+'import',card+'preview?key=bad'])await assert.rejects(api.privatePost(base+suffix,{}),{kind:'denied'});
  await assert.rejects(api.privatePost('/v1/integrations/orgs/'+org+'/connections/'+id+'/accounting/'+op,{}),{kind:'denied'});
- assert.equal(sent.length,6);
+ const track='/v1/orgs/'+org+'/integrations/trackers/';
+ for(const suffix of ['list','save'])await api.privatePost(track+suffix,{});
+ for(const suffix of ['delete','list/','ingest','save?provider=test',id+'/read'])await assert.rejects(api.privatePost(track+suffix,{}),{kind:'denied'});
+ assert.equal(sent.length,8);
 });
 test('only the current reviewed CSV mapping leaves the browser; no card numbers, currency conversions, duplicate candidates or rounding',()=>{
  assert.deepEqual(amounts(csv),[31900,650]);
@@ -120,4 +123,183 @@ test('scope cancellation fences file reads, previews and confirmations; refusals
   await c.preview(id,account,file,op);await c.confirm();await c.confirm();
   assert.equal(c.retryable,false);assert.equal(calls.length,2);assert.equal(c.state.rows.length,0);assert.equal(lost.length,kind==='fresh'?1:0);
  }
+});
+
+const fleetPath='/v1/orgs/'+org+'/fleet/assets/list',gpsPath='/v1/orgs/'+org+'/integrations/trackers/';
+const read='fleet.asset.read';
+const vehicle=i=>({id:uuid(i),name:'Veículo '+i,kind:'VEHICLE',state:'ACTIVE',revision:1,data_mode:'SYNTHETIC',
+ unit_id:uuid(42),category:{id:uuid(11),label:'Caminhão'},fleet_number:'F-'+i,plate:'',serial_number:'',usage_basis:'KM',tanks:[],expected_consumption:[]});
+const details={asset_id:uuid(56),provider:'gps-teste',label:'Rastreador CD',device_code:'GPS_56-01',expected_seconds:15};
+const gps={...connection,id:uuid(61),label:'Telemetria CD',provider:details.provider,kind:'TELEMATICS',revision:3};
+const tracker={...details,id:uuid(51),revision:1,asset_label:'Veículo 56',changed_at:at,last_received_at:null,connection:gps};
+const listTrackers=(items=[tracker],cursor='')=>({trackers:items,next_cursor:cursor});
+function tracking(handler,permissions=[manage,read]){
+ const calls=[];
+ const c=new Connections({privatePost(path,body,signal){
+  calls.push({path,body:structuredClone(body),signal});
+  if(path===fleetPath)return {items:[vehicle(56),vehicle(57)],next_cursor:''};
+  return handler(path,body,signal);
+ }},()=>{},()=>{});
+ c.select({...authority,permissions});
+ return {c,calls};
+}
+test('vehicle coverage only reports an uncovered vehicle after the last tracker page and only with both company permissions',async()=>{
+ for(const permissions of [[],[manage],[read]]){
+  const {c,calls}=tracking(()=>listTrackers(),permissions);
+  c.select({...authority,permissions,scoped:[manage,read]});
+  await c.loadTrackers(); await c.saveTracker(details,uuid(99));
+  assert.equal(calls.length,0);
+ }
+ const {coverage}=await load('trackers');
+ const {c,calls}=tracking((_p,b)=>b.cursor?listTrackers([]):listTrackers([tracker],'next'));
+ await c.loadTrackers();
+ assert.deepEqual(calls.find(r=>r.path===fleetPath).body,{state:'ACTIVE',kind:'VEHICLE',limit:20});
+ assert.deepEqual(coverage(c.state.board).map(row=>row.state),['covered','unknown']);
+ await c.loadTrackers('trackers');
+ assert.equal(calls.at(-1).body.cursor,'next');
+ assert.deepEqual(coverage(c.state.board).map(row=>row.state),['covered','missing']);
+ for(const connection of [null,{...gps,state:'DISABLED'},{...gps,approval_current:false}]){
+  const f=tracking(()=>listTrackers([{...tracker,connection}]));
+  await f.c.loadTrackers();
+  assert.equal(coverage(f.c.state.board)[0].state,'pending');
+ }
+});
+test('tracker saves use the selected active vehicle, pin the reviewed identity on edit and reuse the exact command after silence',async()=>{
+ let attempt=0;
+ const {c,calls}=tracking((p,b)=>{
+  if(p===gpsPath+'list') return listTrackers([]);
+  assert.equal(p,gpsPath+'save');
+  if(!attempt++)throw new ApiError('unavailable');
+  return {tracker:b.tracker_id?{...tracker,expected_seconds:30,revision:2}:tracker,replayed:!b.tracker_id};
+ });
+ await c.loadTrackers();
+ for(const patch of [{device_code:'A/key'},{provider:'in valid'},{expected_seconds:2},{expected_seconds:3601},{expected_seconds:5.5},
+  {asset_id:uuid(66)},{label:'á'.repeat(51)}]){
+  await c.saveTracker({...details,...patch},uuid(51));
+ }
+ assert.equal(calls.length,2);
+ await c.saveTracker(details,uuid(51));assert.ok(c.retryable);
+ await c.saveTracker(details,uuid(55));await c.retry();
+ assert.deepEqual(calls.slice(2).map(r=>r.body),Array(2).fill({...details,schema_version:1,operation_id:uuid(51)}));
+ const before=c.state.board.items[0];
+ for(const patch of [{asset_id:uuid(57)},{device_code:'other'},{provider:'other'}]){
+  await c.saveTracker({...details,...patch},uuid(52),before);
+ }
+ await c.saveTracker({...details,expected_seconds:30},uuid(52),before);
+ assert.equal(calls.length,5);
+ assert.deepEqual(calls.at(-1).body,{...details,expected_seconds:30,tracker_id:tracker.id,revision:1,schema_version:1,operation_id:uuid(52)});
+ await c.saveTracker(details,uuid(53),before);
+ assert.equal(calls.length,5);
+ assert.equal(c.state.board.items[0].expected_seconds,30);
+});
+test('one scoped receipt probe never converts silence or a clock mismatch into an online claim',async()=>{
+ const {reception}=await load('trackers');
+ const {c,calls}=tracking((_path,b)=>listTrackers([b.asset_id?{...tracker,last_received_at:at}:tracker]));
+ await c.loadTrackers();
+ assert.equal(reception(c.state.board.items[0],Date.parse(at)),'never');
+ await c.probeTracker(c.state.board.items[0]);
+ assert.deepEqual(calls.at(-1).body,{asset_id:tracker.asset_id,limit:1});
+ const fix=c.state.board.items[0];
+ assert.equal(reception(fix,Date.parse(at)+15000),'recent');
+ assert.equal(reception(fix,Date.parse(at)+15001),'late');
+ assert.equal(reception(fix,Date.parse(at)-1),'clock');
+ assert.equal(reception({...fix,connection:null},Date.parse(at)),'inactive');
+ assert.equal(reception({...fix,connection:{...fix.connection,current:false}},Date.parse(at)),'inactive');
+});
+test('tracker details reject unrequested references and identity drift and never survive context loss',async()=>{
+ for(const patch of [{credential_ref:uuid(991)},{device_code:'bad key'},{expected_seconds:0},{last_received_at:'not an instant'},
+  {connection:{...gps,provider:'other'}},{connection:{...gps,kind:'FISCAL_LOOKUP'}}]){
+  const {c}=tracking(()=>listTrackers([{...tracker,...patch}])); await c.loadTrackers();
+  assert.equal(c.state.board,null);
+ }
+ for(const action of ['stale','denied','invalid']){
+  const wait=deferred();
+  const {c}=tracking((_p,b)=>b.asset_id?wait.promise:listTrackers());
+  await c.loadTrackers();
+  const pending=c.probeTracker(c.state.board.items[0]);
+  if(action==='stale'){c.select(other);wait.resolve(listTrackers());}
+  if(action==='denied')wait.reject(new ApiError('denied'));
+  if(action==='invalid')wait.resolve(listTrackers([{...tracker,id:uuid(67)}]));
+  await pending;
+  assert.equal(c.state.board,null);
+ }
+});
+test('activation from a tracker checks the connection revision and updates both incident and coverage views',async()=>{
+ const pending={...gps,state:'CONFIGURED',revision:2};
+ const {c,calls}=tracking(p=>p===base+'list'?list(pending):p===gpsPath+'list'?listTrackers([{...tracker,connection:pending}]):{connection:gps,replayed:false});
+ await c.list();await c.loadTrackers();
+ await c.set(gps.id,'activate',uuid(33));
+ assert.equal(calls.at(-1).path,base+gps.id+'/activate');
+ assert.equal(calls.at(-1).body.revision,2);
+ assert.equal(c.state.items[0].state,'ACTIVE');
+ assert.equal(c.state.board.items[0].connection.state,'ACTIVE');
+});
+test('provider response queue puts expired approvals and degraded channels first, with accent insensitive local filtering',async()=>{
+ const {incidents}=await load('trackers');
+ const {c}=fixture(()=>list());
+ await c.list();
+ const active=c.state.items[0];
+ const rows=[active,{...active,id:uuid(222),state:'DEGRADED',label:'Filial São Paulo'},{...active,id:uuid(223),current:false,provider:'outro'}];
+ assert.deepEqual(incidents(rows,'','','attention').map(v=>v.id),[uuid(223),uuid(222)]);
+ assert.deepEqual(incidents(rows,'sao',active.provider,'').map(v=>v.id),[uuid(222)]);
+ assert.deepEqual(incidents(rows,'','outro','').map(v=>v.id),[uuid(223)]);
+});
+
+test('replacement requires a current disabled connection, explicit intent, different equipment and both revisions',async()=>{
+ const changed={...details,device_code:'GPS-56-02'};
+ const disabled={...gps,state:'DISABLED'};
+ const replacement={...tracker,...changed,id:uuid(77),connection:disabled};
+ for(const connection of [null,gps,{...disabled,approval_current:false},disabled]){
+  const {c,calls}=tracking(p=>p===gpsPath+'list'?listTrackers([{...tracker,connection}]):{tracker:replacement,replayed:false});
+  await c.loadTrackers();
+  const before=c.state.board.items[0];
+  await c.saveTracker(changed,uuid(77),undefined,true);
+  await c.saveTracker(details,uuid(77),before,true);
+  await c.saveTracker({...changed,asset_id:uuid(57)},uuid(77),before,true);
+  await c.saveTracker({...changed,provider:'other'},uuid(77),before,true);
+  if(connection)await c.saveTracker(changed,uuid(77),before);
+  assert.equal(calls.length,2);
+  await c.saveTracker(changed,uuid(77),before,true);
+  if(connection!==disabled){assert.equal(calls.length,2);continue;}
+  assert.deepEqual(calls.at(-1).body,{...changed,schema_version:1,operation_id:uuid(77),tracker_id:tracker.id,revision:1,
+   replace_connection_revision:disabled.revision});
+  assert.deepEqual(c.state.board.items.map(t=>t.id),[uuid(77)]);
+  assert.equal(c.state.board.items[0].connection.state,'DISABLED');
+ }
+});
+test('replaying an acknowledged write after another manager changed the tracker requests a fresh inventory',async()=>{
+ const {c}=tracking(p=>p===gpsPath+'list'?listTrackers([]):{tracker:{...tracker,label:'Mais recente',revision:2},replayed:true});
+ await c.loadTrackers();await c.saveTracker(details,tracker.id);
+ assert.equal(c.retryable,false);
+ assert.equal(c.state.board,null);
+ assert.match(c.state.message,/cadastro já mudou/i);
+});
+
+test('a newly saved device may reappear after the inventory cursor without hiding another vehicle',async()=>{
+ const existing={...tracker,id:uuid(20),asset_id:uuid(57),asset_label:'Veículo 57',connection:null,device_code:'OLD'};
+ const {c}=tracking((p,b)=>p===gpsPath+'save'?{tracker,replayed:false}:
+  b.cursor?listTrackers([tracker]):listTrackers([existing],'more'));
+ await c.loadTrackers(); await c.saveTracker(details,tracker.id);
+ assert.equal(c.state.board.items.length,2);
+ await c.loadTrackers('trackers');
+ assert.deepEqual(c.state.board.items.map(t=>t.id).sort(),[existing.id,tracker.id]);
+ assert.equal(c.state.board.cursor,'');
+});
+
+test('switching to PILOT clears tracker data and blocks tracker requests without removing general connections',async()=>{
+ const {c,calls}=tracking(path=>path===base+'list'?list():listTrackers());
+ await c.loadTrackers();
+ const tracker=c.state.board.items[0];
+ const pilot={...c.state.authority,organization:{...authority.organization,dataMode:'PILOT'}};
+ c.select(pilot);
+ assert.equal(c.state.board,null);
+ const count=calls.length;
+ await c.loadTrackers();await c.probeTracker(tracker);await c.saveTracker(details,uuid(78),tracker);
+ await c.list();
+ assert.deepEqual(calls.slice(count).map(v=>v.path),[base+'list']);
+ assert.equal(c.hardware,false);
+ assert.equal(c.manage,true);
+ assert.equal(c.state.items[0].id,id);
+ c.select({...pilot,organization:{...pilot.organization,dataMode:'SYNTHETIC'}});
+ assert.equal(c.hardware,true);
 });

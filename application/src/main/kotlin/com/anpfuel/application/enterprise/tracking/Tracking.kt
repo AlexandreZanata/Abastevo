@@ -280,6 +280,7 @@ class TrackingSessionView(
     interruptions: List<TrackingInterruption> = emptyList(),
     /** EMP-GPS-010 (B-BR-EMP-546): any recording period was approximate; no GPS distance comes from those parts. */
     val coarse: Boolean = false,
+    val health: TrackingHealth? = null,
 ) {
     private val values = records.toList()
     private val batchValues = batches.toList()
@@ -351,7 +352,8 @@ class EnterpriseTrackingService(
         return session
     }
 
-    private fun view(local: LocalTrackingSession, entries: Map<String, EnterpriseQueueEntry>, buffer: SessionBuffer? = null): TrackingSessionView {
+    private fun view(local: LocalTrackingSession, entries: Map<String, EnterpriseQueueEntry>, buffer: SessionBuffer? = null,
+        storagePressure: Boolean = false): TrackingSessionView {
         val records = local.operationIds.map { id ->
             val entry = entries[id] ?: throw com.anpfuel.application.enterprise.EnterprisePersistenceUnavailable()
             val fact = TrackingOperations.read(entry.operation)
@@ -371,14 +373,15 @@ class EnterpriseTrackingService(
         val coarse = local.transitions.any { it.state == TrackingSessionState.RECORDING && it.permission == LocationPermission.APPROXIMATE }
         return TrackingSessionView(local.sessionId, local.tripId, local.policy, local.state, last.cause, last.at, precision, local.refused,
             refusal, listOfNotNull(local.checkpoint?.at, buffer?.checkpointAt).maxOrNull(), records, buffer?.pending?.size ?: 0, batches,
-            buffer?.gaps.orEmpty(), buffer?.overflow ?: 0, TrackingInterruptions.of(local.transitions), coarse)
+            buffer?.gaps.orEmpty(), buffer?.overflow ?: 0, TrackingInterruptions.of(local.transitions), coarse,
+            buffer?.let { TrackingHealth.of(it, entries, storagePressure) })
     }
 
     suspend fun screen(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): TrackingScreen {
         val attempt = attempt(account, partition)
         val snapshot = snapshot(attempt)
         val book = snapshot.book ?: return TrackingScreen(null, emptyList())
-        return TrackingScreen(book.policy, book.sessions.map { view(it, snapshot.entries, snapshot.buffers?.session(it.sessionId)) })
+        return TrackingScreen(book.policy, book.sessions.map { view(it, snapshot.entries, snapshot.buffers?.session(it.sessionId), snapshot.storagePressure) })
     }
 
     /**
@@ -611,11 +614,11 @@ class EnterpriseTrackingService(
     suspend fun record(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String, observation: TrackingObservation,
         economy: Boolean, nowElapsed: Long, nowWall: Instant, bootId: String,
         /** EMP-GPS-010: the permission granted with this report, null when not observed (B-BR-EMP-546). */
-        permission: LocationPermission? = null): TrackingObservationOutcome {
+        permission: LocationPermission? = null, onHealth: ((TrackingHealth, Boolean) -> Unit)? = null): TrackingObservationOutcome {
         val attempt = attempt(account, partition)
         val snapshot = snapshot(attempt)
         var local = book(attempt, snapshot).sessionById(sessionId) ?: return TrackingObservationOutcome.IGNORED
-        val collecting = collecting(account, partition, sessionId) ?: return TrackingObservationOutcome.IGNORED
+        val collecting = collecting(attempt, snapshot, sessionId) ?: return TrackingObservationOutcome.IGNORED
         // EMP-GPS-010 (B-BR-EMP-546): never more precise than the permission granted with the report; none records nothing.
         val precision = TrackingInterruptions.fixPrecision(collecting.precision, permission) ?: return TrackingObservationOutcome.IGNORED
         if (precision != collecting.precision) {
@@ -631,20 +634,31 @@ class EnterpriseTrackingService(
         // Fixes of another boot are sealed first; a batch never mixes boots (B-BR-EMP-504).
         if (snapshot.buffers?.session(sessionId)?.let { it.bootId != bootId && it.pending.isNotEmpty() } == true) sealAll(attempt, sessionId, force = true)
         var outcome = TrackingObservationOutcome.IGNORED
-        store.updateBuffer(attempt, sessionId) { current ->
+        var motion = false
+        val saved = store.updateBuffer(attempt, sessionId) { current ->
             val stored = (current ?: SessionBuffer.empty(sessionId, local.tripId, bootId)).let { if (it.pending.isEmpty()) it.onBoot(bootId) else it }
             if (stored.bootId != bootId) return@updateBuffer null
             // A gap left open by an earlier run ends with that run, never inside this one (B-BR-EMP-545).
             val buffer = TrackingInterruptions.enterRun(stored, runStart, previousEnd)
             val (next, result) = TrackingSampler.observe(buffer, observation, precision, economy, period.start, nowElapsed, nowWall)
             outcome = result
+            if (result == TrackingObservationOutcome.RECORDED) motion = TrackingSampler.moving(buffer.lastRecorded, next.lastRecorded!!)
             // An accepted fix that is not recorded only moves the anchors: written at most once a minute (EDR-327), well inside
-            // the 180-second gap threshold, so a running process never opens a false gap and the vault is not rewritten every 5 s.
+            // the 180-second gap threshold, so a running process never opens a false gap and the vault is not rewritten after every report.
             val anchorOnly = result == TrackingObservationOutcome.ACCEPTED_NOT_RECORDED && buffer.openGap == null &&
                 buffer.lastAcceptedAt?.let { next.lastAcceptedAt!!.toEpochMilli() - it.toEpochMilli() < ANCHOR_MILLIS } == true
             next.takeIf { result != TrackingObservationOutcome.IGNORED && !anchorOnly || buffer !== stored }
         }
+        if (onHealth != null && saved != null) onHealth(TrackingHealth.of(saved, snapshot.entries, snapshot.storagePressure, economy), motion)
         return outcome
+    }
+
+    internal suspend fun health(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, sessionId: String,
+        economy: Boolean): TrackingHealth? {
+        val attempt = attempt(account, partition)
+        val snapshot = snapshot(attempt)
+        if (collecting(attempt, snapshot, sessionId) == null) return null
+        return snapshot.buffers?.session(sessionId)?.let { TrackingHealth.of(it, snapshot.entries, snapshot.storagePressure, economy) }
     }
 
     /** EMP-GPS-003 (B-BR-EMP-505): the watchdog's gap check of a recording session; a gap that opens seals what came before it. */

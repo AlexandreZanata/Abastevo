@@ -1,0 +1,1906 @@
+[
+  {
+    "key": "start",
+    "group": "Primeiros passos",
+    "title": "Entrar no painel e abrir a empresa",
+    "steps": [
+      {
+        "title": "Entre com sua própria conta",
+        "instruction": "No Perfil do app, procure Chave da sua conta. No site oficial, cole sua chave em Chave da conta Abastevo e escolha Entrar no painel. Se você já usa Google e a opção estiver disponível, entre com a conta vinculada.",
+        "expected": "O painel exibe as empresas da sua conta ou oferece o cadastro.",
+        "recovery": "Confira a conta e a chave. Nunca envie a chave ao suporte. Se recebeu um convite, aceite-o pelo app.",
+        "image": "login"
+      },
+      {
+        "title": "Abra a empresa certa",
+        "instruction": "Em Minhas empresas, selecione a empresa pela identificação exibida. Confira o nome no topo antes de fazer alterações.",
+        "expected": "O menu mostra as áreas liberadas nessa empresa.",
+        "recovery": "Se o vínculo estiver pendente, peça a quem fez o convite que consulte o aceite. Conclua um cadastro pendente antes de tentar operar.",
+        "image": "choose"
+      },
+      {
+        "title": "Organize o dia",
+        "instruction": "Em Início, selecione Conferir próximos passos. Abra uma pendência ou use a busca do painel para localizar uma seção pelo nome.",
+        "expected": "A visão geral resume as consultas disponíveis para o seu acesso.",
+        "recovery": "Se algum resultado for parcial, abra a seção correspondente e consulte as próximas páginas antes de decidir.",
+        "image": "home"
+      },
+      {
+        "title": "Troque de empresa ou encerre a sessão",
+        "instruction": "Em Empresa atual, escolha outro cadastro e selecione Abrir empresa. No celular, abra o menu. Ao terminar, use Sair.",
+        "expected": "O painel confirma o acesso novamente e substitui os dados da empresa anterior.",
+        "recovery": "Finalize os rascunhos antes da troca. Se o acesso mudar, abra Minhas empresas e confirme com o administrador.",
+        "image": "switch"
+      }
+    ]
+  },
+  {
+    "key": "setup",
+    "group": "Primeiros passos",
+    "title": "Cadastrar a empresa, retomar o piloto e definir responsáveis",
+    "steps": [
+      {
+        "title": "Solicite o piloto",
+        "instruction": "Em Cadastrar ou retomar empresa, confira Retomar um cadastro salvo e Mais cadastros. Se a empresa ainda não aparecer, preencha Nome da empresa e Fuso da empresa.",
+        "expected": "O fuso escolhido determina as datas e os horários dos registros da empresa.",
+        "recovery": "Se já houver um pedido, retome o cadastro para evitar duplicidade. Confira se está na conta responsável.",
+        "image": "setup"
+      },
+      {
+        "title": "Identifique a primeira unidade",
+        "instruction": "Em Nome da primeira unidade, informe o nome da base, como Matriz. Marque uma ou mais opções em Atividades da empresa.",
+        "expected": "A unidade e as atividades ficam prontas para o pedido.",
+        "recovery": "Se o formulário recusar o nome, digite de novo sem emojis nem caracteres invisíveis.",
+        "image": "first-unit"
+      },
+      {
+        "title": "Confira as condições",
+        "instruction": "Leia os termos do piloto. Se concordar, marque o aceite e selecione Solicitar acesso ao piloto. Guarde a referência recebida.",
+        "expected": "O painel mostra o estado do pedido. Acompanhe a análise e conclua as tarefas indicadas quando liberadas.",
+        "recovery": "Até a aprovação, use apenas dados de demonstração. Depois, use identificadores internos. O piloto não permite documentos pessoais, dados sensíveis, fotos ou localização de colaboradores.",
+        "image": "consent"
+      },
+      {
+        "title": "Conclua a configuração",
+        "instruction": "Retome o cadastro salvo após a aprovação. Confira O que falta para concluir e resolva as pendências. Se aparecer Concluir configuração, selecione e confirme.",
+        "expected": "A empresa ativa pode ser aberta pela conta autorizada.",
+        "recovery": "Se a aprovação ainda estiver pendente, aguarde e use Atualizar cadastro. Em caso de perda de resposta, use Tentar a mesma operação novamente.",
+        "image": "finish-setup"
+      },
+      {
+        "title": "Acesse a operação",
+        "instruction": "Confira o estado do cadastro e selecione Abrir painel da empresa.",
+        "expected": "A página inicial mostra os recursos liberados para a sua conta.",
+        "recovery": "Se o botão não aparecer, atualize o cadastro e confira a aprovação e a ativação da empresa.",
+        "image": "open-company"
+      },
+      {
+        "title": "Encontre as configurações",
+        "instruction": "Abra Configurações da empresa no menu da sua conta. Confira a empresa antes de fazer alterações.",
+        "expected": "O painel mostra os valores atuais e indica se você pode editar.",
+        "recovery": "Se outra pessoa tiver editado os valores, recarregue os dados e confira a versão antes de salvar de novo.",
+        "image": "settings"
+      },
+      {
+        "title": "Configure prazos e substitutos",
+        "instruction": "Revise o fuso, os prazos e a confirmação de convites. Use Consultar pessoas disponíveis e escolha responsáveis e substitutos diferentes. Informe o motivo e salve.",
+        "expected": "Consulte Histórico das configurações para revisar a alteração.",
+        "recovery": "Se a empresa tiver outra versão das configurações, recarregue antes de editar novamente.",
+        "image": "consult-settings"
+      }
+    ]
+  },
+  {
+    "key": "approvals",
+    "title": "Organizar as aprovações do dia",
+    "steps": [
+      {
+        "title": "Consulte as filas",
+        "instruction": "Em Operação, abra Aprovações pendentes. Selecione Consultar pendências e confira o horário da consulta.",
+        "expected": "As filas mostram o que você pode analisar na empresa escolhida.",
+        "recovery": "Se uma fila falhar, consulte outra vez. Uma falha não significa fila vazia.",
+        "image": "approvals"
+      },
+      {
+        "title": "Priorize as decisões",
+        "instruction": "Marque Ocultar filas vazias e escolha Abrir seção na fila desejada.",
+        "expected": "A seção correspondente abre para revisar os registros.",
+        "recovery": "Encaminhe seus próprios registros a outra pessoa com alçada para decidir.",
+        "image": "approvals-priority"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "missions",
+    "title": "Planejar e distribuir missões",
+    "steps": [
+      {
+        "title": "Localize a programação",
+        "instruction": "Em Operação, abra Planejamento e atribuição de missões. Selecione Consultar missões. Busque pelo título ou veículo, filtre por dia e situação e ordene pelo início planejado.",
+        "expected": "A contagem reflete os filtros nas páginas carregadas.",
+        "recovery": "Use Mais missões para ampliar a consulta e Limpar filtros para recomeçar.",
+        "image": "missions"
+      },
+      {
+        "title": "Compare agendas e crie a missão",
+        "instruction": "Abra Comparar agendas da frota. Informe saída e retorno, marque veículos e selecione Comparar agendas. Em Nova missão, preencha título, veículo e horários e escolha Criar missão.",
+        "expected": "A missão começa como rascunho. A agenda ajuda a conferir reservas e bloqueios.",
+        "recovery": "Se faltar um veículo, confira o cadastro ativo. A criação exige acesso à empresa inteira.",
+        "image": "mission-compare"
+      },
+      {
+        "title": "Repita uma programação",
+        "instruction": "Abra a missão, expanda Repetir missão em outra data, informe a nova saída e escolha Preparar nova missão. Confira os campos antes de criar.",
+        "expected": "O formulário reaproveita título, duração e veículo ainda ativo. A missão original permanece intacta.",
+        "recovery": "Informe manualmente o término ou o veículo se o painel deixar o campo vazio.",
+        "image": "mission-again"
+      },
+      {
+        "title": "Planeje e designe",
+        "instruction": "Em Abrir missão, informe destino, motivo, centro de custo e carga. Selecione Salvar planejamento, escolha uma pessoa elegível e use Designar. Para reservar, informe a finalidade e use Pedir reserva.",
+        "expected": "A missão mostra o estado da designação. A reserva tem confirmação própria.",
+        "recovery": "Se faltar alguém, use Mais pessoas elegíveis. Confira a agenda antes de trocar de veículo.",
+        "image": "mission-assign"
+      },
+      {
+        "title": "Resolva conflitos",
+        "instruction": "Abra Conferir conflitos de escala. Escolha pessoa ou veículo e revise as duas missões com horários em comum. Para alterar, confira Ver agenda do novo veículo e justifique em Trocar veículo.",
+        "expected": "A lista indica a duração da sobreposição nas páginas consultadas.",
+        "recovery": "Use Atualizar missão se outra pessoa a alterou. Para cancelar, confira a missão e registre o motivo em Cancelar missão.",
+        "image": "mission-collisions"
+      },
+      {
+        "title": "Compare saídas próximas",
+        "instruction": "Abra Combinar saídas para o mesmo destino. Defina a diferença máxima e confira cada missão do grupo.",
+        "expected": "Saídas futuras da mesma origem, destino e tipo de carga aparecem juntas, com o total de passageiros quando houver.",
+        "recovery": "Se não houver grupos, consulte mais páginas. Confirme rota e vagas antes de mudar a escala.",
+        "image": "mission-departures"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "running",
+    "title": "Transferir ou encerrar uma viagem aberta",
+    "steps": [
+      {
+        "title": "Encontre a viagem",
+        "instruction": "Em Operação, abra Viagens em andamento. Escolha Consultar viagens e abra o registro do veículo que está em uso.",
+        "expected": "Os dados identificam a viagem e quem responde por ela.",
+        "recovery": "Consulte Mais viagens e confirme se a viagem ainda está aberta no seu alcance.",
+        "image": "running"
+      },
+      {
+        "title": "Passe a responsabilidade",
+        "instruction": "Use Consultar quem pode receber. Selecione a pessoa, justifique a troca e confirme em Transferir viagem.",
+        "expected": "A viagem continua com a pessoa que recebeu o turno.",
+        "recovery": "Use Mais pessoas para ampliar a busca. Se ninguém puder receber, confira os vínculos antes de prosseguir.",
+        "image": "handover-person"
+      },
+      {
+        "title": "Encerre pela gestão",
+        "instruction": "Quando a operação acabou, registre o motivo do encerramento e explique a ausência da leitura final. Selecione Encerrar viagem e confira a confirmação.",
+        "expected": "O registro passa a indicar encerramento pela gestão.",
+        "recovery": "Se a situação mudou, consulte a viagem novamente antes de decidir.",
+        "image": "handover-end"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "triplist",
+    "title": "Consultar viagens e conferir tempos",
+    "steps": [
+      {
+        "title": "Filtre as viagens",
+        "instruction": "Em Operação, abra Viagens da empresa. Escolha situação, análise e período. Informe veículo ou responsável e selecione Consultar viagens.",
+        "expected": "A lista distingue andamento, sincronização e análise.",
+        "recovery": "Use Limpar filtros para recomeçar ou Viagens mais antigas para incluir outras páginas.",
+        "image": "triplist"
+      },
+      {
+        "title": "Compare intervalos",
+        "instruction": "Abra Intervalos entre viagens do mesmo veículo e escolha o limite. Compare Abrir anterior e Abrir seguinte.",
+        "expected": "O painel destaca saídas sobrepostas ou com intervalo curto no mesmo veículo.",
+        "recovery": "Se faltar uma viagem, amplie o período e confira a sincronização antes de concluir.",
+        "image": "triplist-turnaround"
+      },
+      {
+        "title": "Confira o histórico",
+        "instruction": "Selecione Abrir viagem. Leia a linha do tempo e o histórico da análise. Abra os abastecimentos, despesas ou registros retidos que precisam de conferência.",
+        "expected": "Os atalhos disponíveis seguem suas permissões de análise.",
+        "recovery": "Se um custo falhar, abra a viagem outra vez. Use Abrir na análise de viagens apenas para os envios disponíveis.",
+        "image": "trip-costs"
+      },
+      {
+        "title": "Some as pausas",
+        "instruction": "Em uma viagem concluída, expanda Tempo em pausa e fora de pausa. Compare cada pausa com a retomada correspondente.",
+        "expected": "A seção mostra a duração total e os intervalos registrados. O tempo fora de pausa também inclui outras atividades.",
+        "recovery": "Confira registros retidos ou uma sequência incompleta se o cálculo estiver indisponível.",
+        "image": "triplist-breaks"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "trips",
+    "title": "Revisar uma viagem enviada",
+    "steps": [
+      {
+        "title": "Abra a revisão",
+        "instruction": "Em Operação, abra Revisão de viagens. Escolha Consultar viagens pendentes e abra o envio. Para uma viagem específica, informe o código em Consultar histórico por código da viagem.",
+        "expected": "Você vê o envio, a revisão e o histórico de decisões.",
+        "recovery": "Avance em Próxima página de viagens. Se a viagem acabou de terminar, confirme que o motorista a enviou.",
+        "image": "trips"
+      },
+      {
+        "title": "Confira e decida",
+        "instruction": "Confira horários, leituras e uso medido. Com acesso ao trajeto, abra Ver trajeto e diário. Escolha a decisão, justifique quando solicitado e use Registrar decisão.",
+        "expected": "A decisão confirmada aparece no histórico da viagem.",
+        "recovery": "Use Atualizar viagem se outra pessoa já decidiu. Seus envios dependem de outro revisor.",
+        "image": "trip-decision"
+      },
+      {
+        "title": "Proponha correção",
+        "instruction": "Se a correção estiver disponível, escolha medidor e unidade, informe as leituras corrigidas e o motivo. Use Enviar correção para análise.",
+        "expected": "A proposta segue para análise sem apagar a revisão anterior.",
+        "recovery": "Confira a unidade e a ordem das leituras se o formulário recusar os valores.",
+        "image": "trip-amend"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "heldtrips",
+    "title": "Resolver viagens retidas na sincronização",
+    "steps": [
+      {
+        "title": "Confira o motivo",
+        "instruction": "Em Operação, abra Viagens retidas na sincronização. Selecione a situação e use Consultar registros. Abra a viagem e compare os dados recebidos com o motivo da retenção.",
+        "expected": "A consulta distingue pendências, prazos vencidos e casos já decididos.",
+        "recovery": "Se faltar um envio, escolha Todas e consulte Mais registros.",
+        "image": "heldtrips"
+      },
+      {
+        "title": "Decida o destino",
+        "instruction": "Escolha Aceitar e criar a viagem quando disponível ou Recusar registro com o motivo. Selecione Registrar decisão e confira o resultado.",
+        "expected": "A aceitação cria a viagem. O histórico preserva a decisão de retenção.",
+        "recovery": "Se o prazo venceu ou a decisão mudou, releia a situação antes de agir.",
+        "image": "trip-held"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "fuels",
+    "title": "Analisar e corrigir abastecimentos",
+    "steps": [
+      {
+        "title": "Consulte os envios",
+        "instruction": "Em Operação, abra Revisão de abastecimentos. Use Consultar abastecimentos pendentes. Ative Incluir os já analisados para revisar decisões anteriores.",
+        "expected": "Cada registro apresenta a situação da análise.",
+        "recovery": "Use Próxima página de abastecimentos ou confira se o envio ficou retido.",
+        "image": "fuels"
+      },
+      {
+        "title": "Confira a compra",
+        "instruction": "Abra o registro e compare volume, produto, pagamento e veículo. Se houver comprovante autorizado, use Ampliar e Fechar comprovante. Para vincular um cadastro, use Escolher fornecedor e Salvar ligação.",
+        "expected": "O abastecimento mostra o fornecedor selecionado após a confirmação.",
+        "recovery": "Se o comprovante não abrir, confira seu acesso ao conteúdo. Não presuma que o documento está ausente.",
+        "image": "fuel-supplier"
+      },
+      {
+        "title": "Registre a decisão",
+        "instruction": "Use Iniciar análise quando disponível. Escolha a decisão, informe se o combustível entrou no tanque e justifique as pendências. Use Registrar decisão.",
+        "expected": "O histórico registra a decisão e o responsável.",
+        "recovery": "Se houver restrição e você tiver alçada, confira o motivo antes de usar Aprovar como exceção.",
+        "image": "fuel-decision"
+      },
+      {
+        "title": "Corrija um lançamento",
+        "instruction": "Informe quantidade correta, valor pago, situação do tanque e motivo. Selecione Propor correção. Quem analisa a proposta deve escolher a decisão sobre a correção e confirmá-la.",
+        "expected": "A proposta fica identificada separadamente do lançamento original.",
+        "recovery": "Para interromper uma proposta ainda aberta, use Retirar proposta quando disponível.",
+        "image": "fuel-amend"
+      },
+      {
+        "title": "Anule quando necessário",
+        "instruction": "Abra o abastecimento correto, registre o motivo da anulação e informe se houve entrada no tanque. Confira os dados antes de usar Anular abastecimento.",
+        "expected": "A anulação confirmada fica registrada no histórico.",
+        "recovery": "Se a revisão mudar, use Atualizar abastecimento e confira as decisões mais recentes.",
+        "image": "fuel-void"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "expenses",
+    "title": "Revisar, corrigir e dividir despesas",
+    "steps": [
+      {
+        "title": "Escolha a lista",
+        "instruction": "Em Operação, abra Despesas avulsas. Selecione Despesas para analisar ou Histórico da empresa. Para procurar um envio seu, abra Minhas despesas ou Minhas devoluções.",
+        "expected": "As listas refletem seu acesso e a situação de cada envio.",
+        "recovery": "Escolha a situação em Filtrar histórico e consulte a próxima página se necessário.",
+        "image": "expenses"
+      },
+      {
+        "title": "Analise o valor",
+        "instruction": "Abra a despesa e confira o comprovante com Ampliar se tiver acesso. Use Iniciar análise, escolha a decisão e informe valor aprovado e motivo quando exigidos. Selecione Registrar decisão.",
+        "expected": "O histórico mostra a parcela aprovada para a empresa.",
+        "recovery": "Confira os limites da sua alçada. Só use Aprovar como exceção com a permissão e a justificativa exigidas.",
+        "image": "expense-state"
+      },
+      {
+        "title": "Reenvie uma devolução",
+        "instruction": "Abra Minhas devoluções, confira o motivo, ajuste categoria, pagador, valor pago e parte da empresa. Selecione Reenviar para análise.",
+        "expected": "A revisão corrigida volta à análise.",
+        "recovery": "Confira se a parte da empresa cabe no valor pago e se a categoria está ativa.",
+        "image": "expense-return"
+      },
+      {
+        "title": "Ajuste a classificação",
+        "instruction": "Use Consultar categoria, escolha a nova categoria e selecione Salvar categoria. Confira Histórico da categoria.",
+        "expected": "O histórico permite acompanhar cada alteração de classificação.",
+        "recovery": "Se a categoria não aparecer, verifique o cadastro em Categorias de despesa.",
+        "image": "expense-category"
+      },
+      {
+        "title": "Distribua o custo",
+        "instruction": "Use Consultar divisão. Escolha o tipo e o destino, selecione Incluir destino e repita. Informe as partes ou use Partes iguais. Justifique e escolha Salvar divisão.",
+        "expected": "Histórico da divisão mostra a distribuição confirmada.",
+        "recovery": "Confira o total e procure Mais destinos se faltar uma opção. Para reverter uma divisão, revise o registro antes de usar Desfazer divisão.",
+        "image": "cost-split"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "heldcosts",
+    "title": "Resolver abastecimentos e despesas retidos",
+    "steps": [
+      {
+        "title": "Localize as retenções",
+        "instruction": "Em Operação, abra Abastecimentos e despesas retidos. Escolha tipo de registro e situação. Selecione Consultar registros e abra o caso.",
+        "expected": "A consulta mostra por que o envio ficou retido e se ainda aguarda decisão.",
+        "recovery": "Confira os dois tipos de registro e use Mais registros se necessário.",
+        "image": "heldcosts"
+      },
+      {
+        "title": "Registre a decisão",
+        "instruction": "Compare o envio com o veículo e a empresa. Escolha Aceitar e enviar para aprovação quando permitido ou Recusar registro com o motivo. Use Registrar decisão.",
+        "expected": "Um registro aceito segue para aprovação antes de compor os custos.",
+        "recovery": "Se o prazo ou o acesso mudou, consulte a situação atual antes de repetir qualquer ação.",
+        "image": "cost-held"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "checks",
+    "title": "Tratar falhas de checklist, danos e ocorrências",
+    "steps": [
+      {
+        "title": "Consulte a operação",
+        "instruction": "Em Operação, abra Checklists, danos e ocorrências. Escolha Consultar checklists e ocorrências. Abra uma execução e confira o resultado do aparelho e o resultado do servidor.",
+        "expected": "O detalhe indica itens com problema, versões e disponibilidade confirmada.",
+        "recovery": "Se faltar informação, use Atualizar registro. Não considere o veículo liberado sem confirmação.",
+        "image": "checks"
+      },
+      {
+        "title": "Investigue reincidências",
+        "instruction": "Abra Falhas recorrentes por veículo. Escolha o mínimo de checklists e a criticidade. Compare Abrir o primeiro e Abrir o mais recente.",
+        "expected": "A lista reúne o mesmo item do mesmo modelo, versão e veículo, inclusive em execuções já liberadas.",
+        "recovery": "Use Mais checklists para ampliar o período consultado.",
+        "image": "checks-repeat"
+      },
+      {
+        "title": "Confira o bloqueio",
+        "instruction": "Leia os motivos de restrição. Após a solução, registre o motivo da liberação, selecione Liberar o veículo e confirme com acesso recente.",
+        "expected": "O histórico preserva o checklist e a liberação.",
+        "recovery": "Se houver outro bloqueio ou o checklist for seu, peça a conferência de outra pessoa autorizada.",
+        "image": "issue-release"
+      },
+      {
+        "title": "Priorize casos em aberto",
+        "instruction": "Expanda Ocorrências sem atualização e escolha o tempo mínimo e o impacto no uso. Abra Ver tratamento.",
+        "expected": "Os casos marcados como impeditivos pelo relator aparecem primeiro.",
+        "recovery": "Use Mais ocorrências e confira a disponibilidade do veículo antes de alterar a escala.",
+        "image": "checks-waiting"
+      },
+      {
+        "title": "Registre o tratamento",
+        "instruction": "Leia o relato, histórico e anexos permitidos. Escolha a ação e informe o tratamento, solução ou motivo. Ao descartar uma duplicata, indique o registro original. Use Registrar tratamento.",
+        "expected": "O histórico mostra a etapa confirmada pelo servidor.",
+        "recovery": "Se a ocorrência mudou, atualize o registro. Fotos exigem permissão de conteúdo e cada abertura fica registrada.",
+        "image": "issue-action"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "ops",
+    "title": "Acompanhar a frota, trajetos e cercas",
+    "steps": [
+      {
+        "title": "Localize um veículo",
+        "instruction": "Em Operação, abra Mapa operacional, trajetos e cercas. Selecione Atualizar mapa e alertas. Busque veículo, motorista ou unidade e filtre por sinal. Alterne entre o mapa e Ver como lista.",
+        "expected": "A consulta indica quais posições estão atualizadas, defasadas ou sem sinal.",
+        "recovery": "Se faltar um veículo, confira o alcance do acesso, a viagem e o horário do último ponto.",
+        "image": "ops"
+      },
+      {
+        "title": "Acompanhe a posição",
+        "instruction": "Selecione o veículo e use Seguir. Ajuste o zoom em Aproximar ou Afastar. Para retomar o conjunto, escolha Ver frota.",
+        "expected": "O mapa acompanha os pontos recebidos. Ruas, Trajeto e Cercas controlam o que aparece.",
+        "recovery": "Se as ruas não aparecerem, abra Ruas e áreas da empresa e use Recarregar ruas automáticas. Remova a referência local se necessário.",
+        "image": "streets"
+      },
+      {
+        "title": "Troque o pacote de ruas",
+        "instruction": "Abra Ruas e áreas da empresa. Para consultar outra região, escolha em Pacote de ruas um arquivo .abmap autorizado. Para retomar a base do painel, escolha Voltar às ruas automáticas.",
+        "expected": "A camada Ruas mostra os dados disponíveis na região. O arquivo local fica apenas nesta página.",
+        "recovery": "Se faltarem vias, aproxime o mapa e confira a região do pacote. Para tentar a base padrão de novo, use Recarregar ruas automáticas.",
+        "image": "street-package"
+      },
+      {
+        "title": "Mostre uma área de referência",
+        "instruction": "Em Ruas e áreas da empresa, use Mapa de referência para abrir um GeoJSON de linhas ou polígonos em WGS84, com até 2 MB. Para retirar a camada, escolha Remover referência.",
+        "expected": "O painel informa quantas referências carregou apenas neste navegador. Para gerar alertas, cadastre uma cerca.",
+        "recovery": "Confira o formato do arquivo, a ordem longitude e latitude e a região exibida no mapa.",
+        "image": "street-reference"
+      },
+      {
+        "title": "Confira o percurso",
+        "instruction": "Use Filtrar viagens e selecione a viagem. Ative Trajeto, escolha Reproduzir ou mova o controle de posições até o trecho desejado.",
+        "expected": "O mapa mostra os pontos registrados em ordem. Fim do trajeto leva à última posição disponível.",
+        "recovery": "Use Carregar mais viagens. Uma lacuna entre pontos exige conferir o sinal e a sincronização.",
+        "image": "replay"
+      },
+      {
+        "title": "Analise uma ocorrência",
+        "instruction": "Abra Despacho e análise de viagens. Escolha a consulta, marque a ocorrência no mapa ou informe as coordenadas. Ajuste a referência de velocidade ou os parâmetros de parada e use Analisar.",
+        "expected": "Os resultados permitem conferir os trechos correspondentes e usar Ver ocorrência.",
+        "recovery": "Verifique a referência escolhida e o período coberto pelo trajeto. Use Mostrar mais resultados se necessário.",
+        "image": "dispatch"
+      },
+      {
+        "title": "Delimite uma cerca",
+        "instruction": "Escolha Nova cerca, nome e formato. Para um círculo, informe centro e raio. Para um polígono, marque os vértices na ordem do contorno. Defina alertas e permanência, use Ver no mapa e confirme em Criar cerca.",
+        "expected": "A cerca aparece na camada Cercas. Selecione a área para consultar a regra.",
+        "recovery": "Se o contorno estiver incorreto, cancele a marcação e revise os pontos antes de salvar.",
+        "image": "fence"
+      },
+      {
+        "title": "Altere ou pause uma cerca",
+        "instruction": "Na lista de cercas, confira o nome e use Ver cerca no mapa. Vá a Editar cerca, ajuste a área ou os alertas e use Salvar alterações. Para interromper ou retomar a regra, escolha Pausar cerca ou Reativar cerca e confirme.",
+        "expected": "A lista mostra a situação e os eventos que chegaram. Localizar leva à viagem quando disponível.",
+        "recovery": "Se os controles não aparecerem, confira sua permissão para gerenciar cercas. Não conte com alerta para pontos que chegaram com atraso.",
+        "image": "fence-edit"
+      },
+      {
+        "title": "Prepare o roteiro",
+        "instruction": "Abra Plano de rota. Use a viagem selecionada ou informe o vínculo e carregue o roteiro. Marque origem, destino e paradas, ajuste as restrições e confira Ver roteiro no mapa. Use Salvar plano de rota.",
+        "expected": "O roteiro confirmado fica vinculado à viagem ou missão escolhida.",
+        "recovery": "Se a revisão mudou, carregue o roteiro atual antes de salvar novamente.",
+        "image": "route"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "gps",
+    "title": "Definir a regra de localização da viagem",
+    "steps": [
+      {
+        "title": "Confira a regra atual",
+        "instruction": "Em Operação, abra Regra de localização das viagens. Selecione Consultar regra e confira qual versão está em vigor.",
+        "expected": "O painel distingue a regra configurada daquela que já vale nas viagens.",
+        "recovery": "Se a seção estiver indisponível, confirme o acesso às configurações da empresa.",
+        "image": "gps"
+      },
+      {
+        "title": "Comunique a equipe e salve",
+        "instruction": "Avise a equipe antes de ligar. Escolha Desligada, Opcional ou Esperada. Informe a versão e a data de vigência do aviso quando solicitadas. Selecione Salvar regra e confirme.",
+        "expected": "A regra aparece com a vigência correspondente. A localização do app se limita à viagem e fica visível ao motorista.",
+        "recovery": "Confira a versão do aviso e o horário local se o painel recusar a mudança.",
+        "image": "gps-notice"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "maintenance",
+    "title": "Planejar manutenções e controlar a oficina",
+    "steps": [
+      {
+        "title": "Escolha o veículo",
+        "instruction": "Em Operação, abra Manutenção da frota. Selecione Consultar frota ativa e escolha veículo, máquina ou implemento. Abra Planos preventivos, Ordens de serviço ou Revisar orçamentos.",
+        "expected": "Cada lista mostra os registros disponíveis para sua função.",
+        "recovery": "Se faltar o ativo, use Mais veículos e confira se o cadastro está ativo.",
+        "image": "maintenance"
+      },
+      {
+        "title": "Configure a prevenção",
+        "instruction": "Abra Criar plano preventivo. Escolha um modelo, como Troca de óleo, informe referência, intervalo por data ou medidor, aviso e regra de bloqueio. Selecione Salvar plano preventivo.",
+        "expected": "O plano apresenta a próxima referência de manutenção.",
+        "recovery": "Confira se a unidade do medidor é quilômetro ou hora. Use o intervalo indicado para esse veículo.",
+        "image": "service-oil"
+      },
+      {
+        "title": "Organize o calendário",
+        "instruction": "Abra Calendário de manutenção e filtre por período e prioridade. Em Abrir plano, escolha a ação para recalcular, registrar o serviço ou dispensar uma ocorrência. Preencha data e leituras solicitadas.",
+        "expected": "A consulta distingue vencimento e projeção. A avaliação confirmada atualiza o plano.",
+        "recovery": "Use Mostrar mais datas e confira as leituras anteriores. Informe o motivo se dispensar uma ocorrência.",
+        "image": "service-calendar"
+      },
+      {
+        "title": "Localize uma ordem",
+        "instruction": "Selecione Ordens de serviço para conferir as ordens que já existem antes de abrir outra.",
+        "expected": "A consulta mostra os registros disponíveis para o veículo escolhido.",
+        "recovery": "Confirme a seleção do veículo antes de repetir um serviço.",
+        "image": "orders"
+      },
+      {
+        "title": "Abra o serviço",
+        "instruction": "Selecione Abrir ordem de serviço. Descreva o serviço, informe tipo, fornecedor, tolerância e exigência de nota. Confirme e abra a ordem para Registrar orçamento com valor e validade.",
+        "expected": "A ordem ganha um número e uma situação de acompanhamento.",
+        "recovery": "Se a cotação vencer, registre uma nova antes de pedir a decisão.",
+        "image": "service-open"
+      },
+      {
+        "title": "Encontre orçamentos pendentes",
+        "instruction": "Em Revisar orçamentos, confira a fila de análise e a empresa aberta.",
+        "expected": "A fila permite localizar a ordem que aguarda uma decisão.",
+        "recovery": "Se não aparecer o orçamento, confirme a etapa da ordem e a permissão de revisão.",
+        "image": "work-review"
+      },
+      {
+        "title": "Revise o orçamento",
+        "instruction": "Em Revisar orçamentos, abra a ordem e confira fornecedor, valor e validade. Escolha Aprovar, Devolver orçamento ou Recusar e justifique quando solicitado.",
+        "expected": "O registro mostra a decisão confirmada.",
+        "recovery": "Quem solicitou o serviço ou escolheu a cotação deve encaminhar a decisão a outro responsável autorizado.",
+        "image": "service-review"
+      },
+      {
+        "title": "Conclua a manutenção",
+        "instruction": "Na ordem, confirme o agendamento e o início. Registre peças e mão de obra em Adicionar item, confira o total e conclua o serviço. Use Liberar veículo e Fechar e lançar despesa quando disponíveis.",
+        "expected": "A ordem mostra cada etapa concluída e os valores confirmados.",
+        "recovery": "Se o fechamento falhar, confira a nota exigida e a tolerância aprovada. Use Cancelar ordem apenas se o serviço não prosseguir.",
+        "image": "service-parts"
+      }
+    ],
+    "group": "Operação"
+  },
+  {
+    "key": "employees",
+    "title": "Cadastrar funcionários e emitir convites",
+    "steps": [
+      {
+        "title": "Encontre a pessoa",
+        "instruction": "Em Pessoas e frota, abra Funcionários e convites. Selecione Atualizar registros. Busque nome, matrícula ou cargo e filtre por situação do cadastro e acesso. Use Cargos da empresa e Carregar unidades para detalhar a pesquisa.",
+        "expected": "A lista identifica a pessoa, sua função e a situação do acesso.",
+        "recovery": "Use Limpar filtros e percorra a próxima página antes de criar outro cadastro.",
+        "image": "employees"
+      },
+      {
+        "title": "Filtre por acesso",
+        "instruction": "No filtro de acesso, escolha a situação e selecione Filtrar antes de fazer um novo convite.",
+        "expected": "A busca restringe a lista ao acesso selecionado.",
+        "recovery": "Confira a situação do cadastro separadamente e limpe os filtros se a pessoa não aparecer.",
+        "image": "employee-filter"
+      },
+      {
+        "title": "Cadastre ou corrija",
+        "instruction": "Em Adicionar funcionário, preencha os campos disponíveis, indique cargo e unidade e use Conferir possíveis duplicados. Confira a identidade e selecione Salvar funcionário.",
+        "expected": "O cadastro fica disponível para a operação. O cargo descreve a função exercida.",
+        "recovery": "Se a pessoa já existir, use Abrir e Editar cadastro. Só confirme que é outra pessoa após a conferência.",
+        "image": "employee-match"
+      },
+      {
+        "title": "Defina os acessos",
+        "instruction": "Abra o funcionário e consulte O que cada papel permite. Escolha o papel e o alcance. Use Incluir outro papel ou Remover papel para ajustar o conjunto.",
+        "expected": "A seleção mostra os acessos que o convite vai oferecer.",
+        "recovery": "Se o acesso já estiver ativo, use Papéis e vínculo para revisar as atribuições.",
+        "image": "employee-grant"
+      },
+      {
+        "title": "Entregue o convite",
+        "instruction": "Escolha Emitir convite. Copie o código ou o link ou escolha Imprimir convite. Entregue o convite diretamente à pessoa e use Fechar convite.",
+        "expected": "A emissão passa a constar na lista de convites.",
+        "recovery": "Para substituir um código pendente, escolha Reemitir convite. O código anterior deixa de funcionar. Use Revogar convite se a admissão for cancelada.",
+        "image": "invite-issue"
+      },
+      {
+        "title": "Confira o aceite",
+        "instruction": "Localize o convite aceito e escolha Consultar aceite. Verifique a identidade da pessoa antes de usar Confirmar este aceite ou Recusar este aceite.",
+        "expected": "O painel mostra a situação confirmada pela empresa.",
+        "recovery": "Confira Próxima página de convites e atualize os registros se o aceite ainda não aparecer.",
+        "image": "invite-accepted"
+      },
+      {
+        "title": "Consulte os cargos",
+        "instruction": "Selecione Cargos da empresa e use os cargos disponíveis ao filtrar o cadastro de funcionários.",
+        "expected": "A pesquisa permite distinguir pessoas com o mesmo nome.",
+        "recovery": "Confira a unidade e a matrícula. O cargo do cadastro e os papéis de acesso são configurados separadamente.",
+        "image": "jobs"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "people",
+    "title": "Manter cadastros e acompanhar habilitações",
+    "steps": [
+      {
+        "title": "Localize o cadastro",
+        "instruction": "Em Pessoas e frota, abra Cadastro de funcionários. Escolha a situação e use Consultar cadastros. Abra o registro da pessoa.",
+        "expected": "O detalhe mostra a situação do cadastro e o acesso à empresa separadamente.",
+        "recovery": "Use Mais cadastros ou mude a situação se a pessoa estiver inativa ou desligada.",
+        "image": "people"
+      },
+      {
+        "title": "Atualize os dados",
+        "instruction": "Corrija nome, matrícula, função, contatos profissionais e unidade nos campos permitidos. Escolha Salvar cadastro.",
+        "expected": "O detalhe passa a refletir os dados confirmados.",
+        "recovery": "Se houver possível duplicidade, compare os registros antes de confirmar. Confira convites pendentes após alterar um contato.",
+        "image": "person-edit"
+      },
+      {
+        "title": "Organize as renovações",
+        "instruction": "Na lista de ativos, abra Planejar renovações de CNH. Escolha o prazo, marque até dez pessoas e selecione Conferir validades. Use Abrir cadastro para tratar uma pendência.",
+        "expected": "A lista prioriza vencimentos e mostra dados incompletos conforme o dia avaliado para cada pessoa.",
+        "recovery": "A consulta exige acesso à empresa inteira e controle de CNH ligado. A opção fica indisponível no piloto.",
+        "image": "people-renewals"
+      },
+      {
+        "title": "Mantenha a CNH",
+        "instruction": "No cadastro, escolha Ver CNH. Com permissão, marque as categorias, informe a validade e selecione Salvar CNH. Para excluir os dados, revise a pessoa antes de confirmar Apagar dados da CNH.",
+        "expected": "O cadastro mostra a situação da habilitação, sem número nem foto do documento.",
+        "recovery": "Antes de ligar ou desligar o controle, confirme o impacto para toda a empresa. A validade não bloqueia viagens.",
+        "image": "person-licence"
+      },
+      {
+        "title": "Resolva duplicidades",
+        "instruction": "Abra o cadastro que será encerrado. Escolha o cadastro que continua e use Comparar cadastros. Confira as diferenças, informe o motivo e selecione Unificar cadastros.",
+        "expected": "O cadastro mantido continua disponível e o histórico é preservado.",
+        "recovery": "Se os dois tiverem acesso ou os dados mudarem, confira os vínculos antes de comparar de novo.",
+        "image": "person-match"
+      },
+      {
+        "title": "Recontrate uma pessoa",
+        "instruction": "Selecione Desligados, consulte a lista, abra a pessoa e informe o motivo em Recontratar.",
+        "expected": "O cadastro volta à operação após a confirmação.",
+        "recovery": "Para conceder acesso novamente, emita um novo convite em Funcionários e convites.",
+        "image": "person-rehire"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "roles",
+    "title": "Conceder e revisar acessos da equipe",
+    "steps": [
+      {
+        "title": "Confira os papéis",
+        "instruction": "Em Pessoas e frota, abra Papéis e vínculos. Use Filtrar por papel e Consultar papéis vigentes. Consulte O que cada papel permite ou informe o código em Consultar pelo código do vínculo.",
+        "expected": "A lista identifica o papel e o alcance de cada concessão.",
+        "recovery": "Use Incluir papéis encerrados e Próxima página de papéis para ampliar a consulta.",
+        "image": "roles"
+      },
+      {
+        "title": "Antecipe vencimentos",
+        "instruction": "Abra Revisar papéis a vencer. Escolha 7, 30 ou 90 dias e selecione Conferir vínculo na concessão desejada.",
+        "expected": "A fila mostra papéis em vigor com vencimento no prazo escolhido.",
+        "recovery": "Se faltar alguém, confira o filtro e as páginas consultadas. Papéis sem fim de validade ficam fora da fila.",
+        "image": "roles-ending"
+      },
+      {
+        "title": "Verifique as alterações",
+        "instruction": "Marque Incluir papéis encerrados e consulte a lista pelo papel desejado. Para ver as atribuições de uma pessoa, use Abrir vínculo.",
+        "expected": "A lista geral inclui concessões encerradas. O detalhe mostra as atribuições do vínculo consultado.",
+        "recovery": "Se faltar acesso ao histórico, peça ajuda ao gestor responsável.",
+        "image": "role-history"
+      },
+      {
+        "title": "Atribua uma função",
+        "instruction": "Em Abrir vínculo, escolha Atribuir papel. Defina papel, alcance, destino e fim da validade se houver. Registre o motivo e use Revisar e confirmar.",
+        "expected": "O vínculo mostra o novo papel após a confirmação.",
+        "recovery": "Use Mais opções para procurar o destino. Se a alteração não couber no seu acesso, procure um administrador.",
+        "image": "role-grant"
+      },
+      {
+        "title": "Avalie uma retirada",
+        "instruction": "Escolha Encerrar papel ou Substituir papel e leia Se este papel sair antes de confirmar. Confira as atividades próprias e as do alcance selecionado.",
+        "expected": "A comparação indica atividades sem outra concessão consultada para o mesmo vínculo, alcance e destino.",
+        "recovery": "Se a lista estiver incompleta, cancele a mudança e consulte outras páginas. A simulação não garante acesso efetivo.",
+        "image": "roles-impact"
+      },
+      {
+        "title": "Controle o acesso e os aparelhos",
+        "instruction": "Escolha Suspender acesso ou Reativar acesso e justifique. Em Consultar aparelhos, use Desligar aparelho no dispositivo correto e informe o ocorrido.",
+        "expected": "O vínculo e o aparelho exibem suas situações separadamente.",
+        "recovery": "Confira a identificação e o efeito da ação antes de confirmar. Use Atualizar vínculo se o registro mudou.",
+        "image": "role-devices"
+      },
+      {
+        "title": "Prepare uma saída",
+        "instruction": "Use Preparar desligamento. Confira cada item e marque Assumo o acompanhamento desta pendência se puder assumi-la. Decida se o cadastro também deve ser desligado. Justifique e revise antes de confirmar.",
+        "expected": "O vínculo encerrado preserva o histórico das atribuições.",
+        "recovery": "Se surgirem novas pendências, repita a preparação antes de confirmar.",
+        "image": "role-departure"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "delegations",
+    "title": "Organizar uma substituição temporária",
+    "steps": [
+      {
+        "title": "Consulte as substituições",
+        "instruction": "Em Pessoas e frota, abra Substituições temporárias. Selecione Consultar substituições e confira pessoa, função, alcance e vigência.",
+        "expected": "Você vê as substituições que pode acompanhar.",
+        "recovery": "Use Ver também as encerradas e Mais substituições para localizar períodos anteriores.",
+        "image": "delegations"
+      },
+      {
+        "title": "Inicie uma substituição",
+        "instruction": "Use a opção para cadastrar uma nova delegação antes de escolher a cobertura temporária.",
+        "expected": "O editor abre com os campos de período e de substituição.",
+        "recovery": "Confirme os papéis que podem ser delegados. Evite combinar períodos que se sobrepõem.",
+        "image": "delegate"
+      },
+      {
+        "title": "Defina a cobertura",
+        "instruction": "Abra Nova substituição e use Procurar pelo nome. Escolha quem vai substituir você, sua função, a atividade permitida e o local. Informe início, fim e motivo. Selecione Criar substituição.",
+        "expected": "A substituição vale pelo intervalo confirmado. Sem início informado, começa agora.",
+        "recovery": "Confira o prazo máximo exibido e o alcance da sua função. O substituto não pode repassar essa função.",
+        "image": "delegate-cover"
+      },
+      {
+        "title": "Antecipe o término",
+        "instruction": "Abra a lista, confira a substituição correta e use Encerrar agora se a cobertura já puder terminar.",
+        "expected": "A função temporária deixa de valer após a confirmação.",
+        "recovery": "Confira o histórico antes de repetir a ação. A perda da função de origem também encerra a substituição.",
+        "image": "delegate-history"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "structure",
+    "title": "Organizar unidades, centros de custo e equipes",
+    "steps": [
+      {
+        "title": "Consulte a estrutura",
+        "instruction": "Em Pessoas e frota, abra Estrutura da empresa. Escolha o cadastro e a situação. Selecione Consultar cadastros.",
+        "expected": "A lista mostra unidades, centros de custo ou equipes no alcance permitido.",
+        "recovery": "Use Mais registros e confira os arquivados antes de criar um novo cadastro.",
+        "image": "structure"
+      },
+      {
+        "title": "Escolha o cadastro",
+        "instruction": "Use o seletor de cadastro para alternar entre unidades, equipes e centros de custo. Consulte os registros atuais antes de criar outro.",
+        "expected": "O formulário e as ações seguem o tipo escolhido.",
+        "recovery": "Confira também os registros arquivados antes de duplicar uma estrutura.",
+        "image": "structure-kind"
+      },
+      {
+        "title": "Cadastre ou edite",
+        "instruction": "Escolha a opção de criação correspondente e informe nome, código e, quando aplicável, fuso ou unidade. Use Salvar cadastro. Para editar, escolha Abrir e Salvar alterações.",
+        "expected": "O detalhe mostra os dados e a revisão atual.",
+        "recovery": "Se o código já existir, confira o cadastro original antes de salvar.",
+        "image": "structure-create"
+      },
+      {
+        "title": "Atualize uma equipe",
+        "instruction": "Abra a equipe, procure por nome, matrícula ou cargo e selecione Incluir funcionário. Escolha a pessoa e confirme em Incluir na equipe. Para remover, use Retirar da equipe.",
+        "expected": "A relação de integrantes muda sem conceder acesso ao painel.",
+        "recovery": "Consulte Mais funcionários ou Mais integrantes se a pessoa não aparecer.",
+        "image": "structure-add"
+      },
+      {
+        "title": "Arquive ou restaure",
+        "instruction": "Confira o cadastro e selecione Arquivar cadastro ou Restaurar cadastro conforme a situação.",
+        "expected": "O registro aparece no filtro da nova situação.",
+        "recovery": "Se houver vínculo impeditivo, confira as dependências indicadas antes de tentar novamente.",
+        "image": "structure-archive"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "fleet",
+    "title": "Cadastrar veículos, acompanhar medidores e organizar condutores",
+    "steps": [
+      {
+        "title": "Consulte a frota",
+        "instruction": "Em Pessoas e frota, abra Veículos e condutores. Selecione Consultar frota. Busque pela identificação, escolha situação e tipo de ativo e use Filtrar frota.",
+        "expected": "A lista apresenta os registros disponíveis para o seu acesso.",
+        "recovery": "Use Carregar mais veículos ou Limpar filtros antes de cadastrar outro ativo.",
+        "image": "fleet"
+      },
+      {
+        "title": "Confira se o ativo já existe",
+        "instruction": "Pesquise por placa, frota ou identificação. Confira os filtros de tipo e de situação e escolha Filtrar frota.",
+        "expected": "A lista mostra os registros correspondentes disponíveis na empresa.",
+        "recovery": "Limpe os filtros e confira se o veículo já foi arquivado.",
+        "image": "fleet-find"
+      },
+      {
+        "title": "Cadastre e ative",
+        "instruction": "Escolha Cadastrar veículo, máquina ou implemento. Informe tipo, medição, unidade, identificação e tanque quando houver. Use Salvar rascunho, abra o ativo, registre a leitura inicial e use Ativar cadastro.",
+        "expected": "O ativo aparece na situação confirmada pelo servidor.",
+        "recovery": "Se faltar unidade, use Adicionar unidade com a permissão necessária. Corrija informações em Editar cadastro.",
+        "image": "vehicle-onboard"
+      },
+      {
+        "title": "Planeje a capacidade",
+        "instruction": "Abra Planejar capacidade por combustível. Escolha o produto e selecione Ver tanques para conferir o cadastro.",
+        "expected": "Os totais separam unidades e contam cada tanque flex uma vez por consulta.",
+        "recovery": "Se faltar capacidade, confira o tanque cadastrado e as páginas carregadas. A capacidade nominal não indica o combustível disponível.",
+        "image": "fleet-volumes"
+      },
+      {
+        "title": "Vincule um condutor",
+        "instruction": "Abra o ativo, escolha o tipo de vínculo e o condutor, informe o fim quando necessário e selecione Vincular condutor. Confira Ver agenda e reservas antes de Planejar missão com este veículo.",
+        "expected": "O vínculo confirmado aparece com a respectiva situação e vigência.",
+        "recovery": "Se houver outro principal, confira o período antes de encerrar ou substituir o vínculo.",
+        "image": "vehicle-driver"
+      },
+      {
+        "title": "Confira a escala",
+        "instruction": "Abra Conferir vínculos de condutores por turno. Defina o período, marque até dez ativos e use Consultar cobertura. Abra Ver condutores nos casos com lacunas.",
+        "expected": "A consulta mostra os intervalos sem vínculo registrado no período escolhido.",
+        "recovery": "Se a consulta estiver incompleta, confira o cadastro do ativo. Verifique a disponibilidade separadamente.",
+        "image": "fleet-coverage"
+      },
+      {
+        "title": "Confira leituras retidas",
+        "instruction": "Selecione Consultar leituras retidas e revise o motivo antes de decidir sobre o envio.",
+        "expected": "Os registros que precisam de análise aparecem separados das leituras já aceitas.",
+        "recovery": "Se faltar uma referência, confira a leitura anterior do ativo antes de prosseguir.",
+        "image": "readings"
+      },
+      {
+        "title": "Revise as leituras",
+        "instruction": "Use Consultar leituras para conferir o medidor, corrigir registros ou Registrar reinício ou troca de medidor. Informe as leituras e o motivo. Use Consultar leituras retidas para decidir sobre envios pendentes.",
+        "expected": "O histórico distingue as leituras e os períodos do medidor após confirmação.",
+        "recovery": "Confira unidade e horário. Se faltar a leitura final de uma troca, indique a ausência no formulário antes de confirmar.",
+        "image": "meter-review"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "vehicles",
+    "title": "Controlar a agenda e o ciclo de uso de um veículo",
+    "steps": [
+      {
+        "title": "Confira a situação",
+        "instruction": "Em Pessoas e frota, abra Situação e agenda dos veículos. Escolha a situação, selecione Consultar veículos e abra o ativo desejado.",
+        "expected": "O detalhe mostra a situação confirmada e as ações disponíveis para sua função.",
+        "recovery": "Use Mais veículos e confira a situação escolhida antes de concluir que o cadastro está ausente.",
+        "image": "vehicles"
+      },
+      {
+        "title": "Organize as reservas",
+        "instruction": "Em Reservas, escolha Nova reserva, preencha início, fim e finalidade. Se necessário, use Escolher funcionário. Marque a confirmação imediata só quando apropriado e use Reservar veículo.",
+        "expected": "A reserva aparece como solicitada ou confirmada. Use Confirmar reserva ou Cancelar reserva conforme a necessidade.",
+        "recovery": "Consulte Mais reservas e os bloqueios se o horário estiver indisponível.",
+        "image": "vehicle-book"
+      },
+      {
+        "title": "Restrinja o uso",
+        "instruction": "Em Bloqueios, use Bloquear veículo. Escolha o motivo, registre o período e confirme em Bloquear uso. Para encerrar, justifique em Liberar veículo.",
+        "expected": "A agenda mostra o período da restrição.",
+        "recovery": "Confira Mais bloqueios e outras causas de indisponibilidade antes de colocar o veículo em operação.",
+        "image": "vehicle-hold"
+      },
+      {
+        "title": "Gerencie o implemento",
+        "instruction": "Em Implementos, use Engatar, procure o equipamento, selecione o início e confirme em Engatar implemento. Use Desengatar ao retirar o equipamento.",
+        "expected": "Engates anteriores permite conferir o histórico das ligações.",
+        "recovery": "Confira se o equipamento já está em uso ou se há outro engate no período.",
+        "image": "vehicle-hitch"
+      },
+      {
+        "title": "Transfira e registre a posse",
+        "instruction": "Em Unidade e centro de custo, abra Transferir, defina destino, início e motivo. Use Transferir veículo. Em Posse do veículo, confira Ver posse e registre mudanças com titular, contrato e período.",
+        "expected": "Ver histórico e Períodos anteriores permitem conferir a sequência registrada.",
+        "recovery": "Se a transferência ainda for futura, confira o agendamento antes de usar Desfazer agendamento.",
+        "image": "vehicle-move"
+      },
+      {
+        "title": "Atualize o ciclo do ativo",
+        "instruction": "Em Situação, registre a aquisição e confira Mudanças anteriores. Use Retirar de uso ou Voltar a usar. Para uma saída definitiva, confira Vender, devolver ou dar baixa antes de Registrar baixa.",
+        "expected": "O histórico mantém a data e o motivo da mudança confirmada.",
+        "recovery": "Revise pendências antes de Arquivar. Use Descartar rascunho só para um cadastro não concluído.",
+        "image": "vehicle-lifecycle"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "suppliers",
+    "title": "Manter fornecedores da empresa",
+    "steps": [
+      {
+        "title": "Localize o cadastro",
+        "instruction": "Em Pessoas e frota, abra Fornecedores. Use Consultar fornecedores. Informe o nome ou documento completo, selecione tipo e situação e escolha Filtrar.",
+        "expected": "A lista reúne os fornecedores internos da empresa.",
+        "recovery": "Procure em Arquivados e consulte Mais fornecedores antes de criar outro registro.",
+        "image": "suppliers"
+      },
+      {
+        "title": "Abra um cadastro de fornecedor",
+        "instruction": "Após conferir a pesquisa, use a opção de novo fornecedor.",
+        "expected": "O formulário permite escolher os dados aplicáveis ao fornecedor.",
+        "recovery": "Confira a empresa aberta e a autorização para gerir fornecedores.",
+        "image": "supplier-new"
+      },
+      {
+        "title": "Registre ou edite",
+        "instruction": "Escolha Cadastrar fornecedor. Preencha os dados e marque os tipos de serviço. Selecione Cadastrar. Para corrigir, abra Editar e use Salvar alterações.",
+        "expected": "O fornecedor fica disponível para os processos da empresa.",
+        "recovery": "Confira o documento e os campos destacados. Se não puder editar, confirme a permissão de gestão de fornecedores.",
+        "image": "supplier-create"
+      },
+      {
+        "title": "Associe um posto ou arquive",
+        "instruction": "Para um posto, use Localizar posto e confira a identificação antes de salvar. Use Remover vínculo para desfazer a associação. Para deixar de usar o fornecedor, confira Arquivar.",
+        "expected": "O cadastro da empresa permanece separado do mapa público de postos.",
+        "recovery": "Confirme a identidade antes de arquivar. Essa ação é definitiva e impede novas escolhas.",
+        "image": "supplier-link"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "imports",
+    "title": "Importar funcionários e veículos por planilha",
+    "steps": [
+      {
+        "title": "Prepare o arquivo",
+        "instruction": "Em Pessoas e frota, abra Importar planilha. Escolha o tipo de cadastro, use Baixar planilha modelo e consulte Colunas da planilha. Mantenha a linha de títulos.",
+        "expected": "O modelo corresponde ao tipo de registro e ao ambiente da empresa.",
+        "recovery": "Se mudar o tipo de cadastro, baixe o modelo correto antes de preencher.",
+        "image": "imports"
+      },
+      {
+        "title": "Baixe o modelo correto",
+        "instruction": "Escolha o tipo de cadastro antes de baixar o modelo. Preserve os títulos das colunas ao preenchê-lo.",
+        "expected": "A planilha segue o formato esperado para funcionários ou veículos.",
+        "recovery": "Não misture registros de tipos diferentes no mesmo envio.",
+        "image": "import-model"
+      },
+      {
+        "title": "Selecione a planilha",
+        "instruction": "Escolha o arquivo correspondente ao tipo de cadastro selecionado.",
+        "expected": "O painel permite conferir os dados antes da gravação.",
+        "recovery": "Se o arquivo não abrir, use o modelo oferecido no painel e preserve os títulos.",
+        "image": "import-file"
+      },
+      {
+        "title": "Valide a prévia",
+        "instruction": "Escolha o arquivo CSV ou cole as células com os títulos. Selecione Conferir planilha. Revise a unidade das linhas sem unidade e a opção de ativação dos veículos.",
+        "expected": "A prévia separa as linhas que podem ser gravadas e as que exigem correção.",
+        "recovery": "Use Baixar linhas a corrigir e Escolher outra planilha. Confira unidade, tanque e leitura antes de ativar veículos.",
+        "image": "import-preview"
+      },
+      {
+        "title": "Confirme a gravação",
+        "instruction": "Confira a quantidade no botão Gravar e confirme as linhas revisadas. Acompanhe o resultado até o fim.",
+        "expected": "O painel informa o que foi gravado. A leitura inicial da planilha ocorre no computador.",
+        "recovery": "Para interromper, use Parar. Confira as linhas já gravadas antes de tentar de novo.",
+        "image": "import-confirm"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "templates",
+    "title": "Criar e testar modelos de checklist",
+    "steps": [
+      {
+        "title": "Confira os modelos",
+        "instruction": "Em Pessoas e frota, abra Modelos de checklist. Use Consultar modelos e abra o registro desejado. Compare Ver versão atual com uma versão anterior em Consultar versão.",
+        "expected": "O painel identifica versão, abrangência e momento da inspeção.",
+        "recovery": "Se faltar um modelo, use Próxima página de modelos e confira a empresa selecionada.",
+        "image": "templates"
+      },
+      {
+        "title": "Inicie um novo modelo",
+        "instruction": "Use a ação de novo modelo para abrir a edição do checklist. Defina o objetivo antes de incluir os itens.",
+        "expected": "O editor exibe os campos do modelo e as opções de aplicação.",
+        "recovery": "Confira antes se há uma versão adequada já publicada.",
+        "image": "template-new"
+      },
+      {
+        "title": "Publique um checklist",
+        "instruction": "Escolha Criar modelo. Defina nome, momento, abrangência, resposta a problemas críticos e validade. Use Adicionar item para cada verificação e confira a ordem antes de Criar e publicar.",
+        "expected": "O modelo publicado passa a ter uma versão identificada.",
+        "recovery": "Use Carregar mais opções para localizar o alvo. Confira as regras de cada item se a publicação falhar.",
+        "image": "checklist-items"
+      },
+      {
+        "title": "Atualize as regras",
+        "instruction": "Use Preparar nova versão para editar itens e Publicar versão para confirmar. Para alterar apenas as regras, escolha Alterar política e Salvar política.",
+        "expected": "Versões anteriores continuam disponíveis para consulta.",
+        "recovery": "Use Cancelar edição para rever a versão atual. Arquivar modelo é definitivo e encerra sua aplicação.",
+        "image": "checklist-update"
+      },
+      {
+        "title": "Consulte os veículos do modelo",
+        "instruction": "Carregue a frota para conferir a aplicação do modelo ao ativo e ao momento de inspeção.",
+        "expected": "Os veículos ficam disponíveis para a prévia do checklist.",
+        "recovery": "Verifique se o ativo está disponível e se o modelo corresponde ao tipo do veículo.",
+        "image": "template-assign"
+      },
+      {
+        "title": "Teste a aplicação",
+        "instruction": "Em Qual checklist se aplica?, use Consultar veículos e equipamentos. Escolha o ativo e o momento e selecione Ver checklist aplicável.",
+        "expected": "O resultado mostra o modelo e a versão aplicáveis àquela combinação.",
+        "recovery": "Se não houver correspondência, confira a abrangência e o momento da inspeção.",
+        "image": "checklist-preview"
+      }
+    ],
+    "group": "Pessoas e frota"
+  },
+  {
+    "key": "intel",
+    "title": "Consultar indicadores, investigar achados e controlar estoque",
+    "steps": [
+      {
+        "title": "Delimite a consulta",
+        "instruction": "Em Gestão e finanças, abra Indicadores, manutenção e estoque. Escolha Atualizar gestão. Em Mais opções, confira o recorte, a unidade e se deseja incluir registros pendentes de revisão.",
+        "expected": "Os indicadores, achados, planos, ordens, estoques e eventos aparecem conforme suas permissões.",
+        "recovery": "Confira o aviso de cada seção que falhou antes de usar os totais.",
+        "image": "intel"
+      },
+      {
+        "title": "Investigue um achado",
+        "instruction": "Use Executar detecção de achados quando disponível. Escolha um achado em aberto, confira a origem, informe sua decisão e justificativa e use Registrar decisão.",
+        "expected": "A análise fica registrada. Um achado indica algo que precisa de conferência.",
+        "recovery": "Se faltar contexto, consulte o registro original antes de decidir. Confira os parâmetros em Limites dos achados.",
+        "image": "detect"
+      },
+      {
+        "title": "Cadastre o tanque",
+        "instruction": "Abra Novo tanque interno, preencha nome, produto e capacidade em litros e escolha Salvar tanque.",
+        "expected": "O tanque aparece nas opções de movimentação.",
+        "recovery": "Confira unidade e capacidade se o cadastro não for aceito.",
+        "image": "tank-create"
+      },
+      {
+        "title": "Movimente combustível",
+        "instruction": "Em Movimentar estoque e consultar histórico, escolha o tanque e a operação. Informe quantidade, valor e fornecedor na entrada ou veículo e nível no abastecimento. Para transferência, confira o destino. Use Registrar movimentação.",
+        "expected": "O histórico identifica a operação confirmada e o saldo correspondente.",
+        "recovery": "Use Carregar fornecedores ou Carregar veículos se faltar uma opção. Se perder a confirmação, use Reenviar a mesma operação.",
+        "image": "tank-receive"
+      },
+      {
+        "title": "Confira o saldo",
+        "instruction": "Escolha Conferir medição para comparar o volume medido. Marque Ajustar o saldo conforme a medição apenas se houver motivo. Para uma correção direta, use Registrar ajuste e justifique.",
+        "expected": "Consultar histórico do tanque mostra as movimentações registradas.",
+        "recovery": "Se existir uma diferença, confira as entradas, saídas e transferências antes de efetivar o ajuste.",
+        "image": "tank-compare"
+      },
+      {
+        "title": "Mude o recorte",
+        "instruction": "Em Recorte, escolha a empresa, unidade ou ativo. Selecione o destino solicitado e confira a inclusão de pendências antes de atualizar.",
+        "expected": "Os indicadores passam a refletir o recorte consultado.",
+        "recovery": "Não compare períodos ou filtros diferentes. Se faltarem medições, confira as fontes antes de interpretar o valor.",
+        "image": "indicator"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "consumption",
+    "title": "Comparar o consumo dos veículos",
+    "steps": [
+      {
+        "title": "Defina o período",
+        "instruction": "Em Gestão e finanças, abra Consumo por veículo. Selecione Consultar consumo, escolha as datas dos tanques cheios e use Filtrar período.",
+        "expected": "O painel calcula o consumo entre abastecimentos completos com medição, incluindo os parciais no intervalo.",
+        "recovery": "Se faltar um veículo, consulte Mais veículos e amplie o período para abranger dois tanques cheios.",
+        "image": "consumption"
+      },
+      {
+        "title": "Analise os intervalos",
+        "instruction": "Abra Ver intervalos no veículo e confira produto, volume e uso medido.",
+        "expected": "A consulta distingue intervalos válidos, dados históricos e medições insuficientes.",
+        "recovery": "Confira o motivo de cada intervalo sem cálculo. Revise as leituras e a situação dos abastecimentos antes de comparar.",
+        "image": "usage-details"
+      },
+      {
+        "title": "Compare o desempenho da frota",
+        "instruction": "Consulte o período e abra Comparar o consumo com a média da frota. Expanda o produto e a origem para consultar custos, médias e intervalos.",
+        "expected": "A comparação pondera os intervalos válidos e separa registros importados, aprovados e medições por hora ou distância.",
+        "recovery": "Confira o tipo de operação de cada veículo. Em litros por hora, um consumo maior tem interpretação diferente de uma distância maior por litro.",
+        "image": "fleet-average"
+      },
+      {
+        "title": "Localize medições incompletas",
+        "instruction": "Abra Resolver lacunas de medição e escolha o veículo para conferir os intervalos incompletos.",
+        "expected": "A lista indica onde faltam referências para calcular o consumo.",
+        "recovery": "Revise o histórico e os medidores antes de tirar conclusões. Evite preencher valores por estimativa.",
+        "image": "fuel-gaps"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "history",
+    "title": "Trazer o histórico de abastecimentos",
+    "steps": [
+      {
+        "title": "Prepare a planilha",
+        "instruction": "Em Gestão e finanças, abra Histórico de abastecimentos. Abra Conferir planilha. Use Baixar planilha modelo e confira Colunas da planilha. Prepare até 500 linhas.",
+        "expected": "O modelo indica como identificar os veículos e informar cada abastecimento anterior.",
+        "recovery": "Divida arquivos maiores e confira os identificadores no cadastro da frota.",
+        "image": "history"
+      },
+      {
+        "title": "Baixe uma planilha de exemplo",
+        "instruction": "Use Baixar planilha modelo na conferência do histórico de abastecimentos. Preencha as linhas mantendo os cabeçalhos.",
+        "expected": "O arquivo fica pronto para conferir as linhas antes da importação.",
+        "recovery": "Confira o separador do CSV e corrija os valores apontados na prévia.",
+        "image": "history-model"
+      },
+      {
+        "title": "Confira e importe",
+        "instruction": "Escolha um CSV ou cole as células com os títulos. Use Conferir linhas, revise a prévia e selecione Importar.",
+        "expected": "O lote fica marcado como histórico da empresa em Consumo por veículo, sem gerar despesa ou reembolso.",
+        "recovery": "Use Baixar linhas a corrigir e Escolher outra planilha se houver erros.",
+        "image": "history-file"
+      },
+      {
+        "title": "Revise os lotes",
+        "instruction": "Selecione Lotes importados, abra o lote e use Mais linhas se ainda houver registros para conferir. Para desfazer uma importação incorreta, informe o motivo e confirme em Desfazer lote.",
+        "expected": "A consulta mostra a situação de cada lote e das respectivas linhas.",
+        "recovery": "Confira Mais lotes e a data de importação antes de desfazer um lote.",
+        "image": "batch-undo"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "findinglimits",
+    "title": "Ajustar os critérios de detecção de achados",
+    "steps": [
+      {
+        "title": "Confira os limites",
+        "instruction": "Em Gestão e finanças, abra Limites dos achados. Selecione Consultar limites. Revise intervalo de duplicidade, folga do tanque, desvio de consumo e prazo de registro.",
+        "expected": "Você vê os critérios atuais da empresa e as verificações habilitadas.",
+        "recovery": "Se não puder editar, confirme a permissão para gerir os limites da empresa.",
+        "image": "findinglimits"
+      },
+      {
+        "title": "Configure as verificações",
+        "instruction": "Escolha os tipos de achado, ajuste cada limite na unidade indicada e selecione Salvar limites.",
+        "expected": "O servidor aplica as regras nas conferências periódicas. Intervalo e folga também orientam avisos na aprovação.",
+        "recovery": "Se um valor for recusado, confira a unidade e o intervalo permitido antes de salvar.",
+        "image": "finding-settings"
+      },
+      {
+        "title": "Confira um período",
+        "instruction": "Informe o primeiro e o último dia e escolha Conferir período. Revise os resultados em Indicadores, manutenção e estoque.",
+        "expected": "A conferência considera o período escolhido e os critérios configurados.",
+        "recovery": "Reduza o intervalo se necessário. Confira cada registro antes de concluir que houve erro.",
+        "image": "finding-dates"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "approvallimits",
+    "title": "Configurar aprovações por valor",
+    "steps": [
+      {
+        "title": "Consulte as alçadas",
+        "instruction": "Em Gestão e finanças, abra Alçadas de aprovação. Selecione Consultar alçadas e confira os valores vigentes para abastecimentos e despesas.",
+        "expected": "A consulta indica a partir de quais valores são exigidas aprovações adicionais.",
+        "recovery": "Se a seção não aparecer, confirme seu acesso às regras de aprovação.",
+        "image": "approvallimits"
+      },
+      {
+        "title": "Defina os valores",
+        "instruction": "Informe os limites da segunda e terceira aprovações em reais, sem separador de milhar. Deixe em branco os níveis que deseja retirar. Use Salvar alçadas e confira a confirmação.",
+        "expected": "As regras alcançam também os gastos em análise. Cada decisão exige pessoa diferente de quem registrou o gasto.",
+        "recovery": "A terceira alçada exige uma segunda alçada menor. Confira também se há pessoas autorizadas suficientes.",
+        "image": "approval-levels"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "categories",
+    "title": "Organizar categorias internas de despesa",
+    "steps": [
+      {
+        "title": "Consulte e crie",
+        "instruction": "Em Gestão e finanças, abra Categorias de despesa. Selecione Consultar categorias. Escolha a categoria fixa, digite o nome interno e use Criar categoria.",
+        "expected": "A nova opção fica disponível para quem classifica despesas dentro da categoria fixa.",
+        "recovery": "Consulte Categorias encerradas e confira nomes semelhantes antes de criar outra.",
+        "image": "categories"
+      },
+      {
+        "title": "Atualize ou encerre",
+        "instruction": "Use Mudar nome e Salvar nome para alterar o rótulo nas próximas escolhas. Se a categoria deixar de ser usada, confira o registro e selecione Encerrar.",
+        "expected": "As despesas anteriores mantêm a classificação registrada. O app e os relatórios usam a categoria fixa.",
+        "recovery": "Use Cancelar para desistir da edição. Para classificar um registro, abra Despesas avulsas e use Consultar categoria.",
+        "image": "category-rename"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "reimbursements",
+    "title": "Conferir e registrar reembolsos",
+    "steps": [
+      {
+        "title": "Localize o saldo",
+        "instruction": "Em Gestão e finanças, abra Reembolsos. Escolha Reembolsos em aberto, Todos os reembolsos ou Meus reembolsos. Abra o lançamento e confira a pessoa, a despesa e o saldo.",
+        "expected": "Despesas e abastecimentos aprovados que o funcionário pagou entram na lista automaticamente.",
+        "recovery": "Use Mais reembolsos. Se faltar um registro, confira a aprovação e quem pagou.",
+        "image": "reimbursements"
+      },
+      {
+        "title": "Registre o pagamento realizado",
+        "instruction": "Após pagar, informe valor, data, meio e observação se necessário. Confira a pessoa e use Registrar pagamento.",
+        "expected": "O histórico mostra a anotação e o saldo atualizado. O painel não transfere dinheiro.",
+        "recovery": "Se perder a confirmação, consulte o histórico antes de registrar outro pagamento.",
+        "image": "refund-pay"
+      },
+      {
+        "title": "Corrija uma anotação",
+        "instruction": "Selecione o pagamento registrado por engano, informe o motivo e escolha Registrar estorno.",
+        "expected": "O histórico mantém o pagamento e o respectivo estorno.",
+        "recovery": "Confira valor, data e meio para não estornar um pagamento diferente.",
+        "image": "refund-reverse"
+      },
+      {
+        "title": "Concilie por funcionário",
+        "instruction": "Consulte os reembolsos da equipe e abra Conferir o saldo de cada funcionário. Expanda a pessoa e escolha uma despesa.",
+        "expected": "O saldo pendente aparece por cadastro, inclusive para pessoas com o mesmo nome.",
+        "recovery": "Confira o final do identificador e os pagamentos existentes. A visualização individual não mostra a equipe.",
+        "image": "claim-review"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "advances",
+    "title": "Registrar adiantamentos e prestar contas",
+    "steps": [
+      {
+        "title": "Consulte as entregas",
+        "instruction": "Em Gestão e finanças, abra Adiantamentos. Escolha Adiantamentos em aberto, Todos os adiantamentos ou Meus adiantamentos. Abra a entrega desejada.",
+        "expected": "A consulta mostra o valor entregue, os acertos e o saldo.",
+        "recovery": "Use Mais adiantamentos e confira a empresa e a pessoa selecionadas.",
+        "image": "advances"
+      },
+      {
+        "title": "Registre o valor entregue",
+        "instruction": "Escolha Registrar adiantamento. Informe quem recebeu, valor, data, meio e motivo. Confirme somente após a entrega.",
+        "expected": "O registro fica disponível para prestação de contas. O sistema não envia dinheiro.",
+        "recovery": "Use Mais funcionários para localizar a pessoa e confira se a entrega já foi anotada.",
+        "image": "advance-give"
+      },
+      {
+        "title": "Faça o acerto",
+        "instruction": "Abra o adiantamento, selecione a despesa aprovada que a pessoa pagou, informe o valor e use Registrar acerto.",
+        "expected": "O histórico mostra a parcela acertada e o saldo restante.",
+        "recovery": "Confira o pagador, a aprovação e os valores em aberto se a despesa não puder ser usada.",
+        "image": "advance-settle"
+      },
+      {
+        "title": "Registre devolução ou estorno",
+        "instruction": "Se a pessoa devolveu o restante, informe valor, data e meio e escolha Registrar devolução. Para corrigir um lançamento, selecione o registro, informe o motivo e use Registrar estorno.",
+        "expected": "O saldo reflete as operações confirmadas.",
+        "recovery": "Confira os lançamentos anteriores para evitar duplicar o acerto ou a devolução.",
+        "image": "advance-return"
+      },
+      {
+        "title": "Localize acertos demorados",
+        "instruction": "Consulte os adiantamentos da equipe e abra Acompanhar o tempo sem acerto. Informe a idade mínima em dias e escolha Revisar.",
+        "expected": "A lista indica tempo decorrido, pessoa e saldo em aberto de cada adiantamento selecionado.",
+        "recovery": "Informe dias inteiros a partir de um. O filtro não altera o vencimento combinado.",
+        "image": "advance-age"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "payables",
+    "title": "Organizar contas e pagamentos a fornecedores",
+    "steps": [
+      {
+        "title": "Consulte o fornecedor",
+        "instruction": "Em Gestão e finanças, abra Contas a pagar. Escolha Contas em aberto ou Todas as contas. Em Mostrar contas de, escolha o fornecedor e abra a conta.",
+        "expected": "O detalhe mostra despesas vinculadas, pagamentos e saldo.",
+        "recovery": "Use Mais contas e confira o fornecedor se a fatura não aparecer.",
+        "image": "payables"
+      },
+      {
+        "title": "Reúna as despesas",
+        "instruction": "Selecione Registrar conta. Escolha o fornecedor, marque as despesas aprovadas, confira o número da nota ou fatura e o vencimento e confirme em Registrar conta.",
+        "expected": "As despesas ficam reunidas em uma conta sem duplicar o custo aprovado.",
+        "recovery": "Confira Mais despesas e os avisos de fornecedor diferente. Marcar as mostradas afeta a lista visível.",
+        "image": "bill-record"
+      },
+      {
+        "title": "Anote o pagamento",
+        "instruction": "Depois de pagar, informe o valor, a data e o meio e use Anotar pagamento.",
+        "expected": "A anotação atualiza o saldo. O painel não envia dinheiro nem avisa o fornecedor.",
+        "recovery": "Se houver indicação de excesso, confira os pagamentos e as despesas aprovadas antes de continuar.",
+        "image": "bill-payment"
+      },
+      {
+        "title": "Corrija ou cancele",
+        "instruction": "Para corrigir uma anotação, escolha o pagamento e justifique em Registrar estorno. Para cancelar a conta, confira os vínculos e informe o motivo em Cancelar conta.",
+        "expected": "O histórico mantém as operações confirmadas.",
+        "recovery": "Se o cancelamento estiver indisponível, consulte os pagamentos ainda vinculados e a situação da conta.",
+        "image": "bill-reverse"
+      },
+      {
+        "title": "Planeje o caixa até uma data",
+        "instruction": "Depois de consultar as contas, abra Planejar o caixa por vencimento. Preencha Planejar até, inclusive e abra um grupo para conferir as contas.",
+        "expected": "O valor necessário inclui atrasos e saldos a vencer até a data. Contas sem vencimento ficam separadas.",
+        "recovery": "Se a lista estiver parcial, carregue as demais páginas. Escolha o dia de referência ou uma data posterior.",
+        "image": "cash-plan"
+      },
+      {
+        "title": "Confira documentos repetidos",
+        "instruction": "Consulte Todas as contas e abra Conferir documentos repetidos. Compare os lançamentos de cada fornecedor antes de pagar.",
+        "expected": "O painel reúne números de documento iguais do mesmo fornecedor e exclui cancelamentos.",
+        "recovery": "Abra a despesa de origem. Uma repetição pode ser legítima, por exemplo em parcelas.",
+        "image": "duplicate-bills"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "budgets",
+    "title": "Cadastrar limites e controlar exceções",
+    "steps": [
+      {
+        "title": "Confira os saldos",
+        "instruction": "Em Gestão e finanças, abra Orçamento da empresa. Use Consultar saldos e abra os limites do período desejado.",
+        "expected": "O saldo considera gastos aprovados e reservas. Pendências, ordens de serviço e estoque ficam fora desse cálculo.",
+        "recovery": "Use Mais limites e confira a categoria e o período antes de comparar valores.",
+        "image": "budgets"
+      },
+      {
+        "title": "Defina o limite",
+        "instruction": "Abra Cadastrar limite. Informe o primeiro dia incluído e o primeiro dia fora do período. Escolha o alcance, o destino e a categoria, informe o valor e confirme.",
+        "expected": "O novo limite aparece no período e no destino escolhidos.",
+        "recovery": "Use Mais destinos se a opção estiver ausente. Confira as datas e se há limite no mesmo intervalo.",
+        "image": "budget-create"
+      },
+      {
+        "title": "Controle gastos excedentes",
+        "instruction": "Expanda Gastos acima do limite, use Consultar regra e confira quem pode aprovar. Defina a regra e o máximo permitido, quando aplicável. Selecione Salvar regra.",
+        "expected": "A regra confirmada orienta o tratamento das despesas que excedem o orçamento.",
+        "recovery": "Se a exceção exigir outra pessoa, encaminhe a revisão a alguém autorizado e independente do registro.",
+        "image": "overrun-rule"
+      },
+      {
+        "title": "Confira limites em risco",
+        "instruction": "Consulte os limites e abra Conferir o impacto das pendências. Compare o saldo disponível com o valor à espera de aprovação.",
+        "expected": "O painel distingue o que já excedeu o limite do que pode exceder se tudo for aprovado.",
+        "recovery": "Complete a consulta e confira o período e o destino de cada limite.",
+        "image": "budget-pressure"
+      },
+      {
+        "title": "Simule uma despesa",
+        "instruction": "Abra Simular uma despesa nos limites escolhidos. Marque os limites que quer testar e informe o valor em reais.",
+        "expected": "Cada limite mostra o saldo após o gasto e o cenário com as pendências. Nenhum lançamento é criado.",
+        "recovery": "Use um valor positivo com até duas casas decimais. O valor integral incide em cada limite escolhido.",
+        "image": "budget-scenario"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "periods",
+    "title": "Fechar e reabrir períodos financeiros",
+    "steps": [
+      {
+        "title": "Consulte um mês",
+        "instruction": "Em Gestão e finanças, abra Períodos financeiros. Escolha o mês contábil e use Consultar mês. Para consultar o histórico, filtre Fechamentos anteriores e selecione Listar períodos.",
+        "expected": "A consulta indica se o mês está aberto, fechado ou reaberto.",
+        "recovery": "Use Ver mais períodos para alcançar os registros antigos.",
+        "image": "periods"
+      },
+      {
+        "title": "Feche a competência",
+        "instruction": "Confira o mês e os lançamentos de toda a empresa. Com permissão e confirmação recente de identidade, use Fechar período e confirme.",
+        "expected": "O fechamento protege os lançamentos daquela competência para toda a empresa.",
+        "recovery": "Se o estado mudar, consulte o mês de novo antes de confirmar.",
+        "image": "period-list"
+      },
+      {
+        "title": "Reabra para corrigir",
+        "instruction": "Consulte o mês fechado, registre o motivo e use Reabrir período. Depois da correção, reveja os lançamentos e escolha Fechar novamente.",
+        "expected": "O histórico mostra as mudanças e o motivo da reabertura.",
+        "recovery": "Respeite o limite de 280 caracteres. Se faltar acesso, procure quem pode reabrir períodos.",
+        "image": "period-reopen"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "exports",
+    "title": "Solicitar, baixar e agendar relatórios",
+    "steps": [
+      {
+        "title": "Escolha o relatório",
+        "instruction": "Em Gestão e finanças, abra Relatórios e exportações. Escolha Resumo do período, Diário de viagens ou Extrato de abastecimentos entre os modelos autorizados. Para planilhas e outros formatos, use o campo Relatório.",
+        "expected": "O modelo fica selecionado no campo Relatório para você conferir o formato antes de solicitar.",
+        "recovery": "Se faltar um modelo, confira as permissões da sua conta e a empresa selecionada.",
+        "image": "exports"
+      },
+      {
+        "title": "Acompanhe o pedido",
+        "instruction": "Confira os filtros e informe as datas quando disponíveis. Use Solicitar exportação e confirme. Em Consultar pedidos, filtre por situação, abra o pedido e escolha Atualizar pedido.",
+        "expected": "Após a confirmação, o painel identifica o pedido e permite acompanhar o processamento e a disponibilidade do arquivo.",
+        "recovery": "Se perder a resposta, use Confirmar o mesmo pedido para evitar duplicidade. Na consulta, use Carregar mais pedidos e confira se foi você quem solicitou o arquivo.",
+        "image": "issue"
+      },
+      {
+        "title": "Baixe o arquivo",
+        "instruction": "No pedido concluído, confirme sua identidade se necessário e selecione Baixar arquivo. Guarde o arquivo em local autorizado.",
+        "expected": "O acesso fica registrado. Cada pessoa baixa os próprios pedidos.",
+        "recovery": "Se o arquivo expirou, solicite uma nova exportação. Confirme as permissões do formato se o botão estiver indisponível.",
+        "image": "download"
+      },
+      {
+        "title": "Agende uma entrega",
+        "instruction": "Selecione Consultar agendamentos. Escolha relatório e frequência, marque os destinatários ativos e use Agendar relatório.",
+        "expected": "Cada destinatário autorizado pode baixar seu arquivo em até 24 horas. A rotina segue o horário da empresa.",
+        "recovery": "Confira o acesso dos destinatários e o aviso de pausa. Use Pausar, Retomar ou Encerrar conforme o estado do agendamento.",
+        "image": "schedule"
+      },
+      {
+        "title": "Valide a emissão",
+        "instruction": "No pedido de PDF concluído, anote o número de série e escolha Conferir esta emissão. Envie somente a destinatários autorizados.",
+        "expected": "O verificador público abre em outra aba com a série e a primeira página.",
+        "recovery": "Se o relatório for anterior à implantação do registro e não tiver série, solicite outra emissão.",
+        "image": "verify-link"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "audit",
+    "title": "Localizar alterações e acessos sensíveis",
+    "steps": [
+      {
+        "title": "Defina a pesquisa",
+        "instruction": "Em Gestão e finanças, abra Pesquisar auditoria. Selecione a categoria, o máximo de eventos e o intervalo. Use Pesquisar eventos.",
+        "expected": "A consulta exibe os eventos recentes que seu acesso permite ver.",
+        "recovery": "As datas seguem o horário local do aparelho. Confira o intervalo se a busca voltar vazia.",
+        "image": "audit"
+      },
+      {
+        "title": "Localize um registro",
+        "instruction": "Para restringir os resultados, informe o código da ação, o identificador de quem executou ou o tipo e o identificador do registro. Pesquise novamente.",
+        "expected": "Os eventos permitem comparar a ação registrada com a operação que você está conferindo.",
+        "recovery": "Use Limpar filtros e acrescente um critério por vez se não encontrar o evento.",
+        "image": "audit-target"
+      }
+    ],
+    "group": "Gestão e finanças"
+  },
+  {
+    "key": "legal",
+    "title": "Declarar documentos e estabelecimentos",
+    "steps": [
+      {
+        "title": "Confira as declarações",
+        "instruction": "Em Empresa, abra CNPJ e estabelecimentos. Escolha Declarados ou Revogados e use Consultar cadastros. Abra o registro da empresa.",
+        "expected": "O painel identifica as declarações da empresa. O Abastevo não certifica a autenticidade do cadastro.",
+        "recovery": "Use Mais cadastros e confira a situação escolhida antes de criar outro registro.",
+        "image": "legal"
+      },
+      {
+        "title": "Declare o cadastro",
+        "instruction": "Abra Novo cadastro. Escolha o tipo, informe razão social ou nome completo e o documento solicitado. Confira os dados do estabelecimento e selecione Declarar.",
+        "expected": "O cadastro confirmado aparece entre os declarados.",
+        "recovery": "Se a declaração falhar, confira o tipo de pessoa e o documento informado.",
+        "image": "legal-form"
+      },
+      {
+        "title": "Mantenha os estabelecimentos",
+        "instruction": "Abra a declaração e use Novo estabelecimento. Preencha CNPJ, tipo, nome fantasia e código do município quando aplicável. Selecione Cadastrar estabelecimento. Para corrigir, use Editar e Salvar estabelecimento.",
+        "expected": "O estabelecimento fica associado à declaração escolhida.",
+        "recovery": "Use Mais estabelecimentos e confira a filial antes de alterar os dados.",
+        "image": "legal-place"
+      },
+      {
+        "title": "Proteja dados pessoais",
+        "instruction": "Use Mostrar CPF completo somente se autorizado e necessário. Para revogar uma declaração, confira a empresa e selecione Retirar declaração.",
+        "expected": "A consulta do CPF completo fica registrada na auditoria. A situação revogada permite conferir as retiradas.",
+        "recovery": "Se faltar permissão, mantenha o documento oculto e procure a pessoa responsável pelo cadastro.",
+        "image": "legal-private"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "ownership",
+    "title": "Administrar a situação e a propriedade da empresa",
+    "steps": [
+      {
+        "title": "Confira a situação",
+        "instruction": "Em Empresa, abra Situação e propriedade da empresa. Use Consultar situação. Confira se há prazo de encerramento ou transferência pendente.",
+        "expected": "O painel mostra o estado atual da empresa e as ações disponíveis para sua função.",
+        "recovery": "Se faltar uma ação, valide seu vínculo e a situação da empresa antes de continuar.",
+        "image": "ownership"
+      },
+      {
+        "title": "Arquive ou reabra",
+        "instruction": "Para interromper o uso preservando o histórico, confira a empresa e selecione Arquivar empresa. Para retomar, use Reabrir empresa quando disponível.",
+        "expected": "A situação confirmada passa a aparecer na consulta.",
+        "recovery": "Se outro responsável já alterou o estado, atualize a situação antes de prosseguir.",
+        "image": "archive"
+      },
+      {
+        "title": "Proponha uma transferência",
+        "instruction": "Abra Transferir para outra pessoa, use Buscar pessoas e confira quem assumirá a propriedade. Revise a opção de continuar como administrador e selecione Propor transferência.",
+        "expected": "A proposta mostra quem recebe a propriedade e o prazo para responder.",
+        "recovery": "Confira o destinatário. Enquanto a proposta estiver pendente, use a opção de cancelamento se precisar retirá-la.",
+        "image": "transfer"
+      },
+      {
+        "title": "Responda à proposta",
+        "instruction": "Confira a empresa e quem propôs a transferência. Use Aceitar propriedade ou Recusar conforme sua decisão e confirme.",
+        "expected": "A consulta mostra o resultado da proposta.",
+        "recovery": "Se o prazo terminou, consulte a situação e peça uma nova proposta ao responsável.",
+        "image": "receive-company"
+      },
+      {
+        "title": "Agende o encerramento",
+        "instruction": "Somente para uma decisão definitiva, abra Encerrar a empresa. Confira o nome, digite-o como exibido, informe o prazo de 7 a 90 dias e revise antes de Agendar encerramento.",
+        "expected": "O painel indica o prazo do encerramento agendado.",
+        "recovery": "Se houver mudança de decisão e o prazo ainda estiver aberto, use Cancelar encerramento e confira a nova situação.",
+        "image": "close-company"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "notices",
+    "title": "Ler avisos e ajustar preferências",
+    "steps": [
+      {
+        "title": "Consulte a caixa",
+        "instruction": "Em Empresa, abra Minhas notificações. Selecione Ver não lidas ou Ver todas. Leia o aviso e use Marcar como lida após a conferência.",
+        "expected": "A caixa reflete os avisos do seu vínculo com a empresa atual.",
+        "recovery": "Use Mais notificações e confirme a empresa se um aviso não aparecer.",
+        "image": "notices"
+      },
+      {
+        "title": "Ajuste os avisos",
+        "instruction": "Abra Consultar preferências. Use Silenciar ou Voltar a receber na categoria desejada.",
+        "expected": "A preferência atualizada vale para seu vínculo. Os avisos obrigatórios continuam ativos.",
+        "recovery": "Se perder a confirmação, use Tentar o mesmo pedido antes de mudar a opção outra vez.",
+        "image": "notice-prefs"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "connections",
+    "title": "Gerir conexões e conciliar extratos",
+    "steps": [
+      {
+        "title": "Confira as conexões",
+        "instruction": "Em Empresa, abra Integrações. Use Consultar conexões. Filtre por nome, provedor e situação e confira a aprovação vigente.",
+        "expected": "A lista identifica as integrações habilitadas e as que precisam de atenção.",
+        "recovery": "Use Carregar mais conexões. Se a aprovação venceu, solicite uma nova antes de usar a integração.",
+        "image": "connections"
+      },
+      {
+        "title": "Configure a integração aprovada",
+        "instruction": "Abra Configurar uma conexão aprovada. Informe nome, identificação e revisão da aprovação e use Salvar configuração. Confira a conexão antes de Ativar ou Desativar.",
+        "expected": "A situação reflete a última operação confirmada pelo servidor.",
+        "recovery": "Não informe senhas, chaves ou dados de cartão. Confira com o provedor qualquer falha antes de reativar.",
+        "image": "configure"
+      },
+      {
+        "title": "Localize um rastreador",
+        "instruction": "Em Rastreadores GPS, escolha Consultar rastreadores. Busque nos itens carregados e filtre por recepção. Confira Ver cobertura.",
+        "expected": "A lista permite comparar a última transmissão aceita com o intervalo esperado.",
+        "recovery": "Se faltar um dispositivo, use Carregar mais rastreadores e confira o veículo em Abrir frota.",
+        "image": "coverage"
+      },
+      {
+        "title": "Prepare o extrato",
+        "instruction": "Em Extrato do cartão de combustível, escolha a conexão ativa e informe a conta de origem. Confira Formato do CSV, preencha o extrato e selecione Gerar prévia.",
+        "expected": "A prévia distingue transações conciliadas e linhas para revisão.",
+        "recovery": "Se o arquivo ou a conta estiver incorreto, use Descartar prévia e confira os dados antes de reenviar.",
+        "image": "import-card"
+      },
+      {
+        "title": "Confirme a conciliação",
+        "instruction": "Revise a correspondência com os abastecimentos aprovados. Use Confirmar extrato, leia o resultado e selecione Concluir.",
+        "expected": "A conciliação liga as transações ao que já foi registrado, sem criar outra despesa.",
+        "recovery": "Se perder a resposta, use Confirmar o mesmo pedido e confira as pendências antes de recomeçar.",
+        "image": "match-card"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "support",
+    "title": "Autorizar e encerrar consultas do suporte",
+    "steps": [
+      {
+        "title": "Confira o pedido",
+        "instruction": "Em Empresa, abra Acesso do suporte. Use Consultar pedidos. Verifique a empresa, o pedido e o horário limite.",
+        "expected": "A consulta identifica pedidos pendentes e acessos em vigor.",
+        "recovery": "Se o pedido venceu, confira a necessidade com o suporte antes de autorizar outra solicitação.",
+        "image": "support"
+      },
+      {
+        "title": "Limite a consulta",
+        "instruction": "Selecione o extrato confirmado com pendências. Confira o escopo em Autorizar consulta ou use Recusar pedido.",
+        "expected": "O suporte vê apenas as quantidades conciliadas e pendentes daquele extrato por até duas horas desde o pedido. Valores, documentos e localização ficam privados.",
+        "recovery": "Sem extrato confirmado com pendências, não há consulta a autorizar.",
+        "image": "access"
+      },
+      {
+        "title": "Encerre o acesso",
+        "instruction": "Localize o acesso em vigor e selecione Encerrar acesso. Confira o pedido na confirmação.",
+        "expected": "A consulta deixa de estar disponível para o suporte.",
+        "recovery": "Atualize os pedidos se o prazo tiver expirado durante a operação.",
+        "image": "access-end"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "subscription",
+    "title": "Conferir plano, cobrança e limites",
+    "steps": [
+      {
+        "title": "Consulte o plano",
+        "instruction": "Em Empresa, abra Plano e cobrança. Use Atualizar plano e confira a vigência, a situação da cobrança, os recursos e eventual próximo plano em análise.",
+        "expected": "A consulta indica o que o provedor confirmou para o período.",
+        "recovery": "Se a cobrança ainda aguarda confirmação, atualize o plano antes de concluir que houve mudança.",
+        "image": "subscription"
+      },
+      {
+        "title": "Revise os limites",
+        "instruction": "Compare o uso de veículos, postos e armazenamento com os limites apresentados. Se a empresa precisar selecionar os ativos, use Escolher veículos ativos e confira a quantidade antes de Confirmar veículos ativos.",
+        "expected": "O painel mostra quantos veículos foram selecionados para permanecer em uso.",
+        "recovery": "Se a seleção não corresponder ao limite, use Cancelar seleção e confira a frota antes de confirmar.",
+        "image": "plan-limits"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "data",
+    "title": "Consultar a API de dados e administrar chaves",
+    "steps": [
+      {
+        "title": "Consulte o acesso",
+        "instruction": "Em Empresa, abra Abastevo Data. Escolha Atualizar dados da API. Confira a disponibilidade das séries, o uso do plano e os limites de chamadas.",
+        "expected": "As séries e chaves aparecem conforme o plano e a permissão de gestão.",
+        "recovery": "Use Mais séries ou Mais chaves para ampliar a consulta. Confira se a API está habilitada para a empresa.",
+        "image": "data"
+      },
+      {
+        "title": "Emita uma chave",
+        "instruction": "Informe o nome da integração e o vencimento. Com acesso autorizado, use Emitir chave. Guarde o código imediatamente em local seguro e selecione Ocultar código.",
+        "expected": "O código completo aparece uma única vez. A lista passa a identificar a chave pelo nome.",
+        "recovery": "Se perder o código, faça uma substituição. Não compartilhe o código em mensagens ou capturas.",
+        "image": "key-create"
+      },
+      {
+        "title": "Substitua ou revogue",
+        "instruction": "Em uma chave ativa, escolha Rotacionar. Informe o vencimento da substituta e o prazo opcional da anterior. Use Gerar chave substituta. Para encerrar o acesso, confirme a chave antes de Revogar.",
+        "expected": "A lista indica a situação atual de cada chave.",
+        "recovery": "Use Cancelar rotação para desistir antes da emissão. Se a revisão mudou, atualize a lista.",
+        "image": "key-replace"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "pricewatches",
+    "title": "Acompanhar mudanças de preços regionais",
+    "steps": [
+      {
+        "title": "Escolha a série",
+        "instruction": "Em Empresa, abra Séries de preços acompanhadas. Selecione Consultar séries. Escolha a série regional e o combustível e use Acompanhar.",
+        "expected": "O servidor compara os períodos oficiais uma vez ao dia e avisa você quando a média muda.",
+        "recovery": "Sem amostra suficiente nos dois períodos, não há aviso. Confira as séries disponíveis no seu plano.",
+        "image": "pricewatches"
+      },
+      {
+        "title": "Encerre o acompanhamento",
+        "instruction": "Confira a região e o combustível na lista, escolha Parar de acompanhar e confirme.",
+        "expected": "O acompanhamento selecionado deixa de gerar novos avisos para você.",
+        "recovery": "Consulte a lista novamente se a situação mudar durante a confirmação.",
+        "image": "price-stop"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "agreements",
+    "title": "Negociar com postos e autorizar abastecimentos",
+    "steps": [
+      {
+        "title": "Consulte a operação",
+        "instruction": "Em Empresa, abra Postos e acordos comerciais. Selecione Atualizar convênios. Confira a situação dos convênios, as autorizações e os resgates confirmados.",
+        "expected": "Cada seção mostra apenas as informações disponíveis para sua função.",
+        "recovery": "Se uma seção falhar, atualize antes de concluir que não há registros.",
+        "image": "agreements"
+      },
+      {
+        "title": "Proponha um convênio",
+        "instruction": "Abra Propor novo convênio. Informe o CNPJ, use Buscar posto e confira a identificação. Preencha nome da empresa, produto, preço negociado e vigência. Selecione Propor convênio.",
+        "expected": "A proposta fica aguardando a resposta do posto.",
+        "recovery": "Se a identificação não conferir, interrompa o envio e revise o CNPJ.",
+        "image": "agreement-new"
+      },
+      {
+        "title": "Autorize um abastecimento",
+        "instruction": "Em Emitir autorização, escolha o convênio ativo, o produto e o funcionário. Informe os limites e a validade. Confira os dados antes de confirmar a emissão.",
+        "expected": "A autorização aparece com sua situação e pode ser comparada aos resgates confirmados pelo posto.",
+        "recovery": "Se faltar um produto ou funcionário, confira as condições negociadas, o vínculo e a vigência.",
+        "image": "authorize"
+      },
+      {
+        "title": "Interrompa uma autorização ou convênio",
+        "instruction": "Confira o registro e escolha Cancelar autorização, Suspender convênio ou Encerrar convênio conforme a necessidade. Informe o motivo e revise a decisão.",
+        "expected": "O painel mostra a situação que o servidor confirmou para o registro escolhido.",
+        "recovery": "Use Voltar antes da confirmação para corrigir a escolha. Se já houve resgate, consulte o histórico antes de agir.",
+        "image": "suspend"
+      }
+    ],
+    "group": "Empresa"
+  },
+  {
+    "key": "route",
+    "group": "Operação",
+    "title": "Analisar o mapa ao vivo e as passagens da viagem",
+    "steps": [
+      {
+        "title": "Veja ruas, veículos e cercas",
+        "instruction": "Abra Mapa operacional, trajetos e cercas. Ative Ruas e Cercas e aproxime o mapa. Selecione um veículo para acompanhar o último ponto recebido.",
+        "expected": "As vias são carregadas de acordo com a região visível. A posição mostra horário, origem e precisão disponíveis.",
+        "recovery": "Se faltar cobertura, confira a mensagem do mapa e use a lista. Um ponto antigo não informa a posição atual.",
+        "image": "streets"
+      },
+      {
+        "title": "Encontre um veículo próximo",
+        "instruction": "Em Despacho e análise de viagens, escolha Atendimento mais próximo. Use Marcar ocorrência no mapa ou digite as coordenadas.",
+        "expected": "A consulta ordena as posições elegíveis pela distância em linha reta.",
+        "recovery": "Confira a disponibilidade e o percurso pelas ruas antes de decidir. Um ponto desatualizado pode ficar fora da comparação.",
+        "image": "dispatch"
+      },
+      {
+        "title": "Confira o pátio",
+        "instruction": "Selecione Ocupação de pátio e escolha a cerca ativa. Abra um veículo para examinar o sinal.",
+        "expected": "A consulta separa posições dentro, fora e sem confirmação.",
+        "recovery": "Confira a precisão perto do limite. Um registro indefinido não confirma uma saída.",
+        "image": "yard"
+      },
+      {
+        "title": "Revise a velocidade",
+        "instruction": "Selecione Velocidade acima da referência e informe o valor em km/h. Compare a frota ou o trajeto carregado e abra um resultado no mapa.",
+        "expected": "A lista destaca as medições acima do valor informado.",
+        "recovery": "A referência de consulta não estabelece o limite legal da via. Confira a qualidade dos pontos.",
+        "image": "speed"
+      },
+      {
+        "title": "Localize paradas",
+        "instruction": "Carregue um trajeto e escolha Paradas observadas. Informe a duração mínima em minutos e escolha a parada para rever o trecho.",
+        "expected": "O mapa destaca intervalos observados sem deslocamento.",
+        "recovery": "Se houver lacunas de sinal, confira o diário da viagem. Falta de sinal não confirma uma parada.",
+        "image": "stops"
+      },
+      {
+        "title": "Confira passagens pelo roteiro",
+        "instruction": "Com a viagem e o roteiro disponíveis, abra Passagens pelo roteiro. Informe o raio por parada e consulte os pontos.",
+        "expected": "A lista aponta as aproximações observadas nas coordenadas do roteiro.",
+        "recovery": "Compare horários e eventos com a equipe. Proximidade não comprova uma entrega.",
+        "image": "visits"
+      }
+    ]
+  },
+  {
+    "key": "trackers",
+    "group": "Empresa",
+    "title": "Cadastrar, ativar e substituir um rastreador GPS",
+    "steps": [
+      {
+        "title": "Confira a cobertura",
+        "instruction": "Em Empresa, abra Integrações e consulte Rastreadores GPS. Em Ver cobertura, filtre os veículos sem aparelho e selecione Cadastrar para o veículo correto.",
+        "expected": "O formulário abre com o veículo escolhido.",
+        "recovery": "O cadastro exige gestão de integrações e leitura de frota. O recurso fica indisponível no piloto.",
+        "image": "coverage"
+      },
+      {
+        "title": "Cadastre o aparelho",
+        "instruction": "Informe nome, códigos do provedor e do aparelho e intervalo esperado entre 3 e 3.600 segundos. Confira o veículo e salve. Não cole senhas nem chaves.",
+        "expected": "O cadastro identifica o aparelho. O intervalo serve para avaliar a recepção e não muda a frequência do hardware.",
+        "recovery": "Se aparecer Aguardando aprovação, confirme com o integrador a autorização do provedor para esse veículo. Um cadastro sozinho não inicia o rastreamento.",
+        "image": "tracker"
+      },
+      {
+        "title": "Atualize o vínculo após a aprovação",
+        "instruction": "Se aparecer Aguardando aprovação ou Aprovação vencida, peça ao integrador a autorização para o veículo. Com a autorização em vigor, escolha Editar, confira os códigos e use Salvar rastreador de novo.",
+        "expected": "Quando a conexão tiver uma aprovação válida e estiver desativada, aparece Ativar.",
+        "recovery": "Se continuar pendente, confira com o integrador o provedor, a empresa, o veículo e o prazo da autorização.",
+        "image": "tracker-approve"
+      },
+      {
+        "title": "Ative a conexão aprovada",
+        "instruction": "Confira os dados e selecione Ativar no rastreador correto. Confirme a ação.",
+        "expected": "A conexão pode receber posições do integrador autorizado. Sem recepção indica que ainda falta um envio.",
+        "recovery": "Peça ao integrador que confira o vínculo e a entrega. A exibição no mapa depende de viagem, sessão de rastreamento e permissões válidas.",
+        "image": "activate"
+      },
+      {
+        "title": "Confira a recepção",
+        "instruction": "Use Conferir sinal ao lado do aparelho. Compare a hora de recepção com o intervalo esperado e consulte o mapa da viagem.",
+        "expected": "O painel indica se o envio chegou no intervalo ou está atrasado.",
+        "recovery": "Se o relógio divergir ou o sinal atrasar, confira conexão e relógio do equipamento. Não presuma que o veículo parou.",
+        "image": "signal"
+      },
+      {
+        "title": "Troque de aparelho",
+        "instruction": "Confirme o veículo, desative a conexão antiga e escolha Substituir aparelho. Confira o provedor, informe os dados do novo equipamento e selecione Confirmar substituição.",
+        "expected": "A conexão permanece desativada. Confira a aprovação e use Ativar novamente. Verifique o primeiro envio em Conferir sinal.",
+        "recovery": "Se a substituição estiver indisponível, atualize o cadastro e confirme se a conexão antiga está desativada.",
+        "image": "replace"
+      }
+    ]
+  },
+  {
+    "key": "verification",
+    "group": "Gestão e finanças",
+    "title": "Verificar a autenticidade de um PDF recebido",
+    "steps": [
+      {
+        "title": "Localize a emissão",
+        "instruction": "Leia o QR Code da página e confira o endereço oficial abastevo.com.br. Ou abra Verificar relatório e digite a série de 32 caracteres e a página.",
+        "expected": "Emissão localizada confirma que o registro existe. Um QR Code também pode ser copiado.",
+        "recovery": "Confira a série e a página. Para examinar a cópia recebida, use o PDF original completo.",
+        "image": "registered"
+      },
+      {
+        "title": "Confira todo o arquivo",
+        "instruction": "Selecione o PDF e pressione Verificar. Se estiver sem a série, o verificador tenta ler o identificador do arquivo no seu aparelho.",
+        "expected": "Arquivo íntegro confirma que os bytes coincidem com a emissão. Confira também o texto e os pixels da página indicada.",
+        "recovery": "Se a comparação local não estiver disponível, tente um navegador atualizado. O arquivo não é enviado ao servidor.",
+        "image": "verified"
+      },
+      {
+        "title": "Confira uma página específica",
+        "instruction": "Selecione a página e pressione Verificar novamente. Abra Ver página conferida e Conferir impressões digitais para revisar a imagem e os resumos digitais.",
+        "expected": "A prévia reproduz a referência do registro de emissão para aquela página.",
+        "recovery": "Se a seção não aparecer, confira o resultado e a capacidade do navegador. Uma cópia impressa não permite conferir os bytes.",
+        "image": "reference"
+      },
+      {
+        "title": "Trate uma divergência",
+        "instruction": "Se o resultado for Arquivo diferente, suspenda o uso da cópia. Peça o arquivo original diretamente à empresa e repita a conferência.",
+        "expected": "O resultado separa o arquivo inteiro, o texto e a imagem da página. Uma página preservada não valida o restante.",
+        "recovery": "Salvar de novo, editar ou digitalizar pode mudar o arquivo. A conferência atesta a integridade digital e a emissão, sem comprovar cada fato informado pela empresa.",
+        "image": "mismatch"
+      }
+    ]
+  }
+]

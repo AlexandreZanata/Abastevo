@@ -7,7 +7,7 @@
     <string name="enterprise_tracking_policy_unknown">Suivi indisponible : la politique de l’entreprise n’a pas encore été lue sur cet appareil. Connectez-vous pour la mettre à jour.</string>
     <string name="enterprise_tracking_policy_refresh">Mettre à jour la politique de suivi</string>
     <string name="enterprise_tracking_policy_failed">La politique n’a pas pu être lue pour le moment. La dernière lue reste en vigueur.</string>
-    <string name="enterprise_tracking_notice">Pendant le suivi, l’app enregistre la position de ce téléphone uniquement pendant ce trajet et jusqu’à ce que vous l’arrêtiez. Version de l’avis de l’entreprise : %1$s.</string>
+    <string name="enterprise_tracking_notice">Pendant le suivi, l’app enregistre la position de ce téléphone uniquement pendant ce trajet et jusqu’à ce que vous l’arrêtiez. Version de l’avis de l’entreprise : %1$s. En déplacement et avec la position précise, l’application tente d’envoyer la position toutes les 3 secondes.</string>
     <string name="enterprise_tracking_start">Démarrer le suivi</string>
     <string name="enterprise_tracking_resume">Reprendre le suivi</string>
     <string name="enterprise_tracking_resume_question">Reprendre le suivi ?</string>
@@ -41,4 +41,21 @@
     <string name="enterprise_tracking_gap_provider_disabled">Localisation désactivée depuis %1$s. Rien n’est enregistré pour cet intervalle.</string>
     <string name="enterprise_tracking_gap_mock_location">Positions simulées ignorées depuis %1$s. Rien n’est enregistré pour cet intervalle.</string>
     <string name="enterprise_tracking_gaps_count">Intervalles sans signal pendant ce trajet : %1$d</string>
+    <string name="enterprise_tracking_signal">Signal GPS</string>
+    <string name="enterprise_tracking_signal_waiting">Aucune position enregistrée pour le moment</string>
+    <string name="enterprise_tracking_recorded">Dernier relevé le %1$s · Précision de ±%2$d m</string>
+    <string name="enterprise_tracking_age">Il y a %1$d s</string>
+    <string name="enterprise_tracking_economy">Batterie faible · Relevé en mouvement toutes les 30 s</string>
+    <string name="enterprise_tracking_dropped">Rejets depuis le dernier lot · Imprécis %1$d · Anciens %2$d · Sauts %3$d · Simulés %4$d</string>
+    <string name="enterprise_tracking_signal_help">Une fois garé en sécurité, vérifiez la géolocalisation dans un espace dégagé.</string>
+    <string name="enterprise_tracking_buffer">Capacité hors ligne</string>
+    <string name="enterprise_tracking_capacity">%1$d positions sur %2$d en attente de lot</string>
+    <string name="enterprise_tracking_runway">Environ %1$d min disponibles à raison d’une position toutes les 3 s</string>
+    <string name="enterprise_tracking_pressure">Stockage presque plein. Envoi en direct limité.</string>
+    <string name="enterprise_tracking_overflow">%1$d positions perdues faute de place</string>
+    <string name="enterprise_tracking_delivery">Accusés de réception</string>
+    <string name="enterprise_tracking_confirmed">Dernier lot accepté · Relevés jusqu’au %1$s · Reçu le %2$s</string>
+    <string name="enterprise_tracking_unconfirmed">Aucun lot accepté pour le moment</string>
+    <string name="enterprise_tracking_receipts">Acceptés %1$d · En attente %2$d · Non acceptés %3$d</string>
+    <string name="enterprise_tracking_send_queue">Envoyer les éléments autorisés de l’entreprise</string>
 </resources>

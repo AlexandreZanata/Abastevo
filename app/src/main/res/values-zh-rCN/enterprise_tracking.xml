@@ -7,7 +7,7 @@
     <string name="enterprise_tracking_policy_unknown">无法追踪：本设备尚未读取公司政策。请联网更新。</string>
     <string name="enterprise_tracking_policy_refresh">更新追踪政策</string>
     <string name="enterprise_tracking_policy_failed">现在无法读取政策。继续使用上次读取的政策。</string>
-    <string name="enterprise_tracking_notice">追踪开启时，应用仅在本次行程中记录此手机的位置，直到你停止。公司通知版本：%1$s。</string>
+    <string name="enterprise_tracking_notice">追踪开启时，应用仅在本次行程中记录此手机的位置，直到你停止。公司通知版本：%1$s。 移动中且允许精确定位时，应用会尝试每 3 秒发送一次位置。</string>
     <string name="enterprise_tracking_start">开始追踪</string>
     <string name="enterprise_tracking_resume">恢复追踪</string>
     <string name="enterprise_tracking_resume_question">要恢复追踪吗？</string>
@@ -41,4 +41,21 @@
     <string name="enterprise_tracking_gap_provider_disabled">自 %1$s 起位置已关闭。此期间不记录任何内容。</string>
     <string name="enterprise_tracking_gap_mock_location">自 %1$s 起忽略模拟位置。此期间不记录任何内容。</string>
     <string name="enterprise_tracking_gaps_count">本次行程中无信号的时段：%1$d</string>
+    <string name="enterprise_tracking_signal">GPS 信号</string>
+    <string name="enterprise_tracking_signal_waiting">尚未记录位置</string>
+    <string name="enterprise_tracking_recorded">最近记录 %1$s · 精度 ±%2$d 米</string>
+    <string name="enterprise_tracking_age">%1$d 秒前记录</string>
+    <string name="enterprise_tracking_economy">电量低 · 行驶时每 30 秒记录一次</string>
+    <string name="enterprise_tracking_dropped">上一批后已排除 · 精度低 %1$d · 延迟 %2$d · 跳变 %3$d · 模拟 %4$d</string>
+    <string name="enterprise_tracking_signal_help">安全停车后，请在开阔区域检查定位设置。</string>
+    <string name="enterprise_tracking_buffer">离线容量</string>
+    <string name="enterprise_tracking_capacity">%1$d / %2$d 个位置待打包</string>
+    <string name="enterprise_tracking_runway">每 3 秒记录一次时，预计还能记录 %1$d 分钟</string>
+    <string name="enterprise_tracking_pressure">本地存储空间不足，实时发送受限。</string>
+    <string name="enterprise_tracking_overflow">空间不足，已丢失 %1$d 个位置</string>
+    <string name="enterprise_tracking_delivery">发送回执</string>
+    <string name="enterprise_tracking_confirmed">最近接受的批次 · 记录至 %1$s · 于 %2$s 收到</string>
+    <string name="enterprise_tracking_unconfirmed">尚无已接受的批次</string>
+    <string name="enterprise_tracking_receipts">已接受 %1$d · 待处理 %2$d · 未接受 %3$d</string>
+    <string name="enterprise_tracking_send_queue">发送企业可提交的待处理项目</string>
 </resources>

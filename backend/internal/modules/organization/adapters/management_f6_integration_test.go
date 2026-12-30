@@ -50,6 +50,48 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 	}
 }
 
+func verifyReportPublication(t *testing.T, router http.Handler, serial string, raw []byte) {
+	t.Helper()
+	lookup := func(body string, want int, status string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/v1/reports/verify", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		out := httptest.NewRecorder()
+		router.ServeHTTP(out, req)
+		if out.Code != want || out.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("response", out.Code)
+		}
+		if status != "" {
+			var result map[string]any
+			if json.Unmarshal(out.Body.Bytes(), &result) != nil || len(result) != 7 || result["status"] != status || result["serial"] != serial || result["page"] != 1.0 || result["pages"] == nil || result["issued_at"] == nil || result["text_sha256"] == nil || result["image_sha256"] == nil {
+				t.Fatal("private or incomplete receipt")
+			}
+		}
+	}
+	check := func(content []byte, want string) {
+		t.Helper()
+		lookup(fmt.Sprintf(`{"serial":"%s","page":1,"sha256":"%x"}`, serial, sha256.Sum256(content)), 200, want)
+	}
+	lookup(fmt.Sprintf(`{"serial":"%s"}`, serial), 200, "REGISTERED")
+	check(raw, "VERIFIED")
+	check(append(bytes.Clone(raw), 0), "MISMATCH")
+	for _, marker := range []string{"\n%ABASTEVO-TEXT ", "\n%ABASTEVO-IMAGE "} {
+		tampered := bytes.Clone(raw)
+		_, after, ok := bytes.Cut(tampered, []byte(marker))
+		if !ok {
+			t.Fatal("missing page layer")
+		}
+		_, part, ok := bytes.Cut(after, []byte("\nstream\n"))
+		if !ok {
+			t.Fatal("missing stream")
+		}
+		part[0] ^= 1
+		check(tampered, "MISMATCH")
+	}
+	lookup(fmt.Sprintf(`{"serial":"%s","page":32}`, serial), 404, "")
+	lookup(`{"serial":"ca4fb02a08e04a0d944d0526d8f70002"}`, 404, "")
+}
+
 func TestManagementF6EndToEndFlow(t *testing.T) {
 	fx := devicesFixture(t)
 	grantEmployeeTables(t, fx.legalFixtureState)
@@ -301,10 +343,13 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	}, 200, "", "", nil)
 
 	// 6. Real F6 Exports via worker dispatcher & MinIO: accounting CSV, PDF, full ZIP
-	for _, kind := range []string{"fin.accounting_competence.csv", "rpt.period_summary.pdf", "org.full_export.zip"} {
+	for _, kind := range []string{"fin.accounting_competence.csv", "rpt.period_summary.pdf", "rpt.trip_logbook.pdf", "rpt.fueling_statement.pdf", "org.full_export.zip"} {
 		req := matrixCall(t, fx, router, owner, base+"/reports/exports/request", map[string]any{
 			"schema_version": 1, "operation_id": onboardingID(t), "kind": kind, "parameters": map[string]any{},
 		}, 202, "", "", nil)
+		if _, ok := req["export"].(map[string]any)["report_serial"]; ok {
+			t.Fatal("queued export exposed an issuance")
+		}
 		expID := req["export"].(map[string]any)["export_id"].(string)
 		if found, err := dispatcher.RunOnce(t.Context()); err != nil || !found {
 			t.Fatalf("dispatch %s failed: found=%v err=%v", kind, found, err)
@@ -328,14 +373,23 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 		if err != nil || len(rawBytes) == 0 {
 			t.Fatalf("empty export bytes for %s: %v", kind, err)
 		}
+		view := matrixCall(t, fx, router, owner, base+"/reports/exports/"+expID+"/read", map[string]any{}, 200, "", "", nil)
+		if _, ok := view["report_serial"]; ok != strings.HasSuffix(kind, ".pdf") {
+			t.Fatal("unexpected issuance state", kind)
+		}
 		switch kind {
 		case "fin.accounting_competence.csv":
 			if !strings.Contains(string(rawBytes), "INTERNAL_STOCK_DISPENSE") || !strings.Contains(string(rawBytes), "WORK_ORDER") {
 				t.Fatal("accounting competence CSV missing dispense or work order", string(rawBytes))
 			}
-		case "rpt.period_summary.pdf":
+		case "rpt.period_summary.pdf", "rpt.trip_logbook.pdf", "rpt.fueling_statement.pdf":
+			serial, ok := view["report_serial"].(string)
+			if !ok || len(serial) != 32 || !bytes.Contains(rawBytes, []byte(serial)) {
+				t.Fatal("missing serial in requester view")
+			}
+			verifyReportPublication(t, router, serial, rawBytes)
 			if !bytes.HasPrefix(rawBytes, []byte("%PDF-1.4")) {
-				t.Fatal("period summary export is not valid PDF 1.4")
+				t.Fatal("report export is not valid PDF 1.4", kind)
 			}
 		case "org.full_export.zip":
 			zr, err := zip.NewReader(bytes.NewReader(rawBytes), int64(len(rawBytes)))

@@ -40,6 +40,7 @@ import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingGapReason
+import com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,7 +88,8 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
         val manager = manager ?: return false
         if (active != null || precision == LocationPermission.NONE) return false
         val provider = if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)
-        val request = LocationRequestCompat.Builder(5_000L).setMinUpdateIntervalMillis(5_000L)
+        val interval = if (precision == LocationPermission.PRECISE) TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L
+        val request = LocationRequestCompat.Builder(interval).setMinUpdateIntervalMillis(interval)
             .setQuality(if (precision == LocationPermission.PRECISE) LocationRequestCompat.QUALITY_HIGH_ACCURACY else LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
             .build()
         val listener = LocationListenerCompat { location -> sink(sample(location)) }
@@ -111,7 +113,7 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
     override fun batteryLow(): Boolean {
         val battery = context.getSystemService(BatteryManager::class.java) ?: return false
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        return level in 0 until com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy.ECONOMY_BATTERY_PERCENT && !battery.isCharging
+        return level in 0 until TrackingSamplingPolicy.ECONOMY_BATTERY_PERCENT && !battery.isCharging
     }
 
     override fun providerEnabled(precision: LocationPermission): Boolean {

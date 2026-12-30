@@ -1,8 +1,9 @@
 import { type CompanyTransport } from './api.js';
-import { mountGuide } from './rolehelp.js';
+import { reviewBox } from './dispatchreview.js';
+import { mountGuide, PERMISSION_LABEL } from './rolehelp.js';
 import { ROLES } from './company.js';
 import { dateTime } from './format.js';
-import { DEVICE_STATES, REVOCATIONS, Roles, SCOPES, STATES, type Assignment, type Device, type RoleIntent } from './roles.js';
+import { DEVICE_STATES, endingRoles, roleImpact, REVOCATIONS, Roles, SCOPES, STATES, type Assignment, type Device, type RoleIntent } from './roles.js';
 
 type Action = RoleIntent['action'];
 const actions = {
@@ -46,10 +47,47 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   const field = node('label', 'Filtrar por papel');
   field.append(filter);
   el('load').before(field);
+  const terms = reviewBox(el('list'), 'roles-ending', 'Revisar papéis a vencer',
+    'Use o prazo para revisar concessões em vigor nas páginas consultadas. O vencimento de um papel não encerra o vínculo.');
+  const horizon = terms.select('days', 'Vencimento', { 7: 'Em até 7 dias', 30: 'Em até 30 dias', 90: 'Em até 90 dias' });
+  function drawTerms() {
+    const s = controller.state;
+    if (!terms.show(controller.roles && !s.memberId && s.items.length > 0)) return;
+    const rows = endingRoles(s.items, Number(horizon.value));
+    terms.status.textContent = rows.length + ' a vencer entre ' + s.items.length + ' concessões consultadas.' +
+      (s.cursor ? ' Há mais páginas.' : '');
+    for (const grant of rows) {
+      const who = 'Vínculo ' + grant.memberId.slice(-8);
+      const item = terms.row(short(grant), who + ' · Até ' + dateTime(grant.until));
+      terms.action(item, 'Conferir vínculo', () => void controller.open(grant.memberId), who + ' · ' + short(grant));
+    }
+  }
+  horizon.onchange = drawTerms;
+  const identifier = node('details', ''), code = node('p', '');
+  identifier.id = 'roles-identifier';
+  identifier.append(node('summary', 'Ver código completo do vínculo'), code);
+  el('info').after(identifier);
+  const simulation = node('section', '');
+  simulation.id = 'roles-impact';
+  el('effect').after(simulation);
+  function impact(grant: Assignment) {
+    simulation.replaceChildren();
+    const { items, cursor, authority } = controller.state;
+    const result = roleImpact(grant, items, authority?.roleGuide);
+    if (!result) return;
+    simulation.append(node('h4', 'Se este papel sair'), node('p',
+      'Atividades sem outra concessão consultada para este vínculo e alcance. A simulação não confirma o acesso efetivo.' +
+      (cursor ? ' A lista está incompleta. Consulte as próximas páginas antes de decidir.' : '')));
+    for (const [mode, title] of [['assigned', 'No alcance concedido'], ['own', 'Registros próprios e veículos atribuídos']] as const) {
+      if (result[mode].length) simulation.append(node('p', title + ' · ' + result[mode].map(k => PERMISSION_LABEL[k] ?? k).join(', ')));
+    }
+    simulation.append(node('p', result.overlap + ' atividades também aparecem em outros papéis consultados com o mesmo alcance.'));
+  }
   let action: Action | null = null, chosen: Assignment | undefined, phone: Device | undefined, member = '';
   let shown: typeof controller.state.handover = null;
   let lastTargets = controller.state.targets;
   function cancel() {
+    simulation.replaceChildren();
     editor.hidden = true; editor.reset(); chosen = undefined; phone = undefined; action = null;
     el('flags').replaceChildren(); el('effect').textContent = ''; el('action').textContent = '';
     for (const key of ['role', 'scope', 'target']) select(key).replaceChildren();
@@ -74,6 +112,7 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     const grant = kind === 'assign' || kind === 'change';
     el('action').textContent = actions[kind][0];
     el('effect').textContent = (current ? short(current) + '. ' : target ? target.label + '. ' : '') + actions[kind][1];
+    if (current && (kind === 'end' || kind === 'change')) impact(current);
     el('grant').hidden = !grant;
     select('role').required = grant; select('scope').required = grant;
     if (grant) {
@@ -145,11 +184,18 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     field.hidden = el('load').hidden = el('history').hidden = !controller.roles;
     if (!s.authority || member) filter.value = '';
     el('detail').hidden = !member;
-    el('info').textContent = member ? ['Vínculo ' + member, detail ? STATES[detail.state] : '',
+    if (changed || !member) identifier.open = false;
+    code.textContent = member;
+    el('info').textContent = member ? [detail ? STATES[detail.state] : '',
       detail?.managed ? 'Acesso gerenciado' : '', detail?.origin === 'EMPLOYEE_INACTIVE' ? 'Cadastro inativo' : '',
       controller.own ? 'Seu vínculo. Apenas o proprietário pode reduzir os próprios papéis.' : ''].filter(Boolean).join(' · ') : '';
     el('heading').textContent = member ? s.name || 'Vínculo ' + member.slice(-8) : '';
     if (changed || !member || detail?.state === 'ENDED' || s.phase === 'idle') cancel();
+    else if (chosen && !controller.locked) {
+      const live = s.items.find(a => a.id === chosen?.id && a.revision === chosen.revision);
+      if (live) impact(live);
+      else cancel();
+    }
     if (!s.authority || changed) { input('code').value = ''; el<HTMLDetailsElement>('lookup').open = false; }
     if (changed && member) el('heading').focus();
     el('assign').hidden = !controller.roles || controller.own || !controller.editable;
@@ -159,6 +205,7 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
     el('device-list').hidden = !s.devices?.length;
     el('device-list').replaceChildren(...(s.devices ?? []).map(deviceRow));
     el('preview').hidden = !detail || detail.managed || controller.own || !controller.editable;
+    drawTerms();
     el('list').replaceChildren(...s.items.map(row));
     el('next').hidden = !s.cursor;
     if (shown !== s.handover) {

@@ -1,3 +1,7 @@
+import { validBoundary, type Point } from './fieldops.js';
+import { pointsEditor, type Pick } from './mappoints.js';
+import { dispatchDesk } from './dispatch.js';
+import { routeBuilder } from './itinerary.js';
 import { mapDeck } from './mapdeck.js';
 import { maxBytes, readReference, type ReferenceShape } from './geolayer.js';
 import { moment, degreesToE7 } from './format.js';
@@ -79,9 +83,9 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   const cancel = button(formTools, 'Cancelar edição', () => { resetForm(); draw(); legend.focus(); });
   cancel.hidden = true;
   function resetForm() {
-    editing = undefined; picking = false;
-    geo.reset(); dwell.setCustomValidity(''); foldout.open = false;
-    cancel.hidden = true; legend.textContent = 'Nova cerca circular'; submit.textContent = 'Criar cerca';
+    editing = undefined; picking = false; pending=undefined; vertices.clear(); shape.disabled=false;
+    geo.reset(); geometry(); dwell.setCustomValidity(''); foldout.open = false;
+    cancel.hidden = true; legend.textContent = 'Nova cerca'; submit.textContent = 'Criar cerca';
   }
   const enter = check('Avisar na entrada'), leave = check('Avisar na saída');
   const dwell = make(make(formTools, 'label', 'Permanência em minutos (0 desativa)'), 'input');
@@ -98,23 +102,74 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   const minus = button(tools, 'Afastar', () => { magnify(.5); }, 'zoom-out');
   const plus = button(tools, 'Aproximar', () => { magnify(2); }, 'zoom-in');
   button(tools, 'Ver frota', () => { resetPosition(); status.value = search.value = ''; controller.unfollow(); }, 'fit');
-  const pick = button(tools, 'Nova cerca', () => { picking = !picking; drawMap(); }, 'pick');
+  let pending:{hint:string; done:(p:Point)=>void}|undefined;
+  const arm:Pick=(hint,done)=>{
+    if (controller.state.viewMode==='LIST') controller.toggleViewMode();
+    pending={hint,done};picking=false;deck.disengage();drawMap();
+    host.scrollIntoView({block:'center'}); cancelPick.focus({preventScroll:true});
+  };
+  const pick = button(tools, 'Nova cerca', () => {
+    if (shape.value==='POLYGON' && foldout.open) { find('vertex-mark').click();return; }
+    pending=undefined;picking = !picking; drawMap();
+  }, 'pick');
   const deck = mapDeck(doc,browser,controller,main,host,layer,drawMap,resetPosition,focusFence);
   const zoomPad = make(map,'div','','ops-zoom');
   for (const [b,label] of [[plus,'+'],[minus,'−']] as const) {
     b.title=b.textContent!; b.setAttribute('aria-label',b.title); b.textContent=label; zoomPad.append(b);
   }
-  const layerBar = map.querySelector('.ops-layers')!;
+  const layerBar = map.querySelector<HTMLElement>('.ops-layers')!;
   layerBar.append(find('fit'),pick);
+  const cancelPick=button(layerBar,'Cancelar marcação',()=>{pending=undefined;drawMap();},'pick-cancel');
+  const desk=dispatchDesk(doc,find('alerts'),controller,{
+    pick:arm,select:id=>{status.value=search.value='';follow(id);host.scrollIntoView({block:'center'});},
+    review:index=>{
+      const p=controller.state.replay?.points[index];if(!p) return;
+      if (controller.state.viewMode==='LIST') controller.toggleViewMode();
+      deck.review();resetPosition();focus=p;controller.setReplayCursor(index);host.scrollIntoView({block:'center'});
+    },
+    center:p=>{deck.disengage();resetPosition();focus=p;drawMap();host.scrollIntoView({block:'center'});},redraw:drawMap
+  });
+  const builder=routeBuilder(doc,browser,controller,arm,drawMap);
+  const analysis=button(layerBar,'Analisar',()=>{
+    desk.section.open=true;desk.update();desk.section.scrollIntoView({block:'center'});find('analysis').focus({preventScroll:true});
+  },'analyze');
+  const shapeWrap=make(geo,'div'), shapeLabel=make(shapeWrap,'label','Formato da cerca'), shape=make(shapeWrap,'select');
+  shapeLabel.htmlFor=shape.id='ops-fence-kind';
+  make(shape,'option','Circular').value='CIRCLE';make(shape,'option','Poligonal').value='POLYGON';
+  geo.querySelector('.field-grid')!.prepend(shapeWrap);
+  const vertices=pointsEditor(doc,geo,'vertex',arm,()=>{geometry();drawMap();});
+  formTools.before(vertices.box);
+  const boundary=make(vertices.box,'p','','field-help');boundary.setAttribute('role','status');
+  function polygon() {
+    const points=vertices.points();
+    return points.every((p):p is Point=>!!p) && validBoundary(points)?points:undefined;
+  }
+  function geometry() {
+    const poly=shape.value==='POLYGON';
+    vertices.box.hidden=!poly;
+    for(const id of ['lat','lon','radius']) input(id).parentElement!.hidden=input(id).disabled=poly;
+    if (poly) boundary.textContent=polygon()?'Contorno válido. Confira a prévia no mapa.':
+      'Marque de 3 a 100 vértices em ordem, sem cruzamentos nem repetições.';
+    submit.disabled=poly && !polygon();
+    preview.disabled=!draft();
+  }
+  shape.onchange=()=>{pending=undefined;picking=false;geometry();drawMap();};
   tools.remove();
   const preview = button(formTools, 'Ver no mapa', () => {
     const shape = draft();
     if (!shape) { geo.reportValidity(); return; }
     focusFence(shape);
   });
+  geometry();
   const filter = () => controller.state.liveItems.filter(v => (!status.value || status.value === v.freshness) &&
     fold([v.driverName, v.unitName, v.assetLabel].join(' ')).includes(fold(search.value.trim())));
   function draft(): MapGeofenceShape | undefined {
+    if (shape.value==='POLYGON' && foldout.open) {
+      const points=polygon();
+      if (!points) return;
+      return {id:'',kind:'POLYGON',name:input('name').value||'Prévia',centerLatE7:null,
+        centerLonE7:null,radiusM:null,vertices:points,enabled:true};
+    }
     if (!geo.closest('details')?.open || !input('lat').value || !input('lon').value ||
       !['lat','lon','radius'].every(k => input(k).validity.valid && input(k).value)) return;
     return { id: '', kind: 'CIRCLE', name: input('name').value || 'Prévia', centerLatE7: degreesToE7(input('lat').value),
@@ -162,22 +217,40 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     scene.zoomBy = magnify;
     scene.reference = reference;
     scene.draft = draft();
+    scene.pins=builder.pinsForMap();
+    if (foldout.open && !vertices.box.hidden) {
+      for(const [i,p] of vertices.points().entries()) if (p) scene.pins.push({...p,label:'V'+(i+1)});
+    }
+    const target=desk.target();
+    if (target) scene.pins.push({...target,label:'+'});
+    if (pending) {
+      scene.pickHint=pending.hint;
+      const request=pending;
+      scene.pick=(latE7,lonE7)=>{
+        if (pending!==request) return;
+        pending=undefined;request.done({latE7,lonE7});drawMap();
+      };
+    }
+    cancelPick.hidden=!pending;
+    analysis.hidden=desk.section.hidden || !!pending;
     if (picking) scene.pick = (lat, lon) => {
       input('lat').value = (lat / 1e7).toFixed(7); input('lon').value = (lon / 1e7).toFixed(7);
       picking = false; geo.closest('details')!.open = true; drawMap(); input('name').focus();
     };
-    deck.draw(scene);
-    zoomPad.hidden = state.viewMode!=='MAP' || !state.confirmed && !state.replay;
+    // Local editing may use the map without requesting or confirming live positions.
+    const hasContent = !!(state.confirmed || state.replay || scene.draft || scene.pick || scene.pins.length);
+    deck.draw(scene, hasContent);
+    zoomPad.hidden = state.viewMode!=='MAP' || !hasContent;
     minus.disabled = zoom <= .008; plus.disabled = zoom >= 64;
-    pick.hidden = !state.authority?.permissions?.includes('gps.geofence.manage') ||
+    pick.hidden = !!pending || !state.authority?.permissions?.includes('gps.geofence.manage') ||
       (!scene.markers.some(v => v.latE7 !== null) && !scene.geofences.length && !scene.trackParts.length && !scene.draft && !reference.length && !scene.streets?.center());
     pick.setAttribute('aria-pressed', String(picking));
-    pick.textContent = picking ? 'Cancelar marcação' : editing ? 'Mover centro' : 'Nova cerca';
+    pick.textContent = foldout.open && shape.value==='POLYGON' ? 'Marcar vértice' : picking ? 'Cancelar marcação' : editing ? 'Mover centro' : 'Nova cerca';
     if (picking) pick.title = 'Toque no mapa para marcar o centro da cerca';
     else pick.title = 'Marcar o centro da cerca no mapa';
-    host.classList.toggle('ops-picking', picking);
-    layer.hidden = !state.confirmed && !state.replay;
-    if (!state.confirmed && !state.replay && !scene.draft) {
+    host.classList.toggle('ops-picking', picking || !!pending);
+    layer.hidden = !hasContent;
+    if (!hasContent) {
       host.replaceChildren(); make(host, 'p', state.phase === 'failed' ? 'Posições indisponíveis. Atualize para tentar novamente.' : 'Atualize para consultar as posições autorizadas.', 'field-help');
     } else controller.activeAdapter().render(host, scene, follow);
   }
@@ -187,8 +260,15 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
       forget(); layer.open = false;
       owner = state.authority; resetPosition(); resetForm();
       search.value = status.value = '';
-      find<HTMLFormElement>('route-form').reset();
+      desk.clear();builder.clear();
     }
+    if (state.viewMode==='LIST') { pending=undefined;picking=false; }
+    desk.update();
+    builder.update(points=>{
+      if (state.viewMode==='LIST') controller.toggleViewMode();
+      focusFence({id:'',name:'',kind:'POLYGON',vertices:points,radiusM:null,centerLatE7:null,centerLonE7:null,enabled:true});
+      host.scrollIntoView({block:'center'});
+    });
     if (!state.selectedTripId && !state.confirmed) resetPosition();
     const items = filter(), byMap = state.viewMode === 'MAP';
     if (state.selectedTripId && state.phase==='ready' && state.liveItems.some(t=>t.tripId===state.selectedTripId) &&
@@ -235,9 +315,9 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
   }
   const changed = () => { resetPosition(); if (controller.state.selectedTripId) controller.unfollow(); else draw(); };
   search.oninput = status.onchange = changed;
-  geo.oninput = () => { dwell.setCustomValidity(''); preview.disabled = !draft(); drawMap(); };
+  geo.oninput = () => { dwell.setCustomValidity(''); geometry(); drawMap(); };
   geo.closest('details')!.ontoggle = () => { if (controller.state.authority) drawMap(); };
-  return { draw, drawMap, focusFence, button,
+  return { draw, drawMap, focusFence, button,polygon,
     locateTrip(id: string) {
       search.value = status.value = '';
       follow(id);
@@ -246,6 +326,7 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
     },
     edit(g: MapGeofenceShape) {
       editing = g; cancel.hidden = false; foldout.open = true;
+      pending=undefined;picking=false;shape.value=g.kind;shape.disabled=true;vertices.set(g.vertices);
       legend.textContent = 'Editar cerca · ' + g.name; submit.textContent = 'Salvar alterações';
       input('name').value = g.name;
       input('lat').value = ((g.centerLatE7 ?? 0) / 1e7).toFixed(7);
@@ -253,7 +334,7 @@ export function mapTools(doc: Document, browser: Window, controller: OperationsC
       input('radius').value = String(g.radiusM);
       enter.checked = !!g.onEnter; leave.checked = !!g.onExit;
       dwell.setCustomValidity(''); dwell.value = String((g.dwell ?? 0) / 60);
-      preview.disabled = !draft(); drawMap(); input('name').focus();
+      geometry(); drawMap(); input('name').focus();
     },
     editing: () => editing,
     resetFilters() { search.value = status.value = ''; resetPosition(); },

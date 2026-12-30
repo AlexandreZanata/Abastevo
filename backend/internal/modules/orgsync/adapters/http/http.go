@@ -45,16 +45,18 @@ type StateDeviceSource interface {
 	CheckSuspendedIntakeDevice(context.Context, kernel.OrgScope, member.DeviceActor) (member.DeviceRecord, error)
 }
 type Options struct {
-	Pilot    func(context.Context, kernel.OrgScope) (bool, error)
-	Enabled  bool
-	Origin   string
-	Accounts *account.Service
-	Verifier auth.Verifier
-	Devices  DeviceSource
-	Late     LateDeviceSource
-	State    StateDeviceSource
-	Service  app.Service
-	Limits   protocol.Limits
+	Pilot                  func(context.Context, kernel.OrgScope) (bool, error)
+	Enabled                bool
+	Origin                 string
+	Accounts               *account.Service
+	Verifier               auth.Verifier
+	TrackingBatch          app.OperationKey
+	IssueTrackingChallenge func(context.Context, string, string) (string, error)
+	Devices                DeviceSource
+	Late                   LateDeviceSource
+	State                  StateDeviceSource
+	Service                app.Service
+	Limits                 protocol.Limits
 }
 type endpoint struct{ Options }
 
@@ -150,6 +152,25 @@ func sealedPeriod(batch protocol.Batch, account, origin string, scope kernel.Org
 	return v.MembershipID, v.EnrollmentID, true
 }
 
+// A continuation is bound to the exact period in addition to the device
+// fingerprint. An ordinary proof still bootstraps the next delivery after
+// expiry, a network failure, re-enrollment or switching accounts.
+func (e endpoint) trackingScope(batch protocol.Batch, account string, scope kernel.OrgScope, member, enrollment string) string {
+	if e.IssueTrackingChallenge == nil || e.TrackingBatch.Type == "" || e.TrackingBatch.Schema != 1 {
+		return ""
+	}
+	organization := scope.OrgID().String()
+	source, err := protocol.NewSourceBinding(account, e.Origin, organization, member, enrollment)
+	if err != nil {
+		return ""
+	}
+	prepared, err := protocol.Preflight(batch, source)
+	if err != nil || app.UniformOperation(prepared.Operations()) != e.TrackingBatch {
+		return ""
+	}
+	return strings.Join([]string{"org-sync-gps-v1", e.Origin, account, organization, member, enrollment}, "|")
+}
+
 func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
@@ -207,7 +228,12 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(raw)), int64(len(raw))
-	proof, err := e.Verifier.Verify(r.Context(), r)
+	sealedMember, sealedEnrollment, sealed := sealedPeriod(batch, accountID, e.Origin, scope)
+	var trackingScope string
+	if sealed {
+		trackingScope = e.trackingScope(batch, accountID, scope, sealedMember, sealedEnrollment)
+	}
+	proof, err := e.Verifier.VerifyScopedSign(r.Context(), r, trackingScope)
 	if err != nil {
 		if errors.Is(err, auth.ErrAuthMissing) || errors.Is(err, auth.ErrAuthMalformed) || errors.Is(err, auth.ErrAuthDenied) || errors.Is(err, auth.ErrAuthReplayed) || errors.Is(err, auth.ErrAuthExpired) {
 			orgapi.WriteError(w, r, orgapi.Unauthenticated)
@@ -235,7 +261,6 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		orgapi.WriteError(w, r, orgapi.Unauthenticated)
 		return
 	}
-	sealedMember, sealedEnrollment, sealed := sealedPeriod(batch, accountID, e.Origin, scope)
 	device, err := e.Devices.CheckDevice(r.Context(), scope, actor)
 	// EMP-OFFL-012: while SUSPENDED, a batch with operations from the current
 	// member's enrolled device reaches only the per-operation state assessment.
@@ -321,6 +346,7 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
+	renew := trackingScope != "" && !late && !suspended && len(acks) > 0
 	values := make([]json.RawMessage, 0, len(acks))
 	for _, ack := range acks {
 		raw := ack.CanonicalBytes()
@@ -328,7 +354,15 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			orgapi.WriteError(w, r, orgapi.Unavailable)
 			return
 		}
+		renew = renew && ack.NewReceipt() && ack.Result() == protocol.Accepted
 		values = append(values, json.RawMessage(raw))
+	}
+	// Never turn a committed operation into an error because the optional
+	// continuation could not be issued. Ordinary challenge admission still works.
+	if renew {
+		if nonce, err := e.IssueTrackingChallenge(r.Context(), proof.Fingerprint, trackingScope); err == nil && nonce != "" {
+			w.Header().Set("Abastevo-Next-GPS-Nonce", nonce)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"schema_version": 1, "acknowledgements": values})
