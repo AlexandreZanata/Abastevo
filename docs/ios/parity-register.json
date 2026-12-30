@@ -1116,22 +1116,28 @@
         "app/src/main/kotlin/com/anpfuel/app/games/**"
       ],
       "screens": [
-        "Games"
+        "Games",
+        "Tiles",
+        "Cargo",
+        "Solitaire",
+        "Checkers",
+        "Domino"
       ],
       "ios": [
-        "AnpFuelShell/ArcadeGamesViews",
-        "AnpFuelShell/ArcadePlay",
-        "AnpFuelShell/ArcadeScene"
+        "AnpFuelShell/GamesView",
+        "AnpFuelShell/GameChrome",
+        "AnpFuelShell/GameTable",
+        "AnpFuelShell/Tiles*",
+        "AnpFuelShell/Cargo*",
+        "AnpFuelShell/Solitaire*",
+        "AnpFuelShell/Checkers*",
+        "AnpFuelShell/Domino*",
+        "AnpFuelCore/GameStore"
       ],
       "suites": [
-        "ArcadeGames"
+        "GameStore"
       ],
-      "acceptance": "Controles, pausa, retomada e pontuação.",
-      "reviewed": {
-        "change": "d85976063f19",
-        "as": "different",
-        "why": "Frame callback dispatch and deterministic time in Android tests."
-      }
+      "acceptance": "Os cinco jogos: jogar, desfazer, dica, sair e voltar ao mesmo jogo, recordes e ajustes."
     },
     "notifications": {
       "android": [
@@ -2177,10 +2183,20 @@
         "domain/src/main/kotlin/com/anpfuel/domain/games/**"
       ],
       "ios": [
-        "AnpFuelCore/ArcadeGames"
+        "AnpFuelCore/GameCore",
+        "AnpFuelCore/TilesGame*",
+        "AnpFuelCore/CargoGame*",
+        "AnpFuelCore/SolitaireGame*",
+        "AnpFuelCore/CheckersGame*",
+        "AnpFuelCore/DominoGame*"
       ],
       "suites": [
-        "ArcadeGames"
+        "GameCore",
+        "TilesGame",
+        "CargoGame",
+        "SolitaireGame",
+        "CheckersGame",
+        "DominoGame"
       ]
     },
     "rules-share-links": {
@@ -2804,8 +2820,7 @@
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
       "texts": [
-        "history_week_label",
-        "home_location_format"
+        "history_week_label"
       ]
     },
     {
@@ -3161,7 +3176,6 @@
         "road_benefit_extras_title",
         "road_benefit_fuel_tolls_body",
         "road_benefit_fuel_tolls_title",
-        "road_benefit_saved_body",
         "road_benefit_saved_title",
         "road_free_tolls_body",
         "road_free_tolls_title"
@@ -3500,21 +3514,6 @@
         "helpdesk_step_progress",
         "helpdesk_unsent",
         "helpdesk_unsent_files"
-      ]
-    },
-    {
-      "unit": "games",
-      "state": "different",
-      "what": "Frame callback dispatch and deterministic time in Android tests.",
-      "why": "The iOS implementation uses its own rendering clock. Game controls, physics and scoring remain unchanged."
-    },
-    {
-      "unit": "games",
-      "state": "not applicable",
-      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
-      "why": "The system shows them",
-      "texts": [
-        "games_*"
       ]
     },
     {
