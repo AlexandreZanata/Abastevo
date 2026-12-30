@@ -39,8 +39,9 @@ def numbers(text):
 
 
 def known_routes():
-    routes = {f"/{folder}/{page.stem}/" for folder in ("guias", "ferramentas", "estradas") for page in (GUIDES / folder).glob("*.md")}
-    return routes | set(re.findall(r'"(/[a-z0-9/-]*/)"', (GUIDES / "manifest.json").read_text(encoding="utf-8")))
+    """The guides and tools of the site: the API takes a link to nothing else."""
+    routes = {f"/{folder}/{page.stem}/" for folder in ("guias", "ferramentas") for page in (GUIDES / folder).glob("*.md")}
+    return routes | set(re.findall(r'"(/(?:guias|ferramentas)/[a-z0-9-]+/)"', (GUIDES / "manifest.json").read_text(encoding="utf-8")))
 
 
 def problems(post, routes):

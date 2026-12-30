@@ -21,6 +21,12 @@ class ForumAgendaTest(unittest.TestCase):
     def faults(self, **changes):
         return forum_agenda.problems({**GOOD, **changes}, {"/guias/gnv-compensa/"})
 
+    def test_takes_a_link_only_to_guides_and_tools_as_the_api_does(self):
+        routes = forum_agenda.known_routes()
+        self.assertIn("/ferramentas/custo-por-km/", routes)
+        self.assertEqual([], [route for route in routes if not route.startswith(("/guias/", "/ferramentas/"))])
+        self.assertNotIn("/guias/", routes)
+
     def test_a_good_post_has_no_problem(self):
         self.assertEqual([], self.faults())
 
