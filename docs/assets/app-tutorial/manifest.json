@@ -2272,9 +2272,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "57290811244572e9479fd0f1086f23b27d6a20549b4448356812f58614602b4c",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "ec90d527022c9f64116aeea69e3f84e12e4fb41d69ddb5e44664bac610ef9008",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "07-type-price-and-send.png",
@@ -2298,9 +2298,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "01770befb44f52e7a1f4b9f931579ca04f932b7cac08bdb0a6e54edb3cfe274e",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "d2ddbb328c4d4d6a79fb222f9b2bf95145d0c8dbebecaaea66037cff4ea0632d",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "08-my-contributions.png",
@@ -2651,9 +2651,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "ecc09fc15799dca380c3910d05b9fea9828c529f2da5a2a17a44f7feec8b190f",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "355b5c7b80de726fa3cd31f5b9fcc257a023c5400a0b55ff2922d463d080711d",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "02-values.png",
@@ -2674,9 +2674,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "b7e099a1525d443299ebddb4bbb5d69d0a581e43fde2588981b145ae24ee9afe",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "c38429921a86f12b12504de7aacc71296f88efc7ac7cdc89934443544f63a3ef",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "03-send.png",
@@ -2702,9 +2702,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "3bae6bf88cf9e46ea5d0b164811555bbf37ef27bcb9f3ada5eb4421a6b9bfc5e",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "2f3f9a3e1bebaf75c08db0bca0d37c17365a2b4290727c36db43b4db1e47e735",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "04-choose-fuel.png",
@@ -2726,9 +2726,9 @@
             "synthetic": true,
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "8eee3f9fb7779a5abc2760517a87908d8d7812d817c5d1386ce280efd8dab041",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+          "sha256": "3b29a6a37d64a74d21df028278930c5d92b506f6d7b1c52499b70ecbb1c45033",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         }
       ]
     },

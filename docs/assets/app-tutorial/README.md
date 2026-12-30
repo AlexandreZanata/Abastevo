@@ -41,9 +41,9 @@ stations are spread out). Full list and the reproduction commands:
 - Screens protected with `FLAG_SECURE` (account key, account management,
   company mode, private quality reports) are never captured; their steps are
   described in text below.
-- `contribute-price/05` and `06` show the emulator's built-in camera test
-  scene, not a price board. These images are not OCR training data and must
-  never be used as such.
+- `contribute-price/05` and `06` show an illustrated price board supplied
+  to the emulator camera. All prices on the board are fictional. Never use
+  tutorial images as OCR training data.
 
 ## Landing derivatives
 

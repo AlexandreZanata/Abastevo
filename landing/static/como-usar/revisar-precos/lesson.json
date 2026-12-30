@@ -9,7 +9,7 @@
       "stepId": "tu15-s1",
       "navTitlePtBr": "Comece pela conferência",
       "image": "/assets/app/photo-review-01-photo-720w.webp",
-      "imageSha256": "4a37806a63bc2ee953038d10194944231bb311b9cd17e26ad1cefaffff8f2e0a",
+      "imageSha256": "219b1aca8bd165f70a37e72cafd57cf66d384b49b706b482717c326ee6481da9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Comece pela conferência",
@@ -20,19 +20,20 @@
       "recoveryPtBr": "\"Trocar posto\", no fim da lista, pede confirmação e descarta a foto e os preços editados.",
       "altPtBr": "Etapa 3 com o cartão da foto do “Posto Exemplo”, os botões “Ampliar” e “Nova foto” e a lista de combustíveis. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
       "target": {
-        "x": 44,
-        "y": 434,
-        "width": 992,
-        "height": 320
+        "x": 42,
+        "y": 386,
+        "width": 996,
+        "height": 324
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     },
@@ -40,7 +41,7 @@
       "stepId": "tu15-s2",
       "navTitlePtBr": "Amplie e recorte a foto",
       "image": "/assets/app/contribute-price-06-photo-attached-720w.webp",
-      "imageSha256": "3eb8d733ae2edd9916f1068f4eb575e2a1ddd6eac1031515591d5ee56677169b",
+      "imageSha256": "cc1009712d55fde9bbb1c1e6760df9d12d7e4824c61a72a240cd1992abd249f3",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Amplie e recorte a foto",
@@ -60,10 +61,9 @@
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     },
@@ -71,7 +71,7 @@
       "stepId": "tu15-s3",
       "navTitlePtBr": "Corrija um preço",
       "image": "/assets/app/photo-review-02-values-720w.webp",
-      "imageSha256": "8084c86a942f04ad8af1b9468b832289c2105714dee1f20917b331145f276feb",
+      "imageSha256": "80f05b5d821db40370484e8773b8683059dff1aedc1602cce88a36a95bb48393",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Corrija um preço",
@@ -82,19 +82,18 @@
       "recoveryPtBr": "Se aparecer \"Confira este valor (ex.: 5,89)\", o número não parece um preço: digite de novo.",
       "altPtBr": "Linha da “Gasolina Podium” em edição, com o valor digitado e o X para remover o combustível. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
       "target": {
-        "x": 44,
-        "y": 1110,
-        "width": 992,
-        "height": 160
+        "x": 42,
+        "y": 1065,
+        "width": 996,
+        "height": 161
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     },
@@ -102,7 +101,7 @@
       "stepId": "tu15-s4",
       "navTitlePtBr": "Diga qual é o combustível",
       "image": "/assets/app/photo-review-04-choose-fuel-720w.webp",
-      "imageSha256": "05aa2ed051aca6f565a185ddb1fd36d967b257aaceffb5b0400651aaab071248",
+      "imageSha256": "5e79b6532520f20734d120c31f39652a6a86e408294f8b7d7291aaa41fb9949c",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Diga qual é o combustível",
@@ -114,18 +113,17 @@
       "altPtBr": "Cartão “Qual combustível é este?” com o valor lido, as sugestões “Gasolina aditivada” e “Diesel S500” e o botão “Outro”. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
       "target": {
         "x": 42,
-        "y": 1022,
+        "y": 950,
         "width": 996,
         "height": 460
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     },
@@ -155,7 +153,7 @@
       "stepId": "tu15-s6",
       "navTitlePtBr": "Envie",
       "image": "/assets/app/photo-review-03-send-720w.webp",
-      "imageSha256": "55c69892f89b8d2facaa4570b42b2e9fe8787e21ec118432c5348b0433359c1e",
+      "imageSha256": "a2c36db02d9c4a4c2b7e689b3e5c54c5ba59d137300011f3e7ea68e91f39150d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Envie",
@@ -174,11 +172,12 @@
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     }
