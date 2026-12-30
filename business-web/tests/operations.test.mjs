@@ -382,6 +382,93 @@ test('unchanged GPS deltas preserve map focus without rebuilding the fleet',asyn
 
 const tripKey = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const digest = n => String(n).repeat(64);
+test('reconciliation refreshes replay metadata and rechecks track access even with a stationary live revision', async t => {
+  let now = Date.now(), denied = false;
+  t.mock.method(Date, 'now', () => now);
+  const trip = activeFix.trip_id, reads = [];
+  const ctrl = new OperationsController(new OperationsApi({ async privatePost(path, body) {
+    if (path.endsWith('/tracking/live/list')) return {
+      items: body.watch ? [] : [activeFix], max_revision: 1, next_trip_id: '',
+      alerts: [], alert_revision: digest(1), alert_ids: [],
+    };
+    reads.push(body);
+    if (denied) throw new ApiError('denied');
+    return { trip_id: trip, replay_revision: 5, metadata_revision: digest(reads.length),
+      base_revision: body.since_revision ?? 0, points: reads.length === 1 ? [activeFix] : [],
+      logbook: reads.length === 1 ? [] : [{ kind: 'NOTE', occurred_at: activeFix.collected_at, summary: 'Updated' }] };
+  } }), () => {});
+  ctrl.select(authority(['gps.location.read_live', 'gps.track.read']));
+  await ctrl.poll(); await ctrl.openReplay(trip);
+  now += 3_000; await ctrl.poll();
+  assert.deepEqual(reads, [{}]);
+  now += 12_000; await ctrl.poll();
+  assert.deepEqual(reads[1], { since_revision: 5, metadata_revision: digest(1) });
+  assert.equal(ctrl.state.replay.logbook[0].summary, 'Updated');
+  assert.equal(ctrl.state.replay.points.length, 1);
+  denied = true;
+  await ctrl.refresh();
+  assert.deepEqual(reads[2], { since_revision: 5, metadata_revision: digest(2) });
+  assert.equal(ctrl.state.replay, null);
+  assert.equal(ctrl.state.selectedTripId, '');
+  assert.equal(ctrl.scene().trackParts.length, 0);
+  assert.equal(ctrl.state.phase, 'failed');
+  await ctrl.poll(true);
+  assert.equal(reads.length, 3);
+});
+
+test('historical trips outside the roster expire on reconciliation, including scoped track-only access', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const live of [false, true]) {
+    let reads = 0, roster = 0;
+    const ctrl = new OperationsController({
+      async listLive() { roster++; return { ...empty, nextTripId: '' }; },
+      async readReplay(_org, tripId) {
+        if (++reads > 1) throw new ApiError('denied');
+        return { ...REPLAY, tripId };
+      },
+    }, () => {});
+    ctrl.select({ ...authority(live ? ['gps.location.read_live'] : []), scoped: ['gps.track.read'] });
+    await ctrl.poll(); await ctrl.openReplay(activeFix.trip_id);
+    now += 14_999; await ctrl.poll();
+    assert.equal(reads, 1);
+    assert.ok(ctrl.state.replay);
+    now++; await ctrl.poll();
+    assert.equal(reads, 2);
+    assert.equal(ctrl.state.replay, null);
+    assert.equal(ctrl.state.selectedTripId, '');
+    if (!live) assert.equal(roster, 0);
+  }
+});
+
+test('a late replay update cannot render or start a repair read after a company or profile switch', async () => {
+  for (const sameCompany of [false, true]) {
+    const gate = deferred(), calls = [];
+    const trip = activeFix.trip_id;
+    const ctrl = new OperationsController(new OperationsApi({ async privatePost(path, body, signal) {
+      calls.push({ path, body, signal });
+      if (calls.length === 2) return gate.promise;
+      return { trip_id: trip, replay_revision: 5, metadata_revision: digest(1), points: [activeFix] };
+    } }), () => {});
+    ctrl.select(authority(['gps.track.read']));
+    await ctrl.openReplay(trip);
+    const pending = ctrl.poll(true);
+    assert.equal(calls.length, 2);
+    const next = authority(['gps.location.read_live']);
+    if (!sameCompany) next.organization.id = tripKey(2);
+    ctrl.select(next);
+    // One reply has valid continuity. The other would trigger a full read.
+    gate.resolve({ trip_id: trip, base_revision: sameCompany ? 5 : 3, replay_revision: 6, points: [activeFix] });
+    await pending;
+    assert.equal(calls[1].signal.aborted, true);
+    assert.equal(calls.length, 2);
+    assert.equal(ctrl.state.authority, next);
+    assert.equal(ctrl.state.phase, 'idle');
+    assert.equal(ctrl.state.replay, null);
+    assert.equal(ctrl.scene().trackParts.length, 0);
+  }
+});
+
 test('stable roster keeps watching every loaded vehicle during paging and expires missing trips', async () => {
   for (const size of [101,1000]) {
     let moving=false, expired=false, denied=false, pages=0, watches=0, alertChecks=0;

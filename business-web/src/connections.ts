@@ -84,6 +84,7 @@ function refusal(error: ApiError, statement: boolean, tracker: boolean): string 
 export class Connections {
   state = initial();
   #scope = new AbortController();
+  #comparison?: AbortController;
   #retry: Work | null = null;
   #retryTracker = false;
   #receipt: Receipt | null = null;
@@ -101,6 +102,7 @@ export class Connections {
       action === 'activate' && item.current && item.state !== 'ACTIVE' && !restricted(item));
   }
   clear(): void {
+    this.clearQuality();
     this.#scope.abort(); this.#scope = new AbortController(); this.#retry = null; this.#receipt = null;
     this.state = initial(); this.render(this.state);
   }
@@ -115,14 +117,14 @@ export class Connections {
     this.#receipt = null; this.state.rows = []; this.state.phase = 'idle'; this.state.message = '';
     this.render(this.state);
   }
-  async #run(work: Work, command = false, statement = false, tracker = false): Promise<void> {
+  async #run(work: Work, command = false, statement = false, tracker = false, comparison?: AbortSignal): Promise<void> {
     const { authority, busy } = this.state;
     if (!authority || busy || tracker && !this.hardware || this.#retry && this.#retry !== work || !(statement ? this.importer : this.manage)) return;
     const signal = this.#scope.signal;
     this.state.busy = true; this.render(this.state);
     try {
-      const patch = await work('/v1/orgs/' + authority.organization.id + '/integrations/connections/', signal);
-      if (signal.aborted) return;
+      const patch = await work('/v1/orgs/' + authority.organization.id + '/integrations/connections/', comparison ?? signal);
+      if (signal.aborted || comparison?.aborted) return;
       this.#retry = null;
       if (patch.phase !== 'preview') this.#receipt = null;
       // The same connection can be open in the device and provider views.
@@ -136,6 +138,9 @@ export class Connections {
           ? { ...t, connection: byID.get(t.connection.id)! } : t);
         patch.board = { ...this.state.board, items };
       }
+      // A registry or connection update can change the installation being
+      // compared. Only a new signal query may populate a refreshed board.
+      if (patch.board && !comparison) delete patch.board.quality;
       Object.assign(this.state, { rows: [], phase: 'idle' }, patch);
     } catch (e) {
       if (signal.aborted) return;
@@ -143,6 +148,7 @@ export class Connections {
       if (error.kind === 'fresh' || error.kind === 'unauthenticated') {
         this.clear(); this.lost('Entre novamente para confirmar sua identidade.'); return;
       }
+      if (comparison?.aborted && error.kind !== 'denied') return;
       this.#retry = command && error.kind === 'unavailable' ? work : null;
       this.#retryTracker = tracker;
       if (this.#retry) this.state.message = 'Sem confirmação do servidor. Tente novamente com o mesmo pedido.';
@@ -198,18 +204,26 @@ export class Connections {
     }, false, false, true);
   }
 
+  clearQuality(): void {
+    this.#comparison?.abort();
+    this.#comparison = undefined;
+    delete this.state.board?.quality;
+  }
+
   async compareQuality(assetIds: string[], hours: number, end = Date.now()): Promise<void> {
     const { board, authority } = this.state;
     if (!board || !authority || !this.hardware || this.locked || ![1,8,24,168].includes(hours) ||
         !Number.isFinite(new Date(end).getTime()) || !assetIds.length || assetIds.length > 10 ||
         new Set(assetIds).size !== assetIds.length || assetIds.some(id => !board.items.some(t => t.asset_id === id))) return;
     const starts_at = new Date(end - hours * 3600000).toISOString(), ends_at = new Date(end).toISOString();
+    this.clearQuality();
+    this.#comparison = new AbortController();
     await this.#run(async (_, signal) => {
       const result = await this.api.privatePost('/v1/orgs/' + authority.organization.id + '/integrations/trackers/quality',
         { asset_ids: assetIds, starts_at, ends_at }, signal);
       const rows = signalRows(result.items, assetIds);
       return { board: { ...board, quality: { starts_at, ends_at, rows } }, message: 'Sinal consultado.' };
-    }, false, false, true);
+    }, false, false, true, this.#comparison.signal);
   }
 
   async confirmTracker(t: Tracker, operation: string): Promise<void> {

@@ -26,6 +26,7 @@ class Dispatch(Board):
         self.plan = None
         self.route_only = False
         self.fail_read = False
+        self.revoke_track = False
         self.mission_saves = 0
         self.fences[0].update(center_lat_e7=-235620000, center_lon_e7=-466547000, radius_m=200, name="Pátio Bela Vista")
 
@@ -49,6 +50,8 @@ class Dispatch(Board):
                      for i,(lat,lon) in enumerate(places) if i+1>route.request.post_data_json["since_revision"]]
             return reply(dict(items=items,max_revision=4,alerts=[]))
         if path.endswith("/track/replay"):
+            if self.revoke_track:
+                return route.fulfill(status=403, json={"error":{"code":"FORBIDDEN"}})
             points=[dict(lat_e7=-235620000-min(i,2)*9000,lon_e7=-466547000-min(i,2)*8000,accuracy_m=8,
                          speed_cm_s=3000 if i==1 else 0,coarse=False,received_at=self.at,
                          collected_at=f"2026-11-20T13:0{5+i}:00Z") for i in range(5)]
@@ -265,6 +268,20 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-route-owner")).to_have_value("")
         expect(q("#ops-geofence-list")).not_to_contain_text("Pátio")
         assert page.evaluate("localStorage.length+sessionStorage.length")==0
+        # A manager can lose only track access without any new vehicle fix.
+        # An unchanged live revision must not leave old positions on screen.
+        api.refuse = False
+        q("#ops-load").click()
+        q(".ops-fleet button").first.click()
+        expect(q("#ops-replay-summary")).to_contain_text("5 ponto")
+        expect(q("#ops-replay-logbook li")).to_have_count(3)
+        api.revoke_track = True
+        page.clock.fast_forward(16000)
+        expect(q("#ops-replay-detail")).to_be_hidden()
+        expect(q("#ops-replay-logbook")).to_be_empty()
+        expect(q("#ops-replay-summary")).to_be_empty()
+        expect(q("#ops-replay-cursor-readout")).to_be_empty()
+        expect(q("#ops-map-host canvas")).to_have_count(0)
         # A planner may use the map without reading fleet positions.
         api.route_only, api.fail_read, api.refuse = True, False, False
         page.goto(ORIGIN+"/empresas/")

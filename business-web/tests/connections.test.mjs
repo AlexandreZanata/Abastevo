@@ -322,3 +322,46 @@ test('quality compares one period across trackers, rejects invented coverage, an
   const {c}=call(patch);await c.loadTrackers();await c.compareQuality([row.asset_id],8,end);assert.equal(c.state.board,null);
  }
 });
+
+test('a reception probe or a registry page cannot restore an old signal comparison', async () => {
+ for (const action of ['probe','page']) {
+  const {c}=tracking((p,b)=>p===gpsPath+'quality'?{items:[]}:
+   b.cursor?listTrackers([]):listTrackers([tracker],b.asset_id?'':'continue'));
+  await c.loadTrackers();
+  await c.compareQuality([tracker.asset_id],8);
+  assert.ok(c.state.board.quality);
+  if(action==='probe') await c.probeTracker(c.state.board.items[0]);
+  else await c.loadTrackers('trackers');
+  assert.equal(c.state.board.quality,undefined);
+  assert.equal(c.state.board.items[0].id,tracker.id);
+ }
+});
+
+test('signal filter changes cancel late results without clearing the roster or weakening access checks', async () => {
+ for (const outcome of ['late','unavailable','denied','switch']) {
+  const wait=deferred();
+  let requests=0;
+  const {c,calls}=tracking(p=>p===gpsPath+'list'?listTrackers():++requests===1?wait.promise:{items:[]});
+  await c.loadTrackers();
+  const pending=c.compareQuality([tracker.asset_id],8);
+  const signal=calls.at(-1).signal;
+  if(outcome==='switch') c.select({...other,permissions:[manage,read]});
+  else c.clearQuality();
+  if(outcome==='late'||outcome==='switch') wait.resolve({items:[]});
+  else wait.reject(new ApiError(outcome));
+  await pending;
+  assert.equal(signal.aborted,true);
+  assert.equal(c.locked,false);
+  if(outcome==='switch'||outcome==='denied'){
+   assert.equal(c.state.board,null);
+   if(outcome==='switch') assert.equal(c.state.authority.organization.id,other.organization.id);
+   continue;
+  }
+  assert.equal(c.state.board.quality,undefined);
+  assert.equal(c.state.board.items.length,1);
+  await c.compareQuality([tracker.asset_id],1);
+  assert.ok(c.state.board.quality);
+  c.clearQuality();
+  assert.equal(c.state.board.quality,undefined);
+ }
+});

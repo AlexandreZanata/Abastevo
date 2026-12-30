@@ -154,7 +154,7 @@ export interface OperationsSource {
   cases?: AlertCases;
   readLive?(orgId: string, tripId: string): Promise<LiveItem>;
   listLive(orgId: string, sinceRevision: number, query?: PositionQuery): Promise<PositionPage>;
-  readReplay(orgId: string, tripId: string, previous?: ReplayData): Promise<ReplayData>;
+  readReplay(orgId: string, tripId: string, previous?: ReplayData, signal?: AbortSignal): Promise<ReplayData>;
   listGeofences(orgId: string, query?: AlertQuery): Promise<AlertWindow & { geofences: MapGeofenceShape[]; events: FenceEvent[] }>;
   createGeofence(orgId: string, payload: Record<string, unknown>): Promise<void>;
   changeGeofence(orgId: string, id: string, payload: Record<string, unknown>): Promise<void>;
@@ -326,17 +326,18 @@ export class OperationsApi implements OperationsSource {
       ...parseAlerts(raw,query), maxRevision: Number(raw.max_revision) };
   }
 
-  async readReplay(orgId: string, tripId: string, previous?: ReplayData): Promise<ReplayData> {
+  async readReplay(orgId: string, tripId: string, previous?: ReplayData, signal?: AbortSignal): Promise<ReplayData> {
     const base = previous?.tripId === tripId && !previous.rawExpired ? previous.replayRevision : 0;
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/track/replay`,
-      base ? { since_revision:base, metadata_revision:previous?.metadataRevision } : {}));
+      base ? { since_revision:base, metadata_revision:previous?.metadataRevision } : {}, signal));
+    signal?.throwIfAborted();
     if (raw.trip_id !== tripId) throw new ApiError('unavailable');
     const delta = raw.base_revision !== undefined && raw.base_revision !== 0;
     const replayRevision = measurement(raw.replay_revision, Number.MAX_SAFE_INTEGER) ?? 0;
     const metadataRevision = asStr(raw.metadata_revision);
     if (delta && (!previous || !base || raw.base_revision !== base || replayRevision < base ||
         !Array.isArray(raw.points) || raw.metadata_unchanged === true && previous.metadataRevision !== metadataRevision)) {
-      if (base) return this.readReplay(orgId,tripId);
+      if (base) return this.readReplay(orgId,tripId,undefined,signal);
       throw new ApiError('unavailable');
     }
     // An active trip can already have a track before its summary exists.
@@ -445,6 +446,7 @@ export class OperationsController {
     selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false,
   };
   private generation = 0;
+  private replayRequest?: AbortController;
   private polling = false;
   private pages = 1;
   private snapshotAt = 0;
@@ -458,6 +460,12 @@ export class OperationsController {
   private paused = false;
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
+
+  private readReplay(org: string, trip: string, previous?: ReplayData) {
+    this.replayRequest?.abort();
+    this.replayRequest = new AbortController();
+    return this.source.readReplay(org, trip, previous, this.replayRequest.signal);
+  }
 
   constructor(
     private readonly source: OperationsSource,
@@ -530,6 +538,7 @@ export class OperationsController {
   }
 
   select(authority?: Authority): void {
+    this.replayRequest?.abort();
     this.generation++; this.polling = false; this.pages = 1;
     this.snapshotAt = this.retryAt = this.attempts = 0; this.paused = false; this.nextTripId = undefined;
     if (!authority || authority.organization.dataMode === 'PILOT') { this.clear(); return; }
@@ -541,6 +550,7 @@ export class OperationsController {
   }
 
   clear(): void {
+    this.replayRequest?.abort();
     this.generation++; this.polling = false;
     this.state = { phase: 'closed', message: '', authority: null, viewMode: 'MAP', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
@@ -560,8 +570,11 @@ export class OperationsController {
   // rows, age transitions and access even when the revision does not change.
   async poll(reconcile = false) {
     const s = this.state;
-    if (this.paused || !s.authority?.permissions?.includes('gps.location.read_live')) return;
-    const changes = !reconcile && s.confirmed && Date.now() - this.snapshotAt < 15_000;
+    if (this.paused || !s.authority) return;
+    const live = s.authority.permissions?.includes('gps.location.read_live');
+    const due = reconcile || Date.now() - this.snapshotAt >= 15_000;
+    if (!live && (!due || !s.replay || !may(s.authority, 'gps.track.read'))) return;
+    const changes = !due && s.confirmed;
     if (changes && (s.viewMode !== 'MAP' || s.partial && this.nextTripId === undefined &&
         (!this.source.readLive || !s.liveItems.some(item => item.tripId === s.selectedTripId)))) return;
     await this.refresh(true,changes);
@@ -574,6 +587,7 @@ export class OperationsController {
     if (this.state.phase === 'loading' || incremental && this.polling || Date.now()<this.retryAt) return;
     if (!incremental) this.paused = false;
     const started = Date.now();
+    const reconcile = !changes && !append;
     const generation = ++this.generation;
     this.polling = true;
     // The background poll stays silent: no busy state and no announcement.
@@ -586,12 +600,12 @@ export class OperationsController {
       // Rebuild only the requested pages and retire disappeared positions.
       const previous = new Map(this.state.liveItems.map(item => [item.tripId, item]));
       const trip = this.state.selectedTripId;
-      const all = changes || append ? new Map(previous) : new Map<string, LiveItem>();
+      const all = reconcile ? new Map<string, LiveItem>() : new Map(previous);
       let alerts: AlertItem[] = [], alertRevision: string | undefined;
-      let maxRevision = changes || append ? this.state.maxRevision : 0, partial = false;
+      let maxRevision = reconcile ? 0 : this.state.maxRevision, partial = false;
       let next = this.nextTripId;
       const live = perms.includes('gps.location.read_live');
-      const known = changes || append ? this.state : undefined;
+      const known = reconcile ? undefined : this.state;
       if (live && changes && next !== undefined && previous.size) {
         // Per-trip revisions survive concurrent commits in a different order
         // and do not change the cursor for loading another roster page.
@@ -623,7 +637,7 @@ export class OperationsController {
         all.set(trip,latestFix(previous.get(trip),item));
         partial = true; alerts = this.state.alerts; alertRevision = this.state.alertRevision;
       } else if (live) {
-        const count = changes || append ? 1 : this.pages;
+        const count = reconcile ? this.pages : 1;
         let after = append ? next : changes && next === undefined ? undefined : '';
         for (let page = 0; page < count; page++) {
           const res = await this.source.listLive(auth.organization.id, after !== undefined ? 0 : maxRevision,
@@ -658,7 +672,7 @@ export class OperationsController {
       const liveItems = Array.from(all.values());
       let geofences = this.state.geofences;
       let geofenceEvents = this.state.geofenceEvents;
-      if (!changes && !append && perms.includes('gps.geofence.manage')) {
+      if (reconcile && perms.includes('gps.geofence.manage')) {
         const gRes = await this.source.listGeofences(auth.organization.id,{ skipAlerts:live });
         geofences = gRes.geofences;
         geofenceEvents = gRes.events;
@@ -669,8 +683,10 @@ export class OperationsController {
       const before = previous.get(trip);
       const withdrawn = before && (!selected || !sameScope(before, selected) || before.latE7 != null && selected.latE7 == null);
       let replay = withdrawn || !may(auth, 'gps.track.read') ? null : this.state.replay;
-      if (replay && selected && selected.revision !== before?.revision) {
-        replay = await this.source.readReplay(auth.organization.id, trip, replay);
+      // Track authorization, retention and processed summaries can change
+      // independently of the live revision, even outside the live roster.
+      if (replay && (reconcile || selected && selected.revision !== before?.revision)) {
+        replay = await this.readReplay(auth.organization.id, trip, replay);
         if (generation !== this.generation) return;
         if (replay.tripId !== trip) throw new ApiError('unavailable');
       }
@@ -678,7 +694,7 @@ export class OperationsController {
       const previousTime = this.state.replay?.points[cursor]?.collectedAt;
       const retained = previousTime && this.state.reviewing && replay ?
         replay.points.findIndex(point=>point.collectedAt===previousTime) : -1;
-      if (!changes && !append) this.snapshotAt = started;
+      if (reconcile) this.snapshotAt = started;
       this.nextTripId = next;
       this.retryAt = this.attempts = 0;
       this.state = { ...this.state, phase: 'ready', liveItems, alerts, alertRevision, geofences, geofenceEvents, maxRevision,
@@ -707,6 +723,7 @@ export class OperationsController {
   }
 
   unfollow() {
+    this.replayRequest?.abort();
     this.generation++; this.polling = false;
     this.state = { ...this.state, selectedTripId: '', replay: null, replayCursorIndex: 0, phase: 'ready', message: 'Visão da frota.' };
     this.onRender(this.state);
@@ -724,9 +741,11 @@ export class OperationsController {
     this.onRender(this.state);
     if (!permits) return;
     try {
-      const replay = await this.source.readReplay(auth.organization.id, tripId);
+      const replay = await this.readReplay(auth.organization.id, tripId);
       if (generation !== this.generation) return;
       if (replay.tripId !== tripId) throw new ApiError('unavailable');
+      if (!auth.permissions?.includes('gps.location.read_live')) this.snapshotAt = Date.now();
+      this.paused = false;
       let msg = 'Trajeto carregado.';
       if (!replay.points.length && !replay.simplifiedLines.length) msg = 'Diário da viagem carregado. Nenhuma posição disponível.';
       if (replay.quality === 'INSUFFICIENT') msg = 'Dados insuficientes para reconstrução do trajeto. Exibindo apenas o diário.';

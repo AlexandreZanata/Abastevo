@@ -72,10 +72,11 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
   choose.setAttribute('role', 'group'); choose.setAttribute('aria-label', 'Veículos e provedores');
   quality.actions.before(choose);
   const picks = () => Array.from(choose.querySelectorAll<HTMLInputElement>('input:checked'), input => input.value);
+  const clearComparison = () => { source.clearQuality(); quality.clear(); };
   const compare = quality.action(quality.actions, 'Comparar sinal', () => {
     const selected = picks();
     const until = end.value ? Date.parse(end.value) : Date.now();
-    quality.clear();
+    clearComparison();
     if (!selected.length || selected.length > 10) {
       quality.status.textContent = 'Escolha de 1 a 10 veículos para comparar.'; choose.querySelector('input')?.focus(); return;
     }
@@ -85,10 +86,10 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
     quality.status.textContent = 'Consultando envios aceitos…';
     void source.compareQuality(selected, Number(hours.value), until);
   });
-  hours.onchange = end.onchange = quality.clear;
+  hours.onchange = end.oninput = end.onchange = clearComparison;
   const clearPicks = quality.action(quality.actions, 'Limpar seleção', () => {
     for (const box of choose.querySelectorAll('input')) box.checked = false;
-    quality.clear(); choose.querySelector('input')?.focus();
+    clearComparison(); choose.querySelector('input')?.focus();
   });
   function renderQuality() {
     quality.clear();
@@ -96,16 +97,17 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
       quality.show(false); end.value = ''; hours.value = '24'; choose.replaceChildren(); return;
     }
     quality.show(true);
+    const initial = !choose.querySelector('input');
     const selected = new Set(picks());
     choose.replaceChildren();
     for (const [i,t] of current.items.entries()) {
       const line = make(choose, 'label');
       const box = make(line, 'input');
       box.type = 'checkbox'; box.value = t.asset_id;
-      box.checked = selected.size ? selected.has(t.asset_id) : i < 10;
+      box.checked = initial ? i < 10 : selected.has(t.asset_id);
       make(line, 'span', t.asset_label + ' · ' + t.provider);
       box.onchange = () => {
-        quality.clear();
+        clearComparison();
         if (picks().length > 10) {
           box.checked = false; quality.status.textContent = 'Desmarque um veículo para incluir outro.';
         } else quality.status.textContent = picks().length + ' de 10 selecionados.';

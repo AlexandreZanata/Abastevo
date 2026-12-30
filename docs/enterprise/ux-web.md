@@ -155,9 +155,16 @@ The roster covers the requested pages of up to 100 trips each plus
 a selected trip that has just moved beyond them. Keeping that trip
 requires a successful individual live read. Counts
 describe those pages before filtering by vehicle, driver, unit or signal.
-A changed revision retrieves new points and corrected metadata for the
-selected track only with track permission. Missing continuity requires a
-fresh track. A separate alert revision avoids repeating unchanged facts.
+Between reconciliations, a changed position revision retrieves new points
+and corrected metadata for the selected track only with track permission.
+Every full reconciliation and manual refresh rechecks that track separately.
+Its permissions, retention, gaps and logbook can change even when the
+position is unchanged or the historical trip is outside the live roster.
+A reader with only track access rechecks the open track every 15 seconds
+while visible without requesting live positions. Missing continuity requires
+a fresh track. Changing company or profile cancels pending track reads and
+prevents a late response from starting a repair read in the new context.
+A separate alert revision avoids repeating unchanged facts.
 With `gps.geofence.manage`, operators can claim an alert with a future
 deadline, revise the deadline, escalate it, or record a solution. The
 queue keeps open and resolved cases available after their alert leaves
@@ -246,6 +253,10 @@ and the configured reporting interval. It never reads driver coordinates.
 Operators can compare accepted signals for up to ten vehicles over a
 common one-hour, eight-hour, day or week window ending at a chosen local
 time. Results distinguish missing intervals from insufficient samples.
+Changing the period, end time or vehicle selection cancels a pending
+comparison and discards its results. A cleared selection stays empty
+when a receipt or another registry page arrives. Refreshing equipment or
+connections invalidates the previous comparison.
 The provider queue prioritizes expired approvals and degraded connections.
 A replacement rechecks both revisions while disabled, preserves the previous
 device history and requires explicit activation. Provisioning, provider
