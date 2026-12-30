@@ -71,9 +71,15 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(operation_id)::text::uuid,sqlc.arg(
 
 -- name: FiscalTransferSides :many
 -- Both sides of one transfer, origin first (B-BR-FIS-206).
-SELECT operation_id::text AS operation_id,establishment_id::text AS establishment_id FROM org_fiscal_entries
-WHERE org_id=sqlc.arg(org_id)::text::uuid AND transfer_id=sqlc.arg(transfer_id)::text::uuid
-ORDER BY quantity_after-quantity_before LIMIT 3;
+-- A later active movement blocks the undo even when the balance came back.
+SELECT e.operation_id::text AS operation_id,e.establishment_id::text AS establishment_id,
+ EXISTS(SELECT 1 FROM org_fiscal_entries m
+  WHERE m.org_id=e.org_id AND m.establishment_id=e.establishment_id AND m.sku=e.sku AND m.sequence_no>e.sequence_no
+  AND m.kind<>'REVERSAL' AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r
+   WHERE r.org_id=m.org_id AND r.original_id=m.operation_id AND r.kind='REVERSAL')) AS moved
+FROM org_fiscal_entries e
+WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.transfer_id=sqlc.arg(transfer_id)::text::uuid
+ORDER BY e.quantity_after-e.quantity_before LIMIT 3;
 
 -- name: FiscalDefaultEstablishment :one
 SELECT establishment_id::text AS establishment_id FROM org_fiscal_default_establishments WHERE org_id=sqlc.arg(org_id)::text::uuid;

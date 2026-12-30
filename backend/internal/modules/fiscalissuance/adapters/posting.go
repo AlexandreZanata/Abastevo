@@ -286,6 +286,15 @@ func (s Store) undoTransfer(ctx context.Context, tx pgx.Tx, p app.Principal, dir
 	if len(sides) != 2 {
 		return app.ErrUnavailable
 	}
+	// Both establishments must be visible before disclosing a later movement.
+	for _, side := range sides {
+		if dir.Record(side.EstablishmentID, "") != nil {
+			return app.ErrMissing
+		}
+	}
+	if sides[0].Moved || sides[1].Moved {
+		return ledger.ErrStale
+	}
 	if sides[1].OperationID == j.in.OriginalID {
 		sides[0], sides[1] = sides[1], sides[0]
 	}
@@ -296,9 +305,6 @@ func (s Store) undoTransfer(ctx context.Context, tx pgx.Tx, p app.Principal, dir
 		}
 		last, err := j.head(ctx, side.EstablishmentID, r.Sku)
 		if err != nil {
-			return err
-		}
-		if err := j.afterCount(ctx, side.EstablishmentID, app.Input{Kind: ledger.Reversal, SKU: r.Sku}, r.SequenceNo); err != nil {
 			return err
 		}
 		source := originalPosting(r)

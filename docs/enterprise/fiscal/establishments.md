@@ -77,9 +77,11 @@ for it, and the accountant decides.
 
 **B-BR-FIS-206 / BUC-FIS-206 — Undo a transfer.** A `REVERSAL` that names either
 side undoes both, at the original value. It is refused with `STOCK_CHANGED` once
-either pool moved again. A count made in either place after the transfer refuses it too,
-even one that found no difference. Record a new transfer back instead. Neither side can
-be reversed alone.
+either pool has a later active movement of the item, even when later movements
+restore the same quantity and cost. A count that found no difference still
+counts as a movement. A reversal and the movement it undoes no longer count.
+Record a new transfer back instead of undoing one with later movements.
+Neither side can be reversed alone.
 
 **B-BR-FIS-207 / BUC-FIS-207 — Scope of a member.** A role for the whole company
 reaches every establishment. An own OWNER-given finance or administrator role for an
