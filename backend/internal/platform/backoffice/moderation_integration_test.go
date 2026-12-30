@@ -104,6 +104,60 @@ func TestModeration_BO20_QueueAndReportedContent(t *testing.T) {
 	p.refused(who, "GET", "/v1/admin/moderation/cases/"+target(1), nil, 404, "admin.not-found")
 }
 
+// seedForum stores one post and one comment in this state, and no case.
+func (p *panel) seedForum(post, comment, kind, state, visibility string) {
+	p.t.Helper()
+	body, alias, writer := "texto sintético", "Motorista", any(author)
+	if state == "REMOVED" {
+		body, alias, writer = "", "", nil
+	}
+	p.exec(`INSERT INTO forum_posts(id,kind,category,title,body_text,source_id,author_account_id,public_alias,publication_state,visibility,first_publication_seq,first_published_at)
+		VALUES ($1,$2,'FUELS','Assunto sintético',$3,CASE WHEN $2='EDITORIAL' THEN '00000000-0000-0000-0000-000000000001'::uuid END,
+			CASE WHEN $2='TOPIC' THEN $4::uuid END,$5,$6,$7,CASE WHEN $6='PUBLISHED' THEN 1 ELSE 0 END,CASE WHEN $6='PUBLISHED' THEN now() END)`,
+		post, kind, body, writer, alias, state, visibility)
+	if state == "DRAFT" {
+		return
+	}
+	p.exec(`INSERT INTO forum_comments(id,post_id,author_account_id,public_alias,sequence,body_text,publication_state,visibility,published_at,create_operation_id)
+		VALUES ($1,$2,$3,$4,1,$5,$6,$7,CASE WHEN $6='PUBLISHED' THEN now() END,gen_random_uuid())`,
+		comment, post, writer, alias, body, state, visibility)
+}
+
+// openCase opens one case about this item.
+func (p *panel) openCase(id, kind, ref, detail string) {
+	p.t.Helper()
+	p.exec(`INSERT INTO moderation_cases(id,target_type,target_id,status,priority,reason,detail,opened_at,policy_version)
+		VALUES ($1,$2,$3,'OPEN','P2','SPAM',$4,now(),'moderation-v1')`, id, kind, ref, detail)
+}
+
+func TestModeration_BO20_ForumContentShowsItsRealState(t *testing.T) {
+	p := newPanel(t, nil)
+	p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,'reported','active')`, author)
+	for n, c := range []struct{ kind, state, visibility, want string }{
+		{"TOPIC", "PENDING_REVIEW", "VISIBLE", "PENDING_REVIEW"},
+		{"TOPIC", "PENDING_REVIEW", "HIDDEN", "HIDDEN"},
+		{"TOPIC", "PUBLISHED", "VISIBLE", "PUBLISHED"},
+		{"TOPIC", "PUBLISHED", "HIDDEN", "HIDDEN"},
+		{"TOPIC", "REJECTED", "VISIBLE", "REJECTED"},
+		{"TOPIC", "REJECTED", "HIDDEN", "REJECTED"},
+		{"TOPIC", "REMOVED", "HIDDEN", "REMOVED"},
+		{"EDITORIAL", "DRAFT", "VISIBLE", "DRAFT"},
+	} {
+		post, comment := target(20+2*n), target(21+2*n)
+		p.seedForum(post, comment, c.kind, c.state, c.visibility)
+		for i, item := range []struct{ kind, id string }{{"FORUM_POST", post}, {"FORUM_COMMENT", comment}} {
+			if item.kind == "FORUM_COMMENT" && c.state == "DRAFT" {
+				continue // A comment has no draft.
+			}
+			p.openCase(caseID(20+2*n+i), item.kind, item.id, "")
+			got := p.call(p.owner, "GET", "/v1/admin/moderation/cases/"+caseID(20+2*n+i), nil, 200)
+			if state := got["content"].(map[string]any)["state"]; state != c.want {
+				t.Errorf("%s %s and %s shows %v, want %s", item.kind, c.state, c.visibility, state, c.want)
+			}
+		}
+	}
+}
+
 func TestModeration_BO21_BO22_DecisionsApplyTheirEffects(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seed()

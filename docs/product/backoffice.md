@@ -82,7 +82,9 @@ only.
 
 - **BO-20** The queue lists open cases, highest priority and oldest first, by
   type. The detail adds the reported content that is already public or was
-  public, its state and the earlier decisions. It never shows who reported. A
+  public, its state and the earlier decisions. The state of a forum item is what
+  a reader gets: removed and rejected first, then hidden, then draft, waiting
+  for review or published. It never shows who reported. A
   quality report is itself the case, so its private text is shown, and so is
   the note of a charging observation that waits for its review.
 - **BO-21** Decisions are the operator actions of

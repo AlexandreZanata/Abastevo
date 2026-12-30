@@ -196,13 +196,13 @@ SELECT upper(r.status), '', r.kind, left(r.body, 4000), r.created_at, r.station_
 FROM quality_reports r
 WHERE $1 = 'QUALITY_REPORT' AND r.id = $2::uuid
 UNION ALL
-SELECT CASE WHEN f.visibility = 'visible' THEN upper(f.publication_state) ELSE upper(f.visibility) END,
+SELECT CASE WHEN f.publication_state IN ('REMOVED', 'REJECTED') OR f.visibility = 'VISIBLE' THEN f.publication_state ELSE f.visibility END,
     COALESCE(f.public_alias, ''), f.title, left(f.body_text, 4000), f.local_created_at, f.station_id,
     jsonb_build_object('post_id', f.id, 'kind', f.kind, 'category', f.category)
 FROM forum_posts f
 WHERE $1 = 'FORUM_POST' AND f.id = $2::uuid
 UNION ALL
-SELECT CASE WHEN c.visibility = 'visible' THEN upper(c.publication_state) ELSE upper(c.visibility) END,
+SELECT CASE WHEN c.publication_state IN ('REMOVED', 'REJECTED') OR c.visibility = 'VISIBLE' THEN c.publication_state ELSE c.visibility END,
     c.public_alias, '', left(c.body_text, 4000), c.created_at, NULL, jsonb_build_object('post_id', c.post_id)
 FROM forum_comments c
 WHERE $1 = 'FORUM_COMMENT' AND c.id = $2::uuid
