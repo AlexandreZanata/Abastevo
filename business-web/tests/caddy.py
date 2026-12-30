@@ -64,6 +64,10 @@ def run():
                 f"releases/{old_release}/{old_search}/fiscalizacao.json": "earlier official records",
                 f"releases/{old_release}/{old_search}/parts/{'1' * 16}-000000.json": "earlier official part",
                 f"releases/{old_release}/dados/{old_release}/precos.csv": "earlier download",
+                f"releases/{old_release}/dados/v2-{old_release}/precos.csv": "earlier v2 download",
+                f"releases/{old_release}/dados/v2-{old_release}/gasolina-frequencia.csv": "earlier frequencies",
+                f"releases/{old_release}/dados/v2-{old_release}/manifest.json": "earlier v2 manifest",
+                f"releases/{old_release}/dados/v2-{old_release}/fiscalizacao.json": "earlier official records",
                 f"releases/{old_release}/consultar/index.html": "earlier page",
                 f"releases/{old_release}/postos/retirado/index.html": "earlier page",
                 f"releases/{partial}/dados/busca/{'c' * 64}/indice.json": "half-copied index"}.items():
@@ -282,9 +286,14 @@ def run():
                 assert (code, raw) == (200, expected), f"{route}: {code} {raw[:80]!r}"
                 assert headers["Cache-Control"] == immutable, route
             assert request(f"/dados/{old_release}/precos.csv")[:3:2] == (200, b"earlier download")
+            for download, body in (("precos.csv", b"earlier v2 download"),
+                                   ("gasolina-frequencia.csv", b"earlier frequencies"),
+                                   ("manifest.json", b"earlier v2 manifest")):
+                assert request(f"/dados/v2-{old_release}/{download}")[:3:2] == (200, body), download
             # Withdrawn official records, half-copied releases and pages of an
             # earlier release never come back.
             for route in ("/assets/styles.ffffffff.css", f"/{old_search}/fiscalizacao.json",
+                          f"/dados/v2-{old_release}/fiscalizacao.json",
                           f"/{old_search}/parts/{'1' * 16}-000000.json", f"/dados/busca/{'c' * 64}/indice.json",
                           f"/dados/busca/{'d' * 64}/indice.json", "/postos/retirado/",
                           "/dados/busca/*/indice.json"):

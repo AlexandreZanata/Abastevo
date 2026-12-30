@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -255,6 +256,7 @@ func checkFrequencyIntegration(t *testing.T, out string) {
 	if err := checkDownloadArtifacts(out, files); err != nil {
 		t.Fatal(err)
 	}
+	checkEdgeKeepsDownloads(t, files)
 	for name, change := range map[string]func(*downloadManifest){
 		"schema":  func(m *downloadManifest) { m.Schema = DownloadsSchema },
 		"missing": func(m *downloadManifest) { m.Files = m.Files[:3] },
@@ -281,6 +283,28 @@ func checkFrequencyIntegration(t *testing.T, out string) {
 		}
 		if err := checkDownloadCSV(out, base+frequencyFile, manifest.Files[3]); err == nil {
 			t.Fatal("invalid count or header accepted")
+		}
+	}
+}
+
+// The web edge serves the downloads of the previous release to pages cached
+// before a publication. A file it does not name there answers 404.
+func checkEdgeKeepsDownloads(t *testing.T, files map[string]FileDigest) {
+	t.Helper()
+	edge, err := os.ReadFile("../../../../../infra/caddy/staging-web.Caddyfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := regexp.MustCompile(`(?m)@earlierFile \{\s+path_regexp (\S+)$`).FindSubmatch(edge)
+	if rule == nil {
+		t.Fatal("the web edge has no rule for earlier downloads")
+	}
+	kept := regexp.MustCompile(string(rule[1]))
+	slug := releaseSlug("sha256:" + strings.Repeat("a1", 32))
+	for name := range files {
+		route := "/" + strings.Replace(name, "frequency", slug, 1)
+		if !kept.MatchString(route) {
+			t.Errorf("the web edge drops %s after the next publication", route)
 		}
 	}
 }

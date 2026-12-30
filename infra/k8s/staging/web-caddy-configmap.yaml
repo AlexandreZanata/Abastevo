@@ -143,7 +143,8 @@ data:
     \t\t\t# publisher keeps as rollback target. Pages never come back, nor do the\n\
     \t\t\t# official records (fiscalizacao.json and the unnamed parts/ beside it)\n\
     \t\t\t# that a source withdrawal removes.\n\t\t\t@earlierFile {\n\t\t\t\tpath_regexp\
-    \ ^/dados/(?:[0-9a-f]{64}/(?:(?:estacoes|precos|resumos)\\.csv|manifest\\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\\\
+    \ ^/dados/(?:(?:v2-)?[0-9a-f]{64}/(?:(?:estacoes|precos|resumos|gasolina-frequencia)\\\
+    .csv|manifest\\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\\\
     .json)$\n\t\t\t\tnot file {\n\t\t\t\t\troot /srv/portal/current\n\t\t\t\t}\n\t\
     \t\t}\n\t\t\thandle @earlierFile {\n\t\t\t\t# Only while a full portal is published.\n\
     \t\t\t\t@published file {\n\t\t\t\t\troot /srv/portal/current\n\t\t\t\t\ttry_files\

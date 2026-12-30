@@ -38,6 +38,11 @@ spec:
           value: 200MiB
         image: ${CADDY_IMAGE}
         imagePullPolicy: IfNotPresent
+        # Keep answering while the node takes this pod out of the Service.
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5
         livenessProbe:
           failureThreshold: 3
           httpGet:
