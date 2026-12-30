@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { loadBrand } from '../dev/brand.mjs';
+import { scale } from '../lib/charts.mjs';
+import { createReport, ReportError } from '../report.mjs';
+import { city, pair, ranking, reply } from './fixture.mjs';
+
+const brand = loadBrand();
+const options = { brand, folder: 'planilhas', pdf: 'relatorio.pdf' };
+const page = (...rows) => createReport(reply(...rows), options).html;
+const beta = (rest) => city({ id: '1300002', name: 'Beta', uf: 'AM', ...rest });
+/** Visible text of the page. */
+const words = (html) => html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+test('escapes names everywhere and carries no session field', () => {
+  const name = '<img src=x onerror=alert(1)>"\'&';
+  const document = reply(city({ name, brands: ranking(990, [[name, 990]]), models: ranking(990, [['</style><script>', 990]]) }), beta());
+  document.rows[0].types[0].name = '<svg/onload=1>';
+  document.token = 'SENTINEL';
+  document.rows[0].email = 'SENTINEL';
+  const { html, files } = createReport(document, options);
+  assert.ok(!/<script|<img src=x|<svg\/|<\/style><script/i.test(html));
+  assert.equal(html.match(/<\/style>/g).length, 1);
+  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;&quot;&#39;&amp;'));
+  assert.ok(![html, ...files.map((file) => file.content)].join('').includes('SENTINEL'));
+});
+
+test('is self-contained and refers only to the official sources and its own files', () => {
+  const { html, files } = createReport(pair(), options);
+  const used = [...html.matchAll(/(?:href|src)="([^"]*)"|url\(([^)]*)\)/g)].map((match) => match[1] ?? match[2]);
+  const outside = new Set(used.filter((url) => !/^(?:#|data:)/.test(url)));
+  assert.deepEqual([...outside].sort(), [
+    'https://dados.transportes.gov.br/dataset/registro-nacional-de-veiculos-automotores-renavam',
+    'https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026',
+    ...files.map((file) => `planilhas/${file.name}`), 'relatorio.pdf'].sort());
+  for (const url of used.filter((value) => value.startsWith('#'))) assert.ok(html.includes(`id="${url.slice(1)}"`), url);
+  assert.ok(html.includes("default-src 'none'") && !/<(?:script|link|iframe|form)\b/.test(html));
+  assert.ok(!/file:|localhost|\/home\//.test(html));
+});
+
+test('answers on the first section and avoids commercial claims', () => {
+  const html = page(...pair().rows);
+  const first = words(html.slice(html.indexOf('id="resumo"'), html.indexOf('id="evolucao"')));
+  for (const text of ['Maior frota Beta (AM) 5.000', 'Maior variação em veículos Beta (AM) +200', 'Maior crescimento percentual Alfa (MT) +11,11%',
+    'IBGE 5100001', 'IBGE 1300002', 'Base em out/25', 'Senatran / Ministério dos Transportes', 'não permite estimar faturamento']) assert.ok(first.includes(text), text);
+  assert.ok(!/oportunidade|potencial|lucr|recomend|ideal|melhor cidade|investi/i.test(words(html)));
+});
+
+test('separates zero, missing, outside the ranking and undefined rates', () => {
+  const partial = beta({ total: 1000, base: 900, brands: ranking(990, [['Fiat', 890]], 100) });
+  partial.types = partial.types.filter((row) => row.name !== 'Bonde');
+  const html = page(city(), partial);
+  const cells = (name, section) => words(html.slice(html.indexOf(`id="${section}"`)).match(new RegExp(`<tr><th scope="row">${name}</th>(.*?)</tr>`, 's'))[1]).trim();
+  assert.equal(cells('Bonde', 'tipos'), '0 0% não informado');
+  assert.equal(cells('Bonde', 'variacao-tipos'), '0 base 0 não informado');
+  assert.equal(cells('Honda', 'marcas'), '990 100% fora das 10');
+  assert.equal(cells('Não identificadas', 'marcas'), '0 0% 100 10,10%');
+  assert.equal(cells('Total no RENAVAM', 'marcas'), '990 100% 990 100%');
+  const gap = page(city({ total: 7, base: 0 }), beta({ base: null }));
+  const summary = words(gap.slice(gap.indexOf('class="cities-list summary"'), gap.indexOf('class="cities-list profile"')));
+  assert.match(summary, /7 0 \+7 base zero/);
+  assert.match(summary, /1\.000 sem dado sem base sem base/);
+});
+
+test('breaks the line at a missing month and lists it', () => {
+  const gap = city();
+  gap.history['2026-03'] = null;
+  delete gap.history['2026-04'];
+  const html = page(gap, beta());
+  const [first, second] = [...html.matchAll(/<path class="line" d="([^"]*)"/g)].map((match) => match[1]);
+  assert.equal(first.match(/M/g).length, 2);
+  assert.equal(first.match(/[ML]/g).length, 11);
+  assert.equal(second.match(/M/g).length, 1);
+  assert.ok(html.includes('Sem dado: mar/26, abr/26.'));
+  assert.equal(words(html).match(/Março de 2026 sem dado/g).length, 1);
+});
+
+test('does not draw a trend without a usable scale', () => {
+  const lone = city({ base: null });
+  for (const month of Object.keys(lone.history)) if (month !== '2026-10') lone.history[month] = null;
+  const html = page(lone, beta({ total: 40, base: 0 }));
+  assert.ok(!html.includes('class="line"') && !/NaN|Infinity|undefined/.test(words(html)));
+  assert.ok(html.includes('Há menos de dois meses com dado.') && html.includes('frota zero e não permite escala'));
+  assert.ok(!/NaN|Infinity/.test(page(city({ total: 0, base: 0 }), beta({ total: 0, base: 0 }))));
+});
+
+test('uses clean ticks that contain the data and zero', () => {
+  for (const [low, high] of [[0, 5.9], [-1.5, 12.4], [-0.02, 0], [0, 0], [-60, -3], [0, 4000], [0.001, 0.004]]) {
+    const ticks = scale(Math.min(0, low), Math.max(0, high));
+    assert.ok(ticks[0] <= Math.min(0, low) && ticks.at(-1) >= high && ticks.includes(0), `${low} ${high}: ${ticks}`);
+    assert.ok(ticks.length >= 2 && ticks.length <= 6, String(ticks));
+  }
+});
+
+test('marks a brand table that may cross a page', () => {
+  const many = (prefix) => ranking(990, Array.from({ length: 10 }, (_, i) => [`${prefix}${i}`, 99]));
+  const rows = [['MT', 51], ['AM', 13], ['PR', 41]].map(([uf, code], i) => city({ id: `${code}0000${i}`, name: `Cidade ${i}`, uf, brands: many(uf) }));
+  assert.ok(page(...rows).includes('class="wide n3 long"'));
+  assert.ok(!page(...pair().rows).includes(' long"'));
+});
+
+test('runs anywhere: the library has no platform import or ambient access', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  for (const file of ['report.mjs', ...fs.readdirSync(path.join(root, 'lib')).map((name) => `lib/${name}`)]) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    for (const [, name] of source.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) assert.match(name, /^\.\.?\/(?:lib\/)?[a-z-]+\.mjs$/, `${file}: ${name}`);
+    assert.ok(!/\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage|cookie|process|Date|random|eval)\b/.test(source), file);
+  }
+});
+
+test('refuses unsafe presentation options and inconsistent replies', () => {
+  assert.throws(() => createReport(pair(), { ...options, folder: '../x' }), TypeError);
+  assert.throws(() => createReport(pair(), { ...options, edition: { sha256: 'x', reviewed: '2026-12-30' } }), TypeError);
+  assert.throws(() => createReport(pair(), { brand: { ...brand, mark: 'https://x.test/a.svg' } }), TypeError);
+  assert.throws(() => createReport(pair(), { brand: { ...brand, fonts: [{ family: 'A', weight: '400 700', data: 'https://x.test/a.woff2' }] } }), TypeError);
+  assert.throws(() => createReport({ ...pair(), rows: [] }, options), ReportError);
+});
