@@ -9,6 +9,7 @@ import (
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -34,7 +35,15 @@ func (h Handler) registerTeam(r chi.Router) {
 	r.Post("/v1/admin/team/members/{id}/remove", h.memberState("admin.team.member-remove", domain.MemberRemoved))
 }
 
-// overview answers only the areas that the session may handle.
+const (
+	// countTimeout keeps one slow area from holding the first screen.
+	// countsTimeout ends before the request does, so an answer still leaves.
+	countTimeout  = time.Second
+	countsTimeout = 8 * time.Second
+)
+
+// overview answers only the areas that the session may handle. An area that
+// could not be counted is marked and does not hide the others (BUC-BO-07).
 func (h Handler) overview(w http.ResponseWriter, r *http.Request) {
 	session, ok := SessionFromContext(r.Context())
 	if !ok {
@@ -42,26 +51,45 @@ func (h Handler) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type item struct {
-		Area  string `json:"area"`
-		Count int    `json:"count"`
-		Due   *int   `json:"due,omitempty"`
+		Area        string `json:"area"`
+		Count       int    `json:"count"`
+		Due         *int   `json:"due,omitempty"`
+		Unavailable bool   `json:"unavailable,omitempty"`
 	}
-	items := make([]item, 0, len(h.Pending))
+	items, counted := make([]item, 0, len(h.Pending)), 0
+	budget, cancel := context.WithTimeout(r.Context(), countsTimeout)
+	defer cancel()
+	count := func(query func(context.Context) (int, error)) (int, bool) {
+		ctx, cancel := context.WithTimeout(budget, countTimeout)
+		defer cancel()
+		n, err := query(ctx)
+		if err != nil {
+			httpapi.NoteFailure(r.Context(), err)
+			return 0, false
+		}
+		return n, true
+	}
 	for _, work := range h.Pending {
 		if !session.Allows(work.Need) {
 			continue
 		}
 		next := item{Area: work.Area}
-		var err error
-		if next.Count, err = work.Count(r.Context()); err == nil && work.Due != nil {
-			next.Due = new(int)
-			*next.Due, err = work.Due(r.Context())
-		}
-		if err != nil {
-			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
-			return
+		if n, ok := count(work.Count); ok {
+			next.Count = n
+			counted++
+			if work.Due != nil {
+				if due, ok := count(work.Due); ok {
+					next.Due = &due
+				}
+			}
+		} else {
+			next.Unavailable = true
 		}
 		items = append(items, next)
+	}
+	if len(items) > 0 && counted == 0 {
+		writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

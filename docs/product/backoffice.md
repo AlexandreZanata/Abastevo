@@ -368,7 +368,7 @@ is in `B-BR-DEF-*`; these are the rules of the screen.
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
-| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
+| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent; an area that could not be counted comes with `unavailable: true` and does not hide the others; 503 only when none could be counted |
 | BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
 | BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |
 | BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |
