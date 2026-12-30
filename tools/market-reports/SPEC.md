@@ -103,8 +103,9 @@ ones. An empty cell always has a status column that explains it.
 
 Build in a new private directory beside the target, write the manifest last and
 rename once. Refuse a target that already exists, that sits inside the edition
-or that Git could track. A failure removes the partial directory and leaves
-inputs untouched. Outputs carry no local path, session or secret.
+or that Git could track in any checkout. A failure or a signal stops the
+browser, removes the partial directory and leaves inputs untouched. Printing
+sends no packet and repeats the same bytes for the same edition and browser. Outputs carry no local path, session or secret.
 
 ## Use cases
 

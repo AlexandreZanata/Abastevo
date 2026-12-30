@@ -60,10 +60,27 @@ test('never overwrites, even when the target appears during the build', async (t
 test('keeps reports out of the edition and of tracked directories', async (t) => {
   const link = path.join(folder(t), 'atalho');
   fs.symlinkSync(EDITION, link);
-  for (const place of [EDITION, path.join(EDITION, 'x'), path.join(link, 'x'), path.join(ROOT, 'tools/market-reports/x'), path.join(ROOT, 'x'), path.join(ROOT, 'build/../docs/x')]) {
+  for (const place of [EDITION, path.join(EDITION, 'x'), path.join(link, 'x'), path.join(ROOT, 'tools/market-reports/x'), path.join(ROOT, 'x'), path.join(ROOT, 'build/../docs/x'), path.join(ROOT, 'build')]) {
     await assert.rejects(publish(place, complete), /already exists|input edition|ignored build/, place);
   }
   assert.ok(!fs.existsSync(path.join(EDITION, 'x')));
+});
+
+test('recognizes any checkout and any edition it was given', async (t) => {
+  const other = folder(t);
+  fs.writeFileSync(path.join(other, '.git'), 'gitdir: elsewhere');
+  for (const place of ['docs/x', 'build', 'x']) await assert.rejects(publish(path.join(other, place), complete), /ignored build/, place);
+  assert.deepEqual(fs.readdirSync(other), ['.git']);
+  await publish(path.join(other, 'build/x'), complete);
+  const input = folder(t);
+  await assert.rejects(publish(path.join(input, 'x'), complete, [input]), /input edition/);
+  assert.deepEqual(fs.readdirSync(input), []);
+  const edition = folder(t);
+  for (const name of filesIn(EDITION)) fs.copyFileSync(path.join(EDITION, name), path.join(edition, name));
+  const before = fs.readdirSync(edition);
+  const run = spawnSync(process.execPath, [DEMO, '--edition', edition, '--output', path.join(edition, 'x')], { env: { ...process.env, PYTHON: 'false' }, encoding: 'utf8' });
+  assert.match(run.stderr, /input edition/);
+  assert.deepEqual(fs.readdirSync(edition), before);
 });
 
 test('the command fails cleanly when printing fails', (t) => {
@@ -75,17 +92,17 @@ test('the command fails cleanly when printing fails', (t) => {
   assert.equal(spawnSync(process.execPath, [DEMO]).status, 1);
 });
 
-test('an interruption removes the partial package and its printer', async (t) => {
-  const directory = folder(t);
-  const printer = path.join(directory, 'printer.sh');
-  fs.writeFileSync(printer, `#!/bin/sh\necho $$ > "${directory}/pid"\nexec sleep 60\n`, { mode: 0o700 });
-  const run = spawn(process.execPath, [DEMO, '--output', path.join(directory, 'pacote')], { env: { ...process.env, PYTHON: printer }, stdio: 'ignore' });
-  const pidFile = path.join(directory, 'pid');
-  for (let i = 0; i < 600 && !(fs.existsSync(pidFile) && fs.statSync(pidFile).size); i++) await wait(50);
-  assert.ok(fs.readdirSync(directory).some((name) => name.startsWith('.pacote.parcial-')));
-  run.kill('SIGTERM');
-  assert.deepEqual(await once(run, 'exit'), [130, null]);
-  assert.deepEqual(fs.readdirSync(directory).sort(), ['pid', 'printer.sh']);
-  await wait(200);
-  assert.throws(() => process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 0), /ESRCH/);
-});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  test(`${signal} waits for the printer to stop and removes the partial package`, async (t) => {
+    const directory = folder(t);
+    const printer = path.join(directory, 'printer.sh');
+    // Like the real one, it needs a moment to close what it opened.
+    fs.writeFileSync(printer, `#!/bin/sh\ntrap 'sleep 0.3; echo closed > "${directory}/closed"; exit 143' TERM\necho ready > "${directory}/ready"\nwhile :; do sleep 0.1; done\n`, { mode: 0o700 });
+    const run = spawn(process.execPath, [DEMO, '--output', path.join(directory, 'pacote')], { env: { ...process.env, PYTHON: printer }, stdio: 'ignore' });
+    for (let i = 0; i < 600 && !fs.existsSync(path.join(directory, 'ready')); i++) await wait(50);
+    assert.ok(fs.readdirSync(directory).some((name) => name.startsWith('.pacote.parcial-')));
+    run.kill(signal);
+    assert.deepEqual(await once(run, 'exit'), [128 + os.constants.signals[signal], null]);
+    assert.deepEqual(fs.readdirSync(directory).sort(), ['closed', 'printer.sh', 'ready']);
+  });
+}

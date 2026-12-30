@@ -19,15 +19,25 @@ export const EXAMPLES = [
     cities: [['Curitiba', 'PR'], ['Feira de Santana', 'BA'], ['Santa Luzia', 'MG'], ['Porto União', 'SC'], ['Vila Bela da Santíssima Trindade', 'MT']] },
 ];
 
-/** @param {{ html: string, pdf: string }[]} jobs @param {string} date @returns {Promise<void>} */
-function print(jobs, date) {
+/** @param {{ html: string, pdf: string }[]} jobs @param {string} date @param {AbortSignal} aborted @returns {Promise<void>} */
+function print(jobs, date, aborted) {
   return new Promise((resolve, reject) => {
+    aborted.throwIfAborted();
     const child = spawn(process.env.PYTHON ?? 'python3', ['-B', path.join(import.meta.dirname, 'dev/print.py')], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const stop = () => child.kill();
-    process.once('exit', stop);
+    // The printer closes its browser on SIGTERM. Wait for that, but not forever.
+    let limit = /** @type {NodeJS.Timeout | undefined} */ (undefined);
+    const stop = () => { child.kill(); limit = setTimeout(() => child.kill('SIGKILL'), 15_000); };
+    const kill = () => child.kill('SIGKILL');
+    aborted.addEventListener('abort', stop, { once: true });
+    process.once('exit', kill);
     child.on('error', reject);
-    child.on('close', () => process.off('exit', stop));
-    child.on('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`PDF printing failed (${signal ?? code}).`))));
+    child.on('exit', (code, signal) => {
+      clearTimeout(limit);
+      aborted.removeEventListener('abort', stop);
+      process.off('exit', kill);
+      if (code === 0) resolve();
+      else reject(new Error(`PDF printing failed (${signal ?? code}).`));
+    });
     child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify({ date, jobs }));
   });
@@ -37,7 +47,7 @@ function print(jobs, date) {
 export async function buildExamples(output, directory = EDITION) {
   const edition = openEdition(directory);
   const brand = loadBrand();
-  return publish(output, async (stage) => {
+  return publish(output, async (stage, aborted) => {
     const examples = EXAMPLES.map(({ folder, title, cities }) => {
       const reply = edition.compare(cities.map(([name, uf]) => ({ name, uf })));
       return { folder, title, ...createReport(reply, { brand, edition: edition.reference, folder: 'planilhas', pdf: 'relatorio.pdf' }) };
@@ -48,7 +58,7 @@ export async function buildExamples(output, directory = EDITION) {
     }
     await print(examples.map(({ folder }) => ({
       html: path.join(stage, folder, 'relatorio.html'), pdf: path.join(stage, folder, 'relatorio.pdf'),
-    })), edition.reference.reviewed);
+    })), edition.reference.reviewed, aborted);
     const edicao = { sha256: edition.reference.sha256, revisada_em: edition.reference.reviewed };
     for (const { folder, subject } of examples) {
       writeManifest(path.join(stage, folder), {
@@ -58,7 +68,7 @@ export async function buildExamples(output, directory = EDITION) {
     }
     write(stage, 'index.html', renderIndex(examples, brand));
     writeManifest(stage, { relatorio: 'Abastevo Mercado, exemplos de comparação', competencia: examples[0].subject.month, edicao });
-  });
+  }, [directory]);
 }
 
 if (process.argv[1] === import.meta.filename) {
@@ -72,6 +82,6 @@ if (process.argv[1] === import.meta.filename) {
     console.log(`${files.length} files in ${((performance.now() - started) / 1000).toFixed(1)} s\n${path.join(place, 'index.html')}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
+    process.exitCode = error instanceof Error && 'exitCode' in error ? Number(error.exitCode) : 1;
   }
 }

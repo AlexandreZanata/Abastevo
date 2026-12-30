@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import sys
 from pathlib import Path
 
@@ -15,18 +16,34 @@ from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import sync_playwright
 
 STAMP = re.compile(rb"/(CreationDate|ModDate) \(D:\d{14}\+00'00'\)")
+NODE = re.compile(rb"\(node(\d{8})\)")
+# Chromium looks for updates, accounts and time on its own, outside the reach
+# of page interception. Without names it finds no server.
+QUIET = (
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-domain-reliability",
+    "--disable-sync",
+    "--no-pings",
+)
 
 
-def fixed_dates(pdf, day):
-    """Use the review date of the edition, as SOURCE_DATE_EPOCH does.
+def reproducible(pdf, day):
+    """Remove what changes between two prints of the same document.
 
-    The replacement keeps the length, so the cross-reference table stays valid.
+    The dates become the review date of the edition, as SOURCE_DATE_EPOCH does.
+    The labels of table headers become their rank, since Chromium numbers them
+    from a counter that depends on timing. Both replacements keep the length, so
+    the cross-reference table stays valid, and ranks keep the name tree sorted.
     """
     stamp = day.replace("-", "").encode() + b"000000"
     result, found = STAMP.subn(rb"/\1 (D:" + stamp + rb"+00'00')", pdf)
     if found != 2 or len(result) != len(pdf):
         raise ValueError("unexpected PDF metadata")
-    return result
+    labels = sorted(set(NODE.findall(result)))
+    rank = {label: b"(node%08d)" % i for i, label in enumerate(labels, 1)}
+    return NODE.sub(lambda match: rank[match[1]], result)
 
 
 def print_jobs(jobs, day):
@@ -36,7 +53,7 @@ def print_jobs(jobs, day):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             executable_path=chrome,
-            args=["--disable-background-networking", "--disable-component-update"],
+            args=QUIET,
         )
         for job in jobs:
             url = Path(job["html"]).resolve().as_uri()
@@ -64,13 +81,17 @@ def print_jobs(jobs, day):
             if refused:
                 raise ValueError(f"{len(refused)} external requests refused")
             with open(job["pdf"], "xb") as output:
-                output.write(fixed_dates(pdf, day))
+                output.write(reproducible(pdf, day))
             context.close()
         browser.close()
 
 
 if __name__ == "__main__":
     os.umask(0o077)
+    # Leave through the context manager, which closes the browser and removes
+    # its temporary profile.
+    for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(name, lambda number, _: sys.exit(128 + number))
     request = json.load(sys.stdin)
     try:
         print_jobs(request["jobs"], request["date"])
