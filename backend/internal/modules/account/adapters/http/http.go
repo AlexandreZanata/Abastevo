@@ -614,6 +614,10 @@ func (h Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, r, http.StatusConflict, "account.revendas_renewal", "Cancel the Revendas renewal at /revendas/#account before deleting the account.", nil)
 		return
 	}
+	if errors.Is(err, domain.ErrMarketRenewal) {
+		httpapi.WriteError(w, r, http.StatusConflict, "account.market_renewal", "Wait for Checkout to expire or cancel Mercado Pro renewal at /mercado/pro/ before deleting the account.", nil)
+		return
+	}
 	if errors.Is(err, domain.ErrPautaRenewal) {
 		httpapi.WriteError(w, r, http.StatusConflict, "account.pauta_renewal", "Cancel the Pauta renewal at /pauta/ before deleting the account.", nil)
 		return

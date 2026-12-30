@@ -7716,6 +7716,102 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/market/pro/compare:
+    post:
+      tags: [market]
+      summary: Compare two to five distinct municipalities
+      description: Ten distinct successful free queries monthly per account. Account rate limit applies on both tiers. No-store.
+      operationId: marketProCompare
+      security:
+        - MarketAccount: []
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema: {type: string, format: uri}
+        - name: X-Abastevo-Family
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cities]
+              properties:
+                cities:
+                  type: array
+                  minItems: 2
+                  maxItems: 5
+                  uniqueItems: true
+                  items: {type: string, pattern: '^[0-9]{7}$'}
+      responses:
+        '200':
+          description: Results in IBGE code or UF order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [month, rows]
+                properties:
+                  month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/MarketFleet'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {description: Monthly allowance or request rate exhausted.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/market/pro/opportunities:
+    post:
+      tags: [market]
+      summary: Measure a vehicle segment across one state or Brazil
+      description: Ten distinct successful free queries monthly per account. Account rate limit applies on both tiers. No-store.
+      operationId: marketProOpportunities
+      security:
+        - MarketAccount: []
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema: {type: string, format: uri}
+        - name: X-Abastevo-Family
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [uf, type]
+              properties:
+                uf: {type: string, pattern: '^[A-Z]{2}$'}
+                type: {type: string, description: Published type label or empty string for the whole fleet.}
+      responses:
+        '200':
+          description: Results in IBGE code or UF order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [month, rows]
+                properties:
+                  month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+                  rows:
+                    type: array
+                    items: {$ref: '#/components/schemas/MarketOpportunity'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {description: Monthly allowance or request rate exhausted.}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/market/fleet/{area}:
     get:
       summary: Registered fleet, history and separately measured RENAVAM rankings.
@@ -14004,6 +14100,180 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/market/pro/catalog:
+    get:
+      tags: [market]
+      summary: Read the public Mercado Pro offer and monthly allowance
+      operationId: marketProCatalog
+      security: []
+      responses:
+        '200':
+          description: Free access remains available while sales are off.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sales, amount_centavos, currency, interval, free_limit]
+                properties:
+                  sales: {type: boolean}
+                  amount_centavos: {type: integer, enum: [4990]}
+                  currency: {type: string, enum: [BRL]}
+                  interval: {type: string, enum: [month]}
+                  free_limit: {type: integer, enum: [10]}
+  /v1/market/pro/webhook:
+    post:
+      tags: [market]
+      summary: Receive Stripe signed snapshots for the dedicated Mercado Pro endpoint
+      operationId: marketProWebhook
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        required: true
+        schema: {type: string, maxLength: 4096}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: Stripe event in the pinned endpoint version.}
+      responses:
+        '200': {description: Processed or safely ignored.}
+        '400': {description: 'Invalid signature, version or event.'}
+        '409': {description: Conflicting provider evidence.}
+        '413': {description: Event exceeds one MiB.}
+        '503': {description: Retryable intake failure.}
+  /v1/market/pro/status:
+    post:
+      tags: [market]
+      summary: Read the Mercado Pro paid term and free allowance
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: marketProStatus
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketProStatus'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/market/pro/checkout:
+    post:
+      tags: [market]
+      summary: Start or resume a monthly Mercado Pro Checkout Session
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: marketProCheckout
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketProLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Checkout or customer portal unavailable for the current subscription state.}
+        '413': {description: Request exceeds four KiB.}
+        '429': {description: Payment request rate exhausted.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/market/pro/portal:
+    post:
+      tags: [market]
+      summary: Obtain the hosted portal login for a bound subscription
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: marketProPortal
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketProLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Checkout or customer portal unavailable for the current subscription state.}
+        '413': {description: Request exceeds four KiB.}
+        '429': {description: Payment request rate exhausted.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/market/pro/logout:
+    post:
+      tags: [market]
+      summary: Revoke only the presented browser session family
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: marketProLogout
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '204': {description: Session revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/pauta/catalog:
     get:
       tags: [pauta]
@@ -40289,6 +40559,9 @@ x-abastevo-organization-api:
   status: company_sessions_synthetic_onboarding_legal_units_and_cost_centres_implemented
 components:
   securitySchemes:
+    MarketAccount:
+      type: http
+      scheme: bearer
     OrganizationAccountingBearer:
       type: http
       scheme: bearer
@@ -40424,6 +40697,15 @@ components:
         type: string
         format: uuid
   schemas:
+    MarketOpportunity:
+      type: object
+      required: [id, name, count, total, previous]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        count: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        previous: {type: [integer, 'null'], minimum: 0}
     MarketFleet:
       type: object
       required: [id, name, uf, month, total, history, types, monthly, annual, modelTotal, brands, models, source, modelSource]
@@ -40463,6 +40745,7 @@ components:
         name: {type: string}
         count: {type: integer, minimum: 0}
         percent: {type: [number, 'null']}
+        previous: {type: integer, minimum: 0, description: Count for this vehicle type twelve months earlier when available.}
     MarketRanking:
       type: object
       required: [top, other, unknown]
@@ -40702,6 +40985,27 @@ components:
       required: [url]
       properties:
         url: {type: string, format: uri}
+    MarketProLink:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: {type: string, format: uri, description: Private one-session Stripe redirect URL.}
+    MarketProStatus:
+      type: object
+      additionalProperties: false
+      required: [state, active, cancelling, can_manage, start, end, free_limit, free_used, free_remaining, free_renews_at]
+      properties:
+        state: {type: string, enum: [free, pending, processing, active, past_due, cancelled, reversed]}
+        active: {type: boolean, description: True only during a verified paid term.}
+        cancelling: {type: boolean}
+        can_manage: {type: boolean}
+        start: {type: string, description: Paid term start in UTC or empty when absent.}
+        end: {type: string, description: Exclusive end of paid coverage in UTC or empty when absent.}
+        free_limit: {type: integer, enum: [10]}
+        free_used: {type: integer, minimum: 0, maximum: 10}
+        free_remaining: {type: integer, minimum: 0, maximum: 10}
+        free_renews_at: {type: string, format: date-time}
     PautaStatus:
       type: object
       required: [active, cancelling, can_manage, state, start, end, brand, cities]

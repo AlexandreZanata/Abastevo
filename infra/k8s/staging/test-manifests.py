@@ -201,6 +201,16 @@ class StagingManifests(unittest.TestCase):
         for container in pod["containers"]:
             self.assertEqual(container["imagePullPolicy"],"IfNotPresent")
 
+    def test_market_only_api_receives_the_optional_checkout_secret(self):
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        keys={"MODE","SALES","PRICE_ID","PORTAL_CONFIG_ID","SECRET_KEY","WEBHOOK_SECRET"}
+        for container in pod["containers"]:
+            values={e["name"]: e for e in container["env"] if e["name"].startswith("ANPFUEL_MARKET_PRO_")}
+            self.assertEqual(set(values), {"ANPFUEL_MARKET_PRO_"+k for k in keys} if container["name"]=="api" else set())
+            for k, entry in values.items():
+                self.assertEqual(entry, {"name":k, "valueFrom":{"secretKeyRef":{
+                    "name":"abastevo-market-pro", "key":k, "optional":True}}})
+
     def test_pauta_only_api_receives_the_optional_payment_link_secret(self):
         pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
         keys={"MODE","SALES","PRICE_ID","LINK_ID","LINK_URL","PORTAL_URL","WEBHOOK_SECRET"}

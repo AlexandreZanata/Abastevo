@@ -713,6 +713,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err := registerPauta(router, pool.Underlying(), cfg.Pauta, accountService); err != nil {
 		return err
 	}
+	marketGuard, err := registerMarketPro(router, pool.Underlying(), cfg.MarketPro, accountService, cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
+	registerMarketInsights(router, marketGuard, fleet)
 	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies, roadCosts); err != nil {
 		return err
 	}

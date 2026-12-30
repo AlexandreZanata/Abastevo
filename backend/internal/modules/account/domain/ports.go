@@ -52,6 +52,7 @@ var (
 	ErrSessionBudgetExhausted      = errors.New("account: session budget exhausted")
 	ErrErasureWiringMissing        = errors.New("account: erasure wiring missing")
 	ErrRevendasRenewal             = errors.New("account: cancel Revendas renewal before deletion")
+	ErrMarketRenewal               = errors.New("account: close Mercado Pro checkout or renewal before deletion")
 	ErrPautaRenewal                = errors.New("account: cancel Pauta renewal before deletion")
 	ErrBillingExitWiringMissing    = errors.New("account: billing exit wiring missing")
 	ErrProviderLoginUnavailable    = errors.New("account: provider sign-in unavailable")

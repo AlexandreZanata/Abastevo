@@ -152,6 +152,11 @@ backend/internal/modules/revendas/adapters
 backend/internal/modules/revendas/adapters/http
 backend/internal/modules/revendasbilling/domain
 backend/internal/modules/revendasbilling/adapters
+backend/internal/modules/market/application
+backend/internal/modules/market/adapters/http
+backend/internal/modules/marketpro/domain
+backend/internal/modules/marketpro/adapters
+backend/internal/modules/marketpro/adapters/http
 backend/internal/modules/pauta/domain
 backend/internal/modules/pauta/adapters/http
 backend/internal/modules/pautaaffiliate/domain

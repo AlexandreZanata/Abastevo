@@ -1466,3 +1466,14 @@ sql:
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/marketpro
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000530_market_pro.sql
+    gen:
+      go:
+        package: marketpro
+        out: db/queries/marketpro
+        sql_package: pgx/v5
+        omit_unused_structs: true
