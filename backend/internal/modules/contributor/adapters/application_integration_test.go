@@ -29,6 +29,7 @@ import (
 	staffadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -787,5 +788,24 @@ func TestHide_CTB12_StoresNoPublicName(t *testing.T) {
 	}
 	if _, err := service.HideProfile(ctx, hide, accountID, true); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("repeated after the erasure err=%v", err)
+	}
+}
+
+// The error of the database reaches the log of an admin read as a class, so the
+// store keeps it beside "unavailable".
+func TestAdminReads_KeepTheDatabaseError(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	service := testService(t, pool, fakeGitHub{logins: []string{"octocat"}}, now)
+	if _, err := pool.Exec(ctx, "ALTER TABLE contributor_claims RENAME TO synthetic_claims"); err != nil {
+		t.Fatal(err)
+	}
+	_, claims := service.AdminListClaims(ctx, domain.ClaimFilter{Limit: 20})
+	_, github := service.AdminGitHubContributors(ctx, false)
+	for name, err := range map[string]error{"claims": claims, "GitHub list": github} {
+		var database *pgconn.PgError
+		if !errors.Is(err, domain.ErrUnavailable) || !errors.As(err, &database) || database.Code != "42P01" {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

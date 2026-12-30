@@ -70,6 +70,15 @@ A crash after the first byte of the answer cuts the connection, so half an
 answer never looks complete. An aborted copy from the storage is a cut
 connection, not a crash.
 
+Three causes of `admin.failed` have a fixed name instead, because the answer is
+the same and what to do is not:
+
+| `cause` | Meaning | What to do |
+|---|---|---|
+| `storage` | The private storage gave no station document or photo | Look at the storage; the file itself is not in doubt |
+| `mismatch` | The storage gave a document or photo whose SHA-256 is not the one recorded | The file was changed or damaged: decide nothing on it and look at who wrote to the storage |
+| `company-index-mismatch` | The list of companies has a company that its own scope does not show | The index and the companies disagree: the list stays unavailable until that is repaired |
+
 ## PromQL starters
 
 ```promql

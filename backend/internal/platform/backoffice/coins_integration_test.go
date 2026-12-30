@@ -221,6 +221,33 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 	}
 }
 
+// B-BR-BO-41: like a station document, a changed photo and a storage that gives
+// none have one answer and two causes in the log.
+func TestCoinReviews_BO41_TheLogTellsTheCause(t *testing.T) {
+	p, photos := newCoins(t)
+	driver := p.collector(1, 0)
+	p.waiting(photos, 1, driver, 300, "sample")
+	who := p.employee("Moedas", "", "coins.review", "coins.manage")
+	review := coinReviews + "/" + visitID(1)
+	causes := p.causes()
+	photos.stored["f/photo-1"] = []byte("another jpeg")
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "coins.photo-unavailable")
+	causes.only("mismatch")
+	delete(photos.stored, "f/photo-1")
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "coins.photo-unavailable")
+	causes.only("storage")
+	p.exec(`UPDATE evidence_objects SET final_deleted_at=now() WHERE id=$1`, captureID(1))
+	p.refused(who, "POST", review+"/photo", because(nil), 404, "admin.not-found")
+	causes.only()
+	p.exec(`ALTER TABLE coin_visits RENAME TO synthetic_visits`)
+	for _, path := range []string{"/v1/admin/coins/overview", coinReviews, review, "/v1/admin/coins/accounts/" + driver} {
+		p.refused(who, "GET", path, nil, 503, "admin.unavailable")
+		causes.database("42P01")
+	}
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "admin.unavailable")
+	causes.database("42P01")
+}
+
 // B-BR-BO-50: the team sees how long the photos still last, before a visit
 // closes with zero coins because nobody looked.
 func TestCoinReviews_BO50_TimeLeft(t *testing.T) {

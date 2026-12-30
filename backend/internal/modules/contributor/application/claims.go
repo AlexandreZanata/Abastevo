@@ -184,7 +184,7 @@ func (s *Service) AdminListClaims(ctx context.Context, filter domain.ClaimFilter
 	var out []domain.Claim
 	err := s.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.Store.ExpireAllClaims(ctx, tx, s.now()); err != nil {
-			return domain.ErrUnavailable
+			return err
 		}
 		var err error
 		out, err = s.Store.ListAdminClaims(ctx, tx, filter)

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	qcon "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/contributor"
@@ -65,6 +66,10 @@ func profile(row qcon.ContributorProfile) domain.Profile {
 	}
 }
 
+// unavailable keeps the error of the database for the class in the log; the
+// answer shows only that the data is not available.
+func unavailable(err error) error { return fmt.Errorf("%w: %w", domain.ErrUnavailable, err) }
+
 func unique(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
@@ -76,14 +81,14 @@ func (s *Store) RunInTx(ctx context.Context, fn func(context.Context, pgx.Tx) er
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	defer rollback(tx)
 	if err := fn(ctx, tx); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return nil
 }
@@ -99,7 +104,10 @@ func (s *Store) ExpireClaims(ctx context.Context, tx pgx.Tx, accountID string, n
 }
 
 func (s *Store) ExpireAllClaims(ctx context.Context, tx pgx.Tx, now time.Time) error {
-	return qcon.New(tx).ExpireAllClaims(ctx, stamp(now))
+	if err := qcon.New(tx).ExpireAllClaims(ctx, stamp(now)); err != nil {
+		return unavailable(err)
+	}
+	return nil
 }
 
 func (s *Store) CountClaimsSince(ctx context.Context, tx pgx.Tx, accountID string, since time.Time) (int, error) {
@@ -113,7 +121,7 @@ func (s *Store) GetOpenClaim(ctx context.Context, tx pgx.Tx, accountID string, n
 		return domain.Claim{}, false, nil
 	}
 	if err != nil {
-		return domain.Claim{}, false, domain.ErrUnavailable
+		return domain.Claim{}, false, unavailable(err)
 	}
 	return claim(row), true, nil
 }
@@ -124,7 +132,7 @@ func (s *Store) GetClaimByOperation(ctx context.Context, tx pgx.Tx, accountID, o
 		return domain.Claim{}, false, nil
 	}
 	if err != nil {
-		return domain.Claim{}, false, domain.ErrUnavailable
+		return domain.Claim{}, false, unavailable(err)
 	}
 	return claim(row), true, nil
 }
@@ -139,7 +147,7 @@ func (s *Store) InsertClaim(ctx context.Context, tx pgx.Tx, in domain.Claim) (do
 		return domain.Claim{}, domain.ErrConflict
 	}
 	if err != nil {
-		return domain.Claim{}, domain.ErrUnavailable
+		return domain.Claim{}, unavailable(err)
 	}
 	return claim(row), nil
 }
@@ -147,7 +155,7 @@ func (s *Store) InsertClaim(ctx context.Context, tx pgx.Tx, in domain.Claim) (do
 func (s *Store) ListOwnClaims(ctx context.Context, tx pgx.Tx, accountID string) ([]domain.Claim, error) {
 	rows, err := qcon.New(tx).ListOwnClaims(ctx, uid(accountID))
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Claim, 0, len(rows))
 	for _, row := range rows {
@@ -162,7 +170,7 @@ func (s *Store) LockClaim(ctx context.Context, tx pgx.Tx, id string) (domain.Cla
 		return domain.Claim{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return domain.Claim{}, domain.ErrUnavailable
+		return domain.Claim{}, unavailable(err)
 	}
 	return claim(row), nil
 }
@@ -175,7 +183,7 @@ func (s *Store) SetClaimProof(ctx context.Context, tx pgx.Tx, id, accountID, gis
 		return domain.Claim{}, domain.ErrClaimState
 	}
 	if err != nil {
-		return domain.Claim{}, domain.ErrUnavailable
+		return domain.Claim{}, unavailable(err)
 	}
 	return claim(row), nil
 }
@@ -186,7 +194,7 @@ func (s *Store) WithdrawClaim(ctx context.Context, tx pgx.Tx, id, accountID stri
 		return domain.Claim{}, domain.ErrClaimState
 	}
 	if err != nil {
-		return domain.Claim{}, domain.ErrUnavailable
+		return domain.Claim{}, unavailable(err)
 	}
 	return claim(row), nil
 }
@@ -199,7 +207,7 @@ func (s *Store) DecideClaim(ctx context.Context, tx pgx.Tx, id string, state dom
 		return domain.Claim{}, domain.ErrClaimState
 	}
 	if err != nil {
-		return domain.Claim{}, domain.ErrUnavailable
+		return domain.Claim{}, unavailable(err)
 	}
 	return claim(row), nil
 }
@@ -217,7 +225,7 @@ func (s *Store) ListAdminClaims(ctx context.Context, tx pgx.Tx, filter domain.Cl
 		State: state, BeforeCreated: stamp(filter.BeforeCreated), BeforeID: uid(filter.BeforeID), RowLimit: int32(limit),
 	})
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Claim, 0, len(rows))
 	for _, row := range rows {
@@ -229,7 +237,7 @@ func (s *Store) ListAdminClaims(ctx context.Context, tx pgx.Tx, filter domain.Cl
 func (s *Store) ListClaimsByAccount(ctx context.Context, tx pgx.Tx, accountID string) ([]domain.Claim, error) {
 	rows, err := qcon.New(tx).ListClaimsByAccount(ctx, uid(accountID))
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Claim, 0, len(rows))
 	for _, row := range rows {
@@ -244,7 +252,7 @@ func (s *Store) UpsertProfile(ctx context.Context, tx pgx.Tx, accountID, display
 		PublicConsent: consent, ShowRolesPublicly: showRoles,
 	})
 	if err != nil {
-		return domain.Profile{}, domain.ErrUnavailable
+		return domain.Profile{}, unavailable(err)
 	}
 	return profile(row), nil
 }
@@ -255,7 +263,7 @@ func (s *Store) GetProfile(ctx context.Context, tx pgx.Tx, accountID string) (do
 		return domain.Profile{}, false, nil
 	}
 	if err != nil {
-		return domain.Profile{}, false, domain.ErrUnavailable
+		return domain.Profile{}, false, unavailable(err)
 	}
 	return profile(row), true, nil
 }
@@ -263,13 +271,13 @@ func (s *Store) GetProfile(ctx context.Context, tx pgx.Tx, accountID string) (do
 func (s *Store) ReplaceLinks(ctx context.Context, tx pgx.Tx, accountID string, links []domain.Link) error {
 	q := qcon.New(tx)
 	if err := q.DeleteProfileLinks(ctx, uid(accountID)); err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	for _, link := range links {
 		if err := q.InsertProfileLink(ctx, qcon.InsertProfileLinkParams{
 			AccountID: uid(accountID), Platform: link.Platform, Handle: link.Handle,
 		}); err != nil {
-			return domain.ErrUnavailable
+			return unavailable(err)
 		}
 	}
 	return nil
@@ -278,7 +286,7 @@ func (s *Store) ReplaceLinks(ctx context.Context, tx pgx.Tx, accountID string, l
 func (s *Store) ListLinks(ctx context.Context, tx pgx.Tx, accountID string) ([]domain.Link, error) {
 	rows, err := qcon.New(tx).ListProfileLinks(ctx, uid(accountID))
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Link, 0, len(rows))
 	for _, row := range rows {
@@ -303,10 +311,10 @@ func (s *Store) SetProfileHidden(ctx context.Context, tx pgx.Tx, accountID strin
 		return false, domain.ErrNotFound
 	}
 	if err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	if err := q.SetProfileHidden(ctx, qcon.SetProfileHiddenParams{Hidden: hidden, Reason: text(reason), AccountID: uid(accountID)}); err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	return before, nil
 }
@@ -317,7 +325,7 @@ func (s *Store) GetActiveLinkByLogin(ctx context.Context, tx pgx.Tx, login strin
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, domain.ErrUnavailable
+		return "", false, unavailable(err)
 	}
 	return idstr(row.AccountID), true, nil
 }
@@ -328,7 +336,7 @@ func (s *Store) GetActiveLinkByAccount(ctx context.Context, tx pgx.Tx, accountID
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, domain.ErrUnavailable
+		return "", false, unavailable(err)
 	}
 	return row.GithubLogin, true, nil
 }
@@ -341,7 +349,7 @@ func (s *Store) InsertGitHubLink(ctx context.Context, tx pgx.Tx, accountID, logi
 		return "", domain.ErrConflict
 	}
 	if err != nil {
-		return "", domain.ErrUnavailable
+		return "", unavailable(err)
 	}
 	return row.GithubLogin, nil
 }
@@ -349,7 +357,7 @@ func (s *Store) InsertGitHubLink(ctx context.Context, tx pgx.Tx, accountID, logi
 func (s *Store) ListActiveGitHubLinks(ctx context.Context, tx pgx.Tx) ([]domain.GitHubLink, error) {
 	rows, err := qcon.New(tx).ListActiveGitHubLinks(ctx)
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.GitHubLink, 0, len(rows))
 	for _, row := range rows {
@@ -361,7 +369,7 @@ func (s *Store) ListActiveGitHubLinks(ctx context.Context, tx pgx.Tx) ([]domain.
 func (s *Store) ListOpenClaims(ctx context.Context, tx pgx.Tx, now time.Time) ([]domain.Claim, error) {
 	rows, err := qcon.New(tx).ListOpenClaims(ctx, stamp(now))
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Claim, 0, len(rows))
 	for _, row := range rows {
@@ -380,16 +388,16 @@ func (s *Store) GetSnapshot(ctx context.Context, repo string) (domain.Snapshot, 
 		return domain.Snapshot{}, false, nil
 	}
 	if err != nil {
-		return domain.Snapshot{}, false, domain.ErrUnavailable
+		return domain.Snapshot{}, false, unavailable(err)
 	}
 	var logins []string
 	if err := json.Unmarshal(row.Logins, &logins); err != nil {
-		return domain.Snapshot{}, false, domain.ErrUnavailable
+		return domain.Snapshot{}, false, unavailable(err)
 	}
 	var stats []domain.GitHubContributorStat
 	if len(row.Stats) > 0 {
 		if err := json.Unmarshal(row.Stats, &stats); err != nil {
-			return domain.Snapshot{}, false, domain.ErrUnavailable
+			return domain.Snapshot{}, false, unavailable(err)
 		}
 	}
 	stats, total := domain.ComputeContributorStats(stats)
@@ -407,7 +415,7 @@ func (s *Store) GetSnapshot(ctx context.Context, repo string) (domain.Snapshot, 
 func (s *Store) SaveSnapshot(ctx context.Context, snap domain.Snapshot) error {
 	loginsRaw, err := json.Marshal(snap.Logins)
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	stats := snap.Stats
 	if stats == nil {
@@ -415,7 +423,7 @@ func (s *Store) SaveSnapshot(ctx context.Context, snap domain.Snapshot) error {
 	}
 	statsRaw, err := json.Marshal(stats)
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	_, err = qcon.New(s.Pool).UpsertSnapshot(ctx, qcon.UpsertSnapshotParams{
 		Repo:        snap.Repo,
@@ -426,7 +434,7 @@ func (s *Store) SaveSnapshot(ctx context.Context, snap domain.Snapshot) error {
 		FetchedAt:   stamp(snap.FetchedAt),
 	})
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return nil
 }
@@ -436,17 +444,17 @@ func (s *Store) PublicContributors(ctx context.Context, tx pgx.Tx, now time.Time
 		Now: stamp(now), AfterSince: stamp(afterSince), AfterID: uid(afterID), RowLimit: int32(limit),
 	})
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	out := make([]domain.PublicContributor, 0, len(rows))
 	for _, row := range rows {
 		var links []domain.Link
 		if err := json.Unmarshal(row.Links, &links); err != nil {
-			return nil, domain.ErrUnavailable
+			return nil, unavailable(err)
 		}
 		var roles []string
 		if err := json.Unmarshal(row.Roles, &roles); err != nil {
-			return nil, domain.ErrUnavailable
+			return nil, unavailable(err)
 		}
 		labels := make([]string, 0, len(roles))
 		for _, role := range roles {

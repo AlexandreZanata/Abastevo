@@ -2,6 +2,7 @@ package backoffice
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -75,7 +76,7 @@ func (s Suite) listCompanies(w http.ResponseWriter, r *http.Request) {
 	}
 	items, last, err := s.companies(r.Context(), filter, companyPlace{pgtype.Timestamptz{Time: at, Valid: true}, id})
 	if err != nil {
-		unavailable(w, r)
+		failed(w, r, err)
 		return
 	}
 	next := ""
@@ -140,6 +141,9 @@ func openCompany(ctx context.Context, tx pgx.Tx, q *views.Queries, row views.Org
 		return companyView{}, false, err
 	}
 	root, err := q.Company(ctx, row.OrgID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return companyView{}, false, causeCompany
+	}
 	if err != nil {
 		return companyView{}, false, err
 	}
