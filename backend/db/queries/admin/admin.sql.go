@@ -571,6 +571,22 @@ func (q *Queries) RevokeAllSessions(ctx context.Context, now pgtype.Timestamptz)
 	return result.RowsAffected(), nil
 }
 
+const revokeReplacedSession = `-- name: RevokeReplacedSession :exec
+UPDATE admin_sessions SET revoked_at = $1
+WHERE token_lookup = $2 AND revoked_at IS NULL
+`
+
+type RevokeReplacedSessionParams struct {
+	Now         pgtype.Timestamptz `json:"now"`
+	TokenLookup string             `json:"token_lookup"`
+}
+
+// A login ends the session that the same browser held (B-BR-ADM-05).
+func (q *Queries) RevokeReplacedSession(ctx context.Context, arg RevokeReplacedSessionParams) error {
+	_, err := q.db.Exec(ctx, revokeReplacedSession, arg.Now, arg.TokenLookup)
+	return err
+}
+
 const revokeSession = `-- name: RevokeSession :execrows
 UPDATE admin_sessions SET revoked_at = $1
 WHERE id = $2 AND revoked_at IS NULL

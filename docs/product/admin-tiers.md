@@ -50,7 +50,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   configured hash that matched), `created_at`, `last_seen_at`, `expires_at`,
   `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. A request refused
   because the person's end date has passed (`401`) does not count as activity.
-  Login always issues a new session (no fixation).
+  Login always issues a new session (no fixation) and, in the same transaction,
+  ends the one whose cookie the browser sent with it. A refused login, or one
+  that still needs a code, ends nothing.
 - **ADM-06** CSRF: login also returns `{"csrf_token": "..."}` (random, stored
   hashed per session). Every non-GET admin request must carry header
   `X-Admin-CSRF` matching it **and** an `Origin` header exactly equal to

@@ -497,6 +497,71 @@ func TestRevokeAll_ADM07(t *testing.T) {
 	}
 }
 
+// TestLogin_ADM05_EndsTheSessionItReplaces: each full load of the panel starts at
+// the login, so without this every reload left one more live session.
+func TestLogin_ADM05_EndsTheSessionItReplaces(t *testing.T) {
+	store := NewStore(freshDB(t))
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	login := func(in app.LoginInput, held string) (app.LoginResult, error) {
+		in.Replaces = held
+		return store.Login(context.Background(), in)
+	}
+	live := func(token string) error {
+		_, err := store.Authenticate(context.Background(), token, now.Add(time.Minute))
+		return err
+	}
+	key := syntheticKey('h')
+	first, err := login(acceptedStoreInput(key, now, "198.51.100.45"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := login(acceptedStoreInput(key, now, "198.51.100.46"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := domain.LookupDigest(first.Token)
+	if _, err := login(loginInput(syntheticKey('x'), now, "198.51.100.45"), held); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("wrong key err=%v", err)
+	}
+	if err := live(first.Token); err != nil {
+		t.Fatalf("a refused login ended the session: %v", err)
+	}
+	second, err := login(acceptedStoreInput(key, now, "198.51.100.45"), held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := live(first.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("replaced session still works: %v", err)
+	}
+	for name, token := range map[string]string{"new session": second.Token, "session of another browser": elsewhere.Token} {
+		if err := live(token); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Two logins of the same browser at once: the old cookie ends, both answers work.
+	var wait sync.WaitGroup
+	results := make(chan app.LoginResult, 2)
+	for range 2 {
+		wait.Go(func() {
+			out, err := login(acceptedStoreInput(key, now, "198.51.100.45"), domain.LookupDigest(second.Token))
+			if err != nil {
+				t.Error(err)
+			}
+			results <- out
+		})
+	}
+	wait.Wait()
+	close(results)
+	for out := range results {
+		if err := live(out.Token); err != nil {
+			t.Errorf("concurrent login: %v", err)
+		}
+	}
+	if err := live(second.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("session replaced twice still works: %v", err)
+	}
+}
+
 // TestStore_KeepsTheCauseOfAFailure: the class of the log comes from this chain.
 func TestStore_KeepsTheCauseOfAFailure(t *testing.T) {
 	pool := freshDB(t)

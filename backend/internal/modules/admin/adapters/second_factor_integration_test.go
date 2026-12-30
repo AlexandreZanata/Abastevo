@@ -592,6 +592,32 @@ func TestLoginAsksTheConfirmedSecondFactor(t *testing.T) {
 	}
 }
 
+// ADM-05: the session that the browser holds ends with the whole login, not with
+// the right key alone.
+func TestLogin_ADM05_AskingForACodeEndsNothing(t *testing.T) {
+	h := newFactor(t)
+	_, key := h.member("Synthetic Person", h.role("synthetic role", string(domain.AuditRead)))
+	person := h.login(key)
+	secret, _ := h.enrol(person)
+	var held string
+	if err := h.pool.QueryRow(context.Background(), "SELECT token_lookup FROM admin_sessions WHERE id=$1", person.ID).Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		code string
+		want error
+		live int
+	}{{"", domain.ErrCodeRequired, 1}, {wrongCode(h.code(secret)), domain.ErrCodeRefused, 1}, {h.code(secret), nil, 0}} {
+		_, err := h.store.Login(context.Background(), app.LoginInput{
+			PresentedHash: domain.HashKey(key), IPHash: hashIP("198.51.100.77"), Now: h.now, MemberKey: true, Code: step.code, Replaces: held,
+			Verify: func() (string, bool) { return "", false },
+		})
+		if !errors.Is(err, step.want) || h.count("SELECT count(*) FROM admin_sessions WHERE id=$1 AND revoked_at IS NULL", person.ID) != step.live {
+			t.Fatalf("want %v and %d live, got %v", step.want, step.live, err)
+		}
+	}
+}
+
 // ADM-04 with the second factor on: only a complete login makes an address
 // known to the global block; the right key alone does not.
 func TestLogin_ADM04_KeyWithoutCodeLeavesTheAddressUnknown(t *testing.T) {

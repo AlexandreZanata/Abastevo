@@ -183,7 +183,11 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
-	result, err := h.Service.LoginWithCode(r.Context(), key, code, hashIP(rawIP), r.Header.Get("X-Request-ID"))
+	held := ""
+	if cookie, err := r.Cookie(cookieName); err == nil {
+		held = cookie.Value
+	}
+	result, err := h.Service.LoginWithCode(r.Context(), key, code, held, hashIP(rawIP), r.Header.Get("X-Request-ID"))
 	if err != nil {
 		if h.CodeAsked != nil && errors.Is(err, domain.ErrCodeRequired) {
 			h.CodeAsked(r)

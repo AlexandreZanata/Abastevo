@@ -295,6 +295,11 @@ func (s *Store) openSession(ctx context.Context, q *qadmin.Queries, in app.Login
 	}); err != nil {
 		return app.LoginResult{}, unavailable(err)
 	}
+	if in.Replaces != "" {
+		if err := q.RevokeReplacedSession(ctx, qadmin.RevokeReplacedSessionParams{Now: stamp(in.Now), TokenLookup: in.Replaces}); err != nil {
+			return app.LoginResult{}, unavailable(err)
+		}
+	}
 	if err := q.InsertAudit(ctx, qadmin.InsertAuditParams{
 		SessionID: uid(sessionID), Action: "admin.login",
 		TargetType: "admin_session", TargetID: sessionID,

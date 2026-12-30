@@ -40,6 +40,11 @@ LEFT JOIN backoffice_members m ON m.id = t.member_id;
 UPDATE admin_sessions SET revoked_at = @now
 WHERE id = @id AND revoked_at IS NULL;
 
+-- A login ends the session that the same browser held (B-BR-ADM-05).
+-- name: RevokeReplacedSession :exec
+UPDATE admin_sessions SET revoked_at = @now
+WHERE token_lookup = @token_lookup AND revoked_at IS NULL;
+
 -- name: RevokeAllSessions :execrows
 UPDATE admin_sessions SET revoked_at = @now
 WHERE revoked_at IS NULL;

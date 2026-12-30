@@ -41,11 +41,12 @@ type fakeStore struct {
 	logouts     int
 	loginCode   string
 	loginHashes []string
+	replaces    string
 	revokes     int
 }
 
 func (f *fakeStore) Login(_ context.Context, in app.LoginInput) (app.LoginResult, error) {
-	f.loginCode = in.Code
+	f.loginCode, f.replaces = in.Code, in.Replaces
 	f.loginHashes = append(f.loginHashes, in.IPHash)
 	if f.loginErr != nil {
 		return app.LoginResult{}, f.loginErr
@@ -505,4 +506,19 @@ func TestGrant_ENT01_RequiresAdminSession(t *testing.T) {
 
 func (f *fakeStore) ListAudit(context.Context, app.AuditFilter) ([]app.AuditRecord, error) {
 	return nil, domain.ErrUnavailable
+}
+
+// TestLogin_ADM05_PassesTheSessionOfTheBrowser: the store learns the digest of
+// the cookie, never its value, and only when it has the shape of a token.
+func TestLogin_ADM05_PassesTheSessionOfTheBrowser(t *testing.T) {
+	for held, want := range map[string]string{"": "", "not-a-token": "", testSession: domain.LookupDigest(testSession)} {
+		store := successStore()
+		req := loginRequest(`{"key":"` + testKey + `"}`)
+		if held != "" {
+			req.AddCookie(&http.Cookie{Name: cookieName, Value: held})
+		}
+		if w := serve(t, testHandler(store, nil), req); w.Code != http.StatusOK || store.replaces != want {
+			t.Errorf("cookie %q: status=%d replaces=%q, want %q", held, w.Code, store.replaces, want)
+		}
+	}
 }
