@@ -92,6 +92,37 @@ class Limits(unittest.TestCase):
             v.type_series("2026-03", [new, 5])
             self.assertEqual(len(v.report.rows), wanted, (old, new))
 
+    def test_close_with_zero_total_accepts_only_none(self):
+        self.assertTrue(verify_module.close(None, 0, 0))
+        self.assertFalse(verify_module.close(0.0, 0, 0))
+        self.assertFalse(verify_module.close(100.0, 1, 0))
+
+    def test_a_place_with_zero_vehicles_has_none_shares(self):
+        def zero_city(places, _):
+            city = places[CITY]
+            city["total"] = 0
+            city["history"][MONTH] = 0
+            city["modelTotal"] = 0
+            city["monthly"]["delta"] = -city["history"]["2026-09"]
+            city["monthly"]["percent"] = round(
+                city["monthly"]["delta"] * 100 / city["history"]["2026-09"], 8
+            )
+            city["annual"]["delta"] = -city["history"]["2025-10"]
+            city["annual"]["percent"] = round(
+                city["annual"]["delta"] * 100 / city["history"]["2025-10"], 8
+            )
+            city["parentShare"] = 0
+            for item in city["types"]:
+                item["count"] = 0
+                item["percent"] = None
+            for kind in ("brands", "models"):
+                city[kind]["top"] = []
+                city[kind]["other"] = 0
+                city[kind]["unknown"] = 0
+
+        report = judge(zero_city)
+        self.assertNotIn("shares", {c for c, _, _ in report.found})
+
 
 class Labels(unittest.TestCase):
     """A spelling that is not of IBGE needs one possible place."""

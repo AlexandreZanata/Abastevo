@@ -446,6 +446,16 @@ class EditionOnly(Case):
         report = judge(EDITION["a negative residual"][2])
         self.assertNotIn("type-sum", report.checks)
 
+    def test_a_missing_or_invalid_country_stops_before_arithmetic(self):
+        for title, change in (
+            ("missing", lambda p, m: p.pop("BR")),
+            ("invalid", lambda p, m: p["BR"].update(total="bad")),
+        ):
+            with self.subTest(title):
+                report = judge(change)
+                self.assertIn(("place-shape", "no-country", "divergence"), report.found)
+                self.assertNotIn("type-sum", report.checks)
+
     def test_bytes_after_the_archive(self):
         """The API and the importer refuse such an archive."""
         real = shared() / "edition"
@@ -587,6 +597,23 @@ class Sheets(Case):
             with self.subTest(change.__name__):
                 self.assertEqual(self.check(self.state_rows(change)), code)
                 self.assertEqual(self.classes(), {label})
+
+    def test_a_missing_or_partial_percentage_table_is_unverified(self):
+        def no_table(rows):
+            cut = next(i for i, r in enumerate(rows) if "Tabela 2" in str(r[0]))
+            del rows[cut:]
+
+        def no_shares(rows):
+            cut = next(i for i, r in enumerate(rows) if len(r) > 1 and r[1] == "100%")
+            del rows[cut:]
+
+        for title, change in (("no table", no_table), ("no shares", no_shares)):
+            with self.subTest(title):
+                self.assertEqual(self.check(self.state_rows(change)), 3)
+                self.assertIn("no-percentage-table", self.classes())
+                self.assertEqual(
+                    self.checks()["national-shares"]["status"], "unverified"
+                )
 
     def test_a_city_written_in_two_ways_in_the_fuel_table(self):
         rows = World().fuel_rows(MONTH)
