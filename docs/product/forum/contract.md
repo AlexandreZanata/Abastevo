@@ -162,7 +162,8 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   text. Hidden, removed and rejected posts leave the next export and release.
   News, bulletins, topics and comments are not projected until SEO-13.
   A change of the feed revision asks for the export check within one minute,
-  when no export or portal build is already waiting or running. Edits made
+  when no export or portal build is already waiting or running. Hiding a public
+  post always changes that revision, from the editor or from a moderation case. Edits made
   during a build join the next one. The scheduled check every six hours stays
   as the recovery path.
 - **B-BR-FOR-20 — Scheduled publication.** An administrator who may publish can

@@ -252,6 +252,13 @@ func (s *Store) InvalidateForumTargetTx(ctx context.Context, tx pgx.Tx, targetTy
 		if rows == 0 {
 			return domain.ErrPostNotFound
 		}
+		// The website follows the feed revision (B-BR-FOR-19). The order of the
+		// locks is that of SetVisibility: post, then feed.
+		if post.PublicationState == string(domain.StatePublished) && post.Visibility == string(domain.VisibilityVisible) {
+			if _, err := s.BumpFeedRevisionTx(ctx, tx, at); err != nil {
+				return err
+			}
+		}
 
 		caseIDStr := uuidString(caseUUID)
 		priorState := post.Visibility
