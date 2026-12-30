@@ -116,6 +116,8 @@
 		<string>source_sans_3_regular.ttf</string>
 		<string>source_sans_3_semibold.ttf</string>
 		<string>source_sans_3_bold.ttf</string>
+		<string>texgyrebonum_bold.otf</string>
+		<string>texgyrebonum_bolditalic.otf</string>
 	</array>
 	<key>UIDesignRequiresCompatibility</key>
 	<true/>

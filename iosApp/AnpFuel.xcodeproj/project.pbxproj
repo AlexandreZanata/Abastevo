@@ -352,11 +352,6 @@
 		0AAC76DE06D2D5BC20523527 /* fueling-author-v1.psv in Resources */ = {isa = PBXBuildFile; fileRef = B114ADD66A700BFE78B0B704 /* fueling-author-v1.psv */; };
 		B602BC5B142F80ABC6A2EF4A /* meter-reading-record-v1.psv in Resources */ = {isa = PBXBuildFile; fileRef = 44CF2840A7496E69AFC24ED3 /* meter-reading-record-v1.psv */; };
 		523C22544235AE0259030EDF /* InterfaceTestCompany.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D70841DBC153AB890FDFBFD /* InterfaceTestCompany.swift */; };
-		9B56A80CA8EA7D7DDAD86DF4 /* ArcadeGames.swift in Sources */ = {isa = PBXBuildFile; fileRef = F85B1706415FF6B83FE01996 /* ArcadeGames.swift */; };
-		7933C5F19F34D38001188D9A /* ArcadeGamesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD786CB0CBA65CDC3860ACA /* ArcadeGamesViews.swift */; };
-		B2DD29D23FF2D28AD8D1D80C /* ArcadePlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5F02B26EFC35C2A6A470E7 /* ArcadePlay.swift */; };
-		C529606E136F1F23380C35CC /* ArcadeScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587B40EB14569D81D4A0CEB6 /* ArcadeScene.swift */; };
-		C0EA40733611BFE1111747FE /* ArcadeGamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8791DC2E76663F8F7A3437A /* ArcadeGamesTests.swift */; };
 		2FE921150879F04E29E10DCD /* EnterpriseReviewResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4830ED93FA2438FFDD3D9C3C /* EnterpriseReviewResults.swift */; };
 		CDD66E91F6612B2E373FD40A /* EnterpriseSyncViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF66F90A3F81601951529C38 /* EnterpriseSyncViews.swift */; };
 		96E1F28510385097D811C86C /* EnterpriseReviewResultsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFA58F0E75ABF8BB254AF2E5 /* EnterpriseReviewResultsTests.swift */; };
@@ -672,6 +667,108 @@
 		3BACC7E61B17407982E36A8F /* StationComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = D107A121D3410C556A1CDD1A /* StationComparison.swift */; };
 		787A4202A3DC6C4C4595F162 /* StationComparisonSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF8C4DB194E8F97BCDC3780 /* StationComparisonSheet.swift */; };
 		0D99C9144A9402B6607220F0 /* StationComparisonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E926920B8F82C7CADE17327 /* StationComparisonTests.swift */; };
+		2891A366459735285990AFA1 /* GameCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DAF862B814A5521A08B0CF2 /* GameCore.swift */; };
+		4E0E222F08145E1CB653F973 /* GameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9995524E1552B8064503FF23 /* GameStore.swift */; };
+		81DD8120D629DB4DB11F39A9 /* GameChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CC061CC9F4FBF1AB11114CF /* GameChrome.swift */; };
+		31440FE2BB6666AC42CBFF00 /* GameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2834A5EA469B8D3D42AB3CA8 /* GameTable.swift */; };
+		878BC9E141E2F74BE73C23D7 /* GamesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4892E9229674BD49E2B6CE39 /* GamesView.swift */; };
+		F6EAF9AD51822319DCE36C2A /* GameCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208535BF2FF6CBCC69674AD7 /* GameCoreTests.swift */; };
+		9134F87B5FD570BAB079AC2D /* texgyrebonum_bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 3F79874A1821D59E3DD39FA5 /* texgyrebonum_bold.otf */; };
+		3A1F4247E581B00BCD186160 /* texgyrebonum_bolditalic.otf in Resources */ = {isa = PBXBuildFile; fileRef = 92E70AC0552A223E24D693EA /* texgyrebonum_bolditalic.otf */; };
+		EAA27E0C3C57A273EE17C6BA /* GUST-FONT-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F6B57DAB7E2949311AE7C874 /* GUST-FONT-LICENSE.txt */; };
+		ABEF78E7A543690BB5020F10 /* game_2048_1024.webp in Resources */ = {isa = PBXBuildFile; fileRef = 1D6161FD41D623098266223D /* game_2048_1024.webp */; };
+		3D6C15533783B53A4FB95FD0 /* game_2048_128.webp in Resources */ = {isa = PBXBuildFile; fileRef = A462AAA7C6FD070BF12C2E2A /* game_2048_128.webp */; };
+		7AF79C58AC78C99516E42923 /* game_2048_16.webp in Resources */ = {isa = PBXBuildFile; fileRef = 27F8747771431C082D4BB246 /* game_2048_16.webp */; };
+		C57CDECB18D01D26441F0B14 /* game_2048_2.webp in Resources */ = {isa = PBXBuildFile; fileRef = 9E64B2836676270437333696 /* game_2048_2.webp */; };
+		9F9F7D273DA188A36B79D335 /* game_2048_2048.webp in Resources */ = {isa = PBXBuildFile; fileRef = A4E54014096F4E624B771CE3 /* game_2048_2048.webp */; };
+		EA0407CA94E76F0CAF36D59D /* game_2048_256.webp in Resources */ = {isa = PBXBuildFile; fileRef = EBDE0161D6CDB9ECB0C1471F /* game_2048_256.webp */; };
+		8DAA807B2D3A56BAA5551E11 /* game_2048_32.webp in Resources */ = {isa = PBXBuildFile; fileRef = 2B6CFEF96DEBE03C7CDFD783 /* game_2048_32.webp */; };
+		07E720408FEAF46D7DF0A364 /* game_2048_4.webp in Resources */ = {isa = PBXBuildFile; fileRef = A9C1D393BE54ACC056E899AB /* game_2048_4.webp */; };
+		3957CCE793B5B76BA5B161EF /* game_2048_512.webp in Resources */ = {isa = PBXBuildFile; fileRef = 185E70D5B8B6FEE9D87E609C /* game_2048_512.webp */; };
+		3EC435A8640E1E1E163F2E72 /* game_2048_64.webp in Resources */ = {isa = PBXBuildFile; fileRef = 54EE7A1CA3C6492B137FD5BB /* game_2048_64.webp */; };
+		67C84E3329F6A927598BCB6D /* game_2048_8.webp in Resources */ = {isa = PBXBuildFile; fileRef = 84D298090DCAE96C6F0260E7 /* game_2048_8.webp */; };
+		F813A97260045343A20EDC5C /* game_2048_tray.webp in Resources */ = {isa = PBXBuildFile; fileRef = 467E243E398DC22D05288C80 /* game_2048_tray.webp */; };
+		1DAE12A72A31BCF080D939B4 /* game_cargo_i3.webp in Resources */ = {isa = PBXBuildFile; fileRef = CF4FC738CECA9A47928524F9 /* game_cargo_i3.webp */; };
+		7BFF09A3213DA35349C4B14E /* game_cargo_i4.webp in Resources */ = {isa = PBXBuildFile; fileRef = DEDA2BD55BAB98CC288A2307 /* game_cargo_i4.webp */; };
+		03A36B38111704F6300106F8 /* game_cargo_j4.webp in Resources */ = {isa = PBXBuildFile; fileRef = 1114029C119D9DA4090FF02E /* game_cargo_j4.webp */; };
+		CF1B9BA2D2E9CAD73B77841E /* game_cargo_l3.webp in Resources */ = {isa = PBXBuildFile; fileRef = C62BD15239EAB0F0376F3F7B /* game_cargo_l3.webp */; };
+		592318204481C51DE2C10D1B /* game_cargo_l4.webp in Resources */ = {isa = PBXBuildFile; fileRef = 4341D9374B6A3C8DEFEED329 /* game_cargo_l4.webp */; };
+		78A00234592F8EBB95DB8DA6 /* game_cargo_o4.webp in Resources */ = {isa = PBXBuildFile; fileRef = 4FA011CA2C0BCBC69DAF9303 /* game_cargo_o4.webp */; };
+		34DF89487F727FF29B72278F /* game_cargo_s4.webp in Resources */ = {isa = PBXBuildFile; fileRef = 26F6CDFA75CCC8BEF254FBE9 /* game_cargo_s4.webp */; };
+		BABC182DDB343FA82BD9EE5A /* game_cargo_t4.webp in Resources */ = {isa = PBXBuildFile; fileRef = FDAD1253EB8FB901910E907F /* game_cargo_t4.webp */; };
+		44E86063C34497E787CF50E7 /* game_cargo_truck.webp in Resources */ = {isa = PBXBuildFile; fileRef = 339B3D0217748CF9644CC246 /* game_cargo_truck.webp */; };
+		2660678E52B419013C647A66 /* game_cargo_z4.webp in Resources */ = {isa = PBXBuildFile; fileRef = 6E1A5E9748270BB5699710EB /* game_cargo_z4.webp */; };
+		F344FC35B702EDFF78F8B54C /* game_checkers_board.webp in Resources */ = {isa = PBXBuildFile; fileRef = 433BE109E925C2F8598B797B /* game_checkers_board.webp */; };
+		9D209EA3D03F3BDE8C7AEEDA /* game_checkers_cream.webp in Resources */ = {isa = PBXBuildFile; fileRef = F4F44DB2B1A3E8462F25FB57 /* game_checkers_cream.webp */; };
+		FFE9E99DBDC48E5A4166A717 /* game_checkers_cream_king.webp in Resources */ = {isa = PBXBuildFile; fileRef = 1411AC58175938DB47C43008 /* game_checkers_cream_king.webp */; };
+		BD77407FFE92A961312D19E0 /* game_checkers_red.webp in Resources */ = {isa = PBXBuildFile; fileRef = C6EDA9FA19FD25F7BA62ADA9 /* game_checkers_red.webp */; };
+		2F6C2261D787013A08E08D48 /* game_checkers_red_king.webp in Resources */ = {isa = PBXBuildFile; fileRef = 8F20A047230BDC4067B30C06 /* game_checkers_red_king.webp */; };
+		862024CB0702F8A6FC2DE6A9 /* game_cover_2048.webp in Resources */ = {isa = PBXBuildFile; fileRef = 1C721408C44D9B270AB7B2ED /* game_cover_2048.webp */; };
+		24D648A12F7A27A34B99866C /* game_cover_cargo.webp in Resources */ = {isa = PBXBuildFile; fileRef = 3602C130EFF05B7D0ED57C02 /* game_cover_cargo.webp */; };
+		BC991C0932803C2DE6ECCBE8 /* game_cover_checkers.webp in Resources */ = {isa = PBXBuildFile; fileRef = FBAD6B38FE6C0A7F6D8D500C /* game_cover_checkers.webp */; };
+		F7EA4680253E37E5CC65F620 /* game_cover_domino.webp in Resources */ = {isa = PBXBuildFile; fileRef = 4713465A32BF164F0AF46979 /* game_cover_domino.webp */; };
+		B61BB52282E1487F527F5FE2 /* game_cover_solitaire.webp in Resources */ = {isa = PBXBuildFile; fileRef = D004115AAAD927161510A2FB /* game_cover_solitaire.webp */; };
+		3BB4A53BBCB4C8F18B6E32B3 /* game_domino_back.webp in Resources */ = {isa = PBXBuildFile; fileRef = E7DBD3E006DD7E01360F2E37 /* game_domino_back.webp */; };
+		DA21F087D894152CEBFF694E /* game_domino_lip.webp in Resources */ = {isa = PBXBuildFile; fileRef = 26C693A3C004A1BA1AA4E030 /* game_domino_lip.webp */; };
+		7D286684C7BBBFAE03085799 /* game_domino_pip.webp in Resources */ = {isa = PBXBuildFile; fileRef = 73B8E7F4BF50391DC6AB225A /* game_domino_pip.webp */; };
+		2D8B90201E99245B2492D2EB /* game_domino_rack.webp in Resources */ = {isa = PBXBuildFile; fileRef = 79D637D72A6B96DCCD855F75 /* game_domino_rack.webp */; };
+		AECD039BAD9BA67ADA9AC98E /* game_domino_shadow_h.webp in Resources */ = {isa = PBXBuildFile; fileRef = 631216EAE9D7EA8FF3ACCC04 /* game_domino_shadow_h.webp */; };
+		ECBAF0E6FE41F0A333D53A38 /* game_domino_shadow_v.webp in Resources */ = {isa = PBXBuildFile; fileRef = 372A7D31CC81BC92E412045D /* game_domino_shadow_v.webp */; };
+		64806472A12F0B9E5D693534 /* game_domino_tile_h.webp in Resources */ = {isa = PBXBuildFile; fileRef = 88B06546B9A91BB7402CA022 /* game_domino_tile_h.webp */; };
+		9CECB40C265F2C191B5A41C5 /* game_domino_tile_v.webp in Resources */ = {isa = PBXBuildFile; fileRef = 6D1468109DC051EFD1F6B630 /* game_domino_tile_v.webp */; };
+		F7403B37DD5E760BC517F61B /* game_domino_wood.webp in Resources */ = {isa = PBXBuildFile; fileRef = 6B64727ADEB4D377F26BDCD2 /* game_domino_wood.webp */; };
+		2D0AB0FEF61100B4421D4D70 /* game_solitaire_back.webp in Resources */ = {isa = PBXBuildFile; fileRef = 365A5A57A0E63F2AD22C637C /* game_solitaire_back.webp */; };
+		E8225967DC3E75FF0BAE2874 /* game_solitaire_cards.webp in Resources */ = {isa = PBXBuildFile; fileRef = 29D21299A35DA83B10B39EA7 /* game_solitaire_cards.webp */; };
+		2C250A363FD6D4E3F354A6E7 /* game_solitaire_slot_c.webp in Resources */ = {isa = PBXBuildFile; fileRef = 778725A76447851B4E1014DE /* game_solitaire_slot_c.webp */; };
+		032EE7D6AE17A75D49FD03D3 /* game_solitaire_slot_d.webp in Resources */ = {isa = PBXBuildFile; fileRef = 6389C850070E8ABA6CCA79A6 /* game_solitaire_slot_d.webp */; };
+		E0C4DB94B66F13DF44BC5FE2 /* game_solitaire_slot_h.webp in Resources */ = {isa = PBXBuildFile; fileRef = 6A9556463273408495CD036A /* game_solitaire_slot_h.webp */; };
+		83664D64676EA24A134DBCE0 /* game_solitaire_slot_s.webp in Resources */ = {isa = PBXBuildFile; fileRef = AA676FA026714EBAE14DFD64 /* game_solitaire_slot_s.webp */; };
+		5D8D2E45D8DCE7D9751CDA0C /* game_solitaire_tray.webp in Resources */ = {isa = PBXBuildFile; fileRef = DD09CEB8337C052421C2B25E /* game_solitaire_tray.webp */; };
+		75C6369E6189858A79D1C40E /* CargoGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FF5824CE55D5E4AE311D6D /* CargoGame.swift */; };
+		7C4D22A073265B22C65AA7D3 /* CargoGameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBB47BAC88326961571278B /* CargoGameTable.swift */; };
+		5DEA1686C92B5BDD1134A60B /* CheckersGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E173E7F41B4AB5D0F2EB5D2 /* CheckersGame.swift */; };
+		3B0329CA66E925A6931EE2F2 /* CheckersGameMoves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6A383A78DD5FEF43ADEEC7 /* CheckersGameMoves.swift */; };
+		677D35BF46ECACA15917F026 /* CheckersGameSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA16C68CB9FB9E580F10CB08 /* CheckersGameSearch.swift */; };
+		5FA55DEC6612269C359A824A /* CheckersGameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B1778A8F74DF7C83F97833 /* CheckersGameTable.swift */; };
+		42C2759674189085395E3A9B /* DominoGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7C60B544DBE14211D633D9 /* DominoGame.swift */; };
+		6BFB0C73ABE7D371075B9BB2 /* DominoGamePhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECF420F682FF1A2E9A07354 /* DominoGamePhone.swift */; };
+		B8EC29C1B7F58275CDD295D7 /* DominoGameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8C32D6D90C23AF1EC6A47C /* DominoGameTable.swift */; };
+		E6A9817078E5D319A5232EC7 /* SolitaireGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F0CECB2BED276C4BC5F728 /* SolitaireGame.swift */; };
+		7929C4E2CF0F1D12663A3386 /* SolitaireGameHint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69291D77AF61BDF03152581B /* SolitaireGameHint.swift */; };
+		BB30B2DE375FBF786199F580 /* SolitaireGameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF7A7D84E38FDFF839F486BD /* SolitaireGameTable.swift */; };
+		3C13195FDFD002C5D66AE72D /* TilesGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = F95B06CE020020E88E97A809 /* TilesGame.swift */; };
+		4070285394DA6CECBB4D84E7 /* TilesGameHint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B3FFBA1B60440CA5DEE60C /* TilesGameHint.swift */; };
+		598787E59FD01AF488495D26 /* TilesGameTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ABCE7840E4880516190894 /* TilesGameTable.swift */; };
+		CFB5D1610DEB3421D7F8453C /* CargoGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B8C2F5E1BB6D6DD50B2C828 /* CargoGameTests.swift */; };
+		782DF3577E5C7C822813B0F8 /* DominoGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B97985D3A944E0E7B54A93 /* DominoGameTests.swift */; };
+		88049534BE38C5B20CEABC42 /* SolitaireGameTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7272223B9B707BB5B48B115A /* SolitaireGameTableTests.swift */; };
+		A872420FFF3B11769CB159AD /* SolitaireGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356E18004E723C6CD4542441 /* SolitaireGameTests.swift */; };
+		B450030B0C43ED60D6E542F0 /* TilesGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D981E11E2A1E7A887DBE7FF2 /* TilesGameTests.swift */; };
+		3DC98558B17DBF917AE14036 /* game_hero_2048.webp in Resources */ = {isa = PBXBuildFile; fileRef = 7E8BDED76F801D1BA672C070 /* game_hero_2048.webp */; };
+		4F1E4F191C5A9A6D4D145F80 /* CargoGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 259BC57075981402480F244E /* CargoGameView.swift */; };
+		F6DE0DA9EEBC599979ECAE70 /* CargoLoadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB4652101414CFC402606AE /* CargoLoadView.swift */; };
+		DD66AD52BF9C299ECEF00C0B /* CargoTruckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC78D9C8F4B872F2E31F02A0 /* CargoTruckView.swift */; };
+		7805C058F7AEB8FDFF6378B3 /* CheckersBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD85692B35BF7CE7CC51140 /* CheckersBoard.swift */; };
+		F16F888A3A624BBBA45BCEA6 /* CheckersChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D457D50101E10021AD198C9 /* CheckersChoice.swift */; };
+		5DCA89A1A7120E2C1EF66F8C /* CheckersDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF118670160EB1CD0AC884B /* CheckersDrawing.swift */; };
+		CBB7243AB3962153B1C43BA7 /* CheckersGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49BDF83AD84973AA09358A3 /* CheckersGameView.swift */; };
+		F9811787BFFF2E0FC9965DD6 /* CheckersMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E216150A5008C200FDE2E3D /* CheckersMotion.swift */; };
+		7EAE87865F304F2E1FFE3A02 /* CheckersWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEC47E1FEEA310F150BF94E7 /* CheckersWords.swift */; };
+		7120B23602CA567468F0FCF4 /* DominoBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86B73BBFD5F6791D1FF0934 /* DominoBoard.swift */; };
+		E83FF28ECEFC8AA006E79FF4 /* DominoDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E05EF60A354CFF60C5508EB /* DominoDrawing.swift */; };
+		D4292F558BE29C44C0D25D6E /* DominoGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E49323C946572DC87A64B8 /* DominoGameView.swift */; };
+		41B856482ED595B1959E3AF5 /* DominoMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF01873516E6B4F68107B74F /* DominoMotion.swift */; };
+		4EEDE056B944270AB422EC55 /* DominoWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A837C4071185F1398E2AB764 /* DominoWords.swift */; };
+		6DA42D79E535D9DB90C2C34D /* SolitaireDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BBE015C251D495703E1D66E /* SolitaireDrawing.swift */; };
+		AE808B071FDF256CEC2E794F /* SolitaireGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C5D562FCA9B1B123CEAB5ED /* SolitaireGameView.swift */; };
+		283FBD62730E709CDC32B647 /* SolitaireMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F1FAB5CFF187F880370F09 /* SolitaireMotion.swift */; };
+		312751B3C4F950DCA42380AA /* SolitaireTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923AAF2B3FF2D934E1C57CBF /* SolitaireTray.swift */; };
+		1627F3E3FBCE4FD7A68B3F56 /* SolitaireWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909A3575F3666A484AA8CA84 /* SolitaireWords.swift */; };
+		7C021B6AF8C2E7B6E7A329A6 /* TilesGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD2840AB7C5F6E71F0CE9C8C /* TilesGameView.swift */; };
+		FF2EF32528465427E06F4E8C /* CheckersGameSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2242F0EA07DB3AEFF8B230BC /* CheckersGameSearchTests.swift */; };
+		91C9E6BFB328C4E75C6F3AD6 /* CheckersGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7EB46F55054065F01BEE385 /* CheckersGameTests.swift */; };
+		0B13373F38EAF71430BBA2A1 /* GameStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25C13B5D5DB0FBEE043BDE7B /* GameStoreTests.swift */; };
+		8B2EE983BEEBE39AABA2BEF0 /* GameTouches.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0FA782BF087CEC275F1C83 /* GameTouches.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1060,11 +1157,6 @@
 		B114ADD66A700BFE78B0B704 /* fueling-author-v1.psv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "fueling-author-v1.psv"; path = "../contracts/testdata/enterprise/fueling/fueling-author-v1.psv"; sourceTree = SOURCE_ROOT; };
 		44CF2840A7496E69AFC24ED3 /* meter-reading-record-v1.psv */ = {isa = PBXFileReference; lastKnownFileType = text; name = "meter-reading-record-v1.psv"; path = "../contracts/testdata/enterprise/meter/meter-reading-record-v1.psv"; sourceTree = SOURCE_ROOT; };
 		9D70841DBC153AB890FDFBFD /* InterfaceTestCompany.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceTestCompany.swift; sourceTree = "<group>"; };
-		F85B1706415FF6B83FE01996 /* ArcadeGames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeGames.swift; sourceTree = "<group>"; };
-		EDD786CB0CBA65CDC3860ACA /* ArcadeGamesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeGamesViews.swift; sourceTree = "<group>"; };
-		BF5F02B26EFC35C2A6A470E7 /* ArcadePlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadePlay.swift; sourceTree = "<group>"; };
-		587B40EB14569D81D4A0CEB6 /* ArcadeScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeScene.swift; sourceTree = "<group>"; };
-		F8791DC2E76663F8F7A3437A /* ArcadeGamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeGamesTests.swift; sourceTree = "<group>"; };
 		4830ED93FA2438FFDD3D9C3C /* EnterpriseReviewResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseReviewResults.swift; sourceTree = "<group>"; };
 		AF66F90A3F81601951529C38 /* EnterpriseSyncViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseSyncViews.swift; sourceTree = "<group>"; };
 		FFA58F0E75ABF8BB254AF2E5 /* EnterpriseReviewResultsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseReviewResultsTests.swift; sourceTree = "<group>"; };
@@ -1378,6 +1470,108 @@
 		D107A121D3410C556A1CDD1A /* StationComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationComparison.swift; sourceTree = "<group>"; };
 		AFF8C4DB194E8F97BCDC3780 /* StationComparisonSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationComparisonSheet.swift; sourceTree = "<group>"; };
 		3E926920B8F82C7CADE17327 /* StationComparisonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationComparisonTests.swift; sourceTree = "<group>"; };
+		9DAF862B814A5521A08B0CF2 /* GameCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCore.swift; sourceTree = "<group>"; };
+		9995524E1552B8064503FF23 /* GameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStore.swift; sourceTree = "<group>"; };
+		3CC061CC9F4FBF1AB11114CF /* GameChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameChrome.swift; sourceTree = "<group>"; };
+		2834A5EA469B8D3D42AB3CA8 /* GameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameTable.swift; sourceTree = "<group>"; };
+		4892E9229674BD49E2B6CE39 /* GamesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesView.swift; sourceTree = "<group>"; };
+		208535BF2FF6CBCC69674AD7 /* GameCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCoreTests.swift; sourceTree = "<group>"; };
+		3F79874A1821D59E3DD39FA5 /* texgyrebonum_bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "texgyrebonum_bold.otf"; path = "../app/src/main/res/font/texgyrebonum_bold.otf"; sourceTree = SOURCE_ROOT; };
+		92E70AC0552A223E24D693EA /* texgyrebonum_bolditalic.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "texgyrebonum_bolditalic.otf"; path = "../app/src/main/res/font/texgyrebonum_bolditalic.otf"; sourceTree = SOURCE_ROOT; };
+		F6B57DAB7E2949311AE7C874 /* GUST-FONT-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "GUST-FONT-LICENSE.txt"; path = "../app/src/main/assets/licenses/GUST-FONT-LICENSE.txt"; sourceTree = SOURCE_ROOT; };
+		1D6161FD41D623098266223D /* game_2048_1024.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_1024.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_1024.webp"; sourceTree = SOURCE_ROOT; };
+		A462AAA7C6FD070BF12C2E2A /* game_2048_128.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_128.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_128.webp"; sourceTree = SOURCE_ROOT; };
+		27F8747771431C082D4BB246 /* game_2048_16.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_16.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_16.webp"; sourceTree = SOURCE_ROOT; };
+		9E64B2836676270437333696 /* game_2048_2.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_2.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_2.webp"; sourceTree = SOURCE_ROOT; };
+		A4E54014096F4E624B771CE3 /* game_2048_2048.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_2048.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_2048.webp"; sourceTree = SOURCE_ROOT; };
+		EBDE0161D6CDB9ECB0C1471F /* game_2048_256.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_256.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_256.webp"; sourceTree = SOURCE_ROOT; };
+		2B6CFEF96DEBE03C7CDFD783 /* game_2048_32.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_32.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_32.webp"; sourceTree = SOURCE_ROOT; };
+		A9C1D393BE54ACC056E899AB /* game_2048_4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_4.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_4.webp"; sourceTree = SOURCE_ROOT; };
+		185E70D5B8B6FEE9D87E609C /* game_2048_512.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_512.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_512.webp"; sourceTree = SOURCE_ROOT; };
+		54EE7A1CA3C6492B137FD5BB /* game_2048_64.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_64.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_64.webp"; sourceTree = SOURCE_ROOT; };
+		84D298090DCAE96C6F0260E7 /* game_2048_8.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_8.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_8.webp"; sourceTree = SOURCE_ROOT; };
+		467E243E398DC22D05288C80 /* game_2048_tray.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_2048_tray.webp"; path = "../app/src/main/res/drawable-nodpi/game_2048_tray.webp"; sourceTree = SOURCE_ROOT; };
+		CF4FC738CECA9A47928524F9 /* game_cargo_i3.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_i3.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_i3.webp"; sourceTree = SOURCE_ROOT; };
+		DEDA2BD55BAB98CC288A2307 /* game_cargo_i4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_i4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_i4.webp"; sourceTree = SOURCE_ROOT; };
+		1114029C119D9DA4090FF02E /* game_cargo_j4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_j4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_j4.webp"; sourceTree = SOURCE_ROOT; };
+		C62BD15239EAB0F0376F3F7B /* game_cargo_l3.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_l3.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_l3.webp"; sourceTree = SOURCE_ROOT; };
+		4341D9374B6A3C8DEFEED329 /* game_cargo_l4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_l4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_l4.webp"; sourceTree = SOURCE_ROOT; };
+		4FA011CA2C0BCBC69DAF9303 /* game_cargo_o4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_o4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_o4.webp"; sourceTree = SOURCE_ROOT; };
+		26F6CDFA75CCC8BEF254FBE9 /* game_cargo_s4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_s4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_s4.webp"; sourceTree = SOURCE_ROOT; };
+		FDAD1253EB8FB901910E907F /* game_cargo_t4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_t4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_t4.webp"; sourceTree = SOURCE_ROOT; };
+		339B3D0217748CF9644CC246 /* game_cargo_truck.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_truck.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_truck.webp"; sourceTree = SOURCE_ROOT; };
+		6E1A5E9748270BB5699710EB /* game_cargo_z4.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cargo_z4.webp"; path = "../app/src/main/res/drawable-nodpi/game_cargo_z4.webp"; sourceTree = SOURCE_ROOT; };
+		433BE109E925C2F8598B797B /* game_checkers_board.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_checkers_board.webp"; path = "../app/src/main/res/drawable-nodpi/game_checkers_board.webp"; sourceTree = SOURCE_ROOT; };
+		F4F44DB2B1A3E8462F25FB57 /* game_checkers_cream.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_checkers_cream.webp"; path = "../app/src/main/res/drawable-nodpi/game_checkers_cream.webp"; sourceTree = SOURCE_ROOT; };
+		1411AC58175938DB47C43008 /* game_checkers_cream_king.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_checkers_cream_king.webp"; path = "../app/src/main/res/drawable-nodpi/game_checkers_cream_king.webp"; sourceTree = SOURCE_ROOT; };
+		C6EDA9FA19FD25F7BA62ADA9 /* game_checkers_red.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_checkers_red.webp"; path = "../app/src/main/res/drawable-nodpi/game_checkers_red.webp"; sourceTree = SOURCE_ROOT; };
+		8F20A047230BDC4067B30C06 /* game_checkers_red_king.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_checkers_red_king.webp"; path = "../app/src/main/res/drawable-nodpi/game_checkers_red_king.webp"; sourceTree = SOURCE_ROOT; };
+		1C721408C44D9B270AB7B2ED /* game_cover_2048.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cover_2048.webp"; path = "../app/src/main/res/drawable-nodpi/game_cover_2048.webp"; sourceTree = SOURCE_ROOT; };
+		3602C130EFF05B7D0ED57C02 /* game_cover_cargo.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cover_cargo.webp"; path = "../app/src/main/res/drawable-nodpi/game_cover_cargo.webp"; sourceTree = SOURCE_ROOT; };
+		FBAD6B38FE6C0A7F6D8D500C /* game_cover_checkers.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cover_checkers.webp"; path = "../app/src/main/res/drawable-nodpi/game_cover_checkers.webp"; sourceTree = SOURCE_ROOT; };
+		4713465A32BF164F0AF46979 /* game_cover_domino.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cover_domino.webp"; path = "../app/src/main/res/drawable-nodpi/game_cover_domino.webp"; sourceTree = SOURCE_ROOT; };
+		D004115AAAD927161510A2FB /* game_cover_solitaire.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_cover_solitaire.webp"; path = "../app/src/main/res/drawable-nodpi/game_cover_solitaire.webp"; sourceTree = SOURCE_ROOT; };
+		E7DBD3E006DD7E01360F2E37 /* game_domino_back.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_back.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_back.webp"; sourceTree = SOURCE_ROOT; };
+		26C693A3C004A1BA1AA4E030 /* game_domino_lip.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_lip.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_lip.webp"; sourceTree = SOURCE_ROOT; };
+		73B8E7F4BF50391DC6AB225A /* game_domino_pip.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_pip.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_pip.webp"; sourceTree = SOURCE_ROOT; };
+		79D637D72A6B96DCCD855F75 /* game_domino_rack.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_rack.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_rack.webp"; sourceTree = SOURCE_ROOT; };
+		631216EAE9D7EA8FF3ACCC04 /* game_domino_shadow_h.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_shadow_h.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_shadow_h.webp"; sourceTree = SOURCE_ROOT; };
+		372A7D31CC81BC92E412045D /* game_domino_shadow_v.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_shadow_v.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_shadow_v.webp"; sourceTree = SOURCE_ROOT; };
+		88B06546B9A91BB7402CA022 /* game_domino_tile_h.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_tile_h.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_tile_h.webp"; sourceTree = SOURCE_ROOT; };
+		6D1468109DC051EFD1F6B630 /* game_domino_tile_v.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_tile_v.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_tile_v.webp"; sourceTree = SOURCE_ROOT; };
+		6B64727ADEB4D377F26BDCD2 /* game_domino_wood.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_domino_wood.webp"; path = "../app/src/main/res/drawable-nodpi/game_domino_wood.webp"; sourceTree = SOURCE_ROOT; };
+		365A5A57A0E63F2AD22C637C /* game_solitaire_back.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_back.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_back.webp"; sourceTree = SOURCE_ROOT; };
+		29D21299A35DA83B10B39EA7 /* game_solitaire_cards.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_cards.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_cards.webp"; sourceTree = SOURCE_ROOT; };
+		778725A76447851B4E1014DE /* game_solitaire_slot_c.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_slot_c.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_slot_c.webp"; sourceTree = SOURCE_ROOT; };
+		6389C850070E8ABA6CCA79A6 /* game_solitaire_slot_d.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_slot_d.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_slot_d.webp"; sourceTree = SOURCE_ROOT; };
+		6A9556463273408495CD036A /* game_solitaire_slot_h.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_slot_h.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_slot_h.webp"; sourceTree = SOURCE_ROOT; };
+		AA676FA026714EBAE14DFD64 /* game_solitaire_slot_s.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_slot_s.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_slot_s.webp"; sourceTree = SOURCE_ROOT; };
+		DD09CEB8337C052421C2B25E /* game_solitaire_tray.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_solitaire_tray.webp"; path = "../app/src/main/res/drawable-nodpi/game_solitaire_tray.webp"; sourceTree = SOURCE_ROOT; };
+		00FF5824CE55D5E4AE311D6D /* CargoGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoGame.swift; sourceTree = "<group>"; };
+		BBBB47BAC88326961571278B /* CargoGameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoGameTable.swift; sourceTree = "<group>"; };
+		5E173E7F41B4AB5D0F2EB5D2 /* CheckersGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGame.swift; sourceTree = "<group>"; };
+		2E6A383A78DD5FEF43ADEEC7 /* CheckersGameMoves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameMoves.swift; sourceTree = "<group>"; };
+		DA16C68CB9FB9E580F10CB08 /* CheckersGameSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameSearch.swift; sourceTree = "<group>"; };
+		C3B1778A8F74DF7C83F97833 /* CheckersGameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameTable.swift; sourceTree = "<group>"; };
+		2E7C60B544DBE14211D633D9 /* DominoGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoGame.swift; sourceTree = "<group>"; };
+		0ECF420F682FF1A2E9A07354 /* DominoGamePhone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoGamePhone.swift; sourceTree = "<group>"; };
+		CD8C32D6D90C23AF1EC6A47C /* DominoGameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoGameTable.swift; sourceTree = "<group>"; };
+		73F0CECB2BED276C4BC5F728 /* SolitaireGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGame.swift; sourceTree = "<group>"; };
+		69291D77AF61BDF03152581B /* SolitaireGameHint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGameHint.swift; sourceTree = "<group>"; };
+		CF7A7D84E38FDFF839F486BD /* SolitaireGameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGameTable.swift; sourceTree = "<group>"; };
+		F95B06CE020020E88E97A809 /* TilesGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilesGame.swift; sourceTree = "<group>"; };
+		87B3FFBA1B60440CA5DEE60C /* TilesGameHint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilesGameHint.swift; sourceTree = "<group>"; };
+		27ABCE7840E4880516190894 /* TilesGameTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilesGameTable.swift; sourceTree = "<group>"; };
+		5B8C2F5E1BB6D6DD50B2C828 /* CargoGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoGameTests.swift; sourceTree = "<group>"; };
+		C0B97985D3A944E0E7B54A93 /* DominoGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoGameTests.swift; sourceTree = "<group>"; };
+		7272223B9B707BB5B48B115A /* SolitaireGameTableTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGameTableTests.swift; sourceTree = "<group>"; };
+		356E18004E723C6CD4542441 /* SolitaireGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGameTests.swift; sourceTree = "<group>"; };
+		D981E11E2A1E7A887DBE7FF2 /* TilesGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilesGameTests.swift; sourceTree = "<group>"; };
+		7E8BDED76F801D1BA672C070 /* game_hero_2048.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "game_hero_2048.webp"; path = "../app/src/main/res/drawable-nodpi/game_hero_2048.webp"; sourceTree = SOURCE_ROOT; };
+		259BC57075981402480F244E /* CargoGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoGameView.swift; sourceTree = "<group>"; };
+		EDB4652101414CFC402606AE /* CargoLoadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoLoadView.swift; sourceTree = "<group>"; };
+		AC78D9C8F4B872F2E31F02A0 /* CargoTruckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CargoTruckView.swift; sourceTree = "<group>"; };
+		0DD85692B35BF7CE7CC51140 /* CheckersBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersBoard.swift; sourceTree = "<group>"; };
+		9D457D50101E10021AD198C9 /* CheckersChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersChoice.swift; sourceTree = "<group>"; };
+		BEF118670160EB1CD0AC884B /* CheckersDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersDrawing.swift; sourceTree = "<group>"; };
+		B49BDF83AD84973AA09358A3 /* CheckersGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameView.swift; sourceTree = "<group>"; };
+		2E216150A5008C200FDE2E3D /* CheckersMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersMotion.swift; sourceTree = "<group>"; };
+		AEC47E1FEEA310F150BF94E7 /* CheckersWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersWords.swift; sourceTree = "<group>"; };
+		A86B73BBFD5F6791D1FF0934 /* DominoBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoBoard.swift; sourceTree = "<group>"; };
+		5E05EF60A354CFF60C5508EB /* DominoDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoDrawing.swift; sourceTree = "<group>"; };
+		37E49323C946572DC87A64B8 /* DominoGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoGameView.swift; sourceTree = "<group>"; };
+		EF01873516E6B4F68107B74F /* DominoMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoMotion.swift; sourceTree = "<group>"; };
+		A837C4071185F1398E2AB764 /* DominoWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominoWords.swift; sourceTree = "<group>"; };
+		7BBE015C251D495703E1D66E /* SolitaireDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireDrawing.swift; sourceTree = "<group>"; };
+		3C5D562FCA9B1B123CEAB5ED /* SolitaireGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireGameView.swift; sourceTree = "<group>"; };
+		62F1FAB5CFF187F880370F09 /* SolitaireMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireMotion.swift; sourceTree = "<group>"; };
+		923AAF2B3FF2D934E1C57CBF /* SolitaireTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireTray.swift; sourceTree = "<group>"; };
+		909A3575F3666A484AA8CA84 /* SolitaireWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolitaireWords.swift; sourceTree = "<group>"; };
+		BD2840AB7C5F6E71F0CE9C8C /* TilesGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilesGameView.swift; sourceTree = "<group>"; };
+		2242F0EA07DB3AEFF8B230BC /* CheckersGameSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameSearchTests.swift; sourceTree = "<group>"; };
+		A7EB46F55054065F01BEE385 /* CheckersGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckersGameTests.swift; sourceTree = "<group>"; };
+		25C13B5D5DB0FBEE043BDE7B /* GameStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStoreTests.swift; sourceTree = "<group>"; };
+		AB0FA782BF087CEC275F1C83 /* GameTouches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameTouches.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1424,6 +1618,58 @@
 			9232FDA9AC875A469B89E411 /* vehicles.seed */,
 			BB3E827375524FB4DF9F9F21 /* tolls.seed */,
 			86601D8A29E01B567EF8C4D8 /* operators.seed */,
+			3F79874A1821D59E3DD39FA5 /* texgyrebonum_bold.otf */,
+			92E70AC0552A223E24D693EA /* texgyrebonum_bolditalic.otf */,
+			F6B57DAB7E2949311AE7C874 /* GUST-FONT-LICENSE.txt */,
+			1D6161FD41D623098266223D /* game_2048_1024.webp */,
+			A462AAA7C6FD070BF12C2E2A /* game_2048_128.webp */,
+			27F8747771431C082D4BB246 /* game_2048_16.webp */,
+			9E64B2836676270437333696 /* game_2048_2.webp */,
+			A4E54014096F4E624B771CE3 /* game_2048_2048.webp */,
+			EBDE0161D6CDB9ECB0C1471F /* game_2048_256.webp */,
+			2B6CFEF96DEBE03C7CDFD783 /* game_2048_32.webp */,
+			A9C1D393BE54ACC056E899AB /* game_2048_4.webp */,
+			185E70D5B8B6FEE9D87E609C /* game_2048_512.webp */,
+			54EE7A1CA3C6492B137FD5BB /* game_2048_64.webp */,
+			84D298090DCAE96C6F0260E7 /* game_2048_8.webp */,
+			467E243E398DC22D05288C80 /* game_2048_tray.webp */,
+			CF4FC738CECA9A47928524F9 /* game_cargo_i3.webp */,
+			DEDA2BD55BAB98CC288A2307 /* game_cargo_i4.webp */,
+			1114029C119D9DA4090FF02E /* game_cargo_j4.webp */,
+			C62BD15239EAB0F0376F3F7B /* game_cargo_l3.webp */,
+			4341D9374B6A3C8DEFEED329 /* game_cargo_l4.webp */,
+			4FA011CA2C0BCBC69DAF9303 /* game_cargo_o4.webp */,
+			26F6CDFA75CCC8BEF254FBE9 /* game_cargo_s4.webp */,
+			FDAD1253EB8FB901910E907F /* game_cargo_t4.webp */,
+			339B3D0217748CF9644CC246 /* game_cargo_truck.webp */,
+			6E1A5E9748270BB5699710EB /* game_cargo_z4.webp */,
+			433BE109E925C2F8598B797B /* game_checkers_board.webp */,
+			F4F44DB2B1A3E8462F25FB57 /* game_checkers_cream.webp */,
+			1411AC58175938DB47C43008 /* game_checkers_cream_king.webp */,
+			C6EDA9FA19FD25F7BA62ADA9 /* game_checkers_red.webp */,
+			8F20A047230BDC4067B30C06 /* game_checkers_red_king.webp */,
+			1C721408C44D9B270AB7B2ED /* game_cover_2048.webp */,
+			3602C130EFF05B7D0ED57C02 /* game_cover_cargo.webp */,
+			FBAD6B38FE6C0A7F6D8D500C /* game_cover_checkers.webp */,
+			4713465A32BF164F0AF46979 /* game_cover_domino.webp */,
+			D004115AAAD927161510A2FB /* game_cover_solitaire.webp */,
+			E7DBD3E006DD7E01360F2E37 /* game_domino_back.webp */,
+			26C693A3C004A1BA1AA4E030 /* game_domino_lip.webp */,
+			73B8E7F4BF50391DC6AB225A /* game_domino_pip.webp */,
+			79D637D72A6B96DCCD855F75 /* game_domino_rack.webp */,
+			631216EAE9D7EA8FF3ACCC04 /* game_domino_shadow_h.webp */,
+			372A7D31CC81BC92E412045D /* game_domino_shadow_v.webp */,
+			88B06546B9A91BB7402CA022 /* game_domino_tile_h.webp */,
+			6D1468109DC051EFD1F6B630 /* game_domino_tile_v.webp */,
+			6B64727ADEB4D377F26BDCD2 /* game_domino_wood.webp */,
+			365A5A57A0E63F2AD22C637C /* game_solitaire_back.webp */,
+			29D21299A35DA83B10B39EA7 /* game_solitaire_cards.webp */,
+			778725A76447851B4E1014DE /* game_solitaire_slot_c.webp */,
+			6389C850070E8ABA6CCA79A6 /* game_solitaire_slot_d.webp */,
+			6A9556463273408495CD036A /* game_solitaire_slot_h.webp */,
+			AA676FA026714EBAE14DFD64 /* game_solitaire_slot_s.webp */,
+			DD09CEB8337C052421C2B25E /* game_solitaire_tray.webp */,
+			7E8BDED76F801D1BA672C070 /* game_hero_2048.webp */,
 		); path = App; sourceTree = "<group>"; };
 		8F91E2D59E4024DA7927DEE4 /* Sources */ = {isa = PBXGroup; children = (
 			34DF44F350687D839743EEA7,
@@ -1533,7 +1779,6 @@
 			A6F41F367CEB827C9B9E1626,
 			ECADEE62071F13CD30755F0E,
 			9D70841DBC153AB890FDFBFD,
-			F85B1706415FF6B83FE01996,
 			4830ED93FA2438FFDD3D9C3C,
 			765892EF41C23EC48D085C85,
 			B74F8B8DC22D157784979FE3,
@@ -1649,6 +1894,23 @@
 			96040220C1B7175A50C15AA3 /* vocabulary-v1.json */,
 			84A4A0E22442A18395929CBF,
 			D107A121D3410C556A1CDD1A,
+			9DAF862B814A5521A08B0CF2,
+			9995524E1552B8064503FF23,
+			00FF5824CE55D5E4AE311D6D,
+			BBBB47BAC88326961571278B,
+			5E173E7F41B4AB5D0F2EB5D2,
+			2E6A383A78DD5FEF43ADEEC7,
+			DA16C68CB9FB9E580F10CB08,
+			C3B1778A8F74DF7C83F97833,
+			2E7C60B544DBE14211D633D9,
+			0ECF420F682FF1A2E9A07354,
+			CD8C32D6D90C23AF1EC6A47C,
+			73F0CECB2BED276C4BC5F728,
+			69291D77AF61BDF03152581B,
+			CF7A7D84E38FDFF839F486BD,
+			F95B06CE020020E88E97A809,
+			87B3FFBA1B60440CA5DEE60C,
+			27ABCE7840E4880516190894,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1728,9 +1990,6 @@
 			E7C8BBD1F205B8181D03BD8F,
 			1E1043F5FB057F51E27815B4,
 			ED236961D9A3D0B5D4D92FC2,
-			EDD786CB0CBA65CDC3860ACA,
-			BF5F02B26EFC35C2A6A470E7,
-			587B40EB14569D81D4A0CEB6,
 			AF66F90A3F81601951529C38,
 			F2A7B938D125ED12E9619ED5,
 			9287C834487B9E5C587A7495,
@@ -1839,6 +2098,30 @@
 			82D51A799167511B96E676F9,
 			FA63AE52E7ABC744AB6E8176,
 			AFF8C4DB194E8F97BCDC3780,
+			3CC061CC9F4FBF1AB11114CF,
+			2834A5EA469B8D3D42AB3CA8,
+			4892E9229674BD49E2B6CE39,
+			259BC57075981402480F244E,
+			EDB4652101414CFC402606AE,
+			AC78D9C8F4B872F2E31F02A0,
+			0DD85692B35BF7CE7CC51140,
+			9D457D50101E10021AD198C9,
+			BEF118670160EB1CD0AC884B,
+			B49BDF83AD84973AA09358A3,
+			2E216150A5008C200FDE2E3D,
+			AEC47E1FEEA310F150BF94E7,
+			A86B73BBFD5F6791D1FF0934,
+			5E05EF60A354CFF60C5508EB,
+			37E49323C946572DC87A64B8,
+			EF01873516E6B4F68107B74F,
+			A837C4071185F1398E2AB764,
+			7BBE015C251D495703E1D66E,
+			3C5D562FCA9B1B123CEAB5ED,
+			62F1FAB5CFF187F880370F09,
+			923AAF2B3FF2D934E1C57CBF,
+			909A3575F3666A484AA8CA84,
+			BD2840AB7C5F6E71F0CE9C8C,
+			AB0FA782BF087CEC275F1C83,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1997,7 +2280,6 @@
 			62312C8EF7CC82E828BCF68E,
 			B114ADD66A700BFE78B0B704 /* fueling-author-v1.psv */,
 			44CF2840A7496E69AFC24ED3 /* meter-reading-record-v1.psv */,
-			F8791DC2E76663F8F7A3437A,
 			FFA58F0E75ABF8BB254AF2E5,
 			006046656FC28E2A1FCCAD68 /* review-v1.psv */,
 			B153231740382C65EA4B84BF,
@@ -2086,6 +2368,15 @@
 			1AAA32AA84E6DDB779756854,
 			4083078E6D6A96727995D2DB,
 			3E926920B8F82C7CADE17327,
+			208535BF2FF6CBCC69674AD7,
+			5B8C2F5E1BB6D6DD50B2C828,
+			C0B97985D3A944E0E7B54A93,
+			7272223B9B707BB5B48B115A,
+			356E18004E723C6CD4542441,
+			D981E11E2A1E7A887DBE7FF2,
+			2242F0EA07DB3AEFF8B230BC,
+			A7EB46F55054065F01BEE385,
+			25C13B5D5DB0FBEE043BDE7B,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -2300,6 +2591,58 @@
 			A6B361E73052F61828391EE0 /* vehicles.seed in Resources */,
 			90CB73712A1EDCAC91C24DC6 /* tolls.seed in Resources */,
 			1CEB175214B3162172998B68 /* operators.seed in Resources */,
+			9134F87B5FD570BAB079AC2D /* texgyrebonum_bold.otf in Resources */,
+			3A1F4247E581B00BCD186160 /* texgyrebonum_bolditalic.otf in Resources */,
+			EAA27E0C3C57A273EE17C6BA /* GUST-FONT-LICENSE.txt in Resources */,
+			ABEF78E7A543690BB5020F10 /* game_2048_1024.webp in Resources */,
+			3D6C15533783B53A4FB95FD0 /* game_2048_128.webp in Resources */,
+			7AF79C58AC78C99516E42923 /* game_2048_16.webp in Resources */,
+			C57CDECB18D01D26441F0B14 /* game_2048_2.webp in Resources */,
+			9F9F7D273DA188A36B79D335 /* game_2048_2048.webp in Resources */,
+			EA0407CA94E76F0CAF36D59D /* game_2048_256.webp in Resources */,
+			8DAA807B2D3A56BAA5551E11 /* game_2048_32.webp in Resources */,
+			07E720408FEAF46D7DF0A364 /* game_2048_4.webp in Resources */,
+			3957CCE793B5B76BA5B161EF /* game_2048_512.webp in Resources */,
+			3EC435A8640E1E1E163F2E72 /* game_2048_64.webp in Resources */,
+			67C84E3329F6A927598BCB6D /* game_2048_8.webp in Resources */,
+			F813A97260045343A20EDC5C /* game_2048_tray.webp in Resources */,
+			1DAE12A72A31BCF080D939B4 /* game_cargo_i3.webp in Resources */,
+			7BFF09A3213DA35349C4B14E /* game_cargo_i4.webp in Resources */,
+			03A36B38111704F6300106F8 /* game_cargo_j4.webp in Resources */,
+			CF1B9BA2D2E9CAD73B77841E /* game_cargo_l3.webp in Resources */,
+			592318204481C51DE2C10D1B /* game_cargo_l4.webp in Resources */,
+			78A00234592F8EBB95DB8DA6 /* game_cargo_o4.webp in Resources */,
+			34DF89487F727FF29B72278F /* game_cargo_s4.webp in Resources */,
+			BABC182DDB343FA82BD9EE5A /* game_cargo_t4.webp in Resources */,
+			44E86063C34497E787CF50E7 /* game_cargo_truck.webp in Resources */,
+			2660678E52B419013C647A66 /* game_cargo_z4.webp in Resources */,
+			F344FC35B702EDFF78F8B54C /* game_checkers_board.webp in Resources */,
+			9D209EA3D03F3BDE8C7AEEDA /* game_checkers_cream.webp in Resources */,
+			FFE9E99DBDC48E5A4166A717 /* game_checkers_cream_king.webp in Resources */,
+			BD77407FFE92A961312D19E0 /* game_checkers_red.webp in Resources */,
+			2F6C2261D787013A08E08D48 /* game_checkers_red_king.webp in Resources */,
+			862024CB0702F8A6FC2DE6A9 /* game_cover_2048.webp in Resources */,
+			24D648A12F7A27A34B99866C /* game_cover_cargo.webp in Resources */,
+			BC991C0932803C2DE6ECCBE8 /* game_cover_checkers.webp in Resources */,
+			F7EA4680253E37E5CC65F620 /* game_cover_domino.webp in Resources */,
+			B61BB52282E1487F527F5FE2 /* game_cover_solitaire.webp in Resources */,
+			3BB4A53BBCB4C8F18B6E32B3 /* game_domino_back.webp in Resources */,
+			DA21F087D894152CEBFF694E /* game_domino_lip.webp in Resources */,
+			7D286684C7BBBFAE03085799 /* game_domino_pip.webp in Resources */,
+			2D8B90201E99245B2492D2EB /* game_domino_rack.webp in Resources */,
+			AECD039BAD9BA67ADA9AC98E /* game_domino_shadow_h.webp in Resources */,
+			ECBAF0E6FE41F0A333D53A38 /* game_domino_shadow_v.webp in Resources */,
+			64806472A12F0B9E5D693534 /* game_domino_tile_h.webp in Resources */,
+			9CECB40C265F2C191B5A41C5 /* game_domino_tile_v.webp in Resources */,
+			F7403B37DD5E760BC517F61B /* game_domino_wood.webp in Resources */,
+			2D0AB0FEF61100B4421D4D70 /* game_solitaire_back.webp in Resources */,
+			E8225967DC3E75FF0BAE2874 /* game_solitaire_cards.webp in Resources */,
+			2C250A363FD6D4E3F354A6E7 /* game_solitaire_slot_c.webp in Resources */,
+			032EE7D6AE17A75D49FD03D3 /* game_solitaire_slot_d.webp in Resources */,
+			E0C4DB94B66F13DF44BC5FE2 /* game_solitaire_slot_h.webp in Resources */,
+			83664D64676EA24A134DBCE0 /* game_solitaire_slot_s.webp in Resources */,
+			5D8D2E45D8DCE7D9751CDA0C /* game_solitaire_tray.webp in Resources */,
+			3DC98558B17DBF917AE14036 /* game_hero_2048.webp in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		3FFCD466740B080059039756 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			AE75B8367BA59DFF0A4CAE94 /* Localizable.xcstrings in Resources */,
@@ -2416,7 +2759,6 @@
 			D3F74234AE323F919B553448,
 			54364F494CB587614D453BA3,
 			523C22544235AE0259030EDF,
-			9B56A80CA8EA7D7DDAD86DF4,
 			2FE921150879F04E29E10DCD,
 			28F04D7338DAB2B8BABE9D13,
 			30D095345B4119F79A7752CF,
@@ -2529,6 +2871,23 @@
 			78AE1564B15BB4FBD1627714,
 			63308D26D962894E72B37347,
 			3BACC7E61B17407982E36A8F,
+			2891A366459735285990AFA1,
+			4E0E222F08145E1CB653F973,
+			75C6369E6189858A79D1C40E,
+			7C4D22A073265B22C65AA7D3,
+			5DEA1686C92B5BDD1134A60B,
+			3B0329CA66E925A6931EE2F2,
+			677D35BF46ECACA15917F026,
+			5FA55DEC6612269C359A824A,
+			42C2759674189085395E3A9B,
+			6BFB0C73ABE7D371075B9BB2,
+			B8EC29C1B7F58275CDD295D7,
+			E6A9817078E5D319A5232EC7,
+			7929C4E2CF0F1D12663A3386,
+			BB30B2DE375FBF786199F580,
+			3C13195FDFD002C5D66AE72D,
+			4070285394DA6CECBB4D84E7,
+			598787E59FD01AF488495D26,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -2607,9 +2966,6 @@
 			4CABB8B7B4587A269555336B,
 			2784E7EA9404A82F5826FE47,
 			109638161A0F7C79BDB583BF,
-			7933C5F19F34D38001188D9A,
-			B2DD29D23FF2D28AD8D1D80C,
-			C529606E136F1F23380C35CC,
 			CDD66E91F6612B2E373FD40A,
 			42081A481115DEDA5E73BA3E,
 			DCD3FC04EDB4DA66CC34FA39,
@@ -2718,6 +3074,30 @@
 			F823D44F2288C6D8B934EF77,
 			110746C5FE5BAC1B5FA82AB3,
 			787A4202A3DC6C4C4595F162,
+			81DD8120D629DB4DB11F39A9,
+			31440FE2BB6666AC42CBFF00,
+			878BC9E141E2F74BE73C23D7,
+			4F1E4F191C5A9A6D4D145F80,
+			F6DE0DA9EEBC599979ECAE70,
+			DD66AD52BF9C299ECEF00C0B,
+			7805C058F7AEB8FDFF6378B3,
+			F16F888A3A624BBBA45BCEA6,
+			5DCA89A1A7120E2C1EF66F8C,
+			CBB7243AB3962153B1C43BA7,
+			F9811787BFFF2E0FC9965DD6,
+			7EAE87865F304F2E1FFE3A02,
+			7120B23602CA567468F0FCF4,
+			E83FF28ECEFC8AA006E79FF4,
+			D4292F558BE29C44C0D25D6E,
+			41B856482ED595B1959E3AF5,
+			4EEDE056B944270AB422EC55,
+			6DA42D79E535D9DB90C2C34D,
+			AE808B071FDF256CEC2E794F,
+			283FBD62730E709CDC32B647,
+			312751B3C4F950DCA42380AA,
+			1627F3E3FBCE4FD7A68B3F56,
+			7C021B6AF8C2E7B6E7A329A6,
+			8B2EE983BEEBE39AABA2BEF0,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
@@ -2793,7 +3173,6 @@
 			520C6F96C31F7AA7C01AD1D0,
 			B9F74DA17068C8B21ED64363,
 			A0FB488672CD7AE15C7BD39C,
-			C0EA40733611BFE1111747FE,
 			96E1F28510385097D811C86C,
 			F3755DA0DBA5525B5EB058E6,
 			EE893B43067256D75948B1CD,
@@ -2869,6 +3248,15 @@
 			C1766FCF4FCABBAD775C94E1,
 			425B45B4AD0BE43F5473EF39,
 			0D99C9144A9402B6607220F0,
+			F6EAF9AD51822319DCE36C2A,
+			CFB5D1610DEB3421D7F8453C,
+			782DF3577E5C7C822813B0F8,
+			88049534BE38C5B20CEABC42,
+			A872420FFF3B11769CB159AD,
+			B450030B0C43ED60D6E542F0,
+			FF2EF32528465427E06F4E8C,
+			91C9E6BFB328C4E75C6F3AD6,
+			0B13373F38EAF71430BBA2A1,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

@@ -35,8 +35,6 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
     public var trainingConsentByOwner: [String: TrainingConsentRecord]
     public var stationSuggestions: [StationSuggestionDraft]
     public var qualityOccurrences: [QualityOccurrenceRecord]
-    /// Absent until the first game or switch. Records of the former iOS games used other rules and are not read.
-    public var games: ArcadeRecords?
 
     public init(
         termsAccepted: Bool = false,
@@ -61,8 +59,7 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
         downloadedWeekIds: [String] = [],
         trainingConsentByOwner: [String: TrainingConsentRecord] = [:],
         stationSuggestions: [StationSuggestionDraft] = [],
-        qualityOccurrences: [QualityOccurrenceRecord] = [],
-        games: ArcadeRecords? = nil
+        qualityOccurrences: [QualityOccurrenceRecord] = []
     ) {
         self.termsAccepted = termsAccepted
         self.onboardingCompleted = onboardingCompleted
@@ -87,7 +84,6 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
         self.trainingConsentByOwner = trainingConsentByOwner
         self.stationSuggestions = stationSuggestions
         self.qualityOccurrences = qualityOccurrences
-        self.games = games
     }
 
     /// The vehicle is shared on this device, so a shift of any account, guest or origin keeps it (Android `VehicleDao.deleteIfUnused`).

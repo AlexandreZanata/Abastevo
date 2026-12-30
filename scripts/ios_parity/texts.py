@@ -7,6 +7,7 @@ from collections import defaultdict
 RESOURCES = "app/src/main/res"
 CATALOGS = ("iosApp/Sources/AnpFuelShell/Localizable.xcstrings", "iosApp/Sources/AnpFuelCore/Resources/Localizable.xcstrings")
 KEY = "android."
+NUMBER = re.compile(r"%(\d+\$)?(lld|@)")
 
 
 def plain(text):
@@ -39,6 +40,7 @@ def android(tree, languages):
 
 
 def value(node):
+    node = node.get("substitutions", {}).get("count", node)
     if "stringUnit" in node:
         return node["stringUnit"]["value"]
     return {quantity: value(part) for quantity, part in next(iter(node["variations"].values())).items()}
@@ -47,7 +49,11 @@ def value(node):
 def node(text):
     if isinstance(text, str):
         return {"stringUnit": {"state": "translated", "value": text}}
-    return {"variations": {"plural": {quantity: node(part) for quantity, part in text.items()}}}
+    forms = {"variations": {"plural": {quantity: node(part) for quantity, part in text.items()}}}
+    if any(NUMBER.search(part) for part in text.values()):
+        return forms
+    # Words without their number, "point" or "points": Xcode has to be told what they count.
+    return node("%#@count@") | {"substitutions": {"count": {"argNum": 1, "formatSpecifier": "lld", **forms}}}
 
 
 def ios(tree):
@@ -78,7 +84,7 @@ def places(text):
     """A text with every placeholder of one kind: Swift often passes a number that it already formatted."""
     if isinstance(text, dict):
         return {quantity: places(part) for quantity, part in text.items()}
-    return text and re.sub(r"%(\d+\$)?(lld|@)", r"%\1@", text)
+    return text and NUMBER.sub(r"%\1@", text)
 
 
 def without_zero(entry, text):

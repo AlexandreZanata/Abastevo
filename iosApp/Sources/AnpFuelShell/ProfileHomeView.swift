@@ -314,7 +314,7 @@ private struct ProfileExpertTools: View {
     private var data: some View {
         tool("local_gas_station_outlined", String(localized: "android.profile_tool_stations_title"), .stations)
         tool("calendar_month_outlined", String(localized: "android.profile_tool_week_picker_title"), .weekPicker)
-        tool("sports_esports_outlined", String(localized: "android.games_title"), .arcadeGames)
+        tool("sports_esports_outlined", String(localized: "android.games_title"), .games)
     }
 
     @ViewBuilder
