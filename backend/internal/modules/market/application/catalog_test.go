@@ -84,6 +84,19 @@ func TestInvalidGzipSizeWithMatchingDigest(t *testing.T) {
 	}
 }
 
+func TestReviewCannotCarryOverToDifferentBytes(t *testing.T) {
+	valid, key := testFiles(t, metadata, document)
+	pin := fmt.Sprintf("%x", sha256.Sum256(valid["data/manifest.json"].Data))
+	other, _ := testFiles(t, metadata, strings.Replace(document, `"count":0`, `"count":1`, 1))
+	if _, err := readEdition(other, pin); err == nil {
+		t.Fatal("another edition reused a prior review")
+	}
+	valid[key].Data[0] ^= 1
+	if _, err := readEdition(valid, pin); err == nil || err.Error() != "fleet digest mismatch" {
+		t.Fatal("corrupt archive passed the reviewed manifest check", err)
+	}
+}
+
 func TestRejectMismatchedProvenanceOrIncompleteResponse(t *testing.T) {
 	for _, changed := range []string{
 		strings.Replace(metadata, "2026-02-12", "2026-02-13", 1),

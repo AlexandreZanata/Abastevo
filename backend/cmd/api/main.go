@@ -92,7 +92,6 @@ import (
 	mapdist "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdist"
 	markethttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/adapters/http"
 	market "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/application"
-	marketsnapshot "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/snapshot"
 	metricsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/adapters"
 	metricshttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/adapters/http"
 	metricsapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/application"
@@ -205,9 +204,7 @@ func main() {
 }
 
 // The reviewed edition is embedded and cannot change during this process.
-var loadFleet = sync.OnceValues(func() (func(string) []byte, error) {
-	return market.Open(marketsnapshot.Files)
-})
+var loadFleet = sync.OnceValues(market.OpenEmbedded)
 
 func run() error { return runWithRouterCheck(nil) }
 

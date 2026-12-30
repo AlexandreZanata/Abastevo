@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/snapshot"
 )
 
 type edition struct {
@@ -185,9 +187,26 @@ func validatePlaces(places map[string]json.RawMessage, manifest edition) bool {
 
 // Open verifies the entire edition before making any document available.
 func Open(files fs.FS) (func(string) []byte, error) {
+	return lookup(readEdition(files, ""))
+}
+
+// OpenEmbedded can reuse the release review for the exact bytes shipped
+// in this binary. Never take the review pin from an input or configuration.
+func OpenEmbedded() (func(string) []byte, error) {
+	return lookup(readEdition(snapshot.Files, snapshot.ReviewedManifest))
+}
+
+func lookup(places map[string]json.RawMessage, err error) (func(string) []byte, error) {
+	if err != nil {
+		return nil, err
+	}
+	return func(key string) []byte { return places[key] }, nil
+}
+
+func readEdition(files fs.FS, reviewed string) (map[string]json.RawMessage, error) {
 	raw, err := fs.ReadFile(files, "data/manifest.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		return func(string) []byte { return nil }, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -230,8 +249,10 @@ func Open(files fs.FS) (func(string) []byte, error) {
 	if json.Unmarshal(buffer.Bytes(), &data) != nil || !sameMetadata(raw, data.Metadata) || len(data.Places) != manifest.Areas || data.Places["BR"] == nil {
 		return nil, errors.New("inconsistent fleet edition")
 	}
-	if !validatePlaces(data.Places, manifest.edition) {
+	// Do not decode hundreds of thousands of nested values twice at
+	// startup. A changed manifest always requires full validation.
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != reviewed && !validatePlaces(data.Places, manifest.edition) {
 		return nil, errors.New("inconsistent fleet area")
 	}
-	return func(key string) []byte { return data.Places[key] }, nil
+	return data.Places, nil
 }

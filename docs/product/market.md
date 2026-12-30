@@ -69,10 +69,18 @@ The existing API serves `GET /v1/market/fleet/{area}`. Use `BR`, `MT` or
 can revalidate the public JSON with `If-None-Match`. A missing edition or an
 unknown area returns 404. A corrupt edition prevents startup. The API checks
 one embedded release on startup, retains only the area responses and makes
-no database or government requests. It bounds decompression at 32 MiB and
-validates the read-only area index with up to four workers, capped by
-`GOMAXPROCS`. A single invalid area rejects the edition before the first
-request. Run `go test ./internal/modules/market/application -bench=BenchmarkOpenFleet -benchmem`
+no database or government requests. It bounds decompression at 32 MiB.
+Every startup verifies the compressed digest, gzip integrity, metadata and
+area index. Only the exact embedded manifest pinned in `snapshot/embed.go`
+can reuse the full validation performed in the release tests. That manifest
+also pins the compressed bytes. Other editions validate every area on
+startup with up to four workers, capped by `GOMAXPROCS`. A single invalid
+area rejects the edition. After a candidate passes the offline audit, update
+the pin with `sha256sum "$data/manifest.json"` and run the entire suite.
+`TestFullEdition` verifies the pin and compares every individual response
+with the fully validated edition. Restore the pin with the old manifest
+on a rollback.
+Run `go test ./internal/modules/market/application -bench=BenchmarkOpenFleet -benchmem`
 from `backend` to measure the embedded edition. Rebuild the binary for a new edition.
 
 From the root, with the project's Node, Go and Python 3.11+ toolchains,
