@@ -221,6 +221,10 @@ func runFiscalBilling(t *testing.T, cause string) {
 		return
 	}
 	view("ACTIVE")
+	if cause == "sustained" {
+		x.testSustained(t)
+		return
+	}
 	if cause == "burst" {
 		// B-BR-FIS-028. Two paid organizations share only the catalog and
 		// serving pool. Neither has a journal entry or metered call yet.

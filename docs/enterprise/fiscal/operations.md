@@ -17,6 +17,11 @@ environment explicitly named `development`.
 | `true` | Open where Empresas is on. The process refuses to start without Empresas. |
 | anything else | The process refuses to start. |
 
+An open Fiscal also requires an explicit `ANPFUEL_CURSOR_SECRET` of
+at least 32 bytes, even in development. Preserve the same value across
+instances and restarts for [reference matching](settlements.md#reference-privacy).
+Synthetic databases must use their own test secrets.
+
 Closed means:
 
 - The panel routes under `/v1/orgs/{org_id}/fiscal/` and the signed routes
@@ -126,9 +131,10 @@ whole, cannot take the database connections that every other product shares.
 | Wait of a signed request | 500 ms, at most 4 waiting | Its proof is only verified inside the transaction, so it waits with a connection. |
 | Time of one statement | 4 s instead of 15 s | A slow statement gives the place back. |
 
-Limited reads: `overview/read`, `report/read`, `stock/history`, `cash/read`,
-`cash/movements`, `cash/history`, `cash/agenda` and `cash/compare`, by the panel
-or signed, and `parties/list` and `journal/read` by the panel only. Writes, `stock/read`, `cash/terms`, drafts and the operation status
+The panel and signed clients share slots for `overview/read`, `report/read`,
+`stock/history`, `cash/read`, `cash/movements`, `cash/history` and `cash/agenda`.
+The panel also uses slots for `cash/compare`, `parties/list`, `journal/read`,
+`accountant/income` and `accountant/ageing`. Writes, `stock/read`, `cash/terms`, drafts and the operation status
 take no place. A write of the same company still waits for its reads in
 progress, because both lock the company record.
 
@@ -142,8 +148,68 @@ The limits are per API process, so two servers allow twice as many. They are
 constants in [the store](../../../backend/internal/modules/fiscalissuance/adapters/reads.go).
 Change them only with a new measurement. `TestFiscalReadSaturation` keeps two
 reads stuck and checks the third, an exact lookup and the recovery.
-No sustained load test through the proxy was run yet, so 2, 6 and 4 s are
-starting values and not measured capacity.
+Keep the current limits while public reads meet the budget below. A
+deployment needs its own measurements before changing any limit.
+
+## Sustained proxy test
+
+**B-BR-FIS-285 / BUC-FIS-285.** Rehearse a saturated company only on
+disposable local PostGIS. The opt-in test uses synthetic keys and ledger
+entries. Start a local API and a TLS reverse proxy on loopback, without
+external forwarding. Public station search, detail and nearby use the same
+runtime pool as the signed journal. Compare a public baseline with a mixed
+window. Schedule both streams at constant rates from the start of their
+windows. Include scheduling delays and track drops separately. Do not
+hide refusals, failures or slow requests by waiting for one to finish
+before scheduling the next.
+
+Start with at least 20,000 accounts and their payments. Record the query
+plan outside the measurement window. Exercise a fresh signature on every
+request and prove the limit with actual journal slot refusals. Confirm
+the meter counts successful requests only. Measure elapsed p50, p95 and
+p99 by route, errors, pool waits and refusal cost, including statements
+per refusal. Report no identifiers, private bodies or connection strings.
+
+Use the [public read budget](../../../infra/scripts/load/run.sh) of
+300 ms at p95 and the historical public guard of 1 s at p99 and strictly
+less than 1% unexpected 5xx responses. Require valid successful public
+responses. A missed rate or no saturation invalidates the exercise.
+Numbers describe only this computer, its proxy and the synthetic test
+data. They give no production capacity or release certification.
+
+Run `GOMAXPROCS=3 bash scripts/fiscal-sustained.sh` from the repository
+root with `ANPFUEL_TEST_DATABASE_URL` set privately to a disposable
+loopback test database, as for the integration suite. The opt-in
+`fiscalload` tag keeps the timed exercise out of ordinary integration
+runs. The TLS proxy forwards only to a local test server. It preserves
+the signed host. This targets the handler, database and journal limits.
+It excludes edge controls and the deployed proxy configuration.
+
+### Local reference run
+
+On 2026-12-30 this computer used 2,000 synthetic stations, 20,000
+accounts with one payment each and one shared pool of 18 connections.
+The account query plan visited all 20,000 accounts, wrote 457 temporary
+blocks and took 430 ms before the trial. The public stream sent 15 reads
+per second for 10 seconds alone, then for 60 seconds alongside 10 fresh
+signed reads per second. Times in milliseconds include scheduling delay.
+
+| Stream | Count | p50 | p95 | p99 | Unexpected errors | Database queries per request |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public alone | 150 | 3.2 | 14.9 | 48.0 | 0 | 1.67 |
+| Public under load | 900 | 5.7 | 36.5 | 132.1 | 0 | 1.67 |
+| Search under load | 300 | 6.3 | 48.0 | 132.1 | 0 | 2 |
+| Detail under load | 300 | 3.9 | 27.2 | 65.3 | 0 | 1 |
+| Nearby under load | 300 | 6.2 | 40.5 | 114.1 | 0 | 2 |
+| Signed, accepted | 164 | 937.6 | 1633.2 | 1897.8 | 0 | 37 |
+| Signed, refused with 429 | 436 | 529.5 | 657.2 | 932.0 | 0 | 29 |
+
+The pool recorded zero waits in the baseline and 11 waits totalling
+523.4 ms in the mixed window. Neither window dropped an arrival or
+cancelled a pool acquisition. All 164 receipts counted once. The 436
+refusals left no unpaired proof or charge. Refusals still paid for the
+authorization queries. Public reads stayed inside budget, so the run
+does not justify another persisted projection.
 
 ## Health
 
