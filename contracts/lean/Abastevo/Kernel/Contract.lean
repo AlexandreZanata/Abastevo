@@ -1,4 +1,5 @@
-import Lean
+import Lean.Attributes
+import Lean.Data.Json
 
 /-!
 The link between a written business rule, its model and the code.
