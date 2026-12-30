@@ -1,0 +1,29 @@
+// Renders synthetic stress cases for the layout tests: node hard-case.mjs DIR
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadBrand } from '../dev/brand.mjs';
+import { createReport } from '../report.mjs';
+import { city, ranking, reply } from './fixture.mjs';
+
+const [directory] = process.argv.slice(2);
+const brand = loadBrand();
+const places = [['5100001', 'MT'], ['2200002', 'PI'], ['2500003', 'PB'], ['3100004', 'MG'], ['3300005', 'RJ']];
+const wide = (total) => ranking(total - 10, Array.from({ length: 10 }, (_, i) => [`SR/METALESP SILOCAR SR${i}`, 1000 - i]), 5);
+
+const cases = {
+  // Longest name of the edition, seven-digit counts and a tie in everything.
+  empate: places.map(([id, uf]) => city({ id, uf, name: 'Vila Bela da Santíssima Trindade', total: 9999999, base: 9999990, brands: wide(9999999), models: wide(9999999) })),
+  // Every city fell. One lacks the base, one has a base of zero, one has gaps.
+  lacunas: places.map(([id, uf], i) => {
+    const row = city({ id, uf, name: `São Raimundo do Doca Bezerra ${i + 1}`, total: 900 - i, base: [1000, 1000, 1000, null, 0][i], models: wide(900 - i > 100 ? 11000 : 1) });
+    row.modelTotal = 10990;
+    row.brands = ranking(10990, Array.from({ length: 10 }, (_, j) => [`Marca ${uf} ${j}`, 1000 - j]));
+    if (i === 0) for (const month of ['2026-01', '2026-02', '2026-07']) row.history[month] = null;
+    return row;
+  }),
+  // The smallest valid report, without any vehicle.
+  vazio: places.slice(0, 2).map(([id, uf]) => city({ id, uf, name: 'Alfa', total: 0, base: 0 })),
+};
+for (const [name, rows] of Object.entries(cases)) {
+  fs.writeFileSync(path.join(directory, `${name}.html`), createReport(reply(...rows), { brand }).html, { flag: 'wx' });
+}

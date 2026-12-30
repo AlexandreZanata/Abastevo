@@ -1,0 +1,466 @@
+"""Check a generated package against the edition without the renderer.
+
+Reads the edition again with Python, recomputes every figure with exact
+fractions and compares it with the CSV files, the HTML tables and the PDF text.
+Prints the number of comparisons and exits with an error on any difference.
+"""
+
+import csv
+import gzip
+import hashlib
+import io
+import json
+import re
+import subprocess
+import sys
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from fractions import Fraction
+from html.parser import HTMLParser
+from pathlib import Path
+
+EDITION = (
+    Path(__file__).resolve().parents[3]
+    / "backend/internal/modules/market/snapshot/data"
+)
+MONTHS = [
+    "Janeiro",
+    "Fevereiro",
+    "Março",
+    "Abril",
+    "Maio",
+    "Junho",
+    "Julho",
+    "Agosto",
+    "Setembro",
+    "Outubro",
+    "Novembro",
+    "Dezembro",
+]
+SECTIONS = {
+    "resumo": 2,
+    "evolucao": 1,
+    "tipos": 1,
+    "variacao-tipos": 1,
+    "marcas": 1,
+    "modelos": None,
+}
+
+
+class Tables(HTMLParser):
+    """Rows of visible cell text for each table, grouped by section id."""
+
+    def __init__(self):
+        super().__init__()
+        self.sections, self.section, self.cell = {}, None, None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "section":
+            self.section = self.sections.setdefault(attrs["id"], [])
+        elif tag == "table":
+            self.section.append([])
+        elif tag == "tr":
+            self.section[-1].append([])
+        elif tag in ("td", "th"):
+            self.cell = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th"):
+            self.section[-1][-1].append(" ".join("".join(self.cell).split()))
+            self.cell = None
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell.append(" " + data)
+
+
+class Check:
+    def __init__(self):
+        self.count = 0
+
+    def same(self, actual, expected, where):
+        self.count += 1
+        if actual != expected:
+            raise SystemExit(f"{where}: found {actual!r}, expected {expected!r}")
+
+
+def rounded(value, digits):
+    with localcontext() as context:
+        context.prec = 60
+        exact = Decimal(value.numerator) / Decimal(value.denominator)
+        return exact.quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
+
+
+def number(value):
+    return f"{value:,}".replace(",", ".")
+
+
+def signed(value):
+    return ("+" if value > 0 else "−" if value < 0 else "") + number(abs(value))
+
+
+def rate(part, whole, sign=False):
+    if not whole:
+        return "base 0"
+    if not part:
+        return "0%"
+    if part == whole and not sign:
+        return "100%"
+    mark = "−" if part < 0 else "+" if sign else ""
+    size = rounded(Fraction(abs(part) * 100, whole), 2)
+    if not size:
+        return mark + "<0,01%"
+    whole_part, decimals = str(size).split(".")
+    return f"{mark}{number(int(whole_part))},{decimals}%"
+
+
+def plain(part, whole):
+    if not whole:
+        return ""
+    return f"{rounded(Fraction(part * 100, whole), 6):f}".replace(".", ",")
+
+
+def edition(directory=EDITION):
+    manifest = json.loads((directory / "manifest.json").read_bytes())
+    packed = (directory / (manifest["sha256"] + ".json.gz")).read_bytes()
+    if hashlib.sha256(packed).hexdigest() != manifest["sha256"]:
+        raise SystemExit("edition digest mismatch")
+    return manifest, json.loads(gzip.decompress(packed))["places"]
+
+
+def year_before(month):
+    return f"{int(month[:4]) - 1}{month[4:]}"
+
+
+def spreadsheets(package, cities, month, check):
+    def rows(name):
+        raw = (package / "planilhas" / name).read_bytes()
+        check.same(raw[:3], b"\xef\xbb\xbf", f"{name} BOM")
+        text = raw[3:].decode("utf-8")
+        check.same(text.count("\n"), text.count("\r\n"), f"{name} line ends")
+        return list(csv.DictReader(io.StringIO(text, newline=""), delimiter=";"))
+
+    base_month = year_before(month)
+    summary = rows("resumo.csv")
+    check.same([r["codigo_ibge"] for r in summary], [c["id"] for c in cities], "codes")
+    for row, city in zip(summary, cities):
+        base = city["history"][base_month]
+        check.same(
+            [
+                row[k]
+                for k in (
+                    "competencia",
+                    "municipio",
+                    "uf",
+                    "frota_com_placa",
+                    "mes_base",
+                    "frota_base",
+                    "variacao_12m",
+                    "variacao_12m_pct",
+                    "situacao_variacao",
+                    "base_renavam",
+                    "fonte_frota",
+                    "fonte_renavam",
+                )
+            ],
+            [
+                month,
+                city["name"],
+                city["uf"],
+                str(city["total"]),
+                base_month,
+                str(base),
+                str(city["total"] - base),
+                plain(city["total"] - base, base),
+                "calculada",
+                str(city["modelTotal"]),
+                city["source"],
+                city["modelSource"],
+            ],
+            f"resumo.csv {city['name']}",
+        )
+    check.same(
+        [
+            (r["codigo_ibge"], r["mes"], r["frota_com_placa"])
+            for r in rows("evolucao.csv")
+        ],
+        [(c["id"], m, str(n)) for c in cities for m, n in sorted(c["history"].items())],
+        "evolucao.csv",
+    )
+    kinds = iter(rows("tipos.csv"))
+    for city in cities:
+        for item in city["types"]:
+            row, prior = next(kinds), item["previous"]
+            delta = item["count"] - prior
+            check.same(
+                [
+                    row[k]
+                    for k in (
+                        "codigo_ibge",
+                        "tipo",
+                        "veiculos",
+                        "frota_com_placa",
+                        "participacao_pct",
+                        "veiculos_base",
+                        "variacao_12m",
+                        "variacao_12m_pct",
+                        "situacao_variacao",
+                    )
+                ],
+                [
+                    city["id"],
+                    item["name"],
+                    str(item["count"]),
+                    str(city["total"]),
+                    plain(item["count"], city["total"]),
+                    str(prior),
+                    str(delta),
+                    plain(delta, prior),
+                    "calculada" if prior else "base_zero",
+                ],
+                f"tipos.csv {city['name']} {item['name']}",
+            )
+    check.same(next(kinds, None), None, "tipos.csv extra row")
+    for name, field, column in (
+        ("marcas.csv", "brands", "marca"),
+        ("modelos.csv", "models", "modelo"),
+    ):
+        found = iter(rows(name))
+        for city in cities:
+            ranking, total = city[field], city["modelTotal"]
+            expected = [("ranking", i["name"], i["count"]) for i in ranking["top"]]
+            expected += [
+                ("outros", "", ranking["other"]),
+                ("nao_identificado", "", ranking["unknown"]),
+            ]
+            check.same(sum(n for _, _, n in expected), total, f"{name} denominator")
+            for group, label, value in expected:
+                row = next(found)
+                check.same(
+                    [
+                        row["codigo_ibge"],
+                        row["grupo"],
+                        row[column],
+                        row["veiculos_renavam"],
+                        row["base_renavam"],
+                        row["participacao_renavam_pct"],
+                    ],
+                    [
+                        city["id"],
+                        group,
+                        label,
+                        str(value),
+                        str(total),
+                        plain(value, total),
+                    ],
+                    f"{name} {city['name']} {label or group}",
+                )
+        check.same(next(found, None), None, f"{name} extra row")
+
+
+def expected_tables(cities, month):
+    """The same cells the tables must show, by row label."""
+    base_month = year_before(month)
+    tables = {section: {} for section in SECTIONS}
+    for city in cities:
+        base = city["history"][base_month]
+        delta = city["total"] - base
+        tables["resumo"][f"{city['name']} {city['uf']} · IBGE {city['id']}"] = [
+            number(city["total"]),
+            number(base),
+            signed(delta),
+            rate(delta, base, True),
+        ]
+
+        def leader(items, whole):
+            best = max(item["count"] for item in items)
+            names = [item["name"] for item in items if item["count"] == best]
+            return " e ".join(names) + ", " + rate(best, whole)
+
+        tables["resumo"][f"{city['name']} ({city['uf']})"] = [
+            leader(city["types"], city["total"]),
+            leader(city["brands"]["top"], city["modelTotal"]),
+            leader(city["models"]["top"], city["modelTotal"]),
+        ]
+    for key in sorted(cities[0]["history"]):
+        label = f"{MONTHS[int(key[5:]) - 1]} de {key[:4]}"
+        tables["evolucao"][label] = [number(c["history"][key]) for c in cities]
+    kinds = [{t["name"]: t for t in c["types"]} for c in cities]
+    for name in kinds[0]:
+        now, change = [], []
+        for city, local in zip(cities, kinds):
+            item = local[name]
+            delta = item["count"] - item["previous"]
+            now += [number(item["count"]), rate(item["count"], city["total"])]
+            change += [signed(delta), rate(delta, item["previous"], True)]
+        tables["tipos"][name], tables["variacao-tipos"][name] = now, change
+    tables["tipos"]["Frota com placa"] = [
+        cell for c in cities for cell in (number(c["total"]), "100%")
+    ]
+    tops = [{t["name"]: t["count"] for t in c["brands"]["top"]} for c in cities]
+    for name in {name for top in tops for name in top}:
+        cells = []
+        for city, top in zip(cities, tops):
+            cells += (
+                [number(top[name]), rate(top[name], city["modelTotal"])]
+                if name in top
+                else ["fora das 10"]
+            )
+        tables["marcas"][name] = cells
+    for label, read in (
+        ("Outras marcas", lambda c: c["brands"]["other"]),
+        ("Não identificadas", lambda c: c["brands"]["unknown"]),
+        ("Total no RENAVAM", lambda c: c["modelTotal"]),
+    ):
+        tables["marcas"][label] = [
+            cell
+            for c in cities
+            for cell in (number(read(c)), rate(read(c), c["modelTotal"]))
+        ]
+    return tables
+
+
+def highlights(cities, month):
+    base_month = year_before(month)
+    base = {c["id"]: c["history"][base_month] for c in cities}
+
+    def best(score):
+        top = max(score(c) for c in cities)
+        found = [f"{c['name']} ({c['uf']})" for c in cities if score(c) == top]
+        return found, top
+
+    fleet = best(lambda c: c["total"])
+    change = best(lambda c: c["total"] - base[c["id"]])
+    growth = best(lambda c: Fraction(c["total"] - base[c["id"]], base[c["id"]]))
+    share = rate(growth[1].numerator, growth[1].denominator, True)
+    return [
+        (fleet[0], number(fleet[1])),
+        (change[0], signed(change[1])),
+        (growth[0], share),
+    ]
+
+
+def document(package, cities, month, check):
+    page = (package / "relatorio.html").read_text(encoding="utf-8")
+    parser = Tables()
+    parser.feed(page)
+    for section, wanted in expected_tables(cities, month).items():
+        if section == "modelos":
+            continue
+        tables = parser.sections[section]
+        check.same(len(tables), SECTIONS[section], f"{section} tables")
+        body = [r for table in tables for r in table]
+        # Header rows never repeat a data label, so a row is found by its label.
+        found = {row[0]: row[1:] for row in body if row[0] in wanted}
+        check.same(set(found), set(wanted), f"{section} rows")
+        for label, cells in wanted.items():
+            check.same(found[label], cells, f"{section} {label}")
+    check.same(len(parser.sections["modelos"]), len(cities), "model tables")
+    for city, table in zip(cities, parser.sections["modelos"]):
+        total, top = city["modelTotal"], city["models"]["top"]
+        counts = [item["count"] for item in top]
+        check.same(
+            table[1:],
+            [
+                [
+                    str(counts.index(item["count"]) + 1),
+                    item["name"],
+                    number(item["count"]),
+                    rate(item["count"], total),
+                ]
+                for item in top
+            ]
+            + [
+                [label, number(value), rate(value, total)]
+                for label, value in (
+                    ("Outros modelos", city["models"]["other"]),
+                    ("Não identificados", city["models"]["unknown"]),
+                    ("Total no RENAVAM", total),
+                )
+            ],
+            f"modelos {city['name']}",
+        )
+    cards = re.findall(
+        r'<p class="city">(.*?)</p>\s*<p class="value">(.*?)<small>', page
+    )
+    check.same(
+        [(re.split(r", | e (?=[^()]*\()", names), value) for names, value in cards],
+        highlights(cities, month),
+        "highlights",
+    )
+    return parser
+
+
+def printed(package, parser, check):
+    """Every table cell of the preview must be searchable text in the PDF."""
+    text = subprocess.run(
+        ["pdftotext", "-layout", package / "relatorio.pdf", "-"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+    words = " ".join(text.split())
+    for section, tables in parser.sections.items():
+        for row in (row for table in tables for row in table):
+            for cell in row:
+                if not cell or " · IBGE " in cell:
+                    continue
+                missing = [w for w in cell.split() if w not in words]
+                check.same(missing, [], f"PDF {section} {cell}")
+    # Rows keep their order and values on one printed line.
+    lines = {" ".join(line.split()) for line in text.splitlines()}
+    for section in ("evolucao", "tipos", "variacao-tipos", "marcas"):
+        for row in parser.sections[section][0]:
+            if row[-1] not in ("", "Veículos") and re.search(r"\d", row[-1]):
+                check.same(
+                    any(" ".join(row) in line for line in lines),
+                    True,
+                    f"PDF line {section} {row[0]}",
+                )
+
+
+def manifest(package, check):
+    record = json.loads((package / "manifesto.json").read_text(encoding="utf-8"))
+    files = {
+        p.relative_to(package).as_posix() for p in package.rglob("*") if p.is_file()
+    }
+    listed = {item["caminho"]: item for item in record["arquivos"]}
+    check.same(set(listed) | {"manifesto.json"}, files, "manifest coverage")
+    for name, item in listed.items():
+        content = (package / name).read_bytes()
+        check.same(
+            [item["bytes"], item["sha256"]],
+            [len(content), hashlib.sha256(content).hexdigest()],
+            f"manifest {name}",
+        )
+    return record
+
+
+def verify(root):
+    source, places = edition()
+    check = Check()
+    manifest(root, check)
+    packages = sorted(p for p in root.iterdir() if p.is_dir())
+    for package in packages:
+        before = check.count
+        record = manifest(package, check)
+        cities = [places[c["codigo_ibge"]] for c in record["municipios"]]
+        check.same(
+            [(c["municipio"], c["uf"]) for c in record["municipios"]],
+            [(c["name"], c["uf"]) for c in cities],
+            "manifest cities",
+        )
+        check.same(record["competencia"], source["month"], "competence")
+        check.same(record["edicao"]["sha256"], source["sha256"], "edition")
+        spreadsheets(package, cities, source["month"], check)
+        parser = document(package, cities, source["month"], check)
+        printed(package, parser, check)
+        print(f"{package.name}: {check.count - before} comparisons, no difference")
+    return check.count
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: verify.py PACKAGE_DIRECTORY")
+    print(f"total: {verify(Path(sys.argv[1]).resolve())} comparisons")
