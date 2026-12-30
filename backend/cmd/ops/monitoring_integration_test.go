@@ -116,6 +116,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 
 	var mu sync.Mutex
 	var delivered []alerts.Alert
+	broken := true
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		var a alerts.Alert
@@ -123,8 +124,12 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 			t.Errorf("webhook body %q: %v", raw, err)
 		}
 		mu.Lock()
+		defer mu.Unlock()
+		if broken {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		delivered = append(delivered, a)
-		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer hook.Close()
@@ -153,6 +158,16 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		return len(delivered)
 	}
 
+	// A run that could tell nobody leaves no ledger, so its age tells the host.
+	if err := eval(); err == nil || !strings.Contains(err.Error(), `notify "jobs_dead"`) {
+		t.Fatalf("broken route = %v, want the undelivered rule", err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("a run that told nobody kept a ledger: %v", err)
+	}
+	mu.Lock()
+	broken = false
+	mu.Unlock()
 	if err := eval(); err == nil {
 		t.Fatal("dead job evaluated as quiet")
 	}

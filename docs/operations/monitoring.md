@@ -201,8 +201,17 @@ ANPFUEL_DATABASE_URL=... ANPFUEL_BACKUP_MANIFEST=/srv/anpfuel/backups/latest.sha
   (`name/severity/state/detail/fired_at`, `state` is `firing` or
   `resolved`) with `X-Title` (`critical: jobs_dead`) and `X-Priority`
   (`high`, `default` for warnings, `low` for resolved) headers that push
-  relays such as ntfy display. A non-2xx answer fails the run; the notice
-  is not recorded in the ledger, so the next run sends it again.
+  relays such as ntfy display. A send that fails or gets a non-2xx answer fails
+  the run and names its rule; the other rules are still told. The notice is not
+  recorded in the ledger, so the next run sends it again. All sends of a run
+  share 80 seconds, so a route that never answers does not end the run early.
+- **A broken route.** When notices failed and none was delivered, the ledger file
+  stays as it was. Its age then raises `monitoring_stale` in the
+  [host check](#host-check-staging) after 20 minutes. That push takes the same
+  topic from the host, so it arrives when the fault is in the evaluator (its
+  network, its Secret), not when the relay itself is away. A route that breaks
+  while there is nothing to tell stays unnoticed until the next notice: test it
+  after each change of the Secret.
 - The ledger (mode 0600, atomic rename) holds rule names, severities,
   details and times only. A corrupt ledger fails the run instead of
   guessing.

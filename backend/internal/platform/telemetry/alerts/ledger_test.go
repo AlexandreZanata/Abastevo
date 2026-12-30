@@ -105,6 +105,53 @@ func TestLedgerKeepsUnsentNoticesForTheNextRun(t *testing.T) {
 	}
 }
 
+// refusingNotifier is a route that takes every notice but those of one rule.
+type refusingNotifier struct {
+	captureNotifier
+	refused string
+}
+
+func (r *refusingNotifier) Notify(ctx context.Context, alert Alert) error {
+	if alert.Name == r.refused {
+		return errors.New("route refused it")
+	}
+	return r.captureNotifier.Notify(ctx, alert)
+}
+
+func TestARefusedNoticeDoesNotSilenceTheRulesAfterIt(t *testing.T) {
+	firing, detail := true, "dead=3"
+	first, second := fixedRule("db_down", &firing, &detail), fixedRule("jobs_dead", &firing, &detail)
+	blind := Rule{Name: "jobs_stuck", Severity: SeverityWarning,
+		Check: func(context.Context) (bool, string, error) { return false, "", errors.New("permission denied") }}
+
+	for _, ledger := range []*Ledger{{}, nil} {
+		n := &refusingNotifier{refused: "db_down"}
+		fired, err := ledgerRun(t, ledger, n, 0, first, second)
+		var refused *DeliveryError
+		if !errors.As(err, &refused) || refused.Rule != "db_down" {
+			t.Fatalf("err = %v, want the refused rule by name", err)
+		}
+		if len(n.alerts) != 1 || n.alerts[0].Name != "jobs_dead" || len(fired) != 1 {
+			t.Fatalf("delivered %+v, returned %+v, want the second rule", n.alerts, fired)
+		}
+		if ledger == nil {
+			continue
+		}
+		if got := ledger.Firing(); len(got) != 1 || got[0] != "jobs_dead" {
+			t.Errorf("ledger = %v, want only what was delivered", got)
+		}
+	}
+
+	// A check that cannot run still ends the evaluation, and hides no failed send.
+	n := &refusingNotifier{refused: "db_down"}
+	_, err := ledgerRun(t, &Ledger{}, n, 0, first, blind, second)
+	var refused *DeliveryError
+	var check *CheckError
+	if !errors.As(err, &refused) || !errors.As(err, &check) || check.Rule != "jobs_stuck" || len(n.alerts) != 0 {
+		t.Errorf("err = %v, delivered %+v; want both faults and nothing after the blind rule", err, n.alerts)
+	}
+}
+
 func TestCheckErrorNamesTheBlindRuleAndKeepsLaterEntries(t *testing.T) {
 	l := &Ledger{Rules: map[string]LedgerEntry{"jobs_stuck": {Severity: SeverityWarning, Detail: "x"}}}
 	n := &captureNotifier{}
