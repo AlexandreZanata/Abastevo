@@ -33,11 +33,11 @@ export function guide(root, write, fiscal = false) {
   }));
   for(const key of Object.keys(hashes))if(!published.has(key)) throw Error('Unused capture '+key);
   const lessons = web.filter(({key})=>open(key));
-  const profile = copy('access.png',path.join(root,'../docs/assets/app-tutorial/profile-and-tools/02-more-tools.png'),'7600a16e56c559582130070e7fb060d0053795d6765afff5c0648752e38854cd');
+  const profile = copy('access.png',path.join(root,'../docs/assets/app-tutorial/profile-and-tools/02-more-tools.png'),'19cf5984223c00a850f41224f7311799c877d1e561968fd9ad8edb92daf48cd4');
   const mobile=read('mobile.json').map(({key,title,group,steps,sources,guestEntry})=>{
     for(const source of sources) if(!/^app\/src\/main\/[\w/-]+\.kt$/.test(source)||!fs.existsSync(path.join(root,'..',source)))throw Error('Review Android guide '+key);
     return {key,title,group,mobile:true,steps:steps.map((instruction,index)=>({
-      instruction,...(guestEntry && !index ? {image:profile,focus:[540,855]}: {})
+      instruction,...(guestEntry && !index ? {image:profile,focus:[540,1037]}: {})
     }))};
   });
   return [...lessons,...mobile];
