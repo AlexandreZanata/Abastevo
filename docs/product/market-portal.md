@@ -123,3 +123,34 @@ the next price refresh removed its link. Then remove the destination page.
 For an emergency rollback restore the matching portal first, or request a
 refresh immediately after the landing switch and check all retained links.
 The signed landing and generated portal have separate publication pointers.
+
+## B-BR-MARKET-PORTAL-04 · post-release smoke check
+
+The public pages and API must agree with the reviewed snapshot in the
+release checkout. The catalog must expose the monthly BRL price and free
+allowance, with sales in the explicitly expected state. A request without
+a session must never disclose account status. An older price portal can
+remain in service during a landing switch. Its cross-links become a
+required check after the independent portal refresh.
+
+## BUC-MARKET-PORTAL-04 · confirm the serving revision
+
+Run from the repository root at the exact signed revision. Run the first
+check after the landing and API switch, then repeat with `--portal` after
+the price portal refresh. Sales default to off. Pass `--sales on` only
+when sales were independently enabled for this release.
+
+```sh
+python3 -B infra/market/smoke.py --origin https://abastevo.com.br
+python3 -B infra/market/smoke.py --origin https://abastevo.com.br --portal
+python3 -B infra/market/smoke.py --origin http://127.0.0.1:4180 --portal
+python3 -B -m unittest discover -s infra/market -p test_smoke.py
+```
+
+The loopback command targets the integrated preview with the catalog and
+status routes. The standalone static viewer on port 4178 serves only the
+anonymous fleet endpoint. The smoke client follows no redirects, sends
+no account proof or cookies and never attempts checkout. Its only POST
+is an empty JSON object to the read-only status endpoint. The handler
+rejects that incomplete request before authentication. A failed check
+exits nonzero without changing the release or printing response bodies.

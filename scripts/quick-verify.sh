@@ -248,9 +248,10 @@ else
         echo "== mobile static selection =="
         bash scripts/check-mobile.sh --static-only
     fi
-    if runs web && grep -Eq '^(tools/market-prep/|backend/internal/modules/market/)' <<< "$CHANGED_ALL"; then
+    if runs web && grep -Eq '^(infra/market/|tools/market-prep/|backend/internal/modules/market(pro)?/|landing/(src/|scripts/content/)market)' <<< "$CHANGED_ALL"; then
         echo "== Senatran aggregate preparation =="
         python3 -m unittest discover -s tools/market-prep
+        python3 -B -m unittest discover -s infra/market -p test_smoke.py
         if [[ -f backend/internal/modules/market/snapshot/data/manifest.json ]]; then
             python3 tools/market-prep/release.py verify
         fi
