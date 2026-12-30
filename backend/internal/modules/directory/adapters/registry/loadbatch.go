@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -441,6 +442,12 @@ func validateBatch(manifestJSON []byte, streams BatchStreams) (*validatedBatch, 
 	return batch, &manifest, nil
 }
 
+// The shape that directory_stations keeps for a city and a state.
+var (
+	assertionCity  = regexp.MustCompile(`^[0-9]{7}$`)
+	assertionState = regexp.MustCompile(`^[A-Za-z]{2}$`)
+)
+
 func mapAssertionRow(row BatchAssertion) (Assertion, error) {
 	invalid := func(format string, args ...any) (Assertion, error) {
 		return Assertion{}, fmt.Errorf("registry: "+format, args...)
@@ -474,7 +481,7 @@ func mapAssertionRow(row BatchAssertion) (Assertion, error) {
 	if strings.TrimSpace(row.BusinessNameNormalized) == "" {
 		return invalid("assertion without business name")
 	}
-	if row.MunicipalityIBGE == "" || len(row.UF) != 2 {
+	if !assertionCity.MatchString(row.MunicipalityIBGE) || !assertionState.MatchString(row.UF) {
 		return invalid("assertion without municipality identity")
 	}
 	if !validAuthStates[row.AuthState] {
