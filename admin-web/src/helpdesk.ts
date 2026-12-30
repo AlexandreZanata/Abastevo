@@ -23,8 +23,14 @@ const FILE_STATES: Record<string, string> = {
   RESERVED: 'O envio não terminou.', UPLOADED: 'Em processamento. Abra o chamado de novo em instantes.',
   REFUSED: 'Arquivo recusado no processamento. Não pode ser aberto.', REMOVED: 'Apagado pelo prazo de guarda.',
 };
-// The fields of the open report a person writes in.
-const WRITTEN = ['helpdesk-reply', 'helpdesk-reason'];
+// What a person wrote in one report and did not send (B-BR-BO-115).
+interface Draft { reply: string; reason: string; resolve: boolean }
+const blank = ({ reply, reason }: Draft): boolean => (reply + reason).trim() === '';
+const same = (a: Draft, b: Draft): boolean => a.reply === b.reply && a.reason === b.reason && a.resolve === b.resolve;
+const KEPT = 'Seu texto não enviado foi mantido.';
+const UNSENT = 'Há uma resposta escrita e não enviada. Envie ou apague a resposta antes.';
+const SENDING = 'A resposta está sendo enviada. Espere a confirmação.';
+const WAITING = 'O envio anterior ainda não terminou. Espere e tente de novo.';
 const NOT_LOADED = 'O anexo não carregou. O endereço vale 5 minutos: abra de novo.';
 const NOT_PLAYED = 'Este navegador não reproduz este vídeo. Use outro navegador.';
 const ADDRESS_MS = 5 * 60_000;
@@ -53,6 +59,10 @@ export class HelpdeskView {
   private counted = 0;
   // How often the page was left: a late failure says nothing after that.
   private visits = 0;
+  // In memory only, by report. The one on screen is on its form.
+  private readonly drafts = new Map<string, Draft>();
+  // The command on its way, with what its form had: that is no draft.
+  private sending: { id: string; action: string; written: Draft } | null = null;
   private readonly queue: PagedList<Summary>;
   private readonly commands = new Commands('helpdesk-detail-status', 'helpdesk-detail-error');
 
@@ -99,6 +109,14 @@ export class HelpdeskView {
     node('helpdesk-count').textContent = '';
   }
 
+  // For another person: no text of the earlier one stays.
+  reset(): void {
+    this.close();
+    this.drafts.clear();
+    this.sending = null;
+    this.commands.reset();
+  }
+
   // Presentation only: nothing is asked for and no field or file is rebuilt,
   // so what was typed and opened stays.
   private dress(): void {
@@ -129,6 +147,7 @@ export class HelpdeskView {
 
   // The messages and the attachment addresses leave the page with the report.
   private close(): void {
+    this.keep();
     ++this.generation;
     this.selected = '';
     this.fit = () => undefined;
@@ -159,8 +178,8 @@ export class HelpdeskView {
     try {
       const report = await this.api.read<Report>(`${REPORTS}/${encodeURIComponent(id)}`);
       if (ticket !== this.generation) return;
-      this.show(report, again);
-      node('helpdesk-detail-status').textContent = done;
+      const kept = this.show(report, again);
+      node('helpdesk-detail-status').textContent = [done, kept ? KEPT : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation || isUnauthorized(failure)) return;
       this.back();
@@ -168,7 +187,8 @@ export class HelpdeskView {
     }
   }
 
-  private show(report: Report, again: boolean): void {
+  // The answer says whether a text that was not sent is back on its form.
+  private show(report: Report, again: boolean): boolean {
     const box = node('helpdesk-case');
     const title = drawHead(box, report);
     drawSteps(box, report.status);
@@ -177,6 +197,7 @@ export class HelpdeskView {
     const written = this.showState(side, report);
     const thread = drawThread(box, report, (holder, file) => this.showFile(holder, file));
     this.showReply(box, report);
+    const kept = this.fill(this.drafts.get(report.id));
     node('helpdesk-detail').hidden = false;
     this.fit = () => {
       // A written reason stays on screen, and a chat opens at its end.
@@ -187,6 +208,7 @@ export class HelpdeskView {
     // Read again, it stays where the person is: a scroll of its own would
     // still be moving when the message is brought on screen.
     title.focus({ preventScroll: again });
+    return kept;
   }
 
   private showFile(holder: HTMLElement, file: Attachment): void {
@@ -305,6 +327,7 @@ export class HelpdeskView {
     const answer = field(form, 'helpdesk-reply', 'Resposta (até 4.000 caracteres)', 'textarea', { rows: '4', maxlength: '4000' });
     const row = add(form, 'div', '', { class: 'hd-send' });
     const resolve = checkbox(row, 'Marcar como resolvido ao enviar');
+    resolve.id = 'helpdesk-resolve';
     button(row, 'Enviar resposta', () => this.reply(report, answer.value.trim(), resolve.checked), 'hd-btn hd-main');
   }
 
@@ -317,6 +340,8 @@ export class HelpdeskView {
   }
 
   private change(report: Report, action: keyof typeof CHANGES, written: string): void {
+    if (this.sending?.id === report.id && this.sending.action === 'reply') return this.refuse(SENDING);
+    if ((this.typed('helpdesk-reply')?.value ?? '').trim() !== '') return this.refuse(UNSENT);
     const reason = written || CHANGES[action].reason;
     const invalid = reasonError(reason);
     if (invalid !== null) {
@@ -330,25 +355,31 @@ export class HelpdeskView {
   private send(report: Report, action: string, body: object, done: string): void {
     const { id } = report;
     const path = `${REPORTS}/${encodeURIComponent(id)}/${action}`;
+    const written = this.written() ?? { reply: '', reason: '', resolve: false };
     const ticket = this.generation;
     const visits = this.visits;
     let failed: unknown;
-    void this.commands.run(path, body, async (operation) => {
+    void this.commands.run(path, body, async (operation, waited) => {
+      this.sending = { id, action, written };
       try {
         await this.api.send(path, body, operation);
       } catch (failure) {
         failed = failure;
+        if (!waited()) throw failure;
+        this.sending = null;
+        const left = ticket !== this.generation;
+        const newer = left && this.selected === id && this.used();
+        if (left) this.giveBack(id, written);
         // The person closed it, or somebody answered first: show what is true
         // now, with what was written still there, then say why.
-        if (failure instanceof ApiError && failure.status === 409) {
-          const written = ticket === this.generation ? WRITTEN.map((name) => [name, this.typed(name)?.value ?? '']) : [];
-          await this.follow(id, ticket);
-          if (this.selected === id) this.restore(written);
-        }
+        if (failure instanceof ApiError && failure.status === 409) await this.follow(id, newer ? ticket : this.generation);
         throw failure;
       }
+      if (!waited()) return;
       await this.follow(id, ticket, done);
-    }).then(() => {
+      if (waited()) this.sending = null;
+    }).then((went) => {
+      if (!went && this.sending?.id !== id) this.refuse(WAITING);
       // Away from that report, the failure says which one it was.
       if (failed !== undefined && !isUnauthorized(failed) && visits === this.visits && this.selected !== id) this.name(report.number, failed);
       this.reveal();
@@ -366,22 +397,54 @@ export class HelpdeskView {
     return node('helpdesk-case').querySelector<HTMLTextAreaElement>(`[id="${id}"]`);
   }
 
+  private box(): HTMLInputElement | null {
+    return node('helpdesk-case').querySelector<HTMLInputElement>('[id="helpdesk-resolve"]');
+  }
+
+  // What the form of the open report has, or null while it has none.
+  private written(): Draft | null {
+    const [reply, reason] = [this.typed('helpdesk-reply'), this.typed('helpdesk-reason')];
+    if (reply === null && reason === null) return null;
+    return { reply: reply?.value ?? '', reason: reason?.value ?? '', resolve: this.box()?.checked === true };
+  }
+
+  // The report leaves the screen, and what was not sent waits for it.
+  private keep(): void {
+    const written = this.written();
+    if (written === null) return;
+    const sent = this.sending?.id === this.selected && same(this.sending.written, written);
+    if (sent || blank(written)) this.drafts.delete(this.selected);
+    else this.drafts.set(this.selected, written);
+  }
+
   // A field the report no longer offers is left out.
-  private restore(written: string[][]): void {
-    for (const [name, value] of written) {
-      const field = this.typed(name);
-      if (field !== null && value !== '') field.value = value;
+  private fill(draft: Draft | undefined): boolean {
+    if (draft === undefined || blank(draft)) return false;
+    const [reply, reason, box] = [this.typed('helpdesk-reply'), this.typed('helpdesk-reason'), this.box()];
+    if (reply !== null) reply.value = draft.reply;
+    if (reason !== null) reason.value = draft.reason;
+    if (box !== null) box.checked = draft.resolve;
+    return (reply?.value ?? '') + (reason?.value ?? '') !== '';
+  }
+
+  // The form that sent it left the screen: what it had is a draft again, unless
+  // something newer was written meanwhile.
+  private giveBack(id: string, written: Draft): void {
+    const now = this.selected === id ? this.written() : null;
+    if (now === null) {
+      if (!blank(written) && !this.drafts.has(id)) this.drafts.set(id, written);
+    } else if (blank(now)) {
+      this.fill(written);
+      this.fit();
     }
-    this.fit();
   }
 
   // Written, ticked or opened in the report on screen: reading it again would
   // lose that.
   private used(): boolean {
     const box = node('helpdesk-case');
-    return WRITTEN.some((name) => (this.typed(name)?.value ?? '') !== '')
-      || box.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked === true
-      || box.querySelector('img') !== null || box.querySelector('video') !== null;
+    const written = this.written();
+    return (written !== null && (!blank(written) || written.resolve)) || box.querySelector('img') !== null || box.querySelector('video') !== null;
   }
 
   // After the server decided: the queue is read again, and the report when it
@@ -397,6 +460,7 @@ export class HelpdeskView {
         await Promise.all([this.queue.load(), this.open(id, done, true)]);
       } else {
         node('helpdesk-detail-status').textContent = done;
+        node('helpdesk-detail-error').textContent = '';
         await this.queue.load();
       }
     }

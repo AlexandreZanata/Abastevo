@@ -268,10 +268,16 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
   diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
   and closing. The panel offers only the actions the server lists for that
   report and person. An answer can also mark the report resolved. Closing is
-  final and asks for a confirmation. When a command is refused because the
-  report changed, the written answer and reason stay while an answer is still
+  final and asks for a confirmation. Neither resolving nor closing starts while an
+  answer is written and not sent, or still on its way. When a command is refused
+  because the report changed, the written answer and reason stay while an answer is still
   possible. A command that fails after its report left the screen says which
   report it was.
+- **BO-115** An answer that is being written, with its reason and its choice to
+  resolve, waits in memory when the report leaves the screen, and is back on its
+  form, with `Seu texto não enviado foi mantido.`, when the report opens again.
+  A text on its way is not one of these, unless its sending fails. `Sair` and
+  another person empty them (BO-113).
 - **BO-55** Answers, resolutions, closings and opened attachments are audited
   as `admin.helpdesk.reply`, `.resolve`, `.close` and `.file`. The panel states
   a fixed reason for an answer and for an opened attachment; for a resolution or

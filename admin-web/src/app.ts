@@ -57,7 +57,7 @@ const pages = [stationLookup, supportView, companiesView, moderationView, claims
   agendaView, helpdeskView, securityView, forumView, contributorsView, auditView, usageView, sourcesView, accounts];
 // What was typed, chosen or open on these waits for the same person, never for
 // another (B-BR-BO-113).
-const keepers = [agendaView, forumView, contributorsView, auditView, usageView, accounts];
+const keepers = [agendaView, helpdeskView, forumView, contributorsView, auditView, usageView, accounts];
 let person = '';
 
 function forget(): void {
