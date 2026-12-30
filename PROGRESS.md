@@ -1,5 +1,12 @@
 # Current delivery
 
+- **INTEGRATION_PENDING** on dev in [PR #394](https://github.com/AlexandreZanata/Abastevo/pull/394).
+  [Mercado](docs/product/market.md) at `8bb4eac4c` passed local map checks for
+  Brazil and all 27 UFs. The isolated browser, erasure, account export and
+  API process tests passed locally after the initial CI failures. Revalidate
+  the updated head before merging. Verify the signed release and
+  [price index](docs/product/market-portal.md) on both origins. Free access
+  ships independently of [Stripe activation](docs/product/market-subscription.md).
 - **INTEGRATION_PENDING** on dev from `244b2f1a9`. Isolated
   [empty-store recovery](docs/operations/recovery.md#empty-helpdesk-storage)
   retires absent files before post-data. The

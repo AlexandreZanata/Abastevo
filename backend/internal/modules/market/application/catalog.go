@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,8 +15,11 @@ import (
 	"io/fs"
 	"reflect"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 type edition struct {
@@ -154,6 +158,31 @@ func validArea(key string, body []byte, manifest edition, places map[string]json
 		area.Brands.valid(*area.ModelTotal) && area.Models.valid(*area.ModelTotal)
 }
 
+// The index is immutable before any worker reads it. Keep both CPU and
+// scratch space bounded on smaller hosts. Never expose a partial edition.
+func validatePlaces(places map[string]json.RawMessage, manifest edition) bool {
+	workers := min(4, runtime.GOMAXPROCS(0), len(places))
+	keys := make([]string, 0, len(places))
+	for key := range places {
+		keys = append(keys, key)
+	}
+	var failed atomic.Bool
+	var wg sync.WaitGroup
+	for start := range workers {
+		wg.Go(func() {
+			for i := start; i < len(keys) && !failed.Load(); i += workers {
+				key := keys[i]
+				if !validArea(key, places[key], manifest, places) {
+					failed.Store(true)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	return !failed.Load()
+}
+
 // Open verifies the entire edition before making any document available.
 func Open(files fs.FS) (func(string) []byte, error) {
 	raw, err := fs.ReadFile(files, "data/manifest.json")
@@ -186,21 +215,23 @@ func Open(files fs.FS) (func(string) []byte, error) {
 	}
 	defer stream.Close()
 	const limit = 32 << 20
-	payload, err := io.ReadAll(io.LimitReader(stream, limit))
-	if err != nil || len(payload) >= limit {
+	// ISIZE only hints at capacity. Still require gzip EOF, checksum and cap.
+	var buffer bytes.Buffer
+	size := binary.LittleEndian.Uint32(compressed[len(compressed)-4:])
+	buffer.Grow(int(min(size, limit)) + bytes.MinRead)
+	n, err := buffer.ReadFrom(io.LimitReader(stream, limit))
+	if err != nil || n >= limit {
 		return nil, errors.New("unreadable or oversized fleet edition")
 	}
 	var data struct {
 		Metadata map[string]any
 		Places   map[string]json.RawMessage
 	}
-	if json.Unmarshal(payload, &data) != nil || !sameMetadata(raw, data.Metadata) || len(data.Places) != manifest.Areas || data.Places["BR"] == nil {
+	if json.Unmarshal(buffer.Bytes(), &data) != nil || !sameMetadata(raw, data.Metadata) || len(data.Places) != manifest.Areas || data.Places["BR"] == nil {
 		return nil, errors.New("inconsistent fleet edition")
 	}
-	for key, body := range data.Places {
-		if !validArea(key, body, manifest.edition, data.Places) {
-			return nil, errors.New("inconsistent fleet area")
-		}
+	if !validatePlaces(data.Places, manifest.edition) {
+		return nil, errors.New("inconsistent fleet area")
 	}
 	return func(key string) []byte { return data.Places[key] }, nil
 }

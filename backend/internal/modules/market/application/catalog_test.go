@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -50,6 +51,36 @@ func TestEditionIntegrity(t *testing.T) {
 	files[key].Data = files[key].Data[:50]
 	if _, err := Open(files); err == nil {
 		t.Fatal("accepted corrupt content")
+	}
+}
+
+func TestParallelValidationRejectsAnyBadArea(t *testing.T) {
+	manifest := edition{Version: 1, Month: "2026-01", Total: 0}
+	places := map[string]json.RawMessage{}
+	for _, uf := range []string{"BR", "AM", "AC", "MT", "PA", "BA", "SP", "RJ", "ES"} {
+		places[uf] = json.RawMessage(strings.ReplaceAll(document, `"BR"`, `"`+uf+`"`))
+	}
+	if !validatePlaces(places, manifest) {
+		t.Fatal("rejected a balanced edition")
+	}
+	for key, valid := range places {
+		places[key] = json.RawMessage(strings.Replace(string(valid), `"count":0`, `"count":1`, 1))
+		if validatePlaces(places, manifest) {
+			t.Fatalf("accepted a broken distribution in %s", key)
+		}
+		places[key] = valid
+	}
+}
+
+func TestInvalidGzipSizeWithMatchingDigest(t *testing.T) {
+	files, key := testFiles(t, metadata, document)
+	archive := files[key]
+	archive.Data[len(archive.Data)-4] ^= 1
+	sum := fmt.Sprintf("%x", sha256.Sum256(archive.Data))
+	files["data/"+sum+".json.gz"] = archive
+	files["data/manifest.json"].Data = []byte(strings.TrimSuffix(metadata, "}") + `,"sha256":"` + sum + `"}`)
+	if _, err := Open(files); err == nil {
+		t.Fatal("accepted incorrect gzip size")
 	}
 }
 

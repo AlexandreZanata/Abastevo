@@ -69,7 +69,11 @@ The existing API serves `GET /v1/market/fleet/{area}`. Use `BR`, `MT` or
 can revalidate the public JSON with `If-None-Match`. A missing edition or an
 unknown area returns 404. A corrupt edition prevents startup. The API checks
 one embedded release on startup, retains only the area responses and makes
-no database or government requests. Rebuild the binary for a new edition.
+no database or government requests. It bounds decompression at 32 MiB and
+validates the read-only area index with up to four workers, capped by
+`GOMAXPROCS`. A single invalid area rejects the edition before the first
+request. Run `go test ./internal/modules/market/application -bench=BenchmarkOpenFleet -benchmem`
+from `backend` to measure the embedded edition. Rebuild the binary for a new edition.
 
 From the root, with the project's Node, Go and Python 3.11+ toolchains,
 run the [local preview](../../scripts/preview-market.sh). It installs the
