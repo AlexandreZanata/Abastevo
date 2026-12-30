@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,5 +96,21 @@ func TestASilentRouteFitsTheRun(t *testing.T) {
 	}
 	if sendLimit(1) != 10*time.Second || sendBudget > evalBudget*3/4 {
 		t.Errorf("one rule waits %v, all sends %v of %v", sendLimit(1), sendBudget, evalBudget)
+	}
+
+	// The route itself obeys the limit: so many rules leave each send 10 ms.
+	release := make(chan struct{})
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer silent.Close()
+	defer close(release)
+	const crowd = 7999
+	log := &noticeLog{}
+	started := time.Now()
+	err := alertRoute(log, silent.URL, crowd).Notify(context.Background(), alerts.Alert{Name: "jobs_dead"})
+	if took := time.Since(started); !errors.Is(err, context.DeadlineExceeded) || took > 5*time.Second {
+		t.Errorf("a silent route = %v after %v, want its limit of %v", err, took, sendLimit(crowd))
+	}
+	if err := alertRoute(log, "", crowd).Notify(context.Background(), alerts.Alert{Name: "jobs_dead"}); err != nil || len(log.got) != 2 {
+		t.Errorf("without a webhook = %v, %d notices in the log, want both", err, len(log.got))
 	}
 }

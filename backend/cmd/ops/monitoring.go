@@ -226,11 +226,7 @@ func monitoringEval(m monitoringArgs) error {
 		rules = append(rules, rule)
 	}
 
-	var notifier alerts.Notifier = logRoute
-	if m.webhook != "" {
-		notifier = multiNotifier{Notifier: logRoute, extra: alerts.WebhookNotifier{URL: m.webhook, Timeout: sendLimit(len(rules))}}
-	}
-	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
+	notices, firing, evalErr := runChecks(ctx, rules, alertRoute(logRoute, m.webhook, len(rules)), ledger, m.repeat, time.Now)
 	for _, a := range notices {
 		fmt.Fprintf(os.Stdout, "%s name=%s severity=%s detail=%s\n", strings.ToUpper(a.State), a.Name, a.Severity, a.Detail)
 	}
