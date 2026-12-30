@@ -1,3 +1,4 @@
+import { ofxLines } from './fiscalofx.js';
 import { ApiError } from './api.js';
 import { keyCount, occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
 import { isUuid, record } from './model.js';
@@ -145,11 +146,12 @@ export interface StatementLine {
   line: number; reference: string; direction: keyof typeof DIRECTIONS; amount_centavos: number;
 }
 
-// Only the normalized three-column profile is supported. Do not infer
-// delimiters, discard unknown columns, coerce cells or skip malformed rows.
+// Keep CSV strict. An XML document must match the entire synthetic OFX profile.
 export function statementLines(bytes: Uint8Array) {
   requireInput(bytes.byteLength <= statementLimit);
-  const rows = new TextDecoder('utf-8', {fatal:true}).decode(bytes).split(/\r?\n/);
+  const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+  if (text.startsWith('<')) return ofxLines(text,referencePattern);
+  const rows = text.split(/\r?\n/);
   if (rows.at(-1) === '') rows.pop();
   requireInput(rows[0] === 'referencia;sentido;valor_centavos' && rows.length >= 2 && rows.length <= 501);
   const used = new Set<string>();

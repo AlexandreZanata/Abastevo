@@ -28,7 +28,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const {make, area, form, button, input, select} = ui;
   const box = make(host, 'details', 'cash');
   make(box, 'summary', '', 'Recebimentos e pagamentos').dataset.find =
-    'caixa movimentos do mês entradas saídas fluxo líquido pix contas a receber contas a pagar recebíveis conciliação extrato em lote planilha CSV baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
+    'caixa movimentos do mês entradas saídas fluxo líquido pix contas a receber contas a pagar recebíveis conciliação extrato em lote planilha CSV OFX baixa parcelas parcelamento vencimentos agenda atraso sem vencimento';
   make(box, 'p', '', 'Registre pagamentos já realizados e confira o extrato manualmente. Nenhum dinheiro será movimentado. Evite repetir despesas da frota ou contas já cadastradas.', 'field-help');
   make(box, 'p', 'cash-access', CASH_AUTHORITY, 'field-help');
   const filter = form(box, 'cash-filter', 'inline-form');
@@ -218,15 +218,15 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const check = form(movements, 'cash-check');
   const checkTitle = make(check, 'h4');
   checkTitle.tabIndex = -1;
-  make(check, 'p', '', 'Confira a linha do extrato em uma fonte independente. Digite os dados ou selecione uma linha do CSV fictício. Confira a referência antes de confirmar. A conferência é manual e não confirma a liquidação pelo banco.', 'field-help');
+  make(check, 'p', '', 'Confira a linha do extrato em uma fonte independente. Digite os dados ou selecione uma linha do extrato fictício. Confira a referência antes de confirmar. A conferência é manual e não confirma a liquidação pelo banco.', 'field-help');
   const sheet = make(check, 'details');
-  make(sheet, 'summary', '', 'Conferir com uma planilha CSV');
-  make(sheet, 'p', '', 'Use dados fictícios em UTF-8, até 500 linhas e 64 KB. Use ENTRADA ou SAIDA e informe o valor em centavos. O arquivo fica neste dispositivo. Somente os dados que você confirmar serão enviados.', 'field-help');
+  make(sheet, 'summary', '', 'Conferir com CSV ou OFX');
+  make(sheet, 'p', '', 'Use dados fictícios em UTF-8, até 500 linhas e 64 KB. No OFX em XML, use somente TRNTYPE, TRNAMT e FITID, nessa ordem. Use CREDIT para entrada e DEBIT com valor negativo para saída. No CSV, use ENTRADA ou SAIDA e informe o valor em centavos. O arquivo fica neste dispositivo. Somente os dados que você confirmar serão enviados.', 'field-help');
   make(sheet, 'code', '', 'referencia;sentido;valor_centavos');
   make(sheet, 'p', '', 'Exemplo de linha para R$ 25,00');
   make(sheet, 'code', '', 'TEST-123;ENTRADA;2500');
-  const statement = input(sheet, 'cash-statement', 'Extrato fictício (CSV)', 'file', false);
-  statement.accept = '.csv,text/csv';
+  const statement = input(sheet, 'cash-statement', 'Extrato fictício (CSV ou OFX)', 'file', false);
+  statement.accept = '.csv,.ofx,text/csv,application/x-ofx';
   const fileStatus = make(sheet, 'p', 'cash-file-status', '', 'field-help');
   fileStatus.setAttribute('role','status');
   const choices = area(sheet);

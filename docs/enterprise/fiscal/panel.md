@@ -35,6 +35,16 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-283 / BUC-FIS-283** Read a synthetic OFX XML file locally
+  in either the single-event review or batch selection, with the same
+  64 KiB and 500 row limits as CSV. Use UTF-8, optionally with an XML 1.0
+  declaration. Require a single OFX / BANKMSGSRSV1 / STMTTRNRS / STMTRS /
+  BANKTRANLIST path containing only STMTTRN records. Each record contains
+  TRNTYPE (CREDIT or DEBIT), TRNAMT (decimal point and up to two fractional
+  digits, minus only for DEBIT) and FITID (a unique synthetic reference),
+  in that order. Number records from row two as in the equivalent CSV.
+  Reject entities, extensions and account details. Review only selected
+  rows under the [settlement rules](settlements.md#local-selection).
 - **B-BR-FIS-278 to 280 / BUC-FIS-278 to 280** Offer
   [a commercial sale](commercial.md) only to a synthetic company with direct
   ledger, payment and draft rights. Show up to 20 ordered items and four

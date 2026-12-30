@@ -23,13 +23,13 @@ export function mountFiscalBatch(ui: ReturnType<typeof controls>, host: HTMLDeta
   const summary = make(box,'summary');
   make(summary,'strong','','Conferir extrato em lote');
   const upload = area(box);
-  make(upload,'p','','Use um CSV fictício em UTF-8 com até 500 linhas e 64 KB. Cada referência deve ser única. Não inclua nomes, chaves Pix nem dados bancários.','field-help');
+  make(upload,'p','','Use um CSV ou OFX em XML fictício em UTF-8 com até 500 linhas e 64 KB. Cada referência deve ser única. Não inclua nomes, chaves Pix nem dados bancários.','field-help');
   const example = area(upload,'field-grid');
   make(example,'code','','referencia;sentido;valor_centavos');
   make(example,'code','','TEST-123;ENTRADA;2500');
-  make(upload,'p','','Use ENTRADA ou SAIDA e valores em centavos. O arquivo fica neste dispositivo. Só enviaremos a referência, o sentido e o valor das linhas que você escolher comparar.','field-help');
-  const file = input(upload,'cash-batch-file','Extrato fictício para comparar (CSV)','file',false);
-  file.accept = '.csv,text/csv';
+  make(upload,'p','','No OFX, use somente TRNTYPE, TRNAMT e FITID, nessa ordem. Use CREDIT para entrada e DEBIT com valor negativo para saída. No CSV, use ENTRADA ou SAIDA e valores em centavos. O arquivo fica neste dispositivo. Só enviaremos a referência, o sentido e o valor das linhas que você escolher comparar.','field-help');
+  const file = input(upload,'cash-batch-file','Extrato fictício para comparar (CSV ou OFX)','file',false);
+  file.accept = '.csv,.ofx,text/csv,application/x-ofx';
   const status = make(box,'p','cash-batch-status','','field-help');
   status.setAttribute('role','status');
   const stage = area(box);

@@ -65,7 +65,7 @@ def delegate_to_admin(page, origin, dsn, org, headers):
 
 def select_statement_line(page, field, expected):
     """Keep synthetic files in memory and prove that the operator chooses the line."""
-    field("cash-check").get_by_text("Conferir com uma planilha CSV", exact=True).click()
+    field("cash-check").get_by_text("Conferir com CSV ou OFX", exact=True).click()
     statement = field("cash-statement")
     expect(statement).to_be_visible()
     status, choice = field("cash-file-status"), field("cash-line")
@@ -86,6 +86,19 @@ def select_statement_line(page, field, expected):
 
     page.on("request", observe)
     try:
+        sample = ("<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>"
+                  "<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><TRNAMT>-25.00</TRNAMT><FITID>PRIVATE-001</FITID></STMTTRN>"
+                  f"<STMTTRN><TRNTYPE>CREDIT</TRNTYPE><TRNAMT>25.00</TRNAMT><FITID>{expected}</FITID></STMTTRN>"
+                  "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>")
+        statement.set_input_files({"name": "private-fixture.ofx", "mimeType": "application/x-ofx", "buffer": sample.encode()})
+        expect(status).to_contain_text("1 linha compatível")
+        expect(choice).to_have_value("")
+        expect(choice.locator("option[value='2']")).to_have_count(0)
+        blank()
+        choice.select_option("3")
+        expect(field("cash-check-reference")).to_have_value(expected)
+        expect(statement).to_have_value("")
+        assert not requests and "PRIVATE-001" not in page.content()
         choose(f"{header}\nPRIVATE-001;ENTRADA;2500;EXTRA-COLUMN\n")
         expect(status).to_contain_text("Arquivo inválido")
         assert not any(value in status.inner_text() for value in (filename, "PRIVATE-001", "EXTRA-COLUMN", "2500"))
