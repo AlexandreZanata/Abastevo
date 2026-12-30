@@ -12,9 +12,9 @@ from pathlib import Path
 
 from market_audit import admission, synthetic
 from market_audit.cases import DEFECTS, GROUPS, Case, corpus
-from market_audit.edition import Edition, Sources
+from market_audit.edition import Edition, Sources, digest
 from market_audit.places import Geography
-from market_audit.replay import OUTPUTS, Battery, Inputs, digest
+from market_audit.replay import ENVIRONMENT, OUTPUTS, Battery, Inputs
 from market_audit.report import Report
 from market_audit.verify import verify
 
@@ -66,6 +66,8 @@ class Bench:
                     "rows": self.rows.get(group, []),
                 }
             )
+        if "defects" in chosen:
+            self.report.tables.append(self.proposals(only))
         return self.report
 
     @staticmethod
@@ -100,10 +102,13 @@ class Bench:
             else "DIFFERENT"
         )
         decision = getattr(case, "decision", getattr(case, "priority", ""))
+        if "not run" in line[:1]:
+            result = "not run"
+            self.report.row(group, "case-not-run", "unverified", type=case.name)
         self.rows.setdefault(group, []).append(
             [case.name, decision, case.title, *line, result]
         )
-        if not good:
+        if not good and result != "not run":
             label = "known-defect" if group == "defects" else "unexpected-behaviour"
             self.report.row(group, label, type=case.name, note=note)
 
@@ -126,6 +131,8 @@ class Bench:
                 left,
                 None,
             )
+        if len(result["outputs"]) != len(OUTPUTS):
+            return "no output", "", False, None
         data = [json.loads((output / name).read_bytes()) for name in OUTPUTS]
         return "accepted", "", False, data
 
@@ -205,6 +212,19 @@ class Bench:
         note = "reproduced" if now else "another behaviour than the recorded one"
         return f"{note}. Wanted: {case.wanted}. {case.rule}. {case.impact}"
 
+    def proposals(self, only=()):
+        """What each defect costs and what its owner could change."""
+        return {
+            "title": "Proposed corrections",
+            "note": "Another module owns each of them. Nothing here was changed there.",
+            "columns": ["Priority", "Defect", "Impact", "Correction", "Rule"],
+            "rows": sorted(
+                [d.priority, d.name, d.impact, d.fix, d.rule]
+                for d in self.cases("defects")
+                if not only or d.name in only
+            ),
+        }
+
     def admission(self, case):
         state, detail = admission.outcome(case)
         good = state in case.reader.split("|")
@@ -250,9 +270,10 @@ def same_bytes(bench, folder):
         place = folder / str(number)
         place.mkdir()
         result = bench.reader.run(manifest, place / "output", place)
-        found.add(tuple(result["outputs"][n]["sha256"] for n in OUTPUTS))
+        found.add(tuple(result["outputs"].get(n, {}).get("sha256") for n in OUTPUTS))
     after = {p.name: digest(p) for p in (folder / "files").iterdir()}
-    return f"{len(found)} result · inputs {'kept' if after == before else 'CHANGED'}"
+    count = 0 if None in {sha for shas in found for sha in shas} else len(found)
+    return f"{count} result · inputs {'kept' if after == before else 'CHANGED'}"
 
 
 def full_disk(bench, folder):
@@ -265,87 +286,120 @@ def full_disk(bench, folder):
         '"$2" --inputs "$3" --output "$1/output"; code=$?; '
         'ls -A "$1/output" 2>/dev/null | sed "s/^/left:/" >&2; exit $code'
     )
-    done = subprocess.run(
-        [
-            "unshare",
-            "-Urnm",
-            "sh",
-            "-c",
-            script,
-            "sh",
-            small,
-            bench.reader.path,
-            manifest,
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if done.returncode == 90:
+    if not bench.reader.prefix:
         return "not run"
-    lines = done.stderr.splitlines()
+    command = ["unshare", "-Urnm", "sh", "-c", script, "sh"]
+    command += [str(small), str(bench.reader.path), str(manifest)]
+    with started(bench, command, stderr=subprocess.PIPE, text=True) as child:
+        try:
+            _, err = child.communicate(timeout=bench.reader.limit)
+        except subprocess.TimeoutExpired:
+            return "timeout"
+    if child.returncode == 90:
+        return "not run"
+    lines = err.splitlines()
     left = sorted(v for v in lines if v.startswith("left:"))
     code = next((json.loads(v)["error"] for v in lines if v.startswith("{")), "none")
     return code + (" · nothing left" if not left else " · " + " ".join(left))
 
 
 def killed(bench, folder):
-    """Stop the reader at 40 moments over its whole duration, then repeat it."""
-    manifest, partial, stopped = prepared(bench, folder), 0, 0
-    command = [str(bench.reader.path), "--inputs", str(manifest), "--output"]
-    started = time.monotonic()
-    subprocess.run([*command, str(folder / "timed")], capture_output=True, check=False)
-    wall = time.monotonic() - started
-    for number in range(40):
-        output = folder / f"killed-{number}"
-        child = subprocess.Popen(
-            [*command, str(output)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        time.sleep(wall * number / 38)
-        child.send_signal(signal.SIGKILL)
-        stopped += child.wait() < 0
-        for name in OUTPUTS:
-            path = output / name
-            if path.exists():
-                try:
-                    json.loads(path.read_bytes())
-                except ValueError:
-                    partial += 1
+    """Stop the reader at 20 moments over its whole duration, then repeat it.
+
+    The first moment is the start, so at least one run is always stopped. What a
+    stopped run leaves depends on the moment, so it is not part of the answer.
+    """
+    manifest, codes = prepared(bench, folder), []
+    before = {p.name: digest(p) for p in (folder / "files").iterdir()}
+    begun = time.monotonic()
+    command = reading(bench, manifest)
+    with started(bench, [*command, str(folder / "timed")]) as child:
+        if ended(bench, child) != 0:
+            return "not run"
+    wall = time.monotonic() - begun
+    for number in range(20):
+        with started(bench, [*command, str(folder / f"killed-{number}")]) as child:
+            time.sleep(wall * number / 20)
+            child.kill()
+            codes.append(child.wait())
     place = folder / "again"
     place.mkdir()
-    result = bench.reader.run(manifest, place / "output", place)
-    enough = "stopped" if stopped > 20 else f"only {stopped} stopped"
-    return f"{enough} · {partial} partial files · repeat {words(result)}"
+    again = bench.reader.run(manifest, place / "output", place)
+    after = {p.name: digest(p) for p in (folder / "files").iterdir()}
+    return " · ".join(
+        (
+            "stopped" if -signal.SIGKILL in codes else "never stopped",
+            f"inputs {'kept' if after == before else 'CHANGED'}",
+            f"repeat {words(again)}",
+        )
+    )
+
+
+def killed_while_writing(bench, folder):
+    """The system stops the reader with a signal at its first 4096 bytes."""
+    manifest, output = prepared(bench, folder), folder / "output"
+    limits = ["prlimit", "--fsize=4096:4096", "--core=1:1", "--"]
+    command = [*limits, *reading(bench, manifest), str(output)]
+    with started(bench, command) as child:
+        code = ended(bench, child)
+    left = [n for n in OUTPUTS if (output / n).exists()]
+    return " · ".join(
+        (
+            "stopped by a signal" if code == -signal.SIGXFSZ else f"exit {code}",
+            "partial files stay" if left else "nothing left",
+        )
+    )
 
 
 def concurrent(bench, folder):
-    """Eight readers with one output folder. At most one may own it."""
+    """Four readers with one output folder. Only one may own it."""
     manifest, mixed = prepared(bench, folder), 0
-    command = [str(bench.reader.path), "--inputs", str(manifest), "--output"]
     place = folder / "alone"
     place.mkdir()
-    wanted = {
-        n: v["sha256"]
-        for n, v in bench.reader.run(manifest, place / "output", place)[
-            "outputs"
-        ].items()
-    }
+    alone = bench.reader.run(manifest, place / "output", place)["outputs"]
+    wanted = {name: found["sha256"] for name, found in alone.items()}
     for number in range(5):
         output = folder / f"shared-{number}"
-        children = [
-            subprocess.Popen(
-                [*command, str(output)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            for _ in range(4)
-        ]
-        codes = [c.wait() for c in children]
+        command = [*reading(bench, manifest), str(output)]
+        children = [started(bench, command) for _ in range(4)]
+        try:
+            codes = [ended(bench, child) for child in children]
+        finally:
+            for child in children:
+                child.kill()
+                child.wait()
         found = {n: digest(output / n) for n in OUTPUTS if (output / n).exists()}
         mixed += found != wanted or codes.count(0) != 1
     return f"{mixed} mixed results"
+
+
+def reading(bench, manifest):
+    return [str(bench.reader.path), "--inputs", str(manifest), "--output"]
+
+
+class started(subprocess.Popen):
+    """The reader as `replay` starts it, and stopped when the block ends."""
+
+    def __init__(self, bench, command, **options):
+        options.setdefault("stderr", subprocess.DEVNULL)
+        super().__init__(
+            [*bench.reader.prefix, *command],
+            env=ENVIRONMENT,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            **options,
+        )
+
+    def __exit__(self, *details):
+        self.kill()
+        return super().__exit__(*details)
+
+
+def ended(bench, child):
+    try:
+        return child.wait(timeout=bench.reader.limit)
+    except subprocess.TimeoutExpired:
+        return "timeout"
 
 
 def one_input_fails(bench, folder):
@@ -361,7 +415,7 @@ def one_input_fails(bench, folder):
         if month == "2026-09":
             os.unlink(records[0]["path"])
         items.append((files, Inputs(path)))
-    battery = Battery(bench.reader, Sources([f for f, _ in items]), runs=1, warmup=0)
+    battery = Battery(bench.reader, Sources([f for f, _ in items]), runs=1)
     report = battery.run([i for _, i in items])
     return " · ".join(r[1] for r in report.tables[0]["rows"])
 
@@ -391,9 +445,15 @@ PROCESS = (
     ),
     process_case(
         "killed",
-        "SIGKILL at 40 moments of one run",
+        "SIGKILL at 20 moments of one run",
         killed,
-        "stopped · 0 partial files · repeat accepted",
+        "stopped · inputs kept · repeat accepted",
+    ),
+    process_case(
+        "killed-while-writing",
+        "A signal while the reader writes. Only its exit status is proof",
+        killed_while_writing,
+        "stopped by a signal · partial files stay",
     ),
     process_case(
         "concurrent",

@@ -19,8 +19,9 @@ one() { python3 audit.py matrix --reader "$reader" --output "$work/reports/$1" -
    past month said.
 2. Prepare the candidate as documented. Do not reuse the cache of the serving
    edition as the only copy.
-3. Run `verify --deep` on the candidate. Accept exit 0, or exit 3 after each
-   review item has a written explanation.
+3. Run `verify --deep` on the candidate. Accept exit 0, or the verdict `review`
+   after each item has a written explanation. The verdict `incomplete` is never
+   enough. It means that evidence is missing.
 4. Run `compare` with the serving edition as `--before`. Expect twelve common
    months with equal files. Each revision needs the old and the new digest.
 5. Run `replay --runs 2` with the reader that will be released.
@@ -54,13 +55,15 @@ python3 audit.py compare --before "$work/previous" --after "$work/candidate" \
 
 | Result | Meaning | Evidence to accept |
 |---|---|---|
-| `hash-only` | Other bytes, same counts | The two digests and the `compare` report. |
-| `spelling-only` | A label changed and the code did not | The IBGE code and equal counts in the other months. |
+| `hash-only` | Other bytes, same counts. A label written in another way gives this result too, beside `spelling-only` | The two digests and the `compare` report. |
+| `spelling-only` | An official label, or the published name, changed and the code did not | The IBGE code and equal counts in the other months. |
 | `count-revision` | Another count for the same month | Both files kept, `verify` passes on the later edition, and a note about the revision for whoever reads the variation. |
 | `coverage-lost`, `month-lost` | A place or month disappeared | None. Ask the publisher or wait. |
 
-A replacement that the server hides behind an unchanged validator is found only
-by a cold download.
+A server can also answer `not modified` for a file that it replaced
+(`one replacement-hidden`). Only a request without the validator finds it
+(`one replacement-refreshed`), so repeat the preparation with `--refresh` before
+a release.
 
 ## The layout breaks
 
@@ -89,7 +92,7 @@ number and another value must stay refused.
 |---|---|---|
 | A past month has no files | the scheduled path refuses, the reader leaves it empty | `one past-month-unlisted`, `one month-missing` |
 | Only one of the two files | refused | `one month-half-missing` |
-| A municipality left both files of the month before, or of one year before | **accepted, with a false growth of the UF and of Brazil** | `one coverage-previous-month`, `one coverage-year-ago` |
+| A municipality left both files of the month before, or of one year before | **accepted, with a false growth of the UF and of Brazil.** `verify` asks for a review | `one coverage-previous-month`, `one coverage-year-ago` |
 | Every count of a month repeats the month before | accepted | `one month-repeated` |
 | RENAVAM repeats the files of the month before | accepted | `python3 -m unittest discover -s tests -k test_the_renavam_files_of_the_earlier_month_under_a_new_name` |
 
@@ -117,22 +120,27 @@ history. Counts are never moved by similarity of names.
 
 | Situation | Current answer | Reproduction |
 |---|---|---|
-| January 2027 edition, with months of three calendar years | accepted | `one new-year` |
+| January 2027 edition, with months of two calendar years | accepted | `one new-year` |
+| January is the only month on the 2027 page | accepted | `one year-page-first-month` |
 | December is complete and the 2027 page does not exist | accepted | `one year-page-absent` |
 | December is complete and the 2027 page exists without a month | refused from February on. `--month 2026-12` still works | `one year-page-empty` |
-| The tab or the address keeps the year before | tab ignored, address to review | `one tab-other-month`, `one control-other-address` |
+| The tab or the address keeps the year before | tab ignored, address to review | `one tab-other-month`, `one new-year-old-address` |
 
 The annual base of January 2027 is January 2026. No type changes its definition
 inside that window. An annual comparison by type whose base is July 2025 or
 earlier crosses the official reclassification of August 2025 and needs a note.
-This affects the editions up to July 2026 only.
+This affects the editions up to July 2026 only. The reclassification also moved
+counts inside municipalities. In Guarujá, `Caminhão` went from 2,303 to 1,598 and
+`Caminhão-trator` from 1,892 to 2,627, and both kept the new level. `verify`
+reports such a place as `types-exchanged`.
 
 ## The two national bases drift apart
 
 From July to September 2026 the vehicles that RENAVAM assigns to a municipality
 and the plated fleet differed by 33 to 191 in the whole country. In October they
-differ by 162,371, and RENAVAM fell by 4,857 while the plated fleet grew by
-489,149. Read by manufacture year, the original rows show two separate changes:
+differ by 162,371. The plated fleet grew by 489,149 and the assigned vehicles by
+326,700, while the RENAVAM total, with the rows that have no municipality, fell
+by 4,857. Read by manufacture year, the original rows show two separate changes:
 
 | Movement of the RENAVAM file | Jul to Aug | Aug to Sep | Sep to Oct |
 |---|---|---|---|
@@ -146,6 +154,10 @@ that, 331,595 vehicles without a place and without a year left the file. An
 extraction made before the end of the month would explain the first change. This
 is a hypothesis. The files are coherent with their own controls, so nothing here
 is a proven error.
+
+```sh
+python3 -m unittest discover -s tests -k test_two_bases_that_stop_agreeing
+```
 
 Evidence to accept: a statement from the publisher about the extraction date of
 the RENAVAM file, or a later file of the same month, or the November edition

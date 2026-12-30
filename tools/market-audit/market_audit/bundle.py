@@ -27,17 +27,37 @@ def inside(a, b):
 
 def separate(output, inputs):
     """Refuse an output that could touch an input, following every link."""
-    target = output.resolve()
-    if any(inside(target, Path(p).resolve()) for p in inputs):
+    target = real(output)
+    if any(inside(target, real(Path(p))) for p in inputs):
         raise Problem("output-overlaps-input", "output")
+
+
+def apart(work, inputs):
+    """Refuse temporary files inside an input. A folder around one is harmless."""
+    target = real(work)
+    if any(target.is_relative_to(real(Path(p))) for p in inputs):
+        raise Problem("output-overlaps-input", "work")
+
+
+def real(path):
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError) as exc:  # A link loop, before Python 3.13.
+        raise Problem("output-write", "output") from exc
 
 
 def check(output):
     """Accept a new, an empty or an owned folder, before the long work starts."""
-    if output.is_symlink() or (output.exists() and not output.is_dir()):
-        raise Problem("output-not-a-folder", "output")
-    if output.is_dir() and any(output.iterdir()) and not (output / MARKER).is_file():
-        raise Problem("output-not-owned", "output")
+    try:
+        if output.is_symlink() or (output.exists() and not output.is_dir()):
+            raise Problem("output-not-a-folder", "output")
+        if output.is_dir() and any(output.iterdir()):
+            marker, runs = output / MARKER, output / "runs"
+            # A linked `runs` could put the reports inside an input.
+            if not marker.is_file() or marker.is_symlink() or runs.is_symlink():
+                raise Problem("output-not-owned", "output")
+    except (OSError, RuntimeError) as exc:
+        raise Problem("output-write", "output") from exc
 
 
 @contextmanager
@@ -81,6 +101,7 @@ def publish(output, files, volatile):
     repeat with the same result replaces only the volatile ones.
     """
     check(output)
+    output = real(output)
     created = not output.exists()
     try:
         output.mkdir(parents=True, exist_ok=True)
@@ -90,6 +111,8 @@ def publish(output, files, volatile):
                 write(output / MARKER, b"")
             for stale in output.glob(".partial-*"):
                 shutil.rmtree(stale, ignore_errors=True)
+            for stale in output.glob(".latest-*"):
+                stale.unlink()
             runs = output / "runs"
             runs.mkdir(exist_ok=True)
             name = identity(files)

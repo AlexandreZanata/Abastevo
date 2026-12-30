@@ -3,11 +3,13 @@
 import shutil
 import unittest
 
+import support
 from support import Case, without
 
 from market_audit import synthetic
 from market_audit.places import Geography, match
 from market_audit.synthetic import Corpus, World, workbook
+from market_audit.verify import jumps
 
 CITY = "5107925"
 OTHER = "5107909"
@@ -60,11 +62,14 @@ class Series(Case):
         """The Rust reader accepts it. The Python reference does not build it."""
         code = World().codes[0]
 
-        def mutate(places, _):
+        def mutate(places, manifest):
             place = places[code]
             lost, place["history"]["2026-04"] = place["history"]["2026-04"], None
             places["RO"]["history"]["2026-04"] = 0
             places["BR"]["history"]["2026-04"] -= lost
+            for source in manifest["sources"]:
+                if source["month"] == "2026-04":
+                    source["total"] -= lost
 
         folder = self.corpus("series", Corpus(), mutate=mutate)
         self.assertEqual(self.verify(folder, sources=False), 3)
@@ -207,13 +212,98 @@ class Series(Case):
 
     def test_a_label_with_a_hidden_character(self):
         def mutate(places, _):
-            top = places[CITY]["models"]["top"]
-            top[0]["name"] = top[0]["name"] + hidden
+            name = places[CITY]["models"]["top"][0]["name"]
+            for place in places.values():
+                for item in place["models"]["top"]:
+                    item["name"] = item["name"].replace(name, name + hidden)
 
         for number, hidden in enumerate(("\u200b", "\ufe0f", "\u3164", "\u041d")):
             with self.subTest(number):
                 self.doubtful("ranking-labels", "unusual-character", mutate=mutate)
                 shutil.rmtree(self.root / "series")
+
+    def similar(self, a=(100_000, 90_000)):
+        """Two places of one UF with counts of a similar size."""
+        world = World()
+        for month in synthetic.window("2026-10"):
+            for code, size in zip((CITY, OTHER), a):
+                for i, n in enumerate(world.counts(month, code)):
+                    world.revise(month, code, i, n + size // 21)
+        return world
+
+    def test_two_places_of_similar_size_exchanged_in_one_month(self):
+        world = self.similar()
+        self.assertEqual(self.verify(self.corpus("right", Corpus(world=world))), 0)
+        a, b = (world.counts("2026-10", c) for c in (CITY, OTHER))
+        for i in range(21):
+            world.revise("2026-10", CITY, i, b[i])
+            world.revise("2026-10", OTHER, i, a[i])
+        self.assertEqual(self.verify(self.corpus("wrong", Corpus(world=world))), 3)
+        rows = [r for r in self.rows() if r["class"] == "looks-like-another-place"]
+        self.assertEqual({r["code"] for r in rows}, {CITY, OTHER})
+
+    def test_the_renavam_counts_of_two_places_exchanged(self):
+        world = self.similar()
+        corpus = Corpus(world=world)
+        labels = {c: world.label(c) for c in (CITY, OTHER)}
+        world.names = {CITY: labels[OTHER], OTHER: labels[CITY]}
+        corpus.set_models(world.model_text("2026-10"))
+        corpus.files["2026-10", "models-control"] = workbook(world.fuel_rows("2026-10"))
+        world.names = {}
+        self.assertEqual(self.verify(self.corpus("wrong", corpus), "--deep"), 3)
+        rows = [r for r in self.rows() if r["class"] == "bases-far-apart"]
+        self.assertEqual({r["code"] for r in rows}, {CITY, OTHER})
+
+    def test_a_repeated_month_with_one_absent_place(self):
+        world = World()
+        corpus = Corpus(world=world)
+        for code in world.codes:
+            for i, n in enumerate(world.counts("2026-02", code)):
+                world.revise("2026-03", code, i, n)
+        for month in ("2026-02", "2026-03"):
+            corpus.files.update(without(world, month, CITY))
+        self.assertEqual(self.verify(self.corpus("gap", corpus)), 3)
+        self.assertIn("repeated-month", self.classes())
+
+    def test_the_limits_of_each_series(self):
+        """The earlier count is the base of every limit. One vehicle decides."""
+        for old, new, part, wanted in (
+            (1000, 1200, 5, False),
+            (1000, 1201, 5, True),
+            (1000, 800, 5, False),
+            (1000, 799, 5, True),
+            (100, 199, 5, False),
+            (100, 200, 5, True),
+            (0, 99, 5, False),
+            (0, 100, 5, True),
+            (10_000, 10_500, 20, False),
+            (10_000, 10_501, 20, True),
+        ):
+            self.assertEqual(jumps(old, new, part), wanted, (old, new, part))
+
+    def test_two_types_exchanged_in_one_place(self):
+        world = World()
+        for month in synthetic.window("2026-10"):
+            world.revise(month, CITY, 0, 3000)
+            world.revise(month, CITY, 2, 900)
+        world.revise("2026-10", CITY, 0, 905)
+        world.revise("2026-10", CITY, 2, 3010)
+        self.assertEqual(self.verify(self.corpus("wrong", Corpus(world=world))), 3)
+        rows = [r for r in self.rows() if r["class"] == "types-exchanged"]
+        self.assertIn(CITY, {r["code"] for r in rows})
+
+    def test_two_labels_with_one_count(self):
+        """Another month tells them apart. Without it nothing is proven."""
+        labels = [("MT", "SORISO", (5, "a")), ("MT", "SINOPE", (5, "b"))]
+        geography = Geography(support.shared() / "ibge.json")
+        counts = {CITY: 5, OTHER: 5}
+        alone = match(labels, geography, counts, lambda v: v[0])
+        self.assertEqual((alone.rows, alone.doubtful), ({}, {CITY, OTHER}))
+        self.assertEqual(len(alone.ambiguous), 2)
+        known = {("MT", "SORISO"): CITY, ("MT", "SINOPE"): OTHER}
+        told = match(labels, geography, counts, lambda v: v[0], known)
+        self.assertEqual(told.rows, {CITY: (5, "a"), OTHER: (5, "b")})
+        self.assertEqual(told.ambiguous, [])
 
     def test_two_unusual_spellings_exchanged_in_the_edition(self):
         world = World()

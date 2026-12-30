@@ -14,10 +14,12 @@ import zlib
 from collections import defaultdict
 from dataclasses import dataclass
 
+from market_audit import workbook
 from market_audit.places import match
 from market_audit.workbook import MONTHS, Unreadable, fold
 
 EXPANDED = 2 << 30
+LINE = 4096
 QUANTITY = re.compile(rb" *([0-9]{1,12})(?:\.0+)?")
 HEADER = ("UF", "MUNICIPIO", "MARCAMODELO", "ANOFABRICACAOVEICULOCRV", "QTDVEICULOS")
 MISSING = {"SEMINFORMACAO", "NAOIDENTIFICADO", "NAOSEAPLICA"}
@@ -62,7 +64,9 @@ def _groups(stream):
     mark, plain = delimiter.encode(), order == [0, 1, 2, 3, 4]
     labels, amounts = {}, {}
     current, counts, size = None, defaultdict(int), 0
-    for line in stream:
+    while line := stream.readline(LINE + 1):
+        if len(line) > LINE:
+            raise Unreadable("line")
         if b'"' in line:
             row = next(
                 csv.reader([line.decode("utf-8")], delimiter=delimiter, strict=True)
@@ -108,10 +112,9 @@ def _judge(place, counts):
 
 
 def read(path, month, places, geography):
-    names = {fold(places[uf]["name"]): uf for uf in geography.states if uf in places}
     result = Rows(0, 0, {}, None, {}, {}, {})
     states = defaultdict(lambda: defaultdict(int))
-    lines, waiting = [], {}
+    lines, waiting, seen = [], {}, set()
 
     def settle(code, counts):
         if code in places:
@@ -125,6 +128,8 @@ def read(path, month, places, geography):
             if (
                 len(members) != 1
                 or members[0].file_size > EXPANDED
+                or members[0].compress_type
+                not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
                 or not fold(members[0].filename).endswith(word + "TXT")
             ):
                 raise Unreadable("member")
@@ -136,9 +141,10 @@ def read(path, month, places, geography):
                     if state == city and fold(state) in MISSING:
                         result.unplaced[state] = result.unplaced.get(state, 0) + total
                         continue
-                    uf = names.get(fold(state))
-                    if uf is None:
-                        raise Unreadable("state")
+                    uf = workbook.state(state)
+                    if (uf, fold(city)) in seen:
+                        raise Unreadable("blocks")  # One place in two parts.
+                    seen.add((uf, fold(city)))
                     lines.append((uf, city, total))
                     for label, n in counts.items():
                         states[uf][label] += n
@@ -149,7 +155,9 @@ def read(path, month, places, geography):
                         waiting[uf, city] = counts
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as exc:
         raise Unreadable("archive") from exc
-    except (UnicodeDecodeError, csv.Error, RuntimeError) as exc:
+    except Unreadable:
+        raise
+    except (csv.Error, LookupError, OSError, RuntimeError, ValueError) as exc:
         raise Unreadable("text") from exc
     published = {k: p["modelTotal"] for k, p in places.items() if len(k) == 7}
     result.found = match(lines, geography, published, lambda n: n)

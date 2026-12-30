@@ -1,6 +1,9 @@
 """Shared folders and one cached synthetic corpus for the tests."""
 
 import atexit
+import copy
+import gzip
+import hashlib
 import io
 import json
 import os
@@ -17,6 +20,9 @@ HOME = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HOME))
 
 from market_audit import cli, synthetic
+from market_audit.edition import Edition, Sources
+from market_audit.places import Geography
+from market_audit.verify import verify
 
 READER = os.environ.get("MARKET_READER")
 needs_reader = unittest.skipUnless(
@@ -45,6 +51,14 @@ def shared():
     return build(folder, synthetic.Corpus())
 
 
+@cache
+def september():
+    """The edition of the month before, over the same world."""
+    folder = Path(tempfile.mkdtemp(prefix="market-audit-"))
+    atexit.register(shutil.rmtree, folder, True)
+    return build(folder, synthetic.Corpus("2026-09"))
+
+
 def build(folder, corpus, **options):
     folder.mkdir(exist_ok=True)
     for name in ("sources", "edition"):
@@ -53,6 +67,57 @@ def build(folder, corpus, **options):
     corpus.edition(folder / "edition", **options)
     synthetic.geography(folder)
     return folder
+
+
+def changed(folder, mutate, base=None):
+    """The shared edition with one change, published again. It has no sources."""
+    base = base or shared()
+    manifest = json.loads((base / "edition/manifest.json").read_bytes())
+    raw = (base / "edition" / (manifest.pop("sha256") + ".json.gz")).read_bytes()
+    data = json.loads(gzip.decompress(raw))
+    del data["metadata"]
+    mutate(data["places"], manifest)
+    (folder / "edition").mkdir(parents=True)
+    synthetic.importer("release").publish(folder / "edition", data, manifest)
+    synthetic.geography(folder)
+    return folder
+
+
+def pointed(folder, corpus, truth, **options):
+    """The edition of `truth` over other files, which the importer would refuse."""
+    digests = {k: hashlib.sha256(raw).hexdigest() for k, raw in corpus.files.items()}
+
+    def point(_, manifest):
+        for item in manifest["sources"]:
+            item["sha256"] = digests[item["month"], item["kind"]]
+
+    for name in ("sources", "edition"):
+        (folder / name).mkdir(parents=True)
+    corpus.sources(folder / "sources")
+    truth.edition(folder / "edition", mutate=point, **options)
+    synthetic.geography(folder)
+    return folder
+
+
+@cache
+def _read(folder):
+    return Edition(folder / "edition"), Geography(folder / "ibge.json")
+
+
+def judge(change=None, *, folder=None, sources=False, deep=False):
+    """The report of `verify` after `change(places, manifest)` in memory."""
+    folder = folder or shared()
+    edition, geography = _read(folder)
+    if change:
+        edition = copy.deepcopy(edition)
+        change(edition.places, edition.manifest)
+        edition.sources = edition.manifest["sources"]
+        edition.metadata = {k: v for k, v in edition.manifest.items() if k != "sha256"}
+    files = Sources([folder / "sources"]) if sources else None
+    report = verify(edition, files, geography, deep=deep)
+    report.verdict = report.finish()[2]
+    report.found = {(r["check"], r["class"], r["status"]) for r in report.rows}
+    return report
 
 
 def without(world, month, code):

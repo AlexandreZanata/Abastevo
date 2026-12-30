@@ -1,18 +1,20 @@
 """Match official municipal labels to IBGE codes without the importer's spelling list."""
 
-import json
 import re
 from collections import defaultdict
 from difflib import SequenceMatcher
+from itertools import permutations
 from pathlib import Path
 
+from market_audit.edition import bounded, parse
 from market_audit.report import Problem
-from market_audit.workbook import UNPLACED, fold
+from market_audit.workbook import STATES, UNPLACED, fold
 
 IBGE = (
     Path(__file__).resolve().parents[3]
     / "backend/internal/platform/municipalities/ibge-municipalities.json"
 )
+LIMIT = 4 << 20
 EXACT = "IBGE name"
 LAST = "only code left in the UF"
 COUNTS = "only code with these counts"
@@ -21,11 +23,19 @@ COUNTS = "only code with these counts"
 class Geography:
     def __init__(self, path=IBGE):
         try:
-            data = json.loads(Path(path).read_bytes())
+            data = parse(bounded(Path(path), LIMIT, "invalid-geography", "geography"))
             self.uf = {code: city["u"] for code, city in data.items()}
             self.name = {code: city["n"] for code, city in data.items()}
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+            good = data and all(
+                re.fullmatch("[0-9]{7}", code)
+                and uf in STATES
+                and fold(self.name[code])
+                for code, uf in self.uf.items()
+            )
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise Problem("invalid-geography", "geography") from exc
+        if not good:
+            raise Problem("invalid-geography", "geography")
         self.states = set(self.uf.values())
         self.exact = {}
         for code, uf in self.uf.items():
@@ -40,14 +50,25 @@ ROMAN = re.compile(r"(?=..)X{0,3}(IX|IV|V?I{0,3})")
 
 
 def styled(name, official):
-    """Whether a published name writes Roman numbers and small words as usual."""
-    pairs = list(zip(re.split(r"[ -]", name), re.split(r"[ -]", official)))
-    return all(
-        word == source
-        if ROMAN.fullmatch(source)
-        else source not in SMALL or word.islower()
-        for word, source in pairs[1:]
-    )
+    """How a published name is written: "" as usual, "small" or "capitals".
+
+    "small" is a Roman number in small letters or a preposition in capitals.
+    "capitals" is any other word without one capital at its start.
+    """
+    worst = ""
+    pairs = zip(re.split(r"[ -]", name), re.split(r"[ -]", official))
+    for number, (word, source) in enumerate(pairs):
+        if number and ROMAN.fullmatch(source):
+            good = word == source
+        elif number and source in SMALL:
+            good = word.islower()
+        else:
+            parts = [v for v in re.sub("^[dD]'", "", word).split("'") if v]
+            if not all(v[0].isupper() and v[1:] == v[1:].lower() for v in parts):
+                return "capitals"
+            continue
+        worst = worst if good else "small"
+    return worst
 
 
 def likeness(a, b):
@@ -59,8 +80,11 @@ class Matching:
 
     def __init__(self):
         self.rows = {}
+        self.labels = {}
         self.residual = {}
         self.unresolved = []
+        self.ambiguous = []  # labels that more than one place could have
+        self.doubtful = set()  # and those places
         self.repeated = []
         self.spellings = {}
 
@@ -85,6 +109,7 @@ class Matching:
 
     def add(self, code, label, value, evidence, geography):
         self.rows[code] = value
+        self.labels[code] = label
         if evidence != EXACT:
             self.spellings[code] = {
                 "code": code,
@@ -96,12 +121,32 @@ class Matching:
             }
 
 
-def match(lines, geography, candidates, total):
+def tied(uf, group, codes, known, geography):
+    """Pairs for labels with one count, or None when the evidence is not enough."""
+    if len(codes) == 1:
+        return [(codes[0], group[0])]
+    found = [known.get((uf, fold(label))) for label, _ in group]
+    if sorted(map(str, found)) == codes:
+        return list(zip(found, group))
+    if all(value == group[0][1] for _, value in group):
+        # Every row is equal, so any order gives the same table.
+        def fit(order):
+            pairs = zip(order, group)
+            return sum(likeness(label, geography.name[c]) for c, (label, _) in pairs)
+
+        orders = permutations(codes) if len(codes) < 5 else [codes]
+        return list(zip(max(orders, key=fit), group))
+    return None
+
+
+def match(lines, geography, candidates, total, known=None):
     """Resolve (uf, label, value) rows.
 
     `candidates` gives, for a code, the count that the edition publishes, or
     None. It is used only for labels that are not an IBGE name, and only when
     the count leaves a single possibility. `total` reads the count of a value.
+    `known` gives the code that a label had in another month. It only decides
+    between places with the same count.
     """
     result = Matching()
     seen, left = set(), defaultdict(list)
@@ -126,21 +171,25 @@ def match(lines, geography, candidates, total):
             and code not in result.rows
             and candidates.get(code) is not None
         }
-        if len(labels) > 1:
-            by_count, same = defaultdict(list), defaultdict(int)
-            for code in free:
+        if len(labels) > 1 or len(free) > 1:
+            by_count, same = defaultdict(list), defaultdict(list)
+            for code in sorted(free):
                 by_count[candidates[code]].append(code)
-            for _, value in labels:
-                same[total(value)] += 1
-            rest = []
             for label, value in labels:
-                codes = by_count[total(value)]
-                if len(codes) == 1 and same[total(value)] == 1:
-                    result.add(codes[0], label, value, COUNTS, geography)
-                    free.discard(codes[0])
+                same[total(value)].append((label, value))
+            labels = []
+            for count, group in same.items():
+                codes = by_count[count]
+                if len(codes) == len(group):
+                    pairs = tied(uf, group, codes, known or {}, geography)
+                    for code, item in pairs or ():
+                        result.add(code, *item, COUNTS, geography)
+                    if not pairs:
+                        result.ambiguous += [(uf, *item) for item in group]
+                        result.doubtful |= set(codes)
+                    free -= set(codes)
                 else:
-                    rest.append((label, value))
-            labels = rest
+                    labels += group
         if len(labels) == 1 and len(free) == 1:
             result.add(free.pop(), *labels[0], LAST, geography)
         else:

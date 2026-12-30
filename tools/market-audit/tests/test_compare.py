@@ -1,27 +1,16 @@
 """BUC-MARKET-AUDIT-COMPARE."""
 
-import atexit
 import csv
 import json
-import shutil
 import unittest
-from functools import cache
 
 import support
-from support import Case
+from support import Case, september
 
 from market_audit.synthetic import Corpus, World, workbook
 
 CITY = "5107925"
 OTHER = "5107909"
-
-
-@cache
-def september():
-    folder = support.shared().parent / (support.shared().name + "-september")
-    support.build(folder, Corpus("2026-09"))
-    atexit.register(shutil.rmtree, folder, True)
-    return folder
 
 
 class Compared(Case):

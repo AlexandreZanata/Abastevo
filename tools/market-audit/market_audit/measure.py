@@ -3,6 +3,9 @@
 The kernel copies the peak memory of the parent into a new child, so a large
 parent would hide the peak of a small reader. This file imports little for
 that reason, and its own size is reported as `floorKiB`.
+
+Standard input is a pipe that the auditor keeps open. When the auditor ends for
+any reason, the pipe closes and the command is stopped with it.
 """
 
 import json
@@ -33,8 +36,13 @@ def main():
     environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
     pid = os.posix_spawnp(command[0], command, environment, file_actions=actions)
     fd, expired = os.pidfd_open(pid), False
-    if not select.select([fd], [], [], limit)[0]:
-        expired = True
+    try:
+        ready = select.select([fd, 0], [], [], limit)[0]
+    except BaseException:
+        os.kill(pid, 9)
+        raise
+    if fd not in ready:
+        expired = not ready
         os.kill(pid, 9)
     os.waitid(os.P_PIDFD, fd, os.WEXITED | os.WNOWAIT)
     wall = time.monotonic() - started

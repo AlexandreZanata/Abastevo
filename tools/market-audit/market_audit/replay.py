@@ -1,6 +1,5 @@
 """BUC-MARKET-AUDIT-REPLAY: run the unchanged reader again on verified inputs."""
 
-import hashlib
 import json
 import os
 import re
@@ -19,6 +18,8 @@ from market_audit.edition import (
     Edition,
     bounded,
     calendar,
+    digest,
+    parse,
     stamp,
 )
 from market_audit.report import Problem, Report
@@ -34,13 +35,14 @@ MEASURES = (
     "bytesFromDisk",
     "bytesWritten",
 )
+# Its words for an input that it refuses. Any other end proves nothing.
+REFUSALS = {
+    *("invalid_input", "invalid_digest", "invalid_archive", "invalid_schema"),
+    *("invalid_location", "invalid_count", "duplicate", "mismatch"),
+}
 WORD = re.compile(r"[a-z_-]{1,40}")
+ENVIRONMENT = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
 ISOLATION = ["unshare", "--user", "--map-root-user", "--net", "--"]
-
-
-def digest(path):
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 class Reader:
@@ -68,6 +70,12 @@ class Reader:
             return False
         return done.returncode == 0
 
+    def same(self):
+        try:
+            return digest(self.path) == self.sha
+        except OSError:
+            return False
+
     def compiler(self):
         found = re.search(rb"rustc version [ -~]{1,60}", self.path.read_bytes())
         return found[0].decode() if found else None
@@ -93,12 +101,25 @@ class Reader:
         try:
             if self.cpu is not None:
                 os.sched_setaffinity(0, {self.cpu})
-            done = subprocess.run(command, capture_output=True, text=True, check=False)
+            child = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
         finally:
             os.sched_setaffinity(0, before)
-        if done.returncode:
+        try:
+            text = child.stdout.read()
+        finally:
+            # A closed pipe stops the reader, also after an interruption here.
+            child.stdin.close()
+            child.wait()
+            child.stdout.close()
+        if child.returncode:
             raise Problem("reader-not-started", "reader")
-        result = json.loads(done.stdout)
+        result = json.loads(text)
         result["diagnostic"] = diagnostic(err)
         result["load"] = [round(v, 1) for v in os.getloadavg()]
         result["outputs"] = {}
@@ -107,6 +128,8 @@ class Reader:
             if path.is_file():
                 entry = {"bytes": path.stat().st_size, "sha256": digest(path)}
                 result["outputs"][name] = entry
+        if result["diagnostic"].get("error") == "io":
+            raise Problem("reader-io", "reader")
         return result
 
 
@@ -135,14 +158,17 @@ class Inputs:
         else:
             raw = bounded(Path(path), 1 << 20, "missing-inputs", "inputs")
             try:
-                data = json.loads(raw)
+                data = parse(raw)
                 good = MONTH.fullmatch(data["month"]) and data["sources"]
+                pairs = [(s["month"], s["kind"]) for s in data["sources"]]
+                good = good and len(set(pairs)) == len(pairs)
                 for s in data["sources"]:
                     good = good and s["kind"] in SUFFIX and MONTH.fullmatch(s["month"])
                     good = (
                         good
                         and SHA.fullmatch(s["sha256"])
                         and isinstance(s["url"], str)
+                        and isinstance(s.get("id") or "", str)
                     )
             except (ValueError, KeyError, TypeError) as exc:
                 raise Problem("invalid-inputs", "inputs") from exc
@@ -158,15 +184,29 @@ class Inputs:
             item = {k: source[k] for k in ("kind", "month", "url", "sha256")}
             if source.get("id"):
                 item["id"] = source["id"]
-            path = paths[source["month"], source["kind"]].resolve()
-            records.append(item | {"path": str(path)})
+            path = str(paths[source["month"], source["kind"]].resolve())
+            try:
+                path.encode()
+            except UnicodeEncodeError as exc:
+                raise Problem("unusable-path", "sources") from exc
+            records.append(item | {"path": path})
         records.sort(key=lambda r: (r["month"], r["kind"]))
         months = calendar(self.month, WINDOW)
         return {"version": 1, "month": self.month, "months": months, "sources": records}
 
 
-def stamps(paths):
-    return {key: stamp(path) for key, path in paths.items()}
+def seen(path):
+    try:
+        return stamp(path)
+    except OSError:
+        return None
+
+
+def names(folder):
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return None
 
 
 class Battery:
@@ -189,16 +229,33 @@ class Battery:
         self.report.tables.append(
             {
                 "title": "Editions",
+                "note": "The output folder of a reader that was stopped or refused can "
+                "hold a partial file. Only a run with exit 0 has a result.",
                 "columns": ["Month", "Result", "Reader code", *OUTPUTS],
                 "rows": [],
             }
         )
         self.measured = []
+        self.answered = set()
 
     def run(self, items):
         self.report.subject = {"months": [i.month for i in items]}
         for item in items:
             self.one(item)
+        self.report.check("reader-unchanged")
+        if not self.reader.same():
+            self.report.row("reader-unchanged", "reader-changed")
+        for (month, name), wanted in sorted(self.expected.items()):
+            if (month, name) not in self.answered:
+                self.report.check("expected-output")
+                self.report.row(
+                    "expected-output",
+                    "not-compared",
+                    "unverified",
+                    month=month,
+                    type=name,
+                    note=f"no accepted run to compare with {wanted[:12]}",
+                )
         return self.report
 
     def one(self, item):
@@ -218,9 +275,13 @@ class Battery:
             else:
                 paths[source["month"], source["kind"]] = path
         if len(paths) != len(item.sources):
+            report.check("reader-exit")
+            report.row("reader-exit", "reader-not-run", "unverified", month=month)
             self.line(month, "not run", None, {})
             return
-        before = stamps(paths)
+        files = [*paths.values(), *(item.edition.files if item.edition else ())]
+        folders = sorted({p.parent for p in files})
+        before = [seen(p) for p in files], [names(p) for p in folders]
         results, first = [], None
         with tempfile.TemporaryDirectory(
             prefix="market-replay-", dir=self.work
@@ -245,15 +306,23 @@ class Battery:
                 {"month": month, "warmup": results[: self.warmup], "runs": measured}
             )
             self.stable(results, month)
-            if first and item.edition and results[0]["exit"] == 0:
+            if first and item.edition:
                 Agreement(item.edition, first, report).run()
-        report.check("inputs-unchanged", len(paths))
-        if stamps(paths) != before:
+        report.check("inputs-unchanged", len(files))
+        if [seen(p) for p in files] != before[0]:
             report.row("inputs-unchanged", "input-changed", month=month)
+        if [names(p) for p in folders] != before[1]:
+            # Another program can also add a file there, so a person decides.
+            report.row(
+                "inputs-unchanged", "input-folder-changed", "review", month=month
+            )
         last = results[-1]
+        ended = "accepted" if last["exit"] == 0 else "failed"
+        if last["diagnostic"].get("error") in REFUSALS:
+            ended = "refused"
         self.line(
             month,
-            "accepted" if last["exit"] == 0 else "refused",
+            "stopped" if last["expired"] or last["exit"] < 0 else ended,
             last["diagnostic"].get("error"),
             last["outputs"],
         )
@@ -262,30 +331,43 @@ class Battery:
         report = self.report
         report.check("reader-exit")
         if result["exit"] == 0:
-            return True
+            missing = [name for name in OUTPUTS if name not in result["outputs"]]
+            for name in missing:
+                report.row("reader-exit", "missing-output", month=month, type=name)
+            return not missing
         words = result["diagnostic"]
         where = {"month": words.get("month") or month, "source": words.get("kind", "")}
         if result["expired"] or result["exit"] < 0:
             label = "reader-timeout" if result["expired"] else "reader-killed"
             report.row("reader-exit", label, "unverified", **where)
+        elif words.get("error") in REFUSALS:
+            report.row("reader-exit", "reader-refused", note=words["error"], **where)
         else:
             note = words.get("error", "no documented diagnostic")
-            report.row("reader-exit", "reader-refused", note=note, **where)
+            report.row("reader-exit", "reader-failed", "unverified", note=note, **where)
         return False
 
     def stable(self, results, month):
         """Every accepted run of one input must write the same bytes."""
         report = self.report
-        good = [r["outputs"] for r in results if r["exit"] == 0]
+        good = [
+            r["outputs"]
+            for r in results
+            if r["exit"] == 0 and len(r["outputs"]) == len(OUTPUTS)
+        ]
         if not good:
             return
+        if len(good) == 1:
+            report.check("same-output")
+            report.row("same-output", "one-run", "unverified", month=month)
         for name in OUTPUTS:
             report.check("same-output", len(good))
-            found = {o.get(name, {}).get("sha256") for o in good}
-            if len(found) > 1 or None in found:
+            found = {o[name]["sha256"] for o in good}
+            if len(found) > 1:
                 report.row("same-output", "output-changes", month=month, type=name)
             wanted = self.expected.get((month, name))
             if wanted:
+                self.answered.add((month, name))
                 report.check("expected-output")
                 if found != {wanted}:
                     report.row(
@@ -297,11 +379,15 @@ class Battery:
         self.report.tables[0]["rows"].append([month, state, code, *found])
 
     def measurements(self):
-        """Medians and ranges. They never enter the comparable report."""
+        """Medians and ranges of the complete runs, never in the comparable report."""
         rows = []
         for item in self.measured:
             for name in MEASURES:
-                values = [r[name] for r in item["runs"] if r[name] is not None]
+                values = [
+                    r[name]
+                    for r in item["runs"]
+                    if r["exit"] == 0 and r[name] is not None
+                ]
                 if values:
                     rows.append(
                         {
@@ -320,14 +406,21 @@ class Agreement:
     """The reader's two files against the values that the edition publishes."""
 
     def __init__(self, edition, folder, report):
-        self.edition, self.report = edition, report
+        self.edition, self.report, self.folder = edition, report, folder
+
+    def run(self):
+        """A result that cannot be interpreted is a finding about the reader."""
+        self.report.check("edition-agreement", len(self.edition.places))
         try:
             self.fleet, self.models = (
-                json.loads(bounded(folder / name, LIMIT, "missing-output", "replay"))
+                parse(bounded(self.folder / name, LIMIT, "missing-output", "replay"))
                 for name in OUTPUTS
             )
-        except ValueError as exc:
-            raise Problem("invalid-output", "replay", month=edition.month) from exc
+            self.compare()
+        except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
+            self.report.row(
+                "edition-agreement", "invalid-output", month=self.edition.month
+            )
 
     def differ(self, label, expected, observed, code, **fields):
         if expected != observed:
@@ -341,13 +434,12 @@ class Agreement:
                 **fields,
             )
 
-    def run(self):
+    def compare(self):
         ours, fleet, models = (
             self.edition.places,
             self.fleet["places"],
             self.models["places"],
         )
-        self.report.check("edition-agreement", len(ours))
         for code in sorted(ours.keys() ^ fleet.keys() | ours.keys() ^ models.keys()):
             self.report.row(
                 "edition-agreement",
@@ -358,34 +450,50 @@ class Agreement:
         for code in sorted(ours.keys() & fleet.keys() & models.keys()):
             self.place(code, ours[code], fleet[code], models[code])
         self.records()
+        month, months = self.edition.month, self.edition.months
+        if (fleet_months := self.fleet["months"]) != months or not (
+            self.fleet["month"] == self.models["month"] == month
+        ):
+            self.report.row(
+                "edition-agreement",
+                "months-differ",
+                month=month,
+                note=f"{len(fleet_months)} months",
+            )
 
     def place(self, code, ours, fleet, models):
         self.differ("total-differs", fleet["total"], ours["total"], code)
+        self.differ("residual-differs", fleet["unassigned"], ours["unassigned"], code)
+        if (fleet["name"], fleet["uf"]) != (ours["name"], ours["uf"]):
+            self.report.row(
+                "edition-agreement", "name-differs", month=self.edition.month, code=code
+            )
         for month, n in zip(self.fleet["months"], fleet["history"], strict=True):
             self.differ(
                 "history-differs", n, ours["history"].get(month), code, month=month
             )
-        base = fleet.get("annualTypes") or {}
-        for item in ours["types"]:
-            name = item["name"]
-            self.differ(
-                "types-differ", fleet["types"].get(name), item["count"], code, type=name
-            )
-            self.differ(
-                "types-differ",
-                base.get(name),
-                item.get("previous"),
-                code,
-                type=name,
-                month=self.edition.months[0],
-            )
+        for key, field, month in (
+            ("types", "count", self.edition.month),
+            ("annualTypes", "previous", self.edition.months[0]),
+        ):
+            found = fleet.get(key) or {}
+            stated = {t["name"]: t[field] for t in ours["types"] if field in t}
+            for name in sorted(found.keys() | stated.keys()):
+                self.differ(
+                    "types-differ",
+                    found.get(name),
+                    stated.get(name),
+                    code,
+                    type=name,
+                    month=month,
+                )
         self.differ("renavam-differs", models["total"], ours["modelTotal"], code)
         for name in ("brands", "models"):
             found = [[t["name"], t["count"]] for t in ours[name]["top"]]
             unknown = models["unknown" + name.title()]
-            if [list(v) for v in models[name]] != found or unknown != ours[name][
-                "unknown"
-            ]:
+            rest = models["total"] - unknown - sum(n for _, n in models[name])
+            stated = ours[name]["unknown"], ours[name]["other"]
+            if [list(v) for v in models[name]] != found or stated != (unknown, rest):
                 self.report.row(
                     "edition-agreement",
                     "ranking-differs",
@@ -395,15 +503,34 @@ class Agreement:
                 )
 
     def records(self):
+        for key, expected in (
+            ("total", self.fleet["places"]["BR"]["total"]),
+            ("areas", len(self.fleet["places"])),
+        ):
+            stated = self.edition.manifest[key]
+            self.differ("total-differs", expected, stated, "BR", type=f"manifest {key}")
         source = dict(self.models["source"])
         control = source.pop("crosscheck")
+        self.differ(
+            "renavam-differs",
+            source["unassigned"],
+            self.edition.places["BR"]["modelUnassigned"],
+            "BR",
+            type="unassigned",
+        )
         found = {
             (s["month"], s["kind"]): s
             for s in (*self.fleet["sources"], source, control)
         }
+        extra = found.keys() - {(s["month"], s["kind"]) for s in self.edition.sources}
+        for month, kind in sorted(extra):
+            self.report.row(
+                "edition-agreement", "source-record-differs", month=month, source=kind
+            )
         for ours in self.edition.sources:
             other = found.pop((ours["month"], ours["kind"]), {})
-            if {k: other.get(k) for k in ours} != ours:
+            keys = {*ours, "rows", "total", "rejected"}
+            if any(k not in ours or other.get(k) != ours[k] for k in keys):
                 self.report.row(
                     "edition-agreement",
                     "source-record-differs",

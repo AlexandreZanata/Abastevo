@@ -81,17 +81,17 @@ def files_page(months, year):
     return f"<html><body>{''.join(lines)}</body></html>".encode()
 
 
-def new_year(january):
-    """December is complete. `january` answers for the page of the new year."""
+def new_year(january=None, newest="2026-12"):
+    """The newest month is complete. `january` answers for the page of 2027."""
 
     def run():
         sources = importer("sources")
-        inventory = catalogs("2026-12")[1]
-        months = window("2026-12")
+        inventory = catalogs(newest)[1]
+        months = window(newest)
 
         def fetch(url):
             year = url[-4:]
-            if year == "2027":
+            if year == "2027" and january:
                 return january()
             return files_page([m for m in months if m[:4] == year], year)
 
@@ -111,6 +111,10 @@ def absent():
     raise HTTPError("https://www.gov.br/", 404, "Not Found", {}, None)
 
 
+def unchanged():
+    raise HTTPError("https://www.gov.br/", 304, "Not Modified", {}, None)
+
+
 class Reply(io.BytesIO):
     def __init__(self, body, *, length=None, tag='"1"', status=200):
         super().__init__(body)
@@ -125,7 +129,7 @@ def item(kind="city"):
     return found | ({"id": ident} if ident else {})
 
 
-def acquired(replies, *, kind="city", offline=False, known=True):
+def acquired(replies, *, kind="city", offline=False, known=True, refresh=False):
     """Take one file twice. The second reply can bring other bytes."""
 
     def run():
@@ -146,7 +150,7 @@ def acquired(replies, *, kind="city", offline=False, known=True):
                 if known:
                     previous = sources.acquire(Path(folder), item(kind), None)
                 again = sources.acquire(
-                    Path(folder), item(kind), previous, offline=offline
+                    Path(folder), item(kind), previous, offline=offline, refresh=refresh
                 )
             kept = len(list(Path(folder).rglob("*.xlsx")))
         same = previous and previous["sha256"] == again["sha256"]
@@ -307,6 +311,30 @@ ADMISSION = (
         finds="2026-12 with 28 files",
     ),
     Case(
+        "year-page-first-month",
+        "supported",
+        "January is the only month on the page of the new year",
+        new_year(newest="2027-01"),
+        "accepted",
+        finds="2027-01 with 28 files",
+    ),
+    Case(
+        "replacement-hidden",
+        "review",
+        "The server answers not modified. Other bytes would stay unseen",
+        acquired([lambda: Reply(BYTES), unchanged]),
+        "accepted",
+        finds="not-modified, same, 1 kept, 2 requests",
+    ),
+    Case(
+        "replacement-refreshed",
+        "review",
+        "The same file, requested again without the validator",
+        acquired([lambda: Reply(BYTES), lambda: Reply(b"PK second")], refresh=True),
+        "accepted",
+        finds="downloaded, changed, 2 kept, 2 requests",
+    ),
+    Case(
         "same-address-new-bytes",
         "review",
         "The file was replaced under one address",
@@ -358,6 +386,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, year boundary",
         impact="December waits for January, or for the operator's --month.",
         priority="P3",
+        fix="sources.py, `listings`: read a page without any month section as an absent page while the older page is complete.",
     ),
     Defect(
         "short-body-without-retry",
@@ -368,6 +397,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, exit 3 for a transport failure",
         impact="A dropped download opens a drift issue instead of a new attempt.",
         priority="P2",
+        fix="sources.py, `transfer`: raise a transport failure for a body shorter than Content-Length, inside the loop of three attempts.",
     ),
     Defect(
         "malformed-listing-traceback",
@@ -378,6 +408,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, exit 1 with a health report",
         impact="No new receipt. The one of the day before still says prepared.",
         priority="P2",
+        fix="models.py, `discover`: check the type of each field, or add AttributeError to SOURCE_ERRORS, so that a health report is always written.",
     ),
     Defect(
         "forced-run-hides-a-difference",
@@ -388,6 +419,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, daily native validation",
         impact="The daily check says changed false when reader and service disagree.",
         priority="P2",
+        fix="update.py, `run`: with the same month and sources, compare the new digest with the serving one and fail when they differ.",
     ),
     Defect(
         "manual-path-without-coverage",
@@ -398,5 +430,6 @@ DEFECTS = (
         rule="docs/product/market-health.md, loss of geography",
         impact="Only the scheduled path compares the places with the IBGE table.",
         priority="P2",
+        fix="release.py, `assemble`: require the IBGE codes, the UFs and BR, as update.py does before it publishes.",
     ),
 )

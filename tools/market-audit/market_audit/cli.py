@@ -1,11 +1,15 @@
 """Command line of the audit. See tools/market-audit/README.md."""
 
 import argparse
+import errno
 import json
 import os
 import platform
+import re
 import resource
+import signal
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -19,6 +23,8 @@ from market_audit.report import EXIT, Problem, encode, grid
 from market_audit.verify import verify
 
 FIGURES = ("areas", "total")
+INTERRUPTED = 130
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 def figure(text):
@@ -43,6 +49,13 @@ def positive(text):
     return value
 
 
+def seconds(text):
+    value = positive(text)
+    if value > 86400:
+        raise ValueError
+    return value
+
+
 def natural(text):
     value = int(text)
     if value < 0:
@@ -50,12 +63,34 @@ def natural(text):
     return value
 
 
+def say(data, stream=None):
+    """One JSON line. A closed or full stream does not change the exit code."""
+    stream = stream or sys.stderr
+    try:
+        print(json.dumps(data, sort_keys=True), file=stream, flush=True)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+
+
+class Arguments(argparse.ArgumentParser):
+    """The usual message repeats what was typed, which can be a private path."""
+
+    def error(self, message):
+        known = {s for a in self._actions for s in a.option_strings or [a.dest]}
+        named = [w for w in re.findall(r"[a-z-]+", message) if w in known]
+        data = {"class": "usage", "stage": "arguments"}
+        if named:
+            data["option"] = " ".join(dict.fromkeys(named))
+        say(data | {"help": f"{self.prog} --help"})
+        raise SystemExit(EXIT["operational"])
+
+
 def parser():
-    cli = argparse.ArgumentParser(
+    cli = Arguments(
         prog="audit.py",
         description="Audit prepared Mercado editions offline.",
         epilog="Exit: 0 pass, 1 proven divergence, 2 operational error, "
-        "3 incomplete evidence or items to review.",
+        "3 incomplete evidence or items to review, 130 interrupted.",
     )
     commands = cli.add_subparsers(dest="command", required=True)
 
@@ -109,7 +144,7 @@ def parser():
     sub.add_argument("--warmup", type=natural, default=1)
     sub.add_argument("--cpu", type=natural, help="run the reader on this one CPU")
     sub.add_argument(
-        "--timeout", type=positive, default=900, help="seconds for each run"
+        "--timeout", type=seconds, default=900, help="seconds for each run"
     )
     sub.add_argument("--work", type=Path, help="existing folder for temporary files")
     sub.add_argument(
@@ -136,9 +171,7 @@ def parser():
     sub.add_argument(
         "--case", action="append", default=[], help="only this case, of any group"
     )
-    sub.add_argument(
-        "--timeout", type=positive, default=60, help="seconds for each run"
-    )
+    sub.add_argument("--timeout", type=seconds, default=60, help="seconds for each run")
     sub.add_argument("--work", type=Path, help="existing folder for temporary files")
     sub.add_argument("--no-isolation", action="store_true")
     return cli
@@ -167,9 +200,10 @@ def run_replay(args):
         raise Problem("missing-folder", "work")
     inputs = [args.reader, *args.edition, *args.inputs, *args.sources]
     bundle.separate(args.output, inputs)
-    if args.work:
-        bundle.separate(args.work, inputs)
+    bundle.apart(args.work or Path(tempfile.gettempdir()), inputs)
     bundle.check(args.output)
+    if len(dict(args.expect_output)) != len(args.expect_output):
+        raise Problem("repeated-expectation", "arguments")
     reader = Reader(
         args.reader, cpu=args.cpu, limit=args.timeout, isolated=not args.no_isolation
     )
@@ -186,7 +220,8 @@ def run_replay(args):
     before = host()
     report = battery.run(items)
     rows = battery.measurements()
-    title = "# Reader measurements\n\nOne process at a time on this host. "
+    title = "# Reader measurements\n\nRun started at {started}, as in run.json. "
+    title += "One process at a time on this host. "
     title += "They do not predict another machine.\n\n"
     columns = ("month", "measure", "runs", "median", "least", "greatest")
     text = "\n".join(grid(columns, [[r[c] for c in columns] for r in rows]))
@@ -216,6 +251,8 @@ def run_compare(args):
 def run_verify(args):
     if args.deep and not args.sources:
         raise Problem("deep-needs-sources", "arguments")
+    if len(dict(args.expect)) != len(args.expect):
+        raise Problem("repeated-expectation", "arguments")
     inputs = [args.edition, args.geography, *(args.sources or [])]
     bundle.separate(args.output, inputs)
     bundle.check(args.output)
@@ -251,10 +288,12 @@ def execute(args):
         "host": {"machine": platform.machine(), "kernel": platform.release()},
         **extra,
     }
-    aside = {"run.json": encode(volatile), **(more[0] if more else {})}
+    aside = {"run.json": encode(volatile)}
+    for name, data in (more[0] if more else {}).items():
+        aside[name] = data.replace(b"{started}", volatile["startedAt"].encode())
     folder = bundle.publish(args.output, files, aside)
     shown = {"verdict": verdict, "exit": code, "report": f"runs/{folder.name}"}
-    print(json.dumps(shown | report.subject, sort_keys=True))
+    say(shown | report.subject, sys.stdout)
     return code
 
 
@@ -262,26 +301,33 @@ def main(argv=None):
     args = parser().parse_args(argv)
     os.umask(0o077)
     offline.enforce()
+    problem = {"class": "internal", "stage": args.command}
     try:
         return execute(args)
     except Problem as exc:
-        print(json.dumps(exc.data, sort_keys=True), file=sys.stderr)
+        problem = exc.data
     except KeyboardInterrupt:
-        print(
-            json.dumps({"class": "interrupted", "stage": args.command}), file=sys.stderr
-        )
-        return 130
+        say(problem | {"class": "interrupted"})
+        return INTERRUPTED
     except MemoryError:
-        print(
-            json.dumps({"class": "no-memory", "stage": args.command}), file=sys.stderr
-        )
-    except Exception as exc:  # The text could carry a path or an official row.
-        problem = {
-            "class": "internal",
-            "stage": args.command,
-            "type": type(exc).__name__,
-        }
-        if os.environ.get("MARKET_AUDIT_DEBUG"):
-            raise
-        print(json.dumps(problem, sort_keys=True), file=sys.stderr)
+        problem["class"] = "no-memory"
+    except OSError as exc:
+        full = exc.errno in (errno.ENOSPC, errno.EDQUOT)
+        problem["class"] = "no-space" if full else "system"
+    except Exception as exc:  # noqa: BLE001  Its text could carry a path or a row.
+        problem["type"] = type(exc).__name__
+    say(problem)
     return EXIT["operational"]
+
+
+def interrupt(*_):
+    """The first signal ends the work. Later ones may not stop the cleaning."""
+    for number in SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
+def entry():
+    for number in SIGNALS:
+        signal.signal(number, interrupt)
+    return main()

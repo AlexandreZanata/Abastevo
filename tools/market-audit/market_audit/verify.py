@@ -1,24 +1,20 @@
 """BUC-MARKET-AUDIT-VERIFY: one edition against itself and the official controls."""
 
-import re
 import unicodedata
 from collections import Counter, defaultdict
+from datetime import date
 from itertools import pairwise
 
 from market_audit import renavam, workbook
-from market_audit.edition import SHA, stamp
+from market_audit.edition import OFFICIAL, TYPES, sound, stamp
 from market_audit.places import Geography, match, styled
 from market_audit.report import Report
 from market_audit.workbook import Unreadable, fold
 
-TYPES = 21
+KINDS = len(TYPES)
 LISTED = 10
-OFFICIAL = {
-    "models": "https://dados.transportes.gov.br/dataset/",
-    "city": "https://www.gov.br/transportes/",
-    "state": "https://www.gov.br/transportes/",
-    "models-control": "https://www.gov.br/transportes/",
-}
+LINKS = {"source": OFFICIAL["city"], "modelSource": OFFICIAL["models"]}
+RULES = {"rules": "renavam-brands-v1", "schema": 1}
 MISSING_LABELS = {"SEMINFORMACAO", "NAOIDENTIFICADO", "NAOSEAPLICA", "NAOINFORMADO", ""}
 # A change of one fifth in one month, and of 100 vehicles for a national type,
 # is only a reason to look again. It never proves an error.
@@ -37,23 +33,31 @@ def usual(char):
     ).startswith("LATIN")
 
 
-def natural(value):
-    return type(value) is int and 0 <= value < 2**53
-
-
 def close(share, count, total):
     """The edition rounds a percentage to eight decimal places."""
     if not total:
         return share is None
-    return isinstance(share, (int, float)) and abs(share - count * 100 / total) < 6e-9
+    return (
+        type(share) in (int, float)
+        and abs(share) < 1e9
+        and abs(share - count * 100 / total) < 6e-9
+    )
 
 
-def names_period(url, month):
-    """A file name carries its month and year. Publishers drop the cedilla."""
-    name = fold(unicodedata.normalize("NFKD", url.rpartition("/@@")[0] or url))
-    word = workbook.MONTHS[int(month[5:]) - 1]
-    words = (word, "MARO") if word == "MARCO" else (word,)
-    return any(w in name for w in words) and month[:4] in name
+def jumps(old, new, part):
+    """More than one part of the older count, and at least the floor."""
+    return abs(new - old) >= FLOOR and abs(new - old) * part > old
+
+
+def exchanged(old, new):
+    """Two positions whose counts fit much better the other way round."""
+    moved = [i for i in range(len(old)) if jumps(old[i], new[i], JUMP)]
+    for n, i in enumerate(moved):
+        for j in moved[n + 1 :]:
+            own = abs(new[i] - old[i]) + abs(new[j] - old[j])
+            other = abs(new[i] - old[j]) + abs(new[j] - old[i])
+            if other * 2 < own:
+                yield i, j
 
 
 class Verifier:
@@ -77,6 +81,8 @@ class Verifier:
         self.residuals = {}
         self.titles = defaultdict(dict)
         self.notes = {}
+        self.states = {}  # counts by type of the last month that was read
+        self.known = {}  # code of each unusual label in the months already read
         self.previous = None  # month, rows by code
         self.national = None  # month, counts by type
 
@@ -110,41 +116,21 @@ class Verifier:
         report.check("edition-metadata")
         if edition.metadata != manifest:
             report.row("edition-metadata", "metadata-differs", month=edition.month)
+        try:
+            reviewed = date.fromisoformat(edition.manifest.get("reviewed"))
+        except (TypeError, ValueError):
+            reviewed = date.min
+        if reviewed < date.fromisoformat(edition.month + "-01"):
+            report.row("edition-metadata", "review-date", month=edition.month)
+        known = edition.manifest.get("geographyRules") == "fleet-v1"
+        models = edition.source(edition.month, "models") or {}
+        if not known or any(models.get(k) != v for k, v in RULES.items()):
+            report.row(
+                "edition-metadata", "rules-not-known", "review", month=edition.month
+            )
         report.check("source-identity", len(edition.sources))
-        seen = Counter((s["month"], s["kind"]) for s in edition.sources)
-        for (month, kind), n in seen.items():
-            if n > 1:
-                report.row(
-                    "source-identity", "repeated-source", month=month, source=kind
-                )
-            if month not in edition.months:
-                report.row(
-                    "source-identity", "source-outside-window", month=month, source=kind
-                )
-        digests, addresses = defaultdict(list), defaultdict(list)
-        for s in edition.sources:
-            where = {"month": s["month"], "source": s["kind"]}
-            digests[s["sha256"]].append(where)
-            addresses[s["url"]].append(where)
-            if not SHA.fullmatch(s["sha256"]):
-                report.row("source-identity", "invalid-digest", **where)
-            if not s["url"].startswith(OFFICIAL[s["kind"]]) or re.search(
-                r"[?#\\\s]|\.\.", s["url"]
-            ):
-                report.row("source-identity", "unofficial-address", **where)
-            elif not names_period(s["url"], s["month"]):
-                report.row(
-                    "source-identity", "address-names-no-period", "review", **where
-                )
-            if s.get("id") and s["id"] not in s["url"]:
-                report.row("source-identity", "id-not-in-address", **where)
-        for label, groups in (
-            ("one-file-two-periods", digests),
-            ("one-address-two-files", addresses),
-        ):
-            for uses in groups.values():
-                for where in uses[1:]:
-                    report.row("source-identity", label, **where)
+        for label, status, where in edition.faults():
+            report.row("source-identity", label, status, **where)
         report.check("calendar-coverage", len(edition.months))
         for month in edition.months:
             pair = [k for k in ("city", "state") if edition.source(month, k)]
@@ -173,57 +159,32 @@ class Verifier:
         for code in sorted(self.places.keys() - expected):
             report.row("places", "place-unknown", month=edition.month, code=code)
         report.check("place-shape", len(self.places))
-        sound = True
-        try:
-            names = {t["name"] for t in self.places["BR"]["types"]}
-            self.types = sorted(names)
-        except (KeyError, TypeError):
+        if not sound(self.places.get("BR"), "BR", edition.month, edition.months):
             report.row("place-shape", "no-country", month=edition.month)
             return False
+        self.types = list(TYPES)
+        whole = True
         for code, place in self.places.items():
-            try:
-                good = (
-                    place["id"] == code
-                    and place["month"] == edition.month
-                    and place["uf"] == self.geography.uf.get(code, code)
-                    and isinstance(place["name"], str)
-                    and list(place["history"]) == edition.months
-                    and all(n is None or natural(n) for n in place["history"].values())
-                    and natural(place["total"])
-                    and natural(place["unassigned"])
-                    and natural(place["modelTotal"])
-                    and natural(place["modelUnassigned"])
-                    and len(place["types"]) == TYPES == len(names)
-                    and {t["name"] for t in place["types"]} == names
-                    and all(
-                        natural(t["count"]) and natural(t.get("previous", 0))
-                        for t in place["types"]
-                    )
-                    and all(
-                        natural(place[r][k])
-                        for r in ("brands", "models")
-                        for k in ("unknown", "other")
-                    )
-                    and all(
-                        isinstance(t["name"], str) and natural(t["count"])
-                        for r in ("brands", "models")
-                        for t in place[r]["top"]
-                    )
-                    and {"annual", "monthly", "parentShare"} <= place.keys()
-                )
-            except (KeyError, TypeError, AttributeError):
-                good = False
-            if not good:
-                sound = False
-                report.row(
-                    "place-shape", "invalid-place", month=edition.month, code=code
-                )
+            where = {"month": edition.month, "code": code}
+            good = sound(place, code, edition.month, edition.months)
+            if not good or place["uf"] != self.geography.uf.get(code, code):
+                whole = False
+                report.row("place-shape", "invalid-place", **where)
+                continue
+            names = [t["name"] for t in place["types"]]
+            if set(names) != set(TYPES):
+                whole = False
+                report.row("place-shape", "unknown-type", **where)
+            order = sorted(place["types"], key=lambda t: (-t["count"], t["name"]))
+            if names != [t["name"] for t in order]:
+                report.row("place-shape", "types-order", **where)
+            for key, start in LINKS.items():
+                link = place.get(key)
+                if not isinstance(link, str) or not link.startswith(start):
+                    report.row("place-shape", "unofficial-link", type=key, **where)
         report.check("expected", len(self.expected))
         for name, value in self.expected.items():
-            actual = {
-                "areas": len(self.places),
-                "total": self.places["BR"].get("total"),
-            }
+            actual = {"areas": len(self.places), "total": self.places["BR"]["total"]}
             if actual[name] != value:
                 report.row(
                     "expected",
@@ -235,7 +196,7 @@ class Verifier:
                 )
         if not self.expected:
             del report.checks["expected"]
-        return sound
+        return whole
 
     def differ(self, check, label, expected, observed, code, **fields):
         if expected != observed:
@@ -276,7 +237,7 @@ class Verifier:
                     "type-sum",
                     "base-types-differ-from-total",
                     history[base],
-                    sum(before) if len(before) == TYPES else None,
+                    sum(before) if len(before) == KINDS else None,
                     code,
                     month=base,
                 )
@@ -288,7 +249,8 @@ class Verifier:
                 else:
                     good = (
                         isinstance(claim, dict)
-                        and claim.get("delta") == total - old
+                        and type(claim.get("delta")) is int
+                        and claim["delta"] == total - old
                         and close(claim.get("percent"), total - old, old)
                     )
                 if not good:
@@ -338,6 +300,14 @@ class Verifier:
         for month in edition.months:
             brazil = self.places["BR"]["history"][month]
             source = edition.source(month, "city")
+            stated = any(p["history"][month] is not None for p in self.places.values())
+            if stated and not source and not edition.source(month, "state"):
+                report.row(
+                    "calendar-coverage",
+                    "published-without-source",
+                    month=month,
+                    code="BR",
+                )
             if brazil is None:
                 if source:
                     report.row("hierarchy", "lost-observation", month=month, code="BR")
@@ -386,6 +356,7 @@ class Verifier:
                 month=month,
             )
             self.residuals[month] = gaps
+        self.source_figures()
         report.check("residual", len(self.places))
         gaps = self.residuals.get(edition.month, {})
         for code, place in self.places.items():
@@ -393,6 +364,62 @@ class Verifier:
             self.differ(
                 "residual", "residual-differs", expected, place["unassigned"], code
             )
+
+    def source_figures(self):
+        """What the manifest says about each plated file, against the history."""
+        edition = self.edition
+        for source in edition.sources:
+            month, kind = source["month"], source["kind"]
+            if kind not in ("city", "state") or month not in edition.months:
+                continue
+            self.report.check("source-figures")
+            total = self.places["BR"]["history"][month]
+            residual = sum(self.residuals.get(month, {}).values())
+            for label, expected, observed in (
+                ("total-differs", total, source.get("total")),
+                ("unassigned-differs", residual, source.get("unassigned")),
+            ):
+                self.differ(
+                    *("source-figures", label, expected, observed, "BR"),
+                    month=month,
+                    source=kind,
+                )
+
+    def ranking_hierarchy(self):
+        """A UF has at least what its cities list, and the same unknown part."""
+        children = defaultdict(list)
+        for code, place in self.places.items():
+            if code != "BR":
+                children["BR" if len(code) == 2 else place["uf"]].append(place)
+        self.report.check("ranking-hierarchy", 2 * len(children))
+        for code, places in sorted(children.items()):
+            if code not in self.places:
+                continue
+            for kind in ("brands", "models"):
+                own = self.places[code][kind]
+                self.differ(
+                    *("ranking-hierarchy", "unknown-parts-differ"),
+                    sum(p[kind]["unknown"] for p in places),
+                    own["unknown"],
+                    code,
+                    type=kind,
+                )
+                top = {t["name"]: t["count"] for t in own["top"]}
+                # A name outside a full list has at most the last count of it.
+                last = min(top.values()) if len(top) == LISTED else 0
+                sums = Counter()
+                for place in places:
+                    for item in place[kind]["top"]:
+                        sums[item["name"]] += item["count"]
+                for name, n in sums.items():
+                    if n > top.get(name, last):
+                        self.differ(
+                            *("ranking-hierarchy", "larger-than-parent"),
+                            top.get(name, last),
+                            n,
+                            code,
+                            type=kind,
+                        )
 
     def rankings(self):
         report, edition = self.report, self.edition
@@ -454,6 +481,7 @@ class Verifier:
                             code=code,
                             type=name,
                         )
+        self.ranking_hierarchy()
         self.renavam_totals()
 
     def renavam_totals(self):
@@ -501,29 +529,21 @@ class Verifier:
                 )
 
     def names(self):
-        """The published names against the IBGE table. Style is only noted."""
-        self.report.check("place-names", sum(len(k) == 7 for k in self.places))
+        """The published names against the official ones. Style is not an error."""
+        self.report.check("place-names", len(self.places))
         for code, place in self.places.items():
-            official = self.geography.name.get(code) if len(code) == 7 else None
-            if official is None:
+            name, where = place["name"], {"month": self.edition.month, "code": code}
+            if len(code) == 2:
+                if name != workbook.STATES.get(code, workbook.COUNTRY):
+                    self.report.row("place-names", "other-name", **where)
                 continue
-            name = place["name"]
+            official = self.geography.name.get(code, name)
             if name.upper() != official.upper():
+                self.report.row("place-names", "other-name", place=name, **where)
+            elif style := styled(name, official.upper()):
+                status = "info" if style == "small" else "review"
                 self.report.row(
-                    "place-names",
-                    "other-name",
-                    month=self.edition.month,
-                    code=code,
-                    place=name,
-                )
-            elif not styled(name, official.upper()):
-                self.report.row(
-                    "place-names",
-                    "name-style",
-                    "info",
-                    month=self.edition.month,
-                    code=code,
-                    place=name,
+                    "place-names", "name-style", status, place=name, **where
                 )
 
     def bases(self):
@@ -531,9 +551,7 @@ class Verifier:
         self.report.check("bases-relation", len(self.places))
         for code, place in self.places.items():
             plated, renavam = place["total"], place["modelTotal"]
-            apart = abs(renavam - plated)
-            part = JUMP if len(code) == 7 else APART
-            if apart >= FLOOR and apart * part > max(plated, renavam):
+            if jumps(plated, renavam, STEP if len(code) == 7 else APART):
                 self.report.row(
                     "bases-relation",
                     "bases-far-apart",
@@ -552,7 +570,8 @@ class Verifier:
         self.report.check("repeated-month", len(months) - 1)
         cities = [p["history"] for k, p in self.places.items() if len(k) == 7]
         for old, new in pairwise(months):
-            if all(h[old] is not None and h[old] == h[new] for h in cities):
+            pairs = [(h[old], h[new]) for h in cities if None not in (h[old], h[new])]
+            if pairs and all(a == b for a, b in pairs):
                 self.report.row("repeated-month", "repeated-month", "review", month=new)
 
     def series(self):
@@ -636,8 +655,7 @@ class Verifier:
                     missing = set(gaps.get(old, ())) ^ set(gaps.get(new, ()))
                     if any(code in ("BR", self.places[k]["uf"]) for k in missing):
                         continue
-                part = JUMP if len(code) == 7 else STEP
-                if abs(b - a) >= FLOOR and abs(b - a) * part > max(a, b):
+                if jumps(a, b, JUMP if len(code) == 7 else STEP):
                     self.report.row(
                         "total-series",
                         "total-break",
@@ -719,19 +737,22 @@ class Verifier:
         if path := paths.get((month, "city")):
             city = self.read("city", month, path, workbook.city_sheet, types)
         if path := paths.get((month, "state")):
-            names = {
-                fold(self.places[uf]["name"]): uf
-                for uf in self.geography.states
-                if uf in self.places
-            }
-            state = self.read("state", month, path, workbook.state_sheet, types, names)
-        for kind, sheet in (("city", city), ("state", state)):
-            if sheet:
+            state = self.read("state", month, path, workbook.state_sheet, types)
+        titles = {
+            "city": city and city.title,
+            "state": state and state.title,
+            "second": state and state.second,
+        }
+        for kind, title in titles.items():
+            if title:
                 self.report.check("workbook-period")
                 found, self.titles[kind][month] = workbook.periods(
-                    sheet.title, kind == "state"
+                    title, kind != "city"
                 )
-                where = {"month": month, "source": kind}
+                where = {
+                    "month": month,
+                    "source": kind if kind != "second" else "state",
+                }
                 if not found:
                     self.report.row("workbook-period", "no-period", "review", **where)
                 elif found != {month}:
@@ -748,7 +769,10 @@ class Verifier:
 
     def scopes(self):
         """The words around the period and below the tables stay the same."""
-        groups = [(kind, "title-changed", t) for kind, t in self.titles.items()]
+        groups = [
+            (kind if kind != "second" else "state", "title-changed", texts)
+            for kind, texts in self.titles.items()
+        ]
         for kind, label, texts in (*groups, ("state", "note-changed", self.notes)):
             self.report.check("workbook-scope", len(texts))
             common = Counter(texts.values()).most_common(1)
@@ -769,6 +793,10 @@ class Verifier:
         if last is None:
             return
 
+        groups = defaultdict(list)
+        for code, row in last[1].items():
+            groups[self.geography.uf[code]].append((code, row))
+
         def distance(a, b):
             return sum(abs(x - y) for x, y in zip(a, b))
 
@@ -776,14 +804,15 @@ class Verifier:
             before = last[1].get(code)
             if before is None:
                 continue
+            self.exchanged_types(month, "city", code, before[1], counts)
             own = distance(counts, before[1])
-            if own * JUMP <= max(total, before[0]):
+            if own < FLOOR:
                 continue
-            uf = self.geography.uf[code]
+            # The distance is never smaller than the difference of the totals.
             others = [
                 (distance(counts, row[1]), other)
-                for other, row in last[1].items()
-                if other != code and self.geography.uf[other] == uf
+                for other, row in groups[self.geography.uf[code]]
+                if other != code and abs(row[0] - total) * 2 < own
             ]
             near, other = min(others, default=(own, ""))
             if near * 2 < own:
@@ -800,6 +829,19 @@ class Verifier:
                     note=f"closer to {other}",
                 )
 
+    def exchanged_types(self, month, kind, code, old, new):
+        for i, j in exchanged(old, new):
+            self.report.row(
+                "exchanged-rows",
+                "types-exchanged",
+                "review",
+                month=month,
+                source=kind,
+                code=code,
+                place=self.places.get(code, {}).get("name", ""),
+                type=f"{self.types[i]} / {self.types[j]}",
+            )
+
     def type_series(self, month, counts):
         """A national type count that breaks its own series in one month."""
         self.report.check("type-series", len(counts))
@@ -808,7 +850,7 @@ class Verifier:
             return
         for name, new, old in zip(self.types, counts, last):
             own = abs(new - old)
-            if own < FLOOR or own * JUMP <= max(new, old):
+            if not jumps(old, new, JUMP):
                 continue
             near, other = min(
                 (abs(new - n), t) for t, n in zip(self.types, last) if t != name
@@ -840,7 +882,7 @@ class Verifier:
         ours = self.published(code, month) if code in self.places else None
         if ours is None:
             return
-        self.report.check(check, TYPES)
+        self.report.check(check, KINDS)
         for name, expected, observed in zip(self.types, official, ours):
             self.differ(
                 check,
@@ -866,11 +908,12 @@ class Verifier:
             self.geography,
             published,
             lambda value: value[0],
+            self.known,
         )
         self.labels(found, month, "city")
         self.exchanged(month, found.rows)
         report.check("city-history", len(self.geography.uf))
-        sums = defaultdict(lambda: [0] * TYPES)
+        sums = defaultdict(lambda: [0] * KINDS)
         for uf, _, total, counts in sheet.lines:
             for i, n in enumerate(counts):
                 sums[uf][i] += n
@@ -879,6 +922,8 @@ class Verifier:
         for code in sorted(self.geography.uf):
             ours = published.get(code)
             row = found.rows.get(code)
+            if code in found.doubtful:
+                continue
             if row is None:
                 if ours is not None and code in published:
                     label = "invented-observation" if ours else "absence-as-zero"
@@ -934,6 +979,16 @@ class Verifier:
                 code=uf,
                 place=label,
             )
+        for uf, label, _ in found.ambiguous:
+            self.report.row(
+                "place-labels",
+                "ambiguous-label",
+                "unverified",
+                month=month,
+                source=kind,
+                code=uf,
+                place=label,
+            )
         for item in found.crossed():
             self.report.row(
                 "place-labels",
@@ -949,6 +1004,7 @@ class Verifier:
             entry = self.spellings.setdefault(key, item | {"tables": 0})
             entry["tables"] += 1
             entry["evidence"] = max(entry["evidence"], item["evidence"])
+            self.known[item["uf"], key[1]] = code
 
     def source_rows(self, month, kind, rows, total):
         source = self.edition.source(month, kind)
@@ -967,6 +1023,10 @@ class Verifier:
         for label in sheet.repeated:
             report.row("place-labels", "unknown-label", **where, place=label)
         self.type_series(month, sheet.brazil[1])
+        for code, row in sheet.states.items():
+            if before := self.states.get(code):
+                self.exchanged_types(month, "state", code, before, row[1])
+            self.states[code] = row[1]
         lines = sheet.states | {"BR": sheet.brazil}
         report.check("state-history", len(self.geography.states) + 1)
         for code in sorted(self.geography.states | {"BR"}):
@@ -981,7 +1041,7 @@ class Verifier:
                 )
             self.compare_types("state-types", code, month, counts, "state")
             if sums is not None and code != "BR":
-                report.check("city-state-types", TYPES)
+                report.check("city-state-types", KINDS)
                 for name, expected, observed in zip(self.types, counts, sums[code]):
                     self.differ(
                         "city-state-types",
@@ -992,15 +1052,23 @@ class Verifier:
                         month=month,
                         type=name,
                     )
-        for region, members in workbook.REGIONS.items():
-            report.check("regional-subtotals", TYPES + 1)
+        if not sheet.regions:
+            report.row(
+                "regional-subtotals", "no-regional-subtotals", "unverified", **where
+            )
+        for region, members in workbook.REGIONS.items() if sheet.regions else ():
+            report.check("regional-subtotals", KINDS + 1)
             row = sheet.regions.get(region)
             if row is None:
                 report.row(
-                    "regional-subtotals", "region-missing", **where, place=region
+                    "regional-subtotals",
+                    "region-missing",
+                    "unverified",
+                    **where,
+                    place=region,
                 )
                 continue
-            parts = [sheet.states.get(uf, (0, [0] * TYPES)) for uf in members.split()]
+            parts = [sheet.states.get(uf, (0, [0] * KINDS)) for uf in members.split()]
             expected = [
                 sum(p[0] for p in parts),
                 *map(sum, zip(*(p[1] for p in parts))),
@@ -1016,7 +1084,7 @@ class Verifier:
                         expected=a,
                         observed=b,
                     )
-        report.check("national-shares", 2 * TYPES + 1)
+        report.check("national-shares", 2 * KINDS + 1)
         if sheet.national is None or sheet.shares is None:
             report.row("national-shares", "no-percentage-table", "unverified", **where)
         else:
@@ -1035,8 +1103,18 @@ class Verifier:
                     type=name,
                     **where,
                 )
-            for name, n, share in zip(self.types, counts, sheet.shares):
-                if not whole or abs(share - n / whole) > 1e-12:
+            if sheet.whole not in ("100%", "100", "1"):
+                report.row(
+                    "national-shares",
+                    "share-differs",
+                    **where,
+                    code="BR",
+                    type="TOTAL",
+                )
+            # Some editors write the same shares as numbers from 0 to 100.
+            scale = 100 if 99 < sum(v for v, _ in sheet.shares) < 101 else 1
+            for name, n, (value, half) in zip(self.types, counts, sheet.shares):
+                if not whole or abs(value - scale * n / whole) > half:
                     report.row(
                         "national-shares",
                         "share-differs",
@@ -1052,12 +1130,7 @@ class Verifier:
         report, month = self.report, self.edition.month
         where = {"month": month, "source": "models-control"}
         table = workbook.fuel_table(raw)
-        names = {
-            fold(self.places[uf]["name"]): uf
-            for uf in self.geography.states
-            if uf in self.places
-        }
-        sums, keys, unplaced = Counter(), set(), Counter()
+        sums, keys, unplaced, labels = Counter(), set(), Counter(), {}
         for state, city, fuel, n in table.lines:
             key = fold(state), fold(city), fuel
             if key in keys:
@@ -1066,10 +1139,12 @@ class Verifier:
             if state == city and key[0] in MISSING_LABELS:
                 unplaced[state] += n
             else:
-                sums[names.get(key[0], state), city] += n
+                place = workbook.state(state), key[1]
+                sums[place] += n
+                labels.setdefault(place, city)
         published = {k: p["modelTotal"] for k, p in self.places.items() if len(k) == 7}
         found = match(
-            [(uf, city, n) for (uf, city), n in sums.items()],
+            [(place[0], labels[place], n) for place, n in sums.items()],
             self.geography,
             published,
             lambda n: n,

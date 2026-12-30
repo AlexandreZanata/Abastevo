@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from dataclasses import dataclass, field
+from decimal import Decimal
 from io import BytesIO
 
 MONTHS = [
@@ -35,9 +36,41 @@ REGIONS = {
     "SUL": "PR RS SC",
     "CENTROOESTE": "DF GO MT MS",
 }
+COUNTRY = "Brasil"
+STATES = {
+    "AC": "Acre",
+    "AL": "Alagoas",
+    "AM": "Amazonas",
+    "AP": "Amapá",
+    "BA": "Bahia",
+    "CE": "Ceará",
+    "DF": "Distrito Federal",
+    "ES": "Espírito Santo",
+    "GO": "Goiás",
+    "MA": "Maranhão",
+    "MG": "Minas Gerais",
+    "MS": "Mato Grosso do Sul",
+    "MT": "Mato Grosso",
+    "PA": "Pará",
+    "PB": "Paraíba",
+    "PE": "Pernambuco",
+    "PI": "Piauí",
+    "PR": "Paraná",
+    "RJ": "Rio de Janeiro",
+    "RN": "Rio Grande do Norte",
+    "RO": "Rondônia",
+    "RR": "Roraima",
+    "RS": "Rio Grande do Sul",
+    "SC": "Santa Catarina",
+    "SE": "Sergipe",
+    "SP": "São Paulo",
+    "TO": "Tocantins",
+}
 UNPLACED = "MUNICIPIONAOINFORMADO"
 PACKED = 4 << 20
 EXPANDED = 16 << 20
+REFERENCE = re.compile("([A-Z]{1,3})[0-9]{0,7}")
+INDEX = re.compile("[0-9]{1,8}")
 INTEGER = re.compile(r"[0-9]{1,12}")
 
 
@@ -51,6 +84,17 @@ def fold(text):
     return re.sub(r"[^0-9A-Z]", "", text)
 
 
+# Every official table may name a UF or give its code, in any case.
+UFS = {fold(name): uf for uf, name in STATES.items()} | {uf: uf for uf in STATES}
+
+
+def state(text):
+    uf = UFS.get(fold(text))
+    if uf is None:
+        raise Unreadable("state")
+    return uf
+
+
 def number(text):
     if text is None or not INTEGER.fullmatch(text):
         raise Unreadable("count")
@@ -58,19 +102,32 @@ def number(text):
 
 
 def _letters(reference):
-    index = 0
-    for char in reference:
-        if not "A" <= char <= "Z":
-            break
-        index = index * 26 + ord(char) - 64
-    if not index:
+    found = REFERENCE.fullmatch(reference)
+    if not found:
         raise Unreadable("cell")
+    index = 0
+    for char in found[1]:
+        index = index * 26 + ord(char) - 64
     return index - 1
 
 
+def member(book, info, limit):
+    """The whole content of one member that is as long as it declares."""
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise Unreadable("compression")
+    if info.file_size > limit:
+        raise Unreadable("size")
+    with book.open(info) as handle:
+        raw = handle.read(info.file_size + 1)
+    if len(raw) != info.file_size:
+        raise Unreadable("size")
+    return raw
+
+
 def _part(book, name):
-    raw = book.read(name)
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    raw = member(book, book.getinfo(name), EXPANDED)
+    # A wide encoding would hide the two words from a search for bytes.
+    if b"\0" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise Unreadable("xml")
     return raw
 
@@ -117,6 +174,8 @@ def rows(raw):
                     if text is None:
                         continue
                     if item.get("t") == "s":
+                        if not INDEX.fullmatch(text):
+                            raise Unreadable("layout")
                         text = shared[int(text)]
                     text = text.strip()
                     if text:
@@ -126,7 +185,9 @@ def rows(raw):
                     yield line
     except (zipfile.BadZipFile, zlib.error, ET.ParseError, EOFError) as exc:
         raise Unreadable("archive") from exc
-    except (KeyError, IndexError, NotImplementedError, RuntimeError) as exc:
+    except Unreadable:
+        raise
+    except (LookupError, NotImplementedError, OSError, RuntimeError, ValueError) as exc:
         raise Unreadable("layout") from exc
 
 
@@ -177,7 +238,9 @@ class StateSheet:
     states: dict = field(default_factory=dict)
     repeated: list = field(default_factory=list)
     national: tuple = None
-    shares: list = None
+    shares: list = None  # value, half of the last written digit
+    second: str = ""  # the title of the table of shares
+    whole: str = ""  # the share of TOTAL, as it is written
     notes: str = ""  # everything below the two tables, folded
 
 
@@ -208,9 +271,9 @@ def city_sheet(raw, types):
             else:
                 raise Unreadable("preamble")
         elif line != header:
-            uf = line.get(columns.geography["UF"], "")
+            uf = state(line.get(columns.geography["UF"], ""))
             name = line.get(columns.geography["MUNICIPIO"], "")
-            if not uf or not name:
+            if not name:
                 raise Unreadable("geography")
             result.lines.append((uf, name, *columns.counts(line)))
     if result is None or not result.lines:
@@ -218,8 +281,16 @@ def city_sheet(raw, types):
     return result
 
 
-def state_sheet(raw, types, names):
-    """Read both tables. `names` maps a folded state name to its UF."""
+def share(text):
+    """A share and half of its last written digit."""
+    value = Decimal(text)
+    if not value.is_finite():
+        raise ValueError("share")
+    return float(value), max(float(Decimal(5).scaleb(value.as_tuple()[2] - 1)), 1e-12)
+
+
+def state_sheet(raw, types):
+    """Read both tables."""
     lines = rows(raw)
     result = StateSheet(" ".join(next(lines, {}).values()))
     first = "GRANDESREGIOESEUNIDADESDAFEDERACAO"
@@ -230,6 +301,7 @@ def state_sheet(raw, types, names):
             columns = Columns(line, types, (first,))
         elif not second and head.startswith("TABELA2"):
             second = True
+            result.second = " ".join(line.values())
         elif not second:
             label = fold(line.get(columns.geography[first], ""))
             counts = columns.counts(line)
@@ -237,8 +309,8 @@ def state_sheet(raw, types, names):
                 result.brazil = counts
             elif label in REGIONS and label not in result.regions:
                 result.regions[label] = counts
-            elif label in names and names[label] not in result.states:
-                result.states[names[label]] = counts
+            elif label in UFS and UFS[label] not in result.states:
+                result.states[UFS[label]] = counts
             else:
                 result.repeated.append(label)
         elif share_columns is None:
@@ -246,9 +318,10 @@ def state_sheet(raw, types, names):
         elif result.national is None:
             result.national = share_columns.counts(line)
         elif result.shares is None:
+            result.whole = line.get(share_columns.total, "").replace(" ", "")
             try:
-                result.shares = [float(line[i]) for i in share_columns.order]
-            except (KeyError, ValueError) as exc:
+                result.shares = [share(line[i]) for i in share_columns.order]
+            except (ArithmeticError, KeyError, ValueError) as exc:
                 raise Unreadable("shares") from exc
         else:
             result.notes += periods(" ".join(line.values()))[1] + "\n"

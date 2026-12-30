@@ -296,6 +296,17 @@ def wrong_address():
     return c
 
 
+def last_year_in_address():
+    """The page is of 2027 and the name of the file still says 2026."""
+    c = new_year()
+    ident, url = address("city", "2027-01")
+    c.addresses["2027-01", "city"] = (
+        ident.replace("2027", "2026"),
+        url.replace("janeiro_2027", "janeiro_2026"),
+    )
+    return c
+
+
 def two_scopes(lines):
     lines[0] = [lines[0][0].replace("Municípios", "Municípios (parcial)")]
 
@@ -487,24 +498,6 @@ FLEET = (
         "mismatch",
     ),
     Case(
-        "place-missing-last-month",
-        "review",
-        "Municipality absent from both sheets of the previous month",
-        missing_place("2026-09"),
-        "accepted",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
-    Case(
-        "place-missing-last-year",
-        "review",
-        "Municipality absent from both sheets of the annual base",
-        missing_place("2025-10"),
-        "accepted",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
-    Case(
         "place-becomes-zero",
         "review",
         "Municipality with 21 zeros in one month",
@@ -555,8 +548,16 @@ FLEET = (
     Case(
         "new-year",
         "supported",
-        "January edition with a window over three calendar years",
+        "January edition with a window over two calendar years",
         new_year,
+    ),
+    Case(
+        "new-year-old-address",
+        "review",
+        "January 2027 file whose name keeps the year 2026",
+        last_year_in_address,
+        audit="review",
+        finds="address-names-no-period",
     ),
     Case(
         "workbook-truncated",
@@ -841,6 +842,7 @@ class Defect:
     rule: str
     impact: str
     priority: str
+    fix: str  # the proposed correction, for the owner of that module
     kind: str = ""
     audit: str = "any"
     finds: str = ""
@@ -865,6 +867,7 @@ DEFECTS = (
         rule="Official file of August 2026",
         impact="The August 2026 edition cannot be built. The next file may repeat it.",
         priority="P1",
+        fix="models.rs, `control`: accept one last row that has only a count, and require it to equal the sum of the rows above.",
     ),
     Defect(
         "coverage-previous-month",
@@ -875,6 +878,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, loss of geography",
         impact="UF and Brazil publish a growth that did not happen.",
         priority="P1",
+        fix="fleet.rs, `prepare`: compare the municipalities of the month before with those of the current one, and refuse the edition with its own code when one is absent.",
         audit="review",
         finds="variation-with-another-coverage",
     ),
@@ -887,6 +891,7 @@ DEFECTS = (
         rule="docs/product/market-health.md, loss of geography",
         impact="UF and Brazil publish an annual growth that did not happen.",
         priority="P1",
+        fix="fleet.rs, `prepare`: the same rule for the annual base. A new code with an IBGE date is the only exception.",
         audit="review",
         finds="variation-with-another-coverage",
     ),
@@ -899,6 +904,7 @@ DEFECTS = (
         rule="docs/product/market-models.md, unknown descriptions",
         impact="Vehicles without a description become a ranked model.",
         priority="P2",
+        fix="models.rs, `stream`: compare the folded description with the folded RESIDUAL list, as models.py does with accents.",
         audit="divergence",
         finds="missing-label-ranked",
     ),
@@ -911,6 +917,7 @@ DEFECTS = (
         rule="docs/product/market-models.md, NFC. The Python reference follows it",
         impact="Vehicles without a description become a ranked model.",
         priority="P2",
+        fix="models.rs, `stream`: normalize the description to NFC before the comparison and before the ranking, as `labels` does in models.py.",
         audit="divergence",
         finds="missing-label-ranked",
     ),

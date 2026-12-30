@@ -31,7 +31,9 @@ schedules or edits anything. The importer is described in
 * **B-BR-MARKET-AUDIT-05, two denominators.** The plated fleet and RENAVAM
   are never added, substituted or used to correct each other. In each place
   the listed descriptions, the others and the unknown ones add up to the
-  RENAVAM total, and that total equals the fuel table.
+  RENAVAM total, and that total equals the fuel table. The unknown part of a UF
+  is the sum of its municipalities, and no name counts more in the municipalities
+  than in their UF, or in the UFs than in Brazil.
 * **B-BR-MARKET-AUDIT-06, absence is not zero.** A month without an
   observation is null in the edition and has no variation. A zero needs an
   official zero. A smaller fleet alone is not an error.
@@ -75,10 +77,13 @@ schedules or edits anything. The importer is described in
 
 * Python 3.11 or newer on Linux. Only the standard library is used.
 * The released reader for `replay` and `matrix`. Build it with the locked
-  dependencies and a private target folder.
+  dependencies and a private target folder, from the root of the repository.
 * `unshare` with user namespaces, so that the reader runs without a network.
   Without it, `replay` and `matrix` stop unless `--no-isolation` is given, and
-  the report then says so.
+  the report then says so. `matrix` also uses `prlimit` and `mount`. The three
+  are programs of util-linux (GPL-2.0-or-later). They are called, not linked or
+  distributed.
+* `ruff` (MIT) only to develop the tool.
 
 ```sh
 export CARGO_TARGET_DIR="$work/target"
@@ -121,8 +126,9 @@ python3 audit.py matrix --reader "$reader" --group defects \
 sources. `replay --inputs FILE` takes a JSON file with `month` and `sources`,
 for a month that has no edition yet, such as the `inputs.json` of the updater.
 `replay --expect-output YYYY-MM/fleet.json=SHA256` compares the reader with a
-recorded digest. `matrix --case NAME` runs one case of any group. Every command has
-`--help`.
+recorded digest. `matrix --case NAME` runs one case of any group. `--work` moves
+the temporary files of `replay` and `matrix`, which otherwise follow `TMPDIR`.
+Every command has `--help`.
 
 | Exit | Verdict | Meaning |
 |---|---|---|
@@ -130,8 +136,14 @@ recorded digest. `matrix --case NAME` runs one case of any group. Every command 
 | 1 | `divergence` | At least one difference is proven. |
 | 2 | none | The command could not run. The last good report is intact. |
 | 3 | `review` or `incomplete` | Nothing is proven wrong, but a person must look, or evidence is missing. |
+| 130 | none | Stopped by SIGINT, SIGTERM or SIGHUP. The reader is stopped too and the temporary files are removed. |
 
 A script must never read exit 3 as success. No exit authorizes a publication.
+A disk error of the reader is exit 2, because it says nothing about an edition.
+After SIGKILL the reader also stops, and its private temporary folder stays.
+Every verdict prints one JSON line on standard output. An interruption while
+Python itself is starting has no such line and can end with exit 1, so a script
+must read the line and not only the exit.
 
 ## Reports
 
@@ -139,55 +151,105 @@ A script must never read exit 3 as success. No exit authorizes a publication.
 kept under `runs/<digest>`, and `latest` points to the newest one.
 
 * `report.json` has the verdict, every check with the number of items
-  examined, the figures and the tables. `divergences.csv` has every row,
-  and `report.md` the same content for a person. The three are identical
-  for identical inputs.
+  examined, the figures and the tables. `divergences.csv` has every row.
+  `report.md` has the checks, the tables and the first 20 rows, the worst status
+  first. The three are identical for identical inputs.
 * `movement.csv`, from `compare`, separates `revision` and `movement` for each
   place and type.
-* `run.json` has what changes between runs: times, host, load and measurements.
+* `run.json` has what changes between runs: times and host, and for `replay` the
+  load and the measurements.
+  `measurements.md`, from `replay`, shows the last ones and names the start time
+  of its `run.json`.
 
 Reports carry official place names and counts. They carry no RENAVAM row,
 path, response body or credential.
 
 ## What each command proves
 
-**`verify`** reads the workbooks with its own parser and confirms each
-published count against figures that the importer ignores. A divergence is
-arithmetic: two official or published numbers that should be equal are not.
-These rules only ask for a review:
+**`verify`** reads the workbooks with its own parser and confirms the fleet
+counts and the RENAVAM totals against figures that the importer ignores. A
+divergence is arithmetic, or an identity that must hold: two official or
+published values that should be equal are not. `--deep` also counts the listed
+descriptions again in the original rows. Brand groups depend on the reviewed
+table of the importer: `verify` checks only their sums, and `replay` compares
+them with the reader. These rules only ask for a review:
 
 | Class | Condition |
 |---|---|
+| `missing-month` | A past month has no files. |
 | `place-without-observation`, `variation-with-another-coverage` | A municipality has no count in a month, or the month used by a variation has fewer municipalities. |
 | `sudden-zero` | A count above zero becomes zero in the next month. |
 | `total-break` | A municipality moves by more than one fifth and by 100 vehicles in one month, or a UF or Brazil by more than one twentieth. |
 | `type-break` | A national type moves by more than one fifth and by 100 vehicles in one month. |
-| `looks-like-another-place` | A municipality is much closer to the last counts of another one in its UF than to its own. |
-| `repeated-month` | Every municipal total is equal to the month before. |
+| `types-exchanged` | Two types of one place move that much and fit each other's last count much better. |
+| `looks-like-another-place` | The counts by type of a municipality moved by 100 vehicles and are less than half as far from the last counts of another one in its UF. |
+| `repeated-month` | Every municipal total known in both months is equal. |
 | `residual-changed` | The count without a municipality changes. |
-| `bases-far-apart` | The two denominators differ by more than one hundredth in a UF or Brazil, or by one fifth in a municipality. |
+| `bases-far-apart` | The two denominators differ by 100 vehicles and by more than one hundredth of the plated fleet in a UF or Brazil, or one twentieth in a municipality. |
 | `title-changed`, `note-changed`, `no-period` | The words of a title or below the tables are not those of the other months. |
 | `labels-crossed` | Two spellings that are not IBGE names would fit better the other way round. |
 | `unusual-character` | A listed description has an invisible or non-Latin character. |
-| `address-names-no-period` | The address of a file does not name its month. |
+| `address-names-no-period` | The file name of an address does not have its month and year together. |
+| `name-style` | A published municipality is not written with one capital for each word. Roman numbers and small words are only a note. |
+| `rules-not-known` | The edition names rules that this tool was not compared with. |
+
+The base of every limit is the older count, or the plated fleet when two
+denominators are compared. A label that two places of equal counts could have
+stays `unverified`, unless its types or another month tell them apart.
 
 **`compare`** reads both months from the later edition, so a correction can
 never look like growth. A past month whose files kept their digest needs no
-second reading. With other bytes, both files are read when they are available,
-and the types stay `unverified` when they are not. It also asks for a review
-when the two national denominators move in opposite directions, when their
-distance changes by more than one thousandth of the fleet, when RENAVAM repeats
-the earlier month and when a national brand, model or unknown part moves by more
-than one fifth.
+second reading, except the month of the earlier edition, whose published types
+are compared with the official file. With other bytes, both files are read when
+they are available, and the types stay `unverified` when they are not. The
+report orders movements and revisions by absolute size, by percentage and,
+apart, from a base of zero.
+
+An edition has one RENAVAM month. Between two months its difference is movement
+and revision together, and the report leaves the revision empty. Two editions of
+the same month show it alone.
+
+It also asks for a review when the two national denominators move in opposite
+directions, when their distance changes by more than one thousandth of the
+fleet, when RENAVAM repeats the earlier month and when a national brand, model
+or unknown part moves by more than one fifth and by 100 vehicles. A UF or Brazil
+has no movement when one of its municipalities has no count in the earlier month.
+
+| Class of `compare` | Meaning |
+|---|---|
+| `bases-in-opposite-directions`, `bases-relation-changed` | One denominator grows while the other falls, or the distance between them changes. |
+| `national-break` | A national brand, model or unknown part moves by more than one fifth. |
+| `code-added` | A municipality that the earlier edition does not have. The note names a removed code with the same history. |
+| `silent-replacement`, `republished` | Other bytes for a past month, under the same address or under a new one. |
+| `address-moved` | The same bytes under a new address. Only a note. |
+| `rules-changed`, `denominator-changed` | The rules of the edition, or of its RENAVAM source, are not the same. |
+| `not-comparable`, `types-not-comparable` | The two editions share no month, or the original files needed for the types are missing. Always `unverified`. |
 
 **`replay`** runs the unchanged reader in an empty network namespace with a
 minimal environment, compares the bytes of equal runs, confirms that no input
-changed and compares the result with the edition. Measurements come from a
-small helper process, so the memory of the auditor is not counted.
+changed and compares the result with the edition: totals, history, types,
+residual, names, RENAVAM totals, lists and source records. Percentages and
+variations belong to `verify`. Only a documented refusal of the reader is a
+divergence. Another failure proves nothing and stays `unverified`. Measurements
+come from a small helper process, so the memory of the auditor is not counted,
+and only complete runs enter the median.
 
 **`matrix`** builds small synthetic files, with digests computed again when the
 target failure comes after the integrity check. Synthetic cases show how the
 reader behaves. They are never evidence about an official edition.
+
+## Missing evidence
+
+These classes are `unverified` and lead to exit 3. They never count as a pass.
+
+| Class | What is missing |
+|---|---|
+| `no-percentage-table`, `no-regional-subtotals`, `region-missing` | An official figure that the check needs is not in the workbook. |
+| `ambiguous-label` | A label that several places could have. |
+| `source-changed` | A source file changed between its integrity check and its reading. |
+| `unreadable-layout` | This tool cannot read a file that the edition lists. |
+| `reader-not-run`, `reader-failed`, `case-not-run` | The reader did not start, or ended without a documented reason. |
+| `one-run`, `not-compared` | Only one run, or a run without an edition to compare. |
 
 ## Limits
 
@@ -196,9 +258,17 @@ reader behaves. They are never evidence about an official edition.
   and no UF by one hundredth. They are not statistics.
 * A place name that is not an exact IBGE name is matched by its counts. The
   match proves that the name can only belong to that place given these counts,
-  not that the counts are right. `place-labels` lists each one.
+  not that the counts are right. The table of unusual labels and
+  `figures.spellings` in `report.json` list each one.
 * Two places or types exchanged in every official file, from the first month,
-  cannot be noticed.
+  cannot be noticed. The same is true for two places whose counts by type differ
+  by fewer than 100 vehicles, and for an exchange inside RENAVAM of two
+  municipalities whose totals differ by less than one twentieth.
+* A wrong brand name used in every place is not noticed by `verify`.
+* `replay` does not stop the reader from writing to its inputs. It compares them
+  before and after, and any change is a divergence.
+* A reader stopped by a signal can leave partial files, as market-rust.md says.
+  Only its exit status proves a result.
 * The descriptions of RENAVAM have no second official source. `--deep` reads the
   same rows by another path.
 * A past edition rebuilt today uses the files published today. Equal files do

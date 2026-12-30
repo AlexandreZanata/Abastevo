@@ -48,10 +48,13 @@ def encode(data):
 
 
 def relative(old, new):
-    """Percent of the older count, or None when that count is zero or absent."""
-    if not old or new is None:
+    """Percent of the older count. Only a count above zero can be a base."""
+    if not old or old < 0 or new is None:
         return None
-    return round((new - old) * 100 / old, 6)
+    try:
+        return round((new - old) * 100 / old, 6)
+    except OverflowError:
+        return None
 
 
 def order(row):
@@ -200,12 +203,16 @@ def markdown(data, rows):
         lines += grid(item["columns"], item["rows"]) if item["rows"] else ["None."]
     lines += ["", "## Differences", ""]
     if rows:
-        shown = [[r.get(k) for k in COLUMNS[:-1]] for r in rows[:SHOWN]]
+        first = sorted(rows, key=lambda r: -STATUSES.index(r["status"]))
+        shown = [[r.get(k) for k in COLUMNS[:-1]] for r in first[:SHOWN]]
         lines += grid(COLUMNS[:-1], shown)
         if len(rows) > SHOWN:
             lines += [
                 "",
-                f"First {SHOWN} of {len(rows):,} rows. All are in `divergences.csv`.",
+                (
+                    f"{SHOWN} of {len(rows):,} rows, the worst status first. "
+                    "All are in `divergences.csv`."
+                ),
             ]
     else:
         lines += ["None."]

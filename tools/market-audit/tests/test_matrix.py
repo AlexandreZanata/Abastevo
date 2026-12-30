@@ -1,10 +1,14 @@
 """BUC-MARKET-AUDIT-MATRIX. Known defects run apart from the required behaviour."""
 
+import json
+import os
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from support import READER, Case, needs_reader
+from support import READER, Case, needs_namespaces, needs_reader
+from test_replay import Replay
 
 from market_audit import admission, cases, matrix
 from market_audit.report import Problem
@@ -38,6 +42,9 @@ REQUIRED = {
     "workbook-digest",
     "workbook-html",
     "archive-html",
+    "year-page-first-month",
+    "replacement-hidden",
+    "killed-while-writing",
 }
 
 
@@ -51,6 +58,19 @@ class List(unittest.TestCase):
                 self.assertIn(case.decision, ("supported", "reject", "review"), case)
                 if case.decision == "supported" and case.audit != "pass":
                     self.assertTrue(case.finds, case.name)
+
+    def test_a_defect_is_never_also_a_required_behaviour(self):
+        """Its correction would then look like a regression."""
+        defects = {d.make for d in cases.DEFECTS}
+        self.assertFalse([c.name for c in cases.FLEET if c.make in defects])
+        inputs = {d.name: d.make().files for d in cases.DEFECTS}
+        for group in ("fleet", "renavam"):
+            for case in matrix.Bench.cases(group):
+                self.assertNotIn(case.make().files, inputs.values(), case.name)
+
+    def test_every_defect_has_a_proposed_correction(self):
+        for defect in matrix.Bench.cases("defects"):
+            self.assertRegex(defect.fix, r"^[a-z]+\.(rs|py), `\w+`: .+\.$", defect.name)
 
     def test_admission_never_opens_a_socket(self):
         import socket
@@ -77,6 +97,7 @@ class Matrix(Case):
             row[0]: row[-1]
             for table in self.report()["tables"]
             for row in table["rows"]
+            if table["title"].startswith("Group")
         }
 
     def test_fleet_workbooks(self):
@@ -115,6 +136,53 @@ class Matrix(Case):
         )
         self.assertEqual(code, 2)
         self.assertFalse(Path(self.out).exists())
+
+
+PROCESS = ("killed", "killed-while-writing", "concurrent", "disk-full")
+
+
+@needs_namespaces
+class Process(Replay):
+    """The cases that start the reader themselves keep the same guarantees."""
+
+    def cases(self, body, *extra, names=PROCESS):
+        args = ["matrix", "--reader", self.stub(body), "--output", self.out]
+        for name in names:
+            args += ["--case", name]
+        return self.call(*args, *extra)
+
+    def test_every_start_has_no_network_and_a_minimal_environment(self):
+        log = self.root / "log"
+        body = f"""
+        with open({str(log)!r}, "a") as handle:
+            net = os.readlink("/proc/self/ns/net")
+            handle.write(json.dumps([net, sorted(os.environ)]) + "\\n")
+        output.mkdir()
+        for name in ("fleet.json", "models.json"):
+            (output / name).write_text("{{}}")
+        """
+        with unittest.mock.patch.dict(os.environ, {"SECRET_TOKEN": "x"}):
+            self.cases(body)
+        lines = [json.loads(v) for v in log.read_text().splitlines()]
+        self.assertGreater(len(lines), 20)
+        self.assertNotIn(os.readlink("/proc/self/ns/net"), {net for net, _ in lines})
+        names = {name for _, environment in lines for name in environment}
+        self.assertLessEqual(names, {"PATH", "LC_ALL", "LC_CTYPE", "PWD", "SHLVL", "_"})
+
+    def test_a_reader_that_never_ends_is_stopped(self):
+        started = time.monotonic()
+        code = self.cases("time.sleep(300)\n", "--timeout", 1)
+        self.assertIn(code, (1, 3))
+        self.assertLess(time.monotonic() - started, 90)
+
+    def test_a_reader_without_output_gives_a_result_for_every_case(self):
+        self.assertEqual(self.cases("pass\n", names=["new-year", "repeat"]), 1)
+        self.assertEqual(self.classes(), {"unexpected-behaviour"})
+
+    def test_a_case_that_cannot_run_is_missing_evidence(self):
+        code = self.cases("sys.exit(1)\n", "--no-isolation", names=["disk-full"])
+        self.assertEqual(code, 3)
+        self.assertEqual(self.classes(), {"case-not-run"})
 
 
 @needs_reader
