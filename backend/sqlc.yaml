@@ -161,10 +161,10 @@ sql:
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
-      - db/migrations/000523_company_vehicle_trackers.sql
+      - db/migrations/000550_company_vehicle_trackers.sql
       - db/migrations/000233_organization_trip_lifecycle.sql
-      - db/migrations/000536_tracker_signal_quality.sql
-      - db/migrations/000537_telematics_expiry.sql
+      - db/migrations/000563_tracker_signal_quality.sql
+      - db/migrations/000564_telematics_expiry.sql
     gen:
       go:
         package: orgconnector
@@ -227,7 +227,7 @@ sql:
       - db/migrations/000286_organization_closure.sql
       - db/migrations/000332_organization_platform_index.sql
       - db/migrations/000240_organization_tracking_intake.sql
-      - db/migrations/000531_field_gps_decisions.sql
+      - db/migrations/000558_field_gps_decisions.sql
     gen:
       go:
         package: organization
@@ -309,7 +309,7 @@ sql:
       - db/migrations/000149_station_address_provenance.sql
       - db/migrations/000329_station_public_search.sql
       - db/migrations/000440_station_survey_facts.sql
-      - db/migrations/000526_directory_read_keys.sql
+      - db/migrations/000553_directory_read_keys.sql
     gen:
       go:
         package: directory
@@ -353,7 +353,7 @@ sql:
       - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000392_photo_capture_presence.sql
       - db/migrations/000470_community_decision_refs.sql
-      - db/migrations/000527_community_mission_prices.sql
+      - db/migrations/000554_community_mission_prices.sql
     gen:
       go:
         package: community
@@ -884,7 +884,7 @@ sql:
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
       - db/migrations/000207_org_export_jobs.sql
-      - db/migrations/000525_public_report_issuances.sql
+      - db/migrations/000552_public_report_issuances.sql
     gen:
       go:
         package: orgexport
@@ -985,7 +985,7 @@ sql:
       - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000242_organization_checklist_runs.sql
       - db/migrations/000255_organization_trip_checklist_gate.sql
-      - db/migrations/000530_checklist_evidence.sql
+      - db/migrations/000557_checklist_evidence.sql
     gen:
       go:
         package: maintenance
@@ -1036,7 +1036,7 @@ sql:
       - db/migrations/000176_employee_profiles.sql
       - db/migrations/000357_organization_fueling_imports.sql
       - db/migrations/000366_organization_receipt_matches.sql
-      - db/migrations/000534_fueling_tank_declaration.sql
+      - db/migrations/000561_fueling_tank_declaration.sql
     gen:
       go:
         package: fueling
@@ -1081,7 +1081,7 @@ sql:
       - db/migrations/000355_organization_expense_categories.sql
       - db/migrations/000356_organization_supplier_payables.sql
       - db/migrations/000366_organization_receipt_matches.sql
-      - db/migrations/000532_advance_proposals.sql
+      - db/migrations/000559_advance_proposals.sql
     gen:
       go:
         package: expense
@@ -1501,8 +1501,8 @@ sql:
       - db/migrations/000217_organization_asset_reservations.sql
       - db/migrations/000227_organization_trip_missions.sql
       - db/migrations/000249_organization_trip_reservation_links.sql
-      - db/migrations/000529_tracking_scale.sql
-      - db/migrations/000535_tracking_alert_cases.sql
+      - db/migrations/000556_tracking_scale.sql
+      - db/migrations/000562_tracking_alert_cases.sql
     gen:
       go:
         package: tracking

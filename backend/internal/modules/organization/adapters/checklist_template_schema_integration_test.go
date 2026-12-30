@@ -32,7 +32,7 @@ func TestChecklistTemplateSchemaGuardsAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The cascade reaches runs (000242) and photo links through their answers
-	// (000530). Grant TRUNCATE so the append-only guards are exercised.
+	// (000557). Grant TRUNCATE so the append-only guards are exercised.
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_checklist_runs,org_checklist_run_answers,org_checklist_run_releases,org_document_links TO "+role); err != nil {
 		t.Fatal(err)
 	}

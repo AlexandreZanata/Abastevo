@@ -16,7 +16,7 @@ import (
 func TestReportIssuanceMigrationRecovery(t *testing.T) {
 	ctx := t.Context()
 	dsn := freshDB(t, testDSN(t))
-	const migration = "000525_public_report_issuances.sql"
+	const migration = "000552_public_report_issuances.sql"
 	files, err := fs.Glob(dbmigrations.Files, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestReportIssuanceMigrationRecovery(t *testing.T) {
 	var clean bool
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('report_issuances') IS NULL
  AND to_regprocedure('report_issuance_guard()') IS NULL
- AND NOT EXISTS(SELECT FROM schema_migrations WHERE version='000525')`).Scan(&clean); err != nil || !clean {
+ AND NOT EXISTS(SELECT FROM schema_migrations WHERE version='000552')`).Scan(&clean); err != nil || !clean {
 		t.Fatalf("partial migration: %v", err)
 	}
 	chain[migration].Data = sql

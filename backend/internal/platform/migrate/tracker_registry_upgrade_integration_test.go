@@ -14,7 +14,7 @@ import (
 func TestTrackerRegistryMigrationRecovery(t *testing.T) {
 	ctx := t.Context()
 	dsn := freshDB(t, testDSN(t))
-	const migration = "000523_company_vehicle_trackers.sql"
+	const migration = "000550_company_vehicle_trackers.sql"
 	files, err := fs.Glob(dbmigrations.Files, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestTrackerRegistryMigrationRecovery(t *testing.T) {
 	var clean bool
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('org_vehicle_trackers') IS NULL
  AND NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='org_telematics_evidence'::regclass AND attname='tracker_id')
- AND NOT EXISTS(SELECT FROM schema_migrations WHERE version='000523')`).Scan(&clean); err != nil || !clean {
+ AND NOT EXISTS(SELECT FROM schema_migrations WHERE version='000550')`).Scan(&clean); err != nil || !clean {
 		t.Fatalf("partial migration: %v", err)
 	}
 	chain[migration].Data = sql

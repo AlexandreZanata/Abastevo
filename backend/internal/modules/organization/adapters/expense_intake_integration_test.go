@@ -866,7 +866,7 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 	}
 	// The 000312 link, the 000338 payments, the 000354 splits and the 000356
 	// payables also reference org_expenses, and the 000352 advances reference the
-	// payments. Proposals and their decisions (000532) extend this cascade.
+	// payments. Proposals and their decisions (000559) extend this cascade.
 	// This disposable role needs TRUNCATE on them to reach the retention guard.
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links,org_reimbursement_entries,org_advance_entries,org_advance_proposals,org_advance_proposal_decisions,org_expense_splits,org_expense_split_parts,org_expense_category_choices,org_payable_lines TO "+role); err != nil {
 		t.Fatal(err)

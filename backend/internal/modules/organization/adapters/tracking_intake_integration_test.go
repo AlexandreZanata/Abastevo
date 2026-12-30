@@ -89,7 +89,7 @@ func (x *trackingState) install(t *testing.T, store trackingapp.Store) {
 	t.Helper()
 	var authority trackingapp.Authority = x.authority
 	var previous bool
-	if err := x.f.Admin.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version>='000531') AND to_regclass('public.org_field_gps_decisions') IS NULL`).Scan(&previous); err != nil {
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version>='000558') AND to_regclass('public.org_field_gps_decisions') IS NULL`).Scan(&previous); err != nil {
 		t.Fatal(err)
 	}
 	if previous {
