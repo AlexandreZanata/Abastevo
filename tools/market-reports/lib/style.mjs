@@ -84,17 +84,17 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 .wide td { white-space:nowrap; }
 .wide tr:not(.units) > th:first-child { width:8.5rem; }
 @container (min-width:39rem) { .wide.series tr:not(.units) > th:first-child { width:9.25rem; } }
-.n2 { min-width:32.5rem; } .n3 { min-width:44.5rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
+.n2 { min-width:32.5rem; } .n3 { min-width:43rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
 .series.n2 { min-width:20rem; } .series.n3 { min-width:26.5rem; } .series.n4 { min-width:32.5rem; } .series.n5 { min-width:38.5rem; }
 @container (max-width:32.49rem) { .n2:not(.series) .hint { display:block; } }
-@container (max-width:44.49rem) { .n3:not(.series) .hint { display:block; } }
+@container (max-width:42.99rem) { .n3:not(.series) .hint { display:block; } }
 @container (max-width:56.49rem) { .n4:not(.series) .hint { display:block; } }
 @container (max-width:67.99rem) { .n5:not(.series) .hint { display:block; } }
 @container (max-width:19.99rem) { .series.n2 .hint { display:block; } }
 @container (max-width:26.49rem) { .series.n3 .hint { display:block; } }
 @container (max-width:32.49rem) { .series.n4 .hint { display:block; } }
 @container (max-width:38.49rem) { .series.n5 .hint { display:block; } }
-@container (min-width:44.5rem) { .wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; } }
+@container (min-width:43rem) { .wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; } }
 @media screen {
   .wide tr:not(.units) > th:first-child { position:sticky; left:0; z-index:1; background:#fff; }
   .wide tfoot tr > th:first-child { background:var(--soft); }
@@ -122,6 +122,7 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 /* Fixed columns: a tie of two models must not squeeze the other cells. */
 .profile { table-layout:fixed; }
 .profile th:nth-child(1) { width:31.5%; } .profile th:nth-child(2) { width:17.5%; } .profile th:nth-child(3) { width:20%; }
+@media screen and (max-width:60rem) { .profile th:nth-child(1) { width:28%; } .profile th:nth-child(2) { width:20%; } .profile th:nth-child(3) { width:22%; } }
 .profile :is(th,td) { padding-inline:.375rem; } .profile :is(th,td):last-child { padding-right:0; }
 .profile td { text-align:left; }
 .profile thead th { text-align:left; }

@@ -181,6 +181,21 @@ class Preview(unittest.TestCase):
         }""")
         self.assertEqual(page.evaluate(OVERFLOW)[0][0], "cell")
 
+    def test_asks_to_slide_only_a_table_with_hidden_columns(self):
+        for name, file in previews():
+            page = self.open(file, 1440)
+            for width in (1440, 768, 720, 384, 360, 320):
+                with self.subTest(name=name, width=width):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    tables = page.evaluate("""() => [...document.querySelectorAll('.scroll')]
+                      .filter((box) => box.querySelector('.wide'))
+                      .map((box) => [box.scrollWidth - box.clientWidth,
+                        getComputedStyle(box.querySelector('.hint')).display !== 'none'])""")
+                    self.assertEqual(len(tables), 0 if name == "index" else 4)
+                    for hidden, hint in tables:
+                        self.assertEqual(hint, hidden > 0)
+                        self.assertFalse(0 < hidden < 24, f"slides only {hidden}px")
+
     def test_loads_nothing_but_itself(self):
         for name, file in previews():
             with self.subTest(name=name):
