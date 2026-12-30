@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,9 @@ import (
 	admin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
 )
@@ -333,5 +337,83 @@ func TestWebOriginRefusalsCountOnlyFixedReasonsConcurrently(t *testing.T) {
 	}
 	if !slices.Equal(samples, want) {
 		t.Fatalf("unexpected private samples: %q", samples)
+	}
+}
+
+func crashForTest(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("cut") {
+		panic(http.ErrAbortHandler)
+	}
+	if r.URL.Query().Has("half") {
+		w.WriteHeader(http.StatusCreated)
+	}
+	panic("synthetic private value")
+}
+
+// B-BR-USAGE-07: people saw these errors, so the count has them. The order of
+// the middlewares is that of the API.
+func TestTrafficCountsRefusalsBeforeRoutingAndCrashes(t *testing.T) {
+	traffic, stored := testTraffic(func(*http.Request) string { return "MT" })
+	var log bytes.Buffer
+	logger, err := telemetry.New(&log, "info", telemetry.RoleAPI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httpserver.NewRouter(logger)
+	r.Use(traffic.Measure)
+	r.Use(loadshed.New(map[string]int{"full": 0}, time.Millisecond, func(r *http.Request) string {
+		if r.URL.Query().Has("busy") {
+			return "full"
+		}
+		return ""
+	}, nil).Middleware)
+	for _, path := range []string{"/v1/stations", "/v1/stations/{station_id}", "/v1/pauta/checkout", "/v1/admin/x", "/v1/pauta/webhook", "/health/ready"} {
+		r.HandleFunc(path, crashForTest)
+	}
+	serve := func(method, target string) (code int, cut bool) {
+		w := httptest.NewRecorder()
+		defer func() {
+			// The server closes the connection on this value and on no other.
+			if v := recover(); v != nil {
+				if v != http.ErrAbortHandler {
+					t.Errorf("%s %s: the server got the panic %v", method, target, v)
+				}
+				cut = true
+			}
+		}()
+		r.ServeHTTP(w, httptest.NewRequest(method, target, nil))
+		return w.Code, false
+	}
+	want := func(method, target string, code int) {
+		t.Helper()
+		if got, cut := serve(method, target); got != code || cut {
+			t.Errorf("%s %s = %d (cut %v), want %d", method, target, got, cut, code)
+		}
+	}
+
+	want("GET", "/v1/stations?busy", 503)
+	want("GET", "/v1/stations/private-station", 500)
+	// Not of the public API, before routing or after it.
+	for _, path := range []string{"/v1/admin/x", "/v1/pauta/webhook", "/health/ready"} {
+		want("GET", path+"?busy", 503)
+		want("GET", path, 500)
+	}
+	want("POST", "/v1/usage/web?busy", 503)
+	want("GET", "/v1/nothing-here", 404)
+	stored.verify(t, traffic, map[domain.Step]int64{"requests:MT": 2, "errors_5xx": 2})
+
+	// The connection was cut on purpose: nothing was answered.
+	if _, cut := serve("GET", "/v1/stations?cut"); !cut {
+		t.Error("the cut did not reach the server")
+	}
+	// Half of a good answer left before the crash: a request, neither a 5xx nor a checkout.
+	if _, cut := serve("POST", "/v1/pauta/checkout?half"); !cut {
+		t.Error("half an answer passed for a whole one")
+	}
+	stored.verify(t, traffic, map[domain.Step]int64{"requests:MT": 1})
+
+	// The log still names the handler that crashed, and never the value.
+	if !strings.Contains(log.String(), "http.crashForTest overview_test.go:") || strings.Contains(log.String(), "synthetic private") {
+		t.Errorf("wrong record of the crash: %s", log.String())
 	}
 }

@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"encoding/json"
 	"mime"
 	"net/http"
@@ -54,30 +55,54 @@ func (t Traffic) AccountCreated(r *http.Request) {
 func (t Traffic) Measure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
-		next.ServeHTTP(rec, r)
-		ctx := chi.RouteContext(r.Context())
-		if ctx == nil {
-			return
-		}
-		path := ctx.RoutePattern()
-		if !strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1/admin/") || path == "/v1/usage/web" || strings.Contains(path, "webhook") ||
-			path == "/v1/premium/provider-notifications" || path == "/v1/premium/ad-rewards/verify" {
-			return
-		}
-		t.Recorder.Count(domain.Step("requests:" + t.state(r)))
-		status := rec.Status()
-		if status >= 500 {
-			t.Recorder.Count("errors_5xx")
-		}
-		if status >= 200 && status < 300 && r.Method == http.MethodPost {
-			switch path {
-			case "/v1/pauta/checkout":
-				t.Recorder.Count("checkouts")
-			case "/v1/pauta/edition":
-				t.Recorder.Count("editions")
+		// Deferred: a handler that panics is a 5xx too. The panic goes on to the
+		// recoverer. ErrAbortHandler cuts the connection on purpose.
+		defer func() {
+			crash := recover()
+			if crash == nil {
+				t.count(r, rec.Status(), true)
+				return
 			}
-		}
+			if crash != http.ErrAbortHandler {
+				t.count(r, cmp.Or(rec.Status(), http.StatusInternalServerError), false)
+			}
+			panic(crash)
+		}()
+		next.ServeHTTP(rec, r)
 	})
+}
+
+func (t Traffic) count(r *http.Request, status int, finished bool) {
+	ctx := chi.RouteContext(r.Context())
+	if ctx == nil {
+		return
+	}
+	route := ctx.RoutePattern()
+	if route == "" && status >= 500 {
+		// Refused before routing. The path only says whether the address is
+		// public; it is never kept.
+		route = r.URL.Path
+	}
+	if !publicAPI(route) {
+		return
+	}
+	t.Recorder.Count(domain.Step("requests:" + t.state(r)))
+	if status >= 500 {
+		t.Recorder.Count("errors_5xx")
+	}
+	if finished && status >= 200 && status < 300 && r.Method == http.MethodPost {
+		switch route {
+		case "/v1/pauta/checkout":
+			t.Recorder.Count("checkouts")
+		case "/v1/pauta/edition":
+			t.Recorder.Count("editions")
+		}
+	}
+}
+
+func publicAPI(path string) bool {
+	return strings.HasPrefix(path, "/v1/") && !strings.HasPrefix(path, "/v1/admin/") && path != "/v1/usage/web" && !strings.Contains(path, "webhook") &&
+		path != "/v1/premium/provider-notifications" && path != "/v1/premium/ad-rewards/verify"
 }
 
 // Only fixed reasons reach the private counter. An empty reason admits the event.
@@ -141,12 +166,12 @@ func Overview(d application.Dashboard) http.HandlerFunc {
 		}
 		v, err := d.Report(r.Context(), days)
 		if err != nil {
-			writeError(w, r, 503, "usage.unavailable")
+			unavailable(w, r, err)
 			return
 		}
 		raw, err := json.Marshal(v)
 		if err != nil {
-			writeError(w, r, 503, "usage.unavailable")
+			unavailable(w, r, err)
 			return
 		}
 		httpapi.WriteJSON(w, r, http.StatusOK, "no-store", raw)

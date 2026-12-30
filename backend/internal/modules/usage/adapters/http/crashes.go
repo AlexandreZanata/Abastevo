@@ -64,6 +64,7 @@ func (h CrashHandler) Groups(w http.ResponseWriter, r *http.Request) {
 	}
 	groups, err := h.Store.CrashGroups(r.Context())
 	if err != nil {
+		httpapi.NoteFailure(r.Context(), err)
 		w.WriteHeader(503)
 		return
 	}
@@ -71,6 +72,7 @@ func (h CrashHandler) Groups(w http.ResponseWriter, r *http.Request) {
 		Groups []domain.CrashGroup `json:"groups"`
 	}{groups})
 	if err != nil {
+		httpapi.NoteFailure(r.Context(), err)
 		w.WriteHeader(503)
 		return
 	}

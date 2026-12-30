@@ -74,8 +74,12 @@ Never divide a request counter by installed devices to claim conversion.
   the answer.
 - B-BR-USAGE-07. Record only daily coarse totals for public API requests,
   server errors, Pauta checkout attempts and edition responses. Count new
-  accounts on creation, not repeat login. Resolve state locally in memory
-  from the verified network peer, using the trusted proxy resolver. No raw
+  accounts on creation, not repeat login. Server errors are the `5xx` that
+  people got on a public address: a refusal while the API is full, given before
+  the route is known, and a handler that crashed before its first byte count
+  too. The path of such a refusal only says that the address is public and is
+  never kept. A connection cut on purpose counts nothing. Resolve state locally
+  in memory from the verified network peer, using the trusted proxy resolver. No raw
   address, city, GPS, account link or external request enters these metrics.
   The reduced [DB-IP Lite](https://db-ip.com/db/download/ip-to-city-lite)
   ranges use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

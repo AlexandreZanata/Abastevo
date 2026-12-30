@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 )
 
@@ -30,6 +31,7 @@ func (s Suite) registerSources(r chi.Router) {
 func (s Suite) listSources(w http.ResponseWriter, r *http.Request) {
 	listed, err := sourcehealth.List(r.Context(), s.Pool)
 	if err != nil {
+		httpapi.NoteFailure(r.Context(), err)
 		unavailable(w, r)
 		return
 	}
