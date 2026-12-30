@@ -118,10 +118,12 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 	org := p.Scope.OrgID().String()
 	digests := statementDigests(org, lines)
 	binding := make([][]any, len(lines))
+	entries := make([]string, len(lines))
 	for i, line := range lines {
+		entries[i] = line.EntryID
 		binding[i] = []any{line.EntryID, line.OriginalID, line.Revision, line.Amount, line.Direction, digests[i]}
 	}
-	return s.change(ctx, p, id, reconcileAction, binding, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	return s.changeWithEntries(ctx, p, id, reconcileAction, binding, entries, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err

@@ -652,4 +652,27 @@ func (x splitFixture) testEstablishmentClients(t *testing.T) {
 	no(both, "report/read", at("ALL", fiscalBody{"month": month}), 403, "FORBIDDEN")
 	x.stockAt(t, branch, sku, 500, 200)
 	x.stockAt(t, home, sku, 2500, 1000)
+
+	// B-BR-FIS-193 and 208. Knowing an identifier on the local ledger
+	// does not reveal the whole transfer or a panel-only command.
+	askBoth := func(id any) fiscalBody {
+		t.Helper()
+		return both.check(t, both.sign(t, "operations/read", fiscalBody{"operation_id": id}, 0), 200, "", used)
+	}
+	undo := x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": order["operation_id"]})
+	for _, id := range []any{order["operation_id"], undo} {
+		if state := askBoth(id); state["state"] != "RECORDED" || state["same_client"] != (id == order["operation_id"]) {
+			t.Errorf("unexpected transfer receipt for both establishments %v", state["state"])
+		}
+		if state := status(id); len(state) != 3 || state["state"] != "USED_ELSEWHERE" {
+			t.Errorf("one side learned transfer status %v", state["state"])
+		}
+	}
+	opening := x.fiscalEntry(t, at(branch, fiscalBody{"kind": "OPENING_CASH", "amount_centavos": 550}))
+	reversal := x.fiscalEntry(t, fiscalBody{"kind": "REVERSAL", "original_id": opening})
+	for _, id := range []string{opening, reversal} {
+		if state := askBoth(id); len(state) != 3 || state["state"] != "USED_ELSEWHERE" {
+			t.Errorf("signed client learned opening cash status %v", state["state"])
+		}
+	}
 }

@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
@@ -45,6 +46,18 @@ func (s Store) OperationStatus(ctx context.Context, p app.Principal, id string) 
 		if !signed || !client.Covers(s.admitted.scopes, action) || dir.Record(row.EstablishmentID, "") != nil {
 			out.State = app.OperationElsewhere
 			return nil
+		}
+		if row.Action == entryAction {
+			// A posting may include a second establishment or be reserved
+			// for the finance panel. Its first establishment is not enough.
+			err := s.authorizeReceipt(ctx, tx, p, dir, id, row.Action, nil)
+			if errors.Is(err, app.ErrMissing) {
+				out.State = app.OperationElsewhere
+				return nil
+			}
+			if err != nil {
+				return err
+			}
 		}
 		at := row.RecordedAt.Time.UTC()
 		out.State, out.Action, out.RecordedAt, out.SameClient = app.OperationRecorded, action, &at, &row.SameClient

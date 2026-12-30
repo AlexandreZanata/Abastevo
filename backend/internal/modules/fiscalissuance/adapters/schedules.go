@@ -94,7 +94,7 @@ func (s Store) RecordSchedule(ctx context.Context, p app.Principal, id string, r
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, scheduleAction, []any{revision, in}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	return s.changeWithEntries(ctx, p, id, scheduleAction, []any{revision, in}, []string{in.EntryID}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err

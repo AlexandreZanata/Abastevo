@@ -106,6 +106,10 @@ func (s Store) status(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Stat
 }
 
 func (s Store) change(ctx context.Context, p app.Principal, id, action string, value any, run func(*db.Queries, pgx.Tx, site.Directory) error) (bool, error) {
+	return s.changeWithEntries(ctx, p, id, action, value, nil, run)
+}
+
+func (s Store) changeWithEntries(ctx context.Context, p app.Principal, id, action string, value any, entries []string, run func(*db.Queries, pgx.Tx, site.Directory) error) (bool, error) {
 	if !audit.ValidID(id) {
 		return false, app.ErrInvalid
 	}
@@ -162,6 +166,12 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 			}
 			return run(db.New(tx), tx, dir)
 		})
+		if e == nil && replay {
+			if err := s.authorizeReceipt(ctx, tx, p, dir, id, action, entries); err != nil {
+				replay = false
+				return err
+			}
+		}
 		return e
 	})
 	var pg *pgconn.PgError
@@ -308,7 +318,7 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	return s.changeWithEntries(ctx, p, id, draftAction, in, []string{in.SaleID}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		r, err := original(ctx, q, dir, org, in.SaleID)
 		if err != nil {
 			return err

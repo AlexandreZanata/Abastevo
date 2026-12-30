@@ -212,7 +212,7 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.OccurredOn != "" {
 		binding = append(binding, in.OccurredOn)
 	}
-	return s.change(ctx, p, id, cashAction, binding, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	return s.changeWithEntries(ctx, p, id, cashAction, binding, []string{in.EntryID}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err

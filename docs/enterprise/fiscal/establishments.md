@@ -96,12 +96,22 @@ clients and the subscription still require company-wide rights. Preparing a
 draft requires both the ledger and preparation permissions at the selling
 establishment. It confers no right to approve, issue or export a document.
 
+Recovering a receipt requires current access to every establishment of the
+original entries. This includes both sides of a transfer or its reversal and
+every line of a statement batch. The additional rights for preparing a draft
+and opening or reversing cash still apply. An exact retry checks these rights
+against the stored entries, even after a unit changes establishment. A later
+correction or period close does not prevent authorized receipt recovery.
+
 **B-BR-FIS-208 / BUC-FIS-208 — Scope of a signed client.** A grant can list up to
 20 establishments. It reaches those only. A grant without a list reaches only the
 default establishment, including every grant made before this rule, so a new branch
 never widens an old key. With two or more establishments the owner must send the
 list. A signed client never reads `ALL`. The state of an operation in another
-establishment answers `USED_ELSEWHERE`.
+establishment answers `USED_ELSEWHERE`. The same answer covers a transfer
+or its reversal unless the grant reaches both establishments. Cash openings
+and their reversals are panel-only operations and always answer
+`USED_ELSEWHERE` to a signed client ([B-BR-FIS-193](clients.md#confirm-an-operation)).
 
 **B-BR-FIS-209 / BUC-FIS-209 — Documents and withdrawn establishments.** A draft
 preview and the [55](nfe-recovery.md), [65](nfce-journal.md) and
