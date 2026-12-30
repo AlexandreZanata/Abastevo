@@ -30,7 +30,9 @@ export function parseArchive(raw: unknown, month: string) {
   check(Object.keys(r).length === 5 && r.month === month && term <= 1200 && Array.isArray(r.items) && r.items.length <= PAGE &&
     typeof r.more === 'boolean' && typeof cursor === 'string' && cursor.length <= 2048 &&
     (r.more ? cursor.trim() !== '' && r.items.length === PAGE : cursor === ''));
-  return { term, items: r.items.map(v => document(v,month,term)), cursor };
+  const items = r.items.map(v => document(v,month,term));
+  check(new Set(items.map(i => i.id)).size === items.length);
+  return { term, items, cursor };
 }
 
 async function file(raw: unknown, item: StoredDocument) {
@@ -56,6 +58,7 @@ export class FiscalArchive extends CompanyPanel<Shown> {
   override select(authority?: Authority): void {
     super.select(authority?.features?.includes('fiscal') && authority.permissions?.includes('fiscal.document.read') ? authority : undefined);
   }
+  get paged(): boolean { return !!this.state.cursor || this.state.items.length >= PAGE; }
   get canHold(): boolean { return this.whole('fiscal.document.approve'); }
   protected override refused(error: ApiError): string {
     if (error.kind === 'conflict') return 'A retenção deste documento mudou. Consulte o mês novamente.';

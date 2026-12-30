@@ -44,6 +44,58 @@ class Archive(Ledger):
         return 200, {"operation_id": body["operation_id"], "replayed": False}
 
 
+class RepeatedNumbers(Archive):
+    """Two issuers used the same series and number, possibly on separate pages."""
+
+    def answer(self, path, body, csrf):
+        if path != PATH + "list":
+            return super().answer(path, body, csrf)
+        assert not body.get("cursor") or body["cursor"] == "next"
+        status, reply = super().answer(path, {"month": "2026-12"}, csrf)
+        first = reply["items"][0]
+        other = dict(first, document_id=uid(100000901), sha256="e" * 64, retention_state="NO_TERM", hold_revision=0)
+        if not self.paged:
+            reply["items"] = [first, other]
+        elif body.get("cursor"):
+            reply["items"] = [other]
+        else:
+            reply.update(more=True, next_cursor="next", items=[first] + [
+                dict(first, document_id=uid(910 + i), number=100 + i) for i in range(49)])
+        return status, reply
+
+
+def repeated_numbers(browser, origin, screenshots, paged):
+    api, errors = RepeatedNumbers(), []
+    api.paged = paged
+    context, page = session(browser, origin, api, errors, section="fiscalarchive", locale="pt-BR", timezone_id="America/Cuiaba")
+    page.locator("#fiscalarchive-month").fill("2026-12")
+    page.locator("#fiscalarchive-load").click()
+    rows = page.locator("#fiscalarchive-list > li")
+    expect(rows).to_have_count(50 if paged else 2)
+    assert uid(901) in rows.first.inner_text()
+    if paged:
+        page.locator("#fiscalarchive-next").click()
+        expect(rows).to_have_count(51)
+    for row, doc in [(rows.first, uid(901)), (rows.last, uid(100000901))]:
+        assert doc in row.inner_text()
+        for action in ("Baixar XML", "Reter documento"):
+            assert doc in row.get_by_role("button", name=action).get_attribute("aria-label")
+    if not paged:
+        for width in (390, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if screenshots:
+                page.locator("#fiscalarchive-list").evaluate("e => e.scrollIntoView({block:'center'})")
+                page.screenshot(path=screenshots / f"empresas-fiscal-emissores-{width}.png")
+    page.locator("#fiscalarchive-reason").select_option("TAX_AUDIT")
+    with page.expect_event("dialog") as prompt:
+        rows.first.get_by_role("button", name="Reter documento").click()
+    assert uid(901) in prompt.value.message and uid(100000901) not in prompt.value.message
+    expect(rows.first).to_contain_text("Retido")
+    assert api.revision == 1 and not errors
+    context.close()
+
+
 def capture(page, path, name):
     if not path:
         return
@@ -91,7 +143,9 @@ def exercise(browser, origin, screenshots):
     expect(rows.last).to_contain_text("Sem prazo definido")
     capture(page, screenshots, "notas-guardadas")
     field("reason").select_option("TAX_AUDIT")
-    rows.first.get_by_role("button", name="Liberar").click()
+    with page.expect_event("dialog") as release:
+        rows.first.get_by_role("button", name="Liberar").click()
+    assert uid(901) in release.value.message
     expect(rows.first).to_contain_text("Sem prazo definido")
     assert api.revision == 2
 
@@ -125,7 +179,10 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome" if args.chrome else None, args=[
                 "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"])
-            exercise(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
+            origin = f"http://127.0.0.1:{server.server_port}"
+            exercise(browser, origin, args.screenshots)
+            for paged in (False, True):
+                repeated_numbers(browser, origin, args.screenshots, paged)
             browser.close()
     finally:
         server.shutdown()

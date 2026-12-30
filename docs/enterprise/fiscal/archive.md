@@ -86,8 +86,12 @@ documents after the plan ended. It appears only when the server announces Fiscal
 and the reader holds `fiscal.document.read` for the whole company, and it asks
 the server for nothing until a month is chosen. The browser refuses a list whose
 state disagrees with the hold or with the term, and saves an XML only when its
-bytes match the digest of the list. A hold asks for the reason and a
-confirmation, names the revision on the screen, repeats an uncertain command
+bytes match the digest of the list. Two issuers can use the same model, series
+and number. The whole-company list shows document IDs when those fields repeat
+or the result spans pages. The accessible action names and every hold decision
+include the full document ID. Other rows show the ID under `Conferência`.
+A hold asks for the reason and a confirmation, names the revision on the screen,
+repeats an uncertain command
 with the same operation and reads the month again. The package is one of the
 formats under `Minhas exportações`, offered with both document rights.
 

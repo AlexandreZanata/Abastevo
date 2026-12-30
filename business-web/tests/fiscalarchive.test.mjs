@@ -53,7 +53,7 @@ test('B-BR-FIS-252 and 253 each state must agree with the hold and with the term
   for(const [items,patch] of [[[stored(10,{retention_state:'KEPT'})]],[[stored(10,{hold_revision:1})]],[[stored(10,{retention_state:'HELD'})]],
     [[stored(10)],term],[[stored(10,{retention_state:'KEPT',retention_until:'2026-12-01'})],term],[[stored(10,{retention_until:until})]],
     [[stored(10,{starts_on:'2026-11-30'})]],[[stored(10,{sha256:'A'.repeat(64)})]],[[stored(10,{bytes:0})]],[[stored(10,{model:'57'})]],
-    [[stored(10,{org_id:uuid(2)})]],[[],{month:'2026-11'}],[[],{more:true,next_cursor:'x'}],[[],{next_cursor:'x'}],[[],{retention_months:-1}]]){
+    [[stored(10),stored(10,{number:11})]],[[stored(10,{org_id:uuid(2)})]],[[],{month:'2026-11'}],[[],{more:true,next_cursor:'x'}],[[],{next_cursor:'x'}],[[],{retention_months:-1}]]){
     const {c}=fixture(()=>page(items,patch));
     await c.list(month);
     assert.equal(c.state.month,'',JSON.stringify([items,patch]));
