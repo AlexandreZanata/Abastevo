@@ -80,7 +80,8 @@
 .road-status:is([data-status="OFFICIAL"], [data-status="COMMUNITY"])::before { border-color: var(--accent); }
 .road-status[data-status="OFFICIAL"]::before { background: var(--accent); }
 .road-phone { display: inline-block; margin-block: -.25rem; padding-block: .25rem; font-weight: 700; white-space: nowrap; }
-.road-scroll { overflow-x: auto; }
+/* Holds the hidden text of the cells, which would widen the page on a phone. */
+.road-scroll { position: relative; overflow-x: auto; }
 .road-scroll:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .road-matrix { min-width: 52rem; }
 .road-matrix :is(th, td) { padding-inline: .75rem; }

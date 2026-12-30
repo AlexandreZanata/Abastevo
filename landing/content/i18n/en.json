@@ -766,7 +766,7 @@
       "state": {
         "title": "Tolls {inState}, Brazil: prices by highway",
         "headline": "Tolls {inState}",
-        "summary": "Charging points: {count}. Highways: {roads}. Every price shows its source and date.",
+        "summary": "Charging points: {count}. Highways: {roads}. Data from ANTT and OpenStreetMap, gathered on {date}. Every price shows its source and date.",
         "description": "Toll prices {inState} by highway: cars, motorcycles and trucks per axle. Charging points: {count}. Every value has its source and date."
       },
       "brand": {
@@ -940,6 +940,7 @@
       "calculate": "Calculate freight",
       "colCargo": "Cargo type",
       "axles": "{count} axles",
+      "cellBetween": " R$ per km; loading and unloading: R$ ",
       "cellNote": "In each cell: travel (CCD), in R$ per km, and below it loading and unloading (CC), in R$. A dash means ANTT publishes no value for that combination.",
       "tableA": "Table A: truck or full combination",
       "tableB": "Table B: tractor unit only",

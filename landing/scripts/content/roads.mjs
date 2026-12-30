@@ -37,6 +37,12 @@ function shortDate(iso, locale) {
 const strings = (locale) => (key, vars) => t(locale, `roads.${key}`, vars);
 const text = (locale) => (key, vars) => esc(t(locale, `roads.${key}`, vars));
 
+/**
+ * Second line of a cell. The line break is only visual, so hidden text keeps
+ * the two values apart for whoever reads the page without its styles.
+ */
+const detail = (html, between = ' · ') => (html ? `<span class="sr-only">${between}</span><small>${html}</small>` : '');
+
 function price(value, weekend, locale) {
   const s = text(locale);
   const main = value === null || value === undefined
@@ -44,7 +50,7 @@ function price(value, weekend, locale) {
     : value === 0 ? s('price.free') : money(value, locale);
   return weekend === null || weekend === undefined || weekend === value
     ? main
-    : `${main}<small>${s('price.weekend', { price: money(weekend, locale) })}</small>`;
+    : `${main}${detail(s('price.weekend', { price: money(weekend, locale) }))}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,16 +113,16 @@ export function roadDataScript(data) {
 function tollStatus(toll, locale) {
   const s = text(locale);
   if (toll.by_distance) return `<span class="road-status">${s('status.BY_DISTANCE')}</span>`;
-  const date = toll.price_date && toll.price_status !== 'UNKNOWN' ? `<small>${shortDate(toll.price_date, locale)}</small>` : '';
+  const date = toll.price_date && toll.price_status !== 'UNKNOWN' ? detail(shortDate(toll.price_date, locale)) : '';
   const label = toll.price_status === 'OFFICIAL' && toll.price_source !== 'OSM'
     ? s('status.TABLE', { source: toll.price_source })
     : s(`status.${toll.price_status}`);
   return `<span class="road-status" data-status="${toll.price_status}">${label}</span>${date}`;
 }
 
-const tollName = (toll, locale) => `${esc(toll.name)}<small>${[
+const tollName = (toll, locale) => `${esc(toll.name)}${detail([
   toll.kind === 'FREE_FLOW' ? text(locale)('kind.FREE_FLOW') : '', toll.operator ? esc(toll.operator) : '',
-].filter(Boolean).join(' · ')}</small>`;
+].filter(Boolean).join(' · '))}`;
 
 function tollTable(caption, tolls, locale) {
   const s = strings(locale);
@@ -265,9 +271,9 @@ function phonesPage({ data, entry, locale }) {
         caption: s('phones.operators'),
         columns: [s('phones.colOperator'), s('phones.colRoads'), s('phones.colPhone'), s('phones.colChecked')],
         rows: [...operators].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((operator) => [
-          `${operator.site ? external(operator.site, esc(operator.name)) : esc(operator.name)}<small>${esc(operator.ufs.join(', '))}</small>`,
+          `${operator.site ? external(operator.site, esc(operator.name)) : esc(operator.name)}${detail(esc(operator.ufs.join(', ')))}`,
           roadCodes(operator.roads),
-          `${operator.phone ? phoneLink(operator.phone) : `<span class="road-none">${text(locale)('phones.none')}</span>`}${operator.whatsapp ? `<small>WhatsApp ${esc(operator.whatsapp)}</small>` : ''}`,
+          `${operator.phone ? phoneLink(operator.phone) : `<span class="road-none">${text(locale)('phones.none')}</span>`}${operator.whatsapp ? detail(`WhatsApp ${esc(operator.whatsapp)}`) : ''}`,
           operator.checked_on ? (operator.source_url ? external(operator.source_url, shortDate(operator.checked_on, locale)) : shortDate(operator.checked_on, locale)) : '—',
         ]),
       }), { group: true }),
@@ -304,8 +310,8 @@ function economyRow(vehicle, locale) {
     ? [vehicle.range_km ? s('economy.range', { km: count(vehicle.range_km, locale) }) : '', vehicle.mj_km ? `${formatDecimal(vehicle.mj_km / 100, 2, locale)} MJ/km` : ''].filter(Boolean).join(' · ')
     : '';
   return [
-    `${esc(carName(vehicle))}<small>${esc([vehicle.engine, vehicle.transmission].filter(Boolean).join(' · '))}</small>`,
-    `${s(`fuel.${vehicle.fuel}`)}${electric ? `<small>${electric}</small>` : ''}`,
+    `${esc(carName(vehicle))}${detail(esc([vehicle.engine, vehicle.transmission].filter(Boolean).join(' · ')))}`,
+    `${s(`fuel.${vehicle.fuel}`)}${detail(electric)}`,
     pair('ethanol'),
     pair('gasoline'),
     parity.every((value) => value !== null) ? parity.map((value) => `${formatDecimal(value * 100, 1, locale)}%`).join(' / ') : '—',
@@ -413,12 +419,12 @@ function motorOilPage({ data, entry, locale }) {
       section('por-marca', s('motorOil.byBrand'), `<p>${text(locale)('motorOil.byBrandBody', { from: data.motorOils.window_from })}</p>${table({
         caption: s('motorOil.byBrand'),
         columns: [s('motorOil.colBrand'), s('motorOil.colSamples'), s('motorOil.colFailed'), s('motorOil.colRate'), s('motorOil.colLast')],
-        rows: measured.map((item) => [`${esc(item.brand)}<small>${esc(item.holder || '')}</small>`, count(item.samples, locale), count(item.nonconforming, locale), rate(item), String(item.last_year)]),
+        rows: measured.map((item) => [`${esc(item.brand)}${detail(esc(item.holder || ''))}`, count(item.samples, locale), count(item.nonconforming, locale), rate(item), String(item.last_year)]),
       })}${few > 0 ? `<p class="road-fine">${text(locale)('motorOil.fewBody', { count: count(few, locale) })}</p>` : ''}`),
       recent.length > 0 ? section('reprovados-recentes', s('motorOil.recent'), `<p>${text(locale)('motorOil.recentBody')}</p>${table({
         caption: s('motorOil.recent'),
         columns: [s('motorOil.colBrand'), s('motorOil.colGrade'), s('motorOil.colBatch'), s('motorOil.colReason'), s('motorOil.colBulletin')],
-        rows: recent.map((item) => [`${esc(item.brand)}<small>${esc(item.holder || '')}</small>`, esc([item.grade, item.level].filter(Boolean).join(' · ')), esc(item.batch || '—'), `<span lang="pt-BR">${esc(item.summary || '')}</span>`, esc([item.bulletin, item.year].filter(Boolean).join(' · '))]),
+        rows: recent.map((item) => [`${esc(item.brand)}${detail(esc(item.holder || ''))}`, esc([item.grade, item.level].filter(Boolean).join(' · ')), esc(item.batch || '—'), `<span lang="pt-BR">${esc(item.summary || '')}</span>`, esc([item.bulletin, item.year].filter(Boolean).join(' · '))]),
       })}`) : '',
       entry.html,
     ],
@@ -447,7 +453,7 @@ function freightPage({ data, entry, locale }) {
           rows: [...item.rows].sort((a, b) => order(a) - order(b)).map((row) => [
             text(locale)(`cargo.${row.cargo}`),
             ...axles.map((n) => (row.axles[n]
-              ? `${formatDecimal(row.axles[n].ccd_e4 / 10000, 4, locale)}<small>${formatDecimal(row.axles[n].cc / 100, 2, locale)}</small>`
+              ? `${formatDecimal(row.axles[n].ccd_e4 / 10000, 4, locale)}${detail(formatDecimal(row.axles[n].cc / 100, 2, locale), text(locale)('freight.cellBetween'))}`
               : '—')),
           ]),
         })}</div><p class="road-fine">${text(locale)('freight.cellNote')}</p>`);
@@ -512,6 +518,10 @@ function datasetNode(data, locale, origin, url) {
     creditText: data.tolls.attribution,
     dateModified: data.tolls.generated_on,
     spatialCoverage: 'BR',
+    // Field names of the published file, whose prices are whole centavos.
+    variableMeasured: [['car', 'colCar'], ['moto', 'colMoto'], ['axle', 'colAxle']].map(([name, column]) => ({
+      '@type': 'PropertyValue', name, description: t(locale, `roads.tolls.${column}`), unitText: 'centavos de real',
+    })),
     creator: publisherNode(origin, locale),
     distribution: [['json', 'application/json'], ['csv', 'text/csv']].map(([extension, encodingFormat]) => ({
       '@type': 'DataDownload', encodingFormat, contentUrl: `${origin}/${OPEN_DATA_DIR}/abastevo-pedagios.${extension}`,
@@ -535,6 +545,8 @@ export function renderRoad(site, entry, origin, locale) {
     brandRoute: (slug) => `/consumo-de-carros/${slug}/`,
   };
   const page = RENDERERS[dataset](context);
+  // Pages built from the data have no prose of their own: they cite what the parent cites.
+  const sources = entry.sources ?? parent?.sources ?? [];
   const graph = [
     {
       '@type': parent || !['tolls', 'economy'].includes(dataset) ? 'WebPage' : 'CollectionPage',
@@ -546,7 +558,7 @@ export function renderRoad(site, entry, origin, locale) {
       dateModified: entry.lastmod,
       isPartOf: { '@id': `${origin}/#website` },
       publisher: publisherNode(origin, locale),
-      ...(entry.sources?.length > 0 ? { citation: entry.sources.map((source) => ({ '@type': 'CreativeWork', name: source.name, url: source.url })) } : {}),
+      ...(sources.length > 0 ? { citation: sources.map((source) => ({ '@type': 'CreativeWork', name: source.name, url: source.url })) } : {}),
     },
     ...(dataset === 'tolls' ? [datasetNode(data, locale, origin, url)] : []),
     breadcrumbNode(crumbs, origin, url),

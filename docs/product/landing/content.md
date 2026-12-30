@@ -587,6 +587,15 @@ of LH08–LH11. The rules and the data contract are in
 - **B-BR-LH12-05:** the pages reuse the tokens and components of the learning
   pages: white page, hairlines, one green accent, no fills in cards and no new
   art. `roads.css` and the `road-*` scripts load only where they are used.
+- **B-BR-LH12-06:** a cell with a value and a detail line carries a separator
+  between them that only the plain text shows, because a reader without styles
+  joins the two ("4,1056460,59"). In the freight tables that text also names the
+  units; the note under each table stays for everybody else.
+- **B-BR-LH12-07:** a state page says before its tables when and where its data
+  was gathered: the date of the toll file, ANTT and OpenStreetMap. No other body
+  is named until its table is in the file. The JSON-LD of a page built from the
+  data cites the sources of its parent page, and the toll `Dataset` names its
+  three price fields in centavos. The downloadable file does not change.
 - **Acceptance:** the full lists are in the HTML and work without JavaScript;
   search, tables and forms work at 390 and 1440 CSS pixels and with the
   keyboard; `tests/roads.test.mjs`.

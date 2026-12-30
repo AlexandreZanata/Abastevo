@@ -766,7 +766,7 @@
       "state": {
         "title": "Peajes {inState}, Brasil: precios por ruta",
         "headline": "Peajes {inState}",
-        "summary": "Puntos de cobro: {count}. Rutas: {roads}. Cada precio muestra la fuente y la fecha.",
+        "summary": "Puntos de cobro: {count}. Rutas: {roads}. Datos de la ANTT y de OpenStreetMap, reunidos el {date}. Cada precio muestra la fuente y la fecha.",
         "description": "Precios de peaje {inState} por ruta: auto, moto y camión por eje. Puntos de cobro: {count}. Cada valor con su fuente y su fecha."
       },
       "brand": {
@@ -940,6 +940,7 @@
       "calculate": "Calcular el flete",
       "colCargo": "Tipo de carga",
       "axles": "{count} ejes",
+      "cellBetween": " R$ por km; carga y descarga: R$ ",
       "cellNote": "En cada celda: desplazamiento (CCD), en R$ por km, y debajo carga y descarga (CC), en R$. Un guion indica que la ANTT no publica valor para esa combinación.",
       "tableA": "Tabla A: camión o combinación completa",
       "tableB": "Tabla B: solo el tractocamión",

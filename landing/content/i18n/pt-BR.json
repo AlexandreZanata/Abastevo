@@ -766,7 +766,7 @@
       "state": {
         "title": "Pedágios {inState}: preços por rodovia",
         "headline": "Pedágios {inState}",
-        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. Cada preço mostra a fonte e a data.",
+        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. Dados da ANTT e do OpenStreetMap, reunidos em {date}. Cada preço mostra a fonte e a data.",
         "description": "Preços de pedágio {inState} por rodovia: carro, moto e caminhão por eixo. Pontos de cobrança: {count}. Cada valor com fonte e data."
       },
       "brand": {
@@ -940,6 +940,7 @@
       "calculate": "Calcular o frete",
       "colCargo": "Tipo de carga",
       "axles": "{count} eixos",
+      "cellBetween": " R$ por km; carga e descarga: R$ ",
       "cellNote": "Em cada célula: deslocamento (CCD), em R$ por km, e abaixo carga e descarga (CC), em R$. Traço: a ANTT não publica valor para essa combinação.",
       "tableA": "Tabela A: caminhão ou composição completa",
       "tableB": "Tabela B: só o cavalo mecânico",

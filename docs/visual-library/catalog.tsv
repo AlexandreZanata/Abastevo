@@ -12734,3 +12734,7 @@ AV-012680	add	landing	css	.legal-article code	landing/static/assets/styles.css
 AV-012681	add	landing	element	#fontes	landing/static/guias/como-ler-precos/index.html
 AV-012682	add	landing	element	#fontes	landing/static/guias/etanol-ou-gasolina/index.html
 AV-012683	add	landing	element	#fontes	landing/static/guias/pesquisa-anp/index.html
+AV-009435	retire	landing	renderer	economyRow	landing/scripts/content/roads.mjs
+AV-009460	retire	landing	renderer	tollName	landing/scripts/content/roads.mjs
+AV-009463	retire	landing	renderer	tollStatus.date	landing/scripts/content/roads.mjs
+AV-012684	add	landing	renderer	detail	landing/scripts/content/roads.mjs
