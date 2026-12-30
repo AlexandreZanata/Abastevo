@@ -12,8 +12,10 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // B-BR-FIS-130..149. Upgrade a populated journal one migration at a time.
@@ -205,10 +207,10 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	refuse("23514", move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-02", "2026-01-02")
 	run(move, org, id(29), id(26), member, 2, "MATCH", id(28), "", "2026-01-31", nil)
 
-	// B-BR-FIS-275..277. Use the same populated journal and force each
+	// B-BR-FIS-275..282. Use the same populated journal and force each
 	// migration to roll back before retrying it.
 	for _, file := range files {
-		if file >= "000694" {
+		if file >= "000692" {
 			break
 		}
 		if _, exists := chain[file]; !exists {
@@ -222,6 +224,43 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
 	if _, err := Apply(ctx, dsn, chain); err != nil {
 		t.Fatal(err)
 	}
+	upgrade("000692_fiscal_settlements.sql", column("org_fiscal_cash", "principal_centavos"))
+	upgrade("000693_fiscal_cash_compensation.sql", "SELECT to_regprocedure('org_fiscal_cash_compensation()') IS NOT NULL")
+	// A legacy settlement keeps its bank amount as its principal. The
+	// previous write statement still works with the new schema.
+	run(cash, org, id(39), buy, member, 4, "f")
+	var old bool
+	if err := conn.QueryRow(ctx, `SELECT count(*)=2 AND bool_and(principal_centavos IS NULL AND amount_centavos=400
+	 AND interest_centavos=0 AND discount_centavos=0 AND fee_centavos=0 AND write_off_reason='')
+	 FROM org_fiscal_cash WHERE org_id=$1 AND operation_id IN ($2,$3)`, org, id(20), id(39)).Scan(&old); err != nil || !old {
+		t.Fatal("legacy settlement", err)
+	}
+
+	const fact = `INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,
+	  kind,original_id,method,direction,amount_centavos,reference_digest,principal_centavos,
+	  interest_centavos,discount_centavos,fee_centavos,write_off_reason,recorded_at,reporting_day,reporting_zone)
+	 VALUES($1,$2,$3,$4,$5,$6,$7::text::uuid,$8,$9,$10,$11,$12,$13,$14,$15,$16,'2026-02-01T03:30:00Z','2026-01-31','America/Cuiaba')`
+	ref := strings.Repeat("d", 64)
+	refuse("23514", fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 440, ref, 400, 50, 20, 10, "")
+	refuse("23514", fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 420, ref, nil, 50, 20, 10, "")
+	refuse("23514", fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 0, ref, 400, 0, 400, 0, "")
+	refuse("23514", fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 100, ref, 400, 200, 500, 0, "")
+	refuse("23514", fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 420, ref, 400, 20, 10, -10, "")
+	run(fact, org, id(35), sale, member, 1, "SETTLE", nil, "PIX", "IN", 420, ref, 400, 50, 20, 10, "")
+	// A reversal cannot change the original split even if the bank amount agrees.
+	refuse("23514", fact, org, id(36), sale, member, 2, "REVERSE", id(35), "PIX", "OUT", 420, "", 410, 40, 20, 10, "")
+	refuse("23514", fact, org, id(36), sale, member, 2, "REVERSE", id(35), "PIX", "OUT", 420, "", nil, 0, 0, 0, "")
+	run(fact, org, id(36), sale, member, 2, "REVERSE", id(35), "PIX", "OUT", 420, "", 400, 50, 20, 10, "")
+	refuse("23514", fact, org, id(37), sale, member, 3, "WRITE_OFF", nil, "OTHER", "IN", 0, "", 900, 0, 0, 0, "FORGIVEN")
+	refuse("23514", fact, org, id(37), sale, member, 3, "WRITE_OFF", nil, "OTHER", "IN", 1, "", 900, 0, 0, 0, "UNCOLLECTIBLE")
+	refuse("23514", fact, org, id(37), sale, member, 3, "WRITE_OFF", nil, "OTHER", "IN", 0, ref, 900, 0, 0, 0, "UNCOLLECTIBLE")
+	refuse("23514", fact, org, id(37), sale, member, 3, "WRITE_OFF", nil, "OTHER", "IN", 0, "", 900, 1, 0, 0, "UNCOLLECTIBLE")
+	run(fact, org, id(37), sale, member, 3, "WRITE_OFF", nil, "OTHER", "IN", 0, "", 900, 0, 0, 0, "UNCOLLECTIBLE")
+	refuse("23514", fact, org, id(38), sale, member, 4, "MATCH", id(37), "OTHER", "IN", 900, "", nil, 0, 0, 0, "")
+	refuse("23514", fact, org, id(38), sale, member, 4, "WRITE_OFF", nil, "OTHER", "IN", 0, "", 900, 0, 0, 0, "UNCOLLECTIBLE")
+	refuse("23514", fact, org, id(38), sale, member, 4, "REVERSE", id(37), "OTHER", "OUT", 0, "", 899, 0, 0, 0, "UNCOLLECTIBLE")
+	run(fact, org, id(38), sale, member, 4, "REVERSE", id(37), "OTHER", "OUT", 0, "", 900, 0, 0, 0, "UNCOLLECTIBLE")
+
 	upgrade("000694_fiscal_quantity_returns.sql", "SELECT EXISTS(SELECT FROM pg_constraint WHERE conname='org_fiscal_entries_return_balance')")
 	upgrade("000695_fiscal_return_balance.sql", "SELECT to_regprocedure('org_fiscal_return_balance()') IS NOT NULL")
 	const returned = "6,'CUSTOMER_RETURN',2000,1000,2500,1250,-450,-250,0,0,$4,"
@@ -239,7 +278,88 @@ func TestFiscalEverydayUpgrade(t *testing.T) {
       discount_centavos,freight_centavos,total_centavos,line_count,payment_count)
       VALUES($1,$2,'00000000-0000-0000-0000-000000000000',$3,'1','55',0,0,900,1,1)`, org, sale, id(30))
 
+	upgrade("000698_fiscal_order_principal.sql", "SELECT to_regprocedure('org_fiscal_order_principal()') IS NOT NULL")
+	// The January components above were fully reversed inside January.
+	// Keep that period visible with zero income and expense.
+	jan := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	monthly, err := fiscal.New(conn).FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, Every: true, EstablishmentID: "00000000-0000-0000-0000-000000000000",
+		MonthStart: pgtype.Date{Time: jan, Valid: true}, AsOf: pgtype.Timestamptz{Time: jan.AddDate(0, 1, 1), Valid: true}})
+	if err != nil || !monthly.HasComponents || monthly.FinancialIncome != "0" || monthly.FinancialExpense != "0" {
+		t.Fatal("fully reversed components", monthly, err)
+	}
+
+	// An immediate sale must settle its entire principal. Here the bank
+	// amount agrees with the document, but 20 of 900 is interest.
+	run(entry+`8,'SALE',3000,1500,2000,1000,900,500,0,0)`, org, id(11), member)
+	run(draft, org, id(12), member, id(11), "55")
+	run(fact, org, id(13), id(11), member, 1, "SETTLE", nil, "PIX", "IN", 900, strings.Repeat("1", 64), 880, 20, 0, 0, "")
+	refuse("23514", `WITH header AS (
+      INSERT INTO org_fiscal_orders(org_id,order_id,establishment_id,draft_id,external_number,model,
+        discount_centavos,freight_centavos,total_centavos,line_count,payment_count)
+      VALUES($1,$2,'00000000-0000-0000-0000-000000000000',$3,'1','55',0,0,900,1,1)
+      RETURNING org_id,order_id
+    ), lines AS (
+      INSERT INTO org_fiscal_order_lines(org_id,order_id,line_no,sale_id,gross_centavos,discount_centavos,freight_centavos)
+      SELECT org_id,order_id,1,order_id,900,0,0 FROM header RETURNING org_id,order_id
+    )
+    INSERT INTO org_fiscal_order_payments(org_id,order_id,payment_no,cash_id,method,amount_centavos)
+    SELECT org_id,order_id,1,$4,'PIX',900 FROM lines`, org, id(11), id(12), id(13))
+
+	refuse("23514", fact, org, id(7), id(27), member, 1, "SETTLE", nil, "PIX", "OUT", 5, strings.Repeat("e", 64), 5, 2, 1, 1, "")
+	checkFiscalPayableComponents(t, ctx, fiscal.New(conn), org, member, id)
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal("later migrations", err)
+	}
+}
+
+// A legacy five-centavo expense goes through four different months.
+// Bank flows and finance charges follow the posting month. Principal
+// alone clears the payable, including on a noncash write-off.
+func checkFiscalPayableComponents(t *testing.T, ctx context.Context, q *fiscal.Queries, org, member string, id func(byte) string) {
+	t.Helper()
+	base := fiscal.FiscalCashRecordParams{OrgID: org, Member: member, EntryID: id(27), PrincipalCentavos: 5, ReferenceUse: 1, ReportingZone: "America/Cuiaba"}
+	paid := base
+	paid.Kind, paid.Direction, paid.Method = "SETTLE", "OUT", "PIX"
+	paid.AmountCentavos, paid.StatementCentavos, paid.AllocatedCentavos = 7, 7, 7
+	paid.InterestCentavos, paid.DiscountCentavos, paid.FeeCentavos = 2, 1, 1
+	paid.ReferenceDigest = strings.Repeat("e", 64)
+	undo := paid
+	undo.Kind, undo.Direction, undo.OriginalID = "REVERSE", "IN", id(7)
+	undo.ReferenceDigest, undo.StatementCentavos, undo.AllocatedCentavos = "", 0, 0
+	off := base
+	off.Kind, off.Direction, off.Method, off.WriteOffReason = "WRITE_OFF", "OUT", "OTHER", "FORGIVEN"
+	restore := off
+	restore.Kind, restore.Direction, restore.OriginalID = "REVERSE", "IN", id(9)
+	const all = "00000000-0000-0000-0000-000000000000"
+	for i, tc := range []struct {
+		event                         fiscal.FiscalCashRecordParams
+		in, out, net, income, expense string
+		principal, unmatched, active  int64
+	}{
+		{paid, "0", "7", "-7", "1", "3", 5, 1, 0},
+		{undo, "7", "0", "7", "-1", "-3", 0, 0, 0},
+		{off, "0", "0", "0", "5", "0", 5, 0, 1},
+		{restore, "0", "0", "0", "-5", "0", 0, 0, 0},
+	} {
+		day := time.Date(2026, time.February+time.Month(i), 1, 12, 0, 0, 0, time.UTC)
+		at := pgtype.Timestamptz{Time: day, Valid: true}
+		e := tc.event
+		e.OperationID, e.SourceRevision, e.RecordedAt, e.ReportingDay = id(byte(7+i)), int64(i+1), at, day.Format(time.DateOnly)
+		if err := q.FiscalCashRecord(ctx, e); err != nil {
+			t.Fatal("cash record", i, err)
+		}
+		active, err := q.FiscalHasWriteOff(ctx, fiscal.FiscalHasWriteOffParams{OrgID: org, EntryID: e.EntryID})
+		if err != nil || active != (tc.active == 1) {
+			t.Fatal("write-off lock", i, active, err)
+		}
+		got, err := q.FiscalCashFlows(ctx, fiscal.FiscalCashFlowsParams{OrgID: org, AsOf: at, MonthStart: pgtype.Date{Time: day, Valid: true}, Every: true, EstablishmentID: all})
+		want := fiscal.FiscalCashFlowsRow{Inflow: tc.in, Outflow: tc.out, Net: tc.net, FinancialIncome: tc.income, FinancialExpense: tc.expense, HasComponents: true}
+		if err != nil || got != want {
+			t.Fatal("monthly components", i, got, want, err)
+		}
+		a, err := q.FiscalCashAccounts(ctx, fiscal.FiscalCashAccountsParams{OrgID: org, AsOf: at, EntryIds: []string{e.EntryID}, Every: true, EstablishmentID: all, BeforeAt: at, BeforeID: all})
+		if err != nil || len(a) != 1 || a[0].Paid != tc.principal || a[0].Unmatched != tc.unmatched || a[0].ActiveWriteOffs != tc.active {
+			t.Fatal("principal cleared", i, a, err)
+		}
 	}
 }

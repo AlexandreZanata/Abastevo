@@ -1532,10 +1532,13 @@ sql:
       - db/migrations/000670_fiscal_parties.sql
       - db/migrations/000680_fiscal_documents.sql
       - db/migrations/000690_fiscal_archive.sql
+      - db/migrations/000692_fiscal_settlements.sql
+      - db/migrations/000693_fiscal_cash_compensation.sql
       - db/migrations/000694_fiscal_quantity_returns.sql
       - db/migrations/000695_fiscal_return_balance.sql
       - db/migrations/000696_fiscal_commercial.sql
       - db/migrations/000697_fiscal_commercial_integrity.sql
+      - db/migrations/000698_fiscal_order_principal.sql
     gen:
       go:
         package: fiscal
