@@ -214,10 +214,22 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 	}
 	for i, r := range v.Responses {
 		note := pgtype.Text{String: r.Note, Valid: r.Note != ""}
+		if !r.Photo {
+			if r.PhotoDocumentID != "" || r.PhotoSHA256 != "" || r.PhotoBytes != 0 {
+				return app.ErrUnavailable
+			}
+			if err := queries.InsertChecklistRunAnswerWithoutPhoto(ctx, q.InsertChecklistRunAnswerWithoutPhotoParams{
+				OrgID: org, RunID: v.RunID, TemplateID: v.TemplateID, TemplateVersion: int32(v.Version),
+				Position: int32(i + 1), Answer: string(r.Answer), Note: note,
+			}); err != nil {
+				return intakeError(err)
+			}
+			continue
+		}
 		if err := queries.InsertChecklistRunAnswer(ctx, q.InsertChecklistRunAnswerParams{OrgID: org, RunID: v.RunID, TemplateID: v.TemplateID,
 			TemplateVersion: int32(v.Version), Position: int32(i + 1), Answer: string(r.Answer), Note: note,
-			Photo: r.Photo, PhotoDocumentID: nullable(r.PhotoDocumentID), PhotoSha256: nullable(r.PhotoSHA256),
-			PhotoBytes: pgtype.Int8{Int64: r.PhotoBytes, Valid: r.Photo}}); err != nil {
+			Photo: true, PhotoDocumentID: nullable(r.PhotoDocumentID), PhotoSha256: nullable(r.PhotoSHA256),
+			PhotoBytes: pgtype.Int8{Int64: r.PhotoBytes, Valid: true}}); err != nil {
 			return intakeError(err)
 		}
 	}
@@ -264,8 +276,7 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 		if a.Position != int32(i+1) {
 			return app.RunRecord{}, app.ErrUnavailable
 		}
-		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo,
-			PhotoDocumentID: a.PhotoDocumentID, PhotoSHA256: a.PhotoSha256, PhotoBytes: a.PhotoBytes, PhotoStored: a.Stored})
+		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo})
 		if a.Answer == string(checklist.AnswerNotOK) {
 			r.Issues = append(r.Issues, i+1)
 			if a.Critical {
@@ -285,7 +296,31 @@ func readRun(ctx context.Context, queries *q.Queries, org, run string) (app.RunR
 	if err != nil {
 		return app.RunRecord{}, app.ErrUnavailable
 	}
-	return runRecord(row, answers)
+	record, err := runRecord(row, answers)
+	if err != nil || !slices.ContainsFunc(answers, func(a q.ChecklistRunAnswersRow) bool { return a.Photo }) {
+		return record, err
+	}
+	photos, err := queries.ChecklistRunPhotos(ctx, q.ChecklistRunPhotosParams{OrgID: org, RunID: run})
+	if err != nil {
+		return app.RunRecord{}, app.ErrUnavailable
+	}
+	for i := range record.Responses {
+		answer := &record.Responses[i]
+		if !answer.Photo {
+			continue
+		}
+		if len(photos) == 0 || photos[0].Position != int32(i+1) || !checklist.CanonicalID(photos[0].PhotoDocumentID) ||
+			photos[0].PhotoBytes <= 0 || photos[0].PhotoSha256 == "" {
+			return app.RunRecord{}, app.ErrUnavailable
+		}
+		p := photos[0]
+		answer.PhotoDocumentID, answer.PhotoSHA256, answer.PhotoBytes, answer.PhotoStored = p.PhotoDocumentID, p.PhotoSha256, p.PhotoBytes, p.Stored
+		photos = photos[1:]
+	}
+	if len(photos) != 0 {
+		return app.RunRecord{}, app.ErrUnavailable
+	}
+	return record, nil
 }
 
 // ReadRunTx reads one stored run of the scope.

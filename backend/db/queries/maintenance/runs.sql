@@ -23,6 +23,12 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
  sqlc.arg(outcome_differs)::boolean,sqlc.arg(template_superseded)::boolean,sqlc.arg(acknowledged)::boolean,CAST(sqlc.arg(author_account_id)::text AS uuid),
  CAST(sqlc.arg(author_membership_id)::text AS uuid),CAST(sqlc.arg(author_employee_id)::text AS uuid),CAST(sqlc.arg(enrollment_id)::text AS uuid),1);
 
+-- name: InsertChecklistRunAnswerWithoutPhoto :exec
+-- Answers without a manifest retain the original pre-evidence projection.
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo)
+VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
+ sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,false);
+
 -- name: InsertChecklistRunAnswer :exec
 INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes)
 VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
@@ -40,13 +46,18 @@ FROM org_checklist_runs r LEFT JOIN org_checklist_run_releases l ON(l.org_id,l.r
 WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.id=CAST(sqlc.arg(id)::text AS uuid);
 
 -- name: ChecklistRunAnswers :many
-SELECT a.position,a.answer,a.note,a.photo,i.critical,COALESCE(a.photo_document_id::text,'')::text AS photo_document_id,
+SELECT a.position,a.answer,a.note,a.photo,i.critical FROM org_checklist_run_answers a
+JOIN org_checklist_template_items i ON(i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) ORDER BY a.position;
+
+-- name: ChecklistRunPhotos :many
+-- Load all declared manifests together, only for runs with photo answers.
+SELECT a.position,COALESCE(a.photo_document_id::text,'')::text AS photo_document_id,
  COALESCE(a.photo_sha256,'')::text AS photo_sha256, COALESCE(a.photo_bytes,0)::bigint AS photo_bytes,
  EXISTS(SELECT 1 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
    WHERE l.org_id=a.org_id AND l.checklist_photo_id=a.photo_document_id AND d.storage_state='STORED') AS stored
  FROM org_checklist_run_answers a
-JOIN org_checklist_template_items i ON(i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
-WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) ORDER BY a.position;
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) AND a.photo ORDER BY a.position;
 
 -- name: ChecklistRunForUpdate :one
 -- A release serializes on the run row (B-BR-EMP-442).

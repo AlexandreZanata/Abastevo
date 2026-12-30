@@ -47,10 +47,19 @@ type runState struct {
 func runGrants(t *testing.T, f *orgtest.Fixture) {
 	t.Helper()
 	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	// A pre-gate upgrade rehearsal runs before photo manifests exist.
+	var hasEvidence bool
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regprocedure('public.org_checklist_photo_source()') IS NOT NULL`).Scan(&hasEvidence); err != nil {
+		t.Fatal(err)
+	}
+	if hasEvidence {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,document_id,checklist_photo_id) ON org_document_links TO "+role+
+			";GRANT SELECT(org_id,id,storage_state) ON org_documents TO "+role+
+			";GRANT SELECT(org_id,kind,terms_kind) ON org_onboarding_commands TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_checklist_runs,org_checklist_run_answers,org_checklist_run_releases TO "+role+
-		";GRANT SELECT(org_id,document_id,checklist_photo_id) ON org_document_links TO "+role+
-		";GRANT SELECT(org_id,id,storage_state) ON org_documents TO "+role+
-		";GRANT SELECT(org_id,kind,terms_kind) ON org_onboarding_commands TO "+role+
 		";GRANT UPDATE(outcome,revision,updated_at) ON org_checklist_runs TO "+role+
 		";GRANT SELECT,INSERT,UPDATE ON org_checklist_templates TO "+role+
 		";GRANT SELECT,INSERT ON org_checklist_template_commands,org_checklist_template_versions,org_checklist_template_items,org_checklist_template_targets,org_checklist_policy_revisions TO "+role); err != nil {

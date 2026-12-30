@@ -647,13 +647,13 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := pgx.Identifier{runtimeRole}.Sanitize()
-	// TRUNCATE ... CASCADE also reaches org_expenses and its review entries.
+	// TRUNCATE ... CASCADE also reaches org_expenses, reviews and advance proposals.
 	// Each keeps its own insert-only guard. Links and card reconciliation also
 	// keep separate guards on the cascade; grant TRUNCATE to reach those guards.
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links,org_fueling_change_holds,org_fueling_duplicate_decisions,org_fueling_amendments,org_fueling_amendment_ends,org_fueling_place_links,org_reimbursement_entries,org_advance_entries,org_expense_splits,org_expense_split_parts,org_expense_category_choices,org_payable_lines TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links,org_fueling_change_holds,org_fueling_duplicate_decisions,org_fueling_amendments,org_fueling_amendment_ends,org_fueling_place_links,org_reimbursement_entries,org_advance_entries,org_advance_proposals,org_advance_proposal_decisions,org_expense_splits,org_expense_split_parts,org_expense_category_choices,org_payable_lines TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	// Change holds reference the review entries, so a plain TRUNCATE stops at
