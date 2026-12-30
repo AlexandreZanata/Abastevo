@@ -1,0 +1,48 @@
+[Unit]
+Description=Check Senatran and RENAVAM and stage a private Abastevo Mercado edition
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=abastevo-market
+StateDirectory=abastevo-market
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/abastevo-market/current
+ExecStart=/usr/bin/python3 -EsB tools/market-prep/update.py \
+    --binary bin/prepare_market --current data \
+    --cache /var/lib/abastevo-market/cache \
+    --candidate /var/lib/abastevo-market/candidate \
+    --health /var/lib/abastevo-market/health.json \
+    --report /var/lib/abastevo-market/health.md
+TimeoutStartSec=40min
+TimeoutStopSec=30
+KillMode=control-group
+CPUQuota=100%
+MemoryHigh=768M
+MemoryMax=1G
+MemorySwapMax=0
+TasksMax=32
+Nice=10
+IOSchedulingClass=idle
+OOMScoreAdjust=1000
+Environment=LANG=C.UTF-8 TZ=UTC
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+InaccessiblePaths=-/etc/abastevo -/opt/abastevo-temp -/run/secrets -/run/docker.sock -/run/containerd -/etc/kubernetes -/etc/rancher -/var/lib/rancher

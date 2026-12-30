@@ -51,7 +51,7 @@ function price(value, weekend, locale) {
 // Blocks.
 
 /** `cells` are trusted HTML; the first one names the row. */
-function table({ caption, columns, rows, className = '' }) {
+export function table({ caption, columns, rows, className = '' }) {
   const head = columns.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
   const body = rows.map((cells) => `<tr data-row>${cells.map((cell, index) => (index === 0
     ? `<th scope="row">${cell}</th>`
@@ -65,14 +65,14 @@ function stats(items) {
   return `<dl class="road-stats">${items.map(([value, label]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
 }
 
-function section(id, title, body, { count: total, group = false } = {}) {
+export function section(id, title, body, { count: total, group = false } = {}) {
   return `<section class="road-section"${group ? ' data-road-group' : ''} aria-labelledby="${id}">
           <h2 id="${id}">${esc(title)}${total ? ` <span class="road-count">${esc(total)}</span>` : ''}</h2>
           ${body}
         </section>`;
 }
 
-const SEARCH_ICON = '<svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+export const SEARCH_ICON = '<svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
 
 /**
  * One text search. `mode` is "rows" to filter the rows already in the page,

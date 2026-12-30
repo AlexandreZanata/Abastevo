@@ -1,3 +1,4 @@
+import { addProAssets, renderMarketPro } from './content/market-pro.mjs';
 import fs from 'node:fs';
 import { writeSocialImages } from './social-images.mjs';
 import path from 'node:path';
@@ -27,9 +28,11 @@ import {
   renderHeaderLanguagePicker,
 } from './content/layouts.mjs';
 import { renderPortugueseHub } from './content/tutorials.mjs';
+import { copyChatCaptures } from './content/ai-guide.mjs';
 import { renderPortugueseLesson } from './content/reader.mjs';
 import { searchIndexes, tollsCsv } from './content/road-data.mjs';
 import { OPEN_DATA_DIR } from './content/road-routes.mjs';
+import { renderMarket } from './content/market.mjs';
 import { openDataLicense, renderRoad } from './content/roads.mjs';
 import { renderAppHighlights } from './app-highlights.mjs';
 
@@ -115,6 +118,22 @@ function addChatNotice(html, locale) {
         <h2 id="conexao-chat-titulo">${label('title')}</h2>
         <p class="article-meta">${date} · ${escapeHtml(t(locale, 'ai.disclosure'))}</p>
 ${paragraphs}
+      </aside>`);
+}
+
+// Product information accompanies the signed policy and terms without
+// changing the text or the version accepted in the apps.
+function addMarketNotice(html, locale, privacy) {
+  if (!html.includes('</article>')) throw new Error('Missing legal article');
+  const section = privacy ? 'marketPrivacy' : 'marketPlan';
+  const label = key => escapeHtml(t(locale, section + '.' + key));
+  return html.replace('</article>', () => `</article>
+      <aside id="mercado-pro" class="legal-article policy-summary" aria-labelledby="mercado-pro-title">
+        <h2 id="mercado-pro-title">${label('title')}</h2>
+        <p class="article-meta">${escapeHtml(formatDateLong('2026-12-30', locale))} · ${escapeHtml(t(locale, 'ai.disclosure'))}</p>
+        <p>${label('free')}</p>
+        <p>${label('paid')}</p>
+        <p>${label('manage')} <a href="/mercado/pro/#conta" hreflang="pt-BR">${label('account')}</a></p>
       </aside>`);
 }
 
@@ -256,6 +275,8 @@ export function build(options = {}) {
     messagesDir: options.messagesDir,
     enforceReviewGates: options.enforceReviewGates,
     roadsDir: options.roadsDir,
+    marketDir: options.marketDir,
+    pricesFile: options.pricesFile,
   });
   const defaultLocale = site.defaultLocale;
 
@@ -328,6 +349,21 @@ export function build(options = {}) {
     for (const [name, list] of Object.entries(searchIndexes(site.roads))) addRoadAsset(name, JSON.stringify(list));
     for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
+
+    if (site.market) {
+      addProAssets(site.market, uf => fs.readFileSync(path.join(root, 'content/market-geometry', uf + '.json'), 'utf8'), (name, content) => {
+        addRoadAsset(name, content);
+        return './' + roadAssets.get(name).name;
+      });
+      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css']) {
+        const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+        const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
+        addRoadAsset(name, content);
+      }
+      addRoadAsset('market-places.json', JSON.stringify(site.market.search));
+      addRoadAsset('market.js', fs.readFileSync(path.join(tmpDir, 'market.js'), 'utf8'));
+      addRoadAsset('market.css', fs.readFileSync(path.join(staticDir, 'assets', 'market.css'), 'utf8'));
+    }
 
     // The editor is loaded only on /pauta/. Fingerprint dependencies
     // before their importers so even a QR-only change invalidates the entry.
@@ -432,6 +468,7 @@ export function build(options = {}) {
       path.join(staticDir, 'assets', 'app'),
       path.join(outDir, 'assets', 'app'),
     );
+    const chatGuides = copyChatCaptures(root, outDir);
 
     // LH01 generated decoration: declared, immutable WebP and traced SVG derivatives only.
     const artDir = path.join(staticDir, 'assets', 'art');
@@ -519,7 +556,12 @@ export function build(options = {}) {
       title: htmlTitle(t(defaultLocale, 'home.title')),
       description: t(defaultLocale, 'home.description'),
     };
+    if (site.market) {
+      fs.mkdirSync(path.join(outDir, 'mercado'), { recursive: true });
+      fs.writeFileSync(path.join(outDir, 'mercado/routes.json'), JSON.stringify({ version: 1, routes: site.market.routes }));
+    }
     const homeHtml = homeTemplate
+      .replace('<!-- MARKET_MENU -->', site.market ? '<a href="/mercado/">Mercado</a>' : '')
       .replaceAll(/\{\{HOME_META:(title|description)\}\}/g, (_, key) => escapeHtml(homeMeta[key]))
       .replaceAll(/\{\{HOME_JSON:(title|description)\}\}/g, (_, key) => JSON.stringify(homeMeta[key]).replaceAll('<', '\\u003c'))
       .replace(mainTemplate, () => renderHomeMain(mainTemplate, site, defaultLocale, storeState))
@@ -537,7 +579,13 @@ export function build(options = {}) {
     const isPreview = process.env.PREVIEW === '1';
     const shareOrigin = !isPreview && origin === 'https://abastevo.com.br' ? origin : null;
 
-    const pages = [];
+    // Write each rendered page immediately. Keeping the full national set of
+    // HTML in memory would crowd out the compiler on smaller build machines.
+    let pageCount = 0;
+    const fontHints = fontManifest.fonts
+      .filter(({ file }) => file.includes('-latin-wght.'))
+      .map(({ file }) => '  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/' + file + '" crossorigin>')
+      .join('\n');
     const socialImages = writeSocialImages(root, outDir, site);
     for (const entry of site.registry.values()) {
       const locale = entry.locale ? site.localeByCode.get(entry.locale) : defaultLocale;
@@ -560,7 +608,11 @@ export function build(options = {}) {
       } else if (entry.kind === 'tool') {
         html = renderTool(site, entry, origin, locale);
       } else if (['page', 'term', 'reading-hub'].includes(entry.kind)) {
-        html = renderPage(site, entry, origin, locale);
+        html = renderPage(site, entry, origin, locale, chatGuides);
+      } else if (entry.kind === 'market-pro') {
+        html = renderMarketPro(site, entry, origin, locale);
+      } else if (entry.kind === 'market') {
+        html = renderMarket(site, entry, origin, locale);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {
         html = renderRoad(site, entry, origin, locale);
       } else if (entry.kind === 'tutorial' || entry.kind === 'tutorial-hub') {
@@ -568,7 +620,11 @@ export function build(options = {}) {
       } else {
         throw new Error(`Unknown page kind for ${entry.route}: ${entry.kind}`);
       }
-      if ((entry.translationOf || entry.route) === '/privacidade/') html = addChatNotice(html, locale);
+      const original = entry.translationOf || entry.route;
+      if (original === '/privacidade/') html = addChatNotice(html, locale);
+      if (site.market && (original === '/privacidade/' || original === '/termos/')) {
+        html = addMarketNotice(html, locale, original === '/privacidade/');
+      }
       const preview = socialImages.get(entry.route);
       if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
       html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
@@ -601,17 +657,9 @@ export function build(options = {}) {
         }
         html = html.replace('</head>', `${lines.join('\n')}\n</head>`);
       }
-      pages.push({ srcRel: entry.source || entry.outputRel, destRel: entry.outputRel, indexable: entry.indexable, html, locale });
-    }
-
-    const fontHints = fontManifest.fonts
-      .filter(({ file }) => file.includes('-latin-wght.'))
-      .map(({ file }) => '  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/' + file + '" crossorigin>')
-      .join('\n');
-
-    for (const page of pages) {
-      const { srcRel, destRel, locale } = page;
-      let html = page.html;
+      const srcRel = entry.source || entry.outputRel;
+      const destRel = entry.outputRel;
+      pageCount++;
 
       html = html.replace('<!-- TAB_ICONS -->', [
         '<link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png">',
@@ -660,7 +708,7 @@ export function build(options = {}) {
 
       // Indexable pages without their own robots meta (authored and generated)
       // get the rich directive right after the viewport declaration.
-      if (page.indexable && !ROBOTS_META_RE.test(html)) {
+      if (entry.indexable && !ROBOTS_META_RE.test(html)) {
         const viewport = html.match(/<meta name="viewport"[^>]*>/);
         if (!viewport) throw new Error(`${destRel}: missing viewport meta`);
         html = html.replace(viewport[0], `${viewport[0]}\n  <meta name="robots" content="${ROBOTS_INDEXABLE}">`);
@@ -712,7 +760,7 @@ export function build(options = {}) {
       fingerprintedJs: fingerprintedJsName,
       fingerprintedSearch: fingerprintedSearchName,
       fingerprintedTools: fingerprintedToolsName,
-      pages: pages.length,
+      pages: pageCount,
       sitemapUrls: [...site.registry.values()].filter((entry) => entry.indexable).length,
       cssHash,
       jsHash,
@@ -727,9 +775,14 @@ export function build(options = {}) {
 // CLI execution
 if (process.argv[1] === __filename) {
   const args = process.argv.slice(2);
-  const options = {};
+  const options = {
+    marketDir: path.resolve(DEFAULT_ROOT, '../backend/internal/modules/market/snapshot/data'),
+    pricesFile: process.env.MARKET_PRICE_ROUTES,
+  };
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--origin' && args[i + 1]) {
+    if (args[i] === '--without-market') {
+      options.marketDir = null;
+    } else if (args[i] === '--origin' && args[i + 1]) {
       options.origin = args[++i];
     } else if (args[i] === '--store-state' && args[i + 1]) {
       options.storeState = args[++i];

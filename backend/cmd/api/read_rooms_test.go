@@ -30,6 +30,8 @@ var roomless = map[string]string{
 	"/v1/uploads/{upload_id}":           "signed owner read",
 	"/v1/premium/ad-rewards/verify":     "signed provider callback",
 
+	"/v1/market/pro/catalog":        "held in memory",
+	"/v1/market/fleet/{area}":       "held in memory",
 	"/v1/premium/catalog":           "held in memory",
 	"/v1/privacy/training-terms":    "held in memory",
 	"/v1/road-costs/cities":         "held in memory",

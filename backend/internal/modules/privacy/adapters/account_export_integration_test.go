@@ -809,6 +809,35 @@ func TestAccountExportOfflineFeedbackReceiptsStayTechnical(t *testing.T) {
 	}
 }
 
+func TestAccountExportKeepsMercadoBillingAndQueryDigestsPrivate(t *testing.T) {
+	_, pool := freshStore(t)
+	owner := seedExportOwner(t, pool, 1)
+	digest := strings.Repeat("bd", 32)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO market_pro_usage
+		(account_id,renews_at,queries,burst_minute,burst_count)
+		VALUES ($1,now()+interval '1 day',ARRAY[decode($2,'hex')],1,1)`, owner, digest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO market_pro_orders
+		(account_id,live,price,session_digest,customer_id,subscription_digest,invoice_digest)
+		VALUES ($1,false,'private-market-price',decode($2,'hex'),'private-market-customer',
+		decode($2,'hex'),decode($2,'hex'))`, owner, digest); err != nil {
+		t.Fatal(err)
+	}
+	_, raw := buildExport(t, exportPorts(pool), owner)
+	var document struct {
+		Missing []string `json:"not_included"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil || !slices.Contains(document.Missing, "payments_and_product_billing") {
+		t.Fatal("missing product billing exclusion", err)
+	}
+	for _, value := range []string{"private-market-price", "private-market-customer", digest, "market_pro_usage", "market_pro_orders"} {
+		if strings.Contains(string(raw), value) {
+			t.Fatal("private Mercado record in account export")
+		}
+	}
+}
+
 // Every table that points at an account or a contributor is carried by the
 // document, named as not included, or listed here as holding no data a person
 // wrote or did (B-BR-EXP-10). A new table has to be placed in one of the three.
@@ -891,7 +920,8 @@ var notIncludedTables = map[string]string{
 	"community_photo_captures": "evidence_photos", "evidence_sessions": "evidence_photos",
 	"company_web_sessions": "organization_records",
 	"feedback_comments":    "station_ratings_and_comments", "feedback_ratings": "station_ratings_and_comments",
-	"feedback_votes":  "station_ratings_and_comments",
+	"feedback_votes":    "station_ratings_and_comments",
+	"market_pro_orders": "payments_and_product_billing", "market_pro_usage": "payments_and_product_billing",
 	"pauta_checkouts": "payments_and_product_billing", "pauta_selections": "payments_and_product_billing",
 	"premium_ad_tickets":      "payments_and_product_billing",
 	"privacy_deletion_ledger": "contributor_privacy_requests", "privacy_requests": "contributor_privacy_requests",

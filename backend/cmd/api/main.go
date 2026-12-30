@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -89,6 +90,8 @@ import (
 	ledgerhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters/http"
 	mapdata "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdata"
 	mapdist "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/mapdist"
+	markethttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/adapters/http"
+	market "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/market/application"
 	metricsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/adapters"
 	metricshttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/adapters/http"
 	metricsapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/metrics/application"
@@ -199,6 +202,9 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// The reviewed edition is embedded and cannot change during this process.
+var loadFleet = sync.OnceValues(market.OpenEmbedded)
 
 func run() error { return runWithRouterCheck(nil) }
 
@@ -615,6 +621,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Enabled:      func() bool { return cfg.ChargingReadsEnabled },
 		PilotEnabled: cfg.Env == config.EnvStaging && cfg.CanonicalHost == config.OwnedHost,
 	}.RegisterRoutes(router)
+	fleet, err := loadFleet()
+	if err != nil {
+		return fmt.Errorf("api: fleet: %w", err)
+	}
+	markethttp.Register(router, fleet)
 	roadCosts, err := registerRoadCosts(router, cfg, logger)
 	if err != nil {
 		return err
@@ -699,6 +710,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err := registerPauta(router, pool.Underlying(), cfg.Pauta, accountService); err != nil {
 		return err
 	}
+	marketGuard, err := registerMarketPro(router, pool.Underlying(), cfg.MarketPro, accountService, cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
+	registerMarketInsights(router, marketGuard, fleet)
 	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies, roadCosts); err != nil {
 		return err
 	}

@@ -270,7 +270,12 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		handle {
 			root * /srv/portal/current
 			@shards path /dados/busca/*
-			@pages not path /dados/busca/*
+			@pages not path /dados/busca/* /precos/market-routes.json
+			# A retained index can point to withdrawn price pages after rollback.
+			header /precos/market-routes.json {
+				Cache-Control no-store
+				X-Robots-Tag noindex
+			}
 			header @shards Cache-Control "public, max-age=31536000, immutable"
 			header @pages Cache-Control "public, max-age=0, must-revalidate"
 			# A moderated forum post has to leave quickly.
@@ -310,7 +315,7 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 				}
 				error 404
 			}
-			@otherPages not path /dados/busca/* /portal-manifest.json
+			@otherPages not path /dados/busca/* /portal-manifest.json /precos/market-routes.json
 			handle @otherPages {
 				import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
 				file_server

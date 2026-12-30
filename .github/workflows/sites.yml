@@ -1,6 +1,6 @@
 # The public site and the developer portal in a real Chromium: the purchase
-# pages of Pauta and Revendas, the page change and the API console. Every
-# request is simulated, so no secret is used and fork PRs run the same checks.
+# pages of Pauta and Revendas, the page change, Mercado and the API console.
+# Only local services or simulated responses. No payment or account secrets.
 # It runs on pull requests only: main receives what passed here.
 name: sites
 
@@ -13,6 +13,12 @@ on:
       - developer-web/**
       - business-web/tests/requirements.txt
       - backend/internal/modules/roadcost/snapshot/**
+      - backend/internal/modules/market*/**
+      - backend/internal/modules/enterpriseexport/portalgen/**
+      - backend/cmd/marketpreview/**
+      - backend/cmd/portalgen/**
+      - data/samples/revendas_lpc_2026-06-07_2026-06-13.xlsx
+      - scripts/market-browser-tests.py
       - scripts/panel-browser-tests.py
       - .github/actions/panel-browser/**
       - .github/workflows/sites.yml
@@ -42,3 +48,22 @@ jobs:
         run: sudo apt-get install --yes --no-install-recommends poppler-utils
       - name: Every page with synthetic data
         run: '"$PANEL_PYTHON" scripts/panel-browser-tests.py sites'
+
+  market:
+    if: ${{ github.event.pull_request.draft == false }}
+    name: Mercado browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: backend/go.sum
+      - uses: ./.github/actions/panel-browser
+        with:
+          pages: landing
+      - name: Fleet, prices, trial allowance and simulated billing
+        run: '"$PANEL_PYTHON" -B scripts/market-browser-tests.py'

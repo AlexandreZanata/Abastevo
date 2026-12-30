@@ -87,7 +87,7 @@ const hubTemplates = `
   <h2>Resumo nacional</h2>
   {{template "priceSummary" .National}}
   <p class="note-inline"><span class="ico ico-info" aria-hidden="true"></span><span>Cálculo do Abastevo com dados da ANP, em R$ por litro salvo indicação. Os preços podem ter mudado desde a coleta, e a amostra não cobre todos os postos.</span></p>
-  <p class="arrow-row">{{if .SearchFuels}}<a class="arrow-link" href="#explorar-precos">Ver preços posto a posto <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .States}}<a class="arrow-link" href="#estados">Comparar por estado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
+  <p class="arrow-row">{{if .MarketHref}}<a class="arrow-link" href="{{.MarketHref}}">Ver a frota do Brasil no Abastevo Mercado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .SearchFuels}}<a class="arrow-link" href="#explorar-precos">Ver preços posto a posto <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .States}}<a class="arrow-link" href="#estados">Comparar por estado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
     <h2 id="explorar-precos">Explorar preços por combustível</h2>
     <div class="form-row">
