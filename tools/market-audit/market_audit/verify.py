@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from market_audit import renavam, workbook
 from market_audit.edition import SHA, stamp
-from market_audit.places import Geography, match
+from market_audit.places import Geography, match, styled
 from market_audit.report import Report
 from market_audit.workbook import Unreadable, fold
 
@@ -24,6 +24,17 @@ MISSING_LABELS = {"SEMINFORMACAO", "NAOIDENTIFICADO", "NAOSEAPLICA", "NAOINFORMA
 # is only a reason to look again. It never proves an error.
 JUMP = 5
 FLOOR = 100
+STEP = 20  # the fleet of a UF or of Brazil: one twentieth in one month
+APART = 100  # the two bases of a UF or of Brazil: one hundredth of the fleet
+
+
+def usual(char):
+    """Characters that a reader can see and tell apart in an official label."""
+    if " " <= char <= "~" or char in "ªº":
+        return True
+    return unicodedata.category(char)[0] == "L" and unicodedata.name(
+        char, ""
+    ).startswith("LATIN")
 
 
 def natural(value):
@@ -65,6 +76,7 @@ class Verifier:
         self.spellings = {}
         self.residuals = {}
         self.titles = defaultdict(dict)
+        self.notes = {}
         self.previous = None  # month, rows by code
         self.national = None  # month, counts by type
 
@@ -81,6 +93,8 @@ class Verifier:
         self.arithmetic()
         self.hierarchy()
         self.rankings()
+        self.names()
+        self.bases()
         self.repeated()
         self.series()
         if self.sources:
@@ -107,10 +121,11 @@ class Verifier:
                 report.row(
                     "source-identity", "source-outside-window", month=month, source=kind
                 )
-        digests = defaultdict(list)
+        digests, addresses = defaultdict(list), defaultdict(list)
         for s in edition.sources:
             where = {"month": s["month"], "source": s["kind"]}
             digests[s["sha256"]].append(where)
+            addresses[s["url"]].append(where)
             if not SHA.fullmatch(s["sha256"]):
                 report.row("source-identity", "invalid-digest", **where)
             if not s["url"].startswith(OFFICIAL[s["kind"]]) or re.search(
@@ -123,9 +138,13 @@ class Verifier:
                 )
             if s.get("id") and s["id"] not in s["url"]:
                 report.row("source-identity", "id-not-in-address", **where)
-        for uses in digests.values():
-            for where in uses[1:]:
-                report.row("source-identity", "one-file-two-periods", **where)
+        for label, groups in (
+            ("one-file-two-periods", digests),
+            ("one-address-two-files", addresses),
+        ):
+            for uses in groups.values():
+                for where in uses[1:]:
+                    report.row("source-identity", label, **where)
         report.check("calendar-coverage", len(edition.months))
         for month in edition.months:
             pair = [k for k in ("city", "state") if edition.source(month, k)]
@@ -418,19 +437,19 @@ class Verifier:
                             type=name,
                             observed=n,
                         )
-                    elif any(unicodedata.category(c)[0] == "C" for c in label):
-                        report.row(
-                            "ranking-labels",
-                            "hidden-character",
-                            "review",
-                            month=edition.month,
-                            code=code,
-                            type=name,
-                        )
                     elif unicodedata.normalize("NFC", label) != label:
                         report.row(
                             "ranking-labels",
                             "label-not-composed",
+                            month=edition.month,
+                            code=code,
+                            type=name,
+                        )
+                    elif not all(map(usual, label)):
+                        report.row(
+                            "ranking-labels",
+                            "unusual-character",
+                            "review",
                             month=edition.month,
                             code=code,
                             type=name,
@@ -479,6 +498,52 @@ class Verifier:
                     0,
                     place["modelUnassigned"],
                     code,
+                )
+
+    def names(self):
+        """The published names against the IBGE table. Style is only noted."""
+        self.report.check("place-names", sum(len(k) == 7 for k in self.places))
+        for code, place in self.places.items():
+            official = self.geography.name.get(code) if len(code) == 7 else None
+            if official is None:
+                continue
+            name = place["name"]
+            if name.upper() != official.upper():
+                self.report.row(
+                    "place-names",
+                    "other-name",
+                    month=self.edition.month,
+                    code=code,
+                    place=name,
+                )
+            elif not styled(name, official.upper()):
+                self.report.row(
+                    "place-names",
+                    "name-style",
+                    "info",
+                    month=self.edition.month,
+                    code=code,
+                    place=name,
+                )
+
+    def bases(self):
+        """Two official counts of the same vehicles. They differ, but not by much."""
+        self.report.check("bases-relation", len(self.places))
+        for code, place in self.places.items():
+            plated, renavam = place["total"], place["modelTotal"]
+            apart = abs(renavam - plated)
+            part = JUMP if len(code) == 7 else APART
+            if apart >= FLOOR and apart * part > max(plated, renavam):
+                self.report.row(
+                    "bases-relation",
+                    "bases-far-apart",
+                    "review",
+                    month=self.edition.month,
+                    source="models",
+                    code=code,
+                    place=place["name"],
+                    expected=plated,
+                    observed=renavam,
                 )
 
     def repeated(self):
@@ -540,6 +605,7 @@ class Verifier:
                         expected=history[old],
                         observed=0,
                     )
+        self.totals(gaps)
         known = [m for m in months if m in self.residuals]
         report.check("residual-series", len(known))
         for old, new in pairwise(known):
@@ -554,6 +620,33 @@ class Verifier:
                         code=code,
                         expected=a.get(code, 0),
                         observed=b.get(code, 0),
+                    )
+
+    def totals(self, gaps):
+        """A fleet that moves much more in one month than any real one does."""
+        self.report.check("total-series", len(self.places))
+        for code, place in self.places.items():
+            history = place["history"]
+            for old, new in pairwise(self.edition.months):
+                a, b = history[old], history[new]
+                # A gap or a sudden zero already has its own row.
+                if a is None or not b:
+                    continue
+                if len(code) == 2:
+                    missing = set(gaps.get(old, ())) ^ set(gaps.get(new, ()))
+                    if any(code in ("BR", self.places[k]["uf"]) for k in missing):
+                        continue
+                part = JUMP if len(code) == 7 else STEP
+                if abs(b - a) >= FLOOR and abs(b - a) * part > max(a, b):
+                    self.report.row(
+                        "total-series",
+                        "total-break",
+                        "review",
+                        month=new,
+                        code=code,
+                        place=place["name"],
+                        expected=a,
+                        observed=b,
                     )
 
     # The official files.
@@ -650,18 +743,20 @@ class Verifier:
                     )
         sums = self.city_month(month, city) if city else None
         if state:
+            self.notes[month] = state.notes
             self.state_month(month, state, sums)
 
     def scopes(self):
-        """The words around the period must be the same in every month."""
-        for kind, titles in self.titles.items():
-            self.report.check("workbook-scope", len(titles))
-            usual = Counter(titles.values()).most_common(1)[0][0]
-            for month, title in titles.items():
-                if title != usual:
+        """The words around the period and below the tables stay the same."""
+        groups = [(kind, "title-changed", t) for kind, t in self.titles.items()]
+        for kind, label, texts in (*groups, ("state", "note-changed", self.notes)):
+            self.report.check("workbook-scope", len(texts))
+            common = Counter(texts.values()).most_common(1)
+            for month, text in texts.items():
+                if text != common[0][0]:
                     self.report.row(
                         "workbook-scope",
-                        "title-changed",
+                        label,
                         "review",
                         month=month,
                         source=kind,

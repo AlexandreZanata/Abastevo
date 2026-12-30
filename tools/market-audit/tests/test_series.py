@@ -1,5 +1,6 @@
 """Accepted inputs that give a wrong or doubtful series. The importer passes them all."""
 
+import shutil
 import unittest
 
 from support import Case, without
@@ -119,6 +120,77 @@ class Series(Case):
             files={("2026-10", "city"): workbook(rows)},
         )
 
+    def test_a_month_with_every_count_doubled(self):
+        world = World()
+        for code in world.codes:
+            for i, n in enumerate(world.counts("2026-05", code)):
+                world.revise("2026-05", code, i, 2 * n)
+        rows = self.doubtful("total-series", "total-break", world=world)
+        found = {(r["code"], r["month"]) for r in rows}
+        self.assertLessEqual(
+            {("BR", "2026-05"), ("BR", "2026-06"), (CITY, "2026-05")}, found
+        )
+
+    def test_a_second_sheet_listed_by_the_workbook(self):
+        """The importer opens the only part in the usual folder, whatever it is."""
+        world = World()
+        raw = workbook(world.city_rows("2026-10"), sheet="xl/worksheets/old.xml")
+        self.assertEqual(self.check(files={("2026-10", "city"): raw}), 3)
+        self.assert_failed("source-files", "unverified")
+        self.assertIn("worksheets", {r["note"] for r in self.rows()})
+
+    def test_a_note_that_appears_below_the_tables(self):
+        rows = [
+            *World().state_rows("2026-10"),
+            ["Dados preliminares, sujeitos a revisão"],
+        ]
+        self.doubtful(
+            "workbook-scope",
+            "note-changed",
+            files={("2026-10", "state"): workbook(rows)},
+        )
+
+    def test_a_renavam_base_far_from_the_plated_fleet(self):
+        class Tenfold(World):
+            def renavam(self, month, code):
+                return [(m, y, 10 * n) for m, y, n in super().renavam(month, code)]
+
+        rows = self.doubtful("bases-relation", "bases-far-apart", world=Tenfold())
+        self.assertIn("BR", {r["code"] for r in rows})
+
+    def test_two_sources_with_one_address(self):
+        def mutate(_, manifest):
+            urls = {s["kind"]: s["url"] for s in manifest["sources"]}
+            for source in manifest["sources"]:
+                if source["kind"] == "models-control":
+                    source["url"] = urls["city"]
+
+        self.assertEqual(self.check(mutate=mutate), 1)
+        self.assertIn("one-address-two-files", self.classes())
+
+    def test_a_published_name_that_is_not_the_ibge_name(self):
+        def mutate(places, _):
+            places[CITY]["name"] = "Sinop"
+
+        self.assertEqual(self.check(mutate=mutate), 1)
+        self.assertIn("other-name", self.classes())
+
+    def test_a_roman_number_in_small_letters_is_only_noted(self):
+        def mutate(places, _):
+            places[CITY]["name"] = "Sorriso Xii"
+
+        geography = Geography()
+        geography.name = {**geography.name, CITY: "SORRISO XII"}
+        from market_audit.edition import Edition
+        from market_audit.verify import verify
+
+        folder = self.corpus("roman", Corpus(), mutate=mutate)
+        report = verify(Edition(folder / "edition"), None, geography)
+        rows = [r for r in report.rows if r["check"] == "place-names"]
+        self.assertEqual(
+            [(r["class"], r["status"]) for r in rows], [("name-style", "info")]
+        )
+
     def test_a_residual_that_changes(self):
         world = World()
         plain = world.unplaced
@@ -136,9 +208,12 @@ class Series(Case):
     def test_a_label_with_a_hidden_character(self):
         def mutate(places, _):
             top = places[CITY]["models"]["top"]
-            top[0]["name"] = top[0]["name"] + "\u200b"
+            top[0]["name"] = top[0]["name"] + hidden
 
-        self.doubtful("ranking-labels", "hidden-character", mutate=mutate)
+        for number, hidden in enumerate(("\u200b", "\ufe0f", "\u3164", "\u041d")):
+            with self.subTest(number):
+                self.doubtful("ranking-labels", "unusual-character", mutate=mutate)
+                shutil.rmtree(self.root / "series")
 
     def test_two_unusual_spellings_exchanged_in_the_edition(self):
         world = World()

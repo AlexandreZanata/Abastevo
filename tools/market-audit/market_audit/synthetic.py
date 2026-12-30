@@ -161,7 +161,7 @@ def archive(members):
     return target.getvalue()
 
 
-def workbook(rows, tab="Plan1", extra=()):
+def workbook(rows, tab="Plan1", *, sheet="xl/worksheets/sheet1.xml"):
     """One worksheet with shared strings, as in the official files."""
     strings, ids, lines = [], {}, []
     for number, row in enumerate(rows, 1):
@@ -206,7 +206,7 @@ def workbook(rows, tab="Plan1", extra=()):
             ),
         ),
         (
-            "xl/worksheets/sheet1.xml",
+            sheet,
             (
                 f'{head}<worksheet xmlns="{main}"><sheetData>{"".join(lines)}'
                 "</sheetData></worksheet>"
@@ -218,7 +218,6 @@ def workbook(rows, tab="Plan1", extra=()):
             + "".join(f"<si><t>{escape(s)}</t></si>" for s in strings)
             + "</sst>",
         ),
-        *extra,
     ]
     return archive(members)
 

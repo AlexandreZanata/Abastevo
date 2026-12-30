@@ -1,6 +1,7 @@
 """Match official municipal labels to IBGE codes without the importer's spelling list."""
 
 import json
+import re
 from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -32,6 +33,21 @@ class Geography:
 
     def expected(self):
         return set(self.uf) | self.states | {"BR"}
+
+
+SMALL = {"DE", "DA", "DO", "DAS", "DOS", "E", "NO", "NA", "NOS", "NAS", "DEL"}
+ROMAN = re.compile(r"(?=..)X{0,3}(IX|IV|V?I{0,3})")
+
+
+def styled(name, official):
+    """Whether a published name writes Roman numbers and small words as usual."""
+    pairs = list(zip(re.split(r"[ -]", name), re.split(r"[ -]", official)))
+    return all(
+        word == source
+        if ROMAN.fullmatch(source)
+        else source not in SMALL or word.islower()
+        for word, source in pairs[1:]
+    )
 
 
 def likeness(a, b):

@@ -277,6 +277,8 @@ class Battery:
         """Every accepted run of one input must write the same bytes."""
         report = self.report
         good = [r["outputs"] for r in results if r["exit"] == 0]
+        if not good:
+            return
         for name in OUTPUTS:
             report.check("same-output", len(good))
             found = {o.get(name, {}).get("sha256") for o in good}

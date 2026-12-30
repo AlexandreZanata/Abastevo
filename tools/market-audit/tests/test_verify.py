@@ -151,10 +151,10 @@ class Damaged(Case):
 
     def test_a_smaller_fleet_is_not_an_error(self):
         world = World()
-        for i in range(21):
-            world.revise(
-                "2026-10", CITY, i, max(0, world.counts("2025-10", CITY)[i] - 1)
-            )
+        first = world.counts("2025-10", CITY)
+        for age, month in enumerate(synthetic.window("2026-10")):
+            for i, n in enumerate(first):
+                world.revise(month, CITY, i, max(0, n - age))
         self.assertEqual(self.verify(self.edition(world=world)), 0, self.stdout)
         self.assertLess(self.report()["figures"]["placesWithSmallerFleet"], 100)
         self.assertGreater(self.report()["figures"]["placesWithSmallerFleet"], 0)

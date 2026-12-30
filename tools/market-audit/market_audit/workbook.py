@@ -5,6 +5,7 @@ are found by their labels. The abbreviations of the municipal header are
 accepted only as the start of exactly one of the 21 published type names.
 """
 
+import posixpath
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -74,6 +75,20 @@ def _part(book, name):
     return raw
 
 
+def _listed(book):
+    """The parts that a person sees as sheets when the workbook is open."""
+    ids = [
+        value
+        for node in ET.fromstring(_part(book, "xl/workbook.xml")).iter()
+        if node.tag.rpartition("}")[2] == "sheet"
+        for name, value in node.items()
+        if name.endswith("}id")
+    ]
+    links = ET.fromstring(_part(book, "xl/_rels/workbook.xml.rels"))
+    targets = {n.get("Id"): n.get("Target", "") for n in links}
+    return [posixpath.normpath(posixpath.join("/xl", targets[i]))[1:] for i in ids]
+
+
 def rows(raw):
     """Yield each non-empty row as {column: text}. An absent cell has no key."""
     if len(raw) > PACKED:
@@ -85,6 +100,8 @@ def rows(raw):
             names = book.namelist()
             sheets = [n for n in names if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n)]
             if len(sheets) != 1:
+                raise Unreadable("worksheets")
+            if _listed(book) != sheets:
                 raise Unreadable("worksheets")
             shared = []
             if "xl/sharedStrings.xml" in names:
@@ -161,6 +178,7 @@ class StateSheet:
     repeated: list = field(default_factory=list)
     national: tuple = None
     shares: list = None
+    notes: str = ""  # everything below the two tables, folded
 
 
 def periods(title, short=False):
@@ -232,6 +250,8 @@ def state_sheet(raw, types, names):
                 result.shares = [float(line[i]) for i in share_columns.order]
             except (KeyError, ValueError) as exc:
                 raise Unreadable("shares") from exc
+        else:
+            result.notes += periods(" ".join(line.values()))[1] + "\n"
     if result.brazil is None:
         raise Unreadable("no-table")
     return result
