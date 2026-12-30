@@ -12697,3 +12697,6 @@ AV-012626	add	ios	swiftui	GameTouches.Pad	iosApp/Sources/AnpFuelShell/GameTouche
 AV-012627	add	ios	swiftui	TilesTouches	iosApp/Sources/AnpFuelShell/TilesGameView.swift
 AV-012628	add	ios	swiftui	TilesTouches.Pad	iosApp/Sources/AnpFuelShell/TilesGameView.swift
 AV-012629	add	ios	swiftui-part	SolitaireTray.touches	iosApp/Sources/AnpFuelShell/SolitaireTray.swift
+AV-006567	move	landing	asset	games-02-game-in-progress-1080w	landing/static/assets/app/games-02-game-in-progress-1080w.webp
+AV-006568	move	landing	asset	games-02-game-in-progress-360w	landing/static/assets/app/games-02-game-in-progress-360w.webp
+AV-006569	move	landing	asset	games-02-game-in-progress-720w	landing/static/assets/app/games-02-game-in-progress-720w.webp

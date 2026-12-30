@@ -39,7 +39,7 @@
         "primaryQuery": "como ler preços na bomba"
       }
     },
-    { "route": "/como-usar/", "label": "Como usar o aplicativo abastevo", "source": "como-usar/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
+    { "route": "/como-usar/", "label": "Como usar o aplicativo abastevo", "source": "como-usar/index.html", "chrome": "shared", "lastmod": "2026-12-30" },
     { "route": "/como-usar/escolher-cidade/", "source": "como-usar/escolher-cidade/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/precos-do-posto/", "source": "como-usar/precos-do-posto/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/comunidade/", "source": "como-usar/comunidade/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
@@ -71,7 +71,7 @@
     { "route": "/como-usar/central-do-motorista/", "source": "como-usar/central-do-motorista/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/recarga-eletrica/", "source": "como-usar/recarga-eletrica/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/premium/", "source": "como-usar/premium/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
-    { "route": "/como-usar/jogos/", "source": "como-usar/jogos/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
+    { "route": "/como-usar/jogos/", "source": "como-usar/jogos/index.html", "chrome": "shared", "lastmod": "2026-12-30" },
     { "route": "/chamados/", "label": "Ajuda e chamados", "source": "chamados/index.html", "chrome": "shared", "indexable": false },
     { "route": "/billing/checkout/return/", "source": "billing/checkout/return/index.html", "chrome": "shared", "indexable": false },
     { "route": "/billing/checkout/cancel/", "source": "billing/checkout/cancel/index.html", "chrome": "shared", "indexable": false },
