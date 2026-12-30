@@ -121,6 +121,26 @@ def simulated_sales(page):
     account.get_by_role("button", name="Sair", exact=True).click()
 
 
+def check_account_layout(page):
+    # A viewport resize can resolve while Chromium is still painting the
+    # old desktop navigation. Measure the first complete responsive layout.
+    for width, zoom in ((360, 1), (1280, 1), (320, 1), (720, 2), (768, 1), (1280, 1)):
+        page.set_viewport_size({"width": width, "height": 940})
+        page.evaluate("z => { document.documentElement.style.zoom = z }", zoom)
+        page.evaluate("document.fonts.ready")
+        page.evaluate(
+            "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        )
+        size = page.evaluate("() => [innerWidth, document.documentElement.scrollWidth]")
+        assert size[0] == width and size[1] <= size[0], (width, zoom, size)
+        if width <= 768:
+            menu = page.locator(".nav-button")
+            expect(menu).to_be_in_viewport(ratio=1)
+            assert menu.evaluate(
+                "el => Math.min(el.offsetHeight, el.offsetWidth) >= 44"
+            )
+
+
 def verify(root, port):
     if not (root / "mercado/pro/index.html").is_file():
         raise SystemExit("Build the real-data landing first")
@@ -212,9 +232,7 @@ def verify(root, port):
         assert ("/v1/accounts/keys", 201) in recorded
         assert ("/v1/accounts/keys/login", 200) in recorded
         assert not panel.get_by_role("button", name="Assinar Mercado Pro").is_visible()
-        for width in (360, 1280):
-            page.set_viewport_size({"width": width, "height": 940})
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        check_account_layout(page)
 
         def run(uf, remaining, expected=200):
             region.select_option(uf)

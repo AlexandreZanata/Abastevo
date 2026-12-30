@@ -99,7 +99,7 @@ export function renderMarketPro({market}, entry, origin, locale) {
   return documentHtml({
     head: headHtml({ origin, route, title, description, imageAlt: 'Abastevo Mercado · Frota de veículos no Brasil',
       jsonLd: { '@context': 'https://schema.org', '@graph': graph }, locale,
-      scripts: ['/assets/market-pro.js'], styles: ['/assets/roads.css', '/assets/market-pro.css', '/assets/market-account.css'] }),
+      scripts: ['/assets/market-pro.js'], styles: ['/assets/roads.css', '/assets/market.css', '/assets/market-pro.css', '/assets/market-account.css'] }),
     bodyClass: 'landing-home learning-page road-page', main, locale,
   });
 }

@@ -1,5 +1,9 @@
 # Mercado Pro explorations
 
+The signed-in explorer uses the same compact header as the public fleet
+pages. After resizing, the menu stays fully reachable, with a 44 CSS pixel
+touch target and no horizontal page scrolling, including at 200% zoom.
+
 ## B-BR-MPRO-04 — valid analysis
 
 Only compare two to five distinct municipal IBGE codes from this edition.
