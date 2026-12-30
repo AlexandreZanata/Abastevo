@@ -6,12 +6,12 @@ slug: about
 primaryQuery: "about abastevo"
 schemaType: AboutPage
 datePublished: 2026-11-21
-dateModified: 2026-12-14
+dateModified: 2026-12-30
 translationOf: /sobre/
-sourceRevision: 2026-12-14
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-14
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 ---
 
 ## What abastevo is
@@ -39,8 +39,8 @@ data that ANP makes available to any citizen, and we cite the origin of every
 number.
 
 No station, brand or advertiser pays to appear, move up in position or earn a
-trust badge. Accounts and community participation are free, and any paid
-features in the future will never change the trust assigned to a price.
+trust badge. Accounts and community participation are free. The app has paid
+features, and no payment changes the trust assigned to a price.
 
 ## Where the data comes from
 
@@ -57,8 +57,35 @@ features in the future will never change the trust assigned to a price.
   and payment condition. They always stay separate from the official reference
   and are never added to it.
 
-The official data can be checked directly on the
-[ANP](https://www.gov.br/anp/) website.
+The site also uses data from other public bodies, an open map and a company.
+The name of each source opens the original address, most of them in Portuguese.
+
+| Source | Data | Rhythm of the source | Page on abastevo |
+| --- | --- | --- | --- |
+| [ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas) | Fuel prices | Weekly | [Prices](/en/fuel-prices/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Fines | Yearly | [Enforcement](/en/enforcement/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Station registry | Daily | [Station lookup](/en/search/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/o-programa-de-monitoramento-dos-lubrificantes-pml) | Motor oil monitoring | As published | [Motor oil](/en/motor-oil-quality/) |
+| [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Car fuel economy | As published | [Car fuel economy](/en/car-fuel-economy/) |
+| [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Energy tariff by distributor | As published | [Electricity rates](/en/electricity-rates/) |
+| [ANTT](https://anttlegis.antt.gov.br/) | Minimum freight rates | As published | [Minimum freight rates](/en/minimum-freight-rates/) |
+| [ANTT](https://dados.antt.gov.br/dataset/praca-de-pedagio) | Federal toll plazas and rates | As published | [Tolls](/en/tolls/) |
+| [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Vehicle fleet by municipality | Monthly | Abastevo Mercado, at `/mercado/` (in Portuguese) |
+| [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Municipality limits | As published | Map of Abastevo Mercado, at `/mercado/` (in Portuguese) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Highways, toll points and toll prices | Open map: the page shows the date of the copy | [Tolls](/en/tolls/) |
+| Sem Parar: [free flow](https://github.com/Sem-Parar/SEM-PARAR-FREE-FLOW) and [roadside help](https://github.com/Sem-Parar/SEM-PARAR-GUINCHO) | Highway operators and help numbers | As published | [Free flow](/en/free-flow-tolls/) and [highway phone numbers](/en/highway-phone-numbers/) |
+: Main sources, how often each one publishes and the page that uses the data
+
+ANP, ANEEL and ANTT are the national agencies that regulate oil and fuels,
+electricity and land transport. Inmetro is the national metrology institute,
+Senatran is the traffic secretariat and IBGE is the institute of geography and
+statistics.
+
+OpenStreetMap and Sem Parar are not public bodies. OpenStreetMap is a map made
+by volunteers, under the ODbL license. Sem Parar is a company and publishes
+this data under the CC BY 4.0 license, which asks for credit.
+
+Other sources are named on the page that uses them.
 
 ## abastevo Team
 

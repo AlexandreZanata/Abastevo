@@ -5,7 +5,7 @@ description: Como o abastevo escolhe e cita fontes, mostra preços e datas, corr
 slug: politica-editorial
 schemaType: WebPage
 datePublished: 2026-11-14
-dateModified: 2026-11-21
+dateModified: 2026-12-30
 ---
 
 ## Para que serve esta política
@@ -18,6 +18,7 @@ Combustível pesa no orçamento de quem dirige, e informação errada custa dinh
 - **Link para conferir.** Cada afirmação factual importante traz um link para a fonte, para que você possa verificar sem depender da nossa palavra.
 - **Sem números inventados.** Não publicamos estatísticas, preços, datas ou percentuais que não estejam em uma fonte citada. Quando um valor muda com frequência, como alíquotas e percentuais de mistura, explicamos o conceito e indicamos onde consultar o valor vigente.
 - **Exemplos marcados como exemplos.** Contas com preços fictícios aparecem identificadas como ilustrativas.
+- **Como citar o abastevo.** Cite a fonte original com a data, diga quando a média foi calculada pelo abastevo e use o texto pronto do guia [pesquisa com IA](/pesquisa-com-ia/#como-citar).
 
 ## Como mostramos preços e datas
 

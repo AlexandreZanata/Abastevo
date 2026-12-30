@@ -5,12 +5,12 @@ description: "abastevo es un proyecto independiente de transparencia de precios 
 slug: sobre
 schemaType: AboutPage
 datePublished: 2026-11-21
-dateModified: 2026-12-14
+dateModified: 2026-12-30
 translationOf: /sobre/
-sourceRevision: 2026-12-14
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-14
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 ---
 
 ## Qué es abastevo
@@ -40,8 +40,8 @@ disposición de cualquier ciudadano y citamos el origen de cada número.
 
 Ninguna estación, marca ni anunciante paga para aparecer, subir de posición u
 obtener un sello de confianza. Las cuentas y la participación en la comunidad
-son gratuitas, y las eventuales funciones de pago en el futuro nunca van a
-alterar la confianza atribuida a un precio.
+son gratuitas. La aplicación tiene funciones de pago, y ningún pago altera la
+confianza atribuida a un precio.
 
 ## De dónde vienen los datos
 
@@ -59,8 +59,36 @@ alterar la confianza atribuida a un precio.
   fecha, hora y condición de pago. Siempre quedan separadas de la referencia
   oficial y nunca se suman a ella.
 
-Los datos oficiales pueden verificarse directamente en el sitio de la
-[ANP](https://www.gov.br/anp/).
+El sitio también usa datos de otros organismos públicos, de un mapa abierto y de
+una empresa. El nombre de cada fuente abre la dirección original, casi siempre
+en portugués.
+
+| Fuente | Dato | Ritmo de la fuente | Página en abastevo |
+| --- | --- | --- | --- |
+| [ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas) | Precios de combustibles | Semanal | [Precios](/es/precios/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Multas aplicadas | Anual | [Fiscalización](/es/fiscalizacion/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Registro de estaciones | Diario | [Consulta de estaciones](/es/buscar/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/o-programa-de-monitoramento-dos-lubrificantes-pml) | Monitoreo de aceite de motor | Según la publicación | [Aceite de motor](/es/aceite-de-motor/) |
+| [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Consumo de los autos | Según la publicación | [Consumo de autos](/es/consumo-de-autos/) |
+| [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Tarifa de energía por distribuidora | Según la publicación | [Tarifa de electricidad](/es/tarifa-de-electricidad/) |
+| [ANTT](https://anttlegis.antt.gov.br/) | Piso mínimo de flete | Según la publicación | [Piso mínimo de flete](/es/piso-minimo-de-flete/) |
+| [ANTT](https://dados.antt.gov.br/dataset/praca-de-pedagio) | Plazas y tarifas de peajes federales | Según la publicación | [Peajes](/es/peajes/) |
+| [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Flota de vehículos por municipio | Mensual | Abastevo Mercado, en `/mercado/` (en portugués) |
+| [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Límites de los municipios | Según la publicación | Mapa de Abastevo Mercado, en `/mercado/` (en portugués) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rutas, puntos y precios de peaje | Mapa abierto: la página muestra la fecha de la copia | [Peajes](/es/peajes/) |
+| Sem Parar: [free flow](https://github.com/Sem-Parar/SEM-PARAR-FREE-FLOW) y [ayuda en las rutas](https://github.com/Sem-Parar/SEM-PARAR-GUINCHO) | Concesionarias y teléfonos de ayuda | Según la publicación | [Free flow](/es/peaje-free-flow/) y [teléfonos de las rutas](/es/telefonos-de-rutas/) |
+: Principales fuentes, el ritmo con que publica cada una y la página que usa el dato
+
+La ANP, la ANEEL y la ANTT son las agencias nacionales que regulan petróleo y
+combustibles, energía eléctrica y transporte terrestre. El Inmetro es el
+instituto de metrología, la Senatran es la secretaría de tránsito y el IBGE es
+el instituto de geografía y estadística.
+
+OpenStreetMap y Sem Parar no son organismos públicos. OpenStreetMap es un mapa
+hecho por voluntarios, con la licencia ODbL. Sem Parar es una empresa y publica
+estos datos con la licencia CC BY 4.0, que pide el crédito.
+
+Otras fuentes se citan en la página que las usa.
 
 ## Equipo abastevo
 

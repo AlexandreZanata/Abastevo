@@ -70,6 +70,25 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
 - English and Spanish readers see the footer link marked as Portuguese, until
   a reviewed translation exists.
 
+### Sources on the about page
+
+- **B-BR-SEO-80 / BUC-SEO-80.** `/sobre/` lists the main sources of the whole
+  site in one table: source, data, rhythm of the source and the page that uses
+  it. Each source opens its original address. The rows come from the source
+  registers ([general](../../architecture/sources/register.md) and
+  [road costs](../../architecture/sources/road-costs.md)); a new source of a
+  public page adds its row in the three languages.
+- The rhythm is written only when a register states it. The others say
+  "Conforme a publicação". No row promises a date.
+- OpenStreetMap and Sem Parar are named as not being public bodies, each with
+  its licence. A line says that other sources are named on the page that uses
+  them, so the table never reads as complete. No logo of an agency is shown and
+  the independence sentence stays.
+- The editorial policy gives the citation rule in one sentence and links the
+  guide, which owns the text (B-BR-SEO-79).
+- The app has paid features. A page says so in the present and repeats that no
+  payment changes the trust of a price.
+
 ### Navigation and anonymous counts
 
 - **B-BR-WEB-01.** Keep the HTML, canonical links, focus, browser history and
