@@ -25,56 +25,8 @@ from release import encode, exclusive, replace
 
 # Reviewed exact codes. Never infer a brand from an arbitrary leading word.
 # See docs/product/market-models.md for examples and coverage.
-RULES = "renavam-brands-v1"
-ALIASES = {
-    "AGRALE": "Agrale",
-    "AUDI": "Audi",
-    "BAJAJ": "Bajaj",
-    "BMW": "BMW",
-    "BYD": "BYD",
-    "CAOACHERY": "CAOA Chery",
-    "CHEV": "Chevrolet",
-    "CHEVROLET": "Chevrolet",
-    "CITROEN": "Citroën",
-    "DAF": "DAF",
-    "DAFRA": "Dafra",
-    "DODGE": "Dodge",
-    "FIAT": "Fiat",
-    "FORD": "Ford",
-    "GM": "GM",
-    "GWM": "GWM",
-    "HARLEY DAVIDSON": "Harley-Davidson",
-    "HONDA": "Honda",
-    "HYUNDAI": "Hyundai",
-    "IVECO": "Iveco",
-    "JAC": "JAC",
-    "JEEP": "Jeep",
-    "JTA-SUZUKI": "Suzuki",
-    "KASINSKI": "Kasinski",
-    "KAWASAKI": "Kawasaki",
-    "KIA": "Kia",
-    "M.BENZ": "Mercedes-Benz",
-    "MBENZ": "Mercedes-Benz",
-    "MERCEDES BENZ": "Mercedes-Benz",
-    "MMC": "Mitsubishi",
-    "MITSUBISHI": "Mitsubishi",
-    "MOTTU": "Mottu",
-    "NISSAN": "Nissan",
-    "PEUGEOT": "Peugeot",
-    "RAM": "Ram",
-    "RENAULT": "Renault",
-    "SCANIA": "Scania",
-    "SHINERAY": "Shineray",
-    "SUNDOWN": "Sundown",
-    "SUZUKI": "Suzuki",
-    "TOYOTA": "Toyota",
-    "TRAXX": "Traxx",
-    "TRIUMPH": "Triumph",
-    "VOLVO": "Volvo",
-    "VOLKSWAGEN": "Volkswagen",
-    "VW": "Volkswagen",
-    "YAMAHA": "Yamaha",
-}
+RULES = fleet.REFERENCE["rules"]
+ALIASES = fleet.REFERENCE["brands"]
 RESIDUAL = {"Sem Informação", "Não Identificado", "Não se Aplica"}
 COLUMNS = (
     "UF",

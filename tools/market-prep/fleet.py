@@ -17,48 +17,13 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZipFile
 
-from geography import CATALOG, CITIES, STATES
+from geography import CATALOG, CITIES, REFERENCE, STATES
 
 from release import calendar, encode, exclusive, replace
 
 # Exact spellings in the Oct 2025–Oct 2026 series, keyed by the repository's
 # IBGE identifier. No prefix matching, edit distance or cross-state fallback.
-ALIASES = {
-    "1400605": "SAO LUIZ",
-    "1502954": "ELDORADO DOS CARAJAS",
-    "1506500": "SANTA ISABEL DO PARA",
-    "1706001": "COUTO DE MAGALHAES",
-    "1708254": "FORTALEZA DO TABOCAO",
-    "1720499": "SAO VALERIO DA NATIVIDADE",
-    "2209658": "SAO FRANCISCO DE ASSIS DO PIAU",
-    "2401206": "ARES",
-    "2405306": "BOA SAUDE",
-    "2513653": "SANTAREM",
-    "2513968": "SAO DOMINGOS DE POMBAL",
-    "2601607": "BELEM DE SAO FRANCISCO",
-    "2606903": "IGUARACI",
-    "2608503": "LAGOA DO ITAENGA",
-    "2800100": "AMPARO DE SAO FRANCISCO",
-    "2919058": "LAGEDO DO TABOCAL",
-    "2928505": "SANTA TERESINHA",
-    "3102506": "AMPARO DA SERRA",
-    "3105509": "BARAO D0 MONTE ALTO",
-    "3153806": "QUELUZITA",
-    "3303807": "PARATI",
-    "3305901": "TRAJANO DE MORAIS",
-    "4102752": "BELA VISTA DO CAROBA",
-    "4116307": "MUNHOZ DE MELLO",
-    "4119251": "PINHAL DO SAO BENTO",
-    "4123303": "SANTA CRUZ DO MONTE CASTELO",
-    "4209458": "LAGEADO GRANDE",
-    "4212809": "BALNEARIO DE PICARRAS",
-    "4213906": "PRESIDENTE CASTELO BRANCO",
-    "4216909": "SAO LOURENCO D'OESTE",
-    "4217204": "SAO MIGUEL D'OESTE",
-    "5105507": "VILA BELA DA SANTISSIMA TRINDA",
-    "5107800": "SANTO ANTONIO DO LEVERGER",
-    "5203500": "BOM JESUS",
-}
+ALIASES = REFERENCE["aliases"]
 
 
 def fold(value):
@@ -112,43 +77,8 @@ def city_name(code):
     return " ".join(map(display, CITIES[code]["n"].split()))
 
 
-MONTHS = [
-    "JANEIRO",
-    "FEVEREIRO",
-    "MARCO",
-    "ABRIL",
-    "MAIO",
-    "JUNHO",
-    "JULHO",
-    "AGOSTO",
-    "SETEMBRO",
-    "OUTUBRO",
-    "NOVEMBRO",
-    "DEZEMBRO",
-]
-TYPES = (
-    "Automóvel",
-    "Bonde",
-    "Caminhão",
-    "Caminhão-trator",
-    "Caminhonete",
-    "Camioneta",
-    "Chassi plataforma",
-    "Ciclomotor",
-    "Micro-ônibus",
-    "Motocicleta",
-    "Motoneta",
-    "Ônibus",
-    "Quadriciclo",
-    "Reboque",
-    "Semi-reboque",
-    "Side-car",
-    "Outros",
-    "Trator esteira",
-    "Trator rodas",
-    "Triciclo",
-    "Utilitário",
-)
+MONTHS = REFERENCE["months"]
+TYPES = tuple(REFERENCE["types"])
 TYPE_LABELS = {fold(t): t for t in TYPES} | {
     "CHASSIPLATAF": "Chassi plataforma",
     "TRATORESTEI": "Trator esteira",

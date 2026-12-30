@@ -4,11 +4,21 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import release
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_annual_types(self):
+        rows = [("X", 1), ("Y", 2)]
+        self.assertEqual(
+            release.vehicle_types(rows, 3, {"X": 2, "Y": 0}, 2)[0]["previous"], 2
+        )
+        for bad in ({"X": 2}, {"X": 0, "Y": 1}, {"X": -1, "Y": 3}):
+            with self.assertRaisesRegex(ValueError, "annual"):
+                release.vehicle_types(rows, 3, bad, 2)
+
     def test_civil_comparisons_and_shares(self):
         history = [880] + [None] * 10 + [1000, 1100]
         self.assertEqual(release.change(history, 1), {"delta": 100, "percent": 10})
@@ -48,7 +58,14 @@ class ReleaseTest(unittest.TestCase):
 
             save(1)
             original = (dest / "manifest.json").read_bytes()
-            save(1)
+            compress = release.gzip.compress
+
+            def portable(*args, **kwargs):
+                data = compress(*args, **kwargs)
+                return data[:9] + bytes([255]) + data[10:]
+
+            with patch.object(release.gzip, "compress", portable):
+                save(1)
             self.assertEqual((dest / "manifest.json").read_bytes(), original)
             with release.exclusive(dest):
                 self.assertRaises(BlockingIOError, save, 2)

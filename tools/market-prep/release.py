@@ -57,6 +57,21 @@ def distribution(items, total):
     ]
 
 
+def vehicle_types(items, total, previous, baseline):
+    rows = distribution(items, total)
+    if previous is not None:
+        require(
+            isinstance(previous, dict)
+            and previous.keys() == {name for name, _ in items}
+            and all(count(n) for n in previous.values())
+            and sum(previous.values()) == baseline,
+            "invalid annual type counts",
+        )
+        for row in rows:
+            row["previous"] = previous[row["name"]]
+    return rows
+
+
 def ranked(rows, total, unknown):
     require(count(unknown) and len(rows) <= 10, "invalid coverage")
     require(
@@ -167,7 +182,12 @@ def assemble(fleet, models, reviewed):
             "monthly": change(series, 1),
             "annual": change(series, 12),
             "history": dict(zip(months, series)),
-            "types": distribution(types, total),
+            "types": vehicle_types(
+                types,
+                total,
+                local.get("annualTypes"),
+                series[-13] if len(series) >= 13 else None,
+            ),
             "modelTotal": denominator,
             "modelUnassigned": source["unassigned"] if key == "BR" else 0,
             "brands": ranked(ranks["brands"], denominator, ranks["unknownBrands"]),
@@ -302,6 +322,9 @@ def publish(dest, data, metadata):
         payload = gzip.compress(
             encode({**data, "metadata": metadata}), compresslevel=9, mtime=0
         )
+        # RFC 1952 OS byte. Python 3.11-12 may inherit Unix (3) from zlib
+        # while 3.13 uses 255. Pin the existing Unix archive convention.
+        payload = payload[:9] + bytes([3]) + payload[10:]
         digest = hashlib.sha256(payload).hexdigest()
         manifest = dict(metadata, sha256=digest)
         target = dest / (digest + ".json.gz")

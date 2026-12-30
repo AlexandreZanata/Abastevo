@@ -42,9 +42,10 @@ func sameMetadata(raw []byte, metadata map[string]any) bool {
 // Counts may be zero. Percentages and changes may be explicitly null, but
 // must never be absent from the public API response.
 type category struct {
-	Name    string
-	Count   *int
-	Percent json.RawMessage
+	Name     string
+	Count    *int
+	Previous *int
+	Percent  json.RawMessage
 }
 
 type ranking struct {
@@ -84,6 +85,36 @@ func balanced(rows []category, total int) bool {
 	return total == 0
 }
 
+// Older editions omit every prior type count. A partial or unbalanced
+// prior distribution must not produce apparently valid growth rates.
+func validPriorTypes(rows []category, month string, history map[string]*int) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	hasBase := rows[0].Previous != nil
+	remaining := 0
+	if hasBase {
+		year, _ := strconv.Atoi(month[:4])
+		base := history[fmt.Sprintf("%04d%s", year-1, month[4:])]
+		if base == nil {
+			return false
+		}
+		remaining = *base
+	}
+	for _, row := range rows {
+		if (row.Previous != nil) != hasBase {
+			return false
+		}
+		if hasBase {
+			if *row.Previous < 0 || *row.Previous > remaining {
+				return false
+			}
+			remaining -= *row.Previous
+		}
+	}
+	return remaining == 0
+}
+
 func (r ranking) valid(total int) bool {
 	return len(r.Top) <= 10 && r.Other != nil && *r.Other >= 0 && *r.Other <= total &&
 		r.Unknown != nil && *r.Unknown >= 0 && *r.Unknown <= total-*r.Other &&
@@ -119,7 +150,8 @@ func validArea(key string, body []byte, manifest edition, places map[string]json
 	current := area.History[manifest.Month]
 	return current != nil && *current == *area.Total &&
 		validChange(area.Monthly) && validChange(area.Annual) &&
-		balanced(area.Types, *area.Total) && area.Brands.valid(*area.ModelTotal) && area.Models.valid(*area.ModelTotal)
+		balanced(area.Types, *area.Total) && validPriorTypes(area.Types, manifest.Month, area.History) &&
+		area.Brands.valid(*area.ModelTotal) && area.Models.valid(*area.ModelTotal)
 }
 
 // Open verifies the entire edition before making any document available.
