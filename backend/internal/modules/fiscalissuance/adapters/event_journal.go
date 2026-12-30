@@ -140,6 +140,9 @@ func (w EventWorker) decide(ctx context.Context, tx pgx.Tx, p app.Principal, a E
 	if doc.progress().Stage != dispatch.Matched {
 		return eventDecision{}, app.ErrConflict
 	}
+	if err := w.Store.issuedBy(ctx, tx, p, doc.source.Input.DraftID, doc.source.Input.EstablishmentID); err != nil {
+		return eventDecision{}, err
+	}
 	protocol, digest, err := doc.authorization(ctx)
 	if err != nil {
 		return eventDecision{}, app.ErrUnavailable

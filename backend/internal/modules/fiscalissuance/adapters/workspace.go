@@ -77,7 +77,7 @@ func (s Store) open(ctx context.Context, p app.Principal, policy access.Policy, 
 	if s.admitted != nil {
 		return s.admitted.once(p, policy, work)
 	}
-	if s.Authority == nil || s.Audit == nil || s.Pool == nil || p.Scope.Validate() != nil || p.Actor.Validate() != nil || !audit.ValidID(p.Member) {
+	if s.Authority == nil || s.Audit == nil || s.Pool == nil || p.Scope.Validate() != nil || !s.known(p) || !audit.ValidID(p.Member) {
 		return app.ErrUnavailable
 	}
 	return database.WithOrgTx(ctx, s.Pool, p.Scope, func(tx pgx.Tx) error {
@@ -86,6 +86,13 @@ func (s Store) open(ctx context.Context, p app.Principal, policy access.Policy, 
 		}
 		return work(tx)
 	})
+}
+
+func (s Store) known(p app.Principal) bool {
+	if process, ok := s.Authority.(app.ProcessAuthority); ok {
+		return process.AdmitsProcess(p.Actor)
+	}
+	return p.Actor.Validate() == nil
 }
 
 func (s Store) status(ctx context.Context, tx pgx.Tx, p app.Principal) (app.Status, error) {

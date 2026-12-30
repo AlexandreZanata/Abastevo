@@ -24,6 +24,11 @@ func TestFiscalNFCeBesideNFe(t *testing.T) {
 	w, other, p, _ := nfeWorkers(t, x)
 	ctx, org := t.Context(), p.Scope.OrgID().String()
 	left, right := nfeApproval(t, x, invoice, 42), nfeApproval(t, x, receipt, 42)
+	// B-BR-FIS-241. Force the 65 attempt to sort first so that a model
+	// filter applied after the one-row page would hide the 55 attempt.
+	if left.a.OperationID < right.a.OperationID {
+		left.a.OperationID, right.a.OperationID = right.a.OperationID, left.a.OperationID
+	}
 	if left.in.Series != right.in.Series || left.in.Number != right.in.Number || left.a.Lot != right.a.Lot || left.key == right.key {
 		t.Fatal("the fixture must repeat series, number and lot")
 	}
@@ -60,6 +65,14 @@ func TestFiscalNFCeBesideNFe(t *testing.T) {
 	open, more, err := w.Open(ctx, p)
 	if err != nil || more || len(open) != 2 || open[0].Model == open[1].Model {
 		t.Fatal("open report mixed the models", open, err)
+	}
+	due, err := w.Due(ctx, p.Scope, "", 1)
+	if err != nil || len(due) != 1 || due[0].OperationID != left.a.OperationID {
+		t.Fatal("the NF-e operator must see only model 55 before pagination", err)
+	}
+	due, err = w.Due(ctx, p.Scope, left.a.OperationID, 1)
+	if err != nil || len(due) != 0 {
+		t.Fatal("unexpected second NF-e page", err)
 	}
 
 	// The next number of each model follows its own counters.

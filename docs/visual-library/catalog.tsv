@@ -13683,3 +13683,12 @@ AV-013523	add	business-web	renderer	mountFiscalParties.drawRecord	business-web/s
 AV-013524	add	business-web	renderer	mountFiscalParties.drawRow	business-web/src/fiscalpartypanel.ts
 AV-013525	add	business-web	renderer	mountFiscalParties.offer	business-web/src/fiscalpartypanel.ts
 AV-013526	add	business-web	renderer	mountFiscalParties.render	business-web/src/fiscalpartypanel.ts
+AV-013527	add	business-web	css	#fiscal-journal	business-web/static/assets/business.css
+AV-013528	add	business-web	css	#fiscal-journal .record-fields	business-web/static/assets/business.css
+AV-013529	add	business-web	css	#fiscal-journal dd	business-web/static/assets/business.css
+AV-013530	add	business-web	css	#fiscal-journal dt	business-web/static/assets/business.css
+AV-013531	add	business-web	css	#fiscal-journal h3	business-web/static/assets/business.css
+AV-013532	add	business-web	renderer	mountFiscalJournal	business-web/src/fiscaljournalpanel.ts
+AV-013533	add	business-web	renderer	mountFiscalJournal.draw	business-web/src/fiscaljournalpanel.ts
+AV-013534	add	business-web	renderer	mountFiscalJournal.kind	business-web/src/fiscaljournalpanel.ts
+AV-013535	add	business-web	renderer	mountFiscalJournal.render	business-web/src/fiscaljournalpanel.ts

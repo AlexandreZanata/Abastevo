@@ -25,6 +25,16 @@ const (
 // Closed reports a stage without a successor. Review stays open.
 func (s State) Closed() bool { return s == Matched || s == Rejected || s == Abandoned }
 
+// Sent reports that the single submission was already committed. Only such an
+// attempt has a lookup to finish, and nothing here can send it again.
+func (s State) Sent() bool {
+	switch s {
+	case Sending, Checking, Uncertain, Matched, Rejected, Review:
+		return true
+	}
+	return false
+}
+
 type Action string
 
 const (

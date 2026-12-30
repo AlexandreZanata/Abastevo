@@ -43,13 +43,15 @@ type NFeWorker struct {
 	// Lookup may return a correlated reply together with an error. The
 	// journal keeps it as private evidence, never as a match.
 	Lookup func(context.Context, string, string) ([]byte, [32]byte, error)
+	// lookupOnly is set by Recover alone.
+	lookupOnly bool
 }
 
 func (w NFeWorker) scoped(ctx context.Context, p app.Principal, work func(pgx.Tx) error) error {
 	if w.Store.admitted != nil || w.Vault == nil || w.Authorize == nil || !nfe.BatchPolicyPresent(w.Policy) || orgapi.InPilot(ctx) {
 		return app.ErrLegalDenied
 	}
-	return journalError(w.Store.transaction(ctx, p, app.Policy(true), work))
+	return journalError(w.Store.transaction(ctx, p, journalPolicy(w.lookupOnly), work))
 }
 
 func (w NFeWorker) current(ctx context.Context, tx pgx.Tx, p app.Principal, a NFeApproval, in app.GoodsPreviewInput, consumer string) (nfeSource, error) {
@@ -137,6 +139,9 @@ func (w NFeWorker) reserve(ctx context.Context, p app.Principal, a NFeApproval, 
 		org := p.Scope.OrgID().String()
 		event := audit.Event{OperationID: a.OperationID, ActorID: p.Actor.AccountID, Action: nfeReserveAction, TargetType: nfeTarget, TargetID: in.DraftID, RequestHash: src.binding(org, p.Member, p.Actor.AccountID)}
 		replay, err = w.Store.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
+			if err := w.Store.reserveDocument(ctx, tx, p, a.OperationID); err != nil {
+				return err
+			}
 			return w.claim(ctx, db.New(tx), org, p.Member, src)
 		})
 		if err == nil && replay {

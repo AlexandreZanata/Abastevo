@@ -541,6 +541,7 @@ func TestFiscalEstablishmentRole(t *testing.T) {
 	moved := x.fiscalEntry(t, move(home, branch, sku, 1, 1))
 	x.call(t, local, fiscalPost, fiscalCommand(t, fiscalBody{"kind": "REVERSAL", "original_id": moved}), 404, "NOT_FOUND", "")
 	// What belongs to the whole company stays with the whole company.
+	x.call(t, local, "/fiscal/journal/read", fiscalBody{}, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, fiscalCodes, fiscalBody{"table": "NBS", "query": "motor"}, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, fiscalDefault, fiscalCommand(t, fiscalBody{"establishment_id": branch}), 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, productReadPath, fiscalBody{"sku": sku}, 403, "FORBIDDEN", "fiscal.ledger.manage")

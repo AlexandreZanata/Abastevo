@@ -70,6 +70,11 @@ func Register(pool *pgxpool.Pool, c config.FiscalConfig) (app.Billing, http.Hand
 	}
 	return s, hook.Handler{RequireSingleUse: true, Secret: c.Secret, Offers: s.offers, Sink: s.record}, nil
 }
+
+// Observer reads the term from signed test evidence for the operator process.
+// It holds no offer, link or secret, so it can neither sell nor receive.
+func Observer(pool *pgxpool.Pool) app.Billing { return &Service{pool: pool} }
+
 func digest(v string) string {
 	if v == "" {
 		return ""

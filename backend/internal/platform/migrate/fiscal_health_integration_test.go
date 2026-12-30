@@ -146,6 +146,7 @@ func TestFiscalHealthCountsOnlyWhatWaits(t *testing.T) {
 	step("org_fiscal_dps_steps", "MATCHED", 0, sealed)
 	health("matched does not wait", map[string]int64{"nfe_review": 1})
 	remove("org_fiscal_dps_steps WHERE stage='MATCHED'")
+	remove("org_fiscal_document_states WHERE state='MATCHED'")
 	step("org_fiscal_dps_steps", "REJECTED", 0, sealed)
 	age("org_fiscal_dps_steps", "recorded_at", "2 days")
 	health("rejected does not wait", map[string]int64{"nfe_review": 1})

@@ -15,6 +15,8 @@ export const SCOPE_LABELS = {
 const SCOPE_COUNT = Object.keys(SCOPE_LABELS).length;
 // Signed calls that the server enforces per paid term. Offers must show these.
 export const LIMITS = {STARTER:25_000, BUSINESS:150_000, SCALE:1_000_000};
+// Documents that the private journal accepts per paid term (B-BR-FIS-245).
+export const DOCUMENTS = {STARTER:100, BUSINESS:1_000, SCALE:5_000};
 export const CLIENT_LIMIT = 20;
 type Scope = keyof typeof SCOPE_LABELS;
 export interface GrantInput { key: string; scopes: string[]; days: string; sites?: string[] }

@@ -21,6 +21,29 @@ import (
 
 const eventLedger = `SELECT coalesce(sum(revenue-cost-expense+quantity_after+value_after),0)::int+count(*)::int*1000000 FROM org_fiscal_entries WHERE org_id=$1`
 
+// B-BR-FIS-209. A document whose sale no longer agrees with its issuer
+// must not produce a new event, even under a valid prior approval.
+func TestFiscalEventRequiresSellingEstablishment(t *testing.T) {
+	c := newEventCase(t)
+	ctx, d := t.Context(), c.document(t, "55")
+	r := eventEnd(event.Cancel)
+	a := c.approve(t, d, r, "")
+	branch := c.x.branch(t, c.entity, previewBranch)
+	// Simulate a damaged default in this disposable database.
+	tag, err := c.x.f.Admin.Exec(ctx, "UPDATE org_fiscal_default_establishments SET establishment_id=$2 WHERE org_id=$1 AND establishment_id=$3",
+		c.p.Scope.OrgID().String(), branch, c.site)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("simulate conflicting establishment", err)
+	}
+	if raw, err := c.w.Preview(ctx, c.p, a, r); !errors.Is(err, app.ErrMissing) || len(raw) != 0 {
+		t.Error("preview accepted another establishment", err)
+	}
+	if replay, err := c.w.Reserve(ctx, c.p, a, r); !errors.Is(err, app.ErrMissing) || replay {
+		t.Error("reservation accepted another establishment", err)
+	}
+	c.stored(t, [3]int{})
+}
+
 // B-BR-FIS-215 to 219 and 221. One cancellation from its preview to the link
 // with the return that the ledger recorded.
 func TestFiscalEventCancellation(t *testing.T) {

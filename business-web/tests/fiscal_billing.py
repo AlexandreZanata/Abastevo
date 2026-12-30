@@ -309,10 +309,10 @@ def inspect_resume(page, screenshots):
         assert panel.evaluate("p => p.scrollWidth <= p.clientWidth")
         expect(panel.get_by_role("button", name="Retomar pagamento de teste")).to_be_visible()
         assert not panel.locator("a, input, textarea").count()
-        # The enforced allowance and the planned volume never read as one phrase.
+        # The two allowances never read as one phrase.
         calls = panel.get_by_text("25.000 chamadas assinadas da API por mês", exact=True).bounding_box()
-        planned = panel.get_by_text("Volume previsto de 100 documentos, ainda não medido", exact=True).bounding_box()
-        assert planned["y"] >= calls["y"] + calls["height"] and planned["x"] == calls["x"]
+        documents = panel.get_by_text("Até 100 documentos de teste por mês, sem valor fiscal", exact=True).bounding_box()
+        assert documents["y"] >= calls["y"] + calls["height"] and documents["x"] == calls["x"]
         if screenshots:
             screenshots.mkdir(parents=True, exist_ok=True)
             panel.screenshot(path=screenshots / f"empresas-fiscal-pagamento-{width}.png", animations="disabled")
@@ -398,7 +398,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
         field("checkout-resume").click()
     assert "Starter" in confirmation.value.message and "299,90" in confirmation.value.message
     assert "25.000 chamadas assinadas da API por mês" in confirmation.value.message
-    assert "Volume previsto de 100 documentos, ainda não medido" in confirmation.value.message
+    assert "Até 100 documentos de teste por mês, sem valor fiscal" in confirmation.value.message
     assert resumed.value.status == 200 and resumed.value.headers.get("cache-control") == "no-store"
     assert resumed.value.request.post_data_json == payload and resumed.value.json()["url"] == attempts[0]
     assert attempts == [attempts[0], attempts[0]]
@@ -446,6 +446,13 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     assert len(saved) == 1 and saved[0]["operation_id"] == posted.value.json()["operation_id"]
     assert saved[0]["kind"] == "SERVICE" and saved[0]["revenue_centavos"] == 2300
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
+    # B-BR-FIS-246: the paid test term with no document yet.
+    field("documents").locator("summary").first.click()
+    with page.expect_response(base + "journal/read") as counted:
+        field("journal-load").click()
+    assert counted.value.status == 200 and counted.value.headers.get("cache-control") == "no-store"
+    assert counted.value.json()["term"]["limit"] == 100 and counted.value.json()["goods"]["matched"] == 0
+    expect(field("journal")).to_contain_text("0 de 100 documentos de teste")
     machine_access(page, origin, base, webhook, saved)
     legacy = page.context.request.post(base + "clients/list", headers=headers, data={}, max_redirects=0)
     assert legacy.status == 200 and set(legacy.json()) == {"enabled", "plan", "term_start", "term_end", "limit", "used", "clients"}

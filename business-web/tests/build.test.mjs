@@ -10,7 +10,7 @@ import {companyShell} from '../scripts/portal.mjs';
 import {crumbErrors} from '../../landing/scripts/site-contract.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
 // The closed Fiscal beta keeps its lesson and three images out of a normal build.
-const files = 191 + images - 3;
+const files = 193 + images - 3;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{

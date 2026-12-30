@@ -38,6 +38,8 @@ var (
 	// migrations end, and after the grants of a release. Their own migration
 	// removes the inherited grants.
 	fiscalLater = map[string][2]string{
+		"org_fiscal_document_states":        {"", "r"}, // B-BR-FIS-246
+		"org_fiscal_documents":              {"", "r"}, // B-BR-FIS-244
 		"org_fiscal_draft_parties":          {"r,a", "r,a"},
 		"org_fiscal_parties":                {"r,a", "r,a"},
 		"org_fiscal_default_establishments": {"", "r,a"}, // B-BR-FIS-201
@@ -236,6 +238,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	holds(released, "r,a", slices.Concat(fiscalHistory, fiscalResolutions)...)
 	for _, table := range later {
 		holds(released, fiscalLater[table][1], table)
+		limited(table)
 	}
 	holds(released, "", slices.Concat(fiscalClosed, []string{"fiscal_journal_permits"})...)
 	holds(released, "r,a,w", "org_fiscal_usage")

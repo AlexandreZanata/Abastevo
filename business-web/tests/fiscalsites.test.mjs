@@ -163,6 +163,16 @@ test('B-BR-FIS-204 the company total reaches only the report and the cash reads'
   assert.equal(part.c.state.range, '');
 });
 
+test('B-BR-FIS-246 an establishment-only role never requests the company journal', async () => {
+  const { c, calls } = panel(server(list({ company: false })));
+  await c.load();
+  assert.ok(c.state.site && c.state.view);
+  calls.length = 0;
+  await c.journalRead();
+  assert.deepEqual(calls, []);
+  assert.equal(c.state.journal, null);
+});
+
 test('B-BR-FIS-205 a transfer sends the reviewed balance and only a destination that can receive', async () => {
   const { c, calls } = panel(server());
   await c.load();

@@ -42,6 +42,12 @@ func (g FiscalAuthority) FiscalProviderTx(ctx context.Context, tx pgx.Tx, p fisc
 		}
 		return fiscal.Provider{}, err
 	}
+	return fiscalProviderTx(ctx, tx, p, establishmentID)
+}
+
+// fiscalProviderTx follows a check of the caller's legal permission.
+func fiscalProviderTx(ctx context.Context, tx pgx.Tx, p fiscal.Principal, establishmentID string) (fiscal.Provider, error) {
+	orgID := p.Scope.OrgID().String()
 	root, err := q.New(tx).ShareLegalOrganization(ctx, q.ShareLegalOrganizationParams{
 		OrgID: orgID, TermsVersion: d.SyntheticTermsVersion, TermsDigest: d.SyntheticTermsDigest,
 	})
@@ -105,7 +111,7 @@ func (g FiscalAuthority) CheckFiscalTx(ctx context.Context, tx pgx.Tx, p fiscal.
 	}
 	cash := policy == fiscal.CashPolicy(false) || policy == fiscal.CashPolicy(true)
 	owner := policy == fiscal.ClientPolicy("list") || policy == fiscal.ClientPolicy("grant") || policy == fiscal.ClientPolicy("revoke")
-	if !cash && !owner && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != billing.SelectVehiclesPolicy() {
+	if !cash && !owner && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.LookupPolicy() && policy != billing.SelectVehiclesPolicy() {
 		return fiscal.ErrUnavailable
 	}
 	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
@@ -206,6 +212,14 @@ func (g FiscalAuthority) CheckMandateTx(ctx context.Context, tx pgx.Tx, scope ke
 	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {
 		return err
 	}
+	return g.mandate(ctx, tx, scope, account, member, policy.Effect, "subs.plan.manage", "fiscal.ledger.manage", policy.Permission)
+}
+
+// mandate proves without a session that an account still holds direct,
+// organization-wide permissions. ReduceAccess finishes work that exists: it
+// needs no paid capability and stays open while the company is suspended or
+// archived. Any other effect needs both.
+func (g FiscalAuthority) mandate(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member string, effect access.Effect, needed ...permissions.Permission) error {
 	queries := q.New(tx)
 	a, err := queries.ShareLegalAccount(ctx, account)
 	if err != nil {
@@ -214,21 +228,25 @@ func (g FiscalAuthority) CheckMandateTx(ctx context.Context, tx pgx.Tx, scope ke
 	if a.Status != "active" || a.DeletionPending || a.ManagedOrg != "" && a.ManagedOrg != scope.OrgID().String() {
 		return fiscal.ErrForbidden
 	}
-	if err := g.Capabilities.GuardWrite(ctx, tx, scope, "organizations"); err != nil {
-		return err
+	if effect != access.ReduceAccess {
+		if err := g.Capabilities.GuardWrite(ctx, tx, scope, "organizations"); err != nil {
+			return err
+		}
 	}
 	params := q.LockLegalOrganizationParams{OrgID: scope.OrgID().String(), TermsVersion: d.SyntheticTermsVersion, TermsDigest: d.SyntheticTermsDigest}
 	var root q.LockLegalOrganizationRow
-	if policy.Effect.Write() {
-		root, err = queries.LockLegalOrganization(ctx, params)
-	} else {
+	if effect == access.Read {
 		sl, e := queries.ShareLegalOrganization(ctx, q.ShareLegalOrganizationParams(params))
 		root, err = q.LockLegalOrganizationRow(sl), e
+	} else {
+		root, err = queries.LockLegalOrganization(ctx, params)
 	}
 	if err != nil {
 		return fiscalLookup(err)
 	}
-	if !root.HasSnapshot || !root.AcceptedSetup || !root.State.Valid || root.State.String != "ACTIVE" {
+	state := d.State(root.State.String)
+	if !root.HasSnapshot || !root.AcceptedSetup || !root.State.Valid ||
+		state != d.Active && (effect != access.ReduceAccess || state != d.Suspended && state != d.Archived) {
 		return fiscal.ErrForbidden
 	}
 	current, err := g.Memberships.ActiveByAccountTx(ctx, tx, scope, account)
@@ -249,7 +267,7 @@ func (g FiscalAuthority) CheckMandateTx(ctx context.Context, tx pgx.Tx, scope ke
 	}
 	facts := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
 	direct := permissions.OwnAssignments(assignments)
-	for _, permission := range []permissions.Permission{"subs.plan.manage", "fiscal.ledger.manage", policy.Permission} {
+	for _, permission := range needed {
 		if _, err := permissions.CoveringRules(scope, member, direct, permission, facts, now.Time); err != nil {
 			return fiscal.ErrForbidden
 		}

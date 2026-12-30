@@ -94,6 +94,14 @@ func ReviewedExceptions() Exceptions {
 			Table:  "org_fiscal_event_returns",
 			Reason: "only the restricted event operator may access the protected journal (B-BR-FIS-221)",
 		}, {
+			Table:   "org_fiscal_documents",
+			Allowed: []string{Select},
+			Reason:  "only a journal reservation of the restricted operator takes a document of the term (B-BR-FIS-244)",
+		}, {
+			Table:   "org_fiscal_document_states",
+			Allowed: []string{Select},
+			Reason:  "only the trigger of a journal step writes the redacted state (B-BR-FIS-246)",
+		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
 		}},

@@ -37,6 +37,27 @@ func Limit(plan string) int64 {
 	return 0
 }
 
+// DocumentLimit is how many documents one term of a plan includes
+// (B-BR-FIS-245). It is zero for an unknown plan.
+func DocumentLimit(plan string) int64 {
+	switch plan {
+	case "STARTER":
+		return 100
+	case "BUSINESS":
+		return 1000
+	case "SCALE":
+		return 5000
+	}
+	return 0
+}
+
+// DocumentFits reports room for one more document. A pending one holds its
+// place until the journal knows its end.
+func DocumentFits(plan string, confirmed, pending int64) bool {
+	limit := DocumentLimit(plan)
+	return confirmed >= 0 && pending >= 0 && confirmed < limit && pending < limit-confirmed
+}
+
 func RequiredScope(path string) string {
 	switch path {
 	case StatusAction:

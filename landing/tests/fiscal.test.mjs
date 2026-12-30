@@ -30,19 +30,24 @@ test('the public page hands off to Empresas without taking money or emitting doc
   assert.ok(!fs.existsSync(path.join(dir, 'empresas')));
 });
 
-// B-BR-FIS-117. The limits come from the server policy that enforces them.
-test('plans state the enforced signed-call allowance and mark document volume as planned', () => {
+// B-BR-FIS-117 and 245. The limits come from the server policy that enforces them.
+test('plans distinguish a future API allowance from the measured test document limit', () => {
   const plans = read('fiscal/index.html').match(/<section id="planos"[\s\S]*?<\/section>/)[0];
   const policy = fs.readFileSync(path.resolve(import.meta.dirname, '../../backend/internal/modules/fiscalissuance/domain/client/client.go'), 'utf8');
   const cards = [...plans.matchAll(/<article>([\s\S]*?)<\/article>/g)].map(card => card[1]);
   assert.equal(cards.length, 3);
-  for (const [i, [plan, calls, text]] of [['STARTER', '25000', '25 mil'], ['BUSINESS', '150000', '150 mil'], ['SCALE', '1000000', '1 milhão de']].entries()) {
+  for (const [i, [plan, calls, text, documents]] of [['STARTER', '25000', '25 mil', 100], ['BUSINESS', '150000', '150 mil', 1000], ['SCALE', '1000000', '1 milhão de', 5000]].entries()) {
     assert.ok(new RegExp('case "' + plan + '":\\s*return ' + calls + '\\b').test(policy), plan + ' allowance');
     assert.ok(cards[i].includes('<p>Previsto: ' + text + ' chamadas assinadas da API</p>'));
-    assert.match(cards[i], /<p>Previsto: [\d.]+ documentos<\/p>/);
+    assert.ok(new RegExp('case "' + plan + '":\\s*return ' + documents + '\\b').test(policy), plan + ' document allowance');
+    assert.ok(cards[i].includes('<p>Até ' + documents.toLocaleString('pt-BR') + ' documentos de teste por mês</p>'));
   }
   assert.equal((plans.match(/\d documentos/g) || []).length, 3);
-  assert.ok(plans.includes('O volume de documentos é uma previsão, ainda não medida.'));
+  assert.ok(plans.includes('a API ainda não está aberta às empresas'));
+  assert.ok(plans.includes('As assinaturas ainda estão fechadas.'));
+  assert.ok(plans.includes('A cota de documentos só é medida nas assinaturas de teste'));
+  assert.ok(plans.includes('sem valor fiscal'));
+  assert.doesNotMatch(plans, /ainda não medida|Previsto: [\d.]+ documentos/);
 });
 
 test('the static demo and interactive sale share the same bounded quantity and exact cents', async () => {

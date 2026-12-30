@@ -77,7 +77,9 @@ acceptance from a schema match.
   sign and submit. Authorize LOOKUP and OBSERVE separately even after
   normal commercial writes close. WAIT, STOP and ESCALATE also require a
   policy decision. All paths still require the company access policy.
-  Statutory recovery for a suspended company needs a separate reviewed path.
+  A suspended company finishes the lookup of a declaration already sent by
+  [the lookup-only path](operations.md#operator-process), `Recover`, and
+  nothing else. Statutory recovery in production still needs its own review.
 - Require an approved signer and independent signature verifier. Use
   [the restricted exchange](../../../backend/internal/modules/fiscalissuance/adapters/nfse/dispatch.go)
   only with a reviewed mTLS client and authority validator. One lookup
