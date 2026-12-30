@@ -109,7 +109,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   batches through existing account recovery. Privacy export includes owned
   Forum records. Restore replay must reapply erasure before public traffic.
   Backups, legal holds and abuse evidence follow the reviewed existing policy;
-  no arbitrary new legal retention period is asserted by this plan.
+  no arbitrary new legal retention period is asserted by this plan. The stored
+  result of a backoffice command on a comment or a topic keeps only its ID,
+  revision, state and visibility, and a repeated command reads the rest live.
+  The audit of a topic has neither its title nor its author, because nothing
+  can clear the audit later.
 - **B-BR-FOR-14 — Offline and freshness.** Only bounded public editorial/news/
   bulletin text is cached; never owner drafts, session credentials or report
   details. Show cache age and offline status. Expire local text after 24h;
