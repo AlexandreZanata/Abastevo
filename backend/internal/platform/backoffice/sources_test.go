@@ -3,6 +3,7 @@ package backoffice
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,5 +23,8 @@ func TestTheListOfSourcesLeavesTheCauseOfA503(t *testing.T) {
 	Suite{Pool: pool}.listSources(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/admin/sources", nil))
 	if w.Code != http.StatusServiceUnavailable || httpapi.NotedFailure(ctx) == "" {
 		t.Fatalf("answer %d with the cause %q", w.Code, httpapi.NotedFailure(ctx))
+	}
+	if strings.Contains(w.Body.String(), "127.0.0.1") || strings.Contains(w.Body.String(), "synthetic") {
+		t.Errorf("the answer tells the cause: %s", w.Body)
 	}
 }

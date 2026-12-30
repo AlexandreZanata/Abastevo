@@ -87,7 +87,8 @@ func TestOverviewCountsTheSourcesThatNeedAPerson(t *testing.T) {
 		FROM (VALUES ('anp-survey', '2026-12-24', 'HEALTHY', ''), ('anp-survey', '2026-12-25', 'HELD', 'price-jump'),
 		             ('anp-registry', '2026-12-25', 'HEALTHY', ''), ('fuel-quality', '2026-12-25', 'HEALTHY', 'import-off'),
 		             ('road-tolls', '2026-12-25', 'LATE', 'older-than-limit'), ('anp-fines', '2026-12-25', 'LATE', 'import-off'),
-		             ('anp-enforcement', '2026-12-25', 'OFF', 'switched-off')) v(source, day, state, reason)`)
+		             ('anp-enforcement', '2026-12-25', 'OFF', 'switched-off'),
+		             ('left-the-catalogue', '2026-12-25', 'LATE', 'older-than-limit')) v(source, day, state, reason)`)
 	for name, who := range map[string]person{"owner": p.owner, "administrator": reader} {
 		if got := count(who); got != 2.0 {
 			t.Errorf("%s sees %v, want the held survey and the late table", name, got)
