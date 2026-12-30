@@ -45,25 +45,29 @@ WITH sources AS (
 ), amounts AS (
  SELECT s.operation_id,s.establishment_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.customer_returns,s.current_face,
   (1+s.corrected::integer+s.adjustments+count(c.operation_id))::bigint AS revision,
-  count(c.operation_id) FILTER(WHERE c.original_id IS NULL AND NOT EXISTS(
+  count(c.operation_id) FILTER(WHERE c.kind='WRITE_OFF' AND NOT EXISTS(
+    SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.kind='REVERSE'
+      AND f.recorded_at<=$1::timestamptz
+  ))::bigint AS active_write_offs,
+  count(c.operation_id) FILTER(WHERE c.kind IN ('SETTLE','REFUND') AND NOT EXISTS(
     SELECT 1 FROM org_fiscal_cash f WHERE f.org_id=c.org_id AND f.original_id=c.operation_id AND f.recorded_at<=$1::timestamptz
   )) AS unmatched,
   COALESCE(sum(CASE WHEN c.kind='MATCH' THEN 0
-    WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN c.amount_centavos ELSE -c.amount_centavos END),0)::bigint AS paid
+    WHEN (s.kind IN ('SALE','SERVICE','OPENING_RECEIVABLE'))=(c.direction='IN') THEN COALESCE(c.principal_centavos,c.amount_centavos) ELSE -COALESCE(c.principal_centavos,c.amount_centavos) END),0)::bigint AS paid
  FROM sources s LEFT JOIN org_fiscal_cash c ON c.org_id=s.org_id AND c.entry_id=s.operation_id AND c.recorded_at<=$1::timestamptz
  GROUP BY s.operation_id,s.establishment_id,s.kind,s.sku,s.recorded_at,s.reporting_day,s.occurred_on,s.face,s.corrected,s.adjustments,s.customer_returns,s.current_face
 ), balances AS (
- SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, customer_returns, current_face, revision, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
+ SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, customer_returns, current_face, revision, active_write_offs, unmatched, paid, (CASE WHEN corrected THEN 0 WHEN adjustments>0 THEN current_face ELSE face END-paid) *
    (CASE WHEN kind IN ('SALE','SERVICE','OPENING_RECEIVABLE') THEN 1 ELSE -1 END) AS net
  FROM amounts
 ), totals AS (
- SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, customer_returns, current_face, revision, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
+ SELECT operation_id, establishment_id, kind, sku, recorded_at, reporting_day, occurred_on, face, corrected, adjustments, customer_returns, current_face, revision, active_write_offs, unmatched, paid, net, (sum(greatest(net,0)) OVER ())::text AS receivable,
   (sum(greatest(-net,0)) OVER ())::text AS payable,
   (sum(unmatched) OVER ())::bigint AS all_unmatched
  FROM balances
 )
 SELECT operation_id::text AS entry_id,establishment_id::text AS establishment_id,kind,sku,recorded_at,to_char(reporting_day,'YYYY-MM-DD')::text AS source_day,
- COALESCE(to_char(occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,face,corrected,adjustments,customer_returns,current_face,revision,unmatched,paid,receivable,payable,all_unmatched
+ COALESCE(to_char(occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,face,corrected,adjustments,customer_returns,current_face,revision,unmatched,active_write_offs,paid,receivable,payable,all_unmatched
 FROM totals
 ORDER BY recorded_at DESC,operation_id DESC LIMIT 51
 `
@@ -95,6 +99,7 @@ type FiscalCashAccountsRow struct {
 	CurrentFace     int64              `json:"current_face"`
 	Revision        int64              `json:"revision"`
 	Unmatched       int64              `json:"unmatched"`
+	ActiveWriteOffs int64              `json:"active_write_offs"`
 	Paid            int64              `json:"paid"`
 	Receivable      string             `json:"receivable"`
 	Payable         string             `json:"payable"`
@@ -139,6 +144,7 @@ func (q *Queries) FiscalCashAccounts(ctx context.Context, arg FiscalCashAccounts
 			&i.CurrentFace,
 			&i.Revision,
 			&i.Unmatched,
+			&i.ActiveWriteOffs,
 			&i.Paid,
 			&i.Receivable,
 			&i.Payable,
@@ -235,6 +241,7 @@ func (q *Queries) FiscalCashBalances(ctx context.Context, arg FiscalCashBalances
 
 const fiscalCashEvents = `-- name: FiscalCashEvents :many
 SELECT e.operation_id::text AS operation_id,e.kind,COALESCE(e.original_id::text,'')::text AS original_id,
+ COALESCE(e.principal_centavos,0)::bigint AS principal_centavos,e.interest_centavos,e.discount_centavos,e.fee_centavos,e.write_off_reason,
  e.source_revision,e.amount_centavos,e.direction,e.method,e.reference_digest,e.recorded_at,
  to_char(e.reporting_day,'YYYY-MM-DD')::text AS movement_day,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  COALESCE(e.statement_centavos,CASE WHEN e.reference_digest<>'' THEN e.amount_centavos ELSE 0 END)::bigint AS statement_centavos,
@@ -260,6 +267,11 @@ type FiscalCashEventsRow struct {
 	OperationID       string             `json:"operation_id"`
 	Kind              string             `json:"kind"`
 	OriginalID        string             `json:"original_id"`
+	PrincipalCentavos int64              `json:"principal_centavos"`
+	InterestCentavos  int64              `json:"interest_centavos"`
+	DiscountCentavos  int64              `json:"discount_centavos"`
+	FeeCentavos       int64              `json:"fee_centavos"`
+	WriteOffReason    string             `json:"write_off_reason"`
 	SourceRevision    int64              `json:"source_revision"`
 	AmountCentavos    int64              `json:"amount_centavos"`
 	Direction         string             `json:"direction"`
@@ -293,6 +305,11 @@ func (q *Queries) FiscalCashEvents(ctx context.Context, arg FiscalCashEventsPara
 			&i.OperationID,
 			&i.Kind,
 			&i.OriginalID,
+			&i.PrincipalCentavos,
+			&i.InterestCentavos,
+			&i.DiscountCentavos,
+			&i.FeeCentavos,
+			&i.WriteOffReason,
 			&i.SourceRevision,
 			&i.AmountCentavos,
 			&i.Direction,
@@ -316,16 +333,26 @@ func (q *Queries) FiscalCashEvents(ctx context.Context, arg FiscalCashEventsPara
 }
 
 const fiscalCashFlows = `-- name: FiscalCashFlows :one
-WITH flows AS (
- SELECT COALESCE(sum(amount_centavos) FILTER(WHERE direction='IN'),0) AS incoming,
-  COALESCE(sum(amount_centavos) FILTER(WHERE direction='OUT'),0) AS outgoing
+WITH facts AS (
+ SELECT amount_centavos,direction,principal_centavos,interest_centavos,discount_centavos,fee_centavos,write_off_reason,
+  (direction='IN')<>(kind='REVERSE') AS receipt,CASE WHEN kind='REVERSE' THEN -1 ELSE 1 END AS sign
  FROM org_fiscal_cash WHERE org_id=$1::text::uuid AND kind<>'MATCH'
   AND reporting_day>=$2::date AND reporting_day<($2::date+INTERVAL '1 month')::date
   AND recorded_at<=$3::timestamptz
   AND ($4::boolean OR EXISTS(SELECT 1 FROM org_fiscal_entries e WHERE e.org_id=org_fiscal_cash.org_id
    AND e.operation_id=org_fiscal_cash.entry_id AND e.establishment_id=$5::text::uuid))
+), flows AS (
+ SELECT COALESCE(sum(amount_centavos) FILTER(WHERE direction='IN'),0) AS incoming,
+  COALESCE(sum(amount_centavos) FILTER(WHERE direction='OUT'),0) AS outgoing,
+  (count(principal_centavos)>0)::boolean AS has_components,
+  COALESCE(sum(sign*CASE WHEN write_off_reason='FORGIVEN' THEN principal_centavos
+   WHEN receipt THEN interest_centavos ELSE discount_centavos END),0) AS income,
+  COALESCE(sum(sign*CASE WHEN write_off_reason='UNCOLLECTIBLE' THEN principal_centavos
+   WHEN receipt THEN discount_centavos+fee_centavos ELSE interest_centavos+fee_centavos END),0) AS expense
+ FROM facts
 )
-SELECT incoming::text AS inflow, outgoing::text AS outflow, (incoming-outgoing)::text AS net FROM flows
+SELECT incoming::text AS inflow, outgoing::text AS outflow, (incoming-outgoing)::text AS net,
+ income::text AS financial_income,expense::text AS financial_expense,has_components FROM flows
 `
 
 type FiscalCashFlowsParams struct {
@@ -337,12 +364,17 @@ type FiscalCashFlowsParams struct {
 }
 
 type FiscalCashFlowsRow struct {
-	Inflow  string `json:"inflow"`
-	Outflow string `json:"outflow"`
-	Net     string `json:"net"`
+	Inflow           string `json:"inflow"`
+	Outflow          string `json:"outflow"`
+	Net              string `json:"net"`
+	FinancialIncome  string `json:"financial_income"`
+	FinancialExpense string `json:"financial_expense"`
+	HasComponents    bool   `json:"has_components"`
 }
 
 // Actual recording month, including payments against earlier origin months.
+// Bank flows keep their observed direction. The financial components
+// follow the original direction and change sign on a later reversal.
 func (q *Queries) FiscalCashFlows(ctx context.Context, arg FiscalCashFlowsParams) (FiscalCashFlowsRow, error) {
 	row := q.db.QueryRow(ctx, fiscalCashFlows,
 		arg.OrgID,
@@ -352,7 +384,14 @@ func (q *Queries) FiscalCashFlows(ctx context.Context, arg FiscalCashFlowsParams
 		arg.EstablishmentID,
 	)
 	var i FiscalCashFlowsRow
-	err := row.Scan(&i.Inflow, &i.Outflow, &i.Net)
+	err := row.Scan(
+		&i.Inflow,
+		&i.Outflow,
+		&i.Net,
+		&i.FinancialIncome,
+		&i.FinancialExpense,
+		&i.HasComponents,
+	)
 	return i, err
 }
 
@@ -376,11 +415,13 @@ func (q *Queries) FiscalCashOpened(ctx context.Context, arg FiscalCashOpenedPara
 
 const fiscalCashRecord = `-- name: FiscalCashRecord :exec
 INSERT INTO org_fiscal_cash(org_id,operation_id,entry_id,actor_membership_id,source_revision,kind,original_id,method,direction,
- amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use,occurred_on)
+ amount_centavos,reference_digest,recorded_at,reporting_day,reporting_zone,statement_centavos,allocated_centavos,reference_use,occurred_on,
+ principal_centavos,interest_centavos,discount_centavos,fee_centavos,write_off_reason)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,$4::text::uuid,
  $5,$6,NULLIF($7::text,'')::uuid,$8,$9,
  $10,$11,$12,$13::text::date,$14,
- NULLIF($15::bigint,0),NULLIF($16::bigint,0),$17::bigint,NULLIF($18::text,'')::date)
+ NULLIF($15::bigint,0),NULLIF($16::bigint,0),$17::bigint,NULLIF($18::text,'')::date,
+ NULLIF($19::bigint,0),$20,$21,$22,$23)
 `
 
 type FiscalCashRecordParams struct {
@@ -402,6 +443,11 @@ type FiscalCashRecordParams struct {
 	AllocatedCentavos int64              `json:"allocated_centavos"`
 	ReferenceUse      int64              `json:"reference_use"`
 	OccurredOn        string             `json:"occurred_on"`
+	PrincipalCentavos int64              `json:"principal_centavos"`
+	InterestCentavos  int64              `json:"interest_centavos"`
+	DiscountCentavos  int64              `json:"discount_centavos"`
+	FeeCentavos       int64              `json:"fee_centavos"`
+	WriteOffReason    string             `json:"write_off_reason"`
 }
 
 func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordParams) error {
@@ -424,6 +470,11 @@ func (q *Queries) FiscalCashRecord(ctx context.Context, arg FiscalCashRecordPara
 		arg.AllocatedCentavos,
 		arg.ReferenceUse,
 		arg.OccurredOn,
+		arg.PrincipalCentavos,
+		arg.InterestCentavos,
+		arg.DiscountCentavos,
+		arg.FeeCentavos,
+		arg.WriteOffReason,
 	)
 	return err
 }
@@ -437,12 +488,12 @@ SELECT COALESCE(max(u.reference_use),0)::bigint AS uses,
  (count(DISTINCT (u.total,u.direction,u.method)) FILTER(WHERE u.active))::bigint AS variants
 FROM (SELECT c.reference_use,c.amount_centavos,c.direction,c.method,COALESCE(c.statement_centavos,c.amount_centavos) AS total,
   NOT EXISTS(SELECT 1 FROM org_fiscal_cash r WHERE r.org_id=c.org_id AND r.original_id=c.operation_id AND r.kind='REVERSE') AS active
- FROM org_fiscal_cash c WHERE c.org_id=$1::text::uuid AND c.reference_digest<>'' AND c.reference_digest=$2::text) u
+ FROM org_fiscal_cash c WHERE c.org_id=$1::text::uuid AND c.reference_digest<>'' AND c.reference_digest=ANY($2::text[])) u
 `
 
 type FiscalCashTransferParams struct {
-	OrgID           string `json:"org_id"`
-	ReferenceDigest string `json:"reference_digest"`
+	OrgID            string   `json:"org_id"`
+	ReferenceDigests []string `json:"reference_digests"`
 }
 
 type FiscalCashTransferRow struct {
@@ -456,7 +507,7 @@ type FiscalCashTransferRow struct {
 
 // Active payments that share one bank reference. A reversed one frees its part.
 func (q *Queries) FiscalCashTransfer(ctx context.Context, arg FiscalCashTransferParams) (FiscalCashTransferRow, error) {
-	row := q.db.QueryRow(ctx, fiscalCashTransfer, arg.OrgID, arg.ReferenceDigest)
+	row := q.db.QueryRow(ctx, fiscalCashTransfer, arg.OrgID, arg.ReferenceDigests)
 	var i FiscalCashTransferRow
 	err := row.Scan(
 		&i.Uses,
@@ -467,6 +518,30 @@ func (q *Queries) FiscalCashTransfer(ctx context.Context, arg FiscalCashTransfer
 		&i.Variants,
 	)
 	return i, err
+}
+
+const fiscalHasWriteOff = `-- name: FiscalHasWriteOff :one
+SELECT EXISTS (
+ SELECT 1 FROM org_fiscal_entries e
+ LEFT JOIN org_fiscal_order_lines l ON l.org_id=e.org_id AND l.sale_id=COALESCE(e.corrects_id,e.operation_id)
+ JOIN org_fiscal_cash c ON c.org_id=e.org_id AND c.entry_id=COALESCE(l.order_id,e.corrects_id,e.operation_id) AND c.kind='WRITE_OFF'
+ WHERE e.org_id=$1::text::uuid AND e.operation_id=$2::text::uuid
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_cash r WHERE r.org_id=c.org_id AND r.original_id=c.operation_id AND r.kind='REVERSE')
+) AS active
+`
+
+type FiscalHasWriteOffParams struct {
+	OrgID   string `json:"org_id"`
+	EntryID string `json:"entry_id"`
+}
+
+// A purchase correction points to the purchase. A document line shares
+// the account of its first sale. Neither can change an active write-off.
+func (q *Queries) FiscalHasWriteOff(ctx context.Context, arg FiscalHasWriteOffParams) (bool, error) {
+	row := q.db.QueryRow(ctx, fiscalHasWriteOff, arg.OrgID, arg.EntryID)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
 }
 
 const fiscalOpenPayables = `-- name: FiscalOpenPayables :one
@@ -488,7 +563,7 @@ WITH latest_value AS (
         WHEN e.kind='PURCHASE' THEN COALESCE(a.acquired_value,e.value_after-e.value_before)
         WHEN e.kind='SALE' THEN -COALESCE(a.acquired_value,e.revenue)
         WHEN e.kind='EXPENSE' THEN e.expense WHEN e.kind='OPENING_PAYABLE' THEN e.opening ELSE -e.revenue-e.opening END
-   + COALESCE(sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END),0) AS outgoing
+   + COALESCE(sum(CASE WHEN c.direction='IN' THEN COALESCE(c.principal_centavos,c.amount_centavos) ELSE -COALESCE(c.principal_centavos,c.amount_centavos) END),0) AS outgoing
  FROM org_fiscal_entries e
  LEFT JOIN adjusted a ON a.corrects_id=e.operation_id
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
@@ -511,6 +586,7 @@ func (q *Queries) FiscalOpenPayables(ctx context.Context, orgID string) (int64, 
 
 const fiscalStatementCandidates = `-- name: FiscalStatementCandidates :many
 SELECT e.reference_digest,e.entry_id::text AS entry_id,e.operation_id::text AS operation_id,
+ COALESCE(e.principal_centavos,0)::bigint AS principal_centavos,e.interest_centavos,e.discount_centavos,e.fee_centavos,e.write_off_reason,
  e.kind,e.method,e.direction,e.amount_centavos,COALESCE(e.statement_centavos,e.amount_centavos)::bigint AS statement_centavos,e.recorded_at
 FROM org_fiscal_cash e
 WHERE e.org_id=$1::text::uuid
@@ -532,6 +608,11 @@ type FiscalStatementCandidatesRow struct {
 	ReferenceDigest   string             `json:"reference_digest"`
 	EntryID           string             `json:"entry_id"`
 	OperationID       string             `json:"operation_id"`
+	PrincipalCentavos int64              `json:"principal_centavos"`
+	InterestCentavos  int64              `json:"interest_centavos"`
+	DiscountCentavos  int64              `json:"discount_centavos"`
+	FeeCentavos       int64              `json:"fee_centavos"`
+	WriteOffReason    string             `json:"write_off_reason"`
 	Kind              string             `json:"kind"`
 	Method            string             `json:"method"`
 	Direction         string             `json:"direction"`
@@ -555,6 +636,11 @@ func (q *Queries) FiscalStatementCandidates(ctx context.Context, arg FiscalState
 			&i.ReferenceDigest,
 			&i.EntryID,
 			&i.OperationID,
+			&i.PrincipalCentavos,
+			&i.InterestCentavos,
+			&i.DiscountCentavos,
+			&i.FeeCentavos,
+			&i.WriteOffReason,
 			&i.Kind,
 			&i.Method,
 			&i.Direction,

@@ -271,7 +271,7 @@ func invoke(ctx context.Context, ops app.Operations, p app.Principal, req app.Si
 		return v, err
 	case "cash/record":
 		var in cashRecord
-		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision == nil {
+		if httpapi.DecodeJSON(raw, &in) != nil || !valid(in.Command) || in.Revision == nil || in.Kind == "ALLOCATE" || in.Kind == "WRITE_OFF" {
 			return nil, orgapi.Malformed
 		}
 		replay, err := ops.RecordCash(ctx, p, in.OperationID, *in.Revision, in.CashInput)

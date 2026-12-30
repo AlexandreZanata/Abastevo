@@ -2,8 +2,6 @@ package adapters
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"time"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
@@ -43,7 +41,7 @@ func cashAt(t time.Time) pgtype.Timestamptz {
 }
 
 func cashAccount(row db.FiscalCashAccountsRow) cash.Account {
-	return cash.Account{Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected,
+	return cash.Account{ActiveWriteOffs: row.ActiveWriteOffs, Kind: row.Kind, Face: row.Face, Paid: row.Paid, Revision: row.Revision, Unmatched: row.Unmatched, Corrected: row.Corrected,
 		Adjustments: row.Adjustments, Current: row.CurrentFace, CustomerReturns: row.CustomerReturns}
 }
 
@@ -86,6 +84,10 @@ func (s Store) CashRead(ctx context.Context, p app.Principal, in app.CashQuery, 
 				return e
 			}
 			snapshot.Totals = app.CashTotals{Inflow: flow.Inflow, Outflow: flow.Outflow, Net: flow.Net, Receivable: "0", Payable: "0"}
+			if flow.HasComponents {
+				snapshot.Totals.FinancialIncome = flow.FinancialIncome
+				snapshot.Totals.FinancialExpense = flow.FinancialExpense
+			}
 			opened, e := q.FiscalCashBalances(ctx, db.FiscalCashBalancesParams{OrgID: org, Every: of.every, EstablishmentID: of.key, AsOf: at, MonthStart: day})
 			if e != nil {
 				return e
@@ -167,7 +169,7 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 			return e
 		}
 		for _, r := range rows[:min(len(rows), cashPageSize)] {
-			out.Events = append(out.Events, app.CashEvent{ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Method: r.Method,
+			out.Events = append(out.Events, app.CashEvent{Components: componentView(r.PrincipalCentavos, r.InterestCentavos, r.DiscountCentavos, r.FeeCentavos, r.WriteOffReason), ID: r.OperationID, Kind: r.Kind, OriginalID: r.OriginalID, Method: r.Method,
 				Direction: r.Direction, Amount: r.AmountCentavos, At: r.RecordedAt.Time.UTC(), Matched: r.Matched, Reversed: r.Reversed,
 				OccurredOn: r.OccurredOn, Transaction: partOf(r.StatementCentavos, r.AmountCentavos)})
 		}
@@ -183,14 +185,12 @@ func (s Store) CashHistory(ctx context.Context, p app.Principal, entryID string,
 	return out, nil
 }
 
-func statementDigest(org, reference string) string {
-	h := sha256.Sum256([]byte("fiscal.statement.v1:" + org + ":" + reference))
-	return hex.EncodeToString(h[:])
-}
-
 func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revision int64, in app.CashInput) (bool, error) {
 	if !in.Valid() || revision < 1 || revision >= afterLastRevision {
 		return false, app.ErrInvalid
+	}
+	if in.Kind == "ALLOCATE" || in.Kind == "WRITE_OFF" {
+		return s.recordSettlement(ctx, p, id, revision, in)
 	}
 	org := p.Scope.OrgID().String()
 	cmd := cash.Command{Kind: in.Kind, Method: in.Method, Direction: in.Direction, Revision: revision}
@@ -200,8 +200,14 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.Transaction != nil {
 		cmd.Total = *in.Transaction
 	}
+	var ref statementReference
 	if in.Reference != "" {
-		cmd.Digest = statementDigest(org, in.Reference)
+		var err error
+		ref, err = s.statementDigests(org, in.Reference)
+		if err != nil {
+			return false, err
+		}
+		cmd.Digest = ref.current
 	}
 	// Bind every caller-controlled field to the receipt without passing the
 	// raw reference to the audit or database layer.
@@ -212,7 +218,13 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 	if in.OccurredOn != "" {
 		binding = append(binding, in.OccurredOn)
 	}
-	return s.changeWithEntries(ctx, p, id, cashAction, binding, []string{in.EntryID}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	var receipt any = binding
+	if in.Reference != "" {
+		legacy := append([]any(nil), binding...)
+		legacy[7] = ref.legacy
+		receipt = statementBinding{current: binding, legacy: legacy}
+	}
+	return s.changeWithEntries(ctx, p, id, cashAction, receipt, []string{in.EntryID}, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.writableDay(ctx, q, tx, p, in.OccurredOn)
 		if err != nil {
 			return err
@@ -236,7 +248,12 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 			if err := afterSource(in.OccurredOn, r.MovementDay); err != nil {
 				return err
 			}
-			cmd.Original = &cash.Event{Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Total: r.StatementCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
+			if cmd.Kind == "MATCH" && ref.legacy == r.ReferenceDigest {
+				// MATCH only points to the existing payment, with no digest
+				// on the new row. Its own receipt still uses the new binding.
+				cmd.Digest = ref.legacy
+			}
+			cmd.Original = &cash.Event{Components: cash.Components{Principal: r.PrincipalCentavos, Interest: r.InterestCentavos, Discount: r.DiscountCentavos, Fee: r.FeeCentavos, Reason: r.WriteOffReason}, Kind: r.Kind, Method: r.Method, Amount: r.AmountCentavos, Total: r.StatementCentavos, Direction: r.Direction, Digest: r.ReferenceDigest, Matched: r.Matched, Reversed: r.Reversed}
 		}
 		event, err := cash.Apply(cashAccount(source), cmd)
 		if err != nil {
@@ -246,12 +263,13 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 		if event.Digest == "" {
 			whole = 0 // A follow-up points to its payment instead.
 		}
-		use, allocated, err := allocate(ctx, q, org, event)
+		use, allocated, err := allocate(ctx, q, org, event, ref)
 		if err != nil {
 			return err
 		}
 		return q.FiscalCashRecord(ctx, db.FiscalCashRecordParams{OrgID: org, EntryID: in.EntryID, OperationID: id, Member: p.Member,
 			OccurredOn: in.OccurredOn, StatementCentavos: whole, AllocatedCentavos: allocated, ReferenceUse: use,
+			PrincipalCentavos: event.Components.Principal, InterestCentavos: event.Components.Interest, DiscountCentavos: event.Components.Discount, FeeCentavos: event.Components.Fee, WriteOffReason: event.Components.Reason,
 			SourceRevision: revision, Kind: event.Kind, OriginalID: in.OriginalID, AmountCentavos: event.Amount,
 			Direction: event.Direction, Method: event.Method, ReferenceDigest: event.Digest, RecordedAt: at, ReportingDay: period.Day, ReportingZone: period.Zone})
 	})
@@ -259,11 +277,14 @@ func (s Store) RecordCash(ctx context.Context, p app.Principal, id string, revis
 
 // allocate numbers each use of a bank reference. The unique number and the
 // stored running sum also stop a writer that skipped the organization lock.
-func allocate(ctx context.Context, q *db.Queries, org string, e cash.Event) (use, allocated int64, err error) {
+func allocate(ctx context.Context, q *db.Queries, org string, e cash.Event, ref statementReference) (use, allocated int64, err error) {
 	if e.Digest == "" {
 		return 1, 0, nil
 	}
-	r, err := q.FiscalCashTransfer(ctx, db.FiscalCashTransferParams{OrgID: org, ReferenceDigest: e.Digest})
+	if e.Digest != ref.current || ref.legacy == "" {
+		return 0, 0, app.ErrUnavailable
+	}
+	r, err := q.FiscalCashTransfer(ctx, db.FiscalCashTransferParams{OrgID: org, ReferenceDigests: []string{ref.current, ref.legacy}})
 	if err != nil {
 		return 0, 0, err
 	}

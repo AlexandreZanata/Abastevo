@@ -22,11 +22,11 @@ func (s Store) authorizeReceipt(ctx context.Context, tx pgx.Tx, p app.Principal,
 		return dir.Whole()
 	case entryAction:
 		entries = []string{id}
-	case draftAction, cashAction, scheduleAction:
+	case draftAction, scheduleAction:
 		if len(entries) != 1 {
 			return app.ErrUnavailable
 		}
-	case reconcileAction:
+	case cashAction, reconcileAction:
 		if len(entries) == 0 {
 			return app.ErrUnavailable
 		}

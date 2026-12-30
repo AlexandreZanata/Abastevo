@@ -20,14 +20,23 @@ func CashPolicy(write bool) access.Policy {
 	return p
 }
 
+type Allocation struct {
+	EntryID  string `json:"entry_id"`
+	Revision int64  `json:"revision"`
+	cash.Components
+}
+
 type CashInput struct {
-	EntryID    string `json:"entry_id"`
-	Kind       string `json:"kind"`
-	OriginalID string `json:"original_id,omitempty"`
-	Method     string `json:"method,omitempty"`
-	Reference  string `json:"reference,omitempty"`
-	Direction  string `json:"direction,omitempty"`
-	Amount     *int64 `json:"amount_centavos,omitempty"`
+	EstablishmentID string       `json:"establishment_id,omitempty"`
+	Allocations     []Allocation `json:"allocations,omitempty"`
+	WriteOffReason  string       `json:"write_off_reason,omitempty"`
+	EntryID         string       `json:"entry_id"`
+	Kind            string       `json:"kind"`
+	OriginalID      string       `json:"original_id,omitempty"`
+	Method          string       `json:"method,omitempty"`
+	Reference       string       `json:"reference,omitempty"`
+	Direction       string       `json:"direction,omitempty"`
+	Amount          *int64       `json:"amount_centavos,omitempty"`
 	// Transaction is the full bank amount when this event is only a part of it.
 	Transaction *int64 `json:"transaction_centavos,omitempty"`
 	OccurredOn  string `json:"occurred_on,omitempty"`
@@ -38,7 +47,39 @@ func (c CashInput) GoString() string { return c.String() }
 
 var cashReference = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{5,63}$`)
 
+func (c CashInput) validSettlement() bool {
+	if !validDay(c.OccurredOn) || !ValidEstablishment(c.EstablishmentID, false) || c.OriginalID != "" || c.Transaction != nil ||
+		c.Amount == nil || *c.Amount < 1 || *c.Amount > 1_000_000_000_000 {
+		return false
+	}
+	if c.Kind == "WRITE_OFF" {
+		return audit.ValidID(c.EntryID) && c.Allocations == nil && c.Direction == "" && c.Reference == "" && c.Method == "" &&
+			(c.WriteOffReason == "UNCOLLECTIBLE" || c.WriteOffReason == "FORGIVEN")
+	}
+	if c.EntryID != "" || c.WriteOffReason != "" || !cashReference.MatchString(c.Reference) || !cash.ValidMethod(c.Method) ||
+		len(c.Allocations) == 0 || len(c.Allocations) > cash.StatementLimit {
+		return false
+	}
+	left := *c.Amount
+	seen := make(map[string]bool, len(c.Allocations))
+	for _, v := range c.Allocations {
+		amount, err := v.Bank(c.Direction)
+		if err != nil || amount > left || !audit.ValidID(v.EntryID) || seen[v.EntryID] || v.Revision < 1 || v.Revision >= 1<<53 {
+			return false
+		}
+		seen[v.EntryID] = true
+		left -= amount
+	}
+	return left == 0
+}
+
 func (c CashInput) Valid() bool {
+	if c.Kind == "ALLOCATE" || c.Kind == "WRITE_OFF" {
+		return c.validSettlement()
+	}
+	if c.EstablishmentID != "" || c.Allocations != nil || c.WriteOffReason != "" {
+		return false
+	}
 	if !audit.ValidID(c.EntryID) || !validDay(c.OccurredOn) || c.Kind == "MATCH" && c.OccurredOn != "" {
 		return false
 	}
@@ -79,6 +120,7 @@ type CashItem struct {
 }
 
 type CashEvent struct {
+	*cash.Components
 	ID         string    `json:"operation_id"`
 	Kind       string    `json:"kind"`
 	OriginalID string    `json:"original_id"`
@@ -96,12 +138,14 @@ type CashEvent struct {
 // CashTotals is carried in the authenticated position so page two and
 // later do not rescan all transaction history under the company lock.
 type CashTotals struct {
-	Receivable string `json:"receivable_centavos"`
-	Payable    string `json:"payable_centavos"`
-	Inflow     string `json:"inflow_centavos"`
-	Outflow    string `json:"outflow_centavos"`
-	Net        string `json:"net_centavos"`
-	Unmatched  int64  `json:"unmatched"`
+	FinancialIncome  string `json:"financial_income_centavos,omitempty"`
+	FinancialExpense string `json:"financial_expense_centavos,omitempty"`
+	Receivable       string `json:"receivable_centavos"`
+	Payable          string `json:"payable_centavos"`
+	Inflow           string `json:"inflow_centavos"`
+	Outflow          string `json:"outflow_centavos"`
+	Net              string `json:"net_centavos"`
+	Unmatched        int64  `json:"unmatched"`
 	// Balance needs an opening cash, so it is absent without one.
 	Balance *CashBalance `json:"balance,omitempty"`
 }

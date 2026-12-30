@@ -231,7 +231,36 @@ class FiscalSpec(unittest.TestCase):
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
         spec = deepcopy(spec)
+        # B-BR-FIS-281..282. Keep a separate budget for the two panel
+        # commands and the public shape of their recorded components.
+        with_settlements = len(json.dumps(spec))
+        schemas = spec["components"]["schemas"]
+        for suffix in ("Allocation", "Reason", "Component"):
+            del schemas["EnterpriseFiscalSettlement" + suffix]
+        record = schemas["EnterpriseFiscalCashRecord"]
+        for field in ("establishment_id", "allocations", "write_off_reason"):
+            del record["properties"][field]
+        record["required"].insert(2, "entry_id")
+        for kind in ("ALLOCATE", "WRITE_OFF"):
+            record["properties"]["kind"]["enum"].remove(kind)
+            record["allOf"][1]["anyOf"][1]["properties"]["kind"]["enum"].remove(kind)
+        del record["oneOf"][-2:], record["allOf"][-1]
+        event = schemas["EnterpriseFiscalCashEvent"]
+        event["properties"]["kind"]["enum"].remove("WRITE_OFF")
+        for key in ("principal_centavos", "interest_centavos", "discount_centavos",
+                    "fee_centavos", "write_off_reason"):
+            del event["properties"][key]
+        event["properties"]["amount_centavos"] = {
+            "$ref": "#/components/schemas/EnterpriseFiscalCashAmount"
+        }
+        del event["oneOf"][-1], event["allOf"][-2:]
+        del schemas["EnterpriseFiscalCashMovementEvent"]["allOf"][1]["properties"]["amount_centavos"]
+        overview = schemas["EnterpriseFiscalCashOverview"]
+        for key in ("financial_income_centavos", "financial_expense_centavos"):
+            del overview["properties"][key]
+        del overview["allOf"]
         with_orders = len(json.dumps(spec))
+        self.assertLess(with_settlements - with_orders, 8 * 1024)
         schemas = spec["components"]["schemas"]
         for name in [k for k in schemas if k.startswith("EnterpriseFiscalCommercial")]:
             del schemas[name]
@@ -1239,10 +1268,17 @@ class FiscalSpec(unittest.TestCase):
         self.assertCountEqual(page["required"], page["properties"])
         overview = schemas[prefix + "Overview"]
         self.assertEqual(page["oneOf"], overview["oneOf"])
+        pair = ["financial_income_centavos", "financial_expense_centavos"]
+        self.assertEqual(overview["allOf"][0]["anyOf"][0]["required"], pair)
+        for field in pair:
+            self.assertEqual(overview["properties"][field],
+                             {"$ref": "#/components/schemas/EnterpriseFiscalAmount"})
+            self.assertNotIn(field, page["properties"])
         self.assertEqual(
             set(page["properties"]),
             set(overview["properties"])
-            - {"receivable_centavos", "payable_centavos", "balance", "balances"},
+            - {"receivable_centavos", "payable_centavos", "balance", "balances",
+               "financial_income_centavos", "financial_expense_centavos"},
         )
         items = page["properties"]["items"]
         self.assertEqual(items["maxItems"], 50)

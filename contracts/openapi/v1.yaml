@@ -72918,20 +72918,52 @@ components:
       description: Payment method observed on the original settlement or refund.
       type: string
       enum: [PIX, CASH, CARD, TRANSFER, OTHER]
+    EnterpriseFiscalSettlementComponent:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000000000
+    EnterpriseFiscalSettlementReason:
+      type: string
+      description: UNCOLLECTIBLE closes an incoming debt. FORGIVEN closes an outgoing debt.
+      enum: [UNCOLLECTIBLE, FORGIVEN]
+    EnterpriseFiscalSettlementAllocation:
+      description: >-
+        One distinct account in the reviewed establishment. Discount cannot exceed principal.
+        Add interest and subtract discount. Subtract fees for receipts or add them for payments.
+        Each result must be positive.
+      type: object
+      additionalProperties: false
+      required: [entry_id, revision, principal_centavos, interest_centavos, discount_centavos, fee_centavos]
+      properties:
+        entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
+        principal_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        interest_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        discount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        fee_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
     EnterpriseFiscalCashRecord:
       description: >-
         SETTLE and REFUND record an observed payment with its bank reference. MATCH binds one active
         payment to its exact reference, direction and amount. REVERSE compensates the referenced event
-        using its stored values. Only SETTLE and REFUND can be reversed or matched.
+        using its stored values. Only SETTLE and REFUND can be matched.
       type: object
       additionalProperties: false
-      required: [schema_version, operation_id, entry_id, revision, kind]
+      required: [schema_version, operation_id, revision, kind]
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         entry_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {$ref: '#/components/schemas/EnterpriseFiscalCashRevision'}
-        kind: {type: string, enum: [SETTLE, REFUND, MATCH, REVERSE]}
+        kind: {type: string, enum: [SETTLE, REFUND, MATCH, REVERSE, ALLOCATE, WRITE_OFF]}
+        establishment_id: {$ref: '#/components/schemas/EnterpriseFiscalEstablishmentID'}
+        allocations:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EnterpriseFiscalSettlementAllocation'}
+        write_off_reason: {$ref: '#/components/schemas/EnterpriseFiscalSettlementReason'}
         amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
         method: {$ref: '#/components/schemas/EnterpriseFiscalCashMethod'}
         reference:
@@ -72956,7 +72988,15 @@ components:
         - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
       - anyOf:
         - not: {type: object, required: [occurred_on]}
-        - properties: {kind: {type: string, enum: [SETTLE, REFUND, REVERSE]}}
+        - properties: {kind: {type: string, enum: [SETTLE, REFUND, REVERSE, ALLOCATE, WRITE_OFF]}}
+      - anyOf:
+        - properties: {kind: {type: string, enum: [ALLOCATE, WRITE_OFF]}}
+        - required: [entry_id]
+          not:
+            anyOf:
+            - required: [establishment_id]
+            - required: [allocations]
+            - required: [write_off_reason]
       oneOf:
       - required: [amount_centavos, method, reference]
         properties:
@@ -72978,6 +73018,26 @@ components:
           - required: [direction]
           - required: [method]
           - required: [reference]
+      - description: >-
+          Company session only. The revision must match the first allocation.
+          The observed bank amount must equal the sum of all allocations after adjustments.
+        required: [amount_centavos, direction, method, reference, allocations]
+        properties: {kind: {type: string, enum: [ALLOCATE]}}
+        not:
+          anyOf:
+          - required: [entry_id]
+          - required: [original_id]
+          - required: [write_off_reason]
+      - description: Company session only. The amount must cover the exact remaining principal.
+        required: [entry_id, amount_centavos, write_off_reason]
+        properties: {kind: {type: string, enum: [WRITE_OFF]}}
+        not:
+          anyOf:
+          - required: [original_id]
+          - required: [direction]
+          - required: [method]
+          - required: [reference]
+          - required: [allocations]
     EnterpriseFiscalCashItem:
       description: >-
         Current position of an original journal posting. The face is unchanged. A reversed
@@ -73060,16 +73120,21 @@ components:
             balance_centavos: {type: integer, maximum: 0}
     EnterpriseFiscalCashEvent:
       description: >-
-        MATCH and REVERSE link to an original SETTLE or REFUND. Only active payments and refunds
+        A reversal links to a payment, refund or write-off. Only active payments and refunds
         can carry a match. A reversed payment or refund always reports matched as false.
       type: object
       additionalProperties: false
       required: [operation_id, kind, original_id, amount_centavos, direction, method, recorded_at, matched, reversed]
       properties:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [SETTLE, REFUND, REVERSE, MATCH]}
+        kind: {type: string, enum: [SETTLE, REFUND, REVERSE, MATCH, WRITE_OFF]}
         original_id: {type: string, maxLength: 36}
-        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        principal_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
+        interest_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        discount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        fee_centavos: {$ref: '#/components/schemas/EnterpriseFiscalSettlementComponent'}
+        write_off_reason: {$ref: '#/components/schemas/EnterpriseFiscalSettlementReason'}
         direction: {$ref: '#/components/schemas/EnterpriseFiscalCashDirection'}
         method: {$ref: '#/components/schemas/EnterpriseFiscalCashMethod'}
         recorded_at: {type: string, format: date-time}
@@ -73086,6 +73151,29 @@ components:
       - anyOf:
         - not: {type: object, required: [transaction_centavos]}
         - properties: {kind: {type: string, enum: [SETTLE, REFUND]}}
+      - anyOf:
+        - not:
+            anyOf:
+            - required: [principal_centavos]
+            - required: [interest_centavos]
+            - required: [discount_centavos]
+            - required: [fee_centavos]
+        - required: [principal_centavos, interest_centavos, discount_centavos, fee_centavos]
+          properties: {kind: {type: string, enum: [SETTLE, REVERSE, WRITE_OFF]}}
+      - anyOf:
+        - properties:
+            kind: {type: string, enum: [SETTLE, REFUND, REVERSE, MATCH]}
+            amount_centavos: {type: integer, minimum: 1}
+          not: {required: [write_off_reason]}
+        - required: [principal_centavos, write_off_reason]
+          properties:
+            kind: {type: string, enum: [WRITE_OFF, REVERSE]}
+            method: {type: string, enum: [OTHER]}
+            matched: {type: boolean, enum: [false]}
+            amount_centavos: {type: integer, enum: [0]}
+            interest_centavos: {type: integer, enum: [0]}
+            discount_centavos: {type: integer, enum: [0]}
+            fee_centavos: {type: integer, enum: [0]}
       oneOf:
       - properties:
           kind: {type: string, enum: [SETTLE, REFUND]}
@@ -73099,6 +73187,9 @@ components:
           original_id: {$ref: '#/components/schemas/EnterpriseUUID'}
           matched: {type: boolean, enum: [false]}
           reversed: {type: boolean, enum: [false]}
+      - properties:
+          kind: {type: string, enum: [WRITE_OFF]}
+          original_id: {type: string, maxLength: 0}
     EnterpriseFiscalCashOverview:
       description: Monthly position and cash totals for all pages, with a stable snapshot for this continuation.
       type: object
@@ -73117,6 +73208,15 @@ components:
         unmatched: {type: integer, format: int64, minimum: 0}
         balance: {$ref: '#/components/schemas/EnterpriseFiscalCashBalance'}
         balances: {$ref: '#/components/schemas/EnterpriseFiscalCashBalances'}
+        financial_income_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        financial_expense_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+      allOf:
+      - anyOf:
+        - required: [financial_income_centavos, financial_expense_centavos]
+        - not:
+            anyOf:
+            - required: [financial_income_centavos]
+            - required: [financial_expense_centavos]
       oneOf:
       - properties: {more: {type: boolean, enum: [false]}, next_cursor: {type: string, maxLength: 0}}
       - properties: {more: {type: boolean, enum: [true]}, next_cursor: {type: string, minLength: 1}}
@@ -73151,6 +73251,7 @@ components:
       - $ref: '#/components/schemas/EnterpriseFiscalCashEvent'
       - properties:
           kind: {type: string, enum: [SETTLE, REFUND, REVERSE]}
+          amount_centavos: {type: integer, minimum: 1}
     EnterpriseFiscalCashMovement:
       description: >-
         The company-local origin_day identifies the source posting day. The company-local

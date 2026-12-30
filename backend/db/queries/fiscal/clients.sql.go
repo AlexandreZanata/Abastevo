@@ -197,7 +197,9 @@ SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::t
   AND r.client_id=$1::text::uuid)::boolean AS same_client,
  -- A panel order owns every child receipt, including the draft and
  -- each settlement. A signed client cannot recover these operations.
- EXISTS(SELECT 1 FROM org_fiscal_orders o WHERE o.org_id=e.org_id AND o.order_id=e.target_id) AS commercial,
+ (EXISTS(SELECT 1 FROM org_fiscal_orders o WHERE o.org_id=e.org_id AND o.order_id=e.target_id)
+  OR EXISTS(SELECT 1 FROM org_fiscal_cash c WHERE c.org_id=e.org_id AND c.operation_id=e.operation_id
+   AND c.kind IN ('SETTLE','WRITE_OFF') AND c.principal_centavos IS NOT NULL))::boolean AS panel_only,
  coalesce((SELECT p.establishment_id::text FROM org_fiscal_entries p WHERE p.org_id=e.org_id AND p.operation_id=coalesce(
    (SELECT c.entry_id FROM org_fiscal_cash c WHERE c.org_id=e.org_id AND c.operation_id=e.operation_id),
    (SELECT s.entry_id FROM org_fiscal_schedules s WHERE s.org_id=e.org_id AND s.operation_id=e.operation_id),
@@ -217,7 +219,7 @@ type FiscalOperationStatusRow struct {
 	Action          string             `json:"action"`
 	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
 	SameClient      bool               `json:"same_client"`
-	Commercial      bool               `json:"commercial"`
+	PanelOnly       bool               `json:"panel_only"`
 	EstablishmentID string             `json:"establishment_id"`
 }
 
@@ -231,7 +233,7 @@ func (q *Queries) FiscalOperationStatus(ctx context.Context, arg FiscalOperation
 		&i.Action,
 		&i.RecordedAt,
 		&i.SameClient,
-		&i.Commercial,
+		&i.PanelOnly,
 		&i.EstablishmentID,
 	)
 	return i, err

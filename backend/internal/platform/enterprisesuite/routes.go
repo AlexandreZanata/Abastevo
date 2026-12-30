@@ -322,6 +322,7 @@ func Register(router chi.Router, o Options) error {
 	workspace := fiscalpg.Store{Reads: fiscalpg.NewReadSlots(), Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	var features []string
 	if o.Fiscal {
+		workspace = workspace.WithStatementSecret(o.CursorSecret)
 		features = append(features, "fiscal")
 		if o.FiscalBilling != nil {
 			if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {

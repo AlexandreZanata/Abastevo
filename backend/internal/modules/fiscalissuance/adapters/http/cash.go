@@ -71,6 +71,22 @@ func (v *cashRecord) UnmarshalJSON(raw []byte) error {
 	}
 	required := []string{"schema_version", "operation_id", "entry_id", "revision", "kind"}
 	switch parsed.Kind {
+	case "ALLOCATE":
+		required = placed(parsed.EstablishmentID, "schema_version", "operation_id", "revision", "kind", "direction", "method", "reference", "allocations", "amount_centavos")
+		var nested struct{ Allocations []json.RawMessage }
+		if json.Unmarshal(raw, &nested) != nil || !parsed.CashInput.Valid() || parsed.Revision == nil || *parsed.Revision != parsed.Allocations[0].Revision {
+			return orgapi.Malformed
+		}
+		for _, line := range nested.Allocations {
+			if checkFields(line, false, "entry_id", "revision", "principal_centavos", "interest_centavos", "discount_centavos", "fee_centavos") != nil {
+				return orgapi.Malformed
+			}
+		}
+	case "WRITE_OFF":
+		required = placed(parsed.EstablishmentID, append(required, "amount_centavos", "write_off_reason")...)
+		if !parsed.CashInput.Valid() {
+			return orgapi.Malformed
+		}
 	case "SETTLE", "REFUND":
 		required = append(required, "amount_centavos", "method", "reference")
 		if parsed.Transaction != nil {

@@ -84,6 +84,8 @@ SHARED = {
     "CashScheduleLine",
     "CashScheduleRevision",
     "CashTotal",
+    "SettlementComponent",
+    "SettlementReason",
     "Draft",
     "Entry",
     "EstablishmentChoice",
@@ -368,6 +370,25 @@ def signed_post(source):
     return post
 
 
+def signed_cash(source):
+    """Only the panel can review multiple accounts or a write-off."""
+    result = deepcopy(source)
+    fields = result["properties"]
+    for key in ("establishment_id", "allocations", "write_off_reason"):
+        del fields[key]
+    result["required"].insert(2, "entry_id")
+    variants = result["oneOf"]
+    kinds = ["ALLOCATE", "WRITE_OFF"]
+    if sorted(v["properties"]["kind"]["enum"][0] for v in variants[-2:]) != kinds:
+        raise ValueError("review panel settlement variants")
+    del variants[-2:]
+    for key in kinds:
+        fields["kind"]["enum"].remove(key)
+        result["allOf"][1]["anyOf"][1]["properties"]["kind"]["enum"].remove(key)
+    del result["allOf"][-1]
+    return result
+
+
 def project(source):
     private = export.project(source)
     paths = {
@@ -398,7 +419,12 @@ def project(source):
     }
     for suffix in allowed - {"Overview"}:
         key = "EnterpriseFiscal" + suffix
-        catalog["schemas"][key] = signed_post(schemas[key]) if suffix == "Post" else schemas[key]
+        schema = schemas[key]
+        if suffix == "Post":
+            schema = signed_post(schema)
+        elif suffix == "CashRecord":
+            schema = signed_cash(schema)
+        catalog["schemas"][key] = schema
     catalog["schemas"]["EnterpriseUUID"] = schemas["EnterpriseUUID"]
     # An apiKey header scheme keeps the entire custom proof intact in clients.
     auth = {

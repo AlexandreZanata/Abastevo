@@ -81,6 +81,10 @@ the old digest in memory when a reference is presented again. No new
 unkeyed reference may be written. Neither the reference nor its digest
 belongs in a response, log or export. A real rollout stays blocked pending
 a durable secret, rotation and recovery procedure and a privacy review.
+The closed synthetic beta derives a dedicated statement key from the
+configured cursor secret. Missing or short material fails closed. Changing
+that secret breaks recovery of keyed synthetic evidence. Keep the same
+secret across restarts and all instances that share a ledger.
 
 ## Panel contract
 
@@ -103,5 +107,5 @@ allow `occurred_on` under the [same day rules](corrections.md).
   write-off, `write_off_reason`. A reversal preserves the component
   breakdown of the event it reverses. An account's `paid_centavos` is the
   principal cleared, including any write-off. Cash totals on `cash/read`
-  add the signed decimal strings `financial_income_centavos` and
+  for a month containing component events add the signed decimal strings `financial_income_centavos` and
   `financial_expense_centavos` for the period of the payment.

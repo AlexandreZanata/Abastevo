@@ -142,6 +142,20 @@ class FiscalMachineSpec(unittest.TestCase):
             {"not": {"required": ["document"]}},
             {"properties": {"kind": {"type": "string", "enum": ["COMMERCIAL"]}}},
         ]})
+        cash = canonical["EnterpriseFiscalCashRecord"]
+        self.assertNotIn("entry_id", cash["required"])
+        cash["required"].insert(2, "entry_id")
+        for name in ("allocations", "establishment_id", "write_off_reason"):
+            del cash["properties"][name]
+        for name in ("ALLOCATE", "WRITE_OFF"):
+            cash["properties"]["kind"]["enum"].remove(name)
+            cash["allOf"][1]["anyOf"][1]["properties"]["kind"]["enum"].remove(name)
+        self.assertEqual(len(cash["oneOf"]), 5)
+        self.assertEqual(len(cash["allOf"]), 3)
+        del cash["oneOf"][3:], cash["allOf"][2]
+        self.assertNotIn("ALLOCATE", json.dumps(machine_schemas["EnterpriseFiscalCashRecord"]))
+        self.assertNotIn("WRITE_OFF", json.dumps(machine_schemas["EnterpriseFiscalCashRecord"]))
+        self.assertNotIn("EnterpriseFiscalSettlementAllocation", machine_schemas)
         for key, schema in machine_schemas.items():
             if not key.startswith("FiscalMachine"):
                 self.assertEqual(schema, canonical[key])

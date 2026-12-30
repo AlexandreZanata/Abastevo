@@ -127,6 +127,14 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 		if err := afterSource(in.OccurredOn, r.ReportingDay); err != nil {
 			return err
 		}
+		// Noncash principal must never become a refundable bank payment.
+		heldOff, err := q.FiscalHasWriteOff(ctx, db.FiscalHasWriteOffParams{OrgID: org, EntryID: source})
+		if err != nil {
+			return err
+		}
+		if heldOff {
+			return app.ErrConflict
+		}
 		place = r.EstablishmentID
 		in.SKU, in.Unit = r.Sku, r.Unit
 		if in.Kind.QuantityReturn() {

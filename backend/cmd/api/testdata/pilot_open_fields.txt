@@ -4,6 +4,7 @@ action
 after_the_fact
 after_value
 agreement_id
+allocations
 allow_negative
 allow_possible_duplicate
 allowed
@@ -138,6 +139,7 @@ expires_at
 expiry_day
 external_number
 family_id
+fee_centavos
 fill
 final_unknown
 final_value
@@ -165,6 +167,7 @@ identifier
 ie_indicator
 incident_report_id
 installments
+interest_centavos
 invoice_required
 item_kind
 items
@@ -260,6 +263,7 @@ price_condition
 price_milli_brl
 price_min_diff_cents
 price_threshold_percent
+principal_centavos
 privacy_nonce
 product
 products
@@ -373,3 +377,4 @@ waypoints
 window_start_day
 window_start_odom
 work_order_id
+write_off_reason

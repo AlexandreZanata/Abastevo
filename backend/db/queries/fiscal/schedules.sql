@@ -39,7 +39,7 @@ WITH latest_value AS (
  AND (NOT sqlc.arg(undated)::boolean OR s.entry_id>sqlc.arg(after_id)::text::uuid)
  ORDER BY s.entry_id,s.recorded_at DESC
 ), paid AS (
- SELECT c.entry_id,sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END)::bigint AS amount
+ SELECT c.entry_id,sum(CASE WHEN c.direction='IN' THEN COALESCE(c.principal_centavos,c.amount_centavos) ELSE -COALESCE(c.principal_centavos,c.amount_centavos) END)::bigint AS amount
  FROM org_fiscal_cash c WHERE c.org_id=sqlc.arg(org_id)::text::uuid
  AND c.kind<>'MATCH' AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND (NOT sqlc.arg(undated)::boolean OR c.entry_id>sqlc.arg(after_id)::text::uuid)

@@ -15,8 +15,12 @@ import (
 // of the month in which the original obligations were recorded. Ordering is
 // reconstructed from the request, never the database response. A payment of an
 // establishment that admit refuses stays unresolved, like an unknown one.
-func resolveStatement(ctx context.Context, q *db.Queries, admit func(string) bool, org string, at time.Time, lines []app.StatementLine, digests []string) (app.StatementReview, []cash.Observation, error) {
+func resolveStatement(ctx context.Context, q *db.Queries, admit func(string) bool, org string, at time.Time, lines []app.StatementLine, refs []statementReference) (app.StatementReview, []cash.Observation, error) {
 	empty := app.StatementReview{}
+	digests := make([]string, 0, 2*len(refs))
+	for _, r := range refs {
+		digests = append(digests, r.current, r.legacy)
+	}
 	rows, err := q.FiscalStatementCandidates(ctx, db.FiscalStatementCandidatesParams{OrgID: org, AsOf: cashAt(at), Digests: digests})
 	if err != nil {
 		return empty, nil, err
@@ -48,7 +52,13 @@ func resolveStatement(ctx context.Context, q *db.Queries, admit func(string) boo
 	facts := make([]cash.Observation, len(lines))
 	for i, line := range lines {
 		report.Items[i].Status = "UNRESOLVED"
-		r, ok := byDigest[digests[i]]
+		r, ok := byDigest[refs[i].current]
+		if prior, legacy := byDigest[refs[i].legacy]; legacy {
+			if ok {
+				return empty, nil, app.ErrUnavailable
+			}
+			r, ok = prior, true
+		}
 		if !ok || r.AmountCentavos != line.Amount || r.Direction != line.Direction {
 			continue
 		}
@@ -63,25 +73,29 @@ func resolveStatement(ctx context.Context, q *db.Queries, admit func(string) boo
 		if err != nil {
 			return empty, nil, err
 		}
-		original := cash.Event{Kind: r.Kind, Amount: r.AmountCentavos, Total: r.StatementCentavos, Method: r.Method, Direction: r.Direction, Digest: r.ReferenceDigest}
-		cmd := cash.Command{Kind: "MATCH", Amount: line.Amount, Direction: line.Direction, Digest: digests[i], Revision: item.Revision, Original: &original}
+		original := cash.Event{Components: cash.Components{Principal: r.PrincipalCentavos, Interest: r.InterestCentavos, Discount: r.DiscountCentavos, Fee: r.FeeCentavos, Reason: r.WriteOffReason}, Kind: r.Kind, Amount: r.AmountCentavos, Total: r.StatementCentavos, Method: r.Method, Direction: r.Direction, Digest: r.ReferenceDigest}
+		cmd := cash.Command{Kind: "MATCH", Amount: line.Amount, Direction: line.Direction, Digest: r.ReferenceDigest, Revision: item.Revision, Original: &original}
 		account := cashAccount(source)
 		if _, err := cash.Apply(account, cmd); err != nil {
 			return empty, nil, app.ErrUnavailable
 		}
 		facts[i] = cash.Observation{EntryID: r.EntryID, OriginalID: r.OperationID, Account: account, Command: cmd}
-		event := app.CashEvent{ID: r.OperationID, Kind: r.Kind, Amount: r.AmountCentavos, Direction: r.Direction, Method: r.Method, At: r.RecordedAt.Time.UTC()}
+		event := app.CashEvent{Components: componentView(r.PrincipalCentavos, r.InterestCentavos, r.DiscountCentavos, r.FeeCentavos, r.WriteOffReason), ID: r.OperationID, Kind: r.Kind, Amount: r.AmountCentavos, Direction: r.Direction, Method: r.Method, At: r.RecordedAt.Time.UTC()}
 		report.Items[i] = app.StatementResult{Status: "READY", Item: &item, Event: &event}
 	}
 	return report, facts, nil
 }
 
-func statementDigests(org string, lines []app.StatementLine) []string {
-	digests := make([]string, len(lines))
+func (s Store) statementReferences(org string, lines []app.StatementLine) ([]statementReference, error) {
+	refs := make([]statementReference, len(lines))
 	for i, line := range lines {
-		digests[i] = statementDigest(org, line.Reference)
+		ref, err := s.statementDigests(org, line.Reference)
+		if err != nil {
+			return nil, err
+		}
+		refs[i] = ref
 	}
-	return digests
+	return refs, nil
 }
 
 func (s Store) CompareStatement(ctx context.Context, p app.Principal, establishment string, lines []app.StatementLine) (app.StatementReview, error) {
@@ -89,8 +103,12 @@ func (s Store) CompareStatement(ctx context.Context, p app.Principal, establishm
 		return app.StatementReview{}, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
+	refs, err := s.statementReferences(org, lines)
+	if err != nil {
+		return app.StatementReview{}, err
+	}
 	var report app.StatementReview
-	err := s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
+	err = s.journal(ctx, p, app.CashPolicy(false), func(tx pgx.Tx, dir site.Directory) error {
 		q := db.New(tx)
 		of, err := choose(dir, establishment)
 		if err != nil {
@@ -100,7 +118,7 @@ func (s Store) CompareStatement(ctx context.Context, p app.Principal, establishm
 		if err != nil {
 			return err
 		}
-		report, _, err = resolveStatement(ctx, q, func(place string) bool { return of.every || place == of.key }, org, pos.AsOf, lines, statementDigests(org, lines))
+		report, _, err = resolveStatement(ctx, q, func(place string) bool { return of.every || place == of.key }, org, pos.AsOf, lines, refs)
 		return err
 	})
 	if err != nil {
@@ -116,14 +134,19 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
-	digests := statementDigests(org, lines)
+	refs, err := s.statementReferences(org, lines)
+	if err != nil {
+		return false, err
+	}
+	legacy := make([][]any, len(lines))
 	binding := make([][]any, len(lines))
 	entries := make([]string, len(lines))
 	for i, line := range lines {
 		entries[i] = line.EntryID
-		binding[i] = []any{line.EntryID, line.OriginalID, line.Revision, line.Amount, line.Direction, digests[i]}
+		binding[i] = []any{line.EntryID, line.OriginalID, line.Revision, line.Amount, line.Direction, refs[i].current}
+		legacy[i] = []any{line.EntryID, line.OriginalID, line.Revision, line.Amount, line.Direction, refs[i].legacy}
 	}
-	return s.changeWithEntries(ctx, p, id, reconcileAction, binding, entries, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
+	return s.changeWithEntries(ctx, p, id, reconcileAction, statementBinding{current: binding, legacy: legacy}, entries, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		at, period, err := s.postingTime(ctx, q, tx, p)
 		if err != nil {
 			return err
@@ -131,7 +154,7 @@ func (s Store) ReconcileStatement(ctx context.Context, p app.Principal, id strin
 		if !period.Writable() {
 			return app.ErrPeriodLocked
 		}
-		_, facts, err := resolveStatement(ctx, q, func(place string) bool { return dir.Record(place, "") == nil }, org, at.Time, lines, digests)
+		_, facts, err := resolveStatement(ctx, q, func(place string) bool { return dir.Record(place, "") == nil }, org, at.Time, lines, refs)
 		if err != nil {
 			return err
 		}

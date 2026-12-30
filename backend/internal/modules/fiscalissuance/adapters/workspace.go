@@ -56,14 +56,15 @@ func Definitions() []audit.Definition {
 }
 
 type Store struct {
-	admitted   *admission
-	Pool       *pgxpool.Pool
-	Authority  app.Authority
-	Audit      app.Audit
-	Billing    app.Billing
-	BetaWrites bool
-	Periods    review.PeriodGate
-	Reads      *ReadSlots
+	statementMAC func(org, reference string) string
+	admitted     *admission
+	Pool         *pgxpool.Pool
+	Authority    app.Authority
+	Audit        app.Audit
+	Billing      app.Billing
+	BetaWrites   bool
+	Periods      review.PeriodGate
+	Reads        *ReadSlots
 }
 
 var _ app.Workspace = Store{}
@@ -114,6 +115,10 @@ func (s Store) changeWithEntries(ctx context.Context, p app.Principal, id, actio
 		return false, app.ErrInvalid
 	}
 	org := p.Scope.OrgID().String()
+	versions, compat := value.(statementBinding)
+	if compat {
+		value = versions.current
+	}
 	binding := []any{1, org, p.Member, action, value}
 	if s.admitted != nil {
 		binding = append(binding, "fiscal.client.v1", s.admitted.clientID)
@@ -166,6 +171,18 @@ func (s Store) changeWithEntries(ctx context.Context, p app.Principal, id, actio
 			}
 			return run(db.New(tx), tx, dir)
 		})
+		if compat && errors.Is(e, audit.ErrReused) {
+			// Recheck the same immutable event in the same transaction.
+			// The old receipt format may never authorize a new write.
+			binding[4] = versions.legacy
+			old, err := json.Marshal(binding)
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			h := sha256.Sum256(old)
+			event.RequestHash = hex.EncodeToString(h[:])
+			replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(context.Context, pgx.Tx) error { return audit.ErrReused })
+		}
 		if e == nil && replay {
 			if err := s.authorizeReceipt(ctx, tx, p, dir, id, action, entries); err != nil {
 				replay = false

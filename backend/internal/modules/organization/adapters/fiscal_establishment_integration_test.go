@@ -703,4 +703,20 @@ func (x splitFixture) testEstablishmentClients(t *testing.T) {
 			t.Error("commercial receipt disclosed", state["state"])
 		}
 	}
+
+	// B-BR-FIS-281..282. A cash grant does not recover panel write-offs
+	// or post reviewed allocations, even at its own establishment.
+	one := x.fiscalEntry(t, at(branch, fiscalBody{"kind": "SERVICE", "amount_centavos": 1000}))
+	two := x.fiscalEntry(t, at(branch, fiscalBody{"kind": "SERVICE", "amount_centavos": 500}))
+	parts := at(branch, allocation(t, one, two))
+	no(local, "cash/record", parts, 400, "MALFORMED")
+	off := at(branch, fiscalCommand(t, fiscalBody{"kind": "WRITE_OFF", "revision": 1, "entry_id": two, "amount_centavos": 500, "write_off_reason": "UNCOLLECTIBLE"}))
+	no(local, "cash/record", off, 400, "MALFORMED")
+	x.call(t, x.finance, fiscalCashRecord, off, 200, "", "")
+	if state := status(off["operation_id"]); len(state) != 3 || state["state"] != "USED_ELSEWHERE" {
+		t.Error("panel write-off disclosed")
+	}
+	parts["allocations"].([]fiscalBody)[1]["entry_id"] = far
+	x.call(t, x.finance, fiscalCashRecord, parts, 404, "NOT_FOUND", "")
+	wantFields(t, x.fiscalAccount(t, one), fiscalBody{"balance_centavos": 1000.0, "revision": 1.0})
 }

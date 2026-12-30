@@ -36,7 +36,7 @@ WITH latest_value AS (
  WHERE s.org_id=sqlc.arg(org_id)::text::uuid AND s.recorded_at<=sqlc.arg(as_of)::timestamptz
  ORDER BY s.entry_id,s.recorded_at DESC
 ), paid AS (
- SELECT c.entry_id,sum(CASE WHEN c.direction='IN' THEN c.amount_centavos ELSE -c.amount_centavos END)::bigint AS amount
+ SELECT c.entry_id,sum(CASE WHEN c.direction='IN' THEN COALESCE(c.principal_centavos,c.amount_centavos) ELSE -COALESCE(c.principal_centavos,c.amount_centavos) END)::bigint AS amount
  FROM org_fiscal_cash c WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.kind<>'MATCH' AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
  GROUP BY c.entry_id
 ), accounts AS (
@@ -114,7 +114,7 @@ SELECT c.operation_id::text AS movement_id,c.entry_id::text AS entry_id,e.kind A
  to_char(c.reporting_day,'YYYY-MM-DD')::text AS day,c.recorded_at,COALESCE(to_char(c.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  COALESCE(c.original_id::text,'')::text AS original_id
 FROM org_fiscal_cash c JOIN org_fiscal_entries e ON e.org_id=c.org_id AND e.operation_id=c.entry_id
-WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.kind<>'MATCH' AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
+WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.kind<>'MATCH' AND c.amount_centavos>0 AND c.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND c.reporting_day>=sqlc.arg(after_day)::text::date AND c.reporting_day<sqlc.arg(until_at)::date
  AND (c.reporting_day,c.recorded_at,c.operation_id)>(sqlc.arg(after_day)::text::date,sqlc.arg(after_at)::timestamptz,sqlc.arg(after_id)::text::uuid)
 ORDER BY c.reporting_day,c.recorded_at,c.operation_id LIMIT sqlc.arg(row_limit)::bigint;

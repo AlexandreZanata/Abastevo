@@ -25,14 +25,18 @@ func (s Store) orderPayments(ctx context.Context, tx pgx.Tx, p app.Principal, j 
 		if method == "CREDIT_CARD" || method == "DEBIT_CARD" {
 			method = "CARD"
 		}
-		digest := statementDigest(j.org, "ORDER-"+strings.ToUpper(id)+"-"+strconv.Itoa(i+1))
+		ref, err := s.statementDigests(j.org, "ORDER-"+strings.ToUpper(id)+"-"+strconv.Itoa(i+1))
+		if err != nil {
+			return err
+		}
+		digest := ref.current
 		event, err := cash.Apply(source, cash.Command{Kind: "SETTLE", Method: method, Amount: payment.Amount, Digest: digest, Revision: source.Revision})
 		if err != nil {
 			return err
 		}
 		binding := []any{"fiscal.order.payment.v1", j.org, j.member, id, i + 1, payment.Method, payment.Amount, digest}
 		err = s.child(ctx, tx, p, id, cashAction, "fiscal.cash", binding, func(q *db.Queries, child string) error {
-			use, allocated, err := allocate(ctx, q, j.org, event)
+			use, allocated, err := allocate(ctx, q, j.org, event, ref)
 			if err != nil {
 				return err
 			}
