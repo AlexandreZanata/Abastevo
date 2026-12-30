@@ -124,16 +124,23 @@ func projectSegmentLiveAndAlertsTx(ctx context.Context, q syncapp.DBTX, scope ke
 }
 
 func evaluateSessionGeofencesTx(ctx context.Context, q syncapp.DBTX, org, tripID, sessionID, unitID string, fixes []app.StoredFix) error {
-	if len(fixes) == 0 {
+	// Approximate samples can describe the live signal, but advancing a
+	// fence watermark with one would suppress a delayed precise crossing.
+	batch := make([]domain.TrackFix, 0, len(fixes))
+	for _, f := range fixes {
+		point := domain.TrackFix{At: f.At.UTC().Truncate(time.Microsecond), Lat: f.Lat, Lon: f.Lon, Accuracy: f.Accuracy, Coarse: f.Coarse}
+		if point.Precise() {
+			batch = append(batch, point)
+		}
+	}
+	if len(batch) == 0 {
 		return nil
 	}
 	qx := trackingq.New(q)
-	batch := make([]domain.TrackFix, len(fixes))
-	west, east, south, north := fixes[0].Lon, fixes[0].Lon, fixes[0].Lat, fixes[0].Lat
-	for i, f := range fixes {
+	west, east, south, north := batch[0].Lon, batch[0].Lon, batch[0].Lat, batch[0].Lat
+	for _, f := range batch[1:] {
 		west, east = min(west, f.Lon), max(east, f.Lon)
 		south, north = min(south, f.Lat), max(north, f.Lat)
-		batch[i] = domain.TrackFix{At: f.At.UTC().Truncate(time.Microsecond), Lat: f.Lat, Lon: f.Lon, Accuracy: f.Accuracy, Coarse: f.Coarse}
 	}
 	sort.SliceStable(batch, func(i, j int) bool { return batch[i].At.Before(batch[j].At) })
 	latest := timestamp(batch[len(batch)-1].At)

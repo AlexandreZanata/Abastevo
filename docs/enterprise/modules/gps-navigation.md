@@ -531,10 +531,13 @@ within the same stop. Ambiguous or out-of-order observations reconstruct the
 affected suffix from retained, overlapping segments. No coordinate copy is
 kept in the checkpoint. Fence evaluation always includes previously occupied
 fences and uses conservative spatial candidates for other fences. The domain
-geometry still decides actual events, including points on the boundary.
-The batch writes states and crossings together under the trip lock. Even
-a definite outside sample advances the state watermark to reject stale
-re-entry from another source.
+geometry still decides actual events. Every edge and vertex belongs to the
+polygon, regardless of its winding. Only precise fixes with at most 50 m
+of uncertainty may establish the initial state or advance its timestamp.
+A coarse observation can update the live signal without suppressing a
+precise crossing received later. The batch writes states and crossings
+together under the trip lock. Even a definite outside sample advances the
+state watermark to reject stale re-entry from another source.
 
 Silence is due one whole second after the threshold measured from the latest
 communication or session opening. The `org-tracking-silence` worker runs

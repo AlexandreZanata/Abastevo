@@ -18,6 +18,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type trackingQueries struct {
@@ -365,4 +366,79 @@ func TestTrackingScaleOpenWatermarkDoesNotCountSegments(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Measure the worker's actual checked-row count independently of the
+// number of authenticated readers. The end of the trip must cancel a
+// pending deadline even if the tracker never submits a final batch.
+func TestTrackingScaleSilenceChecksPerSessionAndTripEnd(t *testing.T) {
+	x := trackingFixture(t)
+	ctx, org := t.Context(), x.scope.OrgID().String()
+	trackReadGrants(t, x)
+	session := x.recordedTrack(t)
+	fx, router := x.deviceFixtureState, trackRouter(t, x)
+	var managers []matrixPerson
+	for range 10 {
+		reader := matrixNewPerson(t, fx, router)
+		matrixAssign(t, fx, reader, "ADMIN", "ORG", "ACTIVE")
+		managers = append(managers, reader)
+	}
+	deadline := func() *time.Time {
+		t.Helper()
+		var at *time.Time
+		if err := x.f.Admin.QueryRow(ctx, "SELECT silence_due_at FROM org_tracking_live_positions WHERE org_id=$1 AND session_id=$2", org, session).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	check := func(at time.Time, expected int64) {
+		t.Helper()
+		var checked int64
+		err := database.WithOrgTx(ctx, x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			var e error
+			checked, e = trackingq.New(tx).RevalidateSilence(ctx, trackingq.RevalidateSilenceParams{OrgID: org, Observed: pgtype.Timestamptz{Time: at, Valid: true}})
+			return e
+		})
+		if err != nil || checked != expected {
+			t.Fatalf("checked=%d want=%d err=%v", checked, expected, err)
+		}
+	}
+	for i, n := range []int{0, 1, 10} {
+		due := deadline()
+		if due == nil {
+			t.Fatal("recording is not scheduled")
+		}
+		check(due.Add(-time.Microsecond), 0)
+		for _, manager := range managers[:n] {
+			matrixCall(t, fx, router, manager, "/v1/orgs/"+org+"/tracking/live/list", map[string]any{}, 200, "", "", nil)
+		}
+		if after := deadline(); after == nil || !after.Equal(*due) {
+			t.Fatal("reader changed the deadline")
+		}
+		when := due.Add(time.Duration(i*29) * time.Second)
+		check(when, 1)
+		check(when.Add(time.Minute), 0)
+		var count int
+		var delay int64
+		if err := x.f.Admin.QueryRow(ctx, `SELECT count(*),max(duration_seconds-threshold_seconds-1)
+            FROM org_tracking_alerts WHERE org_id=$1 AND session_id=$2 AND kind='STALE_TRACKER'`, org, session).Scan(&count, &delay); err != nil || count != i+1 || delay != int64(i*29) {
+			t.Fatalf("alerts=%d delay=%d err=%v", count, delay, err)
+		}
+		t.Logf("readers=%d checked=1 repeats=0 cumulative_alerts=%d simulated_delay_seconds=%d", n, count, delay)
+		// Keep the next communication on the same simulated clock as
+		// the worker. The ordinary intake path uses the wall clock.
+		if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_tracking_live_positions
+            SET last_communication_at=$3 WHERE org_id=$1 AND session_id=$2`, org, session, when.Add(2*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due := deadline()
+	if due == nil {
+		t.Fatal("new communication did not rearm")
+	}
+	x.lifecycle(t, x.syncFixtureState, tripapp.CancelOperationType, 1, 50)
+	if deadline() != nil {
+		t.Fatal("cancelled trip stayed armed")
+	}
+	check(due.Add(time.Hour), 0)
 }

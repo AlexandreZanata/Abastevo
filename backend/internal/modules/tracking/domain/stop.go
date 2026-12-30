@@ -13,9 +13,6 @@ type StopSample struct {
 }
 
 func (f StopSample) point() Point { return Point{Lat: f.Lat, Lon: f.Lon} }
-func (f StopSample) Precise() bool {
-	return !f.Coarse && f.Accuracy >= 0 && f.Accuracy <= MaxPreciseAccuracyMetres && validPoint(f.point())
-}
 
 // StopCheckpoint summarizes the suffix within range of Last. Boundary is
 // the preceding out-of-range fix. Radius bounds that entire suffix around
