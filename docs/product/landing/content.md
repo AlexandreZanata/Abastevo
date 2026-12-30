@@ -39,12 +39,36 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/regulamento-abastevo-coins/` | Terms of the coins program | Yes / Yes | Portuguese only; the app links it before joining and from its rules |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
 | `/ia/`, `/en/ai/`, `/es/ia/` | [Chat connection guide](../chat-connect.md), linked from the main menu and footer | Yes / Yes | Clearly label the offline example, local validation and provider limitations. No sign-in, credentials or live integration on the public site. |
+| `/pesquisa-com-ia/` | Guide for research with AI: which page answers each question, how to read the dates and how to cite | Yes / Yes | Portuguese only; rules in [B-BR-SEO-79](#guide-for-research-with-ai) |
 | `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
 | `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
 This contract does not cover a blog, dashboards, forms or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+
+### Guide for research with AI
+
+- **B-BR-SEO-79 / BUC-SEO-79.** `/pesquisa-com-ia/` helps a person or an
+  agent to find the page that answers a question about fuel in Brazil, read
+  its dates and cite it. No account is needed. `/ia/` is the other page: it
+  connects a chat to an account. Each one links to the other.
+- The guide owns the full citation text, in two forms: with the sentence
+  "Média calculada pelo Abastevo." for a mean, and without it for a single
+  price or a range. Other pages state the rule in one sentence and link here.
+- It names only addresses that answer: the public routes of the site, the
+  catalog and the stable CSV of `/dados/`, the open toll base, the short
+  answer `GET /v1/public/fuel-prices` and its OpenAPI file. A release that
+  lacks one of them removes its line from the guide and from `llms.txt`.
+- It says that the weekly price is a reference for the surveyed week and not
+  a live price, that the means are calculations of Abastevo, and that ANP does
+  not endorse the site. It grants no licence: the note on `/dados/` rules the
+  reuse. It never promises that an assistant cites the site.
+- `llms.txt` opens with what the site is, how to cite and the data. Guides,
+  tools and feeds come after. Translated tutorials enter as one hub line per
+  language. The file stays below the limit in `scripts/check.mjs`.
+- English and Spanish readers see the footer link marked as Portuguese, until
+  a reviewed translation exists.
 
 ### Navigation and anonymous counts
 

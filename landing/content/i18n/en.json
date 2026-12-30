@@ -26,7 +26,8 @@
     "estimate": "Monthly estimate",
     "price": "Example price",
     "pending": "This example sends nothing to your chat.",
-    "disclosure": "Translated and reviewed with AI. The Portuguese original prevails."
+    "disclosure": "Translated and reviewed with AI. The Portuguese original prevails.",
+    "search": "This page connects your account to a chat. To research and cite without an account, use the"
   },
   "share": {
     "guide": "Share guide",
@@ -431,6 +432,7 @@
     "footerApi": "Abastevo API (Developers)",
     "ai": "AI",
     "footerAI": "AI assistants",
+    "footerAISearch": "AI search guide",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerPauta": "Pauta for newsrooms",

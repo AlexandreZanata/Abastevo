@@ -26,7 +26,8 @@
     "estimate": "Estimación mensual",
     "price": "Precio de ejemplo",
     "pending": "Este ejemplo no envía nada al chat.",
-    "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués."
+    "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués.",
+    "search": "Esta página conecta tu cuenta a un chat. Para investigar y citar sin cuenta, usa la"
   },
   "share": {
     "guide": "Compartir guía",
@@ -431,6 +432,7 @@
     "footerApi": "Abastevo API (Desarrolladores)",
     "ai": "IA",
     "footerAI": "Asistentes de IA",
+    "footerAISearch": "Guía para búsqueda con IA",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
     "footerPauta": "Pauta para redacciones",

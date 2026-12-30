@@ -1446,6 +1446,7 @@ a.store-pill {
 .article-toc li { break-inside: avoid; }
 .article-toc a { display: inline-block; padding-block: .3rem; }
 .article-code { max-width: 48rem; margin-block: .5rem 1.5rem; padding: 1rem 1.25rem; overflow-x: auto; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: .9375rem; line-height: 1.6; white-space: pre-wrap; }
+.legal-article code { overflow-wrap: anywhere; }
 .legal-article blockquote { max-width: 48rem; margin-block: 1.5rem; padding-left: 1.25rem; border-left: 4px solid var(--line); }
 .learning-page .guide-callout, .legal-document .guide-callout { max-width: 48rem; padding: 1.25rem 1.5rem; border-radius: 0 16px 16px 0; font-size: 1.0625rem; }
 .guide-callout p + p, .guide-callout :is(ul, ol) { margin-top: .75rem; }

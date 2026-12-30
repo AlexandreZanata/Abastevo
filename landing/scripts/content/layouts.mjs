@@ -856,7 +856,7 @@ export function renderPage(site, page, origin, locale, chatGuides) {
   const legalNotice = page.legal
     ? `<p class="callout">${esc(t(locale, 'chrome.legalTranslation'))} <a href="${esc(page.translationOf)}" hreflang="pt-BR" lang="pt-BR">Português</a></p>`
     : '';
-  const main = ai ? renderAI(page, locale, crumbs, updated, chatGuides) : `${breadcrumbNav(crumbs, locale)}
+  const main = ai ? renderAI(site, page, locale, crumbs, updated, chatGuides) : `${breadcrumbNav(crumbs, locale)}
       <article class="legal-article">
         <h1>${esc(page.headline)}</h1>
         <p class="article-lead">${esc(page.description)}</p>
@@ -929,6 +929,7 @@ export function renderFooterColumns(site, locale) {
           ${link('/revendas/', 'footerRevendas')}
           ${site.market ? localizedNavigationLink(site, locale, '/mercado/', 'Abastevo Mercado') : ''}
           ${link('/ia/', 'footerAI')}
+          ${link('/pesquisa-com-ia/', 'footerAISearch')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
@@ -1269,7 +1270,7 @@ export function renderHeaderLanguagePicker(members, locale) {
 }
 
 // A self-contained example. Only the signed portal can create a real file.
-function renderAI(page, locale, crumbs, updated, chatGuides) {
+function renderAI(site, page, locale, crumbs, updated, chatGuides) {
   const label = (key, vars) => esc(t(locale, 'ai.' + key, vars));
   const headings = page.headings.filter(h => h.level === 2);
   const volumes = [40, 80, 120];
@@ -1307,6 +1308,7 @@ function renderAI(page, locale, crumbs, updated, chatGuides) {
         <p class="article-meta">${t(locale, 'chrome.pageUpdated', { date: updated, team: esc(t(locale, 'chrome.team')) })}</p>
         ${locale.prefix ? `<p class="article-editorial">${label('disclosure')} <a href="/ia/" hreflang="pt-BR" lang="pt-BR">Português</a></p>` : ''}
         ${page.stale ? staleBanner(page, locale) : ''}
+        <p>${label('search')} ${localizedNavigationLink(site, locale, '/pesquisa-com-ia/', t(locale, 'chrome.footerAISearch'))}.</p>
         ${page.html}
       </article>
     </div>`;

@@ -12730,3 +12730,4 @@ AV-008072	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb
 AV-008127	retire	landing	css	.learning-page:has(.lesson-reader) .breadcrumb-nav	landing/static/assets/styles.css
 AV-012678	add	landing	css	.legal-page > .shell > nav:first-child + *	landing/static/assets/styles.css
 AV-012679	add	landing	css	.legal-page > .shell > nav:first-child + * > header:first-child	landing/static/assets/styles.css
+AV-012680	add	landing	css	.legal-article code	landing/static/assets/styles.css
