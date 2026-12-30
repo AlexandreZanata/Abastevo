@@ -78,16 +78,25 @@ func (a *Admin) RegisterRoutes(r chi.Router) {
 func (a *Admin) available(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !a.Service.Available() {
-			refuse(w, r, application.ErrUnavailable)
+			closed(w, r)
 			return
 		}
 		next(w, r)
 	}
 }
 
+// closed answers while the helpdesk is switched off or every download place is
+// taken. Neither is a failure, so it leaves no cause for the log.
+func closed(w http.ResponseWriter, r *http.Request) {
+	adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "helpdesk.unavailable")
+}
+
 // refuse answers in the shape of the administration.
 func refuse(w http.ResponseWriter, r *http.Request, err error) {
 	status, code := refusal(err)
+	if status == http.StatusServiceUnavailable {
+		httpapi.NoteFailure(r.Context(), err)
+	}
 	adminhttp.WriteError(w, r, status, "helpdesk."+code)
 }
 
@@ -281,12 +290,12 @@ func (a *Admin) reply(w http.ResponseWriter, r *http.Request) {
 	}
 	messageID, err := a.Service.NewID()
 	if err != nil {
-		refuse(w, r, application.ErrUnavailable)
+		refuse(w, r, err)
 		return
 	}
 	token, err := a.Service.NewID()
 	if err != nil {
-		refuse(w, r, application.ErrUnavailable)
+		refuse(w, r, err)
 		return
 	}
 	a.command(w, r, m, func(ctx context.Context, tx pgx.Tx, reportID string) (domain.Status, error) {
@@ -362,7 +371,7 @@ func (a *Admin) content(w http.ResponseWriter, r *http.Request) {
 	release, ok := a.downloads.take(r.Context())
 	if !ok {
 		retryAfter(w, placeWait)
-		refuse(w, r, application.ErrUnavailable)
+		closed(w, r)
 		return
 	}
 	defer release()

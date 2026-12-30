@@ -304,7 +304,7 @@ func (s *Service) StorePart(ctx context.Context, target PartTarget, data []byte)
 		return nil
 	}
 	if err := s.Objects.PutPart(ctx, target.FileID, target.Index, data); err != nil {
-		return ErrUnavailable
+		return outage(err)
 	}
 	return s.Store.MarkPart(ctx, target.FileID, target.Index, s.now())
 }
@@ -430,7 +430,7 @@ func (s *Service) Open(ctx context.Context, c Content, start, length int64) (io.
 		return nil, ErrNotFound
 	}
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, outage(err)
 	}
 	return body, nil
 }

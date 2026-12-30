@@ -55,13 +55,26 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.As(err, &wait) {
 		retryAfter(w, wait.After)
 	}
+	if status == http.StatusServiceUnavailable {
+		httpapi.NoteFailure(r.Context(), err)
+	}
+	writeError(w, r, status, code)
+}
+
+// idle answers while the helpdesk is switched off or every place is taken.
+// Neither is a failure, so it leaves no cause for the log.
+func idle(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, http.StatusServiceUnavailable, "unavailable")
+}
+
+func writeError(w http.ResponseWriter, r *http.Request, status int, code string) {
 	httpapi.WriteError(w, r, status, "helpdesk."+code, "helpdesk request unavailable or refused", nil)
 }
 
 func write(w http.ResponseWriter, r *http.Request, status int, value any) {
 	raw, err := json.Marshal(value)
 	if err != nil {
-		fail(w, r, application.ErrUnavailable)
+		fail(w, r, err)
 		return
 	}
 	w.Header().Del("ETag")

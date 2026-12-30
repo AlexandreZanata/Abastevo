@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -16,8 +18,10 @@ import (
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type mockAdminStore struct {
@@ -731,6 +735,26 @@ func TestForumAdmin_ErrorMapping(t *testing.T) {
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil || payload.Error.Code != tc.body {
 			t.Fatalf("err=%v expected code %s, got %s (body=%s)", tc.err, tc.body, payload.Error.Code, w.Body.String())
+		}
+	}
+}
+
+// A 503 leaves the class of its cause for the log; a refusal leaves none.
+func TestForumAdmin_OutageLeavesItsCause(t *testing.T) {
+	for _, tc := range []struct {
+		err   error
+		class string
+		code  int
+	}{
+		{fmt.Errorf("forum: list posts: %w", &pgconn.PgError{Code: "57014", Message: "private title"}), "57014", http.StatusServiceUnavailable},
+		{errors.New("private title"), "unknown", http.StatusServiceUnavailable},
+		{domain.ErrRevisionMismatch, "", http.StatusConflict},
+		{domain.ErrForumDisabled, "", http.StatusNotFound},
+	} {
+		ctx, w := httpapi.WithFailureNote(t.Context()), httptest.NewRecorder()
+		writeServiceError(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/admin/forum/posts", nil), tc.err)
+		if got := httpapi.NotedFailure(ctx); w.Code != tc.code || got != tc.class || strings.Contains(w.Body.String(), "private") {
+			t.Errorf("%v: %d with cause %q: %s", tc.err, w.Code, got, w.Body)
 		}
 	}
 }
