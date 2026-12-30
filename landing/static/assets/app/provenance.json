@@ -1933,96 +1933,96 @@
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 360,
       "height": 640,
-      "bytes": 17174,
-      "sha256": "346ecad805f7930fe34a65e781eba843a1dd0bea2b22e7725bdf02852c7751d6"
+      "bytes": 31212,
+      "sha256": "6bd9e0b903c7c9f5b9f029c6932c8cf9144a14583498567fbb5fb720fbdd58db"
     },
     {
       "file": "games-01-games-hub-720w.webp",
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 720,
       "height": 1280,
-      "bytes": 38392,
-      "sha256": "f17c2e7a0a5de51684afe94e7dce7e1535ee8beccfea73d09b9d3494083cf6b7"
+      "bytes": 70942,
+      "sha256": "f076304758b0c8dbbaec96ed78157662003c5f85b1c3744f912e6ace52741779"
     },
     {
       "file": "games-01-games-hub-1080w.webp",
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 58880,
-      "sha256": "956111a48b935ec9dc0ce26dab969c31a11b27ac22fa6d95ec2845a8457f6373"
+      "bytes": 108928,
+      "sha256": "9d86a835052765f1fe7057de7d3a1f72c0d3bae5821dff51f7f8cf1bf3c15b01"
     },
     {
-      "file": "games-02-second-game-360w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-360w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 360,
       "height": 640,
-      "bytes": 14608,
-      "sha256": "3d71ce282795706da2801e46a96689e12862d0216871cca2bb6dc3777a538f01"
+      "bytes": 20334,
+      "sha256": "ba268c7a846b8addfb36e02fc7b489d4d77c6d47d8f07cb86db216778c0fb75b"
     },
     {
-      "file": "games-02-second-game-720w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-720w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 720,
       "height": 1280,
-      "bytes": 32886,
-      "sha256": "dcd38937df230bbb5548365a14481a10171ee68d03d96cad83e45fd01b6c3e93"
+      "bytes": 43982,
+      "sha256": "ceebe60d038c5abd893c68fa7d7b94da34ff6ce1b408e800d445f8f7be9b1f51"
     },
     {
-      "file": "games-02-second-game-1080w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-1080w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 51912,
-      "sha256": "52584a96e9609d249bb6cb4e18ae267d449c72561f7863f20faf4002b803b5df"
+      "bytes": 67442,
+      "sha256": "ffb87c4abb1536dbcba50ba51da85c5bfff792325c8890c9a379ec4de9044b4e"
     },
     {
       "file": "games-03-how-to-play-360w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 360,
       "height": 640,
-      "bytes": 17376,
-      "sha256": "cdf72f58376a9c933bdcda9b993ddac0e2a17e6e0e6d26295b76adba37b98b6d"
+      "bytes": 19112,
+      "sha256": "d38808460fa061c1777288dd1dc4222a3beadb89202b93c434f18415e2a8257c"
     },
     {
       "file": "games-03-how-to-play-720w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 720,
       "height": 1280,
-      "bytes": 39658,
-      "sha256": "cb3daf3c4c15b5b895a3ca020660bf676196daefeb53fcf2b47a32716cf854dc"
+      "bytes": 40912,
+      "sha256": "4fcd70d7c41adf558d94d26035f2e14c32a438627a9d2cab02dd9a2d176027be"
     },
     {
       "file": "games-03-how-to-play-1080w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 60062,
-      "sha256": "a3c16a5cdd08dfe161efebd19f7bb8a550e4790d14b9cfbfb76c708ec6524700"
+      "bytes": 64778,
+      "sha256": "68799d0ceb0dfc1e4508323dbeca50e649c98c2d255c12996c1d34511619a8ae"
     },
     {
       "file": "games-04-match-over-360w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 360,
       "height": 640,
-      "bytes": 14286,
-      "sha256": "56b9d35fb7b80abcbd197b8221575b220f8a69c2fc9b78168903ff5d9a953a49"
+      "bytes": 16310,
+      "sha256": "435896dd540f5a3972ad9311450e9b575e6bf1648a35e22da359b1e089c2a5c9"
     },
     {
       "file": "games-04-match-over-720w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 720,
       "height": 1280,
-      "bytes": 31550,
-      "sha256": "92253e47bcaa85fb06b1a8a78bf0b3ac65d3fe6ed93cd3b17582d12f0f7334e1"
+      "bytes": 35288,
+      "sha256": "72e371388225d599ff127be750d31778c062419e27ed38a69d1ba588f3e4d075"
     },
     {
       "file": "games-04-match-over-1080w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 48584,
-      "sha256": "b88d584c2b94f6b85fc1ae3dd0327697a9ce28c6642d88a8790d1d3bf399e7da"
+      "bytes": 53828,
+      "sha256": "c0efeba1f3315a9a0a4df29341fdebd6078e64a1ad5775845a19ca024e43c072"
     },
     {
       "file": "map-08-ev-charger-sheet-360w.webp",

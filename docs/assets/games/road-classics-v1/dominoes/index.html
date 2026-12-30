@@ -1,0 +1,98 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css">
+<script id="position">
+// The position on the screen. check.mjs reads this same block, replays `record` and must reach the same tiles.
+const P={
+ // line of play from one open end to the other; tile `start` opened the round, arms grow from it
+ chain:[[5,3],[3,0],[0,5],[5,5],[5,6],[6,6],[6,3],[3,4],[4,2],[2,0],[0,4],[4,4]],start:5,
+ // hand in the order of the rack; a tile that fits has the matching number on top
+ you:[[2,2],[1,3],[5,1],[2,3],[4,6],[1,1]],phone:[[3,3],[1,2],[0,0]],pile:7,
+ // way of each arm, tile by tile from the start: 'N' = on and away to the north; 'SE' = one half south, then east. Last item: the free place.
+ way:{left:['W','W','WS','SE','E','E'],right:['E','E','N','NW','W','W','W']},
+ // points of the rounds already closed: the winner takes the pips left in the other hand
+ rounds:[['you',27],['phone',24],['you',14]],goal:100,
+ record:{
+  you:['6-6','1-3','2-2','5-5','3-4','2-4','1-5'],phone:['3-3','0-2','1-2','0-5','0-0','3-6','0-3'],
+  pile:['5-6','4-6','3-5','2-3','1-1','0-4','4-4','1-6','2-6','0-6','0-1','4-5','1-4','2-5'],
+  moves:['you 6-6 start','phone 3-6 right','you 3-4 right','phone draw','phone 5-6 left','you 5-5 left','phone 0-5 left','you 2-4 right','phone 0-2 right',
+   'you draw','you draw','you draw','you draw','you draw','you 0-4 right','phone 0-3 left','you 3-5 left','phone draw','phone 4-4 right']}
+};
+const DIR={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0]};
+const ends=p=>[p.chain[0][0],p.chain.at(-1)[1]];
+const fits=(p,t)=>ends(p).filter(e=>t.includes(e));
+// Places every tile on a grid of half tiles, the start at 0,0. Returns boxes {x,y,w,h,a,b}: a is the left or upper half.
+function layout(p){
+ const box=(c,d,near,far)=>{const [dx,dy]=DIR[d],dbl=near===far;
+  if(dbl)return dx?{x:c[0]-.5,y:c[1]-1,w:1,h:2,a:near,b:far}:{x:c[0]-1,y:c[1]-.5,w:2,h:1,a:near,b:far};
+  const q=[c[0]+dx,c[1]+dy],first=dx+dy>0;return{x:Math.min(c[0],q[0])-.5,y:Math.min(c[1],q[1])-.5,w:dx?2:1,h:dx?1:2,a:first?near:far,b:first?far:near}};
+ const tiles=[],free=[];tiles[p.start]=box([0,0],'E',...p.chain[p.start]);
+ for(const [side,s] of [['left',-1],['right',1]]){let last=[0,0],i=p.start+s;
+  for(const w of p.way[side]){const d=w.at(-1),c=[last[0]+DIR[w[0]][0],last[1]+DIR[w[0]][1]],t=p.chain[i];
+   if(!t){free.push({...box(c,d,0,1),n:s<0?p.chain[0][0]:p.chain.at(-1)[1],side});break}
+   const [near,far]=s<0?[t[1],t[0]]:t;tiles[i]=box(c,d,near,far);last=near===far?c:[c[0]+DIR[d][0],c[1]+DIR[d][1]];i+=s}}
+ return{tiles,free};
+}
+// Short mark of the position: the page prints it, check.mjs compares it with the data it proved.
+const mark=p=>{let h=2166136261;for(const c of JSON.stringify(p))h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16)};
+</script>
+<style>
+/* 412 x 2.625 is 1081.5, so the last pixel column is half covered. The wider body alone does not fill it (Chrome snaps to whole px),
+   so a fixed strip, which adds no overflow, repeats the wood of the table on the edge. */
+html{background:#000}body{width:412.2px}
+.table::after{content:"";position:fixed;left:411px;top:173px;width:2px;height:626px;background:url(wood.png) -411px 0/412.2px auto}
+.table{background:#14110F url(wood.png) 0 0/412.2px auto}
+.score b{font-variant-numeric:proportional-nums}
+.d{position:absolute}.d img{position:absolute}
+.foe{position:absolute;left:0;right:0;top:20px;height:56px}
+.foe svg{position:absolute}
+.say{position:absolute;left:0;right:0;text-align:center}
+.foeN{top:78px;font:600 16px/20px "Source Sans 3";color:var(--creme);text-shadow:0 1px 2px #000}
+.turn{top:356px}
+.turn h2{font:italic 700 40px/44px Letreiro;color:var(--creme);letter-spacing:-.5px;text-shadow:0 2px 0 #8d1c10,0 4px 8px #000}
+.turn p{font:600 18px/22px "Source Sans 3";color:#FFE9C9;text-shadow:0 1px 3px #000}
+.bed,.gold{position:absolute;border-radius:11px}
+.bed{box-shadow:inset 0 9px 14px #000,inset 5px 0 9px #000c}
+.gold{box-shadow:0 0 0 1.8px #F4B223,0 0 0 2.8px #0008}      /* painted after the shadows of the tiles, so it has one tone all round */
+.free{position:absolute;border:2.5px dashed var(--accent);border-radius:8px;background:#0c2a18cc;display:grid;place-items:center;font:700 28px/1 Letreiro;color:var(--accent)}
+.free span{position:relative;top:-3px}
+.ring{position:absolute;border-radius:10px;box-shadow:0 0 0 3.5px var(--accent),0 0 16px 3px #4ade8066}
+.score small{font:600 14px Manrope;color:var(--chromeMuted);letter-spacing:0;margin-left:5px}
+/* 72 px as in Carga Certa: the word and its reason need the room */
+.acts div{height:72px}
+.acts .off{background:#121212;box-shadow:inset 0 0 0 1.5px #2c2c2c;color:#A3A4A6;gap:0}
+.acts .off svg{width:24px;height:24px}.acts .off{line-height:18px}
+.acts em{font:600 14px/16px Manrope;letter-spacing:-.1px}
+</style><body><script src="../kit/kit.js"></script><script>
+const S=36,HS=54,CX=206,CY=257,M=.42;                    // half tile on the table and in the hand; centre of the start; shadow room of the sprites
+const PLACE=48;                                          // height of a free place: it is a touch target, so it is taller than the tile
+const css=(x,y,w,h)=>`left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px`;
+// pips of one half, long side upright
+const O=.262,PIPS=[[],[[0,0]],[[-O,-O],[O,O]],[[-O,-O],[0,0],[O,O]],[[-O,-O],[O,-O],[-O,O],[O,O]],[[-O,-O],[O,-O],[0,0],[-O,O],[O,O]],[[-O,-O],[O,-O],[-O,0],[O,0],[-O,O],[O,O]]];
+const sprite=(n,x,y,w,h,s,o='')=>`<div class="d" style="${css(x-M*s,y-M*s,(w+2*M)*s,(h+2*M)*s)};${o}"><img src="${n}.png" style="width:100%;height:100%"></div>`;
+const shade=(x,y,w,h,s)=>{const n=h>w?'shadow_v':'shadow_h';return sprite(n,x,y,w,h,s)+sprite(n,x+s*.05,y+s*.07,w,h,s,'opacity:.75')};   // twice: dark wood swallows a single shadow
+function tile(a,b,x,y,w,h,s){
+ const v=h>w,q=.30*s,t=((a*7+b*13)%5-2)*.012;            // real ivory is never all of one tone
+ return sprite(v?'tile_v':'tile_h',x,y,w,h,s,`filter:brightness(${(1+t).toFixed(3)})`)+[a,b].map((n,i)=>PIPS[n].map(([px,py])=>{
+  const cx=x+(v?.5+px:.5+i-py)*s,cy=y+(v?.5+i+py:.5+px)*s;return `<img class="d" src="pip.png" style="${css(cx-q/2,cy-q/2,q,q)}">`}).join('')).join('');
+}
+const L=layout(P);
+const chain=()=>{const at=t=>[CX+t.x*S,CY+t.y*S,t.w,t.h,S];
+ return L.tiles.map(t=>shade(...at(t))).join('')+L.free.map(f=>`<div class="free" data-n="${f.n}" style="${css(CX+f.x*S+4,CY+(f.y+f.h/2)*S-PLACE/2,f.w*S-8,PLACE)}"><span>${f.n}</span></div>`).join('')+L.tiles.map(t=>tile(t.a,t.b,...at(t))).join('')};
+const foe=()=>{const s=28,g=10,n=P.phone.length,x0=206-(n*s+(n-1)*g)/2;let o='';
+ for(let i=0;i<n;i++)o+=shade(x0+i*(s+g),0,1,2,s);for(let i=0;i<n;i++)o+=sprite('back',x0+i*(s+g),0,1,2,s);return o};
+const hand=()=>{const n=P.you.length,g=(366-n*HS)/(n-1),x0=23,top=445,lip=top+(3.24-.56)*HS,base=lip+3-2*HS,up=22;let o='';
+ o+=`<img class="d" src="tray.png" style="${css(206-3.63*HS-.25*HS,top-.25*HS,7.76*HS,3.74*HS)}">`;
+ const bed=css(206-3.48*HS,top+.17*HS,6.96*HS,2.6*HS);o+=`<div class="bed" style="${bed}"></div>`;
+ P.you.forEach((t,i)=>{const x=x0+i*(HS+g),f=fits(P,t).length,y=base-(f?up:0);o+=shade(x,y,1,2,HS)+(f?`<div class="ring" data-t="${t.join('-')}" style="${css(x,y,HS,2*HS)}"></div>`:'')+tile(t[0],t[1],x,y,1,2,HS)});
+ return o+`<div class="gold" style="${bed}"></div><div class="d" style="${css(17,lip-9,378,12)};background:linear-gradient(#0000,#000a)"></div><img class="d" src="lip.png" style="${css(206-3.88*HS,lip-.25*HS,7.76*HS,1.06*HS)}">`};
+const sum=w=>P.rounds.filter(r=>r[0]===w).reduce((a,r)=>a+r[1],0),k=P.you.filter(t=>fits(P,t).length).length;
+const word=['Nenhuma pedra serve','Uma pedra serve','Duas pedras servem','Três pedras servem','Quatro pedras servem','Cinco pedras servem','Seis pedras servem','Sete pedras servem'][k];
+ICON.draw='M5 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2m0 2v6h8V5zm0 8v6h8v-6zm4-6.3a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6m-2 7.6a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4m4 1.1a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4M18 8h2v3h3v2h-3v3h-2v-3h-2v-2h2z';
+document.body.innerHTML=statusBar()+topBar('Dominó')+score([['Você',sum('you')+'<small>pontos</small>'],['Celular',sum('phone')+'<small>pontos</small>'],['Monte',P.pile+'<small>pedras</small>']])+
+`<div class="table"><div class="foe">${foe()}</div><div class="say foeN">Celular com ${P.phone.length} pedras</div>${chain()}<div class="say turn"><h2>Sua vez.</h2><p>${word}.</p></div>${hand()}</div>`+
+acts([['draw','Comprar<em>Você tem jogada</em>'],['bulb','Dica'],['refresh','Novo jogo']])+pill();
+document.querySelector('.acts div').classList.add('off');
+const all=q=>[...document.querySelectorAll(q)];
+console.log('DRAWN '+JSON.stringify({mark:mark(P),pips:all('.table img[src="pip.png"]').length,faces:all('.table img[src^="tile_"]').length,backs:all('.table img[src="back.png"]').length,
+ raised:all('.ring').map(e=>e.dataset.t),free:all('.free').map(e=>+e.dataset.n),touch:all('.free,.ring,.acts div,.ib').map(e=>{const r=e.getBoundingClientRect();return Math.round(Math.min(r.width,r.height))}),text:document.querySelector('.turn').innerText.replace(/\s+/g,' ').trim(),cells:all('.score b').map(e=>parseInt(e.textContent)),
+ cut:all('.table .d,.free').filter(e=>{const r=e.getBoundingClientRect();return e.querySelector('img[src^="shadow"]')?0:r.left<-14||r.right>426}).length}));
+</script></body></html>

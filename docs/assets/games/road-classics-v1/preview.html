@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Road classics: pieces and screens</title><link rel="stylesheet" href="kit/kit.css">
+<style>
+html,body{width:auto;height:auto;overflow:visible;background:#EDE7DA}body{display:block;padding:32px;max-width:1360px;margin:auto}
+h1{font:italic 700 46px/54px Letreiro}h2{font:800 24px Manrope;margin:36px 0 14px}p{font-size:18px;color:#4a443a}
+.s{display:grid;grid-template-columns:repeat(auto-fill,minmax(412px,1fr));gap:28px}.s iframe{width:412px;height:915px;border:0;border-radius:26px;box-shadow:0 0 0 6px #14110F}
+.g{display:flex;flex-wrap:wrap;gap:12px}.g figure{background:#fff;border-radius:14px;padding:12px;text-align:center}.g img{height:110px;max-width:260px;object-fit:contain;display:block;margin:auto}.g figcaption{font:600 13px Manrope;margin-top:8px}
+</style><h1>Road classics</h1><p>Every screen below is the live page of its folder. The pieces are the masters used by those pages.</p>
+<h2>Screens</h2><div class="s"></div><div id="p"></div><script>
+const SCREENS=['hub','2048','blocks','solitaire','checkers','dominoes'];
+const PIECES={
+ '2048, enamel plates':['2','4','8','16','32','64','128','256','512','1024','2048'].map(v=>`2048/t${v}.png`),
+ 'Carga Certa, crates and truck':[...['T4','O4','Z4','L4','I4','J4','S4','I3','L3'].map(k=>`blocks/sprites/crate_${k}.png`),...['tail','head','cab','tyre','tank','side_l','floor'].map(k=>`blocks/sprites/${k}.png`)],
+ 'Paciência, deck and table':['solitaire/cards.png','solitaire/cover-1.png',...['s','h','d','c'].map(k=>`solitaire/slot-${k}.png`),'solitaire/rail.png'],
+ 'Damas, caps and board':['red','redK','cream','creamK','squares','frame'].map(k=>`checkers/${k}.png`),
+ 'Dominó, tiles and rack':['tile_v','tile_h','back','pip','tray','lip'].map(k=>`dominoes/${k}.png`).concat('dominoes/cover-1.png')};
+document.querySelector('.s').innerHTML=SCREENS.map(s=>`<iframe src="${s}/index.html" title="${s}" loading="lazy"></iframe>`).join('');
+document.getElementById('p').innerHTML=Object.entries(PIECES).map(([t,l])=>`<h2>${t}</h2><div class="g">${l.map(f=>`<figure><img src="${f}" alt=""><figcaption>${f.split('/').pop()}</figcaption></figure>`).join('')}</div>`).join('');
+</script></html>

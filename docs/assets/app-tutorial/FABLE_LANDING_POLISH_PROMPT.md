@@ -185,8 +185,8 @@ pt-BR):
 
 | Image | Caption | Context |
 |---|---|---|
-| `docs/assets/app-tutorial/profile-and-tools/01-tools-list.png` | "Ferramentas e referências": games, company mode, vehicles, settings and contributions. | sorriso-mt |
-| `docs/assets/app-tutorial/profile-and-tools/02-more-tools.png` | More tools: ANP history, surveyed stations, survey week, help and privacy. | sorriso-mt |
+| `docs/assets/app-tutorial/profile-and-tools/01-tools-list.png` | "Ferramentas e referências": settings, vehicles, contributions, ANP history, surveyed stations and survey week. | sorriso-mt |
+| `docs/assets/app-tutorial/profile-and-tools/02-more-tools.png` | More tools: games, company access and invitations, help, privacy and project contributors. | sorriso-mt |
 | `docs/assets/app-tutorial/profile-and-tools/03-premium-status.png` | Premium shows the plan status; paid purchase is disabled in this version and never affects trust. | sorriso-mt; signed in |
 | `docs/assets/app-tutorial/profile-and-tools/04-project-contributors.png` | "Contribuidores do projeto" lists approved contributor profiles. | sorriso-mt; signed in |
 
@@ -245,14 +245,14 @@ pt-BR):
 | `docs/assets/app-tutorial/contribute-price/07-type-price-and-send.png` | Add the fuel, type the price (R$ 6,25) and tap "Enviar"; blank fuels are not sent. **Known issue:** Send button reads "Enviar 1 preços" (plural not handled). | sorriso-mt; signed in; draft, not submitted |
 | `docs/assets/app-tutorial/contribute-price/08-my-contributions.png` | "Minhas contribuições" tracks sends, queue and cancellations on this device only. | sorriso-mt; signed in |
 
-**Offline games** (`games/`) — Two offline mini-games with local records only.
+**Offline games** (`games/`) — Five offline classic games with local records only.
 
 | Image | Caption | Context |
 |---|---|---|
-| `docs/assets/app-tutorial/games/01-games-hub.png` | "Games": play offline, even without an account; records stay on the device. | sorriso-mt |
-| `docs/assets/app-tutorial/games/02-second-game.png` | Fuel Run and accessibility options: mute, reduce motion, save battery. | sorriso-mt |
-| `docs/assets/app-tutorial/games/03-how-to-play.png` | Each game explains how to play before "Começar". | sorriso-mt |
-| `docs/assets/app-tutorial/games/04-match-over.png` | End of a match with the score and the local record. | sorriso-mt |
+| `docs/assets/app-tutorial/games/01-games-hub.png` | "Jogos" lists five offline games with local records. Tap "Jogar" to open 2048. | sorriso-mt |
+| `docs/assets/app-tutorial/games/02-game-in-progress.png` | 2048 in progress with points, record, moves and the "Desfazer" control. | sorriso-mt |
+| `docs/assets/app-tutorial/games/03-how-to-play.png` | The "Como jogar" panel explains 2048. Tap "Entendi" to return to the game. | sorriso-mt |
+| `docs/assets/app-tutorial/games/04-match-over.png` | The "Fim de jogo" panel shows the score and offers "Jogar de novo" and "Ver todos os jogos". | sorriso-mt |
 
 Text-only steps:
 

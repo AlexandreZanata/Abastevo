@@ -1546,11 +1546,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Real guest screen on the capture emulator; no account was used."
+            "notes": "Real guest screen on the capture emulator; no account was used.",
+            "account": "guest"
           },
-          "sha256": "7600a16e56c559582130070e7fb060d0053795d6765afff5c0648752e38854cd",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "sha256": "19cf5984223c00a850f41224f7311799c877d1e561968fd9ad8edb92daf48cd4",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "8a5ad27f6741e479b8250c6c0ccbc3cf930d76db"
         },
         {
           "file": "03-premium-status.png",
@@ -2316,81 +2317,218 @@
     {
       "id": "games",
       "title": "Offline games",
-      "summary": "Two offline mini-games with local records only.",
-      "landingTargets": [],
+      "summary": "Five offline classic games with local records only.",
+      "landingTargets": [
+        "/como-usar/jogos/"
+      ],
       "steps": [
         {
           "file": "01-games-hub.png",
-          "caption": "\"Games\": play offline, even without an account; records stay on the device.",
+          "caption": "\"Jogos\" lists five offline games with local records. Tap \"Jogar\" to open 2048.",
           "strings": [
+            "nav_profile",
+            "games_title",
             "games_heading",
-            "games_no_rank"
-          ],
-          "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "context": {
-            "city": "sorriso-mt"
-          },
-          "sha256": "488f32b385f646f28f06ea6d195d5b73a097b136f92fa5801b5737f54ecce98a"
-        },
-        {
-          "file": "02-second-game.png",
-          "caption": "Fuel Run and accessibility options: mute, reduce motion, save battery.",
-          "strings": [
-            "games_settings",
-            "games_muted"
-          ],
-          "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "context": {
-            "city": "sorriso-mt"
-          },
-          "sha256": "624d4ed922b6200bc1ce4fc36492c91aecc06602469f864f28122385a0cba1f9"
-        },
-        {
-          "file": "03-how-to-play.png",
-          "caption": "Each game explains how to play before \"Começar\".",
-          "strings": [
-            "games_how_to",
-            "games_select_other"
-          ],
-          "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
-          ],
-          "context": {
-            "city": "sorriso-mt"
-          },
-          "sha256": "c1904f253d33160eb4be7547d2133d8dff4cdb3df4a7feb4585631298aa8558e"
-        },
-        {
-          "file": "04-match-over.png",
-          "caption": "End of a match with the score and the local record.",
-          "strings": [
-            "games_finish"
+            "games_offline",
+            "games_options",
+            "games_begin_with",
+            "games_play",
+            "games_first",
+            "game_tiles_title",
+            "game_cargo_title",
+            "game_solitaire_title",
+            "game_checkers_title",
+            "game_dominoes_title"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/games/ArcadeView.kt"
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/games/ArcadeView.kt",
-            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoTruck.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CheckersScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/DominoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/SolitaireScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/navigation/AbastevoBottomBar.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/account/AssistantConnectionsCard.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
           ],
+          "sha256": "986145bb5deae8b532e1826672349708e3475d2858053a79141a919909be7307",
+          "appSourceCommit": "8a5ad27f6741e479b8250c6c0ccbc3cf930d76db",
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "account": "guest"
           },
-          "sha256": "0a33a39c6b8cf16fe893ca910a5f0f8e4c5531ba4af602e75f50a871dcce89e3"
+          "capturedOn": "2026-12-30"
+        },
+        {
+          "file": "02-game-in-progress.png",
+          "caption": "2048 in progress with points, record, moves and the \"Desfazer\" control.",
+          "strings": [
+            "games_points",
+            "games_record",
+            "games_moves",
+            "games_undo",
+            "games_hint",
+            "games_new",
+            "games_how_to",
+            "games_options",
+            "game_tiles_title",
+            "game_tiles_heading",
+            "game_tiles_status_middle",
+            "game_tiles_status_near",
+            "game_tiles_status_reached",
+            "game_tiles_left",
+            "game_tiles_right",
+            "game_tiles_up",
+            "game_tiles_down",
+            "game_tiles_board",
+            "game_tiles_row",
+            "game_tiles_empty",
+            "games_resume_from",
+            "games_new_title",
+            "games_new_confirm",
+            "games_new_cancel"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoTruck.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CheckersScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/DominoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/SolitaireScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt"
+          ],
+          "sha256": "60c43f3189c0deae58e1f14cad7ae7e925640cf062175d576c69e4a3123bc020",
+          "appSourceCommit": "8a5ad27f6741e479b8250c6c0ccbc3cf930d76db",
+          "context": {
+            "city": "sorriso-mt",
+            "account": "guest"
+          },
+          "capturedOn": "2026-12-30"
+        },
+        {
+          "file": "03-how-to-play.png",
+          "caption": "The \"Como jogar\" panel explains 2048. Tap \"Entendi\" to return to the game.",
+          "strings": [
+            "games_points",
+            "games_record",
+            "games_moves",
+            "games_undo",
+            "games_hint",
+            "games_new",
+            "games_how_to",
+            "games_options",
+            "game_tiles_title",
+            "game_tiles_heading",
+            "game_tiles_status_middle",
+            "game_tiles_status_near",
+            "game_tiles_status_reached",
+            "game_tiles_left",
+            "game_tiles_right",
+            "game_tiles_up",
+            "game_tiles_down",
+            "game_tiles_board",
+            "game_tiles_row",
+            "game_tiles_empty",
+            "games_ok",
+            "game_tiles_help_1",
+            "game_tiles_help_2",
+            "game_tiles_help_3",
+            "game_tiles_help_4",
+            "games_vibration",
+            "games_less_motion"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoTruck.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CheckersScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/DominoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/SolitaireScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt"
+          ],
+          "sha256": "797878e16b86542c63c44c8357868ae13a967a6df04f7e1e9cc5991902335c65",
+          "appSourceCommit": "8a5ad27f6741e479b8250c6c0ccbc3cf930d76db",
+          "context": {
+            "city": "sorriso-mt",
+            "account": "guest"
+          },
+          "capturedOn": "2026-12-30"
+        },
+        {
+          "file": "04-match-over.png",
+          "caption": "The \"Fim de jogo\" panel shows the score and offers \"Jogar de novo\" and \"Ver todos os jogos\".",
+          "strings": [
+            "games_points",
+            "games_record",
+            "games_moves",
+            "games_undo",
+            "games_hint",
+            "games_new",
+            "games_how_to",
+            "games_options",
+            "game_tiles_title",
+            "game_tiles_heading",
+            "game_tiles_status_middle",
+            "game_tiles_status_near",
+            "game_tiles_status_reached",
+            "game_tiles_left",
+            "game_tiles_right",
+            "game_tiles_up",
+            "game_tiles_down",
+            "game_tiles_board",
+            "game_tiles_row",
+            "game_tiles_empty",
+            "game_tiles_status_over",
+            "games_over",
+            "game_tiles_result",
+            "games_new_record",
+            "games_play_again",
+            "games_all"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CargoTruck.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/CheckersScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/DominoScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameChrome.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GameTable.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/SolitaireScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/games/TilesScreen.kt"
+          ],
+          "sha256": "320332feb1ba582fa3045d1595280ddef4e7b0e864cdfd1c58ecea8132eba58b",
+          "appSourceCommit": "8a5ad27f6741e479b8250c6c0ccbc3cf930d76db",
+          "context": {
+            "city": "sorriso-mt",
+            "account": "guest"
+          },
+          "capturedOn": "2026-12-30"
         }
       ]
     },

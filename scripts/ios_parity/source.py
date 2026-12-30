@@ -149,6 +149,9 @@ def text_at(row, index):
         return ("text " if kind in ("string", "plurals") else f"art {kind}.") + value(row, index + 4), index + 5
     if row[index][1] == "localized" and value(row, index + 1) == ":" and index + 2 < len(row) and row[index + 2][0] == "string":
         return "text " + row[index + 2][1].strip('"'), index + 3
+    # GameText.plain("android.games_ok"), the way in which the games of iOS read a text.
+    if row[index][0] == "string" and value(row, index - 1) == "(" and value(row, index - 2) in ("plain", "format") and value(row, index - 4) == "GameText":
+        return "text " + row[index][1].strip('"'), index + 1
     return None
 
 

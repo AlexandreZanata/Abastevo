@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-12-22",
+  "lastmod": "2026-12-30",
   "common": {
     "reader": {
       "steps": "Pasos",
@@ -1671,8 +1671,8 @@
     "TU35": {
       "slug": "juegos-sin-conexion",
       "title": "Jugar sin internet",
-      "description": "Cómo abrir y jugar los juegos Fuel Flight y Fuel Run en Abastevo, ajustar sonido y movimiento y seguir tu mejor puntuación.",
-      "summary": "Fuel Flight y Fuel Run sin cuenta ni internet.",
+      "description": "Cinco juegos clásicos en Abastevo, sin cuenta y sin internet: 2048, Carga perfecta, Solitario, Damas y Dominó. Cómo abrirlos, jugar y guardar tu récord.",
+      "summary": "2048, Carga perfecta, Solitario, Damas y Dominó, sin cuenta ni internet.",
       "related": {
         "/como-usar/offline-e-recuperacao/": "Mapas sin conexión y recuperación",
         "/como-usar/configuracoes/": "Ajustes",
@@ -1682,31 +1682,31 @@
       "steps": {
         "tu35-s1": {
           "title": "Abre los juegos",
-          "instruction": "Pulsa “Perfil” y luego “Juegos”.",
-          "expected": "Funcionan sin internet y sin cuenta; los récords quedan en el teléfono.",
+          "instruction": "Pulsa “Perfil” y luego “Juegos”. Para abrir 2048, pulsa “Jugar”. Desplázate para ver Dominó.",
+          "expected": "Los juegos funcionan sin internet y sin cuenta. Los récords quedan en este teléfono.",
           "recovery": "Juega solo detenido, nunca conduciendo.",
-          "visual": "Pantalla de juegos con Fuel Flight y el récord local."
+          "visual": "Clásicos de la carretera con 2048 destacado sobre los primeros juegos de la lista."
         },
         "tu35-s2": {
-          "title": "Elige y ajusta",
-          "instruction": "Elige Fuel Run o Fuel Flight. Ajusta sonido, movimiento y ahorro de batería.",
-          "expected": "Las opciones valen para los juegos en este teléfono.",
-          "recovery": "El ahorro reduce los fotogramas.",
-          "visual": "Fuel Run con opciones de sonido, movimiento y batería."
+          "title": "Juega sin prisa",
+          "instruction": "En 2048, desliza el dedo para juntar las fichas iguales. “Deshacer” anula la última jugada.",
+          "expected": "La partida queda guardada. La lista la muestra en “Sigue donde lo dejaste”.",
+          "recovery": "“Nueva partida” empieza otra partida. La app pregunta antes de perder la actual.",
+          "visual": "Partida de 2048 con el tablero, los puntos y los botones."
         },
         "tu35-s3": {
           "title": "Lee cómo jugar",
-          "instruction": "Lee la explicación y pulsa empezar.",
-          "expected": "En Fuel Flight, toca la pista para subir y suelta para bajar.",
-          "recovery": "Puedes elegir otro juego. Salir descarta la partida.",
-          "visual": "Panel de cómo jugar con el botón de empezar."
+          "instruction": "Dentro del juego, pulsa “Cómo jugar” en la parte superior.",
+          "expected": "Las reglas aparecen en frases cortas. “Entendido” vuelve al juego.",
+          "recovery": "En “Opciones” puedes apagar la vibración y reducir el movimiento de las piezas.",
+          "visual": "Panel de cómo jugar con las reglas de 2048."
         },
         "tu35-s4": {
           "title": "Mira el resultado",
-          "instruction": "Al final aparecen la puntuación y el récord. Reiniciar empieza otra partida.",
-          "expected": "El récord personal se guarda en el teléfono.",
-          "recovery": "Cada partida dura hasta 3 minutos.",
-          "visual": "Panel de fin de partida con la puntuación y el récord."
+          "instruction": "Al final aparecen el resultado y los puntos. “Jugar otra vez” empieza otra partida.",
+          "expected": "El récord se guarda en este teléfono.",
+          "recovery": "“Ver todos los juegos” vuelve a la lista.",
+          "visual": "Panel de “Fin de la partida” con los puntos y el botón “Jugar otra vez”."
         }
       }
     }

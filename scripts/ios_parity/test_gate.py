@@ -326,6 +326,16 @@ class Texts(Repository):
         self.assertEqual("%lld pontos", renewed(before, "%lld pontos"))
         self.assertEqual(android, renewed(None, android))
 
+    def test_a_plural_without_its_number_says_what_it_counts(self):
+        forms = {"one": "ponto", "other": "pontos"}
+        written = node(forms)
+        self.assertEqual("%#@count@", written["stringUnit"]["value"])
+        self.assertEqual({"count": {"argNum": 1, "formatSpecifier": "lld", "variations": {"plural": {
+            quantity: node(text) for quantity, text in forms.items()}}}}, written["substitutions"])
+        self.assertEqual(forms, value(written))
+        self.assertNotIn("substitutions", node({"one": "%lld ponto", "other": "%lld pontos"}))
+        self.assertNotIn("substitutions", node({"one": "um ponto", "other": "%lld pontos"}))
+
     def test_a_text_that_swift_starts_to_use_is_copied_in_every_language(self):
         self.texts(TEXTS | {"home_new": ("%1$d new", "%1$d novos")}, ios=TEXTS)
         self.write(HOME, KOTLIN.replace("R.string.home_open", "R.string.home_new"))

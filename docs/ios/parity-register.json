@@ -839,7 +839,7 @@
       ],
       "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
       "reviewed": {
-        "change": "1a35841f09fb",
+        "change": "b5870c013cf9",
         "as": "pending",
         "why": "Add the AI guide and browser connection portal in Manage account, with the guide in the language of the app. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
       }
@@ -929,7 +929,7 @@
       ],
       "acceptance": "Exportação parcial, revogação e exclusão.",
       "reviewed": {
-        "change": "5a45c9d0ca6a",
+        "change": "a4de24e2d059",
         "as": "pending",
         "why": "Reflect version 2 on the iPhone privacy screen, including the separate photo choice, withdrawal and account requirement. Remove the obsolete training-unavailable message when implementing this flow."
       }
@@ -991,17 +991,29 @@
         "app/src/main/kotlin/com/anpfuel/app/games/**"
       ],
       "screens": [
-        "Games"
+        "Games",
+        "Tiles",
+        "Cargo",
+        "Solitaire",
+        "Checkers",
+        "Domino"
       ],
       "ios": [
-        "AnpFuelShell/ArcadeGamesViews",
-        "AnpFuelShell/ArcadePlay",
-        "AnpFuelShell/ArcadeScene"
+        "AnpFuelShell/GamesView",
+        "AnpFuelShell/GameChrome",
+        "AnpFuelShell/GameTable",
+        "AnpFuelShell/GameTouches",
+        "AnpFuelShell/Tiles*",
+        "AnpFuelShell/Cargo*",
+        "AnpFuelShell/Solitaire*",
+        "AnpFuelShell/Checkers*",
+        "AnpFuelShell/Domino*",
+        "AnpFuelCore/GameStore"
       ],
       "suites": [
-        "ArcadeGames"
+        "GameStore"
       ],
-      "acceptance": "Controles, pausa, retomada e pontuação."
+      "acceptance": "Os cinco jogos: jogar, desfazer, dica, sair e voltar ao mesmo jogo, recordes e ajustes."
     },
     "notifications": {
       "android": [
@@ -1140,7 +1152,7 @@
       ],
       "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
       "reviewed": {
-        "change": "696740e9cfab",
+        "change": "04dc252b07a0",
         "as": "pending",
         "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back."
       }
@@ -1153,7 +1165,7 @@
         "AnpFuelShell/EnterpriseTrackingView"
       ],
       "reviewed": {
-        "change": "22005643bb6e",
+        "change": "38a9d0346d66",
         "as": "pending",
         "why": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company."
       }
@@ -1174,7 +1186,7 @@
       ],
       "acceptance": "Saída, retorno e foto obrigatória com recibo.",
       "reviewed": {
-        "change": "e1a1bf55be3d",
+        "change": "8f2873bca0b1",
         "as": "pending",
         "why": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items."
       }
@@ -1541,7 +1553,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "0f2d51a3bf4a",
+        "change": "dee4a3b5020b",
         "as": "pending",
         "why": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace."
       }
@@ -1977,10 +1989,20 @@
         "domain/src/main/kotlin/com/anpfuel/domain/games/**"
       ],
       "ios": [
-        "AnpFuelCore/ArcadeGames"
+        "AnpFuelCore/GameCore",
+        "AnpFuelCore/TilesGame*",
+        "AnpFuelCore/CargoGame*",
+        "AnpFuelCore/SolitaireGame*",
+        "AnpFuelCore/CheckersGame*",
+        "AnpFuelCore/DominoGame*"
       ],
       "suites": [
-        "ArcadeGames"
+        "GameCore",
+        "TilesGame",
+        "CargoGame",
+        "SolitaireGame",
+        "CheckersGame",
+        "DominoGame"
       ]
     },
     "rules-share-links": {
@@ -2139,7 +2161,7 @@
         "EnterpriseRoutePlan"
       ],
       "reviewed": {
-        "change": "070e168edada",
+        "change": "ad2161a4d726",
         "as": "pending",
         "why": "Match driver-only mission windows, conflicts, search by partial date and fleet number, triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey. Ask for a reply only while the company still offers new work, and forget hidden refusals."
       }
@@ -2164,7 +2186,7 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "b89af169d7e8",
+        "change": "ea582b9798ba",
         "as": "pending",
         "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and moving fixes every three seconds where the company asks for it, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
@@ -2604,8 +2626,7 @@
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
       "texts": [
-        "history_week_label",
-        "home_location_format"
+        "history_week_label"
       ]
     },
     {
@@ -2975,7 +2996,6 @@
         "road_benefit_extras_title",
         "road_benefit_fuel_tolls_body",
         "road_benefit_fuel_tolls_title",
-        "road_benefit_saved_body",
         "road_benefit_saved_title",
         "road_free_tolls_body",
         "road_free_tolls_title"
@@ -3376,21 +3396,6 @@
         "helpdesk_step_progress",
         "helpdesk_unsent",
         "helpdesk_unsent_files"
-      ]
-    },
-    {
-      "unit": "games",
-      "state": "different",
-      "what": "Frame callback dispatch and deterministic time in Android tests.",
-      "why": "The iOS implementation uses its own rendering clock. Game controls, physics and scoring remain unchanged."
-    },
-    {
-      "unit": "games",
-      "state": "not applicable",
-      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
-      "why": "The system shows them",
-      "texts": [
-        "games_*"
       ]
     },
     {

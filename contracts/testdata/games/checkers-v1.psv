@@ -1,0 +1,340 @@
+# rule | input | expected. Read by CheckersGameTest.kt and CheckersGameTests.swift.
+# A position is the 32 dark squares, far row first (r R caps of the player, c C of the phone, capitals are kings), and the side to move, P or F.
+# leaves: position;depth | number of ways to play that many moves.
+leaves | cccccccccccc........rrrrrrrrrrrr:P;4 | 1469
+leaves | cccccccccccc........rrrrrrrrrrrr:F;4 | 1469
+leaves | ...R.....Cc.R.....c.....r.....C.:P;3 | 201
+leaves | ...R.Rr.c.Ccr.Ccr......C.c......:F;3 | 74
+leaves | ...cR.rCR.c..............r.R....:F;3 | 134
+leaves | R..Cc.CC...c...c....r.r.........:P;3 | 475
+leaves | ...R.c...........r.c............:P;3 | 80
+leaves | .......r.r...R...cc....CC.c.....:P;3 | 65
+leaves | ..c.r.cCR.....c......c.R.c.....R:F;3 | 324
+leaves | ......Cc.c.rR..C.r..c.R.crcCR..C:F;3 | 211
+leaves | C..c........cCr.....c..........r:P;3 | 76
+leaves | c...CC.c.R.........C.......C.rC.:F;3 | 67
+leaves | cc.........r..c......C.........r:P;3 | 117
+leaves | ..Rc.........C..cc.C.....C...C..:P;3 | 93
+leaves | C.Rc..r...cc.CR.C.R.R...C...CC..:F;3 | 82
+leaves | ...cr...C.c.....c.c.R.c..c.cr..r:F;3 | 284
+# ways: position | every way in its order;number of moves, where ways that start, end and take the same are one.
+ways | Rc.......R.rC..c....C...r..r.RC.:P | h6f4;1
+ways | .......r.......R..rc.R.C.Rc.C..r:F | h4f6h8 g3e5h8 g3e5b2 a1d4h8 a1e5h8 a1f6h8;4
+ways | ......r.C..r.....Rcrr.c......RC.:F | e3c5;1
+ways | ....r.crRr...C...C.c..C..Cc.r.rC:P | e1c3e5;1
+ways | .R.c........c.......r....Cc.C..R:P | g1e3c1;1
+ways | C...cC..........r.C.............:P | b4a5 b4c5;2
+ways | ..c........cc.C.....C.RcR.......:F | a3c1f4 a3c1g5;2
+ways | ..C..r.......R......r...r..c.r..:F | f8b4;1
+ways | c.....c.c..........C..r.......CC:P | e3d4 e3f4;2
+ways | ......c........c.Cc.c..c.C....RC:P | e1c3f6h4f2 e1c3f6h4e1 e1h4f6c3e1;2
+ways | .RCR..C..........R......c.....r.:P | d8f6 d8g5 d8h4 d4a1;4
+ways | R..Rcc..c..r.cc..rr..cR.c.......:P | b8d6b4d2 b8d6b4e1 b8d6a3c1 f4d6b4d2;4
+ways | .R.....r...C.cc........rc.c.r...:F | h6f8 f2h4;2
+ways | .........r.c...C..c......R...R..:P | d6c7 d6e7 d2c3 d2b4 d2a5 d2e3 d2e1 c1b2 c1a3;9
+ways | c.....R.c...RcR.cr....rc.RC.....:P | a5c7 a5d8 a5c3 e5h2 e3g1;5
+ways | ....r.r....c....r..cc......r..C.:P | a7b8 e7d8 e7f8 b4a5 b4c5 h2g3;6
+ways | ..c...c.r..R........C.C.........:P | h6d2 h6c1;2
+ways | RR.cC..RR..r.....cc.rcC...C.....:P | b8g3e1b4 b8g3e1a5;2
+ways | .C..C.r...........C.r...R.......:F | d8f6a1;1
+ways | R.C.c..r......C.....cC..C.c..C..:P | b8g3e1b4 b8g3e1a5;2
+ways | .....cc.....r...c.cCc..rc.r..rC.:P | a5c3a1;1
+ways | ..............C..r..........C...:F | e5c3 e5b2;2
+ways | ..c.......r.....c....c..R...rrr.:P | b2d4 b2e5;2
+ways | c..R..c....R..cr......c.........:F | b8a7 b8c7 e7d6 e7f6 e5d4 e5f4 e3d2 e3f2;8
+ways | ...........c......r.c...C.r..C.C:F | g1e3g5;1
+ways | ..........c..r.....r.r.cr......C:P | h4f2;1
+ways | .RcC.rc.rc....R..Rc...C..c.rC..C:P | d8f6 d8g5 d8h4 e5g3 d4f2;5
+ways | .c.c.....c.ccC...r....C.R...C...:F | a1c3e5 a1c3f6 a1c3g7;3
+ways | ....c.r..CR.r.CcRc.R....cc..rCC.:F | d6f8 d6a3 e5g7 e5h8;4
+ways | .......Cr..r.c..r.rc.r..........:P | b6d4 h6f8 b4d6;3
+ways | ...........Cc..C.c.c...rC..C....:P | g3f4;1
+ways | .c..c....C.rcC....r.C...r.......:P | h6g7 f4e5 f4g5 b2c3;4
+ways | c.C...C...CC....c....c.....r.C..:P | h2g3;1
+ways | ..c.r.......rR.c......cc...r..C.:F | f8e7 f8g7 g5f4 g5h4 e3d2 e3f2 g3f2 e1d2 e1c3 e1b4 e1f2;11
+ways | C........c.....c...r.c.c...C.Cr.:F | b8a7 b8c7 d6c5 d6e5 g5f4 c3b2 c3d2 g3f2 h2g1 c1b2 c1a3 c1d2 c1e3 c1f4;14
+ways | c.c.c...C.....rRc......rr.Rc..CC:F | g1d4f6h4;1
+ways | ....c..r.......C.c.....r..c..rC.:P | g7f8 g7h8 g3f4 g3h4 c1b2 c1d2;6
+ways | ....c.r...............C....r...C:F | a7b6 e3d4 e3c5 e3b6 e3f4 e3g5 e3h6 e3d2 e3c1 e3f2 g1f2;11
+ways | .......ccc..r....c...R...r.rr.CC:P | a5c7e5 c3e5c7 c3e5b8 c3e5h8 c3f6h8;4
+ways | .....c.c..c..C......c.RC...rCR..:P | e3b6d8h4f2 e3b6d8h4e1;2
+ways | ...c.rcr.....C.R.r.crc.c.c..C...:F | c5e3h6f8;1
+ways | .....cr......c...r...r.cc.rRr..C:P | h2d6a3c1;1
+ways | .....c.....R...c.Cr..C.........R:P | g1b6d8h4;1
+ways | C.Rc.....r..R..c...r.c..rR......:F | b8f4c1a3;1
+ways | .....CcR......rcc.crR...r......C:P | h4f6d8b6;1
+ways | .....cCc....CrC..cr.....c...C...:P | f4d6f8h6;1
+ways | .c.R..cC.r.cCr........r.c.......:P | h8f6a1 h8e5a1 h8d4a1 h8c3a1;1
+ways | .cR..R.C.CC..c....c....cc.....C.:P | f8h6e3b6 f8h6e3a7 f8h6c1a3;3
+ways | ..c..C...rrcC..c....rRrC..rCC...:F | c7f4d2b4 g3e1b4e7;2
+ways | .R..C..........Rr...C.R.c.r....C:F | a3e7h4e1;1
+ways | ..C....r..crrcr.....c..c.c.cC.R.:P | e1b4e7h4f2 e1b4e7h4e1 e1h4e7b4e1;2
+ways | ..cR...R..c....crr.....c.r.c.C.r:F | c1e3c5a3;1
+ways | R....c....ccRCC.......C.cr.r...C:P | b8d6a3c1 d2f4d6b4;2
+ways | .RC.CcrC...rcrc.......C.Cr....C.:P | d2f4d6b8;1
+ways | C...CC.C.C.....c....c.c......R..:P | c1f4h6f8c5 c1f4h6f8b4;2
+ways | .....cc....c.c....C...Rc..C.r..r:P | e3b6d8g5e3 e3b6d8g5d2 e3b6d8g5c1 e3g5d8b6d4 e3g5d8b6e3;4
+ways | .cC.....Rc.C.....R.Cc..r...c....:F | h4f2c5a7;1
+ways | ..........c.....C.r..rC.c.RC....:F | b4e1g3e5 b4e1g3d6 b4e1g3c7 b4e1g3b8;4
+ways | .............C.R.....ccR...c.C..:P | g5d2b4d6 g5d2b4e7 g5d2b4f8;3
+ways | .....C...R.c..r...C..Rr.C...Cr..:F | f4d2b4e7 f4d2b4f8;2
+ways | ....R..CRC.r.cCc...RR..cC..c..R.:P | b6d4f6h8 h4f6d4a1 h4f6c3a1;2
+ways | ..CR.....r..c.CRc..c.....r.C.CCR:F | c1e3h6 c1f4h6;1
+ways | .c.C....c.r.C...........r.....C.:F | h8e5a1 h8d4a1 h8c3a1;1
+ways | .R.c.....c.rrR.........c.r.RC...:P | h2f4c7 h2f4b8 h2e5c7 h2e5b8;2
+ways | ..C....CcCrc.......RCR...cc..r..:F | g7e5b2 g7e5a1 g7d4b2 g7d4a1;2
+ways | ..CRr...crC.....r.c..c...c......:P | h8e5b2 h8e5a1 h8e5g3 h8e5h2 h8d4b2 h8d4a1;4
+ways | c.....RC....r..RRc..C....c.c..r.:F | a3c5f8 a3d6f8;1
+ways | Rcc....RcC..r....r.ccc.cc.....r.:P | b8e5h2 b8f4h2 a5c7e5;2
+ways | R...rc..c..R...........C.c...C.C:P | b8d6h2 b8e5h2 b8f4h2;1
+ways | ....Cr.c.......CrC..C..c.cccrR..:P | c1e3h6f8 c1f4h6f8;1
+# enter: position;squares that the player touches | after each touch: piece>path xtaken ?next squares, and the move when it is whole; no when the touch is refused.
+enter | Cc...R......C.....rr.r.......C.C:F;b8 d6 g3 | 1> x ?19-28, 1>19 x10 ?46-55, 1>19-46 x10-37 ? b8d6g3
+enter | .c....cR.c.Cr..rC.....C..RCc..rC:P;d2 f4 c7 | 51> x ?37, 51>37 x44 ?10-1, 51>37-10 x44-19 ? d2f4c7
+enter | ...crCr..C....r.cc.....Rr....r..:F;d6 h2 | 19> x ?37, 19>37-55 x28-46 ? d6f4h2
+enter | ..........rR...R..r.c......C.r..:F;h2 e5 g7 | 55> x ?28, 55>28 x37 ?14-7, 55>28-14 x37-21 ? h2e5g7
+enter | RCR..Cc.....Rc.....R..C.C.C.....:P;f8 c5 h6 | 5> x ?19, no, no
+enter | .C.........c...C.c.....c.c.cR..C:P;a1 f6 h4 e1 a5 | 56> x ?21, 56>21 x35 ?39, 56>21-39 x35-30 ?60, 56>21-39-60 x35-30-46 ?42-33-24, 56>21-39-60-24 x35-30-46-51 ? a1f6h4e1a5
+enter | .....c.r.....c..RR......Cc.C..C.:F;b2 f6 h8 | 49> x ?28-21, 49>21 x35 ?7, 49>21-7 x35-14 ? b2f6h8
+enter | .RCR..c....c...cc....c...R...C..:P;d8 a1 | 3> x ?21, 3>21-56 x12-42 ? d8f6a1
+enter | c........rc.rr.........R...C.r..:F;h2 e5 c7 | 55> x ?37-28, 55>28 x46 ?10, 55>28-10 x46-19 ? h2e5c7
+enter | .......c.C.R..R..CR...cr.....C..:P;a5 e2 c5 | no, no, no
+enter | ....C..ccrr....c...c..cc...c...C:F;g7 e5 c7 | 14> x ?28, 14>28 x21 ?10, 14>28-10 x21-19 ? g7e5c7
+enter | ..Rc.RCc...c.c.r.cc.cRr.c.......:P;c3 f6 d8 | 42> x ?28-21, 42>21 x35 ?3, 42>21-3 x35-12 ? c3f6d8
+enter | ....cc....C.......C.Rr.R.r....rC:P;g3 h8 | 46> x ?28-19, 46>28-7 x37-21 ? g3e5h8
+enter | ...RrcCr..R..c..R.Cc.C.r........:P;f6 d8 a1 | 21> x ?3, 21>3 x12 ?17, 21>3-17-35-56 x12-10-26-42 ? f6d8b6d4a1
+enter | R..cR.c...r..c.......r...Cc.C.CR:F;h7 d7 g7 | no, no, no
+enter | ..........c....C.r....CcCc.R..r.:P;h2 e5 g7 | 55> x ?37-28, 55>28 x46 ?14-7, 55>28-14 x46-21 ? h2e5g7
+enter | ..R.....R..c....C.......cr.cr...:P;a1 c3 a5 | 56> x ?42, 56>42 x49 ?24, 56>42-24 x49-33 ? a1c3a5
+enter | ..RR......cccR..c...Cc.R.r.rC...:P;h8 b2 | 7> x ?28-35, 7>28-49 x21-42 ? h8e5b2
+enter | Rc.c..crc........rcc...RC.C...Cr:P;g1 e3 g5 | 62> x ?44, 62>44 x53 ?30, 62>44-30 x53-37 ? g1e3g5
+enter | ...R..r..cCC.rCr...rc..c..r.C..C:F;h6 a2 a7 | 23> x ?44, no, no
+enter | .....................Cc....r..C.:F;c3 a5 | 42> x ?33-24-35-28-21-14-7-49-56-51, 42>24 x ? c3a5
+enter | ..CC.rR...r.........c.....C.....:P;e7 c5 | 12> x ?3-19-26-33, 12>26 x ? e7c5
+enter | ....c.....rCr...CRcc...c.crC..rC:F;g1 b6 | 62> x ?44, 62>44-17 x53-35 ? g1e3b6
+enter | .R..c....r....R.Cr...c.R.C.c....:F;b4 e7 e7 | 33> x ?12-5, 33>12 x19 ? b4e7, no
+enter | .........cc.....ccc.r......r....:P;a3 c5 c5 | 40> x ?26, 40>26 x33 ?12-44, no
+enter | .........c.C.rr..r...C.RCr......:P;f1 e5 c7 | no, no, no
+enter | ...c.rr..Cr.rCR.........CC.cR...:F;d6 f8 | 19> x ?1-5-37-46, 19>5 x12 ? d6f8
+# game: saved text | last position;result;pieces of the player and of the phone;positions since the last capture or move of a man;sum over every position on the way with its ways.
+game | 1;1;1;b6c5 e3d4 c5e3 f2d4 d6e5 d4c5 c7d6 d2e3 d6b4d2f4 e1f2 e7d6 f2e3 f4d2 c1e3 e5f4 e3g5e7c5 a7b6 c5a7 f8e7 g3h4 h6g5 h4f6 g7e5 g1f2 e5f4 a3b4 e7f6 f2e3 f4d2 b2a3 d2e1 b4a5 e1c3 a5b6 c3a5 b6c7 b8d6 h2g3 a5d2 g3h4 d2a5 a3b4 a5d2 a7b8 d2c3 b8e5b2 f6e5 b2f6 d8c7 f6g5 h8g7 g5e7 c7b6 e7f8 g7f6 f8d6 b6a5 d6a3 f6g5 h4f6 a5b4 a3e7 | ......R...r.................r...:F;PLAYER_WINS;3 0;1;1685984487
+game | 1;0;2;c3d4 d6e5 e3f4 e5c3 b2d4 c7d6 d2e3 f6g5 a1b2 b8c7 f4e5 d6f4d2 e1c3 b6a5 f2e3 g5f4 g3e5 a5b4 c3a5 h6g5 a5b6 a7c5 d4b6 c7a5 e5f6 g7e5 h2g3 g5h4 a3b4 h4f2d4 b2a3 a5c3 g1f2 e5f4 f2e3 d4f2 c1d2 c3e1 a3b4 e1a5 | .ccc..c.....C.....c.......c.....:P;PHONE_WINS;0 7;1;3300366315
+game | 1;1;3;d6e5 c3d4 e5c3 d2b4 b6c5 b4d6 e7c5 g3h4 f6e5 f2g3 a7b6 g3f4 e5g3 h4f2 c5d4 e3c5a7 h6g5 b2c3 g7f6 a1b2 c7b6 a7c5 d8e7 a3b4 f6e5 f2e3 e7f6 c5d6 e5c7 e3d4 f8g7 d4e5 f6d4 c3e5 g5h4 e1d2 g7h6 d2e3 h4g3 h2f4 c7d6 e5c7 b8d6 c1d2 d6c5 b4d6 h6g5 f4h6 h8g7 h6f8 | ..R......r............r.rr.....r:F;PLAYER_WINS;6 0;1;3961606715
+game | 1;0;4;e3f4 h6g5 f4h6 d6c5 a3b4 c5a3 f2e3 e7d6 c3b4 a3c5 g3f4 c5b4 d2c3 b4d2 e1c3 b6a5 f4e5 d6f4d2b4 h2g3 d8e7 b2c3 b4d2 c1e3 c7b6 e3d4 b8c7 g1f2 f6g5 h6f4 c7d6 g3h4 d6e5 d4f6d8 f8e7 d8f6 g7e5g3e1 a1b2 e1b4 b2a3 b4c5 a3b4 c5a3 h4g5 a3e7 g5f6 e7h4 | ...cc...c...c......C............:P;PHONE_WINS;0 5;1;1021774609
+game | 1;1;5;f6g5 c3d4 g7f6 e3f4 g5e3c5 d2e3 c5d4 e3c5 d6b4 a3c5 b6d4 g3h4 a7b6 b2c3 d4b2 c1a3 f6g5 h4f6 e7g5 a3b4 f8e7 h2g3 e7d6 b4c5 d6b4 a1b2 b6a5 e1d2 c7d6 g3f4 g5e3c1a3 f2e3 h6g5 g1f2 h8g7 e3d4 a3b2 f2g3 b8a7 g3f4 g5e3c5 | .c..c..c.c..cc..c.......c.......:P;PHONE_WINS;0 8;1;4107172625
+game | 1;0;6;g3h4 b6c5 f2g3 d6e5 c3b4 h6g5 b4d6f4h6 e7d6 e3f4 f6e5 e1f2 a7b6 d2e3 b8a7 a3b4 f8e7 h6f8 d6c5 b4d6b8 b6c5 f4d6b4 d8c7 b8f4 e7f6 f8e7 f6d8 b2a3 a7b6 b4a5 b6c5 f4d6 c5e7 a5b6 h8g7 e3f4 e7f6 a1b2 d8c7 b6d8 f6g5 h4f6h8 | .R.R..............r.r..rr.rr.r.r:F;PLAYER_WINS;10 0;1;840770756
+game | 1;1;7;b6a5 a3b4 f6g5 g3h4 g5f4 e3g5 h6f4 h2g3 f4h2 b4c5 d6b4 h4g5 a7b6 f2g3 h2f4h6 e1f2 b6c5 f2g3 c7d6 g3f4 b8c7 f4e5 d6f4 g1h2 c5d4 c3e5g3 g7f6 d2e3 f6g5 g3f4 b4a3 e3d4 g5e3c5 c1d2 a3c1e3 h2g3 h8g7 g3f4 e3g5 a1b2 c7b6 b2a3 e7f6 a3b4 c5a3 | .cc....cc.ccc..c....c...........:P;PHONE_WINS;0 9;1;2901707947
+game | 1;0;8;c3b4 f6g5 b4c5 b6d4 e3c5 d6b4 a3c5 g5h4 g3f4 g7f6 f4g5 h6f4 c5d6 c7e5 b2a3 b8c7 f2g3 h4f2 g1e3g5 f6h4 a3b4 e7d6 a1b2 e5d4 h2g3 h4f2 e1g3 d4e3 d2f4 c7b6 f4g5 h8g7 b4a5 d6e5 a5c7 d8b6 g5f6 b6c5 f6d4b6 a7c5 b2a3 g7h6 g3f4 f8g7 c1b2 h6g5 f4h6f8 c5b4 a3c5 | ..R..........r..........r.......:F;PLAYER_WINS;3 0;1;3558061385
+game | 1;1;9;d6c5 c3b4 f6g5 b4d6 e7c5 g3f4 c5d4 e3c5 g5e3 f2d4 g7f6 g1f2 d8e7 a3b4 f8g7 d2e3 b6a5 h2g3 a5c3e5 c1d2 f6g5 e3f4 g5e3c1a3 c5b6 a7c5 g3h4 e7d6 a1b2 a3c1 e1d2 c1e3g1 h4g5 h6f4 | c..c.c.c.c...cc...c............C:P;PHONE_WINS;0 9;1;3303519899
+game | 1;0;10;e3d4 b6c5 d4b6 a7c5 c3b4 h6g5 g3f4 g5e3 f2d4b6 c7a5c3 b2d4 d8c7 d4e5 d6f4 h2g3 f4h2 e1f2 g7h6 d2c3 e7d6 c1d2 f8e7 a1b2 c7b6 d2e3 b8c7 a3b4 h8g7 b4c5 d6b4d2f4 b2a3 h6g5 f2g3 b6c5 g3e5 f6d4 a3b4 c5a3 g1f2 h2g1 f2e3 d4f2 | .....ccc.......c....c.....c....C:P;PHONE_WINS;0 7;1;2381961010
+game | 1;1;11;f6e5 a3b4 e5d4 e3c5 b6d4 c3e5 d6f4 g3e5 c7b6 b2c3 d8c7 d2e3 b6a5 e5d6 e7c5a3 c1d2 c7d6 f2g3 d6c5 e3f4 a7b6 e1f2 b8a7 d2e3 h6g5 f4h6 a3b2 c3b4 a5c3 g3f4 c5b4 e3d4 c3e5g3e1 a1c3a5c7 e1c3 c7d8 c3b4 d8c7 b4c5 c7b8 c5e7 b8e5 e7c5 e5b8 c5b6 b8e5 b6a5 e5d6 a5b6 d6b4 b6c7 b4a5 c7b8 a5d8 b8d6 d8a5 d6e7 a5c7 e7c5 c7b8 | R.ccc..c...r.C.............r...r:F;DRAW_REPETITION;4 5;25;2767437656
+game | 1;0;12;g3f4 d6c5 e3d4 c5e3g5 f2g3 b6c5 d2e3 c7b6 g3f4 b8c7 c1d2 f6e5 f4d6b4 g5f4 e3g5 h6f4 b4c5 b6d4 c3e5g3 c7d6 d2c3 e7f6 g1f2 f8e7 e1d2 f6e5 d2e3 g7f6 e3d4 e5f4 g3e5c7 d8b6 d4c5 b6d4 c3e5g7 h8f6 a3b4 a7b6 b4c5 b6d4 f2e3 d4f2 b2c3 f6g5 a1b2 e7d6 b2a3 f2e1 a3b4 d6e5 h2g3 e1h4 c3d4 e5c3a5 | ............c..c...C............:P;PHONE_WINS;0 3;1;3417934946
+game | 1;1;13;h6g5 g3f4 d6c5 f4h6 c7d6 e3f4 c5d4 c3e5c7a5 e7d6 f4g5 f6h4 f2g3 h4f2 e1g3 d6c5 b2c3 c5b4 a3c5 b8c7 c5d6 c7e5 g3h4 a7b6 a5c7 d8b6 h2g3 e5d4 c3e5 b6c5 e5f6 g7e5 h6g7 h8f6 c1b2 f8e7 g1h2 c5d4 b2a3 e5f4 g3e5g7 e7d6 g7h8 d4c3 h8b2 d6c5 b2e5 c5d4 e5c3 | ...................rrR...r.rr...:F;PLAYER_WINS;6 0;1;1307398129
+game | 1;0;14;a3b4 f6e5 b2a3 e7f6 e3d4 d8e7 d4c5 b6d4b2 a1c3 e5f4 g3e5 f6d4b2 d2c3 b2d4 c1b2 d4e3 f2d4 c7b6 b4a5 e7f6 a5c7e5 b8c7 e1d2 f6g5 a3b4 g5f4 e5g3 f8e7 d2c3 a7b6 b4c5 c7d6 c5a7 e7f6 c3b4 d6c5 d4b6 f6e5 b6c7 e5d4 b4a5 d4c3 b2d4 h6g5 c7b8 g7h6 b8c7 g5h4 a7b8 h4f2 g1e3 h6g5 b8a7 h8g7 a7b6 g7f6 c7d8 f6e5 d4f6h4 | .R......R...r......r..r....r....:F;PLAYER_WINS;6 0;1;1115162672
+game | 1;0;16;a3b4 f6e5 e3f4 h6g5 f4h6 d6c5 b4d6f4 b6c5 f4e5 e7f6 g3f4 f6d4 c3e5 c7b6 b2c3 b8c7 d2e3 c7d6 e5c7a5 d8e7 c1b2 a7b6 a5c7 e7d6 c7e5 c5d4 e3c5 f8e7 h6f8d6 h8g7 d6e7 g7h6 e5f6 h6g5 f6h4 | ......r......r....rr.r..r.rrr.rr:F;PLAYER_WINS;11 0;1;3716310611
+game | 1;0;44;g3f4 b6c5 e3d4 c5e3g5 a3b4 f6e5 b4a5 d6c5 c3b4 c5a3 d2c3 e5d4 c3e5 a7b6 e5f6 g7e5 h2g3 e5d4 b2c3 d4b2 a1c3 e7d6 c1d2 b8a7 d2e3 a3b2 c3a1 g5f4 e3g5 h6f4h2 f2e3 d8e7 e3f4 b6c5 a5b6 c7a5 a1b2 f8g7 g1f2 c5d4 e1d2 a7b6 f2g3 e7f6 d2e3 d4f2h4 f4g5 a5b4 g5e7c5a7 g7f6 a7b8 h8g7 b8a7 g7h6 a7b6 b4a3 b6a5 a3c1 a5b6 c1a3 b6a7 a3b4 a7b6 b4d6 b6a7 d6b8 a7c5 b8a7 c5f8 a7b8 f8b4 b8a7 b4a5 a7b8 a5b6 b8a7 b6c7 a7b8 c7d8 f6g5 d8b6 b8a7 b6d8 a7c5 d8c7 c5a7 c7d8 a7c5 d8c7 c5a7 c7b8 a7c5 b8c7 | .....R.....c.C.c...c.......c....:F;DRAW_REPETITION;1 5;14;3471224482
+game | 1;0;50;c3d4 f6e5 d4f6 e7g5 a3b4 f8e7 b2c3 b6a5 c3d4 a5c3e5 g3f4 e5g3 f2h4f6 g7e5 e1f2 e5d4 e3c5 d6b4 h2g3 b4a3 d2e3 e7d6 g3f4 h6g5 f4h6 d8e7 f2g3 c7b6 g1f2 d6e5 h6g7 h8f6 c1b2 a3c1 a1b2 c1f4h2 f2g3 h2f4 b2a3 f4h6 a3b4 h6g7 b4a5 e7d6 a5c7 g7h8 c7d8 d6c5 d8g5 h8g7 g5e7 g7h6 e7b4 h6g7 b4a5 g7h8 a5b4 h8g7 b4a5 g7f8 a5d8 f8d6 d8c7 d6e7 c7g3 e7f8 g3f4 f8c5 f4e5 c5b6 e5d6 b6d8 d6c5 d8b6 c5e7 b6d8 e7d6 d8c7 d6e7 c7b6 e7f8 b6c7 f8c5 c7d8 c5d6 d8b6 d6e7 b6c7 e7f8 c7d8 f8d6 | cC..c....R......................:F;DRAW_REPETITION;1 3;27;1106653276
+game | 1;0;58;e3d4 d6c5 d4e5 f6d4 c3e5 e7f6 d2e3 f6d4 g3f4 g7f6 f4g5 h6f4d2 e1c3e5g7 h8f6 c1d2 f6g5 f2g3 f8e7 g3f4 g5e3c1 a3b4 c1a3 b4d6f8 a3c1 f8g7 c1g5 g7b2 g5h4 b2c3 h4g5 c3e5 g5h6 e5h8 h6e3 h8c3 e3g5 c3a5 g5h4 a5d2 h4e7 d2e3 e7d6 e3f2 d6e5 f2g3 e5d6 g3e1 d6e7 e1c3 e7c5 c3f6 c5d6 f6h8 d6f8 h8e5 f8a3 e5g7 a3c1 g7h8 c1a3 h8c3 a3b2 c3h8 | cc.Rcc..c...............C..rr..r:F;DRAW_KINGS;4 6;41;533875421
+game | 1;0;74;e3f4 f6e5 a3b4 g7f6 b4a5 h6g5 f4h6 e5d4 c3e5g7 h8f6 h6g7 f8h6 d2e3 d6e5 g3h4 e5d4 e3c5 b6d4 h2g3 a7b6 g1h2 b8a7 f2e3 d4f2 b2a3 b6c5 a1b2 c7b6 a5c7 d8b6 g3f4 f6g5 h4f6d8 f2g1 d8a5 g1d4 a5c3 d4h8 a3b4 c5a3 h2g3 a7b6 e1f2 h8e5 f4d6 h6g5 c3a5 g5f4 a5d8 f4h2 d8b6 h2g1 b6e3 g1h2 e3c5 h2b8 c5a7 b8c7 a7c5 c7d8 c5a7 d8a5 a7b8 a5b6 b8a7 b6g1 a7b8 g1f2 b8c7 f2d4 c7d6 d4a1 d6c7 a1c3 c7b8 c3b4 b8a7 b4d6 a7b6 d6b8 b6a7 b8d6 a7b8 d6f8 b8a7 f8e7 a7b8 e7f8 b8c7 f8c5 c7d8 c5a7 d8c7 a7c5 c7d8 c5d6 d8a5 d6e7 a5c7 e7d8 c7b8 d8a5 b8a7 a5d8 a7b8 d8b6 b8a7 b6d8 a7b8 | RC..................c........r..:F;DRAW_REPETITION;2 2;38;1510636711
+game | 1;0;76;a3b4 f6e5 g3f4 e5g3 f2h4 b6c5 g1f2 c5a3 h2g3 e7f6 e3f4 d8e7 f2e3 d6c5 f4e5 f6d4f2 c3d4 c5e3 d2f4 a7b6 c1d2 a3c1e3g5 h4f6d8 f2h4 d8g5 h4f6 a1b2 c7d6 e1f2 b8c7 b2a3 f8e7 f2g3 f6e5 a3b4 d6c5 b4d6f8 e5f4 g3e5 c7d6 e5c7a5 g7f6 f8b4 h6g5 b4c3 g5h4 c3g7 h8f6 a5b6 h4g3 b6c7 f6g5 c7d8 g5f4 d8c7 f4e3 c7h2 e3f2 h2g1 f2e1 g1a7 e1d2 a7g1 d2g5 g1f2 g5f4 f2b6 f4e5 b6a7 e5c3 a7b8 c3b4 b8g3 b4e1 g3d6 e1a5 d6f8 a5c3 f8h6 c3a5 h6f8 a5e1 f8h6 e1b4 h6f4 b4c5 f4d2 c5g1 d2b4 g1d4 b4a5 d4f6 a5b6 f6c3 b6d8 c3e1 d8e7 e1c3 e7c5 c3g7 | .......C.....R..................:P;DRAW_KINGS;1 1;41;1360169268
+game | 1;1;91;d6c5 g3h4 b6a5 h4g5 f6h4 c3d4 h6g5 d4b6 a7c5 a3b4 a5c3 b2d4b6 c7a5 e3d4 g7h6 f2g3 h4f2 g1e3 f8g7 c1b2 b8c7 d4c5 e7f6 h2g3 c7b6 c5a7 g5f4 e3g5e7 d8f6 d2e3 f6e5 e1f2 e5d4 e3c5 a5b4 c5a3 h6g5 g3h4 g5f4 f2e3 f4d2 a3b4 d2e1 h4g5 e1a5 g5h6 a5b4 h6f8 b4a5 f8h6 a5c7 h6e3 c7h2 e3d2 h2d6 d2c3 d6f4 c3f6 f4h6 f6c3 h6f8 c3d2 f8a3 d2c1 a3c5 c1f4 c5g1 f4d6 g1d4 d6e7 d4e5 e7f8 e5f4 f8c5 f4e5 c5g1 e5h2 g1b6 h2g1 b6d8 g1h2 d8a5 h2f4 a5b6 f4d6 b6g1 d6f8 g1e3 | ..Ccr.................R.r...r...:F;DRAW_KINGS;4 2;41;3464227003
+game | 1;0;98;g3h4 f6g5 h4f6 g7e5 e3f4 e5g3 h2f4 f8g7 a3b4 d6c5 b4d6f8 d8e7 f8a3 b6a5 a3b4 c7b6 b4e7 a5b4 c3a5c7 b8d6f8 f2e3 g7f6 b2c3 f8e7 f4g5 f6h4 c1b2 e7f6 g1h2 f6e5 h2g3 h4f2d4 d2e3 d4f2 e1g3 h6g5 b2a3 e5f4 g3e5 a7b6 e5d6 g5f4 d6c7 b6d8 c3d4 h8g7 a1b2 f4e3 d4f2 d8c7 f2g3 c7b6 g3f4 g7f6 a3b4 f6g5 f4h6 b6a5 b2a3 a5c3 a3b4 c3a5 h6g7 a5b4 g7f8 b4c3 f8d6 c3b2 d6b8 b2c1 b8a7 c1a3 a7b8 a3c5 b8c7 c5e7 c7b8 e7f8 b8a7 f8e7 a7b6 e7f8 b6c7 f8e7 c7b8 e7d8 b8a7 d8c7 a7b8 c7d8 b8d6 d8b6 d6b8 b6d8 | RC..............................:P;DRAW_REPETITION;1 1;25;3239535561
+game | 1;0;110;g3h4 b6c5 h2g3 h6g5 g1h2 c5b4 a3c5 d6b4 c3a5 f6e5 h4f6d4 c7b6 a5c7 b8d6 d2c3 g7h6 g3h4 d6c5 d4b6 a7c5 c1d2 e7f6 c3d4 d8e7 d4b6 h6g5 b2c3 e7d6 b6a7 f8e7 f2g3 d6e5 e3f4 g5e3c1 a7b8 c1f4 b8c7 f4c1 c7f4 c1g5 c3d4 g5h6 e1f2 h6g7 d4e5 f6d4 g3f4 g7f8 h2g3 f8h6 f4g5 h6e3g1 a1b2 g1h2 b2a3 h2e5 a3b4 e5c7 b4a5 c7b8 a5b6 b8d6 b6a7 d6c7 h4g5 c7d8 g5h6 d8c7 h6g7 h8f6 a7b8 c7d8 b8e5 f6g5 e5b2 d8b6 b2c3 b6c7 c3b4 c7d6 b4a5 d6c5 a5d8 c5g1 d8f6h4 g1d4 h4g5 d4b6 g5e7 b6c7 e7d8 c7b8 d8b6 b8d6 b6d8 d6b8 d8b6 b8d6 b6a7 d6b8 a7c5 b8a7 c5d6 a7b8 d6f8 b8a7 f8e7 a7b8 e7d8 b8a7 d8a5 a7b8 a5d8 b8a7 d8a5 a7c5 a5c7 c5e7 c7b8 e7f8 b8c7 f8c5 c7d8 c5a7 | .R..C...........................:P;DRAW_REPETITION;1 1;40;3298297994
+game | 1;0;116;e3d4 f6e5 d4f6 g7e5 g3h4 e5f4 h2g3 f4h2 h4g5 h6f4 f2g3 d6e5 a3b4 h8g7 e1f2 e7d6 g3h4 d6c5 b4d6 f8e7 d6f8h6 b6a5 f2e3 a7b6 e3g5 a5b4 c3a5 b8a7 g1f2 c7d6 a5c7 d8b6 d2c3 b6a5 f2e3 e5f4 g5f6 f4d2b4 h4g5 a7b6 b2c3 b4d2 c1e3 d6e5 f6d4 a5b4 d4c5 b6d4f2 g5f6 f2e1 a1b2 e1f2 h6g7 f2d4 g7h8 d4a1 h8g7 a1c3 g7h8 c3g7 h8c3a5 h2g1 a5c7 g1f2 c7b8 f2e3 b8a7 e3g5 a7b6 g5f6 b6c7 f6d8 c7b8 d8a5 b8d6 a5d8 d6b8 d8a5 b8d6 a5b6 d6b8 b6d8 b8d6 d8b6 d6e7 b6a7 e7d8 a7b8 d8a5 b8a7 a5c7 a7b8 c7d8 b8d6 d8a5 d6e7 a5b6 e7d8 b6a5 d8e7 a5c7 e7d8 | .C...R..........................:P;DRAW_KINGS;1 1;41;2397267291
+game | 1;1;139;b6c5 c3b4 c5d4 e3c5 h6g5 d2e3 f6e5 g3h4 g5f4 e3g5 g7h6 f2g3 h6f4 b4a5 d6b4 a3c5 e5d4 c5e3g5 f8g7 e1d2 a7b6 b2a3 c7d6 a5c7e5 g7f6 e5g7 h8f6 c1b2 b8c7 a3b4 e7d6 g5e7c5 d8e7 b2a3 e7d6 c5e7 c7b6 e7f8 b6a5 f8g7 a5c3e1 g7h8 e1a5 h8e5 a5d2 e5f6 d2e3 f6c3 e3h6 c3e1 h6e3 e1a5 e3c1 a5e1 c1h6 e1a5 h6g7 a5b4 g7f8 b4c3 f8h6 c3a5 h6g7 a5c7 g7h6 c7e5 h6c1 e5g7 c1d2 g7b2 d2e1 b2d4 e1d2 d4b6 d2h6 b6d8 h6e3 d8f6 e3a7 f6b2 a7c5 | .............C.....rr..rR..rr..r:P;DRAW_KINGS;7 1;41;2838650546
+game | 1;0;142;g3h4 f6e5 h2g3 b6a5 g3f4 e5g3 a3b4 d6c5 b4d6 e7c5 c3b4 a5c3 d2b4d6 c7e5 b2a3 d8e7 e3d4 e5c3 f2e3 h6g5 h4f6d8 c3b2 a1c3 g7h6 d8h4 h6g5 h4e7 f8d6 g1f2 h8g7 f2h4 g7f6 e3d4 d6e5 d4c5 a7b6 c5a7 b8c7 h4g5 f6h4 a3b4 c7d6 c1b2 e5f4 e1d2 d6e5 a7b8 e5d4 c3e5g3 h4f2 b8c7 f2g1 c7d8 g1a7 d8g5 a7g1 g5d8 g1h2 d8e7 h2e5 e7d8 e5a1 d8h4 a1d4 h4g5 d4h8 g5e3 h8a1 e3b6 a1h8 b6e3 h8c3 e3g5 c3e1 b4a5 e1h4 g5f4 h4f2 f4h6 f2c5 h6d2 c5f2 d2g5 f2e1 g5e3 e1c3 e3b6 c3h8 b6e3 h8a1 e3f4 a1g7 f4c7 g7a1 c7b6 a1c3 b6c5 c3f6 c5b6 f6h8 b6d8 h8g7 d8e7 g7d4 e7b4 d4b2 b4d2 b2a3 d2c3 a3f8 c3d2 f8g7 d2e3 g7e5 e3h6 | ...........Rr.C.................:F;DRAW_KINGS;2 1;41;1783699058
+game | 1;1;901;h6g5 g3h4 f6e5 h4f6d4 b6a5 a3b4 g7h6 h2g3 a7b6 e3f4 h8g7 f2e3 h6g5 f4h6 d6e5 d4f6h8 c7d6 h8g7 b8a7 g7f6 e7g5 | .cc.c...cc.rc..cr....rrrrr..rrrr:P;-;11 7;1;1343123866
+game | 1;1;4294967295;b6a5 | cccccccc.cccc.......rrrrrrrrrrrr:P;-;12 12;1;1548260784
+game | 1;0;0; | cccccccccccc........rrrrrrrrrrrr:P;-;12 12;1;0
+# undo: saved text | saved text after it, or no.
+undo | 1;0;16;a3b4 f6e5 e3f4 h6g5 f4h6 d6c5 b4d6f4 b6c5 f4e5 e7f6 g3f4 f6d4 c3e5 c7b6 b2c3 b8c7 d2e3 c7d6 e5c7a5 d8e7 c1b2 a7b6 a5c7 e7d6 c7e5 c5d4 e3c5 f8e7 h6f8d6 h8g7 d6e7 g7h6 e5f6 h6g5 f6h4 | no
+undo | 1;0;6;g3h4 b6c5 f2g3 d6e5 c3b4 h6g5 b4d6f4h6 e7d6 e3f4 f6e5 e1f2 a7b6 d2e3 b8a7 a3b4 f8e7 h6f8 d6c5 b4d6b8 b6c5 f4d6b4 d8c7 b8f4 e7f6 f8e7 f6d8 b2a3 a7b6 b4a5 b6c5 f4d6 c5e7 a5b6 h8g7 e3f4 e7f6 a1b2 d8c7 b6d8 f6g5 h4f6h8 | no
+undo | 1;1;9;d6c5 c3b4 f6g5 b4d6 e7c5 g3f4 c5d4 e3c5 g5e3 f2d4 g7f6 g1f2 d8e7 a3b4 f8g7 d2e3 b6a5 h2g3 a5c3e5 c1d2 f6g5 e3f4 g5e3c1a3 c5b6 a7c5 g3h4 e7d6 a1b2 a3c1 e1d2 c1e3g1 h4g5 h6f4 | 1;1;9;d6c5 c3b4 f6g5 b4d6 e7c5 g3f4 c5d4 e3c5 g5e3 f2d4 g7f6 g1f2 d8e7 a3b4 f8g7 d2e3 b6a5 h2g3 a5c3e5 c1d2 f6g5 e3f4 g5e3c1a3 c5b6 a7c5 g3h4 e7d6 a1b2 a3c1 e1d2 c1e3g1
+undo | 1;0;2;c3d4 d6e5 e3f4 e5c3 b2d4 c7d6 d2e3 f6g5 a1b2 b8c7 f4e5 d6f4d2 e1c3 b6a5 f2e3 g5f4 g3e5 a5b4 c3a5 h6g5 a5b6 a7c5 d4b6 c7a5 e5f6 g7e5 h2g3 g5h4 a3b4 h4f2d4 b2a3 a5c3 g1f2 e5f4 f2e3 d4f2 c1d2 c3e1 a3b4 e1a5 | 1;0;2;c3d4 d6e5 e3f4 e5c3 b2d4 c7d6 d2e3 f6g5 a1b2 b8c7 f4e5 d6f4d2 e1c3 b6a5 f2e3 g5f4 g3e5 a5b4 c3a5 h6g5 a5b6 a7c5 d4b6 c7a5 e5f6 g7e5 h2g3 g5h4 a3b4 h4f2d4 b2a3 a5c3 g1f2 e5f4 f2e3 d4f2 c1d2 c3e1
+undo | 1;0;58;e3d4 d6c5 d4e5 f6d4 c3e5 e7f6 d2e3 f6d4 g3f4 g7f6 f4g5 h6f4d2 e1c3e5g7 h8f6 c1d2 f6g5 f2g3 f8e7 g3f4 g5e3c1 a3b4 c1a3 b4d6f8 a3c1 f8g7 c1g5 g7b2 g5h4 b2c3 h4g5 c3e5 g5h6 e5h8 h6e3 h8c3 e3g5 c3a5 g5h4 a5d2 h4e7 d2e3 e7d6 e3f2 d6e5 f2g3 e5d6 g3e1 d6e7 e1c3 e7c5 c3f6 c5d6 f6h8 d6f8 h8e5 f8a3 e5g7 a3c1 g7h8 c1a3 h8c3 a3b2 c3h8 | 1;0;58;e3d4 d6c5 d4e5 f6d4 c3e5 e7f6 d2e3 f6d4 g3f4 g7f6 f4g5 h6f4d2 e1c3e5g7 h8f6 c1d2 f6g5 f2g3 f8e7 g3f4 g5e3c1 a3b4 c1a3 b4d6f8 a3c1 f8g7 c1g5 g7b2 g5h4 b2c3 h4g5 c3e5 g5h6 e5h8 h6e3 h8c3 e3g5 c3a5 g5h4 a5d2 h4e7 d2e3 e7d6 e3f2 d6e5 f2g3 e5d6 g3e1 d6e7 e1c3 e7c5 c3f6 c5d6 f6h8 d6f8 h8e5 f8a3 e5g7 a3c1 g7h8 c1a3 h8c3 a3b2
+undo | 1;1;139;b6c5 c3b4 c5d4 e3c5 h6g5 d2e3 f6e5 g3h4 g5f4 e3g5 g7h6 f2g3 h6f4 b4a5 d6b4 a3c5 e5d4 c5e3g5 f8g7 e1d2 a7b6 b2a3 c7d6 a5c7e5 g7f6 e5g7 h8f6 c1b2 b8c7 a3b4 e7d6 g5e7c5 d8e7 b2a3 e7d6 c5e7 c7b6 e7f8 b6a5 f8g7 a5c3e1 g7h8 e1a5 h8e5 a5d2 e5f6 d2e3 f6c3 e3h6 c3e1 h6e3 e1a5 e3c1 a5e1 c1h6 e1a5 h6g7 a5b4 g7f8 b4c3 f8h6 c3a5 h6g7 a5c7 g7h6 c7e5 h6c1 e5g7 c1d2 g7b2 d2e1 b2d4 e1d2 d4b6 d2h6 b6d8 h6e3 d8f6 e3a7 f6b2 a7c5 | 1;1;139;b6c5 c3b4 c5d4 e3c5 h6g5 d2e3 f6e5 g3h4 g5f4 e3g5 g7h6 f2g3 h6f4 b4a5 d6b4 a3c5 e5d4 c5e3g5 f8g7 e1d2 a7b6 b2a3 c7d6 a5c7e5 g7f6 e5g7 h8f6 c1b2 b8c7 a3b4 e7d6 g5e7c5 d8e7 b2a3 e7d6 c5e7 c7b6 e7f8 b6a5 f8g7 a5c3e1 g7h8 e1a5 h8e5 a5d2 e5f6 d2e3 f6c3 e3h6 c3e1 h6e3 e1a5 e3c1 a5e1 c1h6 e1a5 h6g7 a5b4 g7f8 b4c3 f8h6 c3a5 h6g7 a5c7 g7h6 c7e5 h6c1 e5g7 c1d2 g7b2 d2e1 b2d4 e1d2 d4b6 d2h6 b6d8 h6e3 d8f6 e3a7
+undo | 1;1;11;f6e5 a3b4 e5d4 e3c5 b6d4 c3e5 d6f4 g3e5 c7b6 b2c3 d8c7 d2e3 b6a5 e5d6 e7c5a3 c1d2 c7d6 f2g3 d6c5 e3f4 a7b6 e1f2 b8a7 d2e3 h6g5 f4h6 a3b2 c3b4 a5c3 g3f4 c5b4 e3d4 c3e5g3e1 a1c3a5c7 e1c3 c7d8 c3b4 d8c7 b4c5 c7b8 c5e7 b8e5 e7c5 e5b8 c5b6 b8e5 b6a5 e5d6 a5b6 d6b4 b6c7 b4a5 c7b8 a5d8 b8d6 d8a5 d6e7 a5c7 e7c5 c7b8 | 1;1;11;f6e5 a3b4 e5d4 e3c5 b6d4 c3e5 d6f4 g3e5 c7b6 b2c3 d8c7 d2e3 b6a5 e5d6 e7c5a3 c1d2 c7d6 f2g3 d6c5 e3f4 a7b6 e1f2 b8a7 d2e3 h6g5 f4h6 a3b2 c3b4 a5c3 g3f4 c5b4 e3d4 c3e5g3e1 a1c3a5c7 e1c3 c7d8 c3b4 d8c7 b4c5 c7b8 c5e7 b8e5 e7c5 e5b8 c5b6 b8e5 b6a5 e5d6 a5b6 d6b4 b6c7 b4a5 c7b8 a5d8 b8d6 d8a5 d6e7 a5c7 e7c5
+undo | 1;0;50;c3d4 f6e5 d4f6 e7g5 a3b4 f8e7 b2c3 b6a5 c3d4 a5c3e5 g3f4 e5g3 f2h4f6 g7e5 e1f2 e5d4 e3c5 d6b4 h2g3 b4a3 d2e3 e7d6 g3f4 h6g5 f4h6 d8e7 f2g3 c7b6 g1f2 d6e5 h6g7 h8f6 c1b2 a3c1 a1b2 c1f4h2 f2g3 h2f4 b2a3 f4h6 a3b4 h6g7 b4a5 e7d6 a5c7 g7h8 c7d8 d6c5 d8g5 h8g7 g5e7 g7h6 e7b4 h6g7 b4a5 g7h8 a5b4 h8g7 b4a5 g7f8 a5d8 f8d6 d8c7 d6e7 c7g3 e7f8 g3f4 f8c5 f4e5 c5b6 e5d6 b6d8 d6c5 d8b6 c5e7 b6d8 e7d6 d8c7 d6e7 c7b6 e7f8 b6c7 f8c5 c7d8 c5d6 d8b6 d6e7 b6c7 e7f8 c7d8 f8d6 | 1;0;50;c3d4 f6e5 d4f6 e7g5 a3b4 f8e7 b2c3 b6a5 c3d4 a5c3e5 g3f4 e5g3 f2h4f6 g7e5 e1f2 e5d4 e3c5 d6b4 h2g3 b4a3 d2e3 e7d6 g3f4 h6g5 f4h6 d8e7 f2g3 c7b6 g1f2 d6e5 h6g7 h8f6 c1b2 a3c1 a1b2 c1f4h2 f2g3 h2f4 b2a3 f4h6 a3b4 h6g7 b4a5 e7d6 a5c7 g7h8 c7d8 d6c5 d8g5 h8g7 g5e7 g7h6 e7b4 h6g7 b4a5 g7h8 a5b4 h8g7 b4a5 g7f8 a5d8 f8d6 d8c7 d6e7 c7g3 e7f8 g3f4 f8c5 f4e5 c5b6 e5d6 b6d8 d6c5 d8b6 c5e7 b6d8 e7d6 d8c7 d6e7 c7b6 e7f8 b6c7 f8c5 c7d8 c5d6 d8b6 d6e7 b6c7 e7f8 c7d8
+undo | 1;0;950;g3h4 h6g5 c3b4 g5f4 e3g5 | 1;0;950;g3h4 h6g5 c3b4 g5f4
+undo | 1;1;951;f6g5 e3f4 g5e3 d2f4 h6g5 f4h6 d6c5 g3h4 | 1;1;951;f6g5 e3f4 g5e3 d2f4 h6g5 f4h6 d6c5
+undo | 1;0;952;c3d4 f6g5 d4c5 d6b4 a3c5 b6d4 e3c5 e7f6 f2e3 a7b6 c5a7 | 1;0;952;c3d4 f6g5 d4c5 d6b4 a3c5 b6d4 e3c5 e7f6 f2e3 a7b6
+undo | 1;1;953;b6c5 a3b4 c5a3 c3b4 a3c5 b2a3 c5b4 a3c5 d6b4 e3d4 h6g5 d4c5 b4d6 g3h4 | 1;1;953;b6c5 a3b4 c5a3 c3b4 a3c5 b2a3 c5b4 a3c5 d6b4 e3d4 h6g5 d4c5 b4d6
+undo | 1;0;954;e3f4 d6c5 a3b4 c5a3 g3h4 b6a5 f4g5 h6f4 c3b4 a3c5 d2e3 f4d2 e1c3 c7b6 b2a3 e7d6 c1b2 | 1;0;954;e3f4 d6c5 a3b4 c5a3 g3h4 b6a5 f4g5 h6f4 c3b4 a3c5 d2e3 f4d2 e1c3 c7b6 b2a3 e7d6
+undo | 1;1;955;d6e5 a3b4 e5f4 e3g5 f6h4 b2a3 b6c5 b4d6 e7c5 f2e3 h4f2d4b2 a1c3 c7b6 c3b4 h6g5 b4d6 g5f4 c1b2 f8e7 d6f8h6 | 1;1;955;d6e5 a3b4 e5f4 e3g5 f6h4 b2a3 b6c5 b4d6 e7c5 f2e3 h4f2d4b2 a1c3 c7b6 c3b4 h6g5 b4d6 g5f4 c1b2 f8e7
+undo | 1;0;7; | no
+undo | 1;1;7; | no
+undo | 1;1;7;b6a5 | no
+undo | 1;0;7;c3d4 | 1;0;7;
+undo | 1;1;7;b6a5 c3d4 | 1;1;7;b6a5
+undo | 1;1;7;b6a5 c3d4 d6e5 | 1;1;7;b6a5
+# damaged: text | the same text when it is a game, or no.
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8 | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h | no
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6 | no
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7
+damaged | 2;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8 | no
+damaged | 1;0;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8 | no
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8 a1b2 | no
+damaged | 1;1;77;b6c5  a3b4  c5a3  g3f4  f6g5  h2g3  g7f6  g1h2  f6e5  c3b4  a3c5  g3h4  e5g3  h4f6  e7g5  f2h4f6  c7b6  b2c3  b8c7  c3d4  c5b4  e1f2  h8g7  f6h8 | no
+damaged | 1;1;77;b6c5,a3b4,c5a3,g3f4,f6g5,h2g3,g7f6,g1h2,f6e5,c3b4,a3c5,g3h4,e5g3,h4f6,e7g5,f2h4f6,c7b6,b2c3,b8c7,c3d4,c5b4,e1f2,h8g7,f6h8 | no
+damaged | 1;1;77;B6C5 A3B4 C5A3 G3F4 F6G5 H2G3 G7F6 G1H2 F6E5 C3B4 A3C5 G3H4 E5G3 H4F6 E7G5 F2H4F6 C7B6 B2C3 B8C7 C3D4 C5B4 E1F2 H8G7 F6H8 | no
+damaged | 1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8; | no
+damaged | ;1;1;77;b6c5 a3b4 c5a3 g3f4 f6g5 h2g3 g7f6 g1h2 f6e5 c3b4 a3c5 g3h4 e5g3 h4f6 e7g5 f2h4f6 c7b6 b2c3 b8c7 c3d4 c5b4 e1f2 h8g7 f6h8 | no
+damaged |  | no
+damaged | ;;; | no
+damaged | 1;0;7 | no
+damaged | 1;2;7; | no
+damaged | 1;-1;7; | no
+damaged | 1;0;-7; | no
+damaged | 1;0;007; | no
+damaged | 1;0;+7; | no
+damaged | 1;0;4294967295; | 1;0;4294967295;
+damaged | 1;0;4294967296; | no
+damaged | 1;0;99999999999999999999999; | no
+damaged | 1;0;7;c3 | no
+damaged | 1;0;7;c3d | no
+damaged | 1;0;7;c3e5 | no
+damaged | 1;0;7;c3i4 | no
+damaged | 1;0;7;c3d0 | no
+damaged | 1;0;7;b6a5 | no
+damaged | 1;0;7;c3d4e5 | no
+damaged | 01;0;7; | no
+damaged | 1;0;7;null | no
+damaged | 1;0;7;c3d4 c3d4 | no
+# best: level;saved text | the move of the phone, or of the hint, for the side to move.
+best | EASY;1;1;1005;b6c5 a3b4 c5a3 e3f4 d6c5 c3d4 c5e3g5 g3h4 f6e5 h4f6d4 g7f6 d4c5 c7b6 f2e3 b6d4f2 e1g3 d8c7 b2c3 h6g5 g3f4 g5e3 d2f4 f6g5 f4h6 a3b2 c1a3 f8g7 h6f8d6 c7e5 a3b4 h8g7 b4a5 b8c7 h2g3 c7d6 g1h2 g7h6 c3d4 e5c3 g3h4 d6c5 h2g3 h6g5 h4f6 c5d4 g3h4 d4e3 f6g7 e3f2 a5b6 a7c5 g7f8 c5d4 f8h6 f2g1 a1b2 c3a1 h6c1 a1c3 c1f4 | c3e1
+best | EASY;1;0;1006;g3h4 f6g5 h4f6 e7g5 e3d4 d6c5 d2e3 g7f6 h2g3 f6e5 d4f6h4 h6g5 h4f6 c7d6 | c3d4
+best | EASY;1;1;1007;b6c5 g3f4 c5d4 e3c5 d6b4 a3c5 h6g5 f4h6 f6e5 d2e3 c7d6 h2g3 d6b4d2f4h2 f2e3 a7b6 c1d2 b6c5 b2a3 g7f6 a3b4 c5a3 e1f2 f6g5 h6f4d6 e7c5 e3f4 b8a7 f2e3 a7b6 f4g5 | h8g7
+best | EASY;1;1;1009;f6g5 a3b4 d6c5 b4d6 c7e5 e3d4 d8c7 d4f6d8 g7f6 g3f4 g5e3 d8g5 h6f4 f2d4 b6c5 d4b6d8 h8g7 g1f2 a7b6 d8a5 g7f6 f2g3 f4e3 d2f4 f8e7 c3b4 f6g5 f4h6 e7d6 a5d8 | b8a7
+best | EASY;1;0;1010;g3h4 b6a5 c3d4 h6g5 d4e5 f6d4 h4f6 e7g5 e3c5e7 d8f6 a3b4 a5c3 b2d4 a7b6 d4e5 f6d4 c1b2 c7d6 f2e3 d4f2 e1g3 g5h4 d2c3 h4f2 g1e3 b8a7 e3f4 | g7h6
+best | EASY;1;1;1011;f6g5 g3f4 e7f6 f4e5 d6f4 h2g3 f4h2 c3d4 c7d6 f2g3 h2f4 e1f2 f6e5 d4f6h4 f4g3 e3f4 g3e1c3 b2d4 d6c5 d4e5 h6g5 f4h6 b8c7 e5f6 g7e5 a1b2 f8g7 h6f8 c7d6 f8h6 c5b4 a3c5e7 d8f6 b2c3 b6a5 g1f2 a7b6 h4g5 f6h4 c1d2 e5d4 c3e5 | b6c5
+best | EASY;1;1;1013;b6a5 a3b4 f6g5 g3h4 | c7b6
+best | EASY;1;0;1014;c3b4 h6g5 d2c3 b6c5 g3h4 g7h6 h2g3 g5f4 g3e5g7 h8f6 e1d2 f6e5 e3f4 e5g3e1 g1f2 e1g3 h4f2 d6e5 b4d6f4 e7f6 c3b4 f6e5 f4d6 c7e5 f2g3 f8e7 b2c3 d8c7 b4a5 c7d6 c3b4 e7f6 g3h4 b8c7 d2c3 | a7b6
+best | MEDIUM;1;1;1015;b6a5 e3f4 d6c5 g3h4 c7d6 f2g3 f6g5 h4f6 e7g5e3 d2f4 d6e5 f4d6b4 g7f6 g3h4 h6g5 e1d2 f8g7 g1f2 f6e5 h4f6d4 d8e7 f2e3 e7d6 d4c5 b8c7 c5e7 a7b6 e3d4 b6c5 b4d6b8 a5b4 c3a5 g7f6 e7g5 h8g7 | g5f6
+best | MEDIUM;1;0;1016;e3d4 f6e5 d4f6 e7g5 c3b4 d6e5 b4c5 b6d4 d2c3 d8e7 c1d2 e5f4 g3e5 d4f6 f2e3 a7b6 c3d4 b6c5 d4b6d8 b8c7 d8a5 g5f4 e3g5 h6f4 e1f2 f4g3 h2f4 f6g5 f4h6 e7d6 g1h2 g7f6 | a5d8
+best | MEDIUM;1;1;1017;d6c5 g3h4 h6g5 c3b4 g5f4 b4d6 e7c5 e3g5e7 d8f6 f2g3 c5d4 g1f2 b6c5 d2e3 f8e7 h4g5 f6h4 g3f4 h4g3 f2h4 d4f2 e1g3 c5b4 a3c5 g7f6 f4e5 f6d4b6 g3f4 b6c5 h2g3 e7d6 | b2c3
+best | MEDIUM;1;0;1018;e3d4 h6g5 a3b4 d6e5 b2a3 g5h4 b4a5 b6c5 d4b6 a7c5 a5b6 c5a7 a3b4 e7d6 g3f4 e5g3 h2f4 d6c5 b4d6 c7e5g3 a1b2 f6g5 b2a3 g3h2 c3d4 g7f6 d2c3 g5f4 c1d2 d8c7 | f2g3
+best | MEDIUM;1;1;1019;d6c5 e3f4 c5d4 c3e5 f6d4 f2e3 d4f2h4 d2c3 c7d6 f4g5 h4f6 c3d4 h6g5 g1f2 | g7h6
+best | MEDIUM;1;0;1020;g3f4 h6g5 f4h6 d6c5 e3f4 e7d6 f4e5 d6f4 c3b4 | c7d6
+best | MEDIUM;1;1;1021;f6e5 c3b4 g7f6 b4c5 b6d4 e3c5 d6b4 a3c5 c7d6 b2a3 d6b4 a3c5 a7b6 c5a7 h8g7 c1b2 e5d4 f2e3 d4f2h4 b2a3 b8c7 d2c3 f6e5 a3b4 e7d6 g1f2 h6g5 | a7b8
+best | MEDIUM;1;1;1025;b6c5 c3b4 f6g5 b4a5 c5d4 e3c5 d6b4 a5c3 c7b6 a3b4 b6c5 b4d6 e7c5 b2a3 f8e7 c3b4 d8c7 b4d6f8 | g7f6
+best | MEDIUM;1;0;1028;c3d4 f6g5 d4c5 d6b4 a3c5 b6d4 e3c5 e7d6 c5e7 d8f6 g3f4 g5e3 f2d4 h6g5 b2a3 a7b6 d4c5 b6d4 a1b2 | f8e7
+best | MEDIUM;1;1;1029;d6e5 a3b4 h6g5 g3h4 c7d6 c3d4 e5c3a5 h2g3 g7h6 g1h2 d6c5 b2a3 g5f4 g3e5g7 h8f6 e3d4 c5e3g1 e1f2 g1c5 d2e3 c5g1 a3b4 a5c3 h4g5 f6h4 h2g3 h4f2 c1b2 | f2e1
+best | HARD;1;0;1030;c3d4 d6e5 | d2c3
+best | HARD;1;0;1032;c3b4 b6c5 b2c3 a7b6 c3d4 b6a5 d4b6 a5c3 d2b4 c7a5c3 c1d2 c3b2 a3c1 d6e5 e3d4 e5c3 d2b4 e7d6 g3f4 | d8e7
+best | EASY;1;0;1040;a3b4 f6e5 b4a5 h6g5 b2a3 g7h6 a1b2 g5f4 e3g5 h6f4 c3b4 d6c5 b4d6 e7c5 b2c3 c7d6 a5c7 d8b6 c1b2 c5b4 a3c5e7 f8d6 d2e3 f4d2b4 e1d2 h8g7 g3h4 g7h6 f2e3 e5f4 e3g5 h6f4 h2g3 f4h2 d2c3 b4d2 b2a3 d6e5 h4g5 d2e1 g1f2 e1h4d8 a3b4 d8e7 b4a5 e7d6 a5c7 d6e7 c7d8 e7d6 d8a5 d6f8 a5d8 f8c5 d8a5 c5e7 a5d8 e7f8 d8g5 f8d6 g5h6 d6c7 h6f8 c7b6 f8e7 b6d8 e7c5 d8c7 c5d6 e5d4 d6e7 c7d8 e7f8 d8c7 f8e7 c7d8 e7f8 d8c7 f8b4 c7d8 b4d6 d8c7 d6f8 c7b6 f8d6 | h2g1
+best | EASY;1;1;1041;f6g5 c3b4 d6e5 b4a5 e5f4 g3e5 e7f6 a3b4 f6d4 e3c5 b6d4 d2e3 g7f6 e3c5 f6e5 c1d2 f8g7 h2g3 d8e7 a5b6 c7a5c3 b2d4f6d8 g5h4 d8b6 g7f6 b6a5 a7b6 a5d8g5 h6f4h2 f2g3 h4f2 g1e3 b8c7 e1f2 c7b6 c5a7 h2g1 e3f4 g1e3c1 f4e5 c1a3 e5d6 a3e7 a7b8 e7f8 b8a7 f8d6 a7b8 d6e7 b8a7 e7d8 a7b8 d8b6 b8a7 b6d8 a7c5 d8c7 c5a7 c7b8 a7c5 b8a7 c5d6 a7b6 d6b8 b6a7 b8d6 a7b6 d6b8 b6d8 b8d6 | d8g5
+best | MEDIUM;1;1;1073;d6e5 e3f4 h6g5 f4d6 e7c5 c3b4 d8e7 b4d6 c7e5 a3b4 g5f4 f2e3 g7h6 e3g5 f6h4f2 e1g3 e5f4 g3e5 h6g5 b4a5 e7d6 a5c7 d6f4 d2c3 b8d6 c3d4 d6e5 d4f6h4 h8g7 c1d2 g7f6 g1f2 f4g3 h2f4 a7b6 d2c3 f6e5 f4d6 f8g7 f2e3 g7f6 d6c7 b6d8 e3d4 d8c7 h4g5 f6h4 b2a3 h4g3 a1b2 c7d6 a3b4 g3f2 b4c5 d6b4d2 b2a3 d2c1 a3b4 c1b2 d4c5 b2e5 c5b6 e5d6 b4a5 d6e7 b6a7 e7d8 a7b8 d8e7 b8a7 f2e1 a7b8 e7f8 b8c7 f8e7 c7d8 e7d6 d8f6 d6c7 f6d8 c7d6 d8b6 d6b8 b6d8 b8a7 d8e7 a7b8 e7f8 b8a7 f8d6 a7d4 d6b8 d4a7 b8c7 a7b6 c7b8 b6d8 b8a7 d8c7 a7b8 c7h2 b8a7 h2f4 a7b6 | e1c3
+best | MEDIUM;1;1;1089;f6g5 c3b4 g7f6 e3f4 g5e3 f2d4 d6c5 b4d6 c7e5c3 d2b4 f6e5 g3h4 e5d4 h4g5 h6f4 b4a5 b8c7 g1f2 f8g7 c1d2 g7h6 b2c3 d4b2 a3c1 e7d6 f2e3 h6g5 a1b2 g5h4 e3g5 h4f6 d2e3 d6e5 c1d2 e5f4 e3g5e7 d8f6 e1f2 b6c5 f2e3 c7d6 h2g3 a7b6 a5c7e5g7 h8f6 e3d4 c5e3c1a3 g3f4 f6g5 f4h6 a3b2 h6g7 b2c1 g7f8 c1a3 f8h6 a3c5 h6g7 c5b6 g7h8 b6c7 h8f6 c7d8 f6g7 d8c7 g7h8 c7b8 h8f6 b8a7 f6e7 a7b8 e7f8 b8c7 f8e7 c7b8 e7f8 b8c7 f8e7 | c7e5
+best | MEDIUM;1;0;1092;c3b4 f6g5 b4a5 b6c5 d2c3 d6e5 c3d4 e5c3 b2d4b6 a7c5 a5b6 c7a5 g3f4 a5b4 c1d2 d8c7 f2g3 c7b6 a1b2 g7f6 d2c3 b4d2 e1c3 b8c7 c3b4 h8g7 b4d6b8 b6a5 b8c7 g5h4 f4g5 h4f2d4 c7g3 f6h4f2 g1e3c5 e7f6 h2g3 h6g5 c5d6 g5h4 b2c3 h4f2 d6c7 g7h6 a3b4 f6g5 c7d8 f8e7 d8f6h4e1 h6g5 e1f2 g5f4 f2c5 f4g3 c5a7 g3h2 a7c5 h2g1 c5a7 g1h2 a7c5 h2f4 c5a7 f4d6 a7c5 d6c7 c5b6 c7d8 b6a7 d8c7 a7b6 c7b8 b6d8 b8a7 d8e7 a7b6 e7f8 b6c7 f8e7 c7d8 e7f8 d8b6 f8d6 b6d8 d6f8 d8b6 f8d6 b6a7 d6c7 a7b8 c7h2 b8a7 h2g3 a7b8 g3h4 b8c7 | h4f2
+best | MEDIUM;1;0;1104;e3f4 h6g5 f4h6 f6e5 c3b4 e7f6 d2e3 b6a5 b2c3 f6g5 h6f4 f8e7 g3h4 e5g3 h2f4 d6e5 f4d6f8h6 a7b6 h6g7 h8f6 a1b2 d8e7 e1d2 e7d6 h4g5 f6h4 g1h2 h4g3 f2h4 d6e5 e3d4 b8a7 d4f6 c7d6 d2e3 b6c5 h4g5 a7b6 f6e7 d6f8 b4d6 b6c5 d6b4 f8g7 c3d4 a5c3e5 a3b4 e5f4 h2g3 f4h2 b4c5 g7f6 g5e7 h2g1 c5b6 g1d4a1 b6a7 a1c3 a7b8 c3b4 b8d6 b4a5 d6b8 a5b6 b8d6 b6d8 d6c7 d8f6 c7d8 f6g7 d8b6 g7h8 b6c7 h8g7 c7b8 g7f8 b8a7 f8d6 a7b8 d6f8 b8c7 f8c5 c7b8 c5a7 b8d6 a7b8 d6e7 b8c7 e7d8 c7b8 d8b6 b8d6 b6d8 d6b8 d8a5 b8a7 a5c7 a7b8 c7b6 b8d6 b6a7 d6b8 a7c5 b8c7 c5e7 | c7d8
+best | MEDIUM;1;1;1107;b6a5 e3d4 a5b4 c3a5 d6e5 f2e3 e5c3 b2d4 f6g5 g3h4 g5f4 e3g5 h6f4 h2g3 f4h2 a3b4 c7d6 d4c5 e7f6 c5e7g5 g7h6 b4c5 h6f4 c5d6 f8g7 c1b2 g7f6 a5b6 a7c5e7 d2e3 f4d2 e1c3 f6g5 h4f6 e7g5 g1f2 d8c7 b2a3 g5f4 a1b2 f4g3 f2h4 b8a7 h4g5 h8g7 g5h6 a7b6 h6f8 b6c5 f8b4 c7d6 b4e7 h2g1 e7f8 g1f2 f8d6 f2e3 d6b8 e3c5 b8a7 c5d6 a7b6 d6b8 b6d8 b8d6 d8a5 d6e7 a5b6 e7f8 b6c7 f8e7 c7d8 e7d6 d8b6 d6e7 b6a7 e7f8 a7b8 f8e7 b8c7 e7d8 c7a5 d8f6 a5c7 f6e7 c7d8 e7f8 d8b6 f8e7 b6c7 e7d8 | a3b4
+best | HARD;1;1;1117;b6a5 c3d4 a7b6 d2c3 a5b4 a3c5a7 d6c5 d4b6 c7a5 g3f4 a5b4 c3a5 f6e5 f4d6 e7c5 b2c3 c5d4 e3c5 g7f6 a5b6 f8e7 e1d2 f6g5 f2g3 e7d6 c5e7 d8f6 c3d4 g5h4 a1b2 h4f2 g1e3 h6g5 d4c5 b8c7 b6d8 g5h4 d8g5 h4f6 c5d6 f6g5 b2c3 g5h4 e3f4 h4g3 f4e5 g3f2 e5f6 f2e1 d6c7 e1h4 c1b2 h4d8a5 d2e3 a5d2h6 b2a3 h6f8 a7b8 f8c5 b8c7 c5a7 c7b8 a7b6 b8a7 b6c7 a7c5 c7d8 c5a7 d8c7 a7c5 | c7d8
+# end: level;position | the move of the side to move in a game with seed 1.
+end | EASY;...Cc..C.......cr...............:F | g7f6
+end | EASY;Rc.......................cCcC.R.:F | f2a7
+end | EASY;....r....c...........rRc.R...r.r:F | g3f2
+end | EASY;.C.cc.......R.....c...CCrcc...C.:P | a5b4
+end | EASY;............Rc.....C.C..........:F | h4e1
+end | EASY;...R...C........C...rR.c........:F | g7b2
+end | EASY;.cc.......r..r..R..r....C.......:P | b4e1
+end | EASY;......R..R...C.R.........c....r.:P | d6b4
+end | EASY;............c.......r.........C.:F | e1d2
+end | EASY;.....c..........r...cr....r..r.R:P | f2g3
+end | EASY;..c..r.............ccR.........C:F | f8g7
+end | EASY;...........c.......Rc......r.C..:P | h4e7
+end | EASY;........................r..CC.R.:F | a1f6
+end | EASY;..CRC....cc..c....C....Cc.......:F | f8g7
+end | EASY;....cC.....r.C.Rr.c...R......CCC:F | c5f2
+end | EASY;CRc...............rc.c...c..R..C:P | a1f6
+end | MEDIUM;RR.Rcr..................c.c.r...:F | b2c1
+end | MEDIUM;.c.RRr.C..r.....CR.C.........r..:F | g7e5b8
+end | MEDIUM;.c..r.cr....R........rr.R.Cc...C:P | g7f8
+end | MEDIUM;R.....c..C.....C.....c..CC.c....:F | g5f4
+end | MEDIUM;............c...Cc...R....c..r..:P | c3e5
+end | MEDIUM;...R.c.rCC....r.cr.R.......C..r.:P | d4c5
+end | MEDIUM;.c...R.cC...........cc.c.....C.C:F | g7f6
+end | MEDIUM;.Rc..CC..c..rC...C...r..........:P | c3e5
+end | MEDIUM;..C.c..C.R.c.....RrcR..r.rcc..C.:F | e1c3e5c7
+end | MEDIUM;.....C..r...c....r.C...c.....C..:F | c1b2
+end | MEDIUM;..c.................Rrc.....CCrr:F | a1f6
+end | MEDIUM;....r.c.r.c.r...c.rR.C...c.C.CR.:F | h2b8
+end | MEDIUM;...R..cC.....c.......Cc...r..C.C:P | f2d4b6
+end | MEDIUM;R...c.........cC.CRcCc....Cc....:F | e5g3
+end | MEDIUM;.....r......rR....c.........C...:F | a1b2
+end | MEDIUM;....c.C.rCr...r.r....C..R.......:P | b2d4
+end | MEDIUM;Cc.C..c..R..cr..C....r...rCC.C..:F | b8e5a1
+end | MEDIUM;..c......c....c.....rc..c.C..CC.:F | f2d4
+end | MEDIUM;c......r...........c.......C....:F | h4g3
+end | MEDIUM;c................C.....c.....CCR:F | b8c7
+end | MEDIUM;C.R..c............c.........C...:F | f4e3
+end | MEDIUM;...cC....r.cc....Cr........c...C:F | d4e3
+end | MEDIUM;c...........rr....rc........rC..:P | f4e5
+end | MEDIUM;.....R.r...R.C...r.R..R.c.......:F | b2c1
+end | MEDIUM;......cr............cc..C....r..:F | c3d2
+end | MEDIUM;c.R..c..c...........r....c......:P | f8e7
+end | HARD;.cR.C.c.Cr..........c.c.R...C...:P | b2c1
+end | HARD;.C..c..R......c...c........r....:P | g7d4
+# match: level of the player;level of the phone;opener;seed;most moves | saved text of the game that they play.
+match | EASY;EASY;P;1;200 | 1;0;1;c3b4 b6c5 g3h4 c7b6 d2c3 b8c7 e3d4 c5e3 f2d4 b6c5 d4b6 c7a5 e1d2 a7b6 g1f2 d6e5 f2e3 d8c7 e3d4 h6g5 b4c5 a5b4 c5a7 c7d6 a3c5 d6b4 c3a5 e5c3e1 b2c3 e1b4 a5c3 e7d6 a7b8 g7h6 b8e5g7 h8f6 c3d4 f6e5 h4f6 e5g7 c1d2 f8e7 d2e3 e7f6 d4c5 f6g5 c5d6 g5h4 e3d4 h6g5 d4e5 g7h6 d6c7 g5f4 e5g3 h4f2 h2g3 f2h4 c7b8 h6g5 b8d6 h4g3 d6h2 g5h4 h2c7 h4g3 c7h2
+match | EASY;EASY;F;2;200 | 1;1;2;b6c5 e3d4 c5e3 d2f4 d6c5 e1d2 f6g5 f2e3 e7f6 g3h4 c7d6 c3b4 d8c7 b2c3 c7b6 a1b2 b8c7 b4a5 c5d4 e3c5e7 f6d8 h4f6 g7e5g3 h2f4 f8g7 f4e5 g7f6 e5g7 h8f6 c3d4 d8e7 b2c3 f6g5 c1b2 e7f6 d4c5 b6d4 c3e5g7 h6f8 g1h2 g5f4 a3b4 f8e7 b2c3 e7f6 d2e3 f4d2 c3e1 f6e5 b4c5 e5f4 e1f2 a7b6 c5a7 c7d6 a7b8 d6e5 f2e3 f4d2 b8f4c1
+match | EASY;EASY;P;4294967295;200 | 1;0;4294967295;e3f4 d6e5 f4d6 e7c5 f2e3 c7d6 e3d4 c5e3 d2f4 d8e7 e1f2 d6e5 f4d6 e7c5 c3d4 c5e3 f2d4 b6c5 d4b6 a7c5 g3h4 c5d4 c1d2 f6e5 d2c3 g7f6 a3b4 h6g5 b2a3 d4b2 a1c3 h8g7 b4a5 b8c7 h2g3 c7d6 g1f2 g7h6 f2e3 f8g7 c3b4 g5f4 e3g5e7c5 g7f6 c5b6 e5d4 g3f4 h6g5 f4h6 d4e3 b4c5 e3d2 h6g7 f6h8 b6a7 d2e1 a7b8 e1c3 b8a7 c3f6 a3b4 h8g7 c5d6 g7h6 a7b6 f6h8 b6c7 h6g5 h4f6 h8b2 d6e7 b2a3 c7d6 a3c5 d6a3
+match | MEDIUM;EASY;F;3;30 | 1;1;3;f6g5 c3d4 g5h4 d2c3 e7f6 c3b4 h6g5 d4c5 b6d4 e3c5e7 f8d6 b2c3 d8e7 a1b2 g7h6 g3f4 g5e3 f2d4 f6g5 e1f2 g5f4 d4e5 f4e3 f2d4 d6f4 b4c5 h8g7 a3b4 c7d6 d4e5
+match | EASY;MEDIUM;P;4;30 | 1;0;4;c3b4 d6c5 b4d6 c7e5 a3b4 b6a5 e3f4 a5c3 f4d6 e7c5 d2b4d6 d8e7 e1d2 e7c5 b2c3 f8e7 g3f4 c5d4 c3e5 f6d4 h2g3 b8c7 d2c3 d4b2 c1a3 c7b6 f2e3 e7d6 g3h4 g7f6
+match | MEDIUM;MEDIUM;P;5;30 | 1;0;5;g3f4 d6e5 f4d6 e7c5 e3f4 d8e7 c3b4 b6a5 b4d6 c7e5g3 f2h4 e7d6 b2c3 d6e5 d2e3 h6g5 c3b4 a5c3 e3d4 a7b6 d4b2 g7h6 e1f2 g5f4 f2e3 f4d2 c1e3 f8g7 h2g3 b8c7
+match | HARD;EASY;P;6;4 | 1;0;6;g3f4 d6c5 c3b4 c7d6
+match | EASY;HARD;F;7;4 | 1;1;7;d6c5 c3d4 f6e5 d4f6
+# touch: x;y on the table | square, or no.
+touch | 22;146 | 1
+touch | 44.9;168.9 | 1
+touch | 68;146 | 1
+touch | 91;169 | 1
+touch | 22;514 | 56
+touch | 45;491 | 56
+touch | 390;146 | 7
+touch | 389.9;146.1 | 7
+touch | 390;514 | 55
+touch | 206;330 | 28
+touch | 206;329 | 28
+touch | 200;330 | 35
+touch | 229;353 | 28
+touch | 114;192 | 1
+touch | 113;190 | 1
+touch | -1;146 | 8
+touch | -1.5;146 | no
+touch | 22;123 | 1
+touch | 22;122.9 | no
+touch | 413;169 | 7
+touch | 413.5;169 | no
+touch | 45;537 | 56
+touch | 45;537.5 | no
+touch | 0;0 | no
+touch | 412;616 | no
+touch | 367;169 | 7
+touch | 321;123 | 5
+touch | 68;192.5 | 8
+# cap: index;caps won | left side of the cap in hundredths of a unit.
+cap | 0;1 | 18700
+cap | 0;2 | 16750
+cap | 1;2 | 20650
+cap | 0;3 | 14800
+cap | 2;3 | 22600
+cap | 1;3 | 18700
+cap | 0;4 | 12850
+cap | 3;4 | 24550
+cap | 2;4 | 20650
+cap | 0;8 | 5050
+cap | 7;8 | 32350
+cap | 4;8 | 20650
+cap | 0;9 | 3100
+cap | 8;9 | 34300
+cap | 4;9 | 18700
+cap | 0;10 | 2200
+cap | 9;10 | 35200
+cap | 5;10 | 20533
+cap | 0;11 | 2200
+cap | 10;11 | 35200
+cap | 5;11 | 18700
+cap | 0;12 | 2200
+cap | 11;12 | 35200
+cap | 6;12 | 20200

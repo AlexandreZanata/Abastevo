@@ -85,6 +85,9 @@ class Noticed(unittest.TestCase):
         before = 'struct A: View { var body: some View { Text(String(localized: "android.home_open")).padding(16) } }\n'
         self.assertEqual(["+ value 20", "- value 16"], source.difference({"A.swift": before}, {"A.swift": before.replace("16", "20")}))
         self.assertIn("+ text android.home_title", source.difference({"A.swift": before}, {"A.swift": before.replace("home_open", "home_title")}))
+        game = 'struct A: View { var body: some View { Text(GameText.format("android.games_best", GameText.number(best))) } }\n'
+        self.assertEqual(["+ text android.games_wins", "- text android.games_best"],
+                         sorted(source.difference({"A.swift": game}, {"A.swift": game.replace("games_best", "games_wins")})))
 
 
 if __name__ == "__main__":

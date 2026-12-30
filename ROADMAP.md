@@ -59,7 +59,6 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 - **Cloud vehicles for Android ledger sync.** Verify explicit vehicle enrollment and missing-only recovery with two devices in staging. Check ledger upload after enrollment, conflict handling, lapse, revocation and erase before promoting cloud transfer on the store page.
 - **Fuel-quality journeys.** Enforcement/sanction screens once safe station links exist; check overlap with the existing occurrence explorer first. (FQ-14)
 - **Optional: Android Auto.** Select and license-review the Car App Library; no adapter exists. (MAP-30)
-- **Optional: games.** Backend ranking/leaderboard and the device/performance matrix. (GME-03, GME-05)
 
 ## Enterprise suite
 

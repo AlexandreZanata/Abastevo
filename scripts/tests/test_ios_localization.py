@@ -50,6 +50,9 @@ VIEW_TEXT_CALLS = {
 VERBATIM_TEXT = {
     ("DesignSystem.swift", "A"),  # Decorative brand monogram, hidden from VoiceOver.
 }
+# The games read their texts with GameText.plain and GameText.format, which pass their key on in a variable.
+GAME_TEXT_CALLS = {"plain", "format"}
+FORWARDED_KEYS = {("GameChrome.swift", "key")}
 FORMAT = re.compile(r"%(?:%|(?:(?P<position>[1-9]\d*)\$)?[-+#0']*\d*(?:\.\d+)?(?P<type>hh|ll|[hljztL])?(?P<conversion>[@diouxXfFeEgGaAcsp]))")
 SWIFT_TOKEN = re.compile(r'//[^\n]*|/\*|(?P<quote>\#*(?:"""|"))|\w+|[^\s]')
 COMMENT_MARKER = re.compile(r"/\*|\*/")
@@ -146,6 +149,15 @@ def localized_calls(source: str, start: int = 0, end: int | None = None):
                 yield "dynamic_key", key
             else:
                 yield "key", key
+        if (
+            token.text == "GameText"
+            and index + 4 < len(tokens)
+            and tokens[index + 1].text == "."
+            and tokens[index + 2].text in GAME_TEXT_CALLS
+            and tokens[index + 3].text == "("
+        ):
+            key = tokens[index + 4]
+            yield "key" if key.is_string and not key.interpolations else "dynamic_game_key", key
         if token.text not in VIEW_TEXT_CALLS or index + 1 >= len(tokens):
             continue
         if tokens[index + 1].text != "(":
@@ -181,6 +193,8 @@ def placeholders(value: str) -> Counter[tuple[int, str]]:
 
 
 def string_values(node: dict) -> Iterator[str]:
+    # A plural without its number: the text itself, "%#@count@", only names what is counted.
+    node = node.get("substitutions", {}).get("count", node)
     unit = node.get("stringUnit")
     if unit is not None:
         yield unit["value"]
@@ -224,7 +238,7 @@ class IosLocalizationTests(unittest.TestCase):
                     for kind, token in localized_calls(source):
                         if kind == "key":
                             used.add(token.text)
-                        elif kind != "literal" or (file.name, token.text) not in VERBATIM_TEXT:
+                        elif (file.name, token.text) not in {"literal": VERBATIM_TEXT, "dynamic_key": FORWARDED_KEYS}.get(kind, ()):
                             line = source.count("\n", 0, token.offset) + 1
                             problems.append(f"{file.name}:{line}: {kind}: {token.text!r}")
                 missing = sorted(used - catalog.keys())
@@ -300,6 +314,8 @@ class IosLocalizationTests(unittest.TestCase):
         Text(String(localized: "navigation.stop", defaultValue: "Stop"))
         Label("\(String(localized: "navigation.map"))", systemImage: "map")
         Text(verbatim: "R$ \(amount)")
+        Text(GameText.plain("android.games_play") + GameText.format("android.games_best", "12"))
+        GameText.plain(names[0])
         Button(condition ? "Stop" : #"""Continue"""#) {}
         .navigationTitle(String(localized: dynamicKey))
         Text("\(amount)")
@@ -308,6 +324,7 @@ class IosLocalizationTests(unittest.TestCase):
         self.assertEqual(
             scanned,
             [("key", "navigation.stop"), ("key", "navigation.map"), ("literal", "R$  "),
+             ("key", "android.games_play"), ("key", "android.games_best"), ("dynamic_game_key", "names"),
              ("literal", "Stop"), ("literal", "Continue"), ("dynamic_key", "dynamicKey")],
         )
 

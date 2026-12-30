@@ -171,13 +171,15 @@ fun AnpNavGraph(
     var reviewingPrices by remember { mutableStateOf(false) }
     // So does the missions map after a price. Apart from the review, which ends while this one is already open.
     var showingSentPrice by remember { mutableStateOf(false) }
+    // And an open game its own buttons.
+    var playingGame by remember { mutableStateOf(false) }
     val tabRoutes = setOf(Routes.HOME, Routes.COMMUNITY, Routes.MAP, Routes.PROFILE)
 
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && !showingSentPrice && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && !showingSentPrice && !playingGame && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -483,7 +485,7 @@ fun AnpNavGraph(
             )
         }
         composable(Routes.GAMES) {
-            com.anpfuel.app.games.GamesScreen(onNavigateBack = { navController.popBackStack() })
+            com.anpfuel.app.games.GamesScreen(onNavigateBack = { navController.popBackStack() }, onPlaying = { playingGame = it })
         }
         composable(
             route = "city/{uf}/{slug}",

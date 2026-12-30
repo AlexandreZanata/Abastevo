@@ -1,0 +1,6 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="../kit/kit.css"><link rel="stylesheet" href="deck.css">
+<style>html,body{width:auto;height:auto}body{display:grid;grid-template-columns:repeat(3,240px);gap:28px;padding:32px;width:840px;height:848px;background:radial-gradient(120% 90% at 30% 0,#17704e,#0a402b)}
+.card{position:relative;width:240px;height:378px}</style><body><script src="deck.js"></script><script>
+const list = (new URLSearchParams(location.search).get('c') || 'Js,Qh,Ks,As,7d,back').split(',');
+document.body.innerHTML = Deck.defs + list.map(c => `<div class="card big">${c === 'back' ? Deck.back() : Deck.face(c)}</div>`).join('');
+</script></body></html>

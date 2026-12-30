@@ -1798,24 +1798,6 @@ public final class AppStateViewModel: ObservableObject {
         store.save(snapshot)
     }
 
-    /// The local records and switches of the games. Nothing here belongs to an account.
-    var games: ArcadeRecords { snapshot.games ?? ArcadeRecords() }
-
-    /// False leaves the earlier record in place, so the player can try again.
-    @discardableResult
-    func saveGames(_ games: ArcadeRecords) -> Bool {
-        guard games != self.games else { return true }
-        var next = snapshot
-        next.games = games
-        do {
-            try store.saveChecked(next)
-        } catch {
-            return false
-        }
-        snapshot = next
-        return true
-    }
-
     /// The signed transport for the signed-in account; it registers and binds
     /// the device key on first use.
     func premiumRequestSigner() -> PremiumRequestSigner? {
@@ -1860,7 +1842,7 @@ public enum AppModalSheet: String, Identifiable {
     case advancedAlerts
     case driverHub
     case enterpriseHub
-    case arcadeGames
+    case games
     case trainingConsent
     case settings
     case help
