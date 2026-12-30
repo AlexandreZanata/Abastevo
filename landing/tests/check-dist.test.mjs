@@ -52,6 +52,12 @@ test('a fresh build passes the extended check and reports counts', () => {
   assert.ok(result.totalBytes > 0);
 });
 
+test('check rejects a page that leaves the shared opening', () => {
+  expectFailure((dir) => patch(dir, 'guias/index.html', '<nav class="breadcrumb-nav"', '<p>Guias</p><nav class="breadcrumb-nav"'),
+    /guias\/index\.html does not open with the shared breadcrumb/);
+  expectFailure((dir) => patch(dir, 'sobre/index.html', 'class="legal-page">\n    <div class="shell">', 'class="legal-page">\n    <div class="container">'), /sobre\/index\.html does not open/);
+});
+
 test('check rejects duplicate titles and descriptions', () => {
   const title = fs.readFileSync(path.join(pristine, 'sobre/index.html'), 'utf8').match(/<title>([^<]+)<\/title>/)[1];
   expectFailure((dir) => {

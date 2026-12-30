@@ -12725,3 +12725,8 @@ AV-012674	add	landing	renderer	addMarketNotice	landing/scripts/build.mjs
 AV-012675	add	landing	css	.mp-grid[hidden]	landing/static/assets/market-pro.css
 AV-012676	add	landing	renderer	start.mapTitle	landing/src/market-pro.ts
 AV-012677	add	landing	renderer	start.showRegion	landing/src/market-pro.ts
+AV-007573	retire	landing	css	.road-page .breadcrumb-nav	landing/static/assets/roads.css
+AV-008072	retire	landing	css	.learning-page .legal-page:has(.browse) .breadcrumb-nav	landing/static/assets/styles.css
+AV-008127	retire	landing	css	.learning-page:has(.lesson-reader) .breadcrumb-nav	landing/static/assets/styles.css
+AV-012678	add	landing	css	.legal-page > .shell > nav:first-child + *	landing/static/assets/styles.css
+AV-012679	add	landing	css	.legal-page > .shell > nav:first-child + * > header:first-child	landing/static/assets/styles.css

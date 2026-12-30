@@ -49,6 +49,6 @@ code and its tests are the final word on what ships today.
 
 - [Abastevo Pauta](pauta.md), [editor](pauta-editor.md), [subscription](pauta-billing.md), [referrals](pauta-affiliates.md) and [activation](../operations/pauta.md).
 
-- [Landing content](landing/content.md), [educational guides](landing/guides.md), the [organic growth and multilingual contract](landing/organic-growth-i18n-plan.md) and the proposed [organic traffic expansion plan](landing/organic-traffic-expansion-plan.md).
+- [Contract for a new public page](landing/new-page.md), [landing content](landing/content.md), [educational guides](landing/guides.md), the [organic growth and multilingual contract](landing/organic-growth-i18n-plan.md) and the proposed [organic traffic expansion plan](landing/organic-traffic-expansion-plan.md).
 
 Enterprise (Abastevo Empresas) rules live in [docs/enterprise/](../enterprise/README.md).

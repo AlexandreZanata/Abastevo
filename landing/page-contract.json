@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "rule": "B-BR-SEO-78",
+  "lead": { "min": 12, "max": 34, "widths": [390, 768, 1280] },
+  "ownLayout": ["/chamados/", "/pauta/", "/revendas/"],
+  "withoutBreadcrumb": ["/", "/404.html", "/billing/checkout/cancel/", "/billing/checkout/return/", "/en/", "/es/"]
+}
