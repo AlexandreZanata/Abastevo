@@ -21,6 +21,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -493,6 +494,20 @@ func TestRevokeAll_ADM07(t *testing.T) {
 		if _, err := store.Authenticate(context.Background(), token, now.Add(4*time.Minute)); !errors.Is(err, domain.ErrUnauthorized) {
 			t.Fatalf("session survived revoke-all err=%v", err)
 		}
+	}
+}
+
+// TestStore_KeepsTheCauseOfAFailure: the class of the log comes from this chain.
+func TestStore_KeepsTheCauseOfAFailure(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	if _, err := pool.Exec(context.Background(), "ALTER TABLE admin_audit_events RENAME TO admin_audit_events_away"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := store.ListAudit(context.Background(), app.AuditFilter{Limit: 1})
+	var cause *pgconn.PgError
+	if !errors.Is(err, domain.ErrUnavailable) || !errors.As(err, &cause) || cause.Code != "42P01" {
+		t.Fatalf("err=%v", err)
 	}
 }
 
