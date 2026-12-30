@@ -53,11 +53,12 @@ A zero count is a value. An absent month, type or base is never shown as zero.
    without a sign. Order by the signed difference, as Mercado Pro does.
 3. **Largest growth rate**, only among cities with a base above zero.
 
-Name every tied city. Compare rates as exact fractions. When two different
+Name every tied city, or say that all of them tied. Compare rates as exact fractions. When two different
 rates would print alike, show more decimals, up to six, and say so if even
 that does not separate them. When no city grew, say it. When every comparable
 city fell, title the highlight as a fall and give the smallest and the largest
-one. Name each city that fell even when another one grew, and point out a fall
+one. When some city fell while another grew, name up to two that fell or, beyond
+that, count them and point to the table with their figures. Point out a fall
 larger than the best increase. Name the cities left out for lack of a base.
 
 ## B-BR-MREP-05 · Separate universes
