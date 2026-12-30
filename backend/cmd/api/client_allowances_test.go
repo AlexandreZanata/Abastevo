@@ -39,7 +39,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		{"counts", 100, [][2]string{{"POST", "/v1/usage/web"}}},
 		{"datasets", 100, [][2]string{{"POST", "/v1/data/orgs/x/datasets/y/regional-series"}}},
 		{"maps", 200, [][2]string{{"GET", "/v1/map/packages/x"}, {"GET", "/v1/map/regions/x/manifest"}}},
-		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"},
+		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/public/fuel-prices"}, {"GET", "/v1/community/feed"},
 			{"GET", "/v1/community/goal"}, {"GET", "/v1/community/missions"}, {"GET", "/v1/community/drivers/monthly"}}},
 	} {
 		address := "192.0.2." + string(rune('1'+i))

@@ -527,14 +527,17 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return station.DisplayName, station.LocationQuality, lat, lon, nil
 		},
 	}.RegisterRoutes(router)
-	rankingCache := officialhttp.NewRankingCache(
-		cfg.PriceRankingCacheEntries, 10_000,
-		time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second, time.Now,
-	)
-	officialhttp.RankingHandler{
+	rankingCache := func() *officialhttp.RankingCache {
+		return officialhttp.NewRankingCache(cfg.PriceRankingCacheEntries, 10_000,
+			time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second, time.Now)
+	}
+	ranking := officialhttp.RankingHandler{
 		Read: prices, Enabled: cfg.PriceRankingEnabled,
-		Secrets: cfg.CursorSecret, Cache: rankingCache,
-	}.RegisterRoutes(router)
+		Secrets: cfg.CursorSecret, Cache: rankingCache(),
+	}
+	ranking.RegisterRoutes(router)
+	ranking.Cache = rankingCache()
+	officialhttp.FuelAnswerHandler{Ranking: ranking, City: answerCity}.RegisterRoutes(router)
 	officialhttp.Handler{
 		Prices:  prices,
 		Secrets: cfg.CursorSecret,

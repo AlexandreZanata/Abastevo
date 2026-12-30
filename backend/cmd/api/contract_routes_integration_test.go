@@ -276,6 +276,11 @@ var expectedReads = []string{
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
+	"/v1/public/fuel-prices?fuel=gasolina",
+	"/v1/public/fuel-prices?fuel=gasolina-comum&state=MT",
+	"/v1/public/fuel-prices?fuel=GASOLINE_REGULAR&city=5107925",
+	"/v1/public/fuel-prices?fuel=diesel&city=5107925",
+	"/v1/public/fuel-prices?fuel=gasolina&city=Sorriso",
 	"/v1/community/summary?state=MT&municipality_code=5107925",
 	"/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
 	"/v1/forum/categories",
@@ -294,7 +299,7 @@ var expectedReads = []string{
 
 // ownClock lists values that each answer or each server makes for itself.
 var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true,
-	"month": true, "week_starts_at": true, "week_ends_at": true}
+	"month": true, "week_starts_at": true, "week_ends_at": true, "citation": true}
 
 func comparableBody(value any) any {
 	switch v := value.(type) {

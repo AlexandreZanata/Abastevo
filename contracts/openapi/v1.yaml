@@ -7225,6 +7225,84 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/public/fuel-prices:
+    get:
+      summary: Price of one fuel in Brazil, a state or a city in the latest ANP survey (anonymous).
+      operationId: publicFuelPrice
+      tags: [official]
+      security: []
+      description: |
+        Mean, lowest and highest price of one fuel in one area in the latest
+        weekly survey of ANP, the Brazilian petroleum agency, with its dates, its
+        source and a citation in Portuguese. Send `fuel` and either `state` or
+        `city`; with neither, the area is Brazil. These are not live prices.
+      parameters:
+        - name: fuel
+          in: query
+          required: true
+          description: >-
+            Product code, or the word that names the product on the site. `gasolina`
+            is regular gasoline, `diesel` is diesel S10, `alcool` is ethanol and
+            `gas-de-cozinha` is LPG in a 13 kg cylinder. ANP does not survey
+            `gasolina-premium`, so its answer is `NO_DATA`.
+          schema:
+            type: string
+            enum: [GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, ETHANOL, DIESEL_S10, DIESEL_S500, CNG, LPG_P13, gasolina-comum, gasolina-aditivada, gasolina-premium, etanol, diesel-s10, diesel-s500, gnv, glp, gasolina, alcool, diesel, gas-de-cozinha]
+          example: gasolina-comum
+        - name: state
+          in: query
+          description: The two capital letters of a state. Do not send it together with `city`.
+          schema: {type: string, enum: [AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO]}
+        - name: city
+          in: query
+          description: Seven-digit IBGE code of a city, such as 5107925 for Sorriso (MT). Do not send it together with `state`.
+          schema: {type: string, pattern: '^[0-9]{7}$'}
+          example: '5107925'
+      responses:
+        '200':
+          description: The answer, or `NO_DATA` when the survey has no price there.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=0, must-revalidate'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFuelPrice'
+        '400':
+          description: A parameter is missing, unknown, repeated or contradicts another; `details` names it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '404':
+          description: The route is turned off, or no survey is published yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '429':
+          description: Too many requests from one address. Wait the seconds of Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, example: 1}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '503':
+          description: The answer cannot be read now. Try again later; no old figure is served.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+            Retry-After:
+              description: Present when too many readers ask at once.
+              schema: {type: integer, example: 2}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
   /v1/quality/reports/commands:
     post:
       tags:
@@ -64171,6 +64249,107 @@ components:
           items: {$ref: '#/components/schemas/PriceRankingArea'}
         next_cursor: {type: [string, 'null'], maxLength: 4096}
         generated_at: {type: string, format: date-time}
+    PublicFuelPrice:
+      description: One fuel in one area in the latest published ANP weekly survey (B-BR-AGENT-01).
+      type: object
+      additionalProperties: false
+      required: [status, fuel, unit, currency, area, survey, mean_brl, min_brl, max_brl, stations, method, source, page_url, citation, notice, generated_at]
+      example:
+        status: OK
+        fuel: {code: GASOLINE_REGULAR, name: Gasolina comum}
+        unit: L
+        currency: BRL
+        area: {level: MUNICIPALITY, name: Sorriso, uf: MT, ibge_code: '5107925'}
+        survey: {start: '2026-12-20', end: '2026-12-26'}
+        mean_brl: '6.641'
+        min_brl: '6.250'
+        max_brl: '6.890'
+        stations: 7
+        method: 'Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.'
+        source:
+          name: ANP, Levantamento de Preços de Combustíveis
+          url: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx
+          checksum: sha256:b249d9afc40db4f5dfd7425d91aac21b987c75272f7be33d55f02b66f5f7040c
+        page_url: https://abastevo.com.br/precos/mt/sorriso/
+        citation: 'Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de 20/12/2026 a 26/12/2026. Média calculada pelo Abastevo. Disponível em: https://abastevo.com.br/precos/mt/sorriso/. Acesso em: 30/12/2026.'
+        notice: 'Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.'
+        generated_at: '2026-12-30T21:40:01Z'
+      properties:
+        status:
+          type: string
+          enum: [OK, SMALL_SAMPLE, NO_DATA]
+          description: SMALL_SAMPLE has one to four stations and no mean. NO_DATA has no station and null figures.
+        fuel:
+          type: object
+          additionalProperties: false
+          required: [code, name]
+          description: The product that the figures are about.
+          properties:
+            code: {type: string, enum: [GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, ETHANOL, DIESEL_S10, DIESEL_S500, CNG, LPG_P13]}
+            name: {type: string}
+        unit: {type: string, enum: [L, M3, KG_13], description: 'What one price buys: a litre, a cubic metre or a 13 kg cylinder.'}
+        currency: {type: string, const: BRL}
+        area:
+          type: object
+          additionalProperties: false
+          required: [level, name, uf, ibge_code]
+          properties:
+            level: {type: string, enum: [COUNTRY, STATE, MUNICIPALITY]}
+            name: {type: string}
+            uf: {type: [string, 'null'], description: State letters; null for Brazil.}
+            ibge_code: {type: [string, 'null'], description: IBGE code; null unless the area is a city.}
+        survey:
+          type: object
+          additionalProperties: false
+          required: [start, end]
+          description: First and last day of the survey.
+          properties:
+            start: {type: string, format: date}
+            end: {type: string, format: date}
+        mean_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Mean in reais with three decimals. Null with fewer than five stations.}
+        min_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Lowest price in reais.}
+        max_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Highest price in reais.}
+        stations: {type: integer, format: int64, minimum: 0, description: 'Stations behind the figures, each with its latest price in the survey.'}
+        method: {type: string, description: 'How the mean is made, in Portuguese.'}
+        source:
+          type: object
+          additionalProperties: false
+          required: [name, url, checksum]
+          description: The ANP file that the figures come from.
+          properties:
+            name: {type: string}
+            url: {type: string, format: uri}
+            checksum: {type: string}
+        page_url: {type: string, format: uri, description: Page of the site about the area. Without data for a city it is the page of its state.}
+        citation: {type: [string, 'null'], description: 'Citation in Portuguese with the day of the access. Null without data.'}
+        notice: {type: string, description: 'What the figures are not, in Portuguese.'}
+        generated_at: {type: string, format: date-time}
+    PublicReadError:
+      description: The ApiError envelope of an anonymous read, without the fields that only signed routes use.
+      type: object
+      required: [error]
+      example:
+        error:
+          code: prices.invalid-query
+          message: city must be the seven-digit IBGE code of a Brazilian city
+          trace_id: 3f0c1f2e9a7b4c5d
+          details: [{field: city, code: unknown}]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id, details]
+          properties:
+            code: {type: string, minLength: 1}
+            message: {type: string, description: Safe text in English.}
+            trace_id: {type: string}
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, code]
+                properties:
+                  field: {type: string}
+                  code: {type: string}
     AdminForumPublicationState: {type: string, enum: [DRAFT, PENDING_REVIEW, PUBLISHED, REJECTED, REMOVED]}
     AdminForumVisibility: {type: string, enum: [VISIBLE, HIDDEN]}
     AdminForumRightsStatus: {type: string, enum: [PENDING, APPROVED, DENIED]}

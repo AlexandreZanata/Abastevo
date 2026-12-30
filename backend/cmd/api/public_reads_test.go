@@ -12,7 +12,7 @@ func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
 		"/v1/stations": true, "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5/prices": true, "/v1/charging/places": true,
 		"/v1/quality/enforcement/stations": true, "/v1/stations/nearby": false, "/v1/forum/posts/x/stream": false,
 		"/v1/organizations/x": false, "/v1/community/feed": false, "/v1/community/goal": false,
-		"/v1/community/missions": false, "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5/guardian": false, "/v1/data/stations": false, "/health/ready": false,
+		"/v1/public/fuel-prices": false, "/v1/community/missions": false, "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5/guardian": false, "/v1/data/stations": false, "/health/ready": false,
 	} {
 		if sharedPublicRead(path).Shared != want {
 			t.Errorf("%s shared=%v", path, !want)

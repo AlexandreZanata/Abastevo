@@ -18,6 +18,8 @@ func TestStepForCountsOnlyTheListedSuccessfulRequests(t *testing.T) {
 		{http.MethodGet, "/v1/stations/{station_id}/prices", 204, PriceReads, true},
 		{http.MethodGet, "/v1/stations/{station_id}/official-prices", 200, PriceReads, true},
 		{http.MethodGet, "/v1/prices/ranking", 200, PriceReads, true},
+		{http.MethodGet, "/v1/public/fuel-prices", 200, PriceReads, true},
+		{http.MethodGet, "/v1/public/fuel-prices", 400, "", false},
 		{http.MethodPost, "/v1/premium/status", 200, PremiumStatusChecks, true},
 		{http.MethodGet, "/v1/premium/catalog", 200, PremiumCatalogReads, true},
 		{http.MethodPost, "/v1/premium/purchases/verify", 200, PurchaseVerifications, true},

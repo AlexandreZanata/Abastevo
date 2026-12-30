@@ -692,6 +692,171 @@
     }
   },
   {
+    "request": "/v1/public/fuel-prices?fuel=gasolina",
+    "status": 200,
+    "body": {
+      "area": {
+        "ibge_code": null,
+        "level": "COUNTRY",
+        "name": "Brasil",
+        "uf": null
+      },
+      "citation": "<citation>",
+      "currency": "BRL",
+      "fuel": {
+        "code": "GASOLINE_REGULAR",
+        "name": "Gasolina comum"
+      },
+      "generated_at": "<generated_at>",
+      "max_brl": "6.290",
+      "mean_brl": null,
+      "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
+      "min_brl": "5.890",
+      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "page_url": "https://abastevo.com.br/precos/",
+      "source": {
+        "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "name": "ANP, Levantamento de Preços de Combustíveis",
+        "url": "https://source.test.invalid/week-2.xlsx"
+      },
+      "stations": 3,
+      "status": "SMALL_SAMPLE",
+      "survey": {
+        "end": "2026-01-17",
+        "start": "2026-01-11"
+      },
+      "unit": "L"
+    }
+  },
+  {
+    "request": "/v1/public/fuel-prices?fuel=gasolina-comum&state=MT",
+    "status": 200,
+    "body": {
+      "area": {
+        "ibge_code": null,
+        "level": "STATE",
+        "name": "Mato Grosso",
+        "uf": "MT"
+      },
+      "citation": "<citation>",
+      "currency": "BRL",
+      "fuel": {
+        "code": "GASOLINE_REGULAR",
+        "name": "Gasolina comum"
+      },
+      "generated_at": "<generated_at>",
+      "max_brl": "6.290",
+      "mean_brl": null,
+      "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
+      "min_brl": "6.090",
+      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "page_url": "https://abastevo.com.br/precos/mt/",
+      "source": {
+        "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "name": "ANP, Levantamento de Preços de Combustíveis",
+        "url": "https://source.test.invalid/week-2.xlsx"
+      },
+      "stations": 2,
+      "status": "SMALL_SAMPLE",
+      "survey": {
+        "end": "2026-01-17",
+        "start": "2026-01-11"
+      },
+      "unit": "L"
+    }
+  },
+  {
+    "request": "/v1/public/fuel-prices?fuel=GASOLINE_REGULAR&city=5107925",
+    "status": 200,
+    "body": {
+      "area": {
+        "ibge_code": "5107925",
+        "level": "MUNICIPALITY",
+        "name": "Sorriso",
+        "uf": "MT"
+      },
+      "citation": "<citation>",
+      "currency": "BRL",
+      "fuel": {
+        "code": "GASOLINE_REGULAR",
+        "name": "Gasolina comum"
+      },
+      "generated_at": "<generated_at>",
+      "max_brl": "6.290",
+      "mean_brl": null,
+      "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
+      "min_brl": "6.090",
+      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "page_url": "https://abastevo.com.br/precos/mt/sorriso/",
+      "source": {
+        "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "name": "ANP, Levantamento de Preços de Combustíveis",
+        "url": "https://source.test.invalid/week-2.xlsx"
+      },
+      "stations": 2,
+      "status": "SMALL_SAMPLE",
+      "survey": {
+        "end": "2026-01-17",
+        "start": "2026-01-11"
+      },
+      "unit": "L"
+    }
+  },
+  {
+    "request": "/v1/public/fuel-prices?fuel=diesel&city=5107925",
+    "status": 200,
+    "body": {
+      "area": {
+        "ibge_code": "5107925",
+        "level": "MUNICIPALITY",
+        "name": "Sorriso",
+        "uf": "MT"
+      },
+      "citation": null,
+      "currency": "BRL",
+      "fuel": {
+        "code": "DIESEL_S10",
+        "name": "Diesel S10"
+      },
+      "generated_at": "<generated_at>",
+      "max_brl": null,
+      "mean_brl": null,
+      "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
+      "min_brl": null,
+      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "page_url": "https://abastevo.com.br/precos/mt/",
+      "source": {
+        "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "name": "ANP, Levantamento de Preços de Combustíveis",
+        "url": "https://source.test.invalid/week-2.xlsx"
+      },
+      "stations": 0,
+      "status": "NO_DATA",
+      "survey": {
+        "end": "2026-01-17",
+        "start": "2026-01-11"
+      },
+      "unit": "L"
+    }
+  },
+  {
+    "request": "/v1/public/fuel-prices?fuel=gasolina&city=Sorriso",
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "prices.invalid-query",
+        "details": [
+          {
+            "code": "unknown",
+            "field": "city"
+          }
+        ],
+        "message": "city must be the seven-digit IBGE code of a Brazilian city",
+        "trace_id": "<trace_id>"
+      }
+    }
+  },
+  {
     "request": "/v1/community/summary?state=MT&municipality_code=5107925",
     "status": 200,
     "body": {

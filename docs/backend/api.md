@@ -50,6 +50,18 @@ Example price group (UUIDs illustrative, not fixture identities):
 
 DISPUTED/UNKNOWN returns `amount_milli_brl:null`; historical/stale data may be included as a labelled separate last-known value. AVAILABLE includes a representative eligible observation ID for confirmation/dispute, bound to the displayed amount/product/condition. This opaque public reference grants no access to owner-only observation details. Public output omits contributor identities and the remaining private supporting event IDs. Revalidate target eligibility on write; a stale representative may return 409 and require refreshing the projection.
 
+### Simple answer for people and agents
+
+**B-BR-AGENT-01 One price, one request.** `GET /v1/public/fuel-prices` says what one fuel cost in one area in the latest published ANP survey, with the dates, the source and a citation ready to copy.
+
+- Query: `fuel` and either `state` (`MT`) or `city` (the IBGE code, `5107925`); with neither of the two the area is Brazil. `fuel` is a product code or the word of the page address (`gasolina-comum`). Four everyday words also work: `gasolina` is regular gasoline, `diesel` is diesel S10, `alcool` is ethanol and `gas-de-cozinha` is LPG. The answer names the product and the area that it used. A missing, unknown or repeated parameter, or `state` together with `city`, is 400 `prices.invalid-query`: `details` names `fuel`, `state` or `city`, or `query` for anything else.
+- The figures are those of `GET /v1/prices/ranking` (`AREA_MEAN`): same revision, same stations, the latest price of each. Brazil is the sum of the states. A station without a known city is in no area.
+- `mean_brl`, `min_brl` and `max_brl` are decimal strings in reais with three places, the one exception to integer milli-BRL, because readers of this route quote them. The mean is rounded half up and needs five stations, as on the pages of the site (B-BR-SEO-10): below that, `status` is `SMALL_SAMPLE` and `mean_brl` is null. An area without a price is `NO_DATA` with null figures, never zero.
+- `page_url` is the page of the site about the area. A city without a price may have no page, so it points to the state.
+- `citation` says "Média calculada pelo Abastevo." only when the answer has a mean, and is null without data. It carries the Brasília day of the access, so the ETag changes with that day and with the revision, never with `generated_at`.
+- Only ANP figures: no community price, station, CNPJ or person.
+- It has the switch (`ANPFUEL_PRICE_RANKING_ENABLED`), the room and the allowance of the ranking, and a memory of its own with the same size, so a reader who asks for every city does not push the pages of the apps out. A city costs three small queries once in `ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS`; each request also resolves the current revision.
+
 ## Identity and proof of possession
 
 - `POST /v1/identity/challenges`: bounded anonymous request with purpose REGISTER or SIGN and public-key fingerprint for registration, otherwise key_id. Response challenge_id, random nonce, server_time, expires_at (5 min). No indication whether an arbitrary key belongs to a blocked contributor. Rate limit and cap outstanding challenges.
