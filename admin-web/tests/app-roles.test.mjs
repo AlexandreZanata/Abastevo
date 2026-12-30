@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repeatsOperation } from './support/commands.mjs';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -167,4 +168,101 @@ test('roles: logging out clears the role events', async () => {
   await settle();
   assert.equal(page.window.location.pathname, '/admin/login/');
   assert.doesNotMatch(page.byId('role-events').textContent, /Suporte A/);
+});
+
+const REASON = 'Motivo escrito para a auditoria';
+const grant = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', account_id: ACCOUNT_A, tier: 'CONTRIBUTOR', state: 'ACTIVE', start_at: '2026-10-27T12:00:00Z', end_at: null, reason: REASON, revoked_at: null };
+
+// The account page with a server that keeps the grants and may lose or hold answers.
+async function commands(answer = () => undefined) {
+  const sent = [];
+  let lost = false;
+  const account = { ...detail(ACCOUNT_A, 'alpha'), display_name: 'Alpha Example', grants: [grant] };
+  const { page, pick } = await openAccounts(async (input, init) => {
+    if (init.method !== 'POST' || input === '/v1/admin/session') return input === `/v1/admin/accounts/${ACCOUNT_A}` ? jsonResponse(200, account) : handler(input, init);
+    sent.push({ path: input, body: JSON.parse(init.body), key: init.headers['Idempotency-Key'] });
+    if (lost) throw new TypeError('network');
+    const given = await answer(input);
+    if (given !== undefined) return given;
+    if (input.endsWith('/revoke') && input.includes('/role-assignments/')) return jsonResponse(200, { label: 'Suporte A', state: 'REVOKED' });
+    return input.endsWith('/roles') ? handler(input, init) : jsonResponse(200, {});
+  });
+  await pick('alpha');
+  const text = (id) => page.byId(id).textContent;
+  const twice = (send, reason, error) => repeatsOperation({
+    sent, lose: (on) => { lost = on; }, send: async () => { send(); await settle(); }, change: () => { reason().value = `${reason().value}, de novo`; }, error: () => text(error),
+  });
+  return { page, pick, sent, text, twice };
+}
+const giveDays = (page) => {
+  page.byId('grant-tier').value = 'PRO';
+  page.byId('grant-mode').value = 'days';
+  page.byId('grant-days').value = '30';
+  page.byId('grant-reason').value = REASON;
+  page.byId('grant-form').dispatch('submit');
+};
+
+// BO-112.
+test('accounts: each command repeats its operation after a lost answer, and says what was done', async () => {
+  const { page, sent, text, twice } = await commands();
+  giveDays(page);
+  await settle();
+  assert.equal(text('grant-success'), 'Benefício concedido por 30 dias.');
+  assert.equal(sent.length, 1);
+  page.byId('grant-reason').value = REASON;
+  await twice(() => page.byId('grant-form').dispatch('submit'), () => page.byId('grant-reason'), 'grant-error');
+  const revoke = () => page.byId('grants').querySelector('form');
+  revoke().querySelector('input').value = REASON;
+  await twice(() => revoke().dispatch('submit'), () => revoke().querySelector('input'), 'revoke-grant-error');
+  assert.equal(text('grant-success'), 'Benefício revogado.');
+  page.byId('name-reason').value = REASON;
+  await twice(() => page.byId('name-form').dispatch('submit'), () => page.byId('name-reason'), 'name-error');
+  assert.match(text('name-success'), /^Nome removido/);
+  page.byId('role-select').value = 'support_agent';
+  page.byId('role-no-end').checked = true;
+  page.byId('role-reason').value = REASON;
+  await twice(() => page.byId('role-form').dispatch('submit'), () => page.byId('role-reason'), 'role-error');
+  assert.equal(text('role-status'), 'Papel atribuído: Suporte A.');
+  const role = page.byId('role-events').querySelector('form');
+  role.querySelector('input').value = REASON;
+  await twice(() => role.dispatch('submit'), () => role.querySelector('input'), 'role-error');
+  assert.equal(text('role-status'), 'Papel revogado: Suporte A.');
+});
+
+test('accounts: a benefit revoked after a lost answer can be given again with the same words', async () => {
+  let lost = true;
+  const { page, sent } = await commands((input) => {
+    if (!input.endsWith('/grants') || !lost) return undefined;
+    lost = false;
+    throw new TypeError('network');
+  });
+  giveDays(page);
+  await settle();
+  const revoke = page.byId('grants').querySelector('form');
+  revoke.querySelector('input').value = REASON;
+  revoke.dispatch('submit');
+  await settle();
+  giveDays(page);
+  await settle();
+  assert.equal(sent.length, 3);
+  assert.deepEqual(sent[2].body, sent[0].body);
+  assert.notEqual(sent[2].key, sent[0].key, 'the old operation would answer without giving anything');
+});
+
+test('accounts: while a benefit is on its way no other is sent, also under another account', async () => {
+  let release;
+  const { page, pick, sent, text } = await commands((input) => (input.endsWith('/grants') ? new Promise((resolve) => { release = () => resolve(jsonResponse(503, { error: { code: 'entitlement.unavailable', message: 'x' } })); }) : undefined));
+  giveDays(page);
+  giveDays(page);
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(text('grant-success'), 'Enviando…');
+  assert.equal(page.byId('grant-save').disabled, true);
+  await pick('bravo');
+  assert.equal(page.byId('grant-save').disabled, true);
+  assert.equal(text('grant-success'), '');
+  release();
+  await settle();
+  assert.equal(page.byId('grant-save').disabled, false);
+  assert.equal(text('grant-error'), '', 'the failure of alpha is not said under bravo');
 });

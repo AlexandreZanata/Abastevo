@@ -151,3 +151,15 @@ export class OverviewView {
     if (ticket === this.generation && !isUnauthorized(failure)) node(id).textContent = errorMessage(failure);
   }
 }
+
+// After a decision: the menu number of one area, as the server counts it now.
+export async function recount(api: AdminApi, area: string): Promise<void> {
+  if (!api.hasSession()) return;
+  const same = api.thisSession();
+  try {
+    const { items } = await api.read<{ items: { area: string; count: number }[] }>('/v1/admin/overview');
+    if (same()) menuCount(area, items.find((item) => item.area === area)?.count ?? 0);
+  } catch {
+    // What was decided stays decided; the first screen counts again when it opens.
+  }
+}

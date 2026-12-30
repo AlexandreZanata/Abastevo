@@ -75,6 +75,12 @@ only.
   in this browser and offers `Tentar sair de novo`, which repeats the same
   operation. What proves the old session is kept in memory for that only, and
   leaves with a confirmation, a new sign-in or the page.
+- **BO-112** A form of the panel sends one command at a time: its buttons rest,
+  and the page says `Enviando…` and then what was done. A command whose answer was
+  lost keeps its operation, so sending the same content again recovers the first
+  result (B-BR-ADM-14) and never acts twice. Changed content, or the same content
+  after another command, is a new operation. A decision that empties a queue also
+  updates its number in the menu.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out

@@ -314,8 +314,9 @@
             Motivo (10 a 500 caracteres)
             <textarea id="role-reason" name="reason" rows="3" required></textarea>
           </label>
+          <p id="role-status" role="status"></p>
           <p id="role-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Atribuir papel</button>
+          <button class="btn-dark" type="submit" id="role-btn">Atribuir papel</button>
         </form>
       </section>
       </div>
@@ -376,8 +377,9 @@
             <textarea id="link-reason" name="reason" rows="3" required></textarea>
           </label>
           <label class="checkbox"><input id="link-override" name="override" type="checkbox"> Vincular mesmo fora da lista do GitHub</label>
+          <p id="link-status" role="status"></p>
           <p id="link-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Vincular</button>
+          <button class="btn-dark" type="submit" id="link-btn">Vincular</button>
         </form>
       </section>
       <section class="admin-card" id="visibility-section" aria-labelledby="visibility-title" data-tab="Visibilidade" data-find="ocultar exibir esconder">
@@ -391,10 +393,11 @@
             Motivo (10 a 500 caracteres)
             <textarea id="visibility-reason" name="reason" rows="3" required></textarea>
           </label>
+          <p id="visibility-status" role="status"></p>
           <p id="visibility-error" class="error" role="alert"></p>
           <div class="admin-actions">
-            <button class="btn-dark" type="submit" name="visibility-action" value="hide">Ocultar</button>
-            <button class="admin-secondary" type="submit" name="visibility-action" value="unhide">Exibir</button>
+            <button class="btn-dark" type="submit" id="visibility-hide" name="visibility-action" value="hide">Ocultar</button>
+            <button class="admin-secondary" type="submit" id="visibility-unhide" name="visibility-action" value="unhide">Exibir</button>
           </div>
         </form>
       </section>
@@ -571,12 +574,14 @@
             Motivo da criação (10 a 500 caracteres)
             <textarea id="forum-create-reason" name="reason" rows="2" required></textarea>
           </label>
+          <p id="forum-create-status" role="status"></p>
           <p id="forum-create-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Criar rascunho</button>
+          <button class="btn-dark" type="submit" id="forum-create-btn">Criar rascunho</button>
         </form>
       </section>
       <section class="admin-card admin-detail" id="forum-detail-card" aria-labelledby="forum-detail-title" hidden>
         <h2 id="forum-detail-title">Detalhe da publicação</h2>
+        <p id="forum-detail-status" role="status"></p>
         <p id="forum-detail-error" class="error" role="alert"></p>
         <dl class="admin-facts">
           <div><dt>ID</dt><dd id="forum-detail-id">—</dd></div>
@@ -637,8 +642,9 @@
             Motivo da edição (10 a 500 caracteres)
             <textarea id="forum-edit-reason" name="reason" rows="2" required></textarea>
           </label>
+          <p id="forum-edit-status" role="status"></p>
           <p id="forum-edit-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Salvar edição</button>
+          <button class="btn-dark" type="submit" id="forum-edit-btn">Salvar edição</button>
         </form>
       </section>
       <section class="admin-card" id="forum-comments-card" aria-labelledby="forum-comments-title" data-tab="Comentários" data-find="aprovar rejeitar publicar">

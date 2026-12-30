@@ -2,8 +2,9 @@
 // GitHub gives, and the visibility of a profile (B-BR-CTB).
 
 import { errorMessage, isUnauthorized, type AdminApi, type ClaimView, type SnapshotContributor } from './api.js';
-import { add, clear, node, PagedList, setAlert, when } from './dom.js';
+import { add, clear, Commands, node, PagedList, restButtons, restInside, setAlert, when } from './dom.js';
 import { rowTitle, stateName } from './labels.js';
+import { recount } from './overview.js';
 import { githubLoginError, isClaimState, isUuid, reasonError } from './validators.js';
 
 export const CONTRIBUTORS_PATH = '/admin/contributors/';
@@ -14,6 +15,9 @@ export class ContributorsView {
   // The state that the list shows. An edited filter waits for its button.
   private state = '';
   private readonly claims: PagedList<ClaimView>;
+  private readonly decisions = new Commands('claims-status', 'claims-error', restInside('claims-list'));
+  private readonly links = new Commands('link-status', 'link-error', restButtons('link-btn'));
+  private readonly visibility = new Commands('visibility-status', 'visibility-error', restButtons('visibility-hide', 'visibility-unhide'));
 
   constructor(private readonly api: AdminApi) {
     this.claims = new PagedList<ClaimView>('claims', (cursor) => api.listClaims(this.state, cursor), (list, claim) => this.claimRow(list, claim), '');
@@ -101,15 +105,13 @@ export class ContributorsView {
       return;
     }
     if (!window.confirm(`${action === 'approve' ? 'Aprovar' : 'Rejeitar'} o vínculo de ${claim.github_login}?`)) return;
-    void (async () => {
-      try {
-        if (action === 'approve') await this.api.approveClaim(claim.claim_id, reason.trim(), override);
-        else await this.api.rejectClaim(claim.claim_id, reason.trim());
-        await this.claims.load();
-      } catch (failure) {
-        if (!isUnauthorized(failure)) setAlert('claims-error', errorMessage(failure));
-      }
-    })();
+    const body = { reason: reason.trim(), override };
+    void this.decisions.run(`${claim.claim_id}/${action}`, body, async (operation) => {
+      if (action === 'approve') await this.api.approveClaim(claim.claim_id, body.reason, override, operation);
+      else await this.api.rejectClaim(claim.claim_id, body.reason, operation);
+      void recount(this.api, 'contributors');
+      await this.claims.load(`Vínculo de ${claim.github_login} ${action === 'approve' ? 'aprovado' : 'rejeitado'}.`);
+    });
   }
 
   private link(): void {
@@ -122,16 +124,13 @@ export class ContributorsView {
       return;
     }
     if (!window.confirm(`Vincular ${login} à conta?`)) return;
-    void (async () => {
-      try {
-        await this.api.linkGitHub(account, login, reason, input('link-override').checked);
-        setAlert('link-error', '');
-        input('link-reason').value = '';
-        await this.snapshot(false);
-      } catch (failure) {
-        if (!isUnauthorized(failure)) setAlert('link-error', errorMessage(failure));
-      }
-    })();
+    const override = input('link-override').checked;
+    void this.links.run(`${account}/link`, { login, reason, override }, async (operation) => {
+      await this.api.linkGitHub(account, login, reason, override, operation);
+      input('link-reason').value = '';
+      node('link-status').textContent = `Conta vinculada a ${login}.`;
+      void this.snapshot(false);
+    });
   }
 
   private setVisibility(hidden: boolean): void {
@@ -143,14 +142,10 @@ export class ContributorsView {
       return;
     }
     if (!window.confirm(`${hidden ? 'Ocultar' : 'Exibir'} perfil da conta?`)) return;
-    void (async () => {
-      try {
-        await this.api.setProfileHidden(account, reason, hidden);
-        setAlert('visibility-error', '');
-        input('visibility-reason').value = '';
-      } catch (failure) {
-        if (!isUnauthorized(failure)) setAlert('visibility-error', errorMessage(failure));
-      }
-    })();
+    void this.visibility.run(`${account}/${hidden ? 'hide' : 'unhide'}`, { reason }, async (operation) => {
+      await this.api.setProfileHidden(account, reason, hidden, operation);
+      input('visibility-reason').value = '';
+      node('visibility-status').textContent = hidden ? 'Perfil ocultado.' : 'Perfil visível de novo.';
+    });
   }
 }

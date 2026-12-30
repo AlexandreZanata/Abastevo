@@ -81,33 +81,71 @@ export function field(parent: HTMLElement, id: string, text: string, tag = 'inpu
   return add<HTMLInputElement>(label, tag, '', { id, autocomplete: 'off', ...attributes });
 }
 
-// One command at a time. A command whose answer was lost keeps its operation,
-// so sending the same content again never acts twice.
+const SENDING = 'Enviando…';
+
+// What rests while a command is on its way: these buttons, or all those of a list.
+export function restButtons(...ids: string[]): (busy: boolean) => void {
+  return (busy) => {
+    for (const id of ids) node<HTMLButtonElement>(id).disabled = busy;
+  };
+}
+export function restInside(list: string): (busy: boolean) => void {
+  return (busy) => {
+    for (const press of node(list).querySelectorAll('button')) press.disabled = busy;
+  };
+}
+
+// One command at a time (B-BR-BO-112). A command whose answer was lost keeps its
+// operation, so sending the same content again never acts twice. Only the last
+// one is kept: after another command the same content is a new wish. So what
+// undoes a command goes through the same `Commands` as the command.
 export class Commands {
-  private busy = false;
+  private sending: object | null = null;
   private last = { content: '', id: '' };
 
-  constructor(private readonly statusId: string, private readonly errorId: string) {}
+  // `rest` is told when a command goes out and when it ends.
+  constructor(private readonly statusId: string, private readonly errorId: string, private readonly rest: (busy: boolean) => void = () => undefined) {}
 
   // The answer is false when an earlier command is still on its way: nothing was
-  // sent. A form may name its own place for a failure, asked when it arrives.
-  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>, errorId = (): string => this.errorId): Promise<boolean> {
-    if (this.busy) return false;
+  // sent. `send` says what was done. A form may name its own place for a failure,
+  // asked when it arrives; null when nobody looks at that form any more.
+  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>, errorId = (): string | null => this.errorId): Promise<boolean> {
+    if (this.sending !== null) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
-    this.busy = true;
-    for (const id of [this.errorId, errorId()]) node(id).textContent = '';
-    node(this.statusId).textContent = 'Enviando…';
+    const operation = this.last;
+    const waited = (): boolean => this.sending === operation;
+    const status = node(this.statusId);
+    this.sending = operation;
+    this.rest(true);
+    for (const id of [this.errorId, errorId()]) if (id !== null) node(id).textContent = '';
+    status.textContent = SENDING;
     try {
-      await send(this.last.id);
-      this.last = { content: '', id: '' };
+      await send(operation.id);
+      if (this.last === operation) this.last = { content: '', id: '' };
     } catch (failure) {
-      node(this.statusId).textContent = '';
-      if (!isUnauthorized(failure)) node(errorId()).textContent = errorMessage(failure);
+      const place = errorId();
+      if (waited()) {
+        status.textContent = '';
+        if (place !== null && !isUnauthorized(failure)) node(place).textContent = errorMessage(failure);
+      }
     } finally {
-      this.busy = false;
+      if (waited()) {
+        if (status.textContent === SENDING) status.textContent = '';
+        this.sending = null;
+        this.rest(false);
+      }
     }
     return true;
+  }
+
+  // For another person: the command on its way is not waited for, repeated or
+  // spoken of.
+  reset(): void {
+    this.last = { content: '', id: '' };
+    this.sending = null;
+    this.rest(false);
+    for (const id of [this.statusId, this.errorId]) node(id).textContent = '';
   }
 }
 

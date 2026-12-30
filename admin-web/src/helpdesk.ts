@@ -4,6 +4,7 @@
 
 import { ApiError, errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, field, menuCount, node, PagedList, type Page } from './dom.js';
+import { recount } from './overview.js';
 import { drawFacts, drawHead, drawRow, drawSteps, drawThread, fileLabel, type Attachment, type Report, type Summary } from './helpdeskparts.js';
 import { reasonError } from './validators.js';
 
@@ -399,16 +400,6 @@ export class HelpdeskView {
         await this.queue.load();
       }
     }
-    if (counted === this.counted) void this.recount();
-  }
-
-  private async recount(): Promise<void> {
-    if (!this.api.hasSession()) return;
-    try {
-      const { items } = await this.api.read<{ items: { area: string; count: number }[] }>('/v1/admin/overview');
-      menuCount('helpdesk', items.find((item) => item.area === 'helpdesk')?.count ?? 0);
-    } catch {
-      // What was sent stays sent; the first screen counts again when it opens.
-    }
+    if (counted === this.counted) void recount(this.api, 'helpdesk');
   }
 }

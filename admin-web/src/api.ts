@@ -317,28 +317,29 @@ export class AdminApi {
     return this.request<AccountDetail>('GET', `/v1/admin/accounts/${encodeURIComponent(accountId)}`);
   }
 
-  async resetPublicName(accountId: string, reason: string): Promise<{ account_id: string; alias: string }> {
+  async resetPublicName(accountId: string, reason: string, operationId?: string): Promise<{ account_id: string; alias: string }> {
     return this.request<{ account_id: string; alias: string }>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/public-name/reset`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
-  async createGrant(accountId: string, input: CreateGrantInput): Promise<GrantResult> {
+  async createGrant(accountId: string, input: CreateGrantInput, operationId?: string): Promise<GrantResult> {
     return this.request<GrantResult>('POST', `/v1/admin/accounts/${encodeURIComponent(accountId)}/grants`, {
       body: {
         tier: input.tier, ...('days' in input ? { days: input.days } : { end_at: input.endAt }),
         reason: input.reason, replace: input.replace, replace_id: input.replaceId,
       },
+      operationId,
     });
   }
 
-  async revokeGrant(grantId: string, reason: string): Promise<GrantView> {
+  async revokeGrant(grantId: string, reason: string, operationId?: string): Promise<GrantView> {
     return this.request<GrantView>(
       'POST',
       `/v1/admin/grants/${encodeURIComponent(grantId)}/revoke`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
@@ -365,37 +366,37 @@ export class AdminApi {
     return { items: body.items.map(normClaim), next_cursor: body.next_cursor };
   }
 
-  async approveClaim(claimId: string, reason: string, override: boolean): Promise<ApproveResult> {
+  async approveClaim(claimId: string, reason: string, override: boolean, operationId?: string): Promise<ApproveResult> {
     const body = await this.request<{ claim: Record<string, unknown>; grant: GrantView | null; login: string }>(
       'POST',
       `/v1/admin/contributor-claims/${encodeURIComponent(claimId)}/approve`,
-      { body: { reason, override } },
+      { body: { reason, override }, operationId },
     );
     return { claim: normClaim(body.claim), grant: body.grant, login: body.login };
   }
 
-  async rejectClaim(claimId: string, reason: string): Promise<ClaimView> {
+  async rejectClaim(claimId: string, reason: string, operationId?: string): Promise<ClaimView> {
     const body = await this.request<Record<string, unknown>>(
       'POST',
       `/v1/admin/contributor-claims/${encodeURIComponent(claimId)}/reject`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
     return normClaim(body);
   }
 
-  async linkGitHub(accountId: string, login: string, reason: string, override: boolean): Promise<{ account_id: string; github_login: string }> {
+  async linkGitHub(accountId: string, login: string, reason: string, override: boolean, operationId?: string): Promise<{ account_id: string; github_login: string }> {
     return this.request<{ account_id: string; github_login: string }>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/github-link`,
-      { body: { login, reason, override } },
+      { body: { login, reason, override }, operationId },
     );
   }
 
-  async setProfileHidden(accountId: string, reason: string, hidden: boolean): Promise<ContributorProfile> {
+  async setProfileHidden(accountId: string, reason: string, hidden: boolean, operationId?: string): Promise<ContributorProfile> {
     const body = await this.request<Record<string, unknown>>(
       'POST',
       `/v1/admin/contributor-profiles/${encodeURIComponent(accountId)}/${hidden ? 'hide' : 'unhide'}`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
     return normProfile(body);
   }
@@ -408,19 +409,19 @@ export class AdminApi {
     return body.roles;
   }
 
-  async assignRole(accountId: string, role: string, endAt: string | null, reason: string): Promise<StaffAssignment> {
+  async assignRole(accountId: string, role: string, endAt: string | null, reason: string, operationId?: string): Promise<StaffAssignment> {
     return this.request<StaffAssignment>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/roles`,
-      { body: { role, end_at: endAt, reason } },
+      { body: { role, end_at: endAt, reason }, operationId },
     );
   }
 
-  async revokeRole(assignmentId: string, reason: string): Promise<StaffAssignment> {
+  async revokeRole(assignmentId: string, reason: string, operationId?: string): Promise<StaffAssignment> {
     return this.request<StaffAssignment>(
       'POST',
       `/v1/admin/role-assignments/${encodeURIComponent(assignmentId)}/revoke`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
@@ -521,6 +522,7 @@ export class AdminApi {
     approve: boolean,
     expectedRevision: number,
     reason: string,
+    operationId?: string,
   ): Promise<ForumCommentReview> {
     return this.request<ForumCommentReview>(
       'POST',
@@ -530,6 +532,7 @@ export class AdminApi {
           expected_revision: expectedRevision,
           reason,
         },
+        operationId,
       },
     );
   }
@@ -570,8 +573,8 @@ export class AdminApi {
     return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/publish`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
-  async rejectForumPost(id: string, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`, { expected_revision: expectedRevision, reason });
+  async rejectForumPost(id: string, expectedRevision: number, reason: string, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
   private async forumCommand(path: string, body: unknown, operationId?: string): Promise<ForumPostDetail> {
@@ -600,8 +603,8 @@ export class AdminApi {
     return body.items;
   }
 
-  async setForumPostVisibility(id: string, hidden: boolean, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`, { expected_revision: expectedRevision, reason });
+  async setForumPostVisibility(id: string, hidden: boolean, expectedRevision: number, reason: string, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
   // B-BR-EMP-647. The view checks the shape before it shows anything.

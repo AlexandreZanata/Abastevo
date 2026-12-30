@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { repeatsOperation } from './support/commands.mjs';
 import { compileApp, jsonResponse, openings, settle } from './support/fake-dom.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -467,4 +468,127 @@ test('each choice of a post opens its tab, also with one already open', async (t
     assert.equal(page.byId('forum-detail-id').textContent, posts[at].ID);
     assert.ok(opened() > before);
   }
+});
+
+const OWNER = { owner: true };
+const REASON = 'Motivo escrito para a auditoria';
+const refusal = (status, code) => jsonResponse(status, { error: { code, message: 'x' } });
+const draft = (n, more = {}) => ({
+  ID: `00000000-0000-4000-8000-00000000000${n}`, Kind: 'EDITORIAL', Category: 'FUELS', Title: `Post ${n}`, Excerpt: '', BodyText: `Texto ${n}.`, Source: null, SourceAttribution: { Name: 'Equipe Abastevo' },
+  FirstPublishedAt: null, LocalCreatedAt: '2026-12-23T12:00:00Z', LocalUpdatedAt: '2026-12-23T12:00:00Z', PublicationState: 'DRAFT', Visibility: 'VISIBLE', Revision: 1, CommentsEnabled: true,
+  Correction: null, Region: null, FuelProduct: null, StationID: null, landing_route: '', ...more,
+});
+const comment = {
+  id: '00000000-0000-4000-8000-0000000000c1', post_id: draft(1).ID, public_alias: 'Motorista', body_text: 'Um comentário.', revision: 3,
+  publication_state: 'PENDING_REVIEW', visibility: 'VISIBLE', created_at: '2026-12-23T12:00:00Z', updated_at: '2026-12-23T12:00:00Z',
+};
+
+// The forum page of a person. `answer` may take over any call: it gives a
+// response, a promise of one, or nothing. Posts are kept as a server would.
+async function forumPage(t, { who = OWNER, answer = () => undefined } = {}) {
+  const app = compileApp(root);
+  t.after(() => app.cleanup());
+  const posts = [draft(1), draft(2)];
+  const sent = [];
+  const person = { ...who };
+  let logins = 0;
+  const page = await app.mount({
+    fetchHandler(input, init) {
+      const method = init.method ?? 'GET';
+      const path = input.split('?')[0].replace('/v1/admin/forum/', '');
+      const body = init.body === undefined ? undefined : JSON.parse(init.body);
+      if (method === 'POST' && path !== '/v1/admin/session') sent.push({ path, body, key: init.headers['Idempotency-Key'] });
+      const given = answer(`${method} ${path}`, input);
+      if (given !== undefined) return given;
+      if (path === '/v1/admin/session') {
+        if (method === 'DELETE') return new Response(null, { status: 204 });
+        return jsonResponse(200, method === 'POST' ? { csrf_token: `csrf-${logins += 1}`, expires_at: '2099-12-21T20:00:00Z' } : { key_fingerprint: 'fixture', expires_at: '2099-12-21T20:00:00Z', ...person });
+      }
+      if (method === 'GET' && path === 'posts') return jsonResponse(200, { items: posts, next_cursor: null });
+      if (method === 'GET' && path === 'comments') return jsonResponse(200, { items: [comment], next_cursor: null });
+      if (method === 'POST' && path === 'posts') {
+        posts.push(draft(posts.length + 1, { Title: body.title, BodyText: body.body_text }));
+        return jsonResponse(201, posts.at(-1));
+      }
+      const at = posts.findIndex(({ ID }) => path.includes(ID));
+      if (at >= 0) {
+        const changed = {
+          edit: () => ({ Title: body.title, BodyText: body.body_text, Excerpt: body.excerpt, Category: body.category }),
+          publish: () => ({ PublicationState: 'PUBLISHED' }), reject: () => ({ PublicationState: 'REJECTED' }), hide: () => ({ Visibility: 'HIDDEN' }), unhide: () => ({ Visibility: 'VISIBLE' }),
+        }[path.split('/')[2]];
+        if (changed !== undefined) posts[at] = { ...posts[at], ...changed(), Revision: posts[at].Revision + 1 };
+        return jsonResponse(200, posts[at]);
+      }
+      return jsonResponse(200, { items: [], next_cursor: null });
+    },
+  });
+  const field = (name) => page.byId(`forum-${name}`);
+  const text = (name) => field(name).textContent;
+  const submit = async (form) => {
+    field(`${form}-form`).dispatch('submit');
+    await settle();
+  };
+  const write = (form, values) => { for (const [name, value] of Object.entries(values)) field(`${form}-${name}`).value = value; };
+  const signIn = async (as = {}) => {
+    Object.assign(person, as);
+    page.byId('admin-key').value = 'fixture-login';
+    page.byId('login-form').dispatch('submit');
+    await settle();
+  };
+  const go = async (to) => {
+    page.window.popTo(to);
+    await settle();
+  };
+  const row = (n) => field('posts').children[n - 1].querySelector('button');
+  const open = async (n) => {
+    row(n).click();
+    await settle();
+  };
+  await signIn();
+  await go('/admin/forum/');
+  return { page, posts, sent, field, text, submit, write, signIn, go, row, open };
+}
+const NEW = { 'title-input': 'Novo post', 'body-input': 'Texto novo.', reason: REASON };
+
+// BO-112.
+test('two submits of a draft send it once, and the page says what happens', async (t) => {
+  let release;
+  const { sent, field, text, submit, write } = await forumPage(t, {
+    answer: (call) => (call === 'POST posts' ? new Promise((resolve) => { release = () => resolve(jsonResponse(201, draft(3))); }) : undefined),
+  });
+  write('create', NEW);
+  await submit('create');
+  await submit('create');
+  assert.equal(sent.length, 1);
+  assert.equal(text('create-status'), 'Enviando…');
+  assert.equal(field('create-btn').disabled, true);
+  release();
+  await settle();
+  assert.equal(text('create-status'), 'Rascunho criado: "Post 3".');
+  assert.equal(field('create-btn').disabled, false);
+  assert.equal(field('create-title-input').value, '');
+  assert.equal(text('detail-id'), draft(3).ID);
+});
+
+test('each command of the forum repeats its operation after a lost answer, and changed content is a new one', async (t) => {
+  let lost = false;
+  const { page, sent, text, submit, write, open } = await forumPage(t, {
+    answer: (call) => { if (lost && call.startsWith('POST ')) throw new TypeError('network'); },
+  });
+  const twice = (send, change, error) => repeatsOperation({ sent, lose: (on) => { lost = on; }, send, change, error: () => text(error) });
+  write('create', NEW);
+  await twice(() => submit('create'), () => write('create', { 'body-input': 'Outro texto.' }), 'create-error');
+  await open(1);
+  write('edit', { reason: REASON });
+  await twice(() => submit('edit'), () => write('edit', { 'title-input': 'Outro título' }), 'edit-error');
+  for (const [name, n] of [['publish', 1], ['reject', 2], ['visibility', 2]]) {
+    await open(n);
+    write(name, { reason: REASON });
+    await twice(() => submit(name), () => write(name, { reason: `${REASON}, de novo` }), 'detail-error');
+  }
+  const approve = page.byId('forum-comments').querySelector('form');
+  const reason = approve.querySelector('input');
+  reason.value = REASON;
+  await twice(async () => { approve.dispatch('submit'); await settle(); }, () => { reason.value = 'Outro motivo escrito'; }, 'comments-error');
+  assert.equal(text('comments-status'), 'Comentário aprovado.');
 });

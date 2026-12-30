@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repeatsOperation } from './support/commands.mjs';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -201,4 +202,87 @@ test('audit: the action is chosen by name, and an empty answer is said', async (
   page.byId('audit-filter-form').dispatch('submit');
   await settle();
   assert.equal(page.calls.at(-1).input, `${AUDIT}?action=admin.future.action`);
+});
+
+// The page of contributors with two requests that wait for a decision.
+async function contributors(answer = () => undefined) {
+  const sent = [];
+  const waiting = new Set(['c1', 'c2']);
+  let lost = false;
+  const page = await app.mount({
+    background: [],
+    home: false,
+    async fetchHandler(input, init) {
+      if (init.method === 'POST' && input !== '/v1/admin/session') {
+        sent.push({ path: input, body: JSON.parse(init.body), key: init.headers['Idempotency-Key'] });
+        if (lost) throw new TypeError('network');
+        const given = await answer(input);
+        if (given !== undefined) return given;
+        for (const id of waiting) if (input.includes(`/${id}/`)) waiting.delete(id);
+        return jsonResponse(200, { ...claim('c0'), claim: claim('c0'), grant: null, login: 'x' });
+      }
+      if (input === '/v1/admin/overview') return jsonResponse(200, { items: [{ area: 'contributors', count: waiting.size }] });
+      return pagedServer({ pages: { [`${CLAIMS}#`]: { items: [...waiting].map((id) => ({ ...claim(id), state: 'PENDING' })), next_cursor: '' } } })(input, init);
+    },
+  });
+  page.byId('admin-key').value = 'right-key';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/contributors/');
+  await settle();
+  const form = (row, action) => page.byId('claims-list').children[row].querySelector(`input[name="${action}-reason"]`).closest('form');
+  const text = (id) => page.byId(id).textContent;
+  return { page, sent, form, text, lose: (on) => { lost = on; } };
+}
+const REASON = 'Motivo escrito para a auditoria';
+
+// BO-112.
+test('contributors: a decision goes once, says what was done and the menu number follows', async () => {
+  const held = gate();
+  const { page, sent, form, text } = await contributors(() => held.promise);
+  assert.equal(page.byId('count-contributors').textContent, '2 pendências');
+  const approve = form(0, 'approve');
+  approve.querySelector('input').value = REASON;
+  approve.dispatch('submit');
+  approve.dispatch('submit');
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(text('claims-status'), 'Enviando…');
+  assert.ok(page.byId('claims-list').querySelectorAll('button').every((press) => press.disabled));
+  held.release();
+  await settle();
+  assert.equal(text('claims-status'), 'Vínculo de login-c1 aprovado.');
+  assert.equal(page.byId('claims-list').children.length, 1);
+  assert.ok(page.byId('claims-list').querySelectorAll('button').every((press) => !press.disabled));
+  assert.equal(page.byId('count-contributors').textContent, '1 pendência');
+});
+
+test('contributors: each command repeats its operation after a lost answer', async () => {
+  const { page, sent, form, text, lose } = await contributors();
+  const twice = (send, reason, error) => repeatsOperation({
+    sent, lose, send: async () => { send(); await settle(); }, change: () => { reason.value = `${reason.value}, de novo`; }, error: () => text(error),
+  });
+  for (const [row, action] of [[1, 'approve'], [0, 'reject']]) {
+    const target = form(row, action);
+    target.querySelector('input').value = REASON;
+    await twice(() => target.dispatch('submit'), target.querySelector('input'), 'claims-error');
+  }
+  assert.equal(text('claims-status'), 'Vínculo de login-c1 rejeitado.');
+  const field = (id, value) => Object.assign(page.byId(id), { value });
+  const account = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  field('link-account', account);
+  field('link-login', 'octocat');
+  await twice(() => page.byId('link-form').dispatch('submit'), field('link-reason', REASON), 'link-error');
+  assert.equal(text('link-status'), 'Conta vinculada a octocat.');
+  assert.equal(page.byId('link-reason').value, '');
+  field('visibility-account', account);
+  for (const [action, done] of [['hide', 'Perfil ocultado.'], ['unhide', 'Perfil visível de novo.']]) {
+    const press = page.document.createElement('button');
+    press.setAttribute('name', 'visibility-action');
+    press.setAttribute('value', action);
+    page.byId('visibility-form').appendChild(press);
+    await twice(() => press.click(), field('visibility-reason', REASON), 'visibility-error');
+    assert.equal(text('visibility-status'), done);
+    assert.match(sent[0].path, new RegExp(`/${action}$`));
+  }
 });

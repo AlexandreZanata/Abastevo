@@ -44,7 +44,7 @@ station lookups). It is not the company app
 | `static/assets/admin.css` | What the pages add to the shared frame. |
 | `static/404.html`, `robots.txt`, `_headers` | Noindex fallback, disallow-all, CSP/cache rules. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (tsc, fingerprinting, landing styles/fonts/brand copy) and dist verification. |
-| `tests/` | Node test runner suites. `dist/` is the gitignored output. |
+| `tests/` | Node test runner suites. `tests/support/` has the page double and the check that a command repeats its operation. `dist/` is the gitignored output. |
 
 ## Commands
 
@@ -79,6 +79,9 @@ never enters Git.
 - No request keeps a session alive on a timer. An answer that used the session
   starts its idle time again; 25 minutes later the page only warns.
 - Every mutation sends `X-Admin-CSRF` and an `Idempotency-Key`.
+- A form sends through `Commands` in `dom.ts` (BO-112): one command at a time, a
+  status line, and the same operation again after a lost answer. A command and
+  what undoes it share one instance.
 - The admin key is never displayed, logged or stored; the input is a cleared
   `type=password` field with autocomplete off.
 
