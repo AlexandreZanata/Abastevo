@@ -47,6 +47,7 @@ var roomless = map[string]string{
 // Empresas and the given extra settings.
 func composedAPI(t *testing.T, extra map[string]string, check func(chi.Router)) {
 	t.Helper()
+	t.Setenv("ANPFUEL_CURSOR_SECRET", strings.Repeat("x", 32))
 	for _, settings := range []map[string]string{{"ANPFUEL_ENV": "development", "ANPFUEL_DATABASE_URL": "postgres://synthetic@127.0.0.1:1/synthetic?sslmode=disable",
 		"ANPFUEL_CANONICAL_HOST": "company.example.invalid", "ANPFUEL_ENTERPRISE_ENABLED": "true", "ANPFUEL_FORUM_ENABLED": "true", "ANPFUEL_MAIL_MODE": "off", "ANPFUEL_METRICS_ADDR": ""}, extra} {
 		for key, value := range settings {

@@ -255,6 +255,9 @@ def run(dsn, checks=None, admin_hash="", settings=None):
         if admin_hash:
             env.update(ANPFUEL_ADMIN_KEY_SHA256=admin_hash, ANPFUEL_ADMIN_ORIGIN=origin.replace("//localhost", "//admin.localhost"))
         env.update(settings or {})
+        if env["ANPFUEL_ENTERPRISE_ENABLED"] == "true" and env.get("ANPFUEL_FISCAL_ENABLED") != "false":
+            # One synthetic key for this disposable Fiscal server and its worker.
+            env.setdefault("ANPFUEL_CURSOR_SECRET", secrets.token_hex(32))
         subprocess.run(["go", "run", "./cmd/migrate"], cwd=ROOT / "backend", env=env,
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)

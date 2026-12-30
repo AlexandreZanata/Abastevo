@@ -228,3 +228,45 @@ func TestFiscalArchiveTermIsASetting(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-284. Fresh cursor keys cannot recover previously allocated
+// references after a restart. A closed workspace can keep the old fallback.
+func TestFiscalRequiresExplicitStatementKey(t *testing.T) {
+	for _, mode := range []string{"explicit", "development default"} {
+		t.Run(mode, func(t *testing.T) {
+			e := map[string]string{keyEnterpriseEnabled: "true"}
+			if mode == "explicit" {
+				e[keyFiscalEnabled] = "true"
+			} else {
+				e[keyEnv] = string(EnvDevelopment)
+			}
+			for _, kind := range []string{"absent", "empty", "short", "blank"} {
+				switch kind {
+				case "absent":
+					delete(e, keyCursorSecret)
+				case "empty":
+					e[keyCursorSecret] = ""
+				case "short":
+					e[keyCursorSecret] = strings.Repeat("x", 31)
+				case "blank":
+					e[keyCursorSecret] = strings.Repeat(" \t", 16)
+				}
+				_, err := load(envFunc(e))
+				if err == nil || !strings.Contains(err.Error(), keyCursorSecret) || strings.Contains(err.Error(), "xxx") {
+					t.Errorf("unsafe Fiscal cursor configuration with %s key", kind)
+				}
+			}
+			e[keyCursorSecret] = " " + strings.Repeat("x", 30) + " "
+			first, err := load(envFunc(e))
+			if err != nil || !first.Fiscal.Enabled || string(first.CursorSecret) != e[keyCursorSecret] {
+				t.Fatal("explicit statement key not retained")
+			}
+			delete(e, keyCursorSecret)
+			e[keyFiscalEnabled] = "false"
+			off, err := load(envFunc(e))
+			if err != nil || off.Fiscal.Enabled || len(off.CursorSecret) < 32 {
+				t.Fatal("closed Fiscal broke cursor generation")
+			}
+		})
+	}
+}

@@ -85,6 +85,10 @@ The closed synthetic beta derives a dedicated statement key from the
 configured cursor secret. Missing or short material fails closed. Changing
 that secret breaks recovery of keyed synthetic evidence. Keep the same
 secret across restarts and all instances that share a ledger.
+When Fiscal is enabled, configuration must supply an explicit nonblank
+`ANPFUEL_CURSOR_SECRET` of at least 32 bytes, including in development.
+An ephemeral cursor key would let a second payment use an active reference
+after a restart. Local cursor generation remains available with Fiscal off.
 
 ## Panel contract
 
