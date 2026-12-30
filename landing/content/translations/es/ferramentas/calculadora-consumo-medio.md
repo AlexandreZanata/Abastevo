@@ -76,7 +76,7 @@ o planifica el próximo viaje.
 
 ## En la app
 
-La app Android de abastevo, todavía en desarrollo, guarda las cargas de
+La app Android de abastevo guarda las cargas de
 combustible de cada vehículo para que tengas a mano los números de la cuenta:
 
 1. En "Vehículos", toca el ícono de lista junto al vehículo y elige "Carga".

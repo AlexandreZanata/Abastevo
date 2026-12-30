@@ -106,7 +106,7 @@ the consumer the right to request immediate tests at the station:
 
 ## In the app
 
-The abastevo Android app is in development. The captures that illustrate this
+The Android app captures that illustrate this
 section are on the Portuguese page: they are real, were taken on December 21 and December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 check the source and the date of a price inside the app:
 

@@ -85,7 +85,7 @@ Para gastar menos en carretera, mira las
 
 ## En la app
 
-La app Android de abastevo, todavía en desarrollo, ayuda con el precio y con el
+La app Android de abastevo ayuda con el precio y con el
 tramo hasta la estación:
 
 1. Con un vehículo registrado en "Vehículos", la tarjeta "Costo de llenar el

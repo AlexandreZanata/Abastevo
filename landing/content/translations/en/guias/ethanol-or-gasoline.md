@@ -94,7 +94,7 @@ collection date.
 
 ## In the app
 
-The abastevo Android app is in development. The captures that illustrate this
+The Android app captures that illustrate this
 section are on the Portuguese page: they are real, were taken on November 17, December 21 and December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 get the two prices of the same week:
 

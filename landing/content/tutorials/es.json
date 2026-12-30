@@ -44,7 +44,7 @@
     "description": "Aprende a usar Abastevo en Android paso a paso. Elige ciudad, consulta los precios de la ANP, usa la comunidad y navega sin conexión.",
     "heading": "Cómo usar Abastevo",
     "lead": "Aprende a usar la aplicación con tutoriales paso a paso.",
-    "intro": "Sigue los tutoriales de la app Android de Abastevo en desarrollo. Cada capítulo explica qué control usar, qué resultado esperar y qué hacer si algo falla. Los enlaces a las capturas originales abren la versión en portugués.",
+    "intro": "Sigue los tutoriales de la app Android de Abastevo. Cada capítulo explica qué control usar, qué resultado esperar y qué hacer si algo falla. Los enlaces a las capturas originales abren la versión en portugués.",
     "sourcesTitle": "Fuentes y contexto de las capturas",
     "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto.",
     "subjects": "Temas",

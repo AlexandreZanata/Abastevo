@@ -123,7 +123,7 @@ Public wording follows the class of each capability. Classes are checked against
 | Class | Meaning | Allowed wording |
 |---|---|---|
 | **E1** | Exists in the preserved Android code and was released earlier under the previous name (APK on the upstream repository) | Present tense, framed as the project's foundation; no download link to the older release (B-BR-L03) |
-| **E2** | Integrated in this repository (backend and Android phases merged), not released, device validation owed | Future or “em desenvolvimento” wording |
+| **E2** | Integrated in this repository (backend and Android phases merged), not released, device validation owed | Future wording, or the real capture with its date. Never call the app itself “em desenvolvimento” ([store state](#store-state-wording)) |
 | **P** | Planned only | “Planejado” wording, never present tense |
 
 | Capability | Source | Class |
@@ -329,7 +329,8 @@ This supersedes the prior no-phone opening and illustrative comparison copy
 for this block only. B-BR-L01/L02 and BUC-L01/L02 remain: original app pixels,
 source/week context, explicit development status, no invented prices or live
 map claims. Generated cartography is decorative and labelled illustrative;
-ANP and community callouts remain semantic HTML. The existing source section
+ANP and community callouts remain semantic HTML. Since 2026-12-30 only a
+prelaunch build states the development status. The existing source section
 continues to explain the distinction. Theme preference stores only light/dark
 locally, with system default and graceful storage-failure handling.
 
@@ -456,9 +457,16 @@ calculator, and polish sections inside the LH08–LH10 style.
   listing.
 - **Guides and calculators.** Every guide has "Como fazer no aplicativo"
   (2–5 numbered steps, 2–4 captures, link to the chapter) and every calculator
-  "No aplicativo". Wording follows the claim classes above: development
-  status, dated ANP reference, community apart from ANP. Station ratings and
+  "No aplicativo". Wording follows the claim classes above: dated captures,
+  dated ANP reference, community apart from ANP. Station ratings and
   comments stay "em breve" while the app keeps them behind its feature flag.
+- <a id="store-state-wording"></a>**Store state wording (2026-12-30).** Guides,
+  calculators and tutorials ship with the same text in both store states, so
+  they never say that the app is in development. They say that the captures
+  are real, when they were taken and which data is fictitious. Only the home
+  names the store state, through its `prelaunch` and `published` messages. A
+  correction of this kind changes no fact, so it keeps `dateModified` and the
+  translations stay current.
 - **Home refinements (owner request, 2026-11-17).** The heads of "Preços por
   estado", "Guias populares", "Ferramentas" and the gallery are the title
   alone, with no intro line. A secondary action is an outline button (1 px

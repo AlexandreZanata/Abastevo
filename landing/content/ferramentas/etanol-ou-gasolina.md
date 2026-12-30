@@ -55,7 +55,7 @@ Para entender de onde vêm os 70% e quando eles variam, leia o guia [etanol ou g
 
 ## No aplicativo
 
-O aplicativo Android do abastevo, em desenvolvimento, mostra os dois preços de referência da mesma semana:
+O aplicativo Android do abastevo mostra os dois preços de referência da mesma semana:
 
 1. Em "Preços na sua cidade", veja os cartões "Etanol" e "Gasolina comum" e use os dois valores na calculadora desta página.
 2. Em "Filtros", "Menor preço" mostra o menor valor pesquisado de cada combustível. Compare sempre valores do mesmo tipo: média com média, menor com menor.

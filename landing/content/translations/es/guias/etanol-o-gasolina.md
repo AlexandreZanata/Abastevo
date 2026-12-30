@@ -97,7 +97,7 @@ de recolección.
 
 ## En la app
 
-La app Android de abastevo está en desarrollo. Las capturas de pantalla que
+Las capturas de pantalla de la app Android que
 ilustran esta sección están en la página en portugués y muestran la interfaz
 en portugués: son reales, se tomaron el 17 de noviembre, el 21 de diciembre y el 22 de diciembre de 2026 y muestran la
 referencia de la ANP de la semana indicada, no el precio del surtidor. Para obtener los dos precios de la misma

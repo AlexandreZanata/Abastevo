@@ -36,7 +36,7 @@ These guides address authentic public search queries and consumer education rega
 - **Restrained Navigation:**
   - Clear breadcrumb trail on each guide: `Início > Guias > [Título do Guia]`.
   - Quiet footer and discreet contextual link to the main landing page (`/`) and GitHub repository (`https://github.com/AlexandreZanata/abastevo`).
-  - Prelaunch store notice preserved ("Em breve na Google Play") without phantom download links.
+  - The store state appears only through the shared layout and the home. A guide never says that the app is in development ([wording](content.md#store-state-wording)).
 
 ---
 

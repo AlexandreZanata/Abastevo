@@ -78,7 +78,7 @@ Para entender por qué el litro cuesta lo que cuesta, lee
 
 ## En la app
 
-La app Android de abastevo, todavía en desarrollo, ofrece dos números útiles
+La app Android de abastevo ofrece dos números útiles
 para esta cuenta:
 
 1. Con un vehículo registrado en "Vehículos", la tarjeta "Costo de llenar el

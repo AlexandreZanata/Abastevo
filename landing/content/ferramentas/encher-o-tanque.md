@@ -47,7 +47,7 @@ Para saber se o preço do litro está alto ou baixo na sua região, compare com 
 
 ## No aplicativo
 
-O aplicativo Android do abastevo, em desenvolvimento, faz uma conta parecida para o tanque inteiro, com o preço de referência da semana:
+O aplicativo Android do abastevo faz uma conta parecida para o tanque inteiro, com o preço de referência da semana:
 
 1. Em "Veículos", toque no botão "+" e informe o "Nome do veículo" e a "Capacidade do tanque (litros)".
 2. Escolha o "Tipo de combustível" e a "Referência de preço": "Posto mais barato" ou "Posto específico".
