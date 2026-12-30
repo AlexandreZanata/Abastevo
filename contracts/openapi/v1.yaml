@@ -73209,11 +73209,11 @@ components:
         public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
     AdminHelpdeskSummary:
       type: object
-      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}
       description: One report in the support queue. No e-mail, key or account identifier.
       additionalProperties: false
       required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
-        last_message_author, last_message_preview]
+        last_message_author, last_message_preview, waiting_since]
       properties:
         id: {type: string, format: uuid}
         number: {type: integer, format: int64, minimum: 1}
@@ -73236,9 +73236,13 @@ components:
           description: >-
             Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
             of spaces collapsed. Empty when that message has no text to show.
+        waiting_since:
+          type: string
+          format: date-time
+          description: When the report entered its present state; it orders the queue. Another message of the person keeps it.
     AdminHelpdeskQueue:
       type: object
-      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": ""}
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}], "next_cursor": ""}
       description: Page of the support queue. next_cursor is empty on the last page.
       additionalProperties: false
       required: [items, next_cursor]

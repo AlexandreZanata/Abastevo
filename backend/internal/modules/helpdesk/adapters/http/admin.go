@@ -115,10 +115,12 @@ type adminSummaryJSON struct {
 	LastMessageAt string  `json:"last_message_at"`
 }
 
-// adminQueueItemJSON is one row of the queue, with its last message.
+// adminQueueItemJSON is one row of the queue, with its last message and since
+// when it is in its state, which orders the queue (B-BR-BO-53).
 type adminQueueItemJSON struct {
 	adminSummaryJSON
 	lastMessageJSON
+	WaitingSince string `json:"waiting_since"`
 }
 
 func adminSummary(r application.Report) adminSummaryJSON {
@@ -183,7 +185,9 @@ func (a *Admin) queue(w http.ResponseWriter, r *http.Request) {
 		answer.NextCursor = seal(a.CursorSecret, filter, application.Position{At: last.WaitingSince, ID: last.ID})
 	}
 	for _, item := range reports {
-		answer.Items = append(answer.Items, adminQueueItemJSON{adminSummaryJSON: adminSummary(item), lastMessageJSON: lastMessage(item)})
+		answer.Items = append(answer.Items, adminQueueItemJSON{
+			adminSummaryJSON: adminSummary(item), lastMessageJSON: lastMessage(item), WaitingSince: stamp(item.WaitingSince),
+		})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, answer)
 }

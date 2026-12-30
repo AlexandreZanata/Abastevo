@@ -227,7 +227,9 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
 - **BO-53** The queue lists the reports of one state, by default those waiting
   for support, the longest wait first, under the public name of the account and
   its number (`#128`). Conversa also shows the start of the last message, after
-  `Suporte:` when support wrote it. The queue never shows an e-mail, a key or an
+  `Suporte:` when support wrote it. Each row says since when the report is in
+  its state (`waiting_since`): another message of the person changes the last
+  message, not the wait. The queue never shows an e-mail, a key or an
   account ID (B-BR-HELP-07). The first screen and the menu count the reports
   waiting for support.
 - **BO-54** `helpdesk.read` opens the queue, one report with its messages and
