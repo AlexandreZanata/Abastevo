@@ -9,7 +9,7 @@
       "stepId": "tu33-s1",
       "navTitlePtBr": "Mostre os eletropostos",
       "image": "/assets/app/map-02-map-filters-720w.webp",
-      "imageSha256": "17dfc4774a0bf36f17bef6d338a36d8f83de9ca6f966c1ac300fe02d20bbd090",
+      "imageSha256": "df9f8684f29a8cdc7e3553e6811fbab6d9563715fe0eb496752bcd80cf31ab52",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Mostre os eletropostos",
@@ -20,17 +20,21 @@
       "recoveryPtBr": "Se quiser, filtre por conector. A cobertura vem de fontes abertas e é parcial.",
       "altPtBr": "Painel “Filtros” com a fonte dos preços, o serviço de recarga e os pedágios.",
       "target": {
-        "x": 452,
-        "y": 929,
+        "x": 454,
+        "y": 986,
         "width": 310,
-        "height": 146
+        "height": 148
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/coins/MissionsMapScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripCalculatorScreen.kt"
       ],
-      "capturedAt": "2026-12-22",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": false
     },

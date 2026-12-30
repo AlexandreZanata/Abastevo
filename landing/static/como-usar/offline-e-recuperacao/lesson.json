@@ -96,7 +96,7 @@
       "stepId": "tu29-s4",
       "navTitlePtBr": "Usar o mapa offline",
       "image": "/assets/app/map-offline-04-offline-map-ready-720w.webp",
-      "imageSha256": "4f5417f6a921f7b8814eafdec25f54f97928a3f6f9f77f0fb6b3e765f3d7ebd1",
+      "imageSha256": "bfaf77481f2c18c1be7e49b9cc86ed4a2bc4d0ba06472d478b610aaf495713d2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Mapa desenhado a partir do pacote offline",
@@ -109,10 +109,14 @@
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": false
     },

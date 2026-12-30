@@ -40,7 +40,7 @@
       "stepId": "tu06-s2",
       "navTitlePtBr": "Abrir o painel",
       "image": "/assets/app/survey-weeks-01-open-week-picker-720w.webp",
-      "imageSha256": "8750e192984f4eec1a49f569f87345f7b4384476bd4270a5c36f812dcd5483b7",
+      "imageSha256": "d604c4c9c1175f1a1f340095dca853ff427e60176f4eb8ee33dd8c84dd00012d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Painel de semanas aberto sobre a tela inicial",
@@ -60,12 +60,11 @@
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-12-22",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": false
     },

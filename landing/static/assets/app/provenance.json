@@ -252,24 +252,24 @@
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 360,
       "height": 640,
-      "bytes": 26562,
-      "sha256": "22eff9f918f2fe5220ac0f962687a6f12dad8e28a5d3798f0a6a50439c3d1863"
+      "bytes": 26654,
+      "sha256": "0e66e2fbdd7bc52fc05db1142eb79a9439f148ddbaed9412c72ec41051ca684f"
     },
     {
       "file": "choose-city-05-home-with-city-720w.webp",
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 720,
       "height": 1280,
-      "bytes": 60478,
-      "sha256": "a24ed601f1a0efb4a54a0b79afaf3aa4f7ffc3e99f4b225e6375fa99666879f9"
+      "bytes": 62056,
+      "sha256": "637fd77b4d73d2c61a4142d9ccf40869a383a6038b849b97827326c7f7194b4d"
     },
     {
       "file": "choose-city-05-home-with-city-1080w.webp",
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 92104,
-      "sha256": "4e662d969c04955b03bf1584c8194b31ed9e08eec015ce4f8fbc2dafc00093a9"
+      "bytes": 94850,
+      "sha256": "478da2e363614dbcf47695c50200219daf031b5c4bb078f0fa38a45f56ccb4dc"
     },
     {
       "file": "fuel-prices-01-anp-average-cards-360w.webp",
@@ -756,56 +756,56 @@
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 360,
       "height": 640,
-      "bytes": 31790,
-      "sha256": "b31c056a149fbaa04da6a8116d763ff10f0c5841ebc300b71b90b3186adc61b8"
+      "bytes": 27868,
+      "sha256": "bbaf9cbd70ebb706901dea4dc5ab787cb33089c128497a9c1e6d6225206b68eb"
     },
     {
       "file": "map-offline-04-offline-map-ready-720w.webp",
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 720,
       "height": 1280,
-      "bytes": 81004,
-      "sha256": "4f5417f6a921f7b8814eafdec25f54f97928a3f6f9f77f0fb6b3e765f3d7ebd1"
+      "bytes": 73588,
+      "sha256": "bfaf77481f2c18c1be7e49b9cc86ed4a2bc4d0ba06472d478b610aaf495713d2"
     },
     {
       "file": "map-01-stations-on-map-360w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 360,
       "height": 640,
-      "bytes": 32552,
-      "sha256": "48986c9157cd02b4377c660e7b20503e0e320a3eceb86de5e94123bb57d3e39c"
+      "bytes": 32248,
+      "sha256": "6f678405a3dd7bb764ab6997a8d9f90d0a2b73835202ec20c6281b6fec2b85fc"
     },
     {
       "file": "map-01-stations-on-map-720w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 720,
       "height": 1280,
-      "bytes": 85592,
-      "sha256": "fb933778061d14f58730518ded2d5e87153be97c0bbde5492b53a64a3fd979c5"
+      "bytes": 81786,
+      "sha256": "185692bff39d5dd41078228be5012b5863b833d379ef4afce44001818dba97f2"
     },
     {
       "file": "map-02-map-filters-360w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 360,
       "height": 640,
-      "bytes": 12474,
-      "sha256": "6436a09824fc231c4c463a55cad6b2f08ec29f469b9e1854e6d5dbafa10c00b2"
+      "bytes": 14686,
+      "sha256": "3f6bbfc16803f7a593150380b38d7224bda6b6f1ce12ee254aef69364d5fc49c"
     },
     {
       "file": "map-02-map-filters-720w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 720,
       "height": 1280,
-      "bytes": 28520,
-      "sha256": "17dfc4774a0bf36f17bef6d338a36d8f83de9ca6f966c1ac300fe02d20bbd090"
+      "bytes": 33112,
+      "sha256": "df9f8684f29a8cdc7e3553e6811fbab6d9563715fe0eb496752bcd80cf31ab52"
     },
     {
       "file": "map-02-map-filters-1080w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 45862,
-      "sha256": "651dc6a5ea27c86adf19cdf2dd1f2d8f97db8b07b4010d470086df7a5b5d97e3"
+      "bytes": 52854,
+      "sha256": "72220fdb538dd789488c0ef032376828fda9f5146665d1e2539d9fca8c6119d7"
     },
     {
       "file": "map-03-station-sheet-360w.webp",
@@ -892,24 +892,24 @@
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 360,
       "height": 640,
-      "bytes": 16322,
-      "sha256": "b5894cf8a999d044c9cb35d03a42781fa3ad58a244b54f915c6d041103cf3fa4"
+      "bytes": 18250,
+      "sha256": "7ae48b6c1c6e88089bd3e0c953ed2c86e92cd5b02e9fc7d6fd068e0b1738fda0"
     },
     {
       "file": "survey-weeks-01-open-week-picker-720w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 720,
       "height": 1280,
-      "bytes": 36650,
-      "sha256": "8750e192984f4eec1a49f569f87345f7b4384476bd4270a5c36f812dcd5483b7"
+      "bytes": 40756,
+      "sha256": "d604c4c9c1175f1a1f340095dca853ff427e60176f4eb8ee33dd8c84dd00012d"
     },
     {
       "file": "survey-weeks-01-open-week-picker-1080w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 56810,
-      "sha256": "17afc23fc0a11e27a1f0202d439dd20eb74ca72b015d401689dad5da7688111f"
+      "bytes": 63532,
+      "sha256": "d10f3db0aca35c428593d7b3d50cd12c42e9af4a56e34d5f1c8ddb520338899d"
     },
     {
       "file": "survey-weeks-02-week-list-360w.webp",

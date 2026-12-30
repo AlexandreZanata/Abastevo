@@ -305,9 +305,9 @@
             "city": "sao-paulo-sp",
             "notes": "New guest without a vehicle."
           },
-          "sha256": "c16711c34bc5609073f647603852e0c52a9542e510ee21b7d8127ccf95c532e1",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "sha256": "2ad5d427a0369302b83d9d52e56d05584e52caefee71b4fe83e8954d9d7c41fd",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "4eebc52e5b492d720a80e95afd3f51507c43fb2f"
         }
       ]
     },
@@ -789,21 +789,27 @@
           "file": "04-offline-map-ready.png",
           "caption": "Back on the map, streets and stations render from the offline pack.",
           "strings": [
-            "map_search_hint"
+            "map_search_hint",
+            "fuel_product_gasoline_regular",
+            "map_source_anp"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6dddad94d701fbbae426539b6ac32d0bc211f7416b60b99f8325a33d06b7f278",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
+          "sha256": "15351dd98400cad4589941e91c37d048c038aa0450c81d93b7838007cb72748d",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "4eebc52e5b492d720a80e95afd3f51507c43fb2f"
         }
       ]
     },
@@ -820,23 +826,29 @@
           "file": "01-stations-on-map.png",
           "caption": "The map shows fuel stations (orange) and EV chargers (teal) of the chosen city.",
           "strings": [
-            "map_search_hint"
+            "map_search_hint",
+            "fuel_product_gasoline_regular",
+            "map_source_anp"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomControls.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomControls.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "1bcfebb95a0f00776e3af172707d09217459aa034c2e0797ddc825a4776d79f9",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
+          "sha256": "6a5fd4f215f8e34914359bc21a056aa24bac40413e3cefbc807ea3a044bceff9",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "4eebc52e5b492d720a80e95afd3f51507c43fb2f"
         },
         {
           "file": "02-map-filters.png",
@@ -859,11 +871,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "No offline map pack was installed; the dialog covers the map."
+            "notes": "The filter sheet covers the cached map of Sorriso."
           },
-          "sha256": "27cb6461d0bb255894485a89f9045fceab5141e058782a614a8b84af5ab6d5bf",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "sha256": "6297b0457568ca0d0d98523ad070eb80e2daf5588b33d98da2e51764e065a8f6",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "4eebc52e5b492d720a80e95afd3f51507c43fb2f"
         },
         {
           "file": "03-station-sheet.png",
@@ -1030,9 +1042,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "e95f40b85f00576f87ac63822e797d77142007f1d14938399e9676f8f4267943",
-          "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "sha256": "c22db7a62db5697a8946a0790b93f28bf22d022d08f682c0313b43f269aecee9",
+          "capturedOn": "2026-12-30",
+          "appSourceCommit": "4eebc52e5b492d720a80e95afd3f51507c43fb2f"
         },
         {
           "file": "02-week-list.png",
@@ -1729,7 +1741,7 @@
           },
           "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         },
         {
           "file": "02-signed-in-profile.png",
@@ -1752,7 +1764,7 @@
             "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
           "sha256": "d1630c946aa0d03a63e09e1c1c7e843f0d5421bd2aa2db69a7eb8f7d7409624f",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b",
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa",
           "capturedOn": "2026-12-22"
         },
         {
@@ -1785,7 +1797,7 @@
           },
           "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         }
       ]
     },
@@ -2105,7 +2117,7 @@
           },
           "sha256": "0973ffc2179aaf4ad7afec0972bdbd88c579f40029c4826c03838c60a18ca1c0",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
+          "appSourceCommit": "98a0e23d4770e667e6e468ba13ec4292af2b46fa"
         }
       ]
     },
