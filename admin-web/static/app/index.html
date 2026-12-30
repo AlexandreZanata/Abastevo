@@ -581,8 +581,6 @@
       </section>
       <section class="admin-card admin-detail" id="forum-detail-card" aria-labelledby="forum-detail-title" hidden>
         <h2 id="forum-detail-title">Detalhe da publicação</h2>
-        <p id="forum-detail-status" role="status"></p>
-        <p id="forum-detail-error" class="error" role="alert"></p>
         <dl class="admin-facts">
           <div><dt>ID</dt><dd id="forum-detail-id">—</dd></div>
           <div><dt>Estado</dt><dd id="forum-detail-state">—</dd></div>
@@ -608,6 +606,8 @@
             <button class="admin-secondary" type="submit" id="forum-visibility-btn">Ocultar</button>
           </form>
         </div>
+        <p id="forum-detail-status" role="status"></p>
+        <p id="forum-detail-error" class="error" role="alert"></p>
         <h3>Editar conteúdo</h3>
         <form class="admin-form" id="forum-edit-form" method="post" action="#">
           <label class="admin-control" for="forum-edit-category">

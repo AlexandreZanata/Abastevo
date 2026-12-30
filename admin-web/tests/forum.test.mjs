@@ -873,3 +873,9 @@ test('the post opened again while its text was being saved shows the saved one',
   await settle();
   assert.deepEqual([field('edit-title-input').value, text('detail-revision')], ['Outro título', '2']);
 });
+
+test('what a decision says is beside its buttons, below the facts', () => {
+  const shell = fs.readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
+  const places = ['forum-detail-published', 'forum-visibility-form', 'forum-detail-status', 'forum-detail-error', 'forum-edit-form'].map((id) => shell.indexOf(`id="${id}"`));
+  assert.deepEqual(places, [...places].sort((a, b) => a - b));
+});

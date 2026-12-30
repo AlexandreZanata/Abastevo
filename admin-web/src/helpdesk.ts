@@ -279,6 +279,8 @@ export class HelpdeskView {
   }
 
   private refuse(message: string): void {
+    // What an earlier command said is over; one on its way still says so.
+    if (this.sending === null) node('helpdesk-detail-status').textContent = '';
     node('helpdesk-detail-error').textContent = message;
     this.reveal();
   }

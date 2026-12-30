@@ -863,6 +863,10 @@ test('a sent answer is no draft, and what was typed after it is', async () => {
   write('Atualize o aplicativo.');
   await press(page.detail, 'Enviar resposta');
   assert.deepEqual([form(), page.status()], [['', '', false], 'Resposta enviada.']);
+  write('Mais uma.');
+  await press(page.detail, 'Encerrar chamado');
+  assert.deepEqual([page.status(), page.error()], ['', 'Há uma resposta escrita e não enviada. Envie ou apague a resposta antes.'], 'the old confirmation is not beside it');
+  write('');
   await row(1);
   await row(0);
   assert.deepEqual([form(), page.status()], [['', '', false], '']);
