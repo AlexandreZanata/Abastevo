@@ -87,7 +87,9 @@ func tellFindings(found []modulehealth.Finding, module string, out io.Writer) er
 func probeModules(ctx context.Context, contracts []modulehealth.Contract, base string, out io.Writer) error {
 	address, err := url.Parse(base)
 	local := address != nil && slices.Contains([]string{"127.0.0.1", "localhost"}, address.Hostname())
-	if err != nil || address.Host == "" || address.User != nil || (address.Scheme != "https" && !local) {
+	// After a query or a fragment the path of a probe would be part of it, and one
+	// page would answer for every module.
+	if err != nil || address.Host == "" || address.User != nil || strings.ContainsAny(base, "?#") || (address.Scheme != "https" && !local) {
 		return errModulesUsage
 	}
 	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

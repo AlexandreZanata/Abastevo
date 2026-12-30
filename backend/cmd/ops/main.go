@@ -106,6 +106,9 @@ const usage = `usage:
   ops privacy erase --contributor <id> --reason <text> [--client-key <k>] [--operator <id>]
   ops privacy replay --contributor <id> [--operator <id>]
   ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
+  ops modules check [--module <name>]  (every contract once, reads only; error when one is broken)
+  ops modules list [--module <name>]
+  ops modules probe --base <https address> [--module <name>]  (public addresses, without an account or a database)
   ops prices history --weeks <n> [--operator <id>]
   ops prices compare [--operator <id>]
   ops sources [--weeks <n>]
