@@ -37,8 +37,10 @@ export function panels(cities, months) {
     const known = series.filter((n) => n !== null).length;
     return start && known > 1 ? series.map((n) => (n === null ? null : (n / start - 1) * 100)) : null;
   });
+  // A tenth of a point is the closest view, so noise never looks like a trend.
   const values = relative.flatMap((series) => series ?? []).filter((n) => n !== null);
-  const ticks = scale(Math.min(0, ...values), Math.max(0, ...values));
+  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+  const ticks = scale(low, high - low < 0.1 ? low + 0.1 : high);
   /** @param {number} i */
   const x = (i) => LEFT + 8 + ((RIGHT - LEFT - 16) * i) / (months.length - 1);
   /** @param {number} n */

@@ -29,17 +29,18 @@ const bar = (part, whole) => html`<span class="bar" aria-hidden="true"><i style=
 const share = (part, whole) => (!whole ? none('base 0') : part === whole ? '100%' : percent({ part, whole }));
 
 /**
- * Leading name and share, with every tie. A long tie is counted. When all the
- * listed rows tie and others remain, the tie goes beyond the list.
- * @param {{ name: string, count: number }[]} rows @param {number} whole @param {string} plural @param {number} [other]
+ * Leading name and share. A tie is counted, so that the summary stays on one
+ * sheet, and the names follow in the ranking. When all the listed rows tie and
+ * others remain, the tie goes beyond the list.
+ * @param {{ name: string, count: number }[]} rows @param {number} whole @param {string} tiedWord @param {number} [other]
  */
-function leader(rows, whole, plural, other = 0) {
+function leader(rows, whole, tiedWord, other = 0) {
   const best = Math.max(0, ...rows.map((row) => row.count));
   if (best === 0) return none('sem registros');
   const tied = rows.filter((row) => row.count === best).map((row) => row.name);
   if (tied.length === 1) return html`${tied[0]}, ${share(best, whole)}`;
-  const beyond = tied.length === rows.length && other > 0 ? 'mais de ' : '';
-  return html`${tied.length > 3 || beyond ? `Empate entre ${beyond}${tied.length} ${plural}` : list(tied)}, ${share(best, whole)} cada`;
+  const beyond = tied.length === rows.length && other > 0 ? 'Mais de ' : '';
+  return html`${beyond}${tied.length} ${tiedWord}, ${share(best, whole)}`;
 }
 
 /** @param {Analysis} analysis @param {unknown} jump */
@@ -60,7 +61,7 @@ function summary(analysis, jump) {
     <p class="lead">${list(cities.map(place))}</p>
     <p class="when">Veículos registrados com placa em ${monthName(month)}</p>
     ${jump}
-    <div class="cards">${cards(analysis).map((card) => html`<div><h3>${card.label}</h3>
+    <div class="cards">${cards(analysis).map((card) => html`<div><p class="label">${card.label}</p>
       <p class="city">${card.cities}</p>
       <p class="value">${card.value}${card.unit ? html`<small>${card.unit}</small>` : ''}</p>
       ${card.notes.map((note) => html`<p class="why">${note}</p>`)}</div>`)}</div>
@@ -69,7 +70,7 @@ function summary(analysis, jump) {
       <tbody>${rows}</tbody></table>`)}
     ${scroll('Perfil de cada cidade', html`<table class="cities-list profile">${caption('Perfil de cada cidade')}
       <thead><tr><th scope="col">Município</th><th scope="col">Tipo mais comum<small>% da frota com placa</small></th><th scope="col">Marca mais registrada<small>% da base do RENAVAM</small></th><th scope="col">Modelo mais registrado<small>% da base do RENAVAM</small></th></tr></thead>
-      <tbody>${cities.map((city) => html`<tr><th scope="row">${place(city)}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total, 'tipos')}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal, 'marcas', city.brands.other)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal, 'modelos', city.models.other)}</td></tr>`)}</tbody></table>`)}
+      <tbody>${cities.map((city) => html`<tr><th scope="row">${place(city)}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total, 'empatados')}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal, 'empatadas', city.brands.other)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal, 'empatados', city.models.other)}</td></tr>`)}</tbody></table>`)}
     <div class="limits"><p><strong>Como ler estes números.</strong> A frota registrada muda com entradas, transferências e baixas. O estoque de veículos não permite estimar faturamento, vendas, demanda, circulação nem a viabilidade de uma filial.</p>
       <p>Marcas e modelos vêm do RENAVAM, contado à parte da frota com placa. A marca mais registrada considera as que o Abastevo identifica. Fonte: ${PUBLISHER}. Cálculos do Abastevo.</p></div>
   </section>`;
@@ -81,14 +82,14 @@ function evolution({ cities, months, baseMonth, month }) {
   return html`<section id="evolucao" class="sheet"><h2>Evolução da frota</h2>
     <p>Cada painel mostra a variação em relação ao primeiro mês com dado da cidade. Todos usam a mesma escala em %, que não parte da frota zero. Os números nas pontas são veículos com placa.</p>
     <div class="panels">${panels(cities, months)}</div>
-    ${scroll('Frota com placa mês a mês', html`<table class="wide n${n}">${caption('Frota com placa mês a mês', `Quantidade de veículos de ${monthName(baseMonth)} a ${monthName(month)}`)}
+    ${scroll('Frota com placa mês a mês', html`<table class="wide series n${n}">${caption('Frota com placa mês a mês', `Quantidade de veículos de ${monthName(baseMonth)} a ${monthName(month)}`)}
       <thead><tr><th scope="col">Mês</th>${cities.map((city) => html`<th scope="col">${city.name}<small>${city.uf}</small></th>`)}</tr></thead>
       <tbody>${months.map((key, i) => html`<tr><th scope="row">${capital(monthName(key))}</th>${cities.map(({ series }) => html`<td>${series[i] === null ? none('sem dado') : count(series[i] ?? 0)}</td>`)}</tr>`)}</tbody></table>`)}
   </section>`;
 }
 
 /** Two columns for each city. @param {Studied[]} cities @param {string} first @param {string} units @param {string} rates */
-const paired = (cities, first, units, rates) => html`<thead>
+const paired = (cities, first, units, rates) => html`<colgroup><col></colgroup>${cities.map(() => html`<colgroup span="2"></colgroup>`)}<thead>
   <tr class="cities"><th scope="col" rowspan="2">${first}</th>${cities.map((city) => html`<th class="start" scope="colgroup" colspan="2">${city.name}<small>${city.uf}</small></th>`)}</tr>
   <tr class="units">${cities.map(() => html`<th class="start" scope="col">${units}</th><th scope="col">${rates}</th>`)}</tr></thead>`;
 
@@ -102,7 +103,7 @@ function types({ cities, month, baseMonth }) {
   const absent = cities.filter((city) => city.types.every((row) => row.previous === null));
   return html`<section id="tipos" class="sheet"><h2>Tipos de veículo</h2>
     <p>A participação divide a quantidade de cada tipo pela frota com placa da própria cidade.</p>
-    ${scroll('Participação de cada tipo na frota local', html`<table class="wide n${n}">${caption('Participação de cada tipo na frota local', `${capital(monthName(month))}. As barras usam a maior participação da tabela como referência.`)}
+    ${scroll('Participação de cada tipo na frota local', html`<table class="wide long n${n}">${caption('Participação de cada tipo na frota local', `${capital(monthName(month))}. As barras usam a maior participação da tabela como referência.`)}
       ${paired(cities, 'Tipo', 'Veículos', '% da frota')}
       <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${name}</th>${cells.map((cell, i) => (cell
     ? html`<td class="start">${count(cell.count)}</td><td>${share(cell.count, cities[i].total)}${bar(cell.count, top * cities[i].total)}</td>` : missing))}</tr>`)}</tbody>
@@ -110,7 +111,7 @@ function types({ cities, month, baseMonth }) {
   </section>
   <section id="variacao-tipos" class="sheet"><h2>Variação por tipo em doze meses</h2>
     <p>Compara ${monthName(month)} com ${monthName(baseMonth)}, na mesma cidade e no mesmo tipo.</p>
-    ${scroll('Variação de cada tipo em doze meses', html`<table class="wide n${n}">${caption('Variação de cada tipo em doze meses', 'Diferença em veículos e percentual sobre a base do próprio tipo')}
+    ${scroll('Variação de cada tipo em doze meses', html`<table class="wide long n${n}">${caption('Variação de cada tipo em doze meses', 'Diferença em veículos e percentual sobre a base do próprio tipo')}
       ${paired(cities, 'Tipo', 'Veículos', 'Em %')}
       <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${name}</th>${cells.map((cell) => {
     if (!cell) return missing;
@@ -132,14 +133,14 @@ function brands({ cities, month }) {
   const foot = (name, read) => html`<tr><th scope="row">${name}</th>${cities.map((city) => html`<td class="start">${count(read(city))}</td><td>${share(read(city), city.modelTotal)}</td>`)}</tr>`;
   return html`<section id="marcas" class="sheet"><h2>Marcas</h2>
     <p>As marcas usam o total da base do RENAVAM de cada cidade, que é contado separadamente da frota com placa. A tabela reúne as primeiras marcas de cada cidade, até dez.</p>
-    ${scroll('Marcas na base do RENAVAM', html`<table class="wide n${n}${rows.length > 28 ? ' long' : ''}">${caption('Marcas na base do RENAVAM', `${capital(monthName(month))}. Participação sobre o total do RENAVAM da cidade.`)}
+    ${rows.some(({ cells }) => cells.includes(null)) ? html`<p class="note"><b>Fora das 10:</b> a marca não está entre as dez primeiras da cidade. Seus veículos, se houver, estão em outras marcas.</p>` : ''}
+    <p class="note"><b>Não identificadas:</b> ${UNLISTED_BRAND}.${rows.some(({ name }) => name === 'GM' || name === 'Chevrolet') ? ' GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas.' : ''}</p>
+    ${scroll('Marcas na base do RENAVAM', html`<table class="wide long n${n}${rows.length > 20 ? ' dense' : ''}">${caption('Marcas na base do RENAVAM', `${capital(monthName(month))}. As barras usam a maior participação da tabela como referência.`)}
       ${paired(cities, 'Marca', 'Veículos', '% da base')}
       <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${name}</th>${cells.map((cell, i) => (cell
     ? html`<td class="start">${count(cell.count)}</td><td>${share(cell.count, cities[i].modelTotal)}${bar(cell.count, top * cities[i].modelTotal)}</td>`
     : html`<td class="start" colspan="2">${none('fora das 10')}</td>`))}</tr>`)}</tbody>
       <tfoot>${foot('Outras marcas', (city) => city.brands.other)}${foot('Não identificadas', (city) => city.brands.unknown)}${foot('Total no RENAVAM', (city) => city.modelTotal)}</tfoot></table>`)}
-    ${rows.some(({ cells }) => cells.includes(null)) ? html`<p class="note"><b>Fora das 10:</b> a marca não está entre as dez primeiras da cidade. Seus veículos, se houver, estão em outras marcas.</p>` : ''}
-    <p class="note"><b>Não identificadas:</b> ${UNLISTED_BRAND}.${rows.some(({ name }) => name === 'GM' || name === 'Chevrolet') ? ' GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas.' : ''}</p>
   </section>`;
 }
 

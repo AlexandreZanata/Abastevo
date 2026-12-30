@@ -78,9 +78,9 @@ test('says so when a tie for first goes beyond the ten rows', () => {
   const tied = 'abcdefghij'.split('').map((name) => [`Modelo ${name}`, 1]);
   const small = { total: 24, base: 24 };
   const first = (models) => words(page(city({ ...small, models }), beta(small))).match(/Alfa \(MT\) Automóvel, 58,33% Honda, 100% (.*?) Beta/)[1].trim();
-  assert.equal(first(ranking(14, tied)), 'Empate entre mais de 10 modelos, 7,14% cada');
-  assert.equal(first(ranking(10 + 4, tied.slice(0, 7).map(([name]) => [name, 2]))), 'Empate entre 7 modelos, 14,29% cada');
-  assert.equal(first(ranking(14, [['A', 7], ['B', 7]])), 'A e B, 50,00% cada');
+  assert.equal(first(ranking(14, tied)), 'Mais de 10 empatados, 7,14%');
+  assert.equal(first(ranking(10 + 4, tied.slice(0, 7).map(([name]) => [name, 2]))), '7 empatados, 14,29%');
+  assert.equal(first(ranking(14, [['A', 7], ['B', 7]])), '2 empatados, 50,00%');
 });
 
 test('agrees one vehicle in the chart text', () => {
@@ -118,11 +118,11 @@ test('uses clean ticks that contain the data and zero', () => {
   }
 });
 
-test('marks a brand table that may cross a page', () => {
+test('tightens a long brand table so that it stays on one sheet', () => {
   const many = (prefix) => ranking(990, Array.from({ length: 10 }, (_, i) => [`${prefix}${i}`, 99]));
   const rows = [['MT', 51], ['AM', 13], ['PR', 41]].map(([uf, code], i) => city({ id: `${code}0000${i}`, name: `Cidade ${i}`, uf, brands: many(uf) }));
-  assert.ok(page(...rows).includes('class="wide n3 long"'));
-  assert.ok(!page(...pair().rows).includes(' long"'));
+  assert.ok(page(...rows).includes('class="wide long n3 dense"'));
+  assert.ok(!page(...pair().rows).includes(' dense"'));
 });
 
 test('runs anywhere: the library has no platform import or ambient access', () => {

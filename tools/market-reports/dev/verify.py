@@ -272,16 +272,27 @@ def expected_tables(cities, month):
             rate(delta, base, True),
         ]
 
-        def leader(items, whole):
+        def leader(items, whole, word, other=0):
             best = max(item["count"] for item in items)
             names = [item["name"] for item in items if item["count"] == best]
-            tied = " cada" if len(names) > 1 else ""
-            return " e ".join(names) + ", " + rate(best, whole) + tied
+            more = "Mais de " if len(names) == len(items) and other else ""
+            text = names[0] if len(names) == 1 else f"{more}{len(names)} {word}"
+            return text + ", " + rate(best, whole)
 
         tables["resumo"][f"{city['name']} ({city['uf']})"] = [
-            leader(city["types"], city["total"]),
-            leader(city["brands"]["top"], city["modelTotal"]),
-            leader(city["models"]["top"], city["modelTotal"]),
+            leader(city["types"], city["total"], "empatados"),
+            leader(
+                city["brands"]["top"],
+                city["modelTotal"],
+                "empatadas",
+                city["brands"]["other"],
+            ),
+            leader(
+                city["models"]["top"],
+                city["modelTotal"],
+                "empatados",
+                city["models"]["other"],
+            ),
         ]
     for key in sorted(cities[0]["history"]):
         label = f"{MONTHS[int(key[5:]) - 1]} de {key[:4]}"

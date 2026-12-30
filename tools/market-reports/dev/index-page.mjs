@@ -25,7 +25,7 @@ ${raw(`<!-- ${brand.notice} -->`)}
 <header class="band"><div class="wrap"><img class="mark" src="${brand.mark}" alt="" width="28" height="28"><img class="word" src="${brand.word}" alt="Abastevo" width="126" height="15"><span>Mercado</span></div></header>
 <main class="wrap">
 <h1>Relatórios de comparação</h1>
-<p>Três exemplos com dados reais da edição de ${monthName(examples[0].subject.month)}. Cada pacote tem a prévia, o PDF em A4 e as planilhas.</p>
+<p class="intro">Três exemplos com dados reais da edição de ${monthName(examples[0].subject.month)}. Cada pacote tem a prévia, o PDF em A4 e as planilhas.</p>
 ${examples.map(({ folder, title, subject, files }) => html`<section><h2>${title}</h2>
   <p class="lead">${list(subject.cities.map(place))}</p>
   <nav class="files" aria-label="${title}"><ul>

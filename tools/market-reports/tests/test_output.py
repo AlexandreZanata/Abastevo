@@ -18,8 +18,21 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 TOOL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOL / "dev"))
+from print import QUIET, reproducible
+
 EXAMPLES = ("norte-de-mt", "manaus-cuiaba", "cinco-ufs")
-HARD = ("empate", "lacunas", "quedas", "vazio")
+HARD = (
+    "empate",
+    "lacunas",
+    "marcas-3-24",
+    "marcas-4-25",
+    "marcas-5-23",
+    "marcas-5-28",
+    "notas",
+    "quedas",
+    "vazio",
+)
 MM = 72 / 25.4
 
 # Text outside a scrolling region must stay inside the viewport, no cell text
@@ -67,6 +80,29 @@ CONTRAST = """() => {
 }"""
 
 
+# Counts every packet sent in a private network that has a route but no server.
+# IPv6 stays off on the dummy link so that the kernel itself sends nothing.
+PACKETS = """
+ip link set lo up && ip link add dummy0 type dummy || exit 9
+echo 1 > /proc/sys/net/ipv6/conf/dummy0/disable_ipv6
+ip addr add 198.51.100.2/24 dev dummy0 && ip link set dummy0 up || exit 9
+ip route add default via 198.51.100.1 dev dummy0
+ip neigh add 198.51.100.1 lladdr 02:00:00:00:00:01 dev dummy0
+"$@" > /dev/null || exit 1
+awk 'NR > 2 {sent += $11} END {print sent}' /proc/net/dev
+"""
+
+
+def isolated(*command):
+    return subprocess.run(
+        ["unshare", "-rn", "bash", "-c", PACKETS, "packets", *map(str, command)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+
 def run(*command, **options):
     return subprocess.run(
         [str(part) for part in command],
@@ -85,30 +121,22 @@ def setUpModule():
     HARD_CASES = work / "hard"
     HARD_CASES.mkdir()
     run("node", TOOL / "tests/hard-case.mjs", HARD_CASES)
-    jobs = [
-        {"html": str(HARD_CASES / f"{n}.html"), "pdf": str(HARD_CASES / f"{n}.pdf")}
-        for n in HARD
-    ]
-    run(
-        sys.executable,
-        "-B",
-        TOOL / "dev/print.py",
-        input=json.dumps({"date": "2026-12-30", "jobs": jobs}).encode(),
-    )
     PACKAGE = Path(os.getenv("MARKET_REPORTS") or work / "package").resolve()
     if not PACKAGE.exists():
         run("node", TOOL / "demo.mjs", "--output", PACKAGE)
     PLAYWRIGHT = sync_playwright().start()
     unittest.addModuleCleanup(PLAYWRIGHT.stop)
     BROWSER = PLAYWRIGHT.chromium.launch(
-        executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome")
+        executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome"),
+        args=QUIET,
     )
     unittest.addModuleCleanup(BROWSER.close)
 
 
 def previews():
     yield from ((n, PACKAGE / n / "relatorio.html") for n in EXAMPLES)
-    yield from ((n, HARD_CASES / f"{n}.html") for n in HARD)
+    screens = [name for name in HARD if not name.startswith("marcas")]
+    yield from ((n, HARD_CASES / f"{n}.html") for n in screens)
     yield "index", PACKAGE / "index.html"
 
 
@@ -168,6 +196,47 @@ class Preview(unittest.TestCase):
         for name, file in previews():
             with self.subTest(name=name):
                 self.assertEqual(self.open(file, 1440).evaluate(CONTRAST), [])
+
+    def test_forced_colors_keep_charts_and_brand_visible(self):
+        for scheme in ("light", "dark"):
+            context = BROWSER.new_context(forced_colors="active", color_scheme=scheme)
+            self.addCleanup(context.close)
+            page = context.new_page()
+            page.goto((PACKAGE / "cinco-ufs/relatorio.html").as_uri())
+            colors = page.evaluate(
+                """() => { const of = (s, p) => getComputedStyle(document.querySelector(s))[p];
+                  return { page: of('body', 'backgroundColor'), text: of('body', 'color'), line: of('.panel .line', 'stroke'), label: of('.panel text', 'fill'),
+                    end: of('.panel .end', 'fill'), halo: of('.panel .end', 'stroke'), dot: of('.panel circle', 'fill'), band: of('.band', 'backgroundColor'), bar: of('.bar i', 'backgroundColor') }; }"""
+            )
+            with self.subTest(scheme=scheme):
+                for part in ("line", "label", "end", "dot", "bar"):
+                    self.assertEqual(colors[part], colors["text"], part)
+                self.assertEqual(colors["halo"], colors["page"])
+                self.assertEqual(colors["band"], "rgb(0, 0, 0)")
+
+    def test_a_cut_table_never_shows_part_of_a_number_as_another(self):
+        # The five-city monthly table fits a tablet. Wider tables show a shadow
+        # at the edge that hides columns.
+        page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 768)
+        fits = "e => e.scrollWidth <= e.clientWidth"
+        self.assertTrue(page.locator("#evolucao .scroll").evaluate(fits))
+        self.assertFalse(page.locator("#tipos .scroll").evaluate(fits))
+        self.assertIn(
+            "local",
+            page.locator("#tipos .scroll").evaluate(
+                "e => getComputedStyle(e).backgroundAttachment"
+            ),
+        )
+        for width in (768, 360):
+            page.set_viewport_size({"width": width, "height": 900})
+            cut = page.evaluate(
+                """() => [...document.querySelectorAll('#tipos tbody td, #marcas tbody td')].filter((cell) => {
+                  const range = document.createRange(); range.selectNodeContents(cell.firstChild);
+                  const edge = cell.closest('.scroll').getBoundingClientRect().right, box = range.getBoundingClientRect();
+                  return box.left < edge && box.right > edge; }).length"""
+            )
+            with self.subTest(width=width):
+                self.assertEqual(cut, 0)
 
     def test_key_numbers_need_no_scroll_on_a_phone(self):
         page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 360)
@@ -230,16 +299,40 @@ class Preview(unittest.TestCase):
                 """() => ({
                   lang: document.documentElement.lang, h1: document.querySelectorAll('h1').length,
                   bare: [...document.querySelectorAll('table')].filter((t) => !t.caption || !t.tHead).length,
+                  columns: [...document.querySelectorAll('.wide:has([scope=colgroup])')].filter((t) => [...t.querySelectorAll('colgroup')].reduce((n, g) => n + (g.span || 1), 0) !== t.rows[1].cells.length + 1).length,
+                  levels: [...document.querySelectorAll('h1,h2,h3')].map((e) => Number(e.tagName[1])).filter((n, i, all) => i && n > all[i - 1] + 1).length,
                   loose: [...document.querySelectorAll('th')].filter((t) => !t.scope).length,
                   images: [...document.querySelectorAll('svg')].filter((s) => s.getAttribute('role') !== 'img' || !s.getAttribute('aria-label')).length,
                   ids: document.querySelectorAll('[id]').length - new Set([...document.querySelectorAll('[id]')].map((e) => e.id)).size,
                 })"""
             ),
-            {"lang": "pt-BR", "h1": 1, "bare": 0, "loose": 0, "images": 0, "ids": 0},
+            {
+                "lang": "pt-BR",
+                "h1": 1,
+                "columns": 0,
+                "levels": 0,
+                "bare": 0,
+                "loose": 0,
+                "images": 0,
+                "ids": 0,
+            },
         )
 
 
 class Printed(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        jobs = [
+            {"html": str(HARD_CASES / f"{n}.html"), "pdf": str(HARD_CASES / f"{n}.pdf")}
+            for n in HARD
+        ]
+        run(
+            sys.executable,
+            "-B",
+            TOOL / "dev/print.py",
+            input=json.dumps({"date": "2026-12-30", "jobs": jobs}).encode(),
+        )
+
     def words(self, pdf):
         """Pages as lists of (left, top, right, bottom, text) in points."""
         page = run("pdftotext", "-bbox", pdf, "-").decode()
@@ -269,8 +362,11 @@ class Printed(unittest.TestCase):
                     self.assertIn(f"Página {i} de {pages}", text)
                     self.assertIn("Fonte: Senatran / Ministério dos Transportes", text)
                     self.assertIn("outubro de 2026", text)
-                    # The running header and footer alone have fewer words.
-                    self.assertGreater(len(words), 60, f"page {i} is almost empty")
+                    # A heading, loose notes or the reading box alone have up to
+                    # 90 words and 10 figures with the running header and footer.
+                    figures = [w for w in words if re.search(r"\d", w[4])]
+                    full = len(figures) > 12 or len(words) > 120
+                    self.assertTrue(full, f"page {i} is almost empty")
 
     def test_no_text_is_cut_or_collides(self):
         for name, pdf in printed():
@@ -328,6 +424,33 @@ class Printed(unittest.TestCase):
                     lines = [line.strip() for line in page.splitlines() if line.strip()]
                     self.assertNotRegex(lines[-2], f"^{titles}$")
 
+    def test_a_brand_table_starts_below_its_heading_and_explains_itself(self):
+        for name, pdf in printed():
+            with self.subTest(name=name):
+                pages = run("pdftotext", "-layout", pdf, "-").decode().split("\f")
+                first = next(
+                    p for p in pages if re.search(r"^\s*Marcas$", p, re.MULTILINE)
+                )
+                self.assertIn("Não identificadas:", first)
+                self.assertIn("Marcas na base do RENAVAM", first)
+                # Every page that continues the table repeats its header.
+                rows = [
+                    p
+                    for p in pages
+                    if re.search(r"^\s*(Marca \d\d|Honda) ", p, re.MULTILINE)
+                ]
+                for page in rows:
+                    self.assertRegex(page, r"% da base")
+
+    def test_axis_labels_are_complete(self):
+        for name, pdf in printed():
+            with self.subTest(name=name):
+                for page in self.words(pdf):
+                    for word in page:
+                        text = word[4].replace("&lt;", "<")
+                        if text.endswith("%") and text != "%":
+                            self.assertRegex(text, r"^[+−]?<?\d[\d.]*(,\d+)?%$")
+
     def test_fonts_are_embedded_and_metadata_is_clean(self):
         for name, pdf in printed():
             with self.subTest(name=name):
@@ -339,6 +462,60 @@ class Printed(unittest.TestCase):
                 for secret in (b"file:", b"/home/", b"/tmp/", b"market-report-"):
                     self.assertNotIn(secret, raw)
                 self.assertEqual(raw.count(b"(D:20261230000000+00'00')"), 2)
+
+
+class Generation(unittest.TestCase):
+    def test_sends_no_packet_and_repeats_every_byte(self):
+        probe = isolated("true")
+        if probe.returncode:
+            self.skipTest("no private network namespace here")
+        control = isolated("bash", "-c", "echo x > /dev/udp/198.51.100.9/9")
+        self.assertEqual(control.stdout.strip(), "1", control.stderr)
+        with tempfile.TemporaryDirectory(prefix="market-report-") as directory:
+            again = Path(directory) / "package"
+            result = isolated("node", TOOL / "demo.mjs", "--output", again)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "0")
+
+            def contents(root):
+                return {
+                    p.relative_to(root).as_posix(): p.read_bytes()
+                    for p in root.rglob("*")
+                    if p.is_file()
+                }
+
+            one, two = contents(PACKAGE), contents(again)
+            self.assertEqual(set(one), set(two))
+            self.assertEqual([n for n in one if one[n] != two[n]], [])
+
+    def test_removes_only_what_changes_between_prints(self):
+        def pdf(first, second, clock):
+            stamp = b"(D:2026123" + clock + b"+00'00')"
+            return (
+                b"/CreationDate "
+                + stamp
+                + b"/ModDate "
+                + stamp
+                + b"/ID (node"
+                + first
+                + b")/Headers [(node"
+                + first
+                + b")]"
+                + b"/ID (node"
+                + second
+                + b")(node1)"
+            )
+
+        one = reproducible(pdf(b"00000096", b"00000146", b"0101010"), "2026-12-30")
+        two = reproducible(pdf(b"00000011", b"00000200", b"1232323"), "2026-12-30")
+        self.assertEqual(one, two)
+        self.assertEqual(
+            one,
+            b"/CreationDate (D:20261230000000+00'00')/ModDate (D:20261230000000+00'00')"
+            b"/ID (node00000001)/Headers [(node00000001)]/ID (node00000002)(node1)",
+        )
+        with self.assertRaises(ValueError):
+            reproducible(b"no dates", "2026-12-30")
 
 
 if __name__ == "__main__":
