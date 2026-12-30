@@ -611,9 +611,14 @@ of LH08–LH11. The rules and the data contract are in
   joins the two ("4,1056460,59"). In the freight tables that text also names the
   units; the note under each table stays for everybody else.
 - **B-BR-LH12-07:** a state page says before its tables when and where its data
-  was gathered: the date of the toll file, ANTT and OpenStreetMap. No other body
-  is named until its table is in the file. The JSON-LD of a page built from the
-  data cites the sources of its parent page, and the toll `Dataset` names its
+  was gathered: the date of the toll file and its sources. OpenStreetMap is
+  always one of them. ANTT is named only in a state where the file has a plaza
+  of its list, a price of its table or a toll of a concession that its table
+  covers: there the table also decides that a price does not exist
+  (B-BR-ROAD-02). In the other states the first sentence, the source block and
+  the JSON-LD citation name OpenStreetMap alone. No other body is named until
+  its table is in the file. The JSON-LD of a page built from the data cites the
+  sources of its parent page that apply to it, and the toll `Dataset` names its
   three price fields in centavos. The downloadable file does not change.
 - **Acceptance:** the full lists are in the HTML and work without JavaScript;
   search, tables and forms work at 390 and 1440 CSS pixels and with the

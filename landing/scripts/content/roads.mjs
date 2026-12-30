@@ -183,9 +183,11 @@ function tollPage({ data, entry, locale, stateRoute }) {
   };
 }
 
+const stateOf = (data, uf) => data.states.find((state) => state.uf === uf);
+
 function statePage({ site, data, entry, locale, stateRoute }) {
   const s = strings(locale);
-  const state = data.states.find(({ uf }) => uf === entry.area);
+  const state = stateOf(data, entry.area);
   const tools = ['/ferramentas/custo-de-viagem/', '/telefones-das-rodovias/', '/free-flow/', '/pedagios/'];
   return {
     stats: tollStats(state.tolls, state.roads.filter(({ road }) => road !== null).length, locale),
@@ -469,14 +471,17 @@ const RENDERERS = {
   'motor-oil': motorOilPage, freight: freightPage, state: statePage, brand: brandPage,
 };
 
+/** ANTT publishes at its own host and inside gov.br. */
+const isAntt = ({ url }) => /^https:\/\/(?:[^/]+\.antt\.gov\.br|www\.gov\.br\/antt)\//.test(url);
+
 /** Date and link of the file each page was built from. */
-function sourceLine(dataset, data, locale) {
+function sourceLine(dataset, data, locale, area) {
   const s = strings(locale);
   const at = (iso) => formatDateLong(iso, locale);
   const link = (url, label) => external(url, esc(label));
   switch (dataset) {
     case 'tolls': case 'state':
-      return `${text(locale)('source.tolls', { date: at(data.tolls.generated_on) })} ${link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors')} · ${link(ODBL_URL, 'ODbL 1.0')}`;
+      return `${text(locale)(dataset === 'state' && !stateOf(data, area).antt ? 'source.tollsMap' : 'source.tolls', { date: at(data.tolls.generated_on) })} ${link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors')} · ${link(ODBL_URL, 'ODbL 1.0')}`;
     case 'free-flow':
       return `${text(locale)('source.operators', { date: at(data.operators.generated_on) })} ${link('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors')} · ${link(ODBL_URL, 'ODbL 1.0')}`;
     case 'phones': return text(locale)('source.operators', { date: at(data.operators.generated_on) });
@@ -545,8 +550,10 @@ export function renderRoad(site, entry, origin, locale) {
     brandRoute: (slug) => `/consumo-de-carros/${slug}/`,
   };
   const page = RENDERERS[dataset](context);
-  // Pages built from the data have no prose of their own: they cite what the parent cites.
-  const sources = entry.sources ?? parent?.sources ?? [];
+  // Pages built from the data have no prose of their own: they cite what the
+  // parent cites, without ANTT in a state where it has no data.
+  const cited = entry.sources ?? parent?.sources ?? [];
+  const sources = dataset === 'state' && !stateOf(data, entry.area).antt ? cited.filter((source) => !isAntt(source)) : cited;
   const graph = [
     {
       '@type': parent || !['tolls', 'economy'].includes(dataset) ? 'WebPage' : 'CollectionPage',
@@ -575,7 +582,7 @@ export function renderRoad(site, entry, origin, locale) {
         ${entry.related ? section('veja-tambem', t(locale, 'roads.more'), linkList(site, entry.related, locale)) : ''}
         <section class="road-source">
           <h2>${esc(t(locale, 'roads.source.title'))}</h2>
-          <p>${sourceLine(dataset, data, locale)}</p>
+          <p>${sourceLine(dataset, data, locale, entry.area)}</p>
           <p>${esc(t(locale, 'roads.source.independent'))}</p>
           ${entry.dateModified ? datesLine(site, entry, locale, { published: false }) : ''}
         </section>

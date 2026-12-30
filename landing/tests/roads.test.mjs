@@ -194,6 +194,40 @@ test('B-BR-LH12-07 a state page opens with the date and origin of its data and c
   }
 });
 
+test('B-BR-LH12-07 a state without data of ANTT credits only OpenStreetMap, in every language', (t) => {
+  const dir = changed(t, 'tolls.json', (data) => {
+    const [, , , mapped, , unpriced] = data.tolls;
+    data.tolls.push(
+      { ...mapped, id: 'osm-90', uf: 'BA', operator: 'Estadual Exemplo', operator_id: 'estadual-exemplo', price_status: 'UNCONFIRMED' },
+      // No price, but the table of ANTT covers the concession: it is a source here.
+      { ...unpriced, id: 'osm-91', uf: 'PA', car: null, moto: null, axle: null, price_source: null, price_date: null, price_status: 'UNKNOWN' },
+      { ...unpriced, id: 'antt-exemplo-norte', uf: 'TO', operator: null, operator_id: null, price_source: null, price_date: null, price_status: 'UNKNOWN' },
+      { ...mapped, id: 'osm-92', uf: 'PE', operator: null, operator_id: null },
+    );
+  });
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-sources-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  build({ projectRoot: root, outDir: out, origin: ORIGIN, roadsDir: dir });
+  for (const [hub, both, mapOnly] of [
+    ['pedagios', 'Dados da ANTT e do OpenStreetMap, reunidos em 21 de dezembro de 2026.', 'Dados do OpenStreetMap, reunidos em 21 de dezembro de 2026.'],
+    ['en/tolls', 'Data from ANTT and OpenStreetMap, gathered on December 21, 2026.', 'Data from OpenStreetMap, gathered on December 21, 2026.'],
+    ['es/peajes', 'Datos de la ANTT y de OpenStreetMap, reunidos el 21 de diciembre de 2026.', 'Datos de OpenStreetMap, reunidos el 21 de diciembre de 2026.'],
+  ]) {
+    for (const [uf, antt] of [['sp', true], ['pa', true], ['to', true], ['ba', false], ['pe', false]]) {
+      const route = `${hub}/${uf}`;
+      const html = fs.readFileSync(path.join(out, route, 'index.html'), 'utf8');
+      const head = html.match(/<header class="road-head">[\s\S]*?<\/header>/)[0];
+      assert.ok(head.includes(antt ? both : mapOnly), `${route} opens with its own sources`);
+      const [credit] = html.match(/<section class="road-source">[\s\S]*?<\/section>/)[0].match(/<p>[\s\S]*?<\/p>/);
+      assert.equal(credit.includes('ANTT'), antt, `${route} source block`);
+      assert.match(credit, /OpenStreetMap[\s\S]*2026|2026[\s\S]*OpenStreetMap/);
+      const node = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'].find((entry) => entry['@id'].endsWith('#webpage'));
+      assert.equal(node.citation.some(({ url }) => url.includes('antt.gov.br')), antt, `${route} citation`);
+      assert.ok(node.citation.some(({ url }) => url === 'https://www.openstreetmap.org/copyright'), `${route} cites the map`);
+    }
+  }
+});
+
 test('B-BR-LH12-07 the date of a state page is the date of the tolls, not of the operators', (t) => {
   const dir = changed(t, 'operators.json', (data) => { data.generated_on = '2026-12-28'; });
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-dates-'));

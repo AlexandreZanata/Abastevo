@@ -766,7 +766,7 @@
       "state": {
         "title": "Pedágios {inState}: preços por rodovia",
         "headline": "Pedágios {inState}",
-        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. Dados da ANTT e do OpenStreetMap, reunidos em {date}. Cada preço mostra a fonte e a data.",
+        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. {origin} Cada preço mostra a fonte e a data.",
         "description": "Preços de pedágio {inState} por rodovia: carro, moto e caminhão por eixo. Pontos de cobrança: {count}. Cada valor com fonte e data."
       },
       "brand": {
@@ -966,6 +966,9 @@
       "open": "Abrir a fonte",
       "independent": "A abastevo é independente e não representa a ANTT, a ANP, a ANEEL, o Inmetro ou qualquer concessionária.",
       "tolls": "Dados reunidos em {date}, das tabelas da ANTT e do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
+      "tollsMap": "Dados reunidos em {date}, do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
+      "gathered": "Dados da ANTT e do OpenStreetMap, reunidos em {date}.",
+      "gatheredMap": "Dados do OpenStreetMap, reunidos em {date}.",
       "operators": "Dados reunidos em {date}, dos sites das concessionárias, da ANTT e do OpenStreetMap.",
       "economy": "Programa Brasileiro de Etiquetagem Veicular (Inmetro), tabela de {edition}.",
       "energy": "Tarifas homologadas pela ANEEL (TE + TUSD, residencial B1), com a vigência de cada distribuidora na tabela.",
