@@ -97,6 +97,7 @@ type Engine struct {
 	mu        sync.Mutex
 	fresh     bool
 	clients   map[netip.Prefix]*client
+	latest    *client // last observation in clients, under mu
 	holds     map[place]*hold
 	hourly    window
 	totals    [len(definitions)]window
@@ -145,6 +146,7 @@ func (e *Engine) SetMode(now time.Time, mode Mode) {
 			e.forget(n)
 		}
 		clear(e.clients)
+		e.latest = nil
 		clear(e.holds)
 		e.totals, e.spread, e.hourly = [len(definitions)]window{}, sketch{}, window{}
 	}
@@ -206,6 +208,7 @@ func (e *Engine) Record(now time.Time, ev Event) {
 	var c *client
 	if ev.Client.IsValid() {
 		c = e.client(now, ev.Client)
+		e.latest = c
 		c.region = ev.Region
 	}
 	for i, d := range definitions {
@@ -269,6 +272,11 @@ func (e *Engine) giveUp(now time.Time) {
 	var chosen netip.Prefix
 	least, looked := math.MaxInt, 0
 	for p, c := range e.clients { // a map starts at a random place
+		// Different rules count at different scales. Give the latest
+		// observation one turn to accumulate before comparing scores.
+		if c == e.latest {
+			continue
+		}
 		if near := e.nearest(now, c); near < least {
 			chosen, least = p, near
 		}
@@ -308,6 +316,9 @@ func (e *Engine) sweep(now time.Time, pause time.Duration) {
 	e.swept = now
 	for p, c := range e.clients {
 		if since := now.Sub(c.seen); since >= idle || since < 0 {
+			if c == e.latest {
+				e.latest = nil
+			}
 			delete(e.clients, p)
 		}
 	}

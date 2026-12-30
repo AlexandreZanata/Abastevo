@@ -295,3 +295,44 @@ func TestOffForgetsEveryAddress(t *testing.T) {
 		t.Fatalf("%+v", i)
 	}
 }
+
+// All candidates fit in one sample. A client's first read can be further
+// from its threshold than one event of another kind. Keep the latest
+// observation for the next admission, then allow it to compete normally.
+func TestFullTableGivesTheLastObservationOneTurn(t *testing.T) {
+	b := start(t, Act)
+	for n := range sampled - 1 {
+		b.send(fmt.Sprintf("203.0.113.%d", n+1), UnknownRoute, 1)
+	}
+	const reader = "198.51.100.11"
+	key := Exemptions{}.Client(reader)
+	b.send(reader, Read, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-1 || b.clients[key] == nil {
+		t.Fatal("immediate eviction lost the latest observation")
+	}
+	b.send(reader, Read, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-2 || b.clients[key] == nil {
+		t.Fatal("a repeat was evicted on the very next admission")
+	}
+	b.send("198.51.100.12", UnknownRoute, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-2 || b.clients[key] != nil {
+		t.Fatal("the previous client remained protected beyond its turn")
+	}
+}
+
+func TestLatestObservationEndsWithItsClient(t *testing.T) {
+	b := start(t, Act)
+	b.send("203.0.113.9", Read, 1)
+	b.after(idle)
+	if b.latest != nil || len(b.clients) != 0 {
+		t.Fatal("the idle sweep retained the last client")
+	}
+	b.send("203.0.113.9", Read, 1)
+	b.SetMode(b.now, Off)
+	if b.latest != nil || len(b.clients) != 0 {
+		t.Fatal("switching off retained the last client")
+	}
+}
