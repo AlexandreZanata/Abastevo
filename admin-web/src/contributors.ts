@@ -14,6 +14,9 @@ const input = (id: string): HTMLInputElement => node<HTMLInputElement>(id);
 export class ContributorsView {
   // The state that the list shows. An edited filter waits for its button.
   private state = '';
+  // Whether the page is on screen: only then a decision reads it again.
+  private active = false;
+  private generation = 0;
   private readonly claims: PagedList<ClaimView>;
   private readonly decisions = new Commands('claims-status', 'claims-error', restInside('claims-list'));
   private readonly links = new Commands('link-status', 'link-error', restButtons('link-btn'));
@@ -49,14 +52,33 @@ export class ContributorsView {
   async load(): Promise<void> {
     const asked = input('claims-state').value;
     this.state = isClaimState(asked) ? asked : '';
+    this.active = true;
     await this.snapshot(false);
-    await this.claims.load();
+    if (this.active) await this.claims.load();
+  }
+
+  leave(): void {
+    this.active = false;
+    ++this.generation;
+    this.claims.leave();
+    clear(node('snapshot-list'));
+    for (const id of ['repo', 'fetched']) node(`snapshot-${id}`).textContent = '—';
+    node('snapshot-stale').hidden = true;
+    for (const id of ['snapshot-error', 'link-status', 'link-error', 'visibility-status', 'visibility-error']) node(id).textContent = '';
+  }
+
+  reset(): void {
+    for (const commands of [this.decisions, this.links, this.visibility]) commands.reset();
+    for (const id of ['claims-state', 'link-account', 'link-login', 'link-reason', 'visibility-account', 'visibility-reason']) input(id).value = '';
+    input('link-override').checked = false;
   }
 
   private async snapshot(refresh: boolean): Promise<void> {
+    const ticket = ++this.generation;
     setAlert('snapshot-error', '');
     try {
       const snapshot = await this.api.githubContributors(refresh);
+      if (ticket !== this.generation) return;
       node('snapshot-repo').textContent = snapshot.repo;
       node('snapshot-fetched').textContent = when(snapshot.fetched_at);
       node('snapshot-stale').hidden = !snapshot.stale;
@@ -65,7 +87,7 @@ export class ContributorsView {
       if (snapshot.contributors.length === 0) add(list, 'li', 'Nenhum contribuidor na lista.');
       for (const item of snapshot.contributors) this.snapshotRow(list, item);
     } catch (failure) {
-      if (!isUnauthorized(failure)) setAlert('snapshot-error', errorMessage(failure));
+      if (ticket === this.generation && !isUnauthorized(failure)) setAlert('snapshot-error', errorMessage(failure));
     }
   }
 
@@ -106,11 +128,12 @@ export class ContributorsView {
     }
     if (!window.confirm(`${action === 'approve' ? 'Aprovar' : 'Rejeitar'} o vínculo de ${claim.github_login}?`)) return;
     const body = { reason: reason.trim(), override };
-    void this.decisions.run(`${claim.claim_id}/${action}`, body, async (operation) => {
+    void this.decisions.run(`${claim.claim_id}/${action}`, body, async (operation, waited) => {
       if (action === 'approve') await this.api.approveClaim(claim.claim_id, body.reason, override, operation);
       else await this.api.rejectClaim(claim.claim_id, body.reason, operation);
+      if (!waited()) return;
       void recount(this.api, 'contributors');
-      await this.claims.load(`Vínculo de ${claim.github_login} ${action === 'approve' ? 'aprovado' : 'rejeitado'}.`);
+      if (this.active) await this.claims.load(`Vínculo de ${claim.github_login} ${action === 'approve' ? 'aprovado' : 'rejeitado'}.`);
     });
   }
 
@@ -125,11 +148,12 @@ export class ContributorsView {
     }
     if (!window.confirm(`Vincular ${login} à conta?`)) return;
     const override = input('link-override').checked;
-    void this.links.run(`${account}/link`, { login, reason, override }, async (operation) => {
+    void this.links.run(`${account}/link`, { login, reason, override }, async (operation, waited) => {
       await this.api.linkGitHub(account, login, reason, override, operation);
+      if (!waited()) return;
       input('link-reason').value = '';
       node('link-status').textContent = `Conta vinculada a ${login}.`;
-      void this.snapshot(false);
+      if (this.active) void this.snapshot(false);
     });
   }
 
@@ -142,8 +166,9 @@ export class ContributorsView {
       return;
     }
     if (!window.confirm(`${hidden ? 'Ocultar' : 'Exibir'} perfil da conta?`)) return;
-    void this.visibility.run(`${account}/${hidden ? 'hide' : 'unhide'}`, { reason }, async (operation) => {
+    void this.visibility.run(`${account}/${hidden ? 'hide' : 'unhide'}`, { reason }, async (operation, waited) => {
       await this.api.setProfileHidden(account, reason, hidden, operation);
+      if (!waited()) return;
       input('visibility-reason').value = '';
       node('visibility-status').textContent = hidden ? 'Perfil ocultado.' : 'Perfil visível de novo.';
     });

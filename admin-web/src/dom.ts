@@ -107,9 +107,10 @@ export class Commands {
   constructor(private readonly statusId: string, private readonly errorId: string, private readonly rest: (busy: boolean) => void = () => undefined) {}
 
   // The answer is false when an earlier command is still on its way: nothing was
-  // sent. `send` says what was done. A form may name its own place for a failure,
-  // asked when it arrives; null when nobody looks at that form any more.
-  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>, errorId = (): string | null => this.errorId): Promise<boolean> {
+  // sent. `send` says what was done, unless `waited` tells that another person is
+  // here by then. A form may name its own place for a failure, asked when it
+  // arrives; null when nobody looks at that form any more.
+  async run(path: string, body: unknown, send: (operationId: string, waited: () => boolean) => Promise<void>, errorId = (): string | null => this.errorId): Promise<boolean> {
     if (this.sending !== null) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
@@ -121,7 +122,7 @@ export class Commands {
     for (const id of [this.errorId, errorId()]) if (id !== null) node(id).textContent = '';
     status.textContent = SENDING;
     try {
-      await send(operation.id);
+      await send(operation.id, waited);
       if (this.last === operation) this.last = { content: '', id: '' };
     } catch (failure) {
       const place = errorId();

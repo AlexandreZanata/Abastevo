@@ -81,6 +81,11 @@ only.
   result (B-BR-ADM-14) and never acts twice. Changed content, or the same content
   after another command, is a new operation. A decision that empties a queue also
   updates its number in the menu.
+- **BO-113** Leaving a page, or the panel, empties its records, totals and pages
+  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. What was
+  typed or chosen on it, and the open forum post, wait in memory for the same
+  person, so an ended session loses no text. `Sair`, or another person at the
+  sign-in, empties that too. A form whose record is no longer open says so.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out

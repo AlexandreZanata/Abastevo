@@ -30,6 +30,16 @@ export class UsageView {
     });
   }
 
+  leave(): void {
+    ++this.generation;
+    this.render(null);
+    for (const id of ['usage-status', 'usage-error']) node(id).textContent = '';
+  }
+
+  reset(): void {
+    node<HTMLSelectElement>('usage-days').value = String(DEFAULT_DAYS);
+  }
+
   async load(): Promise<void> {
     const ticket = ++this.generation;
     const select = node<HTMLSelectElement>('usage-days');

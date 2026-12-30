@@ -30,6 +30,14 @@ export class AuditView {
     void this.events.load();
   }
 
+  leave(): void {
+    this.events.leave();
+  }
+
+  reset(): void {
+    for (const id of ['action', 'target']) input(id).value = '';
+  }
+
   private row(list: HTMLElement, event: AuditEvent): void {
     const row = add(list, 'li');
     const name = auditName(event.action);

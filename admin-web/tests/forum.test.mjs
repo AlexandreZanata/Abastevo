@@ -592,3 +592,114 @@ test('each command of the forum repeats its operation after a lost answer, and c
   await twice(async () => { approve.dispatch('submit'); await settle(); }, () => { reason.value = 'Outro motivo escrito'; }, 'comments-error');
   assert.equal(text('comments-status'), 'Comentário aprovado.');
 });
+
+// BO-113.
+const denied = () => refusal(401, 'admin.denied');
+test('the open post and its typed text wait for the same person after an ended session', async (t) => {
+  let ended = false;
+  const { page, sent, field, text, submit, write, signIn, open } = await forumPage(t, { answer: (call) => (ended && !call.endsWith('/v1/admin/session') ? denied() : undefined) });
+  await open(1);
+  write('edit', { 'body-input': 'Texto digitado agora.', reason: REASON });
+  write('create', { 'title-input': 'Rascunho por enviar' });
+  ended = true;
+  await submit('filter');
+  assert.equal(page.window.location.pathname, '/admin/login/');
+  assert.equal(field('posts').children.length, 0, 'the records leave the page');
+  ended = false;
+  await signIn();
+  assert.equal(page.window.location.pathname, '/admin/forum/');
+  assert.equal(field('detail-card').hidden, false);
+  assert.equal(field('create-title-input').value, 'Rascunho por enviar');
+  await submit('edit');
+  assert.deepEqual(sent.map(({ path, body }) => [path, body.body_text, body.expected_revision]), [[`posts/${draft(1).ID}/edit`, 'Texto digitado agora.', 1]]);
+  assert.equal(text('edit-status'), 'Edição salva.');
+});
+
+test('nothing of the earlier person is there for the next one, nor after "Sair"', async (t) => {
+  let ended = false;
+  const { page, sent, field, text, submit, write, signIn, go, open } = await forumPage(t, {
+    answer: (call, input) => (ended && !call.endsWith('/v1/admin/session') ? denied() : {
+      'GET /v1/admin/audit': () => jsonResponse(200, { items: [{ id: 1, at: '2026-12-23T12:00:00Z', action: 'admin.login', target_id: 'x', reason: 'r', client_ip_hash: 'h' }], next_cursor: 'more' }),
+      'GET /v1/admin/contributor-claims': () => jsonResponse(200, { items: [{ claim_id: 'c1', github_login: 'octocat', state: 'PENDING', proof_status: 'VERIFIED' }], next_cursor: 'more' }),
+      'GET /v1/admin/github/contributors': () => jsonResponse(200, { repo: 'o/r', fetched_at: '2026-12-23T12:00:00Z', stale: true, contributors: [{ login: 'octocat' }] }),
+      'GET /v1/admin/usage': () => jsonResponse(200, { time_zone: '', active_paid_accounts: 4, days: [{ day: '2026-12-18', price_reads: 1, premium_status_checks: 1, premium_catalog_reads: 1, purchase_verifications: 1, accounts_created: 1 }] }),
+      'GET /v1/admin/sources': () => jsonResponse(200, { items: [{ source: 'anp-survey', state: 'HEALTHY', reason: '', since: null, data_on: null, failed_days: 0, hand_made: false, checked_at: '2026-12-25T11:00:00Z' }] }),
+      'GET sources': () => jsonResponse(200, { items: [{ code: 'abastevo', name: 'Abastevo', rights_status: 'APPROVED', publication_enabled: true }] }),
+    }[call]?.(input)),
+  });
+  const lists = ['forum-posts', 'forum-comments', 'forum-sources-list', 'audit-list', 'claims-list', 'snapshot-list', 'usage-rows', 'sources-rows'];
+  const typed = {
+    'forum-create-title-input': '', 'forum-create-body-input': '', 'forum-create-reason': '', 'forum-edit-body-input': '', 'forum-publish-reason': '', 'forum-filter-status': 'all', 'forum-filter-category': '',
+    'link-account': '', 'link-login': '', 'link-reason': '', 'visibility-account': '', 'visibility-reason': '', 'claims-state': '', 'audit-action': '', 'audit-target': '', 'usage-days': '30',
+  };
+  const rows = () => lists.map((id) => page.byId(id).children.length);
+  const visit = async () => {
+    for (const area of ['usage', 'sources', 'audit', 'contributors', 'forum']) {
+      const before = page.byId(`view-${area}`);
+      await go(`/admin/${area}/`);
+      assert.equal(before.hidden, false);
+    }
+  };
+  for (const leave of ['Sair', 'another person']) {
+    await visit();
+    assert.deepEqual(rows(), [2, 1, 1, 0, 0, 0, 0, 0], 'each page empties when it is left');
+    await open(1);
+    for (const id of Object.keys(typed)) page.byId(id).value = id === 'usage-days' ? '90' : 'PUBLISHED';
+    page.byId('link-override').checked = true;
+    ended = leave !== 'Sair';
+    if (ended) await submit('filter');
+    else page.byId('logout-button').click();
+    await settle();
+    assert.equal(page.window.location.pathname, '/admin/login/');
+    if (ended) assert.equal(field('edit-body-input').value, 'PUBLISHED', 'kept until it is known who comes');
+    ended = false;
+    await signIn(leave === 'Sair' ? {} : { owner: false, key_fingerprint: 'other', member_name: 'Ana', permissions: ['audit.read'] });
+    await go('/admin/audit/');
+    assert.deepEqual(rows(), [0, 0, 0, 1, 0, 0, 0, 0], leave);
+    assert.deepEqual(Object.fromEntries(Object.keys(typed).map((id) => [id, page.byId(id).value])), typed, leave);
+    assert.equal(page.byId('link-override').checked, false);
+    assert.equal(field('detail-card').hidden, true);
+    for (const id of ['snapshot-repo', 'usage-paid']) assert.equal(page.byId(id).textContent, '—');
+    for (const id of ['forum-more', 'claims-more', 'snapshot-stale']) assert.equal(page.byId(id).hidden, true, id);
+    assert.equal(page.calls.findLast(({ input }) => input.startsWith('/v1/admin/audit')).input, '/v1/admin/audit', 'without the earlier filter');
+    for (const form of ['edit', 'publish']) {
+      write(form, { reason: REASON });
+      await submit(form);
+    }
+    assert.deepEqual([text('edit-error'), text('detail-error')], ['Abra a publicação de novo.', 'Abra a publicação de novo.']);
+    assert.equal(sent.length, 0);
+    page.byId('logout-button').click();
+    await settle();
+    await signIn({ owner: true, key_fingerprint: 'fixture', member_name: '' });
+  }
+});
+
+test('an answer that arrives after "Sair" writes nothing on the pages', async (t) => {
+  const held = [];
+  let hold = false;
+  const { page, field, text, submit, write, signIn, go, row } = await forumPage(t, {
+    answer: (call) => (hold && !call.endsWith('/v1/admin/session') ? new Promise((resolve) => { held.push([call, resolve]); }) : undefined),
+  });
+  write('create', NEW);
+  hold = true;
+  row(1).click();
+  await submit('create');
+  for (const area of ['forum', 'usage', 'sources', 'contributors', 'audit']) await go(`/admin/${area}/`);
+  page.byId('logout-button').click();
+  await settle();
+  hold = false;
+  await signIn({ key_fingerprint: 'other', member_name: 'Ana', owner: true });
+  const calls = page.calls.length;
+  for (const [call, resolve] of held) {
+    resolve(jsonResponse(200, {
+      'POST posts': draft(3), [`GET posts/${draft(1).ID}`]: draft(1), 'GET posts': { items: [draft(1)], next_cursor: 'x' }, 'GET comments': { items: [comment], next_cursor: 'x' },
+      'GET /v1/admin/usage': { days: [{ day: '2026-12-18' }], active_paid_accounts: 1 }, 'GET /v1/admin/github/contributors': { repo: 'o/r', contributors: [{ login: 'x' }] },
+    }[call] ?? { items: [{ id: 1, source: 'x', name: 'x', reason: 'x', action: 'x', client_ip_hash: '' }], next_cursor: 'x' }));
+  }
+  await settle();
+  assert.ok(held.length >= 8, held.map(([call]) => call).join());
+  assert.equal(page.calls.length, calls, 'a late answer asks for nothing more');
+  for (const id of ['forum-posts', 'forum-comments', 'forum-sources-list', 'audit-list', 'claims-list', 'snapshot-list', 'usage-rows', 'sources-rows']) assert.equal(page.byId(id).children.length, 0, id);
+  assert.equal(field('detail-card').hidden, true);
+  assert.deepEqual([text('create-status'), text('create-error'), field('create-btn').disabled], ['', '', false]);
+});

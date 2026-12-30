@@ -60,7 +60,6 @@ export function blocks(body: string): Block[] {
 
 export class AgendaView {
   private generation = 0;
-  private person = '';
   private busy = false;
   // Changes when the person changes: an answer for the earlier one stops there.
   private session = 0;
@@ -84,12 +83,7 @@ export class AgendaView {
     for (const id of ['day', 'time']) input(id).addEventListener('input', () => this.date());
   }
 
-  /** The text on the form waits for the same person, never for another. */
-  enter(person: string): void {
-    if (person !== this.person) this.reset();
-    this.person = person;
-  }
-
+  /** For another person: the text on the form waits only for the same one. */
   reset(): void {
     this.session += 1;
     this.leave();

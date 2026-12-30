@@ -6,7 +6,7 @@ import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, sear
 export const ACCOUNTS_PATH = '/admin/accounts/';
 
 // The directory and its controls share one account selection for this session.
-export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void {
+export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): void; reset(): void } {
   let selected: AccountDetail | null = null;
 
   let pageGeneration = 0;
@@ -446,5 +446,10 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
   wireAccounts();
   wireRoles();
   wireName();
-  return clearAccounts;
+  return {
+    leave: clearAccounts,
+    reset() {
+      for (const commands of [benefits, names, roles]) commands.reset();
+    },
+  };
 }

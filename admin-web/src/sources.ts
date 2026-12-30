@@ -124,10 +124,15 @@ export class SourcesView {
 
   constructor(private readonly api: AdminApi) {}
 
-  async load(): Promise<void> {
-    const ticket = ++this.generation;
+  leave(): void {
+    ++this.generation;
     clear(node('sources-rows'));
-    node('sources-error').textContent = '';
+    for (const id of ['sources-status', 'sources-error']) node(id).textContent = '';
+  }
+
+  async load(): Promise<void> {
+    this.leave();
+    const ticket = this.generation;
     node('sources-status').textContent = 'Carregando…';
     try {
       const items = await this.api.dataSources();

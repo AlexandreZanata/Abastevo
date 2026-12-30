@@ -50,7 +50,20 @@ const securityView = new SecurityView(api);
 const contributorsView = new ContributorsView(api);
 const forumView = new ForumView(api);
 const auditView = new AuditView(api);
-const clearAccounts = bindAccounts(api, () => access.owner);
+const accounts = bindAccounts(api, () => access.owner);
+
+// Every page drops its records when it is left.
+const pages = [stationLookup, supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView,
+  agendaView, helpdeskView, securityView, forumView, contributorsView, auditView, usageView, sourcesView, accounts];
+// What was typed, chosen or open on these waits for the same person, never for
+// another (B-BR-BO-113).
+const keepers = [agendaView, forumView, contributorsView, auditView, usageView, accounts];
+let person = '';
+
+function forget(): void {
+  person = '';
+  for (const page of keepers) page.reset();
+}
 
 // What the session may open. The server decides; the panel only hides what
 // would be refused. "owner" is not a permission of any role.
@@ -150,14 +163,16 @@ const session = new Session(api, {
   async enter(who) {
     access = { owner: who.owner, permissions: who.permissions };
     await securityView.probe();
-    agendaView.enter(who.fingerprint + who.name);
+    const comes = who.fingerprint + who.name;
+    if (comes !== person) forget();
+    person = comes;
   },
   leave() {
     overviewView.signOut();
     securityView.signOut();
     access = { owner: false, permissions: [] };
   },
-  forget: () => agendaView.reset(),
+  forget,
 });
 
 function wireNav(): void {
@@ -184,7 +199,6 @@ function showLogin(): void {
   el<HTMLElement>('view-login').hidden = false;
   el<HTMLElement>('main-nav').hidden = true;
   el<HTMLButtonElement>('logout-button').hidden = true;
-  forumView.signOut();
 }
 
 function showAuthed(viewId: string): void {
@@ -211,9 +225,7 @@ function route(): void {
   // The CSRF token never survives a full load, so the authed views are only
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
-  stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView, agendaView, helpdeskView, securityView]) view.leave();
-  clearAccounts();
+  for (const page of pages) page.leave();
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }

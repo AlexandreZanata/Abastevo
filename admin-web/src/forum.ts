@@ -18,6 +18,9 @@ export const FORUM_PATH = '/admin/forum/';
 
 type Draft = Parameters<AdminApi['editForumPost']>[1];
 type Form = 'create' | 'edit';
+const DECISIONS = ['publish', 'reject', 'visibility'];
+const FACTS = ['id', 'state', 'visibility', 'revision', 'source', 'landing-route', 'created', 'updated', 'published'] as const;
+const NOT_OPEN = 'Abra a publicação de novo.';
 
 const PAGE = 20;
 const input = (id: string): HTMLInputElement => node<HTMLInputElement>(`forum-${id}`);
@@ -60,6 +63,11 @@ export class ForumView {
   // The filter that the list shows. An edited one waits for its button.
   private filter = { status: 'all', category: '' };
   private open: ForumPostDetail | null = null;
+  // Whether the page is on screen: only then a command reads its lists again.
+  private active = false;
+  private visit = 0;
+  // Raised by whatever makes a post on its way to the card too late.
+  private reading = 0;
   private readonly posts: PagedList<ForumPostSummary>;
   private readonly comments: PagedList<ForumCommentReview>;
   private readonly creating = new Commands('forum-create-status', 'forum-create-error', restButtons('forum-create-btn'));
@@ -96,13 +104,39 @@ export class ForumView {
   }
 
   load(): void {
+    this.active = true;
+    ++this.visit;
     void this.posts.load();
     void this.comments.load();
     void this.loadSources();
   }
 
-  signOut(): void {
+  // The open post and what was typed stay for the same person (B-BR-BO-113).
+  leave(): void {
+    this.active = false;
+    ++this.visit;
+    ++this.reading;
+    this.posts.leave();
+    this.comments.leave();
+    clear(node('forum-sources-list'));
+    for (const id of ['sources-error', 'create-status', 'create-error', 'edit-status', 'edit-error', 'detail-status', 'detail-error']) setAlert(`forum-${id}`, '');
+  }
+
+  reset(): void {
     this.open = null;
+    this.filter = { status: 'all', category: '' };
+    for (const commands of [this.creating, this.edits, this.decisions, this.reviews]) commands.reset();
+    node('forum-detail-card').hidden = true;
+    for (const fact of FACTS) node(`forum-detail-${fact}`).textContent = '—';
+    for (const form of ['create', 'edit'] as const) for (const part of [...Object.values(fields(form)), input(`${form}-reason`)]) part.value = '';
+    for (const form of ['create', 'edit'] as const) fields(form).category.value = 'FUELS';
+    for (const name of DECISIONS) input(`${name}-reason`).value = '';
+    input('filter-status').value = this.filter.status;
+    input('filter-category').value = this.filter.category;
+  }
+
+  private refresh(): void {
+    if (this.active) void this.posts.load();
   }
 
   private onSubmit(form: string, run: () => void): void {
@@ -151,27 +185,31 @@ export class ForumView {
     }
     if (!window.confirm(`${approve ? 'Aprovar' : 'Rejeitar'} este comentário?`)) return;
     const text = reason.trim();
-    void this.reviews.run(`${comment.id}/${approve ? 'publish' : 'reject'}`, { revision: comment.revision, reason: text }, async (operation) => {
+    void this.reviews.run(`${comment.id}/${approve ? 'publish' : 'reject'}`, { revision: comment.revision, reason: text }, async (operation, waited) => {
       await this.api.reviewForumComment(comment.id, approve, comment.revision, text, operation);
+      if (!waited()) return;
       void recount(this.api, 'forum-comments');
-      await this.comments.load(approve ? 'Comentário aprovado.' : 'Comentário rejeitado.');
+      if (this.active) await this.comments.load(approve ? 'Comentário aprovado.' : 'Comentário rejeitado.');
     });
   }
 
   private async select(id: string): Promise<void> {
+    const ticket = ++this.reading;
     for (const alert of ['list', 'detail', 'edit']) setAlert(`forum-${alert}-error`, '');
     try {
-      this.show(await this.api.getForumPost(id));
+      const post = await this.api.getForumPost(id);
+      if (ticket !== this.reading) return;
+      this.show(post);
       openPart('forum-detail-card');
     } catch (failure) {
-      if (!isUnauthorized(failure)) setAlert('forum-list-error', errorMessage(failure));
+      if (ticket === this.reading && !isUnauthorized(failure)) setAlert('forum-list-error', errorMessage(failure));
     }
   }
 
   private show(post: ForumPostDetail): void {
     this.open = post;
     node('forum-detail-card').hidden = false;
-    const facts = {
+    const facts: Record<(typeof FACTS)[number], string> = {
       id: post.id,
       state: stateName(post.publication_state),
       visibility: stateName(post.visibility),
@@ -193,7 +231,7 @@ export class ForumView {
     input('edit-reason').value = '';
     setAlert('forum-edit-error', '');
 
-    for (const name of ['publish', 'reject', 'visibility']) input(`${name}-reason`).value = '';
+    for (const name of DECISIONS) input(`${name}-reason`).value = '';
     this.offer();
   }
 
@@ -222,25 +260,29 @@ export class ForumView {
   private create(): void {
     const draft = written('create');
     if (draft === null) return;
-    void this.creating.run('create', draft, async (operation) => {
+    void this.creating.run('create', draft, async (operation, waited) => {
       const post = await this.api.createForumPost(draft, operation);
+      if (!waited()) return;
       const { title, excerpt, body, route } = fields('create');
       for (const part of [title, excerpt, body, route, input('create-reason')]) part.value = '';
       this.show(post);
       node('forum-create-status').textContent = `Rascunho criado: "${post.title}".`;
-      void this.posts.load();
+      this.refresh();
     });
   }
 
   private edit(): void {
     const post = this.open;
-    if (post === null || this.changing) return;
+    if (post === null) return setAlert('forum-edit-error', NOT_OPEN);
+    if (this.changing) return;
     const draft = written('edit');
     if (draft === null) return;
-    void this.edits.run(`${post.id}/edit`, { revision: post.revision, draft }, async (operation) => {
-      this.show(await this.api.editForumPost(post, draft, operation));
+    void this.edits.run(`${post.id}/edit`, { revision: post.revision, draft }, async (operation, waited) => {
+      const saved = await this.api.editForumPost(post, draft, operation);
+      if (!waited()) return;
+      this.show(saved);
       node('forum-edit-status').textContent = 'Edição salva.';
-      void this.posts.load();
+      this.refresh();
     });
   }
 
@@ -263,22 +305,27 @@ export class ForumView {
   // A decision over the open post as it was read.
   private decide(name: string, question: (title: string) => string, done: string, run: (post: ForumPostDetail, reason: string, operation: string) => Promise<ForumPostDetail>): void {
     const post = this.open;
-    if (post === null || this.changing) return;
+    if (post === null) return setAlert('forum-detail-error', NOT_OPEN);
+    if (this.changing) return;
     const reason = input(`${name}-reason`).value.trim();
     const invalid = reasonError(reason);
     setAlert('forum-detail-error', invalid ?? '');
     if (invalid !== null || !window.confirm(question(post.title))) return;
-    void this.decisions.run(`${post.id}/${done}`, { revision: post.revision, reason }, async (operation) => {
-      this.show(await run(post, reason, operation));
+    void this.decisions.run(`${post.id}/${done}`, { revision: post.revision, reason }, async (operation, waited) => {
+      const changed = await run(post, reason, operation);
+      if (!waited()) return;
+      this.show(changed);
       node('forum-detail-status').textContent = `${done}: "${post.title}".`;
-      void this.posts.load();
+      this.refresh();
     });
   }
 
   private async loadSources(): Promise<void> {
+    const { visit } = this;
     setAlert('forum-sources-error', '');
     try {
       const sources = await this.api.listForumSources();
+      if (visit !== this.visit) return;
       const list = node('forum-sources-list');
       clear(list);
       for (const source of sources) {
@@ -291,7 +338,7 @@ export class ForumView {
         ].join(' • '), { class: 'item-meta' });
       }
     } catch (failure) {
-      if (!isUnauthorized(failure)) setAlert('forum-sources-error', errorMessage(failure));
+      if (visit === this.visit && !isUnauthorized(failure)) setAlert('forum-sources-error', errorMessage(failure));
     }
   }
 }
