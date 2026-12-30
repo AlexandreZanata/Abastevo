@@ -12,6 +12,13 @@ A signed-in account may run ten distinct successful comparison and opportunity q
 
 The approved monthly price is BRL 49.90, one licensed unit. The server reserves one Checkout per account and mode. Sales default off independently of existing entitlement, cancellation and free access. Only fresh signed Stripe events can bind the issued session to its subscription and customer. A matching contract, invoice and payment must support the current paid term. A full refund or unresolved dispute removes coverage. Cancellation preserves a verified paid remainder. Refuse account closure during an open Checkout or renewable contract. Do not mix Mercado with Pauta, API, company, Premium or Revendas records.
 
+## B-BR-MPRO-04 · Account export
+
+The account export names Mercado orders and metered usage under the existing
+`payments_and_product_billing` exclusion. It never copies Checkout references,
+customer identifiers or query digests into the download. Account closure
+removes the allowance after the renewal check, preserving other accounts.
+
 ## BUC-MPRO-01 · Analyze and subscribe
 
 Sign in, inspect remaining allowance, repeat a query without a second debit, then choose hosted Stripe Checkout when appropriate. A redirect grants nothing. Re-read status after asynchronous payment. An active subscriber uses the same endpoints without consuming free units. Manage or cancel through a short-lived portal session for the bound customer.
