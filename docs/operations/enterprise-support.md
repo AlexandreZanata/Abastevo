@@ -13,8 +13,8 @@ are not secrets, but keep them out of public tickets.
 
 ## 1. Before the request
 
-1. The support agent has an active `support_agent` role in the admin panel
-   (`/admin/staff/`).
+1. The support agent has an active `support_agent` role: open their account in
+   the admin panel (`/admin/accounts/`).
 2. The agent signs in to the panel and stays there. A request needs a session
    less than 15 minutes old, and the session ends after 30 minutes idle.
 3. The company confirmed a statement that still has unmatched rows. A file

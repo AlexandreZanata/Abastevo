@@ -15325,6 +15325,32 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/accounts/{id}/roles:
+    get:
+      tags:
+      - admin
+      summary: List the staff roles that an account has or had
+      description: Needs `accounts.read`. Held ones first, then the newest, at most 100. Reasons are only in the audit (B-BR-STF-07).
+      operationId: adminAccountStaffRoles
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Assignments; empty for an account without any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccountRoles'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       tags:
       - admin
@@ -60604,6 +60630,26 @@ components:
           type: [string, 'null']
           format: date-time
         revoke_reason: {type: string}
+    StaffAccountRoles:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, role, label, state, start_at, end_at, revoked_at]
+            properties:
+              id: {type: string, format: uuid}
+              role: {type: string, enum: [project_creator, community_moderator, station_reviewer, contributor_curator, support_agent]}
+              label: {type: string, description: Public name of the role in Portuguese.}
+              state: {type: string, enum: [ACTIVE, EXPIRED, REVOKED], description: State of now; EXPIRED is an assignment whose end has passed.}
+              start_at: {type: string, format: date-time}
+              end_at: {type: [string, 'null'], format: date-time}
+              revoked_at: {type: [string, 'null'], format: date-time}
     StaffAssignRequest:
       type: object
       additionalProperties: false

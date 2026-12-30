@@ -23,6 +23,7 @@ type AdminHandler struct {
 
 func (h AdminHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/v1/admin/roles", h.catalog)
+	r.Get("/v1/admin/accounts/{id}/roles", h.accountRoles)
 	r.Post("/v1/admin/accounts/{id}/roles", h.assign)
 	r.Post("/v1/admin/role-assignments/{id}/revoke", h.revoke)
 }
@@ -32,6 +33,30 @@ func (h AdminHandler) catalog(w http.ResponseWriter, r *http.Request) {
 		"catalog_version": domain.CatalogVersion,
 		"roles":           h.Service.Catalog(),
 	})
+}
+
+// accountRoleView leaves out the reasons, which are only in the audit.
+type accountRoleView struct {
+	ID        string     `json:"id"`
+	Role      string     `json:"role"`
+	Label     string     `json:"label"`
+	State     string     `json:"state"`
+	StartAt   time.Time  `json:"start_at"`
+	EndAt     *time.Time `json:"end_at"`
+	RevokedAt *time.Time `json:"revoked_at"`
+}
+
+func (h AdminHandler) accountRoles(w http.ResponseWriter, r *http.Request) {
+	assignments, err := h.Service.AccountRoles(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	items := make([]accountRoleView, 0, len(assignments))
+	for _, a := range assignments {
+		items = append(items, accountRoleView{a.ID, a.Role, a.Label, a.State, a.StartAt, a.EndAt, a.RevokedAt})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 type assignDTO struct {
@@ -144,6 +169,7 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		// The permission was withdrawn while the request ran.
 		writeError(w, r, http.StatusForbidden, "admin.forbidden")
 	default:
+		httpapi.NoteFailure(r.Context(), err)
 		writeError(w, r, http.StatusServiceUnavailable, "staff.unavailable")
 	}
 }

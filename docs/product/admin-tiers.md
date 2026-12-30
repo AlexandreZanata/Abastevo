@@ -233,6 +233,11 @@ Catalog `staff-roles-v2` (Go constant in `staff/domain`, golden JSON
   public role labels appear in the contributors list only when the account is
   a public contributor and `show_roles_publicly` is true (default false).
 - **STF-06** Account erasure revokes all active assignments.
+- **STF-07** The backoffice lists the assignments that an account has or had,
+  held ones first, at most 100, for who has `accounts.read`. The state is the
+  one of now: `ACTIVE`, `EXPIRED` after `end_at`, or `REVOKED`. Only an
+  `ACTIVE` one still counts and can usefully be revoked. The reasons stay in
+  the audit.
 
 ## 6. Use cases (BUC-ADM)
 
@@ -273,6 +278,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `POST /v1/admin/accounts/{id}/github-link` | Direct link `{login, reason, override?}` |
 | `POST /v1/admin/contributor-profiles/{account_id}/hide` · `/unhide` | `{reason}` |
 | `GET /v1/admin/roles` | Role catalog |
+| `GET /v1/admin/accounts/{id}/roles` | Assignments of one account with their state of now (STF-07) |
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
 | `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
