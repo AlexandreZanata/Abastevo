@@ -2,11 +2,15 @@
 # duplicating shell logic. quick-verify is the bounded change-aware gate run
 # by the required "Quick verification" check.
 
-.PHONY: quick-verify test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public help
+.PHONY: quick-verify test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public rule-contracts help
 
 # PART=repository|go|web|rust runs one part, as the CI runners do.
 quick-verify:
 	PART=$(PART) bash scripts/quick-verify.sh
+
+# The Lean proofs of the business rules and the cases that the tests replay.
+rule-contracts:
+	bash scripts/rule-contracts.sh
 
 check-mobile:
 	bash scripts/check-mobile.sh
@@ -104,6 +108,7 @@ smoke-portal-public:
 help:
 	@echo "Targets:"
 	@echo "  quick-verify    bounded task/integration checks (manifest + selection)"
+	@echo "  rule-contracts  Lean proofs of the business rules, their audit and cases"
 	@echo "  check-mobile    bounded KMP/iOS selection (static always, toolchain-gated full)"
 	@echo "  check-rust      bounded Rust station-prep selection (fmt, clippy, locked tests)"
 	@echo "  test-gate       focused harness for gate selection/failure behavior"
