@@ -8,18 +8,25 @@ category: dados
 tags: [source-and-date, consumer-rights, pump-price, anp]
 primaryQuery: "how to read fuel prices in brazil"
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-30
 translationOf: /guias/como-ler-precos/
-sourceRevision: 2026-11-22
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 related:
   - /en/guides/anp-weekly-price-survey/
   - /en/guides/how-gasoline-prices-are-formed/
   - /en/guides/ethanol-or-gasoline/
   - /en/tools/fill-up-cost-calculator/
 ---
+
+::: resumo
+**Quick answer:** before you compare, check the product, the form of payment,
+the date and the source. At the station, the sign at the entrance shows the
+upfront prices. On Abastevo, a badge says whether the price came from the ANP
+survey or from the community, always with the date.
+:::
 
 When you stop at a fuel station, you have probably noticed different amounts
 for the same product or surprises at the moment of payment. Understanding how
@@ -135,3 +142,10 @@ already includes federal and state taxes. Regular gasoline is not pure
 gasoline: it carries anhydrous ethanol. At most stations an attendant fills
 the tank for you; you do not operate the pump yourself. Payment by Pix or card
 is common.
+
+## Sources
+
+- [ANP Resolution No. 948/2023, on fuel retail (in Portuguese)](https://www.in.gov.br/web/dou/-/resolucao-anp-n-948-de-5-de-outubro-de-2023-515293933)
+- [Decree No. 10,634/2021, on the display of prices (in Portuguese)](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10634.htm)
+- [Law No. 13,455/2017, on prices by form of payment (in Portuguese)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm)
+- [Brazil's Ministry of Development, Industry, Trade and Services: tolerance of 100 ml in 20 liters, Inmetro Ordinance No. 227/2022 (in Portuguese)](https://www.gov.br/mdic/pt-br/assuntos/noticias/2026/fevereiro/inmetro-e-anp-fazem-operacao-nacional-contra-fraudes-em-postos-de-combustiveis)

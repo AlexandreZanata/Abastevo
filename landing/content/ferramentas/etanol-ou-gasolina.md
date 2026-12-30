@@ -49,7 +49,7 @@ Os preços acima são ilustrativos, não são preços de nenhum posto ou semana.
 
 - A relação real muda de carro para carro e com o uso: trajetos curtos e partidas a frio costumam piorar o rendimento do etanol.
 - Diferenças muito pequenas (menos de um ponto percentual) ficam dentro da margem de erro de qualquer medição caseira.
-- O preço muda entre postos e semanas. Para comparar a sua cidade, consulte os [preços de referência por estado](/precos/) com a data da coleta.
+- O preço muda entre postos e semanas. Para comparar a sua cidade, veja a [relação entre etanol e gasolina por estado e cidade](/precos/etanol-ou-gasolina/) e os [preços de referência](/precos/), com a data da pesquisa.
 
 Para entender de onde vêm os 70% e quando eles variam, leia o guia [etanol ou gasolina: a regra dos 70%](/guias/etanol-ou-gasolina/).
 

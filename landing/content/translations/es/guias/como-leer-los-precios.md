@@ -8,18 +8,25 @@ category: dados
 tags: [fuente-y-fecha, derechos-del-consumidor, precio-en-el-surtidor, anp]
 primaryQuery: "cómo leer los precios en el surtidor"
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-30
 translationOf: /guias/como-ler-precos/
-sourceRevision: 2026-11-22
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 related:
   - /es/guias/encuesta-semanal-anp/
   - /es/guias/como-se-forma-el-precio-de-la-gasolina/
   - /es/guias/etanol-o-gasolina/
   - /es/herramientas/calculadora-llenar-el-tanque/
 ---
+
+::: resumo
+**Respuesta rápida:** antes de comparar, verifica el producto, la forma de pago,
+la fecha y la fuente. En la estación, el cartel de la entrada muestra los
+precios al contado. En Abastevo, un sello indica si el precio vino de la
+encuesta de la ANP o de la comunidad, siempre con la fecha.
+:::
 
 Al parar en una estación de servicio, seguramente ya notaste valores distintos
 para el mismo producto o sorpresas en el momento de pagar. Entender cómo la
@@ -144,3 +151,10 @@ ANP. La del paso 3 muestra la referencia de la ANP con recolección del
 El paso a paso completo está en los tutoriales
 [Entender los precios de una estación](/es/como-usar/entender-los-precios-de-una-estacion/) y
 [Encontrar una estación y navegar hasta ella](/es/como-usar/encontrar-una-estacion-y-navegar/).
+
+## Fuentes
+
+- [Resolución ANP n.º 948/2023, sobre la venta de combustibles (en portugués)](https://www.in.gov.br/web/dou/-/resolucao-anp-n-948-de-5-de-outubro-de-2023-515293933)
+- [Decreto n.º 10.634/2021, sobre la divulgación de precios (en portugués)](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10634.htm)
+- [Ley n.º 13.455/2017, sobre precios por forma de pago (en portugués)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm)
+- [Ministerio de Desarrollo, Industria, Comercio y Servicios de Brasil: tolerancia de 100 ml en 20 litros, Portaria Inmetro n.º 227/2022 (en portugués)](https://www.gov.br/mdic/pt-br/assuntos/noticias/2026/fevereiro/inmetro-e-anp-fazem-operacao-nacional-contra-fraudes-em-postos-de-combustiveis)

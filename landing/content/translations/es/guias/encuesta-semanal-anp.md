@@ -7,17 +7,25 @@ category: dados
 tags: [anp, encuesta-de-precios, datos-abiertos, fuente-y-fecha]
 primaryQuery: "cómo funciona la encuesta de precios de la anp"
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-30
 translationOf: /guias/pesquisa-anp/
-sourceRevision: 2026-11-22
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 related:
   - /es/guias/como-leer-los-precios/
   - /es/guias/como-se-forma-el-precio-de-la-gasolina/
   - /es/guias/icms-sobre-combustibles/
 ---
+
+::: resumo
+**Respuesta rápida:** cada semana, una empresa contratada por la ANP recopila
+precios en una muestra de estaciones, en localidades de todos los estados y del
+Distrito Federal. El resultado es una referencia de la semana encuestada y no es
+un precio en vivo. La encuesta no visita todas las estaciones, así que una
+estación puede no aparecer.
+:::
 
 La ANP, el regulador brasileño del petróleo y los combustibles (Agencia
 Nacional del Petróleo, Gas Natural y Biocombustibles), hace un seguimiento
@@ -68,10 +76,9 @@ sobre su naturaleza:
 - **Referencia regulatoria:** los datos de la ANP se muestran con la fecha
   exacta de la semana de referencia a la que pertenecen, para que el conductor
   tenga un parámetro oficial confiable del promedio de la región.
-- **Realidad en tiempo real:** para saber el precio que está hoy en el
-  surtidor, el proyecto cuenta con observaciones colaborativas enviadas por la
-  comunidad de conductores en la app, con la fecha y la hora exactas de cada
-  registro.
+- **Observación de la comunidad:** los conductores envían por la app el precio
+  que vieron en el surtidor, con fecha y hora de cada registro. El valor puede
+  haber cambiado después.
 
 ## Acceso a los datos abiertos e independencia
 
@@ -113,3 +120,10 @@ descargada, y el botón de descarga en las semanas anteriores.
 El paso a paso completo está en los tutoriales
 [Consultar la tabla de la ANP](/es/como-usar/consultar-precios-anp/) y
 [Cambiar o descargar una semana](/es/como-usar/cambiar-o-descargar-una-semana/).
+
+## Fuentes
+
+- [ANP: información sobre la Encuesta de Precios de Combustibles (en portugués)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
+- [ANP: metodología de recolección de precios (PDF, en portugués)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf)
+- [ANP: planillas de las últimas semanas encuestadas (en portugués)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas)
+- [ANP: Informe de Gestión 2025 (PDF, en portugués)](https://www.gov.br/anp/pt-br/acesso-a-informacao/transparencia/rg/relatorio-gestao-2025.pdf)

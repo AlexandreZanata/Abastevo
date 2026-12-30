@@ -12731,3 +12731,6 @@ AV-008127	retire	landing	css	.learning-page:has(.lesson-reader) .breadcrumb-nav	
 AV-012678	add	landing	css	.legal-page > .shell > nav:first-child + *	landing/static/assets/styles.css
 AV-012679	add	landing	css	.legal-page > .shell > nav:first-child + * > header:first-child	landing/static/assets/styles.css
 AV-012680	add	landing	css	.legal-article code	landing/static/assets/styles.css
+AV-012681	add	landing	element	#fontes	landing/static/guias/como-ler-precos/index.html
+AV-012682	add	landing	element	#fontes	landing/static/guias/etanol-ou-gasolina/index.html
+AV-012683	add	landing	element	#fontes	landing/static/guias/pesquisa-anp/index.html

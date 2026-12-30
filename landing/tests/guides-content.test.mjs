@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../scripts/build.mjs';
+import { ethanolParity } from '../scripts/content/road-data.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -114,6 +115,61 @@ test('fuel price and survey guides keep their primary citations in every locale'
   }
 });
 
+// The three authored HTML guides follow the generated ones: byline and dates,
+// then the answer, then the text, then the sources (guides.md, section 2).
+test('authored guides open with dates and the answer, and end with their official sources', () => {
+  const tmpOut = path.join(root, '.test-guides-answer-' + Math.random().toString(36).slice(2, 8));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'content', 'manifest.json'), 'utf8'));
+  const authored = manifest.staticPages.filter((page) => page.guide);
+  assert.deepEqual(authored.map((page) => page.route).sort(), ['/guias/como-ler-precos/', '/guias/etanol-ou-gasolina/', '/guias/pesquisa-anp/']);
+  const read = (route) => fs.readFileSync(path.join(tmpOut, route.slice(1), 'index.html'), 'utf8');
+  try {
+    buildSite({ projectRoot: root, outDir: tmpOut, canonicalOrigin: 'https://abastevo.com.br', storeState: 'prelaunch' });
+    for (const { route, lastmod } of authored) {
+      const html = read(route);
+      const opening = html.match(/<h1>[^<]+<\/h1>\s*<p class="article-meta">Por <a href="\/sobre\/">Equipe abastevo<\/a> · Publicado em <time datetime="([^"]+)">[^<]+<\/time> · Atualizado em <time datetime="([^"]+)">[^<]+<\/time><\/p>\s*<div class="guide-callout callout-resumo"><p><strong>Resposta rápida:<\/strong>/);
+      assert.ok(opening, `${route} opens with the byline, the dates and the answer`);
+      const node = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'].find((entry) => entry['@type'] === 'TechArticle');
+      assert.deepEqual(opening.slice(1, 3), [node.datePublished, node.dateModified], `${route} shows the dates of its data`);
+      assert.equal(node.dateModified, lastmod, `${route} follows the manifest date`);
+      for (const role of ['author', 'publisher']) assert.equal(node[role].name, 'Equipe abastevo', `${route} ${role}`);
+      const list = html.match(/<h2 id="fontes">Fontes<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1] || '';
+      const sources = [...list.matchAll(/<li><a href="(https:\/\/[^"]+)" rel="noopener">([^<]+)<\/a>/g)].map(([, url, name]) => ({ '@type': 'CreativeWork', name, url }));
+      assert.ok(sources.length >= 2 && sources.every(({ name }) => name.length > 20), `${route} names its sources`);
+      assert.deepEqual(node.citation, sources, `${route} cites what it shows`);
+    }
+  } finally {
+    fs.rmSync(tmpOut, { recursive: true, force: true });
+  }
+});
+
+test('the ethanol guide states only sourced figures, equal in every language', () => {
+  const tmpOut = path.join(root, '.test-guides-ethanol-' + Math.random().toString(36).slice(2, 8));
+  const { vehicles, edition } = JSON.parse(fs.readFileSync(path.join(root, '../backend/internal/modules/roadcost/snapshot/vehicles.json'), 'utf8'));
+  const ratios = vehicles.map((car) => ethanolParity(car, 'city')).filter(Boolean).map((ratio) => Math.round(ratio * 100));
+  const usual = ratios.filter((ratio) => ratio >= 68 && ratio <= 73).length / ratios.length;
+  assert.ok(usual > 0.9, 'the usual range still covers more than nine in ten cars');
+  const figures = [edition, ratios.length, Math.min(...ratios), Math.max(...ratios), 68, 73].map(String);
+  try {
+    buildSite({ projectRoot: root, outDir: tmpOut, canonicalOrigin: 'https://abastevo.com.br', storeState: 'prelaunch' });
+    const read = (route) => fs.readFileSync(path.join(tmpOut, route.slice(1), 'index.html'), 'utf8');
+    for (const route of ['/guias/etanol-ou-gasolina/', '/en/guides/ethanol-or-gasoline/', '/es/guias/etanol-o-gasolina/']) {
+      const html = read(route);
+      const text = html.match(/<article\b[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      for (const figure of figures) assert.match(text, new RegExp(`(?<![\\d,.])${figure}(?!\\d)`), `${route} states ${figure}`);
+      assert.match(text, /0[.,]7191/, `${route} states the energy factor of ANP`);
+      assert.doesNotMatch(text, /MJ|RON|75 ?%|66 ?%/, `${route} keeps no figure without a source`);
+      for (const source of ['https://www.gov.br/anp/', 'https://www.gov.br/inmetro/']) assert.ok(html.includes(`href="${source}`), `${route} links ${source}`);
+      assert.match(html, /<meta name="robots" content="index,follow/, `${route} stays indexable`);
+    }
+    for (const route of ['/guias/etanol-ou-gasolina/', '/ferramentas/etanol-ou-gasolina/']) {
+      assert.ok(read(route).match(/<main[\s\S]*?<\/main>/)[0].includes('href="/precos/etanol-ou-gasolina/"'), `${route} links the ratio by state and city`);
+    }
+  } finally {
+    fs.rmSync(tmpOut, { recursive: true, force: true });
+  }
+});
+
 test('guides schemas and discovery: JSON-LD graphs, sitemap and llms.txt', () => {
   const tmpOut = path.join(root, '.test-guides-schema-' + Math.random().toString(36).slice(2, 8));
   try {
@@ -179,7 +235,7 @@ test('guides schemas and discovery: JSON-LD graphs, sitemap and llms.txt', () =>
     assert.ok(icmsArticle.citation.some((source) => source.url.includes('planalto.gov.br')), 'ICMS citation must include Planalto');
     const authoredArticle = articleNode('guias/etanol-ou-gasolina/index.html');
     assert.ok(authoredArticle, 'authored guide must still emit Article');
-    assert.ok(!Object.hasOwn(authoredArticle, 'citation'), 'guide without a Fontes section must not carry citation');
+    assert.ok(authoredArticle.citation.some((source) => source.url.startsWith('https://www.gov.br/inmetro/')), 'authored guide must carry its Fontes');
   } finally {
     fs.rmSync(tmpOut, { recursive: true, force: true });
   }
