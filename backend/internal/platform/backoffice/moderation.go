@@ -21,6 +21,7 @@ import (
 	chargingdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/domain"
 	communitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/domain"
 	driverpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
+	forumpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	forumdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
 	moderationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/application"
@@ -70,6 +71,15 @@ type decisionView struct {
 	Reason     string    `json:"reason"`
 	Actor      string    `json:"actor"`
 	OccurredAt time.Time `json:"occurred_at"`
+}
+
+// caseDetail leaves out the fixed text of a forum case, which is a note for
+// operators: what people wrote comes with the reported content.
+func caseDetail(detail string) string {
+	if detail == forumpg.ReportCaseDetail {
+		return ""
+	}
+	return detail
 }
 
 func (s Suite) registerModeration(r chi.Router) {
@@ -128,7 +138,7 @@ func (s Suite) listCases(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]caseView, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, caseView{idText(row.ID), row.TargetType, row.TargetID, row.Status, row.Priority, row.Reason, row.Detail, row.OpenedAt.Time.UTC()})
+		items = append(items, caseView{idText(row.ID), row.TargetType, row.TargetID, row.Status, row.Priority, row.Reason, caseDetail(row.Detail), row.OpenedAt.Time.UTC()})
 	}
 	if counts == nil {
 		counts = []views.CountOpenCasesRow{}
@@ -176,7 +186,7 @@ func (s Suite) readCase(w http.ResponseWriter, r *http.Request) {
 		history = append(history, decisionView{row.Action, row.Reason, who, row.OccurredAt.Time.UTC()})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{
-		"case":    caseView{found.ID, found.TargetType, found.TargetID, found.Status, found.Priority, found.Reason, found.Detail, found.OpenedAt.UTC()},
+		"case":    caseView{found.ID, found.TargetType, found.TargetID, found.Status, found.Priority, found.Reason, caseDetail(found.Detail), found.OpenedAt.UTC()},
 		"content": content, "history": history, "allowed": allowedActions(session, found),
 	})
 }

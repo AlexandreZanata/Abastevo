@@ -3,11 +3,14 @@
 package backoffice
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	forumpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 )
 
 const (
@@ -155,6 +158,71 @@ func TestModeration_BO20_ForumContentShowsItsRealState(t *testing.T) {
 				t.Errorf("%s %s and %s shows %v, want %s", item.kind, c.state, c.visibility, state, c.want)
 			}
 		}
+	}
+}
+
+func TestModeration_BO20_ForumReportsWithoutTheReporter(t *testing.T) {
+	p := newPanel(t, nil)
+	p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,'reported','active')`, author)
+	post, comment := target(40), target(41)
+	p.seedForum(post, comment, "TOPIC", "PUBLISHED", "VISIBLE")
+	reporter := func(n int) string { return fmt.Sprintf("dddddddd-0000-4000-8000-0000000000%02d", n) }
+	report := func(n int, kind, ref, reason, detail string) {
+		p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,$2,'active') ON CONFLICT DO NOTHING`, reporter(n), fmt.Sprintf("reporter-%02d", n))
+		p.exec(`INSERT INTO forum_reports(id,account_id,target_type,target_id,reason,detail,created_at)
+			VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,now()+make_interval(mins=>$6))`, reporter(n), kind, ref, reason, detail, n)
+	}
+	report(1, "FORUM_COMMENT", comment, "SPAM", "vende curso no comentário")
+	report(2, "FORUM_COMMENT", comment, "DEFAMATION", "mente sobre o posto")
+	for n := 1; n <= 6; n++ {
+		report(n, "FORUM_POST", post, "ILLEGAL", fmt.Sprintf("relato %d", n))
+	}
+	report(7, "FORUM_POST", post, "OTHER", " ")
+	p.openCase(caseID(40), "FORUM_POST", post, forumpg.ReportCaseDetail)
+	p.openCase(caseID(41), "FORUM_COMMENT", comment, forumpg.ReportCaseDetail)
+	p.openCase(caseID(42), "COMMUNITY_ACCOUNT", author, "another fixed text")
+
+	read := func(n int) (map[string]any, map[string]any) {
+		t.Helper()
+		w := p.send(p.owner, "GET", "/v1/admin/moderation/cases/"+caseID(n), nil)
+		if w.Code != 200 || strings.Contains(w.Body.String(), "dddddddd-") || strings.Contains(w.Body.String(), "reporter-") {
+			t.Fatalf("case %d: %d %s", n, w.Code, w.Body)
+		}
+		var got map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got["case"].(map[string]any), got["content"].(map[string]any)["facts"].(map[string]any)
+	}
+	told := func(facts map[string]any) string {
+		raw, _ := json.Marshal(facts["report_details"])
+		return fmt.Sprintf("%v %s", facts["reports"], raw)
+	}
+	item, facts := read(41)
+	if got, want := told(facts), `2 [{"detail":"mente sobre o posto","reason":"DEFAMATION"},{"detail":"vende curso no comentário","reason":"SPAM"}]`; got != want || facts["post_id"] != post {
+		t.Errorf("comment: %s, want %s in %v", got, want, facts)
+	}
+	if item["detail"] != "" {
+		t.Errorf("the fixed text is shown: %v", item["detail"])
+	}
+	// The newest five, and a blank one only counts.
+	_, facts = read(40)
+	if got, want := told(facts), `7 [{"detail":"relato 6","reason":"ILLEGAL"},{"detail":"relato 5","reason":"ILLEGAL"},{"detail":"relato 4","reason":"ILLEGAL"},{"detail":"relato 3","reason":"ILLEGAL"},{"detail":"relato 2","reason":"ILLEGAL"}]`; got != want {
+		t.Errorf("post: %s, want %s", got, want)
+	}
+	if item, _ = read(42); item["detail"] != "another fixed text" {
+		t.Errorf("another text is gone: %v", item["detail"])
+	}
+	for _, listed := range p.call(p.owner, "GET", "/v1/admin/moderation/cases", nil, 200)["items"].([]any) {
+		item := listed.(map[string]any)
+		if want := map[bool]string{true: "another fixed text"}[item["target_type"] == "COMMUNITY_ACCOUNT"]; item["detail"] != want {
+			t.Errorf("%v in the queue: %v", item["target_type"], item["detail"])
+		}
+	}
+	// Erasure clears the text and the answer follows at once.
+	p.exec(`UPDATE forum_reports SET detail='' WHERE account_id=$1`, reporter(2))
+	if _, facts = read(41); told(facts) != `2 [{"detail":"vende curso no comentário","reason":"SPAM"}]` {
+		t.Errorf("after erasure: %s", told(facts))
 	}
 }
 

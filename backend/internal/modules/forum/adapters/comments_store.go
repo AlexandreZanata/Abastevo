@@ -832,7 +832,7 @@ func (s *Store) EraseAccountBatch(ctx context.Context, accountID string, limit i
 	}
 
 	// 3. Scrub the reporter's free-text report detail. Moderation cases
-	// never receive that text (see forumReportCaseDetail).
+	// never receive that text (see ReportCaseDetail).
 	remainingLimit = limit - erasedCount
 	if remainingLimit > 0 {
 		reports, err := qtx.PendingEraseReportsByAccount(ctx, forumsql.PendingEraseReportsByAccountParams{

@@ -86,7 +86,11 @@ only.
   a reader gets: removed and rejected first, then hidden, then draft, waiting
   for review or published. It never shows who reported. A
   quality report is itself the case, so its private text is shown, and so is
-  the note of a charging observation that waits for its review.
+  the note of a charging observation that waits for its review. A forum case
+  says how many people reported the item and shows the five newest texts they
+  wrote, each with its reason and without the account. They are read live from
+  the reports, so an erased account takes its text with it. A text can still
+  identify its author by its own words.
 - **BO-21** Decisions are the operator actions of
   [the runbook](../operations/moderation-feedback.md) and run the same code:
   audit, visibility and jobs commit together. `BLOCK` needs `moderation.block`.

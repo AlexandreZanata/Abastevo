@@ -155,6 +155,15 @@ func (q *Queries) ListCases(ctx context.Context, arg ListCasesParams) ([]ListCas
 }
 
 const reportedContent = `-- name: ReportedContent :one
+WITH forum_told AS (
+    -- What people wrote about a forum item, never who wrote it.
+    SELECT jsonb_build_object('reports', (SELECT count(*) FROM forum_reports r
+                WHERE r.target_type = $1::text AND r.target_id = $2::uuid),
+        'report_details', (SELECT COALESCE(jsonb_agg(jsonb_build_object('reason', d.reason, 'detail', d.detail) ORDER BY d.created_at DESC, d.id), '[]')
+            FROM (SELECT r.id, r.reason, r.detail, r.created_at FROM forum_reports r
+                  WHERE r.target_type = $1 AND r.target_id = $2::uuid AND btrim(r.detail) <> ''
+                  ORDER BY r.created_at DESC, r.id LIMIT 5) d)) AS facts
+)
 SELECT (CASE WHEN o.deleted_at IS NOT NULL THEN 'DELETED' WHEN o.hidden_at IS NOT NULL THEN 'HIDDEN'
              ELSE COALESCE((SELECT d.to_state FROM community_observation_decisions d
                             WHERE d.observation_id = o.id ORDER BY d.sequence DESC LIMIT 1), 'RECEIVED') END)::text AS state,
@@ -198,12 +207,12 @@ WHERE $1 = 'QUALITY_REPORT' AND r.id = $2::uuid
 UNION ALL
 SELECT CASE WHEN f.publication_state IN ('REMOVED', 'REJECTED') OR f.visibility = 'VISIBLE' THEN f.publication_state ELSE f.visibility END,
     COALESCE(f.public_alias, ''), f.title, left(f.body_text, 4000), f.local_created_at, f.station_id,
-    jsonb_build_object('post_id', f.id, 'kind', f.kind, 'category', f.category)
+    jsonb_build_object('post_id', f.id, 'kind', f.kind, 'category', f.category) || (SELECT t.facts FROM forum_told t)
 FROM forum_posts f
 WHERE $1 = 'FORUM_POST' AND f.id = $2::uuid
 UNION ALL
 SELECT CASE WHEN c.publication_state IN ('REMOVED', 'REJECTED') OR c.visibility = 'VISIBLE' THEN c.publication_state ELSE c.visibility END,
-    c.public_alias, '', left(c.body_text, 4000), c.created_at, NULL, jsonb_build_object('post_id', c.post_id)
+    c.public_alias, '', left(c.body_text, 4000), c.created_at, NULL, jsonb_build_object('post_id', c.post_id) || (SELECT t.facts FROM forum_told t)
 FROM forum_comments c
 WHERE $1 = 'FORUM_COMMENT' AND c.id = $2::uuid
 UNION ALL
