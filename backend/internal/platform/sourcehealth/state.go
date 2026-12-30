@@ -80,6 +80,13 @@ type Check struct {
 	CheckedAt  time.Time
 }
 
+// NeedsPerson tells whether somebody has to act on a source: the alert and the
+// count of the first screen agree on it (B-BR-HEALTH-09 and 10). What somebody
+// switched off is a decision, not a problem.
+func NeedsPerson(check Check) bool {
+	return check.State != Healthy && check.State != Off && check.Reason != ReasonImportOff
+}
+
 // silentDays is how many checks in a row may stay without an answer before
 // somebody hears about it.
 const silentDays = 3

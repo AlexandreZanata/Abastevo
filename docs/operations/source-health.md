@@ -23,7 +23,7 @@ reads that list, so a change of a limit is a change of that file and of its copy
 | B-BR-HEALTH-07 | The check runs once a day, after 11:00 UTC, only where the database accepts writes. A source that is away is a result. Only a fault on this side fails the job, after the other sources were checked. A second try on the same day asks nobody again, and data that arrived between the two ends `newer-edition`. Rows leave after 400 days. |
 | B-BR-HEALTH-08 | The freight table is late when the mean price of diesel S10 of the newest survey week is more than 5% away from the price in its act: the law asks for a new table then. |
 | B-BR-HEALTH-09 | An alert speaks when the list of sources with a problem changes, and again after 30 days. A held survey is told every 24 hours until somebody decides, because its prices stop meanwhile; after twelve weeks it is no longer a current price and leaves the state and the list of `ops sources`. What somebody switched off (`OFF`, `import-off`) and the first two days without an answer are never told. The alerts have a switch of their own. |
-| B-BR-HEALTH-10 | The administration panel shows the same states to the owner and to whom the owner gave `sources.read`. No other permission opens the list, `audit.read` included, and the page only reads. It says which source was not checked with the others, and that the check stopped when none was made for 30 hours. |
+| B-BR-HEALTH-10 | The administration panel shows the same states to the owner and to whom the owner gave `sources.read`. No other permission opens the list, `audit.read` included, and the page only reads. It says which source was not checked with the others, and that the check stopped when none was made for 30 hours. The first screen counts the sources that need a person: what the alerts of B-BR-HEALTH-09 tell, a held survey included. |
 
 A source that a program outside of the worker loads can leave its last word in
 `source_reports`: `held` with the code of the reason, or `ok`, with a note or none. A
@@ -41,6 +41,11 @@ It prints every source with its state, since when, the day of its newest data an
 reason in words, and then the held weeks of the survey. It only reads, so it also
 works on the second server. The page **Fontes de dados** of the administration panel
 has the same states in Portuguese, without the details of a held file.
+
+The count on the first screen is as old as the last daily check. While
+`ANPFUEL_SOURCE_HEALTH_ENABLED` is off, or the check stopped, it keeps the last
+answer, and it is zero when no check was ever made. The page gives the hour of the
+last check.
 
 | Reason | What to do |
 |--------|------------|

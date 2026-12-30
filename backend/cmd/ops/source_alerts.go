@@ -54,10 +54,8 @@ func sourceRules(enabled bool, read func(context.Context) ([]sourcehealth.Check,
 func unhealthySources(checks []sourcehealth.Check) (bool, string) {
 	var list []string
 	for _, check := range checks {
-		switch {
-		case check.State == sourcehealth.Healthy, check.State == sourcehealth.Off, check.Reason == sourcehealth.ReasonImportOff:
-		case check.Source == sourcehealth.Survey && check.State == sourcehealth.Held:
-		default:
+		held := check.Source == sourcehealth.Survey && check.State == sourcehealth.Held
+		if sourcehealth.NeedsPerson(check) && !held {
 			list = append(list, check.Source+"="+string(check.State))
 		}
 	}

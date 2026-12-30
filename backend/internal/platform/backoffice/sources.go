@@ -1,6 +1,7 @@
 package backoffice
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -46,6 +47,19 @@ func (s Suite) listSources(w http.ResponseWriter, r *http.Request) {
 		items = append(items, view)
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// sourcesThatNeedAPerson counts on the list that the page shows, so a source
+// that left the catalogue is not in the number either (B-BR-BO-101).
+func (s Suite) sourcesThatNeedAPerson(ctx context.Context) (int, error) {
+	listed, err := sourcehealth.List(ctx, s.Pool)
+	waiting := 0
+	for _, one := range listed {
+		if one.Checked && sourcehealth.NeedsPerson(one.Check) {
+			waiting++
+		}
+	}
+	return waiting, err
 }
 
 func dayOrNil(day time.Time) *string {

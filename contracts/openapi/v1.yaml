@@ -60667,7 +60667,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-topics, forum-agenda, pilots, coin-reviews, helpdesk, defense]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-topics, forum-agenda, pilots, coin-reviews, helpdesk, sources, defense]}
               count: {type: integer, minimum: 0}
               due: {type: integer, minimum: 0, description: 'How many of them can no longer be decided six hours from now. Only for an area with a time limit.'}
     AdminTeamRole:
