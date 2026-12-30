@@ -14,13 +14,23 @@ import com.anpfuel.app.ui.map.MapRouteTarget
 import com.anpfuel.application.enterprise.agreement.FieldVoucherNotice
 import com.anpfuel.application.enterprise.management.FieldManagementAdvisory
 import com.anpfuel.application.enterprise.trip.TripFieldReference
+import com.anpfuel.domain.enterprise.TimeDeclaration
 import com.anpfuel.domain.enterprise.route.EnterpriseRoutePlan
 import com.anpfuel.domain.enterprise.route.GeoPointE7
 import com.anpfuel.domain.enterprise.route.RouteAvoidOptions
 import com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind
 import com.anpfuel.domain.enterprise.route.RouteWaypoint
 import com.anpfuel.domain.enterprise.route.RouteWaypointSource
+import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
+import com.anpfuel.domain.enterprise.trip.LocalTrip
+import com.anpfuel.domain.enterprise.trip.TripAssetLabel
+import com.anpfuel.domain.enterprise.trip.TripEvidence
 import com.anpfuel.domain.enterprise.trip.TripLocalState
+import com.anpfuel.domain.enterprise.trip.TripLogbookType
+import com.anpfuel.domain.enterprise.trip.TripOperationFact
+import com.anpfuel.domain.enterprise.trip.TripRecordView
+import com.anpfuel.domain.enterprise.trip.TripReviewLine
+import com.anpfuel.domain.enterprise.trip.TripView
 import com.anpfuel.domain.routing.RoadAvoidance
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -49,11 +59,39 @@ class TripFieldCardsDeviceTest {
             FieldVoucherNotice("00000000-0000-4000-8000-000000000003", "DIESEL_S10", "L",
                 20_000, 12_000, Instant.now().plusSeconds(300).epochSecond, "ISSUED"),
         )
+        val departure = TripOperationFact.Start(
+            operationId = "00000000-0000-4000-8000-000000000004",
+            declared = TimeDeclaration(plan.updatedAt, "UTC", 0),
+            dependsOn = emptyList(),
+            tripId = trip,
+            assetId = "00000000-0000-4000-8000-000000000005",
+            driverEmployeeId = "00000000-0000-4000-8000-000000000006",
+            evidence = TripEvidence.Absent("Synthetic departure"),
+            clock = null,
+        )
+        val view = TripView(
+            trip = LocalTrip(trip, departure.assetId, TripAssetLabel("Van", "F1", ""), false, departure.operationId, plan.updatedAt),
+            start = TripRecordView(departure, EnterpriseSyncStatus.ACCEPTED, null, plan.updatedAt),
+            events = emptyList(),
+            finish = null,
+            submission = null,
+            review = TripReviewLine.NOT_READY,
+            waitingForStartReview = false,
+        )
+        assertEquals(TripLocalState.IN_PROGRESS, view.trip.state)
+        val entries = mutableListOf<Pair<TripLogbookType, String>>()
         var target: MapRouteTarget? = null
         compose.setContent {
             MaterialTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TripFieldCards(reference, TripLocalState.IN_PROGRESS) { target = it }
+                    TripFieldCards(
+                        reference = reference,
+                        trip = view,
+                        speedCmPerSecond = 0,
+                        canReview = true,
+                        onLog = { type, text -> entries += type to text },
+                        onNavigate = { target = it },
+                    )
                 }
             }
         }
@@ -68,6 +106,18 @@ class TripFieldCardsDeviceTest {
             assertEquals(setOf(RoadAvoidance.TOLL), selected.avoid)
             assertEquals(-15.1, selected.point.latitude, 0.000001)
             assertEquals(-56.1, selected.point.longitude, 0.000001)
+            assertEquals(emptyList<Pair<TripLogbookType, String>>(), entries)
+        }
+        compose.onNodeWithTag("enterprise-trip-route-confirm-current").performScrollTo().performClick()
+        compose.onNodeWithTag("enterprise-stop-arrive-2").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(
+                listOf(
+                    TripLogbookType.NOTE to "ROUTE/${plan.id}/1/ACK",
+                    TripLogbookType.ARRIVAL to "ROUTE/${plan.id}/1/ARRIVAL/2/MANUAL",
+                ),
+                entries,
+            )
         }
     }
 }
