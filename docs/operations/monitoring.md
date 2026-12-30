@@ -175,13 +175,14 @@ and replay them within 24 hours of the photo.
    minutes after the repair and up to half an hour for `http`, which counts the
    answers of the last fifteen minutes. The resolved notice follows.
 
-The evaluator tells what these lines of the log say, so nobody has to follow them:
+The evaluator tells what the first two of these log lines say, so nobody has to
+follow them. Nothing tells the third:
 
 | `code` | Where | Meaning | What to do |
 |---|---|---|---|
 | `modules.incident` | worker, warning; info when it closes | An incident opened, got worse or closed (`event module signal level detail`) | The steps above. It gives the minute, also while the evaluator is away |
 | `modules.watch-unavailable` | worker, warning | The looks cannot be read or kept, so no incident opens or closes. One line until it works again; each minute tries again | The database is away, or `error` names a table that the worker may not use: apply the runtime grants of the release. After 20 minutes `modules_unwatched` tells it |
-| `modules.samples-unavailable` | API, warning | The answers by module cannot be stored. They wait ten minutes and are then lost; no visitor notices. One line until it works again | The same causes; a follower stores them in the primary, so also [the link](two-servers.md#the-link). No alert tells this: meanwhile `http` sees no answers and calls the module healthy |
+| `modules.samples-unavailable` | API, warning | The answers by module cannot be stored. They wait ten minutes and are then lost; no visitor notices. One line until it works again | The same causes; a follower stores them in the primary, so also [the link](two-servers.md#the-link). Meanwhile `http` sees no answers and calls the module healthy |
 
 ## Notification route
 
