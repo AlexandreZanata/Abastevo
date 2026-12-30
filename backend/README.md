@@ -261,6 +261,8 @@ unsafe combinations; staging and production require an explicit DSN.
   [Abastevo Coins](../docs/product/community/coins.md)),
   `ANPFUEL_FISCAL_ENABLED` (off unless `ANPFUEL_ENV=development` is written
   out; API only; [Fiscal switch](../docs/enterprise/fiscal/operations.md#switch)),
+  `ANPFUEL_FISCAL_ARCHIVE_RETENTION_MONTHS` (absent until counsel approves a term;
+  [B-BR-FIS-252](../docs/enterprise/fiscal/archive.md#rules)),
   `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
   [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
   `ANPFUEL_PHOTO_STRONG_COMPRESSION` (default off; same value for API and

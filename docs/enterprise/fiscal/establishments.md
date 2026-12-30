@@ -88,8 +88,11 @@ postings, payments, plans and drafts of another establishment answer `NOT_FOUND`
 the same as a record that does not exist. A transfer needs both sides. A delegated
 unit role, or a unit without establishment, opens nothing. The default
 establishment, product declarations, statement checks for the whole company, the
-[code search](code-tables.md), signed clients and the subscription still need the role
-for the whole company.
+[code search](code-tables.md), [party registry](parties.md), journal status,
+[archive](archive.md), [accountant figures and files](accountant.md), signed
+clients and the subscription still require company-wide rights. Preparing a
+draft requires both the ledger and preparation permissions at the selling
+establishment. It confers no right to approve, issue or export a document.
 
 **B-BR-FIS-208 / BUC-FIS-208 — Scope of a signed client.** A grant can list up to
 20 establishments. It reaches those only. A grant without a list reaches only the

@@ -2,6 +2,7 @@ import { ApiError, type CompanyTransport, type ExportTransport } from './api.js'
 import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known, positive } from './reviewqueue.js';
 import { PRODUCTS } from './format.js';
+import { monthPattern, monthSpan } from './fiscalvalues.js';
 import { KINDS, STATES } from './fleet.js';
 
 const zip = 'application/zip', pdf = 'application/pdf';
@@ -15,11 +16,18 @@ export const FORMATS = {
   'rpt.trip_logbook.pdf': ['Diário de viagens', 'trip.trip.read', pdf, 'viagens.pdf'],
   'rpt.fueling_statement.pdf': ['Extrato de abastecimentos', 'fuel.fueling.read', pdf, 'abastecimentos.pdf'],
   'data.market_comparison.json': ['Comparação de mercado', 'data.usage.read', 'application/json', 'mercado.json'],
+  'fiscal.entries.csv': ['Lançamentos do Fiscal', 'fiscal.ledger.read', zip, 'lancamentos-empresa-inteira.zip'],
+  'fiscal.income_statement.csv': ['Resultado do Fiscal por mês', 'fiscal.ledger.read', zip, 'resultado-empresa-inteira.zip'],
+  'fiscal.open_balance.csv': ['Saldos em aberto do Fiscal', 'fiscal.ledger.read', zip, 'saldos-em-aberto-empresa-inteira.zip'],
+  'fiscal.cash.csv': ['Caixa do Fiscal', 'fiscal.ledger.read', zip, 'caixa-fiscal-empresa-inteira.zip'],
+  'fiscal.archive_month.zip': ['Notas guardadas do mês (teste)', 'fiscal.document.read', zip, 'notas-guardadas.zip'],
   'org.full_export.zip': ['Pacote da empresa', 'audit.event.read', zip, 'empresa.zip'],
 } as const;
 export type Format = keyof typeof FORMATS;
 // B-BR-EMP-867: the complete export takes the administration of the company too.
-const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage' };
+// B-BR-FIS-256: a file that shows cash takes the finance right too.
+const SECOND: Partial<Record<Format, string>> = { 'org.full_export.zip': 'org.settings.manage', 'fiscal.archive_month.zip': 'fiscal.document.export',
+  'fiscal.open_balance.csv': 'fin.payment.record', 'fiscal.cash.csv': 'fin.payment.record' };
 export const JOBS = { QUEUED: 'Na fila', RUNNING: 'Em preparação', READY: 'Disponível', FAILED: 'Falhou', EXPIRED: 'Expirou' };
 export const FAILURES = {
   EXPORT_TOO_LARGE: 'O arquivo excedeu o limite. Reduza o período ou use filtros.',
@@ -28,7 +36,7 @@ export const FAILURES = {
   EXPORT_ATTEMPTS_EXHAUSTED: 'O servidor esgotou as tentativas de geração.',
 };
 // These formats take no parameter, so their limit cannot be avoided with one.
-const UNFILTERED: Format[] = ['rpt.trip_logbook.pdf', 'rpt.fueling_statement.pdf', 'org.full_export.zip'];
+const UNFILTERED: Format[] = ['rpt.trip_logbook.pdf', 'rpt.fueling_statement.pdf', 'fiscal.open_balance.csv', 'org.full_export.zip'];
 function failure(kind: Format, code: unknown): string {
   if (code === 'EXPORT_TOO_LARGE' && UNFILTERED.includes(kind)) return 'O arquivo excedeu o limite. Este formato não aceita período nem filtros.';
   return known(FAILURES, code) ? FAILURES[code] : '';
@@ -81,6 +89,16 @@ export function parameters(kind: Format, fields: Fields): Json {
       if (summary) return fields.include_pending ? { ...period, include_pending: true } : period;
       return { ...period, basis: kind === 'fin.accounting_cash.csv' ? 'CASH' : 'COMPETENCE', layout_version: 1 };
     }
+    case 'fiscal.entries.csv':
+    case 'fiscal.income_statement.csv':
+    case 'fiscal.cash.csv':
+      exact(fields, ['from','to']);
+      valid(fields.from && fields.to && monthSpan(fields.from, fields.to));
+      break;
+    case 'fiscal.archive_month.zip':
+      exact(fields, ['month','day']);
+      valid(monthPattern.test(fields.month) && (!fields.day || day(fields.day) && fields.day.startsWith(fields.month + '-')));
+      break;
     case 'data.market_comparison.json': {
       exact(fields, ['baseline','baseline_revision','reference','reference_revision','fuel']);
       const baseline = dataset(fields.baseline, fields.baseline_revision);
@@ -207,8 +225,11 @@ export class Reports {
   get exports(): boolean { return !!this.state.authority?.permissions?.includes('rpt.export.run'); }
   get audits(): boolean { return !!this.state.authority?.permissions?.includes('audit.event.read'); }
   allowed(kind: unknown): kind is Format {
-    const held = this.state.authority?.permissions;
-    return this.exports && known(FORMATS, kind) && !!held?.includes(FORMATS[kind][1]) && (!SECOND[kind] || held.includes(SECOND[kind]));
+    const { authority } = this.state;
+    const held = authority?.permissions;
+    if (!this.exports || !known(FORMATS, kind) || !held?.includes(FORMATS[kind][1])) return false;
+    if (kind.startsWith('fiscal.') && !authority?.features?.includes('fiscal')) return false;
+    return !SECOND[kind] || held.includes(SECOND[kind]);
   }
   get downloadable(): boolean {
     const { job } = this.state;

@@ -202,6 +202,8 @@ func systemDefinition() sourceDefinition {
 }
 
 const permissionKeys = `
+fiscal.ledger.read fiscal.document.read fiscal.document.prepare fiscal.document.approve
+fiscal.document.issue fiscal.document.cancel fiscal.document.export
 fiscal.ledger.manage org.settings.read org.settings.manage org.structure.manage org.legal_entity.manage
 org.ownership.transfer org.ownership.respond org.lifecycle.manage org.group.manage
 idn.employee.read idn.employee.manage idn.invitation.manage idn.credential.manage idn.membership.manage
@@ -233,6 +235,11 @@ auth.delegation.manage O O O O O O - - -
 org.settings.read O O O O O O - - -
 org.settings.manage O O - - - - - - -
 fiscal.ledger.manage O O - - O - - - -
+fiscal.ledger.read O O - - O - - - -
+fiscal.document.read O O - - O - - - -
+fiscal.document.prepare O O - - O - - - -
+fiscal.document.approve O O - - - - - - -
+fiscal.document.export O O - - - - - - -
 org.structure.manage O O - - - - - - -
 org.legal_entity.manage O O - - - - - - -
 org.ownership.transfer O - - - - - - - -

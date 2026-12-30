@@ -38,6 +38,8 @@ var (
 	// migrations end, and after the grants of a release. Their own migration
 	// removes the inherited grants.
 	fiscalLater = map[string][2]string{
+		"org_fiscal_archive":                {"r", "r"}, // B-BR-FIS-251
+		"org_fiscal_archive_holds":          {"r,a", "r,a"},
 		"org_fiscal_document_states":        {"", "r"}, // B-BR-FIS-246
 		"org_fiscal_documents":              {"", "r"}, // B-BR-FIS-244
 		"org_fiscal_draft_parties":          {"r,a", "r,a"},
@@ -237,7 +239,6 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	const released = "after the grants of a release"
 	holds(released, "r,a", slices.Concat(fiscalHistory, fiscalResolutions)...)
 	for _, table := range later {
-		holds(released, fiscalLater[table][1], table)
 		limited(table)
 	}
 	holds(released, "", slices.Concat(fiscalClosed, []string{"fiscal_journal_permits"})...)
@@ -249,6 +250,13 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
 			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != want {
 			t.Errorf("%s has the policies %s", table, got)
+		}
+	}
+
+	for _, table := range later {
+		holds(released, fiscalLater[table][1], table)
+		if answer(`SELECT has_table_privilege($1::name,$2::text,'REFERENCES,TRIGGER,MAINTAIN')::text`, role, table) != "false" {
+			t.Errorf("the serving login can change or maintain dependencies of %s", table)
 		}
 	}
 

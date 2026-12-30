@@ -81,8 +81,24 @@ test('swapped grants, returned links, expired capabilities, foreign files and a 
     wait.resolve(json(access)); await assert.rejects(pending); assert.equal(calls.length,1);
   }
 });
+test('B-BR-FIS-256 all four accountant downloads identify the whole company in the ZIP name', async()=>{
+  const member={...authority,features:['fiscal'],permissions:['rpt.export.run','fin.payment.record','fiscal.ledger.read']};
+  const names=new Set();
+  for(const kind of ['fiscal.entries.csv','fiscal.income_statement.csv','fiscal.open_balance.csv','fiscal.cash.csv']){
+    const parameters=kind==='fiscal.open_balance.csv'?{}:{from:'2026-11',to:'2026-12'};
+    const parameters_digest=sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(parameters)]));
+    const job={...ready,kind,parameters,parameters_digest};
+    const {r,saved}=fixture(path=>path.endsWith('/list')?page(job):job,undefined,member);
+    await r.list();await r.read(id);await r.download();
+    assert.equal(saved.length,1,kind);
+    assert.match(saved[0].name,/-empresa-inteira\.zip$/);
+    names.add(saved[0].name);
+  }
+  assert.equal(names.size,4);
+});
+
 test('formats require their own explicit read hints, strict filters and explicit accounting periods',async()=>{
-  assert.equal(Object.keys(FORMATS).length,10);
+  assert.equal(Object.keys(FORMATS).length,15);
   const {r,calls}=fixture();
   assert.deepEqual(parameters(kind,{kind:'VEHICLE',state:'ACTIVE'}),{kind:'VEHICLE',state:'ACTIVE'});
   assert.deepEqual(parameters('fin.accounting_cash.csv',{period_start:'2026-12-01',period_end:'2026-12-31'}),

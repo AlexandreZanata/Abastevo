@@ -14,8 +14,9 @@ corrections, statement matching and organization lifecycle reporting.
   administrator or finance officer with `fiscal.ledger.manage` may read the
   workspace through the private company session. Recheck current membership,
   company, assignment and entitlement inside the transaction. Require fresh
-  proof and a unique operation ID for each mutation. No scoped assignment,
-  station badge, developer token or Stripe payment grants this permission.
+  proof and a unique operation ID for each mutation. A direct unit role can reach only
+  its [assigned establishment](establishments.md) under B-BR-FIS-207.
+  Station badges, developer tokens and Stripe payments grant no access.
 - **B-BR-FIS-003 / BUC-FIS-POST.** Record one stock or operating expense fact
   and its audit receipt atomically. The server computes costs and balances.
   A stock code keeps one unit in the organization. Corrections name a single
@@ -26,7 +27,8 @@ corrections, statement matching and organization lifecycle reporting.
   Use [operating expense categories](ledger.md#monthly-operating-expenses)
   to explain the monthly expense total, including corrections and consumption.
 - **B-BR-FIS-004 / BUC-FIS-PREPARE.** Prepare at most one draft per unreversed
-  sale. Only the server resolves the original sale in the organization. A
+  sale. Check `fiscal.document.prepare` and the ledger permission for the
+  establishment of the original sale, resolved by the server. A
   correction invalidates its open draft. The selected document model is a
   requested classification for review. There is no reserved series or number,
   tax calculation, legal representation, submission, or authorization here.
@@ -114,6 +116,8 @@ The count of open drafts is a current view of records opened in the month.
 | How can an operator resume a restricted Sorriso DPS? | [Reservation and recovery](dps-recovery.md), [operator tests](../../../backend/internal/modules/organization/adapters/fiscal_dps_integration_test.go) |
 | How does a model 55 attempt survive a lost reply? | [Numbering and recovery](nfe-recovery.md), [restore test](../../../backend/internal/modules/organization/adapters/fiscal_nfe_restore_integration_test.go) |
 | How does an operator close, reopen or correct a stuck attempt? | [Journal outcomes](journal-outcomes.md), [outcome tests](../../../backend/internal/modules/organization/adapters/fiscal_journal_outcomes_integration_test.go) |
+| Where does a confirmed document go, and who may take it? | [Stored documents](archive.md), [archive tests](../../../backend/internal/modules/organization/adapters/fiscal_archive_integration_test.go) |
+| What can a company give to its accountant? | [Figures for the accountant](accountant.md), [accountant tests](../../../backend/internal/modules/organization/adapters/fiscal_accountant_integration_test.go) |
 | How can finance review a whole statement? | [Batch contract](cash.md#reviewed-statement-batches), [transaction rules](../../../backend/internal/modules/fiscalissuance/domain/cash/statement.go), [failure and concurrency tests](../../../backend/internal/modules/organization/adapters/fiscal_statement_integration_test.go) |
 | How did a SKU reach its current value? | [Stock card](stock-card.md), [movement checks](../../../backend/internal/modules/fiscalissuance/domain/ledger/card.go), [indexed page](../../../backend/db/queries/fiscal/stock.sql) |
 | What has the company collected or paid? | [Cash rules](cash.md), [payment decisions](../../../backend/internal/modules/fiscalissuance/domain/cash/cash.go), [account and event queries](../../../backend/db/queries/fiscal/cash.sql) |
@@ -131,7 +135,7 @@ the developer site. For a server integration, follow the [signed API](clients.md
 and [CLI setup](client-cli.md). That interface has fourteen operational routes
 on a separate prefix. It never receives the owner's cookie, a company
 session token or access to checkout. It requires the isolated Fiscal
-billing service. The web gateway has thirty-four routes including the three
+billing service. The web gateway has thirty-nine routes including the three
 [owner controls](clients.md#private-owner-interface).
 
 Use `POST /v1/orgs/{org_id}/fiscal/` followed by the operation below. Use
@@ -403,7 +407,7 @@ key or a duplicated key is always malformed, even if values agree.
 
 Generate a narrow OpenAPI 3.1 JSON document for offline tooling with Python
 and the existing PyYAML tooling. The [generator](../../../scripts/fiscal_contract/export.py)
-accepts the thirty-four documented same-origin operations only. It follows local
+accepts the thirty-nine documented same-origin operations only. It follows local
 references from the canonical contract. It refuses missing guards, changes to
 proof or permission requirements, unreviewed paths and external references.
 The output contains no active server, login key, issuer, client token or

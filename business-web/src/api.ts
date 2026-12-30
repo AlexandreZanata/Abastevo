@@ -63,6 +63,8 @@ function successLimit(path: string): number {
   if (path.endsWith('/fiscal/stock/read')) return 8192;
   // A company can declare hundreds of establishments, each in one short row.
   if (path.endsWith('/fiscal/establishments/read')) return 4 * JSON_LIMIT;
+  // One stored XML of at most 1 MiB, with its markup escaped.
+  if (path.endsWith('/fiscal/archive/open')) return 4 * 1024 * 1024;
   // At most 100 items, 100 postings and 100 draft references.
   if (path.endsWith('/fiscal/overview/read')) return 2 * JSON_LIMIT;
   // A preview names every problem of up to 500 lines.
@@ -296,7 +298,7 @@ export class CompanyApi implements SessionPort {
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|establishments\/(?:read|default)|stock\/(?:read|history)|report\/read|journal\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|codes\/search|parties\/(?:list|read|save|erase|draft|choose)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|establishments\/(?:read|default)|stock\/(?:read|history)|report\/read|journal\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|codes\/search|parties\/(?:list|read|save|erase|draft|choose)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke)|archive\/(?:list|open|hold)|accountant\/(?:income|ageing))$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.

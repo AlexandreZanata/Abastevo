@@ -1463,6 +1463,48 @@
     "group": "Gestão e finanças"
   },
   {
+    "key": "fiscalaccountant",
+    "group": "Gestão e finanças",
+    "title": "Consultar o resultado e os saldos do Fiscal (beta)",
+    "steps": [
+      {
+        "title": "Consulte o resultado de um período",
+        "instruction": "Em Gestão e finanças, abra Resultado e saldos. Escolha o primeiro e o último mês e use Consultar resultado. No beta, use apenas dados fictícios.",
+        "expected": "O total e os valores mensais abrangem toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal. São valores gerenciais, antes dos impostos.",
+        "recovery": "Escolha até 12 meses consecutivos. Se a opção não aparecer, confirme com o titular se o beta está disponível e se você pode consultar os resultados da empresa inteira.",
+        "image": "fiscal-income"
+      },
+      {
+        "title": "Confira os valores a receber e a pagar",
+        "instruction": "Em Saldos em aberto por vencimento, use Consultar saldos. Compare os valores a vencer com os que já venceram.",
+        "expected": "O painel separa as parcelas e as contas por dias de atraso. Os saldos abrangem todos os meses e todos os estabelecimentos, mesmo que você tenha consultado o resultado de um único mês.",
+        "recovery": "Se o botão não aparecer ou a consulta for recusada, confirme com o titular se você tem o cargo Financeiro atribuído diretamente para toda a empresa. Uma delegação não libera a consulta.",
+        "image": "fiscal-balances"
+      }
+    ]
+  },
+  {
+    "key": "fiscalarchive",
+    "group": "Gestão e finanças",
+    "title": "Consultar as notas guardadas do Fiscal (beta)",
+    "steps": [
+      {
+        "title": "Escolha o mês do recibo",
+        "instruction": "Em Gestão e finanças, abra Notas guardadas. Informe o mês do recibo e use Consultar mês. O beta usa documentos fictícios, sem valor fiscal.",
+        "expected": "A lista mostra o modelo, a série, o número, a data do recibo e a situação da guarda de cada nota de teste.",
+        "recovery": "Se a lista estiver vazia, confira o mês do recibo. Se a opção não aparecer, confirme com o titular se o beta está disponível e se você pode consultar as notas da empresa inteira.",
+        "image": "fiscal-archive"
+      },
+      {
+        "title": "Baixe um XML de teste",
+        "instruction": "Confira o modelo, a série e o número da nota. Na linha correspondente, use Baixar XML.",
+        "expected": "O painel verifica o arquivo antes do download e confirma que o documento não tem valor fiscal. A consulta e o download ficam registrados na auditoria.",
+        "recovery": "Se o download falhar, consulte o mês de novo e confirme a nota antes de repetir. Se o problema continuar, fale com o titular sem enviar o XML.",
+        "image": "fiscal-xml"
+      }
+    ]
+  },
+  {
     "key": "exports",
     "title": "Solicitar, baixar e agendar relatórios",
     "steps": [

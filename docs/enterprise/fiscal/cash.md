@@ -8,8 +8,10 @@ internal management records only. Keep fleet payables, reimbursements,
 Stripe subscription receipts and legally issued documents separate. Do
 not re-enter the same obligation. These routes cannot move funds.
 
-An owner or finance officer must hold both organization-wide
-`fin.payment.record` and `fiscal.ledger.manage`. Check both as direct grants at execution.
+An owner or finance officer must hold `fin.payment.record` and
+`fiscal.ledger.manage` over the same [establishments](establishments.md).
+Check both as direct grants at execution. Company-wide reports require
+company-wide access.
 Delegated finance cannot access cash, including reads. The generic
 organization target cannot enforce separation from the source actor
 (B-BR-EMP-725).

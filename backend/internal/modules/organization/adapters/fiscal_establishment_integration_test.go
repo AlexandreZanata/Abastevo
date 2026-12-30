@@ -541,6 +541,9 @@ func TestFiscalEstablishmentRole(t *testing.T) {
 	moved := x.fiscalEntry(t, move(home, branch, sku, 1, 1))
 	x.call(t, local, fiscalPost, fiscalCommand(t, fiscalBody{"kind": "REVERSAL", "original_id": moved}), 404, "NOT_FOUND", "")
 	// What belongs to the whole company stays with the whole company.
+	x.call(t, local, archiveListPath, fiscalBody{"month": month}, 403, "FORBIDDEN", "fiscal.document.read")
+	x.call(t, local, archiveOpenPath, fiscalBody{"document_id": onboardingID(t)}, 403, "FORBIDDEN", "fiscal.document.read")
+	x.call(t, local, archiveHoldPath, holdBody(t, onboardingID(t), "PLACE", 0), 403, "FORBIDDEN", "fiscal.document.approve")
 	x.call(t, local, "/fiscal/journal/read", fiscalBody{}, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, fiscalCodes, fiscalBody{"table": "NBS", "query": "motor"}, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, fiscalDefault, fiscalCommand(t, fiscalBody{"establishment_id": branch}), 403, "FORBIDDEN", "fiscal.ledger.manage")
@@ -620,6 +623,8 @@ func (x splitFixture) testEstablishmentClients(t *testing.T) {
 	ok(local, "cash/record", fiscalCommand(t, fiscalBody{"kind": "SETTLE", "entry_id": sale["operation_id"], "revision": 1, "amount_centavos": 900, "method": "PIX", "reference": "SYNTHETIC-2081"}))
 	ok(local, "cash/read", at(branch, fiscalBody{"month": month}))
 	far := x.fiscalEntry(t, at(home, fiscalBody{"kind": "SERVICE", "amount_centavos": 100}))
+	ok(local, "drafts/create", fiscalCommand(t, fiscalBody{"sale_id": sale["operation_id"], "model": "55"}))
+	no(local, "drafts/create", fiscalCommand(t, fiscalBody{"sale_id": far, "model": "NFSE"}), 404, "NOT_FOUND")
 	no(local, "cash/read", at("ALL", fiscalBody{"month": month}), 403, "FORBIDDEN")
 	no(local, "cash/movements", at(home, fiscalBody{"month": month}), 404, "NOT_FOUND")
 	no(local, "cash/history", fiscalBody{"entry_id": far}, 404, "NOT_FOUND")

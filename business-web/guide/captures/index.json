@@ -503,6 +503,20 @@
     ],
     "sha256": "c347d320e55eb1ca594db053f2b9444dc64d0872fa64bdece98ef52075d4e909"
   },
+  "fiscal-archive": {
+    "focus": [
+      556,
+      243
+    ],
+    "sha256": "538395fa40ebef4188983c9a041701c9927de493aecc05667aa688163cebf66e"
+  },
+  "fiscal-balances": {
+    "focus": [
+      385,
+      726
+    ],
+    "sha256": "79532988b84bf403cb699698e12c0606f6b6b88272b7db8874124a7087abe5a4"
+  },
   "fiscal-draft": {
     "focus": [
       383,
@@ -516,6 +530,20 @@
       463
     ],
     "sha256": "83921354a2375dfee7a0dc503f478a9e23f27c1f81e2e4a76d6b92e469ea85f4"
+  },
+  "fiscal-income": {
+    "focus": [
+      751,
+      332
+    ],
+    "sha256": "9db67fb7220cbefa5287d2a7ab1053eb39d2e230923c66ab0d2519392f1b6ec7"
+  },
+  "fiscal-xml": {
+    "focus": [
+      367,
+      463
+    ],
+    "sha256": "e7af894221b6e140061e93c406518b0fc9abdaaa4ed010640bd1aa29f6c8616c"
   },
   "fleet": {
     "focus": [

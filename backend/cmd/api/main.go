@@ -775,7 +775,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if cfg.Fiscal.Mode != "" {
 		router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalWebhookGuard(fiscalHook, clientIP, refused("client"), nil))
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: cfg.Fiscal.Enabled, FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: cfg.Fiscal.Enabled, FiscalArchiveMonths: cfg.Fiscal.ArchiveMonths, FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session

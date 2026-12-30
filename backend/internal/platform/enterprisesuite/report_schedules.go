@@ -113,7 +113,7 @@ func (e reportExports) StateTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 }
 
 func newReportExports(o Options, authority *orgpg.ExportAuthority, trail *auditpg.Store) (reportExports, error) {
-	formats, _, err := exportParts(o, authority)
+	formats, _, err := exportParts(o, authority, false)
 	if err != nil {
 		return reportExports{}, err
 	}

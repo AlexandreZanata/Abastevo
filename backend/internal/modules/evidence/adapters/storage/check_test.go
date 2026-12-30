@@ -113,7 +113,7 @@ func TestCheckNamesEachProblem(t *testing.T) {
 		// Written by hand without its last characters, it takes helpdesk/ too.
 		"a rule that is too wide":     {bucket: &storagetest.Bucket{Expires: append(slices.Clone(oneDay), "helpdesk")}, failed: []string{StepLasting}, text: "under helpdesk/"},
 		"a rule for the whole bucket": {bucket: &storagetest.Bucket{Expires: []string{""}}, failed: []string{StepLasting}, text: "under driver-photos/"},
-		"a key that may not delete":   {prepare: answer(403, func(r *http.Request) bool { return r.Method == http.MethodDelete }), failed: []string{StepDelete}, text: "s3:DeleteObject", left: 8},
+		"a key that may not delete":   {prepare: answer(403, func(r *http.Request) bool { return r.Method == http.MethodDelete }), failed: []string{StepDelete}, text: "s3:DeleteObject", left: 9},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bucket := tc.bucket

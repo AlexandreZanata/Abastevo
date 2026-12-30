@@ -78,9 +78,9 @@ func (c Command) ReadPermission() permissions.Permission { return c.read }
 // DataPermissions lists every permission the kind declares, the read first.
 func (c Command) DataPermissions() []permissions.Permission { return dataPermissions(c.read, c.second) }
 
-// Complete reports the complete company export: the kind that needs the second
+// Complete reports the complete company export: the kind that needs the settings
 // permission and is announced to the owners (BR-RPT-012).
-func (c Command) Complete() bool { return c.second != "" }
+func (c Command) Complete() bool { return c.second == CompleteExportPermission }
 
 func (c Command) CheckInputsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
 	if c.admission == nil {

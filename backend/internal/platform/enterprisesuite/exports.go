@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	companyweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
+	fiscalexports "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/exports"
 	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
 	member "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/adapters"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
@@ -34,7 +35,9 @@ var errExportComposition = errors.New("enterprisesuite: incomplete export compos
 
 // exportParts composes the installed formats and private object storage.
 // Format readers recheck the requesting membership through the export authority.
-func exportParts(o Options, requesters lists.Requesters) (exportapp.Registry, exportapp.Objects, error) {
+// With Fiscal closed nobody can ask for its files, and the worker still finishes
+// those requested before.
+func exportParts(o Options, requesters lists.Requesters, fiscalOpen bool) (exportapp.Registry, exportapp.Objects, error) {
 	all := append(lists.New(o.Pool, requesters), intelpg.ExportFormats(o.Pool, requesters)...)
 	if o.BillingEnabled {
 		codes, err := capability.NewCatalog(CapabilityCodes())
@@ -44,6 +47,14 @@ func exportParts(o Options, requesters lists.Requesters) (exportapp.Registry, ex
 		all = append(all, datapg.MarketComparisonExport{Pool: o.Pool, Requesters: requesters,
 			Plans: billpg.EntitlementStore{Pool: o.Pool, Capabilities: codes, Now: time.Now},
 			Flags: cappg.NewStore(o.Pool, codes, nil)})
+	}
+	if fiscalOpen {
+		files, err := fiscalArchiveFiles(o)
+		if err != nil {
+			return exportapp.Registry{}, nil, err
+		}
+		all = append(all, fiscalexports.ArchiveMonth{Pool: o.Pool, Requesters: requesters, Files: files})
+		all = append(all, fiscalexports.Accountant(o.Pool, requesters)...)
 	}
 
 	formats, err := exportapp.NewRegistry(append(all, o.ExportFormats...)...)
@@ -70,7 +81,7 @@ func exportCapabilityKey(secret []byte) []byte {
 // registerExports mounts the export routes (EMP-RPT-001) on the shared
 // company entry, authority and audit runner.
 func registerExports(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, authority *orgpg.ExportAuthority, capabilities access.CapabilityGate, roles access.AuthoritySource, audit *auditpg.Store, connector connectorpg.Access, notices *notifypg.Store) error {
-	formats, objects, err := exportParts(o, authority)
+	formats, objects, err := exportParts(o, authority, o.Fiscal)
 	if err != nil {
 		return err
 	}
@@ -103,7 +114,7 @@ func ExportHandlers(o Options) ([]jobs.Handler, error) {
 	// The worker re-evaluates recorded requesters only; it never runs the
 	// session-bound company pipeline.
 	authority := &orgpg.ExportAuthority{Memberships: member.NewStore(o.Pool), Roles: accesspg.NewStore(o.Pool)}
-	formats, objects, err := exportParts(o, authority)
+	formats, objects, err := exportParts(o, authority, true)
 	if err != nil {
 		return nil, err
 	}

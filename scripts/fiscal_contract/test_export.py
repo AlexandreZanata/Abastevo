@@ -180,7 +180,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 34)
+        self.assertEqual(len(spec["paths"]), 39)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -197,6 +197,31 @@ class FiscalSpec(unittest.TestCase):
         self.assertIn("EnterpriseFiscalReport", spec["components"]["schemas"])
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
+        spec = deepcopy(spec)
+        before_accountant = len(json.dumps(spec))
+        # B-BR-FIS-257 and 258: the income statement and the open balance.
+        for name in [n for n in spec["paths"] if n.startswith(BASE + "accountant/")]:
+            del spec["paths"][name]
+        figures = spec["components"]["schemas"]
+        for name in [
+            n
+            for n in figures
+            if n.startswith(("EnterpriseFiscalIncome", "EnterpriseFiscalAgeing"))
+        ]:
+            del figures[name]
+        before_archive = len(json.dumps(spec))
+        self.assertLess(before_accountant - before_archive, 14 * 1024)
+        # B-BR-FIS-250 to 253: the right to prepare, the stored documents and
+        # their holds.
+        prepare = spec["paths"][BASE + "drafts/create"]["post"]
+        del prepare["x-abastevo-additional-permissions"]
+        for name in [n for n in spec["paths"] if n.startswith(BASE + "archive/")]:
+            del spec["paths"][name]
+        archived = spec["components"]["schemas"]
+        for name in [n for n in archived if n.startswith("EnterpriseFiscalArchive")]:
+            del archived[name]
+        after_archive = len(json.dumps(spec))
+        self.assertLess(before_archive - after_archive, 12 * 1024)
         whole = len(json.dumps(spec))
         spec = without_parties(spec)
         self.assertLess(whole - len(json.dumps(spec)), 26 * 1024)

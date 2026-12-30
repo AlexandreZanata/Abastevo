@@ -14,6 +14,7 @@ import (
 	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/archive"
 	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
 	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"net/netip"
@@ -110,7 +111,10 @@ type Options struct {
 	// to the panel (B-BR-FIS-190).
 	Fiscal        bool
 	FiscalBilling fiscal.Billing
-	Enabled       bool
+	// FiscalArchiveMonths is the retention setting of stored documents. Zero
+	// means that nobody approved a term (B-BR-FIS-252).
+	FiscalArchiveMonths int
+	Enabled             bool
 	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
 	PilotOnly      bool
 	BillingEnabled bool
@@ -260,6 +264,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "import.batch", Permissions: []string{"import.batch.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Previews, confirmations and undoings of fuel card statements and of fueling history inherit the identity v1 write allowance. Each connection has a separate approved statement size, and a history sheet has at most 500 lines."},
 		{Class: "data.key", Permissions: []string{"data.key.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Scoped key lifecycle inherits the identity v1 write allowance on each current organization/account/web axis; dataset request limits are independent."},
 		{Class: "fiscal.ledger", Permissions: []string{"fiscal.ledger.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Beta ledger entries and draft preparation share the existing company write limit on all axes."},
+		{Class: "fiscal.document", Permissions: []string{"fiscal.document.approve"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Legal holds on stored fiscal documents share the existing company write limit on all axes."},
 		{Class: "org.setup", Permissions: []string{"org.settings.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic setup/settings only: share identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.structure", Permissions: []string{"org.structure.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic structure only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
@@ -324,6 +329,17 @@ func Register(router chi.Router, o Options) error {
 			}
 		}
 		if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
+			return err
+		}
+		files, err := fiscalArchiveFiles(o)
+		if err != nil {
+			return err
+		}
+		stored := fiscalpg.ArchiveStore{Store: workspace, Files: files, Term: archive.Term(o.FiscalArchiveMonths)}
+		if err := fiscalweb.RegisterArchive(router, stored, cookies, gateway, authorization); err != nil {
+			return err
+		}
+		if err := fiscalweb.RegisterAccountant(router, workspace, cookies, gateway, authorization); err != nil {
 			return err
 		}
 	}

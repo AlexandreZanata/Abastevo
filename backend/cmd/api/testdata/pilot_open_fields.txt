@@ -124,6 +124,7 @@ expected_acquired_value_centavos
 expected_choice
 expected_consumption
 expected_end
+expected_hold_revision
 expected_revision
 expected_seconds
 expected_tenure_id

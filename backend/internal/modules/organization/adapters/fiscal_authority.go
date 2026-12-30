@@ -93,7 +93,7 @@ func fiscalProviderError(err error) error {
 	return fiscal.ErrUnavailable
 }
 
-// Both cash permissions require direct grants (B-BR-FIS-011). Filter after
+// Cash, client and document permissions require direct grants. Filter after
 // the normal locked lookup so revocations and scope checks still apply.
 type directFiscalRoles struct{ access.TransactionRepository }
 
@@ -111,11 +111,12 @@ func (g FiscalAuthority) CheckFiscalTx(ctx context.Context, tx pgx.Tx, p fiscal.
 	}
 	cash := policy == fiscal.CashPolicy(false) || policy == fiscal.CashPolicy(true)
 	owner := policy == fiscal.ClientPolicy("list") || policy == fiscal.ClientPolicy("grant") || policy == fiscal.ClientPolicy("revoke")
-	if !cash && !owner && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.LookupPolicy() && policy != billing.SelectVehiclesPolicy() {
+	document := policy == fiscal.DocumentPolicy(fiscal.ReadDocument) || policy == fiscal.DocumentPolicy(fiscal.PrepareDocument) || policy == fiscal.DocumentPolicy(fiscal.HoldDocument)
+	if !cash && !owner && !document && policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.LookupPolicy() && policy != fiscal.LedgerReadPolicy() && policy != billing.SelectVehiclesPolicy() {
 		return fiscal.ErrUnavailable
 	}
 	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
-	if cash || owner {
+	if cash || owner || document {
 		guard.Roles = directFiscalRoles{g.Roles}
 	}
 	if err := guard.check(ctx, tx, p.Scope, p.Actor, p.Member, p.Scope.OrgID().String(), policy); err != nil {
@@ -161,7 +162,7 @@ func (g FiscalAuthority) FiscalReachTx(ctx context.Context, tx pgx.Tx, p fiscal.
 	}
 	policies := []access.Policy{policy}
 	switch policy {
-	case fiscal.Policy(false), fiscal.Policy(true):
+	case fiscal.Policy(false), fiscal.Policy(true), fiscal.DocumentPolicy(fiscal.PrepareDocument):
 	case fiscal.CashPolicy(false), fiscal.CashPolicy(true):
 		policies = append(policies, fiscal.Policy(policy.Effect.Write()))
 	default:
@@ -206,7 +207,8 @@ func (g FiscalAuthority) CheckMandateTx(ctx context.Context, tx pgx.Tx, scope ke
 	if g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || legalIdentity(scope, member) != nil || legalIdentity(scope, account) != nil {
 		return fiscal.ErrUnavailable
 	}
-	if policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.CashPolicy(false) && policy != fiscal.CashPolicy(true) {
+	if policy != fiscal.Policy(false) && policy != fiscal.Policy(true) && policy != fiscal.CashPolicy(false) && policy != fiscal.CashPolicy(true) &&
+		policy != fiscal.DocumentPolicy(fiscal.PrepareDocument) {
 		return fiscal.ErrForbidden
 	}
 	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {

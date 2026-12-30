@@ -22158,6 +22158,370 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/archive/list:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalArchiveList
+      summary: List the stored fiscal documents of a month
+      description: >-
+        Synthetic documents that the restricted operator stored after the authority confirmed them. The month follows
+        the day written on the receipt. Reading needs a role and never a paid plan. Every page read is audited.
+        retention_months is the configured term. Zero says that no term was approved. No state removes a document.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.document.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send the month. Omit cursor on the first page.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalArchiveListRequest'
+            example: {month: '2026-12'}
+      responses:
+        '200':
+          description: Up to 50 documents, oldest day first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalArchiveList'
+              example:
+                month: '2026-12'
+                retention_months: 0
+                items:
+                - document_id: 7b0e2a54-0000-4000-8000-000000002401
+                  model: '55'
+                  series: 1
+                  number: 7
+                  starts_on: '2026-12-22'
+                  sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+                  bytes: 5120
+                  hold_revision: 1
+                  retention_state: HELD
+                more: false
+                next_cursor: ''
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/archive/open:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalArchiveOpen
+      summary: Read one stored fiscal document
+      description: >-
+        Return the exact stored XML. The read is audited before the file is requested. A file that is missing or
+        does not match its digest gives 503 and is never served. Check sha256 over the UTF-8 bytes of xml.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.document.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send only the document identifier.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalArchiveOpenRequest'
+            example: {document_id: 7b0e2a54-0000-4000-8000-000000002401}
+      responses:
+        '200':
+          description: The document and its digest.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalArchiveFile'
+              example:
+                document_id: 7b0e2a54-0000-4000-8000-000000002401
+                file_name: 55-001-000000007-7b0e2a54-0000-4000-8000-000000002401.xml
+                sha256: 92b6bd7da0648f4995f2475c7cbcad7d5cfbcf983df3150d3afed99e2c408a62
+                xml: '<nfeProc/>'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/archive/hold:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalArchiveHold
+      summary: Place or lift a legal hold on a stored document
+      description: >-
+        A hold is a new record and wins over any retention term. Send the hold_revision seen in the list. A changed
+        revision conflicts. Retry uncertain delivery with the original operation ID and body. A hold works after a
+        plan ended and in an archived company.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.document.approve
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send the reviewed hold revision. It starts at zero.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalArchiveHold'
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000002402, document_id: 7b0e2a54-0000-4000-8000-000000002401, action: PLACE, reason: TAX_AUDIT, expected_hold_revision: 0}
+      responses:
+        '200':
+          description: Hold recorded, or the same operation confirmed.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example:
+                operation_id: 7b0e2a54-0000-4000-8000-000000002402
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/accountant/income:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalIncomeStatement
+      summary: Read the management income statement of up to twelve months
+      description: >-
+        Every month and the total come from the journal at one cutoff. as_of is the last recorded fact, or the epoch
+        in an empty journal. Months follow the day when a fact was recorded. A return or a reversal counts in the
+        month when it was recorded. revenue = gross_revenue - returned - reversed, gross_profit = revenue - cost and
+        result = gross_profit - expense + adjustment. Figures that do not add up are refused with 503. These are
+        management figures before any tax.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send the first and the last month. Both are included.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalIncomeRequest'
+            example: {from: '2026-12', to: '2026-12'}
+      responses:
+        '200':
+          description: One row for each month, also without an entry, and the total.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalIncomeStatement'
+              example:
+                as_of: '2026-12-29T12:00:00Z'
+                from: '2026-12'
+                to: '2026-12'
+                months:
+                - month: '2026-12'
+                  gross_revenue_centavos: '100000'
+                  returned_centavos: '20000'
+                  reversed_centavos: '5000'
+                  revenue_centavos: '75000'
+                  cost_centavos: '30000'
+                  gross_profit_centavos: '45000'
+                  expense_centavos: '10000'
+                  adjustment_centavos: '-1500'
+                  result_centavos: '33500'
+                  entries: 7
+                total:
+                  gross_revenue_centavos: '100000'
+                  returned_centavos: '20000'
+                  reversed_centavos: '5000'
+                  revenue_centavos: '75000'
+                  cost_centavos: '30000'
+                  gross_profit_centavos: '45000'
+                  expense_centavos: '10000'
+                  adjustment_centavos: '-1500'
+                  result_centavos: '33500'
+                  entries: 7
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/accountant/ageing:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalAgeing
+      summary: Read the open balance by the age of its due dates
+      description: >-
+        Every open part of sales, services, purchases, expenses and opening balances at one cutoff, whatever its month.
+        The age counts whole days in the calendar of the company. Due today is not overdue. UNDATED has no valid due
+        date and claims no age. The buckets add up to the open balance of the accounts, or the answer is a 503. The
+        transaction also requires fiscal.ledger.manage for the same company, granted directly.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-additional-permissions: [fiscal.ledger.manage]
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        description: Send an empty object.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalAgeingRequest'
+            example: {}
+      responses:
+        '200':
+          description: What the company has to receive and to pay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalAgeing'
+              example:
+                as_of: '2026-12-29T12:00:00Z'
+                today: '2026-12-29'
+                receivable:
+                  total_centavos: '1500'
+                  buckets:
+                  - {bucket: NOT_DUE, amount_centavos: '1000', parts: 1}
+                  - {bucket: DAYS_1_30, amount_centavos: '500', parts: 1}
+                  - {bucket: DAYS_31_60, amount_centavos: '0', parts: 0}
+                  - {bucket: DAYS_61_90, amount_centavos: '0', parts: 0}
+                  - {bucket: OVER_90, amount_centavos: '0', parts: 0}
+                  - {bucket: UNDATED, amount_centavos: '0', parts: 0}
+                payable:
+                  total_centavos: '450'
+                  buckets:
+                  - {bucket: NOT_DUE, amount_centavos: '0', parts: 0}
+                  - {bucket: DAYS_1_30, amount_centavos: '0', parts: 0}
+                  - {bucket: DAYS_31_60, amount_centavos: '0', parts: 0}
+                  - {bucket: DAYS_61_90, amount_centavos: '0', parts: 0}
+                  - {bucket: OVER_90, amount_centavos: '0', parts: 0}
+                  - {bucket: UNDATED, amount_centavos: '450', parts: 1}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/cash/read:
     post:
       tags:
@@ -23997,6 +24361,7 @@ paths:
         require_revision: false
         company_only: true
         success: 200
+      x-abastevo-additional-permissions: [fiscal.document.prepare]
       parameters:
       - $ref: '#/components/parameters/CompanySessionOrigin'
       - $ref: '#/components/parameters/CompanySessionCSRF'
@@ -59584,7 +59949,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 59
+          maxItems: 63
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -59614,6 +59979,10 @@ components:
             - maint.plan.manage
             - maint.workorder.manage
             - fiscal.ledger.manage
+            - fiscal.ledger.read
+            - fiscal.document.read
+            - fiscal.document.approve
+            - fiscal.document.export
             - stock.tank.manage
             - stock.movement.record
             - gps.location.read_live
@@ -72197,6 +72566,151 @@ components:
       type: string
       description: Exact signed integer centavos with no leading zeros.
       pattern: '^(0|-?[1-9][0-9]*)$'
+    EnterpriseFiscalArchiveListRequest:
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        cursor: {type: string, minLength: 1, maxLength: 2048, example: opaque}
+    EnterpriseFiscalArchiveDigest:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: SHA-256 of the exact stored bytes.
+    EnterpriseFiscalArchiveDocument:
+      type: object
+      additionalProperties: false
+      description: One stored document without its content.
+      required: [document_id, model, series, number, starts_on, sha256, bytes, hold_revision, retention_state]
+      properties:
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        model: {type: string, enum: ['55', '65', NFSE]}
+        series: {type: integer, minimum: 0, maximum: 99999}
+        number: {type: integer, minimum: 1, maximum: 999999999999999}
+        starts_on: {type: string, format: date, description: Day written on the receipt of the authority.}
+        sha256: {$ref: '#/components/schemas/EnterpriseFiscalArchiveDigest'}
+        bytes: {type: integer, minimum: 1, maximum: 1048576}
+        hold_revision: {type: integer, minimum: 0, maximum: 1073741823, description: Odd while a hold is in force.}
+        retention_state: {type: string, enum: [HELD, NO_TERM, KEPT, TERM_ENDED]}
+        retention_until: {type: string, format: date, description: Last day of the configured term. Absent without one.}
+    EnterpriseFiscalArchiveList:
+      type: object
+      additionalProperties: false
+      required: [month, retention_months, items, more, next_cursor]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        retention_months: {type: integer, minimum: 0, maximum: 1200}
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalArchiveDocument'}}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalArchiveOpenRequest:
+      type: object
+      additionalProperties: false
+      required: [document_id]
+      properties:
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+    EnterpriseFiscalArchiveFile:
+      type: object
+      additionalProperties: false
+      required: [document_id, file_name, sha256, xml]
+      properties:
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        file_name: {type: string, maxLength: 80, pattern: '^(55|65|nfse)-[0-9]{3,5}-[0-9]{9,15}-[0-9a-f-]{36}[.]xml$'}
+        sha256: {$ref: '#/components/schemas/EnterpriseFiscalArchiveDigest'}
+        xml: {type: string, minLength: 1, maxLength: 1048576}
+    EnterpriseFiscalArchiveHold:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, document_id, action, reason, expected_hold_revision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        action: {type: string, enum: [PLACE, RELEASE]}
+        reason: {type: string, enum: [TAX_AUDIT, LITIGATION, INTERNAL_REVIEW], description: A closed list keeps names and case numbers out.}
+        expected_hold_revision: {type: integer, minimum: 0, maximum: 1073741823}
+    EnterpriseFiscalIncomeRequest:
+      description: Select one to twelve whole months. Both ends are included.
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        to: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+    EnterpriseFiscalIncomeTotal:
+      description: Management figures before any tax.
+      type: object
+      additionalProperties: false
+      required: [gross_revenue_centavos, returned_centavos, reversed_centavos, revenue_centavos, cost_centavos, gross_profit_centavos, expense_centavos, adjustment_centavos, result_centavos, entries]
+      properties:
+        gross_revenue_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        returned_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        reversed_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        revenue_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        cost_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        gross_profit_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        expense_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        adjustment_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        result_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        entries: {type: integer, format: int64, minimum: 0}
+    EnterpriseFiscalIncomeMonth:
+      description: The same figures for one month.
+      type: object
+      additionalProperties: false
+      required: [month, gross_revenue_centavos, returned_centavos, reversed_centavos, revenue_centavos, cost_centavos, gross_profit_centavos, expense_centavos, adjustment_centavos, result_centavos, entries]
+      properties:
+        month: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        gross_revenue_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        returned_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        reversed_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        revenue_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        cost_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        gross_profit_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        expense_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        adjustment_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        result_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        entries: {type: integer, format: int64, minimum: 0}
+    EnterpriseFiscalIncomeStatement:
+      type: object
+      additionalProperties: false
+      required: [as_of, from, to, months, total]
+      properties:
+        as_of: {type: string, format: date-time}
+        from: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        to: {$ref: '#/components/schemas/EnterpriseFiscalMonth'}
+        months: {type: array, minItems: 1, maxItems: 12, items: {$ref: '#/components/schemas/EnterpriseFiscalIncomeMonth'}}
+        total: {$ref: '#/components/schemas/EnterpriseFiscalIncomeTotal'}
+    EnterpriseFiscalAgeingRequest:
+      type: object
+      additionalProperties: false
+    EnterpriseFiscalAgeingSide:
+      type: object
+      additionalProperties: false
+      required: [total_centavos, buckets]
+      properties:
+        total_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+        buckets:
+          type: array
+          description: Always the six buckets, in the order of the enum.
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [bucket, amount_centavos, parts]
+            properties:
+              bucket: {type: string, enum: [NOT_DUE, DAYS_1_30, DAYS_31_60, DAYS_61_90, OVER_90, UNDATED]}
+              amount_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+              parts: {type: integer, format: int64, minimum: 0}
+    EnterpriseFiscalAgeing:
+      type: object
+      additionalProperties: false
+      required: [as_of, today, receivable, payable]
+      properties:
+        as_of: {type: string, format: date-time}
+        today: {type: string, format: date, description: Current day in the calendar of the company.}
+        receivable: {$ref: '#/components/schemas/EnterpriseFiscalAgeingSide'}
+        payable: {$ref: '#/components/schemas/EnterpriseFiscalAgeingSide'}
     EnterpriseFiscalCashOverviewRequest:
       description: Select a local reporting month. Omit the cursor or use an empty string for the first page.
       type: object

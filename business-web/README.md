@@ -80,7 +80,7 @@ Android are local operations. Only the open lesson loads its images.
 
 The full panel inventory is in `guide/lessons.json` and the Android inventory
 and source paths in `guide/mobile.json`. The build publishes only the fields
-needed for the lessons. It leaves out the lesson of the closed Fiscal beta
+needed for the lessons. It leaves out the three lessons and seven images of the closed Fiscal beta
 unless `ABASTEVO_FISCAL=1`. The guest profile picture comes directly from the
 mobile tutorial. Keep protected company windows out of all image captures.
 The Android steps for those windows must remain text-only. Confirm the
@@ -111,7 +111,8 @@ Date fields must show day, month and year.
 Copy reviewed JPEGs and the corresponding entries in `index.json` to
 `guide/captures/`. The index binds each image to a SHA-256 digest and the
 control's center for keyboard and small-screen zoom. A partial run accepts
-area names from the script's help. Keep all unaffected index entries.
+area names from the script's help. Use `fiscal-reports` for the accountant and
+stored document panels. Keep all unaffected index entries.
 Rebuild, run `npm --prefix business-web run check`, the Node suite and
 `python3 -B business-web/tests/guide.py`. Panel inventory changes require a
 matching lesson and an explicit review of the coverage test.
@@ -419,6 +420,8 @@ Local-only checks (never target staging, production or a user's browser):
 python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
 python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, editor and responsive checks
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
+python3 -B business-web/tests/fiscal_archive.py --chrome  # stored documents, holds and the closed switch
+python3 -B business-web/tests/fiscal_accountant.py --chrome  # figures for the accountant, balances and the closed switch
 python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
 python3 -B business-web/tests/fiscal_parties.py --chrome  # customer registry with the real Go API and PostGIS
 EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py

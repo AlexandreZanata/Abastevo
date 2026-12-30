@@ -200,3 +200,31 @@ func TestFiscalSwitch(t *testing.T) {
 		t.Fatal("empty configuration opened Fiscal", err)
 	}
 }
+
+// B-BR-FIS-252. The product proposes no retention term. An unclear one stops
+// the process instead of looking like "delete now".
+func TestFiscalArchiveTermIsASetting(t *testing.T) {
+	value, set := "", false
+	lookup := func(k string) (string, bool) {
+		if k == keyFiscalArchiveMonths {
+			return value, set
+		}
+		return "", false
+	}
+	if c, err := loadFiscal(lookup, Config{Env: EnvProduction, EnterpriseEnabled: true}); err != nil || c.ArchiveMonths != 0 || c.Enabled {
+		t.Fatal("a term exists without a decision", c.ArchiveMonths, err)
+	}
+	set = true
+	for raw, months := range map[string]int{"1": 1, "60": 60, "1200": 1200, " 60 ": 60} {
+		value = raw
+		if c, err := loadFiscal(lookup, Config{Env: EnvDevelopment, EnterpriseEnabled: true}); err != nil || c.ArchiveMonths != months {
+			t.Error(raw, c.ArchiveMonths, err)
+		}
+	}
+	for _, raw := range []string{"0", "-1", "1201", "5 years", "060", "+60", "60.5"} {
+		value = raw
+		if _, err := loadFiscal(lookup, Config{Env: EnvDevelopment, EnterpriseEnabled: true}); err == nil {
+			t.Error("accepted", raw)
+		}
+	}
+}

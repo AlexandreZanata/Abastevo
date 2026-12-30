@@ -5,6 +5,7 @@ import { AUTHORS, CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS,
 import { auditArea } from './intelligencepanel.js';
 import { day, known } from './reviewqueue.js';
 
+const companyScope = 'O arquivo abrange toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal.';
 const help: Record<Format, string> = {
   'fleet.asset_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto do cadastro.',
   'fleet.meter_reading_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto das leituras. Use o horário local deste aparelho.',
@@ -14,6 +15,11 @@ const help: Record<Format, string> = {
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
   'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
   'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'fiscal.entries.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por lançamento, de 1 a 12 meses, em centavos. O saldo inicial do caixa fica de fora.',
+  'fiscal.income_statement.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por mês, de 1 a 12 meses, em centavos. Valores gerenciais, antes de qualquer imposto.',
+  'fiscal.open_balance.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por parcela ou conta em aberto no momento do pedido, com a idade do vencimento.',
+  'fiscal.cash.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por baixa, devolução ou estorno registrado, de 1 a 12 meses, em centavos.',
+  'fiscal.archive_month.zip': 'Documentos de teste, sem valor fiscal. Arquivo ZIP com os XML guardados no mês e o manifesto com o SHA-256 de cada um. Se o mês exceder o limite, solicite um dia de cada vez.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
@@ -26,6 +32,11 @@ const auditLabel = (action: string): string => {
     case 'data.watch.replayed': return 'Acompanhamento de mercado retomado pela operação';
     case 'export.access.issued': return 'Acesso à exportação autorizado';
     case 'export.content.accessed': return 'Arquivo de exportação entregue';
+    case 'fiscal.archive.listed': return 'Notas guardadas consultadas';
+    case 'fiscal.archive.opened': return 'XML guardado consultado';
+    case 'fiscal.archive.hold_placed': return 'Nota guardada retida';
+    case 'fiscal.archive.hold_released': return 'Retenção de nota liberada';
+    case 'fiscal.archive.stored': return 'Nota guardada pela operação';
     case 'document.access.issued': return 'Acesso ao documento autorizado';
     case 'document.content.accessed': return 'Conteúdo de documento entregue';
     case 'location.live.accessed': return 'Localização ao vivo consultada';
@@ -145,6 +156,10 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const auditList = make(audit.section, 'ul', 'audit-list', '', 'record-list');
   auditList.setAttribute('aria-label', 'Eventos encontrados');
 
+  const month = (id: string, label: string) => {
+    const field = input(fields, id, label, 'month', true);
+    field.min = '2000-01'; field.max = '2099-12'; field.placeholder = 'AAAA-MM';
+  };
   function choose() {
     const kind = kinds.value;
     for (const card of cards.querySelectorAll('button')) card.setAttribute('aria-pressed', String(card.value === kind));
@@ -171,6 +186,16 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         input(fields, 'exports-period_start', 'Data inicial', 'date', !summary);
         input(fields, 'exports-period_end', 'Data final', 'date', !summary);
         if (summary) dropdown(fields, 'exports-include_pending', 'Custos do período', { '': 'Somente aprovados', yes: 'Mostrar pendências em separado' });
+        break;
+      }
+      case 'fiscal.entries.csv':
+      case 'fiscal.income_statement.csv':
+      case 'fiscal.cash.csv':
+        month('exports-from', 'Primeiro mês'); month('exports-to', 'Último mês');
+        break;
+      case 'fiscal.archive_month.zip': {
+        month('exports-month', 'Mês do recibo');
+        input(fields, 'exports-day', 'Somente um dia do mês (opcional)', 'date');
         break;
       }
       case 'data.market_comparison.json':
@@ -246,8 +271,11 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
       if (job) {
         title.textContent = FORMATS[job.kind][0];
         pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
+        if (job.kind.startsWith('fiscal.') && job.kind.endsWith('.csv')) pair(data, 'Abrangência', companyScope);
         const params = JSON.parse(job.params);
         if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
+        if (typeof params.from === 'string' && typeof params.to === 'string') pair(data, 'Período', date(params.from) + ' a ' + date(params.to));
+        if (day(params.day) || typeof params.month === 'string') pair(data, 'Período', date(params.day ?? params.month));
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
         if (job.file) {

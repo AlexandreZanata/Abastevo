@@ -11,7 +11,7 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
   assert.equal(new Set(catalog.map(row => row.key)).size,catalog.length);
   const source=fs.readFileSync(path.join(root,'src/sections.ts'),'utf8').split('const GROUPS:')[1].split('};')[0];
   const menu = [...source.matchAll(/'([a-z]+)'/g)].map(m=>m[1]);
-  assert.equal(menu.length,46);
+  assert.equal(menu.length,48);
   for (const key of [...menu,'start','setup','verification','trackers','route']) {
     const lesson = catalog.find(l=>l.key===key);
     assert.ok(lesson && lesson.steps.length>=2,key);
@@ -21,7 +21,7 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
     }
   }
   const steps = catalog.filter(l=>!l.mobile).flatMap(l=>l.steps);
-  assert.equal(steps.length,225);
+  assert.equal(steps.length,229);
   for (const step of steps) {
     assert.match(step.image,/^\/empresas\/assets\/guide-.*\.jpg$/);
     assert.equal(step.focus.length,2);
@@ -32,7 +32,7 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
   for (const l of android) assert.ok(l.steps.every(s=>!s.image||s.image.endsWith('access.png')));
   const gallery = new Set(catalog.flatMap(l=>l.steps.flatMap(s=>s.image?[s.image.split('/').pop()]:[])));
   assert.deepEqual(gallery,new Set(seen.keys()));
-  assert.equal(gallery.size,223);
+  assert.equal(gallery.size,227);
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
 });
 

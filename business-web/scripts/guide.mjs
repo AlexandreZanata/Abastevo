@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 // Only the reviewed, guest profile capture is eligible on Android. Never copy
 // screen source references, capture paths or private enterprise windows.
-// A build without the closed Fiscal beta checks its lesson and leaves it out,
+// A build without the closed Fiscal beta checks its lessons and leaves them out,
 // as the site leaves out its page.
 export function guide(root, write, fiscal = false) {
   const folder = path.join(root,'guide');
@@ -19,7 +19,7 @@ export function guide(root, write, fiscal = false) {
     if(createHash('sha256').update(bytes).digest('hex')!==digest) throw Error('Unreviewed guide image '+name);
     return '/empresas/assets/'+put(name, bytes);
   };
-  const open = key => key!=='fiscal'||fiscal;
+  const open = key => fiscal || !key.startsWith('fiscal');
   const web = read('lessons.json').map(({ key, title, group, steps })=>({
     key,title,group,steps:steps.map(({title,instruction,expected,recovery,image})=>{
       const step={title,instruction,expected,recovery};

@@ -38,7 +38,7 @@ const (
 )
 
 func Definitions() []audit.Definition {
-	return []audit.Definition{
+	return append(ArchiveDefinitions(), []audit.Definition{
 		{Action: productAction, TargetType: "fiscal.product"},
 		{Action: "fiscal.client.granted", TargetType: "fiscal.client"},
 		{Action: "fiscal.client.revoked", TargetType: "fiscal.client"},
@@ -52,7 +52,7 @@ func Definitions() []audit.Definition {
 		{Action: partyAction, TargetType: "fiscal.party"},
 		{Action: partyEraseAction, TargetType: "fiscal.party"},
 		{Action: partyChoiceAction, TargetType: "fiscal.draft"},
-	}
+	}...)
 }
 
 type Store struct {
@@ -277,6 +277,32 @@ func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal, key 
 	return nil
 }
 
+// original has already checked the sale against the ledger grant. The
+// separate preparation right must cover the same establishment (B-BR-FIS-250).
+func (s Store) mayPrepare(ctx context.Context, tx pgx.Tx, p app.Principal, key string) error {
+	policy := app.DocumentPolicy(app.PrepareDocument)
+	if s.admitted != nil {
+		// The signed client's grant limits the sale. Its owner must still
+		// have the direct company-wide right, without a browser session.
+		return s.Authority.CheckMandateTx(ctx, tx, p.Scope, p.Actor.AccountID, p.Member, policy)
+	}
+	reach, err := s.Authority.FiscalReachTx(ctx, tx, p, policy)
+	if errors.Is(err, permissions.ErrPermissionDenied) {
+		return app.ErrDocumentDenied
+	}
+	if err != nil {
+		return err
+	}
+	dir, _, err := s.directory(ctx, tx, p.Scope, reach)
+	if err != nil {
+		return err
+	}
+	if dir.Record(key, "") != nil {
+		return app.ErrDocumentDenied
+	}
+	return nil
+}
+
 func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in app.Prepare) (bool, error) {
 	if !in.Valid() {
 		return false, app.ErrInvalid
@@ -285,6 +311,9 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 	return s.change(ctx, p, id, draftAction, in, func(q *db.Queries, tx pgx.Tx, dir site.Directory) error {
 		r, err := original(ctx, q, dir, org, in.SaleID)
 		if err != nil {
+			return err
+		}
+		if err := s.mayPrepare(ctx, tx, p, r.EstablishmentID); err != nil {
 			return err
 		}
 		if (in.Model == "NFSE" && ledger.Kind(r.Kind) != ledger.Service) || (in.Model != "NFSE" && ledger.Kind(r.Kind) != ledger.Sale) {

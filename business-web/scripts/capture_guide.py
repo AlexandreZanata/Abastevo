@@ -209,6 +209,36 @@ def fiscal(browser, capture):
     page.close()
 
 
+def fiscal_reports(browser, origin, capture):
+    """Synthetic Fiscal records only. Keep XML content and document IDs out of the guide."""
+    from checkpanel import session
+    from fiscal_accountant import Accountant
+    from fiscal_archive import Archive
+
+    errors = []
+    for key, api in (("fiscalaccountant", Accountant()), ("fiscalarchive", Archive())):
+        context, page = session(browser, origin, api, errors, section=key, locale="pt-BR",
+                                timezone_id="America/Cuiaba", reduced_motion="reduce")
+        page.set_viewport_size({"width": 1360, "height": 830})
+        q = page.locator
+        if key == "fiscalaccountant":
+            q("#fiscalaccountant-from").fill("2026-11")
+            q("#fiscalaccountant-to").fill("2026-12")
+            capture(page, "fiscal-income", "#fiscalaccountant-income-load")
+            q("#fiscalaccountant-income-load").click()
+            expect(q("#fiscalaccountant-statement h4")).to_have_text("Total de 11/2026 a 12/2026")
+            capture(page, "fiscal-balances", "#fiscalaccountant-ageing-load")
+        else:
+            q("#fiscalarchive-month").fill("2026-12")
+            capture(page, "fiscal-archive", "#fiscalarchive-load")
+            q("#fiscalarchive-load").click()
+            rows = q("#fiscalarchive-list > li")
+            expect(rows).to_have_count(2)
+            capture(page, "fiscal-xml", rows.first.get_by_role("button", name="Baixar XML"))
+        assert not errors, errors
+        context.close()
+
+
 def onboarding(capture):
     import formstates
     with sync_playwright() as pw:
@@ -254,7 +284,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--atlas", type=Path)
     parser.add_argument("--reports", type=Path)
-    parser.add_argument("areas", nargs="*", help="panels, fiscal, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
+    parser.add_argument("areas", nargs="*", help="panels, fiscal, fiscal-reports, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
     args = parser.parse_args()
     speak_portuguese()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -266,7 +296,7 @@ def main():
         manifest[name] = dict(sha256=digest, focus=focus)
 
     expect.set_options(timeout=15000)
-    areas = args.areas or ["panels","fiscal","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","reports"]
+    areas = args.areas or ["panels","fiscal","fiscal-reports","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","reports"]
     for area in areas:
         if area == "company":
             guide_company.run(Studio, capture)
@@ -288,7 +318,7 @@ def main():
             import reportcheck
             assert args.reports
             reportcheck.run(args.reports, capture)
-        elif area in ("trackers","panels","fiscal"):
+        elif area in ("trackers","panels","fiscal","fiscal-reports"):
             with sync_playwright() as pw:
                 browser = pw.chromium.launch()
                 if area == "panels":
@@ -299,7 +329,11 @@ def main():
                     server = ThreadingHTTPServer(("127.0.0.1",0), partial(Dist, directory=str(DIST)))
                     threading.Thread(target=server.serve_forever,daemon=True).start()
                     try:
-                        connections.tracker_checks(browser, f"http://127.0.0.1:{server.server_address[1]}", None, capture)
+                        origin = f"http://127.0.0.1:{server.server_address[1]}"
+                        if area == "fiscal-reports":
+                            fiscal_reports(browser, origin, capture)
+                        else:
+                            connections.tracker_checks(browser, origin, None, capture)
                     finally:
                         server.shutdown()
                         server.server_close()

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "roles_version": "org-roles-v1",
- "permissions_version": "org-permissions-v11",
+ "permissions_version": "org-permissions-v12",
  "permissions": [
   {
    "permission": "agree.agreement.manage",
@@ -290,6 +290,7 @@
     "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
+    "POST /v1/orgs/{org_id}/fiscal/accountant/ageing",
     "POST /v1/orgs/{org_id}/fiscal/cash/agenda",
     "POST /v1/orgs/{org_id}/fiscal/cash/compare",
     "POST /v1/orgs/{org_id}/fiscal/cash/history",
@@ -353,6 +354,53 @@
    "reason": ""
   },
   {
+   "permission": "fiscal.document.approve",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/archive/hold",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/archive/hold"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.document.cancel",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "No role holds it. Cancellation has no route in the beta."
+  },
+  {
+   "permission": "fiscal.document.export",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "Second permission of the fiscal archive package. The export routes keep rpt.export.run."
+  },
+  {
+   "permission": "fiscal.document.issue",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "No role holds it. The serving API never issues a document."
+  },
+  {
+   "permission": "fiscal.document.prepare",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "Draft creation checks it beside fiscal.ledger.manage, which keeps the route."
+  },
+  {
+   "permission": "fiscal.document.read",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/archive/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/archive/list",
+    "POST /v1/orgs/{org_id}/fiscal/archive/open"
+   ],
+   "reason": ""
+  },
+  {
    "permission": "fiscal.ledger.manage",
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/fiscal/overview/read",
@@ -378,6 +426,15 @@
     "POST /v1/orgs/{org_id}/fiscal/report/read",
     "POST /v1/orgs/{org_id}/fiscal/stock/history",
     "POST /v1/orgs/{org_id}/fiscal/stock/read"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.ledger.read",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/accountant/income",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/accountant/income"
    ],
    "reason": ""
   },

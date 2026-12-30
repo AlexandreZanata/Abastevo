@@ -9,18 +9,24 @@ import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
 import {crumbErrors} from '../../landing/scripts/site-contract.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
-// The closed Fiscal beta keeps its lesson and three images out of a normal build.
-const files = 193 + images - 3;
+// The closed Fiscal beta keeps its three lessons and seven images out of a normal build.
+const files = 197 + images - 7;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const lessons=dir=>fs.readFileSync(path.join(dir,'assets',fs.readdirSync(path.join(dir,'assets')).find(name=>/^lessons\./.test(name))),'utf8');
   const beta=build({outDir:path.join(tmp,'beta'),fiscal:true}).outDir;
-  assert.equal(checkDist(beta),files+3);
+  assert.equal(checkDist(beta),files+7);
   assert.match(lessons(beta),/Testar o Fiscal/);
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
   assert.equal(checkDist(outDir),files);
   assert.doesNotMatch(lessons(outDir),/Fiscal \(beta\)/);
+  const fiscalKeys=dir=>JSON.parse(lessons(dir)).map(row=>row.key).filter(key=>key.startsWith('fiscal')).sort();
+  const fiscalImages=dir=>fs.readdirSync(path.join(dir,'assets')).filter(name=>name.startsWith('guide-fiscal'));
+  assert.deepEqual(fiscalKeys(beta),['fiscal','fiscalaccountant','fiscalarchive']);
+  assert.deepEqual(fiscalKeys(outDir),[]);
+  assert.equal(fiscalImages(beta).length,7);
+  assert.deepEqual(fiscalImages(outDir),[]);
   const named=fs.readFileSync(path.join(outDir,'index.html'),'utf8').match(/<meta name="company-streets" content="brasil-([a-f0-9]{64})">/)?.[1];
   assert.ok(named);
   // A panel never names an archive without a recorded source, license and offer.
@@ -58,6 +64,12 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.ok(assets['fiscalclientpanel.js']);
   assert.ok(assets['fiscalparties.js']);
   assert.ok(assets['fiscalpartypanel.js']);
+  assert.ok(assets['fiscaljournal.js']);
+  assert.ok(assets['fiscaljournalpanel.js']);
+  assert.ok(assets['fiscalarchive.js']);
+  assert.ok(assets['fiscalarchivepanel.js']);
+  assert.ok(assets['fiscalaccountant.js']);
+  assert.ok(assets['fiscalaccountantpanel.js']);
   assert.ok(assets['data.js']);
   assert.ok(assets['datapanel.js']);
   assert.equal(fs.existsSync(path.join(outDir,'_headers')),false);

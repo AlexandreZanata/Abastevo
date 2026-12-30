@@ -36,11 +36,12 @@ test('B-BR-EMP-701 keeps partial permissions apart, opens lists with them and re
  // B-BR-FIS-190: only the server announces an optional surface.
  assert.equal('features' in whole,false); assert.deepEqual((await read({features:['fiscal']})).features,['fiscal']);
  for (const bad of ['fiscal',[1],['fiscal','fiscal'],null]) await assert.rejects(read({features:bad}));
- const ledger='fiscal.ledger.manage',grants={permissions:['auth.role.assign',ledger],scoped_permissions:[ledger],role_guide:{FINANCE:{assigned:[ledger,'fin.payment.record'],own:[]}}};
+ const fiscal=['fiscal.ledger.manage','fiscal.ledger.read','fiscal.document.read','fiscal.document.export','fiscal.document.approve'];
+ const grants={permissions:['auth.role.assign',...fiscal],scoped_permissions:fiscal,role_guide:{FINANCE:{assigned:[...fiscal,'fin.payment.record'],own:[]}}};
  for (const mode of [undefined,'PILOT']) {
   const closed=await read(grants,mode),open=await read({...grants,features:['fiscal']},mode);
   assert.deepEqual([closed.permissions,closed.scoped,closed.roleGuide.FINANCE.assigned],[['auth.role.assign'],undefined,['fin.payment.record']]);
-  assert.deepEqual([open.permissions,open.scoped,open.roleGuide.FINANCE.assigned],[grants.permissions,[ledger],[ledger,'fin.payment.record']]);
+  assert.deepEqual([open.permissions,open.scoped,open.roleGuide.FINANCE.assigned],[grants.permissions,fiscal,[...fiscal,'fin.payment.record']]);
  }
  for (const bad of ['fleet.asset.read',[1],['Fleet'],['fleet.asset.read','fleet.asset.read'],null]) await assert.rejects(read({scoped_permissions:bad}));
  const make=who=>{const c=new ExpenseReviews({privatePost:async()=>({})},()=>{},()=>{});c.select(who);return c;};

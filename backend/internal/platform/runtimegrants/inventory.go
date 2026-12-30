@@ -102,6 +102,10 @@ func ReviewedExceptions() Exceptions {
 			Allowed: []string{Select},
 			Reason:  "only the trigger of a journal step writes the redacted state (B-BR-FIS-246)",
 		}, {
+			Table:   "org_fiscal_archive",
+			Allowed: []string{Select},
+			Reason:  "only the restricted operator registers a stored fiscal document (B-BR-FIS-251)",
+		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
 		}},

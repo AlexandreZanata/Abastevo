@@ -245,7 +245,7 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 	quoted := pgx.Identifier{role}.Sanitize()
 	run("CREATE ROLE " + quoted + " NOLOGIN NOSUPERUSER NOBYPASSRLS")
 	defer func() {
-		// The forged ownership below includes tables that later journals reference.
+		// The test ends as the owner of tables that later migrations reference.
 		if _, err := conn.Exec(context.Background(), "RESET ROLE; DROP OWNED BY "+quoted+" CASCADE; DROP ROLE "+quoted); err != nil {
 			t.Error(err)
 		}
@@ -779,7 +779,8 @@ INSERT INTO org_fiscal_requests(org_id,client_id,request_id,term_start,action,op
 	// checking the production privileges, on the disposable database.
 	run("RESET ROLE")
 	for _, name := range []string{"org_fiscal_attempts", "org_fiscal_clients", "org_fiscal_requests", "org_fiscal_client_revocations", "org_fiscal_usage",
-		"org_fiscal_parties", "org_fiscal_party_details", "org_fiscal_draft_parties"} {
+		"org_fiscal_parties", "org_fiscal_party_details", "org_fiscal_draft_parties",
+		"org_fiscal_archive", "org_fiscal_archive_holds"} {
 		run("ALTER TABLE " + pgx.Identifier{name}.Sanitize() + " OWNER TO " + quoted)
 	}
 	run("ALTER TABLE org_fiscal_schedules OWNER TO " + quoted)

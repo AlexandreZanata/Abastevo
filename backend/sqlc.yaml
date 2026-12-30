@@ -1531,6 +1531,7 @@ sql:
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000670_fiscal_parties.sql
       - db/migrations/000680_fiscal_documents.sql
+      - db/migrations/000690_fiscal_archive.sql
     gen:
       go:
         package: fiscal
