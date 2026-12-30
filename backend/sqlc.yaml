@@ -1477,3 +1477,15 @@ sql:
         out: db/queries/marketpro
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/modulehealth
+    schema:
+      - db/migrations/000007_jobs.sql
+      - db/migrations/000305_job_dead_acknowledgements.sql
+      - db/migrations/000540_module_health.sql
+    gen:
+      go:
+        package: modulehealth
+        out: db/queries/modulehealth
+        sql_package: pgx/v5
+        omit_unused_structs: true

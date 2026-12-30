@@ -1,0 +1,10 @@
+[
+{"rule": "B-BR-MPRO-01", "title": "Ownership and scope", "doc": "docs/product/market-subscription.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-02", "title": "Free access", "doc": "docs/product/market-subscription.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-03", "title": "Payment and cancellation", "doc": "docs/product/market-subscription.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-04", "title": "valid analysis", "doc": "docs/product/market-pro.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-05", "title": "Safe retries", "doc": "docs/product/market-subscription.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-06", "title": "account and billing notices", "doc": "docs/product/market-pro.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-07", "title": "immediate public region changes", "doc": "docs/product/market-pro.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MPRO-08", "title": "Account export", "doc": "docs/product/market-subscription.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -97,6 +97,8 @@ COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-mu
 COPY --from=rust-builder --chown=65532:65532 /src/target/x86_64-unknown-linux-musl/release/prepare_vehicle /prepare_vehicle
 COPY --chown=65532:65532 LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/abastevo/
 COPY --chown=65532:65532 LICENSES/MIT-original.txt /usr/share/doc/abastevo/MIT-original.txt
+# Named in the incidents of the modules (docs/operations/module-health.md).
+ENV ANPFUEL_REVISION="${REVISION}"
 USER 65532:65532
 ENTRYPOINT ["/worker"]
 

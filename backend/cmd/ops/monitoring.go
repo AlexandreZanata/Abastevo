@@ -15,6 +15,7 @@ import (
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/modulehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -216,6 +217,14 @@ func monitoringEval(m monitoringArgs) error {
 	// These stand last for the same reason, and need the grants of migration 000501.
 	for _, rule := range sourceRules(cfg.SourceAlertsEnabled, func(ctx context.Context) ([]sourcehealth.Check, error) {
 		return sourcehealth.Tell(ctx, pool.Underlying())
+	}, time.Now) {
+		rule.Check = dbCheck(rule.Check)
+		rules = append(rules, rule)
+	}
+
+	// These need the grants of migration 000540.
+	for _, rule := range moduleRules(func(ctx context.Context) ([]modulehealth.Finding, time.Time, error) {
+		return modulehealth.Open(ctx, pool.Underlying())
 	}, time.Now) {
 		rule.Check = dbCheck(rule.Check)
 		rules = append(rules, rule)

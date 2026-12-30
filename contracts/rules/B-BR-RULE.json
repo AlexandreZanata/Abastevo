@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-RULE-01", "title": "One row for each rule", "doc": "docs/architecture/rule-contracts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-RULE-02", "title": "No claim without its evidence", "doc": "docs/architecture/rule-contracts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-RULE-03", "title": "Finished proofs only", "doc": "docs/architecture/rule-contracts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-RULE-04", "title": "The model answers, the code obeys", "doc": "docs/architecture/rule-contracts.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

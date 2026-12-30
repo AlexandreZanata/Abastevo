@@ -1351,6 +1351,7 @@ func run() error {
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
 	go defenseKeeper(cfg.Defense, raw, os.LookupEnv, logger).Run(ctx)
+	go moduleWatch(raw, logger)(ctx)
 	go func() {
 		defer close(dispatchStopped)
 		if err := runDispatchers(ctx, dispatchers); err != nil && !errors.Is(err, context.Canceled) {

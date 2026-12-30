@@ -48,6 +48,7 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 		s.registerNames(r)
 		s.registerStations(r)
 		s.registerSources(r)
+		s.registerModules(r)
 		if s.Companies {
 			s.registerCompanies(r)
 		}
