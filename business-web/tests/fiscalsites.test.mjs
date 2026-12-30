@@ -235,6 +235,18 @@ test('B-BR-FIS-208 a signed client is granted only listed establishments', async
   for (const establishment_ids of [[], null, 'x', [branch, branch], ['x']]) assert.throws(() => page({ ...client, establishment_ids }));
 });
 
+test('B-BR-FIS-204 a shared trade name and CNPJ ending never merge cash labels across roots', () => {
+  const pair = id => parseSites(list({}, place(home, 'Centro', '000101'), place(id, 'Centro', '000101', { legal_group: 2 }))).items;
+  for (const [id, full] of [[other, false], ['a' + home.slice(1), true]]) {
+    const sites = pair(id);
+    assert.notEqual(sites[0].label, sites[1].label);
+    for (const site of sites) {
+      assert.ok(site.label.includes(full ? site.id : site.id.slice(-8)));
+      assert.ok(site.label.endsWith('Centro · CNPJ final 0001-01'));
+    }
+  }
+});
+
 test('refuses a list that is malformed, ambiguous or shows more than a suffix', () => {
   const sites = parseSites(list());
   assert.equal(pick(sites, branch), branch);

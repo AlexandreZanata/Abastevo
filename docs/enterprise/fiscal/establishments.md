@@ -140,7 +140,10 @@ The [company panel](panel.md) sends no establishment until the server asks for o
 so a company with a single place keeps its earlier requests and sees nothing new.
 After `ESTABLISHMENT_REQUIRED` it reads the list, opens the default establishment and
 shows a selector. Every record, read and question then names the selected place. The
-choice stays in memory only.
+choice stays in memory only. Two roots can share both the trade name and the last
+six characters of the CNPJ. In that case each choice starts with the last eight
+characters of its establishment ID, or its full ID if those endings coincide.
+The company cash balance lists each establishment once even when names coincide.
 
 A person who may read the company total also chooses whether the monthly report and
 the cash show one establishment or the sum. The sum never registers an opening cash.

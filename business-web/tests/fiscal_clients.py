@@ -127,6 +127,57 @@ def branches(browser, origin, screenshots):
     context.close()
 
 
+class SameName(Branches):
+    """B-BR-FIS-204. Two roots declared the same trade name and CNPJ ending."""
+
+    def __init__(self):
+        super().__init__()
+        self.permissions.append("fin.payment.record")
+        first, other = self.places
+        other.update(name=first["name"], cnpj_suffix=first["cnpj_suffix"], legal_group=2)
+
+    def answer(self, path, body, csrf):
+        if path == BASE + "fiscal/cash/read":
+            assert body == {"month": "2026-12", "establishment_id": "ALL"} and csrf == CSRF
+            openings = [{"establishment_id": row["establishment_id"], "entry_id": uid(920 + i),
+                         "opening_day": "2026-12-01", "opening_centavos": value, "closing_centavos": str(value)}
+                        for i, (row, value) in enumerate(zip(self.places, (1000, 2000)))]
+            return 200, {"month": body["month"], "items": [], "more": False, "next_cursor": "", "unmatched": 0,
+                         "receivable_centavos": "0", "payable_centavos": "0", "inflow_centavos": "0",
+                         "outflow_centavos": "0", "net_centavos": "0", "balances": {"items": openings, "closing_centavos": "3000"}}
+        return super().answer(path, body, csrf)
+
+
+def same_name(browser, origin, screenshots):
+    errors, api = [], SameName()
+    context, page = session(browser, origin, api, errors, section="fiscal", locale="pt-BR", timezone_id="America/Cuiaba")
+    field = lambda key: page.locator("#fiscal-" + key)
+    field("load").click()
+    expect(field("site")).to_have_value(api.places[0]["establishment_id"])
+    labels = field("site").locator("option").all_text_contents()
+    field("site-range").select_option("ALL")
+    field("cash").locator("> summary").click()
+    field("cash-month").fill("2026-12")
+    field("cash-load").click()
+    balance = field("cash-balance")
+    expect(balance).to_be_visible()
+    assert len(set(labels)) == 2
+    expect(balance.locator("dt")).to_have_text([*labels, "Soma no fim do período"])
+    expect(balance.locator("dd")).to_have_text(["R$ 10,00", "R$ 20,00", "R$ 30,00"])
+    field("clients").locator("> summary").click()
+    field("clients-load").click()
+    for label in labels:
+        expect(field("clients-sites")).to_contain_text(label)
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if screenshots:
+            balance.evaluate("e => e.scrollIntoView({block:'center'})")
+            page.screenshot(path=screenshots / f"empresas-fiscal-saldos-{width}.png")
+    assert not errors
+    context.close()
+
+
 def capture(page, directory, label="clientes"):
     directory.mkdir(parents=True, exist_ok=True)
     panel = page.locator("#fiscal-clients")
@@ -314,7 +365,7 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome" if args.chrome else None, args=[
                 "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"])
-            for scenario in (exercise, branches):
+            for scenario in (exercise, branches, same_name):
                 scenario(browser, f"http://127.0.0.1:{server.server_port}", args.screenshots)
             browser.close()
     finally:

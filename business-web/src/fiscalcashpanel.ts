@@ -96,9 +96,9 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   const facts = make(detail, 'dl', 'cash-facts', '', 'record-fields');
   const notice = make(detail, 'p', 'cash-notice', '', 'field-help');
 
-  function fields(list: HTMLElement, rows: Record<string, string>) {
+  function fields(list: HTMLElement, rows: Record<string, string> | [string, string][]) {
     list.replaceChildren();
-    for (const [label, value] of Object.entries(rows)) {
+    for (const [label, value] of Array.isArray(rows) ? rows : Object.entries(rows)) {
       make(list, 'dt', '', label);
       make(list, 'dd', '', value);
     }
@@ -110,10 +110,12 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     const confirm = (action: string) => (centavos: number) => browser.confirm([c.place,
       'Saldo inicial de caixa · ' + money(centavos), action, 'Nenhum dinheiro será movimentado.'].join('\n'));
     if (c.state.range) {
-      if (sum) fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), {
-        ...Object.fromEntries(sum.items.map(i => [c.state.sites?.items.find(s => s.id === i.site)?.label ?? i.site, exactMoney(i.closing)])),
-        'Soma no fim do período':exactMoney(sum.closing),
-      });
+      if (sum) {
+        const labels = new Map(c.state.sites?.items.map(s => [s.id, s.label]));
+        const rows = sum.items.map<[string, string]>(i => [labels.get(i.site) ?? i.site, exactMoney(i.closing)]);
+        rows.push(['Soma no fim do período', exactMoney(sum.closing)]);
+        fields(make(host, 'dl', 'cash-balance', '', 'record-fields'), rows);
+      }
       make(host, 'p', '', 'Soma só os estabelecimentos com saldo inicial até este mês. Escolha um estabelecimento para registrar ou estornar o saldo dele.', 'field-help');
       return;
     }

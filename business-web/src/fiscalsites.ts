@@ -29,6 +29,12 @@ export function parseSites(raw: unknown) {
   const items = r.establishments.map(site);
   check(new Set(items.map(i => i.id)).size === items.length && items.filter(i => i.home).length <= 1 &&
     (!r.default_required || r.required && !items.some(i => i.home)));
+  // Different legal roots can have both the same name and the same CNPJ ending.
+  // Put the distinguishing part first so a narrow select still shows it.
+  if (new Set(items.map(i => i.label)).size !== items.length) {
+    const short = new Set(items.map(i => i.id.slice(-8))).size === items.length;
+    for (const i of items) i.label = (short ? 'ID final ' + i.id.slice(-8) : 'ID ' + i.id) + ' · ' + i.label;
+  }
   return {items, required:r.required, undecided:r.default_required, company:r.company};
 }
 export type Sites = ReturnType<typeof parseSites>;
