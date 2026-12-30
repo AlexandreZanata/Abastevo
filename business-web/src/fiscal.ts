@@ -10,6 +10,7 @@ import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type Gra
 import { type FiscalInput, type Overview, type StockLookup, PLANS, allowedModels, currentItem, entry, entryInput, item, otherModel, parseOverview, parseReport, stripeLink } from './fiscalledger.js';
 import { monthPattern, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
+import { type CodeList, codeQuery, parseCodes } from './fiscalcodes.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
@@ -23,6 +24,7 @@ const ACCESS = 'fiscal.ledger.manage';
 export const CASH_AUTHORITY = 'Somente o titular ou quem tem o cargo Financeiro atribuído diretamente para toda a empresa pode acessar o caixa. Uma delegação temporária não dá esse acesso.';
 class CashForbidden extends ApiError {}
 class ClientConflict extends ApiError {}
+class CodeFailure extends ApiError {}
 class ReviewFailure extends ApiError {}
 class PreviewFailure extends ApiError {}
 class GoodsFailure extends ApiError {}
@@ -38,7 +40,7 @@ interface State {
   cash: CashPage | null; movements: MovementPage | null; history: CashHistory | null; cashBlocked: boolean; comparison: Comparison | null;
   agenda: Agenda | null; terms: Terms | null; clients: ClientList | null;
   review: ReturnType<typeof parseReview> | null;
-  reviewInput: ReviewInput | null; preview: Preview | null;
+  reviewInput: ReviewInput | null; preview: Preview | null; codes: CodeList | null;
   productSelection: ProductSelection | null; product: Product | null;
   goods: Preview | null; productEdited: boolean;
   sites: Sites | null; site: string; range: string;
@@ -72,11 +74,12 @@ export class Fiscal extends CompanyPanel<State> {
   private batchGeneration = 0;
   private moving: AbortController | null = null;
   private reviewGeneration = 0;
+  private codeGeneration = 0;
   private readonly previewGeneration = {preview:0,goods:0};
   constructor(api: CompanyTransport, render: (state: Fiscal['state']) => void, lost: (message: string) => void,
     private readonly navigate: (link: string) => void) {
     super(api, render, lost, [ACCESS], () => ({view: null, cursors: [], report: null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, cashBlocked: false, clients: null,
-      review: null, reviewInput: null, preview: null, productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null, sites:null, site:'', range:''}));
+      review: null, reviewInput: null, preview: null, codes: null, productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null, sites:null, site:'', range:''}));
   }
   override select(authority?: Authority) {
     super.select(authority?.permissions?.includes(ACCESS) && (authority.organization.state ?? 'ACTIVE') === 'ACTIVE' ? authority : undefined);
@@ -105,7 +108,7 @@ export class Fiscal extends CompanyPanel<State> {
     return { ...this.cleared(), view, cursors };
   }
   private cleared() {
-    return { view: null, cursors: [], clients:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null,
+    return { view: null, cursors: [], clients:null, cash: null, movements:null, history: null, agenda: null, terms: null, comparison:null, review: null, reviewInput: null, preview: null, codes: null,
       productSelection: null, product: null, productEdited:false, goods:null, lookup:null, stockItem:null, stock:null };
   }
   async load() {
@@ -174,6 +177,8 @@ export class Fiscal extends CompanyPanel<State> {
     });
   }
   protected override kept(error: ApiError): Partial<State> {
+    // A public table that did not answer says nothing about the rehearsal.
+    if (error instanceof CodeFailure && error.kind !== 'denied' && error.kind !== 'conflict') return {...this.state, codes: null};
     // The next refresh reads the list again and drops a place that is gone.
     const {sites, site, range} = this.state;
     return {cashBlocked: this.state.cashBlocked || error instanceof CashForbidden, sites, site, range};
@@ -190,6 +195,7 @@ export class Fiscal extends CompanyPanel<State> {
       return 'Produto ou rascunho indisponível. Atualize os dados do Fiscal e consulte novamente.';
     }
     if (error instanceof ProductConflict) return 'A declaração do produto mudou ou o pedido já foi usado. Consulte os dados e revise o perfil atual antes de salvar.';
+    if (error instanceof CodeFailure) return 'Consulta de códigos indisponível. ' + super.refused(error);
     if (error instanceof PreviewFailure) return 'Prévia da DPS indisponível. ' + super.refused(error) + this.issuer + ' Refaça a conferência.';
     if (error instanceof ReviewFailure) {
       const reason = error.code === 'NOT_FOUND' ? 'Rascunho indisponível. Consulte os dados novamente para ver os rascunhos em aberto.'
@@ -446,6 +452,26 @@ export class Fiscal extends CompanyPanel<State> {
       }
     });
   }
+  clearCodes() {
+    this.codeGeneration++;
+    this.state.codes = null;
+  }
+  async searchCodes(table: string, query: string) {
+    if (this.locked || !this.state.view) return;
+    this.clearCodes();
+    const generation = this.codeGeneration;
+    let body: ReturnType<typeof codeQuery>;
+    try { body = codeQuery(table, query); }
+    catch { this.message('Informe de 2 a 80 caracteres para procurar um código.'); return; }
+    await this.run(async (base, signal) => {
+      try {
+        const codes = parseCodes(await this.api.privatePost(base + 'fiscal/codes/search', body, signal), body);
+        return {codes: generation === this.codeGeneration ? codes : null, message:''};
+      } catch (error) {
+        throw error instanceof ApiError ? new CodeFailure(error.kind, error.code) : new CodeFailure('unavailable');
+      }
+    });
+  }
   private get previewAuthority() {
     return this.active && this.whole(ACCESS) && this.whole('org.legal_entity.manage') && this.state.authority?.organization.dataMode === 'SYNTHETIC';
   }
@@ -528,7 +554,7 @@ export class Fiscal extends CompanyPanel<State> {
     let body;
     try { body = previewRequest(input, reviewInput, draft.sale, review, preview.entity, place); }
     catch {
-      this.message('Confira a data local, os códigos, os dígitos do CNPJ e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
+      this.message('Confira a data local, os códigos, os dígitos do CNPJ ou do CPF, o desconto, a retenção e a confirmação do perfil. Use texto sem espaços nas pontas e limite o pedido a 8 KiB.');
       return;
     }
     await this.previewRead('preview',async (base, signal) => {

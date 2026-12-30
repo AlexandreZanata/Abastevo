@@ -554,6 +554,8 @@ organization-wide `fiscal.ledger.manage` permission. A company session
 may read the current declaration by stock SKU or open 55/65 draft.
 Saving requires fresh authentication and write entitlement. These
 two operations grant no integration client access or issuance rights.
+The [code search](fiscal/code-tables.md) needs the same permission to read a
+public table and stores nothing.
 
 The [DPS preview](fiscal/nfse-preview.md) and the [NF-e and NFC-e
 preview](fiscal/goods-preview.md) are private company reads for synthetic

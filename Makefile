@@ -14,6 +14,7 @@ test-fiscal:
 	python3 -B -m unittest discover -s scripts/fiscal_pricing
 	python3 -B -m unittest discover -s scripts/fiscal_schemas
 	python3 -B -m unittest discover -s scripts/fiscal_ncm
+	python3 -B -m unittest discover -s scripts/fiscal_codes
 	python3 -B -m unittest discover -s scripts/fiscal_contract
 	python3 -B -m unittest discover -s scripts/fiscal_tax
 	python3 -B -m unittest discover -s infra/stripe

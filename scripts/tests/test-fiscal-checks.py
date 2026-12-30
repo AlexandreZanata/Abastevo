@@ -103,7 +103,7 @@ class FiscalChecks(unittest.TestCase):
             self.assertNotIn(word, workflow)
         makefile = (ROOT / "Makefile").read_text()
         recipe = re.search(r"(?ms)^test-fiscal:\n(.*?)\n\n", makefile).group(1)
-        for part in ("fiscal_pricing", "fiscal_schemas", "fiscal_ncm", "fiscal_contract", "infra/stripe", "$(FISCAL_GO_FLAGS)"):
+        for part in ("fiscal_pricing", "fiscal_schemas", "fiscal_ncm", "fiscal_codes", "fiscal_contract", "infra/stripe", "$(FISCAL_GO_FLAGS)"):
             self.assertIn(part, recipe)
 
 

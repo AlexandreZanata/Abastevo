@@ -49,6 +49,93 @@ def check_xsd(archive, raw):
     print("PASS: exact browser DPS validated offline against pinned 1.02 XSD and wrong version rejected", flush=True)
 
 
+def variants(page, base, field, archive, screenshots):
+    print("Checking the service variants, refused combinations and their unsigned DPS", flush=True)
+    cpf = "52998224725"
+
+    def send(fields, expected, shown):
+        field("confirm").check()
+        with page.expect_response(base + "drafts/preview") as seen:
+            field("submit").click()
+        assert seen.value.status == 200
+        request, xml = seen.value.request.post_data_json, seen.value.json()["xml"]
+        assert request["profile"] == "DOMESTIC_SIMPLES_SERVICE_V1" and request["variant"] == fields
+        assert seen.value.json()["amount_centavos"] == 16500 and xml.count("<vServ>165.00</vServ>") == 1
+        for part in expected:
+            assert xml.count(part) == 1
+        if archive:
+            check_xsd(archive, xml.encode())
+        expect(field("result")).to_be_visible()
+        for part in shown:
+            expect(field("summary")).to_contain_text(part)
+
+    field("withheld-rate").fill("201")
+    field("discount").fill("16,50")
+    expect(field("profile")).to_contain_text("com o ISS retido pelo tomador")
+    send({"buyer_cpf": "", "iss_withheld_basis_points": 201, "unconditional_discount_centavos": 1650},
+         ("<vDescIncond>16.50</vDescIncond>", "<tpRetISSQN>2</tpRetISSQN><pAliq>2.01</pAliq>"),
+         ("Base do ISS R$\xa0148,50", "ISS retido pelo tomador a 2,01%"))
+    if screenshots:
+        capture(page, screenshots, "preview", "previa-retencao")
+    # Neither a person nor a company elsewhere withholds in this rehearsal.
+    for name, value in (("buyer-kind", "PERSON"), ("buyer-city", "3550308")):
+        field(name).select_option(value) if name == "buyer-kind" else field(name).fill(value)
+        expect(field("result")).to_be_hidden()
+        assert not field("withheld-rate").evaluate("el => el.validity.valid")
+    field("withheld-rate").fill("")
+    field("discount").fill("165,00")
+    assert not field("discount").evaluate("el => el.validity.valid")
+    field("discount").fill("")
+    expect(field("buyer-cnpj")).to_be_hidden()
+    expect(field("profile")).to_contain_text("tomador pessoa física")
+    field("buyer-cpf").fill(cpf)
+    # The second request changes no field. Controls the panel enabled again
+    # after the first one must not block it.
+    for _ in range(2):
+        send({"buyer_cpf": cpf, "iss_withheld_basis_points": 0, "unconditional_discount_centavos": 0},
+             ("<toma><CPF>" + cpf + "</CPF>", "<cMun>3550308</cMun>"), ("R$\xa0165,00",))
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    field("buyer-kind").select_option("COMPANY")
+    field("buyer-city").fill("5107925")
+    expect(field("buyer-cpf")).to_be_hidden()
+    expect(field("result")).to_be_hidden()
+
+
+def codes(page, base, screenshots):
+    print("Checking that a code search lists candidates and changes nothing else", flush=True)
+
+    def field(name):
+        return page.locator("#fiscal-codes" + name)
+
+    before = page.locator("#fiscal-review-code").input_value(), page.locator("#fiscal-review-summary").text_content()
+    page.locator("#fiscal-codes > summary").click()
+    for table, query, first, count in (("NATIONAL_SERVICE", "restauracao motores", "140101", "1 candidato."),
+                                       ("NBS", "1.2001.20", "120012000", "1 candidato."),
+                                       ("IBGE_CITY", "sorriso mt", "5107925", "1 candidato."),
+                                       ("NATIONAL_SERVICE", "zzzz", None, "Nenhum candidato"),
+                                       ("IBGE_CITY", "sao", None, "Primeiros 20 candidatos.")):
+        field("-table").select_option(table)
+        field("-query").fill(query)
+        expect(field("-list").locator("li")).to_have_count(0)
+        with page.expect_response(base + "codes/search") as seen:
+            field("-submit").click()
+        assert seen.value.status == 200 and seen.value.headers["cache-control"] == "no-store"
+        assert seen.value.request.post_data_json == {"table": table, "query": query} and query not in seen.value.url
+        expect(field("-found")).to_contain_text(count)
+        if first:
+            expect(field("-list").locator("li")).to_have_count(1)
+            expect(field("-list")).to_contain_text(first)
+            expect(field("-source")).to_contain_text("Ninguém conferiu")
+        # A candidate is text. Nothing in the list can fill in a field.
+        assert field("-list").locator("button, a, input").count() == 0
+        assert before == (page.locator("#fiscal-review-code").input_value(), page.locator("#fiscal-review-summary").text_content())
+        if screenshots and first == "140101":
+            capture(page, screenshots, "codes", "codigos")
+    page.locator("#fiscal-codes > summary").click()
+
+
 def preview(page, base, headers, draft, sale, again, archive, screenshots):
     print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
     legal = base.removesuffix("fiscal/") + "legal-entities/"
@@ -122,6 +209,8 @@ def preview(page, base, headers, draft, sale, again, archive, screenshots):
     closed(page, "#fiscal-preview")
     expect(field("result")).to_be_hidden()
     expect(field("xml")).to_have_text("")
+    variants(page, base, field, archive, screenshots)
+    field("buyer-cnpj").fill("ZZBUYER0000140")
     # Another section must print its own page, so leaving closes the representation (B-BR-FIS-184).
     field("confirm").check()
     field("submit").click()
@@ -138,10 +227,16 @@ def preview(page, base, headers, draft, sale, again, archive, screenshots):
     field("entity").select_option(entity)
     field("place").select_option(place)
     field("issued-at").fill("2026-11-02T08:00")
+    # Leave something in every buyer and value field. The closed form must keep none.
+    field("discount").fill("1,00")
+    field("withheld-rate").fill("201")
     field("buyer-cnpj").fill("ZZBUYER0000140")
+    field("buyer-kind").select_option("PERSON")
+    field("buyer-cpf").fill("52998224725")
     field("close").click()
     expect(field("form")).to_be_hidden()
-    expect(field("buyer-cnpj")).to_have_value("")
+    for name in ("buyer-cnpj", "buyer-cpf", "discount", "withheld-rate"):
+        expect(field(name)).to_have_value("")
     expect(field("date-help")).to_have_text("")
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
     return (entity, place), xml
@@ -229,6 +324,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
     expect(field("findings").locator("li")).to_have_count(4)
     if screenshots:
         capture(page, screenshots)
+    codes(page, base, screenshots)
     provider = None
     if first == "NATIONAL_REVIEW":
         def again():

@@ -87,8 +87,9 @@ operating unit reaches only the establishment that the active unit names. Reads,
 postings, payments, plans and drafts of another establishment answer `NOT_FOUND`,
 the same as a record that does not exist. A transfer needs both sides. A delegated
 unit role, or a unit without establishment, opens nothing. The default
-establishment, product declarations, statement checks for the whole company, signed
-clients and the subscription still need the role for the whole company.
+establishment, product declarations, statement checks for the whole company, the
+[code search](code-tables.md), signed clients and the subscription still need the role
+for the whole company.
 
 **B-BR-FIS-208 / BUC-FIS-208 — Scope of a signed client.** A grant can list up to
 20 establishments. It reaches those only. A grant without a list reaches only the

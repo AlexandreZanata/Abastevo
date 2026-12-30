@@ -75,12 +75,54 @@ type DPSPreviewInput struct {
 	Classification        string `json:"classification"`
 }
 
+// DPSVariant holds the facts of B-BR-FIS-264. It lives outside the input that
+// the private journal seals, so a kept DPS can never be a variant.
+type DPSVariant struct {
+	privatePreviewInput
+	BuyerCPF            string `json:"buyer_cpf"`
+	WithheldBasisPoints int    `json:"iss_withheld_basis_points"`
+	DiscountCentavos    int64  `json:"unconditional_discount_centavos"`
+}
+
+type DPSPreviewRequest struct {
+	DPSPreviewInput
+	Variant *DPSVariant `json:"variant,omitempty"`
+}
+
 func (i DPSPreviewInput) ValidReferences() bool {
 	return audit.ValidID(i.DraftID) && audit.ValidID(i.SaleID) && audit.ValidID(i.EntityID) && audit.ValidID(i.EstablishmentID) &&
 		i.EntityRevision > 0 && i.EstablishmentRevision > 0 && i.Facts.Valid()
 }
 
 func (i DPSPreviewInput) Snapshot(p Provider, row ServiceReview, at time.Time) (dps.Snapshot, error) {
+	s, err := i.bind(p, row, at)
+	if err != nil {
+		return dps.Snapshot{}, err
+	}
+	if !s.Valid() {
+		return dps.Snapshot{}, ErrInvalid
+	}
+	return s, nil
+}
+
+// Rehearse binds a variant to the same records as an ordinary preview.
+func (r DPSPreviewRequest) Rehearse(p Provider, row ServiceReview, at time.Time) (dps.Variant, error) {
+	if r.Variant == nil {
+		return dps.Variant{}, ErrInvalid
+	}
+	s, err := r.bind(p, row, at)
+	if err != nil {
+		return dps.Variant{}, err
+	}
+	v := dps.Variant{Service: s, BuyerCPF: r.Variant.BuyerCPF,
+		WithheldBasisPoints: r.Variant.WithheldBasisPoints, DiscountCentavos: r.Variant.DiscountCentavos}
+	if !v.Valid() {
+		return dps.Variant{}, ErrInvalid
+	}
+	return v, nil
+}
+
+func (i DPSPreviewInput) bind(p Provider, row ServiceReview, at time.Time) (dps.Snapshot, error) {
 	if !i.ValidReferences() {
 		return dps.Snapshot{}, ErrInvalid
 	}
@@ -107,9 +149,6 @@ func (i DPSPreviewInput) Snapshot(p Provider, row ServiceReview, at time.Time) (
 		Buyer: dps.Buyer{CNPJ: i.BuyerCNPJ, Name: i.BuyerName, City: i.BuyerCity, PostalCode: i.BuyerPostalCode, Street: i.BuyerStreet, Number: i.BuyerNumber, District: i.BuyerDistrict}}
 	if i.Operation != "" || i.CST != "" || i.Classification != "" {
 		s.RTC = &dps.RTC{Operation: i.Operation, CST: i.CST, Classification: i.Classification}
-	}
-	if !s.Valid() {
-		return dps.Snapshot{}, ErrInvalid
 	}
 	return s, nil
 }

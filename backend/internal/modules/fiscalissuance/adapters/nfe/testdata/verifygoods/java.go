@@ -59,7 +59,7 @@ func verifierSource(t *testing.T, name string) string {
 // document on stdin. A missing JDK, timeout or other error is never a refusal.
 func Java(t *testing.T, der, document []byte, valid bool, mode ...string) {
 	t.Helper()
-	if len(mode) > 1 || len(mode) == 1 && mode[0] != "--nfe-proc" && mode[0] != "--soap-batch" {
+	if len(mode) > 1 || len(mode) == 1 && mode[0] != "--nfe-proc" && mode[0] != "--soap-batch" && mode[0] != "--document" {
 		t.Fatal("invalid Goods verifier mode")
 	}
 	run(t, verifierSource(t, "VerifyGoods.java"), der, document, valid, mode...)

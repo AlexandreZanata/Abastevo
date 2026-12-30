@@ -24,12 +24,28 @@ func PrepareDPS(s dps.Snapshot) ([]byte, error) {
 	if id == "" {
 		return nil, ErrInvalid
 	}
-	return []byte(dpsStart + `<infDPS Id="` + id + `">` + dpsFields(s) + `</infDPS></DPS>`), nil
+	return unsigned(id, dps.Variant{Service: s}), nil
 }
 
-// dpsFields emits only the reviewed 1.02 sequence for B-BR-FIS-NFS-004.
-// The regime constants are bound to dps.DomesticB2BSimplified by Snapshot.Valid.
-func dpsFields(s dps.Snapshot) string {
+// PrepareVariant returns the same kind of bytes for a wider service preview
+// (B-BR-FIS-264). SignDPS takes a Snapshot, so these can never be signed.
+func PrepareVariant(v dps.Variant) ([]byte, error) {
+	id := v.ID()
+	if id == "" {
+		return nil, ErrInvalid
+	}
+	return unsigned(id, v), nil
+}
+
+func unsigned(id string, v dps.Variant) []byte {
+	return []byte(dpsStart + `<infDPS Id="` + id + `">` + dpsFields(v) + `</infDPS></DPS>`)
+}
+
+// dpsFields emits only the reviewed 1.02 sequence for B-BR-FIS-NFS-004. The
+// regime constants belong to the profiles that Snapshot and Variant accept.
+// A variant with only a service writes the bytes of the ordinary profile.
+func dpsFields(v dps.Variant) string {
+	s := v.Service
 	var b strings.Builder
 	b.Grow(1152 + len(s.Description))
 	field := func(tag, value string) {
@@ -53,6 +69,7 @@ func dpsFields(s dps.Snapshot) string {
 	buyer := s.Buyer
 	b.WriteString("<toma>")
 	field("CNPJ", buyer.CNPJ)
+	field("CPF", v.BuyerCPF)
 	field("xNome", buyer.Name)
 	b.WriteString("<end><endNac>")
 	field("cMun", buyer.City)
@@ -70,7 +87,20 @@ func dpsFields(s dps.Snapshot) string {
 	field("xDescServ", s.Description)
 	b.WriteString("</cServ></serv><valores><vServPrest>")
 	field("vServ", decimal2(s.GrossCentavos))
-	b.WriteString("</vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib>")
+	b.WriteString("</vServPrest>")
+	if v.DiscountCentavos != 0 {
+		b.WriteString("<vDescCondIncond>")
+		field("vDescIncond", decimal2(v.DiscountCentavos))
+		b.WriteString("</vDescCondIncond>")
+	}
+	b.WriteString("<trib><tribMun><tribISSQN>1</tribISSQN>")
+	if v.WithheldBasisPoints == 0 {
+		field("tpRetISSQN", "1")
+	} else {
+		field("tpRetISSQN", "2")
+		field("pAliq", decimal2(int64(v.WithheldBasisPoints)))
+	}
+	b.WriteString("</tribMun><totTrib>")
 	field("pTotTribSN", decimal2(int64(*s.SimplesBasisPoints)))
 	b.WriteString("</totTrib></trib></valores>")
 	if r := s.RTC; r != nil {

@@ -66,25 +66,33 @@ func signSynthetic(t *testing.T, s goods.Snapshot, parts func([]byte) (string, s
 // Latin-1. C14N unescapes both kinds of quotes in text, preserving &amp;,
 // &lt; and &gt;. Never apply these substitutions to arbitrary XML.
 func sampleParts(s goods.Snapshot, der []byte) (string, string, string, [sha1.Size]byte, error) {
-	const ds = "http://www.w3.org/2000/09/xmldsig#"
-	const canon = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
-	key := s.AccessKey()
-	id := "NFe" + key
 	prepare := PrepareGoods
-	supplement := ""
 	if s.Model == "65" {
 		prepare = PrepareGoodsWithQR
+	}
+	unsigned, err := prepare(s)
+	if err != nil {
+		return "", "", "", [sha1.Size]byte{}, err
+	}
+	return unsignedParts(s, s.AccessKey(), unsigned, der)
+}
+
+func unsignedParts(s goods.Snapshot, key string, unsigned, der []byte) (string, string, string, [sha1.Size]byte, error) {
+	const ds = "http://www.w3.org/2000/09/xmldsig#"
+	const canon = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
+	id := "NFe" + key
+	supplement := ""
+	if s.Model == "65" {
 		// Reconstruct the unsigned sibling independently of the serializer.
 		// XMLDSig authenticates infNFe alone, never the QR or lookup URL.
 		supplement = "<infNFeSupl><qrCode>https://example.invalid/qr?p=" + key +
 			"|3|2</qrCode><urlChave>https://example.invalid/consulta</urlChave></infNFeSupl>"
 	}
-	unsigned, err := prepare(s)
 	header := `<NFe xmlns="` + nfeNS + `"><infNFe versao="4.00" Id="` + id + `">`
 	body, ok := strings.CutSuffix(string(unsigned), "</NFe>")
 	rest, match := strings.CutPrefix(body, header)
 	content, sibling, closed := strings.Cut(rest, "</infNFe>")
-	if err != nil || !ok || !match || !closed || sibling != supplement || s.IssuerCNPJ != "ZZTEST00000101" {
+	if !ok || !match || !closed || sibling != supplement || s.IssuerCNPJ != "ZZTEST00000101" {
 		return "", "", "", [sha1.Size]byte{}, ErrInvalid
 	}
 	target := `<infNFe xmlns="` + nfeNS + `" Id="` + id + `" versao="4.00">` +

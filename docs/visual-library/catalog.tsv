@@ -13639,3 +13639,12 @@ AV-013479	add	business-web	renderer	mountFiscalSites	business-web/src/fiscalsite
 AV-013480	add	business-web	renderer	mountFiscalSites.renderSites	business-web/src/fiscalsitepanel.ts
 AV-013481	add	business-web	renderer	mountOperationsPanel.say	business-web/src/operationspanel.ts
 AV-013482	add	business-web	renderer	TrackingPolicy.select	business-web/src/trackingpolicy.ts
+AV-013483	add	business-web	css	#fiscal-codes	business-web/static/assets/business.css
+AV-013484	add	business-web	css	#fiscal-codes button	business-web/static/assets/business.css
+AV-013485	add	business-web	css	#fiscal-codes-form .field-grid	business-web/static/assets/business.css
+AV-013486	add	business-web	css	#fiscal-codes-list	business-web/static/assets/business.css
+AV-013487	add	business-web	css	#fiscal-codes-list li	business-web/static/assets/business.css
+AV-013488	add	business-web	renderer	Fiscal.searchCodes	business-web/src/fiscal.ts
+AV-013489	add	business-web	renderer	mountFiscalCodes	business-web/src/fiscalcodes.ts
+AV-013490	add	business-web	renderer	mountFiscalCodes.render	business-web/src/fiscalcodes.ts
+AV-013491	add	business-web	renderer	mountFiscalPreview.requirements	business-web/src/fiscalpreviewpanel.ts

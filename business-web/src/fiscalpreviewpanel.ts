@@ -1,4 +1,5 @@
 import type { Fiscal } from './fiscal.js';
+import { cents } from './expensereviews.js';
 import { RTC_REQUIRED, SORRISO, rtcConflict, validLocalTime } from './fiscalpreview.js';
 import { mountFiscalPrint } from './fiscalprintpanel.js';
 import { money } from './format.js';
@@ -74,7 +75,7 @@ export function mountProvider(ui: ReturnType<typeof controls>, section: HTMLElem
 }
 
 export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLElement, c: Fiscal) {
-  const {make, area, button, input} = ui;
+  const {make, area, button, input, select} = ui;
   const section = make(host, 'section', 'preview');
   const title = make(section, 'h4', 'preview-title', 'Prévia da declaração de prestação de serviços (DPS)');
   section.setAttribute('aria-labelledby', title.id);
@@ -130,15 +131,27 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   const example = make(issuance, 'p', 'preview-points-help', 'Informe de 0 a 9999. Por exemplo, 607 representa 6,07%. O sistema não calcula a alíquota.', 'field-help');
   points.setAttribute('aria-describedby',example.id);
 
-  const buyer = group('Tomador fictício', 'A empresa que contrata o serviço também é a destinatária. Use um CNPJ de teste diferente do prestador, sem pontuação, com letras maiúsculas e dígitos verificadores válidos.');
+  const buyer = group('Tomador fictício', 'Quem contrata o serviço também é o destinatário. Use um documento de teste diferente do prestador, sem pontuação e com dígitos verificadores válidos.');
+  const kind = select(buyer, 'preview-buyer-kind', 'Tipo de tomador', {COMPANY:'Pessoa jurídica (CNPJ)', PERSON:'Pessoa física (CPF)'});
   const cnpj = text(buyer, 'buyer-cnpj', 'CNPJ de teste', 14);
   cnpj.pattern = '[0-9A-Z]{12}[0-9]{2}';
-  const name = input(buyer, 'preview-buyer-name', 'Razão social');
-  const buyerCity = city(buyer, 'buyer-city', 'IBGE do tomador');
+  const cpf = digits(buyer, 'buyer-cpf', 'CPF de teste', 11);
+  const name = input(buyer, 'preview-buyer-name', 'Nome ou razão social');
+  const buyerCity = digits(buyer, 'buyer-city', 'IBGE do município do tomador · Sorriso é ' + SORRISO, 7);
+  buyerCity.value = buyerCity.defaultValue = SORRISO;
   const postal = digits(buyer, 'buyer-postal-code', 'CEP', 8);
   const street = text(buyer, 'buyer-street', 'Logradouro', 255);
   const house = text(buyer, 'buyer-number', 'Número', 60);
   const district = text(buyer, 'buyer-district', 'Bairro', 60);
+
+  const values = group('Desconto e retenção', 'Opcional. O desconto incondicionado reduz a base do ISS. Só uma empresa de Sorriso pode reter o ISS neste ensaio. A alíquota retida é a efetiva do Simples no mês anterior ao do serviço (LC 123/2006, art. 21, § 4º). O sistema não a calcula nem confirma se a retenção se aplica.');
+  const discount = text(values, 'discount', 'Desconto incondicionado (R$)', 14, false);
+  discount.inputMode = 'decimal';
+  discount.placeholder = 'Ex. 49,90';
+  const rate = text(values, 'withheld-rate', 'Alíquota do ISS retido, em pontos-base', 3, false);
+  rate.inputMode = 'numeric';
+  rate.pattern = '([1-9][0-9]?|[1-4][0-9]{2}|500)';
+  rate.placeholder = 'Ex. 201 para 2,01%';
 
   const codes = group('Classificação e tributos', 'A partir da competência de 1º de março de 2027, o ensaio exige os quatro códigos. Antes disso, eles são opcionais. Ao indicar a operação, o CST ou a classificação, informe os quatro.');
   const conflict = make(codes.parentElement!, 'p', 'preview-rtc-conflict', 'Atenção: as fontes oficiais divergem para janeiro e fevereiro de 2027. O Ato Conjunto RFB/CGIBS 27/2026 começa a exigir o grupo de IBS e CBS em 1º de março para o Simples fora do regime regular. O Anexo I de teste da NFS-e, mais antigo, ainda indica datas anteriores. O serviço pode recusar uma declaração real sem o grupo. Confirme com a contabilidade.', 'setup-notice');
@@ -151,17 +164,31 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   const confirm = make(profile, 'input', 'preview-confirm');
   confirm.type = 'checkbox';
   confirm.required = true;
-  make(profile, 'span', '', 'Confirmo que os dados são fictícios e que o cenário é de ME ou EPP do Simples Nacional que não optou pelo regime regular de IBS e CBS, com ISS incluído, serviço tributável sem regime especial nem retenções e tomador pessoa jurídica como destinatário.');
+  const statement = make(profile, 'span');
   const error = make(form, 'p', 'preview-error', '', 'form-error');
   error.setAttribute('role', 'alert');
   button(area(form,'state-actions'), 'preview-submit', 'Gerar prévia sem assinatura');
   function requirements() {
+    const person = kind.value === 'PERSON', away = buyerCity.value !== SORRISO;
+    // The shared panel enables every control after a request, so a hidden
+    // field stays empty and optional instead of disabled.
+    for (const [field, used] of [[cnpj, !person], [cpf, person]] as const) {
+      field.parentElement!.hidden = !(field.required = used);
+      if (!used) field.value = '';
+    }
+    rate.setCustomValidity(rate.value && (person || away) ? 'A retenção exige uma empresa de Sorriso como tomadora.' : '');
+    const off = discount.value ? cents(discount.value) : '0';
+    discount.setCustomValidity(off === null ? 'Informe um valor em reais, sem separador de milhar.'
+      : Number(off) && c.state.review && Number(off) >= c.state.review.amount ? 'O desconto precisa ser menor que o valor do serviço.' : '');
+    statement.textContent = 'Confirmo que os dados são fictícios e que o cenário é de ME ou EPP do Simples Nacional que não optou pelo regime regular de IBS e CBS, ' +
+      'com ISS incluído, serviço tributável sem regime especial ' + (rate.value ? 'e com o ISS retido pelo tomador, sem outras retenções,' : 'nem retenções') +
+      ' e tomador ' + (person ? 'pessoa física' : 'pessoa jurídica') + ' como destinatário.';
     validatePreviewText(im,15);
     validatePreviewText(name,300);
     validatePreviewText(description,2000);
     const full = (c.state.reviewInput?.competence ?? '') >= RTC_REQUIRED || !!(operation.value || cst.value || classification.value);
     for (const field of [operation,cst,classification,nbs]) field.required = full;
-    for (const code of [municipal,postal,nbs,operation,classification]) {
+    for (const code of [municipal,postal,buyerCity,nbs,operation,classification]) {
       code.setCustomValidity(/^0+$/.test(code.value) ? 'O código não pode conter apenas zeros.' : '');
     }
     if (cst.value && classification.value && !classification.value.startsWith(cst.value)) classification.setCustomValidity('Os três primeiros dígitos devem coincidir com o CST.');
@@ -174,12 +201,14 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   form.onsubmit = event => {
     event.preventDefault();
     if (section.hidden || body.hidden || form.hidden) return;
+    const person = kind.value === 'PERSON', wide = person || buyerCity.value !== SORRISO || !!rate.value || Number(cents(discount.value) ?? discount.value) !== 0;
     void c.preparePreview({
       issued_at:issued.value, issue_city:issueCity.value, series:series.value, number:number.value, provider_im:im.value,
       municipal_code:municipal.value, description:description.value, simples_basis_points:points.value,
-      buyer_cnpj:cnpj.value, buyer_name:name.value, buyer_city:buyerCity.value, buyer_postal_code:postal.value,
+      buyer_cnpj:person ? '' : cnpj.value, buyer_name:name.value, buyer_city:buyerCity.value, buyer_postal_code:postal.value,
       buyer_street:street.value, buyer_number:house.value, buyer_district:district.value,
-      nbs:nbs.value, operation:operation.value, cst:cst.value, classification:classification.value, confirmed:confirm.checked
+      nbs:nbs.value, operation:operation.value, cst:cst.value, classification:classification.value, confirmed:confirm.checked,
+      ...(wide && {variant:{buyer_cpf:person ? cpf.value : '', rate:rate.value, discount:discount.value}})
     });
   };
 
@@ -221,7 +250,9 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
       print(value?.xml ?? null);
       xml.textContent = value?.xml ?? '';
       sha.textContent = value?.sha256 ?? '';
-      summary.textContent = value && state.review ? money(state.review.amount) + ' · Conferência em ' + value.day.split('-').reverse().join('/') + ' (MT)' : '';
+      summary.textContent = value && state.review ? money(state.review.amount) +
+        (value.discount ? ' · Desconto ' + money(value.discount) + ' · Base do ISS ' + money(state.review.amount - value.discount) : '') +
+        (value.withheld ? ' · ISS retido pelo tomador a ' + (value.withheld / 100).toFixed(2).replace('.',',') + '%' : '') + ' · Conferência em ' + value.day.split('-').reverse().join('/') + ' (MT)' : '';
       if (value) outcome.focus();
     }
   };

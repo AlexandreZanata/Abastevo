@@ -286,7 +286,7 @@ It also compiles the code behind the `integration` and `fiscalrestore` tags.
 
 | Where | Command | Leaves out |
 | --- | --- | --- |
-| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 9 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
+| Pull request, [fiscal.yml](../../../.github/workflows/fiscal.yml) | `python3 scripts/fiscal-checks.py` | The 12 schema tests and the workbook comparison, which need official packages, and the 3 service contract tests |
 | Reviewed machine, before a release | `python3 scripts/fiscal-checks.py --packages` with `NFE_XSD_ZIP`, `NFSE_XSD_ZIP` and `NFSE_ANNEX_DIR` | The 3 service contract tests, which need `MT_NFE_WSDL_DIR` and `NFSE_SWAGGER_JSON` |
 
 The independent signature verification in Java runs in both. The official

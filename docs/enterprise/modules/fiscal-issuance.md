@@ -87,7 +87,13 @@ The rehearsal rules with dates or limits live beside their feature. Read
 [B-BR-FIS-100 and 101](../fiscal/goods-preview.md) for the goods scenario
 periods and the consumer on model 65, [B-BR-FIS-102 and 103](../fiscal/nfe-integration.md)
 for the accepted NF-e replies and clock tolerance, and [B-BR-FIS-104](../fiscal/nfse-preview.md)
-for the RTC group of the DPS. None of them enables issuance.
+for the RTC group of the DPS. [B-BR-FIS-260 to 263](../fiscal/goods-document.md)
+hold the goods layouts with several items, discount, freight, cards and Pix.
+[B-BR-FIS-264 to 268](../fiscal/nfse-variants.md) hold the service previews with
+a CPF, a buyer in another city, withheld ISS or a discount.
+[B-BR-FIS-269](../fiscal/code-tables.md) holds the code tables whose search shows
+candidates and never selects one.
+None of them enables issuance.
 
 ## 5. Use cases
 
@@ -122,6 +128,8 @@ profile is `UNSUPPORTED`, with no route or credential. The private [event
 journal](../fiscal/event-journal.md) therefore stays closed outside its tests.
 
 Model contingency as a separate mode with a pending transmission obligation.
+[B-BR-FIS-270 to 273](../fiscal/nfce-contingency.md) hold the read rules and the
+open points for model 65. No code implements them.
 Track delivery, retention, payment, event processing and reconciliation separately.
 Keep historical denied-use records where applicable. Never collapse these
 into rejection or make their numbers available.

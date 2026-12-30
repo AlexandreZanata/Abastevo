@@ -22,10 +22,10 @@ const GOODS = new Set(('NFe infNFe ide cUF cNF natOp mod serie nNF dhEmi tpNF id
   'indIntermed procEmi verProc emit CNPJ CPF xNome enderEmit xLgr nro xBairro cMun xMun UF CEP cPais xPais IE CRT dest enderDest indIEDest ' +
   'det prod cProd cEAN xProd NCM CFOP uCom qCom vUnCom vProd cEANTrib uTrib qTrib vUnTrib indTot imposto ICMS ICMSSN102 orig CSOSN ' +
   'PIS PISOutr CST vBC pPIS vPIS COFINS COFINSOutr pCOFINS vCOFINS total ICMSTot vICMS vICMSDeson vFCP vBCST vST vFCPST vFCPSTRet ' +
-  'vFrete vSeg vDesc vII vIPI vIPIDevol vOutro vNF transp modFrete pag detPag indPag tPag vPag infNFeSupl qrCode urlChave').split(' '));
+  'vFrete vSeg vDesc vII vIPI vIPIDevol vOutro vNF transp modFrete pag detPag indPag tPag vPag card tpIntegra tBand cAut infNFeSupl qrCode urlChave').split(' '));
 const SERVICE = new Set(('DPS infDPS tpAmb dhEmi verAplic serie nDPS dCompet tpEmit finNFSe cLocEmi prest CNPJ IM regTrib opSimpNac regApTribSN ' +
-  'regEspTrib toma xNome end endNac cMun CEP xLgr nro xBairro indDest serv locPrest cLocPrestacao cServ cTribNac cTribMun cNBS xDescServ ' +
-  'valores vServPrest vServ trib tribMun tribISSQN tpRetISSQN totTrib pTotTribSN IBSCBS indFinal cIndOp CST cClassTrib').split(' '));
+  'regEspTrib toma CPF xNome end endNac cMun CEP xLgr nro xBairro indDest serv locPrest cLocPrestacao cServ cTribNac cTribMun cNBS xDescServ ' +
+  'valores vServPrest vServ vDescCondIncond vDescIncond trib tribMun tribISSQN tpRetISSQN pAliq totTrib pTotTribSN IBSCBS indFinal cIndOp CST cClassTrib').split(' '));
 
 function read(xml: string) {
   const token = /<(\/?)([A-Za-z][A-Za-z0-9]*)((?: [A-Za-z]+="[^"<>]*")*)>|([^<>]+)/y;
@@ -54,7 +54,7 @@ function read(xml: string) {
   check(open.length === 1 && top.children.size === 1);
   return top;
 }
-// A path has at most one element. Repetition belongs to `det` alone.
+// A path has at most one element. Only `det` and `detPag` repeat.
 function find(node: Element, path: string): Element | null {
   let current: Element = node;
   for (const name of path.split('/')) {
@@ -78,6 +78,10 @@ function decimal(value: string, places = 2) {
   check(match);
   const fraction = match[2].replace(/0+$/,'').padEnd(places,'0');
   return match[1].replace(/\B(?=(?:\d{3})+$)/g,'.') + ',' + fraction;
+}
+function centavos(value: string) {
+  check(/^\d{1,13}\.\d\d$/.test(value));
+  return Number(value.replace('.',''));
 }
 function digits(value: string, width: number, groups = 0) {
   check(/^\d+$/.test(value) && value.length <= width);
@@ -146,24 +150,43 @@ export const ITEM_COLUMNS = [['Código',22],['Descrição dos produtos / serviç
   ['Quant.',21],['Valor unitário',21],['Valor total',20],['B. cálc. ICMS',8],['Valor ICMS',8],['Alíq. ICMS',8]] as const;
 const itemCost = (row: string[]) => 1.6 + 3 * Math.max(...row.map((value,i) => wrapped(value,Math.floor((ITEM_COLUMNS[i][1] - 1) / 1.5))));
 
+// B-BR-FIS-274. The serializer invents the acquirer. Another one could be real.
+const ACQUIRER = 'ZZADQUIRENTE04';
+function payments(invoice: Element): [string,string][] {
+  const all = find(invoice,'pag')?.children.get('detPag') ?? [];
+  check(all.length >= 1 && all.length <= 4);
+  return all.map(paid => {
+    const method = need(paid,'tPag'), card = find(paid,'card');
+    const name = meaning(method,{'01':'Dinheiro','03':'Cartão de crédito','04':'Cartão de débito','17':'Pix'});
+    check(card ? method !== '01' && need(card,'tpIntegra') === '1' && need(card,'CNPJ') === ACQUIRER && /^SIMULADO-\d$/.test(need(card,'cAut')) &&
+      optional(card,'tBand') === (method === '17' ? '' : '99') : method === '01');
+    return [name,need(paid,'vPag')];
+  });
+}
+
 function goods(node: Element, width: 80 | 58): Paper {
   const invoice = find(node,'infNFe'), ide = invoice && find(invoice,'ide'), issuer = invoice && find(invoice,'emit');
   check(invoice && ide && issuer);
   const model = need(ide,'mod');
-  check((model === '55' || model === '65') && need(ide,'tpAmb') === '2' && need(ide,'tpEmis') === '1' && need(ide,'tpNF') === '1' &&
-    need(invoice,'transp/modFrete') === '9');
+  check((model === '55' || model === '65') && need(ide,'tpAmb') === '2' && need(ide,'tpEmis') === '1' && need(ide,'tpNF') === '1');
   const key = masked(invoice.id.replace(/^NFe/,''),Array(11).fill('####').join(' '));
   const {date,time} = instant(need(ide,'dhEmi'));
   const number = digits(need(ide,'nNF'),9), series = digits(need(ide,'serie'),3);
   const total = (tag: string) => decimal(need(invoice,'total/ICMSTot/' + tag));
-  for (const tag of ['vFrete','vSeg','vDesc','vOutro']) check(total(tag) === '0,00');
+  const amount = (tag: string) => centavos(need(invoice,'total/ICMSTot/' + tag));
+  const lines = invoice.children.get('det') ?? [], paid = payments(invoice), freight = amount('vFrete'), discount = amount('vDesc');
+  // The items and the payments must add up to what is printed.
+  const shares = (tag: string) => lines.reduce((sum,row) => sum + centavos(optional(row,'prod/' + tag) || '0.00'),0);
+  check(!amount('vSeg') && !amount('vOutro') && shares('vProd') === amount('vProd') && shares('vFrete') === freight && shares('vDesc') === discount && !(freight && model === '65') &&
+    need(invoice,'transp/modFrete') === (freight ? '0' : '9') && amount('vProd') + freight - discount === amount('vNF') &&
+    paid.reduce((sum,[,value]) => sum + centavos(value),0) === amount('vNF'));
   const address = (path: string, from: Element) => {
     const place = find(from,path);
     check(place && need(place,'cMun') === SORRISO);
     return {street:need(place,'xLgr') + ', ' + need(place,'nro'),district:need(place,'xBairro'),city:need(place,'xMun'),state:need(place,'UF'),postal:postal(need(place,'CEP'))};
   };
   const from = address('enderEmit',issuer), name = need(issuer,'xNome'), taxpayer = cnpj(need(issuer,'CNPJ'));
-  const items = (invoice.children.get('det') ?? []).map(row => {
+  const items = lines.map(row => {
     const product = find(row,'prod'), tax = find(row,'imposto/ICMS/ICMSSN102');
     check(product && tax && need(product,'uCom') === need(product,'uTrib') && need(product,'vUnCom') === need(product,'vUnTrib'));
     return {code:need(product,'cProd'),description:need(product,'xProd'),ncm:need(product,'NCM'),cfop:need(product,'CFOP'),unit:need(product,'uCom'),
@@ -171,7 +194,6 @@ function goods(node: Element, width: 80 | 58): Paper {
       situation:need(tax,'orig') + need(tax,'CSOSN')};
   });
   check(items.length);
-  const payment = meaning(need(invoice,'pag/detPag/tPag'),{'01':'Dinheiro'});
 
   if (model === '55') {
     const buyer = find(invoice,'dest');
@@ -194,7 +216,7 @@ function goods(node: Element, width: 80 | 58): Paper {
         cells('Cálculo do imposto',[['Base de cálculo do ICMS',total('vBC'),5],['Valor do ICMS',total('vICMS'),5],['Base de cálculo do ICMS ST',total('vBCST'),5],
           ['Valor do ICMS ST',total('vST'),4],['Valor total dos produtos',total('vProd'),5],['Valor do frete',total('vFrete'),4],['Valor do seguro',total('vSeg'),4],
           ['Desconto',total('vDesc'),4],['Outras despesas acessórias',total('vOutro'),4],['Valor do IPI',total('vIPI'),4],['Valor total da nota',total('vNF'),4]]),
-        cells('Transportador / volumes transportados',[['Nome / razão social','',9],['Frete por conta','9 - Sem Ocorrência de Transporte',7],['Código ANTT','',2],['Placa do veículo','',2],
+        cells('Transportador / volumes transportados',[['Nome / razão social','',9],['Frete por conta',freight ? '0 - Remetente (CIF)' : '9 - Sem Ocorrência de Transporte',7],['Código ANTT','',2],['Placa do veículo','',2],
           ['UF','',1],['CNPJ / CPF','',3],['Endereço','',12],['Município','',7],['UF','',1],['Inscrição estadual','',4],
           ['Quantidade','',4],['Espécie','',4],['Marca','',4],['Numeração','',4],['Peso bruto','',4],['Peso líquido','',4]]));
       if (page.length) parts.push({kind:'items',size:24,title:'Dados dos produtos / serviços',rows:page.map(n => rows[n]),more:i + 1 < pages.length});
@@ -203,7 +225,6 @@ function goods(node: Element, width: 80 | 58): Paper {
     }))};
   }
 
-  check(total('vProd') === total('vNF'));
   const buyer = find(invoice,'dest'), person = buyer && find(buyer,'CPF');
   check(!buyer || [...buyer.children.keys()].join() === (person ? 'CPF' : 'CNPJ') + ',xNome,indIEDest' && need(buyer,'indIEDest') === '9');
   const consumer = !buyer ? ['CONSUMIDOR NÃO IDENTIFICADO'] :
@@ -211,14 +232,16 @@ function goods(node: Element, width: 80 | 58): Paper {
   const rows = items.map((v): [string,string] => [v.code + ' · ' + v.description + ' · Qtde. ' + v.quantity + ' ' + v.unit + ' × Vl. unit. ' + v.price,v.amount]);
   const columns = width === 80 ? 46 : 32;
   const space = width === 80 ? 215 : 205;
-  const pages = paginate(rows.map(([label,value]) => 1 + 3.2 * wrapped(label,columns - value.length - 1)),space,space,120);
+  const added = paid.length - 1 + (discount ? 2 : 0);
+  const pages = paginate(rows.map(([label,value]) => 1 + 3.2 * wrapped(label,columns - value.length - 1)),space,space,120 + 4.2 * added);
   return {kind:width === 80 ? 'roll80' : 'roll58',title:'DANFE NFC-e · modelo 65 · ' + width + ' mm',sheets:assemble(pages.map((page,i) => {
     const parts: Part[] = [text(['CNPJ ' + taxpayer,name,from.street + ', ' + from.district + ', ' + from.city + ' / ' + from.state + ', CEP ' + from.postal,
       'Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica'],24,'DANFE NFC-e')];
     if (page.length) parts.push({kind:'pairs',size:24,title:'Código, descrição, quantidade, valor unitário e valor total',rows:page.map(n => rows[n])});
     if (i + 1 === pages.length) parts.push(
-      {kind:'pairs',size:24,title:'Totais e pagamento',rows:[['Qtde. total de itens',String(items.length)],['Valor total R$',total('vNF')],
-        ['Forma de pagamento','Valor pago R$'],[payment,decimal(need(invoice,'pag/detPag/vPag'))],['Troco R$',ABSENT]]},
+      {kind:'pairs',size:24,title:'Totais e pagamento',rows:[['Qtde. total de itens',String(items.length)],['Valor total R$',total('vProd')],
+        ...(discount ? [['Desconto R$',total('vDesc')],['Valor a pagar R$',total('vNF')]] as [string,string][] : []),
+        ['Forma de pagamento','Valor pago R$'],...paid.map(([name,value]): [string,string] => [name,decimal(value)]),['Troco R$',ABSENT]]},
       text(['Endereço de consulta omitido na prévia',key],24,'Chave de acesso simulada'),
       {kind:'code',shape:'square',size:24,title:'',text:'QR Code omitido na prévia',note:''},
       text([...consumer,'NFC-e nº ' + number,'Série ' + series + ' · ' + date + ' ' + time,'Protocolo de autorização: não há. Documento não autorizado.']),
@@ -230,13 +253,17 @@ function goods(node: Element, width: 80 | 58): Paper {
 function service(node: Element): Paper {
   const info = find(node,'infDPS');
   check(info && need(info,'tpAmb') === '2' && need(info,'cLocEmi') === SORRISO && need(info,'serv/locPrest/cLocPrestacao') === SORRISO &&
-    need(info,'toma/end/endNac/cMun') === SORRISO && need(info,'indDest') === '0');
+    need(info,'indDest') === '0');
   const get = (path: string) => optional(info,path);
   const {date,time} = instant(need(info,'dhEmi')), competence = instant(need(info,'dCompet') + 'T00:00:00-04:00').date;
   const city = 'Sorriso / MT', year = Number(need(info,'dCompet').slice(0,4));
   const nbs = get('serv/cServ/cNBS'), operation = get('IBSCBS/cIndOp');
   const description = need(info,'serv/cServ/xDescServ');
   check(line(description,2000));
+  // B-BR-FIS-264. The XML only has the code of another city, never its name.
+  const person = get('toma/CPF'), home = need(info,'toma/end/endNac/cMun'), discount = get('valores/vDescCondIncond/vDescIncond');
+  const kept = need(info,'valores/trib/tribMun/tpRetISSQN'), rate = get('valores/trib/tribMun/pAliq');
+  check(/^\d{7}$/.test(home) && !(person && get('toma/CNPJ')) && (kept === '2') === !!rate && !!discount === !!find(info,'valores/vDescCondIncond'));
   const row = (labels: string[]): [string,string,number][] => labels.map(label => [label,'',6]);
   // The limits, fixed sentences and dash come from technical note 008, 2.3 and 2.4.5.
   const parts: Part[] = [
@@ -251,8 +278,8 @@ function service(node: Element): Paper {
       ['Nome / nome empresarial','',12],['Município / sigla UF','',6],['Código IBGE / CEP','',6],
       ['Simples Nacional na data de competência',cut(meaning(need(info,'prest/regTrib/opSimpNac'),{'3':'Optante - Microempresa ou Empresa de Pequeno Porte (ME/EPP)'}),40),6],
       ['Regime de apuração tributária pelo SN',meaning(need(info,'prest/regTrib/regApTribSN'),{'1':'Regime de apuração dos tributos federais e municipal pelo SN'}),18]]),
-    cells('Tomador / adquirente',[['CNPJ / CPF / NIF',cnpj(need(info,'toma/CNPJ')),6],['Indicador municipal (inscrição)','',6],['Telefone','',6],
-      ['Nome / nome empresarial',cut(need(info,'toma/xNome'),80),12],['Município / sigla UF',city,6],['Código IBGE / CEP',SORRISO + ' / ' + postal(need(info,'toma/end/endNac/CEP')),6],
+    cells('Tomador / adquirente',[['CNPJ / CPF / NIF',person ? cpf(person) : cnpj(need(info,'toma/CNPJ')),6],['Indicador municipal (inscrição)','',6],['Telefone','',6],
+      ['Nome / nome empresarial',cut(need(info,'toma/xNome'),80),12],['Município / sigla UF',home === SORRISO ? city : '',6],['Código IBGE / CEP',home + ' / ' + postal(need(info,'toma/end/endNac/CEP')),6],
       ['Endereço',cut([need(info,'toma/end/xLgr'),need(info,'toma/end/nro'),need(info,'toma/end/xBairro')].join(', '),80),12],['E-mail','',12]]),
     text(['O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO','INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e']),
     cells('Serviço prestado',[['Código de tributação nacional / municipal',masked(need(info,'serv/cServ/cTribNac'),'##.##.##') + ' / ' + (get('serv/cServ/cTribMun') || ABSENT),6],
@@ -262,7 +289,7 @@ function service(node: Element): Paper {
       ['Município / sigla UF / país da incidência do ISSQN','',12],
       ['Regime especial de tributação do ISSQN',meaning(need(info,'prest/regTrib/regEspTrib'),{'0':'Nenhum'}),6],
       ...row(['Tipo de imunidade do ISSQN','Suspensão da exigibilidade do ISSQN','Número processo suspensão','BC ISSQN','Alíquota aplicada']),
-      ['Retenção do ISSQN',meaning(need(info,'valores/trib/tribMun/tpRetISSQN'),{'1':'Não Retido'}),6],['ISSQN apurado','',6]]),
+      ['Retenção do ISSQN',meaning(kept,{'1':'Não Retido','2':'Retido pelo Tomador'}),6],['ISSQN apurado','',6]]),
     cells('Tributação federal (exceto CBS)',[...row(['IRRF','Contribuição previdenciária - retida','Contribuições sociais - retidas']),
       // Note 6 prints this line only for competences up to 2026.
       ...(year <= 2026 ? [...row(['PIS - débito apuração própria','COFINS - débito apuração própria']),['Descrição contrib. sociais - retidas','',12] as [string,string,number]] : [])]),
@@ -272,8 +299,9 @@ function service(node: Element): Paper {
         'Alíq. efetiva municipal - IBS','Valor apurado municipal - IBS','Alíq. efetiva estadual - IBS','Valor apurado estadual - IBS',
         'Valor total apurado - IBS','Alíquota - CBS','Alíquota efetiva - CBS','Valor total apurado - CBS'])]),
     cells('Valor total da NFS-e',[['Valor da operação / serviço','R$ ' + decimal(need(info,'valores/vServPrest/vServ')),6],
-      ...row(['Desconto incondicionado','Desconto condicionado','Total das retenções (ISSQN / federais)','Valor líquido da NFS-e','Total do IBS/CBS','Valor líquido da NFS-e + IBS/CBS'])]),
-    text(['Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: ' + decimal(need(info,'valores/trib/totTrib/pTotTribSN')) + '%'],24,'Informações complementares'),
+      ['Desconto incondicionado',discount && 'R$ ' + decimal(discount),6],...row(['Desconto condicionado','Total das retenções (ISSQN / federais)','Valor líquido da NFS-e','Total do IBS/CBS','Valor líquido da NFS-e + IBS/CBS'])]),
+    text(['Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: ' + decimal(need(info,'valores/trib/totTrib/pTotTribSN')) + '%',
+      ...(rate ? ['Alíquota do ISSQN retido, declarada na DPS: ' + decimal(rate) + '%'] : [])],24,'Informações complementares'),
   ];
   return {kind:'danfse',title:'DANFSe · prévia da DPS',sheets:assemble([parts])};
 }

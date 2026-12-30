@@ -1,4 +1,5 @@
 import type { CompanyTransport } from './api.js';
+import { cents } from './expensereviews.js';
 import { parseEntity, parsePlace, type Place } from './legal.js';
 import type { ReviewInput, parseReview } from './fiscalreview.js';
 import { record } from './model.js';
@@ -11,7 +12,7 @@ type Page<T> = {items: T[]; ids: Set<string>; cursors: Set<string>; next: string
 export interface Preview {
   entities: Page<Company>; entity: Company | null;
   places: Page<Place> | null; place: Place | null;
-  result: {xml: string; sha256: string; day: string} | null;
+  result: {xml: string; sha256: string; day: string; discount?: number; withheld?: number} | null;
 }
 
 // Check continuity before filtering, even on a page with no eligible choices.
@@ -49,7 +50,9 @@ export async function establishments(api: CompanyTransport, base: string, signal
 const fields = ['issued_at','issue_city','series','number','provider_im','municipal_code','description','simples_basis_points',
   'buyer_cnpj','buyer_name','buyer_city','buyer_postal_code','buyer_street','buyer_number','buyer_district',
   'nbs','operation','cst','classification'] as const;
-export type PreviewInput = Record<typeof fields[number], string> & {confirmed: boolean};
+// B-BR-FIS-264. Only a form that leaves the ordinary scenario carries these.
+export type VariantInput = {buyer_cpf: string; rate: string; discount: string};
+export type PreviewInput = Record<typeof fields[number], string> & {confirmed: boolean; variant?: VariantInput};
 
 export function cnpj(value: string) {
   if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(value) || value === '00000000000000') return false;
@@ -57,6 +60,16 @@ export function cnpj(value: string) {
   for (const end of [12,13]) {
     let sum = 0;
     for (let i = 0; i < end; i++) sum += (value.charCodeAt(i) - 48) * (2 + (end - i - 1) % 8);
+    const rest = sum % 11;
+    if (Number(value[end]) !== (rest < 2 ? 0 : 11 - rest)) return false;
+  }
+  return true;
+}
+export function cpf(value: string) {
+  if (!/^[0-9]{11}$/.test(value) || /^(.)\1+$/.test(value)) return false;
+  for (const end of [9,10]) {
+    let sum = 0;
+    for (let i = 0; i < end; i++) sum += Number(value[i]) * (end + 1 - i);
     const rest = sum % 11;
     if (Number(value[end]) !== (rest < 2 ? 0 : 11 - rest)) return false;
   }
@@ -73,23 +86,39 @@ export const validLocalTime = (v: string) => /^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]
 export const RTC_REQUIRED = '2027-03-01';
 export const rtcConflict = (competence: string) => competence >= '2027-01-01' && competence < RTC_REQUIRED;
 
+// LC 116/2003, art. 3, XX and XXIII to XXV place the ISS of these where the
+// buyer is, so the rehearsal cannot assume Sorriso for a buyer elsewhere.
+const BUYER_PLACE = ['0422','0423','0509','1501','1509','1705'];
+function variation(v: VariantInput, corporate: string, city: string, service: string, gross: number) {
+  check(Object.keys(v).length === 3 && [v.buyer_cpf,v.rate,v.discount].every(x => typeof x === 'string'));
+  const away = city !== SORRISO, off = v.discount ? cents(v.discount) : '0';
+  check(off !== null && Number(off) < gross && (!v.rate || /^[1-9]\d{0,2}$/.test(v.rate) && Number(v.rate) <= 500));
+  check(v.buyer_cpf ? !corporate && cpf(v.buyer_cpf) : corporate);
+  check(!away || !BUYER_PLACE.includes(service.slice(0,4)));
+  check(!v.rate || !away && !v.buyer_cpf);
+  check(away || v.buyer_cpf || v.rate || off !== '0');
+  return {buyer_cpf:v.buyer_cpf, iss_withheld_basis_points:Number(v.rate), unconditional_discount_centavos:Number(off)};
+}
+
 export function previewRequest(input: PreviewInput, source: ReviewInput, sale: string, review: Review, entity: Company, place: Place) {
-  check(Object.keys(input).length === fields.length + 1 && fields.every(k => Object.hasOwn(input,k) && typeof input[k] === 'string') &&
+  check(Object.keys(input).length === fields.length + (input.variant ? 2 : 1) && fields.every(k => Object.hasOwn(input,k) && typeof input[k] === 'string') &&
     Object.hasOwn(input,'confirmed') && input.confirmed === true);
-  const {confirmed, ...v} = input;
+  const {confirmed, variant:options, ...v} = input;
   const date = v.issued_at.slice(0,10);
-  check(validLocalTime(v.issued_at) && date >= source.competence && date <= review.day && v.issue_city === SORRISO && v.buyer_city === SORRISO);
+  check(validLocalTime(v.issued_at) && date >= source.competence && date <= review.day && v.issue_city === SORRISO &&
+    code(v.buyer_city,7) && (options || v.buyer_city === SORRISO));
   check(/^[1-9]\d{0,4}$/.test(v.series) && Number(v.series) <= 49999 && /^[1-9]\d{0,14}$/.test(v.number) &&
     /^(?:0|[1-9]\d{0,3})$/.test(v.simples_basis_points) && line(v.description,2000) &&
     (!v.provider_im || line(v.provider_im,15)) && (!v.municipal_code || code(v.municipal_code,3)));
-  check(cnpj(v.buyer_cnpj) && v.buyer_cnpj !== place.cnpj && line(v.buyer_name,300) && code(v.buyer_postal_code,8) &&
+  const variant = options && variation(options,v.buyer_cnpj,v.buyer_city,source.service_code,review.amount);
+  check((variant?.buyer_cpf || cnpj(v.buyer_cnpj)) && v.buyer_cnpj !== place.cnpj && line(v.buyer_name,300) && code(v.buyer_postal_code,8) &&
     line(v.buyer_street,255,true) && line(v.buyer_number,60,true) && line(v.buyer_district,60,true));
   if (v.nbs) check(code(v.nbs,9));
   if (source.competence >= RTC_REQUIRED || v.operation || v.cst || v.classification) {
     check(v.nbs && code(v.operation,6) && code(v.classification,6) && v.cst === v.classification.slice(0,3));
   }
   const body = {...v, ...source, sale_id:sale, legal_entity_id:entity.id, entity_revision:entity.revision,
-    establishment_id:place.id, establishment_revision:place.revision, profile:'DOMESTIC_B2B_SIMPLIFIED',
+    establishment_id:place.id, establishment_revision:place.revision, profile:variant ? 'DOMESTIC_SIMPLES_SERVICE_V1' : 'DOMESTIC_B2B_SIMPLIFIED', ...(variant && {variant}),
     issued_at:v.issued_at + (v.issued_at.length === 16 ? ':00' : '') + '-04:00',
     series:Number(v.series), number:Number(v.number), simples_basis_points:Number(v.simples_basis_points)};
   check(new TextEncoder().encode(JSON.stringify(body)).length <= 8192);
@@ -108,16 +137,20 @@ export async function parsePreview(raw: unknown, body: ReturnType<typeof preview
     r.signed === false && r.reserved === false && r.layout === '1.02' && r.environment === 2 &&
     typeof xml === 'string' && typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256));
   const id = 'DPS' + body.issue_city + '2' + place.cnpj + String(body.series).padStart(5,'0') + String(body.number).padStart(15,'0');
-  const cents = String(review.amount).padStart(3,'0');
+  const reais = (value: number) => String(value).padStart(3,'0').replace(/(\d\d)$/,'.$1');
+  const cities = [...xml.matchAll(/<cMun>([^<]*)/g)];
+  const {buyer_cpf:person = '', iss_withheld_basis_points:withheld = 0, unconditional_discount_centavos:discount = 0} = body.variant ?? {};
   const envelope = /^<DPS xmlns="http:\/\/www\.sped\.fazenda\.gov\.br\/nfse" versao="1\.02">/.exec(xml);
   check(envelope && xml.startsWith(envelope[0] + '<infDPS Id="' + id + '"><tpAmb>2</tpAmb>') &&
     xml.endsWith('</infDPS></DPS>') && !/<[!?]|<Signature|\p{Cs}/u.test(xml) &&
     xml.includes('<dCompet>' + body.competence + '</dCompet>') && xml.includes('<dhEmi>' + body.issued_at + '</dhEmi>') &&
-    xml.includes('<toma><CNPJ>' + body.buyer_cnpj + '</CNPJ>') && xml.includes('<prest><CNPJ>' + place.cnpj + '</CNPJ>') &&
+    xml.includes('<toma>' + (person ? '<CPF>' + person + '</CPF>' : '<CNPJ>' + body.buyer_cnpj + '</CNPJ>')) && xml.includes('<prest><CNPJ>' + place.cnpj + '</CNPJ>') &&
     xml.includes('<cTribNac>' + body.service_code + '</cTribNac>') &&
-    xml.includes('<vServ>' + cents.slice(0,-2) + '.' + cents.slice(-2) + '</vServ>'));
+    xml.includes('<vServ>' + reais(review.amount) + '</vServ>') && cities.every(([,city]) => city === body.buyer_city) && (!body.variant || cities.length === 1) &&
+    (withheld ? xml.includes('<tpRetISSQN>2</tpRetISSQN><pAliq>' + reais(withheld) + '</pAliq>') : !/<pAliq>|<tpRetISSQN>[^1]/.test(xml)) &&
+    (discount ? xml.includes('<vDescCondIncond><vDescIncond>' + reais(discount) + '</vDescIncond></vDescCondIncond>') : !xml.includes('<vDesc')));
   await verifyPreviewDigest(xml,sha256);
-  return {xml, sha256, day:review_day};
+  return {xml, sha256, day:review_day, discount, withheld};
 }
 
 export async function verifyPreviewDigest(xml: string, sha256: string) {

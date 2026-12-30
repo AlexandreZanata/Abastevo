@@ -112,3 +112,46 @@ func TestPreviewPrivateDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-264. A variant binds the same records as an ordinary preview and
+// neither path accepts the profile of the other.
+func TestVariantBinding(t *testing.T) {
+	in, p, row, at := previewFixture()
+	in.Profile, in.BuyerCNPJ, in.BuyerCity = dps.DomesticSimplesV1, "", "3550308"
+	r := DPSPreviewRequest{DPSPreviewInput: in, Variant: &DPSVariant{BuyerCPF: "52998224725", DiscountCentavos: 500}}
+	v, err := r.Rehearse(p, row, at)
+	if err != nil || v.Service.GrossCentavos != 16500 || v.BaseCentavos() != 16000 || v.Service.ProviderCNPJ != p.CNPJ || !v.Service.IssuedAt.Equal(at) {
+		t.Fatal("binding", err)
+	}
+	if _, err := r.Snapshot(p, row, at); !errors.Is(err, ErrInvalid) {
+		t.Fatal("variant accepted as an ordinary preview")
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*DPSPreviewRequest)
+		want   error
+	}{
+		{"no variant", func(r *DPSPreviewRequest) { r.Variant = nil }, ErrInvalid},
+		{"ordinary profile", func(r *DPSPreviewRequest) { r.Profile = dps.DomesticB2BSimplified }, ErrInvalid},
+		{"foreign provider", func(r *DPSPreviewRequest) { r.EntityID = r.SaleID }, ErrMissing},
+		{"wrong sale", func(r *DPSPreviewRequest) { r.SaleID = r.DraftID }, ErrMissing},
+		{"stale place", func(r *DPSPreviewRequest) { r.EstablishmentRevision++ }, ErrConflict},
+		{"discount above the ledger", func(r *DPSPreviewRequest) { r.Variant = &DPSVariant{BuyerCPF: "52998224725", DiscountCentavos: 16500} }, ErrInvalid},
+		{"person withholds", func(r *DPSPreviewRequest) {
+			r.Variant = &DPSVariant{BuyerCPF: "52998224725", WithheldBasisPoints: 201}
+		}, ErrInvalid},
+		{"future", func(r *DPSPreviewRequest) { r.IssuedAt = "2026-11-01T22:00:01-04:00" }, ErrInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := r
+			tc.mutate(&bad)
+			if v, err := bad.Rehearse(p, row, at); !errors.Is(err, tc.want) || v.Valid() {
+				t.Fatal("bad binding", err)
+			}
+		})
+	}
+	raw, err := json.Marshal(r)
+	if out := string(raw) + fmt.Sprintf("%v %+v %#v %+v", r, r, r, *r.Variant); err != nil || strings.Contains(out, "52998") || strings.Contains(out, "sint") {
+		t.Fatal("unredacted variant")
+	}
+}

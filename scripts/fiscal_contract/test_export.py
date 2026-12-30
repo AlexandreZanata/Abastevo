@@ -167,7 +167,7 @@ class FiscalSpec(unittest.TestCase):
         spec = project(self.source)
         self.assertEqual(spec["openapi"], "3.1.0")
         self.assertEqual(set(spec["paths"]), {BASE + path for path in ROUTES})
-        self.assertEqual(len(spec["paths"]), 26)
+        self.assertEqual(len(spec["paths"]), 27)
         self.assertNotIn("/v1/fiscal/organizations", json.dumps(spec))
         self.assertNotIn("servers", spec)
         self.assertNotIn("/v1/fiscal/webhook", json.dumps(spec))
@@ -187,10 +187,16 @@ class FiscalSpec(unittest.TestCase):
         one_place = without_establishments(spec)
         before_places = len(json.dumps(one_place))
         self.assertLess(len(json.dumps(spec)) - before_places, 12 * 1024)
+        # B-BR-FIS-269: the candidate search is a block of its own.
+        del one_place["paths"][BASE + "codes/search"]
+        for name in ("Search", "Candidates"):
+            del one_place["components"]["schemas"]["EnterpriseFiscalCode" + name]
+        before_codes = len(json.dumps(one_place))
+        self.assertLess(before_places - before_codes, 5 * 1024)
         existing = without_everyday(one_place)
         before_everyday = len(json.dumps(existing))
         # The whole block of rules 130 to 149 shares this one.
-        self.assertLess(before_places - before_everyday, 8 * 1024)
+        self.assertLess(before_codes - before_everyday, 8 * 1024)
         schemas = existing["components"]["schemas"]
         # B-BR-FIS-112: the short renewal grace of the subscription.
         state = schemas["EnterpriseFiscalBilling"]["properties"]["state"]
@@ -198,13 +204,23 @@ class FiscalSpec(unittest.TestCase):
         state["enum"].remove("GRACE")
         before_grace = len(json.dumps(existing))
         self.assertLess(before_everyday - before_grace, 128)
+        # B-BR-FIS-264: the wider service preview.
+        service = schemas["EnterpriseFiscalPreviewRequest"]
+        fields = service["properties"]
+        del service["anyOf"], fields["variant"]
+        fields["profile"]["enum"].remove("DOMESTIC_SIMPLES_SERVICE_V1")
+        fields["buyer_cnpj"]["pattern"] = "^[A-Z0-9]{12}[0-9]{2}$"
+        del fields["buyer_city"]["pattern"]
+        fields["buyer_city"]["enum"] = ["5107925"]
+        before_variant = len(json.dumps(existing))
+        self.assertLess(before_grace - before_variant, 2 * 1024)
         # B-BR-FIS-100/101: the scenario periods and the consumer on model 65.
         goods = schemas["EnterpriseFiscalGoodsPreviewRequest"]
         del goods["anyOf"], goods["properties"]["consumer_document"]
         del goods["oneOf"][0]["not"], goods["properties"]["scenario"]["description"]
         del schemas["EnterpriseFiscalGoodsPreview"]["oneOf"][2]
         before_goods = len(json.dumps(existing))
-        self.assertLess(before_grace - before_goods, 2 * 1024)
+        self.assertLess(before_variant - before_goods, 2 * 1024)
         for suffix in ("ExpenseCategory", "ExpenseBreakdownRow"):
             del schemas["EnterpriseFiscal" + suffix]
         for suffix, field in (
@@ -661,11 +677,13 @@ class FiscalSpec(unittest.TestCase):
         for name in (schema_name + "Request", schema_name):
             schema = spec["components"]["schemas"][name]
             self.assertFalse(schema["additionalProperties"])
-            optional = (
-                {"include_qr_preview", "consumer_document"}
-                if name == "EnterpriseFiscalGoodsPreviewRequest"
-                else set()
-            )
+            optional = {
+                "EnterpriseFiscalGoodsPreviewRequest": {
+                    "include_qr_preview",
+                    "consumer_document",
+                },
+                "EnterpriseFiscalPreviewRequest": {"variant"},
+            }.get(name, set())
             self.assertCountEqual(
                 schema["required"], schema["properties"].keys() - optional
             )

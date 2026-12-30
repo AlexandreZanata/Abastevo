@@ -27,6 +27,6 @@ func (s ServiceReview) GoString() string     { return s.String() }
 func (s ServiceReview) LogValue() slog.Value { return slog.StringValue(s.String()) }
 
 type DraftReviewer interface {
-	PreviewService(context.Context, Principal, DPSPreviewInput) (DPSPreview, error)
+	PreviewService(context.Context, Principal, DPSPreviewRequest) (DPSPreview, error)
 	ReviewService(context.Context, Principal, DraftReview) (ServiceReview, error)
 }

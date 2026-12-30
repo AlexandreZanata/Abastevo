@@ -39,6 +39,19 @@ func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 	amount := fmt.Sprintf("%d.%02d", s.AmountCentavos/100, s.AmountCentavos%100)
 	var b goodsXML
 	b.Grow(2700)
+	b.head(s, key, "1")
+	b.item(s, amount)
+	b.totals(amount)
+	b.close(key, includeQR)
+	return b.Bytes(), nil
+}
+
+// goodsXML writes the parts shared by the document with one item, whose
+// bytes are frozen, and by the later layouts.
+type goodsXML struct{ bytes.Buffer }
+
+// head writes the identification and both parties.
+func (b *goodsXML) head(s goods.Snapshot, key, regime string) {
 	b.WriteString(`<NFe xmlns="` + nfeNS + `"><infNFe versao="4.00" Id="NFe` + key + `">`)
 	b.identification(s, key[43:])
 	b.WriteString("<emit>")
@@ -46,7 +59,8 @@ func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 	b.field("xNome", s.IssuerName)
 	b.address("enderEmit", s.IssuerAddress)
 	b.field("IE", s.IssuerIE)
-	b.WriteString("<CRT>1</CRT></emit>")
+	b.field("CRT", regime)
+	b.WriteString("</emit>")
 	if s.Model == "55" {
 		b.WriteString("<dest>")
 		b.field("CNPJ", s.BuyerCNPJ)
@@ -65,8 +79,9 @@ func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 		b.field("xNome", testRecipient)
 		b.WriteString("<indIEDest>9</indIEDest></dest>")
 	}
-	b.item(s, amount)
-	b.totals(amount)
+}
+
+func (b *goodsXML) close(key string, includeQR bool) {
 	b.WriteString("</infNFe>")
 	if includeQR {
 		// A sibling of the XMLDSig target. Bind both inert URLs to this
@@ -77,10 +92,7 @@ func prepareGoods(s goods.Snapshot, includeQR bool) ([]byte, error) {
 		b.WriteString("</infNFeSupl>")
 	}
 	b.WriteString("</NFe>")
-	return b.Bytes(), nil
 }
-
-type goodsXML struct{ bytes.Buffer }
 
 // Tags are fixed by this adapter. Untrusted strings only enter text nodes.
 func (b *goodsXML) field(tag, value string) {
@@ -120,13 +132,21 @@ func (b *goodsXML) address(tag string, a goods.Address) {
 }
 
 func (b *goodsXML) item(s goods.Snapshot, amount string) {
+	b.product(1, s, amount, "", "")
+	b.simples()
+	b.WriteString("</imposto></det>")
+}
+
+// product opens one item up to its tax group. An empty share omits the
+// optional element, which cannot carry a zero.
+func (b *goodsXML) product(n int, s goods.Snapshot, amount, freight, discount string) {
 	description := s.Profile.Description
-	if s.Model == "65" {
+	if s.Model == "65" && n == 1 {
 		description = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
 	}
 	quantity := fmt.Sprintf("%d.%03d", s.QuantityMilli/1000, s.QuantityMilli%1000)
 	price := s.UnitPrice()
-	b.WriteString(`<det nItem="1"><prod>`)
+	b.WriteString(`<det nItem="` + strconv.Itoa(n) + `"><prod>`)
 	b.field("cProd", s.SKU)
 	b.field("cEAN", s.Profile.GTIN)
 	b.field("xProd", description)
@@ -140,22 +160,39 @@ func (b *goodsXML) item(s goods.Snapshot, amount string) {
 	b.field("uTrib", s.Unit)
 	b.field("qTrib", quantity)
 	b.field("vUnTrib", price)
-	b.WriteString("<indTot>1</indTot></prod><imposto>" +
-		"<ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS>" +
+	if freight != "" {
+		b.field("vFrete", freight)
+	}
+	if discount != "" {
+		b.field("vDesc", discount)
+	}
+	b.WriteString("<indTot>1</indTot></prod><imposto>")
+}
+
+// simples writes the reviewed Simples resale groups without any amount.
+func (b *goodsXML) simples() {
+	b.WriteString("<ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS>" +
 		"<PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>" +
-		"<COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>" +
-		"</imposto></det>")
+		"<COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>")
 }
 
 func (b *goodsXML) totals(amount string) {
-	b.WriteString("<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson>" +
-		"<vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>")
-	b.field("vProd", amount)
-	b.WriteString("<vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII>" +
-		"<vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro>")
-	b.field("vNF", amount)
-	b.WriteString("</ICMSTot></total><transp><modFrete>9</modFrete></transp>" +
+	b.sums(amount, "0.00", "0.00", amount)
+	b.WriteString("</total><transp><modFrete>9</modFrete></transp>" +
 		"<pag><detPag><indPag>0</indPag><tPag>01</tPag>")
 	b.field("vPag", amount)
 	b.WriteString("</detPag></pag>")
+}
+
+// sums opens the totals. No layout here has legacy tax amounts.
+func (b *goodsXML) sums(products, freight, discount, document string) {
+	b.WriteString("<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson>" +
+		"<vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet>")
+	b.field("vProd", products)
+	b.field("vFrete", freight)
+	b.WriteString("<vSeg>0.00</vSeg>")
+	b.field("vDesc", discount)
+	b.WriteString("<vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro>")
+	b.field("vNF", document)
+	b.WriteString("</ICMSTot>")
 }

@@ -144,3 +144,15 @@ unit rate. A difference is `[path, declared, expected, tolerated]`.
 python3 -B -m unittest discover -s scripts/fiscal_tax
 (cd backend && go test -race -count=1 ./internal/modules/fiscalissuance/domain/tax)
 ```
+
+# Goods document samples
+
+B-BR-FIS-274. `goods-document-{55,65}-{3,20}.xml` hold unsigned output of the Go
+serializer for invented companies, items and payments. The Go test
+`TestPrintSamplesAreSerializerOutput` compares the bytes, and the panel tests
+print them. They are not fiscal documents. Rewrite them only after a reviewed
+change in the serializer.
+
+```sh
+(cd backend && WRITE_SAMPLES=1 go test -count=1 -run PrintSamples ./internal/modules/fiscalissuance/adapters/nfe)
+```

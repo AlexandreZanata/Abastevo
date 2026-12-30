@@ -119,8 +119,10 @@ func ConsumerDocument(s, issuer string) bool { return s != issuer && (cpf(s) || 
 
 // ConsumerRequired reports an anonymous model 65 sale from the MT limit on.
 func (s Snapshot) ConsumerRequired() bool {
-	return s.Model == "65" && s.BuyerCPF == "" && s.BuyerCNPJ == "" && s.AmountCentavos >= anonymousBelow
+	return s.anonymous() && s.AmountCentavos >= anonymousBelow
 }
+
+func (s Snapshot) anonymous() bool { return s.Model == "65" && s.BuyerCPF == "" && s.BuyerCNPJ == "" }
 
 func validCode(s string, number int) bool {
 	// Also exclude the known B03-10 model 55 patterns for 65 in this rehearsal.
@@ -131,22 +133,27 @@ func validCode(s string, number int) bool {
 	return err == nil && value != number
 }
 
-func (s Snapshot) Valid() bool {
+func (s Snapshot) Valid() bool { return s.header() && s.line() && s.parties(s.AmountCentavos) }
+
+func (s Snapshot) header() bool {
 	_, offset := s.IssuedAt.Zone()
-	if s.Scenario == "" || s.Scenario != ScenarioAt(s.IssuedAt) || offset != -4*3600 || s.IssuedAt.Nanosecond() != 0 ||
-		s.Series < 1 || s.Series > 889 || s.Number < 1 || s.Number > 999999999 || !validCode(s.NumericCode, s.Number) ||
-		!text(s.IssuerName, 2) || !cnpj(s.IssuerCNPJ) || !digits(s.IssuerIE, 9) || !s.IssuerAddress.valid() {
-		return false
-	}
-	if !skuPattern.MatchString(s.SKU) || !(s.Unit == "UN" || s.Unit == "KG" || s.Unit == "L" || s.Unit == "M") ||
-		!s.Profile.Valid() || s.Profile.Origin != "0" || s.Profile.CEST != "" || strings.HasPrefix(s.Profile.NCM, "27") || s.UnitPrice() == "" {
-		return false
-	}
+	return s.Scenario != "" && s.Scenario == ScenarioAt(s.IssuedAt) && offset == -4*3600 && s.IssuedAt.Nanosecond() == 0 &&
+		s.Series >= 1 && s.Series <= 889 && s.Number >= 1 && s.Number <= 999999999 && validCode(s.NumericCode, s.Number) &&
+		text(s.IssuerName, 2) && cnpj(s.IssuerCNPJ) && digits(s.IssuerIE, 9) && s.IssuerAddress.valid()
+}
+
+func (s Snapshot) line() bool {
+	return skuPattern.MatchString(s.SKU) && (s.Unit == "UN" || s.Unit == "KG" || s.Unit == "L" || s.Unit == "M") &&
+		s.Profile.Valid() && s.Profile.Origin == "0" && s.Profile.CEST == "" && !strings.HasPrefix(s.Profile.NCM, "27") && s.UnitPrice() != ""
+}
+
+// parties checks the recipient against the final value of the document.
+func (s Snapshot) parties(total int64) bool {
 	switch s.Model {
 	case "55":
 		return s.BuyerCPF == "" && cnpj(s.BuyerCNPJ) && s.BuyerCNPJ != s.IssuerCNPJ && s.BuyerAddress.valid()
 	case "65":
-		if s.BuyerAddress != (Address{}) || s.ConsumerRequired() || s.AmountCentavos >= unaddressedBelow {
+		if s.BuyerAddress != (Address{}) || s.anonymous() && total >= anonymousBelow || total >= unaddressedBelow {
 			return false
 		}
 		if s.BuyerCPF != "" {
@@ -182,6 +189,10 @@ func (s Snapshot) AccessKey() string {
 	if !s.Valid() {
 		return ""
 	}
+	return s.key()
+}
+
+func (s Snapshot) key() string {
 	body := fmt.Sprintf("51%s%s%s%03d%09d1%s", s.IssuedAt.Format("0601"), s.IssuerCNPJ, s.Model, s.Series, s.Number, s.NumericCode)
 	sum := 0
 	for i := range len(body) {

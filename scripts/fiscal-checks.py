@@ -35,12 +35,15 @@ SCHEMAS = {
         "TestGoodsSignatureBatchSchema",
         "TestGoodsSignatureInquirySchema",
         "TestGoodsSignatureSchema",
+        "TestOfficialDocumentXSD",
         "TestOfficialRestrictedGoodsXSD",
     },
     MODULE + "nfse": {
+        "TestOfficialRestrictedCancellationRequestXSD",
         "TestOfficialRestrictedCancellationXSD",
         "TestOfficialRestrictedReviewXSD",
         "TestOfficialRestrictedXSD",
+        "TestOfficialVariantXSD",
         "TestSignedDPSRestrictedSchema",
     },
 }

@@ -28,6 +28,7 @@ ROUTES = {
     "establishments/default": True,
     "products/read": False,
     "products/save": True,
+    "codes/search": False,
     "drafts/create": True,
     "drafts/review": False,
     "drafts/preview": False,

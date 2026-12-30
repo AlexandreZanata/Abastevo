@@ -118,7 +118,7 @@ def exercise(page, base, headers, screenshots):
     service, data = record("SERVICE", "165,00")
     assert data["items"][0]["quantity_milli"] == 1000
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 165,00")
-    field("documents").locator("summary").click()
+    field("documents").locator(":scope > summary").click()
     field("sale").select_option(service)
     expect(field("model").locator("option")).to_have_count(2)
     field("model").select_option("NFSE")
