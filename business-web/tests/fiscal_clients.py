@@ -2,6 +2,7 @@
 import argparse
 import base64
 import hashlib
+import re
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -160,7 +161,8 @@ def exercise(browser, origin, screenshots):
     context.close()
 
     api = Clients()
-    context, page = session(browser, origin, api, errors, section="fiscal", locale="pt-BR", timezone_id="America/Cuiaba")
+    # B-BR-FIS-237. Ten days before the key of this test ends.
+    context, page = session(browser, origin, api, errors, now="2027-01-02T12:00:00Z", section="fiscal", locale="pt-BR", timezone_id="America/Cuiaba")
     # The test never touches the system clipboard.
     page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text=>{window.copied=text}}})")
 
@@ -187,6 +189,7 @@ def exercise(browser, origin, screenshots):
     expect(field("rate-limited")).to_have_text("3")
     expect(field("quota-exceeded")).to_have_text("0")
     expect(field("other-refusals")).to_have_text("5")
+    expect(field("ending")).to_be_hidden()
     expect(field("id-1")).to_have_value(FIRST)
     expect(field("list")).to_contain_text(OLD)
     expect(field("scopes").locator("input")).to_have_count(6)
@@ -238,6 +241,11 @@ def exercise(browser, origin, screenshots):
     expect(field("id-2")).to_have_value(api.granted)
     expect(field("status")).to_contain_text("Cliente cadastrado")
     expect(field("list")).to_contain_text(DIGEST)
+    expect(field("ending")).to_contain_text("Uma chave termina nos próximos 14 dias")
+    expect(field("ending").locator("li")).to_have_text(re.compile("^Cliente " + api.granted[:8] + r"… · 12/01/2027.*08:00$"))
+    assert not any(value in field("ending").text_content() for value in (DIGEST, OLD, ENCODED, api.granted))
+    if screenshots:
+        capture(page, screenshots)
     expect(rows.last).to_contain_text("Consultar agenda, parcelas e saldos")
     expect(rows.last).to_contain_text("Criar, substituir e remover")
     assert api.actions == ["list", "grant", "grant", "list"]
@@ -289,6 +297,7 @@ def exercise(browser, origin, screenshots):
     expect(rows).to_have_count(0)
     expect(field("usage")).to_have_attribute("value", "0")
     expect(field("activity")).to_be_empty()
+    expect(field("ending")).to_be_empty()
     expect(field("status")).to_have_text("")
     assert not errors and not api.sent
     context.close()

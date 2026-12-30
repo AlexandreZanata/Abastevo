@@ -509,7 +509,8 @@ func TestFiscalEstablishmentRole(t *testing.T) {
 	id := sale["operation_id"]
 	settle := fiscalBody{"kind": "SETTLE", "entry_id": id, "revision": 1, "amount_centavos": 900, "method": "PIX", "reference": "SYNTHETIC-2071"}
 	ours(local, fiscalCashRecord, fiscalCommand(t, settle))
-	ours(local, "/fiscal/drafts/create", fiscalCommand(t, fiscalBody{"sale_id": id, "model": "55"}))
+	draft := fiscalCommand(t, fiscalBody{"sale_id": id, "model": "55"})
+	ours(local, "/fiscal/drafts/create", draft)
 	ours(local, fiscalCashHistory, fiscalBody{"entry_id": id})
 	ours(local, fiscalRead, at(branch, fiscalBody{}))
 	for _, path := range []string{fiscalReport, fiscalCashRead, "/fiscal/cash/movements"} {
@@ -544,6 +545,17 @@ func TestFiscalEstablishmentRole(t *testing.T) {
 	x.call(t, local, fiscalDefault, fiscalCommand(t, fiscalBody{"establishment_id": branch}), 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, productReadPath, fiscalBody{"sku": sku}, 403, "FORBIDDEN", "fiscal.ledger.manage")
 	x.call(t, local, "/fiscal/clients/list", fiscalBody{}, 403, "FORBIDDEN", "subs.plan.manage")
+
+	// B-BR-FIS-232. Even the author of this draft needs company access
+	// to read or change the personal details on it.
+	buyer := x.party(t, nil)
+	for path, fields := range map[string]fiscalBody{
+		partyListPath: {}, partyReadPath: {"party_id": buyer}, partyDraftPath: {"draft_id": draft["operation_id"]},
+		partySavePath: partyCommand(t, buyer, 1, nil), partyErasePath: partyErasure(t, buyer, 1),
+		partyChoosePath: partyChoice(t, draft["operation_id"].(string), 0, buyer, 1),
+	} {
+		x.call(t, local, path, fields, 403, "FORBIDDEN", "fiscal.ledger.manage")
+	}
 
 	// The reach follows the unit and ends with the role.
 	if err := unitSchemaExec(t, x.legalFixtureState, `UPDATE org_units SET establishment_id=NULL,revision=revision+1 WHERE org_id=$1 AND id=$2`, x.scope.OrgID().String(), x.unit); err != nil {

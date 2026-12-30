@@ -1,5 +1,6 @@
 // Command fiscal-client signs one Abastevo Fiscal API request at a time.
-// Only the public key and successful JSON responses go to stdout.
+// Only the public key and successful JSON responses go to stdout. A key that
+// is about to end is announced on stderr.
 package main
 
 import (
@@ -14,6 +15,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"time"
 	"unicode/utf8"
 )
 
@@ -26,7 +28,7 @@ var (
 )
 
 func main() {
-	if err := run(os.Args[1:], os.Stdin, os.Stdout, nil); err != nil {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, nil); err != nil {
 		fmt.Fprintln(os.Stderr, "fiscal-client:", err)
 		os.Exit(1)
 	}
@@ -49,7 +51,7 @@ func object(raw []byte) bool {
 	return utf8.Valid(raw) && json.Valid(raw) && bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{"))
 }
 
-func run(args []string, in io.Reader, out io.Writer, roots *x509.CertPool) error {
+func run(args []string, in io.Reader, out, notice io.Writer, roots *x509.CertPool) error {
 	if len(args) == 2 && args[0] == "keygen" {
 		return generateKey(args[1], out)
 	}
@@ -67,12 +69,17 @@ func run(args []string, in io.Reader, out io.Writer, roots *x509.CertPool) error
 	}
 	defer clear(key)
 	path := "/v1/fiscal/organizations/" + args[3] + "/" + args[5]
-	response, err := call(roots, key, args[2], args[4], path, body)
+	response, ends, err := call(roots, key, args[2], args[4], path, body)
 	if err != nil {
 		return err
 	}
 	if n, err := out.Write(response); err != nil || n != len(response) {
 		return errOutput
+	}
+	// B-BR-FIS-238. Advice only. A lost warning must not make a committed
+	// command look unconfirmed.
+	if ends > 0 && ends < time.Now().Add(14*24*time.Hour).Unix() {
+		_, _ = fmt.Fprintln(notice, "fiscal-client: this key ends at", time.Unix(ends, 0).UTC().Format(time.RFC3339)+". Register and test another key before then.")
 	}
 	return nil
 }

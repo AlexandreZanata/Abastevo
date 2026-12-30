@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"time"
 
+	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fiscal"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfse"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
@@ -38,6 +39,13 @@ func (s Store) PreviewService(ctx context.Context, p app.Principal, in app.DPSPr
 		}
 		row, at, err := reviewServiceTx(ctx, tx, p, in.DraftReview)
 		if err != nil {
+			return err
+		}
+		chosen, err := draftPartyTx(ctx, db.New(tx), p.Scope.OrgID().String(), in.DraftID)
+		if err != nil {
+			return err
+		}
+		if err := chosen.AgreesService(in); err != nil {
 			return err
 		}
 		raw, err := unsignedDPS(in, provider, row, at)

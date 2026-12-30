@@ -121,7 +121,9 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 			// A term opened only by its grace still observes inside itself.
 			Allowance: usage.Limit, ObservedFrom: min(now, usage.TermEnd-1),
 		}
-		quota = app.QuotaRefusal{Usage: usage, Now: now}
+		// The key may stop working within this second, so it is never late.
+		keyEnd := row.ExpiresAt.Time.Unix()
+		quota = app.QuotaRefusal{Usage: usage, Now: now, KeyEnd: keyEnd}
 		quota.Usage.Used = usage.Limit
 		// A write still needs the audit lookup for receipt recovery. Reads
 		// can stop here without opening a savepoint or reading the ledger.
@@ -151,7 +153,7 @@ func (s Store) Execute(ctx context.Context, req app.SignedRequest, run app.Invok
 			if !a.called || write != audit.ValidID(a.operation) || len(out.JSON) == 0 {
 				return app.ErrUnavailable
 			}
-			out.Usage = usage
+			out.Usage, out.KeyEnd = usage, keyEnd
 			out.Usage.Used, refused = a.consume(ctx, db.New(op), req, meter)
 			if refused != nil && !errors.Is(refused, app.ErrRate) && !errors.Is(refused, app.ErrQuota) {
 				// A failed meter or receipt is an outer failure. Never

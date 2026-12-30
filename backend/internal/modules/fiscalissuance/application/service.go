@@ -248,6 +248,7 @@ type Workspace interface {
 	PreviewGoods(context.Context, Principal, GoodsPreviewRequest) (GoodsPreview, error)
 	ProductWorkspace
 	CodeWorkspace
+	PartyWorkspace
 	DraftReviewer
 	ClientWorkspace
 	Operations

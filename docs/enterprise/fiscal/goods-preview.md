@@ -37,6 +37,8 @@ BRL 1,000, no delivery or credit. See the
 [consumer rule](#consumer-on-model-65). Other cases require independent review.
 A library for [several items, discount, cards and Pix](goods-document.md) exists
 without a route.
+A draft with a [chosen party](parties.md#what-a-preview-compares) refuses a
+different buyer.
 Always check the [jurisdiction](sorriso-mt.md) and
 [applicable dates](regulatory-calendar.md) separately.
 

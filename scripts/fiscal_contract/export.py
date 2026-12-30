@@ -29,6 +29,12 @@ ROUTES = {
     "products/read": False,
     "products/save": True,
     "codes/search": False,
+    "parties/list": False,
+    "parties/read": False,
+    "parties/save": True,
+    "parties/erase": True,
+    "parties/draft": False,
+    "parties/choose": True,
     "drafts/create": True,
     "drafts/review": False,
     "drafts/preview": False,
@@ -71,10 +77,10 @@ def project(source):
             role = "subs.plan.manage"
         elif name.startswith("cash/"):
             role = "fin.payment.record"
-        if name.startswith("products/") and (
+        if name.startswith(("products/", "parties/")) and (
             op.get("requestBody", {}).get("x-max-bytes") != 8192
         ):
-            raise ValueError("review the private product body limit")
+            raise ValueError("review the private product or party body limit")
         stock = name in ("stock/read", "stock/history")
         if stock and (
             "x-abastevo-additional-permissions" in op

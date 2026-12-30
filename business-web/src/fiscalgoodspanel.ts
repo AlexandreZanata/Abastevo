@@ -2,6 +2,7 @@ import type { Fiscal } from './fiscal.js';
 import { SCENARIOS, consumerDocument, consumerRequired, scenarioAt, validNumericCode } from './fiscalgoods.js';
 import { type Preview, cnpj, line } from './fiscalpreview.js';
 import { localDateCaption, mountProvider } from './fiscalpreviewpanel.js';
+import { mountBuyerFill } from './fiscalpartypanel.js';
 import { mountFiscalPrint } from './fiscalprintpanel.js';
 import { money, quantity } from './format.js';
 import type { controls } from './privatepanel.js';
@@ -58,6 +59,19 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
   const issuer = group('Estabelecimento em Sorriso','O CNPJ e o nome vêm do cadastro selecionado. Informe a inscrição e o endereço fictícios.');
   const ie = digits(issuer.grid,'issuer-ie','Inscrição estadual',9);
   const from = address(issuer.grid,'issuer');
+  const fillBuyer = mountBuyerFill(ui,form,c,'goods',(party,model) => {
+    if (model === '65') consumerId.value = party.document;
+    else {
+      buyerCnpj.value = party.document;
+      to.postal.value = party.postal_code;
+      to.street.value = party.street;
+      to.house.value = party.street_number;
+      to.district.value = party.district;
+    }
+    confirm.checked = false;
+    validate();
+    return model === '65' ? consumerId : buyerCnpj;
+  });
   const buyer = group('Destinatário fictício em Sorriso','Para o modelo 55, informe o CNPJ de teste da empresa, diferente do emitente, em maiúsculas e sem pontuação.','goods-buyer');
   const buyerCnpj = input(buyer.grid,'goods-buyer-cnpj','CNPJ de teste');
   buyerCnpj.pattern = '[0-9A-Z]{12}[0-9]{2}';
@@ -153,6 +167,7 @@ export function mountFiscalGoods(ui: ReturnType<typeof controls>, host: HTMLElem
       validate();
       previousPlace = place;
     }
+    fillBuyer(state);
     source.textContent = place && current?.entity && draft && product ?
       (identified ? 'NF-e · 55' : 'NFC-e · 65') + ' · ' + current.entity.name + ' · ' + (place.name || 'Estabelecimento') +
       ' · ' + product.sku + ' · Revisão ' + product.revision + ' · Venda ' + draft.sale.slice(-8) : '';

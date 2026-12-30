@@ -86,6 +86,7 @@ const (
 	EstablishmentDefaultRequired Code = "ESTABLISHMENT_DEFAULT_REQUIRED"
 	EstablishmentClosed          Code = "ESTABLISHMENT_CLOSED"
 	EstablishmentPairRefused     Code = "ESTABLISHMENT_PAIR_REFUSED"
+	PartyDocumentTaken           Code = "PARTY_DOCUMENT_TAKEN"
 )
 
 func (code Code) Error() string { return string(code) }
@@ -109,7 +110,7 @@ var statuses = map[Code]int{
 	MeterRequired: 422, QuoteRequired: 409, QuoteExpired: 409, OverrunNotApproved: 409,
 	HoldOpen: 409, InvoiceRequired: 409, ControlDisabled: 409, FindingClosed: 409,
 	StockInsufficient: 409, StockProductMismatch: 422,
-	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409,
+	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409, PartyDocumentTaken: 409,
 	EstablishmentRequired: 409, EstablishmentDefaultRequired: 409, EstablishmentClosed: 409, EstablishmentPairRefused: 409,
 }
 
@@ -206,6 +207,16 @@ func EntryDayValidation(field, reason string) error {
 func GoodsPreviewValidation(field, reason string) error {
 	switch field + ":" + reason {
 	case "issued_at:OUTSIDE_SCENARIO_PERIOD", "consumer_document:REQUIRED_FROM_BRL_1000", "consumer_document:INVALID_DOCUMENT":
+		return fieldFailure{field, reason}
+	}
+	return Unavailable
+}
+
+// PartyValidation exposes the closed refusals of a chosen or saved party
+// (B-BR-FIS-230/234), never a value of the person.
+func PartyValidation(field, reason string) error {
+	switch field + ":" + reason {
+	case "buyer:DIFFERS_FROM_PARTY", "buyer:PARTY_ERASED", "supplier_id:NOT_MATCHING":
 		return fieldFailure{field, reason}
 	}
 	return Unavailable

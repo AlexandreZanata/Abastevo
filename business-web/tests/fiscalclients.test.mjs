@@ -7,7 +7,7 @@ const {load,cleanup}=compile();
 process.on('exit',cleanup);
 const { Fiscal }=await load('fiscal');
 const { ApiError }=await load('api');
-const { parseClients, publicFingerprint, grantInput, SCOPE_LABELS }=await load('fiscalclients');
+const { parseClients, publicFingerprint, grantInput, endingSoon, SCOPE_LABELS }=await load('fiscalclients');
 const owner='subs.plan.manage', fiscal='fiscal.ledger.manage';
 const actor=(...permissions)=>({accountId:uuid(1),organization:{id:uuid(2),name:'Empresa',membershipId:uuid(9)},permissions});
 const path='/v1/orgs/'+uuid(2)+'/fiscal/clients/';
@@ -69,6 +69,16 @@ test('owner list verifies shared quotas, periods, 80 percent threshold, safe cou
     assert.throws(()=>parseClients({...list,...patch},true),{kind:'unavailable'});
   for(const patch of [{plan:'SCALE'},{term_start:1},{used:1},{limit:1},{term_end:1}])
     assert.throws(()=>parseClients({...disabled,...patch},true),{kind:'unavailable'});
+});
+
+test('B-BR-FIS-237: keys that end within 14 days are named earliest first, by client ID only',()=>{
+  const now=Date.parse('2027-01-10T12:00:00Z'),at=(n,expires_at)=>({...client,client_id:uuid(n),fingerprint:String(n).padStart(64,'0'),created_at:'2026-12-22T12:30:00Z',expires_at});
+  const {clients}=parseClients({...list,clients:[at(1,'2027-01-24T12:00:01Z'),at(2,'2027-01-24T12:00:00Z'),at(3,'2027-01-11T12:00:00Z'),at(4,'2027-03-01T12:00:00Z')]},true);
+  const soon=endingSoon(clients,now);
+  assert.deepEqual(soon,[{id:uuid(3).slice(0,8),expires:'2027-01-11T12:00:00Z'},{id:uuid(2).slice(0,8),expires:'2027-01-24T12:00:00Z'}]);
+  assert.deepEqual(endingSoon([],now),[]);
+  // A slow device still names a key that the server has just listed.
+  assert.equal(endingSoon(clients,Date.parse('2027-01-12T12:00:00Z'))[0].expires,'2027-01-11T12:00:00Z');
 });
 
 test('BUC-FIS-ACTIVITY requires the requested shape and never infers earlier observations from paid usage',()=>{

@@ -131,7 +131,9 @@ dates only. Actual cash events use `cash/record`.
 
 - Exit zero means the client received HTTP 200, validated a JSON object
   up to 4 MiB and checked the decimal usage headers for consistency. Only
-  the response body is written to stdout. The owner can see the shared
+  the response body is written to stdout. When the key ends within 14 days, a
+  [notice](clients.md#expiry-notice) with its end goes to stderr and the exit
+  stays zero. The owner can see the shared
   paid-term allowance via `clients/list`.
 - On failure the client exits nonzero and writes a bounded local message
   or a [documented HTTP status and code](clients.md#machine-api) to

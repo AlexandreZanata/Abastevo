@@ -1,5 +1,5 @@
 import { type Fiscal, PLANS } from './fiscal.js';
-import { CLIENT_LIMIT, type Client, type ClientList, SCOPE_LABELS } from './fiscalclients.js';
+import { CLIENT_LIMIT, type Client, type ClientList, SCOPE_LABELS, endingSoon } from './fiscalclients.js';
 import { count, dateTime, moment } from './format.js';
 import type { Sites } from './fiscalsites.js';
 import type { controls } from './privatepanel.js';
@@ -18,6 +18,8 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
   const status = make(box, 'p', 'clients-status', '', 'field-help');
   status.setAttribute('role', 'status');
   const content = area(box);
+  const ending = make(content, 'div', 'clients-ending');
+  ending.setAttribute('role', 'status');
   const usage = make(content, 'div', 'clients-meter');
   const plan = make(usage, 'h3', 'clients-plan');
   const consumed = make(usage, 'strong', 'clients-count');
@@ -166,7 +168,19 @@ export function mountFiscalClients(ui: ReturnType<typeof controls>, browser: Win
     make(activity,'p','','Recuperar um comprovante não repete o lançamento. A contagem exclui falhas de autenticação, falta de permissão e bloqueios de rede.','field-help');
   }
 
+  function drawEnding(page: ClientList | null) {
+    ending.replaceChildren();
+    const soon = endingSoon(page?.clients ?? []);
+    ending.hidden = !soon.length;
+    if (!soon.length) return;
+    make(ending,'strong','',soon.length === 1 ? 'Uma chave termina nos próximos 14 dias' : soon.length + ' chaves terminam nos próximos 14 dias');
+    const list = make(ending,'ul');
+    for (const item of soon) make(list,'li','','Cliente ' + item.id + '… · ' + dateTime(item.expires));
+    make(ending,'p','','Depois do prazo, a integração para de funcionar. Cadastre outra chave e teste o novo ID antes.');
+  }
+
   function draw(page: ClientList | null) {
+    drawEnding(page);
     activity.replaceChildren();
     rows.replaceChildren();
     create.reset();

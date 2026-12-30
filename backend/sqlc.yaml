@@ -1528,6 +1528,8 @@ sql:
       - db/migrations/000660_fiscal_nfce_journal.sql
       - db/migrations/000661_fiscal_event_journal.sql
       - db/migrations/000662_fiscal_event_health.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000670_fiscal_parties.sql
     gen:
       go:
         package: fiscal

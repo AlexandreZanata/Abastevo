@@ -13648,3 +13648,38 @@ AV-013488	add	business-web	renderer	Fiscal.searchCodes	business-web/src/fiscal.t
 AV-013489	add	business-web	renderer	mountFiscalCodes	business-web/src/fiscalcodes.ts
 AV-013490	add	business-web	renderer	mountFiscalCodes.render	business-web/src/fiscalcodes.ts
 AV-013491	add	business-web	renderer	mountFiscalPreview.requirements	business-web/src/fiscalpreviewpanel.ts
+AV-013492	add	business-web	css	#fiscal-clients-ending	business-web/static/assets/business.css
+AV-013493	add	business-web	css	#fiscal-clients-ending :is(ul,p)	business-web/static/assets/business.css
+AV-013494	add	business-web	css	#fiscal-parties	business-web/static/assets/business.css
+AV-013495	add	business-web	css	#fiscal-parties :is(h3,h4)	business-web/static/assets/business.css
+AV-013496	add	business-web	css	#fiscal-parties > summary	business-web/static/assets/business.css
+AV-013497	add	business-web	css	#fiscal-parties button	business-web/static/assets/business.css
+AV-013498	add	business-web	css	#parties-draft	business-web/static/assets/business.css
+AV-013499	add	business-web	css	#parties-draft h4	business-web/static/assets/business.css
+AV-013500	add	business-web	css	#parties-draft p:empty	business-web/static/assets/business.css
+AV-013501	add	business-web	css	#parties-draft-facts	business-web/static/assets/business.css
+AV-013502	add	business-web	css	#parties-form	business-web/static/assets/business.css
+AV-013503	add	business-web	css	#parties-form .field-grid	business-web/static/assets/business.css
+AV-013504	add	business-web	css	#parties-form .field-grid button	business-web/static/assets/business.css
+AV-013505	add	business-web	css	#parties-rows li	business-web/static/assets/business.css
+AV-013506	add	business-web	css	#parties-rows li > span	business-web/static/assets/business.css
+AV-013507	add	business-web	css	#parties-search	business-web/static/assets/business.css
+AV-013508	add	business-web	css	#parties-status:empty	business-web/static/assets/business.css
+AV-013509	add	business-web	dom-class	Parties	business-web/src/fiscalparties.ts
+AV-013510	add	business-web	renderer	mountFiscalClients.drawEnding	business-web/src/fiscalclientpanel.ts
+AV-013511	add	business-web	renderer	Parties.follow	business-web/src/fiscalparties.ts
+AV-013512	add	business-web	renderer	Parties.release	business-web/src/fiscalparties.ts
+AV-013513	add	business-web	renderer	blank	business-web/src/fiscalparties.ts
+AV-013514	add	business-web	renderer	buyerGap	business-web/src/fiscalparties.ts
+AV-013515	add	business-web	renderer	buyerNote	business-web/src/fiscalparties.ts
+AV-013516	add	business-web	renderer	parseView	business-web/src/fiscalparties.ts
+AV-013517	add	business-web	renderer	problems	business-web/src/fiscalparties.ts
+AV-013518	add	business-web	renderer	row	business-web/src/fiscalparties.ts
+AV-013519	add	business-web	renderer	mountBuyerFill	business-web/src/fiscalpartypanel.ts
+AV-013520	add	business-web	renderer	mountBuyerFill.render	business-web/src/fiscalpartypanel.ts
+AV-013521	add	business-web	renderer	mountFiscalParties	business-web/src/fiscalpartypanel.ts
+AV-013522	add	business-web	renderer	mountFiscalParties.drawDraft	business-web/src/fiscalpartypanel.ts
+AV-013523	add	business-web	renderer	mountFiscalParties.drawRecord	business-web/src/fiscalpartypanel.ts
+AV-013524	add	business-web	renderer	mountFiscalParties.drawRow	business-web/src/fiscalpartypanel.ts
+AV-013525	add	business-web	renderer	mountFiscalParties.offer	business-web/src/fiscalpartypanel.ts
+AV-013526	add	business-web	renderer	mountFiscalParties.render	business-web/src/fiscalpartypanel.ts

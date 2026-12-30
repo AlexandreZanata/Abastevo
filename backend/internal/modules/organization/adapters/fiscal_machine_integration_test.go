@@ -92,6 +92,12 @@ func (c fiscalIntegration) check(t *testing.T, r *http.Request, want int, code s
 	if w.Code != want || w.Header().Get("Cache-Control") != "private, no-store" || json.Unmarshal(w.Body.Bytes(), &v) != nil {
 		t.Fatalf("machine response %d expected %d", w.Code, want)
 	}
+	// B-BR-FIS-238. The key of this fixture ends within 90 days, and only an
+	// answer with a meter says when.
+	keyEnd, metered := w.Header().Get("X-Fiscal-Key-End"), want == 200 || code == "QUOTA_EXCEEDED"
+	if left, err := strconv.ParseInt(keyEnd, 10, 64); metered != (err == nil) || metered && (left <= time.Now().Unix() || left > time.Now().Unix()+90*86400) || !metered && keyEnd != "" {
+		t.Fatal("end of the signing key", want, code)
+	}
 	if want != 200 {
 		// B-BR-FIS-115. Only an exhausted term discloses its meter.
 		meter, wait := "", ""
@@ -414,6 +420,19 @@ func (x splitFixture) testReadQuota(t *testing.T) {
 	type body = map[string]any
 	c := x.integration(t, "schedule.read")
 	peer := x.integration(t, "ledger.read")
+	// B-BR-FIS-238. Different ends show which key an answer describes.
+	ends := map[string]string{}
+	for _, item := range []struct {
+		id   string
+		days int
+	}{{c.id, 80}, {peer.id, 10}} {
+		var end int64
+		if err := x.f.Admin.QueryRow(t.Context(), `UPDATE org_fiscal_clients SET expires_at=created_at+make_interval(days=>$3)
+ WHERE org_id=$1 AND client_id=$2 RETURNING floor(extract(epoch FROM expires_at))::bigint`, c.org, item.id, item.days).Scan(&end); err != nil {
+			t.Fatal("seed key end", err)
+		}
+		ends[item.id] = strconv.FormatInt(end, 10)
+	}
 	month := body{"month": "2026-01"}
 	peer.check(t, peer.sign(t, "report/read", month, 0), 200, "", 1)
 	since := x.checkFiscalActivity(t, fiscalActivityCounts{used: 1})
@@ -431,6 +450,9 @@ func (x splitFixture) testReadQuota(t *testing.T) {
 	race.Go(func() { a = c.do(left) })
 	race.Go(func() { b = peer.do(right) })
 	race.Wait()
+	if a.Header().Get("X-Fiscal-Key-End") != ends[c.id] || b.Header().Get("X-Fiscal-Key-End") != ends[peer.id] {
+		t.Fatal("an answer described another key")
+	}
 	if a.Code != 200 {
 		a, b = b, a
 	}

@@ -60,8 +60,8 @@ func TestFiscalMachineRouteInventory(t *testing.T) {
 			count++
 		}
 	}
-	if count != 27 {
-		t.Fatalf("expected twenty-seven private Fiscal operations, got %d", count)
+	if count != 33 {
+		t.Fatalf("expected thirty-three private Fiscal operations, got %d", count)
 	}
 	for _, path := range []string{"cash/compare", "cash/reconcile", "establishments/read", "establishments/default"} {
 		if grants.RequiredScope(path) != "" {
@@ -147,6 +147,12 @@ func TestFiscalContractExamplesAndGuards(t *testing.T) {
 		{"products/read", "EnterpriseFiscalProductRead", "EnterpriseFiscalProduct", false},
 		{"products/save", "EnterpriseFiscalProductSave", "EnterpriseFiscalReceipt", true},
 		{"codes/search", "EnterpriseFiscalCodeSearch", "EnterpriseFiscalCodeCandidates", false},
+		{"parties/list", "EnterpriseFiscalPartiesRequest", "EnterpriseFiscalParties", false},
+		{"parties/read", "EnterpriseFiscalPartyRead", "EnterpriseFiscalPartyView", false},
+		{"parties/save", "EnterpriseFiscalPartySave", "EnterpriseFiscalReceipt", true},
+		{"parties/erase", "EnterpriseFiscalPartyErase", "EnterpriseFiscalReceipt", true},
+		{"parties/draft", "EnterpriseFiscalPartyDraftRead", "EnterpriseFiscalPartyDraft", false},
+		{"parties/choose", "EnterpriseFiscalPartyChoose", "EnterpriseFiscalReceipt", true},
 		{"drafts/review", "EnterpriseFiscalReviewRequest", "EnterpriseFiscalReview", false},
 		{"drafts/preview", "EnterpriseFiscalPreviewRequest", "EnterpriseFiscalPreview", false},
 		{"drafts/goods-preview", "EnterpriseFiscalGoodsPreviewRequest", "EnterpriseFiscalGoodsPreview", false},

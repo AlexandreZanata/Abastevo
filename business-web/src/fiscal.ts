@@ -14,6 +14,7 @@ import { type CodeList, codeQuery, parseCodes } from './fiscalcodes.js';
 import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
+import { BuyerRefused, buyerRefusal, draftParty } from './fiscalparties.js';
 import { type StockItem, type StockPage, StockTrace } from './fiscalstock.js';
 import { type CorrectionInput, correctable, correctionInput, sameStock } from './fiscalcorrection.js';
 import { COMPANY, RANGES, type Site, type Sites, destinations, grantSites, parseSites, pick, unnamed } from './fiscalsites.js';
@@ -177,6 +178,7 @@ export class Fiscal extends CompanyPanel<State> {
     });
   }
   protected override kept(error: ApiError): Partial<State> {
+    if (error instanceof BuyerRefused) return this.state;
     // A public table that did not answer says nothing about the rehearsal.
     if (error instanceof CodeFailure && error.kind !== 'denied' && error.kind !== 'conflict') return {...this.state, codes: null};
     // The next refresh reads the list again and drops a place that is gone.
@@ -185,6 +187,7 @@ export class Fiscal extends CompanyPanel<State> {
   }
   private get issuer() { return this.state.sites ? ' Use o estabelecimento que registrou a venda.' : ''; }
   protected override refused(error: ApiError): string {
+    if (error instanceof BuyerRefused) return error.explanation;
     if (error instanceof GoodsFailure) {
       const reason = error.code === 'NOT_FOUND' ? 'Rascunho, empresa ou estabelecimento indisponível.' : super.refused(error);
       return 'Prévia da mercadoria indisponível. ' + reason + this.issuer + ' Refaça a conferência.';
@@ -512,9 +515,15 @@ export class Fiscal extends CompanyPanel<State> {
         return {[kind]:preview, message:preview.result ? 'Prévia sem assinatura. SEM VALOR FISCAL.' : ''};
       } catch (error) {
         const Failure = kind === 'goods' ? GoodsFailure : PreviewFailure;
-        throw error instanceof ApiError ? new Failure(error.kind, error.code) : new Failure('unavailable');
+        throw buyerRefusal(error) ?? (error instanceof ApiError ? new Failure(error.kind, error.code) : new Failure('unavailable'));
       }
     });
+  }
+  // B-BR-FIS-239. Reads the frozen revision only when the user asks for it.
+  async previewBuyer(kind: PreviewKind) {
+    const preview = this.state[kind], draft = kind === 'goods' ? this.state.product?.draft?.id : this.state.review?.draft;
+    if (!preview?.place || !draft) return;
+    await this.previewRead(kind,async (base, signal) => ({...preview, result:null, buyer:await draftParty(this.api,base,signal,draft)}));
   }
   async previewEntities(append = false, kind: PreviewKind = 'preview') {
     const previous = this.state[kind];

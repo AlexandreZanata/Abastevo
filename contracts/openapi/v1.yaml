@@ -23351,6 +23351,351 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/list:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartyList
+      summary: List active customers and suppliers by name without complete personal documents
+      description: >-
+        Up to 50 rows by name. A CPF shows two digits and no address or registration appears. A search
+        is part of a name, or one complete CPF or CNPJ. A party erased between two pages makes the
+        cursor answer 409. Start again without it. Too many reads at once answer 429.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartiesRequest'
+            example: {role: CUSTOMER, search: Compradora}
+      responses:
+        '200':
+          description: One page of current revisions. Personal data.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalParties'
+              example: {items: [{party_id: 7b0e2a54-0000-4000-8000-000000002301, revision: 1, role: CUSTOMER, name: Compradora sintética, document_kind: CNPJ, document_masked: ZZBUYER0000140, municipality_code: '5107925'}], more: false, next_cursor: ''}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartyRead
+      summary: Read the complete current revision of one party
+      description: >-
+        An unknown or foreign party returns 404. An erased party returns its state without any value.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartyRead'
+            example: {party_id: 7b0e2a54-0000-4000-8000-000000002301}
+      responses:
+        '200':
+          description: Current revision. Personal data. Never log it or place it in a URL.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalPartyView'
+              example: {party_id: 7b0e2a54-0000-4000-8000-000000002301, revision: 1, state: ACTIVE, recorded_at: '2026-12-29T12:00:00Z', document_kind: CNPJ, party: {role: CUSTOMER, name: Compradora sintética, document: ZZBUYER0000140, ie_indicator: '9', state_registration: '', street: Rua sintética, street_number: '1', complement: '', district: Centro, postal_code: '78890000', municipality_code: '5107925', supplier_id: ''}}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/save:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartySave
+      summary: Create a party or append a revision
+      description: >-
+        Requires fresh authentication and write entitlement. Zero creates the party under the caller
+        identifier. Another active party with the same document returns PARTY_DOCUMENT_TAKEN. An
+        archived or different supplier returns 422 with supplier_id and NOT_MATCHING. Earlier
+        choices of drafts keep their revision.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartySave'
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000002302, privacy_nonce: 7b0e2a54-0000-4000-8000-000000002303, party_id: 7b0e2a54-0000-4000-8000-000000002301, expected_revision: 0, party: {role: CUSTOMER, name: Compradora sintética, document: ZZBUYER0000140, ie_indicator: '9', state_registration: '', street: Rua sintética, street_number: '1', complement: '', district: Centro, postal_code: '78890000', municipality_code: '5107925', supplier_id: ''}}
+      responses:
+        '200':
+          description: Receipt without personal data.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000002302, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/erase:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartyErase
+      summary: Erase the personal values of every revision of a party
+      description: >-
+        Requires fresh authentication and no subscription. Permanent. The identifier, the revision
+        numbers and the choices of drafts stay without any value of the person.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartyErase'
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000002304, party_id: 7b0e2a54-0000-4000-8000-000000002301, expected_revision: 1}
+      responses:
+        '200':
+          description: Receipt for the erasure.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000002304, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/draft:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartyDraft
+      summary: Read the party revision frozen on an open draft
+      description: >-
+        The choice is zero before the first one. A corrected, replaced or unknown draft returns 404.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartyDraftRead'
+            example: {draft_id: 7b0e2a54-0000-4000-8000-000000005204}
+      responses:
+        '200':
+          description: Current choice. Personal data.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalPartyDraft'
+              example: {draft_id: 7b0e2a54-0000-4000-8000-000000005204, model: '55', choice: 1, reserved: false, frozen: {party_id: 7b0e2a54-0000-4000-8000-000000002301, revision: 1, state: ACTIVE, document_kind: CNPJ, party: {role: CUSTOMER, name: Compradora sintética, document: ZZBUYER0000140, ie_indicator: '9', state_registration: '', street: Rua sintética, street_number: '1', complement: '', district: Centro, postal_code: '78890000', municipality_code: '5107925', supplier_id: ''}}}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fiscal/parties/choose:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseFiscalPartyChoose
+      summary: Freeze the current revision of a customer on an open draft or remove the choice
+      description: >-
+        Requires fresh authentication and write entitlement. Send the choice number last read. A later
+        change of the party leaves this revision. A draft used by a numbered job returns
+        DRAFT_RESERVED. The XML previews refuse a buyer that differs with 422, buyer and
+        DIFFERS_FROM_PARTY, or PARTY_ERASED.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fiscal.ledger.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        x-max-bytes: 8192
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFiscalPartyChoose'
+            example: {schema_version: 1, operation_id: 7b0e2a54-0000-4000-8000-000000002305, draft_id: 7b0e2a54-0000-4000-8000-000000005204, expected_choice: 0, party_id: 7b0e2a54-0000-4000-8000-000000002301, party_revision: 1}
+      responses:
+        '200':
+          description: Receipt for the choice.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFiscalReceipt'
+              example: {operation_id: 7b0e2a54-0000-4000-8000-000000002305, replayed: false}
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fiscal/drafts/review:
     post:
       tags:
@@ -59401,7 +59746,7 @@ components:
               properties:
                 code:
                   type: string
-                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY, STOCK_INSUFFICIENT, STOCK_CHANGED, OPENING_UNAVAILABLE, DRAFT_RESERVED, BANK_REFERENCE_IN_USE, STOCK_PRODUCT_MISMATCH, ESTABLISHMENT_REQUIRED, ESTABLISHMENT_DEFAULT_REQUIRED, ESTABLISHMENT_CLOSED, ESTABLISHMENT_PAIR_REFUSED]
+                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY, STOCK_INSUFFICIENT, STOCK_CHANGED, OPENING_UNAVAILABLE, DRAFT_RESERVED, BANK_REFERENCE_IN_USE, STOCK_PRODUCT_MISMATCH, ESTABLISHMENT_REQUIRED, ESTABLISHMENT_DEFAULT_REQUIRED, ESTABLISHMENT_CLOSED, ESTABLISHMENT_PAIR_REFUSED, PARTY_DOCUMENT_TAKEN]
     DriverCommandRequest:
       type: object
       additionalProperties: false
@@ -70875,6 +71220,130 @@ components:
         properties:
           status: {type: string, enum: [DECLARED]}
           revision: {type: integer, minimum: 1}
+    EnterpriseFiscalParty:
+      type: object
+      additionalProperties: false
+      description: >-
+        One revision of a customer or supplier. Personal data. An empty string means not given. The
+        server also checks the CPF or CNPJ digits, the registration of each indicator (1 requires
+        it, 2 forbids it), a complete address with city, and a supplier link only with a supplier role.
+      required: [role, name, document, ie_indicator, state_registration, street, street_number, complement, district, postal_code, municipality_code, supplier_id]
+      properties:
+        role: {type: string, enum: [CUSTOMER, SUPPLIER, BOTH]}
+        name: {type: string, minLength: 2, maxLength: 160, pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF][\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF]$'}
+        document: {type: string, pattern: '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})?$', not: {enum: ['00000000000', '00000000000000']}}
+        ie_indicator: {type: string, enum: ['1', '2', '9']}
+        state_registration: {type: string, pattern: '^([0-9]{2,14})?$'}
+        street: {type: string, maxLength: 60, pattern: '^([\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?)?$'}
+        street_number: {type: string, maxLength: 60, pattern: '^([\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?)?$'}
+        complement: {type: string, maxLength: 60, pattern: '^([\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?)?$'}
+        district: {type: string, maxLength: 60, pattern: '^([\x21-\x7E\xA1-\xAC\xAE-\xFF]([\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF])?)?$'}
+        postal_code: {type: string, pattern: '^([0-9]{8})?$', not: {enum: ['00000000']}}
+        municipality_code: {type: string, pattern: '^((1[1-7]|2[1-9]|3[1235]|4[1-3]|5[0-3])[0-9]{5})?$'}
+        supplier_id: {type: string, pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$'}
+    EnterpriseFiscalPartiesRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        role: {type: string, enum: [CUSTOMER, SUPPLIER]}
+        search: {type: string, minLength: 2, maxLength: 60, pattern: '^[\x21-\x7E\xA1-\xAC\xAE-\xFF][\x20-\x7E\xA1-\xAC\xAE-\xFF]*[\x21-\x7E\xA1-\xAC\xAE-\xFF]$'}
+        cursor: {type: string, minLength: 1, maxLength: 2048}
+    EnterpriseFiscalPartyRow:
+      type: object
+      additionalProperties: false
+      required: [party_id, revision, role, name, document_kind, document_masked, municipality_code]
+      properties:
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        role: {type: string, enum: [CUSTOMER, SUPPLIER, BOTH]}
+        name: {type: string, minLength: 2, maxLength: 160}
+        document_kind: {type: string, enum: ['', CPF, CNPJ]}
+        document_masked: {type: string, pattern: '^(\*{3}\.\*{3}\.\*{3}-[0-9]{2}|[0-9A-Z]{12}[0-9]{2})?$'}
+        municipality_code: {type: string, pattern: '^([0-9]{7})?$'}
+    EnterpriseFiscalParties:
+      type: object
+      additionalProperties: false
+      required: [items, more, next_cursor]
+      properties:
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/EnterpriseFiscalPartyRow'}}
+        more: {type: boolean}
+        next_cursor: {type: string, maxLength: 2048}
+    EnterpriseFiscalPartyRead:
+      type: object
+      additionalProperties: false
+      required: [party_id]
+      properties:
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+    EnterpriseFiscalPartyView:
+      type: object
+      additionalProperties: false
+      description: An erased party has no party object. A choice of a draft has no recorded_at.
+      required: [party_id, revision, state, document_kind]
+      properties:
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        state: {type: string, enum: [ACTIVE, ERASED]}
+        recorded_at: {type: string, format: date-time}
+        document_kind: {type: string, enum: ['', CPF, CNPJ]}
+        party: {$ref: '#/components/schemas/EnterpriseFiscalParty'}
+      oneOf:
+      - required: [party]
+        properties: {state: {type: string, enum: [ACTIVE]}}
+      - not: {required: [party]}
+        properties: {state: {type: string, enum: [ERASED]}, document_kind: {type: string, enum: ['']}}
+    EnterpriseFiscalPartySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, privacy_nonce, party_id, expected_revision, party]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        privacy_nonce:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Random for each command, repeated only with the same one, never stored. It keeps the audit digest from confirming a guessed CPF.
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        party: {$ref: '#/components/schemas/EnterpriseFiscalParty'}
+    EnterpriseFiscalPartyErase:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, party_id, expected_revision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        expected_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+    EnterpriseFiscalPartyDraftRead:
+      type: object
+      additionalProperties: false
+      required: [draft_id]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+    EnterpriseFiscalPartyDraft:
+      type: object
+      additionalProperties: false
+      required: [draft_id, model, choice, reserved]
+      properties:
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        model: {type: string, enum: ['55', '65', NFSE]}
+        choice: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        reserved: {type: boolean, description: A numbered job uses the draft and its choice is final.}
+        frozen: {$ref: '#/components/schemas/EnterpriseFiscalPartyView'}
+    EnterpriseFiscalPartyChoose:
+      type: object
+      additionalProperties: false
+      description: Both party fields freeze that revision. Neither removes the choice.
+      required: [schema_version, operation_id, draft_id, expected_choice]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        expected_choice: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        party_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        party_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+      oneOf:
+      - required: [party_id, party_revision]
+      - not: {anyOf: [{required: [party_id]}, {required: [party_revision]}]}
     EnterpriseFiscalReviewRequest:
       description: Compare a saved service draft with explicit competence, tax profile and locations. Never transmit or reserve.
       type: object

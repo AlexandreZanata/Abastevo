@@ -32,6 +32,7 @@ ELSEWHERE = {
     "fiscal_billing.py": FISCAL,
     "fiscal_cash.py": FISCAL,
     "fiscal_correction.py": FISCAL,
+    "fiscal_parties.py": FISCAL,
     "fiscal_review.py": FISCAL,
     "fiscal_schedule.py": FISCAL,
     "fiscal_sites.py": FISCAL,

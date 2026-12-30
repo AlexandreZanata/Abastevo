@@ -136,7 +136,48 @@ def codes(page, base, screenshots):
     page.locator("#fiscal-codes > summary").click()
 
 
-def preview(page, base, headers, draft, sale, again, archive, screenshots):
+def frozen_service_buyer(page, base, command, draft, field):
+    """B-BR-FIS-234, 239, 265 and 266. Copy only a reviewed buyer, never both identifiers."""
+    print("Checking a frozen service buyer in another municipality and a change of document kind", flush=True)
+    person, company = "52998224725", "ZZBUYER0000140"
+    for choice, (document, city) in enumerate((("", "5107925"), (person, "3550308"), (company, "5107925"))):
+        party = str(uuid.uuid4())
+        command("parties/save", party_id=party, expected_revision=0, privacy_nonce=str(uuid.uuid4()), party={
+            "role": "CUSTOMER", "name": "Tomador sintético", "document": document, "ie_indicator": "9",
+            "state_registration": "", "street": "Rua de teste", "street_number": "3", "complement": "",
+            "district": "Centro", "postal_code": "78890000", "municipality_code": city, "supplier_id": ""})
+        command("parties/choose", draft_id=draft, expected_choice=choice, party_id=party, party_revision=1)
+        field("confirm").check()
+        with page.expect_response(base + "parties/draft") as seen:
+            field("buyer-fill").click()
+        assert seen.value.status == 200
+        expect(page.locator("#fiscal-panel")).to_have_attribute("aria-busy", "false")
+        if not document:
+            expect(field("buyer-note")).to_contain_text("CPF ou CNPJ")
+            expect(field("buyer-cnpj")).to_have_value(company)
+            expect(field("buyer-name")).to_have_value("Compradora sintética")
+            continue
+        individual = document == person
+        expect(field("buyer-kind")).to_have_value("PERSON" if individual else "COMPANY")
+        expect(field("buyer-cpf")).to_have_value(person if individual else "")
+        expect(field("buyer-cnpj")).to_have_value("" if individual else company)
+        expect(field("buyer-cpf" if individual else "buyer-cnpj")).to_be_focused()
+        expect(field("buyer-city")).to_have_value(city)
+        expect(field("buyer-name")).to_have_value("Tomador sintético")
+        expect(field("confirm")).not_to_be_checked()
+        expect(field("result")).to_be_hidden()
+        field("confirm").check()
+        with page.expect_response(base + "drafts/preview") as seen:
+            field("submit").click()
+        assert seen.value.status == 200
+        sent = seen.value.request.post_data_json
+        assert sent["buyer_city"] == city and sent["buyer_cnpj"] == ("" if individual else company)
+        assert sent["variant"]["buyer_cpf"] == person if individual else "variant" not in sent
+        expect(field("result")).to_be_visible()
+    command("parties/choose", draft_id=draft, expected_choice=3)
+
+
+def preview(page, base, headers, draft, sale, again, archive, screenshots, command):
     print("Checking legal provider, declared profile and unsigned DPS after partial collection", flush=True)
     legal = base.removesuffix("fiscal/") + "legal-entities/"
     created = page.context.request.post(legal + "create", headers=headers, max_redirects=0, data={
@@ -211,6 +252,7 @@ def preview(page, base, headers, draft, sale, again, archive, screenshots):
     expect(field("xml")).to_have_text("")
     variants(page, base, field, archive, screenshots)
     field("buyer-cnpj").fill("ZZBUYER0000140")
+    frozen_service_buyer(page, base, command, draft, field)
     # Another section must print its own page, so leaving closes the representation (B-BR-FIS-184).
     field("confirm").check()
     field("submit").click()
@@ -332,7 +374,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
             fill()
             assert review(draft) == result
 
-        provider, service = preview(page, base, headers, draft, sale, again, archive, screenshots)
+        provider, service = preview(page, base, headers, draft, sale, again, archive, screenshots, command)
     elif archive:
         raise AssertionError("A post-cutover clock is required to exercise the restricted XSD")
 

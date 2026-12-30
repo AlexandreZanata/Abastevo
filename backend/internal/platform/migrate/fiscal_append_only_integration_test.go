@@ -38,6 +38,8 @@ var (
 	// migrations end, and after the grants of a release. Their own migration
 	// removes the inherited grants.
 	fiscalLater = map[string][2]string{
+		"org_fiscal_draft_parties":          {"r,a", "r,a"},
+		"org_fiscal_parties":                {"r,a", "r,a"},
 		"org_fiscal_default_establishments": {"", "r,a"}, // B-BR-FIS-201
 		"org_fiscal_event_jobs":             {"", ""},    // the restricted operator only, B-BR-FIS-215
 		"org_fiscal_event_returns":          {"", ""},
@@ -47,6 +49,8 @@ var (
 		"fiscal_journal_permits", // administrator only, B-BR-FIS-042
 		"org_fiscal_attempts",    // expired reservations are pruned, B-BR-FIS-019
 		"org_fiscal_usage",       // counters of one term, B-BR-FIS-037
+		// Values of a person, deleted only by an erasure, B-BR-FIS-236.
+		"org_fiscal_party_details",
 	}
 )
 
@@ -210,6 +214,7 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		holds("before the grants of a release", fiscalLater[table][0], table)
 		limited(table)
 	}
+	holds("before the grants of a release", "r,a,d", "org_fiscal_party_details")
 	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
@@ -235,6 +240,14 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 	holds(released, "", slices.Concat(fiscalClosed, []string{"fiscal_journal_permits"})...)
 	holds(released, "r,a,w", "org_fiscal_usage")
 	holds(released, "r,a,w,d", "org_fiscal_attempts")
+
+	holds(released, "r,a,d", "org_fiscal_party_details")
+	for table, want := range map[string]string{"org_fiscal_parties": "truetruear", "org_fiscal_draft_parties": "truetruear", "org_fiscal_party_details": "truetrueadr"} {
+		if got := answer(`SELECT relrowsecurity::text||relforcerowsecurity||(SELECT string_agg(DISTINCT polcmd::text,'' ORDER BY polcmd::text)
+			FROM pg_policy WHERE polrelid=c.oid) FROM pg_class c WHERE oid=$1::text::regclass`, table); got != want {
+			t.Errorf("%s has the policies %s", table, got)
+		}
+	}
 
 	const org, other = "00000000-0000-4000-8000-000000000640", "00000000-0000-4000-8000-000000000641"
 	const member, first, second = "00000000-0000-4000-8000-000000000642", "00000000-0000-4000-8000-000000000643", "00000000-0000-4000-8000-000000000644"

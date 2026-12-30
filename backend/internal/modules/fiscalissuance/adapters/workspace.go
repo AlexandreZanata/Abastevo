@@ -49,6 +49,9 @@ func Definitions() []audit.Definition {
 		{Action: scheduleAction, TargetType: "fiscal.schedule"},
 		{Action: draftAction, TargetType: "fiscal.draft"},
 		{Action: defaultAction, TargetType: "fiscal.establishment"},
+		{Action: partyAction, TargetType: "fiscal.party"},
+		{Action: partyEraseAction, TargetType: "fiscal.party"},
+		{Action: partyChoiceAction, TargetType: "fiscal.draft"},
 	}
 }
 
@@ -113,15 +116,20 @@ func (s Store) change(ctx context.Context, p app.Principal, id, action string, v
 	policy := app.Policy(true)
 	target := "fiscal.entry"
 	begin := s.located
-	if action == productAction {
-		// One declaration serves every establishment, so it needs them all.
-		target = "fiscal.product"
+	if action == productAction || action == partyAction || action == partyChoiceAction {
+		// Product and party records serve every establishment. Check the
+		// company role even when recovering a receipt (B-BR-FIS-232).
 		begin = func(ctx context.Context, p app.Principal, policy access.Policy, work func(pgx.Tx, site.Directory) error) error {
 			return s.transaction(ctx, p, policy, func(tx pgx.Tx) error { return work(tx, site.Directory{}) })
 		}
+	}
+	if action == productAction {
+		target = "fiscal.product"
 	} else if action == defaultAction {
 		target = "fiscal.establishment"
-	} else if action == draftAction {
+	} else if action == partyAction {
+		target = "fiscal.party"
+	} else if action == draftAction || action == partyChoiceAction {
 		target = "fiscal.draft"
 	} else if action == cashAction || action == reconcileAction {
 		policy, target = app.CashPolicy(true), "fiscal.cash"

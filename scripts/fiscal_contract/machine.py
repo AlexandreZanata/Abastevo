@@ -121,6 +121,7 @@ METERS = {
     "Limit": "Company call allowance for this paid term.",
     "Used": "Company calls consumed through this result.",
     "Term-End": "End of the paid term in Unix seconds.",
+    "Key-End": "Latest end of the signing key in Unix seconds.",
 }
 
 PROOF = """Send exactly one Authorization header with the complete value
@@ -165,10 +166,11 @@ Another client of the company can ask too. The server limits uncharged
 command replays to 120 per client and two per organization and operation ID
 in a rolling minute. Respect Retry-After on both 429 codes. At full quota an
 admitted read can return QUOTA_EXCEEDED before business validation. That
-refusal alone also carries the three X-Fiscal headers. Its Retry-After ends
+refusal alone also carries the four X-Fiscal headers. Its Retry-After ends
 with the paid term, and a delayed renewal can take longer. For a short time
 after a paid term, calls may continue on its remaining allowance while the
-renewal is confirmed. X-Fiscal-Term-End is then in the past.
+renewal is confirmed. X-Fiscal-Term-End is then in the past. Warn the operator
+before X-Fiscal-Key-End. After that second every call answers 401.
 A new write stops before journal access. A write can still recover a prior
 command subject to both replay limits using the original client."""
 
