@@ -16,8 +16,19 @@ conflicting price or unsupported specification requires manual choice.
 B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. A price in a report of tax,
 measurement, withdrawn offers or historical quotes is not a current offer.
 When a reading clearly identifies such a document, a second crop without
-its heading must not revive suggestions or manual amounts. Ordinary volume
-lines on a pump receipt only exclude their own amounts. Keep the warning
+its heading must not revive suggestions or manual amounts. Only a title
+identifies the document: it opens its line, stands above the first price,
+is about as large as the fuel names and has no amount or percentage of its
+own. A sticker, a slogan, a small notice or a footer never removes the
+prices of the board. When such text says that the amounts are no longer
+valid, as in "sem vigência", keep them for manual choice in every reading.
+"Preço anterior" beside an amount is about that amount only: it stays for
+manual choice, and no reading can suggest it as the current price. Ordinary
+volume lines on a pump receipt only exclude their own amounts. A tax or
+points word excludes the next amount on its line when both have a similar
+size, unless the amount has its own fuel name right above, right below or
+before the word on the same row. It never removes a diesel grade, and a
+raised last digit always follows its price. Keep the warning
 for app-only prices and membership conditions, including split captions.
 Seeing a condition alone cannot assign a fuel, a grade or a price.
 
@@ -29,7 +40,14 @@ geometrically aligned caption. Check both caption directions. A line
 which spans multiple cells must not override its individual word boxes.
 Require an explicit, supported diesel grade in the column interpretation.
 Reject inconsistent grades, duplicate fuels, uncertain amounts and
-partial columns. Do not use color, fuel order or typical prices.
+partial columns. A rejected strip leaves its amounts for manual choice.
+When the board shows another price that the strip does not contain, such
+as a display without its separator, the row reader decides. With names
+above and below, use the side that is clearly closer in every column. A
+grade or brand near the name, but outside its column or after a gap,
+leaves the fuel open. Names read only under the prices need another
+reading, because a lower row with unread prices looks the same. Do not use
+color, fuel order or typical prices.
 
 B-BR-PC02-THOUSANDTHS / BUC-PC02-THOUSANDTHS. A small raised
 final digit can disappear from the text returned by the recognizer.
@@ -54,7 +72,9 @@ manual choice. Never identify a product from that qualifier alone.
 The five-slot manual review limit must never hide a contradiction
 from reconciliation. Apply the limit after checking for conflicts.
 When a single reading overflows, retain the competing pair ahead of
-unrelated values and order other candidates by their location.
+unrelated values and order other candidates by their location. A price
+without its last digit comes after every other candidate when the complete
+price is in the list.
 
 Across readings, an overflowing review list prioritizes prices in
 explicit conflicts, then repeated observations, then values with a
@@ -76,7 +96,10 @@ calibrated on real readings so that ordinary words stay as they are. A
 partial brand prefix such as "PODI" or the ordinary word "podia" must
 never assign a high-octane grade. A fuzzy logo needs a nearby gasoline
 icon on the same line or an explicit gasoline caption. A complete brand
-remains recognizable on its own. "Aditivado"
+remains recognizable on its own. A damaged logo is still the name of its
+own row: its price stays manual, never goes to the neighbouring fuel, and
+a reading that missed the logo cannot settle that price. A reading that
+gives the logo another price can. "Aditivado"
 agrees with etanol and diesel, so on its own it never becomes gasoline.
 
 B-BR-PC02-LABEL / BUC-PC02-LABEL. Preserve the price when a board font
@@ -503,8 +526,9 @@ Cancellation still propagates.
   captions, repeated rows and a visible decimal mark. Join nearby lit
   points, read the normalized digits and check the geometry and number
   of digits. A volume or tax report must not contribute a price.
-- Earlier prices, unavailable offers, measurement reports and tax notices
-  can invalidate a whole image, including crops that lost the heading.
+- The title of a report with earlier prices, unavailable offers,
+  measurements or taxes invalidates a whole image, including crops that
+  lost the title. The same words on a sticker or footer do not.
   Preserve warnings such as a members-only or app-only offer.
 
 The parser never reads a fixture name, expected value, brand price list
@@ -519,6 +543,11 @@ Measure each separately from the private regression set and from the older
 2,640 Android cases. The three public sets contain 864, 432 and 13 images.
 The integrity check reads all 1,309 files and rejects missing or duplicate
 inputs. It does not run inference.
+
+The development and held-out sets share the wording of their negative
+boards and payment notices. Only the layouts differ. Their results for
+non-offers and warnings measure layout, not how well the reader recognizes
+notices with other words.
 
 With Python 3.10+, a disposable Android emulator selected by
 `ANDROID_SERIAL`, and the Latin text model available, run from the root:

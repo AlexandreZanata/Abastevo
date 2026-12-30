@@ -11,7 +11,9 @@ import java.time.Instant
  */
 
 /** One timeline or submission record with its own sync state and, when final, its receipt code and instant. */
-class TripRecordView(val fact: TripOperationFact, val sync: EnterpriseSyncStatus, val code: String?, val receivedAt: Instant?) {
+class TripRecordView(val fact: TripOperationFact, val sync: EnterpriseSyncStatus, val code: String?, val receivedAt: Instant?,
+    /** The driver read this refusal and hid it on the synchronization screen. The record stays refused. */
+    val dismissed: Boolean = false) {
     override fun toString(): String = "EnterpriseTripRecordView(redacted)"
 }
 
@@ -61,7 +63,8 @@ object TripPresentation {
         }
         require(owner == trip.tripId) { "Foreign trip record" }
         val receipt = entry.acknowledgement
-        return TripRecordView(fact, EnterpriseSyncProjection.status(EnterpriseSyncProjection.item(entry)), receipt?.code, receipt?.receivedAt)
+        return TripRecordView(fact, EnterpriseSyncProjection.status(EnterpriseSyncProjection.item(entry)), receipt?.code, receipt?.receivedAt,
+            entry.dismissedRejected)
     }
 
     /** Every operation of [trip] must have its retained entry; anything else is refused, never guessed. */

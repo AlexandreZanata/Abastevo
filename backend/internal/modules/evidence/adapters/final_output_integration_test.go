@@ -268,7 +268,7 @@ func TestFinalOutputUpgradeInventoriesLegacyCopies(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	s, pool := freshStoreSchema(t, before)
+	s, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	ready := readyFixture(t, s, newUUIDv4must(t), "legacy-ready")
 	orphan, _ := finalVerifyingFixture(t, s)

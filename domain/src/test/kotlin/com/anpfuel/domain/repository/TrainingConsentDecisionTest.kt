@@ -21,17 +21,29 @@ class TrainingConsentDecisionTest {
             assertThrows(TrainingConsentException::class.java) { pending.revoke("off").grant("new",version,"digest",100) }
         }
     }
-    @Test fun `a confirmed newer text replaces an unanswered grant at a higher revision`() {
+    @Test fun `a confirmed newer text replaces an unanswered grant at the revision after the server's`() {
         val old=TrainingConsentLocalState().grant("on","v1","digest",10)
         val waiting=old.failed(old.pending!!,1000,null)
         for ((version,digest) in listOf("v2" to "digest","v1" to "other")) {
-            for (server in listOf(10L,11L)) {
+            for (server in listOf(10L,11L,40L)) {
                 val next=waiting.grant("new",version,digest,server)
-                assertEquals(TrainingConsentCommand("new",true,12,version,digest),next.pending)
-                assertEquals(listOf(12L,0L,0L),listOf(next.revisionFloor,next.retryAtMillis,next.attempts.toLong()))
+                assertEquals(TrainingConsentCommand("new",true,server+1,version,digest),next.pending)
+                assertEquals(listOf(server+1,0L,0L),listOf(next.revisionFloor,next.retryAtMillis,next.attempts.toLong()))
                 assertFalse(next.granted)
                 assertEquals(next,next.acknowledge(old.pending!!,TrainingConsentReceipt("GRANTED",11,"v1",false)))
+                // The withdrawal still comes after both texts.
+                assertEquals(server+2,next.revoke("off").bindRevocation("off",server).pending!!.revision)
             }
+            assertThrows(TrainingConsentException::class.java) { waiting.grant("new",version,digest,9) }
+        }
+    }
+    @Test fun `texts that never arrived do not move the revision that the server confirmed`() {
+        val first=TrainingConsentLocalState(5).grant("a","v1","digest",7)
+        val second=first.grant("b","v2","digest",7)
+        val third=second.grant("c","v3","digest",7)
+        for (state in listOf(first,second,third)) {
+            assertEquals(7L,state.confirmedFloor)
+            assertEquals(TrainingConsentLocalState(7),state.discardRefused(state.pending!!))
         }
     }
     @Test fun `a refused grant leaves no pending decision and never touches a withdrawal`() {

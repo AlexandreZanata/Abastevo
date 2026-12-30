@@ -39,6 +39,22 @@ class EnterpriseTrackingStringsTest {
         }
     }
 
+    /** Per locale: the stem of the word that the synchronization screen uses for an accepted record. */
+    private val accepted = mapOf("values" to "ccepted", "values-pt-rBR" to "ceito", "values-es" to "ceptado", "values-fr" to "ccepté",
+        "values-de" to "ngenommen", "values-ja" to "受理", "values-ru" to "ринят", "values-zh-rCN" to "接受")
+
+    @Test fun `the receipts of the GPS batches use the synchronization screen's words for accepted and refused records`() {
+        for (locale in locales) {
+            val sync = strings(locale, "enterprise_sync.xml")
+            val tracking = strings(locale, "enterprise_tracking.xml")
+            val receipts = tracking.getValue("enterprise_tracking_receipts")
+            val stem = accepted.getValue(locale)
+            for (text in listOf(sync.getValue("enterprise_sync_accepted"), tracking.getValue("enterprise_tracking_confirmed"),
+                tracking.getValue("enterprise_tracking_unconfirmed"), receipts.substringBefore('·'))) assertTrue(stem in text, "$locale: $text")
+            assertTrue(sync.getValue("enterprise_sync_rejected") in receipts.substringAfterLast('·'), "$locale: $receipts")
+        }
+    }
+
     @Test fun `missing gap - the interruption lines carry state, start, end and cause and the stop cause makes no false claim`() {
         val base = strings("values", "enterprise_tracking_interruptions.xml")
         assertEquals(listOf("%1\$s", "%2\$s", "%3\$s"), placeholders(base.getValue("enterprise_tracking_interruption_open")))

@@ -33,10 +33,13 @@ class EnterpriseJourneyTest {
         first: TripEvidence = reading(500), last: TripEvidence = reading(2500),
         life: List<Pair<TripCommand, Int>> = emptyList(), stops: List<Pair<TripLogbookType, Int>> = emptyList(),
         a: TripRunClock? = null, b: TripRunClock? = null, sync: EnterpriseSyncStatus = EnterpriseSyncStatus.ACCEPTED,
-        startRefused: Boolean = false, sent: Boolean = false,
+        startRefused: Boolean = false, sent: Boolean = false, refused: Map<String, Boolean> = emptyMap(),
     ): TripView {
         val tid = id(n)
-        fun record(fact: TripOperationFact) = TripRecordView(fact, sync, null, null)
+        // [refused] names a refused record and whether the driver hid it.
+        fun record(fact: TripOperationFact) = refused[fact.operationId].let { hidden ->
+            TripRecordView(fact, if (hidden == null) sync else EnterpriseSyncStatus.REJECTED, null, null, hidden == true)
+        }
         val start = record(TripOperationFact.Start(id(101), time(from), emptyList(), tid, id(asset), id(99), first, a))
         val finish = to?.let { record(TripOperationFact.Finish(id(102), time(it), emptyList(), tid, last, b)) }
         val commands = life.mapIndexed { index, pair -> TripLifecycleEntry(pair.first, id(200 + index)) }
@@ -58,17 +61,27 @@ class EnterpriseJourneyTest {
         val ended = mission(3, -50, 0)
         val cancelled = mission(4, 0, 90, TripMissionState.CANCELLED)
         val saved = mission(5, 0, 80, answer = MissionAnswerState.SAVED)
-        val rows = Journey.agenda(listOf(later, current, ended, saved, cancelled), at(0))
+        val rows = Journey.agenda(listOf(later, current, ended, saved, cancelled), at(0), offersNewWork = true)
         assertEquals(listOf(saved, current, later, ended), rows.map { it.mission })
         assertEquals(listOf(Window.NOW, Window.NOW, Window.NEXT, Window.PAST), rows.map { it.window })
         assertEquals(listOf(false, true, false, true), rows.map { it.needsReply })
+    }
+
+    @Test fun `a company that offers no new work keeps its plan but asks for no reply`() {
+        val a = mission(1, 0, 90)
+        val b = mission(2, 60, 130)
+        val rows = Journey.agenda(listOf(a, b), at(0), offersNewWork = false)
+        assertEquals(listOf(a, b), rows.map { it.mission })
+        assertEquals(listOf(listOf(b), listOf(a)), rows.map { it.conflicts })
+        assertEquals(listOf(false, false), rows.map { it.needsReply })
     }
 
     @Test fun `collisions use half open intervals and never count a different assignee or a cancelled mission`() {
         val a = mission(1, -30, 30)
         val b = mission(2, 0, 40, TripMissionState.ACCEPTED)
         val c = mission(3, 30, 50)
-        val rows = Journey.agenda(listOf(a, b, c, mission(4, -10, 30, driver = 34), mission(5, -20, 60, TripMissionState.CANCELLED)), at(0))
+        val rows = Journey.agenda(listOf(a, b, c, mission(4, -10, 30, driver = 34), mission(5, -20, 60, TripMissionState.CANCELLED)), at(0),
+            offersNewWork = true)
         assertEquals(listOf(b), rows.single { it.mission == a }.conflicts)
         assertEquals(listOf(a, c), rows.single { it.mission == b }.conflicts)
         assertEquals(listOf(b), rows.single { it.mission == c }.conflicts)
@@ -86,6 +99,8 @@ class EnterpriseJourneyTest {
         assertTrue(lookup("00000000-0000").isEmpty())
         assertEquals(records.take(1), lookup("02012026"))
         assertEquals(records, lookup("01/2026"))
+        for (partial in listOf("02.01", "02-01", "02/01/")) assertEquals(records.take(1), lookup(partial), partial)
+        for (other in listOf("0-2", "1-2", "2/0")) assertTrue(lookup(other).isEmpty(), other)
         // The digits of a date are not a fleet number.
         for (number in listOf("20", "26", "02", "2026")) assertTrue(lookup(number).isEmpty(), number)
     }
@@ -100,6 +115,54 @@ class EnterpriseJourneyTest {
         assertEquals(listOf(refused, check, close, waiting), rows.map { it.view })
         assertEquals(listOf(JourneyTask.REFUSAL, JourneyTask.REVIEW, JourneyTask.CLOSE, JourneyTask.SEND), rows.map { it.reason })
         assertNull(Journey.tasks(listOf(clean)).firstOrNull())
+    }
+
+    @Test fun `a refusal that the driver hid no longer asks for a check but the rest of the trip still does`() {
+        fun reason(view: TripView) = Journey.tasks(listOf(view)).singleOrNull()?.reason
+        val notes = listOf(TripLogbookType.NOTE to 60, TripLogbookType.NOTE to 70)
+        val shown = mapOf(id(300) to false)
+        val hidden = mapOf(id(300) to true)
+        assertEquals(JourneyTask.REFUSAL, reason(trip(stops = notes, sent = true, refused = shown)))
+        assertNull(reason(trip(stops = notes, sent = true, refused = hidden)))
+        assertEquals(JourneyTask.REFUSAL, reason(trip(stops = notes, sent = true, refused = hidden + (id(301) to false))))
+        assertEquals(JourneyTask.CLOSE, reason(trip(stops = notes, refused = hidden)))
+        assertEquals(JourneyTask.REVIEW, reason(trip(stops = notes, refused = hidden, sync = EnterpriseSyncStatus.NEEDS_REVIEW)))
+        assertEquals(JourneyTask.SEND, reason(trip(to = null, stops = notes, refused = hidden, sync = EnterpriseSyncStatus.SAVED_ON_DEVICE)))
+        // A refused start also marks the whole trip. Hiding it answers both.
+        assertEquals(JourneyTask.REFUSAL, reason(trip(to = null, startRefused = true, refused = mapOf(id(101) to false))))
+        assertNull(reason(trip(to = null, startRefused = true, refused = mapOf(id(101) to true))))
+    }
+
+    @Test fun `after a hidden refusal of the start its other records ask for nothing because they stay on the phone`() {
+        fun reason(view: TripView) = Journey.tasks(listOf(view)).singleOrNull()?.reason
+        val start = id(101)
+        val waiting = EnterpriseSyncStatus.SAVED_ON_DEVICE
+        val notes = listOf(TripLogbookType.NOTE to 60)
+        // The receipt refused the start, or the company refused it later in its review.
+        for (startRefused in listOf(true, false)) for (sent in listOf(true, false)) {
+            assertEquals(JourneyTask.REFUSAL, reason(trip(stops = notes, sent = sent, sync = waiting, startRefused = startRefused, refused = mapOf(start to false))))
+            assertNull(reason(trip(stops = notes, sent = sent, sync = waiting, startRefused = startRefused, refused = mapOf(start to true))))
+        }
+        // Another refusal that is still shown keeps the trip in the list.
+        assertEquals(JourneyTask.REFUSAL, reason(trip(stops = notes, sync = waiting, startRefused = true, refused = mapOf(start to true, id(300) to false))))
+    }
+
+    @Test fun `after a hidden refusal of the finish the submission asks for nothing because it waits for that finish`() {
+        fun reason(view: TripView) = Journey.tasks(listOf(view)).singleOrNull()?.reason
+        val finish = id(102)
+        val waiting = EnterpriseSyncStatus.SAVED_ON_DEVICE
+        val notes = listOf(TripLogbookType.NOTE to 60)
+        for (sent in listOf(true, false)) {
+            assertEquals(JourneyTask.REFUSAL, reason(trip(sent = sent, refused = mapOf(finish to false))))
+            assertNull(reason(trip(sent = sent, refused = mapOf(finish to true))))
+            // The start and the note do not wait for the finish, so they can still be sent.
+            assertEquals(JourneyTask.SEND, reason(trip(stops = notes, sent = sent, sync = waiting, refused = mapOf(finish to true))))
+        }
+        val submission = trip(sent = true, sync = waiting).submission!!
+        val stranded = trip(refused = mapOf(finish to true)).let {
+            TripView(it.trip, it.start, it.events, it.finish, submission, TripReviewLine.READY_TO_SEND, false, it.lifecycle)
+        }
+        assertNull(reason(stranded))
     }
 
     @Test fun `usage compares only a nondecreasing pair of the same kind meter and segment`() {

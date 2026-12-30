@@ -839,9 +839,9 @@
       ],
       "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
       "reviewed": {
-        "change": "cec472c7237a",
+        "change": "1a35841f09fb",
         "as": "pending",
-        "why": "Add the AI guide and browser connection portal in Manage account. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
+        "why": "Add the AI guide and browser connection portal in Manage account, with the guide in the language of the app. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
       }
     },
     "sign-in": {
@@ -1140,9 +1140,9 @@
       ],
       "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
       "reviewed": {
-        "change": "15135c99fede",
+        "change": "696740e9cfab",
         "as": "pending",
-        "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices."
+        "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back."
       }
     },
     "company-tracking": {
@@ -1541,9 +1541,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "2e8000b60d8b",
+        "change": "0f2d51a3bf4a",
         "as": "pending",
-        "why": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation. Port and verify column matching, non-offer rejection, payment warnings and corroborated reading of raised decimals with iPhone camera pixels."
+        "why": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace."
       }
     },
     "rules-community": {
@@ -2139,9 +2139,9 @@
         "EnterpriseRoutePlan"
       ],
       "reviewed": {
-        "change": "9d84b6760498",
+        "change": "070e168edada",
         "as": "pending",
-        "why": "Match driver-only mission windows, conflicts, search and triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey."
+        "why": "Match driver-only mission windows, conflicts, search by partial date and fleet number, triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey. Ask for a reply only while the company still offers new work, and forget hidden refusals."
       }
     },
     "rules-company-tracking": {
@@ -2164,9 +2164,9 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "f6b0ccd4a6ad",
+        "change": "b89af169d7e8",
         "as": "pending",
-        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance. Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
+        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and moving fixes every three seconds where the company asks for it, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance."
       }
     },
     "rules-company-fuelings": {
@@ -3115,6 +3115,13 @@
     },
     {
       "unit": "account",
+      "state": "pending",
+      "what": "Add the AI guide and browser connection portal in Manage account, with the guide in the language of the app. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser.",
+      "risk": "low",
+      "since": "a984277c9"
+    },
+    {
+      "unit": "account",
       "state": "not applicable",
       "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
       "why": "The system shows them",
@@ -3568,6 +3575,13 @@
       ]
     },
     {
+      "unit": "company-trips",
+      "state": "pending",
+      "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back.",
+      "risk": "medium",
+      "since": "a984277c9"
+    },
+    {
       "unit": "company-tracking",
       "state": "pending",
       "risk": "high",
@@ -3765,6 +3779,13 @@
       "since": "e89346412"
     },
     {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace.",
+      "risk": "high",
+      "since": "a984277c9"
+    },
+    {
       "unit": "rules-community",
       "state": "pending",
       "what": "Match durable, encrypted station feedback retries, idempotent delivery and removal on account or session changes.",
@@ -3884,6 +3905,13 @@
       "since": "a82d87ac4"
     },
     {
+      "unit": "rules-company-trips",
+      "state": "pending",
+      "what": "Match driver-only mission windows, conflicts, search by partial date and fleet number, triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey. Ask for a reply only while the company still offers new work, and forget hidden refusals.",
+      "risk": "medium",
+      "since": "a984277c9"
+    },
+    {
       "unit": "rules-company-tracking",
       "state": "pending",
       "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
@@ -3896,6 +3924,13 @@
       "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Request and send eligible precise moving fixes every three seconds, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance. Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and group moving fixes at 30-second intervals, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
       "risk": "medium",
       "since": "e89346412"
+    },
+    {
+      "unit": "rules-company-tracking",
+      "state": "pending",
+      "what": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and moving fixes every three seconds where the company asks for it, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance.",
+      "risk": "medium",
+      "since": "a984277c9"
     },
     {
       "unit": "rules-company-records",

@@ -11,8 +11,10 @@ enum class Window { NOW, NEXT, PAST }
 enum class HistoryFilter { ALL, OPEN, FINISHED }
 enum class JourneyTask { REFUSAL, REVIEW, CLOSE, SEND }
 
-class MissionSlot internal constructor(val mission: MissionView, val window: Window, val conflicts: List<MissionView>) {
-    val needsReply: Boolean get() = MissionAction.ACCEPT in mission.actions
+class MissionSlot internal constructor(val mission: MissionView, val window: Window, val conflicts: List<MissionView>,
+    private val offersNewWork: Boolean) {
+    /** The mission screen shows the answer buttons only while the company offers new work. */
+    val needsReply: Boolean get() = offersNewWork && MissionAction.ACCEPT in mission.actions
 }
 
 class TripTask internal constructor(val view: TripView, val reason: JourneyTask)
@@ -45,7 +47,7 @@ object Journey {
     private const val CLOCK_TOLERANCE_MS = 2_000L
 
     /** The bounded own inbox is a snapshot. Half-open windows that only meet do not overlap. */
-    fun agenda(missions: List<MissionView>, at: Instant): List<MissionSlot> {
+    fun agenda(missions: List<MissionView>, at: Instant, offersNewWork: Boolean): List<MissionSlot> {
         val slots = missions.filter { it.item != null && it.state in windows }.sortedBy { it.item!!.startsAt }
         return slots.map { row ->
             val item = checkNotNull(row.item)
@@ -59,7 +61,7 @@ object Journey {
                 next.missionId != item.missionId && next.assigneeEmployeeId == item.assigneeEmployeeId &&
                     next.startsAt < item.endsAt && next.endsAt > item.startsAt
             }
-            MissionSlot(row, period, conflicts)
+            MissionSlot(row, period, conflicts, offersNewWork)
         }.sortedWith(compareBy<MissionSlot> { it.window }.thenBy {
             val item = checkNotNull(it.mission.item)
             if (it.window == Window.NOW) item.endsAt else item.startsAt
@@ -71,7 +73,9 @@ object Journey {
     fun history(trips: List<TripView>, query: String, filter: HistoryFilter, zone: ZoneId): List<TripView> {
         val needle = fold(query)
         // A short number is a fleet number: its digits also occur in every date.
-        val dated = '/' in query || '-' in query || needle.length == 8 && needle.all(Char::isDigit)
+        // Only one written with separators, or whole, is part of a date.
+        val written = query.trim().replace('-', '/').replace('.', '/')
+        val whole = needle.length == 8 && needle.all(Char::isDigit)
         return trips.filter { view ->
             val trip = view.trip
             when (filter) {
@@ -81,18 +85,28 @@ object Journey {
             } && (query.isBlank() || needle.isNotEmpty() && run {
                 val date = trip.startedAt.atZone(zone).toLocalDate()
                 listOf(trip.label.name, trip.label.fleetNumber, trip.label.plate).any { needle in fold(it) } ||
-                    dated && listOf(date.toString(), day.format(date)).any { needle in fold(it) }
+                    listOf(date.toString().replace('-', '/'), day.format(date)).any { '/' in written && "/$written" in "/$it" || whole && needle == fold(it) }
             })
         }
     }
 
-    /** A single most urgent action per trip. An accepted submission is not a company approval. */
+    /**
+     * A single most urgent action per trip. A refusal that the driver hid asks for nothing more.
+     * An accepted submission is not a company approval.
+     */
     fun tasks(trips: List<TripView>): List<TripTask> = trips.mapNotNull { view ->
-        val states = (listOfNotNull(view.start, view.finish, view.submission) + view.lifecycle + view.events).map { it.sync }
+        val startRefused = view.trip.startRefused || view.start.sync == EnterpriseSyncStatus.REJECTED
+        val finishRefused = view.finish?.sync == EnterpriseSyncStatus.REJECTED
+        // The submission waits for its finish, so after a refused finish it is never delivered.
+        val submission = view.submission.takeUnless { finishRefused && it?.sync in TripPresentation.UNSENT }
+        val states = (listOfNotNull(view.start, view.finish, submission) + view.lifecycle + view.events)
+            .filterNot { it.dismissed }.map { it.sync }
         val reason = when {
-            view.trip.startRefused || EnterpriseSyncStatus.REJECTED in states -> JourneyTask.REFUSAL
+            startRefused && !view.start.dismissed || EnterpriseSyncStatus.REJECTED in states -> JourneyTask.REFUSAL
             EnterpriseSyncStatus.NEEDS_REVIEW in states -> JourneyTask.REVIEW
-            view.trip.state == TripLocalState.FINISHED && view.submission == null -> JourneyTask.CLOSE
+            // The other records of a refused start stay on this phone, so there is nothing to submit or send.
+            startRefused -> null
+            view.trip.state == TripLocalState.FINISHED && view.submission == null && !finishRefused -> JourneyTask.CLOSE
             states.any { it in TripPresentation.UNSENT } -> JourneyTask.SEND
             else -> null
         }

@@ -318,7 +318,9 @@ object FuelBoardDotMatrix {
             val glyphWidths = grids.map { it.columns.size * step }
             val span = glyphWidths.sum() + 12 * grids.size + step
             val yStart = 65 - step * (rowCount - 1)
-            var xStart = (TILE_WIDTH - span) / 2
+            val radius = (step + 1) / 2
+            // Four wide digits leave less than a dot at each side. Never draw a dot across the left edge.
+            var xStart = maxOf(radius, (TILE_WIDTH - span) / 2)
             val target = IntArray(TILE_WIDTH * TILE_HEIGHT) { WHITE }
             fun paint(x: Int, y: Int) {
                 target[y * TILE_WIDTH + x] = BLACK
@@ -338,7 +340,6 @@ object FuelBoardDotMatrix {
                 for ((x, y) in grid.lit) {
                     val px = xStart + x * step
                     val py = yStart + y * step
-                    val radius = (step + 1) / 2
                     for (v in -radius..radius) for (u in -radius..radius) {
                         if (abs(u) + abs(v) < 2 * radius) paint(px + u, py + v)
                     }

@@ -405,3 +405,63 @@ func TestOCREvaluationGrantRequiresCurrentBindingKeyButWithdrawalDoesNot(t *test
 		t.Fatalf("withdrawn status = %+v, %v", view, err)
 	}
 }
+
+// The app counts the next revision from the status it reads, so a text that
+// never arrived, a lost reply and a late copy must all end in the last decision.
+func TestOCREvaluationGrantFollowsTheRevisionOfTheStatusAfterAnUnansweredOne(t *testing.T) {
+	store, pool, ports := evaluationFixture(t)
+	ctx := t.Context()
+	caller := privacyapp.Caller{ContributorID: evaluationOwner, KeyFingerprint: "synthetic-evaluation-key"}
+	grant := func(version, digest string, revision uint64) error {
+		_, err := privacyapp.GrantConsent(ctx, ports, caller, privacyapp.GrantDTO{TermsVersion: version, TermsDigest: digest, Revision: revision})
+		return err
+	}
+	status := func(revision uint64, granted bool) {
+		t.Helper()
+		view, err := privacyapp.ReadConsent(ctx, ports, caller)
+		if err != nil || view.Revision != revision || view.Granted != granted {
+			t.Fatalf("status = %+v, %v, want revision %d and granted %v", view, err, revision, granted)
+		}
+	}
+	older := func(revision uint64) error { return grant(domain.TrainingTermsV1, legal.PreviousDigest, revision) }
+	current := func(revision uint64) error { return grant(legal.Version, legal.Digest, revision) }
+
+	if err := older(1); !errors.Is(err, domain.ErrTermsOutdated) {
+		t.Fatalf("grant of the replaced text = %v", err)
+	}
+	status(0, false)
+	if err := current(1); err != nil {
+		t.Fatalf("current text at the revision of the refused one: %v", err)
+	}
+	status(1, true)
+
+	// The previous server stored the older text and its reply was lost.
+	if _, err := pool.Exec(ctx, `UPDATE privacy_training_consents SET terms_version = $2, terms_digest = $3,
+		purpose = 'TRAINING', ocr_evaluation_binding_id = NULL WHERE contributor_id = $1`,
+		evaluationOwner, domain.TrainingTermsV1, legal.PreviousDigest); err != nil {
+		t.Fatal(err)
+	}
+	status(1, false)
+	if err := current(1); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("current text over the stored older one: %v", err)
+	}
+	status(1, false)
+	if err := current(2); err != nil {
+		t.Fatal(err)
+	}
+	status(2, true)
+	if _, err := privacyapp.RevokeConsent(ctx, ports, caller, privacyapp.RevokeDTO{Revision: 3}); err != nil {
+		t.Fatal(err)
+	}
+	for revision := uint64(1); revision <= 3; revision++ {
+		if err := current(revision); !errors.Is(err, domain.ErrStaleConsent) {
+			t.Fatalf("late grant %d after the withdrawal: %v", revision, err)
+		}
+		if err := older(revision); !errors.Is(err, domain.ErrTermsOutdated) {
+			t.Fatalf("late older grant %d after the withdrawal: %v", revision, err)
+		}
+	}
+	if row, err := store.Get(ctx, evaluationOwner); err != nil || row.State != domain.StateRevoked || row.Revision != 3 {
+		t.Fatalf("stored decision = %+v, %v", row, err)
+	}
+}

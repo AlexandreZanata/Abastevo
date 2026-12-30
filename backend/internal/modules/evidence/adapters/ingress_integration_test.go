@@ -37,7 +37,7 @@ func TestIngressUpgradePreservesExistingSession(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	store, pool := freshStoreSchema(t, before)
+	store, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	now := time.Now()
 	s := sec03aSession("e0000000-0000-4000-8000-000000007003", "upgrade-ingress", 9, now)

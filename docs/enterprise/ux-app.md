@@ -217,13 +217,18 @@ records, make decisions or retain searches across contexts.
 - The agenda uses the existing assigned mission list, including its stale and
   truncation notices. It groups assigned, accepted and in-progress missions by
   current, upcoming and past windows at the displayed instant. Refresh online
-  to update the copy. Reply prompts follow the existing mission actions. Overlap
+  to update the copy. Reply prompts follow the existing mission actions and
+  appear only while the company offers new work, as the answer buttons do. Overlap
   links compare the same assignee's half-open windows. Touching endpoints are
   allowed. Only the company can change the plan.
 - Search matches a vehicle name, fleet number, plate or local start date and
   combines this with an open/paused or finished filter. The action list shows
   one reason per trip, in priority order: refused, needs review, finished
-  without a submission, delivery unconfirmed. Open the original detail to
+  without a submission, delivery unconfirmed. A refusal that the driver hid on
+  the synchronization screen no longer counts. After a hidden refusal of the
+  start, the trip has nothing to submit or send, because its other records stay
+  on the phone. After a hidden refusal of the finish it has nothing to submit,
+  because the submission waits for that finish. Open the original detail to
   inspect every record. Company approval is a separate decision.
 - Open a trip and select its summary. Compare start and finish, or the latest
   unambiguous earlier finish on this phone with the same asset's next start.

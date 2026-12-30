@@ -276,10 +276,10 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
             return
         }
         // An unanswered ON for another text gives way to the text the person has just confirmed.
-        // The server may not know its revision, so an older answer is no rollback.
+        // The new one counts from what the server shows: an ON that never arrived raises nothing.
         let confirmedFloor = pending == nil ? revisionFloor : revisionFloor - 1
         guard serverRevision >= confirmedFloor else { throw TrainingConsentError.staleRevision }
-        revisionFloor = try nextRevision(after: serverRevision)
+        revisionFloor = try nextRevision(after: serverRevision, floor: confirmedFloor)
         attempts = 0
         retryAt = 0
         pending = TrainingConsentCommand(
@@ -293,7 +293,7 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
     ) throws {
         guard pending == command, command.decision == .revoked,
               command.revision == nil || confirmedConflict else { return }
-        revisionFloor = try nextRevision(after: serverRevision)
+        revisionFloor = try nextRevision(after: serverRevision, floor: revisionFloor)
         pending = TrainingConsentCommand(id: command.id, decision: .revoked, revision: revisionFloor)
     }
 
@@ -322,10 +322,10 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
         attempts = 0
     }
 
-    private func nextRevision(after serverRevision: Int64) throws -> Int64 {
-        let floor = max(serverRevision, revisionFloor)
-        guard serverRevision >= 0, floor < Int64.max else { throw TrainingConsentError.invalid }
-        return floor + 1
+    private func nextRevision(after serverRevision: Int64, floor: Int64) throws -> Int64 {
+        let highest = max(serverRevision, floor)
+        guard serverRevision >= 0, highest < Int64.max else { throw TrainingConsentError.invalid }
+        return highest + 1
     }
 }
 

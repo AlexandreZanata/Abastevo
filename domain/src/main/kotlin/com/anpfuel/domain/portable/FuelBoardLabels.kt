@@ -11,15 +11,16 @@ internal object FuelBoardLabels {
         "APLICATIVO", "ASSOCIADO", "ASSOCIADOS", "MEMBRO", "MEMBROS", "SOCIO", "SOCIOS",
         "FIDELIDADE", "PROMOCAO", "DESCONTO", "DESCONTOS", "CASHBACK",
     )
+    /** Printed on receipts, and also on stickers beside the prices. */
+    val noticeWords = setOf("ICMS", "IMPOSTO", "IMPOSTOS", "TRIBUTO", "TRIBUTOS", "PONTOS")
     val nonPriceWords = setOf(
-        "ICMS", "IMPOSTO", "IMPOSTOS", "TRIBUTO", "TRIBUTOS", "PONTOS",
         "TOTAL", "VOLUME", "LITROS", "TEL", "TELEFONE", "FONE", "WHATSAPP", "CONTATO", "DATA", "VALIDADE",
         "DESCONTO", "DESCONTOS", "ECONOMIZE", "ECONOMIA", "CASHBACK",
     )
     private val words = setOf(
         "ETANOL", "ALCOOL", "GASOLINA", "DIESEL", "ADITIVADA", "ADITIVADO", "COMUM", "PREMIUM", "PODIUM",
         "GNV", "GASNATURAL", "GRID", "VPOWER", "OCTAPRO", "RACING",
-    ) + paymentWords + nonPriceWords
+    ) + paymentWords + nonPriceWords + noticeWords
     private val longest = words.maxOf { it.length }
     private val pieces = Regex("""[\p{L}\p{M}\d|!]+""")
 

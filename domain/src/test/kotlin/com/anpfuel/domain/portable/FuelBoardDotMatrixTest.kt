@@ -34,6 +34,27 @@ class FuelBoardDotMatrixTest {
         assertNull(tiles[1].read("3,669"))
     }
 
+    @Test fun fourWideDigitsFitInTheTileWithoutLosingTheFirstOne() {
+        val board = Board(width = 420, height = 300, digits = WIDE_DIGITS)
+        board.display("GASOLINA", "6,589", 55)
+        board.display("ETANOL", "3,998", 175)
+        val tiles = board.tiles()
+        assertEquals(2, tiles.size)
+        for (tile in tiles) {
+            val black = (0 until tile.width).filter { x -> (0 until tile.height).any { tile.pixels[it * tile.width + x] == BLACK } }
+            val shapes = black.fold(listOf<List<Int>>()) { found, x ->
+                if (found.lastOrNull()?.last() == x - 1) found.dropLast(1) + listOf(found.last() + x) else found + listOf(listOf(x))
+            }
+            // One digit, the decimal mark and three digits. A dot cut at the left edge would continue on the right edge.
+            assertEquals(5, shapes.size)
+            assertEquals(1, shapes.filterIndexed { index, _ -> index != 1 }.map { it.size }.distinct().size, shapes.toString())
+            assertTrue(black.last() < tile.width - 1)
+        }
+        assertEquals("6,589", tiles[0].read("6,589")?.text)
+        assertEquals("3,998", tiles[1].read("3,998")?.text)
+        assertNull(tiles[0].read("6,58"))
+    }
+
     @Test fun aClosedInteriorVetoesAnOpenDigitWithoutCorrectingTheReading() {
         val board = Board()
         board.display("DIESEL S500", "6,76", 55)
@@ -104,9 +125,14 @@ class FuelBoardDotMatrixTest {
 
     private enum class Decoration { DECIMAL, NONE, STAR, HIGH, TWO }
 
-    private class Board(hasOfferHeader: Boolean = true) {
-        private val width = 370
-        private val height = 270
+    private class Board(
+        hasOfferHeader: Boolean = true,
+        private val width: Int = 370,
+        private val height: Int = 270,
+        private val digits: Map<Char, List<String>> = DIGITS,
+    ) {
+        private val base = digits.getValue('0').lastIndex * 10
+        private val advance = digits.getValue('0').first().length * 8 + 8
         private val bitmap = IntArray(width * height) { BLACK }
         val tokens = mutableListOf<Token>().apply {
             if (hasOfferHeader) add(Token("PREÇOS POR LITRO", 19, 6, 270, 27))
@@ -116,37 +142,37 @@ class FuelBoardDotMatrixTest {
             label: String, text: String, y: Int, mark: Decoration = Decoration.DECIMAL,
             x: Int = 155, radius: Int = 3,
         ): Token {
-            val anchor = Token(label, 21, y + 9, 123, y + 36)
+            val anchor = Token(label, 21, y + base / 2 - 11, 123, y + base / 2 + 16)
             tokens += anchor
             var offset = x
             for (c in text) {
                 if (c == ',' || c == '.') {
                     when (mark) {
                         Decoration.DECIMAL -> {
-                            circle(offset + 2, y + 43, 5)
-                            if (c == ',') circle(offset, y + 47, 3)
+                            circle(offset + 2, y + base + 3, 5)
+                            if (c == ',') circle(offset, y + base + 7, 3)
                         }
                         Decoration.NONE -> Unit
                         Decoration.STAR -> {
                             for (d in -5..5) {
-                                circle(offset + d, y + 41 + d, 1)
-                                circle(offset + d, y + 41 - d, 1)
+                                circle(offset + d, y + base + 1 + d, 1)
+                                circle(offset + d, y + base + 1 - d, 1)
                             }
                         }
                         Decoration.HIGH -> circle(offset + 2, y + 4, 5)
                         Decoration.TWO -> {
-                            circle(offset - 4, y + 43, 5)
-                            circle(offset + 7, y + 43, 5)
+                            circle(offset - 4, y + base + 3, 5)
+                            circle(offset + 7, y + base + 3, 5)
                         }
                     }
                     offset += 19
                 } else {
-                    for ((v, line) in DIGITS.getValue(c).withIndex()) {
+                    for ((v, line) in digits.getValue(c).withIndex()) {
                         for ((u, dot) in line.withIndex()) {
                             if (dot == '#') circle(offset + u * 8, y + v * 10, radius)
                         }
                     }
-                    offset += 32
+                    offset += advance
                 }
             }
             return anchor
@@ -178,6 +204,14 @@ class FuelBoardDotMatrixTest {
             '7' to listOf("###", "..#", ".#.", "#..", "#.."),
             '8' to listOf("###", "#.#", ".#.", "#.#", "###"),
             '9' to listOf(".#.", "#.#", ".##", "..#", "##."),
+        )
+        private val WIDE_DIGITS = mapOf(
+            '0' to listOf(".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+            '3' to listOf(".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."),
+            '5' to listOf("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
+            '6' to listOf(".###.", "#...#", "#....", "####.", "#...#", "#...#", ".###."),
+            '8' to listOf(".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
+            '9' to listOf(".###.", "#...#", "#...#", ".####", "....#", "#...#", ".###."),
         )
     }
 }
