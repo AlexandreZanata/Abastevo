@@ -91,7 +91,9 @@ viable, and says so on the first page.
 The HTML preview and the A4 PDF come from the same markup. The first page
 stands alone. Every value drawn in a chart is also text in a table. Meaning
 never depends on color. The preview needs no server, script or external
-resource and works with a keyboard from 320 CSS pixels up. The PDF has
+resource and works with a keyboard from 320 CSS pixels up. A table wider than
+the screen slides, says so and rests on a whole city, so no number stops half
+hidden below the names. The PDF has
 searchable text, page numbers, source and competence on every page.
 
 CSV files use UTF-8 with BOM, semicolon, CRLF and decimal comma, as Brazilian

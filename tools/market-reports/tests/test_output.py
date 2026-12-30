@@ -147,8 +147,10 @@ def printed():
 
 
 class Preview(unittest.TestCase):
-    def open(self, file, width):
-        context = BROWSER.new_context(viewport={"width": width, "height": 900})
+    def open(self, file, width, density=1):
+        context = BROWSER.new_context(
+            viewport={"width": width, "height": 900}, device_scale_factor=density
+        )
         self.addCleanup(context.close)
         page = context.new_page()
         self.requests, self.errors = [], []
@@ -195,6 +197,23 @@ class Preview(unittest.TestCase):
                     for hidden, hint in tables:
                         self.assertEqual(hint, hidden > 0)
                         self.assertFalse(0 < hidden < 24, f"slides only {hidden}px")
+
+    def test_draws_no_shadow_beside_a_whole_table(self):
+        # The edges round differently at each density, so a hairline could show.
+        for density in (1, 1.25, 1.5, 2, 2.625, 3):
+            page = self.open(
+                PACKAGE / "norte-de-mt/relatorio.html", 1009, density=density
+            )
+            page.evaluate(
+                "document.querySelectorAll('table').forEach((t) => { t.style.visibility = 'hidden'; })"
+            )
+            with self.subTest(density=density):
+                self.assertGreater(page.locator(".scroll").count(), 4)
+                drawn = page.screenshot(full_page=True)
+                page.evaluate(
+                    "document.querySelectorAll('.scroll').forEach((box) => { box.style.background = 'none'; })"
+                )
+                self.assertTrue(drawn == page.screenshot(full_page=True), "it shows")
 
     def test_loads_nothing_but_itself(self):
         for name, file in previews():
@@ -253,6 +272,36 @@ class Preview(unittest.TestCase):
             )
             with self.subTest(width=width):
                 self.assertEqual(cut, 0)
+
+    def test_a_table_rests_where_the_numbers_are_whole(self):
+        # The names stay in place, so a number that stops halfway below them
+        # could read as another one: 130.845 as 0.845.
+        for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
+            page = self.open(PACKAGE / name / "relatorio.html", 360)
+            for width in (320, 360, 390, 412, 600, 768, 1009):
+                page.set_viewport_size({"width": width, "height": 900})
+                rests = page.evaluate("""() => [...document.querySelectorAll('.scroll')].filter((box) => box.querySelector('.wide')).map((box) => {
+                  const end = box.scrollWidth - box.clientWidth, stops = {}, clipped = {};
+                  const frame = box.getBoundingClientRect().left;
+                  for (let x = 0; x <= end + 40; x += 20) {
+                    box.scrollLeft = x;
+                    const at = Math.round(box.scrollLeft);
+                    const edge = box.querySelector('tbody th').getBoundingClientRect().right;
+                    stops[at] = [...box.querySelectorAll('tbody td')].filter((cell) => {
+                      const range = document.createRange(); range.selectNodeContents(cell.firstChild);
+                      const text = range.getBoundingClientRect();
+                      return text.left < edge - 1 && text.right > edge + 1; }).length;
+                    clipped[at] = box.querySelector('caption > span').getBoundingClientRect().left < frame - 1 ? 1 : 0;
+                  }
+                  box.scrollLeft = 0;
+                  return [end, stops, clipped]; })""")
+                for i, (end, stops, clipped) in enumerate(rests):
+                    with self.subTest(name=name, width=width, table=i):
+                        self.assertAlmostEqual(max(map(int, stops)), end, delta=1)
+                        cut = {at: count for at, count in stops.items() if count}
+                        self.assertEqual(cut, {})
+                        caps = [at for at, count in clipped.items() if count]
+                        self.assertEqual(caps, [])
 
     def test_key_numbers_need_no_scroll_on_a_phone(self):
         page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 360)

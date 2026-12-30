@@ -54,15 +54,16 @@ section + section,.intro + section { margin-top:3.25rem; }
 .cards .value { margin:.25rem 0 0; font:800 2.25rem/1.1 var(--display); letter-spacing:-.04em; }
 .cards .value small { display:block; margin-top:.125rem; font:600 .9375rem/1.3 var(--sans); letter-spacing:0; }
 .cards .why { font-size:.9375rem; line-height:1.4; }
-/* The white ends move with the content and uncover a shadow where columns hide. */
+/* The white end moves with the content and uncovers a shadow where columns hide.
+   The shadow is one pixel smaller, because dense screens round each edge apart. */
 .scroll { overflow-x:auto; margin-top:1rem; container-type:inline-size;
-  background:linear-gradient(to right,#fff 40%,#fff0) left/3rem 100% local,linear-gradient(to left,#fff 40%,#fff0) right/3rem 100% local,
-    linear-gradient(to right,#0c121026,#0c121000) left/.75rem 100% scroll,linear-gradient(to left,#0c121038,#0c121000) right/.75rem 100% scroll; background-repeat:no-repeat; }
+  background:linear-gradient(to left,#fff 40%,#fff0) right/3rem 100% local,
+    linear-gradient(to left,#0c121038,#0c121000) right 1px top 1px/.75rem calc(100% - 2px) scroll; background-repeat:no-repeat; }
 table { width:100%; border-collapse:collapse; font-size:1rem; line-height:1.3; font-variant-numeric:tabular-nums; }
 caption { text-align:left; padding-bottom:.625rem; font:700 1.0625rem/1.3 var(--display); letter-spacing:-.015em; }
 caption > span { position:sticky; left:0; display:inline-block; max-width:100cqi; }
 .ranks caption > span { max-width:none; }
-caption .hint { display:none; }
+caption .hint { display:var(--slides,none); }
 caption small { display:block; margin-top:.2rem; font:400 .9375rem/1.4 var(--sans); letter-spacing:0; }
 th,td { padding:.5rem .625rem; text-align:right; vertical-align:top; font-weight:400; border-bottom:1px solid var(--line); }
 thead th { vertical-align:bottom; font-weight:700; border-bottom:1.5px solid var(--ink); }
@@ -82,21 +83,34 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 .wide { table-layout:fixed; }
 .wide :is(th,td) { padding-inline:.5rem; }
 .wide td { white-space:nowrap; }
-.wide tr:not(.units) > th:first-child { width:8.5rem; }
+.wide tr:not(.units) > th:first-child { width:var(--names); }
 @container (min-width:39rem) { .wide.series tr:not(.units) > th:first-child { width:9.25rem; } }
 .n2 { min-width:32.5rem; } .n3 { min-width:43rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
+/* The least width of a table is the names plus one step for each city. */
+.wide { --names:8.5rem; --step:12rem; } .n3 { --step:11.5rem; } .n5:not(.series) { --names:8rem; } .wide.series { --step:6rem; } .series.n2 { --step:5.75rem; }
+@container (max-width:20rem) { .wide:not(.series) { --step:6rem; } .n3:not(.series) { --step:5.75rem; } }
 .series.n2 { min-width:20rem; } .series.n3 { min-width:26.5rem; } .series.n4 { min-width:32.5rem; } .series.n5 { min-width:38.5rem; }
-@container (max-width:32.49rem) { .n2:not(.series) .hint { display:block; } }
-@container (max-width:42.99rem) { .n3:not(.series) .hint { display:block; } }
-@container (max-width:56.49rem) { .n4:not(.series) .hint { display:block; } }
-@container (max-width:67.99rem) { .n5:not(.series) .hint { display:block; } }
-@container (max-width:19.99rem) { .series.n2 .hint { display:block; } }
-@container (max-width:26.49rem) { .series.n3 .hint { display:block; } }
-@container (max-width:32.49rem) { .series.n4 .hint { display:block; } }
-@container (max-width:38.49rem) { .series.n5 .hint { display:block; } }
+@container (max-width:32.49rem) { .n2:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:42.99rem) { .n3:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:56.49rem) { .n4:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:67.99rem) { .n5:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:19.99rem) { .series.n2 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:26.49rem) { .series.n3 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:32.49rem) { .series.n4 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
+@container (max-width:38.49rem) { .series.n5 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
 @container (min-width:43rem) { .wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; } }
 @media screen {
   .wide tr:not(.units) > th:first-child { position:sticky; left:0; z-index:1; background:#fff; }
+  /* A table that slides rests on a whole city, beside the edge of the names. */
+  .scroll { scroll-snap-type:x mandatory; }
+  .wide thead th { scroll-margin-left:var(--names); }
+  .wide thead tr:first-child th + th { scroll-snap-align:start; }
+  @container (max-width:20rem) { .wide .units th { scroll-snap-align:start; } }
+  /* Blank room after the last city lets the end of the slide be a whole city too,
+     and widens the caption so its sticky title stays inside the frame. */
+  .wide caption { width:calc(100% + var(--tail,0px)); }
+  .wide tr:not(.units) > th:first-child::after { content:""; display:var(--slides,none); position:absolute; top:0; bottom:0; left:100%; width:.375rem;
+    background:linear-gradient(to right,#0c12101f,#0c121000); }
   .wide tfoot tr > th:first-child { background:var(--soft); }
 }
 .panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.5rem 2rem; margin-top:1.25rem; }
@@ -133,7 +147,7 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   .cards { grid-template-columns:minmax(0,1fr); gap:1.25rem; }
   .cards > div { padding:0; border:0; }
   .cards > div + div { padding-top:1.25rem; border-top:1px solid var(--line); }
-  .wide tr:not(.units) > th:first-child { width:8rem; border-right:1px solid var(--line); }
+  .wide tr:not(.units) > th:first-child { border-right:1px solid var(--line); }
 }
 @media (forced-colors:active) {
   .band { forced-color-adjust:none; }

@@ -71,6 +71,8 @@ def print_jobs(jobs, day):
 
             context.route("**/*", admit)
             page = context.new_page()
+            # Screen rules would make Chromium number elements in random order.
+            page.emulate_media(media="print")
             page.goto(url, wait_until="load")
             pdf = page.pdf(
                 prefer_css_page_size=True,
