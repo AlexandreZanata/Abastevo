@@ -1,6 +1,6 @@
 /* Dedicated styles for the no-card trial, regional explorer and comparison. */
 .mpro { --green:#086346; --subtle:#eff8f3; font-variant-numeric:tabular-nums; }
-.mp-hero { padding:clamp(1.5rem,4vw,3.5rem) 0; }
+.mp-hero { padding-bottom:clamp(1.5rem,4vw,3.5rem); }
 .mp-brand, .mp-start, .mpro .mp-action, .mp-caption, .mp-controls, .mp-tabs, .mp-scale, .mp-chips, .mp-matches { display:flex; gap:.75rem; align-items:center; }
 .mp-brand { font:800 1.2rem var(--display); letter-spacing:-.03em; }
 .mp-brand b { background:#121c18; color:#a5f7c7; padding:.22rem .625rem; border-radius:.5rem; font-size:.875rem; }

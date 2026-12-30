@@ -27,6 +27,7 @@ The market browser test uses the same Playwright installation as navigation.
 | `content/` | `manifest.json` (page registry) plus Markdown for `guias/`, `ferramentas/`, `estradas/` and `paginas/`. |
 | `src/` | `main.ts` (progressive enhancement), `search.ts` (portal search), `tools.ts` (calculators), `contributors.ts` (live contributors list), `road-lib.ts`, `road-pages.ts` and `road-tools.ts` (searches and calculators of the road-cost pages), `tutorial.ts` (lesson data validation). |
 | `scripts/` | `build.mjs` (render, fingerprint, sitemap), `check.mjs` (artifact verification), `content/` (manifest loader, Markdown renderer, layouts). |
+| `page-contract.json` | Limits and exceptions of the [contract for a new page](../docs/product/landing/new-page.md). Read it before adding a page. |
 | `prototype/` | Synthetic portal page prototypes; tested, not emitted. |
 | `tests/` | Node test runner suites. `dist/` is the gitignored build output. |
 

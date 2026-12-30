@@ -2,7 +2,6 @@
    and the shell come from styles.css; loaded only by the pages that use it. */
 
 .road-page .legal-page { padding-top: 1.5rem; }
-.road-page .breadcrumb-nav { margin-bottom: 1rem; }
 .road-doc { min-width: 0; color: var(--ink); }
 .road-doc a { color: var(--ink); text-underline-offset: 3px; }
 .road-doc p { margin: 0; line-height: 1.6; color: var(--muted); }
