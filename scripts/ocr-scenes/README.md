@@ -8,17 +8,21 @@ them would change the signed bytes. Each image was inspected for visible
 product names, grades, amounts, conditions and unrelated services before
 scoring. The [manifest](manifest.json) describes the visible result.
 
-Terms: the images were generated with Google Nano Banana and keep their C2PA
-record. The repository terms apply only as far as the project holds rights in
-them. No image shows a logo or a station brand. One board shows the word PIX,
-and the project claims no rights over third-party marks.
-
 The set includes 35 fuel and price pairs on 11 boards and two controls
 with no fuel offers. Gasoline with additives uses the existing
 `GASOLINE_PREMIUM` wire value. A PIX or cash heading requires a condition
 warning even when all prices are legible. File names convey no answers.
 Use this small set separately from the [rendered corpus](../ocr-eval/README.md).
 Synthetic results cannot measure accuracy on photographs taken by drivers.
+
+## License
+
+The 13 original JPEGs and their annotations are available under the
+[Abastevo Visible Attribution License 1.0](../../LICENSE)
+(`LicenseRef-Abastevo-Visible-Attribution-1.0`) only to the extent that the
+project holds rights in them. The images retain their Google Nano Banana
+C2PA records. No image shows a logo or a station brand. One board shows the
+word PIX. The project claims no rights over third-party marks.
 
 ## Design references
 
