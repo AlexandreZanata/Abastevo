@@ -56,7 +56,9 @@ only.
 - **BO-06** The person exchanges the invitation for a personal key
   (`abv_staff_` + 43 characters) shown once to them only. The owner never sees
   it, so an audited action belongs to that person. The server stores SHA-256 of
-  both values; the entropy makes a slow hash unnecessary.
+  both values; the entropy makes a slow hash unnecessary. The login page empties
+  the key and the invitation at every sign-in and sign-out, and sends one
+  acceptance at a time, because the second would say that the invitation was used.
 - **BO-07** Login, limits, cookie, CSRF, idle and absolute times, network fence
   and refusals are those of ADM-03 to ADM-09, with the same answer for an
   unknown, suspended, expired or removed person.

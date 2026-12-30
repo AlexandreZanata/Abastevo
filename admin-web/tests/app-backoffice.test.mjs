@@ -86,6 +86,79 @@ test('an invitation becomes a personal key that fills the login', async () => {
   assert.equal(page.byId('invitation-result').hidden, true);
 });
 
+// BO-06: whoever sits down after the person must not find the key on the page.
+test('the personal key leaves the login page at the sign-in and at the sign-out', async () => {
+  const page = await app.mount({ fetchHandler(input, init) {
+    if (input === '/v1/admin/team/accept') return jsonResponse(201, { name: 'Ana', key: 'abv_staff_fixture' });
+    if (init.method === 'DELETE') return new Response(null, { status: 204 });
+    return jsonResponse(200, init.method === 'POST' ? { csrf_token: 'fixture-session' } : { key_fingerprint: 'fixture', owner: true, member_name: '', permissions: [] });
+  } });
+  const accept = async () => {
+    page.byId('invitation').value = 'abv_invite_fixture';
+    page.byId('invitation-form').dispatch('submit');
+    await settle();
+    assert.equal(page.byId('personal-key').value, 'abv_staff_fixture');
+  };
+  const nothingLeft = () => {
+    assert.equal(page.byId('personal-key').value, '');
+    assert.equal(page.byId('personal-key-name').textContent, '');
+    assert.equal(page.byId('invitation').value, '');
+    assert.equal(page.byId('invitation-error').textContent, '');
+    assert.equal(page.byId('invitation-result').hidden, true);
+  };
+  await accept();
+  page.byId('invitation').value = 'abv_invite_typed';
+  page.byId('invitation-error').textContent = 'Falha anterior.';
+  // Typed by hand, without "Usar para entrar".
+  page.byId('admin-key').value = 'abv_staff_fixture';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  nothingLeft();
+  // The browser's Back shows the login page again without ending the session.
+  await accept();
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/login/');
+  nothingLeft();
+});
+
+test('an acceptance that arrives after the person left shows no key', async () => {
+  let release;
+  const page = await app.mount({ fetchHandler(input, init) {
+    if (input === '/v1/admin/team/accept') return new Promise((resolve) => { release = () => resolve(jsonResponse(201, { name: 'Ana', key: 'abv_staff_fixture' })); });
+    return jsonResponse(200, init.method === 'POST' ? { csrf_token: 'fixture-session' } : { key_fingerprint: 'fixture', owner: true, member_name: '', permissions: [] });
+  } });
+  page.byId('invitation').value = 'abv_invite_fixture';
+  page.byId('invitation-form').dispatch('submit');
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  release();
+  await settle();
+  assert.equal(page.byId('personal-key').value, '');
+  assert.equal(page.byId('invitation-result').hidden, true);
+});
+
+test('two submits of one invitation send it once', async () => {
+  const sent = [];
+  let answer;
+  const page = await app.mount({ fetchHandler(input) {
+    sent.push(input);
+    if (sent.length > 1) return jsonResponse(401, { error: { code: 'admin.denied' } });
+    return new Promise((resolve) => { answer = resolve; });
+  } });
+  page.byId('invitation').value = 'abv_invite_fixture';
+  page.byId('invitation-form').dispatch('submit');
+  page.byId('invitation-form').dispatch('submit');
+  await settle();
+  answer(jsonResponse(201, { name: 'Ana', key: 'abv_staff_fixture' }));
+  await settle();
+  assert.deepEqual(sent, ['/v1/admin/team/accept']);
+  assert.equal(page.byId('invitation-error').textContent, '');
+  assert.equal(page.byId('personal-key').value, 'abv_staff_fixture');
+});
+
 const report = { id: id(1), target_type: 'FORUM_COMMENT', target_id: id(2), status: 'OPEN', priority: 'P1', reason: 'HARASSMENT', detail: '', opened_at: '2026-12-20T12:00:00Z' };
 
 test('moderation shows the content as text, and a lost answer repeats the same decision', async () => {
