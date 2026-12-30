@@ -16,7 +16,7 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
-| `src/session.ts` | Sign-in, invitation and sign-out. |
+| `src/session.ts` | Sign-in, invitation, the end of a session, its warning and the sign-out (BO-110, BO-111). |
 | `src/forum.ts` | Forum: publications, the open one, comments that wait and the rights of the sources. |
 | `src/contributors.ts` | Contributors: requests, the GitHub list, direct link and visibility of a profile. |
 | `src/auditview.ts`, `src/audit.ts` | Audit page, and the Portuguese names of its actions. |
@@ -73,8 +73,11 @@ never enters Git.
   The fallback page carries no module hints and no API is prefetched.
 - Render data with `textContent`/`createElement` only.
 - The CSRF token lives in a module variable, never in web storage. In-app
-  navigation uses `history.pushState`; every full load starts at login. Any
-  401 on an authenticated call returns to `/admin/login/`.
+  navigation uses `history.pushState`; every full load starts at login and then
+  opens the page it asked for. The first 401 of the open session returns to
+  `/admin/login/` with a reason; one of an earlier session changes nothing.
+- No request keeps a session alive on a timer. An answer that used the session
+  starts its idle time again; 25 minutes later the page only warns.
 - Every mutation sends `X-Admin-CSRF` and an `Idempotency-Key`.
 - The admin key is never displayed, logged or stored; the input is a cleared
   `type=password` field with autocomplete off.

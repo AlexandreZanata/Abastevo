@@ -62,6 +62,19 @@ only.
 - **BO-07** Login, limits, cookie, CSRF, idle and absolute times, network fence
   and refusals are those of ADM-03 to ADM-09, with the same answer for an
   unknown, suspended, expired or removed person.
+- **BO-110** When the server ends a session, the login page says "Sua sessão
+  terminou. Entre de novo para continuar." The panel remembers the page that was
+  open, in memory only and only if it is a page of the panel, and opens it after
+  the sign-in if the person may. An address typed or reloaded is asked for in the
+  same way. After 25 minutes without an answer of the session, five before the
+  idle limit, the panel says when the session ends and offers `Continuar`; it
+  never keeps a session alive by itself. A key that was accepted while the panel
+  did not open says so.
+- **BO-111** `Sair` empties the pages at once and remembers nothing. If the server
+  does not confirm the end, the login page says that the session may still be open
+  in this browser and offers `Tentar sair de novo`, which repeats the same
+  operation. What proves the old session is kept in memory for that only, and
+  leaves with a confirmation, a new sign-in or the page.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit.

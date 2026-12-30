@@ -178,11 +178,19 @@ export interface Whoami {
   permissions: string[];
 }
 
+// What a sign-out without an answer needs to be sent again (B-BR-BO-111).
+interface Leaving {
+  token: string;
+  operationId: string;
+}
+
 interface RequestOptions {
   body?: unknown;
   mutate?: boolean;
   allowAnonymous?: boolean;
   operationId?: string;
+  // The token of a session that is not the open one.
+  token?: string;
 }
 
 // The only scope a company can be asked for: counts of one card statement.
@@ -195,10 +203,13 @@ const SUPPORT_SCOPE = {
 
 export class AdminApi {
   private csrfToken: string | null = null;
+  private leaving: Leaving | null = null;
 
   constructor(
     private readonly fetchFn: FetchFunction = defaultFetch,
     private readonly onUnauthorized: UnauthorizedHandler = () => {},
+    // The server used the open session, so its idle time starts again.
+    private readonly onUsed: () => void = () => {},
   ) {}
 
   hasSession(): boolean {
@@ -220,6 +231,7 @@ export class AdminApi {
       throw new ApiError(500, 'admin.unavailable', 'Resposta de login inválida.');
     }
     this.csrfToken = body.csrf_token;
+    this.leaving = null;
     return { expiresAt: body.expires_at };
   }
 
@@ -256,9 +268,26 @@ export class AdminApi {
     return (await this.exchange('POST', path, { body: { reason } })).blob();
   }
 
+  // The session is over here at once. Its token stays aside only until the
+  // server confirms, so that calling again repeats the same operation. A 401
+  // is a confirmation: the server has no such session.
   async logout(reason: string): Promise<void> {
-    await this.request<unknown>('DELETE', '/v1/admin/session', { body: { reason } });
-    this.csrfToken = null;
+    if (this.csrfToken !== null) {
+      this.leaving = { token: this.csrfToken, operationId: crypto.randomUUID() };
+      this.csrfToken = null;
+    }
+    const { leaving } = this;
+    if (leaving === null) throw new Error('admin client has no csrf token');
+    try {
+      await this.request<unknown>('DELETE', '/v1/admin/session', { body: { reason }, ...leaving });
+    } catch (failure) {
+      if (!isUnauthorized(failure)) throw failure;
+    }
+    if (this.leaving === leaving) this.leaving = null;
+  }
+
+  forgetLogout(): void {
+    this.leaving = null;
   }
 
   async searchAccounts(query: string): Promise<AccountSummary[]> {
@@ -607,6 +636,7 @@ export class AdminApi {
 
   private async exchange(method: string, path: string, options: RequestOptions): Promise<Response> {
     const mutate = options.mutate ?? method !== 'GET';
+    const token = options.token ?? this.csrfToken;
     const headers: Record<string, string> = {};
     let payload: string | undefined;
     if (options.body !== undefined) {
@@ -614,11 +644,11 @@ export class AdminApi {
       payload = JSON.stringify(options.body);
     }
     if (mutate) {
-      if (this.csrfToken === null && !options.allowAnonymous) {
+      if (token === null && !options.allowAnonymous) {
         throw new Error('admin client has no csrf token');
       }
-      if (this.csrfToken !== null) {
-        headers['X-Admin-CSRF'] = this.csrfToken;
+      if (token !== null) {
+        headers['X-Admin-CSRF'] = token;
       }
       headers['Idempotency-Key'] = options.operationId ?? crypto.randomUUID();
     }
@@ -633,8 +663,10 @@ export class AdminApi {
     }
     // A 401 on an authenticated call means the session is gone. On the
     // anonymous login call it only means a wrong key: the caller shows it.
-    if (response.status === 401 && !options.allowAnonymous) {
-      this.onUnauthorized();
+    // An answer to an earlier session says nothing about the open one.
+    if (!options.allowAnonymous && token === this.csrfToken) {
+      if (response.status === 401) this.onUnauthorized();
+      else if (response.ok && path.startsWith('/v1/admin/')) this.onUsed();
     }
     if (!response.ok) {
       throw await AdminApi.toApiError(response);

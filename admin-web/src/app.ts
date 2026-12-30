@@ -28,7 +28,7 @@ import { node as el } from './dom.js';
 // Arrow wrapper: the DOM fetch requires the window receiver.
 const sameOriginFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
-const api = new AdminApi(sameOriginFetch, () => session.end());
+const api = new AdminApi(sameOriginFetch, () => session.expire(), () => session.used());
 
 const supportView = new SupportView(api);
 const usageView = new UsageView(api);
@@ -145,6 +145,8 @@ async function followRoles(): Promise<void> {
 
 const session = new Session(api, {
   navigate,
+  known: (path) => VIEWS[path] !== undefined,
+  opens,
   async enter(who) {
     access = { owner: who.owner, permissions: who.permissions };
     await securityView.probe();
@@ -234,6 +236,7 @@ function boot(): void {
   window.addEventListener('popstate', route);
   // The frame reads its functions from the page before any record is on it.
   document.dispatchEvent(new Event('portal:ready'));
+  session.remember();
   route();
 }
 

@@ -67,3 +67,267 @@ test('session expiry: 401 on an authenticated call still returns to login', asyn
   assert.equal(page.byId('view-login').hidden, false);
   assert.equal(page.byId('login-error').textContent, '');
 });
+
+const ENDED = 'Sua sessão terminou. Entre de novo para continuar.';
+const lost = () => jsonResponse(503, { error: { code: 'admin.unavailable', message: 'x' } });
+
+// Signs in and answers the session calls; `answer` gives the rest, and may
+// also take over a session call.
+async function signedIn(answer = () => null, options = {}) {
+  let logins = 0;
+  const sent = [];
+  const page = await app.mount({
+    ...options,
+    async fetchHandler(input, init) {
+      const method = init.method ?? 'GET';
+      sent.push({ method, input, csrf: init.headers?.['X-Admin-CSRF'], key: init.headers?.['Idempotency-Key'] });
+      const given = await answer(input, method, sent);
+      if (given) return given;
+      if (input === '/v1/admin/session' && method === 'POST') {
+        logins += 1;
+        return jsonResponse(200, { csrf_token: `csrf-${logins}`, expires_at: '2026-10-27T20:00:00Z' });
+      }
+      if (input === '/v1/admin/session' && method === 'DELETE') return new Response(null, { status: 204 });
+      if (input === '/v1/admin/session') return jsonResponse(200, { key_fingerprint: 'fp-1', expires_at: '2026-10-27T20:00:00Z', owner: true });
+      return jsonResponse(200, { items: [], next_cursor: '' });
+    },
+  });
+  const entries = [];
+  const { pushState } = page.window.history;
+  page.window.history.pushState = (state, title, url) => { entries.push(url); pushState(state, title, url); };
+  const signIn = async () => {
+    submitLogin(page, 'right-key');
+    await settle();
+  };
+  await signIn();
+  const text = (id) => page.byId(id).textContent;
+  return { page, sent, entries, signIn, text, path: () => page.window.location.pathname + page.window.location.search };
+}
+
+const search = async (page) => {
+  page.byId('search-q').value = 'abc';
+  page.byId('search-form').dispatch('submit');
+  await settle();
+};
+
+// BO-110.
+test('an ended session is explained, and the sign-in returns to the page that was open', async () => {
+  let ended = false;
+  const { page, signIn, text, path } = await signedIn((input, method) => (ended && method === 'GET' ? denied() : null));
+  assert.equal(text('login-status'), '');
+  page.window.popTo('/admin/accounts/?from=menu');
+  ended = true;
+  await search(page);
+  assert.equal(path(), '/admin/login/');
+  assert.equal(text('login-status'), ENDED);
+  assert.equal(text('login-error'), '');
+  ended = false;
+  await signIn();
+  assert.equal(path(), '/admin/accounts/?from=menu');
+  assert.equal(page.byId('view-accounts').hidden, false);
+  assert.equal(text('login-status'), '');
+});
+
+test('the page asked for with a full load opens after the sign-in, an unknown one never does', async () => {
+  const known = await signedIn(undefined, { path: '/admin/helpdesk/?view=protocolo' });
+  assert.equal(known.text('login-status'), '');
+  assert.equal(known.path(), '/admin/helpdesk/?view=protocolo');
+  for (const path of ['/admin/other/', '/elsewhere', '/admin/login/?next=//evil.test', '/admin/constructor']) {
+    const unknown = await signedIn(undefined, { path });
+    assert.equal(unknown.path(), '/admin/overview/', path);
+  }
+});
+
+test('a page the person may not open is not opened by the sign-in', async () => {
+  const { path } = await signedIn((input, method) => (input === '/v1/admin/session' && method === 'GET'
+    ? jsonResponse(200, { key_fingerprint: 'fp-2', expires_at: '', owner: false, member_name: 'Ana', permissions: ['forum.read'] }) : null), { path: '/admin/audit/' });
+  assert.equal(path(), '/admin/overview/');
+});
+
+test('several refused answers add one entry to the history and keep the first page', async () => {
+  let ended = false;
+  const { page, entries, signIn, text, path } = await signedIn((input) => (ended && input !== '/v1/admin/session' ? denied() : null));
+  entries.length = 0;
+  ended = true;
+  page.window.popTo('/admin/forum/');
+  await settle();
+  assert.deepEqual(entries, ['/admin/login/']);
+  assert.equal(text('login-status'), ENDED);
+  ended = false;
+  await signIn();
+  assert.equal(path(), '/admin/forum/');
+});
+
+test('a refused answer of an earlier session does not end the new one', async () => {
+  const held = [];
+  const { page, signIn, path } = await signedIn((input) => (input.startsWith('/v1/admin/accounts?') ? new Promise((resolve) => { held.push(resolve); }) : null));
+  page.window.popTo('/admin/accounts/');
+  await search(page);
+  page.byId('logout-button').click();
+  await settle();
+  await signIn();
+  held[0](denied());
+  await settle();
+  assert.equal(path(), '/admin/overview/');
+  assert.equal(page.byId('view-login').hidden, true);
+});
+
+test('"Sair" remembers nothing and says nothing of an ended session, also when the answer is 401', async () => {
+  for (const answer of [null, denied]) {
+    const { page, signIn, text, path } = await signedIn((input, method) => (method === 'DELETE' && answer ? answer() : null));
+    page.window.popTo('/admin/accounts/');
+    page.byId('logout-button').click();
+    await settle();
+    assert.equal(path(), '/admin/login/');
+    assert.equal(text('login-status'), '');
+    assert.equal(page.byId('logout-warning').hidden, true);
+    // The Back button is not a request for the page that was left.
+    page.window.popTo('/admin/accounts/');
+    await signIn();
+    assert.equal(path(), '/admin/overview/');
+  }
+});
+
+const MINUTE = 60_000;
+test('25 quiet minutes warn without a request, and "Continuar" sends one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse('2026-10-27T12:00:00Z') });
+  const { page, sent, text } = await signedIn();
+  const warning = page.byId('session-warning');
+  t.mock.timers.tick(20 * MINUTE);
+  page.window.popTo('/admin/accounts/');
+  await search(page);
+  sent.length = 0;
+  t.mock.timers.tick(25 * MINUTE - 1);
+  assert.equal(warning.hidden, true, 'the last answer counts, not the sign-in');
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(warning.hidden, false);
+  const until = new Date('2026-10-27T12:50:00Z').toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  assert.ok(text('session-warning-text').includes(until), text('session-warning-text'));
+  t.mock.timers.tick(60 * MINUTE);
+  await settle();
+  assert.deepEqual(sent, [], 'nothing keeps the session alive by itself');
+  page.byId('session-continue').click();
+  page.byId('session-continue').click();
+  await settle();
+  assert.deepEqual(sent.map(({ method, input }) => `${method} ${input}`), ['GET /v1/admin/session']);
+  assert.equal(warning.hidden, true);
+  t.mock.timers.tick(25 * MINUTE);
+  assert.equal(warning.hidden, false, 'the wait starts again');
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(warning.hidden, true);
+  t.mock.timers.tick(60 * MINUTE);
+  assert.equal(warning.hidden, true, 'nobody is signed in');
+});
+
+test('"Continuar" says what failed and stays', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let answer = null;
+  const { page, text, path } = await signedIn(() => answer?.());
+  t.mock.timers.tick(25 * MINUTE);
+  answer = lost;
+  page.byId('session-continue').click();
+  await settle();
+  assert.equal(page.byId('session-warning').hidden, false);
+  assert.match(text('session-warning-text'), /Serviço indisponível/);
+  answer = denied;
+  page.byId('session-continue').click();
+  await settle();
+  assert.equal(path(), '/admin/login/');
+  assert.equal(text('login-status'), ENDED);
+  assert.equal(page.byId('session-warning').hidden, true);
+});
+
+test('an accepted key with a panel that does not open says so, after one more try', async () => {
+  for (const answer of [lost, denied]) {
+    let fail = true;
+    const { page, sent, signIn, text, path } = await signedIn((input, method) => (fail && input === '/v1/admin/session' && method === 'GET' ? answer() : null), { path: '/admin/accounts/' });
+    assert.deepEqual(sent.map(({ method }) => method), ['POST', 'GET', 'GET']);
+    assert.match(text('login-error'), /chave foi aceita, mas o painel não abriu/);
+    assert.equal(text('login-status'), '');
+    assert.equal(path(), '/admin/login/');
+    assert.equal(page.byId('view-login').hidden, false);
+    page.window.popTo('/admin/audit/');
+    await settle();
+    assert.equal(path(), '/admin/login/', 'the session is not kept');
+    fail = false;
+    await signIn();
+    assert.equal(text('login-error'), '');
+    assert.equal(path(), '/admin/accounts/');
+  }
+  let first = true;
+  const once = await signedIn((input, method) => {
+    if (input !== '/v1/admin/session' || method !== 'GET' || !first) return null;
+    first = false;
+    return lost();
+  });
+  assert.equal(once.path(), '/admin/overview/');
+  assert.equal(once.text('login-error'), '');
+});
+
+// BO-111.
+test('a sign-out that the server did not confirm is said, and tried again as the same operation', async () => {
+  for (const last of [() => new Response(null, { status: 204 }), denied]) {
+    let answer = lost;
+    const { page, sent, text, path } = await signedIn((input, method) => (method === 'DELETE' ? answer() : null));
+    const warning = page.byId('logout-warning');
+    const outs = () => sent.filter(({ method }) => method === 'DELETE');
+    page.byId('logout-button').click();
+    await settle();
+    assert.equal(path(), '/admin/login/');
+    assert.equal(warning.hidden, false);
+    page.window.popTo('/admin/accounts/');
+    assert.equal(path(), '/admin/login/', 'the pages stay closed meanwhile');
+    answer = () => { throw new TypeError('network'); };
+    page.byId('logout-retry').click();
+    assert.equal(page.byId('logout-retry').disabled, true);
+    await settle();
+    assert.equal(warning.hidden, false);
+    assert.equal(page.byId('logout-retry').disabled, false);
+    answer = last;
+    page.byId('logout-retry').click();
+    await settle();
+    assert.equal(warning.hidden, true);
+    assert.equal(text('login-status'), '');
+    assert.equal(outs().length, 3);
+    assert.equal(outs()[0].csrf, 'csrf-1');
+    assert.deepEqual([outs()[1], outs()[2]], [outs()[0], outs()[0]]);
+  }
+});
+
+test('a new sign-in, or leaving the document, drops the sign-out that was not confirmed', async () => {
+  const { page, sent, signIn } = await signedIn((input, method) => (method === 'DELETE' ? lost() : null));
+  const warning = page.byId('logout-warning');
+  page.byId('logout-button').click();
+  await settle();
+  await signIn();
+  assert.equal(warning.hidden, true);
+  page.byId('logout-retry').click();
+  await settle();
+  assert.equal(sent.filter(({ method }) => method === 'DELETE').length, 1, 'the new session is not touched');
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(warning.hidden, false);
+  page.window.fire('pagehide');
+  assert.equal(warning.hidden, true);
+  page.byId('logout-retry').click();
+  await settle();
+  assert.equal(sent.filter(({ method }) => method === 'DELETE').length, 2);
+});
+
+test('the pages close before the answer of the sign-out, and a sign-in waits for it', async () => {
+  let release;
+  const { page, sent, signIn, path } = await signedIn((input, method) => (method === 'DELETE' ? new Promise((resolve) => { release = resolve; }) : null));
+  page.window.popTo('/admin/accounts/');
+  page.byId('logout-button').click();
+  page.byId('logout-button').click();
+  assert.equal(path(), '/admin/login/');
+  // Its answer empties the cookie, which must not be the one of the new session.
+  await signIn();
+  assert.deepEqual(sent.map(({ method }) => method).slice(-1), ['DELETE']);
+  release(new Response(null, { status: 204 }));
+  await settle();
+  assert.equal(path(), '/admin/overview/');
+  assert.equal(sent.filter(({ method }) => method === 'DELETE').length, 1);
+});

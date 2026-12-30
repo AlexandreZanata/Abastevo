@@ -17,12 +17,25 @@
   <!-- PORTAL_NAV -->
   <main id="main" tabindex="-1">
     <noscript><p class="shell admin-noscript">Ative o JavaScript para acessar o painel de administração.</p></noscript>
+    <div role="status">
+      <div class="admin-idle" id="session-warning" hidden>
+        <p id="session-warning-text"></p>
+        <button class="admin-secondary" id="session-continue" type="button">Continuar</button>
+      </div>
+    </div>
     <section class="hero admin-login" id="view-login" aria-labelledby="login-title" hidden>
       <div class="shell lp-hero">
         <div class="admin-login-copy">
           <p class="kicker"><span class="dot" aria-hidden="true"></span>Acesso restrito</p>
           <h1 class="lp-title" id="login-title">Painel de administração</h1>
           <p class="lp-lead" id="login-help">Use a sua chave pessoal para entrar.</p>
+          <p id="login-status" role="status"></p>
+          <div role="alert">
+            <div class="admin-signout" id="logout-warning" hidden>
+              <p>A saída não foi confirmada. A sessão ainda pode estar aberta neste navegador.</p>
+              <button class="admin-secondary" id="logout-retry" type="button">Tentar sair de novo</button>
+            </div>
+          </div>
           <form class="admin-form lp-search" id="login-form" method="post" action="#">
             <label class="admin-control" for="admin-key">
               Chave de acesso

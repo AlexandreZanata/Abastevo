@@ -9,6 +9,15 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { renderShell } from '../../scripts/portal.mjs';
 
+// The panel waits 25 minutes before it says that a session is about to end.
+// That wait alone must not keep a test file running.
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (run, delay, ...rest) => {
+  const timer = realTimeout(run, delay, ...rest);
+  if (delay > 60_000) timer.unref();
+  return timer;
+};
+
 // Selector subset: tag, [attr] or [attr="value"], e.g. 'input[name="override"]'.
 function matches(node, selector) {
   const match = /^([a-z]*)(?:\[([a-z-]+)(?:="([^"]*)")?\])?$/.exec(selector);
@@ -164,7 +173,8 @@ export function createDocument(shellHtml) {
 }
 
 export function createWindow(initialPath) {
-  const popstate = [];
+  const listeners = [];
+  const fire = (type) => { for (const [name, listener] of listeners) if (name === type) listener({ type }); };
   const location = { pathname: '', search: '' };
   const go = (url) => {
     const [pathname, query] = url.split('?');
@@ -178,12 +188,13 @@ export function createWindow(initialPath) {
       pushState: (_state, _title, url) => go(url),
       replaceState: (_state, _title, url) => go(url),
     },
-    addEventListener: (type, listener) => { if (type === 'popstate') popstate.push(listener); },
+    addEventListener: (type, listener) => { listeners.push([type, listener]); },
+    fire,
     confirm: () => true,
     // Browser back/forward to an in-app path.
     popTo: (url) => {
       go(url);
-      for (const listener of popstate) listener({ type: 'popstate' });
+      fire('popstate');
     },
   };
 }

@@ -1,4 +1,5 @@
-// Signing in and out, and the invitation that becomes a personal key.
+// Signing in and out, the end of a session, and the invitation that becomes a
+// personal key.
 
 import { ApiError, errorMessage, type AdminApi, type Whoami } from './api.js';
 import { node, setAlert } from './dom.js';
@@ -6,12 +7,22 @@ import { OVERVIEW_PATH } from './overview.js';
 
 export const LOGIN_PATH = '/admin/login/';
 const LOGOUT_REASON = 'admin logout via web panel';
+// The idle limit of the server is 30 minutes (ADM-05).
+const IDLE_MINUTES = 30;
+const WARN_MINUTES = 25;
+const MINUTE = 60_000;
 
 const input = (id: string): HTMLInputElement => node<HTMLInputElement>(id);
+const press = (id: string): HTMLButtonElement => node<HTMLButtonElement>(id);
+const hour = (time: number): string => (Number.isNaN(time) ? '—' : new Date(time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
 
 // What the rest of the panel does around a session.
 export interface Panel {
   navigate(path: string): void;
+  // A page of the panel, whoever is signed in.
+  known(path: string): boolean;
+  // The person signed in may open it.
+  opens(path: string): boolean;
   // The person is known: what they may open, and their pages.
   enter(session: Whoami): Promise<void>;
   // Nobody is signed in any more.
@@ -23,6 +34,12 @@ export interface Panel {
 export class Session {
   // A double click would send one code twice.
   private signingIn = false;
+  // The key was accepted, and the panel is not open yet.
+  private entering = false;
+  // The page to open after the sign-in, in memory only (BO-110).
+  private wanted = '';
+  private quiet: ReturnType<typeof setTimeout> | undefined;
+  private leaving: Promise<void> = Promise.resolve();
   private accepting = false;
   // Raised when the invitation is emptied: a later answer shows nothing.
   private invitation = 0;
@@ -42,15 +59,62 @@ export class Session {
       node('invitation-result').hidden = true;
       input('admin-key').focus();
     });
-    node('logout-button').addEventListener('click', () => void this.signOut());
+    node('logout-button').addEventListener('click', () => this.signOut());
+    node('logout-retry').addEventListener('click', () => {
+      if (!node('logout-warning').hidden) this.leaving = this.confirmSignOut();
+    });
+    node('session-continue').addEventListener('click', () => void this.stay());
+    window.addEventListener('pagehide', () => this.forgetSignOut());
   }
 
-  // Also called when the server says that the session is over.
-  end(): void {
+  // The page that the address asks for, before the sign-in or after a refusal.
+  remember(): void {
+    const { pathname, search } = window.location;
+    if (this.panel.known(pathname)) this.wanted = pathname + search;
+  }
+
+  // The server used the session: its idle time starts again.
+  used(): void {
+    this.rest();
+    const until = Date.now() + IDLE_MINUTES * MINUTE;
+    this.quiet = setTimeout(() => {
+      node('session-warning-text').textContent = `Painel sem uso. A sessão termina às ${hour(until)}.`;
+      node('session-warning').hidden = false;
+    }, WARN_MINUTES * MINUTE);
+  }
+
+  // The server says that the session is over.
+  expire(): void {
+    if (this.entering) return;
+    this.remember();
+    this.close('Sua sessão terminou. Entre de novo para continuar.');
+  }
+
+  // Back to the login page, with nobody signed in.
+  close(message = ''): void {
     this.api.clearSession();
+    this.rest();
     this.clearInvitation();
     this.panel.leave();
     this.panel.navigate(LOGIN_PATH);
+    setAlert('login-status', message);
+  }
+
+  private rest(): void {
+    clearTimeout(this.quiet);
+    node('session-warning').hidden = true;
+  }
+
+  private async stay(): Promise<void> {
+    if (press('session-continue').disabled) return;
+    press('session-continue').disabled = true;
+    try {
+      await this.api.whoami();
+    } catch (failure) {
+      node('session-warning-text').textContent = errorMessage(failure);
+    } finally {
+      press('session-continue').disabled = false;
+    }
   }
 
   private async signIn(): Promise<void> {
@@ -59,12 +123,15 @@ export class Session {
     const codeInput = input('login-code');
     const codeControl = node('login-code-control');
     setAlert('login-error', '');
+    setAlert('login-status', '');
     if (keyInput.value.trim() === '') {
       setAlert('login-error', 'Informe a chave de administração.');
       return;
     }
     this.signingIn = true;
     try {
+      // The answer of a sign-out empties the cookie, so it must come first.
+      await this.leaving;
       await this.api.login(keyInput.value, codeInput.value.replace(/\s/g, ''));
     } catch (failure) {
       // Including 401: a wrong key stays on this form with its message.
@@ -83,14 +150,30 @@ export class Session {
     codeInput.value = '';
     codeControl.hidden = true;
     this.clearInvitation();
-    try {
-      const session = await this.api.whoami();
-      this.header(session);
-      await this.panel.enter(session);
-    } catch {
+    this.forgetSignOut();
+    const session = await this.whoEntered();
+    if (session === null) {
+      this.close();
+      setAlert('login-error', 'A chave foi aceita, mas o painel não abriu. Tente de novo em instantes.');
       return;
     }
-    this.panel.navigate(OVERVIEW_PATH);
+    this.header(session);
+    await this.panel.enter(session);
+    if (!this.api.hasSession()) return;
+    const { wanted } = this;
+    this.wanted = '';
+    this.panel.navigate(wanted !== '' && this.panel.opens(wanted.split('?')[0] ?? '') ? wanted : OVERVIEW_PATH);
+  }
+
+  private async whoEntered(): Promise<Whoami | null> {
+    this.entering = true;
+    try {
+      return await this.api.whoami().catch(() => this.api.whoami());
+    } catch {
+      return null;
+    } finally {
+      this.entering = false;
+    }
   }
 
   private header({ fingerprint, expiresAt, name }: Whoami): void {
@@ -99,8 +182,7 @@ export class Session {
     person.setAttribute('title', `Sessão ${fingerprint}`);
     const expiry = node<HTMLTimeElement>('session-expiry');
     expiry.dateTime = expiresAt;
-    const time = Date.parse(expiresAt);
-    expiry.textContent = Number.isNaN(time) ? '—' : new Date(time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    expiry.textContent = hour(Date.parse(expiresAt));
   }
 
   // An employee exchanges the invitation for a personal key, shown only here.
@@ -132,13 +214,29 @@ export class Session {
     node('invitation-result').hidden = true;
   }
 
-  private async signOut(): Promise<void> {
+  // The pages empty at once: who leaves does not wait for the network.
+  private signOut(): void {
+    if (!this.api.hasSession()) return;
+    this.leaving = this.confirmSignOut();
+    this.wanted = '';
+    this.panel.forget();
+    this.close();
+  }
+
+  private async confirmSignOut(): Promise<void> {
+    press('logout-retry').disabled = true;
     try {
       await this.api.logout(LOGOUT_REASON);
+      node('logout-warning').hidden = true;
     } catch {
-      // Session already gone; still leave.
+      node('logout-warning').hidden = false;
+    } finally {
+      press('logout-retry').disabled = false;
     }
-    this.panel.forget();
-    this.end();
+  }
+
+  private forgetSignOut(): void {
+    this.api.forgetLogout();
+    node('logout-warning').hidden = true;
   }
 }
