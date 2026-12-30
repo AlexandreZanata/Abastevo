@@ -69,6 +69,10 @@ Reject new postings if database time does not advance beyond the latest
 company entry, draft or cash event. Never hide existing corrections or
 create a backdated posting during a clock regression.
 
+For a bank observation with components or a noncash write-off, follow
+[the settlement rules](settlements.md). They also cover local OFX review
+and private reference storage.
+
 ## Movements by payment month
 
 **B-BR-FIS-043 / BUC-FIS-MOVEMENTS.** Finance must be able to explain

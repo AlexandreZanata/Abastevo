@@ -32,6 +32,7 @@ type Account struct {
 	Corrected                       bool
 	Adjustments, Current            int64
 	CustomerReturns                 bool
+	ActiveWriteOffs                 int64
 }
 
 type Position struct {
@@ -47,6 +48,7 @@ type Event struct {
 	Amount                  int64
 	Total                   int64 // Of the bank transaction. Set only when larger than the amount.
 	Matched, Reversed       bool
+	Components              Components
 }
 
 // Whole is the full bank transaction behind this event.
@@ -168,8 +170,9 @@ func (a Account) Position() (Position, error) {
 	}
 	// The first cash event must be a settlement. Before a correction
 	// each unmatched payment contributes at least one centavo to Paid.
-	if a.Unmatched < 0 || a.Unmatched > events || events == 0 && a.Paid > 0 ||
-		events == 1 && (a.Paid == 0 || a.Unmatched != 1) || !a.Corrected && a.Adjustments == 0 && a.Unmatched > a.Paid {
+	if a.ActiveWriteOffs < 0 || a.ActiveWriteOffs > 1 || a.ActiveWriteOffs > 0 && (a.Paid == 0 || a.Paid != a.due()) ||
+		a.Unmatched < 0 || a.Unmatched > events-a.ActiveWriteOffs || events == 0 && a.Paid > 0 ||
+		events == 1 && (a.Paid == 0 || a.Unmatched+a.ActiveWriteOffs != 1) || !a.Corrected && a.Adjustments == 0 && a.Unmatched > a.Paid {
 		return Position{}, ErrUnavailable
 	}
 	due := a.due()
@@ -237,11 +240,18 @@ func Apply(a Account, c Command) (Event, error) {
 // Statement evidence always follows the historical flow being matched.
 func (a Account) link(c Command) (Event, error) {
 	o := c.Original
+	if o != nil && o.Kind == "WRITE_OFF" {
+		return a.undoWriteOff(c)
+	}
+	if c.Kind == "REVERSE" && a.ActiveWriteOffs != 0 {
+		return Event{}, ErrConflict
+	}
 	if o == nil || o.Reversed || (o.Kind != "SETTLE" && o.Kind != "REFUND") {
 		return Event{}, ErrConflict
 	}
 	total := o.Whole()
-	if !amountValid(o.Amount) || o.Amount > a.ceiling() || !ValidMethod(o.Method) || !digest.MatchString(o.Digest) ||
+	principal, err := o.principal()
+	if err != nil || !amountValid(o.Amount) || principal > a.ceiling() || !ValidMethod(o.Method) || !digest.MatchString(o.Digest) ||
 		!amountValid(total) || total < o.Amount || (o.Direction != "IN" && o.Direction != "OUT") {
 		return Event{}, ErrUnavailable
 	}
@@ -261,7 +271,7 @@ func (a Account) link(c Command) (Event, error) {
 			return Event{}, ErrConflict
 		}
 	} else {
-		if o.Kind == "SETTLE" && o.Amount > a.Paid || o.Kind == "REFUND" && o.Amount > a.ceiling()-a.Paid {
+		if o.Kind == "SETTLE" && principal > a.Paid || o.Kind == "REFUND" && principal > a.ceiling()-a.Paid {
 			return Event{}, ErrConflict
 		}
 		dir = opposite(dir)
@@ -269,5 +279,9 @@ func (a Account) link(c Command) (Event, error) {
 	if !o.Matched && a.Unmatched == 0 {
 		return Event{}, ErrUnavailable
 	}
-	return Event{Kind: c.Kind, Amount: o.Amount, Direction: dir, Method: o.Method}, nil
+	out := Event{Kind: c.Kind, Amount: o.Amount, Direction: dir, Method: o.Method}
+	if c.Kind == "REVERSE" {
+		out.Components = o.Components
+	}
+	return out, nil
 }
