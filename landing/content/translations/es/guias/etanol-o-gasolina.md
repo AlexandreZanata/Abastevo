@@ -36,14 +36,20 @@ tu motor cada combustible.
 
 Un litro de etanol hidratado (E100) tiene menos energía que un litro de gasolina
 C. La gasolina C es la que se vende en las estaciones y ya lleva la proporción
-obligatoria de etanol anhidro definida por el gobierno federal. Según la cuenta
-de la ANP, un litro de etanol hidratado equivale a la energía de 0,7191 litro de
-gasolina C, cerca del **72 %**.
+obligatoria de etanol anhidro definida por el gobierno federal. En 2024, con esa
+proporción en el 27 %, la ANP calculó que un litro de etanol hidratado equivale a
+la energía de 0,7191 litro de gasolina C, cerca del **72 %**.
 
 Para recorrer la misma distancia, el motor gasta más litros de etanol. La regla
 redondea esa diferencia al **70 %**. La propia ANP la llama "regla práctica" y
 recuerda que el auto y el conductor también influyen en el consumo
-([boletín del tercer trimestre de 2024, página 3](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3), en portugués).
+([boletín del tercer trimestre de 2024, página 3](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3), en portugués).
+
+La cuenta de la ANP vale para la gasolina de 2024. Después, el Consejo Nacional
+de Política Energética (CNPE) aumentó la proporción de etanol anhidro, en la
+[resolución de julio de 2026](https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/resolucoes-do-cnpe/2026/resolucao-9-dou.pdf) (en portugués).
+Cuanto más etanol lleva la gasolina, menos energía tiene por litro, y la
+relación sube un poco.
 
 ## La cuenta en el surtidor
 
@@ -135,11 +141,13 @@ tutorial [Consultar la tabla de la ANP](/es/como-usar/consultar-precios-anp/).
 
 ## Fuentes
 
-- [ANP: Boletín Trimestral de Precios y Volúmenes de Combustibles n.º 23, tercer trimestre de 2024, página 3 (en portugués)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
+- [ANP: Boletín Trimestral de Precios y Volúmenes de Combustibles n.º 23, tercer trimestre de 2024, página 3 (en portugués)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
+- [CNPE: Resolución n.º 9, del 14 de julio de 2026, sobre la mezcla de etanol anhidro en la gasolina (en portugués)](https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/resolucoes-do-cnpe/2026/resolucao-9-dou.pdf)
 - [Inmetro: tablas de consumo del PBE Veicular, edición de 2026 (en portugués)](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular)
 
 **Corrección del 30 de diciembre de 2026:** esta guía decía, sin citar la
 fuente, que la relación está entre el 72 % y el 75 % en motores flex modernos y
 entre el 66 % y el 68 % en motores antiguos o en el tráfico pesado. Cambiamos
 esos números por los de la tabla del Inmetro. La energía por litro ahora viene
-del boletín de la ANP.
+del boletín de la ANP de 2024, calculada para gasolina con un 27 % de etanol
+anhidro.

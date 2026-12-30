@@ -76,7 +76,7 @@ These guides address authentic public search queries and consumer education rega
 - **Descrição SEO:** `Aprenda o cálculo exato para escolher entre etanol e gasolina, a física da paridade de 70%, quando a regra varia e como medir o consumo do seu veículo flex.` (154 caracteres)
 - **Estrutura de Conteúdo:**
   - H1: "Etanol ou gasolina: a regra dos 70% e como calcular com precisão"
-  - **A Física da Paridade Energética:** fator da ANP, 0,7191 litro de gasolina C para cada litro de etanol hidratado (Boletim Trimestral de Preços e Volumes nº 23, p. 3), arredondado para a regra dos 70%.
+  - **A Física da Paridade Energética:** fator da ANP, 0,7191 litro de gasolina C para cada litro de etanol hidratado (Boletim Trimestral de Preços e Volumes nº 23, p. 3), arredondado para a regra dos 70%. O texto diz o ano e a mistura da conta, 27% de etanol anidro em 2024, e que o percentual subiu depois. Não cita o percentual vigente, que muda por resolução do CNPE.
   - **A Fórmula Matemática Simples:** `Preço do Etanol / Preço da Gasolina`. Se o resultado for menor ou igual a `0,70`, o etanol tende a ser economicamente mais viável.
   - **Tabela Ilustrativa de Paridade:** preço-limite do etanol com relação de 68%, 70% e 73%, sempre com preços ilustrativos.
   - **Quando a Regra dos 70% Varia:**

@@ -34,14 +34,20 @@ pump prices and on how well your engine uses each fuel.
 
 A liter of hydrous ethanol (E100) carries less energy than a liter of gasoline
 C. Gasoline C is the gasoline sold at stations: it already contains the
-mandatory share of anhydrous ethanol set by the federal government. By ANP's
-figures, one liter of hydrous ethanol has the energy of 0.7191 liter of
-gasoline C, about **72%**.
+mandatory share of anhydrous ethanol set by the federal government. In 2024,
+with that share at 27%, ANP calculated that one liter of hydrous ethanol has the
+energy of 0.7191 liter of gasoline C, about **72%**.
 
 To travel the same distance, the engine burns more liters of ethanol. The rule
 rounds that difference to **70%**. ANP itself calls it a "rule of thumb" and
 notes that the car and the driver also influence consumption
-([bulletin for the third quarter of 2024, page 3](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3), in Portuguese).
+([bulletin for the third quarter of 2024, page 3](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3), in Portuguese).
+
+ANP's figure is for the gasoline of 2024. Later, the National Energy Policy
+Council (CNPE) raised the share of anhydrous ethanol, in its
+[resolution of July 2026](https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/resolucoes-do-cnpe/2026/resolucao-9-dou.pdf) (in Portuguese).
+The more ethanol the gasoline carries, the less energy it has per liter, and the
+ratio rises a little.
 
 ## The math at the pump
 
@@ -129,11 +135,12 @@ average is 4.09 ÷ 6.34 ≈ 0.65. The full walkthrough is in the tutorial
 
 ## Sources
 
-- [ANP: Quarterly Bulletin of Fuel Prices and Volumes No. 23, third quarter of 2024, page 3 (in Portuguese)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
+- [ANP: Quarterly Bulletin of Fuel Prices and Volumes No. 23, third quarter of 2024, page 3 (in Portuguese)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
+- [CNPE: Resolution No. 9 of July 14, 2026, on the blend of anhydrous ethanol in gasoline (in Portuguese)](https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/resolucoes-do-cnpe/2026/resolucao-9-dou.pdf)
 - [Inmetro: PBE Veicular fuel economy tables, 2026 edition (in Portuguese)](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular)
 
 **Correction of December 30, 2026:** this guide said, without naming a source,
 that the ratio is between 72% and 75% in modern flex-fuel engines and between
 66% and 68% in older engines or heavy traffic. We replaced those figures with
-the ones from Inmetro's table. The energy per liter now comes from the ANP
-bulletin.
+the ones from Inmetro's table. The energy per liter now comes from the 2024 ANP
+bulletin, calculated for gasoline with 27% anhydrous ethanol.

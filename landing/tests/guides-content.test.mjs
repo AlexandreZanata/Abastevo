@@ -160,9 +160,11 @@ test('the ethanol guide states only sourced figures, equal in every language', (
       assert.match(note, /72 ?%[\s\S]*75 ?%[\s\S]*66 ?%[\s\S]*68 ?%/, `${route} says which figures it replaced`);
       const text = html.replace(note, '').match(/<article\b[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       for (const figure of figures) assert.match(text, new RegExp(`(?<![\\d,.])${figure}(?!\\d)`), `${route} states ${figure}`);
-      assert.match(text, /0[.,]7191/, `${route} states the energy factor of ANP`);
+      // ANP made this calculation for the blend of 2024, and the share changed later.
+      assert.match(text, /2024[^.]*27 ?%[^.]*0[.,]7191/, `${route} states the energy factor of ANP with its year and blend`);
       assert.doesNotMatch(text, /MJ|RON|75 ?%|66 ?%/, `${route} keeps no figure without a source`);
-      for (const source of ['https://www.gov.br/anp/', 'https://www.gov.br/inmetro/']) assert.ok(html.includes(`href="${source}`), `${route} links ${source}`);
+      for (const source of ['https://www.gov.br/anp/', 'https://www.gov.br/inmetro/', 'https://www.gov.br/mme/pt-br/assuntos/conselhos-e-comites/cnpe/']) assert.ok(html.includes(`href="${source}`), `${route} links ${source}`);
+      assert.doesNotMatch(html, /boletins-anp\/boletins\//, `${route} uses the address of the bulletin that answers every client`);
       assert.match(html, /<meta name="robots" content="index,follow/, `${route} stays indexable`);
     }
     for (const route of ['/guias/etanol-ou-gasolina/', '/ferramentas/etanol-ou-gasolina/']) {
