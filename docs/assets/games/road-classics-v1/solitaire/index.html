@@ -30,7 +30,7 @@ body{position:fixed;left:0;top:0;width:413px}.status,.top,.score,.acts,.pill{wid
 .name{position:absolute;left:0;width:412px;top:48px;display:flex;flex-direction:column;align-items:center}
 .name h2{font:italic 700 42px/44px Letreiro;color:var(--creme);letter-spacing:-.5px;text-shadow:0 2px 0 #03261a,0 4px 8px #0006;}
 .name p{font:600 17.5px/22px "Source Sans 3";color:#FFF1CC;margin-top:1px}
-.tray{position:absolute;left:8px;top:157px;width:396px;height:404px;border-radius:20px;background:url(cloth.png) 0 0/128px,radial-gradient(90% 70% at 40% 20%,#0f5039,#08362a 65%,#05271a);box-shadow:0 14px 26px #0008,inset 0 6px 14px #000b}
+.tray{position:absolute;left:8px;top:157px;width:396px;height:456px;border-radius:20px;background:url(cloth.png) 0 0/128px,radial-gradient(90% 70% at 40% 20%,#0f5039,#08362a 65%,#05271a);box-shadow:0 14px 26px #0008,inset 0 6px 14px #000b}
 /* rail-full.png: the nine parts of rail.png joined at 2.625 px per unit by rail.py, as the app would do on its canvas */
 .rail{position:absolute;left:-8px;top:-8px;width:412px;pointer-events:none}
 .card{width:52px;height:81.9px}
@@ -44,7 +44,7 @@ body{position:fixed;left:0;top:0;width:413px}.status,.top,.score,.acts,.pill{wid
 .go{position:absolute;overflow:visible;filter:drop-shadow(0 0 5px #4ade8099)}
 </style><body><script src="../kit/kit.js"></script><script src="deck.js"></script><script>
 // STEP: what the longest column of this position allows. The app opens shorter columns further, up to 48 dp, so that they are easier to touch.
-const CW = 52, CH = 81.9, GAP = 4, X0 = 4, TOP = 12, COLY = 126, STEP = 34, SHUT = 10, x = k => X0 + k * (CW + GAP);
+const CW = 52, CH = 81.9, GAP = 4, X0 = 4, TOP = 12, COLY = 126, STEP = 44, SHUT = 10, x = k => X0 + k * (CW + GAP);
 const at = (l, t) => `left:${l}px;top:${t}px`, RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const open = (c, l, t, hint) => `<div class="card${hint ? ' hint' : ''}" data-c="${c}" style="${at(l, t)}">${Deck.face(c)}</div>`, shut = (c, l, t) => `<div class="card" data-x="${c}" style="${at(l, t)}">${Deck.back()}</div>`;
 // thickness of a pile: the edges of the cards below

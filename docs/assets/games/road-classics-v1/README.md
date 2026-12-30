@@ -1,8 +1,7 @@
 # Road classics: art library of the games
 
-Pieces, screens and scripts for the five classic games that are meant to replace
-Fuel Flight and Fuel Run. It is a proposal: the owner approves the look before
-any app code. It takes the place of the low-poly pump pack `fuel-v1`.
+This library holds the artwork, screen references and production scripts for
+the five offline games in the Android and iPhone apps.
 
 Open [preview.html](preview.html) in a browser to see every piece and screen. It
 needs no network.
@@ -66,6 +65,6 @@ blender -b --factory-startup -P 2048/tiles.py -- "$PWD/2048" 2,4,8
 
 Set `PYTHON` when Playwright lives in another interpreter.
 
-The sprites are full-size PNG masters. Before they go into the app, convert them
-to WebP at the size on screen, draw frames and boards with Canvas and check the
-[release size limit](../../../android/release.md).
+[The export script](kit/export.py) converts full-size PNG masters to the WebP
+sprites that both apps use. The games draw their frames and boards at runtime.
+Check the [release size limit](../../../android/release.md) after each export.
