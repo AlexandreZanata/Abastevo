@@ -1,7 +1,7 @@
 // Roles and people of the backoffice, for the owner (B-BR-BO-01..11, -52).
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
-import { add, button, checkbox, clear, Commands, field, node, when } from './dom.js';
+import { add, button, checkbox, clear, Commands, field, node, setAlert, when } from './dom.js';
 import { endDateError, isUuid, reasonError, toEndOfDayIso } from './validators.js';
 
 export const TEAM_PATH = '/admin/team/';
@@ -297,7 +297,7 @@ export class TeamView {
   // A failure shows beside the button of its form while that form is open.
   private send(path: string, body: Record<string, unknown>, ready: ReadyRole[], send: (operation: string) => Promise<void>): void {
     const form = this.form;
-    void this.commands.run(path, { ...body, ready }, send, () => (form === this.form ? 'team-form-error' : 'team-error')).then(() => this.reveal());
+    void this.commands.run(path, { ...body, ready }, send, (message) => setAlert(form === this.form ? 'team-form-error' : 'team-error', message)).then(() => this.reveal());
   }
 
   // The answer may be far from the button that asked for it.

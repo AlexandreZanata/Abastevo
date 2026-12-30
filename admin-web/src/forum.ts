@@ -21,6 +21,7 @@ type Form = 'create' | 'edit';
 const DECISIONS = ['publish', 'reject', 'visibility'];
 const FACTS = ['id', 'state', 'visibility', 'revision', 'source', 'landing-route', 'created', 'updated', 'published'] as const;
 const NOT_OPEN = 'Abra a publicação de novo.';
+const UNSAVED = 'Salve ou desfaça as alterações do texto antes de publicar.';
 
 const PAGE = 20;
 const input = (id: string): HTMLInputElement => node<HTMLInputElement>(`forum-${id}`);
@@ -35,6 +36,10 @@ function fields(form: Form): Record<'category' | 'title' | 'excerpt' | 'body' | 
     route: input(`${form}-landing-route-input`),
   };
 }
+
+// The text on a form, to compare. It is read back from the page because a
+// browser writes line ends in its own way.
+const typed = (form: Form): string => JSON.stringify(Object.values(fields(form)).map(({ value }) => value));
 
 // What a form would send, or null after saying what is wrong with it.
 function written(form: Form): Draft | null {
@@ -63,6 +68,8 @@ export class ForumView {
   // The filter that the list shows. An edited one waits for its button.
   private filter = { status: 'all', category: '' };
   private open: ForumPostDetail | null = null;
+  // Its text as the form had it when it was the one of the server.
+  private saved = '';
   // Whether the page is on screen: only then a command reads its lists again.
   private active = false;
   private visit = 0;
@@ -193,13 +200,25 @@ export class ForumView {
     });
   }
 
+  private edited(): boolean {
+    return this.open !== null && typed('edit') !== this.saved;
+  }
+
+  private discards(): boolean {
+    return !this.edited() || window.confirm(`As alterações de "${this.open?.title}" não foram salvas. Descartar?`);
+  }
+
   private async select(id: string): Promise<void> {
+    if (!this.discards()) return;
     const ticket = ++this.reading;
+    const before = typed('edit');
     for (const alert of ['list', 'detail', 'edit']) setAlert(`forum-${alert}-error`, '');
     try {
-      const post = await this.api.getForumPost(id);
-      if (ticket !== this.reading) return;
-      this.show(post);
+      const read = await this.api.getForumPost(id);
+      if (ticket !== this.reading || (typed('edit') !== before && !this.discards())) return;
+      // It may have been read before a command that was answered meanwhile.
+      const { open } = this;
+      this.show(open?.id === id && open.revision > read.revision ? open : read);
       openPart('forum-detail-card');
     } catch (failure) {
       if (ticket === this.reading && !isUnauthorized(failure)) setAlert('forum-list-error', errorMessage(failure));
@@ -207,6 +226,26 @@ export class ForumView {
   }
 
   private show(post: ForumPostDetail): void {
+    this.fill(post);
+    for (const name of ['edit', ...DECISIONS]) input(`${name}-reason`).value = '';
+    setAlert('forum-edit-error', '');
+    // A command of the earlier post may still be on its way, and says so.
+    if (!this.changing) for (const name of ['edit', 'detail']) setAlert(`forum-${name}-status`, '');
+    this.know(post);
+  }
+
+  private fill(post: ForumPostDetail): void {
+    const { category, title, excerpt, body, route } = fields('edit');
+    category.value = post.category;
+    title.value = post.title;
+    excerpt.value = post.excerpt;
+    body.value = post.body_text;
+    route.value = post.landing_route;
+    this.saved = typed('edit');
+  }
+
+  // What the server says about the open post now.
+  private know(post: ForumPostDetail): void {
     this.open = post;
     node('forum-detail-card').hidden = false;
     const facts: Record<(typeof FACTS)[number], string> = {
@@ -221,18 +260,15 @@ export class ForumView {
       published: when(post.published_at),
     };
     for (const [name, value] of Object.entries(facts)) node(`forum-detail-${name}`).textContent = value;
-
-    const edit = fields('edit');
-    edit.category.value = post.category;
-    edit.title.value = post.title;
-    edit.excerpt.value = post.excerpt;
-    edit.body.value = post.body_text;
-    edit.route.value = post.landing_route;
-    input('edit-reason').value = '';
-    setAlert('forum-edit-error', '');
-
-    for (const name of DECISIONS) input(`${name}-reason`).value = '';
     this.offer();
+  }
+
+  // The answer to a command. `saved` is the text that the server has; what was
+  // typed after it stays on the form.
+  private took(post: ForumPostDetail, saved = this.saved): void {
+    if ([saved, this.saved].includes(typed('edit'))) this.fill(post);
+    else this.saved = saved;
+    this.know(post);
   }
 
   // What the open post still accepts. Its buttons rest while one of them works.
@@ -259,13 +295,18 @@ export class ForumView {
 
   private create(): void {
     const draft = written('create');
-    if (draft === null) return;
+    if (draft === null || !this.discards()) return;
     void this.creating.run('create', draft, async (operation, waited) => {
+      const ticket = ++this.reading;
+      const [sent, before] = [typed('create'), typed('edit')];
       const post = await this.api.createForumPost(draft, operation);
       if (!waited()) return;
-      const { title, excerpt, body, route } = fields('create');
-      for (const part of [title, excerpt, body, route, input('create-reason')]) part.value = '';
-      this.show(post);
+      if (typed('create') === sent) {
+        const { title, excerpt, body, route } = fields('create');
+        for (const part of [title, excerpt, body, route, input('create-reason')]) part.value = '';
+      }
+      // Another post was opened or edited meanwhile: the draft waits in the list.
+      if (ticket === this.reading && typed('edit') === before) this.show(post);
       node('forum-create-status').textContent = `Rascunho criado: "${post.title}".`;
       this.refresh();
     });
@@ -274,20 +315,40 @@ export class ForumView {
   private edit(): void {
     const post = this.open;
     if (post === null) return setAlert('forum-edit-error', NOT_OPEN);
-    if (this.changing) return;
     const draft = written('edit');
     if (draft === null) return;
-    void this.edits.run(`${post.id}/edit`, { revision: post.revision, draft }, async (operation, waited) => {
+    const sent = typed('edit');
+    this.change('edit', post, draft, `Edição salva: "${draft.title}".`, async (operation) => {
       const saved = await this.api.editForumPost(post, draft, operation);
+      return () => this.took(saved, sent);
+    });
+  }
+
+  // A command over the open post. While another one is there by the time of the
+  // answer, only its name is said.
+  private change(form: string, post: ForumPostDetail, body: object, done: string, run: (operation: string) => Promise<() => void>): void {
+    if (this.changing) return;
+    const [commands, place] = form === 'edit' ? [this.edits, 'edit'] : [this.decisions, 'detail'];
+    const here = (): boolean => this.open?.id === post.id;
+    void commands.run(`${post.id}/${done}`, { revision: post.revision, ...body }, async (operation, waited) => {
+      const show = await run(operation);
       if (!waited()) return;
-      this.show(saved);
-      node('forum-edit-status').textContent = 'Edição salva.';
+      if (here()) {
+        show();
+        input(`${form}-reason`).value = '';
+      }
+      node(`forum-${here() ? place : 'detail'}-status`).textContent = done;
       this.refresh();
+    }, (message) => {
+      if (here()) setAlert(`forum-${place}-error`, message);
+      else if (message !== '') setAlert('forum-detail-error', `"${post.title}", envio não confirmado: ${message}`);
     });
   }
 
   private publish(): void {
     if (this.open?.publication_state === 'PUBLISHED') return;
+    // The server publishes the text that it has, not the one on the form.
+    if (this.edited()) return setAlert('forum-detail-error', UNSAVED);
     this.decide('publish', (title) => `Publicar "${title}" no feed editorial?`, 'Publicado', (post, reason, operation) => this.api.publishForumPost(post.id, post.revision, reason, operation));
   }
 
@@ -303,20 +364,16 @@ export class ForumView {
   }
 
   // A decision over the open post as it was read.
-  private decide(name: string, question: (title: string) => string, done: string, run: (post: ForumPostDetail, reason: string, operation: string) => Promise<ForumPostDetail>): void {
+  private decide(form: string, question: (title: string) => string, done: string, run: (post: ForumPostDetail, reason: string, operation: string) => Promise<ForumPostDetail>): void {
     const post = this.open;
     if (post === null) return setAlert('forum-detail-error', NOT_OPEN);
-    if (this.changing) return;
-    const reason = input(`${name}-reason`).value.trim();
+    const reason = input(`${form}-reason`).value.trim();
     const invalid = reasonError(reason);
     setAlert('forum-detail-error', invalid ?? '');
     if (invalid !== null || !window.confirm(question(post.title))) return;
-    void this.decisions.run(`${post.id}/${done}`, { revision: post.revision, reason }, async (operation, waited) => {
+    this.change(form, post, { reason }, `${done}: "${post.title}".`, async (operation) => {
       const changed = await run(post, reason, operation);
-      if (!waited()) return;
-      this.show(changed);
-      node('forum-detail-status').textContent = `${done}: "${post.title}".`;
-      this.refresh();
+      return () => this.took(changed);
     });
   }
 

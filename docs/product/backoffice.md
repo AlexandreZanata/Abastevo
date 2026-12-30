@@ -79,8 +79,9 @@ only.
   and the page says `Enviando…` and then what was done. A command whose answer was
   lost keeps its operation, so sending the same content again recovers the first
   result (B-BR-ADM-14) and never acts twice. Changed content, or the same content
-  after another command, is a new operation. A decision that empties a queue also
-  updates its number in the menu.
+  after another command, is a new operation. A failure that arrives when its
+  record is no longer on screen says which one it was. A decision that empties a
+  queue also updates its number in the menu.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
   (B-BR-PORTAL-06), and an answer that arrives later writes nothing. What was
   typed or chosen on it, and the open forum post, wait in memory for the same
@@ -242,6 +243,15 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 
 `POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
 answers `{"account_id": "...", "alias": "..."}`.
+
+### Forum page
+
+- **BO-114** `Publicar` publishes the text that the server has. While the form has
+  another one, it stops and asks to save or undo it. `Rejeitar`, `Ocultar` and
+  `Exibir` still run, because hiding is urgent, and leave the text as it is.
+  Opening another post, or the same one again, or creating a draft asks before it
+  discards a text. An answer never replaces a post that was opened later, nor what
+  was typed after it was asked for.
 
 ### Help reports
 

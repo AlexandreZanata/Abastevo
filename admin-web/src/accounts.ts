@@ -30,9 +30,12 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
     restInside('role-events')(busy);
   });
 
-  // The place of a failure, while the account of the command is the one shown.
   const shows = (accountId: string): boolean => selected?.account_id === accountId;
-  const under = (accountId: string, id: string) => (): string | null => (shows(accountId) ? id : null);
+  // A failure is said on its form, or by name when its account left the screen.
+  const under = (accountId: string, alias: string, id: string) => (message: string): void => {
+    if (shows(accountId)) setAlert(id, message);
+    else if (message !== '') setAlert('detail-error', `Conta ${alias}, envio não confirmado: ${message}`);
+  };
 
   function clearDetail(): void {
     ++detailGeneration;
@@ -208,7 +211,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
         void benefits.run(`${grant.id}/revoke`, { reason }, async (operation) => {
           await api.revokeGrant(grant.id, reason, operation);
           if (shows(detail.account_id)) await loadDetail(detail.account_id, 'Benefício revogado.');
-        }, under(detail.account_id, 'revoke-grant-error'));
+        }, under(detail.account_id, detail.alias, 'revoke-grant-error'));
       });
       row.appendChild(revokeForm);
     }
@@ -327,7 +330,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
         if (!shows(owner.account_id)) return;
         reasonInput.value = '';
         await loadDetail(owner.account_id, 'Benefício concedido ' + duration + '.');
-      }, under(owner.account_id, 'grant-error'));
+      }, under(owner.account_id, owner.alias, 'grant-error'));
     });
   }
 
@@ -345,11 +348,11 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
         if (!shows(account.account_id)) return;
         el<HTMLTextAreaElement>('name-reason').value = '';
         await loadDetail(account.account_id, 'Nome removido. A conta aparece pelo apelido.', 'name-success');
-      }, under(account.account_id, 'name-error'));
+      }, under(account.account_id, account.alias, 'name-error'));
     });
   }
 
-  function renderAssignmentRow(assignment: StaffAssignment): HTMLLIElement {
+  function renderAssignmentRow(assignment: StaffAssignment, alias: string): HTMLLIElement {
     const row = document.createElement('li');
     const until = assignment.end_at === null || assignment.end_at === '' ? '' : formatDateTime(assignment.end_at);
     rowTitle(row, assignment.label, assignment.state);
@@ -383,7 +386,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
           clearChildren(row);
           rowTitle(row, revoked.label, revoked.state);
           if (shows(assignment.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
-        }, under(assignment.account_id, 'role-error'));
+        }, under(assignment.account_id, alias, 'role-error'));
       });
       row.appendChild(revokeForm);
     }
@@ -428,7 +431,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
       if (!window.confirm(`Atribuir papel ${roleSelect.value} para ${selected.alias}?`)) {
         return;
       }
-      const accountId = selected.account_id;
+      const { account_id: accountId, alias } = selected;
       const role = { code: roleSelect.value, endAt: endRaw === '' ? null : toEndOfDayIso(endRaw), reason: reasonInput.value.trim() };
       void roles.run(`${accountId}/roles`, role, async (operation) => {
         const assignment = await api.assignRole(accountId, role.code, role.endAt, role.reason, operation);
@@ -437,9 +440,9 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
         reasonInput.value = '';
         const list = el<HTMLUListElement>('role-events');
         clearChildren(list);
-        list.appendChild(renderAssignmentRow(assignment));
+        list.appendChild(renderAssignmentRow(assignment, alias));
         el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
-      }, under(accountId, 'role-error'));
+      }, under(accountId, alias, 'role-error'));
     });
   }
 

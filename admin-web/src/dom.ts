@@ -108,9 +108,10 @@ export class Commands {
 
   // The answer is false when an earlier command is still on its way: nothing was
   // sent. `send` says what was done, unless `waited` tells that another person is
-  // here by then. A form may name its own place for a failure, asked when it
-  // arrives; null when nobody looks at that form any more.
-  async run(path: string, body: unknown, send: (operationId: string, waited: () => boolean) => Promise<void>, errorId = (): string | null => this.errorId): Promise<boolean> {
+  // here by then. `fail` says a failure, and is called without a text when the
+  // command goes out: for a form with its own place, or a record that may leave
+  // the screen meanwhile.
+  async run(path: string, body: unknown, send: (operationId: string, waited: () => boolean) => Promise<void>, fail = (message: string): void => setAlert(this.errorId, message)): Promise<boolean> {
     if (this.sending !== null) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
@@ -119,16 +120,16 @@ export class Commands {
     const status = node(this.statusId);
     this.sending = operation;
     this.rest(true);
-    for (const id of [this.errorId, errorId()]) if (id !== null) node(id).textContent = '';
+    setAlert(this.errorId, '');
+    fail('');
     status.textContent = SENDING;
     try {
       await send(operation.id, waited);
       if (this.last === operation) this.last = { content: '', id: '' };
     } catch (failure) {
-      const place = errorId();
       if (waited()) {
         status.textContent = '';
-        if (place !== null && !isUnauthorized(failure)) node(place).textContent = errorMessage(failure);
+        if (!isUnauthorized(failure)) fail(errorMessage(failure));
       }
     } finally {
       if (waited()) {

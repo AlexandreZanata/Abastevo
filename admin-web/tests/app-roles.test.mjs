@@ -264,5 +264,6 @@ test('accounts: while a benefit is on its way no other is sent, also under anoth
   release();
   await settle();
   assert.equal(page.byId('grant-save').disabled, false);
-  assert.equal(text('grant-error'), '', 'the failure of alpha is not said under bravo');
+  assert.equal(text('grant-error'), '', 'the failure of alpha is not said on the form of bravo');
+  assert.equal(text('detail-error'), 'Conta alpha, envio não confirmado: Serviço indisponível. Tente mais tarde.');
 });

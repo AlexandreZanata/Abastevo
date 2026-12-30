@@ -612,7 +612,7 @@ test('the open post and its typed text wait for the same person after an ended s
   assert.equal(field('create-title-input').value, 'Rascunho por enviar');
   await submit('edit');
   assert.deepEqual(sent.map(({ path, body }) => [path, body.body_text, body.expected_revision]), [[`posts/${draft(1).ID}/edit`, 'Texto digitado agora.', 1]]);
-  assert.equal(text('edit-status'), 'Edição salva.');
+  assert.equal(text('edit-status'), 'Edição salva: "Post 1".');
 });
 
 test('nothing of the earlier person is there for the next one, nor after "Sair"', async (t) => {
@@ -702,4 +702,174 @@ test('an answer that arrives after "Sair" writes nothing on the pages', async (t
   for (const id of ['forum-posts', 'forum-comments', 'forum-sources-list', 'audit-list', 'claims-list', 'snapshot-list', 'usage-rows', 'sources-rows']) assert.equal(page.byId(id).children.length, 0, id);
   assert.equal(field('detail-card').hidden, true);
   assert.deepEqual([text('create-status'), text('create-error'), field('create-btn').disabled], ['', '', false]);
+});
+
+// BO-114.
+test('a text that was not saved stops the publication and stays', async (t) => {
+  const { page, sent, field, text, submit, write, open } = await forumPage(t);
+  await open(1);
+  write('edit', { 'body-input': 'Texto digitado agora.' });
+  write('publish', { reason: REASON });
+  await submit('publish');
+  assert.equal(sent.length, 0);
+  assert.equal(text('detail-error'), 'Salve ou desfaça as alterações do texto antes de publicar.');
+  assert.equal(field('edit-body-input').value, 'Texto digitado agora.');
+  write('edit', { reason: REASON });
+  await submit('edit');
+  await submit('publish');
+  assert.deepEqual(sent.map(({ path, body }) => [path.split('/')[2], body.expected_revision]), [['edit', 1], ['publish', 2]]);
+  assert.equal(text('detail-status'), 'Publicado: "Post 1".');
+  assert.equal(page.byId('forum-publish-btn').disabled, true);
+});
+
+test('a text that the browser wrote in another way was not edited', async (t) => {
+  const { posts, sent, field, submit, write, open } = await forumPage(t);
+  // As a browser does with the line ends of a text area.
+  let value = '';
+  Object.defineProperty(field('edit-body-input'), 'value', { get: () => value, set: (text) => { value = text.replace(/\r\n?/g, '\n'); } });
+  posts[0].BodyText = 'Primeira linha.\r\nSegunda.';
+  await open(1);
+  write('publish', { reason: REASON });
+  await submit('publish');
+  assert.deepEqual(sent.map(({ path }) => path.split('/')[2]), ['publish']);
+});
+
+test('hiding and rejecting run with a text that was not saved, and leave it', async (t) => {
+  const { sent, field, text, submit, write, open } = await forumPage(t);
+  await open(1);
+  write('edit', { 'body-input': 'Texto digitado agora.', reason: REASON });
+  write('visibility', { reason: REASON });
+  await submit('visibility');
+  assert.deepEqual([text('detail-visibility'), text('detail-revision'), field('visibility-btn').textContent, field('visibility-reason').value], ['Oculto', '2', 'Exibir', '']);
+  write('reject', { reason: REASON });
+  await submit('reject');
+  assert.deepEqual([text('detail-state'), text('detail-revision')], ['Rejeitado', '3']);
+  assert.deepEqual([field('edit-body-input').value, field('edit-reason').value], ['Texto digitado agora.', REASON]);
+  await submit('edit');
+  assert.deepEqual(sent.map(({ path, body }) => [path.split('/')[2], body.expected_revision]), [['hide', 1], ['reject', 2], ['edit', 3]]);
+  assert.equal(sent[2].body.body_text, 'Texto digitado agora.');
+  // Saved now: nothing to ask about.
+  assert.equal(field('edit-reason').value, '');
+});
+
+test('what is typed while the edition is saved is not lost', async (t) => {
+  let release;
+  const { posts, sent, field, text, submit, write, open } = await forumPage(t, {
+    answer: (call) => (call.endsWith('/edit') && release === undefined ? new Promise((resolve) => { release = resolve; }) : undefined),
+  });
+  await open(1);
+  write('edit', { 'body-input': 'Primeira parte.', reason: REASON });
+  await submit('edit');
+  write('edit', { 'body-input': 'Primeira parte. Segunda.' });
+  posts[0] = { ...posts[0], BodyText: 'Primeira parte.', Revision: 2 };
+  release(jsonResponse(200, posts[0]));
+  await settle();
+  assert.equal(text('edit-status'), 'Edição salva: "Post 1".');
+  assert.equal(field('edit-body-input').value, 'Primeira parte. Segunda.');
+  write('publish', { reason: REASON });
+  await submit('publish');
+  assert.match(text('detail-error'), /^Salve ou desfaça/);
+  write('edit', { reason: REASON });
+  await submit('edit');
+  assert.deepEqual(sent.map(({ body }) => [body.body_text, body.expected_revision]), [['Primeira parte.', 1], ['Primeira parte. Segunda.', 2]]);
+});
+
+test('another post, or a new draft, asks before it discards a text', async (t) => {
+  const { page, sent, field, text, submit, write, open } = await forumPage(t);
+  const asked = [];
+  let yes = false;
+  page.window.confirm = (question) => { asked.push(question); return yes; };
+  await open(1);
+  await open(2);
+  assert.deepEqual(asked, [], 'nothing was typed');
+  write('edit', { 'title-input': 'Outro título' });
+  write('create', NEW);
+  await open(1);
+  await submit('create');
+  assert.equal(asked.length, 2);
+  assert.match(asked[0], /não foram salvas/);
+  assert.deepEqual([text('detail-id'), field('edit-title-input').value, field('create-title-input').value, sent.length], [draft(2).ID, 'Outro título', 'Novo post', 0]);
+  yes = true;
+  await submit('create');
+  assert.equal(text('detail-id'), draft(3).ID);
+  write('edit', { 'title-input': 'Outro título' });
+  await open(1);
+  assert.deepEqual([asked.length, text('detail-id'), field('edit-title-input').value], [4, draft(1).ID, 'Post 1']);
+});
+
+test('a late answer never swaps the post that is open', async (t) => {
+  const held = [];
+  let hold = '';
+  const { page, field, text, submit, write, row, open } = await forumPage(t, {
+    answer: (call) => (hold !== '' && call.startsWith(hold) ? new Promise((resolve) => { held.push(resolve); }) : undefined),
+  });
+  const late = async (post) => {
+    held.shift()(jsonResponse(200, post));
+    await settle();
+  };
+  // Reading: the last click wins, whatever answers last.
+  hold = `GET posts/${draft(1).ID}`;
+  await open(1);
+  await open(2);
+  await late(draft(1));
+  assert.equal(text('detail-id'), draft(2).ID);
+  // Typed while another post was on its way: it asks.
+  let yes = false;
+  page.window.confirm = () => yes;
+  await open(1);
+  write('edit', { 'title-input': 'Outro título' });
+  await late(draft(1));
+  assert.deepEqual([text('detail-id'), field('edit-title-input').value], [draft(2).ID, 'Outro título']);
+  yes = true;
+  await open(2);
+  // Commands: the answer belongs to its own post.
+  for (const [form, call] of [['visibility', 'hide'], ['edit', 'edit']]) {
+    hold = `POST posts/${draft(2).ID}/${call}`;
+    write(form, { reason: REASON });
+    await submit(form);
+    await open(1);
+    await late(draft(2, { Revision: 2 }));
+    assert.deepEqual([text('detail-id'), text('detail-revision'), field(`${form}-btn`).disabled], [draft(1).ID, '1', false]);
+    assert.match(text('detail-status'), /^(Oculto|Edição salva): "Post 2"\.$/);
+    await open(2);
+    write(form, { reason: REASON });
+    await submit(form);
+    await open(1);
+    held.shift()(refusal(409, 'forum.revision-conflict'));
+    await settle();
+    assert.match(text('detail-error'), /^"Post 2", envio não confirmado: A publicação foi alterada por outro usuário/);
+    assert.equal(text('edit-error'), '');
+    await open(2);
+  }
+  // A draft that was created after another post was opened waits in the list.
+  hold = 'POST posts';
+  write('create', NEW);
+  await submit('create');
+  await open(1);
+  write('create', { 'body-input': 'Outro texto.' });
+  await late(draft(3));
+  assert.equal(field('create-body-input').value, 'Outro texto.', 'typed after it was sent');
+  assert.equal(text('detail-id'), draft(1).ID);
+  assert.equal(text('create-status'), 'Rascunho criado: "Post 3".');
+  // An answer read before a decision never brings the earlier revision back.
+  hold = `GET posts/${draft(1).ID}`;
+  row(1).click();
+  hold = '';
+  write('visibility', { reason: REASON });
+  await submit('visibility');
+  await late(draft(1));
+  assert.deepEqual([text('detail-revision'), text('detail-visibility')], ['2', 'Oculto']);
+});
+
+test('the post opened again while its text was being saved shows the saved one', async (t) => {
+  let release;
+  const { field, text, submit, write, open } = await forumPage(t, { answer: (call) => (call.endsWith('/edit') ? new Promise((resolve) => { release = resolve; }) : undefined) });
+  await open(1);
+  write('edit', { 'title-input': 'Outro título', reason: REASON });
+  await submit('edit');
+  await open(1);
+  assert.equal(field('edit-title-input').value, 'Post 1');
+  release(jsonResponse(200, draft(1, { Title: 'Outro título', Revision: 2 })));
+  await settle();
+  assert.deepEqual([field('edit-title-input').value, text('detail-revision')], ['Outro título', '2']);
 });
