@@ -162,6 +162,8 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `CONTRIBUTOR` grant (no end date by default) and the GitHub link. Approving an
   `UNVERIFIED` claim or a login absent from the snapshot requires
   `"override": true` plus reason; the audit row records the override.
+  An account that already has an active link to that login keeps it, and no
+  second link is recorded.
 - **CTB-06** One GitHub login ↔ at most one account, and one account ↔ at most
   one login, among active links (unique partial indexes). Conflicts → `409`.
 - **CTB-07** Claim states: `PENDING → APPROVED | REJECTED | WITHDRAWN |

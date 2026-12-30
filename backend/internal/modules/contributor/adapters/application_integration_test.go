@@ -322,6 +322,67 @@ func TestApproval_CTB05_CTB06_AtomicGrantAndLink(t *testing.T) {
 	}
 }
 
+// TestApproval_CTB05_CTB06_KeepsTheSameLink: an account linked before to the
+// login of its claim is approved with that link; another login of the account,
+// or the login of another account, is still a conflict.
+func TestApproval_CTB05_CTB06_KeepsTheSameLink(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	session, adminStore := adminSession(t, pool, now)
+	service := testService(t, pool, fakeGitHub{logins: []string{"octocat", "hubot"}}, now)
+	service.Runner = adminStore
+	link := func(accountID, login string) error {
+		m := mutation(session.ID)
+		m.Action, m.TargetType, m.TargetID = "contributor.github.link", "account", accountID
+		_, err := service.LinkGitHub(ctx, m, accountID, login, false)
+		return err
+	}
+	approve := func(accountID, login string) (application.ApproveResult, string, error) {
+		claimID := seedClaim(t, pool, accountID, login, "PENDING", "VERIFIED", now.Add(-time.Minute), now.Add(time.Hour))
+		m := mutation(session.ID)
+		m.TargetID = claimID
+		result, err := service.ApproveClaim(ctx, m, claimID, false)
+		return result, claimID, err
+	}
+	facts := func(accountID, claimID string) (got string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT concat_ws(' ',(SELECT state FROM contributor_claims WHERE id=$2),
+			(SELECT count(*) FROM entitlement_grants WHERE account_id=$1 AND tier='CONTRIBUTOR' AND state='ACTIVE'),
+			(SELECT COALESCE(string_agg(github_login||CASE WHEN revoked_at IS NULL THEN '' ELSE ' revoked' END,','),'-') FROM contributor_github_links WHERE account_id=$1),
+			(SELECT count(*) FROM admin_audit_events WHERE action='contributor.github.link' AND target_id=$1::text))`, accountID, claimID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	linked, other := seedAccount(t, pool, "active"), seedAccount(t, pool, "active")
+	if err := link(linked, "octocat"); err != nil {
+		t.Fatal(err)
+	}
+	result, claimID, err := approve(linked, "octocat")
+	if err != nil || result.Login != "octocat" || result.Grant == nil || result.Claim.State != domain.ClaimApproved {
+		t.Fatalf("approve=%+v err=%v", result, err)
+	}
+	if got := facts(linked, claimID); got != "APPROVED 1 octocat 1" {
+		t.Fatalf("same login: %q", got)
+	}
+	for name, accountID := range map[string]string{"another login of the account": linked, "the login of another account": other} {
+		login := "octocat"
+		if accountID == linked {
+			login = "hubot"
+		}
+		before := facts(accountID, claimID)
+		if _, refused, err := approve(accountID, login); !errors.Is(err, domain.ErrConflict) {
+			t.Errorf("%s: err=%v", name, err)
+		} else if got, want := facts(accountID, refused), strings.Replace(before, "APPROVED", "PENDING", 1); got != want {
+			t.Errorf("%s left %q, want %q", name, got, want)
+		}
+	}
+	// A direct link does not change: it is never repeated.
+	if err := link(linked, "octocat"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("second direct link err=%v", err)
+	}
+}
+
 // TestApproval_CTB05_LapsedContributorGrant: an expired CONTRIBUTOR grant
 // (still ACTIVE by state) is superseded as "expired" and approval creates a
 // fresh grant instead of failing on the active partial unique index.

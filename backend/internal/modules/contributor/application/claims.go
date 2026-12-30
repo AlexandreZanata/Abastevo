@@ -212,7 +212,7 @@ func (s *Service) refuseOwn(ctx context.Context, tx pgx.Tx, m adminapp.Mutation,
 	return nil
 }
 
-// ApproveClaim creates the CONTRIBUTOR grant (when absent) and the GitHub link
+// ApproveClaim creates the CONTRIBUTOR grant and the GitHub link, when absent,
 // in the same transaction as the claim decision and audit rows.
 func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID string, override bool) (ApproveResult, error) {
 	if s == nil || s.Store == nil || s.Runner == nil || s.Grants == nil || s.NewID == nil {
@@ -298,14 +298,23 @@ func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID
 				Reason: m.Reason, After: mustJSON(adminapp.View(created)),
 			})
 		}
-		login, err := s.Store.InsertGitHubLink(ctx, tx, claim.AccountID, claim.GitHubLogin, now)
+		// The account is locked, so nobody else links it meanwhile (B-BR-CTB-05).
+		login, linked, err := s.Store.GetActiveLinkByAccount(ctx, tx, claim.AccountID)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		events = append(events, adminapp.AuditEvent{
-			Action: "contributor.github.link", TargetType: "account", TargetID: claim.AccountID,
-			Reason: m.Reason, After: mustJSON(map[string]string{"github_login": login}),
-		})
+		if linked && login != claim.GitHubLogin {
+			return adminapp.MutationResult{}, nil, domain.ErrConflict
+		}
+		if !linked {
+			if login, err = s.Store.InsertGitHubLink(ctx, tx, claim.AccountID, claim.GitHubLogin, now); err != nil {
+				return adminapp.MutationResult{}, nil, err
+			}
+			events = append(events, adminapp.AuditEvent{
+				Action: "contributor.github.link", TargetType: "account", TargetID: claim.AccountID,
+				Reason: m.Reason, After: mustJSON(map[string]string{"github_login": login}),
+			})
+		}
 		grantView := adminapp.View(*grant)
 		result = ApproveResult{Claim: decided, Grant: &grantView, Login: login}
 		body, err := json.Marshal(result)
