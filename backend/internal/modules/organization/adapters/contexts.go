@@ -215,6 +215,7 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if e != nil {
 		return empty, e
 	}
+	result.FiscalDocumentPreparation = permissions.CanPrepareFiscalDraft(scope, member, candidates, now.Time, fresh && writable)
 	if result.ScopedPermissions, e = permissions.ScopedHints(scope, member, candidates, now.Time, fresh && writable); e != nil {
 		return empty, e
 	}

@@ -43,6 +43,16 @@ func ScopedHints(scope kernel.OrgScope, member string, assignments []Assignment,
 	return hints, nil
 }
 
+// CanPrepareFiscalDraft returns the separate fresh-proof write hint for B-BR-FIS-278.
+func CanPrepareFiscalDraft(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) bool {
+	if !fresh || scope.Validate() != nil || !canonicalID(member) || now.IsZero() {
+		return false
+	}
+	facts := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
+	_, err := CoveringRules(scope, member, assignments, "fiscal.document.prepare", facts, now)
+	return err == nil
+}
+
 func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) ([]Permission, []ContextGrant, error) {
 	permissions := make([]Permission, 0, 4)
 	grants := make([]ContextGrant, 0)
@@ -56,7 +66,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// find.finding.resolve and org.group.manage gate only fresh-proof routes
 	// (the consolidation list included), so they follow the write controls.
 	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage",
-		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen", "fiscal.document.prepare"} {
+		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}
