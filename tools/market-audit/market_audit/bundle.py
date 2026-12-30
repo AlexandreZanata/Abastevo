@@ -140,6 +140,10 @@ def publish(output, files, volatile):
             finally:
                 shutil.rmtree(stage, ignore_errors=True)
             return target
+    except KeyboardInterrupt:
+        if created and output.is_dir():
+            _discard_empty(output)
+        raise
     except OSError as exc:
         if created and output.is_dir():
             _discard_empty(output)

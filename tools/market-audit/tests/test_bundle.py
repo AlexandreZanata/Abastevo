@@ -205,30 +205,96 @@ class Publishing(Case):
 
 
 class Interrupted(Case):
+    def run_signal(self, number):
+        code = (
+            "import os, sys; sys.path.insert(0, sys.argv[1]);"
+            "from market_audit import cli, workbook;"
+            "sig = int(sys.argv[2]);"
+            "workbook.city_sheet = lambda *a: os.kill(os.getpid(), sig);"
+            "sys.argv = ['audit.py', *sys.argv[3:]];"
+            "sys.exit(cli.entry())"
+        )
+        folder = shared()
+        return subprocess.run(
+            [
+                *(sys.executable, "-c", code, HOME, str(int(number)), "verify"),
+                *("--edition", folder / "edition", "--sources", folder / "sources"),
+                *("--geography", folder / "ibge.json", "--output", self.out),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
     def test_a_signal_during_the_reading_leaves_no_report_and_no_change(self):
         before = snapshot(shared())
-        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
-            code = (
-                "import os, sys; sys.path.insert(0, sys.argv[1]);"
-                "from market_audit import cli, workbook;"
-                "workbook.city_sheet = lambda *a: os.kill(os.getpid(), int(sys.argv[2]));"
-                "sys.exit(cli.main(sys.argv[3:]))"
-            )
-            folder = shared()
-            done = subprocess.run(
-                [
-                    *(sys.executable, "-c", code, HOME, str(int(number)), "verify"),
-                    *("--edition", folder / "edition", "--sources", folder / "sources"),
-                    *("--geography", folder / "ibge.json", "--output", self.out),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertNotIn(done.returncode, (0, 1, 3))
-            self.assertNotIn("Traceback", done.stderr)
-            self.assertFalse(self.out.exists())
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGKILL):
+            with self.subTest(number):
+                done = self.run_signal(number)
+                self.assertNotIn(done.returncode, (0, 1, 3))
+                if number == signal.SIGKILL:
+                    self.assertEqual(done.returncode, -signal.SIGKILL)
+                else:
+                    self.assertEqual(done.returncode, 130, done.stderr)
+                    self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertFalse(self.out.exists())
         self.assertEqual(snapshot(shared()), before)
+
+    def test_a_signal_with_an_existing_report_keeps_it_intact(self):
+        self.assertEqual(self.verify(shared()), 0)
+        before = snapshot(self.out)
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGKILL):
+            with self.subTest(number):
+                done = self.run_signal(number)
+                if number == signal.SIGKILL:
+                    self.assertEqual(done.returncode, -signal.SIGKILL)
+                else:
+                    self.assertEqual(done.returncode, 130, done.stderr)
+                    self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
+                self.assertEqual(snapshot(self.out), before)
+                self.assertEqual(list(self.out.glob(".partial-*")), [])
+
+    def test_a_signal_during_argument_parsing_exits_130_without_traceback(self):
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number):
+                code = (
+                    "import os, sys; sys.path.insert(0, sys.argv[1]);"
+                    "from market_audit import cli;"
+                    "sig = int(sys.argv[2]);"
+                    "real = cli.Arguments.parse_args;"
+                    "cli.Arguments.parse_args = lambda *a, **k: ("
+                    "os.kill(os.getpid(), sig), real(*a, **k))[1];"
+                    "sys.argv = ['audit.py', 'verify', '--edition', 'x',"
+                    " '--edition-only', '--output', 'y'];"
+                    "sys.exit(cli.entry())"
+                )
+                done = subprocess.run(
+                    [sys.executable, "-c", code, HOME, str(int(number))],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(done.returncode, 130, done.stderr)
+                self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
+                self.assertNotIn("Traceback", done.stderr)
+
+    def test_a_keyboard_interrupt_in_publish_cleans_first_and_keeps_previous(self):
+        with (
+            patch.object(bundle, "write", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            bundle.publish(self.out, NEW, RUN)
+        self.assertFalse(self.out.exists())
+        bundle.publish(self.out, OLD, RUN)
+        before = snapshot(self.out)
+        with (
+            patch.object(bundle, "write", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            bundle.publish(self.out, NEW, RUN)
+        self.assertEqual(snapshot(self.out), before)
+        self.assertEqual(list(self.out.glob(".partial-*")), [])
 
 
 class Offline(unittest.TestCase):

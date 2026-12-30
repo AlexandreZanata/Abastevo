@@ -239,14 +239,17 @@ class Battery(Tools):
 
     # Interruption
     def test_an_interruption_stops_the_reader_and_removes_its_folder(self):
-        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGKILL):
             with self.subTest(number):
                 self.setUp()
                 mark, work = self.root / "mark", self.root / "work"
                 work.mkdir()
                 reader = self.stub(
                     f"mark = pathlib.Path({str(mark)!r})\n"
-                    "mark.write_text(str(os.getpid()))\ntime.sleep(60)\n"
+                    "tmp = mark.with_suffix('.tmp')\n"
+                    "tmp.write_text(str(os.getpid()))\n"
+                    "os.replace(tmp, mark)\n"
+                    "time.sleep(60)\n"
                 )
                 command = [sys.executable, HOME / "audit.py", "replay"]
                 command += ["--reader", reader, "--inputs", self.inputs()]
@@ -265,6 +268,101 @@ class Battery(Tools):
                     self.assertEqual(json.loads(err)["class"], "interrupted")
                     self.assertEqual(list(work.iterdir()), [])
                 self.assertFalse(self.out.exists())
+
+    def test_an_interruption_preserves_the_last_valid_report(self):
+        self.assertEqual(self.with_inputs(self.stub(WRITE.format(text="{}"))), 0)
+        before = json.loads((self.out / "latest/report.json").read_bytes())
+        mark, work = self.root / "mark", self.root / "work"
+        work.mkdir()
+        reader = self.stub(
+            f"mark = pathlib.Path({str(mark)!r})\n"
+            "tmp = mark.with_suffix('.tmp')\n"
+            "tmp.write_text(str(os.getpid()))\n"
+            "os.replace(tmp, mark)\n"
+            "time.sleep(60)\n"
+        )
+        command = [sys.executable, HOME / "audit.py", "replay"]
+        command += ["--reader", reader, "--inputs", self.inputs()]
+        command += ["--sources", shared() / "sources", "--work", work]
+        command += ["--output", self.out]
+        child = subprocess.Popen(
+            [str(c) for c in command],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        pid = self.wait(lambda m=mark: m.exists() and m.read_text())
+        child.send_signal(signal.SIGTERM)
+        _, err = child.communicate(timeout=30)
+        self.wait(lambda p=pid: not os.path.exists(f"/proc/{p}"))
+        self.assertEqual(child.returncode, 130, err)
+        self.assertEqual(json.loads(err)["class"], "interrupted")
+        self.assertEqual(list(work.iterdir()), [])
+        self.assertEqual(
+            json.loads((self.out / "latest/report.json").read_bytes()), before
+        )
+
+    def test_an_interruption_right_after_popen_stops_the_helper(self):
+        import textwrap
+
+        mark, work = self.root / "mark", self.root / "work"
+        work.mkdir()
+        reader = self.stub(
+            f"mark = pathlib.Path({str(mark)!r})\n"
+            "tmp = mark.with_suffix('.tmp')\n"
+            "tmp.write_text(str(os.getpid()))\n"
+            "os.replace(tmp, mark)\n"
+            "time.sleep(60)\n"
+        )
+        code = textwrap.dedent(
+            """
+            import os, signal, subprocess, sys
+            sys.path.insert(0, sys.argv[1])
+            from market_audit import cli
+            real_set = os.sched_setaffinity
+            real_popen = subprocess.Popen
+            seen = []
+            def popen(*a, **k):
+                p = real_popen(*a, **k)
+                seen.append(p.pid)
+                return p
+            def setaff(pid, mask):
+                if seen:
+                    os.kill(os.getpid(), signal.SIGTERM)
+                return real_set(pid, mask)
+            subprocess.Popen = popen
+            os.sched_setaffinity = setaff
+            sys.argv = ["audit.py", *sys.argv[2:]]
+            sys.exit(cli.entry())
+            """
+        )
+        command = [
+            sys.executable,
+            "-c",
+            code,
+            HOME,
+            "replay",
+            "--reader",
+            reader,
+            "--inputs",
+            self.inputs(),
+            "--sources",
+            shared() / "sources",
+            "--work",
+            work,
+            "--output",
+            self.out,
+        ]
+        done = subprocess.run(
+            [str(c) for c in command],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 130, done.stderr)
+        self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
+        self.assertEqual(list(work.iterdir()), [])
+        self.assertFalse(self.out.exists())
 
     def wait(self, test, seconds=30):
         limit = time.monotonic() + seconds

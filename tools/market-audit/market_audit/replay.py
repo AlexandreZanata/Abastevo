@@ -98,25 +98,27 @@ class Reader:
             *(str(self.path), "--inputs", str(inputs), "--output", str(output)),
         ]
         before = os.sched_getaffinity(0)
+        child = None
         try:
-            if self.cpu is not None:
-                os.sched_setaffinity(0, {self.cpu})
-            child = subprocess.Popen(
-                command,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        finally:
-            os.sched_setaffinity(0, before)
-        try:
+            try:
+                if self.cpu is not None:
+                    os.sched_setaffinity(0, {self.cpu})
+                child = subprocess.Popen(
+                    command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            finally:
+                os.sched_setaffinity(0, before)
             text = child.stdout.read()
         finally:
-            # A closed pipe stops the reader, also after an interruption here.
-            child.stdin.close()
-            child.wait()
-            child.stdout.close()
+            if child is not None:
+                # A closed pipe stops the reader, also after an interruption here.
+                child.stdin.close()
+                child.wait()
+                child.stdout.close()
         if child.returncode:
             raise Problem("reader-not-started", "reader")
         result = json.loads(text)

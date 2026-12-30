@@ -298,11 +298,12 @@ def execute(args):
 
 
 def main(argv=None):
-    args = parser().parse_args(argv)
-    os.umask(0o077)
-    offline.enforce()
-    problem = {"class": "internal", "stage": args.command}
+    problem = {"class": "internal", "stage": "arguments"}
     try:
+        args = parser().parse_args(argv)
+        problem = {"class": "internal", "stage": args.command}
+        os.umask(0o077)
+        offline.enforce()
         return execute(args)
     except Problem as exc:
         problem = exc.data

@@ -14,6 +14,7 @@ def leave(*_):
 if __name__ == "__main__":
     signal.signal(signal.SIGINT, leave)
     signal.signal(signal.SIGTERM, leave)
+    signal.signal(signal.SIGHUP, leave)
     from market_audit.cli import entry
 
     sys.exit(entry())

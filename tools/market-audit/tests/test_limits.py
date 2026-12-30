@@ -387,10 +387,16 @@ class Output(Case):
                 command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
             )
             path = Path(f"/proc/{child.pid}/cmdline")
-            while b"audit.py" not in path.read_bytes():
+            while child.poll() is None:
+                try:
+                    if b"audit.py" in path.read_bytes():
+                        break
+                except OSError:
+                    break
                 time.sleep(0.001)
             time.sleep(0.05 + number * 0.03)
-            child.send_signal(signal.SIGINT)
+            if child.poll() is None:
+                child.send_signal(signal.SIGINT)
             _, err = child.communicate(timeout=60)
             early = err.startswith((b"Fatal Python error", b"KeyboardInterrupt"))
             if child.returncode != -signal.SIGINT and not early:
