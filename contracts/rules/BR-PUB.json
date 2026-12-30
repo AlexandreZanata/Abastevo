@@ -1,0 +1,3 @@
+[
+{"rule": "BR-PUB-001", "title": "Private/public separation", "doc": "docs/enterprise/modules/subscriptions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

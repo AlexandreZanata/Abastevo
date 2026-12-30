@@ -1,0 +1,4 @@
+[
+{"rule": "B-BR-FORM-01", "title": "A form explains the mistake where it happened", "doc": "docs/product/forms.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-FORM-02", "title": "Terms are read and accepted before the account is used", "doc": "docs/product/forms.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

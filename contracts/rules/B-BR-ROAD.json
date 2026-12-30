@@ -1,0 +1,15 @@
+[
+{"rule": "B-BR-ROAD-01", "title": "Toll catalog", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-02", "title": "Toll price and its status", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-03", "title": "Tolls on a route", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-04", "title": "Vehicle classes for tolls", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-05", "title": "Trip cost", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-06", "title": "Freight floor (piso mínimo)", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-07", "title": "Consumption and ethanol parity", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-08", "title": "Free flow and roadside help", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-09", "title": "Weather alerts", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-10", "title": "/ BUC-ROAD-10 — Announced electricity flag", "doc": "docs/architecture/sources/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-11", "title": "Motor oil quality", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-12", "title": "What is free and what is paid", "doc": "docs/product/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ROAD-13", "title": "/ BUC-ROAD-13 — Edition review", "doc": "docs/architecture/sources/road-costs.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

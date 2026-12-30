@@ -1,0 +1,4 @@
+[
+{"rule": "B-BR-WEB-01", "title": "Keep the HTML, canonical links, focus, browser history and", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-WEB-02", "title": "Count one visit per public document activation, never on", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

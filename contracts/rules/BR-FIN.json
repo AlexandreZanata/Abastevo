@@ -1,0 +1,3 @@
+[
+{"rule": "BR-FIN-001", "title": "Settlement is distinct", "doc": "docs/enterprise/modules/expenses-finance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

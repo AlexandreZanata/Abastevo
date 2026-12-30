@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-EXP-01", "title": "", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-EXP-08", "title": "", "doc": "docs/security/retention.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-EXP-10", "title": "", "doc": "docs/product/community/coins.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-EXP-12", "title": "/ BUC-A04 · Request and save from the account page", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,4 @@
+[
+{"rule": "B-BR-EMP-ENTRY-01", "title": "", "doc": "docs/enterprise/ux-app.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-EMP-GOOGLE-01", "title": "", "doc": "docs/operations/account-sign-in.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

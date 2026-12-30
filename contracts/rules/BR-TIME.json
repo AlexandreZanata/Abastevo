@@ -1,0 +1,8 @@
+[
+{"rule": "BR-TIME-001", "title": "Instants in UTC, with context", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TIME-002", "title": "Two times per operation", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TIME-003", "title": "Server time decides authorization", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TIME-004", "title": "Reporting day", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TIME-005", "title": "Running time uses a monotonic clock", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TIME-006", "title": "Clock skew is reported, not hidden", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

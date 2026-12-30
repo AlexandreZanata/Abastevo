@@ -1,0 +1,10 @@
+[
+{"rule": "B-BR-USAGE-01", "title": "Source", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-02", "title": "Steps", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-03", "title": "Day and storage", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-04", "title": "Report", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-05", "title": "Out of scope", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-06", "title": "One first-party, same-origin web event counts one page", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-07", "title": "Record only daily coarse totals for public API requests,", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-USAGE-08", "title": "Import only dated aggregate Play installs from the package's", "doc": "docs/product/usage-funnel.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

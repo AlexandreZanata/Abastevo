@@ -1,0 +1,8 @@
+[
+{"rule": "BR-TRUTH-001", "title": "A status says what was checked", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRUTH-002", "title": "Reading is not authenticating", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRUTH-003", "title": "Unknown is not zero", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRUTH-004", "title": "Derived numbers show their basis", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRUTH-005", "title": "Findings ask for review", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-TRUTH-006", "title": "Age is visible", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

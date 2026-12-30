@@ -1,0 +1,10 @@
+[
+{"rule": "B-BR-PORTAL-01", "title": "One frame", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-02", "title": "Menu", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-03", "title": "Search", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-04", "title": "One page at a time", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-05", "title": "Address and focus", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-06", "title": "Sign-in", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-07", "title": "Small screens", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PORTAL-08", "title": "Access", "doc": "docs/product/portal-design-system.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

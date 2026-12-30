@@ -1,0 +1,6 @@
+[
+{"rule": "BR-STOCK-001", "title": "Exact compatible stock", "doc": "docs/enterprise/modules/fuel-stock.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-STOCK-002", "title": "Moving average", "doc": "docs/enterprise/modules/fuel-stock.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-STOCK-003", "title": "One consumption cost", "doc": "docs/enterprise/modules/fuel-stock.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-STOCK-004", "title": "Audited reconciliation", "doc": "docs/enterprise/modules/fuel-stock.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

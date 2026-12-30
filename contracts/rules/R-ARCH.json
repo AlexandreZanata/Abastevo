@@ -1,0 +1,9 @@
+[
+{"rule": "R-ARCH-01", "title": "Dependencies point inward only —", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-02", "title": "application", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-03", "title": "data", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-04", "title": "app", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-05", "title": "UI never imports", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-06", "title": "Domain repository interfaces (ports) live in", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "R-ARCH-07", "title": "ANP Portuguese strings are normalized to domain enums in", "doc": "docs/architecture/android.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

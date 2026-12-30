@@ -1,0 +1,4 @@
+[
+{"rule": "B-BR-CRASH-01", "title": "", "doc": "docs/product/crash-reports.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-CRASH-02", "title": "", "doc": "docs/product/crash-reports.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

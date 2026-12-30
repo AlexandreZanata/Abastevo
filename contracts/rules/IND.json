@@ -1,0 +1,22 @@
+[
+{"rule": "IND-001", "title": "Fuel spend (Gasto com combustível)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-002", "title": "Fuel volume by product (Volume por produto)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-003", "title": "Distance per unit of fuel (km/L)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-004", "title": "Fuel per 100 km (L/100 km)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-005", "title": "Fuel per hour (L/h)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-006", "title": "Fuel cost per km (Custo de combustível por km)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-007", "title": "Fuel cost per hour (Custo de combustível por hora)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-008", "title": "Total operating cost (Custo operacional total)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-009", "title": "Total operating cost per km (Custo operacional por km)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-010", "title": "Total operating cost per hour (Custo operacional por hora)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-011", "title": "Maintenance cost (Custo de manutenção)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-012", "title": "Availability (Disponibilidade)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-013", "title": "Records pending review (Registros aguardando revisão)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-014", "title": "Documents not reconciled (Documentos não conciliados)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-015", "title": "Sync items awaiting review (Envios aguardando decisão)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-016", "title": "Price difference against reference (Diferença em relação à referência)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-017", "title": "Distance travelled (Distância percorrida)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-018", "title": "Hours operated (Horas operadas)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-019", "title": "Open findings (Achados em aberto)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "IND-020", "title": "Change against a previous period (Variação)", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

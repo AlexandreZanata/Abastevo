@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-ESP-02", "title": "", "doc": "docs/enterprise/source-admission.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-ESP-03", "title": "", "doc": "docs/enterprise/data-offering.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-ESP-REL-01", "title": "Release retention", "doc": "docs/operations/portal-releases.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ESP-REL-02", "title": "One cold copy of the current portal", "doc": "docs/operations/portal-releases.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

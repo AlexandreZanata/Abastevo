@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-FIRST-01", "title": "", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

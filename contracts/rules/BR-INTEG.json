@@ -1,0 +1,4 @@
+[
+{"rule": "BR-INTEG-001", "title": "Reviewed boundary", "doc": "docs/enterprise/modules/imports-notifications-integrations.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-INTEG-002", "title": "No secret payloads", "doc": "docs/enterprise/modules/imports-notifications-integrations.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-STATION-ADDRESS-01", "title": ", address precedence", "doc": "docs/product/stations/identity-and-ev-catalog.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STATION-NAME-01", "title": ", name precedence", "doc": "docs/product/stations/identity-and-ev-catalog.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STATION-SURVEY-01", "title": "to 06, sellers that only the weekly survey knows", "doc": "docs/product/stations/identity-and-ev-catalog.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STATION-SURVEY-05", "title": "", "doc": "docs/backend/data-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

@@ -1,0 +1,9 @@
+[
+{"rule": "B-BR-SHARE-01", "title": "Canonical links", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-02", "title": "Station share text", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-03", "title": "App Links", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-04", "title": "Build gate", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-05", "title": "/ BUC-SHARE-03 — City handoff", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-06", "title": "/ BUC-SHARE-04 — Public savings image", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SHARE-07", "title": "/ BUC-SHARE-05 — Open ANP history", "doc": "docs/product/share-links.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,9 @@
+[
+{"rule": "B-BR-LH10-01", "title": "build learning chrome from the canonical home markup;", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH10-02", "title": "keep educational claims, formulas, sources, canonical", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH12-01", "title": "seven data pages, in pt-BR,", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH12-02", "title": "no price is estimated", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH12-03", "title": "the trip calculator finds distance and tolls between two", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH12-04", "title": "the toll base is a free download under the ODbL, with the", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-LH12-05", "title": "the pages reuse the tokens and components of the learning", "doc": "docs/product/landing/content.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

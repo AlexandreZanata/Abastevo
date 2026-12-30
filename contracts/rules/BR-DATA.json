@@ -1,0 +1,7 @@
+[
+{"rule": "BR-DATA-001", "title": "Recorded admission", "doc": "docs/enterprise/modules/data.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DATA-002", "title": "Exclude private inputs", "doc": "docs/enterprise/modules/data.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DATA-003", "title": "Reproducible basis", "doc": "docs/enterprise/modules/data.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DATA-004", "title": "Current key scope", "doc": "docs/enterprise/modules/data.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-DATA-005", "title": "Service value and attribution", "doc": "docs/enterprise/modules/data.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

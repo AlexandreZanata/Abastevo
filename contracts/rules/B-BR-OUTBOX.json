@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-OUTBOX-LEASE-01", "title": "Only the attempt holding the current dispatch nonce may park a", "doc": "docs/architecture/android-stack.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,18 @@
+[
+{"rule": "BR-AUTH-001", "title": "Four conditions", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-002", "title": "Client identifiers are not proof", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-003", "title": "Permissions add up; restrictions do not disappear", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-004", "title": "Scope coverage", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-005", "title": "Historical scope", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-006", "title": "Last organization owner", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-007", "title": "No escalation", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-008", "title": "Delegation is bounded", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-009", "title": "Plans do not grant roles", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-010", "title": "Sensitive actions need fresh authentication", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-011", "title": "Location and document content are separate permissions", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-012", "title": "Context is explicit", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-013", "title": "Denials reveal nothing", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-014", "title": "Changes take effect at once", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-015", "title": "Station roles need a live authority", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AUTH-016", "title": "Only an owner acts on an owner's access", "doc": "docs/enterprise/permissions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

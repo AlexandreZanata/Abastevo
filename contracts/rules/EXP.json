@@ -1,0 +1,19 @@
+[
+{"rule": "EXP-001", "title": "", "doc": "docs/enterprise/decisions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-01", "title": "Request, status and download need a live account session", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-002", "title": "", "doc": "docs/enterprise/decisions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-02", "title": "An account has at most one open ( REQUESTED ) export", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-003", "title": "", "doc": "docs/enterprise/decisions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-03", "title": "An account can create at most 3 exports in any 24 hours ( 429", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-004", "title": "", "doc": "docs/enterprise/decisions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-04", "title": "A worker job builds the document in pages and stores it in parts", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-005", "title": "", "doc": "docs/enterprise/contract.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-05", "title": "A ready document can be downloaded for 24 hours, then", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-006", "title": "", "doc": "docs/enterprise/decisions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "EXP-06", "title": "Deleting the account removes its export requests and bytes in the", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-07", "title": "Every answer is", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-08", "title": "Sections", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-09", "title": "Never included", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-10", "title": "Each list holds at most 20 000 entries and the document at most", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "EXP-11", "title": "A download is not cut by the request time limit", "doc": "docs/security/free-account-access.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

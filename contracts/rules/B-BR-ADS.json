@@ -1,0 +1,13 @@
+[
+{"rule": "B-BR-ADS-01", "title": "Only on request", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-02", "title": "Server-verified reward", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-03", "title": "Amount and limits", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-04", "title": "Tickets", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-05", "title": "Idempotent callbacks", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-06", "title": "An additive Premium source", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-07", "title": "Honest offer", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-08", "title": "Consent and privacy", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-09", "title": "Trust and freedom", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-10", "title": "Retention and deletion", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-ADS-11", "title": "Fail closed", "doc": "docs/product/payments/rewarded-ads.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

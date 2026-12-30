@@ -1,0 +1,21 @@
+[
+{"rule": "DEF-01", "title": "Rules decide, AI explains", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-02", "title": "Off by default", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-03", "title": "Modes", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-04", "title": "Slow down, never cut off", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-05", "title": "Two groups can be slowed", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-06", "title": "Never contained", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-07", "title": "Every action ends by itself", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-08", "title": "Every action has a way back", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-09", "title": "Crowds", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-10", "title": "The defence never takes the product down", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-11", "title": "Hostile text stays data", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-12", "title": "Little leaves the memory of the API.", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-13", "title": "The AI has no hands", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-14", "title": "Money has a ceiling", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-15", "title": "Everything is recorded", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-16", "title": "No counter-attack", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-17", "title": "Only the owner", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-18", "title": "An order is exact and short-lived", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "DEF-19", "title": "Silence is not calm", "doc": "docs/security/active-defense.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

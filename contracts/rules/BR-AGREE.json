@@ -1,0 +1,4 @@
+[
+{"rule": "BR-AGREE-001", "title": "Narrow bilateral sharing", "doc": "docs/enterprise/modules/station-commerce.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-AGREE-002", "title": "Once-only redemption", "doc": "docs/enterprise/modules/station-commerce.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]
