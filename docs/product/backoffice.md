@@ -206,7 +206,9 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
   [name rules](../security/free-account-access.md).
 - **BO-47** The removed name is personal data: the audit, the stored command
   result and the answer never repeat it. The audit keeps who acted, the account,
-  the reason and that a name existed.
+  the reason and that a name existed. A reason with the words of the name, in
+  any case and spacing, answers `400 account.reason-repeats-name` and changes
+  nothing. A name written in another way still passes: do not quote it.
 - **BO-48** The reset, its forum lines and the audit commit together. A repeated
   command returns the first answer; an account without a name, or a deleted one,
   answers `409 account.no-public-name` and records nothing.
