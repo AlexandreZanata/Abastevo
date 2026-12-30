@@ -71,6 +71,7 @@ export function sheets({ month, months, baseMonth, cities }) {
       ];
     }),
   });
+  const kinds = [...new Set(cities.flatMap((city) => city.types.map((row) => row.name)))];
   return [
     {
       name: 'resumo.csv', title: 'Resumo por município',
@@ -107,9 +108,13 @@ export function sheets({ month, months, baseMonth, cities }) {
         ['veiculos_base', 'Quantidade do tipo no mês da base'],
         ['variacao_12m', 'veiculos menos veiculos_base'],
         ['variacao_12m_pct', 'variacao_12m dividida por veiculos_base, em %'],
-        ['situacao_variacao', changeStatus('a edição não traz a contagem do tipo no mês da base')]],
-      rows: cities.flatMap((city) => city.types.map((row) =>
-        [...key(city), row.name, row.count, city.total, rate(row.count, city.total), baseMonth, ...changeCells(changeFrom(row.count, row.previous))])),
+        ['situacao_variacao', `${changeStatus('a edição não traz a contagem do tipo no mês da base')}. nao_informado: a fonte não informa o tipo nesta cidade`]],
+      rows: cities.flatMap((city) => [
+        ...city.types.map((row) =>
+          [...key(city), row.name, row.count, city.total, rate(row.count, city.total), baseMonth, ...changeCells(changeFrom(row.count, row.previous))]),
+        ...kinds.filter((name) => !city.types.some((row) => row.name === name)).map((name) =>
+          [...key(city), name, null, city.total, null, baseMonth, null, null, null, 'nao_informado']),
+      ]),
     },
     rankingSheet('brands', 'marcas.csv', 'Dez primeiras marcas de cada município', 'marca', 'veículos de marcas', 'Marca identificada pelo Abastevo a partir da descrição da Senatran', UNLISTED_BRAND),
     rankingSheet('models', 'modelos.csv', 'Dez primeiros modelos de cada município', 'modelo', 'veículos de modelos', 'Descrição de marca, modelo e versão da Senatran', 'registros sem descrição de modelo'),

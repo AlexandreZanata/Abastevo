@@ -29,6 +29,7 @@ HARD = (
     "marcas-4-25",
     "marcas-5-23",
     "marcas-5-28",
+    "marcas-5-50",
     "notas",
     "quedas",
     "vazio",
@@ -319,6 +320,22 @@ class Preview(unittest.TestCase):
         )
 
 
+class Links(unittest.TestCase):
+    def test_every_file_is_linked_and_every_link_opens(self):
+        linked = set()
+        for page in PACKAGE.rglob("*.html"):
+            for link in re.findall(r'href="([^"]*)"', page.read_text("utf-8")):
+                if link.startswith(("#", "https://")):
+                    continue
+                target = (page.parent / link).resolve()
+                self.assertTrue(target.is_relative_to(PACKAGE), link)
+                self.assertTrue(target.is_file(), link)
+                if page.parent == PACKAGE:
+                    linked.add(target)
+        files = {p for folder in EXAMPLES for p in (PACKAGE / folder).rglob("*.*")}
+        self.assertEqual(files - linked, set())
+
+
 class Printed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -439,8 +456,23 @@ class Printed(unittest.TestCase):
                     for p in pages
                     if re.search(r"^\s*(Marca \d\d|Honda) ", p, re.MULTILINE)
                 ]
+                self.assertEqual(len(rows) > 1, name == "marcas-5-50")
                 for page in rows:
-                    self.assertRegex(page, r"% da base")
+                    self.assertRegex(page, r"Marca +Veículos +% da base|% da base")
+                    self.assertRegex(page, r"(?m)^\s*(MT|AM|PR) +[A-Z]{2}")
+
+    def test_a_model_table_never_continues_on_another_page(self):
+        for name, pdf in printed():
+            with self.subTest(name=name):
+                pages = run("pdftotext", "-layout", pdf, "-").decode().split("\f")
+                tables = [
+                    (p.count("Nº"), p.count("Outros modelos"), p.count("% da base"))
+                    for p in pages
+                    if "Nº" in p or "Outros modelos" in p
+                ]
+                self.assertTrue(tables)
+                for headers, ends, units in tables:
+                    self.assertEqual((headers, ends), (units, units))
 
     def test_axis_labels_are_complete(self):
         for name, pdf in printed():

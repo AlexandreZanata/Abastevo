@@ -48,6 +48,18 @@ test('explains every empty number', () => {
   assert.deepEqual(kinds.at(-1).veiculos, { number: '0' });
 });
 
+test('lists a type that one of the cities did not report', () => {
+  const partial = city({ id: '1300002', name: 'Beta', uf: 'AM' });
+  partial.types = partial.types.filter((row) => row.name !== 'Bonde');
+  const { 'tipos.csv': rows } = study(city({ total: 0, base: 10 }), partial);
+  const [row] = rows.filter((item) => item.uf.text === 'AM' && item.tipo.text === 'Bonde');
+  assert.deepEqual([row.veiculos, row.participacao_pct, row.veiculos_base, row.variacao_12m, row.situacao_variacao.text], [null, null, null, null, 'nao_informado']);
+  assert.deepEqual(row.frota_com_placa, { number: '1000' });
+  assert.equal(rows.length, 6);
+  // An empty share is explained by the zero beside it.
+  assert.deepEqual([rows[0].participacao_pct, rows[0].frota_com_placa], [null, { number: '0' }]);
+});
+
 test('keeps others and unidentified apart from the ranking', () => {
   const rows = ranking(990, [['Honda', 300], ['Fiat', 300], ['Ford', 20], ...'abcdefg'.split('').map((name) => [name, 10])], 100);
   const { 'marcas.csv': brands } = study(city({ brands: rows }), city({ id: '1300002', name: 'Beta', uf: 'AM' }));
@@ -61,7 +73,7 @@ test('gives each file its own reason for an empty value', () => {
   const rows = parse(writeSheet(dictionary(sheets(analyze(readComparison(reply(city(), city({ id: '1300002', name: 'Beta', uf: 'AM' }))))))));
   const text = (file, column) => rows.find((row) => row.arquivo.text === file && row.coluna.text === column).descricao.text;
   assert.match(text('resumo.csv', 'situacao_variacao'), /base_ausente: a fonte não tem o mês da base$/);
-  assert.match(text('tipos.csv', 'situacao_variacao'), /base_ausente: a edição não traz a contagem do tipo no mês da base$/);
+  assert.match(text('tipos.csv', 'situacao_variacao'), /base_ausente: a edição não traz a contagem do tipo no mês da base\. nao_informado: a fonte não informa o tipo nesta cidade$/);
   assert.match(text('marcas.csv', 'grupo'), /nao_identificado: registros sem descrição ou de marcas fora da lista de equivalências do Abastevo$/);
   assert.match(text('modelos.csv', 'grupo'), /nao_identificado: registros sem descrição de modelo$/);
   assert.match(text('marcas.csv', 'marca'), /^Marca identificada pelo Abastevo/);

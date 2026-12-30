@@ -16,7 +16,8 @@ embedded in the API, plus an `index.html` that links them. The output directory
 must not exist. A failure leaves nothing behind. `build/` is ignored by Git, so
 keep reports there and never commit them.
 
-Requirements: Node 20.11 or newer (checked with 26), Python 3.12 with the browser packages pinned in
+Requirements: Node 20.11 or newer (checked with 26), Python 3.12 with the
+browser packages pinned in
 [business-web/tests/requirements.txt](../../business-web/tests/requirements.txt)
 and Google Chrome, or another Chromium named by `CHROME_BIN`. The tool adds no
 dependency. Fonts and logo come from `landing/`, under the notice copied into
@@ -27,9 +28,9 @@ each document.
 | Path | Role |
 | --- | --- |
 | `report.mjs`, `lib/` | The library. Pure ES modules without I/O, so they run in a browser or in Node. |
-| `dev/edition.mjs` | Development only. Verifies the embedded edition and answers like the comparison route. |
+| `dev/edition.mjs` | Development only. Verifies the version, month, sources and digest of the embedded edition, and answers like the comparison route. |
 | `dev/package.mjs`, `dev/print.py` | Development only. Publish a complete directory or nothing, and print the PDF offline. |
-| `dev/verify.py` | Recomputes every figure from the edition without the library. |
+| `dev/verify.py` | Recomputes every figure, highlight note, chart point and spreadsheet cell from the edition without the library. |
 
 `createReport({ month, rows }, { brand, edition, folder, pdf })` returns
 `{ html, files, subject }` or throws a `ReportError` with a stable `code` and a
@@ -50,3 +51,4 @@ that package instead of a new one.
 
 Two runs with the same edition, code and Chrome version give identical bytes.
 The PDF dates are the review date of the edition, not the time of printing.
+Chromium runs without name resolution, so printing sends no packet.

@@ -28,10 +28,15 @@ export function openEdition(directory = EDITION) {
   need(typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256), 'invalid digest');
   need(/^\d{4}-(?:0[1-9]|1[0-2])$/.test(meta.month) && /^\d{4}-\d{2}-\d{2}$/.test(meta.reviewed) && meta.reviewed >= `${meta.month}-01`, 'invalid competence');
   need(Array.isArray(meta.sources) && meta.sources.every(official), 'unofficial or rejected source');
-  for (const kind of ['city', 'state']) {
-    const source = meta.sources.filter((/** @type {any} */ row) => row.kind === kind && row.month === meta.month);
-    need(source.length === 1 && source[0].total === meta.total, `the ${kind} source does not support the total`);
-  }
+  /** @param {string} kind */
+  const current = (kind) => {
+    const found = meta.sources.filter((/** @type {any} */ row) => row.kind === kind && row.month === meta.month);
+    need(found.length === 1 && Number.isSafeInteger(found[0].total), `one ${kind} source of the month is required`);
+    return found[0];
+  };
+  // RENAVAM is another universe, so its total has its own control file.
+  for (const kind of ['city', 'state']) need(current(kind).total === meta.total, `the ${kind} source does not support the total`);
+  need(current('models').total === current('models-control').total, 'the models-control source does not support the models');
   const bytes = fs.readFileSync(path.join(directory, `${sha256}.json.gz`));
   need(createHash('sha256').update(bytes).digest('hex') === sha256, 'digest mismatch');
   const { metadata, places } = JSON.parse(gunzipSync(bytes, { maxOutputLength: LIMIT }).toString('utf8'));

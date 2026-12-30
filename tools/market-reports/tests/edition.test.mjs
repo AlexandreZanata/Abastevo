@@ -17,8 +17,8 @@ function edition(t, { change = () => {}, bytes = (value) => value, digest = (val
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'market-edition-'));
   t.after(() => fs.rmSync(directory, { recursive: true }));
   const places = { BR: { id: 'BR', uf: 'BR', name: 'Brasil', total: 9 }, 5100001: city(), 1300002: city({ id: '1300002', uf: 'AM' }), 1300003: city({ id: '1300003', uf: 'AM' }) };
-  const source = (kind) => ({ kind, month: '2026-10', total: 9, rejected: 0, sha256: 'a'.repeat(64), url: 'https://www.gov.br/transportes/x' });
-  const metadata = { version: 1, geographyRules: 'fleet-v1', month: '2026-10', reviewed: '2026-12-30', areas: 4, total: 9, sources: [source('city'), source('state')] };
+  const source = (kind, total = 9) => ({ kind, month: '2026-10', total, rejected: 0, sha256: 'a'.repeat(64), url: 'https://www.gov.br/transportes/x' });
+  const metadata = { version: 1, geographyRules: 'fleet-v1', month: '2026-10', reviewed: '2026-12-30', areas: 4, total: 9, sources: [source('city'), source('state'), source('models', 12), source('models-control', 12)] };
   const manifest = structuredClone(metadata);
   change({ manifest, metadata, places });
   const payload = bytes(gzipSync(JSON.stringify({ metadata, places })));
@@ -47,6 +47,11 @@ test('refuses a damaged or unexpected edition', (t) => {
   refuse({ change: ({ manifest }) => { manifest.sources[0].url = 'https://www.gov.br.evil.test/x'; } }, /source/);
   refuse({ change: ({ manifest }) => { manifest.sources[0].month = '2026-09'; } }, /city source/);
   refuse({ change: ({ manifest }) => { manifest.sources[1].total = 8; } }, /state source/);
+  refuse({ change: ({ manifest }) => { manifest.geographyRules = 'fleet-v2'; } }, /version/);
+  refuse({ change: ({ manifest }) => { manifest.sources[0].rejected = 1; } }, /source/);
+  refuse({ change: ({ manifest }) => { manifest.sources[2].month = '2024-01'; } }, /models source/);
+  refuse({ change: ({ manifest }) => { manifest.sources.splice(2, 2); } }, /models source/);
+  refuse({ change: ({ manifest }) => { manifest.sources[3].total = 11; } }, /models-control source/);
   refuse({ change: ({ metadata }) => { metadata.reviewed = '2026-12-31'; } }, /metadata/);
   refuse({ change: ({ places }) => { delete places[1300003]; } }, /metadata/);
   refuse({ change: ({ places }) => { places.BR.total = 8; } }, /metadata/);

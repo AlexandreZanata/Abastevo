@@ -35,7 +35,7 @@ const cases = {
     models: ranking(1000 + i, [['TOYOTA/COROLLA XEI20FLEX', 43], ['SR/USICAMP SRCP E2 10000', 43], ...'abcdefgh'.split('').map((name) => [name, 9])]),
     brands: ranking(1000 + i, [['Mercedes-Benz', 43], ['Harley-Davidson', 43], ...'abcdefgh'.split('').map((name) => [`Marca ${name}`, 9])]),
   })),
-  ...Object.fromEntries([[3, 24], [4, 25], [5, 23], [5, 28]].map(([n, names]) => [`marcas-${n}-${names}`, places.slice(0, n).map(([id, uf], i) => city({
+  ...Object.fromEntries([[3, 24], [4, 25], [5, 23], [5, 28], [5, 50]].map(([n, names]) => [`marcas-${n}-${names}`, places.slice(0, n).map(([id, uf], i) => city({
     id, uf, name: `São Sebastião do Teste ${i + 1}`, total: 1010 + i, base: 1000,
     brands: ranking(1000 + i, Array.from({ length: 10 }, (_, j) => [`Marca ${String(Math.round((i * (names - 10)) / (n - 1)) + j).padStart(2, '0')}`, 60 - j])),
   }))])),

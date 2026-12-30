@@ -72,6 +72,11 @@ test('recognizes any checkout and any edition it was given', async (t) => {
   for (const place of ['docs/x', 'build', 'x']) await assert.rejects(publish(path.join(other, place), complete), /ignored build/, place);
   assert.deepEqual(fs.readdirSync(other), ['.git']);
   await publish(path.join(other, 'build/x'), complete);
+  const plain = folder(t);
+  fs.mkdirSync(path.join(plain, '.git'));
+  await publish(path.join(plain, 'x'), complete);
+  fs.writeFileSync(path.join(plain, '.git/HEAD'), 'ref: refs/heads/main');
+  await assert.rejects(publish(path.join(plain, 'y'), complete), /ignored build/);
   const input = folder(t);
   await assert.rejects(publish(path.join(input, 'x'), complete, [input]), /input edition/);
   assert.deepEqual(fs.readdirSync(input), []);

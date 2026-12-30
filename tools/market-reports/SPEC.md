@@ -97,7 +97,9 @@ searchable text, page numbers, source and competence on every page.
 CSV files use UTF-8 with BOM, semicolon, CRLF and decimal comma, as Brazilian
 spreadsheets expect. Quote every text. Prefix a text that a spreadsheet could
 run as a formula with an apostrophe. Numbers stay numbers, including negative
-ones. An empty cell always has a status column that explains it.
+ones. An empty cell always has a status column that explains it, except a
+share whose denominator, in the same row, is zero. Every city lists every type
+that any compared city reports.
 
 ## B-BR-MREP-09 · Complete package or nothing
 

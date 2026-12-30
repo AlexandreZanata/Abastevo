@@ -29,7 +29,9 @@ function inside(child, parent) {
 /** Nearest checkout or worktree that holds a path. @param {string} place @returns {string | null} */
 function checkout(place) {
   for (let at = place; ; at = path.dirname(at)) {
-    if (fs.existsSync(path.join(at, '.git'))) return at;
+    // A worktree has a file and a checkout has a directory with a HEAD.
+    const mark = fs.statSync(path.join(at, '.git'), { throwIfNoEntry: false });
+    if (mark?.isFile() || (mark && fs.existsSync(path.join(at, '.git/HEAD')))) return at;
     if (at === path.dirname(at)) return null;
   }
 }

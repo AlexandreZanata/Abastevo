@@ -57,7 +57,7 @@ section + section,.intro + section { margin-top:3.25rem; }
 /* The white ends move with the content and uncover a shadow where columns hide. */
 .scroll { overflow-x:auto; margin-top:1rem; container-type:inline-size;
   background:linear-gradient(to right,#fff 40%,#fff0) left/3rem 100% local,linear-gradient(to left,#fff 40%,#fff0) right/3rem 100% local,
-    linear-gradient(to right,#0c121033,#0c121000) left/1rem 100% scroll,linear-gradient(to left,#0c121059,#0c121000) right/1rem 100% scroll; background-repeat:no-repeat; }
+    linear-gradient(to right,#0c121026,#0c121000) left/.75rem 100% scroll,linear-gradient(to left,#0c121038,#0c121000) right/.75rem 100% scroll; background-repeat:no-repeat; }
 table { width:100%; border-collapse:collapse; font-size:1rem; line-height:1.3; font-variant-numeric:tabular-nums; }
 caption { text-align:left; padding-bottom:.625rem; font:700 1.0625rem/1.3 var(--display); letter-spacing:-.015em; }
 caption > span { position:sticky; left:0; display:inline-block; max-width:100cqi; }
@@ -83,6 +83,7 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 .wide :is(th,td) { padding-inline:.5rem; }
 .wide td { white-space:nowrap; }
 .wide tr:not(.units) > th:first-child { width:8.5rem; }
+@container (min-width:39rem) { .wide.series tr:not(.units) > th:first-child { width:9.25rem; } }
 .n2 { min-width:32.5rem; } .n3 { min-width:44.5rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
 .series.n2 { min-width:20rem; } .series.n3 { min-width:26.5rem; } .series.n4 { min-width:32.5rem; } .series.n5 { min-width:38.5rem; }
 @container (max-width:32.49rem) { .n2:not(.series) .hint { display:block; } }

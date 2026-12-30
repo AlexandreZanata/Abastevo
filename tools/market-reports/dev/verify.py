@@ -36,6 +36,7 @@ MONTHS = [
     "Novembro",
     "Dezembro",
 ]
+SHORT = [name[:3].lower() for name in MONTHS]
 SECTIONS = {
     "resumo": 2,
     "evolucao": 1,
@@ -352,6 +353,92 @@ def highlights(cities, month):
     ]
 
 
+def reasons(cities, month):
+    """The notes below each highlight, for one winner that grew."""
+    base_month = year_before(month)
+    place = lambda c: f"{c['name']} ({c['uf']})"
+    delta = lambda c: c["total"] - c["history"][base_month]
+    ratio = lambda c: Fraction(delta(c), c["history"][base_month])
+    first, second = sorted(cities, key=lambda c: -c["total"])[:2]
+    most, fastest = max(cities, key=delta), max(cities, key=ratio)
+    for score in (lambda c: c["total"], delta, ratio):
+        ranked = sorted(map(score, cities))
+        if ranked[-1] == ranked[-2] or ranked[-1] <= 0:
+            raise SystemExit("verify.py only knows notes for one winner that grew")
+
+    def falls(score, text):
+        fell = sorted((c for c in cities if delta(c) < 0), key=score, reverse=True)
+        if len(fell) > 2:
+            return [
+                f"Queda em {len(fell)} das {len(cities)} cidades, com valores na tabela."
+            ]
+        named = " e ".join(f"{place(c)}, {text(c)}" for c in fell)
+        return [f"Queda em {named}."] if fell else []
+
+    change = [f"De {number(most['history'][base_month])} para {number(most['total'])}."]
+    change += falls(delta, lambda c: signed(delta(c)))
+    worst = min(cities, key=delta)
+    if -delta(worst) > delta(most):
+        change.append(
+            f"A maior mudança em número de veículos foi a queda de {place(worst)}."
+        )
+    year, name = base_month[:4], MONTHS[int(base_month[5:]) - 1].lower()
+    return [
+        [f"{number(first['total'] - second['total'])} a mais que {place(second)}."],
+        change,
+        [
+            f"Base de {number(fastest['history'][base_month])} veículos em {name} de {year}.",
+            *falls(
+                ratio, lambda c: rate(delta(c), c["history"][base_month], sign=True)
+            ),
+        ],
+    ]
+
+
+def charts(page, cities, check):
+    """Read each drawn point back through the printed axis."""
+    drawings = re.findall(r"<svg viewBox.*?</svg>", page, re.DOTALL)
+    check.same(len(drawings), len(cities), "charts")
+    for svg, city in zip(drawings, cities):
+        axis = [
+            (float(y), float(text.replace("−", "-").replace(",", ".")))
+            for y, text in re.findall(
+                r'd="M44 ([\d.]+)H312"/><text[^>]*>([^<]*)%</text>', svg
+            )
+        ]
+        (y1, v1), (y2, v2) = axis[0], axis[-1]
+        unit = (v2 - v1) / (y2 - y1)
+        check.same(unit < 0, True, f"chart {city['name']} grows upwards")
+        points = re.findall(
+            r'<circle [^>]*cx="([\d.]+)" cy="([\d.]+)" [^>]*><title>(\w+)/(\d\d): ([\d.]+) ',
+            svg,
+        )
+        months = sorted(city["history"])
+        counts = [city["history"][m] for m in months]
+        check.same(
+            [(f"20{y}-{SHORT.index(m) + 1:02d}", n) for _, _, m, y, n in points],
+            [(m, number(n)) for m, n in zip(months, counts)],
+            f"chart months {city['name']}",
+        )
+        for (_, y, *_), count in zip(points, counts):
+            drawn = v1 + (float(y) - y1) * unit
+            exact = (count / counts[0] - 1) * 100
+            check.same(
+                abs(drawn - exact) <= 0.11 * abs(unit), True, f"chart {city['name']}"
+            )
+        line = re.search(r'class="line" d="([^"]*)"', svg)[1]
+        check.same(
+            re.findall(r"[ML]([\d.]+) ([\d.]+)", line),
+            [(x, y) for x, y, *_ in points],
+            f"chart line {city['name']}",
+        )
+        check.same(
+            re.findall(r'class="end"[^>]*>([^<]*)<', svg),
+            [number(counts[0]), number(counts[-1])],
+            f"chart ends {city['name']}",
+        )
+
+
 def document(package, cities, month, check):
     page = (package / "relatorio.html").read_text(encoding="utf-8")
     parser = Tables()
@@ -393,13 +480,26 @@ def document(package, cities, month, check):
             f"modelos {city['name']}",
         )
     cards = re.findall(
-        r'<p class="city">(.*?)</p>\s*<p class="value">(.*?)<small>', page
+        r'<p class="city">(.*?)</p>\s*<p class="value">(.*?)<small>.*?</p>(.*?)</div>',
+        page,
+        re.DOTALL,
     )
     check.same(
-        [(re.split(r", | e (?=[^()]*\()", names), value) for names, value in cards],
-        highlights(cities, month),
+        [
+            (
+                re.split(r", | e (?=[^()]*\()", names),
+                value,
+                re.findall(r'<p class="why">(.*?)</p>', notes),
+            )
+            for names, value, notes in cards
+        ],
+        [
+            (*main, notes)
+            for main, notes in zip(highlights(cities, month), reasons(cities, month))
+        ],
         "highlights",
     )
+    charts(page, cities, check)
     return parser
 
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -101,6 +102,32 @@ test('breaks the line at a missing month and lists it', () => {
   assert.equal(words(html).match(/Março de 2026 sem dado/g).length, 1);
 });
 
+test('plots every month where its axis says', () => {
+  const gap = beta({ total: 4000, base: 5000 });
+  gap.history['2026-03'] = null;
+  const rows = [city({ total: 1300, base: 1000 }), gap];
+  const drawn = [...page(...rows).matchAll(/<svg viewBox[\s\S]*?<\/svg>/g)].map(([svg]) => {
+    const axis = [...svg.matchAll(/<path class="(?:grid|zero)" d="M44 ([\d.]+)H312"\/><text[^>]*>([^<]*)%<\/text>/g)]
+      .map(([, y, text]) => [Number(y), Number(text.replace('\u2212', '-').replace(',', '.'))]);
+    const [[y1, v1], [y2, v2]] = [axis[0], axis.at(-1)];
+    const points = [...svg.matchAll(/<circle class="(?:dot|tip)" cx="([\d.]+)" cy="([\d.]+)" r="\d"><title>(\S+): ([\d.]+) /g)]
+      .map(([, x, y, month, n]) => ({ x: Number(x), y: Number(y), month, count: Number(n.replaceAll('.', '')), value: v1 + ((Number(y) - y1) * (v2 - v1)) / (y2 - y1) }));
+    const line = [...svg.match(/class="line" d="([^"]*)"/)[1].matchAll(/([ML])([\d.]+) ([\d.]+)/g)].map(([, , x, y]) => [Number(x), Number(y)]);
+    return { points, line, unit: Math.abs((v2 - v1) / (y2 - y1)) };
+  });
+  assert.equal(drawn.length, 2);
+  for (const [i, { points, line, unit }] of drawn.entries()) {
+    const known = Object.entries(rows[i].history).filter(([, n]) => n !== null);
+    assert.deepEqual(points.map((point) => point.count), known.map(([, n]) => n));
+    assert.deepEqual(line, points.map(({ x, y }) => [x, y]));
+    for (const [j, { value, count }] of points.entries()) assert.ok(Math.abs(value - (count / known[0][1] - 1) * 100) <= 0.11 * unit, `${i} ${known[j][0]} ${value}`);
+    const step = (points[1].x - points[0].x);
+    assert.ok(points.every((point, j) => Math.abs(point.x - points[0].x - step * Object.keys(rows[i].history).indexOf(known[j][0])) <= 0.7));
+  }
+  const [up, down] = drawn.map(({ points }) => points.at(-1).y - points[0].y);
+  assert.ok(up < 0 && down > 0, 'growth goes up and a fall goes down');
+});
+
 test('does not draw a trend without a usable scale', () => {
   const lone = city({ base: null });
   for (const month of Object.keys(lone.history)) if (month !== '2026-10') lone.history[month] = null;
@@ -125,12 +152,16 @@ test('tightens a long brand table so that it stays on one sheet', () => {
   assert.ok(!page(...pair().rows).includes(' dense"'));
 });
 
-test('runs anywhere: the library has no platform import or ambient access', () => {
-  const root = path.resolve(import.meta.dirname, '..');
-  for (const file of ['report.mjs', ...fs.readdirSync(path.join(root, 'lib')).map((name) => `lib/${name}`)]) {
-    const source = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    for (const [, name] of source.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) assert.match(name, /^\.\.?\/(?:lib\/)?[a-z-]+\.mjs$/, `${file}: ${name}`);
-    assert.ok(!/\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage|cookie|process|Date|random|eval)\b/.test(source), file);
+test('runs anywhere: the library works without a platform, network or clock', () => {
+  const input = { reply: pair(), options: { ...options, edition: { sha256: 'a'.repeat(64), reviewed: '2026-12-30' } } };
+  const run = spawnSync(process.execPath, ['--no-warnings', '--experimental-vm-modules', path.join(import.meta.dirname, 'sandbox.mjs')], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 1 << 26 });
+  assert.equal(run.stderr, '');
+  assert.deepEqual(JSON.parse(run.stdout), JSON.parse(JSON.stringify(createReport(input.reply, input.options))));
+  // A capability test that never reaches these names is not enough on its own.
+  const root = path.resolve(import.meta.dirname, '../lib');
+  for (const name of fs.readdirSync(root)) {
+    const source = fs.readFileSync(path.join(root, name), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert.ok(!/\b(?:globalThis|window|document|navigator|process|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|indexedDB|localStorage|sessionStorage|cookie|Date|random|eval|Function)\b(?!\s*:)|\bimport\s*\(/.test(source), name);
   }
 });
 
