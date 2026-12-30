@@ -528,6 +528,16 @@ func TestLogin_ADM05_PassesTheSessionOfTheBrowser(t *testing.T) {
 	}
 }
 
+// TestSignInAge_KeepsThePersonSignedIn: a 401 sends the panel to the login page
+// and the typed text is lost.
+func TestSignInAge_KeepsThePersonSignedIn(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeAdminServiceError(w, httptest.NewRequest(http.MethodPost, "/", nil), domain.ErrSignInAge)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"code":"admin.sign-in-required"`) {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body)
+	}
+}
+
 func TestAudit_ADM10_FilterByPersonAndItsCursor(t *testing.T) {
 	const other = "44444444-4444-4444-8444-444444444444"
 	var asked app.AuditFilter

@@ -72,6 +72,8 @@ func refused(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, auth.ErrUnauthorized), errors.Is(err, auth.ErrDenied):
 		status, code = 401, "admin.denied"
+	case errors.Is(err, auth.ErrSignInAge):
+		status, code = 403, "admin.sign-in-required"
 	case errors.Is(err, auth.ErrCSRF):
 		status, code = 403, "admin.csrf"
 	case errors.Is(err, auth.ErrForbidden):

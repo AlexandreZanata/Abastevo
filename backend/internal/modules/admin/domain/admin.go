@@ -38,10 +38,13 @@ var (
 	ErrDenied       = errors.New("admin: denied")
 	ErrRateLimited  = errors.New("admin: rate limited")
 	ErrUnauthorized = errors.New("admin: session required")
-	ErrCSRF         = errors.New("admin: csrf denied")
-	ErrConflict     = errors.New("admin: conflict")
-	ErrNotFound     = errors.New("admin: not found")
-	ErrUnavailable  = errors.New("admin: unavailable")
+	// ErrSignInAge refuses a sensitive command of a session that is live and
+	// opened too long ago. It is not a lost session.
+	ErrSignInAge   = errors.New("admin: recent sign-in required")
+	ErrCSRF        = errors.New("admin: csrf denied")
+	ErrConflict    = errors.New("admin: conflict")
+	ErrNotFound    = errors.New("admin: not found")
+	ErrUnavailable = errors.New("admin: unavailable")
 )
 
 // RateLimitedError carries the bounded retry delay without any credential.

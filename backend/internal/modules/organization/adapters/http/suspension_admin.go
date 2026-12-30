@@ -113,6 +113,8 @@ func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 	switch {
 	case errors.Is(e, admin.ErrUnauthorized), errors.Is(e, admin.ErrDenied):
 		status, code = 401, "admin.denied"
+	case errors.Is(e, admin.ErrSignInAge):
+		status, code = 403, "admin.sign-in-required"
 	case errors.Is(e, admin.ErrCSRF):
 		status, code = 403, "admin.csrf"
 	case errors.Is(e, admin.ErrForbidden):

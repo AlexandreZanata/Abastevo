@@ -616,13 +616,19 @@ func (s *Store) mutate(ctx context.Context, m app.Mutation, fn func(context.Cont
 func (s *Store) MutateFresh(ctx context.Context, m app.Mutation, fn func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error)) (app.MutationResult, error) {
 	return s.mutateWithProof(ctx, m, true, fn)
 }
+
+// ConfirmFreshTx refuses a session older than 15 minutes with ErrSignInAge while
+// it is live, and with ErrUnauthorized when it ended.
 func (s *Store) ConfirmFreshTx(ctx context.Context, tx pgx.Tx, sessionID string) error {
 	if tx == nil || !domain.ValidUUID(sessionID) {
 		return domain.ErrUnauthorized
 	}
 	_, e := qadmin.New(tx).LockFreshOperatorSession(ctx, uid(sessionID))
 	if errors.Is(e, pgx.ErrNoRows) {
-		return domain.ErrUnauthorized
+		if e = lockLiveSession(ctx, tx, sessionID); e == nil {
+			e = domain.ErrSignInAge
+		}
+		return e
 	}
 	if e != nil {
 		return unavailable(e)
@@ -642,14 +648,14 @@ func (s *Store) confirm(ctx context.Context, tx pgx.Tx, m app.Mutation, fresh bo
 	if fresh || (m.Action != "admin.grant.create" && m.Action != "admin.grant.revoke") {
 		return nil
 	}
-	return lockGrantSession(ctx, tx, m.SessionID)
+	return lockLiveSession(ctx, tx, m.SessionID)
 }
 
-// lockGrantSession holds a live session until the grant commits, so logout and
+// lockLiveSession holds a live session until the grant commits, so logout and
 // global revocation win or wait (B-BR-ADM-14). A replay needs the same
 // authority as a new grant. The person's row is locked before, in the order a
 // removal uses, so the two cannot deadlock.
-func lockGrantSession(ctx context.Context, tx pgx.Tx, sessionID string) error {
+func lockLiveSession(ctx context.Context, tx pgx.Tx, sessionID string) error {
 	_, err := qadmin.New(tx).LockGrantOperator(ctx, uid(sessionID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrUnauthorized

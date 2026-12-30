@@ -150,6 +150,12 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+Approving, suspending and reactivating a company, asking for support access and
+changing a Pauta affiliate need a sign-in of at most 15 minutes ago. An older
+session that is still live gets `403 admin.sign-in-required`, changes nothing and
+stays signed in, so the text already typed is not lost. A session that ended gets
+`401`, as everywhere.
+
 ### Coin visits
 
 The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
