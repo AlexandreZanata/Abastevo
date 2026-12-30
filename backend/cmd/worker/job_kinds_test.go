@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -44,6 +45,9 @@ type typedPackage struct {
 // constants, variables and function ports, so a text search misses them.
 func loadModule(t *testing.T) (*token.FileSet, []typedPackage) {
 	t.Helper()
+	// The syntax and type graphs cover the entire backend. Reclaim them
+	// before later tests measure the real worker's available memory.
+	t.Cleanup(runtime.GC)
 	list := exec.CommandContext(t.Context(), "go", "list", "-export", "-deps", "-json=ImportPath,Dir,Export,GoFiles", "./...")
 	list.Dir = filepath.Join("..", "..")
 	list.Stderr = os.Stderr
