@@ -19,10 +19,21 @@ Keep the RENAVAM model universe separate from the plated denominator.
 ## BUC-MPRO-02 — explore
 
 The homepage highlights the monthly no-card allowance. Visitors can inspect
-a fixed public example with the same controls, then sign in or create an
-account and explicitly submit their own selections. Subscription terms and
+all regional totals and a three-city example, then sign in or create an
+account and explicitly submit a vehicle type or custom comparison. Subscription terms and
 remaining free uses are visible before submission. See market-subscription.md.
 The geographic pages, including the accessible historical table, stay public.
+
+## B-BR-MPRO-07 — immediate public region changes
+
+Changing region displays the new total fleet map and ranking without
+submitting an analysis, signing in or spending a unit. Cover Brazil by UF
+and all 27 UFs by municipality or equivalent. Fetch one immutable object per
+region with its geometry and public totals. Reset stale highlights, searches
+and zoom. Never show a previous region during loading or after a failure.
+Only the latest selection may render, even when a slow request finishes
+after a newer one. A vehicle type is an explicit analysis. While it is
+pending, label the public totals and explain how to apply that filter.
 
 ## B-BR-MPRO-06 — account and billing notices
 

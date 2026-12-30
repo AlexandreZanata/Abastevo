@@ -5,8 +5,8 @@ type Opportunity = { id:string; name:string; total:number; count:number; previou
 type Category = { name:string; count:number; percent:number|null; previous?:number };
 type Fleet = { id:string; name:string; uf:string; total:number; annual:{delta:number;percent:number|null}|null;
   history:Record<string,number|null>; types:Category[]; models:{top:Category[]}; brands:{top:Category[]} };
-type Sample = { files:Record<string,string>; month:string; map:Opportunity[]; cities:Fleet[] };
-type Mesh = {box:number[];paths:Record<string,string>};
+type Sample = { files:Record<string,string>; month:string; cities:Fleet[] };
+type Mesh = {uf:string;month:string;box:number[];paths:Record<string,string>;rows:Opportunity[]};
 const ns = 'http://www.w3.org/2000/svg';
 const number = Intl.NumberFormat('pt-BR');
 const decimal = Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
@@ -233,22 +233,75 @@ async function start():Promise<void>{
   const chips=get('.mp-chips');
   const scope=get('[data-scope]');
   const tabs=[...document.querySelectorAll<HTMLButtonElement>('.mp-tabs button')];
-  const titles=['Exemplo gratuito · Mato Grosso','Exemplo gratuito · Três cidades de MT'];
+  const region=get<HTMLSelectElement>('#mapa [name=uf]');
+  const category=get<HTMLSelectElement>('#mapa [name=type]');
+  const submitMap=get<HTMLButtonElement>('#mapa [type=submit]');
+  const heading=get('[data-title]');
+  const grid=get('.mp-grid');
+  const titles=['','Exemplo gratuito · Três cidades de MT'];
   let cities:City[]|undefined,selected:City[]=[];
-  let token=0,signedIn=false,tab=0;
-  const meshes=new Map<string,Mesh>();
-  async function geometry(key:string) {
-    const mesh=meshes.get(key)??await asset<Mesh>(sample.files[key]);
-    if(mesh.box.length!==4||!mesh.box.every(Number.isSafeInteger)||!mesh.paths)throw Error('Mapa indisponível.');
-    meshes.set(key,mesh);return mesh;
+  let mapToken=0,comparisonToken=0,signedIn=false,tab=0;
+  const meshes=new Map<string,Promise<Mesh>>();
+  function matchesRegion(mesh:Mesh,rows:Opportunity[]) {
+    return rows.length>0 && rows.length===Object.keys(mesh.paths).length &&
+      new Set(rows.map(r=>r.id)).size===rows.length && rows.every(r=>Object.hasOwn(mesh.paths,r.id));
   }
-  const mt=await geometry('MT');
+  function geometry(key:string) {
+    const existing=meshes.get(key);
+    if(existing)return existing;
+    const pending=asset<Mesh>(sample.files[key]).then(mesh=>{
+      if(mesh.uf!==key||mesh.month!==sample.month||mesh.box.length!==4||!mesh.box.every(Number.isSafeInteger)||
+        !mesh.paths||!matchesRegion(mesh,mesh.rows))throw Error('Mapa indisponível.');
+      return mesh;
+    }).catch(error=>{meshes.delete(key);throw error;});
+    meshes.set(key,pending);
+    return pending;
+  }
+  function mapTitle(title:string,caption:string) {
+    heading.textContent=title;
+    svg.setAttribute('aria-label',title+'. Os mesmos dados estão na lista.');
+    titles[0]=caption;
+    if(tab===0)scope.textContent=caption;
+  }
+  async function showRegion() {
+    const current=++mapToken;
+    const uf=region.value, name=region.selectedOptions[0].text;
+    const area=region.selectedOptions[0].dataset.area;
+    const segment=category.value;
+    submitMap.disabled=true;
+    submitMap.textContent=segment?'Analisar região':'Ver ranking';
+    grid.setAttribute('aria-busy','true');
+    grid.hidden=true;
+    filter.oninput=metric.onchange=null;
+    metric.disabled=true;
+    filter.value='';
+    for(const node of [svg,list,scale,detail])node.replaceChildren();
+    mapTitle('Carregando mapa…','Carregando · '+name);
+    if(tab===0)feedback.textContent='';
+    try{
+      const mesh=await geometry(uf);
+      if(current!==mapToken)return;
+      renderMap(mesh,mesh.rows);
+      mapTitle('Frota '+area,(segment?'Frota total · ':'Mapa gratuito · ')+name);
+      if(segment&&tab===0)feedback.textContent='O mapa mostra a frota total. Selecione “Analisar região” para aplicar o tipo de veículo.';
+      grid.hidden=false;
+      metric.disabled=false;
+    }catch{
+      if(current!==mapToken)return;
+      mapTitle('Não foi possível abrir o mapa '+area,'Mapa indisponível · '+name);
+      submitMap.textContent='Tentar novamente';
+    }finally{
+      if(current===mapToken){
+        grid.removeAttribute('aria-busy');
+        submitMap.disabled=false;
+      }
+    }
+  }
   function reset() {
-    ++token;mapForm.reset();metric.selectedIndex=0;
-    titles[0]='Exemplo gratuito · Mato Grosso';titles[1]='Exemplo gratuito · Três cidades de MT';
+    ++comparisonToken;mapForm.reset();metric.selectedIndex=0;
+    titles[1]='Exemplo gratuito · Três cidades de MT';
     scope.textContent=titles[tab];
-    get('[data-title]').textContent='Frota em Mato Grosso';
-    renderMap(mt,sample.map);comparison(sample.cities);
+    void showRegion();comparison(sample.cities);
     selected=sample.cities.map(r=>[r.id,r.name,r.uf]);
     search.value='';matches.replaceChildren();feedback.textContent='';refreshChips();
   }
@@ -256,6 +309,7 @@ async function start():Promise<void>{
     signedIn=active;
     if(!active)reset();
   });
+  region.onchange=category.onchange=showRegion;
   for (const [i,el] of tabs.entries())el.onclick=()=>{
     tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
     tab=i;get('#mapa').hidden=tab!==0;get('#comparacao').hidden=tab!==1;
@@ -294,34 +348,40 @@ async function start():Promise<void>{
       const data=new FormData(form);
       const uf=String(data.get('uf')),segment=String(data.get('type'));
       const ids=selected.map(c=>c[0]);
-      const demo=i===0?uf==='MT'&&!segment:ids.length===sample.cities.length&&sample.cities.every(r=>ids.includes(r.id));
+      if(i===0 && grid.hidden){await showRegion();return;}
+      if(i===0 && !segment){
+        filter.focus();
+        feedback.textContent='Ranking da frota total. Nenhuma análise usada.';
+        return;
+      }
+      const demo=i===1&&ids.length===sample.cities.length&&sample.cities.every(r=>ids.includes(r.id));
       if(!demo&&!signedIn){account.signIn();return;}
-      const current=++token;
+      const current=i===0?++mapToken:++comparisonToken;
+      const valid=()=>current===(i===0?mapToken:comparisonToken);
       feedback.textContent='Preparando consulta…';
       const submit=form.querySelector<HTMLButtonElement>('[type=submit]')!;
       submit.disabled=true;
       try{
         if(i===0){
           const mesh=await geometry(uf);
-          if(current!==token)return;
-          const result=demo?{month:sample.month,rows:sample.map}:await account.analyze<Opportunity>('opportunities',{uf,type:segment});
-          if(current!==token)return;
-          if(!result.rows.length||result.rows.length!==Object.keys(mesh.paths).length||result.rows.some(row=>!Object.hasOwn(mesh.paths,row.id))||result.month!==sample.month)throw Error('A edição mudou. Atualize a página para abrir o mapa.');
-          const title=(segment||'Todos os veículos')+' · '+(uf==='BR'?'Brasil':uf);
-          get('[data-title]').textContent=title;
-          titles[0]=demo?'Exemplo gratuito · Mato Grosso':'Sua análise · '+title;
+          if(!valid())return;
+          const result=await account.analyze<Opportunity>('opportunities',{uf,type:segment});
+          if(!valid())return;
+          if(!matchesRegion(mesh,result.rows)||result.month!==sample.month)throw Error('A edição mudou. Atualize a página para abrir o mapa.');
+          const title=segment+' · '+region.selectedOptions[0].text;
+          mapTitle(title,'Sua análise · '+title);
           renderMap(mesh,result.rows);
         }else{
           if(ids.length<2||ids.length>5)throw Error('Selecione de duas a cinco cidades.');
           const result=demo?{month:sample.month,rows:sample.cities}:await account.analyze<Fleet>('compare',{cities:ids});
-          if(current!==token)return;
+          if(!valid())return;
           if(result.month!==sample.month||result.rows.length!==ids.length||!ids.every(id=>result.rows.some(r=>r.id===id)))throw Error('Recarregue a página para obter a edição mais recente.');
           comparison(ids.map(id=>result.rows.find(r=>r.id===id)!));
           titles[1]=demo?'Exemplo gratuito · Três cidades de MT':'Sua análise · '+ids.length+' cidades';
         }
-        scope.textContent=titles[tab];feedback.textContent=demo?'Exemplo aberto. Nenhuma análise usada.':'Consulta concluída.';
-      }catch(error){if(current===token)feedback.textContent=error instanceof Error?error.message:'Consulta indisponível.';}
-      finally{submit.disabled=i===1&&selected.length<2;}
+        if(tab===i){scope.textContent=titles[tab];feedback.textContent=demo?'Exemplo aberto. Nenhuma análise usada.':'Consulta concluída.';}
+      }catch(error){if(valid()&&tab===i)feedback.textContent=error instanceof Error?error.message:'Consulta indisponível.';}
+      finally{if(valid())submit.disabled=i===1&&selected.length<2;}
     };
   }
   reset();

@@ -40,7 +40,7 @@ the previous edition readable. Restore a retained manifest to roll back.
 subscription alongside the public pages. See [allowance and billing](market-subscription.md),
 [native ingestion](market-rust.md), [source monitoring](market-health.md)
 and the [primary host package](../../infra/market/README.md). The static
-preview can display the fixed example without a database. The custom
+preview can display all 28 public maps and the example comparison without a database. The custom
 queries and account lifecycle require the account API and PostGIS.
 
 ## Read the same edition locally

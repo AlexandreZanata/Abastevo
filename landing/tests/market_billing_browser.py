@@ -226,9 +226,15 @@ def verify(root, port):
                 expect(page.locator("#mapa [data-title]")).to_contain_text(uf)
             expect(balance).to_contain_text(f"Saldo de {remaining} de 10")
 
-        run("AC", 9)
-        run("AC", 9)
         segment = page.locator('#mapa [name="type"]')
+        region.select_option("AM")
+        expect(page.locator("#mapa [data-title]")).to_contain_text("Amazonas")
+        expect(page.locator("#regions path")).to_have_count(62)
+        expect(balance).to_contain_text("Saldo de 10 de 10")
+        segment.select_option(label="Automóvel")
+        assert not any(path == PRO + "opportunities" for path, _ in recorded)
+        run("AC", 9)
+        run("AC", 9)
         segment.select_option(label="Caminhão")
         run("AC", 8)
         page.locator("#metric").select_option("growth")
@@ -254,10 +260,16 @@ def verify(root, port):
         page.locator(".mp-matches button").first.click()
         compare()
         page.locator(".mp-tabs button").first.click()
+        segment.select_option(label="Automóvel")
         for i, uf in enumerate(("AL", "AP", "AM", "ES", "RO", "RR", "SE")):
             run(uf, 6 - i)
         run("GO", 0, 429)
         run("AC", 0)
+        segment.select_option(index=0)
+        region.select_option("BR")
+        expect(page.locator("#regions path")).to_have_count(27)
+        expect(balance).to_contain_text("Saldo de 0 de 10")
+        assert len([p for p, _ in recorded if p == PRO + "opportunities"]) == 12
         with page.expect_response(lambda r: r.url == SITE + PRO + "logout") as response:
             panel.get_by_role("button", name="Sair", exact=True).click()
         assert response.value.status == 204

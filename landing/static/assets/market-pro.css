@@ -29,6 +29,7 @@
 .mp-controls label { display:flex; align-items:center; gap:.875rem; white-space:nowrap; }
 .mp-controls select { width:auto; }
 .mp-grid { grid-template-columns:minmax(0,1.55fr) minmax(18rem,1fr); align-items:stretch; gap:1.375rem; }
+.mp-grid[hidden] { display:none; }
 .mp-geo { position:relative; background:#f5f8f6; border-radius:1.125rem; overflow:hidden; }
 #regions { display:block; width:100%; height:clamp(21rem,33vw,30rem); padding:1rem; user-select:none; }
 #regions.zoomed { touch-action:none; cursor:move; }

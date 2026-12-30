@@ -1,5 +1,6 @@
 import { escapeHtml as esc } from './markdown.mjs';
 import { breadcrumbNav, breadcrumbNode, documentHtml, headHtml, homeCrumb, publisherNode } from './layouts.mjs';
+import { inState } from './road-routes.mjs';
 
 export function addProAssets(market, load, add) {
   const { children, places } = market;
@@ -11,12 +12,16 @@ export function addProAssets(market, load, add) {
         areas.length !== Object.keys(paths).length || areas.some(p => !/^M[0-9,MZ ]+Z$/.test(paths[p.id] || ''))) {
       throw new Error('Invalid thematic mesh for ' + uf);
     }
-    files[uf] = add('market-geo-' + uf + '.json', source);
+    // Geometry and public totals change together. Never bake segmented analyses
+    // into the download or fetch thousands of individual place pages.
+    const rows = areas.map(({id,name,total,annual}) => ({
+      id, name, count:total, total, previous:annual ? total - annual.delta : null,
+    }));
+    files[uf] = add('market-geo-' + uf + '.json', JSON.stringify({uf,month:market.meta.month,box,paths,rows}));
   }
   add('market-cities.json', JSON.stringify(Object.values(places).filter(p => p.id !== p.uf).map(p => [p.id,p.name,p.uf])));
   const sample = {
     month: market.meta.month, files,
-    map: children.get('MT').map(({id,name,total,annual}) => ({id,name,count:total,total,previous:annual ? total - annual.delta : null})),
     cities: ['5107925','5107909','5105259'].map(id => places[id]),
   };
   add('market-example.json', JSON.stringify(sample));
@@ -31,7 +36,7 @@ export function renderMarketPro({market}, entry, origin, locale) {
       dateModified: entry.lastmod, publisher: publisherNode(origin, locale) },
     breadcrumbNode(crumbs, origin, url),
   ];
-  const states = market.children.get('BR').map(({id,name}) => `<option value="${id}"${id === 'MT' ? ' selected' : ''}>${esc(name)} (${id})</option>`).join('');
+  const states = market.children.get('BR').map(({id,name}) => `<option value="${id}" data-area="${esc(inState(id,locale))}"${id === 'MT' ? ' selected' : ''}>${esc(name)} (${id})</option>`).join('');
   const types = market.places.BR.types.map(t => `<option>${esc(t.name)}</option>`).join('');
   const main = `${breadcrumbNav(crumbs, locale)}
     <article class="road-doc mpro">
@@ -48,12 +53,12 @@ export function renderMarketPro({market}, entry, origin, locale) {
           <button type="button" aria-pressed="true" aria-controls="mapa">Mapa de oportunidades</button>
           <button type="button" aria-pressed="false" aria-controls="comparacao">Comparar cidades</button>
         </div>
-        <div class="mp-caption"><span data-scope>Exemplo gratuito · Mato Grosso</span><span>Senatran · ${market.month}</span></div>
+        <div class="mp-caption"><span data-scope aria-live="polite">Mapa gratuito · Mato Grosso</span><span>Senatran · ${market.month}</span></div>
         <section id="mapa">
           <form class="mp-filters">
-            <label>Região<select name="uf"><option value="BR">Brasil por UF</option>${states}</select></label>
+            <label>Região<select name="uf"><option value="BR" data-area="no Brasil">Brasil por UF</option>${states}</select></label>
             <label>Tipo de veículo<select name="type"><option value="">Todos os veículos</option>${types}</select></label>
-            <button type="submit" class="mp-action">Analisar região</button>
+            <button type="submit" class="mp-action">Ver ranking</button>
           </form>
           <div class="mp-controls"><h2 data-title>Frota em Mato Grosso</h2>
             <label>Ordenar por<select id="metric"><option value="count">Volume da frota</option><option value="delta">Variação em 12 meses</option>
@@ -83,7 +88,7 @@ export function renderMarketPro({market}, entry, origin, locale) {
           <div class="mp-comparison"></div>
         </section>
         <p class="mp-feedback" role="status"></p>
-        <p class="mp-note">Cada nova seleção enviada usa uma análise. Repetir a mesma consulta, mudar a ordenação ou ampliar o mapa não consome outra. O exemplo é livre.</p>
+        <p class="mp-note">Explore a frota total de qualquer região gratuitamente. No plano grátis, cada análise por tipo de veículo ou comparação personalizada usa uma das 10 consultas do mês. Repetir a consulta é grátis.</p>
       </section>
       <div id="conta"></div>
       <section class="road-source"><h2>Como ler os dados</h2>
