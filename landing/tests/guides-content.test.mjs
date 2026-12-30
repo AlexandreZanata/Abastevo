@@ -155,7 +155,10 @@ test('the ethanol guide states only sourced figures, equal in every language', (
     const read = (route) => fs.readFileSync(path.join(tmpOut, route.slice(1), 'index.html'), 'utf8');
     for (const route of ['/guias/etanol-ou-gasolina/', '/en/guides/ethanol-or-gasoline/', '/es/guias/etanol-o-gasolina/']) {
       const html = read(route);
-      const text = html.match(/<article\b[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      // The editorial policy asks for a note when a correction changes the meaning.
+      const note = html.match(/<p><strong>(?:Correção|Correction|Corrección) [^<]*2026:<\/strong>[^<]*<\/p>/)?.[0];
+      assert.match(note, /72 ?%[\s\S]*75 ?%[\s\S]*66 ?%[\s\S]*68 ?%/, `${route} says which figures it replaced`);
+      const text = html.replace(note, '').match(/<article\b[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       for (const figure of figures) assert.match(text, new RegExp(`(?<![\\d,.])${figure}(?!\\d)`), `${route} states ${figure}`);
       assert.match(text, /0[.,]7191/, `${route} states the energy factor of ANP`);
       assert.doesNotMatch(text, /MJ|RON|75 ?%|66 ?%/, `${route} keeps no figure without a source`);

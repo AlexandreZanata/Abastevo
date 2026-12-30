@@ -137,3 +137,9 @@ tutorial [Consultar la tabla de la ANP](/es/como-usar/consultar-precios-anp/).
 
 - [ANP: Boletín Trimestral de Precios y Volúmenes de Combustibles n.º 23, tercer trimestre de 2024, página 3 (en portugués)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
 - [Inmetro: tablas de consumo del PBE Veicular, edición de 2026 (en portugués)](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular)
+
+**Corrección del 30 de diciembre de 2026:** esta guía decía, sin citar la
+fuente, que la relación está entre el 72 % y el 75 % en motores flex modernos y
+entre el 66 % y el 68 % en motores antiguos o en el tráfico pesado. Cambiamos
+esos números por los de la tabla del Inmetro. La energía por litro ahora viene
+del boletín de la ANP.

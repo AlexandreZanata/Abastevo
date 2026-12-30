@@ -131,3 +131,9 @@ average is 4.09 ÷ 6.34 ≈ 0.65. The full walkthrough is in the tutorial
 
 - [ANP: Quarterly Bulletin of Fuel Prices and Volumes No. 23, third quarter of 2024, page 3 (in Portuguese)](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/boletins/btpvc-1/2024/boletim-trim-precos-23-3t24.pdf#page=3)
 - [Inmetro: PBE Veicular fuel economy tables, 2026 edition (in Portuguese)](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular)
+
+**Correction of December 30, 2026:** this guide said, without naming a source,
+that the ratio is between 72% and 75% in modern flex-fuel engines and between
+66% and 68% in older engines or heavy traffic. We replaced those figures with
+the ones from Inmetro's table. The energy per liter now comes from the ANP
+bulletin.
