@@ -131,8 +131,21 @@ This affects the editions up to July 2026 only.
 
 From July to September 2026 the vehicles that RENAVAM assigns to a municipality
 and the plated fleet differed by 33 to 191 in the whole country. In October they
-differ by 162,371, and RENAVAM fell while the plated fleet grew. The files are
-coherent with their own controls, so this is not a proven error.
+differ by 162,371, and RENAVAM fell by 4,857 while the plated fleet grew by
+489,149. Read by manufacture year, the original rows show two separate changes:
+
+| Movement of the RENAVAM file | Jul to Aug | Aug to Sep | Sep to Oct |
+|---|---|---|---|
+| Vehicles made in 2026 | +499,489 | +491,413 | +321,906 |
+| Rows without a place | +29,389 | +7,256 | −331,557 |
+| Belo Horizonte, made in 2026 | +57,331 | +51,087 | +10,640 |
+
+About 170,000 new vehicles are fewer than the usual pace, close to the distance
+between the bases, and Belo Horizonte alone has some 40,000 of them. Apart from
+that, 331,595 vehicles without a place and without a year left the file. An
+extraction made before the end of the month would explain the first change. This
+is a hypothesis. The files are coherent with their own controls, so nothing here
+is a proven error.
 
 Evidence to accept: a statement from the publisher about the extraction date of
 the RENAVAM file, or a later file of the same month, or the November edition
