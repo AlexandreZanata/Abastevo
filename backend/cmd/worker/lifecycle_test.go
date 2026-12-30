@@ -77,6 +77,57 @@ func TestScheduleRoundRetriesAFailedTick(t *testing.T) {
 	}
 }
 
+func TestABlockedStepNeverHoldsTheSchedules(t *testing.T) {
+	maintenance, schedule := maintenanceLimit, scheduleLimit
+	maintenanceLimit, scheduleLimit = 5*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { maintenanceLimit, scheduleLimit = maintenance, schedule })
+	// blocked is a query that only its context ends.
+	blocked := func(ctx context.Context) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+			return nil
+		}
+	}
+
+	logger, out := testLogger(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	ticks := 0
+	err := runSchedules(ctx, logger, time.Hour, func(ctx context.Context) { _ = blocked(ctx) }, func(ctx context.Context) error {
+		if ticks++; ticks == 1 {
+			if err := blocked(ctx); err != nil {
+				return err
+			}
+			t.Error("the first try had no limit")
+		}
+		stopped <- context.Canceled
+		cancel()
+		return nil
+	}, stopped)
+	if !errors.Is(err, context.Canceled) || ticks != 2 {
+		t.Fatalf("err=%v ticks=%d, want the blocked try ended and tried again", err, ticks)
+	}
+	for _, code := range []string{"jobs.maintenance-slow", "jobs.schedule-unavailable"} {
+		if n := strings.Count(out.String(), code); n != 1 {
+			t.Errorf("%d lines %s, want one: %s", n, code, out.String())
+		}
+	}
+
+	// A signal ends the same step and is no fault.
+	maintenanceLimit, scheduleLimit = time.Hour, time.Hour
+	logger, out = testLogger(t)
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	stopped <- context.Canceled
+	err = runSchedules(ctx, logger, time.Hour, func(ctx context.Context) { cancel(); _ = blocked(ctx) }, blocked, stopped)
+	if !errors.Is(err, context.Canceled) || out.Len() != 0 {
+		t.Fatalf("shutdown: err=%v log=%q, want no line", err, out.String())
+	}
+}
+
 // push-delivery.md tells the operator to look for exactly this line.
 func TestStartLineNamesThePushState(t *testing.T) {
 	for _, configured := range []bool{true, false} {

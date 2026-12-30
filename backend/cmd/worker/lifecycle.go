@@ -81,17 +81,37 @@ func waitForSchema(ctx context.Context, logger *telemetry.Logger, check func(con
 	}
 }
 
+// The limits of one round of runSchedules: the pool of the worker has no
+// statement timeout, so without them one blocked query stops every schedule.
+// Tests shorten them.
+var (
+	maintenanceLimit = 45 * time.Second
+	scheduleLimit    = 30 * time.Second
+)
+
 // runSchedules enqueues due schedules every interval until the dispatchers
 // stop. maintain runs first in every round and handles its own errors. A tick
 // that fails is retried with a growing wait inside the same round: schedule
-// keys are per period, so a repeated tick never duplicates work.
+// keys are per period, so a repeated tick never duplicates work. Both have a
+// limit, and what was left of a slow maintenance waits for the next round.
 func runSchedules(ctx context.Context, logger *telemetry.Logger, interval time.Duration, maintain func(context.Context), tick func(context.Context) error, stopped <-chan error) error {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	enqueue := func() error {
+		attempt, cancel := context.WithTimeout(ctx, scheduleLimit)
+		defer cancel()
+		return tick(attempt)
+	}
 	for {
-		maintain(ctx)
+		maintenance, cancel := context.WithTimeout(ctx, maintenanceLimit)
+		maintain(maintenance)
+		if maintenance.Err() != nil && ctx.Err() == nil {
+			logger.Warn(ctx, "jobs.maintenance-slow", "the maintenance step reached its limit; the rest waits for the next round",
+				slog.String("limit", maintenanceLimit.String()))
+		}
+		cancel()
 		var backoff jobs.OutageBackoff
-		for err := tick(ctx); err != nil && ctx.Err() == nil; err = tick(ctx) {
+		for err := enqueue(); err != nil && ctx.Err() == nil; err = enqueue() {
 			wait := backoff.Next()
 			logger.Warn(ctx, "jobs.schedule-unavailable", "schedules could not be enqueued; the worker keeps running and retries",
 				slog.String("retry_in", wait.String()), slog.String("error", jobs.SafeError(err)))

@@ -324,6 +324,12 @@ the schema is not the one it was built for.
   `worker.database-unreachable`, `jobs.queue-unavailable`,
   `jobs.schedule-unavailable`. Work continues by itself when the database
   answers again.
+- **One slow step holds nothing.** Each minute has a round: a maintenance step of
+  45 seconds at most (the forum agenda and the bounded cleanups), then 30 seconds
+  for each try to enqueue the schedules. `jobs.maintenance-slow` says that the
+  first limit was reached: what was left waits for the next round. A line in each
+  minute means that the cleanups at the end never run, so look for a blocked
+  query. A try that ends at its limit is a `jobs.schedule-unavailable`.
 - **Database is a standby.** A worker that starts beside a standby writes
   nothing. It logs `worker.database-standby` once, asks again every 10 seconds
   and starts to work after the promotion, without a restart. One whose primary
