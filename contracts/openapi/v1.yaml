@@ -59946,6 +59946,10 @@ components:
           items:
             type: string
             enum: [fiscal]
+        fiscal_document_preparation:
+          type: boolean
+          enum: [true]
+          description: Optional hint for a fresh company-wide draft preparer when Fiscal is mounted. The command checks access again.
         permissions:
           type: array
           uniqueItems: true
@@ -71368,6 +71372,37 @@ components:
               opening_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashAmount'}
               closing_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
         closing_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
+    EnterpriseFiscalCommercialLine:
+      type: object
+      additionalProperties: false
+      required: [sku, unit, quantity_milli, amount_centavos]
+      properties:
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        unit: {type: string, enum: [UN, KG, L, M]}
+        quantity_milli: {type: integer, minimum: 1, maximum: 1000000000}
+        amount_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+    EnterpriseFiscalCommercialInput:
+      type: object
+      additionalProperties: false
+      required: [external_number, model, discount_centavos, freight_centavos, items, payments]
+      properties:
+        external_number: {type: string, pattern: '^[1-9][0-9]{0,8}$'}
+        model: {type: string, enum: ['55', '65']}
+        discount_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        freight_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialLine'}
+        payments:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewPayment'}
+      anyOf:
+      - properties: {model: {type: string, enum: ['55']}}
+      - properties: {freight_centavos: {type: integer, maximum: 0}}
     EnterpriseFiscalPost:
       description: One management event in the current organization. Use integer centavos and thousandths.
       type: object
@@ -71376,7 +71411,8 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH, TRANSFER]}
+        kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, OPENING_CASH, TRANSFER, COMMERCIAL]}
+        document: {$ref: '#/components/schemas/EnterpriseFiscalCommercialInput'}
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
         unit: {type: string, enum: [UN, KG, L, M]}
         quantity_milli: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
@@ -71418,6 +71454,9 @@ components:
             - required: [corrects_id]
             - required: [quantity_delta_milli]
             - required: [value_delta_centavos]
+      - anyOf:
+        - not: {required: [document]}
+        - properties: {kind: {type: string, enum: [COMMERCIAL]}}
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}
@@ -71516,6 +71555,18 @@ components:
             properties:
               quantity_delta_milli: {type: integer, enum: [0]}
               value_delta_centavos: {type: integer, enum: [0]}
+      - required: [document]
+        description: Panel sale with immediate payments. Requires finance and draft preparation at this establishment.
+        properties:
+          kind: {type: string, enum: [COMMERCIAL]}
+        not:
+          anyOf:
+          - required: [sku]
+          - required: [unit]
+          - required: [quantity_milli]
+          - required: [amount_centavos]
+          - required: [original_id]
+          - required: [expected_revision]
       - required: [corrects_id, quantity_milli, expected_revision]
         description: Return a portion of the named merchandise sale or purchase against the reviewed stock revision.
         properties:
@@ -71616,12 +71667,73 @@ components:
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: FILTER}
         expected_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991, example: 0}
         profile: {$ref: '#/components/schemas/EnterpriseFiscalProductProfile'}
+    EnterpriseFiscalCommercialPreviewReference:
+      type: object
+      additionalProperties: false
+      required: [sale_id, sku, product_revision]
+      properties:
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        product_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+    EnterpriseFiscalCommercialPreviewReferences:
+      type: array
+      description: All reviewed lines in order. Required for commercial drafts only.
+      minItems: 1
+      maxItems: 20
+      items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewReference'}
+    EnterpriseFiscalCommercialPreviewItem:
+      type: object
+      additionalProperties: false
+      required: [sale_id, sku, product_revision, unit, quantity_milli, amount_centavos, discount_centavos, freight_centavos]
+      properties:
+        sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$'}
+        product_revision: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        unit: {type: string, enum: [UN, KG, L, M]}
+        quantity_milli: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
+        amount_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000, description: Gross before discount and freight.}
+        discount_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        freight_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+    EnterpriseFiscalCommercialPreviewPayment:
+      type: object
+      additionalProperties: false
+      required: [method, amount_centavos]
+      properties:
+        method: {type: string, enum: [CASH, PIX, CREDIT_CARD, DEBIT_CARD]}
+        amount_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+    EnterpriseFiscalCommercialPreviewDocument:
+      type: object
+      additionalProperties: false
+      description: Recorded commercial sale with ordered lines and payments. Product revision zero means a missing declaration.
+      required: [model, external_number, items, payments, discount_centavos, freight_centavos, total_centavos]
+      properties:
+        model: {type: string, enum: ['55', '65']}
+        external_number: {type: string, pattern: '^[1-9][0-9]{0,8}$'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewItem'}
+        payments:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewPayment'}
+        discount_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        freight_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        total_centavos: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+      not:
+        required: [model, freight_centavos]
+        properties:
+          model: {type: string, enum: ['65']}
+          freight_centavos: {type: integer, minimum: 1}
     EnterpriseFiscalGoodsDraft:
       type: object
       additionalProperties: false
-      description: Open merchandise draft with the original quantity in thousandths and gross revenue in centavos.
+      description: First sale of an open draft with its net revenue.
       required: [draft_id, sale_id, model, quantity_milli, amount_centavos]
       properties:
+        document: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewDocument'}
         draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         model: {type: string, enum: ['55', '65'], example: '55'}
@@ -71985,7 +72097,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Explicit rehearsal of a local cash resale in Sorriso, MT. Use a declared national
+        Private rehearsal of a local resale in Sorriso, MT. Use a declared national
         product with listed NCM outside chapter 27, origin 0 and empty CEST. The server
         verifies buyer CNPJ check digits and distinction from the issuer for 55. Supply
         empty buyer fields for 65, below 1,000,000 centavos.
@@ -72004,13 +72116,14 @@ components:
         product_revision: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991, example: 1}
         sku: {type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,39}$', example: MESA-01}
         model: {type: string, enum: ['55', '65'], example: '55'}
+        document_items: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewReferences'}
         include_qr_preview:
           type: boolean
           default: false
           example: false
           description: >-
             True adds a synthetic online v3 QR to 65 and returns 422 for 55.
-            Omit or set false for unchanged XML and digest.
+            Required true for commercial model 65.
         consumer_document:
           type: string
           example: '52998224725'
@@ -72073,7 +72186,12 @@ components:
           buyer_street: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
           buyer_number: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressNumber'}
           buyer_district: {$ref: '#/components/schemas/EnterpriseFiscalGoodsAddressLine'}
-      - properties:
+      - anyOf:
+        - not: {required: [document_items]}
+        - required: [include_qr_preview]
+          properties:
+            include_qr_preview: {type: boolean, enum: [true]}
+        properties:
           model: {type: string, enum: ['65']}
           buyer_cnpj: {type: string, enum: ['']}
           buyer_postal_code: {type: string, enum: ['']}
@@ -72085,11 +72203,12 @@ components:
       additionalProperties: false
       description: >-
         Unsigned, unreserved NF-e or NFC-e for synthetic data only. SEM VALOR FISCAL.
-        Discard on edits, context changes or loss of authority.
+        Document total. Discard on edits, context changes or loss of authority.
       required: [draft_id, sale_id, legal_entity_id, entity_revision, establishment_id,
         establishment_revision, product_revision, sku, model, quantity_milli, amount_centavos,
         unit, issuance, signed, reserved, layout, environment, xml, sha256]
       properties:
+        document: {$ref: '#/components/schemas/EnterpriseFiscalCommercialPreviewDocument'}
         draft_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         legal_entity_id: {$ref: '#/components/schemas/EnterpriseUUID'}
@@ -72375,6 +72494,7 @@ components:
       additionalProperties: false
       required: [operation_id, sale_id, model, recorded_at]
       properties:
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         sale_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         model: {type: string, enum: ['55', '65', NFSE]}
@@ -72488,7 +72608,9 @@ components:
       additionalProperties: false
       required: [operation_id, sku, unit, kind, quantity_delta_milli, value_delta_centavos, revenue_centavos, cost_centavos, expense_centavos, adjustment_centavos, recorded_at, original_id]
       properties:
+        document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        line_number: {type: integer, minimum: 1, maximum: 20}
         sku: {type: string, maxLength: 40}
         unit: {type: string, enum: ['', UN, KG, L, M]}
         kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, CORRECTION, CUSTOMER_RETURN, SUPPLIER_RETURN, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, TRANSFER]}
@@ -72556,6 +72678,13 @@ components:
           properties: {kind: {type: string, enum: [PURCHASE, SALE, SERVICE, COUNT, WITHDRAWAL, EXPENSE, RETURN, REVERSAL, OPENING, OPENING_RECEIVABLE, OPENING_PAYABLE, TRANSFER]}}
         - required: [corrects_id]
           properties: {kind: {type: string, enum: [CORRECTION, REVERSAL, CUSTOMER_RETURN, SUPPLIER_RETURN]}}
+      - anyOf:
+        - required: [document_id, line_number]
+          properties: {kind: {type: string, enum: [SALE]}}
+        - not:
+            anyOf:
+            - required: [document_id]
+            - required: [line_number]
       anyOf:
       - not: {type: object, required: [expense_category]}
       - properties: {kind: {type: string, enum: [EXPENSE]}}

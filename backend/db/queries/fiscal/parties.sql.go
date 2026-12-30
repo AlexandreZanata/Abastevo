@@ -186,6 +186,9 @@ LEFT JOIN LATERAL (SELECT x.choice,x.party_id,x.party_revision FROM org_fiscal_d
  WHERE x.org_id=d.org_id AND x.draft_id=d.operation_id ORDER BY x.choice DESC LIMIT 1) c ON true
 WHERE d.org_id=$1::text::uuid AND d.operation_id=$2::text::uuid
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines l JOIN org_fiscal_entries c
+  ON c.org_id=l.org_id AND c.corrects_id=l.sale_id AND c.kind='CUSTOMER_RETURN'
+  WHERE l.org_id=d.org_id AND l.order_id=d.sale_id)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=d.org_id AND (r.original_id=d.sale_id OR r.corrects_id=d.sale_id AND r.kind='CUSTOMER_RETURN'))
 `
 

@@ -77,7 +77,9 @@ func (s Store) Post(ctx context.Context, p app.Principal, id string, in app.Inpu
 			return err
 		}
 		j := journalist{q: q, org: p.Scope.OrgID().String(), member: p.Member, at: at, period: period, in: in}
-		if in.Kind == ledger.Transfer {
+		if in.Kind == app.Commercial {
+			err = s.order(ctx, tx, p, dir, j, id)
+		} else if in.Kind == ledger.Transfer {
 			err = s.transfer(ctx, tx, p, dir, j, id)
 		} else {
 			err = s.post(ctx, tx, p, dir, j, id)
@@ -134,7 +136,7 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 			sourceRow = r
 			break
 		}
-		if r.Returned {
+		if r.Returned || r.InOrder {
 			return app.ErrConflict
 		}
 		if in.Kind == ledger.Correction {
@@ -152,7 +154,7 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 			break
 		}
 		if ledger.Kind(r.Kind) == ledger.OpeningCash {
-			if err := s.openingCash(ctx, tx, p, place); err != nil {
+			if err := s.panelCash(ctx, tx, p, place); err != nil {
 				return err
 			}
 		}
@@ -180,7 +182,7 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 		}
 	}
 	if in.Kind == ledger.OpeningCash {
-		if err := s.openingCash(ctx, tx, p, place); err != nil {
+		if err := s.panelCash(ctx, tx, p, place); err != nil {
 			return err
 		}
 		if used, err := q.FiscalCashOpened(ctx, db.FiscalCashOpenedParams{OrgID: org, EstablishmentID: place}); err != nil {

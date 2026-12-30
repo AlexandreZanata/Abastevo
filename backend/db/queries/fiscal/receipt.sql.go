@@ -12,6 +12,7 @@ import (
 const fiscalReceiptPlaces = `-- name: FiscalReceiptPlaces :many
 SELECT e.establishment_id::text AS establishment_id,
  COALESCE(peer.establishment_id::text,'')::text AS other_id,
+ EXISTS(SELECT 1 FROM org_fiscal_order_lines h WHERE h.org_id=e.org_id AND h.sale_id=e.operation_id) AS commercial,
  COALESCE(e.kind='OPENING_CASH' OR src.kind='OPENING_CASH',false)::boolean AS opening_cash
 FROM unnest($1::text[]::uuid[]) AS line(id)
 JOIN org_fiscal_entries e ON e.org_id=$2::text::uuid AND e.operation_id=line.id
@@ -28,6 +29,7 @@ type FiscalReceiptPlacesParams struct {
 type FiscalReceiptPlacesRow struct {
 	EstablishmentID string `json:"establishment_id"`
 	OtherID         string `json:"other_id"`
+	Commercial      bool   `json:"commercial"`
 	OpeningCash     bool   `json:"opening_cash"`
 }
 
@@ -42,7 +44,12 @@ func (q *Queries) FiscalReceiptPlaces(ctx context.Context, arg FiscalReceiptPlac
 	var items []FiscalReceiptPlacesRow
 	for rows.Next() {
 		var i FiscalReceiptPlacesRow
-		if err := rows.Scan(&i.EstablishmentID, &i.OtherID, &i.OpeningCash); err != nil {
+		if err := rows.Scan(
+			&i.EstablishmentID,
+			&i.OtherID,
+			&i.Commercial,
+			&i.OpeningCash,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

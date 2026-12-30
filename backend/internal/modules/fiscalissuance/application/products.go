@@ -45,11 +45,12 @@ func (i ProductInput) Valid() bool {
 
 type GoodsDraft struct {
 	productPrivate
-	DraftID  string `json:"draft_id"`
-	SaleID   string `json:"sale_id"`
-	Model    string `json:"model"`
-	Quantity int64  `json:"quantity_milli"`
-	Amount   int64  `json:"amount_centavos"`
+	Document *GoodsDocument `json:"document,omitempty"`
+	DraftID  string         `json:"draft_id"`
+	SaleID   string         `json:"sale_id"`
+	Model    string         `json:"model"`
+	Quantity int64          `json:"quantity_milli"`
+	Amount   int64          `json:"amount_centavos"`
 }
 
 type Product struct {

@@ -1,19 +1,20 @@
 # NF-e and NFC-e rehearsal with several items
 
-**Beta library. No route, worker, journal or panel can request it.** The
-[merchandise preview](goods-preview.md) still covers one sale, one product and
-cash. These layouts wait for a commercial document that holds several recorded
-sales of one [establishment](establishments.md). They reserve nothing, sign
-nothing and approve no tax treatment.
+**Closed beta with invented data.** The [merchandise preview](goods-preview.md)
+rehearses a [commercial draft](commercial.md#rehearsal) under the Simples
+layout. The numbering journal and workers refuse the entire draft, including
+its first sale. The assessed layout stays limited to tests. Neither layout
+reserves a number, signs a document or approves tax treatment.
 
 ## Rules
 
 - **B-BR-FIS-260 / BUC-FIS-260 — Versioned layouts.** A layout name fixes one
   composition of the XML 4.00. Any change to its bytes needs a new name. The
   layouts are `SIMPLES_RESALE_ITEMS_V1` and `ORDINARY_ASSESSED_ITEMS_V1`. An
-  unknown name is refused. The existing document with one item has no layout
+  unknown name is refused. A standalone sale outside a commercial document has no layout
   name and keeps its exact bytes, because sealed journal records depend on
-  them. A test pins the digests of both models.
+  them. A test pins the digests of both models. A commercial document with
+  one line still uses its named layout and its own payment breakdown.
 - **B-BR-FIS-261 / BUC-FIS-261 — Exact totals.** A document has 1 to 20 items.
   Each keeps the original centavos, quantity and declared product profile of
   its sale. Split the document discount and the freight separately in

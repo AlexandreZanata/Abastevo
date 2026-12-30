@@ -12,10 +12,19 @@ import (
 )
 
 const fiscalAgenda = `-- name: FiscalAgenda :many
-WITH adjusted AS (
+WITH latest_value AS (
  SELECT DISTINCT ON (a.corrects_id) a.corrects_id,a.acquired_value FROM org_fiscal_entries a
  WHERE a.org_id=$1::text::uuid AND a.corrects_id IS NOT NULL AND a.recorded_at<=$2::timestamptz
  ORDER BY a.corrects_id,a.sequence_no DESC
+), adjusted AS (
+ -- Keep independent adjustments. For an order, add every line once,
+ -- at its remaining amount or its original net if none was returned.
+ SELECT COALESCE(l.order_id,v.corrects_id) AS corrects_id,
+  sum(COALESCE(v.acquired_value,l.gross_centavos-l.discount_centavos+l.freight_centavos))::bigint AS acquired_value
+ FROM latest_value v FULL JOIN (SELECT order_id,sale_id,gross_centavos,discount_centavos,freight_centavos
+  FROM org_fiscal_order_lines WHERE org_id=$1::text::uuid) l
+  ON l.sale_id=v.corrects_id
+ GROUP BY COALESCE(l.order_id,v.corrects_id)
 ), latest AS (
  SELECT DISTINCT ON (s.entry_id) s.entry_id,s.due_dates,s.amounts,s.cumulative
  FROM org_fiscal_schedules s
@@ -45,6 +54,7 @@ WITH adjusted AS (
  WHERE e.org_id=$1::text::uuid AND e.recorded_at<=$2::timestamptz
  AND ($5::boolean OR e.establishment_id=$6::text::uuid)
  AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines child WHERE child.org_id=e.org_id AND child.sale_id=e.operation_id AND child.line_no>1)
  AND CASE WHEN $3::boolean THEN e.operation_id>$4::text::uuid
      AND (r.operation_id IS NOT NULL OR v.superseded OR COALESCE(cardinality(p.due_dates),0)=0)
   ELSE r.operation_id IS NULL AND NOT v.superseded AND p.due_dates[1]<$7::date

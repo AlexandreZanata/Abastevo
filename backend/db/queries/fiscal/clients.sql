@@ -125,6 +125,9 @@ SELECT statement_timestamp()::timestamptz AS checked_at,coalesce(e.action,'')::t
  coalesce(e.recorded_at,statement_timestamp())::timestamptz AS recorded_at,
  EXISTS(SELECT 1 FROM org_fiscal_requests r WHERE r.org_id=e.org_id AND r.operation_id=e.operation_id
   AND r.client_id=sqlc.arg(client_id)::text::uuid)::boolean AS same_client,
+ -- A panel order owns every child receipt, including the draft and
+ -- each settlement. A signed client cannot recover these operations.
+ EXISTS(SELECT 1 FROM org_fiscal_orders o WHERE o.org_id=e.org_id AND o.order_id=e.target_id) AS commercial,
  coalesce((SELECT p.establishment_id::text FROM org_fiscal_entries p WHERE p.org_id=e.org_id AND p.operation_id=coalesce(
    (SELECT c.entry_id FROM org_fiscal_cash c WHERE c.org_id=e.org_id AND c.operation_id=e.operation_id),
    (SELECT s.entry_id FROM org_fiscal_schedules s WHERE s.org_id=e.org_id AND s.operation_id=e.operation_id),

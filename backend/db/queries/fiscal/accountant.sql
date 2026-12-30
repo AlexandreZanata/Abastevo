@@ -18,10 +18,19 @@ GROUP BY m.month ORDER BY m.month;
 -- allocation of the agenda. detail lists each open part. Without it there is
 -- one row for each side and bucket. Both repeat the balance of the accounts,
 -- computed before any installment, so that the reader can compare them.
-WITH adjusted AS (
+WITH latest_value AS (
  SELECT DISTINCT ON (a.corrects_id) a.corrects_id,a.acquired_value FROM org_fiscal_entries a
  WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND a.corrects_id IS NOT NULL AND a.recorded_at<=sqlc.arg(as_of)::timestamptz
  ORDER BY a.corrects_id,a.sequence_no DESC
+), adjusted AS (
+ -- Keep independent adjustments. For an order, add every line once,
+ -- at its remaining amount or its original net if none was returned.
+ SELECT COALESCE(l.order_id,v.corrects_id) AS corrects_id,
+  sum(COALESCE(v.acquired_value,l.gross_centavos-l.discount_centavos+l.freight_centavos))::bigint AS acquired_value
+ FROM latest_value v FULL JOIN (SELECT order_id,sale_id,gross_centavos,discount_centavos,freight_centavos
+  FROM org_fiscal_order_lines WHERE org_id=sqlc.arg(org_id)::text::uuid) l
+  ON l.sale_id=v.corrects_id
+ GROUP BY COALESCE(l.order_id,v.corrects_id)
 ), latest AS (
  SELECT DISTINCT ON (s.entry_id) s.entry_id,s.due_dates,s.amounts,s.cumulative FROM org_fiscal_schedules s
  WHERE s.org_id=sqlc.arg(org_id)::text::uuid AND s.recorded_at<=sqlc.arg(as_of)::timestamptz
@@ -47,6 +56,7 @@ WITH adjusted AS (
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=sqlc.arg(as_of)::timestamptz
  WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at<=sqlc.arg(as_of)::timestamptz
  AND e.kind IN ('SALE','SERVICE','PURCHASE','EXPENSE','OPENING_RECEIVABLE','OPENING_PAYABLE')
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines child WHERE child.org_id=e.org_id AND child.sale_id=e.operation_id AND child.line_no>1)
 ), parts AS (
  SELECT operation_id,kind,sku,reporting_day,0::integer AS installment,NULL::date AS due,(face*polarity-net_paid)::bigint AS net
  FROM accounts WHERE NOT dated

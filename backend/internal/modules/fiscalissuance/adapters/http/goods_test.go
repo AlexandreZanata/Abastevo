@@ -50,6 +50,20 @@ func TestGoodsWireContract(t *testing.T) {
 		delete(obj, strings.ToUpper(k))
 		obj[k] = v
 	}
+	// The commercial request can name reviewed products but cannot send
+	// their amounts, payment data or any additional declarations.
+	const ref = `{"sale_id":"7b0e2a54-0000-4000-8000-000000000022","sku":"MESA-01","product_revision":1}`
+	doc := func(items string) string { return `{"document_items":` + items + "," + body[1:] }
+	if httpapi.DecodeJSON([]byte(doc("["+ref+"]")), &input) != nil || !app.GoodsPreviewRequest(input).ValidReferences() || len(input.DocumentItems) != 1 {
+		t.Fatal("commercial reference rejected")
+	}
+	for _, value := range []string{"null", "[]", "[null]", `[{"sale_id":null}]`,
+		"[" + strings.Replace(ref, "sku", "SKU", 1) + "]",
+		"[" + strings.Replace(ref, `"sku":"MESA-01"`, `"sku":null`, 1) + "]",
+		`[{"price":123,` + ref[1:] + "]",
+		`[{"sku":"MESA-01",` + ref[1:] + "]"} {
+		malformed(doc(value))
+	}
 	for _, bad := range []string{`"issuer_cnpj":"x"`, `"amount_centavos":1`, `"environment":2`, `"sku":"MESA-01"`, `"xml":""`, `"price":0`} {
 		malformed("{" + bad + "," + body[1:])
 	}

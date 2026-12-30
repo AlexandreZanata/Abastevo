@@ -175,7 +175,7 @@ func (s Store) changeWithEntries(ctx context.Context, p app.Principal, id, actio
 		return e
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules" || pg.TableName == "org_fiscal_products" || pg.TableName == "org_fiscal_default_establishments") {
+	if errors.As(err, &pg) && pg.Code == "23505" && (pg.TableName == "org_fiscal_orders" || pg.TableName == "org_fiscal_entries" || pg.TableName == "org_fiscal_drafts" || pg.TableName == "org_fiscal_cash" || pg.TableName == "org_fiscal_schedules" || pg.TableName == "org_fiscal_products" || pg.TableName == "org_fiscal_default_establishments") {
 		return false, app.ErrConflict
 	}
 	if s.admitted != nil {
@@ -267,9 +267,9 @@ func (s Store) postingTime(ctx context.Context, q *db.Queries, tx pgx.Tx, p app.
 	return at, period, nil
 }
 
-// openingCash guards the cash balance of one establishment with the finance
-// authority over it. A signed client can neither record nor see it.
-func (s Store) openingCash(ctx context.Context, tx pgx.Tx, p app.Principal, key string) error {
+// panelCash checks the finance grant for a panel-only opening balance
+// or a commercial sale with immediate payments at this establishment.
+func (s Store) panelCash(ctx context.Context, tx pgx.Tx, p app.Principal, key string) error {
 	if s.admitted != nil {
 		return app.ErrMissing
 	}
@@ -326,7 +326,7 @@ func (s Store) PrepareDraft(ctx context.Context, p app.Principal, id string, in 
 		if err != nil {
 			return err
 		}
-		if r.Returned {
+		if r.Returned || r.InOrder {
 			return app.ErrConflict
 		}
 		if err := s.mayPrepare(ctx, tx, p, r.EstablishmentID); err != nil {
@@ -432,14 +432,14 @@ func (s Store) Read(ctx context.Context, p app.Principal, establishment string, 
 			out.Items = append(out.Items, app.Item{Revision: r.SequenceNo, SKU: r.Sku, Unit: r.Unit, Quantity: r.QuantityAfter, Value: r.ValueAfter})
 		}
 		for _, r := range entries[:min(limit, len(entries))] {
-			entry := app.Entry{ID: r.OperationID, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, TransferID: r.TransferID, Corrected: r.Corrected, Returned: r.Returned, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
+			entry := app.Entry{ID: r.OperationID, DocumentID: r.DocumentID, LineNumber: r.LineNumber, ExpenseCategory: r.ExpenseCategory, SKU: r.Sku, Unit: r.Unit, Kind: ledger.Kind(r.Kind), Quantity: r.QuantityAfter - r.QuantityBefore, Value: r.ValueAfter - r.ValueBefore, Revenue: r.Revenue, Cost: r.Cost, Expense: r.Expense, Adjustment: r.Adjustment, Opening: r.Opening, OccurredOn: r.OccurredOn, At: r.RecordedAt.Time.UTC(), OriginalID: r.OriginalID, TransferID: r.TransferID, Corrected: r.Corrected, Returned: r.Returned, DraftModel: r.DraftModel, CorrectsID: r.CorrectsID}
 			if r.Adjusted {
 				entry.AcquiredQuantity, entry.AcquiredValue = &r.AcquiredQuantity, &r.AcquiredValue
 			}
 			out.Entries = append(out.Entries, entry)
 		}
 		for _, r := range drafts[:min(limit, len(drafts))] {
-			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})
+			out.Drafts = append(out.Drafts, app.Draft{ID: r.OperationID, DocumentID: r.DocumentID, Prepare: app.Prepare{SaleID: r.SaleID, Model: r.Model}, At: r.RecordedAt.Time.UTC()})
 		}
 		return nil
 	})

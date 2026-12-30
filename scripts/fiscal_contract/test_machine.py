@@ -72,6 +72,8 @@ class FiscalMachineSpec(unittest.TestCase):
             "EnterpriseFiscalProduct",
             "EnterpriseFiscalNCMReference",
             "ncm_reference",
+            "EnterpriseFiscalCommercial",
+            "COMMERCIAL",
             "EnterpriseFiscalGoodsDraft",
             "EnterpriseFiscalGoodsPreview",
             "drafts/goods-preview",
@@ -115,7 +117,7 @@ class FiscalMachineSpec(unittest.TestCase):
     def test_same_envelopes_without_billing(self):
         source = export.project(self.source)
         machine_schemas = self.spec["components"]["schemas"]
-        canonical = source["components"]["schemas"]
+        canonical = deepcopy(source["components"]["schemas"])
         for name in ROUTES:
             op = self.spec["paths"][PREFIX + name]["post"]
             private = source["paths"][export.BASE + name]["post"]
@@ -128,6 +130,18 @@ class FiscalMachineSpec(unittest.TestCase):
                     op["responses"]["200"]["content"],
                     private["responses"]["200"]["content"],
                 )
+        # Only the panel can record a document with payments. Everything
+        # else in the signed ledger schema must still be an exact copy.
+        post = canonical["EnterpriseFiscalPost"]
+        self.assertEqual(post["properties"].pop("document"), {
+            "$ref": "#/components/schemas/EnterpriseFiscalCommercialInput"
+        })
+        post["properties"]["kind"]["enum"].remove("COMMERCIAL")
+        self.assertEqual(post["oneOf"].pop(-3)["required"], ["document"])
+        self.assertEqual(post["allOf"].pop(), {"anyOf": [
+            {"not": {"required": ["document"]}},
+            {"properties": {"kind": {"type": "string", "enum": ["COMMERCIAL"]}}},
+        ]})
         for key, schema in machine_schemas.items():
             if not key.startswith("FiscalMachine"):
                 self.assertEqual(schema, canonical[key])

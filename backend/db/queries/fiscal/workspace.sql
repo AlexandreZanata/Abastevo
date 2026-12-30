@@ -46,6 +46,7 @@ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.establishment_id=sqlc.arg(esta
 -- The purchase state comes from its latest correction or the undo of one.
 SELECT e.establishment_id::text AS establishment_id,COALESCE(e.transfer_id::text,'')::text AS transfer_id,
  e.sku,e.unit,e.sequence_no,e.kind,to_char(e.reporting_day,'YYYY-MM-DD')::text AS reporting_day,e.quantity_before,e.value_before,e.quantity_after,e.value_after,
+ EXISTS(SELECT 1 FROM org_fiscal_order_lines l WHERE l.org_id=e.org_id AND l.sale_id=e.operation_id) AS in_order,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
  COALESCE(e.acquired_quantity,0)::bigint AS acquired_quantity,COALESCE(e.acquired_value,0)::bigint AS acquired_value,
  COALESCE((SELECT a.acquired_quantity FROM org_fiscal_entries a WHERE a.org_id=e.org_id
@@ -140,7 +141,8 @@ ORDER BY sku,sequence_no DESC LIMIT 101;
 -- name: FiscalRecent :many
 -- A linked fact can appear on a different page from its source. Bind
 -- eligibility to the same watermark as the independent draft list.
-SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,COALESCE(e.original_id::text,'')::text AS original_id,COALESCE(e.transfer_id::text,'')::text AS transfer_id,
+SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_category,
+ COALESCE(l.order_id::text,'')::text AS document_id,COALESCE(l.line_no,0)::integer AS line_number,COALESCE(e.original_id::text,'')::text AS original_id,COALESCE(e.transfer_id::text,'')::text AS transfer_id,
  e.quantity_before,e.value_before,e.quantity_after,e.value_after,e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.recorded_at,COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  EXISTS(SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=e.org_id AND c.original_id=e.operation_id
    AND c.recorded_at<=sqlc.arg(as_of)::timestamptz) AS corrected,
@@ -153,6 +155,7 @@ SELECT e.operation_id::text AS operation_id,e.sku,e.unit,e.kind,e.expense_catego
  COALESCE((SELECT d.model FROM org_fiscal_drafts d WHERE d.org_id=e.org_id AND d.sale_id=e.operation_id
    AND d.recorded_at<=sqlc.arg(as_of)::timestamptz ORDER BY d.recorded_at DESC LIMIT 1),'')::text AS draft_model
 FROM org_fiscal_entries e
+LEFT JOIN org_fiscal_order_lines l ON l.org_id=e.org_id AND l.sale_id=e.operation_id
 LEFT JOIN LATERAL (SELECT x.operation_id,x.acquired_quantity,x.acquired_value FROM org_fiscal_entries x
   WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=sqlc.arg(as_of)::timestamptz
   ORDER BY x.sequence_no DESC LIMIT 1) a ON e.kind IN ('PURCHASE','SALE')
@@ -164,10 +167,14 @@ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.establishment_id=sqlc.arg(esta
 ORDER BY e.recorded_at DESC,e.operation_id DESC LIMIT 101;
 
 -- name: FiscalDrafts :many
-SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d.recorded_at
+SELECT d.operation_id::text AS operation_id,d.sale_id::text AS sale_id,d.model,d.recorded_at,
+ COALESCE((SELECT o.order_id::text FROM org_fiscal_orders o WHERE o.org_id=d.org_id AND o.draft_id=d.operation_id),'')::text AS document_id
 FROM org_fiscal_drafts d WHERE d.org_id=sqlc.arg(org_id)::text::uuid
  AND EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id AND s.establishment_id=sqlc.arg(establishment_id)::text::uuid)
  AND (d.recorded_at,d.operation_id)<(sqlc.arg(before_at)::timestamptz,sqlc.arg(before_id)::text::uuid)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines l JOIN org_fiscal_entries c
+   ON c.org_id=l.org_id AND c.corrects_id=l.sale_id AND c.kind='CUSTOMER_RETURN'
+   WHERE l.org_id=d.org_id AND l.order_id=d.sale_id AND c.recorded_at<=sqlc.arg(as_of)::timestamptz)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN')
   AND c.recorded_at<=sqlc.arg(as_of)::timestamptz)
  AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id AND n.recorded_at<=sqlc.arg(as_of)::timestamptz)
@@ -204,7 +211,10 @@ SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expen
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
   AND (sqlc.arg(every)::boolean OR EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id
    AND s.establishment_id=sqlc.arg(establishment_id)::text::uuid))
-  AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN'))
+  AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines l JOIN org_fiscal_entries c
+   ON c.org_id=l.org_id AND c.corrects_id=l.sale_id AND c.kind='CUSTOMER_RETURN'
+   WHERE l.org_id=d.org_id AND l.order_id=d.sale_id)
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_entries c WHERE c.org_id=d.org_id AND (c.original_id=d.sale_id OR c.corrects_id=d.sale_id AND c.kind='CUSTOMER_RETURN'))
   AND NOT EXISTS (SELECT 1 FROM org_fiscal_drafts n WHERE n.org_id=d.org_id AND n.replaces_id=d.operation_id))::bigint AS open_drafts,
  (SELECT COALESCE(json_agg(json_build_object(
     'category',category,'charges_centavos',charges::text,'reversed_centavos',reversed::text,

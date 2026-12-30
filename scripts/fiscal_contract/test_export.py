@@ -231,7 +231,25 @@ class FiscalSpec(unittest.TestCase):
         # Budget each extension separately so growth in one cannot mask
         # regressions in the original 20 operations or statement review.
         spec = deepcopy(spec)
+        with_orders = len(json.dumps(spec))
+        schemas = spec["components"]["schemas"]
+        for name in [k for k in schemas if k.startswith("EnterpriseFiscalCommercial")]:
+            del schemas[name]
+        for key in ("GoodsDraft", "GoodsPreview", "Post"):
+            del schemas["EnterpriseFiscal" + key]["properties"]["document"]
+        preview = schemas["EnterpriseFiscalGoodsPreviewRequest"]
+        del preview["properties"]["document_items"]
+        del preview["oneOf"][1]["anyOf"]
+        post = schemas["EnterpriseFiscalPost"]
+        post["properties"]["kind"]["enum"].remove("COMMERCIAL")
+        post["oneOf"] = [b for b in post["oneOf"] if b.get("required") != ["document"]]
+        del post["allOf"][-1]
+        for key in ("Entry", "Draft"):
+            del schemas["EnterpriseFiscal" + key]["properties"]["document_id"]
+        del schemas["EnterpriseFiscalEntry"]["properties"]["line_number"]
+        del schemas["EnterpriseFiscalEntry"]["allOf"][-1]
         with_returns = len(json.dumps(spec))
+        self.assertLess(with_orders - with_returns, 8 * 1024)
         spec = without_quantity_returns(spec)
         before_accountant = len(json.dumps(spec))
         self.assertLess(with_returns - before_accountant, 2 * 1024)
@@ -432,6 +450,23 @@ class FiscalSpec(unittest.TestCase):
             )
         self.assertNotIn(
             "expense_category", schemas["EnterpriseFiscalStockMovement"]["properties"]
+        )
+
+    def test_commercial_post_is_closed_and_bounded(self):
+        schemas = project(self.source)["components"]["schemas"]
+        post = schemas["EnterpriseFiscalPost"]
+        self.assertIn("COMMERCIAL", post["properties"]["kind"]["enum"])
+        for suffix in ("Input", "Line", "PreviewPayment"):
+            obj = schemas["EnterpriseFiscalCommercial" + suffix]
+            self.assertFalse(obj["additionalProperties"])
+            self.assertCountEqual(obj["properties"], obj["required"])
+        fields = schemas["EnterpriseFiscalCommercialInput"]["properties"]
+        for key, upper in (("items", 20), ("payments", 4)):
+            self.assertEqual(fields[key]["minItems"], 1)
+            self.assertEqual(fields[key]["maxItems"], upper)
+        self.assertEqual(
+            schemas["EnterpriseFiscalCommercialPreviewPayment"]["properties"]["method"]["enum"],
+            ["CASH", "PIX", "CREDIT_CARD", "DEBIT_CARD"],
         )
 
     def test_quantity_returns_bind_a_stock_revision_and_the_source(self):
@@ -759,7 +794,11 @@ class FiscalSpec(unittest.TestCase):
             shape = spec["components"]["schemas"]["EnterpriseFiscal" + suffix]
             self.assertFalse(shape["additionalProperties"])
             if suffix not in ("ProductRead", "Product"):
-                self.assertCountEqual(shape["required"], shape["properties"].keys())
+                expected = shape["properties"].keys()
+                if suffix == "GoodsDraft":
+                    self.assertIn("document", expected)
+                    expected = expected - {"document"}
+                self.assertCountEqual(shape["required"], expected)
 
     def check_private_preview(self, action, schema_name):
         path = BASE + "drafts/" + action
@@ -783,8 +822,10 @@ class FiscalSpec(unittest.TestCase):
             optional = {
                 "EnterpriseFiscalGoodsPreviewRequest": {
                     "include_qr_preview",
+                    "document_items",
                     "consumer_document",
                 },
+                "EnterpriseFiscalGoodsPreview": {"document"},
                 "EnterpriseFiscalPreviewRequest": {"variant"},
             }.get(name, set())
             self.assertCountEqual(
@@ -865,7 +906,7 @@ class FiscalSpec(unittest.TestCase):
         request = schemas[name + "Request"]
         document = "consumer_document"
         self.assertEqual(
-            set(request["properties"]) - set(request["required"]), {field, document}
+            set(request["properties"]) - set(request["required"]), {field, document, "document_items"}
         )
         self.assertNotIn(document, request["example"])
         self.assertNotIn(document, schemas[name]["properties"])

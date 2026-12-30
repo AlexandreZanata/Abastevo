@@ -11,6 +11,12 @@ with kind `COMMERCIAL`, the establishment (optional for one place) and a
 `document`. The operator needs current ledger, finance and draft-preparation
 rights at that place. The command is reserved for the company panel. Verify
 those rights on receipt recovery too. Only a fresh proof may change state.
+A fresh company-wide preparation grant adds `fiscal_document_preparation:
+true` to the account context only when Fiscal is mounted. This is a
+display hint. The write checks both the current grant and its reach.
+The pilot restriction on the document field still applies. An earlier
+occurrence day affects the sale and payments. The draft always records
+its own preparation day in the company time zone.
 
 Give the document a synthetic external number of 1 to 9 digits, starting
 with a nonzero digit. It is unique in its establishment. It is neither a

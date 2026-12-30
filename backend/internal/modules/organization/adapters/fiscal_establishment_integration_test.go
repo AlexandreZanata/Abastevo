@@ -675,4 +675,32 @@ func (x splitFixture) testEstablishmentClients(t *testing.T) {
 			t.Errorf("signed client learned opening cash status %v", state["state"])
 		}
 	}
+
+	// The document, its draft and payment receipts all belong to the
+	// same panel-only command, even with both ledger and cash scopes.
+	x.fiscalEntry(t, at(branch, fiscalBody{"kind": "PURCHASE", "sku": "SHIRT", "unit": "UN", "quantity_milli": 3000, "amount_centavos": 300}))
+	no(local, "entries/post", at(branch, orderCommand(t, "31")), 400, "MALFORMED")
+	doc := x.fiscalEntry(t, at(branch, orderCommand(t, "31")))
+	rows, err := x.f.Admin.Query(t.Context(), "SELECT operation_id::text FROM org_audit_events WHERE org_id=$1 AND target_id=$2", x.scope.OrgID().String(), doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if rows.Err() != nil || len(ids) != 5 {
+		t.Fatal("commercial receipts", len(ids), rows.Err())
+	}
+	for _, id := range ids {
+		if state := status(id); len(state) != 3 || state["state"] != "USED_ELSEWHERE" {
+			t.Error("commercial receipt disclosed", state["state"])
+		}
+	}
 }

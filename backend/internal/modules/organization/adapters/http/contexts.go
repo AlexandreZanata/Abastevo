@@ -126,7 +126,17 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 				orgapi.WriteError(w, r, mapped(err))
 				return
 			}
-			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": e.named(v.Permissions), "scoped_permissions": e.named(v.ScopedPermissions), "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			// B-BR-FIS-278. Keep the existing vocabulary for permissions.
+			// Preparation is an optional write hint with its own proof gate.
+			visible := e.named(v.Permissions)
+			prepare := slices.Contains(visible, "fiscal.document.prepare")
+			if prepare {
+				visible = slices.DeleteFunc(slices.Clone(visible), func(key permissions.Permission) bool { return key == "fiscal.document.prepare" })
+			}
+			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": visible, "scoped_permissions": e.named(v.ScopedPermissions), "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			if prepare {
+				response["fiscal_document_preparation"] = true
+			}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
 				response["role_guide"] = e.roleGuide()
 			}

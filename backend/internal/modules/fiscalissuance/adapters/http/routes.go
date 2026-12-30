@@ -117,6 +117,17 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
+	if parsed.Kind == app.Commercial {
+		keys := placed(parsed.EstablishmentID, "schema_version", "operation_id", "kind", "document")
+		if parsed.OccurredOn != "" {
+			keys = append(keys, "occurred_on")
+		}
+		if checkFields(raw, false, keys...) != nil || !commercialFields(fields["document"]) {
+			return orgapi.Malformed
+		}
+	} else if _, present := fields["document"]; present || parsed.Document != nil {
+		return orgapi.Malformed
+	}
 	if parsed.Kind.QuantityReturn() {
 		required := placed(parsed.EstablishmentID, "schema_version", "operation_id", "kind", "corrects_id", "quantity_milli", "expected_revision")
 		if parsed.OccurredOn != "" {
@@ -160,6 +171,29 @@ func (v *posting) UnmarshalJSON(raw []byte) error {
 	}
 	*v = posting(parsed)
 	return nil
+}
+
+// Nested money fields must be present even at zero. Matching JSON keys
+// case-insensitively could collapse distinct bodies into a single receipt.
+func commercialFields(raw []byte) bool {
+	if checkFields(raw, false, "model", "external_number", "discount_centavos", "freight_centavos", "items", "payments") != nil {
+		return false
+	}
+	var nested struct{ Items, Payments []json.RawMessage }
+	if json.Unmarshal(raw, &nested) != nil {
+		return false
+	}
+	for _, line := range nested.Items {
+		if checkFields(line, false, "sku", "unit", "quantity_milli", "amount_centavos") != nil {
+			return false
+		}
+	}
+	for _, payment := range nested.Payments {
+		if checkFields(payment, false, "method", "amount_centavos") != nil {
+			return false
+		}
+	}
+	return true
 }
 
 type draft struct {

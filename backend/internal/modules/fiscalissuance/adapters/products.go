@@ -34,6 +34,10 @@ func productTx(ctx context.Context, q *db.Queries, org, sku string) (app.Product
 	if err != nil {
 		return app.Product{}, err
 	}
+	return declaredProduct(v, row)
+}
+
+func declaredProduct(v app.Product, row db.FiscalProductLatestRow) (app.Product, error) {
 	profile := product.Profile{Description: row.Description, NCM: row.Ncm, Origin: row.Origin, GTIN: row.Gtin, CEST: row.Cest}
 	if row.Revision < 1 || row.Revision > product.MaxRevision || !profile.Valid() {
 		return app.Product{}, app.ErrUnavailable
@@ -64,7 +68,7 @@ func (s Store) ReadProduct(ctx context.Context, p app.Principal, in app.ProductL
 			return err
 		}
 		var err error
-		out, _, err = goodsDraftTx(ctx, q, org, in.DraftID)
+		out, _, err = reviewGoodsDraftTx(ctx, q, org, in.DraftID, true)
 		return err
 	})
 	if err != nil {
@@ -73,14 +77,23 @@ func (s Store) ReadProduct(ctx context.Context, p app.Principal, in app.ProductL
 	return out, nil
 }
 
-// Both presentation and XML rehearsal must resolve the same uncorrected sale.
+// The private numbering journal understands only the sealed one-sale format.
 func goodsDraftTx(ctx context.Context, q *db.Queries, org, draftID string) (app.Product, time.Time, error) {
+	return reviewGoodsDraftTx(ctx, q, org, draftID, false)
+}
+
+// The panel may review an entire commercial sale. The numbering journal
+// must refuse it before preparing or sealing any single-item bytes.
+func reviewGoodsDraftTx(ctx context.Context, q *db.Queries, org, draftID string, allowDocument bool) (app.Product, time.Time, error) {
 	row, err := q.FiscalGoodsDraft(ctx, db.FiscalGoodsDraftParams{OrgID: org, DraftID: draftID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.Product{}, time.Time{}, app.ErrMissing
 	}
 	if err != nil {
 		return app.Product{}, time.Time{}, err
+	}
+	if row.ExternalNumber != "" && !allowDocument {
+		return app.Product{}, time.Time{}, app.ErrMissing
 	}
 	if !row.ReviewAt.Valid || !audit.ValidID(row.SaleID) || row.QuantityMilli < 1 || row.QuantityMilli > ledger.MaxQuantityMilli ||
 		row.Revenue < 1 || row.Revenue > ledger.MaxValueCentavos {
@@ -94,6 +107,12 @@ func goodsDraftTx(ctx context.Context, q *db.Queries, org, draftID string) (app.
 		return app.Product{}, time.Time{}, app.ErrUnavailable
 	}
 	out.Draft = &app.GoodsDraft{DraftID: draftID, SaleID: row.SaleID, Model: row.Model, Quantity: row.QuantityMilli, Amount: row.Revenue}
+	if row.ExternalNumber != "" {
+		out.Draft.Document, err = goodsDocumentTx(ctx, q, org, row)
+		if err != nil {
+			return app.Product{}, time.Time{}, err
+		}
+	}
 	return out, row.ReviewAt.Time, nil
 }
 

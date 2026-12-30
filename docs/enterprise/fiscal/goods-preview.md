@@ -17,7 +17,7 @@ URL data, browser storage, automatic submission or downloadable invoice.
 The operator explicitly selects the scenario of the simulated date from the
 [period table](#scenario-periods). This is a
 rehearsal assumption, never a detected tax profile. Use only invented
-inputs. One local sale of ordinary national merchandise resold in person
+inputs. The original scenario covers one local sale of ordinary national merchandise resold in person
 to a final non-taxpayer, in Sorriso, no delivery, freight, discounts,
 credit, withholding, ST, special sectors or other adjustments. Simulate a
 single cash payment of the original gross amount independently of the
@@ -35,8 +35,10 @@ type 4 and the required first item test label. It omits the buyer only for
 a simulated anonymous consumer without a request for identification, below
 BRL 1,000, no delivery or credit. See the
 [consumer rule](#consumer-on-model-65). Other cases require independent review.
-A library for [several items, discount, cards and Pix](goods-document.md) exists
-without a route.
+For a [commercial draft](commercial.md#rehearsal), apply the
+[Simples layout for several items](goods-document.md#rules) instead of
+the single cash payment. Check the same product and jurisdiction rules for
+each line, and the consumer limits against the final amount.
 A draft with a [chosen party](parties.md#what-a-preview-compares) refuses a
 different buyer.
 Always check the [jurisdiction](sorriso-mt.md) and
@@ -99,8 +101,8 @@ model 55 record keeps its 24 declarations and has no field for it.
 ## Private API
 
 POST `/v1/orgs/{org_id}/fiscal/drafts/goods-preview`. Require the following
-24 keys and allow only the optional `include_qr_preview` boolean and
-`consumer_document` string in a single JSON object up to 8,192 bytes. No null, aliases,
+24 keys. The only extra fields are `include_qr_preview`, `consumer_document`
+and the commercial references below. Limit the whole JSON object to 8,192 bytes. No null, aliases,
 duplicates or additional fields. All required fields are strings except the five
 positive integers below. Preserve leading zeros.
 
@@ -132,21 +134,32 @@ positive integers below. Preserve leading zeros.
   missing proof 401. Reject other models, stale drafts and unsupported
   profiles without constructing an XML document.
 
-Success is HTTP 200 with `Cache-Control: no-store`. Return exactly 19 keys.
+For a [commercial draft](commercial.md#data-contract), send
+`document_items` with exactly the ordered `sale_id`, `sku` and
+`product_revision` of each line from `products/read`. Keep the first sale
+as the top-level reference. A missing, extra or misplaced sale returns 404.
+A changed declaration returns 409. A return against any line retires the
+draft. A standalone sale never accepts these references.
+
+Success is HTTP 200 with `Cache-Control: no-store`. A standalone sale returns exactly 19 keys.
 Echo validated `draft_id`, `sale_id`, `legal_entity_id`, `establishment_id`,
 `entity_revision`, `establishment_revision`, `product_revision`, `sku` and
 `model`. Supply positive integer `quantity_milli` and `amount_centavos` from
 the original sale plus `unit`. Supply `layout:"4.00"`, `environment:2`,
 `issuance:"BLOCKED"`, `signed:false`, `reserved:false`, `xml` (unsigned
 NFe root, infNFe and the optional supplement below) and `sha256` (lowercase hex of the exact UTF-8 XML).
+A commercial sale adds `document` with the same lines and payments as
+`draft.document`. Its top-level `amount_centavos` is the total after
+discount and freight. The quantity and unit describe the first item.
 No Signature. The full signed-document XSD cannot validate
 this unsigned envelope as issued. Validate its mandatory content separately.
 
 ## NFC-e online QR rehearsal
 
 **B-BR-FIS-048 / BUC-FIS-QR-PREVIEW.** The private company panel requests
-`include_qr_preview:true` for model 65 only. Omission or false keeps the
-previous XML and digest for either model. True with model 55 returns 422.
+`include_qr_preview:true` for model 65 only. A commercial model 65 requires
+this flag. For a standalone sale, omission or false keeps the previous XML
+and digest for either model. True with model 55 returns 422.
 Reject null, strings, aliases, duplicates and supplied URLs. Keep the same
 access checks and response fields. Deploy the API first. Never retry an
 incompatible response by dropping the check.

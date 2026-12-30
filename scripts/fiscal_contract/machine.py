@@ -351,6 +351,23 @@ def operation(private, name, scope, request, response):
     }
 
 
+def signed_post(source):
+    """B-BR-FIS-278 requires a company session for a paid sale."""
+    post = deepcopy(source)
+    if post["properties"].pop("document") != {
+        "$ref": "#/components/schemas/EnterpriseFiscalCommercialInput"
+    }:
+        raise ValueError("review commercial post schema")
+    post["properties"]["kind"]["enum"].remove("COMMERCIAL")
+    branch = {"properties": {"kind": {"type": "string", "enum": ["COMMERCIAL"]}}}
+    post["allOf"].remove({"anyOf": [{"not": {"required": ["document"]}}, branch]})
+    orders = [s for s in post["oneOf"] if s.get("required") == ["document"]]
+    if len(orders) != 1 or orders[0].get("properties") != branch["properties"]:
+        raise ValueError("review commercial post variant")
+    post["oneOf"].remove(orders[0])
+    return post
+
+
 def project(source):
     private = export.project(source)
     paths = {
@@ -381,7 +398,7 @@ def project(source):
     }
     for suffix in allowed - {"Overview"}:
         key = "EnterpriseFiscal" + suffix
-        catalog["schemas"][key] = schemas[key]
+        catalog["schemas"][key] = signed_post(schemas[key]) if suffix == "Post" else schemas[key]
     catalog["schemas"]["EnterpriseUUID"] = schemas["EnterpriseUUID"]
     # An apiKey header scheme keeps the entire custom proof intact in clients.
     auth = {

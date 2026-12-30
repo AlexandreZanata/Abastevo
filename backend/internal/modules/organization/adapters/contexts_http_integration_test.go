@@ -134,6 +134,9 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	if fmt.Sprint(open["features"]) != "[fiscal]" || !slices.Equal(fiscalRoles(open), []string{"ADMIN", "FINANCE", "OWNER"}) {
 		t.Fatal("open Fiscal is not announced", open["features"], fiscalRoles(open))
 	}
+	if open["fiscal_document_preparation"] != true || slices.Contains(open["permissions"].([]any), any("fiscal.document.prepare")) {
+		t.Fatal("fresh owner must get the dedicated preparation hint")
+	}
 	// B-BR-FIS-250: an owner reads, approves and exports. Nobody learns of a
 	// right to issue or cancel.
 	for _, permission := range []string{"fiscal.ledger.manage", "fiscal.ledger.read", "fiscal.document.read", "fiscal.document.approve", "fiscal.document.export"} {

@@ -59,6 +59,10 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 			t.Fatal("run queue page admitted", field)
 		}
 	}
+	prepare := doc.Components.Schemas["EnterpriseAccountContextView"].Value.Properties["fiscal_document_preparation"].Value
+	if prepare.VisitJSON(true) != nil || prepare.VisitJSON(false) == nil || prepare.VisitJSON("true") == nil {
+		t.Fatal("unexpected preparation hint")
+	}
 	hints := doc.Components.Schemas["EnterpriseAccountContextView"].Value.Properties["permissions"].Value
 	var enum []string
 	for _, v := range hints.Items.Value.Enum {

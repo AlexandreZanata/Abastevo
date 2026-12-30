@@ -43,7 +43,7 @@ func (s Store) OperationStatus(ctx context.Context, p app.Principal, id string) 
 			return nil
 		}
 		action, signed := signedWrites[row.Action]
-		if !signed || !client.Covers(s.admitted.scopes, action) || dir.Record(row.EstablishmentID, "") != nil {
+		if row.Commercial || !signed || !client.Covers(s.admitted.scopes, action) || dir.Record(row.EstablishmentID, "") != nil {
 			out.State = app.OperationElsewhere
 			return nil
 		}

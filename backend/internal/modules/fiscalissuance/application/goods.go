@@ -63,8 +63,9 @@ type GoodsPreviewInput struct {
 // ReserveConsumer and seals them in its version 2 record (B-BR-FIS-211).
 type GoodsPreviewRequest struct {
 	GoodsPreviewInput
-	IncludeQRPreview bool   `json:"include_qr_preview"`
-	ConsumerDocument string `json:"consumer_document"`
+	DocumentItems    []GoodsDocumentReference `json:"document_items,omitempty"`
+	IncludeQRPreview bool                     `json:"include_qr_preview"`
+	ConsumerDocument string                   `json:"consumer_document"`
 }
 
 // Specific refusals of the rehearsal. Each one is also an ErrInvalid.
@@ -76,25 +77,26 @@ var (
 
 type GoodsPreview struct {
 	privateGoods
-	DraftID               string `json:"draft_id"`
-	SaleID                string `json:"sale_id"`
-	EntityID              string `json:"legal_entity_id"`
-	EntityRevision        int64  `json:"entity_revision"`
-	EstablishmentID       string `json:"establishment_id"`
-	EstablishmentRevision int64  `json:"establishment_revision"`
-	ProductRevision       int64  `json:"product_revision"`
-	SKU                   string `json:"sku"`
-	Model                 string `json:"model"`
-	Quantity              int64  `json:"quantity_milli"`
-	Amount                int64  `json:"amount_centavos"`
-	Unit                  string `json:"unit"`
-	Layout                string `json:"layout"`
-	Environment           int    `json:"environment"`
-	Issuance              string `json:"issuance"`
-	Signed                bool   `json:"signed"`
-	Reserved              bool   `json:"reserved"`
-	XML                   string `json:"xml"`
-	SHA256                string `json:"sha256"`
+	Document              *GoodsDocument `json:"document,omitempty"`
+	DraftID               string         `json:"draft_id"`
+	SaleID                string         `json:"sale_id"`
+	EntityID              string         `json:"legal_entity_id"`
+	EntityRevision        int64          `json:"entity_revision"`
+	EstablishmentID       string         `json:"establishment_id"`
+	EstablishmentRevision int64          `json:"establishment_revision"`
+	ProductRevision       int64          `json:"product_revision"`
+	SKU                   string         `json:"sku"`
+	Model                 string         `json:"model"`
+	Quantity              int64          `json:"quantity_milli"`
+	Amount                int64          `json:"amount_centavos"`
+	Unit                  string         `json:"unit"`
+	Layout                string         `json:"layout"`
+	Environment           int            `json:"environment"`
+	Issuance              string         `json:"issuance"`
+	Signed                bool           `json:"signed"`
+	Reserved              bool           `json:"reserved"`
+	XML                   string         `json:"xml"`
+	SHA256                string         `json:"sha256"`
 }
 
 func (i GoodsPreviewInput) ValidReferences() bool {
@@ -104,12 +106,15 @@ func (i GoodsPreviewInput) ValidReferences() bool {
 }
 
 func (r GoodsPreviewRequest) ValidReferences() bool {
-	return r.GoodsPreviewInput.ValidReferences() && (r.Model == "65" || !r.IncludeQRPreview && r.ConsumerDocument == "")
+	return r.GoodsPreviewInput.ValidReferences() && r.validItemReferences() && (r.Model == "65" || !r.IncludeQRPreview && r.ConsumerDocument == "")
 }
 
 // Snapshot joins the authoritative stock, sale and establishment to
 // explicitly confirmed rehearsal inputs. It never observes the cash balance.
 func (i GoodsPreviewInput) Snapshot(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
+	if v.Draft != nil && v.Draft.Document != nil {
+		return goods.Snapshot{}, ErrMissing
+	}
 	s, err := i.join(p, v, at)
 	if err != nil || !s.Valid() {
 		return goods.Snapshot{}, cmp.Or(err, ErrInvalid)
@@ -120,6 +125,23 @@ func (i GoodsPreviewInput) Snapshot(p Provider, v Product, at time.Time) (goods.
 // Snapshot adds the optional consumer to the same join. It names the refusal
 // that the operator can correct.
 func (r GoodsPreviewRequest) Snapshot(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
+	if r.DocumentItems != nil || v.Draft != nil && v.Draft.Document != nil {
+		return goods.Snapshot{}, ErrMissing
+	}
+	s, err := r.previewHeader(p, v, at)
+	if err != nil {
+		return goods.Snapshot{}, err
+	}
+	if s.ConsumerRequired() {
+		return goods.Snapshot{}, ErrConsumerRequired
+	}
+	if !s.Valid() {
+		return goods.Snapshot{}, ErrInvalid
+	}
+	return s, nil
+}
+
+func (r GoodsPreviewRequest) previewHeader(p Provider, v Product, at time.Time) (goods.Snapshot, error) {
 	if !r.ValidReferences() {
 		return goods.Snapshot{}, ErrInvalid
 	}
@@ -141,12 +163,6 @@ func (r GoodsPreviewRequest) Snapshot(p Provider, v Product, at time.Time) (good
 			s.BuyerCNPJ = r.ConsumerDocument
 		}
 	} else if s.BuyerCNPJ != "" && s.Model == "65" {
-		return goods.Snapshot{}, ErrInvalid
-	}
-	if s.ConsumerRequired() {
-		return goods.Snapshot{}, ErrConsumerRequired
-	}
-	if !s.Valid() {
 		return goods.Snapshot{}, ErrInvalid
 	}
 	return s, nil

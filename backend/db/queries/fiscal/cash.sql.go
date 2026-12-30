@@ -15,20 +15,27 @@ const fiscalCashAccounts = `-- name: FiscalCashAccounts :many
 WITH sources AS (
  SELECT e.org_id,e.operation_id,e.establishment_id,e.kind,e.sku,e.recorded_at,e.reporting_day,e.occurred_on,
   CASE WHEN e.kind='PURCHASE' THEN e.value_after-e.value_before WHEN e.kind='EXPENSE' THEN e.expense
-   WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE e.revenue END::bigint AS face,
+   WHEN e.kind IN ('OPENING_RECEIVABLE','OPENING_PAYABLE') THEN e.opening ELSE COALESCE(o.total_centavos,e.revenue) END::bigint AS face,
   EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.recorded_at<=$1::timestamptz) AS corrected,
   a.adjustments,a.customer_returns,
-  COALESCE((SELECT a.acquired_value FROM org_fiscal_entries a WHERE a.org_id=e.org_id AND a.corrects_id=e.operation_id AND a.recorded_at<=$1::timestamptz
-   ORDER BY a.sequence_no DESC LIMIT 1),0)::bigint AS current_face
+  CASE WHEN e.kind='SALE' THEN COALESCE(COALESCE(o.total_centavos,e.revenue)+a.credit,0)
+   ELSE COALESCE((SELECT p.acquired_value FROM org_fiscal_entries p WHERE p.org_id=e.org_id AND p.corrects_id=e.operation_id
+    AND p.recorded_at<=$1::timestamptz ORDER BY p.sequence_no DESC LIMIT 1),0) END::bigint AS current_face
  FROM org_fiscal_entries e
- -- The count advances the revision even on a zero-centavo share. A sale
- -- accepts a change of face only from customer returns (B-BR-FIS-277).
+ LEFT JOIN org_fiscal_orders o ON o.org_id=e.org_id AND o.order_id=e.operation_id
+ -- The count advances the revision even on a zero-centavo share. Returns
+ -- on any component reduce the same receivable (B-BR-FIS-277 and 278).
  CROSS JOIN LATERAL (
-  SELECT count(*)::bigint AS adjustments,COALESCE(bool_and(x.kind='CUSTOMER_RETURN'),false)::boolean AS customer_returns
-  FROM org_fiscal_entries x WHERE x.org_id=e.org_id AND x.corrects_id=e.operation_id AND x.recorded_at<=$1::timestamptz
+  SELECT count(*)::bigint AS adjustments,COALESCE(bool_and(x.kind='CUSTOMER_RETURN'),false)::boolean AS customer_returns,
+   sum(x.revenue)::bigint AS credit
+  FROM org_fiscal_entries x
+  WHERE x.org_id=e.org_id AND x.recorded_at<=$1::timestamptz
+   AND x.corrects_id=ANY(ARRAY[e.operation_id] || ARRAY(
+     SELECT l.sale_id FROM org_fiscal_order_lines l WHERE l.org_id=e.org_id AND l.order_id=o.order_id AND l.line_no>1))
  ) a
  WHERE e.org_id=$2::text::uuid AND e.recorded_at<=$1::timestamptz
  AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE','OPENING_RECEIVABLE','OPENING_PAYABLE')
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines child WHERE child.org_id=e.org_id AND child.sale_id=e.operation_id AND child.line_no>1)
  AND (e.operation_id=ANY($3::text[]::uuid[])
     OR ($3::text[] IS NULL AND date_trunc('month',e.reporting_day::timestamp)=$4::date
      AND ($5::boolean OR e.establishment_id=$6::text::uuid)))
@@ -463,9 +470,18 @@ func (q *Queries) FiscalCashTransfer(ctx context.Context, arg FiscalCashTransfer
 }
 
 const fiscalOpenPayables = `-- name: FiscalOpenPayables :one
-WITH adjusted AS (
+WITH latest_value AS (
  SELECT DISTINCT ON (a.corrects_id) a.corrects_id,a.acquired_value FROM org_fiscal_entries a
  WHERE a.org_id=$1::text::uuid AND a.corrects_id IS NOT NULL ORDER BY a.corrects_id,a.sequence_no DESC
+), adjusted AS (
+ -- Keep independent adjustments. For an order, add every line once,
+ -- at its remaining amount or its original net if none was returned.
+ SELECT COALESCE(l.order_id,v.corrects_id) AS corrects_id,
+  sum(COALESCE(v.acquired_value,l.gross_centavos-l.discount_centavos+l.freight_centavos))::bigint AS acquired_value
+ FROM latest_value v FULL JOIN (SELECT order_id,sale_id,gross_centavos,discount_centavos,freight_centavos
+  FROM org_fiscal_order_lines WHERE org_id=$1::text::uuid) l
+  ON l.sale_id=v.corrects_id
+ GROUP BY COALESCE(l.order_id,v.corrects_id)
 ), source_net AS (
  SELECT e.operation_id,
    CASE WHEN r.operation_id IS NOT NULL THEN 0
@@ -478,6 +494,7 @@ WITH adjusted AS (
  LEFT JOIN org_fiscal_entries r ON r.org_id=e.org_id AND r.original_id=e.operation_id
  LEFT JOIN org_fiscal_cash c ON c.org_id=e.org_id AND c.entry_id=e.operation_id AND c.kind<>'MATCH'
  WHERE e.org_id=$1::text::uuid AND e.kind IN ('PURCHASE','EXPENSE','SALE','SERVICE','OPENING_RECEIVABLE','OPENING_PAYABLE')
+ AND NOT EXISTS (SELECT 1 FROM org_fiscal_order_lines child WHERE child.org_id=e.org_id AND child.sale_id=e.operation_id AND child.line_no>1)
  GROUP BY e.org_id,e.operation_id,r.operation_id,a.acquired_value
 )
 SELECT count(*)::bigint AS obligations FROM source_net WHERE outgoing>0

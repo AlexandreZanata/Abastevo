@@ -87,6 +87,7 @@ device_offset_seconds
 dimension
 direct_limit_cents
 direction
+discount_centavos
 discount_cents
 display_name
 disposed_at
@@ -135,6 +136,7 @@ expense_ids
 expense_revision
 expires_at
 expiry_day
+external_number
 family_id
 fill
 final_unknown
@@ -143,6 +145,7 @@ finding_id
 flags
 fleet_number
 followup_action
+freight_centavos
 fuel
 fuel_entered_tank
 fuel_product
@@ -237,6 +240,7 @@ party_id
 party_revision
 payable_ids
 payer
+payments
 period_end
 period_month
 period_start

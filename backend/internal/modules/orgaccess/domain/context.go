@@ -56,7 +56,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// find.finding.resolve and org.group.manage gate only fresh-proof routes
 	// (the consolidation list included), so they follow the write controls.
 	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage",
-		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen"} {
+		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen", "fiscal.document.prepare"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}

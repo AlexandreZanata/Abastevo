@@ -3,6 +3,7 @@
 -- An exact statement retry can name the same entry on several lines.
 SELECT e.establishment_id::text AS establishment_id,
  COALESCE(peer.establishment_id::text,'')::text AS other_id,
+ EXISTS(SELECT 1 FROM org_fiscal_order_lines h WHERE h.org_id=e.org_id AND h.sale_id=e.operation_id) AS commercial,
  COALESCE(e.kind='OPENING_CASH' OR src.kind='OPENING_CASH',false)::boolean AS opening_cash
 FROM unnest(sqlc.arg(entry_ids)::text[]::uuid[]) AS line(id)
 JOIN org_fiscal_entries e ON e.org_id=sqlc.arg(org_id)::text::uuid AND e.operation_id=line.id

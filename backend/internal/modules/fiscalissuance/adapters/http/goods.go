@@ -32,6 +32,18 @@ func (v *goodsPreview) UnmarshalJSON(raw []byte) error {
 	if json.Unmarshal(raw, &obj) != nil {
 		return orgapi.Malformed
 	}
+	if rows, ok := obj["document_items"]; ok {
+		var items []json.RawMessage
+		if json.Unmarshal(rows, &items) != nil || len(items) == 0 {
+			return orgapi.Malformed
+		}
+		for _, item := range items {
+			if checkFields(item, false, "sale_id", "sku", "product_revision") != nil {
+				return orgapi.Malformed
+			}
+		}
+		delete(obj, "document_items")
+	}
 	if flag, ok := obj["include_qr_preview"]; ok {
 		if bytes.Equal(flag, []byte("null")) {
 			return orgapi.Malformed

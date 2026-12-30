@@ -51,8 +51,11 @@ func (s Store) authorizeReceipt(ctx context.Context, tx pgx.Tx, p app.Principal,
 		if action == draftAction {
 			return s.mayPrepare(ctx, tx, p, place.EstablishmentID)
 		}
+		if action == entryAction && place.Commercial {
+			return s.orderAuthority(ctx, tx, p, place.EstablishmentID)
+		}
 		if place.OpeningCash {
-			if err := s.openingCash(ctx, tx, p, place.EstablishmentID); err != nil {
+			if err := s.panelCash(ctx, tx, p, place.EstablishmentID); err != nil {
 				return err
 			}
 		}
