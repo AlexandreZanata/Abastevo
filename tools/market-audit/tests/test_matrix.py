@@ -97,6 +97,18 @@ class Matrix(Case):
             self.assertEqual(self.matrix("fleet"), 1)
         self.assertEqual(self.result(), {"wrong": "DIFFERENT"})
 
+    def test_one_case_is_found_in_any_group(self):
+        """A known defect stays a divergence when it is asked for by name."""
+        args = ("matrix", "--reader", READER, "--output", self.out, "--case")
+        for name, code, group in (
+            ("new-year", 0, "fleet"),
+            ("missing-label-capitals", 1, "defects"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.call(*args, name), code, self.stderr)
+                self.assertEqual(self.report()["subject"], {"groups": [group]})
+                self.assertEqual(list(self.result()), [name])
+
     def test_an_unknown_case_is_an_operational_error(self):
         code = self.call(
             *("matrix", "--reader", READER, "--output", self.out, "--case", "none")

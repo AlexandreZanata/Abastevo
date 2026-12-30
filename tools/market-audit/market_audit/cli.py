@@ -131,9 +131,11 @@ def parser():
         "--group",
         choices=NAMES,
         action="append",
-        help="default: every group except defects",
+        help="default: every group except defects, or the group of each --case",
     )
-    sub.add_argument("--case", action="append", default=[], help="only this case")
+    sub.add_argument(
+        "--case", action="append", default=[], help="only this case, of any group"
+    )
     sub.add_argument(
         "--timeout", type=positive, default=60, help="seconds for each run"
     )
@@ -148,10 +150,13 @@ def run_matrix(args):
     bundle.separate(args.output, [args.reader])
     bundle.check(args.output)
     reader = Reader(args.reader, limit=args.timeout, isolated=not args.no_isolation)
-    groups = args.group or [n for n in NAMES if n != "defects"]
-    known = {c.name for g in groups for c in Bench.cases(g)}
-    if not known.issuperset(args.case):
-        raise Problem("unknown-case", "arguments")
+    default = NAMES if args.case else [n for n in NAMES if n != "defects"]
+    groups = args.group or default
+    if args.case:
+        names = {g: {c.name for c in Bench.cases(g)} for g in groups}
+        if not set().union(*names.values()).issuperset(args.case):
+            raise Problem("unknown-case", "arguments")
+        groups = [g for g in groups if names[g].intersection(args.case)]
     return Bench(reader, args.work).run(groups, args.case), {}
 
 
