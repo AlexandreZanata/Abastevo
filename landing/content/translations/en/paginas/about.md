@@ -69,7 +69,7 @@ The name of each source opens the original address, most of them in Portuguese.
 | [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Car fuel economy | As published | [Car fuel economy](/en/car-fuel-economy/) |
 | [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Energy tariff by distributor | As published | [Electricity rates](/en/electricity-rates/) |
 | [ANTT](https://anttlegis.antt.gov.br/) | Minimum freight rates | As published | [Minimum freight rates](/en/minimum-freight-rates/) |
-| [ANTT](https://dados.antt.gov.br/dataset/praca-de-pedagio) | Federal toll plazas and rates | As published | [Tolls](/en/tolls/) |
+| ANTT: [plazas](https://dados.antt.gov.br/dataset/praca-de-pedagio) and [rates](https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes) | Federal toll plazas and rates | As published | [Tolls](/en/tolls/) |
 | [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Vehicle fleet by municipality | Monthly | Abastevo Mercado, at `/mercado/` (in Portuguese) |
 | [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Municipality limits | As published | Map of Abastevo Mercado, at `/mercado/` (in Portuguese) |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Highways, toll points and toll prices | Open map: the page shows the date of the copy | [Tolls](/en/tolls/) |

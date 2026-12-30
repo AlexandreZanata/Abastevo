@@ -48,6 +48,8 @@ test('the guide gives both citations, the machine addresses and the names used i
   assert.equal(slugs.length, 8);
   for (const slug of slugs) assert.ok(guide().includes(`<code>${slug}</code>`), slug);
   for (const body of ['ANP', 'Inmetro', 'ANEEL', 'ANTT', 'Senatran', 'OpenStreetMap']) assert.ok(text.includes(body), body);
+  // ANTT publishes the plazas and their prices at two addresses.
+  for (const url of ['https://dados.antt.gov.br/dataset/praca-de-pedagio', 'https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes']) assert.ok(guide().includes(`href="${url}"`), url);
 });
 
 test('the guide and llms.txt describe small samples and dates as the pages show them', () => {

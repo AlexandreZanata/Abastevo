@@ -72,7 +72,7 @@ en portugués.
 | [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Consumo de los autos | Según la publicación | [Consumo de autos](/es/consumo-de-autos/) |
 | [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Tarifa de energía por distribuidora | Según la publicación | [Tarifa de electricidad](/es/tarifa-de-electricidad/) |
 | [ANTT](https://anttlegis.antt.gov.br/) | Piso mínimo de flete | Según la publicación | [Piso mínimo de flete](/es/piso-minimo-de-flete/) |
-| [ANTT](https://dados.antt.gov.br/dataset/praca-de-pedagio) | Plazas y tarifas de peajes federales | Según la publicación | [Peajes](/es/peajes/) |
+| ANTT: [plazas](https://dados.antt.gov.br/dataset/praca-de-pedagio) y [tarifas](https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes) | Plazas y tarifas de peajes federales | Según la publicación | [Peajes](/es/peajes/) |
 | [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Flota de vehículos por municipio | Mensual | Abastevo Mercado, en `/mercado/` (en portugués) |
 | [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Límites de los municipios | Según la publicación | Mapa de Abastevo Mercado, en `/mercado/` (en portugués) |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rutas, puntos y precios de peaje | Mapa abierto: la página muestra la fecha de la copia | [Peajes](/es/peajes/) |

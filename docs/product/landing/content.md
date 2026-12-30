@@ -78,7 +78,8 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
 
 - **B-BR-SEO-80 / BUC-SEO-80.** `/sobre/` lists the main sources of the whole
   site in one table: source, data, rhythm of the source and the page that uses
-  it. Each source opens its original address. The rows come from the source
+  it. Each source opens its original address, and a row with two data sets
+  opens both. The rows come from the source
   registers ([general](../../architecture/sources/register.md) and
   [road costs](../../architecture/sources/road-costs.md)); a new source of a
   public page adds its row in the three languages.

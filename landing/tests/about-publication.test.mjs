@@ -6,10 +6,11 @@ import { loadSite } from '../scripts/content/site.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const site = loadSite(root);
-// One row for each publisher and data set, in the order of the table.
+// One row for each publisher and data set, in the order of the table. A row
+// with two data sets opens the address of each one.
 const SOURCE_HOSTS = [
   'www.gov.br/anp/', 'www.gov.br/anp/', 'www.gov.br/anp/', 'www.gov.br/anp/', 'www.gov.br/inmetro/', 'dadosabertos.aneel.gov.br/',
-  'anttlegis.antt.gov.br/', 'dados.antt.gov.br/', 'www.gov.br/transportes/', 'biblioteca.ibge.gov.br/', 'www.openstreetmap.org/copyright', 'github.com/Sem-Parar/',
+  'anttlegis.antt.gov.br/', ['dados.antt.gov.br/', 'www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes'], 'www.gov.br/transportes/', 'biblioteca.ibge.gov.br/', 'www.openstreetmap.org/copyright', 'github.com/Sem-Parar/',
 ];
 const PORTUGUESE_ONLY = new Set(['/mercado/']);
 
@@ -48,7 +49,7 @@ for (const [route, words] of [
     assert.equal(rows.length, SOURCE_HOSTS.length);
     rows.forEach((cells, index) => {
       assert.equal(cells.length, 4);
-      assert.ok(cells[0].includes(`href="https://${SOURCE_HOSTS[index]}`), `row ${index + 1} opens ${SOURCE_HOSTS[index]}`);
+      for (const host of [SOURCE_HOSTS[index]].flat()) assert.ok(cells[0].includes(`href="https://${host}`), `row ${index + 1} opens ${host}`);
       assert.ok(cells[1].trim() && cells[2].trim(), `row ${index + 1} names the data and the rhythm`);
       const pages = [...cells[3].matchAll(/href="([^"]+)"|<code>([^<]+)<\/code>/g)].map((match) => match[1] || match[2]);
       assert.ok(pages.length > 0, `row ${index + 1} names a page`);

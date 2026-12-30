@@ -39,7 +39,7 @@ O site também usa dados de outros órgãos públicos, de um mapa aberto e de um
 | [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Consumo dos carros | Conforme a publicação | [Consumo de carros](/consumo-de-carros/) |
 | [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Tarifa de energia por distribuidora | Conforme a publicação | [Tarifa de energia](/tarifa-de-energia/) |
 | [ANTT](https://anttlegis.antt.gov.br/) | Piso mínimo de frete | Conforme a publicação | [Piso mínimo de frete](/piso-minimo-de-frete/) |
-| [ANTT](https://dados.antt.gov.br/dataset/praca-de-pedagio) | Praças e tarifas de pedágios federais | Conforme a publicação | [Pedágios](/pedagios/) |
+| ANTT: [praças](https://dados.antt.gov.br/dataset/praca-de-pedagio) e [tarifas](https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes) | Praças e tarifas de pedágios federais | Conforme a publicação | [Pedágios](/pedagios/) |
 | [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Frota de veículos por município | Mensal | Abastevo Mercado, em `/mercado/` |
 | [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Limites dos municípios | Conforme a publicação | Mapa do Abastevo Mercado, em `/mercado/` |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rodovias, pontos e preços de pedágio | Mapa aberto: a página mostra a data da cópia | [Pedágios](/pedagios/) |
