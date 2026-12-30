@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -220,6 +222,9 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 		LandingURL: r.LandingURL, MaxPages: r.MaxPages, MaxBytes: r.MaxBytes, OfficialOnly: r.OfficialOnly,
 		Context: ctx,
 	}
+	if err := r.pinLanding(&genOpts); err != nil {
+		return r.fail(ctx, refresh, now, payload, state, err)
+	}
 	generationKey, err := portalgen.GenerationKey(genOpts)
 	if err != nil {
 		return r.fail(ctx, refresh, now, payload, state, err)
@@ -338,8 +343,36 @@ func (r Refresh) settleCandidate(ctx context.Context, run refreshRun, candidate 
 	return "", r.fail(ctx, run.refresh, run.now, run.payload, run.state, err)
 }
 
+// Resolve the signed landing once. The script and the optional index
+// must come from the same release, even if current changes mid-build.
+func (r Refresh) pinLanding(opts *portalgen.Options) error {
+	if r.OfficialOnly || r.SearchScriptPath == "" || r.LandingURL == "" || strings.TrimRight(r.LandingURL, "/") != strings.TrimRight(r.SiteURL, "/") {
+		return nil
+	}
+	root, err := filepath.EvalSymlinks(filepath.Dir(r.SearchScriptPath))
+	if err != nil {
+		return fmt.Errorf("enterprise portal refresh: resolve landing: %w", err)
+	}
+	opts.SearchScriptPath = filepath.Join(root, filepath.Base(r.SearchScriptPath))
+	path := filepath.Join(root, "mercado", "routes.json")
+	if info, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil // Older landing without market pages.
+	} else if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("enterprise portal refresh: invalid landing market index")
+	}
+	opts.MarketRoutes, err = portalgen.ReadMarketRoutes(path)
+	return err
+}
+
 // promoteCandidate makes the candidate live and writes the receipt.
 func (r Refresh) promoteCandidate(ctx context.Context, run refreshRun, candidate string, record candidateRecord) error {
+	landing := portalgen.Options{SearchScriptPath: r.SearchScriptPath}
+	if err := r.pinLanding(&landing); err != nil {
+		return err
+	}
+	if run.options.SearchScriptPath != landing.SearchScriptPath || !maps.Equal(run.options.MarketRoutes, landing.MarketRoutes) {
+		return fmt.Errorf("enterprise portal refresh: landing changed during preparation")
+	}
 	current, _, err := r.current()
 	if errors.Is(err, portalgen.ErrNoCurrentRelease) {
 		current = portalgen.Release{}

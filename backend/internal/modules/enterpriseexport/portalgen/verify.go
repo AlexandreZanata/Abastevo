@@ -922,6 +922,8 @@ func (s *contentScan) check(digest FileDigest, body []byte) error {
 
 func (s *contentScan) checkKind(path string, body []byte) error {
 	switch {
+	case path == priceRouteFile:
+		return verifyPriceRoutes(body, s.files)
 	case strings.HasSuffix(path, ".html"):
 		if s.official != nil && isOfficialRecordPage(path) {
 			if err := checkOfficialRecord(body, s.opts.OfficialOnly); err != nil {

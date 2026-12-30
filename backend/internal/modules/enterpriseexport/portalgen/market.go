@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -115,4 +116,40 @@ func WritePriceRoutes(path string, routes map[string]string) error {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+const priceRouteFile = "precos/market-routes.json"
+
+func (g *generator) publishPriceRoutes() error {
+	if g.opts.LandingURL == "" || g.opts.LandingURL != g.siteURL || g.opts.OfficialOnly {
+		return nil
+	}
+	raw, err := json.Marshal(routeIndex{Version: 1, Routes: g.priceRoutes})
+	if err != nil {
+		return err
+	}
+	return g.writeAsset(priceRouteFile, append(raw, '\n'))
+}
+
+// The previous release may predate this optional file. If present, it
+// must have the exact v1 shape and list only matching local destinations.
+func verifyPriceRoutes(body []byte, files map[string]FileDigest) error {
+	var index routeIndex
+	if len(body) > 1<<20 || json.Unmarshal(body, &index) != nil || index.Version != 1 || index.Routes == nil {
+		return fmt.Errorf("portalcheck: invalid price index")
+	}
+	canonical, err := json.Marshal(index)
+	if err != nil || !bytes.Equal(body, append(canonical, '\n')) {
+		return fmt.Errorf("portalcheck: noncanonical price index")
+	}
+	for code, path := range index.Routes {
+		market := marketDestination(code)
+		if market == "" || path != "/precos/"+strings.TrimPrefix(market, "/mercado/") {
+			return fmt.Errorf("portalcheck: mismatched price destination")
+		}
+		if _, ok := files[strings.TrimPrefix(path, "/")+"index.html"]; !ok {
+			return fmt.Errorf("portalcheck: missing price destination")
+		}
+	}
+	return nil
 }

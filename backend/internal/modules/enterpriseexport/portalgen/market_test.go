@@ -134,3 +134,40 @@ func TestMarketIgnoresUnknownAndCrossStatePriceDestinations(t *testing.T) {
 		t.Fatal("unmatched geography must stay local to the portal")
 	}
 }
+
+func TestMarketPriceIndexBoundToArtifactAndVerified(t *testing.T) {
+	t.Parallel()
+	opts := Options{SnapshotDir: writeSEOFixture(t), OutputDir: filepath.Join(t.TempDir(), "site"), SiteURL: seoSite, LandingURL: seoSite}
+	got, err := Generate(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(opts.OutputDir, "precos", "market-routes.json")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exported := filepath.Join(t.TempDir(), "prices.json")
+	if err := WritePriceRoutes(exported, got.PriceRoutes); err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(exported)
+	if err != nil || string(raw) != string(want) {
+		t.Fatalf("public and CLI indexes differ: %v", err)
+	}
+	if err := os.WriteFile(file, []byte(`{"version":1,"routes":{"5107925":"/precos/mt/cuiaba/"}}`+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	refreshPortalManifest(t, opts.OutputDir)
+	if _, err := Verify(opts.OutputDir, VerifyOptions{SiteURL: seoSite}); err == nil {
+		t.Fatal("accepted index for a different city")
+	}
+	// A previous artifact may predate public delivery of this optional index.
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	refreshPortalManifest(t, opts.OutputDir)
+	if _, err := Verify(opts.OutputDir, VerifyOptions{SiteURL: seoSite}); err != nil {
+		t.Fatalf("previous edition rejected: %v", err)
+	}
+}

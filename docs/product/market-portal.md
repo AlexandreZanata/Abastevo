@@ -38,6 +38,7 @@ review="$(mktemp -d)"
   --market-routes ../landing/dist/mercado/routes.json \
   --out "$review/portal" --price-routes "$review/final.json")
 cmp "$review/prices.json" "$review/final.json"
+cmp "$review/final.json" "$review/portal/precos/market-routes.json"
 (cd backend && go run ./cmd/portalcheck --artifact "$review/portal" \
   --site-url http://localhost)
 ```
@@ -68,12 +69,57 @@ The private portal manifest binds the destinations actually used.
 The link verifier accepts each route only on its corresponding price
 page. No dynamic route prefix is globally allowed.
 
-Keep these inputs opt-in. The background worker is unchanged.
-For independent publication, take the price index from the **serving**
-price release. First serve the landing built against that index, then
-generate prices with the serving landing's index. For a replacement or
-rollback that removes routes, rebuild the referring surface first with
-the intersection of both indexes, or omit the optional index to remove
-the links. Switch the destination, verify the served paths, then restore
-the appropriate matching index. Retain the previous pair and both
-indexes. Never advertise the files of an unserved candidate.
+The flags remain optional for independent CLI builds. The build-time
+`MARKET_PRICE_ROUTES` input must come only from the **serving** price
+release. The independent signed landing build can also omit it and use
+the public index at runtime. Never feed preview routes to a release.
+Retain the previous pair for rollback. Never advertise unserved files.
+
+## B-BR-MARKET-PORTAL-03 · daily refresh and route discovery
+
+A full same-origin portal publishes `/precos/market-routes.json` with the
+same v1 price index as the optional build input. Only sampled price pages
+belong in this file. Keep it in the verified portal release so that the
+current pointer, withdrawal and rollback cover the index and pages together.
+A missing index in an older portal is valid. Never cache old destinations
+across a withdrawal. An independent or official-only portal stays outside
+this exchange.
+
+## BUC-MARKET-PORTAL-03 · serving releases only
+
+Resolve the serving landing beside the worker's stable search script and
+validate its optional `mercado/routes.json` against the same directory.
+Existing releases without an index still refresh normally. A malformed
+index stops preparation. Recheck the landing before promoting to avoid
+linking a superseded landing after a switch. Changing only the route index
+must also invalidate a pending or published candidate. Clients retain
+`/consultar/` whenever the price index is absent, unavailable or invalid.
+
+The [scheduled refresh](../../backend/internal/modules/enterpriseexport/adapters/jobs/portal_refresh.go)
+uses the worker's existing read-only landing mount. For a full build with
+matching site and landing origins, configure `PORTAL_SEARCH_JS` to point at
+the stable `current/portal-search.js`. The job resolves that directory once
+and reads `mercado/routes.json` from it. Each IBGE code must match a canonical
+URL and a real, nonempty page. The generation key and serving key include
+the validated destinations. The worker checks for a changed directory or
+route set again before promotion, including for resumed candidates. The
+normal worker schedule can leave one interval between a landing switch
+and portal publication. Check the latest refresh outcome and the public
+responses after each release.
+
+The [web tier](../../infra/caddy/staging-web.Caddyfile) serves the live
+portal's `/precos/market-routes.json` without caching. It includes no
+prices, counts or account information. A rollback to an earlier portal
+without an index returns 404. A missing first release returns 503.
+Neither case serves a retained index. Mercado pages still come from the
+signed landing mount, with a same-origin API on the host edge. The
+ConfigMap must match the Caddyfile. Run `python3 infra/caddy/test_market_web.py`
+and `python3 infra/caddy/host/test_host_edge.py` with local Docker and the
+pinned Caddy image to exercise both layers.
+
+Before deliberately retiring an existing Mercado destination, publish a
+landing index omitting that route while still keeping the old HTML. Verify
+the next price refresh removed its link. Then remove the destination page.
+For an emergency rollback restore the matching portal first, or request a
+refresh immediately after the landing switch and check all retained links.
+The signed landing and generated portal have separate publication pointers.

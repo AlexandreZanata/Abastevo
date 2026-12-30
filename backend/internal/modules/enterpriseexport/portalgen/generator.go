@@ -762,6 +762,9 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateMunicipalities(latestSummaries, observations, municipalityStations); err != nil {
 		return Result{}, err
 	}
+	if err := g.publishPriceRoutes(); err != nil {
+		return Result{}, err
+	}
 	if err := g.generateFuelHubs(latestSummaries, municipalityName); err != nil {
 		return Result{}, err
 	}

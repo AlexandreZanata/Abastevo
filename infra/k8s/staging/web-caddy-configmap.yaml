@@ -132,18 +132,20 @@ data:
     \ /en/enforcement/* /es/fiscalizacion/*\n\thandle @portal {\n\t\t@unpublished\
     \ {\n\t\t\timport portal_unpublished\n\t\t}\n\t\thandle @unpublished {\n\t\t\t\
     import portal_later\n\t\t}\n\t\thandle {\n\t\t\troot * /srv/portal/current\n\t\
-    \t\t@shards path /dados/busca/*\n\t\t\t@pages not path /dados/busca/*\n\t\t\t\
-    header @shards Cache-Control \"public, max-age=31536000, immutable\"\n\t\t\theader\
-    \ @pages Cache-Control \"public, max-age=0, must-revalidate\"\n\t\t\t# A moderated\
-    \ forum post has to leave quickly.\n\t\t\t@forumPages path /forum/* /en/forum/*\
-    \ /es/foro/*\n\t\t\thandle @forumPages {\n\t\t\t\timport edge_ttl \"public, max-age=60,\
-    \ stale-while-revalidate=60, stale-if-error=600\"\n\t\t\t\tfile_server\n\t\t\t\
-    }\n\n\t\t\t# A page cached before the last portal release still asks for that\n\
-    \t\t\t# release's search files and downloads: take them from the release the\n\
-    \t\t\t# publisher keeps as rollback target. Pages never come back, nor do the\n\
-    \t\t\t# official records (fiscalizacao.json and the unnamed parts/ beside it)\n\
-    \t\t\t# that a source withdrawal removes.\n\t\t\t@earlierFile {\n\t\t\t\tpath_regexp\
-    \ ^/dados/(?:(?:v2-)?[0-9a-f]{64}/(?:(?:estacoes|precos|resumos|gasolina-frequencia)\\\
+    \t\t@shards path /dados/busca/*\n\t\t\t@pages not path /dados/busca/* /precos/market-routes.json\n\
+    \t\t\t# A retained index can point to withdrawn price pages after rollback.\n\t\
+    \t\theader /precos/market-routes.json {\n\t\t\t\tCache-Control no-store\n\t\t\t\
+    \tX-Robots-Tag noindex\n\t\t\t}\n\t\t\theader @shards Cache-Control \"public,\
+    \ max-age=31536000, immutable\"\n\t\t\theader @pages Cache-Control \"public, max-age=0,\
+    \ must-revalidate\"\n\t\t\t# A moderated forum post has to leave quickly.\n\t\t\
+    \t@forumPages path /forum/* /en/forum/* /es/foro/*\n\t\t\thandle @forumPages {\n\
+    \t\t\t\timport edge_ttl \"public, max-age=60, stale-while-revalidate=60, stale-if-error=600\"\
+    \n\t\t\t\tfile_server\n\t\t\t}\n\n\t\t\t# A page cached before the last portal\
+    \ release still asks for that\n\t\t\t# release's search files and downloads: take\
+    \ them from the release the\n\t\t\t# publisher keeps as rollback target. Pages\
+    \ never come back, nor do the\n\t\t\t# official records (fiscalizacao.json and\
+    \ the unnamed parts/ beside it)\n\t\t\t# that a source withdrawal removes.\n\t\
+    \t\t@earlierFile {\n\t\t\t\tpath_regexp ^/dados/(?:(?:v2-)?[0-9a-f]{64}/(?:(?:estacoes|precos|resumos|gasolina-frequencia)\\\
     .csv|manifest\\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\\\
     .json)$\n\t\t\t\tnot file {\n\t\t\t\t\troot /srv/portal/current\n\t\t\t\t}\n\t\
     \t\t}\n\t\t\thandle @earlierFile {\n\t\t\t\t# Only while a full portal is published.\n\
@@ -153,38 +155,39 @@ data:
     \t\t\t\t\t}\n\t\t\t\t\thandle @kept {\n\t\t\t\t\t\troot * /srv/portal\n\t\t\t\t\
     \t\trewrite * {http.matchers.file.relative}\n\t\t\t\t\t\tfile_server\n\t\t\t\t\
     \t}\n\t\t\t\t}\n\t\t\t\terror 404\n\t\t\t}\n\t\t\t@otherPages not path /dados/busca/*\
-    \ /portal-manifest.json\n\t\t\thandle @otherPages {\n\t\t\t\timport edge_ttl \"\
-    public, max-age=300, stale-while-revalidate=600, stale-if-error=86400\"\n\t\t\t\
-    \tfile_server\n\t\t\t}\n\t\t\thandle {\n\t\t\t\tfile_server\n\t\t\t}\n\t\t}\n\t\
-    }\n\n\t# Content-hashed assets: landing first, then the hashed files the deploy\n\
-    \t# agent retains from earlier landings, then the portal's retained\n\t# generations\
-    \ (old cached pages keep loading), then the current release.\n\thandle /assets/*\
-    \ {\n\t\theader Cache-Control \"public, max-age=31536000, immutable\"\n\t\t@landingAsset\
-    \ file {\n\t\t\troot /srv/landing/current\n\t\t}\n\t\thandle @landingAsset {\n\
-    \t\t\troot * /srv/landing/current\n\t\t\tfile_server\n\t\t}\n\t\t@earlierLandingAsset\
-    \ file {\n\t\t\troot /srv/landing/retained-assets\n\t\t}\n\t\thandle @earlierLandingAsset\
-    \ {\n\t\t\troot * /srv/landing/retained-assets\n\t\t\tfile_server\n\t\t}\n\t\t\
-    @retainedAsset file {\n\t\t\troot /srv/portal/retained\n\t\t}\n\t\thandle @retainedAsset\
-    \ {\n\t\t\troot * /srv/portal/retained\n\t\t\tfile_server\n\t\t}\n\t\thandle {\n\
-    \t\t\troot * /srv/portal/current\n\t\t\tfile_server\n\t\t}\n\t}\n\n\t# EMP-PLAT-008:\
-    \ a separate static company build in the signed landing\n\t# bundle. This serves\
-    \ the shell only; API session/organization authority\n\t# remains on /v1 and keeps\
-    \ its independent default-off switch.\n\tredir /empresas /empresas/ 308\n\thandle\
-    \ /empresas/* {\n\t\troot * /srv/landing/current\n\t\t# Only content-fingerprinted\
-    \ files are immutable; unhashed font\n\t\t# licence texts revalidate like the\
-    \ landing's ordinary static files.\n\t\t@companyAsset path_regexp companyAsset\
-    \ ^/empresas/assets/(?:fonts/)?[a-z0-9-]+\\.[a-f0-9]{8}\\.(?:js|css|svg|woff2)$\n\
-    \t\theader @companyAsset Cache-Control \"public, max-age=31536000, immutable\"\
-    \n\t\t@companyStatic {\n\t\t\tpath /empresas/assets/*\n\t\t\tnot path_regexp ^/empresas/assets/(?:fonts/)?[a-z0-9-]+\\\
-    .[a-f0-9]{8}\\.(?:js|css|svg|woff2)$\n\t\t}\n\t\theader @companyStatic Cache-Control\
-    \ \"public, max-age=3600, must-revalidate\"\n\t\t@companyPage not path /empresas/assets/*\n\
-    \t\trequest_header @companyPage -If-None-Match\n\t\trequest_header @companyPage\
-    \ -If-Modified-Since\n\t\theader @companyPage {\n\t\t\tCache-Control no-store\n\
-    \t\t\t-ETag\n\t\t\t-Last-Modified\n\t\t\tdefer\n\t\t}\n\t\t# Only creation and\
-    \ canonical organization/settings paths use the shell\n\t\t# fallback. Unknown\
-    \ routes/assets retain a genuine 404, never a blanket\n\t\t# SPA response.\n\t\
-    \t@companyCreate path /empresas/criar/\n\t\trewrite @companyCreate /empresas/index.html\n\
-    \t\t@companyOrganization path_regexp companyOrganization ^/empresas/organizacoes/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:configuracao/)?$\n\
+    \ /portal-manifest.json /precos/market-routes.json\n\t\t\thandle @otherPages {\n\
+    \t\t\t\timport edge_ttl \"public, max-age=300, stale-while-revalidate=600, stale-if-error=86400\"\
+    \n\t\t\t\tfile_server\n\t\t\t}\n\t\t\thandle {\n\t\t\t\tfile_server\n\t\t\t}\n\
+    \t\t}\n\t}\n\n\t# Content-hashed assets: landing first, then the hashed files\
+    \ the deploy\n\t# agent retains from earlier landings, then the portal's retained\n\
+    \t# generations (old cached pages keep loading), then the current release.\n\t\
+    handle /assets/* {\n\t\theader Cache-Control \"public, max-age=31536000, immutable\"\
+    \n\t\t@landingAsset file {\n\t\t\troot /srv/landing/current\n\t\t}\n\t\thandle\
+    \ @landingAsset {\n\t\t\troot * /srv/landing/current\n\t\t\tfile_server\n\t\t\
+    }\n\t\t@earlierLandingAsset file {\n\t\t\troot /srv/landing/retained-assets\n\t\
+    \t}\n\t\thandle @earlierLandingAsset {\n\t\t\troot * /srv/landing/retained-assets\n\
+    \t\t\tfile_server\n\t\t}\n\t\t@retainedAsset file {\n\t\t\troot /srv/portal/retained\n\
+    \t\t}\n\t\thandle @retainedAsset {\n\t\t\troot * /srv/portal/retained\n\t\t\t\
+    file_server\n\t\t}\n\t\thandle {\n\t\t\troot * /srv/portal/current\n\t\t\tfile_server\n\
+    \t\t}\n\t}\n\n\t# EMP-PLAT-008: a separate static company build in the signed\
+    \ landing\n\t# bundle. This serves the shell only; API session/organization authority\n\
+    \t# remains on /v1 and keeps its independent default-off switch.\n\tredir /empresas\
+    \ /empresas/ 308\n\thandle /empresas/* {\n\t\troot * /srv/landing/current\n\t\t\
+    # Only content-fingerprinted files are immutable; unhashed font\n\t\t# licence\
+    \ texts revalidate like the landing's ordinary static files.\n\t\t@companyAsset\
+    \ path_regexp companyAsset ^/empresas/assets/(?:fonts/)?[a-z0-9-]+\\.[a-f0-9]{8}\\\
+    .(?:js|css|svg|woff2)$\n\t\theader @companyAsset Cache-Control \"public, max-age=31536000,\
+    \ immutable\"\n\t\t@companyStatic {\n\t\t\tpath /empresas/assets/*\n\t\t\tnot\
+    \ path_regexp ^/empresas/assets/(?:fonts/)?[a-z0-9-]+\\.[a-f0-9]{8}\\.(?:js|css|svg|woff2)$\n\
+    \t\t}\n\t\theader @companyStatic Cache-Control \"public, max-age=3600, must-revalidate\"\
+    \n\t\t@companyPage not path /empresas/assets/*\n\t\trequest_header @companyPage\
+    \ -If-None-Match\n\t\trequest_header @companyPage -If-Modified-Since\n\t\theader\
+    \ @companyPage {\n\t\t\tCache-Control no-store\n\t\t\t-ETag\n\t\t\t-Last-Modified\n\
+    \t\t\tdefer\n\t\t}\n\t\t# Only creation and canonical organization/settings paths\
+    \ use the shell\n\t\t# fallback. Unknown routes/assets retain a genuine 404, never\
+    \ a blanket\n\t\t# SPA response.\n\t\t@companyCreate path /empresas/criar/\n\t\
+    \trewrite @companyCreate /empresas/index.html\n\t\t@companyOrganization path_regexp\
+    \ companyOrganization ^/empresas/organizacoes/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:configuracao/)?$\n\
     \t\trewrite @companyOrganization /empresas/index.html\n\t\tfile_server\n\t}\n\n\
     \t# Admin web panel (ADR-023 B3): static, shipped inside the signed landing\n\t\
     # bundle under admin/; data comes only from the same-origin /v1/admin API,\n\t\
