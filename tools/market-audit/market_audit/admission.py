@@ -5,6 +5,7 @@ every socket for the whole process.
 """
 
 import io
+import json
 import tempfile
 from datetime import date
 from pathlib import Path
@@ -15,7 +16,7 @@ from urllib.error import HTTPError
 from market_audit.cases import HTML, MONTH, Case, Defect
 from market_audit.report import Problem
 from market_audit.synthetic import MONTHS as PERIODS
-from market_audit.synthetic import address, importer, shift, window
+from market_audit.synthetic import Corpus, address, importer, shift, window
 
 TODAY = date(2026, 12, 30)
 LABELS = {
@@ -155,6 +156,66 @@ def acquired(replies, *, kind="city", offline=False, known=True):
     return run
 
 
+def broken_listing():
+    """The open-data catalog answers with one resource that has no address."""
+    sources = importer("sources")
+    result = {"id": sources.models.PACKAGE, "license_id": "other-pd"}
+    body = {"success": True, "result": {**result, "resources": [{"url": None}]}}
+
+    def download(url, target, limit):
+        target.write(json.dumps(body).encode())
+
+    with (
+        tempfile.TemporaryDirectory(prefix="market-admission-") as folder,
+        patch.object(sources.models, "download", download),
+    ):
+        return sources.listings(Path(folder), [], TODAY, None, False)
+
+
+def another_edition():
+    """A forced run whose reader gives other counts for the same source files."""
+    update, release = importer("update"), importer("release")
+    with tempfile.TemporaryDirectory(prefix="market-admission-") as name:
+        folder = Path(name)
+        corpus = Corpus()
+        corpus.edition(folder / "current")
+        serving = release.read(folder / "current")
+        meta = serving["metadata"]
+        inputs = {"month": meta["month"], "sources": meta["sources"]}
+        serving["places"]["5107925"]["name"] = "Sorrizo"
+        args = SimpleNamespace(
+            cache=folder / "cache",
+            current=folder / "current",
+            candidate=folder / "candidate",
+            binary=folder / "none",
+            month=None,
+            force=True,
+            offline=True,
+            refresh=False,
+        )
+        args.cache.mkdir()
+        health = {"sources": []}
+        with (
+            patch.object(update.sources, "collect", lambda *_, **__: inputs),
+            patch.object(update, "native", lambda *_: ({}, {})),
+            patch.object(update.release, "assemble", lambda *_: (serving, meta)),
+            patch.object(update.geography, "CITIES", corpus.world.codes),
+        ):
+            update.run(args, health, TODAY)
+        serving_sha = json.loads((args.current / "manifest.json").read_bytes())
+        if health["changed"] or health["sha256"] == serving_sha["sha256"]:
+            raise update.sources.Failure("different-edition")
+        return f"{health['status']}, changed {health['changed']}, another digest"
+
+
+def incomplete_edition():
+    """The manual path. The sample has 29 of the 5,571 municipalities."""
+    release = importer("release")
+    with tempfile.TemporaryDirectory(prefix="market-admission-") as folder:
+        Corpus().edition(Path(folder))
+        return f"{release.read(Path(folder))['metadata']['areas']} areas"
+
+
 def redirected():
     fleet = importer("fleet")
     request = SimpleNamespace(
@@ -175,6 +236,8 @@ def outcome(case):
         return "network", "a socket was requested"
     except sources.SOURCE_ERRORS as exc:
         return str(sources.failure(exc)), ""
+    except (ArithmeticError, AssertionError, AttributeError, RecursionError) as exc:
+        return "traceback", type(exc).__name__
 
 
 BYTES = b"PK first"
@@ -293,8 +356,8 @@ DEFECTS = (
         now="contract-changed",
         wanted="accepted",
         rule="docs/product/market-health.md, year boundary",
-        impact="December waits for January and is stale from 1 March 2027.",
-        priority="P2",
+        impact="December waits for January, or for the operator's --month.",
+        priority="P3",
     ),
     Defect(
         "short-body-without-retry",
@@ -304,6 +367,36 @@ DEFECTS = (
         wanted="accepted",
         rule="docs/product/market-health.md, exit 3 for a transport failure",
         impact="A dropped download opens a drift issue instead of a new attempt.",
-        priority="P3",
+        priority="P2",
+    ),
+    Defect(
+        "malformed-listing-traceback",
+        "One catalog entry has a null address",
+        broken_listing,
+        now="traceback",
+        wanted="contract-changed",
+        rule="docs/product/market-health.md, exit 1 with a health report",
+        impact="No new receipt. The one of the day before still says prepared.",
+        priority="P2",
+    ),
+    Defect(
+        "forced-run-hides-a-difference",
+        "The same sources give an edition that is not the one being served",
+        another_edition,
+        now="accepted",
+        wanted="different-edition",
+        rule="docs/product/market-health.md, daily native validation",
+        impact="The daily check says changed false when reader and service disagree.",
+        priority="P2",
+    ),
+    Defect(
+        "manual-path-without-coverage",
+        "The manual release accepts an edition without most municipalities",
+        incomplete_edition,
+        now="accepted",
+        wanted="contract-changed",
+        rule="docs/product/market-health.md, loss of geography",
+        impact="Only the scheduled path compares the places with the IBGE table.",
+        priority="P2",
     ),
 )

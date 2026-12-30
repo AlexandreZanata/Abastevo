@@ -271,7 +271,7 @@ def repeated_month():
 
 def smaller_fleet():
     world = World()
-    for i, n in enumerate(world.counts("2025-10", CITY)):
+    for i, n in enumerate(world.counts("2026-08", CITY)):
         world.revise(MONTH, CITY, i, max(0, n - 1))
     return of(world, models=True)
 
@@ -874,6 +874,18 @@ DEFECTS = (
         wanted="refused",
         rule="docs/product/market-health.md, loss of geography",
         impact="UF and Brazil publish a growth that did not happen.",
+        priority="P1",
+        audit="review",
+        finds="variation-with-another-coverage",
+    ),
+    Defect(
+        "coverage-year-ago",
+        "Municipality absent from both workbooks of the same month one year before",
+        missing_place("2025-10"),
+        now="accepted",
+        wanted="refused",
+        rule="docs/product/market-health.md, loss of geography",
+        impact="UF and Brazil publish an annual growth that did not happen.",
         priority="P1",
         audit="review",
         finds="variation-with-another-coverage",
