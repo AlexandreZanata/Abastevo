@@ -16,6 +16,10 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/session.ts` | Sign-in, invitation and sign-out. |
+| `src/forum.ts` | Forum: publications, the open one, comments that wait and the rights of the sources. |
+| `src/contributors.ts` | Contributors: requests, the GitHub list, direct link and visibility of a profile. |
+| `src/auditview.ts`, `src/audit.ts` | Audit page, and the Portuguese names of its actions. |
 | `src/security.ts` | The optional second factor of the person signed in; in the menu only while the server has it. |
 | `src/agenda.ts` | Forum agenda: waiting posts by day, drafts, and the desk that writes, previews and schedules a post in Brasília time. |
 | `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
@@ -34,7 +38,7 @@ station lookups). It is not the company app
 | `src/dom.ts` | Shared safe text and DOM helpers, commands and paged lists. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/sources.ts` | State of the data sources, with the Portuguese words for every code of `contracts/testdata/anp-source`. Read-only. |
-| `src/app.ts` | Page wiring and rendering. |
+| `src/app.ts` | Which page an address opens, and what the person may see. |
 | `scripts/portal.mjs` | Menu of the panel, in the shared frame of the [portal design system](../docs/product/portal-design-system.md). |
 | `static/app/index.html` | Single shell served for every admin route. |
 | `static/assets/admin.css` | What the pages add to the shared frame. |

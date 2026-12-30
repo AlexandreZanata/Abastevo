@@ -3,6 +3,8 @@ import { clear as clearChildren, node as el, setAlert, text, when as formatDateT
 import { rowTitle } from './labels.js';
 import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
 
+export const ACCOUNTS_PATH = '/admin/accounts/';
+
 // The directory and its controls share one account selection for this session.
 export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void {
   let selected: AccountDetail | null = null;

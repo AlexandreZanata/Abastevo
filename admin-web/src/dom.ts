@@ -116,36 +116,52 @@ export interface Page<T> {
   next_cursor: string;
 }
 
+type ListPart = 'list' | 'status' | 'error' | 'more';
+
 // A paged list whose late answers never paint over a newer one. Its elements
-// share a prefix: -list, -status, -error and -more.
+// share a prefix: -list, -status, -error and -more. One with another name is
+// given in `names`.
 export class PagedList<T> {
   private generation = 0;
+  private busy = false;
   private cursor = '';
+  private readonly ids: Record<ListPart, string>;
 
   constructor(
-    private readonly prefix: string,
+    prefix: string,
     private readonly fetchPage: (cursor: string) => Promise<Page<T>>,
     private readonly row: (list: HTMLElement, item: T) => void,
     // A search that stops before the end says so with a function.
     private readonly empty: string | ((append: boolean, more: boolean) => string),
+    names: Partial<Record<ListPart, string>> = {},
   ) {
-    node(`${prefix}-more`).addEventListener('click', () => void this.load('', true));
+    this.ids = { list: `${prefix}-list`, status: `${prefix}-status`, error: `${prefix}-error`, more: `${prefix}-more`, ...names };
+    node(this.ids.more).addEventListener('click', () => void this.load('', true));
   }
 
   leave(): void {
     ++this.generation;
     this.cursor = '';
-    clear(node(`${this.prefix}-list`));
-    node(`${this.prefix}-more`).hidden = true;
-    node(`${this.prefix}-status`).textContent = '';
-    node(`${this.prefix}-error`).textContent = '';
+    this.wait(false);
+    clear(node(this.ids.list));
+    node(this.ids.more).hidden = true;
+    node(this.ids.status).textContent = '';
+    node(this.ids.error).textContent = '';
+  }
+
+  private wait(busy: boolean): void {
+    this.busy = busy;
+    node<HTMLButtonElement>(this.ids.more).disabled = busy;
   }
 
   async load(done = '', append = false): Promise<void> {
+    // The page on its way is the one that a second click would ask for.
+    if (append && this.busy) return;
     const ticket = ++this.generation;
-    const list = node(`${this.prefix}-list`);
-    const status = node(`${this.prefix}-status`);
-    node(`${this.prefix}-error`).textContent = '';
+    const list = node(this.ids.list);
+    const status = node(this.ids.status);
+    this.wait(true);
+    node(this.ids.error).textContent = '';
     status.textContent = 'Carregando…';
     try {
       const page = await this.fetchPage(append ? this.cursor : '');
@@ -153,13 +169,15 @@ export class PagedList<T> {
       if (!append) clear(list);
       for (const item of page.items) this.row(list, item);
       this.cursor = page.next_cursor;
-      node(`${this.prefix}-more`).hidden = page.next_cursor === '';
+      node(this.ids.more).hidden = page.next_cursor === '';
       const nothing = typeof this.empty === 'function' ? this.empty(append, page.next_cursor !== '') : append ? '' : this.empty;
       status.textContent = [done, page.items.length === 0 ? nothing : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation) return;
       status.textContent = done;
-      if (!isUnauthorized(failure)) node(`${this.prefix}-error`).textContent = errorMessage(failure);
+      if (!isUnauthorized(failure)) node(this.ids.error).textContent = errorMessage(failure);
+    } finally {
+      if (ticket === this.generation) this.wait(false);
     }
   }
 }
