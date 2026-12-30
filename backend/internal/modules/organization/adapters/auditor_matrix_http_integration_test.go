@@ -388,7 +388,7 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	// Every other routed normal route: FORBIDDEN with the route key and an
 	// unchanged private-state snapshot (checked by matrixCall), bodies taken
 	// from the canonical contract examples.
-	positive, denied, deniedWrites := 0, 0, 0
+	positive, denied, deniedWrites, deniedFiscal := 0, 0, 0, 0
 	var oraclePositive []string
 	for _, route := range routes {
 		cell := oracle[route.permission]["AUDITOR"]
@@ -414,6 +414,9 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 			}
 		})
 		denied++
+		if strings.HasPrefix(route.template, "/v1/orgs/{org_id}/fiscal/") {
+			deniedFiscal++
+		}
 		if route.write {
 			deniedWrites++
 		}
@@ -422,8 +425,8 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 313 || positive != 4 || denied != 309 {
-		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
+	if len(routes) != 352 || positive != 4 || denied != 348 || deniedFiscal != 39 {
+		t.Fatal("auditor route coverage drift", len(routes), positive, denied, deniedFiscal)
 	}
 	// No refused reading left a trace of access, neither to a document, a file
 	// nor a track.
