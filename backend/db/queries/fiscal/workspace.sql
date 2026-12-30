@@ -21,9 +21,10 @@ CROSS JOIN LATERAL (SELECT e.recorded_at FROM org_fiscal_entries e WHERE e.org_i
 ORDER BY last.recorded_at DESC LIMIT 1;
 
 -- name: FiscalItemInUse :one
--- An opening comes before every live movement of the item in its place.
+-- B-BR-FIS-130, 141. Check after the purchase to undo, or from zero for an opening.
 SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
- WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.establishment_id=sqlc.arg(establishment_id)::text::uuid AND e.sku=sqlc.arg(sku) AND e.kind<>'REVERSAL'
+ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.establishment_id=sqlc.arg(establishment_id)::text::uuid AND e.sku=sqlc.arg(sku)
+ AND e.sequence_no>sqlc.arg(after_sequence)::bigint AND e.kind<>'REVERSAL'
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use;
 
 -- name: FiscalLatestDay :one

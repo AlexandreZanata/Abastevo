@@ -150,7 +150,17 @@ func (s Store) post(ctx context.Context, tx pgx.Tx, p app.Principal, dir site.Di
 		if r.TransferID != "" && in.Kind == ledger.Reversal {
 			return s.undoTransfer(ctx, tx, p, dir, j, id, r.TransferID)
 		}
-		if in.Kind == ledger.Reversal && posted.QuantityDeltaMilli != 0 {
+		if in.Kind == ledger.Reversal && posted.Kind == ledger.Purchase {
+			// A later sale and return can restore the balance while both
+			// remain active. Correct the purchase instead (B-BR-FIS-130).
+			moved, err := q.FiscalItemInUse(ctx, db.FiscalItemInUseParams{OrgID: org, EstablishmentID: place, Sku: r.Sku, AfterSequence: r.SequenceNo})
+			if err != nil {
+				return err
+			}
+			if moved {
+				return ledger.ErrStale
+			}
+		} else if in.Kind == ledger.Reversal && posted.QuantityDeltaMilli != 0 {
 			held = r.SequenceNo
 		}
 		in.CorrectsID = r.CorrectsID

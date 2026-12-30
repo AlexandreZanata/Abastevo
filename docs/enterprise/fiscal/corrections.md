@@ -10,8 +10,10 @@ these commands moves money or changes a document already sent to a tax authority
 ## Purchases
 
 **B-BR-FIS-130 / BUC-FIS-130 — Compensating purchase correction.** `REVERSAL`
-undoes a purchase only while nothing else moved the item. After a sale or any
-other movement, record a `CORRECTION` instead. It names the purchase and carries
+undoes a purchase only while no later movement of the item remains active in
+that establishment. A sale followed by a return still counts even if the stock
+returns to the same quantity and value. A sale undone by a reversal does not.
+After any active movement, record a `CORRECTION` instead. It names the purchase and carries
 two signed differences, one of quantity and one of value, and the stock revision
 the operator reviewed. Send both, with zero for the one that does not change.
 Refuse both at zero. The corrected purchase must keep a positive quantity and a

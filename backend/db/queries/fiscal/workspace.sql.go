@@ -221,7 +221,8 @@ func (q *Queries) FiscalDrafts(ctx context.Context, arg FiscalDraftsParams) ([]F
 
 const fiscalItemInUse = `-- name: FiscalItemInUse :one
 SELECT EXISTS(SELECT 1 FROM org_fiscal_entries e
- WHERE e.org_id=$1::text::uuid AND e.establishment_id=$2::text::uuid AND e.sku=$3 AND e.kind<>'REVERSAL'
+ WHERE e.org_id=$1::text::uuid AND e.establishment_id=$2::text::uuid AND e.sku=$3
+ AND e.sequence_no>$4::bigint AND e.kind<>'REVERSAL'
  AND NOT EXISTS(SELECT 1 FROM org_fiscal_entries r WHERE r.org_id=e.org_id AND r.original_id=e.operation_id AND r.kind='REVERSAL')) AS in_use
 `
 
@@ -229,11 +230,17 @@ type FiscalItemInUseParams struct {
 	OrgID           string `json:"org_id"`
 	EstablishmentID string `json:"establishment_id"`
 	Sku             string `json:"sku"`
+	AfterSequence   int64  `json:"after_sequence"`
 }
 
-// An opening comes before every live movement of the item in its place.
+// B-BR-FIS-130, 141. Check after the purchase to undo, or from zero for an opening.
 func (q *Queries) FiscalItemInUse(ctx context.Context, arg FiscalItemInUseParams) (bool, error) {
-	row := q.db.QueryRow(ctx, fiscalItemInUse, arg.OrgID, arg.EstablishmentID, arg.Sku)
+	row := q.db.QueryRow(ctx, fiscalItemInUse,
+		arg.OrgID,
+		arg.EstablishmentID,
+		arg.Sku,
+		arg.AfterSequence,
+	)
 	var in_use bool
 	err := row.Scan(&in_use)
 	return in_use, err
