@@ -38,7 +38,7 @@ Este guia serve para quem pergunta a um assistente de IA e para quem programa um
 | Como as médias são calculadas? | [Metodologia](/metodologia/) |
 : Perguntas comuns e a página do Abastevo que responde a cada uma
 
-A página de um combustível em uma cidade só existe quando a semana tem pelo menos cinco postos com aquele combustível. Se ela não abrir, use a página da cidade: ela mostra todos os combustíveis pesquisados.
+A página de um combustível em uma cidade só existe quando a semana tem pelo menos cinco postos com aquele combustível. Se ela não abrir, use a página da cidade. Com cinco postos ou mais na cidade, ela resume cada combustível pesquisado. Com menos, veja [quando há poucos postos](/pesquisa-com-ia/#quando-ha-poucos-postos).
 
 ## Nomes usados nos endereços
 
@@ -70,7 +70,7 @@ Combustível sem preço na pesquisa da semana não tem página.
 | OpenStreetMap, mapa feito por voluntários | Pontos e valores de pedágio, sob a licença ODbL | [Pedágios](/pedagios/) | [Direitos e licença](https://www.openstreetmap.org/copyright) |
 : Principais fontes, com a página do Abastevo e o endereço original
 
-Cada página diz de onde veio o próprio dado e quando ele foi publicado.
+Cada página diz de onde veio o dado e a que data ou edição ele se refere.
 
 ## Como ler as datas
 
@@ -78,9 +78,17 @@ Cada página diz de onde veio o próprio dado e quando ele foi publicado.
 - **Data da coleta:** o dia em que o preço de um posto foi anotado. É a data que acompanha um preço individual.
 - **Data de publicação:** o dia em que o arquivo saiu. Não use essa data como a data do preço.
 
-Com menos de cinco postos na amostra, o Abastevo não publica média. A página mostra a quantidade de postos e a faixa de preços. Quando não há dado, a página diz isso. Ausência de dado não é preço zero.
-
 Preços enviados pela comunidade ficam no aplicativo, separados dos preços da ANP.
+
+## Quando há poucos postos
+
+O Abastevo só publica média a partir de cinco postos. Abaixo disso, o que aparece depende da página:
+
+- **Combustível com menos de cinco postos em um resumo:** a linha mostra a quantidade de postos, o menor e o maior preço, sem média.
+- **Cidade com menos de cinco postos na pesquisa:** não há resumo. A página lista os preços de cada posto. Antes de citar um deles, abra a página do posto e confira o combustível.
+- **Lista de cidades na página de um combustível:** a cidade com menos de cinco postos mostra só a quantidade e o aviso "amostra pequena".
+
+Quando não há dado, a página diz isso. Ausência de dado não é preço zero.
 
 ## Como citar
 
@@ -94,7 +102,7 @@ Para citar um preço individual ou uma faixa de preços:
 
 Troque o que está entre colchetes. Em `[endereço]`, use a página que mostra o dado, como `https://abastevo.com.br/precos/mt/sorriso/`. Não use o endereço de um arquivo que traz um código longo no meio, porque ele muda a cada publicação.
 
-Para multas, pedágios, consumo, energia, frete e frota, cite a fonte e a data que aparecem na própria página.
+Para multas, pedágios, consumo, energia, frete e frota, cite a fonte e a data ou a edição que aparecem na própria página.
 
 A ANP não revisa nem endossa o Abastevo.
 

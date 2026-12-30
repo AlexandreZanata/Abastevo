@@ -50,6 +50,21 @@ test('the guide gives both citations, the machine addresses and the names used i
   for (const body of ['ANP', 'Inmetro', 'ANEEL', 'ANTT', 'Senatran', 'OpenStreetMap']) assert.ok(text.includes(body), body);
 });
 
+test('the guide and llms.txt describe small samples and dates as the pages show them', () => {
+  const llms = read('llms.txt');
+  const text = textOf(guide());
+  // A city below five stations has no summary: its page lists prices by station.
+  for (const [name, body] of [['guide', text], ['llms.txt', llms]]) {
+    assert.doesNotMatch(body, /quantidade de postos e a faixa de preços/, `${name} promises a range that a small city does not show`);
+    assert.doesNotMatch(body, /ela mostra todos os combustíveis pesquisados/, name);
+    assert.match(body, /[Cc]idade com menos de cinco postos[^.]*não (?:há|tem) resumo[\s\S]{0,200}página do posto/, `${name} sends the reader to the page that names the fuel`);
+    assert.doesNotMatch(body, /quando ele foi publicado/, `${name} promises a publication date that some pages do not have`);
+    assert.match(body, /data ou (?:a )?edição/, name);
+  }
+  assert.match(guide(), /<h2 id="quando-ha-poucos-postos">/);
+  assert.ok(guide().includes('href="/pesquisa-com-ia/#quando-ha-poucos-postos"'));
+});
+
 test('the guide promises no live price, no ranking and no citation, and names no closed address', () => {
   assert.doesNotMatch(textOf(guide()), /mais barato|tempo real|garanti|preço de hoje|\/v1\/public\/mcp/i);
 });

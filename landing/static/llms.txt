@@ -16,7 +16,7 @@ O abastevo é um site e aplicativo com código disponível sob licença de atrib
 ## Como ler as datas
 - O preço é uma referência da semana pesquisada, não é preço ao vivo. Informe a semana junto com o preço.
 - A data de publicação do arquivo não é a data do preço.
-- Com menos de cinco postos na amostra não há média, só a quantidade de postos e a faixa de preços.
+- Não há média com menos de cinco postos na amostra. Uma cidade com menos de cinco postos não tem resumo: a página lista os preços de cada posto, e a página do posto diz qual é o combustível.
 - Ausência de dado não é preço zero.
 
 ## Dados públicos (portal no mesmo domínio)
@@ -44,7 +44,7 @@ O abastevo é um site e aplicativo com código disponível sob licença de atrib
 
 ## Fontes
 - ANP: preços da semana e multas. Inmetro: consumo de carros. ANEEL: tarifa de energia. ANTT: piso mínimo de frete e pedágios. Senatran: frota de veículos. OpenStreetMap (ODbL): pedágios.
-- Cada página informa a fonte e a data do próprio dado. A reutilização segue a nota em {{CANONICAL_ORIGIN}}/dados/.
+- Cada página informa a fonte e a data ou edição do dado. A reutilização segue a nota em {{CANONICAL_ORIGIN}}/dados/.
 
 ## Privacidade e participação
 - Consulta e navegação sem exigência de conta ou localização. O site não utiliza cookies nem rastreadores de terceiros.

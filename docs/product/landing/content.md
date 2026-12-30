@@ -60,6 +60,10 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
   catalog and the stable CSV of `/dados/`, the open toll base, the short
   answer `GET /v1/public/fuel-prices` and its OpenAPI file. A release that
   lacks one of them removes its line from the guide and from `llms.txt`.
+- It says what a page shows below five stations. A summary row keeps the range
+  without a mean. A city below five stations has no summary, only the prices of
+  each station, so the text sends the reader to the station page, which names
+  the fuel.
 - It says that the weekly price is a reference for the surveyed week and not
   a live price, that the means are calculations of Abastevo, and that ANP does
   not endorse the site. It grants no licence: the note on `/dados/` rules the
