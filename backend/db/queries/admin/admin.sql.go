@@ -531,6 +531,41 @@ func (q *Queries) LockMutation(ctx context.Context, arg LockMutationParams) (Adm
 	return i, err
 }
 
+const purgeCommandAnswers = `-- name: PurgeCommandAnswers :one
+WITH due AS (
+    SELECT i.session_id, i.key, s.expires_at
+    FROM admin_idempotency i JOIN admin_sessions s ON s.id = i.session_id
+    WHERE s.expires_at < $1
+    ORDER BY s.expires_at, i.created_at, i.key
+    LIMIT $2
+    FOR UPDATE OF i SKIP LOCKED
+), gone AS (
+    DELETE FROM admin_idempotency i USING due
+    WHERE i.session_id = due.session_id AND i.key = due.key
+    RETURNING i.key
+)
+SELECT (SELECT count(*) FROM gone) AS purged,
+       (SELECT min(due.expires_at) FROM due)::timestamptz AS oldest
+`
+
+type PurgeCommandAnswersParams struct {
+	ExpiredBefore pgtype.Timestamptz `json:"expired_before"`
+	Batch         int32              `json:"batch"`
+}
+
+type PurgeCommandAnswersRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+// Only its own session can ask for a stored answer again (B-BR-ADM-12).
+func (q *Queries) PurgeCommandAnswers(ctx context.Context, arg PurgeCommandAnswersParams) (PurgeCommandAnswersRow, error) {
+	row := q.db.QueryRow(ctx, purgeCommandAnswers, arg.ExpiredBefore, arg.Batch)
+	var i PurgeCommandAnswersRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
+}
+
 const reserveMutation = `-- name: ReserveMutation :one
 INSERT INTO admin_idempotency (session_id, key, action, request_hash)
 VALUES ($1, $2, $3, $4)

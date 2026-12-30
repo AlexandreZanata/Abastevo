@@ -32,6 +32,7 @@ import (
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	adminadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	alertsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters/jobs"
 	coinsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/adapters/jobs"
@@ -525,7 +526,8 @@ func run() error {
 	// Here and not in the evidence sweep: a failure of the sweep closes the
 	// intake of photos, and this rule needs one pass a day.
 	retentionPurges = append(retentionPurges, batchedPurge("photo-registry", evidenceStore.PurgePhotoRegistry),
-		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims))
+		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims),
+		batchedPurge("admin-command-answers", adminadapters.NewStore(raw).PurgeCommandAnswers))
 	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
 	// resolvePhoto verifies one evidence object for the signals loader, which
 	// counts independent duplicates. Absent or unavailable objects report

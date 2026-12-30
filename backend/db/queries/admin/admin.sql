@@ -110,6 +110,23 @@ WHERE session_id = @session_id AND key = @key AND response_code IS NULL;
 -- name: DeleteMutation :exec
 DELETE FROM admin_idempotency WHERE session_id = @session_id AND key = @key;
 
+-- Only its own session can ask for a stored answer again (B-BR-ADM-12).
+-- name: PurgeCommandAnswers :one
+WITH due AS (
+    SELECT i.session_id, i.key, s.expires_at
+    FROM admin_idempotency i JOIN admin_sessions s ON s.id = i.session_id
+    WHERE s.expires_at < @expired_before
+    ORDER BY s.expires_at, i.created_at, i.key
+    LIMIT @batch
+    FOR UPDATE OF i SKIP LOCKED
+), gone AS (
+    DELETE FROM admin_idempotency i USING due
+    WHERE i.session_id = due.session_id AND i.key = due.key
+    RETURNING i.key
+)
+SELECT (SELECT count(*) FROM gone) AS purged,
+       (SELECT min(due.expires_at) FROM due)::timestamptz AS oldest;
+
 -- name: LockAccount :one
 SELECT id, alias, status, created_at FROM accounts
 WHERE id = @id FOR UPDATE;

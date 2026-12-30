@@ -11,7 +11,7 @@ periods.
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
 | `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
-| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, identity idempotency windows, closed moderation cases (12 mo after the closing), records of repeated photos and the photo code in upload records (12 mo after the first submission), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), observation-age metric |
+| `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, identity idempotency windows, closed moderation cases (12 mo after the closing), records of repeated photos and the photo code in upload records (12 mo after the first submission), expired export bytes (contributor and account exports; account export rows after 30 d), alert inbox items (30 d), ledger horizon (35 d), expired sessions and consumed sign-in nonces (7 d), history of erased identities (35 d), stored answers of backoffice commands (24 h after the session expired), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion (including offline feedback receipts) and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
 
@@ -153,6 +153,11 @@ counts, timestamps and failure flags without account or address identifiers.
   end the session for good. A family that a cloud device names stays with the
   device.
 - Sign-in nonces (`account-oidc-nonces`): 7 days after their use.
+- Answers of backoffice commands (`admin-command-answers`): `admin_idempotency`
+  keeps the answer of each command, so that a repeated request does not run
+  twice (B-BR-ADM-12). Only its own session can ask again, so the row leaves 24
+  hours after that session expired, 500 per batch, oldest first. The sessions and
+  the audit stay.
 - Documents of station requests: private PDFs under `claims/`, deleted 24 h
   after they arrive or as soon as the account is deleted (B-BR-BO-38). The
   record keeps the digest and the decision, never the bytes. A document that

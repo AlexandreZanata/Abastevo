@@ -82,7 +82,8 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
-  result; same key + different body → `409`. The second factor commands of the
+  result; same key + different body → `409`. The stored result leaves 24 hours
+  after its session expired ([retention](../security/retention.md)). The second factor commands of the
   person logged in (start, confirm, disable) are the exception: they take no
   reason and never replay an answer, because it can hold a secret.
 

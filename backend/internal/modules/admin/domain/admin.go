@@ -25,6 +25,10 @@ const (
 	IdleTimeout      = 30 * time.Minute
 	AbsoluteLifetime = 8 * time.Hour
 
+	// AnswerRetention is how long the stored answer of a command outlives its
+	// session, the only one that can ask for it again.
+	AnswerRetention = 24 * time.Hour
+
 	MinReasonRunes = 10
 	MaxReasonRunes = 500
 )

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -742,6 +743,25 @@ func (s *Store) mutateWithProof(ctx context.Context, m app.Mutation, fresh bool,
 		}
 		return app.MutationResult{Status: int(stored.ResponseCode.Int32), Body: stored.ResponseBody, Replayed: true}, nil
 	}
+}
+
+// PurgeCommandAnswers removes at most limit stored answers of sessions that
+// expired more than domain.AnswerRetention ago, oldest first, and reports how
+// many and when the oldest session expired. Sessions and audit stay.
+func (s *Store) PurgeCommandAnswers(ctx context.Context, now time.Time, limit int) (int64, time.Time, error) {
+	if s == nil || s.Pool == nil {
+		return 0, time.Time{}, domain.ErrUnavailable
+	}
+	if now.IsZero() || limit < 1 || limit > math.MaxInt32 {
+		return 0, time.Time{}, domain.ErrInvalid
+	}
+	row, err := qadmin.New(s.Pool).PurgeCommandAnswers(ctx, qadmin.PurgeCommandAnswersParams{
+		ExpiredBefore: stamp(now.Add(-domain.AnswerRetention)), Batch: int32(limit),
+	})
+	if err != nil {
+		return 0, time.Time{}, unavailable(err)
+	}
+	return row.Purged, row.Oldest.Time, nil
 }
 
 func rollback(tx pgx.Tx) {
