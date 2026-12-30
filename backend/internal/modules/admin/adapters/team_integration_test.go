@@ -586,6 +586,55 @@ func TestTeam_BO10_AuditNamesThePerson(t *testing.T) {
 	}
 }
 
+func TestTeam_ADM10_AuditFiltersByPerson(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Uso", "usage.read")
+	who := map[string]string{app.AuditByOwner: ""}
+	if err := h.alive(h.owner, domain.UsageRead); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Inês", "Hugo"} {
+		id, key := h.member(name, role)
+		who[id] = name
+		if err := h.alive(h.login(key), domain.UsageRead); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.service.Login(ctx, syntheticKey('x'), hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatal(err)
+	}
+	read := func(filter app.AuditFilter) []app.AuditRecord {
+		t.Helper()
+		filter.Limit = 100
+		events, err := h.service.AdminListAudit(ctx, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return events
+	}
+	for member, name := range who {
+		if touched := read(app.AuditFilter{Member: member, Action: "touch"}); len(touched) != 1 {
+			t.Fatalf("%s: %d commands", member, len(touched))
+		}
+		id := member
+		if member == app.AuditByOwner {
+			id = ""
+		}
+		for _, event := range read(app.AuditFilter{Member: member}) {
+			if event.MemberID != id || event.MemberName != name || event.SessionID == "" || event.Action == "admin.login.failed" {
+				t.Fatalf("%s: event of somebody else: %+v", member, event)
+			}
+		}
+	}
+	if failed := read(app.AuditFilter{Action: "admin.login.failed"}); len(failed) != 1 || failed[0].MemberID != "" {
+		t.Fatalf("failed logins without a filter: %+v", failed)
+	}
+	if _, err := h.service.AdminListAudit(ctx, app.AuditFilter{Member: "somebody", Limit: 1}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("unknown shape: %v", err)
+	}
+}
+
 // Taking a role away is as visible in the audit as giving it.
 func TestTeam_BO10_AuditKeepsTheRolesBeforeAndAfter(t *testing.T) {
 	h := newTeam(t)

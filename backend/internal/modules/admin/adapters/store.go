@@ -551,8 +551,15 @@ func (s *Store) ListAudit(ctx context.Context, filter app.AuditFilter) ([]app.Au
 	if filter.TargetID != "" {
 		target = pgtype.Text{String: filter.TargetID, Valid: true}
 	}
+	byOwner := filter.Member == app.AuditByOwner
+	person := pgtype.UUID{}
+	if filter.Member != "" && !byOwner {
+		if person = uid(filter.Member); !person.Valid {
+			return nil, domain.ErrInvalid
+		}
+	}
 	rows, err := qadmin.New(s.Pool).ListAuditEvents(ctx, qadmin.ListAuditEventsParams{
-		Action: action, TargetID: target, BeforeAt: stamp(filter.BeforeAt),
+		Action: action, TargetID: target, MemberID: person, ByOwner: byOwner, BeforeAt: stamp(filter.BeforeAt),
 		BeforeID: pgtype.Int8{Int64: filter.BeforeID, Valid: filter.BeforeID != 0}, RowLimit: int32(limit),
 	})
 	if err != nil {
@@ -561,7 +568,7 @@ func (s *Store) ListAudit(ctx context.Context, filter app.AuditFilter) ([]app.Au
 	out := make([]app.AuditRecord, 0, len(rows))
 	for _, row := range rows {
 		record := app.AuditRecord{
-			ID: row.ID, At: row.At.Time, SessionID: idstr(row.SessionID), MemberName: row.MemberName,
+			ID: row.ID, At: row.At.Time, SessionID: idstr(row.SessionID), MemberID: idstr(row.MemberID), MemberName: row.MemberName,
 			Action: row.Action, TargetType: row.TargetType, TargetID: row.TargetID,
 			Reason: row.Reason, RequestID: row.RequestID, ClientIPHash: row.ClientIpHash,
 		}

@@ -113,6 +113,7 @@ type AuditRecord struct {
 	ID           int64           `json:"id"`
 	At           time.Time       `json:"at"`
 	SessionID    string          `json:"session_id,omitempty"`
+	MemberID     string          `json:"member_id,omitempty"`
 	MemberName   string          `json:"member_name,omitempty"`
 	Action       string          `json:"action"`
 	TargetType   string          `json:"target_type"`
@@ -124,9 +125,14 @@ type AuditRecord struct {
 	ClientIPHash string          `json:"client_ip_hash"`
 }
 
+// AuditByOwner asks for what the owner did, who has no member ID.
+const AuditByOwner = "owner"
+
 type AuditFilter struct {
 	Action   string
 	TargetID string
+	// Member is empty, AuditByOwner or the ID of one person.
+	Member   string
 	BeforeAt time.Time
 	BeforeID int64
 	Limit    int

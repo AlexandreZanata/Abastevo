@@ -515,14 +515,25 @@ func (h Handler) audit(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
-	filter := app.AuditFilter{Action: action, TargetID: targetID, Limit: limit + 1}
+	member := strings.TrimSpace(r.URL.Query().Get("member"))
+	if member != "" && member != app.AuditByOwner && !domain.ValidUUID(member) {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	filters := []string{"admin-audit-v1", action + "|" + targetID}
+	// Only when given, so the cursors issued before the filter existed open.
+	if member != "" {
+		filters = append(filters, member)
+	}
+	hash := httpapi.FilterHash(filters...)
+	filter := app.AuditFilter{Action: action, TargetID: targetID, Member: member, Limit: limit + 1}
 	cursor := strings.TrimSpace(r.URL.Query().Get("cursor"))
 	if cursor != "" {
 		if len(h.CursorSecret) < 32 {
 			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
 			return
 		}
-		position, err := httpapi.Open(h.CursorSecret, cursor, httpapi.FilterHash("admin-audit-v1", action+"|"+targetID), time.Now())
+		position, err := httpapi.Open(h.CursorSecret, cursor, hash, time.Now())
 		if err != nil {
 			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 			return
@@ -553,7 +564,7 @@ func (h Handler) audit(w http.ResponseWriter, r *http.Request) {
 	if len(events) > limit {
 		events = events[:limit]
 		last := events[len(events)-1]
-		next = httpapi.Seal(h.CursorSecret, httpapi.FilterHash("admin-audit-v1", action+"|"+targetID), last.At.UTC().Format(time.RFC3339Nano)+","+strconv.FormatInt(last.ID, 10), time.Now())
+		next = httpapi.Seal(h.CursorSecret, hash, last.At.UTC().Format(time.RFC3339Nano)+","+strconv.FormatInt(last.ID, 10), time.Now())
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": events, "next_cursor": next})
 }

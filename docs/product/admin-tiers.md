@@ -74,6 +74,10 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   action, target_type, target_id, reason, before (jsonb), after (jsonb),
   request_id, client_ip_hash. Failed logins are audited without any key material.
   Every successful mutation writes its audit row **in the same transaction**.
+  A row done inside a session of an employee carries `member_id`. The reading
+  accepts `member=<uuid>` for one person or `member=owner`: both show only what
+  was done inside a session, so a failed login or an accepted invitation is in
+  neither. A cursor serves only the person it was issued for.
 - **ADM-11** An account bearer/session token never authenticates an admin
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
@@ -277,7 +281,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `GET /v1/admin/roles` | Role catalog |
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
-| `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
+| `GET /v1/admin/audit?action=&target_id=&member=&cursor=` | Audit read |
 | `GET /v1/admin/usage?days=` | Daily usage funnel ([B-BR-USAGE-04](usage-funnel.md)) |
 
 The account detail reports `paid.state = ACTIVE` when the account is active

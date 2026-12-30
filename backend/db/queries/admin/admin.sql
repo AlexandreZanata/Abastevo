@@ -145,12 +145,14 @@ WHERE p.account_id = sqlc.arg('account_id')::uuid
 
 -- name: ListAuditEvents :many
 SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
-    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+    e.request_id, e.client_ip_hash, s.member_id, COALESCE(m.name, '')::text AS member_name
 FROM admin_audit_events e
 LEFT JOIN admin_sessions s ON s.id = e.session_id
 LEFT JOIN backoffice_members m ON m.id = s.member_id
 WHERE (sqlc.narg('action')::text IS NULL OR e.action = sqlc.narg('action')::text)
   AND (sqlc.narg('target_id')::text IS NULL OR e.target_id = sqlc.narg('target_id')::text)
+  AND (sqlc.narg('member_id')::uuid IS NULL OR s.member_id = sqlc.narg('member_id')::uuid)
+  AND (NOT @by_owner::boolean OR (s.id IS NOT NULL AND s.member_id IS NULL))
   AND (sqlc.narg('before_at')::timestamptz IS NULL OR
        (e.at, e.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
 ORDER BY e.at DESC, e.id DESC

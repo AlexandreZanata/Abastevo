@@ -15489,6 +15489,10 @@ paths:
       - name: target_id
         in: query
         schema: {type: string, maxLength: 128}
+      - name: member
+        in: query
+        description: Only what this person did inside a session. The value is a person of the team or `owner`.
+        schema: {type: string, pattern: '^(owner|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'}
       - name: cursor
         in: query
         schema: {type: string, maxLength: 4096}
@@ -60622,6 +60626,7 @@ components:
         id: {type: integer, minimum: 1}
         at: {type: string, format: date-time}
         session_id: {type: string, format: uuid}
+        member_id: {type: string, format: uuid, description: Person who acted; absent for the owner and without a session.}
         member_name: {type: string, description: Person who acted; absent for the owner.}
         action: {type: string}
         target_type: {type: string}

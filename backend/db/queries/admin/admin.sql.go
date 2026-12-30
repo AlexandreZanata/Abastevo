@@ -341,21 +341,25 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
-    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+    e.request_id, e.client_ip_hash, s.member_id, COALESCE(m.name, '')::text AS member_name
 FROM admin_audit_events e
 LEFT JOIN admin_sessions s ON s.id = e.session_id
 LEFT JOIN backoffice_members m ON m.id = s.member_id
 WHERE ($1::text IS NULL OR e.action = $1::text)
   AND ($2::text IS NULL OR e.target_id = $2::text)
-  AND ($3::timestamptz IS NULL OR
-       (e.at, e.id) < ($3::timestamptz, $4::bigint))
+  AND ($3::uuid IS NULL OR s.member_id = $3::uuid)
+  AND (NOT $4::boolean OR (s.id IS NOT NULL AND s.member_id IS NULL))
+  AND ($5::timestamptz IS NULL OR
+       (e.at, e.id) < ($5::timestamptz, $6::bigint))
 ORDER BY e.at DESC, e.id DESC
-LIMIT $5
+LIMIT $7
 `
 
 type ListAuditEventsParams struct {
 	Action   pgtype.Text        `json:"action"`
 	TargetID pgtype.Text        `json:"target_id"`
+	MemberID pgtype.UUID        `json:"member_id"`
+	ByOwner  bool               `json:"by_owner"`
 	BeforeAt pgtype.Timestamptz `json:"before_at"`
 	BeforeID pgtype.Int8        `json:"before_id"`
 	RowLimit int32              `json:"row_limit"`
@@ -373,6 +377,7 @@ type ListAuditEventsRow struct {
 	After        []byte             `json:"after"`
 	RequestID    string             `json:"request_id"`
 	ClientIpHash string             `json:"client_ip_hash"`
+	MemberID     pgtype.UUID        `json:"member_id"`
 	MemberName   string             `json:"member_name"`
 }
 
@@ -380,6 +385,8 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 	rows, err := q.db.Query(ctx, listAuditEvents,
 		arg.Action,
 		arg.TargetID,
+		arg.MemberID,
+		arg.ByOwner,
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.RowLimit,
@@ -403,6 +410,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.After,
 			&i.RequestID,
 			&i.ClientIpHash,
+			&i.MemberID,
 			&i.MemberName,
 		); err != nil {
 			return nil, err
