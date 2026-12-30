@@ -926,6 +926,7 @@ export function renderFooterColumns(site, locale) {
           <h2>${esc(chrome('tools'))}</h2>
           ${link('/ferramentas/', 'footerAllTools')}
           ${link('/revendas/', 'footerRevendas')}
+          ${site.market ? localizedNavigationLink(site, locale, '/mercado/', 'Abastevo Mercado') : ''}
           ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
@@ -1098,6 +1099,15 @@ export function renderHomeMain(template, site, locale, storeState) {
   };
   let main = template
     .replace('{{HOME_SEARCH_ACTION}}', () => esc(localeRoute(locale, 'search')))
+    .replace('<!-- HOME_MARKET -->', () => {
+      if (!site.market || locale.prefix) return '';
+      const { month, places } = site.market;
+      return `<a class="market-feature" href="/mercado/">
+        <span><strong>Abastevo Mercado</strong><span>Quantos veículos há na sua cidade? Consulte a frota por tipo, marca e modelo.</span></span>
+        <span><strong>${new Intl.NumberFormat('pt-BR').format(places.BR.total)}</strong><span>veículos no Brasil · Senatran · ${month}</span></span>
+        <span class="pill-light">Explorar a frota ${CARD_ARROW}</span>
+      </a>`;
+    })
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))

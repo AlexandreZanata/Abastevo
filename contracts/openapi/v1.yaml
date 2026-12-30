@@ -34,6 +34,8 @@ tags:
     description: Process liveness and dependency readiness probes.
   - name: directory
     description: Anonymous public station catalog reads.
+  - name: market
+    description: Anonymous reads of Senatran registered fleet aggregates.
   - name: road-costs
     description: Anonymous tolls, trips, freight floor, vehicle and energy reference reads.
   - name: map
@@ -7714,6 +7716,34 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/market/fleet/{area}:
+    get:
+      summary: Registered fleet, history and separately measured RENAVAM rankings.
+      operationId: marketFleet
+      tags: [market]
+      security: []
+      parameters:
+        - name: area
+          in: path
+          required: true
+          description: BR, an uppercase UF or a seven-digit IBGE municipality code.
+          schema: {type: string, pattern: '^([A-Z]{2}|[0-9]{7})$'}
+      responses:
+        '200':
+          description: One area from the offline edition, see docs/product/market.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketFleet'
+        '304':
+          description: The aggregate has not changed.
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/road-costs/tolls:
     get:
       summary: Toll plazas and free-flow gantries with prices, sources and dates (ODbL 1.0).
@@ -40394,6 +40424,55 @@ components:
         type: string
         format: uuid
   schemas:
+    MarketFleet:
+      type: object
+      required: [id, name, uf, month, total, history, types, monthly, annual, modelTotal, brands, models, source, modelSource]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        uf: {type: string}
+        month: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        total: {type: integer, minimum: 0, description: Registered fleet with plates}
+        unassigned: {type: integer, minimum: 0}
+        parentShare: {type: [number, 'null']}
+        history:
+          type: object
+          description: Civil months (YYYY-MM), null for a missing observation.
+          additionalProperties: {type: [integer, 'null'], minimum: 0}
+        monthly: {$ref: '#/components/schemas/MarketChange'}
+        annual: {$ref: '#/components/schemas/MarketChange'}
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/MarketCategory'}
+        modelTotal: {type: integer, minimum: 0, description: Geographically assigned RENAVAM records used for rankings}
+        modelUnassigned: {type: integer, minimum: 0, description: National records outside the geographic ranking}
+        brands: {$ref: '#/components/schemas/MarketRanking'}
+        models: {$ref: '#/components/schemas/MarketRanking'}
+        source: {type: string, format: uri}
+        modelSource: {type: string, format: uri}
+    MarketChange:
+      type: [object, 'null']
+      required: [delta, percent]
+      properties:
+        delta: {type: integer}
+        percent: {type: [number, 'null']}
+    MarketCategory:
+      type: object
+      required: [name, count, percent]
+      properties:
+        name: {type: string}
+        count: {type: integer, minimum: 0}
+        percent: {type: [number, 'null']}
+    MarketRanking:
+      type: object
+      required: [top, other, unknown]
+      properties:
+        top:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/MarketCategory'}
+        other: {type: integer, minimum: 0}
+        unknown: {type: integer, minimum: 0}
     RoadCostCatalog:
       type: object
       description: One reviewed road-cost catalog. The format names its field contract.

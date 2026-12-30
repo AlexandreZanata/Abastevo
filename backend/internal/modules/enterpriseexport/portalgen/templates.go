@@ -308,7 +308,8 @@ const templates = `
 {{define "state"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>Preços em {{.Name}} ({{.UF}})</h1>
-  <p class="lead">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>
+  <p class="lead">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>{{if .MarketHref}}
+  <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
   <h2>Resumo por combustível</h2>
   {{template "summary" .Summaries}}
   {{template "parityLine" .Parity}}
@@ -325,7 +326,8 @@ const templates = `
 {{define "municipality"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>{{if .NoData}}Postos de combustíveis em {{.Name}} ({{.UF}}){{else}}Preços de combustíveis em {{.Name}} ({{.UF}}){{end}}</h1>
-  <p class="lead">{{.UF}} · IBGE {{.Code}} · {{.Population}} {{plural .Population "posto" "postos"}} na amostra</p>
+  <p class="lead">{{.UF}} · IBGE {{.Code}} · {{.Population}} {{plural .Population "posto" "postos"}} na amostra</p>{{if .MarketHref}}
+  <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
   {{if .NoData}}
   <div class="notice"><strong>Sem preço na pesquisa ANP{{if .Period}} de {{.Period}}{{end}}.</strong><p>Nenhum posto desta cidade tem observação válida nesta pesquisa. A ausência não significa preço zero; veja as cidades próximas com preço ou o histórico de cada posto.</p></div>
   {{else if .Insufficient}}

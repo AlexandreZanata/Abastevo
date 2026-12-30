@@ -417,6 +417,11 @@ func GenerationKey(opts Options) (string, error) {
 		return "", err
 	}
 	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%t\x00%t\x00%d\x00%d\x00", GeneratorRevision, opts.SiteURL, strings.TrimRight(opts.LandingURL, "/"), opts.Indexable, opts.OfficialOnly, opts.MaxPages, opts.MaxBytes)
+	if len(opts.MarketRoutes) > 0 {
+		if err := json.NewEncoder(hash).Encode(opts.MarketRoutes); err != nil {
+			return "", err
+		}
+	}
 	hash.Write([]byte(allTemplates()))
 	locAssets := opts.localeAssets
 	if locAssets == nil {

@@ -1,0 +1,174 @@
+// Package application reads precomputed fleet statistics. No network or database
+// access is needed at startup or on a reader's request.
+package application
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"reflect"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type edition struct {
+	Version int
+	Month   string
+	Areas   int
+	Total   int
+}
+
+var areaPattern = regexp.MustCompile(`^([A-Z]{2}|[0-9]{7})$`)
+var monthPattern = regexp.MustCompile(`^[0-9]{4}-(0[1-9]|1[0-2])$`)
+
+// Only the outer manifest has a digest. Compare all other fields including
+// source receipts, rule versions and the review date, independent of key order.
+func sameMetadata(raw []byte, metadata map[string]any) bool {
+	var expected map[string]any
+	if json.Unmarshal(raw, &expected) != nil {
+		return false
+	}
+	delete(expected, "sha256")
+	return reflect.DeepEqual(expected, metadata)
+}
+
+// Counts may be zero. Percentages and changes may be explicitly null, but
+// must never be absent from the public API response.
+type category struct {
+	Name    string
+	Count   *int
+	Percent json.RawMessage
+}
+
+type ranking struct {
+	Top            []category
+	Other, Unknown *int
+}
+
+func validPercent(raw json.RawMessage) bool {
+	if bytes.Equal(raw, []byte("null")) {
+		return true
+	}
+	_, err := strconv.ParseFloat(string(raw), 64)
+	return err == nil
+}
+
+func validChange(raw json.RawMessage) bool {
+	if bytes.Equal(raw, []byte("null")) {
+		return true
+	}
+	var value struct {
+		Delta   *int
+		Percent json.RawMessage
+	}
+	return json.Unmarshal(raw, &value) == nil && value.Delta != nil && validPercent(value.Percent)
+}
+
+func balanced(rows []category, total int) bool {
+	if rows == nil {
+		return false
+	}
+	for _, row := range rows {
+		if row.Name == "" || row.Count == nil || *row.Count < 0 || *row.Count > total || !validPercent(row.Percent) {
+			return false
+		}
+		total -= *row.Count
+	}
+	return total == 0
+}
+
+func (r ranking) valid(total int) bool {
+	return len(r.Top) <= 10 && r.Other != nil && *r.Other >= 0 && *r.Other <= total &&
+		r.Unknown != nil && *r.Unknown >= 0 && *r.Unknown <= total-*r.Other &&
+		balanced(r.Top, total-*r.Other-*r.Unknown)
+}
+
+// Decode one document at a time. Only the original JSON survives startup.
+func validArea(key string, body []byte, manifest edition, places map[string]json.RawMessage) bool {
+	var area struct {
+		ID, Name, UF, Month string
+		Total, ModelTotal   *int
+		History             map[string]*int
+		Monthly, Annual     json.RawMessage
+		Types               []category
+		Brands, Models      ranking
+		Source, ModelSource string
+	}
+	if !areaPattern.MatchString(key) || json.Unmarshal(body, &area) != nil ||
+		area.ID != key || area.Name == "" || area.Month != manifest.Month ||
+		len(area.UF) != 2 || places[area.UF] == nil ||
+		(len(key) == 2 && area.UF != key) || (len(key) == 7 && area.UF == "BR") ||
+		area.Total == nil || *area.Total < 0 || (key == "BR" && *area.Total != manifest.Total) ||
+		area.ModelTotal == nil || *area.ModelTotal < 0 ||
+		!strings.HasPrefix(area.Source, "https://www.gov.br/transportes/") ||
+		!strings.HasPrefix(area.ModelSource, "https://dados.transportes.gov.br/dataset/") {
+		return false
+	}
+	for month, count := range area.History {
+		if !monthPattern.MatchString(month) || (count != nil && *count < 0) {
+			return false
+		}
+	}
+	current := area.History[manifest.Month]
+	return current != nil && *current == *area.Total &&
+		validChange(area.Monthly) && validChange(area.Annual) &&
+		balanced(area.Types, *area.Total) && area.Brands.valid(*area.ModelTotal) && area.Models.valid(*area.ModelTotal)
+}
+
+// Open verifies the entire edition before making any document available.
+func Open(files fs.FS) (func(string) []byte, error) {
+	raw, err := fs.ReadFile(files, "data/manifest.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		return func(string) []byte { return nil }, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var manifest struct {
+		edition
+		SHA256 string
+	}
+	if json.Unmarshal(raw, &manifest) != nil || manifest.Version != 1 || len(manifest.SHA256) != 64 {
+		return nil, errors.New("invalid fleet manifest")
+	}
+	if _, err := hex.DecodeString(manifest.SHA256); err != nil {
+		return nil, err
+	}
+	compressed, err := fs.ReadFile(files, "data/"+manifest.SHA256+".json.gz")
+	if err != nil {
+		return nil, err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(compressed)) != manifest.SHA256 {
+		return nil, errors.New("fleet digest mismatch")
+	}
+	stream, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return nil, err
+	}
+	defer stream.Close()
+	const limit = 32 << 20
+	payload, err := io.ReadAll(io.LimitReader(stream, limit))
+	if err != nil || len(payload) >= limit {
+		return nil, errors.New("unreadable or oversized fleet edition")
+	}
+	var data struct {
+		Metadata map[string]any
+		Places   map[string]json.RawMessage
+	}
+	if json.Unmarshal(payload, &data) != nil || !sameMetadata(raw, data.Metadata) || len(data.Places) != manifest.Areas || data.Places["BR"] == nil {
+		return nil, errors.New("inconsistent fleet edition")
+	}
+	for key, body := range data.Places {
+		if !validArea(key, body, manifest.edition, data.Places) {
+			return nil, errors.New("inconsistent fleet area")
+		}
+	}
+	return func(key string) []byte { return data.Places[key] }, nil
+}

@@ -9,6 +9,7 @@ import { parseFrontMatter, renderMarkdown } from './markdown.mjs';
 import { isPortalRoute, portalRouteLabel, TOOL_ORDER } from './data.mjs';
 import { loadLocales, localeRoute, PORTAL_SECTIONS } from './i18n.mjs';
 import { loadTutorials } from './tutorials.mjs';
+import { addMarketPages } from './market-data.mjs';
 import { defaultRoadsDir, loadRoadData } from './road-data.mjs';
 import { addRoadPages, OPEN_DATA_DIR, ROAD_DATASETS } from './road-routes.mjs';
 
@@ -558,6 +559,8 @@ export function loadSite(root, options = {}) {
   }
 
   // Toll pages by state and consumption pages by brand, one per area in the data.
+  const market = addMarketPages({ dir: options.marketDir, pricesFile: options.pricesFile, locale: defaultLocale, add });
+  if (market && !registry.has(manifest.market?.route)) errors.push('manifest: invalid market route');
   addRoadPages({ registry, roads, locales, add, checkText: (where, field, value, bounds) => checkText(errors, where, field, value, bounds) });
 
   // Locale hubs exist only for enabled locales with an emitted entry.
@@ -769,6 +772,7 @@ export function loadSite(root, options = {}) {
     routeLabel: (route) => resolveRouteLabel(registry, route, locales),
     guides: allGuides.sort((a, b) => a.route.localeCompare(b.route)),
     tools: toolEntries.sort((a, b) => TOOL_ORDER.indexOf(a.slug) - TOOL_ORDER.indexOf(b.slug)),
+    market,
     roads,
     roadPages: ROAD_DATASETS.map((dataset) => [...registry.values()].find((entry) => entry.kind === 'road' && !entry.locale && entry.dataset === dataset)).filter(Boolean),
     popularGuides: (manifest.popularGuides || []).map((route) => registry.get(route)),
@@ -862,6 +866,7 @@ export function renderLlmsLinks(site, origin) {
   for (const guide of site.guides) lines.push(`- Guia: ${guide.title}: ${origin}${guide.route}`);
   lines.push(`- Ferramentas (calculadoras): ${origin}/ferramentas/`);
   for (const tool of site.tools) lines.push(`- Ferramenta: ${tool.title}: ${origin}${tool.route}`);
+  if (site.market) lines.push(`- Abastevo Mercado: ${origin}/mercado/`);
   for (const page of site.roadPages) lines.push(`- Estrada e carro: ${page.title}: ${origin}${page.route}`);
   if (site.roadPages.length > 0) lines.push(`- Dados abertos de pedágios (ODbL 1.0): ${origin}/${OPEN_DATA_DIR}/abastevo-pedagios.json`);
   for (const locale of site.locales.filter((entry) => entry.enabled && entry.code !== site.defaultLocale.code)) {

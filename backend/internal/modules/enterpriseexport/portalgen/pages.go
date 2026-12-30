@@ -140,6 +140,7 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 		parts = append(parts, rangeSentence(row))
 	}
 	data := precosPage{
+		MarketHref: g.exchangeRoutes("BR", "/precos/", len(national) > 0),
 		pageBase: g.newBase(pageSpec{
 			Route: "/precos/", Facts: indexFacts{Family: familyHub},
 			Title: "Preços por região", HeadTitle: head, Description: composeDescription(parts...),
@@ -256,6 +257,7 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 			g.priceGuides(" em "+ufName(uf), codes),
 		}
 		data := statePage{pageBase: base, UF: uf, Name: ufName(uf), Summaries: stateSummaries, Rankings: views, Municipalities: links, NoDataCities: noData}
+		data.MarketHref = g.exchangeRoutes(uf, base.Route, hasData)
 		data.Comparison = g.comparison(summaries, analytics.LevelState, uf, "")
 		data.Parity = g.parityLine(analytics.LevelState, uf)
 		items := make([]listItem, 0, len(links))
@@ -331,7 +333,8 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 			g.forumRegionModule(uf, code),
 			g.priceGuides(" em "+name, fuels))
 		data := municipalityPage{
-			pageBase: base, NoData: !city.HasData, Stations: stationList, StationsTotal: total,
+			MarketHref: g.exchangeRoutes(code, city.Route, city.HasData),
+			pageBase:   base, NoData: !city.HasData, Stations: stationList, StationsTotal: total,
 			Code: code, Name: name, UF: uf,
 			Summaries: rows, Insufficient: insufficient, Population: municipalityStations[code],
 		}

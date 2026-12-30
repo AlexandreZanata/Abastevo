@@ -138,6 +138,7 @@ def plan(stations, week):
                "/v1/forum/categories", "/v1/privacy/training-terms", "/v1/premium/catalog", "/v1/revendas/catalog", "/v1/pauta/catalog",
                "/v1/quality/actions/coverage", "/v1/quality/enforcement/stations/coverage",
                ask("/v1/charging/coverage", profile="ocm-br-20261021-v1"), ask("/v1/charging/coverage", profile="pbe-2026-pdf-v1")]
+    singles += ["/v1/market/fleet/" + area for area in ("BR", "MT", "5107925", "0000000")]
     # Weather alerts come live from INMET, so only their refusal is compared.
     singles += ["/v1/road-costs/" + name for name in ("tolls", "operators", "vehicles", "energy", "motor-oils", "freight-floor", "cities", "road-graph",
                                                       "weather-alerts?municipality=0")]

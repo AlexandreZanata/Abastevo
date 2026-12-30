@@ -82,6 +82,14 @@ func VerifyLinkGraph(dir string, opts LinkGraphOptions) (LinkGraphResult, error)
 	if err != nil {
 		return LinkGraphResult{}, err
 	}
+	manifest, err := readPortalManifest(dir)
+	if err != nil {
+		return LinkGraphResult{}, err
+	}
+	market, err := marketDestinations(manifest.MarketRoutes)
+	if err != nil {
+		return LinkGraphResult{}, err
+	}
 	exists := map[string]bool{}
 	for _, file := range files {
 		rel := file.path
@@ -115,7 +123,7 @@ func VerifyLinkGraph(dir string, opts LinkGraphOptions) (LinkGraphResult, error)
 			languagePages[route] = languagePage
 		}
 		for _, match := range anyHref.FindAllSubmatch(body, -1) {
-			if target, internal := internalTarget(string(match[1])); internal && !targetExists(target, exists) {
+			if target, internal := internalTarget(string(match[1])); internal && !targetExists(target, exists) && market[rel] != target {
 				return LinkGraphResult{}, fmt.Errorf("linkgraph: %s links missing route %s", route, target)
 			}
 		}

@@ -296,3 +296,35 @@ shows the attribution and the license beside the drawing.
 Keep each published archive available while any released panel names it.
 `business-web/tests/build.test.mjs` refuses a panel that names an archive
 missing from this page.
+
+## SRC-SENATRAN
+
+**PENDING for public distribution.** Local source review only, separate
+from EVS-23. For B-BR-MARKET-INGEST and B-BR-MARKET-MODELS, retain the
+competence, exact source URLs, hashes, coverage and visible attribution
+“Dados da Senatran / Ministério dos Transportes”. Identify Abastevo's
+calculations and show different denominators where the populations differ.
+
+* The [2025](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2025)
+  and [2026](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026)
+  pages consulted 2026-12-30 carry a site footer citing
+  [CC BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/deed.pt_BR).
+  Annual HTML evidence SHA-256, respectively,
+  `0998842d11fb2992ee30d710dd1cb83e47ead7a74e4b8d2714eba8ced75be6e8` and
+  `811c08c9fb153c1b2b2e17638369b1ceb0d1402f187a60988d538bc97f95b239`.
+  This notice alone does not resolve reuse of a derived dataset. Obtain
+  maintainer review of the terms for the exact factual extracts, API,
+  public derivatives and commercial reuse before release.
+* The [RENAVAM package](https://dados.transportes.gov.br/dataset/registro-nacional-de-veiculos-automotores-renavam)
+  declares `other-pd` in CKAN. The [ranking profile](../../product/market-models.md)
+  records metadata evidence and archive details. Do not extend that label
+  to independently linked XLSX files.
+* The [fleet profile](../../product/market-import.md) and ranking profile
+  govern monthly bounded downloads, private cache, source checks and
+  corrections. The [edition manifest](../../../backend/internal/modules/market/snapshot/data/manifest.json)
+  pins individual raw SHA-256 hashes, months and resource IDs. Keep only
+  geographical aggregates, type counts, time series and ranking summaries
+  in the candidate. No original workbook, postal code, plate, chassis,
+  personal information or owner lookup is needed. If terms, rights or
+  coverage change, hold new distribution for review and restore an eligible
+  prior edition or remove affected data and links.

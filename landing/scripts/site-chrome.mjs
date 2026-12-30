@@ -47,6 +47,7 @@ export function siteHeader({ origin = '', brand, actions = '' }) {
     if (!BRAND_FILES.includes(file.replace(/^brand\//, ''))) throw new Error(`Undeclared header asset: ${file}`);
   }
   return header
+    .replace('<!-- MARKET_MENU -->', '')
     .replace(slot, languagePicker())
     .replace(menu, () => actions + menu)
     .replaceAll('href="#', 'href="/#')

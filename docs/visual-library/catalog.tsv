@@ -12466,3 +12466,78 @@ AV-012421	add	landing	renderer	chatGuide.links	landing/scripts/content/ai-guide.
 AV-012422	add	landing	renderer	chatGuide.providers	landing/scripts/content/ai-guide.mjs
 AV-012423	add	landing	renderer	chatGuide.providers.steps	landing/scripts/content/ai-guide.mjs
 AV-012424	add	landing	renderer	chatGuide.providers.steps.boxes	landing/scripts/content/ai-guide.mjs
+AV-012425	add	landing	css	.market .market-list	landing/static/assets/market.css
+AV-012426	add	landing	css	.market .market-list :is(td, th)	landing/static/assets/market.css
+AV-012427	add	landing	css	.market .market-list :is(thead, tbody) th:first-child	landing/static/assets/market.css
+AV-012428	add	landing	css	.market .market-list a	landing/static/assets/market.css
+AV-012429	add	landing	css	.market .market-list tbody th	landing/static/assets/market.css
+AV-012430	add	landing	css	.market .market-list td	landing/static/assets/market.css
+AV-012431	add	landing	css	.market .market-stats > div:first-child	landing/static/assets/market.css
+AV-012432	add	landing	css	.market .market-stats > div:first-child dd	landing/static/assets/market.css
+AV-012433	add	landing	css	.market .market-stats > div:last-child:nth-child(even)	landing/static/assets/market.css
+AV-012434	add	landing	css	.market .market-stats > div:nth-child(2)	landing/static/assets/market.css
+AV-012435	add	landing	css	.market .market-stats > div:nth-child(3)	landing/static/assets/market.css
+AV-012436	add	landing	css	.market .market-stats dd small	landing/static/assets/market.css
+AV-012437	add	landing	css	.market .road-head	landing/static/assets/market.css
+AV-012438	add	landing	css	.market .road-jump	landing/static/assets/market.css
+AV-012439	add	landing	css	.market .road-links	landing/static/assets/market.css
+AV-012440	add	landing	css	.market .road-search	landing/static/assets/market.css
+AV-012441	add	landing	css	.market .road-search-status:empty	landing/static/assets/market.css
+AV-012442	add	landing	css	.market .road-source p	landing/static/assets/market.css
+AV-012443	add	landing	css	.market .road-stats	landing/static/assets/market.css
+AV-012444	add	landing	css	.market .road-stats dt	landing/static/assets/market.css
+AV-012445	add	landing	css	.market .road-table td	landing/static/assets/market.css
+AV-012446	add	landing	css	.market .road-table th:not(:first-child)	landing/static/assets/market.css
+AV-012447	add	landing	css	.market .road-table:not(.road-matrix) td::before	landing/static/assets/market.css
+AV-012448	add	landing	css	.market .road-table:not(.road-matrix) th:first-child	landing/static/assets/market.css
+AV-012449	add	landing	css	.market-history summary	landing/static/assets/market.css
+AV-012450	add	landing	css	.market-plot	landing/static/assets/market.css
+AV-012451	add	landing	css	.market-plot > div	landing/static/assets/market.css
+AV-012452	add	landing	css	.market-plot svg	landing/static/assets/market.css
+AV-012453	add	landing	css	.market-range	landing/static/assets/market.css
+AV-012454	add	landing	css	.market-rank	landing/static/assets/market.css
+AV-012455	add	landing	css	.market-rankings	landing/static/assets/market.css
+AV-012456	add	landing	css	.market-rankings h3	landing/static/assets/market.css
+AV-012457	add	landing	css	.market-share	landing/static/assets/market.css
+AV-012458	add	landing	css	.market-share meter	landing/static/assets/market.css
+AV-012459	add	landing	css	.market-share meter::-moz-meter-bar	landing/static/assets/market.css
+AV-012460	add	landing	css	.market-share meter::-webkit-meter-bar	landing/static/assets/market.css
+AV-012461	add	landing	css	.market-share meter::-webkit-meter-optimum-value	landing/static/assets/market.css
+AV-012462	add	landing	css	.landing-home .market-feature	landing/static/assets/styles.css
+AV-012463	add	landing	css	.landing-home .market-feature .pill-light	landing/static/assets/styles.css
+AV-012464	add	landing	css	.landing-home .market-feature > span:not(.pill-light)	landing/static/assets/styles.css
+AV-012465	add	landing	css	.landing-home .market-feature strong	landing/static/assets/styles.css
+AV-012466	add	landing	css	.landing-home .market-feature svg	landing/static/assets/styles.css
+AV-012467	add	landing	css	.landing-home .market-feature:hover strong:first-child	landing/static/assets/styles.css
+AV-012468	add	landing	renderer	build.homeHtml	landing/scripts/build.mjs
+AV-012469	add	landing	renderer	renderHomeMain.main	landing/scripts/content/layouts.mjs
+AV-012470	add	landing	renderer	addMarketPages	landing/scripts/content/market-data.mjs
+AV-012471	add	landing	renderer	directory	landing/scripts/content/market.mjs
+AV-012472	add	landing	renderer	directory.rows	landing/scripts/content/market.mjs
+AV-012473	add	landing	renderer	evolution	landing/scripts/content/market.mjs
+AV-012474	add	landing	renderer	historyChart	landing/scripts/content/market.mjs
+AV-012475	add	landing	renderer	historyChart.curve	landing/scripts/content/market.mjs
+AV-012476	add	landing	renderer	historyChart.markers	landing/scripts/content/market.mjs
+AV-012477	add	landing	renderer	priceLinks	landing/scripts/content/market.mjs
+AV-012478	add	landing	renderer	ranking	landing/scripts/content/market.mjs
+AV-012479	add	landing	renderer	ranking.rows	landing/scripts/content/market.mjs
+AV-012480	add	landing	renderer	rankings	landing/scripts/content/market.mjs
+AV-012481	add	landing	renderer	renderMarket	landing/scripts/content/market.mjs
+AV-012482	add	landing	renderer	renderMarket.main	landing/scripts/content/market.mjs
+AV-012483	add	landing	renderer	search	landing/scripts/content/market.mjs
+AV-012484	add	landing	renderer	statistics	landing/scripts/content/market.mjs
+AV-012485	add	landing	renderer	statistics.cell	landing/scripts/content/market.mjs
+AV-012486	add	landing	renderer	types	landing/scripts/content/market.mjs
+AV-012487	add	landing	renderer	initMarket	landing/src/market.ts
+AV-012488	add	landing	renderer	initMarket.update	landing/src/market.ts
+AV-012489	add	landing	renderer	initMarket.update.item	landing/src/market.ts
+AV-012490	add	landing	renderer	initMarket.update.kind	landing/src/market.ts
+AV-012491	add	landing	renderer	initMarket.update.link	landing/src/market.ts
+AV-012492	add	landing	renderer	marketImage	landing/scripts/social-images.mjs
+AV-012493	add	landing	renderer	marketImage.svg	landing/scripts/social-images.mjs
+AV-012494	add	landing	css	.landing-home .nav-button	landing/static/assets/market.css
+AV-012495	add	landing	css	.landing-home .topbar	landing/static/assets/market.css
+AV-012496	add	landing	css	.landing-home .topbar :is(.nav-button, .topnav a, .pill-light)	landing/static/assets/market.css
+AV-012497	add	landing	css	.landing-home .topbar-actions .hide-sm	landing/static/assets/market.css
+AV-012498	add	landing	css	.topbar .language-picker summary	landing/static/assets/market.css
+AV-012499	add	landing	css	.topbar .language-picker-code	landing/static/assets/market.css

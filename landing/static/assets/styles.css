@@ -1260,6 +1260,12 @@ a.store-pill {
 .landing-home .explore-copy span { font-size: 0.9375rem; color: #d6d6d6; }
 .landing-home .explore-arrow { position: absolute; right: 1.25rem; bottom: 1.375rem; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: #ffffff; color: #000000; transition: transform 160ms ease; }
 .landing-home .explore-card:hover .explore-arrow { transform: translateX(3px); }
+.landing-home .market-feature { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid #555; text-decoration: none; }
+.landing-home .market-feature > span:not(.pill-light) { display: grid; gap: .35rem; max-width: 27rem; }
+.landing-home .market-feature strong { font: 800 clamp(1.5rem, 3vw, 2rem)/1.2 var(--display); letter-spacing: -.025em; }
+.landing-home .market-feature .pill-light { display: inline-flex; align-items: center; gap: .875rem; min-height: 48px; padding: .75rem 1.25rem; border-radius: 999px; background: white; color: black; font-weight: 700; }
+.landing-home .market-feature svg { width: 1.25rem; height: 1.25rem; }
+.landing-home .market-feature:hover strong:first-child { text-decoration: underline; text-underline-offset: .2em; }
 .landing-home .explore :focus-visible { outline-color: #ffffff; }
 
 /* Features: on desktop the copy column (title to buttons) and the art tile

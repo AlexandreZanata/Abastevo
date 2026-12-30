@@ -1,0 +1,53 @@
+/* Use the road page typography, spacing, controls and dividers. */
+.market .market-stats dd small { margin-top: .4rem; font: 600 1rem/1.35 var(--sans, "Source Sans 3", sans-serif); letter-spacing: 0; color: var(--ink); }
+.market .road-search-status:empty { display: none; }
+.market .road-stats dt { font-size: .9375rem; }
+.market .road-table td, .market .road-table th:not(:first-child) { text-align: right; }
+.market .road-table td, .market-plot, .market-range { font-variant-numeric: tabular-nums; }
+.market .road-table:not(.road-matrix) th:first-child { width: 44%; }
+.market .road-source p { margin-block: .625rem; }
+.market-plot { display: flex; align-items: stretch; gap: 1rem; color: var(--ink); }
+.market-plot > div { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.market-plot svg { flex: 1; min-width: 0; height: clamp(7rem, 14vw, 11rem); }
+.market-range { display: flex; justify-content: space-between; margin-top: .5rem; }
+.market-range, .market-plot > div { font-size: .9375rem; color: var(--muted); }
+.market-history summary { cursor: pointer; padding-block: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.market-rankings { display: grid; gap: 1.75rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,32rem),1fr)); }
+.market-rankings h3 { margin: 0 0 .75rem; font: 700 1.25rem var(--display); }
+.market-rank { display: inline-block; min-width: 1.625rem; color: var(--muted); font-weight: 500; }
+.market-share { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; }
+.market-share meter { width: 52%; height: 1rem; background: transparent; }
+.market-share meter::-webkit-meter-bar { border: none; background: var(--surface-2); }
+.market-share meter::-webkit-meter-optimum-value { background: var(--ink); }
+.market-share meter::-moz-meter-bar { background: var(--ink); }
+.market .market-list { min-width: 34rem; }
+.market .market-list tbody th { padding-block: 0; }
+.market .market-list a { display: flex; align-items: center; min-height: 46px; }
+.market .market-list :is(thead, tbody) th:first-child { width: 34%; overflow-wrap: anywhere; }
+.market .market-list td { vertical-align: middle; }
+.market .road-links { margin-top: .75rem; }
+.market .road-jump { margin-top: 1.25rem; }
+@media (max-width: 47.999rem) {
+  .market .market-stats > div:first-child, .market .market-stats > div:last-child:nth-child(even) { grid-column: 1 / -1; padding: 0; border: 0; }
+  .market .market-stats > div:first-child dd { font-size: 2.125rem; }
+  .market .market-stats > div:nth-child(2) { padding-left: 0; border: 0; }
+  .market .market-stats > div:nth-child(3) { padding-left: 1rem; border-left: 1px solid var(--line); }
+  .market .road-table:not(.road-matrix) th:first-child { width: auto; }
+  .market .road-table:not(.road-matrix) td::before { white-space: nowrap; }
+  .market .road-search { margin-top: 1.25rem; }
+  .market-share meter { display: none; }
+  .market .road-stats, .market .road-head { padding-block-end: 1rem; }
+  .market .market-list { min-width: 31rem; }
+  .market .market-list :is(td, th) { padding-inline: .45rem; }
+  .market .market-list :is(thead, tbody) th:first-child { width: 8rem; min-width: 8rem; }
+}
+
+/* A zoomed page can have less room than the viewport media query suggests.
+   Keep the compact header actions reachable after the webfonts settle. */
+.landing-home .topbar { container-type: inline-size; }
+.landing-home .topbar :is(.nav-button, .topnav a, .pill-light) { min-height: 44px; }
+.landing-home .nav-button { width: 44px; }
+@container (max-width: 32rem) {
+  .landing-home .topbar-actions .hide-sm, .topbar .language-picker-code { display: none; }
+  .topbar .language-picker summary { width: 44px; padding-inline: 0; }
+}

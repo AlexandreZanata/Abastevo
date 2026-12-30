@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -198,6 +199,14 @@ export function checkDist(options = {}) {
 
     if (content.length > HTML_PAGE_BUDGET) {
       errors.push(`${rel} (${content.length} bytes) exceeds the ${HTML_PAGE_BUDGET}-byte HTML page budget`);
+    }
+
+    if (route.startsWith('/mercado/')) {
+      if ((content.match(/<h1\b/g) || []).length !== 1 || !content.includes('"BreadcrumbList"') ||
+          !content.includes('data-market-search') || !content.includes('class="market-history"') ||
+          !content.includes('/assets/social/mercado.png') || !/src="\/assets\/market\.[a-f0-9]{8}\.js"/.test(content)) {
+        errors.push(`${rel} lacks the required market content`);
+      }
     }
 
     // Title length check (25 - 65 chars)
@@ -607,6 +616,30 @@ export function checkDist(options = {}) {
     for (const name of names) {
       const size = zlib.gzipSync(fs.readFileSync(path.join(assetsDir, name))).length;
       if (size > kib * 1024) errors.push(`${name} gzipped size (${size} bytes) exceeds budget of ${kib * 1024} bytes`);
+    }
+  }
+  if (emittedRoutes.has('/mercado/')) {
+    try {
+      const index = JSON.parse(fs.readFileSync(path.join(distDir, 'mercado/routes.json'), 'utf8'));
+      const expected = new Set([...emittedRoutes].filter((route) => route.startsWith('/mercado/')));
+      if (index.version !== 1 || index.routes.BR !== '/mercado/' ||
+          Object.values(index.routes).some((route) => !expected.delete(route)) || expected.size) {
+        errors.push('Mercado route index differs from emitted pages');
+      }
+      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-places', 'json', 90]]) {
+        const name = assetNames.find((file) => file.startsWith(prefix + '.') && file.endsWith('.' + ext));
+        const bytes = fs.readFileSync(path.join(assetsDir, name));
+        const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+        if (name !== `${prefix}.${hash}.${ext}` || zlib.gzipSync(bytes).length > kib * 1024) errors.push('Invalid market asset ' + name);
+        if (ext === 'json') {
+          const paths = new Set(Object.values(index.routes));
+          paths.delete('/mercado/');
+          if (JSON.parse(bytes).some(([, , route]) => !paths.delete(route)) || paths.size) errors.push('Incomplete market search');
+        }
+      }
+      if (fs.statSync(path.join(assetsDir, 'social/mercado.png')).size > 300 * 1024) errors.push('Oversize market image');
+    } catch (error) {
+      errors.push('Invalid market artifact: ' + error.message);
     }
   }
   // The open toll base ships with its licence and attribution.
