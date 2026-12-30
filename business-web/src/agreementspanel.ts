@@ -26,6 +26,20 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
     if (!node) throw new Error('Agreements panel is incomplete');
     return node as T;
   };
+  const search=doc.createElement('form'), query=doc.createElement('input'), caption=doc.createElement('label');
+  search.id='authorization-search-form';search.autocomplete='off';
+  query.id=caption.htmlFor='authorization-search';query.type='search';query.maxLength=100;
+  caption.textContent='Nome ou matrícula do funcionário';
+  const steps=doc.createElement('div'),summary=doc.createElement('p');
+  steps.className='state-actions';summary.className='field-help';summary.id='authorization-page';summary.setAttribute('role','status');
+  for(const [id,text] of [['','Buscar funcionário'],['authorization-first','Voltar ao início'],['authorization-more','Próxima página']]){
+    const button=doc.createElement('button');
+    button.type=id?'button':'submit';button.className='button-secondary';button.textContent=text;
+    if(id)button.id=id;
+    steps.append(button);
+  }
+  search.append(caption,query,steps,summary);
+  el('authorization-issue-form').before(search);
   let identity = '';
   const controller = new AgreementsController(source, render, sessionLost);
   const txt = (tag: 'li' | 'p', value: string): HTMLElement => {
@@ -39,7 +53,11 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
   let chosen: Act | null = null, opener: HTMLElement | null = null;
   function choose(act: Act | null, from: HTMLElement | null): void {
     chosen = act; decision.hidden = act === null; decision.reset();
-    if (!act || !from) { opener?.focus(); opener = null; return; }
+    if (!act || !from) {
+      el('agreements-decision-label').replaceChildren();
+      el('agreements-decision-confirm').replaceChildren();
+      opener?.focus(); opener = null; return;
+    }
     opener = from;
     el('agreements-decision-label').textContent = `${act.label}: ${act.subject}. Motivo`;
     el('agreements-decision-confirm').textContent = act.label;
@@ -77,7 +95,7 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
       return option;
     }));
     if (values.some(([value]) => value === before)) select.value = before;
-    else if (values.length === 1) select.value = values[0]![0];
+    else if (id !== 'authorization-employee-input' && values.length === 1) select.value = values[0]![0];
   }
   const usable = (): AgreementItem[] => controller.state.agreements.filter(a => a.usable);
   const negotiated = (): AgreementItem | undefined => usable().find(a => a.id === el<HTMLSelectElement>('authorization-agreement-input').value);
@@ -94,8 +112,19 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
     el('agreements-refresh-button').hidden = !open;
     // The form leaves the record before its list is drawn again.
     opener = null; choose(null, null); el('agreements-body').append(decision);
-    if (!open) return;
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
+    if (!open) {
+      // Removing permission must also remove private text and values from
+      // hidden controls. Reset alone leaves every option in the document.
+      for (const id of ['agreement-station-form', 'agreement-propose-form', 'authorization-search-form', 'authorization-issue-form'])
+        el<HTMLFormElement>(id).reset();
+      for (const id of ['agreements-list', 'authorizations-list', 'redemptions-list', 'agreement-station-found',
+        'authorization-code-note', 'authorization-agreement-input', 'authorization-employee-input',
+        'authorization-product-input', 'authorization-page', 'authorization-unavailable']) el(id).replaceChildren();
+      el<HTMLInputElement>('agreement-until-input').setCustomValidity('');
+      el<HTMLDetailsElement>('authorization-issue-section').open = false;
+      return;
+    }
     const access = agreementsAccess(state.authority), org = state.authority?.organization.id ?? '';
     el('agreements-section').hidden = !access.manage;
     el('redemptions-section').hidden = !access.manage;
@@ -120,11 +149,17 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
 
     const ready = state.loaded.includes('agreements') && state.loaded.includes('employees');
     const why = !access.sections.includes('employees') ? 'Para emitir, seu acesso precisa incluir os convênios e os funcionários da empresa.' :
-      !ready ? '' : usable().length === 0 ? 'A emissão fica disponível quando um posto aceitar um convênio.' :
-      state.employees.length === 0 ? 'Cadastre um funcionário antes de emitir uma autorização.' : '';
+      ready && usable().length === 0 ? 'A emissão fica disponível quando um posto aceitar um convênio.' : '';
     el('authorization-unavailable').textContent = why;
     el('authorization-unavailable').hidden = why === '';
     el('authorization-issue-section').hidden = !ready || why !== '';
+    el('authorization-more').hidden = !state.next;
+    el('authorization-first').hidden = !state.search && state.page === 1;
+    el<HTMLInputElement>('authorization-search').value = state.search;
+    el('authorization-page').textContent = state.phase === 'loading' ? 'Consultando…' : state.employees.length ?
+      `Página ${state.page} · ${state.employees.length} nesta página${state.next ? ' · há mais resultados' : ''}` :
+      state.search ? 'Nenhum resultado para esta busca.' : 'Nenhum funcionário disponível. Confira o cadastro ou tente a busca novamente.';
+    el('authorization-issue-form').hidden = !state.employees.length;
     options('authorization-agreement-input', 'Escolha o convênio', usable().map(a => [a.id, `${a.orgLabel} · ${party(a)}`]));
     options('authorization-employee-input', 'Escolha o funcionário', state.employees.map(e => [e.id, e.name]));
     products();
@@ -164,6 +199,12 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
   });
   el('agreement-until-input').addEventListener('input', () => el<HTMLInputElement>('agreement-until-input').setCustomValidity(''));
   el('authorization-agreement-input').addEventListener('change', products);
+  el('authorization-search-form').addEventListener('submit', event => {
+    event.preventDefault();
+    void controller.searchEmployees(el<HTMLInputElement>('authorization-search').value);
+  });
+  el('authorization-more').addEventListener('click', () => void controller.searchEmployees('', true));
+  el('authorization-first').addEventListener('click', () => void controller.searchEmployees(''));
   el('authorization-issue-form').addEventListener('submit', event => {
     event.preventDefault();
     const auth = controller.state.authority, agreement = negotiated();
@@ -179,7 +220,6 @@ export function mountAgreementsPanel(doc: Document, browser: Window, source: Agr
   function clear(): void {
     identity = '';
     controller.clear();
-    for (const id of ['agreement-station-form', 'agreement-propose-form', 'authorization-issue-form']) el<HTMLFormElement>(id).reset();
   }
   return {
     select(authority?: Authority): void {

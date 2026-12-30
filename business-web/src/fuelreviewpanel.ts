@@ -80,6 +80,8 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
       ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)],
       ...(fuel.payment ? [['Quem pagou', PAYER[fuel.payment.payer] + ' · ' + PAYMENT[fuel.payment.method]] as [string, string]] : []), ['Tanque', FILL[fuel.fill]],
+      ...(fuel.tank ? [['Tanque informado', String(fuel.tank.number)]] as [string, string][] : []),
+      ...(fuel.tank?.reason ? [['Justificativa para revisão', fuel.tank.reason]] as [string, string][] : []),
       ...(fuel.place ? [['Local informado', fuel.place.typed || 'Não informado'], ['Fornecedor ligado', fuel.place.name || 'Nenhum']] as [string, string][] : []),
       ...(fuel.checkReading ? [['Hodômetro', 'Confira a leitura no histórico de medições do veículo.'] as [string, string]] : []), ['Sincronização', 'Recebido pelo servidor'],
       ['Análise', STATES[fuel.review]], ['Alertas', fuel.warnings.map(code => WARNING[code]).join('. ') || 'Nenhum informado'],

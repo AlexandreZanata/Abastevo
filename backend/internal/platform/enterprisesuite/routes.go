@@ -285,6 +285,8 @@ func Register(router chi.Router, o Options) error {
 		{Class: "stock.tank", Permissions: []string{"stock.tank.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic fuel tank configuration inherits identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "stock.movement", Permissions: []string{"stock.movement.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic internal stock movements inherit identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "maint.plan", Permissions: []string{"maint.plan.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic preventive maintenance and compliance updates inherit identity v1 write 200/hour on every axis; production measurement remains required."},
+		{Class: "maint.request", Permissions: []string{"maint.request.create"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Own trip reports use the existing synthetic 200/hour write limit on all axes. Production sizing requires measurement."},
+		{Class: "trip.driver", Permissions: []string{"trip.trip.start"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Assigned driver reservation requests and cancellations use the synthetic 200/hour write limit on all axes. Production sizing requires measurement."},
 		{Class: "maint.workorder", Permissions: []string{"maint.workorder.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic work order management inherits identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "maint.review", Permissions: []string{"maint.workorder.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic work order review decisions inherit identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "find.finding", Permissions: []string{"find.finding.resolve"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic finding review decisions and detection runs inherit identity v1 write 200/hour on every axis; production measurement remains required."},
@@ -724,6 +726,9 @@ func Register(router chi.Router, o Options) error {
 	if err := trackingweb.RegisterGeofences(router, trackingapp.GeofenceService{Enabled: true, Repository: geofences}, cookies, gateway, geofenceAuthorization); err != nil {
 		return err
 	}
+	if err := trackingweb.RegisterCases(router, geofences, cookies, gateway, geofenceAuthorization); err != nil {
+		return err
+	}
 	routePlans := &trackingpg.RoutePlanStore{Pool: o.Pool, Authority: &orgpg.RoutePlanAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags},
 		Audit: auditStore, NewID: jobs.NewUUIDv4}
 	routeAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: trackingweb.RoutePlanRecords{}, Now: time.Now}
@@ -789,7 +794,7 @@ func Register(router chi.Router, o Options) error {
 	if err := registerDocuments(router, o, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: documentweb.DocumentRecords{}, Now: time.Now}, roles, auditStore, deviceStore, documentStorage); err != nil {
 		return err
 	}
-	intelStore := &intelpg.Store{Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
+	intelStore := &intelpg.Store{ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
 	intelAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: intelweb.ManagementRecords{}, Now: time.Now}
 	if err := intelweb.RegisterManagement(router, intelapp.Service{Enabled: true, Repository: intelStore, Now: time.Now, NewID: jobs.NewUUIDv4}, cookies, gateway, intelAuthorization); err != nil {
 		return err
@@ -870,7 +875,8 @@ func registerDocuments(router chi.Router, o Options, cookies companyweb.Handler,
 	// the module that owns the target record (EDR-162).
 	targets := documentapp.Targets{documentdomain.Asset: fleetpg.DocumentTargets{}, documentdomain.MeterReading: fleetpg.DocumentTargets{},
 		documentdomain.Employee: member.EmployeeDocumentTargets{}, documentdomain.Incident: maintpg.IncidentDocumentTargets{},
-		documentdomain.Fueling: fuelpg.FuelingDocumentTargets{}, documentdomain.Expense: expensepg.ExpenseDocumentTargets{}}
+		documentdomain.ChecklistItem: maintpg.IncidentDocumentTargets{},
+		documentdomain.Fueling:       fuelpg.FuelingDocumentTargets{}, documentdomain.Expense: expensepg.ExpenseDocumentTargets{}}
 	store := &documentpg.Store{Pool: o.Pool, Authority: authority, Audit: auditStore, Targets: targets, Storage: storage}
 	// EMP-DOC-014: the ingress runs the same safety check as the queued job,
 	// over the same bucket and inspector, so STORED never skips it.

@@ -123,7 +123,7 @@ type CorrectionStore interface {
 	CreateCorrection(ctx context.Context, id, stationID, accountID, field string, value []byte, note, evidenceRef, proximity, key string) (CorrectionRow, bool, error)
 	CorrectionByKey(ctx context.Context, accountID, clientKey string) (CorrectionRow, error)
 	GetCorrection(ctx context.Context, id string) (CorrectionRow, error)
-	ListOwned(ctx context.Context, accountID string, limit, offset int) ([]CorrectionRow, error)
+	ListOwned(ctx context.Context, accountID string, limit int, after string) ([]CorrectionRow, error)
 	CountRecent(ctx context.Context, accountID string) (int64, error)
 	CountOpen(ctx context.Context, accountID, stationID, field string) (int64, error)
 	CancelCorrection(ctx context.Context, id, accountID string) (int64, error)
@@ -260,25 +260,30 @@ func (s CorrectionService) Owned(ctx context.Context, accountID, id string) (Cor
 }
 
 // ListOwned returns the owner's private corrections, newest first.
-func (s CorrectionService) ListOwned(ctx context.Context, accountID string, limit, offset int) ([]Correction, error) {
+func (s CorrectionService) ListOwned(ctx context.Context, accountID string, limit int, after string) ([]Correction, string, error) {
 	if accountID == "" {
-		return nil, ErrCorrectionNotFound
+		return nil, "", ErrCorrectionNotFound
 	}
 	if limit <= 0 || limit > 20 {
 		limit = 20
 	}
-	if offset < 0 {
-		offset = 0
+	if after != "" && !isUUID(after) {
+		return nil, "", errors.New("directory: invalid owner cursor")
 	}
-	rows, err := s.Store.ListOwned(ctx, accountID, limit, offset)
+	rows, err := s.Store.ListOwned(ctx, accountID, limit+1, after)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	var next string
+	if len(rows) > limit {
+		next = rows[limit-1].ID
+		rows = rows[:limit]
 	}
 	out := make([]Correction, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mapCorrection(row))
 	}
-	return out, nil
+	return out, next, nil
 }
 
 // ListPending is the operator review port.

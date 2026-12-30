@@ -311,7 +311,11 @@ func TestAdvanceIsSettledReturnedAndReversedOnce(t *testing.T) {
 	if got := x.value(t, `SELECT string_agg(change||' '||n,' ' ORDER BY change) FROM (SELECT params->>'change' AS change,count(*) AS n FROM org_notification_requests WHERE org_id=$1 AND kind='exp.advance.changed' AND params-'change'='{}'::jsonb GROUP BY 1) v`); got != "GIVEN 1 RETURN 1 REVERSAL 3 SETTLEMENT 2" {
 		t.Fatal("notices", got)
 	}
-	for _, statement := range []string{`UPDATE org_advance_entries SET amount_centavos=1`, `DELETE FROM org_advance_entries`, `TRUNCATE org_advance_entries`} {
+	// Referencing proposal tables prevent isolated TRUNCATE before the row owner's immutable trigger runs.
+	if _, err := x.f.Admin.Exec(t.Context(), "TRUNCATE org_advance_entries"); err == nil || !strings.Contains(err.Error(), "0A000") {
+		t.Fatal("advance history is no longer referenced", err)
+	}
+	for _, statement := range []string{`UPDATE org_advance_entries SET amount_centavos=1`, `DELETE FROM org_advance_entries`, `TRUNCATE org_advance_entries,org_advance_proposals,org_advance_proposal_decisions`} {
 		if _, err := x.f.Admin.Exec(t.Context(), statement); err == nil || !strings.Contains(err.Error(), "55000") {
 			t.Fatal("history changed", statement, err)
 		}

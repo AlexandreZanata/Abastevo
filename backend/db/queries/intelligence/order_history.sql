@@ -1,0 +1,47 @@
+-- name: WorkOrderHistory :many
+-- A later single-supplier quote supersedes the active comparison too.
+SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands c
+ WHERE (c.org_id,c.entity_id)=(w.org_id,w.id) AND c.scope_kind='maint.wo.save'
+ AND c.result_json ? 'selector_membership_id' AND NOT sqlc.arg(mine_only)::boolean
+ ORDER BY (c.result_json->>'revision')::bigint DESC NULLS LAST,c.created_at DESC,c.operation_id DESC LIMIT 1),'')::text AS comparison,
+ w.id::text AS id,w.number,w.asset_id::text AS asset_id,w.kind,w.origin_kind,
+ COALESCE(w.origin_id::text,'')::text AS origin_id,w.description,w.state,
+ w.requester_membership_id::text AS requester_id,COALESCE(w.reviewer_membership_id::text,'')::text AS reviewer_id,
+ w.selected_quote_cents,w.quote_valid_until,w.approved_cents,w.tolerance_percent,
+ w.parts_cents,w.service_cents,w.discount_cents,w.paid_cents,w.arithmetic_mismatch,
+ COALESCE(w.expense_id::text,'')::text AS expense_id,w.hold_open,w.after_the_fact,
+ w.revision,w.lines_json,w.reason,w.invoice_required,COALESCE(w.invoice_document_id::text,'')::text AS invoice_document_id,
+ COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at
+FROM org_work_orders w JOIN organizations o USING (org_id)
+WHERE w.org_id= sqlc.arg(org_id)::text::uuid
+ AND (NOT sqlc.arg(mine_only)::boolean OR w.requester_membership_id= sqlc.arg(member_id)::text::uuid)
+ AND (NOT sqlc.arg(for_review)::boolean OR w.state IN ('REQUESTED','QUOTED'))
+ AND (sqlc.arg(work_order_id)::text='' OR w.id=NULLIF(sqlc.arg(work_order_id)::text,'')::uuid)
+ AND (sqlc.arg(asset_id)::text='' OR w.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (sqlc.arg(supplier_id)::text='' OR w.supplier_id=NULLIF(sqlc.arg(supplier_id)::text,'')::uuid)
+ AND (sqlc.arg(state_filter)::text='' OR w.state= sqlc.arg(state_filter)::text)
+ AND (sqlc.arg(period_start)::text='' OR w.created_at>=NULLIF(sqlc.arg(period_start)::text,'')::date::timestamp AT TIME ZONE o.time_zone)
+ AND (sqlc.arg(period_end)::text='' OR w.created_at<(NULLIF(sqlc.arg(period_end)::text,'')::date+1)::timestamp AT TIME ZONE o.time_zone)
+ AND (sqlc.arg(before_id)::text='' OR (w.created_at,w.id)<(sqlc.arg(before_at)::timestamptz,NULLIF(sqlc.arg(before_id)::text,'')::uuid))
+ORDER BY w.created_at DESC,w.id DESC LIMIT sqlc.arg(row_limit)::int;
+
+-- name: CheckWorkshopOffers :one
+SELECT (clock_timestamp() AT TIME ZONE o.time_zone)::date::text AS today,
+ (SELECT count(*) FROM org_suppliers s WHERE s.org_id=o.org_id AND s.archived_at IS NULL
+    AND s.id=ANY(sqlc.arg(suppliers)::text[]::uuid[]))::integer AS bidders
+FROM organizations o WHERE o.org_id=sqlc.arg(org_id)::text::uuid;
+
+-- name: LockServiceOccurrence :one
+-- Each recurrence carries the actual or scheduled meter target after rebasing.
+-- Preserve the published due date, including previous month-end adjustments.
+SELECT p.asset_id::text AS asset_id,p.distance_interval_m,p.distance_lead_m,p.hour_interval_s,p.hour_lead_s,
+ p.time_interval_days,p.time_interval_months,p.time_lead_days,
+ p.baseline_day,
+ COALESCE(o.due_odometer_m-p.distance_interval_m,p.baseline_odometer_m) AS baseline_odometer_m,
+ COALESCE(o.due_hour_s-p.hour_interval_s,p.baseline_hour_s) AS baseline_hour_s,p.rebase_rule,
+ o.id::text AS occurrence_id,o.sequence,o.state,o.due_odometer_m,o.due_hour_s,o.revision,o.due_day
+FROM org_maintenance_plans p
+JOIN org_maintenance_occurrences o ON o.org_id=p.org_id AND o.plan_id=p.id
+WHERE p.org_id=sqlc.arg(org_id)::text::uuid AND p.id=sqlc.arg(plan_id)::text::uuid AND p.state='ACTIVE'
+ AND o.state IN ('UPCOMING','DUE','OVERDUE')
+FOR UPDATE OF o;

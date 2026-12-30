@@ -33,6 +33,7 @@ type candidateRecord struct {
 	SourceChecksum      string `json:"source_checksum"`
 	ContentSHA256       string `json:"content_sha256"`
 	BuiltAt             string `json:"built_at"`
+	PageIndexSHA256     string `json:"page_index_sha256,omitempty"`
 	GenerationSeconds   int64  `json:"generation_seconds"`
 }
 
@@ -54,6 +55,7 @@ func newCandidateRecord(generationKey string, state State) candidateRecord {
 func (c candidateRecord) sameInputs(other candidateRecord) bool {
 	c.ContentSHA256, c.BuiltAt, c.GenerationSeconds = "", "", 0
 	other.ContentSHA256, other.BuiltAt, other.GenerationSeconds = "", "", 0
+	c.PageIndexSHA256, other.PageIndexSHA256 = "", ""
 	return c == other
 }
 

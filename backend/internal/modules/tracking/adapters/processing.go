@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	trackingq "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/tracking"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/application"
@@ -56,11 +57,11 @@ func ParseProcess(raw []byte) (kernel.OrgScope, string, error) {
 }
 
 func watermark(ctx context.Context, q syncapp.DBTX, org, session string) (app.Watermark, bool, error) {
-	var w app.Watermark
-	var ended bool
-	err := q.QueryRow(ctx, `SELECT(SELECT count(*) FROM org_tracking_segments WHERE org_id=$1 AND session_id=$2),(SELECT count(*) FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2),
- EXISTS(SELECT 1 FROM org_tracking_transitions WHERE org_id=$1 AND session_id=$2 AND state='ENDED')`, org, session).Scan(&w.Segments, &w.Transitions, &ended)
-	return w, ended, err
+	row, err := trackingq.New(q).EndedWatermark(ctx, trackingq.EndedWatermarkParams{OrgID: org, Session: session})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Watermark{}, false, nil
+	}
+	return app.Watermark{Segments: int(row.Segments), Transitions: int(row.Transitions)}, err == nil, err
 }
 
 // requestProcessing queues the processing of an ended session's current

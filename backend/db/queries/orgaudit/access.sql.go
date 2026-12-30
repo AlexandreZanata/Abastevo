@@ -35,3 +35,60 @@ func (q *Queries) InsertAccessDetail(ctx context.Context, arg InsertAccessDetail
 	)
 	return err
 }
+
+const insertLivePageDetails = `-- name: InsertLivePageDetails :execrows
+INSERT INTO org_sensitive_access_events (org_id, operation_id, category, stage, membership_id, access_id)
+SELECT CAST($1::text AS uuid), unnest($2::text[])::uuid, 'LOCATION_LIVE', 'SERVED',
+       CAST($3::text AS uuid), unnest($2::text[])::uuid
+`
+
+type InsertLivePageDetailsParams struct {
+	OrgID      string   `json:"org_id"`
+	Requests   []string `json:"requests"`
+	Membership string   `json:"membership"`
+}
+
+func (q *Queries) InsertLivePageDetails(ctx context.Context, arg InsertLivePageDetailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertLivePageDetails, arg.OrgID, arg.Requests, arg.Membership)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reserveLivePage = `-- name: ReserveLivePage :execrows
+INSERT INTO org_audit_events
+    (org_id, operation_id, actor_id, delegation_id, action, target_type, target_id, reason_code, request_hash)
+SELECT CAST($1::text AS uuid), unnest($2::text[])::uuid, CAST($3::text AS uuid),
+       COALESCE(NULLIF($4::text, '')::uuid,
+           CASE WHEN split_part(current_setting('anpfuel.delegation', true), '|', 1) = $3::text
+           THEN NULLIF(split_part(split_part(current_setting('anpfuel.delegation', true), '|', 2), ',', 1), '')::uuid END),
+       'location.live.accessed', 'trip', unnest($5::text[])::uuid,
+       'member.authorized', unnest($6::text[])
+`
+
+type ReserveLivePageParams struct {
+	OrgID        string   `json:"org_id"`
+	Requests     []string `json:"requests"`
+	Actor        string   `json:"actor"`
+	DelegationID string   `json:"delegation_id"`
+	Targets      []string `json:"targets"`
+	Hashes       []string `json:"hashes"`
+}
+
+// One actor, membership and delegation per authenticated page. Never ignore
+// ID collisions. A conflict must abort the whole read.
+func (q *Queries) ReserveLivePage(ctx context.Context, arg ReserveLivePageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reserveLivePage,
+		arg.OrgID,
+		arg.Requests,
+		arg.Actor,
+		arg.DelegationID,
+		arg.Targets,
+		arg.Hashes,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

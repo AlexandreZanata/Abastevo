@@ -97,14 +97,17 @@ var (
 )
 
 type RouteWaypoint struct {
-	Sequence  int            `json:"sequence"`
-	Label     string         `json:"label"`
-	Source    WaypointSource `json:"source"`
-	PlaceID   string         `json:"place_id,omitempty"`
-	StationID string         `json:"station_id,omitempty"`
-	Note      string         `json:"note,omitempty"`
-	Lat       int32          `json:"lat_e7"`
-	Lon       int32          `json:"lon_e7"`
+	Truck       *Truck         `json:"truck,omitempty"`
+	Delivery    *Delivery      `json:"delivery,omitempty"`
+	Restriction *RoadLimit     `json:"restriction,omitempty"`
+	Sequence    int            `json:"sequence"`
+	Label       string         `json:"label"`
+	Source      WaypointSource `json:"source"`
+	PlaceID     string         `json:"place_id,omitempty"`
+	StationID   string         `json:"station_id,omitempty"`
+	Note        string         `json:"note,omitempty"`
+	Lat         int32          `json:"lat_e7"`
+	Lon         int32          `json:"lon_e7"`
 }
 
 type RouteOptions struct {
@@ -176,7 +179,7 @@ func ValidateRoutePlanInput(ownerKind RouteOwnerKind, ownerID string, revision i
 	if len(waypoints) > MaxRouteWaypoints {
 		return RoutePlan{}, ErrRoutePointLimit
 	}
-	if len(waypoints) < MinRouteWaypoints {
+	if len(waypoints) < MinRouteWaypoints || !validFreight(waypoints) {
 		return RoutePlan{}, ErrRouteValidation
 	}
 	type coord struct{ lat, lon int32 }
@@ -193,10 +196,10 @@ func ValidateRoutePlanInput(ownerKind RouteOwnerKind, ownerID string, revision i
 			return RoutePlan{}, ErrRouteValidation
 		}
 		c := coord{wp.Lat, wp.Lon}
-		if seenCoords[c] {
+		if prior, seen := seenCoords[c]; seen && (!prior || wp.Delivery == nil) {
 			return RoutePlan{}, ErrRouteValidation
 		}
-		seenCoords[c] = true
+		seenCoords[c] = wp.Delivery != nil
 		if wp.PlaceID != "" && !canonicalUUID(wp.PlaceID) {
 			return RoutePlan{}, ErrRouteValidation
 		}

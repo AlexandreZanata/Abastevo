@@ -8,5 +8,5 @@ fun inspectAnswers(template: List<ChecklistItem>, answers: List<ChecklistSavedAn
     val missing = answers.indices.filter { answers[it].answer == null }.map { it + 1 }
     val defects = answers.indices.filter { answers[it].answer == ChecklistAnswer.NOT_OK }
         .sortedByDescending { template[it].critical }
-    return Inspection(missing, defects.map { it + 1 }, defects.filter { template[it].photoOnNotOk }.map { it + 1 })
+    return Inspection(missing, defects.map { it + 1 }, defects.filter { template[it].photoOnNotOk && answers[it].evidence == null }.map { it + 1 })
 }

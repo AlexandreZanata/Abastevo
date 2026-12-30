@@ -192,7 +192,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--atlas", type=Path)
     parser.add_argument("--reports", type=Path)
-    parser.add_argument("areas", nargs="*", help="panels, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, reports")
+    parser.add_argument("areas", nargs="*", help="panels, onboarding, company, operations, dispatch, finance, accounts, maps, trackers, monitoring, reports")
     args = parser.parse_args()
     os.environ.update(LANG="pt_BR.UTF-8", LANGUAGE="pt_BR:pt", LC_ALL="pt_BR.UTF-8")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -204,7 +204,7 @@ def main():
         manifest[name] = dict(sha256=digest, focus=focus)
 
     expect.set_options(timeout=15000)
-    areas = args.areas or ["panels","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","reports"]
+    areas = args.areas or ["panels","onboarding","company","operations","dispatch","finance","accounts","maps","trackers","monitoring","reports"]
     for area in areas:
         if area == "company":
             guide_company.run(Studio, capture)
@@ -217,6 +217,9 @@ def main():
             guide_finance.run(capture)
         elif area == "dispatch":
             dispatchreview.verify(capture)
+        elif area == "monitoring":
+            import guide_monitoring
+            guide_monitoring.run(capture)
         elif area == "finance":
             finance.run(capture)
         elif area == "maps":

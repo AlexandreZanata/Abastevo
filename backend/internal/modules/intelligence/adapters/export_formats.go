@@ -85,6 +85,12 @@ func (f f6ExportFormat) Canonical(raw []byte) ([]byte, error) {
 	if basis := accountingBasis(f.spec.kind); basis != "" {
 		return canonicalAccounting(canonical, vals, basis)
 	}
+	if f.spec.kind == TripLogbookPDFKind || f.spec.kind == FuelingStatementPDFKind {
+		if _, e := parseSeries(vals); e != nil {
+			return nil, e
+		}
+		return canonical, nil
+	}
 	if f.spec.kind != PeriodSummaryPDFKind && len(vals) != 0 {
 		return nil, domain.ErrInvalid // B-BR-EMP-585: these kinds take no filter.
 	}
@@ -178,7 +184,9 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 	_ = json.Unmarshal(paramsRaw, &params)
 	org := in.Scope.OrgID().String()
 
-	return database.WithOrgTx(ctx, f.pool, in.Scope, func(tx pgx.Tx) error {
+	var document reportPDF
+	var series reportSeries
+	err = database.WithOrgTx(ctx, f.pool, in.Scope, func(tx pgx.Tx) error {
 		if err := f.requesters.CheckRequesterTx(ctx, tx, in.Scope, in.Requester, f.spec.kind, f.spec.permission); err != nil {
 			if errors.Is(err, exportapp.ErrRightsLost) {
 				return exportapp.ErrRightsLost
@@ -198,14 +206,47 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 		case AccountingCompetenceCSVKind, AccountingCashCSVKind:
 			return produceAccountingCSV(ctx, tx, sink, org, orgTZ, accountingBasis(f.spec.kind), in.AsOf, params)
 		case TripLogbookPDFKind, FuelingStatementPDFKind, PeriodSummaryPDFKind:
-			r := newReport(f.spec.kind, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, in.AsOf)
-			return produceReportPDF(ctx, tx, sink, org, r, params)
+			at := in.AsOf
+			if f.spec.kind != PeriodSummaryPDFKind {
+				spec, e := parseSeries(params)
+				if e != nil {
+					return e
+				}
+				series = spec
+				if spec.indexID != "" {
+					cutoff, hash, raw, e := lists.PublishedIndexTx(ctx, tx, in, f.spec.kind, spec.indexID, spec.volume)
+					if e != nil {
+						return e
+					}
+					var filters map[string]any
+					if json.Unmarshal(raw, &filters) != nil {
+						return domain.ErrInvalid
+					}
+					series, e = parseSeries(filters)
+					if e != nil || series.start == "" {
+						return domain.ErrInvalid
+					}
+					at = cutoff
+					series.indexID, series.volume, series.expected = spec.indexID, spec.volume, hash
+				}
+			}
+			document = newReport(f.spec.kind, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, at)
+			return readReportPDF(ctx, tx, org, &document, params, series)
 		case FullOrganizationZIPKind:
 			return produceFullZIP(ctx, tx, sink, org, orgName, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
 		default:
 			return domain.ErrInvalid
 		}
 	})
+	if err != nil || document.kind == "" {
+		return err
+	}
+	// Rasterization and verification need no connection or organization lock.
+	document, err = series.document(ctx, document)
+	if err != nil {
+		return err
+	}
+	return document.write(ctx, sink)
 }
 
 func csvLineBytes(cells []string) ([]byte, error) {
@@ -282,12 +323,12 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	return rows.Err()
 }
 
-func produceReportPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org string, r reportPDF, params map[string]any) error {
+func readReportPDF(ctx context.Context, tx pgx.Tx, org string, r *reportPDF, params map[string]any, s reportSeries) error {
 	queries := intelligence.New(tx)
 	cutoff := pgtype.Timestamptz{Time: r.asOf, Valid: true}
 	switch r.kind {
 	case TripLogbookPDFKind:
-		rows, err := queries.ReportTrips(ctx, intelligence.ReportTripsParams{OrgID: org, Cutoff: cutoff})
+		rows, err := queries.ReportTrips(ctx, intelligence.ReportTripsParams{OrgID: org, Cutoff: cutoff, StartDay: s.start, EndDay: s.end, AssetID: s.asset, RowLimit: s.limit()})
 		if err != nil {
 			return err
 		}
@@ -295,7 +336,7 @@ func produceReportPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org str
 			r.trip(row.ID, row.AssetID, row.ReportingDay, row.OccurredAt.Time)
 		}
 	case FuelingStatementPDFKind:
-		rows, err := queries.ReportFuelings(ctx, intelligence.ReportFuelingsParams{OrgID: org, Cutoff: cutoff})
+		rows, err := queries.ReportFuelings(ctx, intelligence.ReportFuelingsParams{OrgID: org, Cutoff: cutoff, StartDay: s.start, EndDay: s.end, Zone: r.zone, AssetID: s.asset, RowLimit: s.limit()})
 		if err != nil {
 			return err
 		}
@@ -317,7 +358,7 @@ func produceReportPDF(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org str
 	default:
 		return domain.ErrInvalid
 	}
-	return r.write(ctx, sink)
+	return nil
 }
 
 type zipSinkWriter struct{ sink *domain.Sink }

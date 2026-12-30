@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
 	qintel "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
@@ -16,6 +18,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type ServiceMeter interface {
+	ServiceWindowTx(context.Context, pgx.Tx, kernel.OrgScope, fleet.FleetActor, string, string, string) (fleet.ServiceWindow, error)
+}
 
 // complianceSubjects is the table of each kind of compliance subject.
 var complianceSubjects = map[string]recordTable{"ASSET": assetRecords, "EMPLOYEE": employeeRecords}
@@ -37,7 +43,7 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 	v, err := withOrgReadTx(ctx, s, scope, actor, member, org, app.PlanPolicy(false), false, func(tx pgx.Tx) (out, error) {
 		rows, err := tx.Query(ctx, `
 			SELECT p.id::text, p.asset_id::text, p.name, p.rebase_rule, p.blocking, p.state, p.revision,
-			       COALESCE(o.id::text,''), COALESCE(o.state,''), o.due_odometer_m, o.due_hour_s, o.due_day,
+			       COALESCE(o.id::text,''), COALESCE(o.revision,0), COALESCE(o.state,''), o.due_odometer_m, o.due_hour_s, o.due_day,
 			       o.remaining_m, o.remaining_s, o.days_to_due, o.projected_due_day, COALESCE(o.deciding_trigger,''), COALESCE(o.reading_revision,0)
 			FROM org_maintenance_plans p
 			LEFT JOIN LATERAL (
@@ -55,7 +61,7 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			var remM, remS, dueM, dueS *int64
 			var daysTo *int32
 			if err := rows.Scan(&p.ID, &p.AssetID, &p.Name, &p.RebaseRule, &p.Blocking, &p.State, &p.Revision,
-				&p.OccurrenceID, &p.OccurrenceState, &dueM, &dueS, &dueDay, &remM, &remS, &daysTo, &projDay, &p.DecidingTrigger, &p.ReadingRevision); err != nil {
+				&p.OccurrenceID, &p.OccurrenceRevision, &p.OccurrenceState, &dueM, &dueS, &dueDay, &remM, &remS, &daysTo, &projDay, &p.DecidingTrigger, &p.ReadingRevision); err != nil {
 				rows.Close()
 				return out{}, err
 			}
@@ -77,25 +83,18 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			return out{}, err
 		}
 		rows.Close()
-		cRows, err := tx.Query(ctx, `
-			SELECT id::text, subject_kind, subject_id::text, item_kind, expiry_day, lead_days, state, COALESCE(document_id::text,''), licence_category, revision
-			FROM org_compliance_items WHERE org_id=$1::uuid ORDER BY expiry_day, id`, org)
+		items, err := qintel.New(tx).VisibleCompliance(ctx, org)
 		if err != nil {
 			return out{}, err
 		}
-		for cRows.Next() {
-			var c app.ComplianceView
-			var exp time.Time
-			if err := cRows.Scan(&c.ID, &c.SubjectKind, &c.SubjectID, &c.ItemKind, &exp, &c.LeadDays, &c.State, &c.DocumentID, &c.LicenceCategory, &c.Revision); err != nil {
-				cRows.Close()
-				return out{}, err
-			}
-			c.ExpiryDay = exp.Format("2006-01-02")
-			res.comp = append(res.comp, c)
+		for _, c := range items {
+			res.comp = append(res.comp, app.ComplianceView{
+				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
+				ExpiryDay: c.ExpiryDay, LeadDays: int(c.LeadDays), State: c.State, DocumentID: c.DocumentID,
+				LicenceCategory: c.LicenceCategory, Revision: c.Revision,
+			})
 		}
-		err = cRows.Err()
-		cRows.Close()
-		return res, err
+		return res, nil
 	})
 	return v.plans, v.comp, err
 }
@@ -114,6 +113,25 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 	err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.PlanPolicy(true), false); err != nil {
 			return err
+		}
+		if (in.Qualification != nil) != (in.Action == "QUALIFICATION_POLICY") {
+			return app.ErrInvalid
+		}
+		if in.OccurrenceID != "" && (!validUUID(in.OccurrenceID) || in.OccurrenceRevision < 1 ||
+			(in.Action != "RECOMPUTE" && in.Action != "COMPLETE_OCCURRENCE" && in.Action != "SKIP_OCCURRENCE")) {
+			return app.ErrInvalid
+		}
+		if in.ServiceMeterID != "" && (in.Action != "RECOMPUTE" || !validUUID(in.ServiceMeterID) || in.OccurrenceID == "" || in.ReadingRevision < 1 ||
+			in.CurrentOdometerM == nil || in.WindowStartOdoM == nil || in.WindowStartDay == "" || in.EvalDay == "") {
+			return app.ErrInvalid
+		}
+		if in.Qualification != nil {
+			if !in.Qualification.Valid() || !validUUID(in.AssetID) || in.PlanID != "" {
+				return app.ErrInvalid
+			}
+			if err := qintel.New(tx).LockQualification(ctx, qintel.LockQualificationParams{OrgID: org, Asset: in.AssetID}); err != nil {
+				return err
+			}
 		}
 		if raw, hit, err := commandCheck(ctx, tx, org, "maint.plan.save", in.OperationID, reqHash); err != nil {
 			return err
@@ -206,21 +224,35 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			}
 			var pSpec plan.PlanSpec
 			var assetID, rebaseRule, occID, occState string
+			var occurrenceRevision int64
+			var occurrenceDay *time.Time
 			var seq int
 			var dueOdo, dueHour *int64
-			err := tx.QueryRow(ctx, `
-				SELECT p.asset_id::text, p.distance_interval_m, p.distance_lead_m, p.hour_interval_s, p.hour_lead_s,
-				       p.time_interval_days, p.time_interval_months, p.time_lead_days, p.baseline_day, p.baseline_odometer_m, p.baseline_hour_s, p.rebase_rule,
-				       o.id::text, o.sequence, o.state, o.due_odometer_m, o.due_hour_s
-				FROM org_maintenance_plans p
-				JOIN org_maintenance_occurrences o ON o.org_id=p.org_id AND o.plan_id=p.id
-				WHERE p.org_id=$1::uuid AND p.id=$2::uuid AND o.state IN('UPCOMING','DUE','OVERDUE')
-				FOR UPDATE OF o`, org, in.PlanID).
+			err := tx.QueryRow(ctx, qintel.LockServiceOccurrence, org, in.PlanID).
 				Scan(&assetID, &pSpec.DistanceIntervalM, &pSpec.DistanceLeadM, &pSpec.HourIntervalS, &pSpec.HourLeadS,
 					&pSpec.TimeIntervalDays, &pSpec.TimeIntervalMonths, &pSpec.TimeLeadDays, &pSpec.BaselineDay, &pSpec.BaselineOdometerM, &pSpec.BaselineHourS, &rebaseRule,
-					&occID, &seq, &occState, &dueOdo, &dueHour)
+					&occID, &seq, &occState, &dueOdo, &dueHour, &occurrenceRevision, &occurrenceDay)
 			if err != nil {
 				return mapPGErr(err)
+			}
+			if in.OccurrenceID != "" && (occID != in.OccurrenceID || occurrenceRevision != in.OccurrenceRevision) {
+				return app.ErrConflict
+			}
+			if in.ServiceMeterID != "" {
+				if s.ServiceMeter == nil {
+					return app.ErrUnavailable
+				}
+				window, err := s.ServiceMeter.ServiceWindowTx(ctx, tx, scope, fleet.FleetActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, assetID, in.ServiceMeterID)
+				if errors.Is(err, fleet.ErrNotFound) {
+					return app.ErrNotFound
+				}
+				if err != nil {
+					return err
+				}
+				if window.Revision != in.ReadingRevision || window.StartDay != in.WindowStartDay || window.EndDay != in.EvalDay ||
+					window.FromM != strconv.FormatInt(*in.WindowStartOdoM, 10) || window.ToM != strconv.FormatInt(*in.CurrentOdometerM, 10) {
+					return app.ErrConflict
+				}
 			}
 			evalDay := time.Now().UTC()
 			if in.EvalDay != "" {
@@ -238,7 +270,7 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 					winDay = &wd
 				}
 				evalRes, err := plan.Evaluate(plan.PlanEvalInput{
-					Plan: pSpec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS,
+					Plan: pSpec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS, OccurrenceDueDay: occurrenceDay,
 					WindowStartDay: winDay, WindowStartOdoM: in.WindowStartOdoM,
 				})
 				if err != nil {
@@ -273,6 +305,11 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				}
 				nextID, _ := s.NewID()
 				nextBaseDay := evalDay
+				if targetState == "SKIPPED" {
+					rebaseRule = string(plan.RebaseActual)
+				} else if rebaseRule == string(plan.RebaseScheduled) && occurrenceDay != nil {
+					nextBaseDay = *occurrenceDay
+				}
 				var nextOdo, nextHour, nextDueOdo, nextDueHour *int64
 				if pSpec.DistanceIntervalM != nil && dueOdo != nil {
 					comp := *dueOdo
@@ -307,6 +344,27 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				}
 				out = map[string]any{"closed_occurrence_id": occID, "closed_state": targetState, "next_occurrence_id": nextID, "next_due_odometer_m": nextDueOdo, "next_due_hour_s": nextDueHour}
 			}
+		case "QUALIFICATION_POLICY":
+			if err := requireRecords(ctx, tx, org, assetRecords, in.AssetID); err != nil {
+				return err
+			}
+			facts, err := qintel.New(tx).QualificationForLoad(ctx, qintel.QualificationForLoadParams{OrgID: org, Asset: in.AssetID, LoadKind: in.Qualification.Load})
+			if err != nil {
+				return err
+			}
+			if !facts.Enabled {
+				return ErrControlDisabled
+			}
+			var prev app.Qualification
+			if facts.Policy != "" && json.Unmarshal([]byte(facts.Policy), &prev) != nil {
+				return app.ErrUnavailable
+			}
+			if prev.Revision != in.Qualification.Revision {
+				return app.ErrConflict
+			}
+			policy := *in.Qualification
+			policy.Revision++
+			out = map[string]any{"asset_id": in.AssetID, "qualification": policy}
 		case "COMPLIANCE_TOGGLE_LICENCE":
 			enabled := in.LicenceEnabled != nil && *in.LicenceEnabled
 			if _, err := tx.Exec(ctx, `
@@ -327,9 +385,14 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return app.ErrInvalid
 			}
 			if in.SubjectKind == "EMPLOYEE" {
-				var licenceOn bool
-				_ = tx.QueryRow(ctx, `SELECT org_driver_licence_control($1::uuid)`, org).Scan(&licenceOn)
-				if !licenceOn {
+				flags, err := qintel.New(tx).QualificationForLoad(ctx, qintel.QualificationForLoadParams{OrgID: org})
+				if err != nil {
+					return err
+				}
+				if strings.HasPrefix(in.ItemKind, "TRAINING:") && (!app.ValidCourse(strings.TrimPrefix(in.ItemKind, "TRAINING:")) || in.DocumentID != "" || in.LicenceCategory != "") {
+					return app.ErrInvalid
+				}
+				if !flags.Enabled {
 					return ErrControlDisabled
 				}
 			}
@@ -414,6 +477,9 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			return app.ErrInvalid
 		}
 		targetID := org
+		if in.Qualification != nil {
+			targetID = in.AssetID
+		}
 		if in.PlanID != "" {
 			targetID = in.PlanID
 		}
@@ -522,7 +588,7 @@ func lockWorkOrderInvoice(ctx context.Context, tx pgx.Tx, org, member, attached,
 	return mapPGErr(err)
 }
 
-func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, forReview, mineOnly bool) ([]app.WorkOrderView, error) {
+func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, forReview, mineOnly bool, page app.OrderHistory) ([]app.WorkOrderView, error) {
 	org := scope.OrgID().String()
 	policy := app.WorkOrderPolicy(false)
 	target := org
@@ -535,34 +601,41 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 		ownTarget = true
 	}
 	return withOrgReadTx(ctx, s, scope, actor, member, target, policy, ownTarget, func(tx pgx.Tx) ([]app.WorkOrderView, error) {
-		rows, err := tx.Query(ctx, `
-			SELECT id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
-			       requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,quote_valid_until,
-			       approved_cents,tolerance_percent,parts_cents,service_cents,discount_cents,paid_cents,arithmetic_mismatch,
-			       COALESCE(expense_id::text,''),hold_open,after_the_fact,revision,lines_json,reason,invoice_required,COALESCE(invoice_document_id::text,''),COALESCE(supplier_id::text,'')
-			FROM org_work_orders
-			WHERE org_id=$1::uuid AND ($2::bool=false OR requester_membership_id=$3::uuid) AND (NOT $4::boolean OR state IN ('REQUESTED','QUOTED'))
-			ORDER BY created_at DESC, id LIMIT 200`, org, mineOnly, member, forReview)
+		if page.Limit < 1 || page.Limit > 200 {
+			return nil, app.ErrUnavailable
+		}
+		rows, err := qintel.New(tx).WorkOrderHistory(ctx, qintel.WorkOrderHistoryParams{
+			OrgID: org, MineOnly: mineOnly, MemberID: member, ForReview: forReview, AssetID: page.AssetID, SupplierID: page.SupplierID,
+			WorkOrderID: page.WorkOrderID,
+			StateFilter: page.State, PeriodStart: page.Start, PeriodEnd: page.End, BeforeID: page.BeforeID,
+			BeforeAt: pgtype.Timestamptz{Time: page.BeforeAt, Valid: page.BeforeID != ""}, RowLimit: int32(page.Limit + 1),
+		})
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		out := []app.WorkOrderView{}
+		money := func(n pgtype.Int8) *int64 {
+			if !n.Valid {
+				return nil
+			}
+			return &n.Int64
+		}
+		out := make([]app.WorkOrderView, 0, len(rows))
 		var quoted []string
-		for rows.Next() {
-			var w app.WorkOrderView
-			var validUntil pgtype.Date
-			var linesRaw []byte
-			if err := rows.Scan(&w.ID, &w.Number, &w.AssetID, &w.Kind, &w.OriginKind, &w.OriginID, &w.Description, &w.State,
-				&w.RequesterID, &w.ReviewerID, &w.SelectedQuoteCents, &validUntil, &w.ApprovedCents, &w.TolerancePercent,
-				&w.PartsCents, &w.ServiceCents, &w.DiscountCents, &w.PaidCents, &w.ArithmeticMismatch, &w.ExpenseID,
-				&w.HoldOpen, &w.AfterTheFact, &w.Revision, &linesRaw, &w.Reason, &w.InvoiceRequired, &w.InvoiceDocumentID, &w.SupplierID); err != nil {
-				return nil, err
+		for _, v := range rows {
+			if !v.CreatedAt.Valid || !v.Number.Valid {
+				return nil, app.ErrUnavailable
 			}
-			if validUntil.Valid {
-				w.QuoteValidUntil = validUntil.Time.Format("2006-01-02")
+			w := app.WorkOrderView{ID: v.ID, Number: v.Number.Int64, CreatedAt: v.CreatedAt.Time.UTC(), AssetID: v.AssetID, Kind: v.Kind, OriginKind: v.OriginKind, OriginID: v.OriginID, Description: v.Description, State: v.State,
+				RequesterID: v.RequesterID, ReviewerID: v.ReviewerID, SelectedQuoteCents: money(v.SelectedQuoteCents), ApprovedCents: money(v.ApprovedCents), TolerancePercent: int(v.TolerancePercent), PartsCents: v.PartsCents, ServiceCents: v.ServiceCents, DiscountCents: v.DiscountCents, PaidCents: money(v.PaidCents), ArithmeticMismatch: v.ArithmeticMismatch, ExpenseID: v.ExpenseID, HoldOpen: v.HoldOpen, AfterTheFact: v.AfterTheFact, Revision: v.Revision, Reason: v.Reason, InvoiceRequired: v.InvoiceRequired, InvoiceDocumentID: v.InvoiceDocumentID, SupplierID: v.SupplierID}
+			if v.Comparison != "" && !mineOnly {
+				if json.Unmarshal([]byte(v.Comparison), &w.Comparison) != nil {
+					return nil, app.ErrUnavailable
+				}
 			}
-			if err := json.Unmarshal(linesRaw, &w.Lines); err != nil {
+			if v.QuoteValidUntil.Valid {
+				w.QuoteValidUntil = v.QuoteValidUntil.Time.Format(time.DateOnly)
+			}
+			if json.Unmarshal(v.LinesJson, &w.Lines) != nil {
 				return nil, app.ErrUnavailable
 			}
 			if mineOnly {
@@ -572,9 +645,6 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 				quoted = append(quoted, w.ID)
 			}
 			out = append(out, w)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
 		}
 		selectors, err := workOrderSelectors(ctx, tx, org, quoted)
 		if err != nil {
@@ -607,14 +677,56 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		if err := s.Authority.CheckManagementTx(ctx, tx, scope, actor, member, org, app.WorkOrderPolicy(true), false); err != nil {
 			return err
 		}
+		if (in.Tyre != nil) != (in.Action == "TYRE_EVENT") {
+			return app.ErrInvalid
+		}
+		if in.Action == "TYRE_EVENT" || in.Action == "ENABLE_TYRES" || in.Action == "COMPONENT_SAVE" {
+			if err := qintel.New(tx).LockTyreWrites(ctx, org); err != nil {
+				return err
+			}
+		}
 		if raw, hit, err := commandCheck(ctx, tx, org, "maint.wo.save", in.OperationID, reqHash); err != nil {
 			return err
 		} else if hit {
 			replayed = true
 			return json.Unmarshal(raw, &out)
 		}
+		if c := in.Comparison; c != nil {
+			if in.ValidateComparison("") != nil {
+				return app.ErrInvalid
+			}
+			ids := make([]string, len(c.Offers))
+			for k, v := range c.Offers {
+				ids[k] = v.SupplierID
+			}
+			facts, e := qintel.New(tx).CheckWorkshopOffers(ctx, qintel.CheckWorkshopOffersParams{OrgID: org, Suppliers: ids})
+			if e != nil {
+				return e
+			}
+			if int(facts.Bidders) != len(ids) || in.ValidateComparison(facts.Today) != nil {
+				return app.ErrInvalid
+			}
+		}
 		switch in.Action {
+		case "ENABLE_TYRES":
+			pilot, err := qintel.New(tx).TyrePilot(ctx, org)
+			if err != nil {
+				return err
+			}
+			if pilot {
+				return ErrControlDisabled
+			}
+			out = map[string]any{"tyres_enabled": true}
+		case "TYRE_EVENT":
+			res, e := s.recordTyre(ctx, tx, org, in)
+			if e != nil {
+				return e
+			}
+			out = res
 		case "COMPONENT_SAVE":
+			if e := legacyComponent(ctx, tx, org, &in); e != nil {
+				return e
+			}
 			if err := requireRecords(ctx, tx, org, assetRecords, sent(in.AssetID)...); err != nil {
 				return err
 			}
@@ -635,9 +747,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return err
 				}
 				// The revision is optional; a stale one changes nothing.
-				tag, err := tx.Exec(ctx, `
-					UPDATE org_fleet_components SET state=$3, removed_at=clock_timestamp(), removed_meter_value=$4, reason=$5, revision=revision+1, updated_at=clock_timestamp()
-					WHERE org_id=$1::uuid AND id=$2::uuid AND ($6::bigint IS NULL OR revision=$6)`,
+				tag, err := tx.Exec(ctx, qintel.UpdateLegacyComponent,
 					org, compID, in.ComponentState, in.MeterValue, in.Reason, in.Revision)
 				if err != nil {
 					return mapPGErr(err)
@@ -884,8 +994,17 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 		if id, ok := out["work_order_id"].(string); ok {
 			target = id
 		}
+		if in.Action == "TYRE_EVENT" {
+			target = out["component_id"].(string)
+		}
 		if in.Action == "QUOTE" {
 			out["selector_membership_id"] = member
+			if in.Comparison != nil {
+				chosen := *in.Comparison
+				chosen.Selected = in.SupplierID
+				chosen.Revision = *in.Revision + 1
+				out["comparison"] = chosen
+			}
 		}
 		if err := commandSave(ctx, tx, org, "maint.wo.save", in.OperationID, target, reqHash, out); err != nil {
 			return err

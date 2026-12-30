@@ -427,6 +427,15 @@ func (q *Queries) LockJob(ctx context.Context, id pgtype.UUID) (JobQueue, error)
 	return i, err
 }
 
+const notifyReadPressure = `-- name: NotifyReadPressure :exec
+SELECT pg_notify('anpfuel_jobs', 'busy')
+`
+
+func (q *Queries) NotifyReadPressure(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, notifyReadPressure)
+	return err
+}
+
 const postponeJob = `-- name: PostponeJob :execrows
 UPDATE job_queue
 SET status = 'queued', attempts = GREATEST(attempts - 1, 0),

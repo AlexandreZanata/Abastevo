@@ -160,10 +160,15 @@ WHERE account_id = @account_id AND client_submission_id = @client_submission_id;
 -- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
     state, created_at, decided_at
-FROM station_suggestions
-WHERE account_id = @account_id
-ORDER BY created_at DESC
-LIMIT @page_limit::int OFFSET @page_offset::int;
+FROM station_suggestions AS mine
+WHERE mine.account_id = @account_id
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN sqlc.narg(after_id)::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_suggestions AS a
+                 WHERE a.account_id = @account_id AND a.id = sqlc.narg(after_id)::uuid) END,
+      sqlc.narg(after_id)::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT @page_limit::int;
 
 -- name: CountRecentSuggestions :one
 SELECT count(*) FROM station_suggestions
@@ -415,10 +420,15 @@ WHERE account_id = @account_id AND client_submission_id = @client_submission_id;
 SELECT id, station_id, account_id, field, proposed_value, note, evidence_ref,
     proximity_bucket, client_submission_id, status, reason_codes,
     created_at, updated_at, decided_at
-FROM station_corrections
-WHERE account_id = @account_id
-ORDER BY created_at DESC
-LIMIT @page_limit::int OFFSET @page_offset::int;
+FROM station_corrections AS mine
+WHERE mine.account_id = @account_id
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN sqlc.narg(after_id)::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_corrections AS a
+                 WHERE a.account_id = @account_id AND a.id = sqlc.narg(after_id)::uuid) END,
+      sqlc.narg(after_id)::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT @page_limit::int;
 
 -- name: CountRecentCorrections :one
 SELECT count(*) FROM station_corrections

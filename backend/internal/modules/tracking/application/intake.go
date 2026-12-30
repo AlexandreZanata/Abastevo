@@ -67,6 +67,7 @@ func (p private) MarshalJSON() ([]byte, error) { return json.Marshal(p.String())
 // Authority is the trip intake authority: trip.trip.start for writes and
 // trip.trip.read for receipts over the stored trip (EDR-278).
 type Authority interface {
+	FieldGPSTx(context.Context, syncapp.DBTX, kernel.OrgScope, time.Time, time.Time, int64) (bool, error)
 	CheckTripTx(context.Context, syncapp.DBTX, kernel.OrgScope, syncapp.Source, tripapp.Target, tripapp.Action) error
 }
 

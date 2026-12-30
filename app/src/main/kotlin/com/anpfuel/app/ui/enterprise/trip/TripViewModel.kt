@@ -9,6 +9,7 @@ import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.application.enterprise.trip.TripFlow
+import com.anpfuel.application.enterprise.trip.TripViewState
 import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
 import com.anpfuel.domain.enterprise.fleet.EnterpriseAssetChoice
@@ -22,6 +23,9 @@ import com.anpfuel.domain.enterprise.trip.TripLogbookType
 import com.anpfuel.domain.enterprise.trip.TripMissionResponse
 import com.anpfuel.application.enterprise.trip.TripFieldReader
 import com.anpfuel.application.enterprise.trip.TripFieldReference
+import com.anpfuel.application.enterprise.management.FieldManagementAdvisory
+import com.anpfuel.domain.enterprise.route.RouteHandover
+import com.anpfuel.domain.enterprise.route.routeDeclarations
 import com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind
 import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,11 +61,44 @@ class TripViewModel @Inject constructor(
     val epochs = fence.epochs
     private val mutableConnected = MutableStateFlow(false)
     val connected = mutableConnected.asStateFlow()
-    private data class FieldRequest(val context: EnterpriseContextSummary,
-        val tripId: String, val missionId: String?, val epoch: Long, val generation: Long)
-    data class FieldView(val context: EnterpriseContextSummary, val epoch: Long, val generation: Long,
-        val value: TripFieldReference)
+    // A local receipt refresh rotates the gesture generation, never the reference identity.
+    private data class FieldRequest(val context: EnterpriseContextSummary, val tripId: String,
+        val missionId: String?, val epoch: Long, val journal: Set<String>) {
+        override fun toString() = "FieldRequest(redacted)"
+    }
+    private fun requestFor(view: TripViewState): FieldRequest? {
+        val trip = view.openTrip ?: return null
+        val context = view.context ?: return null
+        val epoch = view.epoch ?: return null
+        if (!trip.trip.open || trip.start.sync != EnterpriseSyncStatus.ACCEPTED ||
+            view.error != null || view.unlockRequired || view.unrecoverable) return null
+        return FieldRequest(context, trip.trip.tripId, trip.missionId, epoch, trip.routeDeclarations())
+    }
 
+    data class FieldView(val context: EnterpriseContextSummary, val epoch: Long,
+        val missionId: String?, val journal: Set<String>, val value: TripFieldReference) {
+        override fun toString() = "FieldView(redacted)"
+    }
+    private val refresh = MutableStateFlow(0L)
+    enum class FieldStatus { IDLE, READING, FAILED }
+    private val fieldStatusFlow = MutableStateFlow(FieldStatus.IDLE)
+    val fieldStatus = fieldStatusFlow.asStateFlow()
+
+    fun refreshField(renderedEpoch: Long, generation: Long) {
+        if (isCurrent(renderedEpoch, generation) && connected.value && requestFor(state.value) != null &&
+            fieldStatus.value != FieldStatus.READING) refresh.value += 1L
+    }
+
+    fun matchesField(view: FieldView, rendered: TripViewState): Boolean {
+        val request = requestFor(rendered) ?: return false
+        return view.context == request.context && view.epoch == request.epoch && view.value.tripId == request.tripId &&
+            view.missionId == request.missionId && view.journal == request.journal && request.epoch == fence.epoch &&
+            view.value.offline != connected.value && field.value === view
+    }
+
+    internal class TrackingCheck(val tripId: String, val epoch: Long, val generation: Long, val checking: Boolean)
+    private val check = MutableStateFlow<TrackingCheck?>(null)
+    internal val trackingCheck = check.asStateFlow()
     private val field = MutableStateFlow<FieldView?>(null)
     val tripField = field.asStateFlow()
     @Volatile private var closed = false
@@ -72,34 +109,44 @@ class TripViewModel @Inject constructor(
         }
         viewModelScope.launch { fence.epochs.collect { flow.invalidateIfStale() } }
         viewModelScope.launch {
-            val requests = state.map { view ->
-                val trip = view.openTrip
-                val context = view.context
-                val epoch = view.epoch
-                if (epoch == null || context == null || trip == null || !trip.trip.open ||
-                    trip.start.sync != EnterpriseSyncStatus.ACCEPTED ||
-                    view.error != null || view.unlockRequired || view.unrecoverable) null
-                else FieldRequest(context, trip.trip.tripId, trip.missionId, epoch, view.generation)
-            }.distinctUntilChanged()
-            combine(requests, connected, epochs) { request, online, epoch -> request?.takeIf { online && it.epoch == epoch } }
-                .distinctUntilChanged().collectLatest { request ->
-                    field.value = null
-                    if (request == null) return@collectLatest
-                    val snapshot = try {
-                        fieldReader.read(request.context, request.tripId)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null
-                    } ?: return@collectLatest
-                    if (snapshot.tripId == request.tripId &&
-                        (snapshot.plan?.ownerKind != RoutePlanOwnerKind.MISSION ||
-                            snapshot.plan?.ownerId == request.missionId) &&
-                        isCurrent(request.epoch, request.generation) && state.value.openTripId == request.tripId &&
-                        state.value.context == request.context && connected.value) {
-                        field.value = FieldView(request.context, request.epoch, request.generation, snapshot)
+            val requests = state.map { requestFor(it) }.distinctUntilChanged()
+            combine(requests, connected, epochs, refresh) { request, online, epoch, revision ->
+                Triple(request?.takeIf { it.epoch == epoch }, online, revision)
+            }.distinctUntilChanged().collectLatest { (request, online, revision) ->
+                field.value = null
+                fieldStatusFlow.value = FieldStatus.IDLE
+                if (request == null) return@collectLatest
+                fun selected() = !closed && request.epoch == fence.epoch && requestFor(state.value) == request &&
+                    connected.value == online && revision == refresh.value
+                fieldStatusFlow.value = FieldStatus.READING
+                try {
+                    val held = fieldReader.held(request.context, request.tripId, request.missionId)
+                    val snapshot = if (online) fieldReader.read(request.context, request.tripId) else {
+                        held?.let { TripFieldReference(request.tripId, it, FieldManagementAdvisory(0, 0, null, 0, 0),
+                            voucher = null, offline = true) }
                     }
+                    if (snapshot == null || !selected()) return@collectLatest
+                    val plan = snapshot.plan
+                    if (snapshot.tripId != request.tripId || plan != null &&
+                        (if (plan.ownerKind == RoutePlanOwnerKind.MISSION) plan.ownerId != request.missionId else plan.ownerId != request.tripId))
+                        return@collectLatest
+                    if (online && plan != null) {
+                        val start = state.value.openTrip?.start ?: return@collectLatest
+                        val route = RouteHandover.resolve(held, plan, request.journal, start)
+                        if (route.active !== held) fieldReader.retain(request.context, route.active)
+                    }
+                    if (selected()) {
+                        field.value = FieldView(request.context, request.epoch, request.missionId, request.journal, snapshot.copy(held = held))
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A denial online must not fall back to a previous authorization.
+                    field.value = null
+                } finally {
+                    fieldStatusFlow.value = if (selected() && online && field.value == null) FieldStatus.FAILED else FieldStatus.IDLE
                 }
+            }
         }
         // A finished delivery may have stored new receipts: re-read the protected book (local only).
         viewModelScope.launch {
@@ -134,9 +181,9 @@ class TripViewModel @Inject constructor(
         action(renderedEpoch, generation) { flow.reportIncident(tripId, report, renderedEpoch, generation) }
     fun log(tripId: String, type: TripLogbookType, text: String?, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) { flow.log(tripId, type, text, renderedEpoch, generation) }
-    fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long) =
+    fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long, returnRunId: String? = null) =
         action(renderedEpoch, generation) {
-            flow.finish(tripId, final, renderedEpoch, generation)
+            flow.finish(tripId, final, renderedEpoch, generation, returnRunId)
             // The session ended with the finish (B-BR-EMP-499): release the listener now instead of at the next watchdog tick.
             state.value.tracking?.session(tripId)?.takeIf { it.state == TrackingSessionState.ENDED }?.let { tracking.release(it.sessionId) }
         }
@@ -178,19 +225,35 @@ class TripViewModel @Inject constructor(
      */
     fun startTracking(tripId: String, device: TrackingDevice, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) {
-            if (state.value.context?.dataMode != com.anpfuel.domain.enterprise.EnterpriseDataMode.SYNTHETIC) return@action
-            // EMP-GPS-010 (B-BR-EMP-547): with a connection the policy in force is read first, in the same gesture.
-            flow.startTracking(tripId, device, renderedEpoch, generation, connected.value)
-            val current = state.value
-            val session = current.tracking?.session(tripId)
-            val context = current.context
-            if (!closed && context != null && session != null && session.state == TrackingSessionState.RECORDING && !session.refused) {
-                tracking.launch(context.partition, session.sessionId, context.organizationName)
+            val selected = state.value.context ?: return@action
+            if (selected.dataMode != com.anpfuel.domain.enterprise.EnterpriseDataMode.SYNTHETIC) return@action
+            if (check.value?.let { it.checking && it.epoch == renderedEpoch && it.generation == generation } == true) return@action
+            val attempt = TrackingCheck(tripId, renderedEpoch, generation, true)
+            check.value = attempt
+            fun currentOwner() = check.value === attempt && !closed && renderedEpoch == fence.epoch &&
+                state.value.epoch == renderedEpoch && state.value.context == selected
+            try {
+                val launch = tracking.authorized(selected, connected.value)
+                if (!currentOwner() || !isCurrent(renderedEpoch, generation)) return@action
+                if (launch == null) {
+                    check.value = TrackingCheck(tripId, renderedEpoch, generation, false)
+                    return@action
+                }
+                // EMP-GPS-010: with a connection read the current policy before creating the session.
+                flow.startTracking(tripId, device, renderedEpoch, generation, connected.value)
+                val session = state.value.tracking?.session(tripId)
+                // The accepted write itself rotates the gesture generation. Verify the owner and resulting session.
+                if (currentOwner() && session != null && session.state == TrackingSessionState.RECORDING && !session.refused) {
+                    launch(session.sessionId)
+                }
+            } finally {
+                check.compareAndSet(attempt, null)
             }
         }
     /** "Parar rastreamento" on the trip screen: the interruption is written first, then the listener is released. */
     fun stopTracking(tripId: String, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) {
+            check.value = null
             val session = state.value.tracking?.session(tripId)?.sessionId
             flow.stopTracking(tripId, renderedEpoch, generation)
             session?.let(tracking::release)
@@ -199,14 +262,18 @@ class TripViewModel @Inject constructor(
     fun refreshTrackingPolicy(renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation, online = true) { flow.refreshTrackingPolicy(renderedEpoch, generation) }
     fun openTrip(tripId: String?, renderedEpoch: Long, generation: Long) {
-        if (isCurrent(renderedEpoch, generation)) flow.openTrip(tripId, renderedEpoch, generation)
+        if (isCurrent(renderedEpoch, generation)) {
+            if (tripId != state.value.openTripId) check.value = null
+            flow.openTrip(tripId, renderedEpoch, generation)
+        }
     }
     fun finishWarnings(tripId: String, final: TripCapture): List<ReadingFlag> = if (closed) emptyList() else flow.finishWarnings(tripId, final)
-    fun withdraw() { if (!closed) flow.withdraw() }
+    fun withdraw() { check.value = null; if (!closed) flow.withdraw() }
     fun invalidateIfStale() { if (!closed) flow.invalidateIfStale() }
 
     override fun onCleared() {
         closed = true
+        check.value = null
         flow.close()
         super.onCleared()
     }

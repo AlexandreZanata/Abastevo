@@ -241,6 +241,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
    "routes": [
     "POST /v1/orgs/{org_id}/advances/mine/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/mine/read",
     "POST /v1/orgs/{org_id}/expenses/mine/list",
     "POST /v1/orgs/{org_id}/expenses/mine/returns/list",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
@@ -252,6 +253,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/mine/propose",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit"
    ]
   },
@@ -286,6 +288,7 @@
    "routes": [
     "POST /v1/orgs/{org_id}/advances/give",
     "POST /v1/orgs/{org_id}/advances/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/decline",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/read",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
@@ -385,6 +388,7 @@
    "routes": [
     "POST /v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable",
     "POST /v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read",
+    "POST /v1/orgs/{org_id}/fleet/assets/coverage",
     "POST /v1/orgs/{org_id}/fleet/assets/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list",
@@ -479,6 +483,8 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/tracking/geofences/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/tracking/alerts/cases/change",
+    "POST /v1/orgs/{org_id}/tracking/alerts/cases/read",
     "POST /v1/orgs/{org_id}/tracking/geofences/create",
     "POST /v1/orgs/{org_id}/tracking/geofences/list",
     "POST /v1/orgs/{org_id}/tracking/geofences/{geofence_id}/change"
@@ -597,6 +603,7 @@
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/activate",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/disable",
     "POST /v1/orgs/{org_id}/integrations/trackers/list",
+    "POST /v1/orgs/{org_id}/integrations/trackers/quality",
     "POST /v1/orgs/{org_id}/integrations/trackers/save"
    ],
    "reason": ""
@@ -626,7 +633,9 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/maintenance/requests/mine",
    "routes": [
-    "POST /v1/orgs/{org_id}/maintenance/requests/mine"
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine",
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine/create",
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine/status"
    ],
    "reason": ""
   },
@@ -965,6 +974,9 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/missions/mine/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/cancel",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/list",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/request",
     "POST /v1/orgs/{org_id}/missions/mine/list",
     "POST /v1/orgs/{org_id}/tracking/policy/mine",
     "POST /v1/orgs/{org_id}/trips/mine/list",

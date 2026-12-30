@@ -23,7 +23,7 @@ function fixture(handler,permissions=authority.permissions){
  c.select({...authority,permissions});
  return {c,calls,lost};
 }
-test('company POST paths admit only the six connection actions and two tracker actions, never vendor, public or accounting transports',async()=>{
+test('company POST paths admit only the six connection actions and three tracker actions, never vendor, public or accounting transports',async()=>{
  const sent=[];
  const api=new CompanyApi(async(path)=>{
   if(path.endsWith('/session/read'))return json({},401);
@@ -36,9 +36,9 @@ test('company POST paths admit only the six connection actions and two tracker a
  for(const suffix of ['approvals','configure/','list?all','id/activate',id+'/delete',id+'/webhook',id+'/accounting/'+op,card+'preview/',card+'import',card+'preview?key=bad'])await assert.rejects(api.privatePost(base+suffix,{}),{kind:'denied'});
  await assert.rejects(api.privatePost('/v1/integrations/orgs/'+org+'/connections/'+id+'/accounting/'+op,{}),{kind:'denied'});
  const track='/v1/orgs/'+org+'/integrations/trackers/';
- for(const suffix of ['list','save'])await api.privatePost(track+suffix,{});
+ for(const suffix of ['list','save','quality'])await api.privatePost(track+suffix,{});
  for(const suffix of ['delete','list/','ingest','save?provider=test',id+'/read'])await assert.rejects(api.privatePost(track+suffix,{}),{kind:'denied'});
- assert.equal(sent.length,8);
+ assert.equal(sent.length,9);
 });
 test('only the current reviewed CSV mapping leaves the browser; no card numbers, currency conversions, duplicate candidates or rounding',()=>{
  assert.deepEqual(amounts(csv),[31900,650]);
@@ -302,4 +302,23 @@ test('switching to PILOT clears tracker data and blocks tracker requests without
  assert.equal(c.state.items[0].id,id);
  c.select({...pilot,organization:{...pilot.organization,dataMode:'SYNTHETIC'}});
  assert.equal(c.hardware,true);
+});
+
+test('quality compares one period across trackers, rejects invented coverage, and clears the sample after a scope change',async()=>{
+ const end=Date.parse('2026-09-01T12:00:00Z');
+ const row={tracker_id:tracker.id,asset_id:details.asset_id,asset_label:tracker.asset_label,provider:tracker.provider,expected:10,
+  received:8,missing:2,samples:13,sufficient:true,coverage_permille:800,mean_delay_ms:965,peak_delay_ms:1200};
+ const call=patch=>tracking((p,b)=>p===gpsPath+'list'?listTrackers():{items:[{...row,...patch}]});
+ const {c,calls}=call({});
+ await c.loadTrackers();
+ await c.compareQuality([uuid(100)],8,end);await c.compareQuality([row.asset_id,row.asset_id],8,end);
+ await c.compareQuality([row.asset_id],169,end);
+ assert.equal(calls.length,2);
+ await c.compareQuality([row.asset_id],8,end);
+ assert.equal(calls.at(-1).path,gpsPath+'quality');
+ assert.deepEqual(calls.at(-1).body,{asset_ids:[row.asset_id],starts_at:'2026-09-01T04:00:00.000Z',ends_at:'2026-09-01T12:00:00.000Z'});
+ assert.deepEqual(c.state.board.quality.rows,[row]);c.clear();assert.equal(c.state.board,null);
+ for (const patch of [{received:11},{asset_id:uuid(99)},{coverage_permille:802},{peak_delay_ms:-2},{sufficient:false},{lat_e7:10}]){
+  const {c}=call(patch);await c.loadTrackers();await c.compareQuality([row.asset_id],8,end);assert.equal(c.state.board,null);
+ }
 });

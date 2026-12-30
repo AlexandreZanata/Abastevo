@@ -57,6 +57,12 @@ function successLimit(path: string): number {
   // includes polygons and recipients plus up to 100 events and 100 alerts.
   if (path.endsWith('/tracking/live/list')) return 512 * 1024;
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
+  // Budget about 20 KiB per order across 200 rows including line items
+  // and up to six bids. Keep writes and unsuccessful responses at 64 KiB.
+  if (path.endsWith('/maintenance/work-orders/list') || path.endsWith('/maintenance/work-orders/review/list')) return 4 * 1024 * 1024;
+  // Route responses include up to 102 annotated stops. A valid 64 KiB
+  // command can expand when text is escaped and publication data is added.
+  if (path.endsWith('/routes/plans/read') || path.endsWith('/routes/plans/save')) return 512 * 1024;
   // Replay returns the whole retained track, including its gaps and logbook.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
   // A preview names every problem of up to 500 lines.
@@ -253,7 +259,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:units|cost-centres|teams)\/(?:list|create|[0-9a-f-]{36}\/(?:read|change|archive|restore))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/teams\/[0-9a-f-]{36}\/members\/(?:list|[0-9a-f-]{36}\/(?:add|remove))$/.test(path) &&
         // Company fleet preparation and the scoped review queues.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|transfers\/(?:list|create|[0-9a-f-]{36}\/cancel)|tenures\/(?:list|change)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:coverage|create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|transfers\/(?:list|create|[0-9a-f-]{36}\/cancel)|tenures\/(?:list|change)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/[0-9a-f-]{36}\/meters\/[0-9a-f-]{36}\/(?:latest|change|readings\/(?:list|suspect\/list|[0-9a-f-]{36}\/decide))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/sync\/reviews\/(?:meter-readings|trips|fuelings|expenses)\/(?:list|[0-9a-f-]{36}\/(?:read|resolve))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|place\/link|amendments\/(?:propose|decide|withdraw)|review\/(?:read|decide|keep-both)))$/.test(path) &&
@@ -266,20 +272,20 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/exports\/(?:request|list|[0-9a-f-]{36}\/read)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/schedules\/(?:list|save)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|count|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/trackers\/(?:list|save)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/trackers\/(?:list|save|quality)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/connections\/(?:list|configure|[0-9a-f-]{36}\/(?:activate|disable|fuel-card\/(?:preview|confirm)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fueling-imports\/(?:preview|confirm|list|[0-9a-f-]{36}\/(?:read|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/finance\/periods\/(?:list|(?!0000)\d{4}-(?:0[1-9]|1[0-2])\/(?:read|close|reopen))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/(?:lines\/(?:list|create|[0-9a-f-]{36}\/exceptions\/list)|overrun\/(?:read|save))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/suppliers\/(?:create|list|names\/list|[0-9a-f-]{36}\/(?:update|archive))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reimbursements\/(?:list|mine\/list|[0-9a-f-]{36}\/(?:read|pay|reverse))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|return|reverse))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|decline|return|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/payables\/(?:list|expenses\/list|create|[0-9a-f-]{36}\/(?:read|pay|reverse|cancel))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/support\/(?:list|decide)$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
         // F5 live navigation & operations panel.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:alerts\/cases\/(?:read|change)|live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&

@@ -379,3 +379,148 @@ test('unchanged GPS deltas preserve map focus without rebuilding the fleet',asyn
  const before=renders;await ctrl.poll();
  assert.equal(renders,before);
 });
+
+const tripKey = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const digest = n => String(n).repeat(64);
+test('stable roster keeps watching every loaded vehicle during paging and expires missing trips', async () => {
+  for (const size of [101,1000]) {
+    let moving=false, expired=false, denied=false, pages=0, watches=0, alertChecks=0;
+    const fleet=Array.from({length:size},(_,i)=>({...activeFix,trip_id:tripKey(i+1),revision:i+1}));
+    const api=new OperationsApi({async privatePost(path,body) {
+      if(denied) throw new ApiError('denied');
+      if(!body.skip_alerts)alertChecks++;
+      if(path.endsWith('/geofences/list')){
+        assert.equal(body.skip_alerts,true); return {geofences:[],events:[],alerts:[]};
+      }
+      const alerts = body.skip_alerts ? {} : {alerts:[],alert_revision:digest(1),alert_ids:[]};
+      if(body.watch){
+        watches++;
+        assert.ok(body.watch.length<=100);
+        const items=body.watch.flatMap(({trip_id,revision})=>{
+          if(expired && trip_id===tripKey(1))return [];
+          return moving ? [{...activeFix,trip_id,revision:revision+size,lat_e7:201,collected_at:'2026-11-18T10:01:00Z'}] : [];
+        });
+        return {...alerts,items,max_revision:size*2,removed_trip_ids:expired && body.watch.some(it=>it.trip_id===tripKey(1))?[tripKey(1)]:[],next_trip_id:''};
+      }
+      pages++;
+      const start=body.page_after ? fleet.findIndex(it=>it.trip_id===body.page_after)+1 : 0;
+      const items=fleet.slice(start,start+100);
+      return {...alerts,items,max_revision:size,next_trip_id:start+100<size?items.at(-1).trip_id:'',removed_trip_ids:[]};
+    }});
+    const ctrl=new OperationsController(api,()=>{});
+    ctrl.select(authority(['gps.location.read_live','gps.geofence.manage']));
+    await ctrl.poll();
+    assert.equal(ctrl.state.partial,true);
+    moving=true;
+    await ctrl.poll();
+    assert.equal(ctrl.state.liveItems.filter(it=>it.latE7===201).length,100);
+    const checksBeforePaging = alertChecks;
+    while(ctrl.state.partial && pages<100)await ctrl.more();
+    assert.equal(alertChecks,checksBeforePaging);
+    assert.equal(pages,Math.ceil(size/100));
+    assert.equal(ctrl.state.liveItems.length,size);
+    const count=alertChecks, checks=watches;
+    expired=true;await ctrl.poll();
+    assert.equal(alertChecks,count+1);
+    assert.equal(watches-checks,Math.ceil(size/100));
+    assert.equal(ctrl.state.liveItems.length,size-1);
+    assert.ok(ctrl.state.liveItems.every(it=>it.latE7===201 && it.tripId!==tripKey(1)));
+    denied=true;await ctrl.poll();
+    assert.equal(ctrl.state.liveItems.length,0);
+  }
+});
+
+test('immutable alert windows keep unchanged facts and reconcile closures and reappearances by id',async()=>{
+  let step=0; const a=tripKey(1),b=tripKey(2);
+  const windows=[[a],[a],[b,a],[b],[a,b]];
+  const api=new OperationsApi({async privatePost(_path,body){
+    const ids=windows[step];
+    const known=body.known_alert_ids??[];
+    if(step)assert.deepEqual(known,windows[step-1]);
+    const unchanged=step===1;
+    const response={items:[{...activeFix,revision:step+1}],max_revision:step+1,next_trip_id:'',removed_trip_ids:[],
+      alert_revision:digest(unchanged?1:step+1),alerts_unchanged:unchanged,alert_ids:unchanged?[]:ids,
+      alerts:ids.filter(id=>!known.includes(id)).map(id=>({id,kind:'STALE_TRACKER',trip_id:activeFix.trip_id}))};
+    step++;return response;
+  }});
+  const ctrl=new OperationsController(api,()=>{});
+  ctrl.select(authority(['gps.location.read_live']));
+  for(const ids of windows){await ctrl.poll();assert.deepEqual(ctrl.state.alerts.map(a=>a.id),ids);}
+});
+
+test('replay merges six hours plus late fixes, replaces gaps, and falls back on cursor loss',async()=>{
+  const trip=activeFix.trip_id;
+  const point=n=>({...activeFix,collected_at:new Date(1_800_000_000_000+3000*n).toISOString()});
+  const initial=Array.from({length:7200},(_,i)=>point(i));
+  const sent=[];
+  const response=(patch={})=>({trip_id:trip,base_revision:0,replay_revision:91,metadata_revision:digest(1),points:initial,...patch});
+  const api=new OperationsApi({async privatePost(_path,body){
+    sent.push(body);
+    switch(sent.length){
+      case 1:return response();
+      case 2:return response({base_revision:91,replay_revision:92,metadata_unchanged:true,points:[point(7200),point(4.5)]});
+      case 3:return response({base_revision:92,replay_revision:93,metadata_revision:digest(2),points:[],gaps:[{from:point(3).collected_at,to:point(6).collected_at}]});
+      case 4:return response({base_revision:90,replay_revision:94,points:[point(7202)]});
+      default:return response({raw_expired:true,points:[],replay_revision:0});
+    }
+  }});
+  let track=await api.readReplay('org',trip);
+  track=await api.readReplay('org',trip,track);
+  assert.equal(sent[1].since_revision,91);
+  assert.equal(sent[1].metadata_revision,digest(1));
+  assert.equal(track.points.length,7202);
+  assert.equal(track.points[5].collectedAt,point(4.5).collected_at);
+  assert.equal(track.points.at(-1).collectedAt,point(7200).collected_at);
+  track=await api.readReplay('org',trip,track);
+  assert.equal(track.gaps.length,1);
+  assert.equal(track.points.length,7202);
+  track=await api.readReplay('org',trip,track);
+  assert.deepEqual(sent[4],{});
+  assert.equal(track.rawExpired,true);assert.equal(track.points.length,0);
+});
+
+test('500 simultaneous clients spread network retries without violating Retry-After',async()=>{
+  const { reconnectDelay }=await load('operations');
+  const bins=new Map();
+  for(let n=0;n<500;n++){
+    const delay=reconnectDelay(1,90,n/500);
+    assert.ok(delay>=90000&&delay<=93000);
+    const bucket=Math.floor(delay/100);
+    bins.set(bucket,(bins.get(bucket)||0)+1);
+    assert.ok(reconnectDelay(20,0,n/500)<=60000);
+  }
+  assert.ok(bins.size>=29);
+  assert.ok(Math.max(...bins.values())<20);
+});
+
+test('alert case updates keep identity across resolution and reopening and require an owner to resolve', async()=>{
+  const { actionsFor, AlertCases, caseHeading }=await load('alertcases');
+  const vehicleTrip='1a123456-1234-4567-b123-987654320001';
+  assert.equal(caseHeading('LONG_STOP',vehicleTrip),'Parada prolongada · viagem 1a123456');
+  assert.equal(caseHeading('UNKNOWN',vehicleTrip),'Alerta operacional · viagem 1a123456');
+  const owner=tripKey(4), stranger=tripKey(5);
+  const assigned={status:'ASSIGNED',owner_membership_id:owner,due_at:'2026-11-30T11:00:00Z',revision:2};
+  assert.deepEqual(actionsFor({status:'OPEN'},stranger),['CLAIM']);
+  assert.deepEqual(actionsFor(assigned,stranger),['ESCALATE']);
+  assert.ok(actionsFor(assigned,owner).includes('RESOLVE'));
+  assert.deepEqual(actionsFor({...assigned,status:'RESOLVED'},stranger),['REOPEN']);
+  const wrong={...assigned,alert_id:tripKey(2),action:'CLAIM',actor_membership_id:owner,note:'',recorded_at:'2026-11-30T10:00:00Z'};
+  const api=new AlertCases({async privatePost(){return {current:assigned,items:[wrong],next_before_revision:0,next_id:''};}});
+  await assert.rejects(api.read(tripKey(100),{alert_id:tripKey(1)}));
+});
+
+test('a scheduled poll just before a retry keeps the randomized deadline',async t=>{
+  let now=Date.now(),calls=0;
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(Math,'random',()=>0.5);
+  const ctrl=new OperationsController({async listLive(){
+    if (++calls===1) throw new ApiError('unavailable','',[],null,{noAnswer:true});
+    return empty;
+  }},()=>{});
+  ctrl.select(authority(['gps.location.read_live']));await ctrl.poll();
+  assert.equal(ctrl.nextPollDelay(),4500);
+  now+=3000;await ctrl.poll();
+  assert.equal(calls,1);assert.equal(ctrl.nextPollDelay(),1500);
+  now+=1500;await ctrl.poll();
+  assert.equal(calls,2);assert.equal(ctrl.nextPollDelay(),3000);
+});

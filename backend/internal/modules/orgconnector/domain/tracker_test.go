@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTrackerSettingsProtectDeviceIdentityAndCommunicationInterval(t *testing.T) {
@@ -77,6 +78,31 @@ func TestTrackerReplacementRequiresDisabledCurrentConnectionAndDifferentEquipmen
 		change(&item, &edit)
 		if !errors.Is(item.CheckReplacement(edit, 2), ErrConflict) {
 			t.Fatal("unauthorized tracker replacement")
+		}
+	}
+}
+
+func TestTelematicsApprovalHasAnExclusiveExternalDeadline(t *testing.T) {
+	start := time.Date(2026, 11, 1, 12, 30, 0, 0, time.UTC)
+	id := "342e5b51-276b-466d-b6ef-ef968858636d"
+	credential, err := NewCredentialRef(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := Approval{ID: id, Kind: Telematics, Resource: id, Provider: "fleet-gps", Revision: 1, Credential: credential,
+		MaxBytes: 1024, MaxItems: 1, ReadyAt: start, Decision: "APPROVED"}
+	if a.Check(Telematics, id, start.Add(time.Hour), true) != nil {
+		t.Fatal("legacy approval stopped working")
+	}
+	a.ExpiresAt = start.Add(time.Minute)
+	if a.Check(Telematics, id, a.ExpiresAt.Add(-time.Nanosecond), true) != nil {
+		t.Fatal("early expiry")
+	}
+	for _, at := range []time.Time{a.ExpiresAt, a.ExpiresAt.Add(time.Hour)} {
+		for _, activate := range []bool{false, true} {
+			if !errors.Is(a.Check(Telematics, id, at, activate), ErrDenied) {
+				t.Fatal("expired approval admitted")
+			}
 		}
 	}
 }

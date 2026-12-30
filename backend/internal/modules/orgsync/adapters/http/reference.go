@@ -61,7 +61,22 @@ func RegisterReference(router chi.Router, options ReferenceOptions) error {
 
 var referenceUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+func equipmentProjection(asset *app.ReferenceAsset, include bool) *app.ReferenceAsset {
+	if asset == nil || include {
+		return asset
+	}
+	out := *asset
+	out.Tanks = nil
+	out.Meters = make([]app.ReferenceMeter, len(asset.Meters))
+	for i, meter := range asset.Meters {
+		meter.Latest = nil
+		out.Meters[i] = meter
+	}
+	return &out
+}
+
 type referenceRequest struct {
+	Equipment     bool    `json:"equipment"`
 	SchemaVersion int     `json:"schema_version"`
 	RequestID     string  `json:"request_id"`
 	FamilyID      string  `json:"family_id"`
@@ -86,6 +101,9 @@ func parseReferenceRequest(raw []byte) (referenceRequest, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&v) != nil || decoder.More() || v.SchemaVersion != app.ReferenceSchema || !referenceUUID.MatchString(v.RequestID) || !referenceUUID.MatchString(v.FamilyID) || !referenceUUID.MatchString(v.MembershipID) || !referenceUUID.MatchString(v.EnrollmentID) || len(v.AccessToken) < 1 || len(v.AccessToken) > 512 || v.Cursor != nil && (len(*v.Cursor) < 1 || len(*v.Cursor) > 1024) {
+		return referenceRequest{}, protocol.ErrInvalid
+	}
+	if _, present := fields["equipment"]; present && (!v.Equipment || v.TripID != nil) {
 		return referenceRequest{}, protocol.ErrInvalid
 	}
 	if _, present := fields["trip_id"]; present && (v.TripID == nil || !referenceUUID.MatchString(*v.TripID) || v.Cursor != nil) {
@@ -271,7 +289,7 @@ func (e referenceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body.Reason = &reason
 	}
 	for _, change := range feed.Changes {
-		body.Changes = append(body.Changes, referenceChangeWire{Revision: change.Revision, EntityType: change.EntityType, EntityID: change.EntityID, Op: change.Op, Asset: change.Asset})
+		body.Changes = append(body.Changes, referenceChangeWire{Revision: change.Revision, EntityType: change.EntityType, EntityID: change.EntityID, Op: change.Op, Asset: equipmentProjection(change.Asset, in.Equipment)})
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil {

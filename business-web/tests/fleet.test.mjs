@@ -85,3 +85,24 @@ test('first mission guidance follows confirmed data only and never claims approv
  assert.equal(nextStep({...implement,unit_id:''},[],[]),'edit');
  assert.equal(nextStep({...implement,state:'ACTIVE'},[],[]),null);
 });
+
+test('one authorized shift query checks ten vehicles and distinguishes gaps from missing visibility',async()=>{
+ const ids=Array.from({length:10},(_,i)=>uuid(i+10)),start=Date.parse('2026-10-01T00:00:00Z'),end=start+8*3600000;
+ const from=new Date(start).toISOString(),until=new Date(end).toISOString();
+ let calls=0;
+ const rows=ids.map((asset_id,i)=>({asset_id,window:i===0?null:{covered_by:i===1?0:1,gaps:i===1?[{start:from,end:until}]:[]}}));
+ const service=api((path,body)=>{
+  calls++;assert.equal(path,'/v1/orgs/'+org+'/fleet/assets/coverage');
+  assert.deepEqual(body,{asset_ids:ids,starts_at:from,ends_at:until});return {partial:true,items:rows};
+ });
+ const result=await service.coverage(org,ids,start,end);
+ assert.equal(result.length,10);assert.equal(result[0],null);
+ assert.equal(result[1].gaps[0].end,until);assert.equal(result[9].coveredBy,1);
+ for(const selection of [[],[...ids,uuid(30)],[ids[0],ids[0]]]) await assert.rejects(service.coverage(org,selection,start,end));
+ assert.equal(calls,1);
+ for(const reply of [{partial:false,items:rows},{partial:true,items:rows.slice(1)},
+  {partial:true,items:[{asset_id:ids[0],window:{covered_by:1,gaps:[{start:from,end:'2026-10-01T00:00:00Z'}]}},...rows.slice(1)]},
+  {partial:true,items:rows.toReversed()},{partial:true,items:[{asset_id:ids[0],window:{covered_by:0,gaps:[]}},...rows.slice(1)]}]){
+  await assert.rejects(api(()=>reply).coverage(org,ids,start,end));
+ }
+});

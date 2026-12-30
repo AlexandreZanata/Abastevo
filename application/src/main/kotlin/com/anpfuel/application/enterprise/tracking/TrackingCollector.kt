@@ -306,6 +306,21 @@ class TrackingCollector(
     }
 
     /** Stops listening without writing anything (the trip screen already wrote the transition, or the owner changed). */
+    suspend fun authorizationEnded() = lock.withLock {
+        val current = binding ?: return@withLock
+        try {
+            val account = lease()
+            if (sameOwner(account, current))
+                service.interrupt(account, current.partition, current.sessionId, TrackingCause.OWNER_CHANGED)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The retained checkpoint is reconciled when the owner next opens the trip.
+        } finally {
+            detachLocked(TrackingCause.OWNER_CHANGED)
+        }
+    }
+
     suspend fun release(stoppedBy: TrackingCause? = null): Unit = lock.withLock { detachLocked(stoppedBy) }
 
     /** "Parar rastreamento" from the notification: interrupts the session (STOPPED_BY_DRIVER) and releases the listener. */

@@ -33,6 +33,15 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
   const until = input(area(permit, 'field-grid'), 'licence-expiry', 'Válida até (opcional)', 'date', false);
   make(permit, 'p', '', 'Guardamos só as categorias e a validade: nada de número nem foto da CNH. CNH vencida ou não informada não impede viagem nem uso de veículo.', 'field-help');
   button(permit, 'licence-save', 'Salvar CNH');
+  const training=form(licence,'training'),trainGrid=area(training,'field-grid');
+  const code=input(trainGrid,'course','Código da capacitação'), expires=input(trainGrid,'course-until','Capacitação válida até','date');
+  code.maxLength=32;
+  make(training,'p','','Use o código definido para o veículo e a carga em Missões. A nova validade substitui a anterior deste código para a escala.','field-help');
+  button(training,'course-save','Registrar capacitação');
+  training.onsubmit=event=>{
+    event.preventDefault();
+    if(c.state.item&&!c.locked&&browser.confirm('Registrar esta capacitação para '+label(c.state.item)+'?'))void c.course(code.value,expires.value,id());
+  };
   const actions = area(licence, 'state-actions'), erase = button(actions, 'licence-erase', 'Apagar dados da CNH', () => {
     if (c.state.item && !c.locked && browser.confirm('Apagar os dados da CNH de ' + label(c.state.item) + '? Não é possível desfazer.')) void c.license([], '', id());
   });
@@ -134,6 +143,8 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       if (c.others.some(v => v.id === kept)) other.value = kept;
     }
     licence.hidden = !c.licensed; ask.hidden = !!state.licence; standing.hidden = !state.licence;
+    training.hidden=!c.controls||!c.licences;
+    if(training.hidden||state.licence!==permitted)training.reset();
     permit.hidden = !c.licences; erase.hidden = !c.clears; control.hidden = !c.controls;
     if (state.licence && state.licence !== permitted) {
       standing.textContent = licenceText(state.licence); until.value = state.licence.expiry;

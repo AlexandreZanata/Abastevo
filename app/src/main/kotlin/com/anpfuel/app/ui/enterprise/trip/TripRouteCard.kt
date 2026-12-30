@@ -18,6 +18,9 @@ import com.anpfuel.application.enterprise.route.TripNavigationSessionState
 import com.anpfuel.domain.enterprise.route.DrivingModePolicy
 import com.anpfuel.domain.enterprise.route.GuidanceDegradedState
 import com.anpfuel.domain.enterprise.route.RouteWaypoint
+import com.anpfuel.domain.enterprise.route.RouteHandover
+import com.anpfuel.domain.enterprise.route.TruckCargo
+import com.anpfuel.app.ui.enterprise.fleet.formatted
 
 /**
  * EMP-ROUTE-006..009: trip-aware operational route card inside the open
@@ -32,6 +35,11 @@ internal fun TripRouteCard(
     onApplyPendingRevision: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onNavigateStop: ((RouteWaypoint) -> Unit)? = null,
+    handover: RouteHandover? = null,
+    canReview: Boolean = true,
+    offline: Boolean = false,
+    onSkip: (() -> Unit)? = null,
+    busy: Boolean = false,
 ) {
     val isDriving = DrivingModePolicy.isDriving(speedCmPerSecond)
     TripCard(modifier.testTag("enterprise-trip-route-card")) {
@@ -47,7 +55,26 @@ internal fun TripRouteCard(
             modifier = Modifier.testTag("enterprise-trip-route-progress"),
         )
 
-        if (state.heavyVehicleWarning.required) {
+        if (offline) Notice(stringResource(R.string.enterprise_work_route_offline))
+        if (!canReview && !isDriving) Notice(stringResource(R.string.enterprise_work_speed_missing))
+        handover?.next?.let { stop ->
+            stop.delivery?.let { delivery ->
+                Text(stringResource(R.string.enterprise_work_delivery, delivery.reference, formatted(delivery.start), formatted(delivery.end)))
+            }
+            if (onConfirmArrival != null) {
+                Text(stringResource(R.string.enterprise_work_manual), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onConfirmArrival, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .testTag("enterprise-stop-arrive-${stop.sequence}")) {
+                    Text(stringResource(R.string.enterprise_work_arrive, stop.sequence, stop.label))
+                }
+                if (onSkip != null && canReview && !isDriving) OutlinedButton(onClick = onSkip, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-stop-skip-${stop.sequence}")) {
+                    Text(stringResource(R.string.enterprise_work_skip, stop.sequence))
+                }
+            }
+        }
+
+        if (state.heavyVehicleWarning.required || state.activePlan.waypoints.first().truck != null) {
             Notice(
                 message = stringResource(R.string.enterprise_route_heavy_vehicle_warning),
                 modifier = Modifier.testTag("enterprise-trip-route-heavy-warning"),
@@ -105,14 +132,37 @@ internal fun TripRouteCard(
             }
         }
 
+        if (!isDriving && canReview && state.pendingPlanRevision == null && handover?.awaitingConfirmation != null &&
+            onApplyPendingRevision != null) {
+            OutlinedButton(onClick = onApplyPendingRevision, enabled = !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-trip-route-confirm-current")) {
+                Text(stringResource(R.string.enterprise_work_route_ack, state.activePlan.revision))
+            }
+        }
+
         state.pendingPlanRevision?.let { pending ->
             Notice(
                 message = stringResource(R.string.enterprise_route_pending_revision, pending.revision),
                 modifier = Modifier.testTag("enterprise-trip-route-pending-revision"),
             )
-            if (!isDriving && onApplyPendingRevision != null) {
+            if (!isDriving && canReview && onApplyPendingRevision != null) {
+                handover?.changedPositions?.forEach { position ->
+                    val old = handover.active.waypoints.getOrNull(position - 1)
+                    val new = pending.waypoints.getOrNull(position - 1)
+                    Text(stringResource(R.string.enterprise_work_route_diff, position, old?.label ?: "—", new?.label ?: "—"))
+                    if (old?.label == new?.label) Text(stringResource(R.string.enterprise_work_route_detail))
+                    new?.note?.let { Text(it) }
+                    if (old?.delivery != new?.delivery || old?.restriction != new?.restriction || old?.truck != new?.truck) {
+                        old?.let { WaypointDetails(it) }
+                        new?.let { WaypointDetails(it) }
+                    }
+                }
+                if (state.activePlan.options != pending.options || state.activePlan.heavyAssetNotice != pending.heavyAssetNotice ||
+                    state.activePlan.plannedDistanceMetres != pending.plannedDistanceMetres)
+                    Text(stringResource(R.string.enterprise_work_route_options))
                 OutlinedButton(
                     onClick = onApplyPendingRevision,
+                    enabled = !busy,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -123,9 +173,11 @@ internal fun TripRouteCard(
             }
         }
 
-        if (onNavigateStop != null && !isDriving) {
+        if (!isDriving && canReview) {
+            WaypointDetails(state.activePlan.waypoints.first())
             state.activePlan.waypoints.drop(1).forEach { waypoint ->
-                if (waypoint.resolvable) {
+                WaypointDetails(waypoint)
+                if (waypoint.resolvable && onNavigateStop != null) {
                     OutlinedButton(
                         onClick = { onNavigateStop(waypoint) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -134,7 +186,7 @@ internal fun TripRouteCard(
                         Text(waypoint.label)
                     }
                 } else {
-                    Text(stringResource(R.string.enterprise_route_text_stop_prompt, waypoint.label))
+                    Text(if (waypoint.resolvable) waypoint.label else stringResource(R.string.enterprise_route_text_stop_prompt, waypoint.label))
                 }
             }
         }
@@ -144,5 +196,29 @@ internal fun TripRouteCard(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("enterprise-trip-route-attribution"),
         )
+    }
+}
+
+@Composable
+private fun WaypointDetails(waypoint: RouteWaypoint) {
+    waypoint.truck?.let { vehicle ->
+        val cargo = stringResource(when (vehicle.cargo) {
+            TruckCargo.GENERAL -> R.string.enterprise_work_cargo
+            TruckCargo.HAZARDOUS -> R.string.enterprise_work_hazard
+            TruckCargo.OVERSIZE -> R.string.enterprise_work_oversize
+        })
+        Text("$cargo · ${vehicle.heightMm} mm · ${vehicle.grossKg} kg")
+        Notice(stringResource(R.string.enterprise_work_cargo_check))
+    }
+    waypoint.delivery?.let { delivery ->
+        Text(stringResource(R.string.enterprise_work_delivery, delivery.reference, formatted(delivery.start), formatted(delivery.end)),
+            style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.enterprise_work_duration, delivery.travelMinutes, delivery.serviceMinutes))
+    }
+    waypoint.restriction?.let { limit ->
+        Text(stringResource(R.string.enterprise_work_limits, limit.source, limit.verifiedDay))
+        val constraints = listOfNotNull(limit.maxHeightMm?.let { "$it mm" }, limit.maxWeightKg?.let { "$it kg" })
+        if (constraints.isNotEmpty()) Text(constraints.joinToString(" · "))
+        if (limit.cargoAllowed != true) Notice(stringResource(R.string.enterprise_work_cargo_check))
     }
 }

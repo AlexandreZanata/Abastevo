@@ -259,7 +259,7 @@ func (s *Store) InsertSegmentTx(ctx context.Context, db syncapp.DBTX, scope kern
 		b.Dropped.Accuracy, b.Dropped.Stale, b.Dropped.Jump, b.Dropped.Mock); err != nil {
 		return storeError(err)
 	}
-	if err := projectSegmentLiveAndAlertsTx(ctx, q, scope, b.TripID, b.SessionID, b.OperationID, b.Source, segment.Fixes); err != nil {
+	if err := projectSegmentLiveAndAlertsTx(ctx, q, scope, b.TripID, b.SessionID, b.OperationID, b.Source, int32(b.Seq), segment.Fixes); err != nil {
 		return err
 	}
 	// EMP-GPS-005 (EDR-298): a segment of an ended session is a new input.

@@ -48,6 +48,10 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 		}
 		dispatchers = append(dispatchers, &jobs.Dispatcher{Queue: queue, Handlers: handlers, WorkerID: "worker-1-" + kind, Kind: kind, LeaseTTL: 5 * time.Minute, RetryDelay: time.Minute})
 	}
+	budget := &memoryBudget{available: workerHeadroom}
+	for _, d := range dispatchers {
+		d.Admit = budget.admit
+	}
 	return dispatchers, nil
 }
 
@@ -93,6 +97,10 @@ func runDispatchers(ctx context.Context, dispatchers []*jobs.Dispatcher) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	listener := jobs.NewWakeListener(dispatchers)
+	joined := make(chan struct{})
+	go func() { defer close(joined); listener.Run(runCtx) }()
+	defer func() { cancel(); <-joined }()
 	results := make(chan error, len(dispatchers))
 	for _, d := range dispatchers {
 		go func(d *jobs.Dispatcher) { results <- d.Run(runCtx) }(d)

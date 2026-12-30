@@ -10,6 +10,7 @@ from consumption import Consumed
 from expensecategories import Categories
 from fuelinghistory import History
 from guide_operations import training_page
+from missionboard import asset
 from panels import open_section
 from payables import Bills, STATION
 from tripreviews import AT, BASE, DATA, uid
@@ -69,7 +70,20 @@ class Accounts:
             if tail.startswith(prefix + "/"):
                 return api.answer(path, body, csrf)
         if tail == "intelligence/kpis/overview":
-            return 200, dict(**DATA, overview=dict(dimension="ORG", include_pending=False, values=[]))
+            values = []
+            if body["dimension"] == "ASSET":
+                assert body["dimension_id"] in [uid(566), uid(567)] and not body["include_pending"]
+                values = [dict(indicator_id="IND-009", name_pt="Custo operacional por km", unit="centavos/km",
+                               approved_count=4, pending_count=0, excluded_count=0, status="COMPUTED", sample_small=False,
+                               display_value="150" if body["dimension_id"] == uid(566) else "100")]
+            return 200, dict(**DATA, overview=dict(**body, values=values))
+        if tail == "fleet/assets/list":
+            return 200, dict(**DATA, items=[dict(asset(uid(566)), name="Frota 1"), dict(asset(uid(567)), name="Frota 2")], next_cursor="")
+        if tail == "stock/movements/list":
+            assert body == dict(tank_id=uid(555), replenishment_only=True)
+            basis = dict(tank_id=uid(555), product="DIESEL_S10", unit="L", as_of="2026-12-10T10:00:00Z",
+                         days=30, dispenses=45, dispensed_milli=3000000, balance_milli=800000, capacity_milli=2000000)
+            return 200, dict(**DATA, replenishment=basis)
         if tail == "stock/tanks/list":
             tank = dict(id=uid(555), name="Garagem central", product="DIESEL_S10", unit="L",
                         quantity_milli=800000, value_centavos=480000, allow_negative=False, state="ACTIVE")
@@ -111,6 +125,34 @@ def stock(page, capture):
     q("#stock-kind").select_option("RECONCILE")
     q("#stock-volume").fill("799,500")
     capture(page, "tank-compare", "#stock-apply")
+    q("#stock-entry summary").click()
+    q("#replenish summary").click()
+    q("#supply-tank").select_option(uid(555))
+    q("#supply-reserve").fill("200")
+    q("#supply-lead").fill("2")
+    q("#supply-delay").fill("1")
+    capture(page, "supply-calculate", "#supply-calculate")
+    q("#supply-calculate").click()
+    expect(q("#replenish-status")).to_contain_text("13/12/2026")
+    capture(page, "supply-order", "#replenish-status")
+    q("#replenish summary").click()
+    q("#ownership-cost summary").click()
+    q("#cost-months").fill("24")
+    q("#cost-km").fill("1000")
+    q("#cost-assets").click()
+    for tag, i in [("a", 566), ("b", 567)]:
+        q("#cost-" + tag + "-asset").select_option(uid(i))
+        if tag == "a":
+            capture(page, "vehicle-cost-rate", "#cost-a-apply")
+        q("#cost-" + tag + "-apply").click()
+    q("#cost-a-value").fill("45000")
+    q("#cost-a-residual").fill("33000")
+    q("#cost-b-kind").select_option("LEASE")
+    q("#cost-b-rent").fill("1250")
+    q("#cost-b-included").fill("0,50")
+    q("#cost-compare").click()
+    expect(q("#ownership-cost-status")).to_contain_text("opção B")
+    capture(page, "vehicle-cost-result", "#ownership-cost-status")
 
 
 def records(page, capture):
@@ -236,4 +278,17 @@ def run(capture):
         for walk in (stock, records, rules, employees, bills):
             walk(page, capture)
             assert not errors, errors
+        page.context.close()
+        proposals = Ledger()
+        proposals.proposals = [dict(proposal_id=uid(325), expense_id=TOLL, expense_revision=1,
+                                    advance_revision=1, amount_centavos="1200", state="PENDING")]
+        page = training_page(browser, proposals, errors, now="2026-12-20T15:00:00Z")
+        open_section(page, "advances")
+        page.locator("#advances-load").click()
+        page.locator("#advances-list button").first.click()
+        actions = page.locator("#advances-proposals")
+        expect(actions).to_contain_text("Aguardando decisão")
+        capture(page, "advance-proposal", actions.get_by_role("button", name="Aprovar acerto"))
+        capture(page, "advance-decline", actions.get_by_role("button", name="Recusar proposta"))
+        assert not errors, errors
         browser.close()

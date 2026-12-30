@@ -41,3 +41,21 @@ func TestReportsWithoutFiltersRefuseThem(t *testing.T) {
 		}
 	}
 }
+
+func TestReportsRequireCompleteWindowOrExactIndexVolume(t *testing.T) {
+	for _, f := range ExportFormats(nil, nil) {
+		if f.Kind() != TripLogbookPDFKind && f.Kind() != FuelingStatementPDFKind {
+			continue
+		}
+		for _, raw := range []string{`{"period_start":"2026-12-01","period_end":"2026-12-31"}`, `{"index_id":"` + demoExport + `","volume":1}`} {
+			if _, e := f.Canonical([]byte(raw)); e != nil {
+				t.Fatal("complete report rejected", e)
+			}
+		}
+		for _, raw := range []string{`{"volume":1}`, `{"period_start":"2026-12-01","period_end":"2026-11-30"}`, `{"index_id":"` + demoExport + `","volume":0}`, `{"index_id":"` + demoExport + `","volume":1,"asset_id":"` + demoExport + `"}`, `{"period_start":"2026-12-01","period_end":"2026-12-01","asset_id":"invalid"}`} {
+			if _, e := f.Canonical([]byte(raw)); e == nil {
+				t.Fatal("invalid filter")
+			}
+		}
+	}
+}

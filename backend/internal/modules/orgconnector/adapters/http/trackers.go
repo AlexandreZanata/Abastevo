@@ -14,9 +14,14 @@ import (
 )
 
 const (
+	QualityPath      = "/v1/orgs/{org_id}/integrations/trackers/quality"
 	ListTrackersPath = "/v1/orgs/{org_id}/integrations/trackers/list"
 	SaveTrackerPath  = "/v1/orgs/{org_id}/integrations/trackers/save"
 )
+
+type signalRequest struct{ app.SignalFilter }
+
+func (signalRequest) Credentials() orgapi.Session { return orgapi.Session{} }
 
 type trackerListRequest struct {
 	orgapi.Page
@@ -27,6 +32,7 @@ func (trackerListRequest) Credentials() orgapi.Session { return orgapi.Session{}
 
 type trackerSaveRequest struct {
 	orgapi.Command
+	BindingToken              string `json:"binding_token,omitempty"`
 	TrackerID                 string `json:"tracker_id,omitempty"`
 	ReplaceConnectionRevision *int64 `json:"replace_connection_revision,omitempty"`
 	AssetID                   string `json:"asset_id"`
@@ -37,6 +43,7 @@ type trackerSaveRequest struct {
 }
 
 type trackerView struct {
+	BindingToken    string          `json:"binding_token,omitempty"`
 	ID              string          `json:"id"`
 	Revision        int64           `json:"revision"`
 	AssetID         string          `json:"asset_id"`
@@ -51,7 +58,7 @@ type trackerView struct {
 }
 
 func tracker(t domain.Tracker) trackerView {
-	v := trackerView{ID: t.ID, Revision: t.Revision, AssetID: t.AssetID, AssetLabel: t.AssetLabel, Label: t.Label,
+	v := trackerView{BindingToken: t.BindingToken, ID: t.ID, Revision: t.Revision, AssetID: t.AssetID, AssetLabel: t.AssetLabel, Label: t.Label,
 		DeviceCode: t.DeviceCode, Provider: t.Provider, ExpectedSeconds: t.ExpectedSeconds, ChangedAt: t.ChangedAt,
 		LastReceivedAt: t.LastReceivedAt}
 	if t.Connection != nil {
@@ -72,6 +79,20 @@ type trackerResponse struct {
 }
 
 func registerTrackers(router chi.Router, service app.TrackerCommands, gateway orgapi.Gateway, authorization access.Authorization) error {
+	if err := register(router, QualityPath, gateway, authorization, app.ListTrackers, func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, in signalRequest) (any, error) {
+		if !in.Valid() {
+			return nil, orgapi.Malformed
+		}
+		rows, err := service.SignalQuality(ctx, p.Scope, actor, p.MembershipID, in.SignalFilter)
+		if err != nil {
+			return nil, connectorError(err)
+		}
+		return struct {
+			Items []app.SignalRow `json:"items"`
+		}{rows}, nil
+	}); err != nil {
+		return err
+	}
 	if err := register(router, ListTrackersPath, gateway, authorization, app.ListTrackers, func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, in trackerListRequest) (any, error) {
 		page, err := in.Page.Normalize()
 		if err != nil || in.AssetID != "" && !audit.ValidID(in.AssetID) {
@@ -100,7 +121,7 @@ func registerTrackers(router chi.Router, service app.TrackerCommands, gateway or
 		if (in.TrackerID == "") != (in.Revision == nil) {
 			return nil, orgapi.Malformed
 		}
-		change := app.TrackerChange{OperationID: in.OperationID, TrackerID: in.TrackerID, Settings: domain.TrackerSettings{
+		change := app.TrackerChange{BindingToken: in.BindingToken, OperationID: in.OperationID, TrackerID: in.TrackerID, Settings: domain.TrackerSettings{
 			AssetID: in.AssetID, Label: in.Label, Provider: in.Provider, DeviceCode: in.DeviceCode, ExpectedSeconds: in.ExpectedSeconds,
 		}}
 		if in.Revision != nil {

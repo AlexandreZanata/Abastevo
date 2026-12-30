@@ -345,8 +345,11 @@ def tracker_inventory_checks(page, context, origin, headers, dsn, org, foreign, 
                 (org_id,id,revision,kind,provider_code,resource_id,credential_ref,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
             VALUES (%s,%s,1,'TELEMATICS','tracker-operator',%s,%s,8192,4,'APPROVED','synthetic-tracker',clock_timestamp())
         """, (org, approval, asset, credential))
-    roster.get_by_role("button", name="Editar Rastreador de teste").click()
-    second = capture_panel_response(page, "/trackers/save", lambda: page.locator("#trackers-save").click())
+    pending = capture_panel_response(page, "/trackers/list", lambda: page.locator("#trackers-load").click())
+    assert pending["trackers"][0]["connection"] is None
+    assert re.fullmatch("[0-9a-f]{64}", pending["trackers"][0]["binding_token"])
+    bind = roster.get_by_role("button", name="Confirmar vínculo de Rastreador de teste")
+    second = capture_panel_response(page, "/trackers/save", bind.click)
     registered = second["tracker"]
     assert registered["id"] == tracker and registered["revision"] == 2 and registered["connection"]["state"] == "CONFIGURED"
     assert all(ref not in json.dumps(second) and ref not in page.content() for ref in [approval, credential])
@@ -545,10 +548,18 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
     assert job["parameters"] == filters
     expect(page.locator("#exports-detail")).to_contain_text("Na fila")
     expect(page.locator("#exports-download")).to_be_hidden()
-    page.locator("#exports-load").click()
-    page.locator("#exports-list button").click()
-    expect(page.locator("#exports-detail")).to_contain_text(report)
+    listed = capture_panel_response(page, "/reports/exports/list", lambda: page.locator("#exports-load").click())
     route = "/reports/exports/" + report
+    assert len(listed["items"]) == 1
+    first = listed["items"][0]
+    if first["state"] in ("QUEUED", "RUNNING"):
+        assert all(first.get(key) is None for key in ("media_type", "sha256", "report_serial", "row_count", "byte_count"))
+    detail = capture_panel_response(page, route + "/read", lambda: page.locator("#exports-list button").click())
+    if detail["state"] in ("QUEUED", "RUNNING"):
+        assert all(detail.get(key) is None for key in ("media_type", "sha256", "report_serial", "row_count", "byte_count"))
+    for key in ("kind", "requested_at", "parameters", "parameters_digest", "export_id"):
+        assert job[key] == listed["items"][0][key] == detail[key], key
+    expect(page.locator("#exports-detail")).to_contain_text(report)
     foreign_file = origin + "/v1/orgs/" + foreign + route
     for suffix in ("/read", "/access"):
         denied = context.request.post(foreign_file + suffix, headers=headers, data={})
@@ -650,6 +661,41 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
             expect(check.locator("#proof-preview")).to_be_hidden()
     check.close()
     print("PASS: authenticated PDF issue, private download, public QR landing and byte-exact verification")
+
+    # The stock flow above has one approved 40 L dispense. Bind its volume
+    # to a real published index, checking both receipts and the private file.
+    open_section(page, "exports")
+    page.locator('.report-options button[value="rpt.fueling_statement.pdf"]').click()
+    page.locator("#exports-period_start").fill("2000-01-01")
+    page.locator("#exports-period_end").fill("2099-12-31")
+
+    def issue_part(button):
+        job = capture_panel_response(page, "/reports/exports/request", lambda: page.locator(button).click(), 202)
+        suffix = "/reports/exports/" + str(uuid.UUID(job["export"]["export_id"])) + "/read"
+        until = time.monotonic() + 45
+        while True:
+            item = capture_panel_response(page, suffix, lambda: page.locator("#exports-refresh").click())
+            if item["state"] == "READY":
+                break
+            assert item["state"] in ("QUEUED", "RUNNING") and time.monotonic() < until, item["state"]
+            page.wait_for_timeout(500)
+        assert item["row_count"] == 1 and re.fullmatch("[0-9a-f]{32}", item["report_serial"])
+        with page.expect_download() as part:
+            page.locator("#exports-download").click()
+        content = Path(part.value.path()).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == item["sha256"]
+        return item["report_serial"], content
+
+    index, contents = issue_part("#exports-request")
+    assert b"volume=1 first=1 last=1 sha256=" in contents
+    page.locator("#exports-volume").select_option("1")
+    receipt, contents = issue_part("#exports-volume-issue")
+    assert len({serial, index, receipt}) == 3
+    assert contents.count(b"src=INTERNAL_TANK") == 1
+    assert b"qty=40000(L) cents=24000" in contents and asset.encode() in contents
+    page.locator("#exports-index").click()
+    expect(page.locator("#exports-data")).to_contain_text(index)
+    print("PASS: private index, volume and original internal fueling match across three independent PDF receipts")
 
 
 def browser_checks(origin, dsn):
@@ -2007,7 +2053,7 @@ def field_planning_checks(page, mission):
     expect(q("#ops-geofence-form")).to_contain_text("Contorno válido")
     capture_panel_response(page, "/tracking/geofences/create", lambda: q("#ops-geofence-form button[type=submit]").click())
     expect(q("#ops-geofence-list")).to_contain_text("Pátio sintético")
-    q("#ops-route-plan summary").click()
+    q("#ops-route-plan > summary").click()
     q("#ops-route-kind").select_option("MISSION")
     q("#ops-route-owner").fill(mission)
     capture_panel_response(page, "/routes/plans/read", lambda: q("#ops-route-read").click())

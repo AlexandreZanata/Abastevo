@@ -12942,3 +12942,97 @@ AV-012892	add	business-web	asset	tank-compare	business-web/guide/captures/tank-c
 AV-012893	add	business-web	asset	tank-receive	business-web/guide/captures/tank-receive.jpg
 AV-012894	add	business-web	asset	tracker-approve	business-web/guide/captures/tracker-approve.jpg
 AV-012895	add	business-web	asset	usage-details	business-web/guide/captures/usage-details.jpg
+AV-012896	add	android	compose	AdvanceDetail	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012897	add	android	compose	AdvancesCard	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012898	add	android	compose	DriverCard	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012899	add	android	compose	ReservationCard	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012900	add	android	compose	WorkshopCard	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012901	add	android	compose	category	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012902	add	android	compose	period	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012903	add	android	compose	stage	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt
+AV-012904	add	android	compose	ReturnInspectionLine	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/ReturnInspectionLine.kt
+AV-012905	add	android	compose	WaypointDetails	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripRouteCard.kt
+AV-012906	add	business-web	asset	advance-decline	business-web/guide/captures/advance-decline.jpg
+AV-012907	add	business-web	asset	advance-proposal	business-web/guide/captures/advance-proposal.jpg
+AV-012908	add	business-web	asset	alert-claim	business-web/guide/captures/alert-claim.jpg
+AV-012909	add	business-web	asset	alert-reopen	business-web/guide/captures/alert-reopen.jpg
+AV-012910	add	business-web	asset	alert-resolve	business-web/guide/captures/alert-resolve.jpg
+AV-012911	add	business-web	asset	checklist-photo	business-web/guide/captures/checklist-photo.jpg
+AV-012912	add	business-web	asset	checklist-return	business-web/guide/captures/checklist-return.jpg
+AV-012913	add	business-web	asset	course	business-web/guide/captures/course.jpg
+AV-012914	add	business-web	asset	employee-search	business-web/guide/captures/employee-search.jpg
+AV-012915	add	business-web	asset	fleet-coverage-result	business-web/guide/captures/fleet-coverage-result.jpg
+AV-012916	add	business-web	asset	freight	business-web/guide/captures/freight.jpg
+AV-012917	add	business-web	asset	requirements	business-web/guide/captures/requirements.jpg
+AV-012918	add	business-web	asset	service-choice	business-web/guide/captures/service-choice.jpg
+AV-012919	add	business-web	asset	service-estimate	business-web/guide/captures/service-estimate.jpg
+AV-012920	add	business-web	asset	service-history	business-web/guide/captures/service-history.jpg
+AV-012921	add	business-web	asset	service-offers	business-web/guide/captures/service-offers.jpg
+AV-012922	add	business-web	asset	substitute	business-web/guide/captures/substitute.jpg
+AV-012923	add	business-web	asset	supply-calculate	business-web/guide/captures/supply-calculate.jpg
+AV-012924	add	business-web	asset	supply-order	business-web/guide/captures/supply-order.jpg
+AV-012925	add	business-web	asset	tracker-quality	business-web/guide/captures/tracker-quality.jpg
+AV-012926	add	business-web	asset	tyre-history	business-web/guide/captures/tyre-history.jpg
+AV-012927	add	business-web	asset	tyre-transfer	business-web/guide/captures/tyre-transfer.jpg
+AV-012928	add	business-web	asset	vehicle-cost-rate	business-web/guide/captures/vehicle-cost-rate.jpg
+AV-012929	add	business-web	asset	vehicle-cost-result	business-web/guide/captures/vehicle-cost-result.jpg
+AV-012930	add	business-web	asset	volume	business-web/guide/captures/volume.jpg
+AV-012931	add	business-web	css	#maintenance-panel .offer-grid	business-web/static/assets/business.css
+AV-012932	add	business-web	css	#maintenance-panel .offer-grid fieldset	business-web/static/assets/business.css
+AV-012933	add	business-web	css	#maintenance-panel .offer-grid fieldset[hidden]	business-web/static/assets/business.css
+AV-012934	add	business-web	css	#maintenance-panel .offer-grid select	business-web/static/assets/business.css
+AV-012935	add	business-web	css	[data-planning] .field-grid > div + div	business-web/static/assets/business.css
+AV-012936	add	business-web	css	[data-planning] .field-grid fieldset	business-web/static/assets/business.css
+AV-012937	add	business-web	css	[data-planning] .record-fields	business-web/static/assets/business.css
+AV-012938	add	business-web	css	[data-planning] :is(fieldset,div) > div + div	business-web/static/assets/business.css
+AV-012939	add	business-web	css	[data-planning] [role="status"]:not(:empty)	business-web/static/assets/business.css
+AV-012940	add	business-web	css	[data-planning] button + div	business-web/static/assets/business.css
+AV-012941	add	business-web	css	[data-planning] legend	business-web/static/assets/business.css
+AV-012942	add	business-web	dom-class	MissionBoardApi	business-web/src/missions.ts
+AV-012943	add	business-web	renderer	mountAgreementsPanel.button	business-web/src/agreementspanel.ts
+AV-012944	add	business-web	renderer	mountAgreementsPanel.search	business-web/src/agreementspanel.ts
+AV-012945	add	business-web	renderer	mountAgreementsPanel.steps	business-web/src/agreementspanel.ts
+AV-012946	add	business-web	renderer	mountCases	business-web/src/alertcases.ts
+AV-012947	add	business-web	renderer	mountCases.cancel	business-web/src/alertcases.ts
+AV-012948	add	business-web	renderer	mountCases.load	business-web/src/alertcases.ts
+AV-012949	add	business-web	renderer	mountCases.load.update	business-web/src/alertcases.ts
+AV-012950	add	business-web	renderer	validSchedule	business-web/src/delivery.ts
+AV-012951	add	business-web	renderer	validSchedule.refs	business-web/src/delivery.ts
+AV-012952	add	business-web	renderer	deliveryEditor	business-web/src/deliveryeditor.ts
+AV-012953	add	business-web	renderer	deliveryEditor.build	business-web/src/deliveryeditor.ts
+AV-012954	add	business-web	renderer	deliveryEditor.load	business-web/src/deliveryeditor.ts
+AV-012955	add	business-web	renderer	deliveryEditor.read	business-web/src/deliveryeditor.ts
+AV-012956	add	business-web	renderer	deliveryEditor.refresh	business-web/src/deliveryeditor.ts
+AV-012957	add	business-web	renderer	deliveryEditor.select	business-web/src/deliveryeditor.ts
+AV-012958	add	business-web	renderer	deliveryEditor.showTruck	business-web/src/deliveryeditor.ts
+AV-012959	add	business-web	renderer	iso	business-web/src/deliveryeditor.ts
+AV-012960	add	business-web	renderer	ownership	business-web/src/fleetplanning.ts
+AV-012961	add	business-web	renderer	replenish	business-web/src/fleetplanning.ts
+AV-012962	add	business-web	renderer	action	business-web/src/fleetplanningpanel.ts
+AV-012963	add	business-web	renderer	add	business-web/src/fleetplanningpanel.ts
+AV-012964	add	business-web	renderer	add.node	business-web/src/fleetplanningpanel.ts
+AV-012965	add	business-web	renderer	comparison	business-web/src/fleetplanningpanel.ts
+AV-012966	add	business-web	renderer	comparison.known	business-web/src/fleetplanningpanel.ts
+AV-012967	add	business-web	renderer	comparison.scenario	business-web/src/fleetplanningpanel.ts
+AV-012968	add	business-web	renderer	comparison.scenario.change	business-web/src/fleetplanningpanel.ts
+AV-012969	add	business-web	renderer	mountFleetPlanning	business-web/src/fleetplanningpanel.ts
+AV-012970	add	business-web	renderer	mountFleetPlanning.clear	business-web/src/fleetplanningpanel.ts
+AV-012971	add	business-web	renderer	mountFleetPlanning.render	business-web/src/fleetplanningpanel.ts
+AV-012972	add	business-web	renderer	mountFleetPlanning.render.run	business-web/src/fleetplanningpanel.ts
+AV-012973	add	business-web	renderer	section	business-web/src/fleetplanningpanel.ts
+AV-012974	add	business-web	renderer	supply	business-web/src/fleetplanningpanel.ts
+AV-012975	add	business-web	renderer	comparison	business-web/src/maintenance.ts
+AV-012976	add	business-web	renderer	comparison.offers	business-web/src/maintenance.ts
+AV-012977	add	business-web	renderer	estimate	business-web/src/maintenance.ts
+AV-012978	add	business-web	renderer	estimate.seen	business-web/src/maintenance.ts
+AV-012979	add	business-web	renderer	mountMaintenance.drawTyre	business-web/src/maintenancepanel.ts
+AV-012980	add	business-web	renderer	mountMaintenance.drawTyre.refresh	business-web/src/maintenancepanel.ts
+AV-012981	add	business-web	renderer	mountMaintenance.quoteEditor	business-web/src/maintenancepanel.ts
+AV-012982	add	business-web	renderer	mountMissionBoard.readiness	business-web/src/missionpanel.ts
+AV-012983	add	business-web	renderer	MissionBoardApi.saveRequirement	business-web/src/missions.ts
+AV-012984	add	business-web	renderer	People.course	business-web/src/people.ts
+AV-012985	add	business-web	renderer	mountTrackers.picks	business-web/src/trackerpanel.ts
+AV-012986	add	business-web	renderer	mountTrackers.renderQuality	business-web/src/trackerpanel.ts
+AV-012987	add	business-web	renderer	signalRows	business-web/src/trackers.ts
+AV-012988	add	business-web	renderer	signalRows.seen	business-web/src/trackers.ts
+AV-012989	add	android	compose	eventDescription	app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt

@@ -66,6 +66,9 @@ type Dispatcher struct {
 	ExcludedKinds []string
 	// Log receives operator records; nil keeps the dispatcher silent.
 	Log Logger
+	// Admit reserves capacity before the handler starts. Refusals give back the attempt.
+	Admit func(kind string) (release func(), ok bool)
+	wake  chan struct{}
 }
 
 // Logger is the part of the process logger a dispatcher needs.
@@ -126,6 +129,13 @@ func (d *Dispatcher) run(ctx context.Context, job Job) (outcome, error) {
 	}
 	if err := json.Unmarshal(job.Payload, &envelope); err != nil || envelope.Version != handler.Version() {
 		return d.fail(ctx, job, d.retryDelay(), fmt.Sprintf("unsupported payload version for %s", job.Kind))
+	}
+	if d.Admit != nil {
+		done, ok := d.Admit(job.Kind)
+		if !ok {
+			return d.postpone(ctx, job, 15*time.Second, "waiting for worker memory")
+		}
+		defer done()
 	}
 	handling, release := d.keepLease(ctx, job)
 	handlerErr := d.handle(handling, handler, job)
@@ -297,6 +307,7 @@ func pause(ctx context.Context, wait time.Duration) bool {
 func (d *Dispatcher) Run(ctx context.Context) error {
 	var backoff OutageBackoff
 	failures := 0
+	idle := time.Second
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -319,8 +330,23 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 		}
 		backoff.Reset()
 		failures = 0
-		if !found {
+		if found {
+			idle = time.Second
+			continue
+		}
+		if d.wake == nil {
 			pause(ctx, time.Second)
+			continue
+		}
+		timer := time.NewTimer(idle)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+		case <-d.wake:
+			timer.Stop()
+			idle = time.Second
+		case <-timer.C:
+			idle = nextIdle(idle)
 		}
 	}
 }

@@ -115,6 +115,34 @@ export class FleetApi {
       return v as unknown as Meter;
     },signal);
   }
+  async coverage(org:string, assetIds:string[], start:number, end:number, signal?:AbortSignal) {
+    requireValid(assetIds.length > 0 && assetIds.length <= 10 && new Set(assetIds).size === assetIds.length &&
+      assetIds.every(isUuid) && Number.isFinite(start) && Number.isFinite(end) && start < end && end - start <= 168*3_600_000);
+    const raw = await this.#post(org,'fleet/assets/coverage',
+      {asset_ids:assetIds,starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()},signal);
+    requireValid(Array.isArray(raw.items) && raw.items.length === assetIds.length);
+    const results = raw.items.map((item,i) => {
+      const row = record(item);
+      requireValid(row.asset_id === assetIds[i] && Object.keys(row).length === 2);
+      if (row.window === null) return null;
+      const window = record(row.window);
+      requireValid(typeof window.covered_by === 'number' && Number.isSafeInteger(window.covered_by) &&
+        window.covered_by >= 0 && Array.isArray(window.gaps));
+      let cursor = start;
+      const gaps = window.gaps.map(value => {
+        const gap = record(value);
+        requireValid(typeof gap.start === 'string' && typeof gap.end === 'string' && stamp(gap.start) && stamp(gap.end));
+        const from = Date.parse(gap.start), until = Date.parse(gap.end);
+        requireValid(from >= cursor && until > from && until <= end);
+        cursor = until;
+        return { start:gap.start, end:gap.end };
+      });
+      requireValid(window.covered_by > 0 || gaps.length === 1 && Date.parse(gaps[0]!.start) === start && cursor === end);
+      return { gaps, coveredBy:window.covered_by };
+    });
+    requireValid(raw.partial === results.some(row => !row || row.gaps.length > 0));
+    return results;
+  }
   assignments(org:string, asset:string, cursor:string, signal?:AbortSignal) {
     return this.#page(org,'fleet/assets/'+identifier(asset)+'/assignments/list',cursor,'', v => {
       requireValid(isUuid(v.assignment_id) && v.asset_id === asset && isUuid(v.employee_id) && code(PERIODS,v.state) &&

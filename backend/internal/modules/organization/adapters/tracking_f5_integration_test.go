@@ -478,3 +478,64 @@ func TestF5GeofenceRecipientsAreActiveMembers(t *testing.T) {
 	send(t, fence+"/change", 3, false, 422, colleague.member)
 	send(t, fence+"/change", 3, true, 200, owner.member)
 }
+
+func TestFreightWindowsAndTruckLimits(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	endpoint := "/v1/orgs/" + x.scope.OrgID().String() + "/routes/plans/"
+	stop := func(ref string) map[string]any {
+		return map[string]any{"label": "Same place", "source": "COORDINATES", "lat_e7": 2, "lon_e7": 2, "delivery": map[string]any{"reference": ref, "window_start": "2029-11-02T09:00:00Z", "window_end": "2029-11-02T10:00:00Z", "travel_minutes": 5, "service_minutes": 15}}
+	}
+	road := map[string]any{"source": "Synthetic inspection", "verified_day": "2025-01-01", "max_height_mm": 3200}
+	wps := []map[string]any{{"label": "Origin", "source": "COORDINATES", "lat_e7": 1, "lon_e7": 1, "truck": map[string]any{"height_mm": 3500, "gross_kg": 5000, "cargo": "GENERAL"}}, stop("A"), stop("B")}
+	wps[1]["restriction"] = road
+	body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": "TRIP", "owner_id": x.trip, "waypoints": wps, "heavy_asset_notice": true, "options": map[string]any{"avoid_toll": false, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+	matrixCall(t, fx, router, owner, endpoint+"save", body, 422, "VALIDATION_FAILED", "", nil)
+	road["max_height_mm"] = 3600
+	body["operation_id"] = onboardingID(t)
+	matrixCall(t, fx, router, owner, endpoint+"save", body, 200, "", "", nil)
+	page := matrixCall(t, fx, router, owner, endpoint+"read", map[string]any{"owner_kind": "TRIP", "owner_id": x.trip}, 200, "", "", nil)
+	points := page["plan"].(map[string]any)["waypoints"].([]any)
+	if len(points) != 3 || points[2].(map[string]any)["delivery"].(map[string]any)["reference"] != "B" {
+		t.Fatal("lost window")
+	}
+}
+
+func TestVisitMissionFallbackPreservesTripRevision(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	m := missionReservationFixture(t)
+	d := m.syncFixtureState
+	start := exactNow(t, m.legalFixtureState).Truncate(time.Second).Add(10 * time.Minute)
+	mission := m.missionAt(t, d, m.vehicle.AssetID, start, start.Add(2*time.Hour))
+	fx := m.deviceFixtureState
+	router := trackRouter(t, trackingState{tripState: m.tripState})
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	path := "/v1/orgs/" + m.scope.OrgID().String() + "/routes/plans/"
+	save := func(kind, id string) {
+		args := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": kind, "owner_id": id,
+			"waypoints": []map[string]any{
+				{"sequence": 1, "label": "Origin", "source": "COORDINATES", "lat_e7": -100000000, "lon_e7": -500000000},
+				{"sequence": 2, "label": "Depot", "source": "COORDINATES", "lat_e7": -101000000, "lon_e7": -501000000},
+			}, "options": map[string]any{"avoid_toll": true, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+		matrixCall(t, fx, router, owner, path+"save", args, 200, "", "", nil)
+	}
+	save("MISSION", mission)
+	op := m.missionStartOp(t, d, mission, m.declaredNow(t))
+	ack, err := m.process(t, d, op)
+	m.accepted(t, op, ack, err, 1, 1)
+	trip := tripOf(op)
+	read := func() map[string]any {
+		return matrixCall(t, fx, router, owner, path+"read", map[string]any{"owner_kind": "TRIP", "owner_id": trip}, 200, "", "", nil)
+	}
+	if r := read(); r["plan"] != nil || r["linked_mission_id"] != mission {
+		t.Fatal("missing mission fallback or changed trip")
+	}
+	save("TRIP", trip)
+	if r := read(); r["linked_mission_id"] != nil || r["plan"].(map[string]any)["revision"] != float64(1) {
+		t.Fatal("own first revision should supersede mission")
+	}
+}

@@ -33,6 +33,8 @@ data class GuidanceUiState(
     val etaEpochMillis: Long? = null,
     val matchingRoad: Boolean = false,
     val cameraZoom: Int = 15,
+    /** Device-only interaction hint. Never persisted or sent with an organization event. */
+    val speedCmPerSecond: Int? = null,
 ) {
     val instructionsPaused: Boolean get() = gpsLost || gpsPoor || recalculating || rerouteFailed
 }
@@ -51,6 +53,7 @@ object GuidanceServiceState {
 internal fun GuidanceUiState.pauseSignal(lost: Boolean) = copy(
     gpsLost = gpsLost || lost,
     gpsPoor = !lost && !gpsLost,
+    speedCmPerSecond = null,
     progress = null,
     notifications = emptyList(),
     matchingRoad = false,

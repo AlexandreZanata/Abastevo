@@ -39,6 +39,8 @@ budget_exception
 bytes
 cadence
 capacity_milli
+cargo
+cargo_allowed
 category
 category_id
 category_version
@@ -63,6 +65,7 @@ content_sha256
 context
 contract_reference
 cost_centre_id
+cost_cents
 count
 counterpart_org_id
 counterpart_tank_id
@@ -73,6 +76,7 @@ current_odometer_m
 dataset
 date
 day
+days
 decision
 declared_role
 delta_milli
@@ -90,6 +94,7 @@ distance_m
 doc_date_tolerance_days
 doc_quantity_tolerance_percent
 document_number
+due_at
 due_on
 duplicate_of
 duplicate_window_minutes
@@ -136,14 +141,17 @@ fueling_id
 given_on
 grant_id
 grants
+gross_kg
 handover_digest
 heavy_asset_notice
+height_mm
 hold_active
 home_unit_id
 hour_interval_s
 hour_lead_s
 id
 identifier
+incident_id
 incident_report_id
 invoice_required
 item_kind
@@ -153,6 +161,7 @@ keep_active
 kind
 kinds
 label
+labor_cents
 late_entry_days
 lead_days
 legal_name
@@ -162,10 +171,13 @@ lines
 link_id
 link_revision
 load
+load_kind
 map_data_version
 max_centavos
+max_height_mm
 max_quantity_milli
 max_speed_kmh
+max_weight_kg
 maximum_centavos
 measured_milli
 media_type
@@ -183,6 +195,8 @@ note
 notice_in_force_at
 notice_version
 occurred_at
+occurrence_id
+offers
 on_enter
 on_exit
 opening_reading_id
@@ -210,6 +224,7 @@ part_delta_milli
 part_name
 part_unit
 parts
+parts_cents
 payable_ids
 payer
 period_end
@@ -234,6 +249,7 @@ product
 products
 profile
 proposal_code
+proposal_id
 provider
 purpose
 quantity
@@ -249,6 +265,7 @@ receiver_membership_id
 recipient_membership_ids
 recipients
 recurrence_key
+reference
 reference_code
 reference_source
 registration_number
@@ -256,6 +273,7 @@ replace_connection_revision
 replace_primary
 report_kind
 request_id
+reservation_id
 responsible_context
 retention_days
 returned_on
@@ -272,8 +290,12 @@ schema_version
 scope
 scopes
 second_from_centavos
+selected
 selected_quote_cents
 sequence
+service
+service_meter_id
+service_minutes
 severity
 sha256
 source
@@ -316,6 +338,7 @@ tolerance_percent
 tracker_id
 trade_name
 transfer_id
+travel_minutes
 unit
 unit_id
 unit_price_milli
@@ -327,9 +350,13 @@ validity_seconds
 value
 values
 vehicle
+verified_day
 vertices
 warning_notes
+warranty_days
 waypoints
+window_end
+window_start
 window_start_day
 window_start_odom
 work_order_id

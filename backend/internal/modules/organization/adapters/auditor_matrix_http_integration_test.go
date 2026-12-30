@@ -422,7 +422,7 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 313 || positive != 4 || denied != 309 {
+	if len(routes) != 325 || positive != 4 || denied != 321 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 	// No refused reading left a trace of access, neither to a document, a file

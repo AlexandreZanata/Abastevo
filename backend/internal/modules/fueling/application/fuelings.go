@@ -117,6 +117,8 @@ type Reading struct {
 // CommandInput is one parsed, validated fueling.submit operation.
 type CommandInput struct {
 	private
+	TankNumber                                                                        int32
+	TankReason                                                                        string
 	OperationID, PayloadDigest, FuelingID, AssetID, ResponsibleID, AuthorMembershipID string
 	Declared                                                                          orgtime.Declaration
 	Candidate                                                                         fuel.Candidate

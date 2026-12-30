@@ -1,3 +1,4 @@
+import { AlertCases, caseLabels } from './alertcases.js';
 import { validBoundary, validPoint, type Point } from './fieldops.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { type Authority, record, isUuid, may } from './model.js';
@@ -41,6 +42,7 @@ export interface LiveItem {
 }
 
 export interface AlertItem {
+  caseStatus?: keyof typeof caseLabels;
   id: string;
   kind: string;
   tripId: string;
@@ -63,6 +65,8 @@ export interface ReplayPointItem {
 }
 
 export interface ReplayData {
+  replayRevision?: number;
+  metadataRevision?: string;
   tripId: string;
   tripState: string;
   rawExpired: boolean;
@@ -76,7 +80,9 @@ export interface ReplayData {
   logbook: Array<{ kind: string; occurredAt: string; summary: string }>;
 }
 
+import {validSchedule,type Delivery,type Truck,type Restriction} from './delivery.js';
 export interface RouteWaypoint {
+  delivery?:Delivery; truck?:Truck; restriction?:Restriction;
   sequence:number; label:string; source:string; lat_e7:number; lon_e7:number;
   note?:string; station_id?:string; place_id?:string;
 }
@@ -86,12 +92,15 @@ export interface Itinerary {
   waypoints: RouteWaypoint[]; options: Options; heavyAssetNotice: boolean; plannedDistanceM: number|null;
 }
 export interface RoutePlanData extends Itinerary {
+  inheritedBy?:string;
+  id?:string;
+  createdAt?:string;
   revision: number;
   plannedDistanceSource: 'MANUAL'|'ENGINE'|null;
 }
 export function validStops(points: RouteWaypoint[]) {
   return points.length>=2 && points.length<=102 &&
-    new Set(points.map(p=>p?.lat_e7+':'+p?.lon_e7)).size===points.length &&
+    validSchedule(points) &&
     points.every(p=>p && typeof p.label==='string' && p.label.trim() && [...p.label.trim()].length<=160 &&
       validPoint({latE7:p.lat_e7,lonE7:p.lon_e7}) &&
       (!p.note || typeof p.note==='string' && [...p.note].length<=280) &&
@@ -107,7 +116,7 @@ function parsePlan(raw:unknown,ownerKind:Itinerary['ownerKind'],ownerId:string):
       typeof o.avoid_motorway!=='boolean' || typeof o.avoid_unpaved!=='boolean' ||
       (p.planned_distance_m==null ? src!==null : src!=='MANUAL' && src!=='ENGINE' || !measurement(p.planned_distance_m,100_000_000)))
     throw new ApiError('unavailable');
-  return {ownerKind,ownerId,waypoints,revision:Number(p.revision),options:{avoid_toll:o.avoid_toll,
+  return {id:isUuid(p.id)?p.id:undefined,createdAt:typeof p.created_at==='string'?p.created_at:undefined,ownerKind,ownerId,waypoints,revision:Number(p.revision),options:{avoid_toll:o.avoid_toll,
     avoid_ferry:o.avoid_ferry,avoid_motorway:o.avoid_motorway,avoid_unpaved:o.avoid_unpaved},
     plannedDistanceM:asNum(p.planned_distance_m),plannedDistanceSource:src as RoutePlanData['plannedDistanceSource'],
     heavyAssetNotice:p.heavy_asset_notice};
@@ -123,14 +132,33 @@ interface FenceEvent {
   lateSuppressed: boolean;
 }
 
+interface AlertWindow {
+  alerts: AlertItem[];
+  alertRevision?: string;
+}
+interface AlertQuery {
+  previous?: AlertWindow;
+  skipAlerts?: boolean;
+}
+interface PositionQuery extends AlertQuery {
+  after?: string;
+  watch?: LiveItem[];
+}
+interface PositionPage extends AlertWindow {
+  items: LiveItem[];
+  maxRevision: number;
+  nextTripId?: string;
+  removed?: string[];
+}
 export interface OperationsSource {
+  cases?: AlertCases;
   readLive?(orgId: string, tripId: string): Promise<LiveItem>;
-  listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }>;
-  readReplay(orgId: string, tripId: string): Promise<ReplayData>;
-  listGeofences(orgId: string): Promise<{ geofences: MapGeofenceShape[]; events: FenceEvent[]; alerts: AlertItem[] }>;
+  listLive(orgId: string, sinceRevision: number, query?: PositionQuery): Promise<PositionPage>;
+  readReplay(orgId: string, tripId: string, previous?: ReplayData): Promise<ReplayData>;
+  listGeofences(orgId: string, query?: AlertQuery): Promise<AlertWindow & { geofences: MapGeofenceShape[]; events: FenceEvent[] }>;
   createGeofence(orgId: string, payload: Record<string, unknown>): Promise<void>;
   changeGeofence(orgId: string, id: string, payload: Record<string, unknown>): Promise<void>;
-  readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null }>;
+  readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null; missionId?:string }>;
   saveRoutePlan(orgId: string, payload: Record<string, unknown>): Promise<{ plan: RoutePlanData }>;
 }
 
@@ -141,6 +169,7 @@ export interface OperationsState {
   viewMode: 'MAP' | 'LIST';
   liveItems: LiveItem[];
   alerts: AlertItem[];
+  alertRevision?: string;
   geofences: MapGeofenceShape[];
   geofenceEvents: FenceEvent[];
   selectedTripId: string;
@@ -214,8 +243,63 @@ function parseLiveItem(row:unknown, sinceRevision: number): LiveItem {
   };
 }
 
+
+function alertQuery(query: AlertQuery) {
+  if (query.skipAlerts) return { skip_alerts: true };
+  const previous = query.previous;
+  return previous?.alertRevision ? {
+    alert_revision: previous.alertRevision, known_alert_ids: previous.alerts.map(a => a.id),
+  } : {};
+}
+function parseAlerts(raw: Record<string,unknown>, query: AlertQuery): AlertWindow {
+  if (query.skipAlerts) return { alerts: [] };
+  const previous = query.previous;
+  const alertRevision = asStr(raw.alert_revision);
+  if (alertRevision && !/^[a-f0-9]{64}$/.test(alertRevision)) throw new ApiError('unavailable');
+  if (raw.alerts_unchanged === true) {
+    if (!previous || !alertRevision || alertRevision !== previous.alertRevision) throw new ApiError('unavailable');
+    return { alerts: previous.alerts, alertRevision };
+  }
+  const alerts = (Array.isArray(raw.alerts) ? raw.alerts : []).map(row => {
+    const r = record(row);
+    return {
+      id: asStr(r.id), kind: asStr(r.kind), tripId: asStr(r.trip_id), geofenceId: asStr(r.geofence_id),
+      eventKind: asStr(r.event_kind), anchorAt: asStr(r.anchor_at), observedAt: asStr(r.observed_at),
+      durationSeconds: asNum(r.duration_seconds) ?? 0, thresholdSeconds: asNum(r.threshold_seconds) ?? 0,
+    };
+  });
+  if (!alertRevision) return { alerts };
+  const ids = raw.alert_ids;
+  if (!Array.isArray(ids) || ids.length > 100 || !ids.every(isUuid) || new Set(ids).size !== ids.length) throw new ApiError('unavailable');
+  const entries = new Map([...(previous?.alerts ?? []), ...alerts].map(alert => [alert.id,alert]));
+  return { alertRevision, alerts: ids.map(id => {
+    const item = entries.get(id);
+    if (!item) throw new ApiError('unavailable');
+    const status = record(raw.case_statuses)[id] ?? 'OPEN';
+    if (typeof status !== 'string' || !Object.hasOwn(caseLabels,status)) throw new ApiError('unavailable');
+    return { ...item, caseStatus:status as keyof typeof caseLabels };
+  }) };
+}
+
+// Keep sub-millisecond fixes distinct. A later delivery for the same
+// instant supersedes the earlier value. Ordered appends avoid a full sort.
+function mergeReplay(previous: ReplayPointItem[], incoming: ReplayPointItem[]): ReplayPointItem[] {
+  if (!incoming.length) return previous;
+  if (!previous.length) return incoming;
+  if (elapsedMs(incoming[0].collectedAt, previous[previous.length-1].collectedAt)>0) return previous.concat(incoming);
+  const result: ReplayPointItem[] = [];
+  let index = 0;
+  for (const point of incoming) {
+    while (index < previous.length && elapsedMs(previous[index].collectedAt, point.collectedAt)<0) result.push(previous[index++]);
+    if (index < previous.length && elapsedMs(previous[index].collectedAt, point.collectedAt)===0) index++;
+    result.push(point);
+  }
+  return result.concat(previous.slice(index));
+}
+
 export class OperationsApi implements OperationsSource {
-  constructor(private readonly api: CompanyTransport) {}
+  readonly cases: AlertCases;
+  constructor(private readonly api: CompanyTransport) { this.cases = new AlertCases(api); }
 
   async readLive(orgId: string, tripId: string) {
     const item = parseLiveItem(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/location/live/read`, {}),0);
@@ -223,23 +307,38 @@ export class OperationsApi implements OperationsSource {
     return item;
   }
 
-  async listLive(orgId: string, sinceRevision: number): Promise<{ items: LiveItem[]; alerts: AlertItem[]; maxRevision: number }> {
-    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/live/list`, { since_revision: sinceRevision, limit: 100 }));
+  async listLive(orgId: string, sinceRevision: number, query: PositionQuery = {}): Promise<PositionPage> {
+    const watch = query.watch?.map(item => ({ trip_id:item.tripId, revision:item.revision }));
+    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/live/list`, {
+      since_revision: sinceRevision, limit: 100, ...alertQuery(query),
+      ...(watch ? { watch } : query.after !== undefined ? { page_after:query.after } : {}),
+    }));
     if (!Array.isArray(raw.items) || raw.items.length > 100 || !Number.isSafeInteger(raw.max_revision)) throw new ApiError('unavailable');
-    const items = raw.items.map(row => parseLiveItem(row,sinceRevision));
-    const alerts = (Array.isArray(raw.alerts) ? raw.alerts : []).map(row => {
-      const r = record(row);
-      return {
-        id: asStr(r.id), kind: asStr(r.kind), tripId: asStr(r.trip_id), geofenceId: asStr(r.geofence_id),
-        eventKind: asStr(r.event_kind), anchorAt: asStr(r.anchor_at), observedAt: asStr(r.observed_at),
-        durationSeconds: asNum(r.duration_seconds) ?? 0, thresholdSeconds: asNum(r.threshold_seconds) ?? 0,
-      };
-    });
-    return { items, alerts, maxRevision: asNum(raw.max_revision) ?? sinceRevision };
+    const items = raw.items.map(row => parseLiveItem(row,watch ? 0 : sinceRevision));
+    const removed = raw.removed_trip_ids ?? [];
+    if (!Array.isArray(removed) || !removed.every(isUuid)) throw new ApiError('unavailable');
+    const keys = [...items.map(i=>i.tripId), ...removed];
+    const known = new Set(watch?.map(i=>i.trip_id));
+    if (new Set(keys).size !== keys.length || watch && keys.some(id=>!known.has(id))) throw new ApiError('unavailable');
+    const next = raw.next_trip_id;
+    if (next !== undefined && next !== '' && (!isUuid(next) || query.after && next <= query.after)) throw new ApiError('unavailable');
+    return { items, removed, nextTripId: typeof next === 'string' ? next : undefined,
+      ...parseAlerts(raw,query), maxRevision: Number(raw.max_revision) };
   }
 
-  async readReplay(orgId: string, tripId: string): Promise<ReplayData> {
-    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/track/replay`, {}));
+  async readReplay(orgId: string, tripId: string, previous?: ReplayData): Promise<ReplayData> {
+    const base = previous?.tripId === tripId && !previous.rawExpired ? previous.replayRevision : 0;
+    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/track/replay`,
+      base ? { since_revision:base, metadata_revision:previous?.metadataRevision } : {}));
+    if (raw.trip_id !== tripId) throw new ApiError('unavailable');
+    const delta = raw.base_revision !== undefined && raw.base_revision !== 0;
+    const replayRevision = measurement(raw.replay_revision, Number.MAX_SAFE_INTEGER) ?? 0;
+    const metadataRevision = asStr(raw.metadata_revision);
+    if (delta && (!previous || !base || raw.base_revision !== base || replayRevision < base ||
+        !Array.isArray(raw.points) || raw.metadata_unchanged === true && previous.metadataRevision !== metadataRevision)) {
+      if (base) return this.readReplay(orgId,tripId);
+      throw new ApiError('unavailable');
+    }
     // An active trip can already have a track before its summary exists.
     const sm = record(raw.summary);
     const allowed = sm.quality !== 'INSUFFICIENT';
@@ -251,6 +350,10 @@ export class OperationsApi implements OperationsSource {
         accuracyM: measurement(p.accuracy_m,10_000) ?? NaN, speedCmS: measurement(p.speed_cm_s, 100_000), coarse: p.coarse === true,
       };
     }).sort((a, b) => elapsedMs(a.collectedAt, b.collectedAt));
+    const merged = delta && previous && allowed && !raw.raw_expired ? mergeReplay(previous.points,points) : points;
+    if (delta && previous && raw.metadata_unchanged === true && allowed && !raw.raw_expired) {
+      return { ...previous, replayRevision, points:merged };
+    }
     const transitions = record(raw.session).transitions;
     const interruptions = (Array.isArray(transitions) ? transitions : []).map(record)
       .filter(t => t.state === 'SUSPENDED' || t.state === 'INTERRUPTED').map(t => asStr(t.occurred_at));
@@ -269,12 +372,12 @@ export class OperationsApi implements OperationsSource {
       tripId: asStr(raw.trip_id), tripState: asStr(raw.trip_state),
       rawExpired: raw.raw_expired === true, trimmedCount: asNum(raw.trimmed_count) ?? 0,
       quality: asStr(sm.quality), distanceM: asNum(sm.distance_m),
-      points, interruptions, simplifiedLines: lines, gaps, logbook,
+      replayRevision, metadataRevision, points:merged, interruptions, simplifiedLines: lines, gaps, logbook,
     };
   }
 
-  async listGeofences(orgId: string) {
-    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/geofences/list`, {}));
+  async listGeofences(orgId: string, query: AlertQuery = {}) {
+    const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/tracking/geofences/list`, alertQuery(query)));
     const geofences: MapGeofenceShape[] = (Array.isArray(raw.geofences) ? raw.geofences : []).map(item => {
       const r = record(item);
       if (!isUuid(r.id) || !Number.isSafeInteger(r.revision) || !Array.isArray(r.recipients) || !r.recipients.every(isUuid) ||
@@ -296,15 +399,7 @@ export class OperationsApi implements OperationsSource {
         fixAt: asStr(r.fix_at), detectedAt: asStr(r.detected_at), lateSuppressed: r.late_suppressed === true,
       };
     });
-    const alerts = (Array.isArray(raw.alerts) ? raw.alerts : []).map(row => {
-      const r = record(row);
-      return {
-        id: asStr(r.id), kind: asStr(r.kind), tripId: asStr(r.trip_id), geofenceId: asStr(r.geofence_id),
-        eventKind: asStr(r.event_kind), anchorAt: asStr(r.anchor_at), observedAt: asStr(r.observed_at),
-        durationSeconds: asNum(r.duration_seconds) ?? 0, thresholdSeconds: asNum(r.threshold_seconds) ?? 0,
-      };
-    });
-    return { geofences, events, alerts };
+    return { geofences, events, ...parseAlerts(raw,query) };
   }
 
   async createGeofence(orgId: string, payload: Record<string, unknown>): Promise<void> {
@@ -318,9 +413,13 @@ export class OperationsApi implements OperationsSource {
     if (fence.id !== id || fence.enabled !== payload.enabled || fence.revision !== Number(payload.revision) + 1) throw new ApiError('unavailable');
   }
 
-  async readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null }> {
+  async readRoutePlan(orgId: string, ownerKind: 'MISSION' | 'TRIP', ownerId: string): Promise<{ plan: RoutePlanData | null; missionId?:string }> {
     const raw = record(await this.api.privatePost(`/v1/orgs/${orgId}/routes/plans/read`, { owner_kind: ownerKind, owner_id: ownerId }));
     if (raw.owner_kind!==ownerKind || raw.owner_id!==ownerId || !('plan' in raw)) throw new ApiError('unavailable');
+    if (raw.linked_mission_id!==undefined) {
+      if (ownerKind!=='TRIP'||raw.plan!==null||!isUuid(raw.linked_mission_id)) throw new ApiError('unavailable');
+      return {plan:null,missionId:raw.linked_mission_id};
+    }
     return {plan:raw.plan===null ? null : parsePlan(raw.plan,ownerKind,ownerId)};
   }
 
@@ -330,6 +429,13 @@ export class OperationsApi implements OperationsSource {
     if (plan.revision!==Number(payload.revision??0)+1) throw new ApiError('unavailable');
     return {plan};
   }
+}
+
+// A server deadline is a floor. Jitter applies only after a failure and
+// spreads clients across an increasing window capped at one minute.
+export function reconnectDelay(attempt:number, retryAfter:number, random = Math.random()): number {
+  const window = Math.min(30_000, 3_000 * (2 ** Math.min(4, Math.max(0, attempt-1))));
+  return Math.max(window, retryAfter * 1000) + Math.floor(window * random);
 }
 
 export class OperationsController {
@@ -343,6 +449,12 @@ export class OperationsController {
   private pages = 1;
   private snapshotAt = 0;
   private retryAt = 0;
+  private attempts = 0;
+  private nextTripId?: string;
+  nextPollDelay(regular = 3_000) {
+    const remaining = this.retryAt - Date.now();
+    return remaining > 0 ? remaining : regular;
+  }
   private paused = false;
   private mapAdapter: PanelMapPort;
   private readonly fallbackAdapter = new ListFallbackMapAdapter();
@@ -419,12 +531,12 @@ export class OperationsController {
 
   select(authority?: Authority): void {
     this.generation++; this.polling = false; this.pages = 1;
-    this.snapshotAt = this.retryAt = 0; this.paused = false;
+    this.snapshotAt = this.retryAt = this.attempts = 0; this.paused = false; this.nextTripId = undefined;
     if (!authority || authority.organization.dataMode === 'PILOT') { this.clear(); return; }
     const perms = authority.permissions ?? [];
     const allowed = perms.includes('gps.location.read_live') || may(authority, 'gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
     if (!allowed) { this.clear(); return; }
-    this.state = { ...this.state, phase: 'idle', updated: undefined, partial: false, authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0, confirmed: false };
+    this.state = { ...this.state, phase: 'idle', updated: undefined, alertRevision: undefined, partial: false, authority, message: 'Selecione atualizar para carregar a operação ao vivo.', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, routePlan: null, maxRevision: 0, confirmed: false };
     this.onRender(this.state);
   }
 
@@ -441,7 +553,7 @@ export class OperationsController {
 
   async more() {
     if (!this.state.partial || this.polling || this.state.phase === 'loading') return;
-    this.pages++; await this.refresh();
+    this.pages++; await this.refresh(false,false,!!this.nextTripId);
   }
 
   // Never treat a delta as a full roster. The full pass reconciles expired
@@ -450,12 +562,12 @@ export class OperationsController {
     const s = this.state;
     if (this.paused || !s.authority?.permissions?.includes('gps.location.read_live')) return;
     const changes = !reconcile && s.confirmed && Date.now() - this.snapshotAt < 15_000;
-    if (changes && (s.viewMode !== 'MAP' || s.partial &&
+    if (changes && (s.viewMode !== 'MAP' || s.partial && this.nextTripId === undefined &&
         (!this.source.readLive || !s.liveItems.some(item => item.tripId === s.selectedTripId)))) return;
     await this.refresh(true,changes);
   }
 
-  async refresh(incremental = false, changes = false): Promise<void> {
+  async refresh(incremental = false, changes = false, append = false): Promise<void> {
     const auth = this.state.authority;
     if (!auth) return;
     const perms = auth.permissions ?? [];
@@ -474,37 +586,68 @@ export class OperationsController {
       // Rebuild only the requested pages and retire disappeared positions.
       const previous = new Map(this.state.liveItems.map(item => [item.tripId, item]));
       const trip = this.state.selectedTripId;
-      const all = changes ? new Map(previous) : new Map<string, LiveItem>();
-      let alerts: AlertItem[] = [], maxRevision = changes ? this.state.maxRevision : 0, partial = false;
-      if (changes && this.state.partial) {
-        // With more pages outstanding the roster cursor is not a high-water
-        // mark. Check just the selected trip until the next reconciliation.
-        if (!this.source.readLive || !previous.has(trip) || !perms.includes('gps.location.read_live')) return;
+      const all = changes || append ? new Map(previous) : new Map<string, LiveItem>();
+      let alerts: AlertItem[] = [], alertRevision: string | undefined;
+      let maxRevision = changes || append ? this.state.maxRevision : 0, partial = false;
+      let next = this.nextTripId;
+      const live = perms.includes('gps.location.read_live');
+      const known = changes || append ? this.state : undefined;
+      if (live && changes && next !== undefined && previous.size) {
+        // Per-trip revisions survive concurrent commits in a different order
+        // and do not change the cursor for loading another roster page.
+        const watched = this.state.liveItems;
+        let dirty = false;
+        partial = this.state.partial === true;
+        for (let offset = 0; offset < watched.length; offset += 100) {
+          const res = await this.source.listLive(auth.organization.id, maxRevision, {
+            watch:watched.slice(offset, offset+100), previous:known, skipAlerts:offset>0,
+          });
+          if (generation !== this.generation) return;
+          if (!offset) { alerts = res.alerts; alertRevision = res.alertRevision; }
+          for (const id of res.removed ?? []) dirty = all.delete(id) || dirty;
+          for (const item of res.items) {
+            if (!previous.has(item.tripId)) throw new ApiError('unavailable');
+            all.set(item.tripId,latestFix(previous.get(item.tripId),item));
+            dirty = true;
+          }
+          maxRevision = Math.max(maxRevision,res.maxRevision);
+        }
+        if (!dirty && alertRevision && alertRevision === this.state.alertRevision) return;
+      } else if (changes && this.state.partial) {
+        // Compatibility with the original revision-only source.
+        if (!this.source.readLive || !previous.has(trip) || !live) return;
         const item = await this.source.readLive(auth.organization.id,trip);
         if (generation !== this.generation) return;
         if (item.tripId !== trip) throw new ApiError('unavailable');
         if (JSON.stringify(item) === JSON.stringify(previous.get(trip))) return;
         all.set(trip,latestFix(previous.get(trip),item));
-        partial = true; alerts = this.state.alerts;
-      } else if (perms.includes('gps.location.read_live')) {
-        for (let page = 0; page < (changes ? 1 : this.pages); page++) {
-          const res = await this.source.listLive(auth.organization.id, maxRevision);
+        partial = true; alerts = this.state.alerts; alertRevision = this.state.alertRevision;
+      } else if (live) {
+        const count = changes || append ? 1 : this.pages;
+        let after = append ? next : changes && next === undefined ? undefined : '';
+        for (let page = 0; page < count; page++) {
+          const res = await this.source.listLive(auth.organization.id, after !== undefined ? 0 : maxRevision,
+            { after, previous:known, skipAlerts:append || page>0 });
           if (generation !== this.generation) return;
-          if (changes && !res.items.length && JSON.stringify(res.alerts) === JSON.stringify(this.state.alerts)) return;
+          if (changes && !res.items.length && JSON.stringify(res.alerts) === JSON.stringify(this.state.alerts) &&
+              res.alertRevision === this.state.alertRevision) return;
           for (const item of res.items) {
             if (changes && !all.has(item.tripId) && all.size >= this.pages * 100) { partial = true; continue; }
-            all.set(item.tripId,latestFix(all.get(item.tripId) ?? previous.get(item.tripId),item));
+            all.set(item.tripId, latestFix(all.get(item.tripId) ?? previous.get(item.tripId),item));
           }
-          if (!page) alerts = res.alerts;
-          const nextPage = res.items.length === 100 && res.maxRevision > maxRevision;
+          if (append) { alerts = this.state.alerts; alertRevision = this.state.alertRevision; }
+          else if (!page) { alerts = res.alerts; alertRevision = res.alertRevision; }
+          next = res.nextTripId;
+          const nextPage = next !== undefined ? !!next : res.items.length === 100 && res.maxRevision > maxRevision;
           maxRevision = Math.max(maxRevision,res.maxRevision);
-          if (changes || !nextPage || page+1 === this.pages) {
+          if (!nextPage || page+1 === count) {
             partial ||= nextPage;
             break;
           }
+          after = next;
         }
-        // The newest revision sorts last. A moving vehicle can leave the
-        // first page without leaving the fleet. Never pin its old coordinates.
+        // A new vehicle can also shift a stable page boundary. Reauthorize a
+        // followed trip separately before retaining it across reconciliation.
         if (!changes && partial && previous.has(trip) && !all.has(trip) && this.source.readLive) {
           const item = await this.source.readLive(auth.organization.id,trip);
           if (generation !== this.generation) return;
@@ -515,11 +658,11 @@ export class OperationsController {
       const liveItems = Array.from(all.values());
       let geofences = this.state.geofences;
       let geofenceEvents = this.state.geofenceEvents;
-      if (!changes && perms.includes('gps.geofence.manage')) {
-        const gRes = await this.source.listGeofences(auth.organization.id);
+      if (!changes && !append && perms.includes('gps.geofence.manage')) {
+        const gRes = await this.source.listGeofences(auth.organization.id,{ skipAlerts:live });
         geofences = gRes.geofences;
         geofenceEvents = gRes.events;
-        if (alerts.length === 0) alerts = gRes.alerts;
+        if (!live) { alerts = gRes.alerts; alertRevision = gRes.alertRevision; }
       }
       if (generation !== this.generation) return;
       const selected = all.get(trip);
@@ -527,7 +670,7 @@ export class OperationsController {
       const withdrawn = before && (!selected || !sameScope(before, selected) || before.latE7 != null && selected.latE7 == null);
       let replay = withdrawn || !may(auth, 'gps.track.read') ? null : this.state.replay;
       if (replay && selected && selected.revision !== before?.revision) {
-        replay = await this.source.readReplay(auth.organization.id, trip);
+        replay = await this.source.readReplay(auth.organization.id, trip, replay);
         if (generation !== this.generation) return;
         if (replay.tripId !== trip) throw new ApiError('unavailable');
       }
@@ -535,8 +678,10 @@ export class OperationsController {
       const previousTime = this.state.replay?.points[cursor]?.collectedAt;
       const retained = previousTime && this.state.reviewing && replay ?
         replay.points.findIndex(point=>point.collectedAt===previousTime) : -1;
-      if (!changes) this.snapshotAt = started;
-      this.state = { ...this.state, phase: 'ready', liveItems, alerts, geofences, geofenceEvents, maxRevision,
+      if (!changes && !append) this.snapshotAt = started;
+      this.nextTripId = next;
+      this.retryAt = this.attempts = 0;
+      this.state = { ...this.state, phase: 'ready', liveItems, alerts, alertRevision, geofences, geofenceEvents, maxRevision,
         selectedTripId: withdrawn ? '' : trip, replay, updated: Date.now(), partial,
         replayCursorIndex: this.state.reviewing ? (retained >= 0 ? retained : Math.min(cursor,end)) : end,
         message: incremental && this.state.confirmed ? this.state.message : 'Operação ao vivo atualizada.', confirmed: true };
@@ -551,10 +696,12 @@ export class OperationsController {
 
   #failed(err: unknown) {
     this.paused = err instanceof ApiError && ['denied','unauthenticated','fresh'].includes(err.kind);
-    if (err instanceof ApiError && (err.retryAfter > 0 || err.kind === 'limited')) {
-      this.retryAt = Date.now() + (err.retryAfter || 15)*1000;
+    this.nextTripId = undefined;
+    if (err instanceof ApiError && (err.noAnswer || err.retryAfter > 0 || err.kind === 'limited')) {
+      const minimum = err.retryAfter || (err.kind === 'limited' ? 15 : 0);
+      this.retryAt = Date.now() + reconnectDelay(++this.attempts, minimum);
     }
-    this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err), liveItems: [], alerts: [],
+    this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err), liveItems: [], alerts: [], alertRevision:undefined,
       replay: null, geofences: [], geofenceEvents: [], routePlan: null, updated: undefined, partial: false, selectedTripId: '' };
     if (err instanceof ApiError && ['fresh','unauthenticated'].includes(err.kind)) this.sessionLost?.(opsErrorMessage(err));
   }
@@ -661,6 +808,9 @@ export class OperationsController {
   async loadItinerary(kind:Itinerary['ownerKind'], id:string) {
     return this.#itinerary(kind,id);
   }
+  async loadVisitPlan(id:string) {
+    return this.#itinerary('TRIP',id,undefined,true);
+  }
   async saveItinerary(operationId:string, plan:Itinerary) {
     if (!isUuid(operationId) || !validStops(plan.waypoints) ||
         plan.revision!==null && (!Number.isSafeInteger(plan.revision) || plan.revision<1) ||
@@ -673,18 +823,32 @@ export class OperationsController {
       heavy_asset_notice:plan.heavyAssetNotice,
     });
   }
-  async #itinerary(kind:Itinerary['ownerKind'], id:string, body?:Record<string,unknown>) {
+  async #itinerary(kind:Itinerary['ownerKind'], id:string, body?:Record<string,unknown>, visit=false) {
     const auth=this.state.authority;
     if (!auth?.permissions?.includes('route.plan.manage') || !isUuid(id) || this.state.phase==='loading') return false;
+    if (body && new TextEncoder().encode(JSON.stringify(body)).byteLength>64*1024) {
+      this.state={...this.state,message:'O roteiro ultrapassa 64 KiB. Encurte os nomes e as observações das paradas e tente novamente.'};
+      this.onRender(this.state);
+      return false;
+    }
     const generation=++this.generation;
     this.polling=false;
     this.state={...this.state,phase:'loading',routePlan:null,message:body?'Salvando plano de rota…':'Consultando roteiro…'};
     this.onRender(this.state);
     try {
-      const {plan}=body ? await this.source.saveRoutePlan(auth.organization.id,body) :
+      const result=body ? await this.source.saveRoutePlan(auth.organization.id,body) :
         await this.source.readRoutePlan(auth.organization.id,kind,id);
       if (generation!==this.generation) return false;
+      let {plan}=result;
       if (plan && (plan.ownerId!==id || plan.ownerKind!==kind)) throw new ApiError('unavailable');
+      if (visit && !plan && 'missionId' in result && isUuid(result.missionId)) {
+        const linked=await this.source.readRoutePlan(auth.organization.id,'MISSION',result.missionId);
+        if (generation!==this.generation) return false;
+        if (linked.plan) {
+          if (linked.plan.ownerKind!=='MISSION'||linked.plan.ownerId!==result.missionId) throw new ApiError('unavailable');
+          plan={...linked.plan,inheritedBy:id};
+        }
+      }
       this.state={...this.state,phase:'ready',routePlan:plan,message:plan ?
         'Plano de rota · revisão '+plan.revision+(body?' salva.':' carregada.'):'Nenhum roteiro salvo para este vínculo.'};
     } catch (err) {

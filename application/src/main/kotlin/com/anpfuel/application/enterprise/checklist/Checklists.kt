@@ -1,6 +1,11 @@
 package com.anpfuel.application.enterprise.checklist
 
 import com.anpfuel.application.enterprise.*
+import com.anpfuel.application.enterprise.attachment.ReceiptDraft
+import com.anpfuel.domain.enterprise.attachment.AttachmentPolicy
+import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
+import com.anpfuel.domain.enterprise.attachment.EnterpriseAttachment
+import com.anpfuel.domain.enterprise.document.DocumentTargetKind
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueAccountLease
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueAttempt
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueProducer
@@ -41,6 +46,8 @@ class EnterpriseChecklistSnapshot(val book: ChecklistBook?, entries: Map<String,
 
 /** The protected checklist port of the creation partition. */
 interface EnterpriseChecklistStore {
+    suspend fun attach(attempt: EnterpriseQueueAttempt, runId: String, position: Int, file: EnterpriseAttachment,
+        jpeg: ByteArray): Unit = throw EnterprisePersistenceUnavailable()
     /** The book bound to the attempt's exact membership and enrollment, with every entry it names, in one snapshot. */
     suspend fun read(attempt: EnterpriseQueueAttempt): EnterpriseChecklistSnapshot
     /**
@@ -76,7 +83,7 @@ class EnterpriseChecklistProducer : EnterpriseQueueProducer {
         // The operation must be exactly the saved run: what it pins and every answer as written before completion.
         require(fact.assetId == run.assetId && fact.context == run.context && fact.templateId == run.template.templateId &&
             fact.templateVersion == run.template.version && fact.policyRevision == run.policy.revision && fact.startedAt == run.startedAt &&
-            run.answers.all { it.answer != null } && fact.answers == run.answers.map { ChecklistRunAnswer(it.answer!!, it.note) })
+            run.answers.all { it.answer != null } && fact.answers == run.answers.map { ChecklistRunAnswer(it.answer!!, it.note, it.evidence) })
         val next = book.withCompletion(fact.runId, operation.operationId, fact.declared.occurredAt, fact.acknowledged)
         val completed = next.run(fact.runId)!!
         require(completed.deviceOutcome == fact.deviceOutcome && completed.acknowledged == fact.acknowledged)
@@ -107,6 +114,7 @@ class EnterpriseChecklistService(
     private val zone: () -> ZoneId,
     private val wallMillis: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val photosEnabled: Boolean = false,
 ) {
     private suspend fun attempt(account: EnterpriseQueueAccountLease, partition: EnterprisePartition): EnterpriseQueueAttempt {
         account.assertCurrent()
@@ -160,13 +168,30 @@ class EnterpriseChecklistService(
         store.update(attempt) { it.withAnswer(runId, position, answer, note?.takeIf { text -> text.isNotEmpty() }, at) }
     }
 
+    suspend fun evidence(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary, runId: String,
+        position: Int, draft: ReceiptDraft) {
+        if (!photosEnabled || context.dataMode != com.anpfuel.domain.enterprise.EnterpriseDataMode.SYNTHETIC ||
+            !context.offersNewWork) throw EnterpriseLocalDenied()
+        val attempt = attempt(account, context)
+        val run = store.read(attempt).book?.run(runId) ?: throw ChecklistLocalException(ChecklistLocalFailure.UNKNOWN_RUN)
+        val owner = run.answers.firstNotNullOfOrNull { it.evidence?.ownerId } ?: newId()
+        val bytes = draft.original.bytes()
+        try {
+            val document = newId()
+            val file = EnterpriseAttachment(document, newId(), newId(), owner,
+                AttachmentTarget(DocumentTargetKind.CHECKLIST_ITEM, document), AttachmentPolicy.checkJpeg(bytes),
+                bytes.size.toLong(), now())
+            store.attach(attempt, runId, position, file, bytes)
+        } finally { bytes.fill(0) }
+    }
+
     /** The local outcome with the cached policy, then one durable `check.run.complete` with the run's record (BR-OFFL-002). */
     suspend fun complete(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, runId: String, acknowledged: Boolean): String {
         val attempt = attempt(account, partition)
         val book = store.read(attempt).book ?: throw ChecklistLocalException(ChecklistLocalFailure.UNKNOWN_RUN)
         attempt.assertCurrent()
         val declared = TripDeclarations.at(wallMillis(), zone())
-        val operationId = newId()
+        val operationId = book.run(runId)?.answers?.firstNotNullOfOrNull { it.evidence?.ownerId } ?: newId()
         // The exact local rule first; the producer re-checks it inside the protected write.
         val evaluation = book.evaluate(runId, declared.occurredAt)
         book.withCompletion(runId, operationId, declared.occurredAt, acknowledged)
@@ -175,7 +200,7 @@ class EnterpriseChecklistService(
             attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared)
         val operation = try {
             ChecklistRunOperations.complete(envelope, runId, run.assetId, run.context.name, run.template.templateId, run.template.version,
-                run.policy.revision, EnterpriseTime.formatInstant(run.startedAt), run.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note) },
+                run.policy.revision, EnterpriseTime.formatInstant(run.startedAt), run.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note, it.evidence != null, it.evidence) },
                 evaluation.outcome.name, evaluation.acknowledgementRequired)
         } catch (_: ChecklistRunOperationException) { throw EnterprisePersistenceUnavailable() }
         save(partition, operation)
@@ -228,6 +253,7 @@ data class ChecklistViewState(
     val latest: ChecklistRunView? = null,
     /** The latest valid DEPARTURE run of the asset (the trip start form). */
     val departure: ChecklistRunView? = null,
+    val previousDepartures: List<LocalChecklistRun> = emptyList(),
     /** The device instant the views were computed at (template age, validity). */
     val at: Instant? = null,
     /** The latest action was refused on the device; nothing was saved. */
@@ -319,11 +345,15 @@ class ChecklistFlow(
         val latest = book?.runs?.filter { it.completed && it.assetId == request.assetId && it.context == request.checklistContext }
             ?.maxWithOrNull(compareBy<LocalChecklistRun> { it.completedAt }.thenBy { it.runId })?.let { ChecklistPresentation.view(it, entries, at) }
         val departure = book?.let { ChecklistPresentation.latestDeparture(it, entries, request.assetId, at) }
+        val previous = if (request.checklistContext == ChecklistContext.RETURN) book?.runs.orEmpty().filter {
+            it.assetId == request.assetId && it.context == ChecklistContext.DEPARTURE && it.completed &&
+                ChecklistPresentation.view(it, entries, at).sync != com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus.REJECTED
+        } else emptyList()
         if (!retained(request)) { invalidateIfStale(); return }
         synchronized(monitor) {
             if (owner !== request || !viewCurrent(request)) return
             val done = completed ?: mutable.value.completed?.takeIf { id -> book?.run(id)?.completed == true }
-            mutable.value = mutable.value.copy(busy = false, loaded = true, applicable = applicable, open = open, latest = latest, departure = departure,
+            mutable.value = mutable.value.copy(busy = false, loaded = true, applicable = applicable, open = open, latest = latest, departure = departure, previousDepartures = previous,
                 at = at, lastSaved = saved, completed = done, sendFailed = sendFailed, refreshFailed = refreshFailed, error = null,
                 unlockRequired = false, unrecoverable = false)
         }
@@ -339,11 +369,11 @@ class ChecklistFlow(
                 failure is ChecklistLocalException -> current.copy(busy = false, refusal = failure.failure)
                 failure is ChecklistUnreachable -> current.copy(busy = false, refreshFailed = true)
                 failure is EnterpriseUnlockRequired || failure is EnterpriseVaultUnrecoverable -> current.copy(busy = false, loaded = false,
-                    applicable = null, open = null, latest = null, departure = null, error = EnterpriseAccessError.UNAVAILABLE,
+                    applicable = null, open = null, latest = null, departure = null, previousDepartures = emptyList(), error = EnterpriseAccessError.UNAVAILABLE,
                     unlockRequired = failure is EnterpriseUnlockRequired, unrecoverable = failure is EnterpriseVaultUnrecoverable)
                 // A failed write saved nothing and says so; the screen keeps what it showed before it.
                 write -> current.copy(busy = false, saveFailed = true)
-                else -> current.copy(busy = false, loaded = false, applicable = null, open = null, latest = null, departure = null,
+                else -> current.copy(busy = false, loaded = false, applicable = null, open = null, latest = null, departure = null, previousDepartures = emptyList(),
                     error = EnterpriseAccessError.UNAVAILABLE)
             }
         }
@@ -413,6 +443,12 @@ class ChecklistFlow(
         write(renderedEpoch, generation, completes = false) { request, account ->
             service.answer(account, request.context.partition, runId, position, answer, note)
             "$runId:$position"
+        }
+
+    suspend fun attach(runId: String, position: Int, draft: ReceiptDraft, renderedEpoch: Long, generation: Long) =
+        write(renderedEpoch, generation, completes = false) { request, account ->
+            service.evidence(account, request.context, runId, position, draft)
+            "photo:$runId:$position"
         }
 
     suspend fun complete(runId: String, acknowledged: Boolean, renderedEpoch: Long, generation: Long) =

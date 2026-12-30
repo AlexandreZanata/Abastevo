@@ -1,6 +1,6 @@
 import { advanceReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
-import { Advances, ENTRY, most, SITUATION } from './advances.js';
+import { Advances, ENTRY, most, PROPOSAL, SITUATION } from './advances.js';
 import { CATEGORY } from './budgets.js';
 import { dayField } from './companyday.js';
 import { cents } from './expensereviews.js';
@@ -42,6 +42,9 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
   const facts = make(detail, 'dl', 'facts', '', 'record-fields');
   const entries = make(detail, 'ol', 'entries', '', 'record-list');
 
+  const proposalSection = area(detail);
+  make(proposalSection, 'h4', '', 'Propostas do funcionário');
+  const proposals = make(proposalSection, 'ul', 'proposals', '', 'record-list');
   const settle = form(detail, 'settle');
   make(settle, 'h4', '', 'Acertar com uma despesa aprovada');
   const settling = area(settle, 'field-grid');
@@ -100,12 +103,27 @@ export function mountAdvances(doc: Document, browser: Window, api: CompanyTransp
     const current = state.detail, changed = current !== shown;
     shown = current; detail.hidden = !current;
     if (changed) {
-      facts.replaceChildren(); entries.replaceChildren();
+      facts.replaceChildren(); entries.replaceChildren(); proposals.replaceChildren();
+      proposalSection.hidden = !current?.proposals.length;
       for (const f of [settle, back, undo]) f.reset();
       if (current) {
         name.textContent = 'Adiantamento de ' + current.employee + ' em ' + date(current.day);
         for (const [label, value] of [['Situação', SITUATION[current.state]], ['Entregue', money(current.given)], ['Acertado com despesas', money(current.settled)], ['Devolvido', money(current.returned)], ['Em aberto', money(current.open)]]) {
           make(facts, 'dt', '', label); make(facts, 'dd', '', value);
+        }
+        for (const p of current.proposals) {
+          const cost = p.cost ? CATEGORY[p.cost.category] + ' de ' + date(p.cost.day) : 'Despesa';
+          const line = [cost, money(p.amount), PROPOSAL[p.state]].join(' · ');
+          const li = make(proposals, 'li', '', line);
+          if (p.state !== 'PENDING' || !c.canRecord || !c.active) continue;
+          const actions = area(li, 'state-actions');
+          const decide = (approve: boolean) => {
+            if (c.locked || c.state.detail !== current) return;
+            const prompt = approve ? 'Registrar acerto de ' + money(p.amount) + ' com essa despesa?' : 'Recusar esta proposta e manter o saldo?';
+            if (browser.confirm([company(), current.employee, line, prompt].join('\\n'))) void c.decide(p.id, approve, browser.crypto.randomUUID());
+          };
+          if (p.cost) button(actions, '', 'Aprovar acerto', () => decide(true));
+          button(actions, '', 'Recusar proposta', () => decide(false));
         }
         for (const e of current.entries) make(entries, 'li', '', line(e));
         options(cost, { '': 'Selecione a despesa', ...Object.fromEntries(current.costs.map(x => [x.id, CATEGORY[x.category] + ' de ' + date(x.day) + ' · falta pagar ' + money(x.left)])) });

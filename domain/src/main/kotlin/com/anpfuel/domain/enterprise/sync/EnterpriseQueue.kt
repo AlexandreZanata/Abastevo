@@ -68,10 +68,13 @@ class QueueRetryPolicy(val baseMillis: Long = 30_000, val capMillis: Long = 21_6
             remaining--
         }
         val half = calculated / 2
-        val bound = calculated - half + 1
+        val floor = retryAfterMillis ?: 0L
+        val bound = if (floor > half) baseMillis / 2 + 1 else calculated - half + 1
         val sample = entropy(bound)
         require(sample in 0 until bound)
-        return maxOf(half + sample, retryAfterMillis ?: 0)
+        // A shared Retry-After is still a floor, never a common wake-up time for all drivers.
+        val start = maxOf(floor, half)
+        return if (start > Long.MAX_VALUE - sample) Long.MAX_VALUE else start + sample
     }
     fun nextAttempts(attempts: Long): Long {
         require(attempts >= 0)

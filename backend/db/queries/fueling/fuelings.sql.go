@@ -239,7 +239,7 @@ const insertFueling = `-- name: InsertFueling :exec
 INSERT INTO org_fuelings(org_id,id,operation_id,payload_digest,asset_id,responsible_employee_id,author_membership_id,author_employee_id,enrollment_id,
  occurred_at,occurred_submicro,entry_zone,device_offset_seconds,product,unit,quantity,paid_centavos,discount_centavos,unit_price_milli_brl,unit_price_text,
  fill,payer,payment_method,origin,place_kind,place_name,meter_id,segment_id,reading_id,missing_reading_reason,unit_id,cost_centre_id,
- gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision)
+ gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision,tank_number,tank_reason)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::text,
  CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),
  CAST($8::text AS uuid),CAST($9::text AS uuid),
@@ -249,7 +249,7 @@ VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::
  $24::text,$25::text,$26::text,CAST($27::text AS uuid),CAST($28::text AS uuid),
  CAST($29::text AS uuid),$30::text,CAST($31::text AS uuid),CAST($32::text AS uuid),
  $33::bigint,$34::bigint,$35::bigint,$36::text,
- $37::text,$38::bigint)
+ $37::text,$38::bigint,$39::int,$40::text)
 `
 
 type InsertFuelingParams struct {
@@ -291,6 +291,8 @@ type InsertFuelingParams struct {
 	DerivedPriceMilliBrl  pgtype.Text        `json:"derived_price_milli_brl"`
 	ReviewState           string             `json:"review_state"`
 	Revision              int64              `json:"revision"`
+	TankNumber            int32              `json:"tank_number"`
+	TankReason            string             `json:"tank_reason"`
 }
 
 func (q *Queries) InsertFueling(ctx context.Context, arg InsertFuelingParams) error {
@@ -333,6 +335,8 @@ func (q *Queries) InsertFueling(ctx context.Context, arg InsertFuelingParams) er
 		arg.DerivedPriceMilliBrl,
 		arg.ReviewState,
 		arg.Revision,
+		arg.TankNumber,
+		arg.TankReason,
 	)
 	return err
 }

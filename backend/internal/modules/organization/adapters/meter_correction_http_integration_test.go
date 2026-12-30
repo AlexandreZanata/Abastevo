@@ -109,7 +109,7 @@ func TestMeterCorrectionExampleBThroughComposedCompanyHTTP(t *testing.T) {
 	base := "/v1/orgs/" + org + "/fleet/assets"
 	created := call("draft", base+"/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "kind": "IMPLEMENT", "name": "Synthetic corrected implement", "plate": "COR1A23", "usage_basis": "DISTANCE", "category": map[string]any{"new_label": "Synthetic correction category"}, "unit_id": norte}, 201)
 	asset := created["asset_id"].(string)
-	opening := time.Now().UTC().Truncate(time.Second).Add(-7 * 24 * time.Hour)
+	opening := time.Now().UTC().Truncate(time.Second).Add(-10 * 24 * time.Hour)
 	installed := call("install", base+"/"+asset+"/meters/install", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "opening_reading_id": onboardingID(t), "kind": "ODOMETER",
 		"label": "Synthetic corrected odometer", "opening_value": "183000000", "method": "TYPED", "occurred_at": opening.Format(time.RFC3339Nano), "entry_zone": "America/Cuiaba", "device_offset_seconds": -14400}, 201)
 	meterID := installed["meter_id"].(string)
@@ -134,8 +134,11 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 		return id
 	}
 	seed(183_400_000, 47*time.Hour, "VALID", "")
-	r2 := seed(183_932_000, 95*time.Hour, "VALID", "")
-	r4 := seed(148_190_000, 120*time.Hour, "SUSPECT", "READING_BELOW_PREVIOUS")
+	if call("short sample", base+"/"+asset+"/meters/"+meterID+"/latest", map[string]any{}, 200)["service_window"] != nil {
+		t.Fatal("forecast used less than seven days of history")
+	}
+	r2 := seed(183_932_000, 7*24*time.Hour, "VALID", "")
+	r4 := seed(148_190_000, 8*24*time.Hour, "SUSPECT", "READING_BELOW_PREVIOUS")
 	readings := base + "/" + asset + "/meters/" + meterID + "/readings"
 	suspects := call("suspect list", readings+"/suspect/list", map[string]any{"limit": 10}, 200)
 	items := suspects["items"].([]any)
@@ -194,6 +197,13 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	if c := code(call("missing reason", readings+"/"+r4+"/decide", missing, 422)); c != "VALIDATION_FAILED" {
 		t.Fatal("missing reason", c)
 	}
+	last := func() map[string]any {
+		return call("latest", base+"/"+asset+"/meters/"+meterID+"/latest", map[string]any{}, 200)
+	}
+	before := last()["service_window"].(map[string]any)
+	if before["from_m"] != "183000000" || before["to_m"] != "183932000" {
+		t.Fatal("suspect reading affected service estimate", before)
+	}
 	decided := call("supervisor corrects", readings+"/"+r4+"/decide", correction, 200)
 	reading, replacement := decided["reading"].(map[string]any), decided["replacement"].(map[string]any)
 	if decided["replayed"] != false || reading["state"] != "VOIDED" || reading["revision"] != float64(2) || replacement["state"] != "VALID" || decided["decision"] != "SUPERSEDE" {
@@ -224,9 +234,38 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	if fixed := replacement["reading_id"].(string); near(r4, "previous_valid") != r2 || near(r2, "next_valid") != fixed || near(fixed, "previous_valid") != r2 || near(fixed, "next_valid") != nil || chain[r2]["next_valid"].(map[string]any)["value"] != "184190000" {
 		t.Fatal("history neighbours", history)
 	}
-	latest := call("latest", base+"/"+asset+"/meters/"+meterID+"/latest", map[string]any{}, 200)["latest"].(map[string]any)
+	after := last()
+	window := after["service_window"].(map[string]any)
+	if window["from_m"] != "183000000" || window["to_m"] != "184190000" || window["end_day"] == before["end_day"] {
+		t.Fatal("service estimate not corrected", window)
+	}
+	latest := after["latest"].(map[string]any)
 	if latest["id"] != replacement["reading_id"] || latest["value"] != "184190000" {
 		t.Fatal("the correction is not the current value", latest)
+	}
+	login(auth.Session.FamilyID, auth.Session.AccessToken)
+	path := "/v1/orgs/" + org + "/maintenance/plans/save"
+	plan := call("service plan", path, map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "SAVE", "asset_id": asset,
+		"name": "Synthetic inspection", "distance_interval_m": 10000000, "distance_lead_m": 1000000, "baseline_day": before["start_day"],
+		"baseline_odometer_m": 183000000, "eval_day": window["end_day"], "current_odometer_m": 184190000, "rebase_rule": "ACTUAL"}, 200)["result"].(map[string]any)
+	project := func(w map[string]any, end int64) map[string]any {
+		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "RECOMPUTE", "plan_id": plan["plan_id"], "occurrence_id": plan["occurrence_id"], "revision": 1,
+			"service_meter_id": meterID, "reading_revision": w["revision"], "eval_day": w["end_day"], "current_odometer_m": end, "window_start_day": w["start_day"], "window_start_odom": 183000000}
+	}
+	if window["revision"] == nil || window["revision"] == before["revision"] {
+		t.Fatal("meter revision unchanged after correction")
+	}
+	call("stale projection", path, project(before, 183932000), 409)
+	call("mismatched value", path, project(window, 184190001), 409)
+	call("current projection", path, project(window, 184190000), 200)
+	closed := call("service performed", path, map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "COMPLETE_OCCURRENCE",
+		"occurrence_id": plan["occurrence_id"], "revision": 2, "plan_id": plan["plan_id"], "eval_day": window["end_day"], "current_odometer_m": 184190000}, 200)["result"].(map[string]any)
+	next := project(window, 184190000)
+	next["occurrence_id"] = closed["next_occurrence_id"]
+	call("next projection", path, next, 200)
+	active := call("active plan", "/v1/orgs/"+org+"/maintenance/plans/list", map[string]any{"asset_id": asset}, 200)["plans"].([]any)[0].(map[string]any)
+	if active["remaining_m"] != float64(10000000) {
+		t.Fatal("forecast retained the previous odometer baseline")
 	}
 	t.Logf("actual meter correction HTTP request assertions: %d", requests)
 }

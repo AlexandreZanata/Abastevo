@@ -145,16 +145,23 @@ stale. Navigation visibility never substitutes for API permission.
 
 With live access the panel refreshes immediately on opening or returning
 to the visible map. It reconciles the requested roster every 15 seconds.
-In between, it polls changes since the last revision every three seconds.
-While more pages remain, only a selected vehicle uses the faster read.
-The list view keeps the full cadence. Hidden tabs and hidden sections
-do not poll. A denial suspends automatic reads until explicit retry or a
-new context. Rate limits honor the server delay.
+In between, the visible map checks the individual revisions of all loaded
+trips in groups of 100 every three seconds, even while further pages remain.
+The list view keeps the full reconciliation cadence. Hidden tabs and hidden
+sections do not poll. A denial suspends automatic reads until explicit retry
+or a new context. Network recovery adds randomized backoff and respects the
+server delay.
 The roster covers the requested pages of up to 100 trips each plus
 a selected trip that has just moved beyond them. Keeping that trip
 requires a successful individual live read. Counts
 describe those pages before filtering by vehicle, driver, unit or signal.
-A changed revision reloads the selected route only with track permission.
+A changed revision retrieves new points and corrected metadata for the
+selected track only with track permission. Missing continuity requires a
+fresh track. A separate alert revision avoids repeating unchanged facts.
+With `gps.geofence.manage`, operators can claim an alert with a future
+deadline, revise the deadline, escalate it, or record a solution. The
+queue keeps open and resolved cases available after their alert leaves
+the live list. Reopening preserves the previous decisions.
 Collection and upload delays remain visible. Expired positions disappear
 on the next successful read. A failed read clears private results.
 
@@ -236,6 +243,9 @@ requires both company-wide integration management and fleet read access.
 Pilot workspaces cannot register devices or inspect reception. An unlisted tracker remains unknown until the registry
 pages are complete. The device diagnostic uses its own last accepted batch
 and the configured reporting interval. It never reads driver coordinates.
+Operators can compare accepted signals for up to ten vehicles over a
+common one-hour, eight-hour, day or week window ending at a chosen local
+time. Results distinguish missing intervals from insufficient samples.
 The provider queue prioritizes expired approvals and degraded connections.
 A replacement rechecks both revisions while disabled, preserves the previous
 device history and requires explicit activation. Provisioning, provider
@@ -266,11 +276,11 @@ Opening a record still uses the owning panel's server read.
   for active vehicles and machines on the loaded pages by compatible product.
   Each tank contributes once per comparison. Totals keep units separate and
   say nothing about current levels. A second, explicit read checks up to ten
-  selected assets in sequence, up to five pages of assignments each. For the
-  next 8, 12, 24 or 168 hours it merges active and scheduled half-open periods
-  and shows gaps in the recorded assignments. Incomplete, duplicate or invalid
-  intervals leave coverage unconfirmed. A link does not confirm availability
-  or permission to drive.
+  selected assets together in one request. For the next 8, 12, 24 or 168
+  hours it merges active and scheduled half-open periods and shows gaps
+  in the recorded assignments. An asset that can no longer be read has
+  unconfirmed coverage. Both cases mark the comparison as partial.
+  A link does not confirm availability or permission to drive.
 * **Missions.** With `trip.mission.manage`, compare all loaded open missions
   before local filters. Each new departure shows one overlapping example per
   resource (vehicle or assignee). Declined assignments no longer count for the

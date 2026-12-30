@@ -227,3 +227,62 @@ func TestReportLabelsCoverFuelAndCostVocabulary(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkReportDelivery(b *testing.B) {
+	for _, n := range []int{1, 200} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			r := demoReport(TripLogbookPDFKind, n)
+			b.ReportAllocs()
+			for b.Loop() {
+				sink, _ := domain.NewSink(domain.DefaultLimits())
+				if err := r.write(b.Context(), sink); err != nil {
+					b.Fatal(err)
+				}
+				file, err := sink.Take()
+				if err != nil {
+					b.Fatal(err)
+				}
+				p, err := domain.InspectReport(r.exportID, file.Bytes)
+				if err != nil || p.File != file.SHA256 {
+					b.Fatal("invalid publication")
+				}
+				b.ReportMetric(float64(len(file.Bytes)), "bytes/pdf")
+				b.Logf("sha256 %s pages %d", p.File, len(p.Pages))
+			}
+		})
+	}
+}
+
+func TestReportDeliveryTransfersFinalBufferAndPreservesProof(t *testing.T) {
+	for _, size := range []int{1, 200} {
+		r := demoReport(TripLogbookPDFKind, size)
+		original, e := r.render(t.Context())
+		if e != nil {
+			t.Fatal(e)
+		}
+		sink, _ := domain.NewSink(domain.DefaultLimits())
+		if e = r.write(t.Context(), sink); e != nil {
+			t.Fatal(e)
+		}
+		file, e := sink.Take()
+		if e != nil || !bytes.Equal(original, file.Bytes) || sink.Bytes() != 0 || file.Rows != int64(size) {
+			t.Fatal("delivery differs")
+		}
+		if _, e = sink.Write([]byte("later")); e == nil {
+			t.Fatal("delivery buffer reused")
+		}
+		p, e := domain.InspectReport(r.exportID, file.Bytes)
+		if e != nil || p.File != file.SHA256 || len(p.Pages) != (size+pageRows-1)/pageRows {
+			t.Fatal("inspection differs")
+		}
+		limits := domain.DefaultLimits()
+		limits.Bytes = int64(len(original) - 1)
+		small, _ := domain.NewSink(limits)
+		if e = r.write(t.Context(), small); e != domain.ErrTooLarge {
+			t.Fatal("byte ceiling ignored", e)
+		}
+		if _, e = small.Take(); e != domain.ErrTooLarge {
+			t.Fatal("partial file")
+		}
+	}
+}

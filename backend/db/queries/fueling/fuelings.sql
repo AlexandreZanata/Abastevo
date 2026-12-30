@@ -16,7 +16,7 @@ FROM org_assets a WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.id=C
 INSERT INTO org_fuelings(org_id,id,operation_id,payload_digest,asset_id,responsible_employee_id,author_membership_id,author_employee_id,enrollment_id,
  occurred_at,occurred_submicro,entry_zone,device_offset_seconds,product,unit,quantity,paid_centavos,discount_centavos,unit_price_milli_brl,unit_price_text,
  fill,payer,payment_method,origin,place_kind,place_name,meter_id,segment_id,reading_id,missing_reading_reason,unit_id,cost_centre_id,
- gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision)
+ gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision,tank_number,tank_reason)
 VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAST(sqlc.arg(operation_id)::text AS uuid),sqlc.arg(payload_digest)::text,
  CAST(sqlc.arg(asset_id)::text AS uuid),CAST(sqlc.arg(responsible_employee_id)::text AS uuid),CAST(sqlc.arg(author_membership_id)::text AS uuid),
  CAST(sqlc.arg(author_employee_id)::text AS uuid),CAST(sqlc.arg(enrollment_id)::text AS uuid),
@@ -26,7 +26,7 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
  sqlc.arg(origin)::text,sqlc.narg(place_kind)::text,sqlc.narg(place_name)::text,CAST(sqlc.narg(meter_id)::text AS uuid),CAST(sqlc.narg(segment_id)::text AS uuid),
  CAST(sqlc.narg(reading_id)::text AS uuid),sqlc.narg(missing_reading_reason)::text,CAST(sqlc.narg(unit_id)::text AS uuid),CAST(sqlc.narg(cost_centre_id)::text AS uuid),
  sqlc.arg(gross_centavos)::bigint,sqlc.narg(expected_centavos)::bigint,sqlc.narg(difference_centavos)::bigint,sqlc.narg(derived_price_milli_brl)::text,
- sqlc.arg(review_state)::text,sqlc.arg(revision)::bigint);
+ sqlc.arg(review_state)::text,sqlc.arg(revision)::bigint,sqlc.arg(tank_number)::int,sqlc.arg(tank_reason)::text);
 
 -- name: InsertFuelingWarning :exec
 INSERT INTO org_fueling_warnings(org_id,fueling_id,revision,code)

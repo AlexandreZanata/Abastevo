@@ -189,7 +189,7 @@ private fun Assignment(asset: ReferenceAsset) {
     asset.assignment.validTo?.let { Text(stringResource(R.string.enterprise_assets_assignment_until, formatted(it))) }
 }
 
-/** SCR-FLEET-10: only what the feed carries (no company reading, no tank capacity). */
+/** SCR-FLEET-10: the member's equipment snapshot, without the previous driver's identity. */
 @Composable
 private fun AssetDetail(asset: ReferenceAsset, row: MyAsset?) {
     AssetCard(Modifier.testTag("enterprise-assets-detail")) {
@@ -206,9 +206,26 @@ private fun AssetDetail(asset: ReferenceAsset, row: MyAsset?) {
         if (asset.products.isEmpty()) Text(stringResource(R.string.enterprise_assets_products_none))
         else Text(stringResource(R.string.enterprise_assets_products, asset.products.map { productText(it) }.joinToString(", ")))
         if (asset.meters.isEmpty()) Text(stringResource(R.string.enterprise_assets_meters_none))
-        for (meter in asset.meters) Text(stringResource(if (meter.kind == ReferenceMeterKind.ODOMETER) R.string.enterprise_assets_meter_odometer
-            else R.string.enterprise_assets_meter_hour, formatted(meter.installedAt)))
-        Text(stringResource(R.string.enterprise_assets_offline_limits), style = MaterialTheme.typography.bodySmall)
+        for (meter in asset.meters) {
+            val km = meter.kind == ReferenceMeterKind.ODOMETER
+            Text(stringResource(if (km) R.string.enterprise_assets_meter_odometer else R.string.enterprise_assets_meter_hour,
+                formatted(meter.installedAt)))
+            meter.latest?.let { latest ->
+                val amount = java.math.BigDecimal.valueOf(latest.value)
+                    .divide(java.math.BigDecimal.valueOf(if (km) 1_000L else 3_600L), 3, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString().replace('.', ',')
+                Text(stringResource(R.string.enterprise_work_reading, amount + if (km) " km" else " h", formatted(latest.at)))
+            }
+        }
+        for (tank in asset.tanks) {
+            val unit = stringResource(com.anpfuel.app.ui.enterprise.fueling.unitText(tank.unit))
+            val volume = tank.capacity?.let { com.anpfuel.app.ui.enterprise.fueling.decimal(it, 3) + " " + unit }
+                ?: stringResource(R.string.enterprise_work_unknown_capacity)
+            Text(stringResource(R.string.enterprise_work_tank, tank.position + 1, volume) + " · " +
+                tank.products.map { productText(it) }.joinToString(", "))
+        }
+        if (asset.tanks.isEmpty() && asset.meters.none { it.latest != null })
+            Text(stringResource(R.string.enterprise_assets_offline_limits), style = MaterialTheme.typography.bodySmall)
     }
 }
 

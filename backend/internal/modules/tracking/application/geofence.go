@@ -165,6 +165,7 @@ type AlertView struct {
 }
 
 type GeofenceListRequest struct {
+	AlertRequest
 	UnitID          string
 	IncludeArchived bool
 }
@@ -173,13 +174,13 @@ func (r GeofenceListRequest) Validate() error {
 	if r.UnitID != "" && !canonicalID(r.UnitID) {
 		return ErrMalformed
 	}
-	return nil
+	return r.AlertRequest.Validate()
 }
 
 type GeofenceListView struct {
 	Geofences []GeofenceView
 	Events    []GeofenceEventView
-	Alerts    []AlertView
+	AlertWindow
 }
 
 type GeofenceAck struct {

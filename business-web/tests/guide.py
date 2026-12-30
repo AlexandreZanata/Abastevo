@@ -40,7 +40,7 @@ def run(shots=None):
                     page.screenshot(path=shots/(name+".png"))
             screen("ajuda")
             q("#guide-platform").select_option("app")
-            expect(q("#guide-groups a")).to_have_count(50)
+            expect(q("#guide-groups a")).to_have_count(57)
             q("#guide-query").fill("invalido convite")
             expect(q("#guide-groups a")).to_have_count(1)
             q("#guide-query").fill("nome-impossivel")

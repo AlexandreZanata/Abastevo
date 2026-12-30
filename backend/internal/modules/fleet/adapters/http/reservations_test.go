@@ -41,6 +41,9 @@ func (*unavailableReservations) ReadAvailability(context.Context, kernel.OrgScop
 type reservationAdmission struct{}
 
 func (reservationAdmission) Validate(rule orgapi.Rule) error {
+	if rule.Permission == "trip.trip.start" && rule.Write && !rule.Fresh && rule.CompanyOnly && rule.Success == 200 {
+		return nil
+	}
 	if rule.Permission != "fleet.reservation.manage" || !rule.Write || !rule.Fresh || !rule.CompanyOnly {
 		return orgapi.Unavailable
 	}
@@ -50,7 +53,7 @@ func (reservationAdmission) Check(context.Context, orgapi.Principal, orgapi.Rule
 	return orgapi.Unavailable
 }
 
-func TestReservationRegistrationPinsEightCompanyPolicies(t *testing.T) {
+func TestReservationRegistrationPinsCompanyPolicies(t *testing.T) {
 	_, cookies, gateway, auth := registrationFixture(t)
 	gateway.WriteAdmission = reservationAdmission{}
 	service := app.ReservationService{Enabled: true, Repository: &unavailableReservations{}, NewID: func() (string, error) { return "", app.ErrUnavailable }}
@@ -62,7 +65,11 @@ func TestReservationRegistrationPinsEightCompanyPolicies(t *testing.T) {
 	write := func(status int) orgapi.Rule {
 		return orgapi.Rule{Permission: "fleet.reservation.manage", Write: true, Fresh: true, CompanyOnly: true, Success: status}
 	}
+	own := AssetPrefix + "/{asset_id}/reservations/mine/"
 	want := map[string]orgapi.Rule{
+		own + "list":           {Permission: "trip.trip.start", CompanyOnly: true, Success: 200},
+		own + "request":        {Permission: "trip.trip.start", CompanyOnly: true, Write: true, Success: 200},
+		own + "cancel":         {Permission: "trip.trip.start", CompanyOnly: true, Write: true, Success: 200},
 		ReservationRequestPath: write(201), ReservationConfirmPath: write(200), ReservationCancelPath: write(200),
 		BlockCreatePath: write(201), BlockRemovePath: write(200),
 		ReservationListPath: read, BlockListPath: read, AvailabilityReadPath: read,

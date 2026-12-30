@@ -8,7 +8,11 @@ import { isDataMode, type Authority, isUuid, record } from './model.js';
 export type RunOutcome = 'COMPLETED_OK' | 'COMPLETED_WITH_ISSUES' | 'BLOCKING';
 export type ReportState = 'REPORTED' | 'ACKNOWLEDGED' | 'IN_TREATMENT' | 'RESOLVED' | 'DISMISSED';
 export type ReportAction = 'ACKNOWLEDGE' | 'TREAT' | 'RESOLVE' | 'DISMISS';
-export interface Run { id: string; assetId: string; templateId: string; context: string; version: number; policyRevision: number; serverPolicyRevision: number; revision: number; startedAt: string; completedAt: string; receivedAt: string; device: RunOutcome; recheck: RunOutcome; outcome: RunOutcome; differs: boolean; superseded: boolean; acknowledged: boolean; issues: number[]; critical: number[]; releasedAt: string }
+export const CONDITION = { NEW: 'Nova avaria', PREVIOUS: 'Informada na saída', CLEARED: 'Em ordem no retorno', UNKNOWN: 'Sem referência comparável' } as const;
+export interface Run {
+  photos: { position: number; documentId: string; stored: boolean }[];
+  comparison: { position: number; label: string; condition: keyof typeof CONDITION }[];
+  id: string; assetId: string; templateId: string; context: string; version: number; policyRevision: number; serverPolicyRevision: number; revision: number; startedAt: string; completedAt: string; receivedAt: string; device: RunOutcome; recheck: RunOutcome; outcome: RunOutcome; differs: boolean; superseded: boolean; acknowledged: boolean; issues: number[]; critical: number[]; releasedAt: string }
 export interface ReportSummary { id: string; type: 'DAMAGE' | 'INCIDENT'; kind: string; assetId: string; tripId: string; reporter: string; blocksUse: boolean; state: ReportState; revision: number; occurredAt: string; receivedAt: string; updatedAt: string }
 export interface Transition { revision: number; action: ReportAction; from: ReportState; to: ReportState; note: string; duplicateOf: string; actor: string; recordedAt: string }
 export interface Attachment { documentId: string; storage: string; linkedAt: string }
@@ -65,7 +69,22 @@ export function parseRun(raw: unknown): Run {
   const released = v.revision === 2 && recheck === 'BLOCKING' && outcome === 'COMPLETED_WITH_ISSUES' && instant(v.released_at);
   const current = v.revision === 1 && outcome === recheck && v.released_at === undefined;
   if (!released && !current) bad();
-  return { id: v.run_id as string, assetId: v.asset_id as string, templateId: v.template_id as string, context: v.context as string, version: Number(v.template_version), policyRevision: Number(v.policy_revision),
+  const files = v.photos ?? [], changes = v.comparison ?? [];
+  if (!Array.isArray(files) || files.length > 40 || !Array.isArray(changes) || changes.length > 40) return bad();
+  const photos = files.map(row => {
+    const a = record(row);
+    if (typeof a.stored !== 'boolean' || !isUuid(a.document_id) || !(v.issues as number[]).includes(a.position as number)) return bad();
+    return { position: a.position as number, documentId: a.document_id as string, stored: a.stored };
+  });
+  const comparison = changes.map(row => {
+    const a = record(row);
+    if (v.context !== 'RETURN' || typeof a.condition !== 'string' || !Object.hasOwn(CONDITION, a.condition) ||
+        !text(a.label, 280) || (a.condition === 'CLEARED') === (v.issues as number[]).includes(a.position as number)) return bad();
+    return { position: a.position as number, label: a.label, condition: a.condition as keyof typeof CONDITION };
+  });
+  if (!positions(photos.map(p => p.position)) || !positions(comparison.map(c => c.position)) ||
+      new Set(photos.map(p => p.documentId)).size !== photos.length) return bad();
+  return { photos, comparison, id: v.run_id as string, assetId: v.asset_id as string, templateId: v.template_id as string, context: v.context as string, version: Number(v.template_version), policyRevision: Number(v.policy_revision),
     serverPolicyRevision: Number(v.server_policy_revision), revision: Number(v.revision), startedAt: v.started_at as string, completedAt: v.completed_at as string, receivedAt: v.received_at as string,
     device, recheck, outcome, differs: v.outcome_differs as boolean, superseded: v.template_superseded as boolean, acknowledged: v.acknowledged as boolean,
     issues: [...v.issues as number[]], critical: [...v.critical_issues as number[]], releasedAt: released ? v.released_at as string : '' };
@@ -388,7 +407,8 @@ export class CheckPanelController {
   // A duplicate repeats a listed report of the same asset (BR-CHECK-017).
   duplicates(): ReportSummary[] { const r = this.state.report; return r ? this.state.reports.filter(o => o.id !== r.id && o.assetId === r.assetId) : []; }
   canOpenContent(document: string): boolean {
-    return this.state.contentAllowed && this.state.report?.attachments.some(a => a.documentId === document && a.storage === 'STORED') === true;
+    return this.state.contentAllowed && (this.state.report?.attachments.some(a => a.documentId === document && a.storage === 'STORED') === true ||
+      this.state.run?.photos.some(a => a.documentId === document && a.stored) === true);
   }
   // The explicit content request (B-BR-EMP-507): only with the hint and a
   // STORED attachment of the open report; the bytes are returned once.

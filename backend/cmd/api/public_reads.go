@@ -7,6 +7,7 @@ import (
 
 	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
+	orgexporthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/http"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
@@ -28,11 +29,11 @@ const boardLifetime = 5 * time.Second
 
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
-// session, the reads of an account export, which are POSTs, and everything
+// session, the reads of an account export or report receipt, and everything
 // about help reports, which only their owner and support see.
 func unseenWrite(path string) bool {
 	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
-		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
+		path == orgexporthttp.VerificationPath || path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
 		strings.HasPrefix(path, "/v1/helpdesk/")
 }
 

@@ -160,6 +160,7 @@ func (s *Store) InsertFuelingTx(ctx context.Context, db syncapp.DBTX, scope kern
 	if err != nil || submitted.State() != review.Submitted || submitted.Revision() != 1 || len(history) != 1 {
 		return app.ErrUnavailable
 	}
+	params.TankNumber, params.TankReason = v.TankNumber, v.TankReason
 	if err := queries.InsertFueling(ctx, params); err != nil {
 		return storeError(err)
 	}

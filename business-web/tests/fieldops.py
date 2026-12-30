@@ -53,7 +53,10 @@ class Dispatch(Board):
                          speed_cm_s=3000 if i==1 else 0,coarse=False,received_at=self.at,
                          collected_at=f"2026-11-20T13:0{5+i}:00Z") for i in range(5)]
             return reply(dict(trip_id=path.split('/')[-3],points=points,summary=dict(quality="PRECISE",distance_m=300),
-                              raw_expired=False,logbook=[],gaps=[],simplified_lines=[]))
+                              raw_expired=False,logbook=[
+                                  dict(kind="NOTE",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/2/ACK"),
+                                  dict(kind="ARRIVAL",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/2/ARRIVAL/2/MANUAL"),
+                                  dict(kind="STOP",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/1/SKIP/3/MANUAL")],gaps=[],simplified_lines=[]))
         if path.endswith("/geofences/create") or path.endswith("/geofences/"+uid(601)+"/change"):
             body=route.request.post_data_json
             assert body["kind"]=="POLYGON" and len(body["vertices"])==3 and "radius_m" not in body
@@ -81,7 +84,7 @@ class Dispatch(Board):
                     assert "revision" not in body and "planned_distance_m" not in body
                 assert [p["sequence"] for p in body["waypoints"]]==[1,2,3]
                 assert body["options"]["avoid_toll"] and body["heavy_asset_notice"]
-                self.plan=dict(body,revision=1+body.get("revision",0))
+                self.plan=dict(body,id=uid(777),created_at=self.at,revision=1+body.get("revision",0))
             return reply(dict(owner_kind="TRIP",owner_id=uid(100),plan=self.plan))
         return super().route(route)
 
@@ -183,7 +186,7 @@ def verify(screenshots=None, intercept=None, capture=None):
             capture(page, "street-reference", "#ops-reference")
             q(".ops-layer summary").click()
         snap("patios","#ops-title")
-        q("#ops-route-plan summary").click()
+        q("#ops-route-plan > summary").click()
         q("#ops-route-selected").click()
         expect(q("#ops-route-form")).to_contain_text("Nenhum roteiro")
         for name,value in dict(origin="Base",olat="-23.562",olon="-46.6547",dest="Entrega",dlat="-23.5638",dlon="-46.6563").items():
@@ -199,6 +202,29 @@ def verify(screenshots=None, intercept=None, capture=None):
         q("#ops-route-read").click()
         expect(q("#ops-route-form")).to_contain_text("revisão 1 carregada")
         q("#ops-route-distance").fill("450")
+        q("#ops-deliveries > summary").click()
+        q("#ops-schedule-check").click()
+        q("#ops-truck-height").fill("3950")
+        q("#ops-truck-weight").fill("18000")
+        q("#ops-truck-cargo").select_option("GENERAL")
+        for i in (1,2):
+            for key,value in {"ref":f"Pedido {i}","from":f"2026-11-20T1{i-1}:00","to":f"2026-11-20T1{i-1}:20","travel":"25","service":"30"}.items():
+                q(f"#ops-leg-{i}-"+key).fill(value)
+        q("#ops-leg-1-source").fill("Vistoria de teste")
+        q("#ops-leg-1-day").fill("2026-11-18")
+        q("#ops-leg-1-height").fill("3600")
+        q("#ops-leg-1-weight").fill("25000")
+        q("#ops-leg-1-cargo").select_option("yes")
+        q("#ops-schedule-check").click()
+        expect(q("#ops-deliveries")).to_contain_text("Incompatível · altura")
+        q("#ops-route-form button[type=submit]").click()
+        expect(q("#ops-route-revision")).to_have_value("1")
+        q("#ops-leg-1-height").fill("4200")
+        q("#ops-schedule-check").click()
+        expect(q("#ops-deliveries")).to_contain_text("1 trecho(s) com dados incompletos")
+        snap("trechos","#ops-deliveries")
+        if capture:
+            capture(page,"freight","#ops-schedule-check")
         q("#ops-route-form button[type=submit]").click()
         expect(q("#ops-route-revision")).to_have_value("2")
         if capture:
@@ -209,6 +235,10 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-desk .ops-result")).to_contain_text("3 de 3 pontos")
         if capture:
             capture(page, "visits", "#ops-visit-read")
+        expect(q("#ops-desk")).to_contain_text("Confirmada pelo motorista")
+        expect(q("#ops-desk")).to_contain_text("Chegada manual")
+        expect(q("#ops-desk")).not_to_contain_text("Parada pulada")
+        expect(q("#ops-desk")).to_contain_text("Pedido 2")
         snap("passagens","#ops-desk")
         check_layout(page,"#ops-panel")
         page.set_viewport_size({"width":390,"height":850})
@@ -242,7 +272,7 @@ def verify(screenshots=None, intercept=None, capture=None):
         q("#account-key").press("Enter")
         q("#company-choices button").press("Enter")
         open_section(page,"ops")
-        q("#ops-route-plan summary").click()
+        q("#ops-route-plan > summary").click()
         q("#ops-route-form").get_by_role("button",name="Marcar origem").click()
         expect(q("#ops-map-host canvas")).to_be_visible()
         expect(q("#ops-street-status")).to_contain_text(re.compile("cobertura parcial|Ruas carregadas"))

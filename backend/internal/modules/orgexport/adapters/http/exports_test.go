@@ -109,6 +109,18 @@ func TestExportProjectionsAreExactAndFailClosed(t *testing.T) {
 		out["sha256"] != strings.Repeat("b", 64) || out["requested_at"] != "2026-11-14T12:00:00.123456789Z" || out["failure_code"] != nil || out["expired_at"] != nil || out["data_mode"] != "SYNTHETIC" {
 		t.Fatal("ready projection", out, err)
 	}
+	pending := ready
+	pending.State = domain.Running
+	pending.ReadyAt, pending.ExpiresAt = time.Time{}, time.Time{}
+	provisional, err := projectView(pending)
+	if err != nil {
+		t.Fatal("unpublished object blocked job refresh", err)
+	}
+	for _, k := range []string{"row_count", "byte_count", "sha256", "media_type", "report_serial"} {
+		if provisional[k] != nil {
+			t.Fatal("provisional file disclosed", k)
+		}
+	}
 	legacy := ready
 	legacy.Kind = "rpt.period_summary.pdf"
 	legacy.MediaType = "application/pdf"

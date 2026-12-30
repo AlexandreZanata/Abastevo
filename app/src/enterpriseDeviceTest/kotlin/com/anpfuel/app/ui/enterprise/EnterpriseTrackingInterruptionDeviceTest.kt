@@ -182,8 +182,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
         tracking.refreshPolicy(source.account(), summary)
         val started = tracking.start(source.account(), summary, trip, TrackingDevice(LocationPermission.PRECISE, OrganizationTrackingNotifications.visible(context)))
         assertEquals(TrackingSessionState.RECORDING, started.state)
-        runtime.gate.arm(partition, started.sessionId)
-        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, started.sessionId, summary.organizationName))
+        launchSimulatedTracking(context, runtime, summary, started.sessionId)
         waitFor("the ongoing notification") { trackingNotification() != null && runtime.collector != null }
         return started.sessionId
     }
@@ -232,8 +231,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
         val second = startTrip()
         val other = tracking.start(source.account(), summary, second, TrackingDevice(LocationPermission.PRECISE, true))
         assertEquals(TrackingSessionState.RECORDING, other.state)
-        runtime.gate.arm(partition, other.sessionId)
-        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, other.sessionId, summary.organizationName))
+        launchSimulatedTracking(context, runtime, summary, other.sessionId)
         waitFor("the second session interrupted") {
             runBlocking { tracking.screen(source.account(), partition).session(second)!!.state } == TrackingSessionState.INTERRUPTED
         }

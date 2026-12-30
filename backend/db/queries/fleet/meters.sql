@@ -171,3 +171,21 @@ FROM org_meter_readings r JOIN org_meters m ON(m.org_id,m.id)=(r.org_id,r.meter_
 WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND m.kind=sqlc.arg(kind)::text
 AND COALESCE((SELECT s.state FROM org_meter_reading_states s WHERE(s.org_id,s.meter_id,s.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY s.revision DESC LIMIT 1),r.state)='VALID'
 ORDER BY r.occurred_at,r.occurred_submicro,r.received_at,r.id;
+
+-- name: ShiftMeterReadings :many
+-- Only in-service meters on the current segment, using the latest effective review.
+-- The employee-facing summary never selects contact, actor, device or evidence fields.
+SELECT m.asset_id::text AS asset_id, m.id::text AS meter_id, g.id::text AS segment_id,
+ last_valid.value, last_valid.occurred_at, last_valid.occurred_submicro
+FROM org_meters m
+JOIN org_meter_segments g ON (g.org_id,g.meter_id)=(m.org_id,m.id) AND g.closed_at IS NULL
+JOIN LATERAL (
+ SELECT r.value, r.occurred_at,r.occurred_submicro FROM org_meter_readings r
+ WHERE (r.org_id,r.meter_id)=(m.org_id,m.id)
+ AND (r.occurred_at,r.occurred_submicro)>=(g.opened_at,g.opened_submicro) AND r.origin<>'METER_REMOVAL'
+ AND COALESCE((SELECT s.state FROM org_meter_reading_states s
+   WHERE (s.org_id,s.meter_id,s.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY s.revision DESC LIMIT 1),r.state)='VALID'
+ ORDER BY r.occurred_at DESC,r.occurred_submicro DESC,r.received_at DESC,r.id DESC LIMIT 1
+) last_valid ON true
+WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[])
+ AND m.removed_at IS NULL ORDER BY m.asset_id,m.id;

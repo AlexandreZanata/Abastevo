@@ -75,12 +75,14 @@ type PlanSpec struct {
 }
 
 type PlanEvalInput struct {
-	Plan            PlanSpec
-	EvalDay         time.Time
-	CurrentOdoM     *int64
-	CurrentHourS    *int64
-	WindowStartDay  *time.Time
-	WindowStartOdoM *int64
+	Plan    PlanSpec
+	EvalDay time.Time
+	// A recomputation honors the current occurrence, even after a rebase.
+	OccurrenceDueDay *time.Time
+	CurrentOdoM      *int64
+	CurrentHourS     *int64
+	WindowStartDay   *time.Time
+	WindowStartOdoM  *int64
 }
 
 type PlanEvalResult struct {
@@ -125,7 +127,8 @@ func (s PlanSpec) Validate() error {
 func AddIntervalDay(base time.Time, months *int, days *int) time.Time {
 	d := time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, time.UTC)
 	if months != nil && *months > 0 {
-		d = d.AddDate(0, *months, 0)
+		end := time.Date(d.Year(), d.Month()+time.Month(*months)+1, 0, 0, 0, 0, 0, time.UTC)
+		d = time.Date(end.Year(), end.Month(), min(d.Day(), end.Day()), 0, 0, 0, 0, time.UTC)
 	}
 	if days != nil && *days > 0 {
 		d = d.AddDate(0, 0, *days)
@@ -197,6 +200,9 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 
 	if in.Plan.TimeIntervalDays != nil || in.Plan.TimeIntervalMonths != nil {
 		due := AddIntervalDay(in.Plan.BaselineDay, in.Plan.TimeIntervalMonths, in.Plan.TimeIntervalDays)
+		if in.OccurrenceDueDay != nil {
+			due = *in.OccurrenceDueDay
+		}
 		out.DueDay = &due
 		daysToDue := int(due.Sub(evalDate) / (24 * time.Hour))
 		out.DaysToDue = &daysToDue

@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EnterpriseJourneyStringsTest {
-    private fun labels(directory: String): Map<String, String> {
-        val xml = File("src/main/res/$directory/enterprise_journey.xml")
+    private fun labels(directory: String, name: String = "enterprise_journey"): Map<String, String> {
+        val xml = File("src/main/res/$directory/$name.xml")
         val rows = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml).getElementsByTagName("string")
         return (0 until rows.length).associate { i ->
             rows.item(i).attributes.getNamedItem("name").nodeValue to rows.item(i).textContent
@@ -17,13 +17,16 @@ class EnterpriseJourneyStringsTest {
 
     @Test fun `journey and inspection labels and their format arguments are available in all eight languages`() {
         fun placeholders(text: String) = Regex("%\\d+\\$[sd]").findAll(text).map { it.value }.sorted().toList()
-        val english = labels("values")
-        for (directory in listOf("values-pt-rBR", "values-es", "values-de", "values-fr", "values-ru", "values-ja", "values-zh-rCN")) {
-            val translated = labels(directory)
-            assertEquals(english.keys, translated.keys)
-            for ((key, value) in translated) {
-                assertTrue(value.isNotBlank(), "$directory / $key")
-                assertEquals(placeholders(english.getValue(key)), placeholders(value), "$directory / $key")
+        for (name in listOf("enterprise_journey", "enterprise_field_work")) {
+            val english = labels("values", name)
+            assertTrue(english.values.all { it.isNotBlank() })
+            for (directory in listOf("values-pt-rBR", "values-es", "values-de", "values-fr", "values-ru", "values-ja", "values-zh-rCN")) {
+                val translated = labels(directory, name)
+                assertEquals(english.keys, translated.keys)
+                for ((key, value) in translated) {
+                    assertTrue(value.isNotBlank(), "$directory / $key")
+                    assertEquals(placeholders(english.getValue(key)), placeholders(value), "$directory / $key")
+                }
             }
         }
     }

@@ -11,7 +11,11 @@ import com.anpfuel.data.enterprise.VaultFixture.Companion.B
 import com.anpfuel.data.enterprise.VaultFixture.Companion.C
 import com.anpfuel.data.enterprise.VaultFixture.Companion.ORIGIN
 import com.anpfuel.data.enterprise.VaultFixture.Companion.partition
+import com.anpfuel.data.enterprise.attachment.ProtectedAttachmentStore
 import com.anpfuel.data.enterprise.checklist.ProtectedChecklistStore
+import com.anpfuel.domain.enterprise.attachment.AttachmentTarget
+import com.anpfuel.domain.enterprise.attachment.EnterpriseAttachment
+import com.anpfuel.domain.enterprise.document.DocumentTargetKind
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedEnterpriseQueue
 import com.anpfuel.domain.enterprise.EnterpriseLocalRecord
 import com.anpfuel.domain.enterprise.EnterprisePartition
@@ -41,7 +45,7 @@ internal object ChecklistStoreFixture {
         val local = book.run(run)!!
         return ChecklistRunOperations.complete(ChecklistRunEnvelope(SyncBinding.of(p.ownerAccount, p.origin, p.organizationId), B, C, id(op),
             TimeDeclaration(at, "America/Cuiaba", -14_400)), run, local.assetId, "DEPARTURE", local.template.templateId, 1, 1,
-            EnterpriseTime.formatInstant(local.startedAt), local.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note) },
+            EnterpriseTime.formatInstant(local.startedAt), local.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note, it.evidence != null, it.evidence) },
             book.evaluate(run, at).outcome.name, false)
     }
     suspend fun save(queue: ProtectedEnterpriseQueue, attempt: EnterpriseQueueAttempt, operation: EnterpriseOperation): Boolean =
@@ -111,6 +115,38 @@ class ProtectedChecklistStoreTest {
         }
     }
 
+    @Test fun `item evidence survives reopening and retries beside one completion only`(): Unit = runBlocking {
+        val v = VaultFixture(root)
+        v.confirm(partition())
+        v.confirm(partition(org = B))
+        val store = ProtectedChecklistStore(v.store)
+        val run = id(800)
+        store.update(attempt(v)) { it.withApplicable(f.applicable)
+            .withStart(run, f.asset, ChecklistContext.DEPARTURE, f.t0)
+            .withAnswer(run, 1, ChecklistAnswer.OK, null, f.t0)
+            .withAnswer(run, 2, ChecklistAnswer.NOT_OK, null, f.t0)
+            .withAnswer(run, 3, ChecklistAnswer.OK, null, f.t0) }
+        val jpeg = AttachmentStoreFixture.jpeg()
+        val file = EnterpriseAttachment(id(811), id(812), id(813), id(810),
+            AttachmentTarget(DocumentTargetKind.CHECKLIST_ITEM, id(811)), AttachmentStoreFixture.sha(jpeg),
+            jpeg.size.toLong(), f.t0.plusSeconds(30))
+        store.attach(attempt(v), run, 2, file, jpeg)
+        val files = ProtectedAttachmentStore(v.store)
+        assertArrayEquals(jpeg, files.bytes(attempt(v), file.documentId))
+        assertNull(files.bytes(attempt(v, partition(org = B)), file.documentId))
+        assertTrue(files.read(attempt(v)).owners.isEmpty())
+        val reopened = ProtectedChecklistStore(v.store).read(attempt(v)).book!!
+        val operation = f.complete(partition(), reopened, run, 810, f.t0.plusSeconds(60))
+        val queue = ProtectedEnterpriseQueue(v.store)
+        assertTrue(f.save(queue, attempt(v), operation))
+        assertFalse(f.save(queue, attempt(v), operation))
+        val manifest = files.read(attempt(v))
+        assertEquals(setOf(id(810)), manifest.owners.keys)
+        assertTrue(manifest.book!!.items.single().sameAs(file))
+        assertEquals(file.documentId, manifest.owners.getValue(id(810)).operation.attachments.single().id)
+        assertEquals(file.documentId, reopened.run(run)!!.answers[1].evidence!!.documentId)
+    }
+
     @Test fun `the sealed generation holds no plaintext checklist fact`(): Unit = runBlocking {
         val v = VaultFixture(root); v.confirm(partition())
         val store = ProtectedChecklistStore(v.store)
@@ -130,7 +166,7 @@ class ProtectedChecklistStoreTest {
 /** Independent host process saving an answer; halts at the requested durability boundary. */
 object ProtectedChecklistProcessProbe {
     @JvmStatic fun main(args: Array<String>): Unit = runBlocking {
-        val action = args[2]
+        val action = args[2].removePrefix("photo-")
         val keys = FileTestVaultKeys(Path.of(args[1])) { alias ->
             if (action == "after" && alias.endsWith("_h")) Runtime.getRuntime().halt(ProtectedQueueProcessProbe.AFTER_TRUSTED_HEAD)
         }
@@ -140,7 +176,14 @@ object ProtectedChecklistProcessProbe {
                 real.replaceGeneration(token, generation, descriptor, ciphertext)
             }
         } }
-        ProtectedChecklistStore(v.store).update(attempt(v)) { it.withAnswer(id(850), 2, ChecklistAnswer.NOT_OK, "Freios rangendo", ChecklistStoreFixture.t0) }
+        val store = ProtectedChecklistStore(v.store)
+        if (args[2].startsWith("photo-")) {
+            val jpeg = AttachmentStoreFixture.jpeg()
+            val file = EnterpriseAttachment(id(851), id(852), id(853), id(854),
+                AttachmentTarget(DocumentTargetKind.CHECKLIST_ITEM, id(851)), AttachmentStoreFixture.sha(jpeg),
+                jpeg.size.toLong(), ChecklistStoreFixture.t0.plusSeconds(30))
+            store.attach(attempt(v), id(850), 2, file, jpeg)
+        } else store.update(attempt(v)) { it.withAnswer(id(850), 2, ChecklistAnswer.NOT_OK, "Freios rangendo", ChecklistStoreFixture.t0) }
         error("Synthetic process did not reach its requested crash boundary")
     }
 }
@@ -160,6 +203,52 @@ class ProtectedChecklistProcessTest {
             classpath.joinToString(java.io.File.pathSeparator), ProtectedChecklistProcessProbe::class.java.name,
             directory.toString(), keys.toString(), stage)
             .redirectErrorStream(true).redirectOutput(root.resolve("$stage.log").toFile()).start()
+    }
+
+    @Test fun `an offline photo survives process death atomically and retry preserves the item and a single owner`(): Unit = runBlocking {
+        val f = ChecklistStoreFixture
+        for (stage in listOf("before", "after")) {
+            val directory = root.resolve("$stage-vault")
+            val keyDirectory = root.resolve("$stage-provider")
+            val v = VaultFixture(directory, FileTestVaultKeys(keyDirectory))
+            v.confirm(partition())
+            ProtectedChecklistStore(v.store).update(attempt(v)) {
+                it.withApplicable(f.applicable).withStart(id(850), f.asset, ChecklistContext.DEPARTURE, f.t0)
+                    .withAnswer(id(850), 1, ChecklistAnswer.OK, null, f.t0)
+                    .withAnswer(id(850), 2, ChecklistAnswer.NOT_OK, "Freios rangendo", f.t0)
+                    .withAnswer(id(850), 3, ChecklistAnswer.OK, null, f.t0)
+            }
+            val process = child(directory, keyDirectory, "photo-$stage")
+            try {
+                assertTrue(process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS), "Synthetic photo child timed out")
+                assertEquals(if (stage == "before") ProtectedQueueProcessProbe.BEFORE_DURABLE_REPLACE
+                    else ProtectedQueueProcessProbe.AFTER_TRUSTED_HEAD, process.exitValue(), stage)
+            } finally { if (process.isAlive) process.destroyForcibly() }
+            val reopened = VaultFixture(directory, FileTestVaultKeys(keyDirectory))
+            val local = attempt(reopened)
+            val book = ProtectedChecklistStore(reopened.store).read(local).book!!
+            val saved = book.run(id(850))!!
+            val files = ProtectedAttachmentStore(reopened.store)
+            assertFalse(saved.completed)
+            assertEquals(ChecklistAnswer.NOT_OK, saved.answers[1].answer)
+            assertNull(saved.answers[0].evidence)
+            assertNull(saved.answers[2].evidence)
+            assertTrue(files.read(local).owners.isEmpty())
+            if (stage == "before") {
+                assertNull(saved.answers[1].evidence)
+                assertNull(files.bytes(local, id(851)))
+            } else {
+                assertEquals(id(851), saved.answers[1].evidence?.documentId)
+                assertArrayEquals(AttachmentStoreFixture.jpeg(), files.bytes(local, id(851)))
+                val completion = f.complete(partition(), book, id(850), 854, f.t0.plusSeconds(60))
+                val queue = ProtectedEnterpriseQueue(reopened.store)
+                assertTrue(f.save(queue, local, completion))
+                assertFalse(f.save(queue, local, completion))
+                val owner = files.read(local).owners.values.single().operation
+                assertEquals(id(854), owner.operationId)
+                assertEquals(id(851), owner.attachments.single().id)
+            }
+        }
     }
 
     @Test fun `process death while an answer is saved keeps the run in progress with the answer or without it, never torn`(): Unit = runBlocking {

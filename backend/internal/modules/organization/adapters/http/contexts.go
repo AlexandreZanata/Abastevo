@@ -125,6 +125,9 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 				return
 			}
 			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": v.Permissions, "scoped_permissions": v.ScopedPermissions, "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			if v.FieldGPSUntil != "" {
+				response["field_gps_until"] = v.FieldGPSUntil
+			}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
 				response["role_guide"] = roleGuide()
 			}

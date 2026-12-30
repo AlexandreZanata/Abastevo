@@ -56,10 +56,12 @@ var reportFonts = sync.OnceValues(func() ([3]*opentype.Font, error) {
 
 type sheet struct {
 	*image.RGBA
-	fonts [3]*opentype.Font
-	faces map[[2]int]font.Face
-	text  bytes.Buffer
-	err   error
+	fonts      [3]*opentype.Font
+	faces      map[[2]int]font.Face
+	text       bytes.Buffer
+	imageBytes bytes.Buffer
+	compressor *zlib.Writer
+	err        error
 }
 
 func dye(c int) *image.Uniform {
@@ -267,24 +269,43 @@ func (p *sheet) paint(r reportPDF, serial string, page, pages int) error {
 			p.label(991, y0, 125, 20, bold, ink, strings.Replace(fmt.Sprintf("%.1f%%", 100*fraction), ".", ",", 1))
 		}
 	}
-	switch r.kind {
-	case TripLogbookPDFKind:
-		p.label(72, 1325, 1046, 19, bold, ink, "Registro operacional. Não serve como controle de ponto ou jornada.")
-		p.label(72, 1357, 1046, 17, regular, muted, "¹ Código abreviado do veículo. A linha de apoio traz os identificadores completos.")
-		p.note("Operational record, not a time or journey record.")
-	case FuelingStatementPDFKind:
-		p.label(72, 1325, 1046, 19, bold, ink, "Valores e quantidades das revisões aprovadas, incluindo os abastecimentos internos.")
-		p.label(72, 1357, 1046, 17, regular, muted, "Cada lançamento informa a origem, o veículo e o registro. As quantidades respeitam a unidade do produto.")
-	case PeriodSummaryPDFKind:
-		p.label(72, 1325, 1046, 19, bold, ink, "O período se aplica aos custos. Os valores pendentes ficam fora do total aprovado.")
-		p.label(72, 1357, 1046, 17, regular, muted, "Ordens de serviço e achados abertos refletem toda a empresa na geração do relatório.")
+	if r.index {
+		p.label(72, 1325, 1046, 19, bold, ink, "Confira a série deste índice e o SHA-256 dos registros em cada volume.")
+		p.label(72, 1357, 1046, 17, regular, muted, "Cada PDF tem seu próprio número de série e pode ser conferido separadamente.")
+	} else if r.partDigest != "" {
+		notice := "Valores aprovados dos abastecimentos internos e externos deste volume."
+		if r.kind == TripLogbookPDFKind {
+			notice = "Registro operacional. Não serve como controle de ponto ou jornada."
+			p.note("Operational record, not a time or journey record.")
+		}
+		p.label(72, 1325, 1046, 19, bold, ink, notice)
+		p.label(72, 1357, 1046, 17, regular, muted, "SHA-256 dos registros   /   "+r.partDigest)
+	} else {
+		switch r.kind {
+		case TripLogbookPDFKind:
+			p.label(72, 1325, 1046, 19, bold, ink, "Registro operacional. Não serve como controle de ponto ou jornada.")
+			p.label(72, 1357, 1046, 17, regular, muted, "¹ Código abreviado do veículo. A linha de apoio traz os identificadores completos.")
+			p.note("Operational record, not a time or journey record.")
+		case FuelingStatementPDFKind:
+			p.label(72, 1325, 1046, 19, bold, ink, "Valores e quantidades das revisões aprovadas, incluindo os abastecimentos internos.")
+			p.label(72, 1357, 1046, 17, regular, muted, "Cada lançamento informa a origem, o veículo e o registro. As quantidades respeitam a unidade do produto.")
+		case PeriodSummaryPDFKind:
+			p.label(72, 1325, 1046, 19, bold, ink, "O período se aplica aos custos. Os valores pendentes ficam fora do total aprovado.")
+			p.label(72, 1357, 1046, 17, regular, muted, "Ordens de serviço e achados abertos refletem toda a empresa na geração do relatório.")
+		}
 	}
 	return p.footer(r, serial, page)
 }
 
 func (p *sheet) compressed() ([]byte, error) {
-	var out bytes.Buffer
-	z := zlib.NewWriter(&out)
+	out := &p.imageBytes
+	out.Reset()
+	if p.compressor == nil {
+		p.compressor = zlib.NewWriter(out)
+	} else {
+		p.compressor.Reset(out)
+	}
+	z := p.compressor
 	var line [3 * domain.ReportWidth]byte
 	for y := range domain.ReportHeight {
 		row := p.Pix[y*p.Stride:]
@@ -301,17 +322,29 @@ func (p *sheet) compressed() ([]byte, error) {
 	return out.Bytes(), nil
 }
 func (r reportPDF) render(ctx context.Context) ([]byte, error) {
+	out, _ := domain.NewSink(domain.DefaultLimits())
+	if err := r.renderTo(ctx, out); err != nil {
+		return nil, err
+	}
+	file, err := out.Take()
+	return file.Bytes, err
+}
+
+func (r reportPDF) renderTo(ctx context.Context, out *domain.Sink) error {
+	if out.Len() != 0 {
+		return domain.ErrInvalid
+	}
 	if r.invalid || !domain.ValidID(r.exportID) {
-		return nil, domain.ErrInvalid
+		return domain.ErrInvalid
 	}
 	r = r.prepare()
 	pages := max(1, (len(r.rows)+pageRows-1)/pageRows)
 	if pages > domain.MaxReportPages {
-		return nil, domain.ErrTooLarge
+		return domain.ErrTooLarge
 	}
 	fonts, err := reportFonts()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	p := sheet{RGBA: image.NewRGBA(image.Rect(0, 0, domain.ReportWidth, domain.ReportHeight)), fonts: fonts, faces: map[[2]int]font.Face{}}
 	defer func() {
@@ -320,18 +353,18 @@ func (r reportPDF) render(ctx context.Context) ([]byte, error) {
 		}
 	}()
 	serial := domain.ReportSerial(r.exportID)
-	var out bytes.Buffer
-	fmt.Fprintf(&out, "%s%s %d\n", domain.ReportPrefix, serial, pages)
+
+	fmt.Fprintf(out, "%s%s %d\n", domain.ReportPrefix, serial, pages)
 	var offsets []int
 	object := func(content string) {
 		offsets = append(offsets, out.Len())
-		fmt.Fprintf(&out, "%d 0 obj\n%s\nendobj\n", len(offsets), content)
+		fmt.Fprintf(out, "%d 0 obj\n%s\nendobj\n", len(offsets), content)
 	}
 	layer := func(page int, kind, attributes string, data []byte) {
 		offsets = append(offsets, out.Len())
-		fmt.Fprintf(&out, "%d 0 obj\n<< %s /Length %d >>\n%%ABASTEVO-%s %d %d\nstream\n", len(offsets), attributes, len(data), kind, page, len(data))
+		fmt.Fprintf(out, "%d 0 obj\n<< %s /Length %d >>\n%%ABASTEVO-%s %d %d\nstream\n", len(offsets), attributes, len(data), kind, page, len(data))
 		out.Write(data)
-		fmt.Fprint(&out, "\nendstream\nendobj\n")
+		fmt.Fprint(out, "\nendstream\nendobj\n")
 	}
 	kids := make([]string, pages)
 	for i := range kids {
@@ -342,31 +375,36 @@ func (r reportPDF) render(ctx context.Context) ([]byte, error) {
 	object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
 	for i := range pages {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
 		p.text.Reset()
 		if err := p.paint(r, serial, i+1, pages); err != nil {
-			return nil, err
+			return err
 		}
 		data, err := p.compressed()
 		if err != nil {
-			return nil, err
+			return err
+		}
+		if i == 0 {
+			// The first raster usually includes the densest page. Avoid repeated
+			// growth and copies of the whole document for later pages.
+			out.Reserve(int64(pages) * int64(len(data)+p.text.Len()+8192))
 		}
 		object(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 %d 0 R >> >> >>", 5+i*3, 6+i*3))
 		layer(i+1, "TEXT", "", p.text.Bytes())
 		layer(i+1, "IMAGE", "/Type /XObject /Subtype /Image /ColorSpace /DeviceRGB /BitsPerComponent 8 /Width 1190 /Height 1684 /Filter /FlateDecode", data)
-		if int64(out.Len()) > domain.MaxBytes {
-			return nil, domain.ErrTooLarge
+		if out.Failed() {
+			return domain.ErrTooLarge
 		}
 	}
 	xref := out.Len()
-	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
+	fmt.Fprintf(out, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
 	for _, v := range offsets {
-		fmt.Fprintf(&out, "%010d 00000 n \n", v)
+		fmt.Fprintf(out, "%010d 00000 n \n", v)
 	}
-	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
-	if int64(out.Len()) > domain.MaxBytes {
-		return nil, domain.ErrTooLarge
+	fmt.Fprintf(out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
+	if out.Failed() {
+		return domain.ErrTooLarge
 	}
-	return out.Bytes(), nil
+	return nil
 }

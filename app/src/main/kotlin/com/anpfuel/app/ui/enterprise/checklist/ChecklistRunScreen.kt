@@ -57,6 +57,10 @@ import com.anpfuel.application.enterprise.checklist.ChecklistViewState
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistAnswer
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistContext
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureCard
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
+import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
+import com.anpfuel.application.enterprise.attachment.ReceiptDraft
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistDefinition
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistLocalFailure
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistOutcome
@@ -78,6 +82,12 @@ import java.time.format.FormatStyle
  * Everything shown comes from the protected book; no identifier, code or protocol word is shown.
  */
 
+internal class InspectionEditor(val runId: String, val position: Int, val assetId: String,
+    val moment: ChecklistContext) : ReceiptEditor {
+    override val area = ReceiptEditor.Area.CHECKLIST
+    override fun toString() = "InspectionEditor(redacted)"
+}
+
 /** The gestures of the run screen; the caller binds them to the rendered epoch and generation. */
 internal class ChecklistActions(
     val onRefresh: () -> Unit,
@@ -86,6 +96,8 @@ internal class ChecklistActions(
     val onAnswer: (runId: String, position: Int, answer: String, note: String?) -> Unit,
     val onComplete: (runId: String, acknowledged: Boolean) -> Unit,
     val onSend: () -> Unit,
+    val capture: ReceiptCaptureUi? = null,
+    val onAttach: ((String, Int, ReceiptDraft) -> Unit)? = null,
 )
 
 internal fun outcomeText(outcome: ChecklistOutcome): Int = when (outcome) {
@@ -127,6 +139,18 @@ internal fun ChecklistRunPanel(
 ) {
     val list = rememberStepListState(state.open?.run?.runId, state.completed, state.saveFailed, state.refusal, state.sendFailed)
     val scope = rememberCoroutineScope()
+    val resumed = actions.capture?.returning as? InspectionEditor
+    var editing by remember(state.open?.run?.runId, resumed) {
+        mutableStateOf(resumed?.takeIf { it.runId == state.open?.run?.runId }?.position)
+    }
+    val edit: (Int?) -> Unit = { position -> actions.capture?.reset?.invoke(); editing = position }
+    LaunchedEffect(resumed, state.open?.run?.runId) {
+        if (resumed != null && state.open?.run?.runId == resumed.runId)
+            list.scrollToItem((resumed.position + 2).coerceAtMost(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1))
+    }
+    LaunchedEffect(state.lastSaved) {
+        if (state.lastSaved?.startsWith("photo:") == true) edit(null)
+    }
     LazyColumn(modifier.testTag("enterprise-checklist-panel").padding(16.dp),
         state = list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") {
@@ -157,7 +181,7 @@ internal fun ChecklistRunPanel(
                     Notice(stringResource(R.string.enterprise_checklists_loading))
                 }
             }
-            else -> runContent(state, connected, actions) { position ->
+            else -> runContent(state, connected, actions, editing, edit) { position ->
                 // Header, template and progress precede the one-based item positions.
                 scope.launch { list.scrollToItem(2 + position) }
             }
@@ -165,7 +189,7 @@ internal fun ChecklistRunPanel(
     }
 }
 
-private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boolean, actions: ChecklistActions, onInspect: (Int) -> Unit) {
+private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boolean, actions: ChecklistActions, editing: Int?, edit: (Int?) -> Unit, onInspect: (Int) -> Unit) {
     val applicable = state.applicable
     val open = state.open
     item(key = "template") {
@@ -187,7 +211,7 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
         }
     }
     if (open != null) {
-        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true, onInspect)
+        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true, editing, edit, onInspect)
     } else {
         state.latest?.let { latest -> item(key = "outcome-" + latest.run.runId) { Outcome(latest, connected, state.busy, actions.onSend) } }
         if (state.context?.offersNewWork == true && applicable?.required == true) item(key = "start") {
@@ -230,7 +254,7 @@ private fun InspectionGuide(view: ChecklistRunView, onInspect: (Int) -> Unit) {
     }
 }
 
-private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean, onInspect: (Int) -> Unit) {
+private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean, editing: Int?, edit: (Int?) -> Unit, onInspect: (Int) -> Unit) {
     val run = view.run
     item(key = "progress-" + run.runId) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -264,22 +288,44 @@ private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions
                     for (answer in answers) {
                         val selected = saved.answer == answer
                         val label = stringResource(answerText(answer))
-                        val onClick = { actions.onAnswer(run.runId, position, answer, note.takeIf { it.isNotBlank() }) }
+                        val onClick = {
+                            if (editing == position) edit(null)
+                            actions.onAnswer(run.runId, position, answer, note.takeIf { it.isNotBlank() })
+                        }
                         val target = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { this.selected = selected }
                             .testTag("enterprise-checklist-answer-$position-$answer")
                         if (selected) Button(onClick = onClick, enabled = !busy && !view.expired, modifier = target) { Text(label) }
                         else OutlinedButton(onClick = onClick, enabled = !busy && !view.expired, modifier = target) { Text(label) }
                     }
                 }
-                if (item.photoOnNotOk && saved.answer == ChecklistAnswer.NOT_OK) Notice(stringResource(R.string.enterprise_checklists_photo_required),
-                    Modifier.testTag("enterprise-checklist-photo-$position"))
+                if (saved.answer == ChecklistAnswer.NOT_OK) {
+                    val capture = actions.capture
+                    when {
+                        saved.evidence != null -> Text(stringResource(R.string.enterprise_work_sealed),
+                            modifier = Modifier.testTag("enterprise-evidence-saved-$position"))
+                        capture != null && actions.onAttach != null -> {
+                            if (editing == position) ReceiptCaptureCard(
+                                stringResource(R.string.enterprise_checklists_item, position, item.label), capture, busy || view.expired,
+                                onSave = { draft -> actions.onAttach.invoke(run.runId, position, draft) },
+                                onCancel = { edit(null) },
+                                editor = InspectionEditor(run.runId, position, run.assetId, run.context),
+                            ) else OutlinedButton(onClick = { edit(position) },
+                                enabled = !busy && !view.expired && note == saved.note.orEmpty() && editing == null,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("enterprise-checklist-photo-$position")) {
+                                Text(stringResource(if (item.photoOnNotOk) R.string.enterprise_work_required else R.string.enterprise_work_attach))
+                            }
+                        }
+                        item.photoOnNotOk -> Notice(stringResource(R.string.enterprise_checklists_photo_required),
+                            Modifier.testTag("enterprise-checklist-photo-$position"))
+                    }
+                }
                 val chosen = saved.answer
                 if (chosen != null) {
-                    OutlinedTextField(value = note, onValueChange = { if (it.codePointCount(0, it.length) <= ChecklistDefinition.MAX_NOTE) note = it },
+                    OutlinedTextField(value = note, enabled = editing != position, onValueChange = { if (it.codePointCount(0, it.length) <= ChecklistDefinition.MAX_NOTE) note = it },
                         label = { Text(stringResource(R.string.enterprise_checklists_note)) },
                         supportingText = { Text("${note.codePointCount(0, note.length)}/${ChecklistDefinition.MAX_NOTE}") },
                         modifier = Modifier.fillMaxWidth().testTag("enterprise-checklist-note-$position"))
-                    if (note != saved.note.orEmpty()) TextButton(onClick = { actions.onAnswer(run.runId, position, chosen, note.takeIf { it.isNotBlank() }) },
+                    if (note != saved.note.orEmpty()) OutlinedButton(onClick = { actions.onAnswer(run.runId, position, chosen, note.takeIf { it.isNotBlank() }) },
                         enabled = !busy && !view.expired, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-checklist-save-note-$position")) {
                         Text(stringResource(R.string.enterprise_checklists_save_note))
                     }
@@ -432,7 +478,11 @@ internal fun ChecklistHomePanel(
     initialAssetId: String? = null,
 ) {
     var mode by remember { mutableStateOf<HomeMode>(HomeMode.Picker) }
-    LaunchedEffect(assets.context?.partition, assets.epoch) { mode = HomeMode.Picker }
+    LaunchedEffect(assets.context?.partition, assets.epoch) {
+        val restored = actions.capture?.returning as? InspectionEditor
+        mode = if (restored == null) HomeMode.Picker else HomeMode.Run(restored.assetId,
+            assets.snapshot?.assets?.firstOrNull { it.asset.id == restored.assetId }?.asset?.name.orEmpty())
+    }
     when (val current = mode) {
         HomeMode.Picker -> EnterpriseAssetPicker(state = assets, connected = connected,
             onChoose = { id, _ ->

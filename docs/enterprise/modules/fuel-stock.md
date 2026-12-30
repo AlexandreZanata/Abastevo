@@ -58,6 +58,30 @@ The scoped stock module calls fueling and expense ports without crossing table o
 
 With recorded stock of 100 000 mL worth 60 000 centavos and a receipt of 50 000 mL worth 33 000, the pool is 150 000 mL worth 93 000. A 30 000 mL issue has a proportional cost of 18 600 centavos, leaving 120 000 mL and 74 400 centavos. Residual allocation follows exact rounding policy and source value is conserved. Different products are never combined in this calculation.
 
+### Replenishment planning
+
+In **Indicadores, manutenção e estoque → Quando pedir combustível**, the
+operator chooses one active tank. A single statement on the movement list
+with `replenishment_only=true` reads the scoped current balance, capacity,
+product, unit, database time, count and sum of dispensations in the preceding
+720 hours. It checks both `stock.movement.record` and `stock.tank.manage`.
+The history page size is irrelevant. Transfers, adjustments and purchases
+change the balance without becoming consumption. The observation window is
+30 days, shortened for newer tanks to their observed history, rounded up to
+whole days including days with no withdrawals. A backdated withdrawal can
+extend that history up to 30 days. A shorter sample is called out.
+
+Daily usage is dispensed quantity divided by days unless the operator enters
+a positive daily assumption. Without either, show the missing basis and no
+date. Usable stock is the positive part of balance minus minimum reserve.
+Coverage is usable stock divided by daily usage. Order by the time of the
+read plus coverage less delivery days and the supplier delay, or now when
+that deadline has passed. The reorder level is reserve plus usage during
+the combined lead time, rounded up to the nearest thousandth of the unit.
+Surface the shortfall and warn when the tank capacity cannot cover that
+level. Recalculate with a new balance on each request. Assumptions stay in
+the current company screen and create no purchase, movement or expense.
+
 ## 11. Screens
 
 | ID | Surface | Objective | Actor | Data and actions | Validation |

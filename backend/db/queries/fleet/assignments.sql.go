@@ -37,6 +37,68 @@ func (q *Queries) AssetAssignedAt(ctx context.Context, arg AssetAssignedAtParams
 	return assigned, err
 }
 
+const assetShiftIntervals = `-- name: AssetShiftIntervals :many
+SELECT a.id::text AS asset_id, d.valid_from, d.valid_to
+FROM org_assets a
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=a.org_id AND c.asset_id=a.id AND c.valid_from<=statement_timestamp() AND(c.valid_to IS NULL OR statement_timestamp()<c.valid_to)
+LEFT JOIN org_asset_assignments d ON d.org_id=a.org_id AND d.asset_id=a.id
+ AND d.valid_from<$1::timestamptz AND(d.valid_to IS NULL OR d.valid_to>$2::timestamptz)
+ AND (d.valid_to IS NULL OR d.valid_to>d.valid_from)
+WHERE a.org_id=CAST($3::text AS uuid) AND a.id=ANY($4::text[]::uuid[])
+ AND a.state='ACTIVE' AND a.kind<>'IMPLEMENT'
+ AND($5::boolean OR a.id=ANY($6::text[]::uuid[]) OR u.unit_id=ANY($7::text[]::uuid[]) OR u.unit_id IS NOT NULL AND c.cost_centre_id=ANY($8::text[]::uuid[]))
+ORDER BY a.id,d.valid_from,d.valid_to
+`
+
+type AssetShiftIntervalsParams struct {
+	EndsAt           pgtype.Timestamptz `json:"ends_at"`
+	StartsAt         pgtype.Timestamptz `json:"starts_at"`
+	OrgID            string             `json:"org_id"`
+	AssetIds         []string           `json:"asset_ids"`
+	ReachAll         bool               `json:"reach_all"`
+	ReachAssets      []string           `json:"reach_assets"`
+	ReachUnits       []string           `json:"reach_units"`
+	ReachCostCentres []string           `json:"reach_cost_centres"`
+}
+
+type AssetShiftIntervalsRow struct {
+	AssetID   string             `json:"asset_id"`
+	ValidFrom pgtype.Timestamptz `json:"valid_from"`
+	ValidTo   pgtype.Timestamptz `json:"valid_to"`
+}
+
+// Match the asset list reach at the same statement instant. A left join
+// distinguishes an authorized vehicle with no assignment from an unknown one.
+func (q *Queries) AssetShiftIntervals(ctx context.Context, arg AssetShiftIntervalsParams) ([]AssetShiftIntervalsRow, error) {
+	rows, err := q.db.Query(ctx, assetShiftIntervals,
+		arg.EndsAt,
+		arg.StartsAt,
+		arg.OrgID,
+		arg.AssetIds,
+		arg.ReachAll,
+		arg.ReachAssets,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssetShiftIntervalsRow
+	for rows.Next() {
+		var i AssetShiftIntervalsRow
+		if err := rows.Scan(&i.AssetID, &i.ValidFrom, &i.ValidTo); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const assetsAssignedAt = `-- name: AssetsAssignedAt :many
 SELECT a.asset_id::text AS asset_id FROM org_asset_assignments a JOIN org_memberships m ON(m.org_id,m.employee_id)=(a.org_id,a.employee_id)
 WHERE a.org_id=CAST($1::text AS uuid) AND m.id=CAST($2::text AS uuid)

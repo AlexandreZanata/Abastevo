@@ -186,7 +186,10 @@ stations and city lists stay cheap even when the edge does not cache.
   `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
   that this process accepts drops them all before its own answer leaves, except
-  a counted page view, a challenge and a renewed session (`unseenWrite`). So an
+  the explicit `unseenWrite` exceptions. These include counted page views,
+  crash diagnostics, challenges, session renewal, private helpdesk requests,
+  account-export status and downloads, and the exact `/v1/reports/verify`
+  receipt lookup. Verification still runs every time and shares no response. An
   erased account, a hidden photo or the reader's own post is right in the next
   read; a change by the worker shows within 5 s. Behind the monthly ranking and
   the own place stands one count of the whole month for each process
@@ -198,6 +201,32 @@ stations and city lists stay cheap even when the edge does not cache.
   others wait; the query ends early only when nobody wants the answer. A
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per
   reader; the next reader asks storage again.
+
+The nearby index is a read-only copy of the public stations. It never keeps
+request coordinates. Every 30 seconds it reads at most 256 writer revisions
+maintained in the same transactions as changes to stations, identifiers,
+registry assertions and source runs. A changed vector causes a fresh snapshot.
+A complete refresh every ten minutes also reconciles unchanged revisions. A
+copy last verified more than 60 seconds ago cannot answer a nearby request.
+
+City and nearby missions use the most recent visible, validated observation
+for each station. The partial index on `community_mission_prices` keeps earlier
+eligible entries so a correction, moderation or deletion exposes the previous
+candidate immediately. The projection stores no price, user or location.
+The city goal counts any eligible observation in its requested week.
+
+The private suggestion and correction lists also bypass this cache. Their
+continuation identifies an earlier record of the authenticated owner. Its
+creation time and ID anchor the next page even during concurrent inserts.
+An unavailable or foreign anchor yields an empty page.
+
+With the in-process cache enabled, the API warms three fixed national
+reads before readiness, after the nearby index has had its first load window.
+It makes anonymous GETs to forum categories and the monthly and general
+driver rankings. They pass through normal admission and cache controls.
+They count as cache reads but do not enter visitor analytics. A two-second
+shared deadline ends preparation. No locations, account or company data
+are used. Disabling the shared cache also disables preparation.
 
 `ANPFUEL_PUBLIC_READS_PER_SECOND` bounds what one client address (`/64` for
 IPv6) may ask for when the cache has no answer. Each kind of work has its own

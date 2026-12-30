@@ -235,3 +235,26 @@ func TestExplicitTripCostReference(t *testing.T) {
 		t.Fatalf("payload trip_id must stay reserved: %v", err)
 	}
 }
+
+func TestFuelingTankDeclarationIsOptionalBoundedAndDoesNotOverwritePlace(t *testing.T) {
+	for _, tc := range []struct {
+		number int
+		note   string
+		ok     bool
+	}{{1, "", true}, {2, "Shared fuel stop", true}, {257, "", false}, {0, "", false}, {1, strings.Repeat("x", 281), false}} {
+		op := operation(t, func(_, p map[string]any) {
+			p["tank_number"] = tc.number
+			p["tank_reason"] = tc.note
+		})
+		command, err := app.ParseOperation(op)
+		if (err == nil) != tc.ok {
+			t.Fatalf("tank %d acceptance: %v", tc.number, err)
+		}
+		if tc.ok {
+			v, err := command.Snapshot()
+			if err != nil || int(v.TankNumber) != tc.number || v.TankReason != tc.note {
+				t.Fatal("lost tank")
+			}
+		}
+	}
+}

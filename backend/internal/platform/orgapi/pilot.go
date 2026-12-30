@@ -24,6 +24,11 @@ func PilotBodyOK(raw []byte) bool {
 // photos and location (B-BR-EMP-51). The route gate classifies every accepted
 // write field, so a new one is a decision and never a silent opening.
 var pilotPrivate = map[string]bool{
+	// A complete object may disclose an installation, order, service quote,
+	// driver qualification or delivery even when its component keys are
+	// also used by unrelated, non-identifying workflows.
+	"alert_id": true, "binding_token": true, "truck": true, "restriction": true, "delivery": true,
+	"tyre": true, "comparison": true, "qualification": true, "courses": true,
 	"work_phone": true, "work_email": true, "contact": true, "document": true, "plate": true, "serial_number": true, "device_code": true,
 	"invoice_document_id": true, "document_id": true, "photo_on_not_ok": true, "is_cover_photo": true,
 	"licence_category": true, "licence_categories": true, "licence_expiry_day": true, "licence_enabled": true, "policy_number": true, "insurer_name": true,
@@ -66,6 +71,13 @@ func (gateway Gateway) IsPilot(ctx context.Context, scope kernel.OrgScope) (bool
 	return gateway.Pilot(ctx, scope)
 }
 func excludedFromPilot(permission, path string) bool {
+	// Driver requests, advance decisions and bookings are reserved for
+	// authorized operational workspaces. Preserve the existing list routes.
+	if strings.Contains(path, "/reservations/mine/") || strings.Contains(path, "/maintenance/requests/mine/") ||
+		strings.Contains(path, "/advances/") && (strings.HasSuffix(path, "/mine/read") ||
+			strings.HasSuffix(path, "/mine/propose") || strings.HasSuffix(path, "/decline")) {
+		return true
+	}
 	return strings.HasPrefix(permission, "gps.") || strings.Contains(path, "/tracking/") ||
 		strings.Contains(path, "/integrations/trackers/") || strings.Contains(path, "/documents/") || strings.Contains(path, "/attachments/") || strings.Contains(path, "/track/") || strings.Contains(path, "/location/")
 }

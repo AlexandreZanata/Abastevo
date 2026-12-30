@@ -46,7 +46,7 @@ func (assignmentAdmission) Check(context.Context, orgapi.Principal, orgapi.Rule)
 	return orgapi.Unavailable
 }
 
-func TestAssignmentRegistrationPinsFourCompanyPolicies(t *testing.T) {
+func TestAssignmentRegistrationPinsFiveCompanyPolicies(t *testing.T) {
 	_, cookies, gateway, auth := registrationFixture(t)
 	gateway.WriteAdmission = assignmentAdmission{}
 	service := app.AssignmentService{Enabled: true, Repository: &unavailableAssignments{}, NewID: func() (string, error) { return "", app.ErrUnavailable }}
@@ -56,10 +56,11 @@ func TestAssignmentRegistrationPinsFourCompanyPolicies(t *testing.T) {
 	}
 	read := orgapi.Rule{Permission: "fleet.asset.read", CompanyOnly: true, Success: 200}
 	want := map[string]orgapi.Rule{
-		AssignmentCreatePath:  {Permission: "fleet.asset.assign", Write: true, Fresh: true, CompanyOnly: true, Success: 201},
-		AssignmentEndPath:     {Permission: "fleet.asset.assign", Write: true, Fresh: true, CompanyOnly: true, Success: 200},
-		AssignmentListPath:    read,
-		OwnAssignmentListPath: read,
+		AssignmentCreatePath:   {Permission: "fleet.asset.assign", Write: true, Fresh: true, CompanyOnly: true, Success: 201},
+		AssignmentEndPath:      {Permission: "fleet.asset.assign", Write: true, Fresh: true, CompanyOnly: true, Success: 200},
+		AssignmentListPath:     read,
+		AssignmentCoveragePath: read,
+		OwnAssignmentListPath:  read,
 	}
 	seen := 0
 	if err := chi.Walk(router, func(method, path string, handler http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -259,4 +260,7 @@ func TestOwnAssignmentsResourceIsTheRequestingMembership(t *testing.T) {
 	if _, err := (ownAssignmentsResource{}).Resolve(t.Context(), kernel.OrgScope{}, access.Subject{}); err == nil {
 		t.Fatal("own list resolved without a scope")
 	}
+}
+func (*unavailableAssignments) ReadShiftCoverage(context.Context, kernel.OrgScope, app.FleetActor, string, app.CoverageFilter) (map[string]d.ShiftCoverage, error) {
+	return nil, app.ErrUnavailable
 }

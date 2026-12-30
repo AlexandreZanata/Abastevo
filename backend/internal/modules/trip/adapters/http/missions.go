@@ -221,6 +221,17 @@ type missionListRequest struct {
 	companyRequest
 	orgapi.Page
 }
+type candidatePageRequest struct {
+	companyRequest
+	orgapi.Page
+	Qualifications bool `json:"check_qualifications,omitempty"`
+}
+
+func (v *candidatePageRequest) UnmarshalJSON(raw []byte) error {
+	type plain candidatePageRequest
+	return decodeStrict(raw, (*plain)(v))
+}
+
 type missionReadRequest struct{ companyRequest }
 
 func (v *missionCreateRequest) UnmarshalJSON(raw []byte) error {
@@ -576,7 +587,7 @@ func RegisterMissions(router chi.Router, service app.MissionService, cookies com
 	if err := guarded.Register(owned, MissionListPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), access.CollectionResource{}, list(MissionListPath, false)); err != nil {
 		return err
 	}
-	if err := guarded.Register(owned, MissionAssigneesPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), missionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input missionListRequest) (any, error) {
+	if err := guarded.Register(owned, MissionAssigneesPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), missionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input candidatePageRequest) (any, error) {
 		actor, err := missionActor(ctx)
 		if err != nil {
 			return nil, err
@@ -591,7 +602,10 @@ func RegisterMissions(router chi.Router, service app.MissionService, cookies com
 		}
 		// The cursor is bound to the route, this mission and the limit.
 		binding := fmt.Sprintf("trip.mission.assignees.v1:%s:%d", mission, page.Limit)
-		filter := app.MissionAssigneeFilter{Limit: page.Limit}
+		if input.Qualifications {
+			binding += ":qualifications"
+		}
+		filter := app.MissionAssigneeFilter{Limit: page.Limit, Qualifications: input.Qualifications}
 		if filter.AfterID, err = gateway.OpenCursor(p, MissionAssigneesPath, binding, page.Cursor); err != nil || filter.Validate() != nil {
 			return nil, orgapi.Malformed
 		}
@@ -601,7 +615,11 @@ func RegisterMissions(router chi.Router, service app.MissionService, cookies com
 		}
 		items := make([]map[string]any, 0, len(result.Assignees))
 		for _, v := range result.Assignees {
-			items = append(items, map[string]any{"employee_id": v.EmployeeID, "display_name": v.DisplayName, "registration_number": v.RegistrationNumber})
+			row := map[string]any{"employee_id": v.EmployeeID, "display_name": v.DisplayName, "registration_number": v.RegistrationNumber}
+			if input.Qualifications {
+				row["readiness"] = v.Readiness
+			}
+			items = append(items, row)
 		}
 		next := ""
 		if result.NextID != "" {
@@ -609,7 +627,11 @@ func RegisterMissions(router chi.Router, service app.MissionService, cookies com
 				return nil, orgapi.Unavailable
 			}
 		}
-		return map[string]any{"items": items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
+		response := map[string]any{"items": items, "next_cursor": next, "data_mode": "SYNTHETIC"}
+		if input.Qualifications {
+			response["requirement"] = result.Requirement
+		}
+		return response, nil
 	}); err != nil {
 		return err
 	}

@@ -770,6 +770,12 @@ fun AnpNavGraph(
                 // EMP-ROUTE-004 (EDR-345): the in-app address hand-off of the station action; the driver confirms the search result.
                 onNavigate = { query -> pendingRouteTarget = com.anpfuel.app.ui.map.MapRouteTarget.Address(query)
                     navController.navigateToTabBase(Routes.MAP) },
+                guiding = guidance.active,
+                guidanceSpeedCmPerSecond = guidance.speedCmPerSecond.takeIf { guidance.active },
+                mayReviewNow = {
+                    val now = com.anpfuel.app.ui.map.GuidanceServiceState.current()
+                    com.anpfuel.domain.enterprise.route.DrivingModePolicy.canReview(now.active, now.speedCmPerSecond)
+                },
                 onNavigateTripStop = { target ->
                     pendingRouteTarget = target
                     navController.navigateToTabBase(Routes.MAP)

@@ -25,12 +25,15 @@ type reportPDF struct {
 	sourceNotes                              []string
 	internal                                 int
 	paid                                     int64
+	index                                    bool
+	partDigest                               string
 	invalid                                  bool
 }
 type reportEntry struct {
 	columns               [4]string
 	detail, source, asset string
 	amount                int64
+	internal              bool
 }
 type reportMetric struct{ label, value string }
 
@@ -131,6 +134,7 @@ func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int
 		suffix = unit
 	}
 	r.rows = append(r.rows, reportEntry{
+		asset: asset, amount: cents, internal: source == "INTERNAL_TANK",
 		columns: [4]string{at.In(r.location).Format("02/01/2006 15:04"), name, displayNumber(quantity, 3) + " " + suffix, amountBRL(cents)},
 		detail:  origin + "    /    Veículo " + asset + "    /    Registro " + id,
 		source:  fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s", id, source, asset, product, quantity, unit, cents, at.UTC().Format(time.RFC3339)),
@@ -191,6 +195,9 @@ func (r *reportPDF) summary(totals map[string]expenseTotal, orders, findings int
 	}
 }
 func (r reportPDF) prepare() reportPDF {
+	if r.index {
+		return r
+	}
 	switch r.kind {
 	case TripLogbookPDFKind:
 		if len(r.rows) == 0 {
@@ -212,10 +219,5 @@ func (r reportPDF) write(ctx context.Context, sink *domain.Sink) error {
 			return err
 		}
 	}
-	raw, err := r.render(ctx)
-	if err != nil {
-		return err
-	}
-	_, err = sink.Write(raw)
-	return err
+	return r.renderTo(ctx, sink)
 }

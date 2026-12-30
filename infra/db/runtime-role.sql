@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000525. Relations: 564 granted, 7 without access.
+-- Schema version: 000537. Relations: 571 granted, 7 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000525' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000525 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000537' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000537 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -63,6 +63,12 @@ GRANT USAGE ON SCHEMA public TO :"runtime_role";
 -- Reviewed limits (EDR-363):
 --   org_billing_charge_approvals no access: only the restricted billing operator reads independent charge approvals (EMP-SUBS-004).
 --   org_document_fiscal_consultations no access: serving login cannot read or record external fiscal results (EMP-INTEG-004).
+--   org_field_gps_decisions at most SELECT: only the external provisioning authority may record field clearance.
+--   org_tracking_alerts at most SELECT, INSERT: fence projection updates the watermark and only appends alerts.
+--   org_tracking_geofence_events at most SELECT, INSERT: fence projection updates the watermark and only appends crossings.
+--   org_tracking_sessions at most SELECT, INSERT: the silence check locks trips and live positions, never session history.
+--   org_tracking_settings at most SELECT: the silence check reads settings without locking them.
+--   org_tracking_transitions at most SELECT, INSERT: the silence check reads session transitions without locking them.
 --   schema_migrations at most SELECT: the readiness probe reads the ledger (migrate.Check); only the migration owner writes it.
 -- Operator-only functions referenced by the binaries, never granted here:
 --   org_meter_current_rebuild(uuid): operator projection rebuild (EMP-METER-006, EDR-317); never reachable from a route or job.
@@ -158,6 +164,7 @@ GRANT SELECT, INSERT, DELETE ON TABLE public.community_driver_photo_reports TO :
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.community_driver_photos TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_helpfulness_tallies TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_helpfulness_votes TO :"runtime_role";
+GRANT SELECT ON TABLE public.community_mission_prices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_observation_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_observation_signals TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.community_observations TO :"runtime_role";
@@ -180,6 +187,7 @@ GRANT SELECT, UPDATE ON TABLE public.defense_settings TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_access_points TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_identifiers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.directory_location_revisions TO :"runtime_role";
+GRANT SELECT ON TABLE public.directory_nearby_versions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.directory_station_fact_reprojection_campaigns TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.directory_stations TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.driver_cost_commands TO :"runtime_role";
@@ -275,6 +283,8 @@ GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 -- no access: public.official_summary_prices
 GRANT SELECT, INSERT ON TABLE public.org_advance_entries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_advance_movements TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_advance_proposal_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_advance_proposals TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_advances TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_agreement_price_terms TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_approval_policies TO :"runtime_role";
@@ -369,6 +379,7 @@ GRANT SELECT, INSERT ON TABLE public.org_expenses TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_export_jobs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_f6_commands TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_f7_commands TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_field_gps_decisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_finance_period_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_finance_periods TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_finding_runs TO :"runtime_role";
@@ -481,6 +492,8 @@ GRANT SELECT, INSERT ON TABLE public.org_team_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_team_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_teams TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_telematics_evidence TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_tracker_signal_windows TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_tracking_alert_cases TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_tracking_alerts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_tracking_geofence_commands TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_tracking_geofence_events TO :"runtime_role";

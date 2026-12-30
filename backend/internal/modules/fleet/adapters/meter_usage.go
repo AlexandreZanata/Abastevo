@@ -29,84 +29,111 @@ func (s *MeterStore) UsageBetween(ctx context.Context, scope kernel.OrgScope, as
 	if s == nil || s.Pool == nil {
 		return app.MeterUsage{}, app.ErrUnavailable
 	}
-	answer := app.MeterUsage{AssetID: asset, Kind: kind, From: from.UTC(), To: to.UTC(), Method: app.MeterUsageMethod}
+	var answers []app.MeterUsage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		queries := q.New(tx)
-		org := scope.OrgID().String()
-		locked, err := queries.LockAssetKindMeters(ctx, q.LockAssetKindMetersParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+		var err error
+		answers, err = s.UsageRangesTx(ctx, tx, scope, asset, kind, []app.MeterWindow{{From: from, To: to}})
+		return err
+	})
+	if err != nil {
+		return app.MeterUsage{}, meterError(ctx, err)
+	}
+	return answers[0], nil
+}
+
+// UsageRangesTx builds the locked segment chain once for all intervals on one
+// asset. Callers retain their authorization transaction for the whole read.
+func (s *MeterStore) UsageRangesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset string, kind meter.Kind, windows []app.MeterWindow) ([]app.MeterUsage, error) {
+	if database.ValidateOrgTx(ctx, tx, scope) != nil {
+		return nil, app.ErrNotFound
+	}
+	if !validID(asset) || kind != meter.Odometer && kind != meter.HourMeter || len(windows) == 0 {
+		return nil, meter.ErrInvalid
+	}
+	var revision int64
+	queries := q.New(tx)
+	org := scope.OrgID().String()
+	locked, err := queries.LockAssetKindMeters(ctx, q.LockAssetKindMetersParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+	if err != nil {
+		return nil, err
+	}
+	if len(locked) == 0 {
+		return nil, app.ErrNotFound
+	}
+	// Every read below is a new statement, so it sees what committed
+	// before the share lock was granted (READ COMMITTED).
+	meters, err := queries.AssetKindMeterRevisions(ctx, q.AssetKindMeterRevisionsParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+	if err != nil {
+		return nil, err
+	}
+	if len(meters) != len(locked) {
+		return nil, app.ErrUnavailable
+	}
+	for _, m := range meters {
+		if !m.Projected {
+			// The projection of this meter was never built (EDR-317).
+			return nil, app.ErrUnavailable
+		}
+		revision += m.Revision
+	}
+	chain, err := queries.AssetKindSegmentChain(ctx, q.AssetKindSegmentChainParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+	if err != nil {
+		return nil, err
+	}
+	spans := make([]meter.Span, 0, len(chain))
+	for _, row := range chain {
+		opened, err := exactMeterTime(row.OpenedAt, row.OpenedSubmicro)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if len(locked) == 0 {
-			return app.ErrNotFound
-		}
-		// Every read below is a new statement, so it sees what committed
-		// before the share lock was granted (READ COMMITTED).
-		meters, err := queries.AssetKindMeterRevisions(ctx, q.AssetKindMeterRevisionsParams{OrgID: org, AssetID: asset, Kind: string(kind)})
-		if err != nil {
-			return err
-		}
-		if len(meters) != len(locked) {
-			return app.ErrUnavailable
-		}
-		for _, m := range meters {
-			if !m.Projected {
-				// The projection of this meter was never built (EDR-317).
-				return app.ErrUnavailable
+		span := meter.Span{ID: row.ID, Meter: row.MeterID, Reason: meter.SegmentReason(row.Kind), OpenedAt: opened, Open: row.OpenValue}
+		if row.ClosedAt.Valid {
+			if span.ClosedAt, err = exactMeterTime(row.ClosedAt, row.ClosedSubmicro); err != nil {
+				return nil, err
 			}
-			answer.Revision += m.Revision
-		}
-		chain, err := queries.AssetKindSegmentChain(ctx, q.AssetKindSegmentChainParams{OrgID: org, AssetID: asset, Kind: string(kind)})
-		if err != nil {
-			return err
-		}
-		spans := make([]meter.Span, 0, len(chain))
-		for _, row := range chain {
-			opened, err := exactMeterTime(row.OpenedAt, row.OpenedSubmicro)
-			if err != nil {
-				return err
+			span.Closed = true
+			if row.ClosingValue.Valid {
+				v := row.ClosingValue.Int64
+				span.Close = &v
 			}
-			span := meter.Span{ID: row.ID, Meter: row.MeterID, Reason: meter.SegmentReason(row.Kind), OpenedAt: opened, Open: row.OpenValue}
-			if row.ClosedAt.Valid {
-				if span.ClosedAt, err = exactMeterTime(row.ClosedAt, row.ClosedSubmicro); err != nil {
-					return err
-				}
-				span.Closed = true
-				if row.ClosingValue.Valid {
-					v := row.ClosingValue.Int64
-					span.Close = &v
-				}
-			}
-			spans = append(spans, span)
 		}
-		rows, err := queries.AssetKindValidReadings(ctx, q.AssetKindValidReadingsParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+		spans = append(spans, span)
+	}
+	rows, err := queries.AssetKindValidReadings(ctx, q.AssetKindValidReadingsParams{OrgID: org, AssetID: asset, Kind: string(kind)})
+	if err != nil {
+		return nil, err
+	}
+	anchors := make([]meter.Anchor, 0, len(rows))
+	byID := make(map[string]meter.Anchor, len(rows))
+	for _, row := range rows {
+		occurred, err := exactMeterTime(row.OccurredAt, row.OccurredSubmicro)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		anchors := make([]meter.Anchor, 0, len(rows))
-		byID := make(map[string]meter.Anchor, len(rows))
-		for _, row := range rows {
-			occurred, err := exactMeterTime(row.OccurredAt, row.OccurredSubmicro)
-			if err != nil {
-				return err
-			}
-			received, err := exactMeterTime(row.ReceivedAt, 0)
-			if err != nil {
-				return err
-			}
-			a := meter.Anchor{ID: row.ID, Segment: row.SegmentID, Value: row.Value, OccurredAt: occurred, ReceivedAt: received}
-			anchors = append(anchors, a)
-			byID[a.ID] = a
-		}
-		track, err := meter.NewTrack(kind, spans, anchors)
+		received, err := exactMeterTime(row.ReceivedAt, 0)
 		if err != nil {
-			// Stored evidence that no longer forms a valid chain is an outage,
-			// never a number (BR-TRUTH-003).
-			return app.ErrUnavailable
+			return nil, err
 		}
-		figure, err := track.Between(answer.From, answer.To)
+		a := meter.Anchor{ID: row.ID, Segment: row.SegmentID, Value: row.Value, OccurredAt: occurred, ReceivedAt: received}
+		anchors = append(anchors, a)
+		byID[a.ID] = a
+	}
+	track, err := meter.NewTrack(kind, spans, anchors)
+	if err != nil {
+		// Stored evidence that no longer forms a valid chain is an outage,
+		// never a number (BR-TRUTH-003).
+		return nil, app.ErrUnavailable
+	}
+	answers := make([]app.MeterUsage, len(windows))
+	for i, w := range windows {
+		answer := app.MeterUsage{AssetID: asset, Kind: kind, From: w.From.UTC(), To: w.To.UTC(), Method: app.MeterUsageMethod, Revision: revision}
+		measure := track.Between
+		if w.ObservedOnly {
+			measure = track.ObservedBetween
+		}
+		figure, err := measure(answer.From, answer.To)
 		if err != nil {
-			return meter.ErrInvalid
+			return nil, meter.ErrInvalid
 		}
 		answer.Reason, answer.Usage = figure.Reason, figure.Value
 		if !figure.Known() {
@@ -120,12 +147,9 @@ func (s *MeterStore) UsageBetween(ctx context.Context, scope kernel.OrgScope, as
 				*p.anchor = &app.MeterUsageAnchor{ReadingID: a.ID, Value: a.Value, OccurredAt: a.OccurredAt}
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return app.MeterUsage{}, meterError(ctx, err)
+		answers[i] = answer
 	}
-	return answer, nil
+	return answers, nil
 }
 
 // RebuildMeterProjection deletes and recomputes one organization's

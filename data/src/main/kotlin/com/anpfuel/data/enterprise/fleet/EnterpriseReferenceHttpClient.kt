@@ -42,6 +42,7 @@ class EnterpriseReferenceHttpClient(
     private val source: EnterpriseOperationSessionSource,
     private val signer: EnterpriseDeviceSigner,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val routeCache: com.anpfuel.application.enterprise.route.EnterpriseRouteStore? = null,
 ) : EnterpriseReferenceTransport, TripFieldReader {
     private val http = http.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).cookieJar(CookieJar.NO_COOKIES).cache(null)
@@ -57,7 +58,7 @@ class EnterpriseReferenceHttpClient(
                 if ((cursor == null) != (heldRevision == null)) throw EnterpriseQueueDeliveryFailure()
                 val session = source.proof(attempt)
                 val request = ReferenceFeedRequest.create(ReferenceFeedRequestSnapshot(newId(), session.familyId, session.accessToken,
-                    attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, cursor))
+                    attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, cursor, equipment = true))
                 val raw = request.canonicalBytes
                 val path = "/v1/orgs/${partition.organizationId}/sync/reference"
                 val binding = EnterpriseAccessBinding(session.accountId, source.apiOrigin, session.familyId, attempt.account.epoch)
@@ -95,6 +96,24 @@ class EnterpriseReferenceHttpClient(
             catch (failure: EnterpriseQueueDeliveryFailure) { throw failure }
             catch (_: Exception) { throw EnterpriseQueueDeliveryFailure() }
         }
+
+    private suspend fun localAttempt(context: EnterpriseContextSummary): EnterpriseQueueAttempt {
+        val attempt = source.attempt(source.account(), context.partition)
+        if (context.partition.origin != source.apiOrigin || attempt.enrollment.target.membershipId != context.membershipId)
+            throw EnterpriseLocalDenied()
+        return attempt
+    }
+
+    override suspend fun held(context: EnterpriseContextSummary, tripId: String, missionId: String?) =
+        withContext(Dispatchers.IO) {
+            val book = routeCache?.read(localAttempt(context))
+            book?.planFor(com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind.TRIP, tripId)
+                ?: missionId?.let { book?.planFor(com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind.MISSION, it) }
+        }
+
+    override suspend fun retain(context: EnterpriseContextSummary, plan: com.anpfuel.domain.enterprise.route.EnterpriseRoutePlan) {
+        withContext(Dispatchers.IO) { routeCache?.savePlan(localAttempt(context), plan) }
+    }
 
     override suspend fun read(context: EnterpriseContextSummary, tripId: String): TripFieldReference? =
         withContext(Dispatchers.IO) {

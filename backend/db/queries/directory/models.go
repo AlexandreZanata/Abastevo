@@ -75,6 +75,11 @@ type DirectoryLocationRevision struct {
 	SupersedesID    pgtype.UUID        `json:"supersedes_id"`
 }
 
+type DirectoryNearbyVersion struct {
+	Lane     int16  `json:"lane"`
+	Revision string `json:"revision"`
+}
+
 type DirectoryStation struct {
 	ID                  pgtype.UUID        `json:"id"`
 	DisplayName         string             `json:"display_name"`

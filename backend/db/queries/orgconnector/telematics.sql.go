@@ -13,27 +13,28 @@ import (
 
 const addTelematicsEvidence = `-- name: AddTelematicsEvidence :execrows
 INSERT INTO org_telematics_evidence (org_id,connection_id,batch_id,trip_id,tracking_session_id,
-    provider_code,payload_hash,precise,approximate,insufficient,received_at,tracker_id)
+    provider_code,payload_hash,precise,approximate,insufficient,received_at,tracker_id,observed_at)
 VALUES($1::text::uuid,$2::text::uuid,$3::text::uuid,
        $4::text::uuid,$5::text::uuid,$6::text,
        $7::text,$8::integer,$9::integer,
-       $10::integer,$11::timestamptz,NULLIF($12::text,'')::uuid)
+       $10::integer,$11::timestamptz,NULLIF($12::text,'')::uuid,$13::timestamptz[])
 ON CONFLICT DO NOTHING
 `
 
 type AddTelematicsEvidenceParams struct {
-	OrgID        string             `json:"org_id"`
-	ConnectionID string             `json:"connection_id"`
-	BatchID      string             `json:"batch_id"`
-	TripID       string             `json:"trip_id"`
-	SessionID    string             `json:"session_id"`
-	ProviderCode string             `json:"provider_code"`
-	PayloadHash  string             `json:"payload_hash"`
-	Precise      int32              `json:"precise"`
-	Approximate  int32              `json:"approximate"`
-	Insufficient int32              `json:"insufficient"`
-	ReceivedAt   pgtype.Timestamptz `json:"received_at"`
-	TrackerID    string             `json:"tracker_id"`
+	OrgID        string               `json:"org_id"`
+	ConnectionID string               `json:"connection_id"`
+	BatchID      string               `json:"batch_id"`
+	TripID       string               `json:"trip_id"`
+	SessionID    string               `json:"session_id"`
+	ProviderCode string               `json:"provider_code"`
+	PayloadHash  string               `json:"payload_hash"`
+	Precise      int32                `json:"precise"`
+	Approximate  int32                `json:"approximate"`
+	Insufficient int32                `json:"insufficient"`
+	ReceivedAt   pgtype.Timestamptz   `json:"received_at"`
+	TrackerID    string               `json:"tracker_id"`
+	ObservedAt   []pgtype.Timestamptz `json:"observed_at"`
 }
 
 func (q *Queries) AddTelematicsEvidence(ctx context.Context, arg AddTelematicsEvidenceParams) (int64, error) {
@@ -50,6 +51,7 @@ func (q *Queries) AddTelematicsEvidence(ctx context.Context, arg AddTelematicsEv
 		arg.Insufficient,
 		arg.ReceivedAt,
 		arg.TrackerID,
+		arg.ObservedAt,
 	)
 	if err != nil {
 		return 0, err

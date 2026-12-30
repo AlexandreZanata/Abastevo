@@ -12,7 +12,11 @@ export interface Mission { id: string; unitId: string; assetId: string; title: s
 export interface Warning { code: string; availability: string }
 export interface MissionAck { missionId: string; revision: number; state: MissionState; assigneeId: string; warning: Warning | null; replayed: boolean }
 export interface BoardAsset { id: string; kind: string; name: string; fleetNumber: string; plate: string; unitId: string }
-export interface Assignee { id: string; name: string; registration: string }
+export const READINESS={QUALIFIED:'Atende aos requisitos',LICENCE_MISSING:'CNH incompleta',LICENCE_CATEGORY:'Categoria exigida ausente',
+  LICENCE_EXPIRES:'CNH vence durante a missão',LICENCE_INVALID:'CNH vencida na saída',TRAINING_MISSING:'Capacitação ausente ou vencida',
+  TRAINING_EXPIRES:'Capacitação vence durante a missão',NO_RULE:'Sem exigência definida',NO_ASSET:'Sem veículo',DISABLED:'Controle desligado'};
+export interface Requirement {asset_id:string;load_kind:LoadKind;revision:number;mission_revision:number;enabled:boolean;category:string;courses:string[]}
+export interface Assignee { readiness?:keyof typeof READINESS; id: string; name: string; registration: string }
 export interface CostCentre { id: string; name: string; code: string }
 export interface Cause { availability: string; kind: string; lifecycle: string; from: string; to: string; reasonKind: string }
 export interface Availability { assetId: string; availability: string; causes: Cause[]; missing: string[]; evaluatedAt: string }
@@ -44,6 +48,8 @@ function conflicts(agenda: Agenda, from: string, to: string) {
 export type CommandKind = 'create' | 'plan' | 'assign' | 'vehicle' | 'reserve' | 'cancel';
 export interface MissionCommandBody { schema_version: 1; operation_id: string; revision?: number; [field: string]: unknown }
 export interface MissionSource {
+  qualifications(org:string,mission:Mission,cursor:string,signal:AbortSignal):Promise<Page<Assignee>&{requirement:Requirement}>;
+  saveRequirement(org:string,input:Requirement,operation:string,signal:AbortSignal):Promise<void>;
   missions(org: string, cursor: string, signal: AbortSignal): Promise<Page<Mission>>;
   mission(org: string, id: string, signal: AbortSignal): Promise<Mission>;
   assignees(org: string, mission: string, cursor: string, signal: AbortSignal): Promise<Page<Assignee>>;
@@ -137,6 +143,27 @@ export class MissionBoardApi implements MissionSource {
   async assignees(org: string, mission: string, cursor: string, signal: AbortSignal): Promise<Page<Assignee>> {
     return page(await this.api.privatePost(this.#path(org, `missions/${this.#id(mission)}/assignees/list`), this.#list(cursor), signal), parseAssignee);
   }
+  async qualifications(org:string,mission:Mission,cursor:string,signal:AbortSignal) {
+    const raw=await this.api.privatePost(this.#path(org,`missions/${this.#id(mission.id)}/assignees/list`),this.#list(cursor,{check_qualifications:true}),signal);
+    const rule=record(raw.requirement);
+    if(raw.data_mode!=='SYNTHETIC'||rule.mission_revision!==mission.revision||rule.asset_id!==mission.assetId||rule.load_kind!==(mission.plan?.load??'NONE')||
+      typeof rule.enabled!=='boolean'||!Number.isSafeInteger(rule.revision)||Number(rule.revision)<0||
+      typeof rule.category!=='string'||!['','A','ACC','B','C','D','E'].includes(rule.category)||!Array.isArray(rule.courses)||
+      rule.courses.length>10||rule.courses.some(c=>typeof c!=='string'||!/^[A-Z][A-Z0-9_-]{0,31}$/.test(c)))bad();
+    return {...page(raw,value=>{
+      const {readiness,...person}=record(value);
+      if(typeof readiness!=='string'||!Object.hasOwn(READINESS,readiness))bad();
+      return {...parseAssignee(person),readiness:readiness as keyof typeof READINESS};
+    }),requirement:rule as unknown as Requirement};
+  }
+  async saveRequirement(org:string,input:Requirement,operation:string,signal:AbortSignal) {
+    const {asset_id,load_kind,revision,category,courses}=input;
+    const raw=await this.api.privatePost(this.#path(org,'maintenance/plans/save'),{schema_version:1,operation_id:operation,
+      action:'QUALIFICATION_POLICY',asset_id,qualification:{load_kind,revision,category,courses}},signal);
+    const result=record(raw.result),saved=record(result.qualification);
+    if(raw.data_mode!=='SYNTHETIC'||typeof raw.replayed!=='boolean'||result.asset_id!==asset_id||saved.load_kind!==load_kind||
+      saved.revision!==revision+1||saved.category!==category||JSON.stringify(saved.courses)!==JSON.stringify(courses))bad();
+  }
   // Only ACTIVE main assets can carry a mission (EDR-219, B-BR-EMP-472).
   async assets(org: string, cursor: string, signal: AbortSignal): Promise<Page<BoardAsset>> {
     const raw = page(await this.api.privatePost(this.#path(org, 'fleet/assets/list'), this.#list(cursor, { state: 'ACTIVE' }), signal), parseAsset);
@@ -193,10 +220,10 @@ export interface BoardState {
   phase: BoardPhase; authority: Authority | null; missions: Mission[]; cursor: string; listedAt: string;
   assets: BoardAsset[] | null; costCentres: CostCentre[] | null;
   selected: Mission | null; readAt: string; stale: boolean;
-  assignees: Assignee[]; assigneeCursor: string; agenda: Agenda | null; comparison: Comparison | null;
+  requirement?:Requirement; assignees: Assignee[]; assigneeCursor: string; agenda: Agenda | null; comparison: Comparison | null;
   warning: Warning | null; conflict: boolean; message: string;
 }
-export const initialBoard = (): BoardState => ({ phase: 'closed', authority: null, missions: [], cursor: '', listedAt: '', assets: null, costCentres: null, selected: null, readAt: '', stale: false, assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, message: '' });
+export const initialBoard = (): BoardState => ({ phase: 'closed', authority: null, missions: [], cursor: '', listedAt: '', assets: null, costCentres: null, selected: null, readAt: '', stale: false, requirement: undefined, assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, message: '' });
 // The mission's exact window already asked for or confirmed on its vehicle: a
 // second request would only repeat it (B-BR-EMP-840).
 export function bookedWindow(mission: Mission, agenda: Agenda | null): Reservation | null {
@@ -308,7 +335,7 @@ export class MissionBoardController {
     await this.#run(async (epoch, signal) => {
       const first = await this.source.missions(org, '', signal);
       if (!this.#current(epoch)) return;
-      this.#show({ missions: first.items, cursor: first.nextCursor, listedAt: this.#stamp(), selected: null, readAt: '', assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, stale: false });
+      this.#show({ missions: first.items, cursor: first.nextCursor, listedAt: this.#stamp(), selected: null, readAt: '', requirement: undefined, assignees: [], assigneeCursor: '', agenda: null, comparison: null, warning: null, conflict: false, stale: false });
       let capped = false;
       const assets = await this.#all(epoch, cursor => this.source.assets(org, cursor, signal), () => { capped = true; });
       if (!this.#current(epoch)) return;
@@ -342,7 +369,7 @@ export class MissionBoardController {
   async #detail(org: string, id: string, epoch: number, signal: AbortSignal, patch: Partial<BoardState>): Promise<void> {
     const mission = await this.source.mission(org, id, signal);
     if (!this.#current(epoch)) return;
-    this.#show({ ...patch, selected: mission, readAt: this.#stamp(), stale: false, missions: this.#upsert(mission), assignees: [], assigneeCursor: '', agenda: null });
+    this.#show({ ...patch, selected: mission, readAt: this.#stamp(), stale: false, missions: this.#upsert(mission), requirement: undefined, assignees: [], assigneeCursor: '', agenda: null });
     let assignees: Assignee[] = [], cursor = '';
     for (let i = 0; i < ASSIGNEE_PAGES; i++) {
       const next = await this.source.assignees(org, id, cursor, signal);
@@ -412,7 +439,37 @@ export class MissionBoardController {
     }, true);
   }
   async reload(): Promise<void> { if (this.state.selected) await this.select(this.state.selected.id); else await this.load(); }
+  async checkQualifications(save?:{category:string;courses:string[];operation:string},more=false) {
+    const {authority,selected:mission,requirement,assigneeCursor,assignees}=this.state;
+    if(!mission?.assetId||this.state.stale||this.pendingWrite||this.state.phase==='loading'||authority?.organization.dataMode!=='SYNTHETIC'||
+        !authority.permissions?.includes('maint.plan.manage')||!authority.permissions?.includes('trip.mission.manage')||
+        more&&(!requirement||!assigneeCursor))return;
+    if(save&&(!requirement?.enabled||!isUuid(save.operation)||save.courses.length>10||new Set(save.courses).size!==save.courses.length||
+        save.courses.some(v=>!/^[A-Z][A-Z0-9_-]{0,31}$/.test(v)))){
+      this.#show({message:'Informe até dez códigos diferentes. Comece por uma letra e use até 32 letras, números, traços ou sublinhados.'});return;
+    }
+    const org=this.#org();
+    let acknowledged=false;
+    await this.#run(async(epoch,signal)=>{
+      if(save&&requirement&&!acknowledged){
+        await this.source.saveRequirement(org,{...requirement,category:save.category,courses:save.courses},save.operation,signal);
+        if(!this.#current(epoch))return;
+        acknowledged=true;
+      }
+      const page=await this.source.qualifications(org,mission,more?assigneeCursor:'',signal);
+      if(!this.#current(epoch))return;
+      if(more&&page.requirement.revision!==requirement?.revision){
+        this.#retry=null;
+        this.#show({phase:'ready',requirement:undefined,assignees:[],assigneeCursor:'',message:'Os requisitos mudaram. Confira novamente as qualificações.'});return;
+      }
+      this.#retry=null;
+      this.#show({phase:'ready',requirement:page.requirement,assigneeCursor:page.nextCursor,
+        assignees:more?[...assignees,...page.items.filter(a=>!assignees.some(x=>x.id===a.id))]:page.items,
+        message:save?'Requisitos salvos. Confira as pessoas sugeridas.':'Qualificações conferidas para o período da missão.'});
+    },true);
+  }
   async moreAssignees(): Promise<void> {
+    if(this.state.requirement)return this.checkQualifications(undefined,true);
     const org = this.#org(), mission = this.state.selected, cursor = this.state.assigneeCursor;
     if (!mission || !cursor) return;
     await this.#run(async (epoch, signal) => {

@@ -60,8 +60,11 @@ func (geofenceTargetResource) Resolve(ctx context.Context, scope kernel.OrgScope
 }
 
 type geofenceListRequest struct {
-	UnitID          *string `json:"unit_id"`
-	IncludeArchived *bool   `json:"include_archived"`
+	SkipAlerts      bool     `json:"skip_alerts"`
+	AlertRevision   string   `json:"alert_revision"`
+	KnownAlertIDs   []string `json:"known_alert_ids"`
+	UnitID          *string  `json:"unit_id"`
+	IncludeArchived *bool    `json:"include_archived"`
 }
 
 func (geofenceListRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -156,6 +159,7 @@ func geofenceMapped(err error) error {
 		{domain.ErrGeofenceInvalidGeometry, orgapi.GeofenceInvalidGeometry},
 		{domain.ErrInvalid, orgapi.ValidationFailed},
 		{app.ErrGeofenceConflict, orgapi.Conflict},
+		{domain.ErrCaseConflict, orgapi.Conflict},
 		{app.ErrGeofenceOperationReused, orgapi.OperationReused},
 		{audit.ErrReused, orgapi.OperationReused},
 	} {
@@ -239,6 +243,7 @@ func RegisterGeofences(router chi.Router, service app.GeofenceService, cookies c
 			return nil, geofenceMapped(err)
 		}
 		req := app.GeofenceListRequest{}
+		req.AlertRequest = app.AlertRequest{Skip: in.SkipAlerts, Revision: in.AlertRevision, Known: in.KnownAlertIDs}
 		if in.UnitID != nil {
 			req.UnitID = *in.UnitID
 		}
@@ -266,7 +271,11 @@ func RegisterGeofences(router chi.Router, service app.GeofenceService, cookies c
 		for _, a := range view.Alerts {
 			alerts = append(alerts, projectAlert(a))
 		}
-		return map[string]any{"geofences": fences, "events": events, "alerts": alerts, "data_mode": "SYNTHETIC"}, nil
+		return map[string]any{"geofences": fences, "events": events, "alerts_unchanged": view.AlertsUnchanged,
+			"case_statuses":  view.Cases,
+			"alert_revision": view.AlertRevision,
+			"alert_ids":      view.AlertIDs,
+			"alerts":         alerts, "data_mode": "SYNTHETIC"}, nil
 	}); err != nil {
 		return err
 	}

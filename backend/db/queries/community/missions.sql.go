@@ -15,11 +15,9 @@ const cityGoal = `-- name: CityGoal :one
 
 SELECT count(*)::int AS stations,
     (count(*) FILTER (WHERE EXISTS (
-        SELECT 1 FROM community_observations o
+        SELECT 1 FROM community_mission_prices o
         WHERE o.station_id = s.id AND o.received_at >= $1::timestamptz AND o.received_at < $2::timestamptz
-          AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-          AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-               ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED')))::int AS updated
+          AND o.visible AND o.validated)))::int AS updated
 FROM directory_stations s
 WHERE s.state = $3::text AND s.municipality_code = $4::text AND s.status = 'active'
 `
@@ -55,24 +53,22 @@ func (q *Queries) CityGoal(ctx context.Context, arg CityGoalParams) (CityGoalRow
 
 const cityMissions = `-- name: CityMissions :many
 WITH page AS (
-    SELECT s.id, s.display_name, s.address, s.current_point FROM directory_stations s
+    SELECT s.id, s.display_name, s.address, s.current_point, latest.received_at
+    FROM directory_stations s
+    LEFT JOIN LATERAL (
+        SELECT o.received_at FROM community_mission_prices o
+        WHERE o.station_id = s.id AND o.visible AND o.validated
+        ORDER BY o.received_at DESC LIMIT 1
+    ) latest ON true
     WHERE s.state = $1::text AND s.municipality_code = $2::text AND s.status = 'active'
       AND ($3::uuid IS NULL OR (s.display_name, s.id) > (
           SELECT a.display_name, a.id FROM directory_stations a WHERE a.id = $3::uuid))
-      AND NOT EXISTS (
-          SELECT 1 FROM community_observations o
-          WHERE o.station_id = s.id AND o.received_at > $4::timestamptz
-            AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-            AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-                 ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED')
+      AND (latest.received_at IS NULL OR latest.received_at <= $4::timestamptz)
     ORDER BY s.display_name, s.id LIMIT $5::int
 )
 SELECT p.id, p.display_name, p.address, (p.current_point IS NOT NULL)::boolean AS has_pin,
     COALESCE(ST_Y(p.current_point::geometry), 0)::float8 AS lat, COALESCE(ST_X(p.current_point::geometry), 0)::float8 AS lon,
-    (SELECT max(o.received_at) FROM community_observations o
-     WHERE o.station_id = p.id AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-       AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-            ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED')::timestamptz AS last_price_at
+    p.received_at::timestamptz AS last_price_at
 FROM page p ORDER BY p.display_name, p.id
 `
 
@@ -131,28 +127,25 @@ func (q *Queries) CityMissions(ctx context.Context, arg CityMissionsParams) ([]C
 
 const nearbyMissions = `-- name: NearbyMissions :many
 WITH page AS (
-    SELECT s.id, s.display_name, s.address, s.current_point,
+    SELECT s.id, s.display_name, s.address, s.current_point, latest.received_at,
         ST_Distance(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography)::float8 AS distance_m
     FROM directory_stations s
+    LEFT JOIN LATERAL (
+        SELECT o.received_at FROM community_mission_prices o
+        WHERE o.station_id = s.id AND o.visible AND o.validated
+        ORDER BY o.received_at DESC LIMIT 1
+    ) latest ON true
     WHERE s.status = 'active'
       AND ST_DWithin(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::float8)
       AND ($4::uuid IS NULL
            OR (ST_Distance(s.current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography)::float8, s.id)
               > ($5::float8, $4::uuid))
-      AND NOT EXISTS (
-          SELECT 1 FROM community_observations o
-          WHERE o.station_id = s.id AND o.received_at > $6::timestamptz
-            AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-            AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-                 ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED')
+      AND (latest.received_at IS NULL OR latest.received_at <= $6::timestamptz)
     ORDER BY distance_m, s.id LIMIT $7::int
 )
 SELECT p.id, p.display_name, p.address, p.distance_m,
     ST_Y(p.current_point::geometry)::float8 AS lat, ST_X(p.current_point::geometry)::float8 AS lon,
-    (SELECT max(o.received_at) FROM community_observations o
-     WHERE o.station_id = p.id AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-       AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-            ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED')::timestamptz AS last_price_at
+    p.received_at::timestamptz AS last_price_at
 FROM page p ORDER BY p.distance_m, p.id
 `
 

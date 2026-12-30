@@ -93,6 +93,35 @@ func referenceShape(t *testing.T, feed syncapp.ReferenceFeed) map[string]syncapp
 // UC-OFFL-08 on real PostGIS: a SELF driver's own assigned assets only,
 // versioned deltas, a durable tombstone after reassignment, server-clock
 // confirmation and an intake decision that never depends on the cache.
+func TestReferenceFeedAssignedEquipmentAndMeterChanges(t *testing.T) {
+	x := fuelingFixture(t)
+	x.f.GrantReferenceFeed(t)
+	store := referenceStore(x.selfIntakeState)
+	d := x.driver(t)
+	x.assign(t, d.person.employee, x.vehicle.AssetID, fleet.PrimaryAssignment, nil, nil)
+	first := referencePull(t, store, d, nil)
+	a := referenceShape(t, first)[x.vehicle.AssetID].Asset
+	if a == nil || len(a.Tanks) != 1 || a.Tanks[0].Position != 0 || a.Tanks[0].Capacity != 200000 || a.Tanks[0].Unit != "L" || len(a.Tanks[0].Products) != 1 || a.Tanks[0].Products[0] != "DIESEL_S10" {
+		t.Fatal("assigned vehicle missing the tank and its accepted product")
+	}
+	at := lifecycleDBNow(t, x.legalFixtureState)
+	op := meterReviewOperation(t, d, meterObservedCommand(t, x.vehicle, at, 7))
+	ack, err := x.selfIntakeState.process(t, d, op)
+	x.selfIntakeState.accepted(t, op, ack, err)
+	next := referencePull(t, store, d, &first.Cursor)
+	updated := referenceShape(t, next)[x.vehicle.AssetID].Asset
+	if updated == nil || len(updated.Meters) != 1 || updated.Meters[0].SegmentID != x.vehicle.SegmentID || updated.Meters[0].Latest == nil || updated.Meters[0].Latest.Value != 7 {
+		t.Fatal("confirmed reading did not update the active segment")
+	}
+	when, err := time.Parse(time.RFC3339Nano, updated.Meters[0].Latest.At)
+	if err != nil || !when.Equal(at) {
+		t.Fatal("company reading lost its declared instant")
+	}
+	if len(referencePull(t, store, x.driver(t), nil).Changes) != 0 {
+		t.Fatal("another employee saw vehicle or odometer data")
+	}
+}
+
 func TestReferenceFeedDeliversOwnAssetsDeltasAndTombstones(t *testing.T) {
 	x := selfIntakeFixture(t)
 	x.f.GrantReferenceFeed(t)

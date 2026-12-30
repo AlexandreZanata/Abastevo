@@ -215,7 +215,9 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 	for i, r := range v.Responses {
 		note := pgtype.Text{String: r.Note, Valid: r.Note != ""}
 		if err := queries.InsertChecklistRunAnswer(ctx, q.InsertChecklistRunAnswerParams{OrgID: org, RunID: v.RunID, TemplateID: v.TemplateID,
-			TemplateVersion: int32(v.Version), Position: int32(i + 1), Answer: string(r.Answer), Note: note}); err != nil {
+			TemplateVersion: int32(v.Version), Position: int32(i + 1), Answer: string(r.Answer), Note: note,
+			Photo: r.Photo, PhotoDocumentID: nullable(r.PhotoDocumentID), PhotoSha256: nullable(r.PhotoSHA256),
+			PhotoBytes: pgtype.Int8{Int64: r.PhotoBytes, Valid: r.Photo}}); err != nil {
 			return intakeError(err)
 		}
 	}
@@ -262,7 +264,8 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 		if a.Position != int32(i+1) {
 			return app.RunRecord{}, app.ErrUnavailable
 		}
-		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo})
+		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo,
+			PhotoDocumentID: a.PhotoDocumentID, PhotoSHA256: a.PhotoSha256, PhotoBytes: a.PhotoBytes, PhotoStored: a.Stored})
 		if a.Answer == string(checklist.AnswerNotOK) {
 			r.Issues = append(r.Issues, i+1)
 			if a.Critical {
@@ -339,6 +342,11 @@ func viewOf(r app.RunRecord) app.RunView {
 		ServerPolicyRevision: r.ServerPolicyRevision, Revision: r.Revision, StartedAt: r.StartedAt, CompletedAt: r.Declared.OccurredAt, ReceivedAt: r.ReceivedAt,
 		DeviceOutcome: r.DeviceOutcome, RecheckOutcome: r.RecheckOutcome, Outcome: r.Outcome, Acknowledged: r.Acknowledged, Superseded: r.Superseded, Differs: r.Differs,
 		Issues: slices.Clone(r.Issues), Critical: slices.Clone(r.Critical)}
+	for i, answer := range r.Responses {
+		if answer.Photo {
+			v.Photos = append(v.Photos, app.RunPhoto{Position: i + 1, DocumentID: answer.PhotoDocumentID, Stored: answer.PhotoStored})
+		}
+	}
 	if r.Release != nil {
 		at := r.Release.RecordedAt
 		v.ReleasedAt = &at
@@ -371,6 +379,16 @@ func (s *RunStore) ReadRun(ctx context.Context, scope kernel.OrgScope, actor app
 			return app.ErrNotFound
 		}
 		view = viewOf(r)
+		if view.Context == checklist.Return {
+			differences, err := q.New(tx).CompareReturnedChecklist(ctx, q.CompareReturnedChecklistParams{
+				OrgID: scope.OrgID().String(), AssetID: asset, RunID: run})
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			for _, d := range differences {
+				view.Comparison = append(view.Comparison, app.ReturnDifference{Position: d.Position, Label: d.Label, Condition: d.Condition})
+			}
+		}
 		_, err = s.Authority.CheckRunCompanyTx(ctx, tx, scope, actor, member, asset, app.RunRead)
 		return err
 	})

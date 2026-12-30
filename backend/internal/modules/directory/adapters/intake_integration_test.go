@@ -231,7 +231,7 @@ func TestIntakeIntegrationQuotaHoldsUnderConcurrency(t *testing.T) {
 			_, _, err := svc.Submit(ctx, account, fmt.Sprint("together ", i), intakeInput())
 			return err
 		}), application.ErrSuggestionQuota)
-		if stored, err := svc.ListOwned(ctx, account, 100, 0); err != nil || len(stored) != application.MaxSuggestionsPerDay || refused != callers-1 {
+		if stored, _, err := svc.ListOwned(ctx, account, 100, ""); err != nil || len(stored) != application.MaxSuggestionsPerDay || refused != callers-1 {
 			t.Fatalf("round %d: %d stored, %d refused, %v", round, len(stored), refused, err)
 		}
 	}

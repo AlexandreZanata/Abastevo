@@ -11,6 +11,10 @@ import com.anpfuel.domain.enterprise.route.RouteAvoidOptions
 import com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind
 import com.anpfuel.domain.enterprise.route.RouteWaypoint
 import com.anpfuel.domain.enterprise.route.RouteWaypointSource
+import com.anpfuel.domain.enterprise.route.DeliveryWindow
+import com.anpfuel.domain.enterprise.route.TruckProfile
+import com.anpfuel.domain.enterprise.route.TruckCargo
+import com.anpfuel.domain.enterprise.route.RouteRestriction
 import java.time.OffsetDateTime
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -63,6 +67,17 @@ internal object TripFieldWire {
                 stop.getInt("sequence"), stop.getString("label"), source,
                 stop.textOrNull("place_id"), stop.textOrNull("station_id"), stop.textOrNull("note"),
                 if (source == RouteWaypointSource.TEXT_ONLY) null else GeoPointE7(stop.getInt("lat_e7"), stop.getInt("lon_e7")),
+                delivery = stop.optionalObject("delivery")?.let { DeliveryWindow(it.word("reference"),
+                    OffsetDateTime.parse(it.word("window_start")).toInstant(), OffsetDateTime.parse(it.word("window_end")).toInstant(),
+                    it.number("service_minutes"), it.number("travel_minutes")) },
+                truck = stop.optionalObject("truck")?.let { TruckProfile(it.number("height_mm"), it.number("gross_kg"),
+                    TruckCargo.valueOf(it.word("cargo"))) },
+                restriction = stop.optionalObject("restriction")?.let { r ->
+                    RouteRestriction(r.word("source"), java.time.LocalDate.parse(r.word("verified_day")),
+                        if (r.isNull("max_height_mm")) null else r.number("max_height_mm"),
+                        if (r.isNull("max_weight_kg")) null else r.number("max_weight_kg"),
+                        if (r.isNull("cargo_allowed")) null else r.get("cargo_allowed") as Boolean)
+                },
             )
         }
         // A server estimate from an engine remains available on the company view. The app only
@@ -81,6 +96,9 @@ internal object TripFieldWire {
         )
     }
 
+    private fun JSONObject.optionalObject(key: String) = if (isNull(key)) null else getJSONObject(key)
+    private fun JSONObject.word(key: String) = get(key) as String
+    private fun JSONObject.number(key: String): Int = get(key).let { require(it is Int || it is Long); it.toString().toInt() }
     private fun JSONObject.count(key: String): Int = getInt(key).also { require(it >= 0) }
     private fun JSONObject.textOrNull(key: String): String? = if (isNull(key)) null else getString(key)
 }

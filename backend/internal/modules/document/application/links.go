@@ -29,7 +29,8 @@ const (
 	BindMeterReading     Binding = "METER_READING"
 	BindHeldMeterReading Binding = "HELD_METER_READING"
 	// BindIncident carries an EMP-CHECK-003 report (EDR-239).
-	BindIncident Binding = "INCIDENT"
+	BindIncident      Binding = "INCIDENT"
+	BindChecklistItem Binding = "CHECKLIST_ITEM"
 	// BindFueling carries an EMP-FUEL-002 fueling (EMP-FUEL-011, EDR-297).
 	BindFueling Binding = "FUELING"
 	// BindExpense carries an EMP-EXP-002 direct expense (EMP-EXP-004, EDR-338).
@@ -45,6 +46,8 @@ func (b Binding) Kind() (domain.TargetKind, bool) {
 		return domain.Employee, true
 	case BindMeterReading, BindHeldMeterReading:
 		return domain.MeterReading, true
+	case BindChecklistItem:
+		return domain.ChecklistItem, true
 	case BindIncident:
 		return domain.Incident, true
 	case BindFueling:

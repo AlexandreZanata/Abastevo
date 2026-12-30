@@ -57,7 +57,7 @@ func (ManagementRecords) Check(_ context.Context, scope kernel.OrgScope, subject
 	}
 	own := facts.ID == subject.MembershipID() && facts.AssignedTo == subject.MembershipID()
 	switch policy {
-	case app.MaintenanceRequestPolicy():
+	case app.MaintenanceRequestPolicy(), app.DriverRequestPolicy():
 		if own {
 			return nil
 		}
@@ -256,7 +256,8 @@ func (v *tankSaveRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type movementListRequest struct {
-	TankID string `json:"tank_id"`
+	TankID            string `json:"tank_id"`
+	ReplenishmentOnly bool   `json:"replenishment_only"`
 }
 
 func (movementListRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -322,47 +323,50 @@ func (v *planListRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type planSaveRequest struct {
-	SchemaVersion      int      `json:"schema_version"`
-	OperationID        string   `json:"operation_id"`
-	Revision           *int64   `json:"revision"`
-	Action             string   `json:"action"`
-	PlanID             string   `json:"plan_id"`
-	AssetID            string   `json:"asset_id"`
-	Name               string   `json:"name"`
-	DistanceIntervalM  *int64   `json:"distance_interval_m"`
-	DistanceLeadM      *int64   `json:"distance_lead_m"`
-	HourIntervalS      *int64   `json:"hour_interval_s"`
-	HourLeadS          *int64   `json:"hour_lead_s"`
-	TimeIntervalDays   *int     `json:"time_interval_days"`
-	TimeIntervalMonths *int     `json:"time_interval_months"`
-	TimeLeadDays       *int     `json:"time_lead_days"`
-	BaselineDay        string   `json:"baseline_day"`
-	BaselineOdometerM  *int64   `json:"baseline_odometer_m"`
-	BaselineHourS      *int64   `json:"baseline_hour_s"`
-	EvalDay            string   `json:"eval_day"`
-	CurrentOdometerM   *int64   `json:"current_odometer_m"`
-	CurrentHourS       *int64   `json:"current_hour_s"`
-	WindowStartDay     string   `json:"window_start_day"`
-	WindowStartOdoM    *int64   `json:"window_start_odom"`
-	ReadingRevision    int64    `json:"reading_revision"`
-	RebaseRule         string   `json:"rebase_rule"`
-	Blocking           bool     `json:"blocking"`
-	Reason             string   `json:"reason"`
-	SubjectKind        string   `json:"subject_kind"`
-	SubjectID          string   `json:"subject_id"`
-	ItemKind           string   `json:"item_kind"`
-	ExpiryDay          string   `json:"expiry_day"`
-	LeadDays           int      `json:"lead_days"`
-	DocumentID         string   `json:"document_id"`
-	LicenceCategory    string   `json:"licence_category"`
-	LicenceEnabled     *bool    `json:"licence_enabled"`
-	PolicyID           string   `json:"policy_id"`
-	PolicyNumber       string   `json:"policy_number"`
-	InsurerName        string   `json:"insurer_name"`
-	ValidFrom          string   `json:"valid_from"`
-	AssetIDs           []string `json:"asset_ids"`
-	IncidentReportID   string   `json:"incident_report_id"`
-	ClaimState         string   `json:"claim_state"`
+	OccurrenceID       string             `json:"occurrence_id,omitempty"`
+	ServiceMeterID     string             `json:"service_meter_id,omitempty"`
+	Qualification      *app.Qualification `json:"qualification,omitempty"`
+	SchemaVersion      int                `json:"schema_version"`
+	OperationID        string             `json:"operation_id"`
+	Revision           *int64             `json:"revision"`
+	Action             string             `json:"action"`
+	PlanID             string             `json:"plan_id"`
+	AssetID            string             `json:"asset_id"`
+	Name               string             `json:"name"`
+	DistanceIntervalM  *int64             `json:"distance_interval_m"`
+	DistanceLeadM      *int64             `json:"distance_lead_m"`
+	HourIntervalS      *int64             `json:"hour_interval_s"`
+	HourLeadS          *int64             `json:"hour_lead_s"`
+	TimeIntervalDays   *int               `json:"time_interval_days"`
+	TimeIntervalMonths *int               `json:"time_interval_months"`
+	TimeLeadDays       *int               `json:"time_lead_days"`
+	BaselineDay        string             `json:"baseline_day"`
+	BaselineOdometerM  *int64             `json:"baseline_odometer_m"`
+	BaselineHourS      *int64             `json:"baseline_hour_s"`
+	EvalDay            string             `json:"eval_day"`
+	CurrentOdometerM   *int64             `json:"current_odometer_m"`
+	CurrentHourS       *int64             `json:"current_hour_s"`
+	WindowStartDay     string             `json:"window_start_day"`
+	WindowStartOdoM    *int64             `json:"window_start_odom"`
+	ReadingRevision    int64              `json:"reading_revision"`
+	RebaseRule         string             `json:"rebase_rule"`
+	Blocking           bool               `json:"blocking"`
+	Reason             string             `json:"reason"`
+	SubjectKind        string             `json:"subject_kind"`
+	SubjectID          string             `json:"subject_id"`
+	ItemKind           string             `json:"item_kind"`
+	ExpiryDay          string             `json:"expiry_day"`
+	LeadDays           int                `json:"lead_days"`
+	DocumentID         string             `json:"document_id"`
+	LicenceCategory    string             `json:"licence_category"`
+	LicenceEnabled     *bool              `json:"licence_enabled"`
+	PolicyID           string             `json:"policy_id"`
+	PolicyNumber       string             `json:"policy_number"`
+	InsurerName        string             `json:"insurer_name"`
+	ValidFrom          string             `json:"valid_from"`
+	AssetIDs           []string           `json:"asset_ids"`
+	IncidentReportID   string             `json:"incident_report_id"`
+	ClaimState         string             `json:"claim_state"`
 }
 
 func (planSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -406,6 +410,8 @@ func (v *assetDocSaveRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type workOrderSaveRequest struct {
+	Tyre               *app.TyreCommand         `json:"tyre"`
+	Comparison         *app.QuoteComparison     `json:"comparison,omitempty"`
 	SchemaVersion      int                      `json:"schema_version"`
 	OperationID        string                   `json:"operation_id"`
 	Revision           *int64                   `json:"revision"`
@@ -717,6 +723,13 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if err != nil {
 			return nil, mappedError(err)
 		}
+		if in.ReplenishmentOnly {
+			basis, err := service.Replenishment(ctx, p.Scope, actor, p.MembershipID, in.TankID)
+			if err != nil {
+				return nil, mappedError(err)
+			}
+			return map[string]any{"replenishment": basis, "data_mode": "SYNTHETIC"}, nil
+		}
 		movs, recs, err := service.ListMovements(ctx, p.Scope, actor, p.MembershipID, in.TankID)
 		if err != nil {
 			return nil, mappedError(err)
@@ -764,8 +777,13 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if err != nil {
 			return nil, mappedError(err)
 		}
+		var occurrenceRevision int64
+		if in.OccurrenceID != "" && in.Revision != nil {
+			occurrenceRevision = *in.Revision
+		}
 		res, replayed, err := service.SavePlan(ctx, p.Scope, actor, p.MembershipID, app.SavePlanInput{
-			OperationID: in.OperationID, Action: in.Action, PlanID: in.PlanID, AssetID: in.AssetID, Name: in.Name,
+			OccurrenceID: in.OccurrenceID, OccurrenceRevision: occurrenceRevision, ServiceMeterID: in.ServiceMeterID,
+			Qualification: in.Qualification, OperationID: in.OperationID, Action: in.Action, PlanID: in.PlanID, AssetID: in.AssetID, Name: in.Name,
 			DistanceIntervalM: in.DistanceIntervalM, DistanceLeadM: in.DistanceLeadM, HourIntervalS: in.HourIntervalS, HourLeadS: in.HourLeadS,
 			TimeIntervalDays: in.TimeIntervalDays, TimeIntervalMonths: in.TimeIntervalMonths, TimeLeadDays: in.TimeLeadDays,
 			BaselineDay: in.BaselineDay, BaselineOdometerM: in.BaselineOdometerM, BaselineHourS: in.BaselineHourS, EvalDay: in.EvalDay,
@@ -801,16 +819,8 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
-	if err := guarded.Register(owned, WorkOrdersListPath, gateway, readRule(app.WorkOrderPolicy(false)), authorization, app.WorkOrderPolicy(false), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ emptyReadRequest) (any, error) {
-		actor, err := managementActor(ctx)
-		if err != nil {
-			return nil, mappedError(err)
-		}
-		items, err := service.ListWorkOrders(ctx, p.Scope, actor, p.MembershipID, false, false)
-		if err != nil {
-			return nil, mappedError(err)
-		}
-		return map[string]any{"work_orders": items, "data_mode": "SYNTHETIC"}, nil
+	if err := guarded.Register(owned, WorkOrdersListPath, gateway, readRule(app.WorkOrderPolicy(false)), authorization, app.WorkOrderPolicy(false), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in orderHistoryRequest) (any, error) {
+		return orderHistory(ctx, p, gateway, service, in, false)
 	}); err != nil {
 		return err
 	}
@@ -823,7 +833,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		res, replayed, err := service.SaveWorkOrder(ctx, p.Scope, actor, p.MembershipID, app.SaveWorkOrderInput{
 			OperationID: in.OperationID, Action: in.Action, WorkOrderID: in.WorkOrderID, AssetID: in.AssetID, Kind: in.Kind,
 			OriginKind: in.OriginKind, OriginID: in.OriginID, SupplierID: in.SupplierID, Description: in.Description,
-			SelectedQuoteCents: in.SelectedQuoteCents, QuoteValidUntil: in.QuoteValidUntil, DirectLimitCents: in.DirectLimitCents,
+			Tyre: in.Tyre, Comparison: in.Comparison, SelectedQuoteCents: in.SelectedQuoteCents, QuoteValidUntil: in.QuoteValidUntil, DirectLimitCents: in.DirectLimitCents,
 			TolerancePercent: in.TolerancePercent, InvoiceRequired: in.InvoiceRequired, InvoiceDocumentID: in.InvoiceDocumentID,
 			Lines: in.Lines, DiscountCents: in.DiscountCents, PaidCents: in.PaidCents, ScheduledAt: in.ScheduledAt,
 			AfterTheFact: in.AfterTheFact, Reason: in.Reason, Revision: in.Revision,
@@ -839,16 +849,8 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
-	if err := guarded.Register(owned, WorkOrdersReviewListPath, gateway, readRule(app.WorkOrderReviewPolicy(false)), authorization, app.WorkOrderReviewPolicy(false), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ emptyReadRequest) (any, error) {
-		actor, err := managementActor(ctx)
-		if err != nil {
-			return nil, mappedError(err)
-		}
-		items, err := service.ListWorkOrders(ctx, p.Scope, actor, p.MembershipID, true, false)
-		if err != nil {
-			return nil, mappedError(err)
-		}
-		return map[string]any{"work_orders": items, "data_mode": "SYNTHETIC"}, nil
+	if err := guarded.Register(owned, WorkOrdersReviewListPath, gateway, readRule(app.WorkOrderReviewPolicy(false)), authorization, app.WorkOrderReviewPolicy(false), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in orderHistoryRequest) (any, error) {
+		return orderHistory(ctx, p, gateway, service, in, true)
 	}); err != nil {
 		return err
 	}
@@ -870,14 +872,20 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
+	if err := registerDriverRequests(owned, service, gateway, authorization); err != nil {
+		return err
+	}
 	if err := guarded.Register(owned, MaintenanceRequestsMinePath, gateway, readRule(app.MaintenanceRequestPolicy()), authorization, app.MaintenanceRequestPolicy(), ownRequestResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ emptyReadRequest) (any, error) {
 		actor, err := managementActor(ctx)
 		if err != nil {
 			return nil, mappedError(err)
 		}
-		items, err := service.ListWorkOrders(ctx, p.Scope, actor, p.MembershipID, false, true)
+		items, err := service.ListWorkOrders(ctx, p.Scope, actor, p.MembershipID, false, true, app.OrderHistory{Limit: 200})
 		if err != nil {
 			return nil, mappedError(err)
+		}
+		if len(items) > 200 {
+			items = items[:200]
 		}
 		return map[string]any{"requests": items, "data_mode": "SYNTHETIC"}, nil
 	}); err != nil {

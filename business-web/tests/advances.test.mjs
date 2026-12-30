@@ -42,9 +42,9 @@ test('advances use exact private routes and refuse adjacent paths',async()=>{
   calls.push(p);return json({});
  });
  await api.signIn('synthetic');
- for(const suffix of ['list','mine/list','give',given+'/read',given+'/settle',given+'/return',given+'/reverse'])await api.privatePost(root+suffix,{});
+ for(const suffix of ['list','mine/list','give',given+'/read',given+'/settle',given+'/decline',given+'/return',given+'/reverse'])await api.privatePost(root+suffix,{});
  for(const suffix of ['','list/','mine','mine/give','give/x',given,given+'/pay',given+'/give',given+'/settle?x=1','../reimbursements'])await assert.rejects(api.privatePost(root+suffix,{}),{kind:'denied'});
- assert.equal(calls.length,7);
+ assert.equal(calls.length,8);
 });
 test('a settlement sends exact cents with both revisions and shows the confirmed balance',async()=>{
  let done=false;
@@ -155,4 +155,17 @@ test('a reimbursement paid by an advance names it instead of the means',async()=
   const c=new Reimbursements({privatePost:async p=>p.endsWith('/read')?{...owed,entries:[{...paid,...(advance_id&&{advance_id})}]}:{items:[owed],open_records:0,open_centavos:'0',next_cursor:'',data_mode:'SYNTHETIC'}},()=>{},()=>{});
   c.select(auth(RECORD));await c.list(false,true);await c.open(toll);assert.equal(c.state.detail?.entries[0].means??null,means);
  }
+});
+
+test('finance accepts only the exact amount and revisions of a live employee proposal', async()=>{
+ const offer={proposal_id:uuid(78),expense_id:toll,advance_revision:1,expense_revision:1,amount_centavos:'1250',state:'PENDING'};
+ const operation=uuid(94);
+ const {c,calls}=await opened(p=>p.endsWith('/read')?view([start],[cost()],{proposals:[offer]}):p.endsWith('/settle')?
+   {advance_id:given,revision:2,entry_id:operation,replayed:false}:page());
+ await c.decide(offer.proposal_id,true,operation);
+ assert.deepEqual(calls.find(([p])=>p.endsWith('/settle'))[1],{schema_version:1,operation_id:operation,revision:1,
+   proposal_id:offer.proposal_id,expense_id:toll,expense_revision:1,amount_centavos:'1250'});
+ const stale=await opened(p=>p.endsWith('/read')?view([start],[cost()],{proposals:[{...offer,state:'STALE'}]}):page());
+ await stale.c.decide(offer.proposal_id,false,uuid(95));
+ assert.equal(stale.calls.length,2);
 });

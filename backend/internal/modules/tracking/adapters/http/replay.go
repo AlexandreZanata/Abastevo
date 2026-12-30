@@ -2,6 +2,9 @@ package http
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	guarded "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters/http"
@@ -15,7 +18,10 @@ import (
 
 const TrackReplayPath = "/v1/orgs/{org_id}/trips/{trip_id}/track/replay"
 
-type trackReplayRequest struct{}
+type trackReplayRequest struct {
+	SinceRevision    int64  `json:"since_revision"`
+	MetadataRevision string `json:"metadata_revision"`
+}
 
 func (trackReplayRequest) Credentials() orgapi.Session { return orgapi.Session{} }
 
@@ -110,7 +116,7 @@ func RegisterReplay(router chi.Router, service app.ReplayService, cookies compan
 	}
 	policy := app.TrackPolicy()
 	rule := orgapi.Rule{Permission: app.TrackPermission, Write: false, Fresh: policy.Fresh, CompanyOnly: true, Success: 200}
-	return guarded.Register(owned, TrackReplayPath, gateway, rule, authorization, policy, trackResource{authors: authors}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ trackReplayRequest) (any, error) {
+	return guarded.Register(owned, TrackReplayPath, gateway, rule, authorization, policy, trackResource{authors: authors}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in trackReplayRequest) (any, error) {
 		actor, err := organization.CurrentCompanyActor(ctx)
 		if err != nil {
 			return nil, err
@@ -119,10 +125,31 @@ func RegisterReplay(router chi.Router, service app.ReplayService, cookies compan
 		if err != nil {
 			return nil, err
 		}
-		view, err := service.ReadReplay(ctx, p.Scope, app.TrackActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, decision, app.ReplayRequest{TripID: trip})
+		view, err := service.ReadReplay(ctx, p.Scope, app.TrackActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, decision, app.ReplayRequest{TripID: trip, SinceRevision: in.SinceRevision, MetadataRevision: in.MetadataRevision})
 		if err != nil {
 			return nil, trackMapped(err)
 		}
-		return projectReplay(view), nil
+		return projectReplayUpdate(view, in.MetadataRevision), nil
 	})
+}
+
+// An unchanged metadata digest omits the entire logbook, gaps, geometry
+// and transitions. A changed digest replaces those sections as one unit.
+func projectReplayUpdate(view app.ReplayView, known string) map[string]any {
+	out := projectReplay(view)
+	points := out["points"]
+	delete(out, "points")
+	raw, _ := json.Marshal(out)
+	sum := sha256.Sum256(raw)
+	digest := hex.EncodeToString(sum[:])
+	same := view.BaseRevision > 0 && digest == known
+	if same {
+		out = map[string]any{"trip_id": view.TripID, "data_mode": "SYNTHETIC"}
+	}
+	out["points"] = points
+	out["metadata_unchanged"] = same
+	out["metadata_revision"] = digest
+	out["base_revision"] = view.BaseRevision
+	out["replay_revision"] = view.ReplayRevision
+	return out
 }

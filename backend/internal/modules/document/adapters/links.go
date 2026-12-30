@@ -144,6 +144,11 @@ func (s *Store) link(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, acto
 		insert.ReadingID = reference
 	case app.BindHeldMeterReading:
 		insert.HeldReadingID = reference
+	case app.BindChecklistItem:
+		if command.DocumentID != command.Target.ID {
+			return app.LinkView{}, false, app.ErrInvalid
+		}
+		insert.ChecklistPhotoID = reference
 	case app.BindIncident:
 		insert.IncidentReportID = reference
 	case app.BindFueling:

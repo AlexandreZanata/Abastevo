@@ -13,6 +13,7 @@ import com.anpfuel.domain.enterprise.sync.text
 import com.anpfuel.domain.enterprise.sync.uuid
 import com.anpfuel.domain.enterprise.sync.version
 import java.time.Instant
+import com.anpfuel.domain.enterprise.fueling.FuelUnit
 import java.util.Locale
 import com.anpfuel.domain.enterprise.sync.array as jsonArray
 import com.anpfuel.domain.enterprise.sync.invalid as protocolFailure
@@ -29,7 +30,21 @@ enum class ReferenceFeedMode { DELTA, RESET }
 enum class ReferenceResetReason { NEW_CURSOR, CURSOR_EXPIRED, CURSOR_AHEAD, FORBIDDEN }
 enum class ReferenceChangeOp { UPSERT, DELETE }
 
-class ReferenceMeter(val id: String, val kind: ReferenceMeterKind, val modulus: Long?, val segmentId: String, val installedAt: Instant) {
+class ShiftReading(val at: Instant, val value: Long) {
+    init { require(value >= 0) }
+    override fun toString() = "ShiftReading(redacted)"
+}
+
+class ReferenceTank(val position: Int, val role: TankRole, val capacity: Long?, val unit: FuelUnit, products: List<String>) {
+    val products = products.toList()
+    init { require(position in 0..255 && (capacity == null || capacity > 0) && this.products.size in 1..64) }
+    fun aboveCapacity(quantity: Long, productUnit: FuelUnit): Boolean =
+        capacity != null && productUnit == unit && quantity > capacity
+    override fun toString() = "ReferenceTank(redacted)"
+}
+
+class ReferenceMeter(val id: String, val kind: ReferenceMeterKind, val modulus: Long?, val segmentId: String, val installedAt: Instant,
+    val latest: ShiftReading? = null) {
     override fun toString(): String = "ReferenceMeter(redacted)"
 }
 
@@ -50,7 +65,9 @@ class ReferenceAsset(
     products: List<String>,
     meters: List<ReferenceMeter>,
     val assignment: ReferenceAssignment,
+    tanks: List<ReferenceTank> = emptyList(),
 ) {
+    val tanks = tanks.toList()
     private val productValues = products.toList()
     private val meterValues = meters.toList()
     val products: List<String> get() = productValues.toList()
@@ -63,7 +80,7 @@ class ReferenceChange(val revision: Long, val entityId: String, val op: Referenc
 }
 
 data class ReferenceFeedRequestSnapshot(val requestId: String, val familyId: String, val accessToken: String,
-    val membershipId: String, val enrollmentId: String, val cursor: String?) {
+    val membershipId: String, val enrollmentId: String, val cursor: String?, val equipment: Boolean = false) {
     override fun toString(): String = "ReferenceFeedRequestSnapshot(redacted)"
 }
 
@@ -86,7 +103,8 @@ class ReferenceFeedRequest private constructor(private val value: ReferenceFeedR
             val root = SyncJson.Object(mapOf("schema_version" to SyncJson.Integer("1"), "request_id" to SyncJson.Text(value.requestId),
                 "family_id" to SyncJson.Text(value.familyId), "access_token" to SyncJson.Text(value.accessToken),
                 "membership_id" to SyncJson.Text(value.membershipId), "enrollment_id" to SyncJson.Text(value.enrollmentId),
-                "cursor" to (value.cursor?.let { SyncJson.Text(it) } ?: SyncJson.Null)))
+                "cursor" to (value.cursor?.let { SyncJson.Text(it) } ?: SyncJson.Null)) +
+                if (value.equipment) mapOf("equipment" to SyncJson.Bool(true)) else emptyMap())
             val bytes = CanonicalJson.encode(root)
             if (bytes.size > MAX_BYTES) throw protocolFailure(SyncFailure.LIMIT)
             return ReferenceFeedRequest(value, bytes)
@@ -94,10 +112,12 @@ class ReferenceFeedRequest private constructor(private val value: ReferenceFeedR
 
         fun parse(raw: ByteArray): ReferenceFeedRequest {
             val root = objectValue(CanonicalJson.parse(raw, MAX_BYTES))
-            exactKeys(root, KEYS); version(root)
+            val equipment = "equipment" in root.fields
+            exactKeys(root, if (equipment) KEYS + "equipment" else KEYS); version(root)
+            if (equipment && (root["equipment"] as? SyncJson.Bool)?.value != true) throw protocolFailure()
             val cursor = root["cursor"].let { if (it === SyncJson.Null) null else (it as? SyncJson.Text)?.value ?: throw protocolFailure() }
             return create(ReferenceFeedRequestSnapshot(text(root, "request_id"), text(root, "family_id"), text(root, "access_token"),
-                text(root, "membership_id"), text(root, "enrollment_id"), cursor))
+                text(root, "membership_id"), text(root, "enrollment_id"), cursor, equipment))
         }
     }
 }
@@ -303,7 +323,9 @@ class MyAssetsSnapshot(val confirmedAt: Instant, val listConfirmed: Boolean, val
 
 /** What the picker returns to its calling screen; a hint, never authority (B-BR-EMP-352). */
 class EnterpriseAssetChoice(val organizationId: String, val assetId: String, val assetRevision: Long, val kind: AssetKind,
-    val usageBasis: UsageBasis, meters: List<ReferenceMeter>, val confirmedAt: Instant, val reviewWarningAccepted: Boolean) {
+    val usageBasis: UsageBasis, meters: List<ReferenceMeter>, val confirmedAt: Instant, val reviewWarningAccepted: Boolean,
+    tanks: List<ReferenceTank> = emptyList()) {
+    val tanks = tanks.toList()
     private val meterValues = meters.toList()
     val meters: List<ReferenceMeter> get() = meterValues.toList()
     override fun toString(): String = "EnterpriseAssetChoice(redacted)"
@@ -335,7 +357,7 @@ object MyAssets {
         if (row.reviewWarning && !warningAccepted) return null
         val asset = row.asset
         return EnterpriseAssetChoice(organizationId, asset.id, asset.revision, asset.kind, asset.usageBasis, asset.meters,
-            snapshot.confirmedAt, row.reviewWarning)
+            snapshot.confirmedAt, row.reviewWarning, asset.tanks)
     }
 }
 
@@ -365,7 +387,18 @@ private fun cursor(value: String): String {
 private fun instant(raw: String): Instant = canonicalTime(raw).also { if (it == GO_ZERO) throw protocolFailure() }
 
 private fun assetOf(root: SyncJson.Object): ReferenceAsset {
-    exactKeys(root, ASSET_KEYS)
+    val equipment = "tanks" in root.fields
+    exactKeys(root, if (equipment) ASSET_KEYS + "tanks" else ASSET_KEYS)
+    val tanks = if (!equipment) emptyList() else jsonArray(root, "tanks").map { raw ->
+        val tank = objectValue(raw)
+        exactKeys(tank, setOf("position", "role", "capacity", "unit", "products"))
+        val p = integer(tank["position"], 0)
+        if (p > 255) throw protocolFailure()
+        ReferenceTank(p.toInt(), closed(text(tank, "role")), tank["capacity"].let {
+            if (it === SyncJson.Null) null else integer(it, 1)
+        }, closed(text(tank, "unit")), jsonArray(tank, "products").map { bounded(string(it), 64) })
+    }
+    if (tanks.map { it.position }.distinct().size != tanks.size) throw protocolFailure()
     if (text(root, "catalog") != CATALOG) throw protocolFailure()
     val products = jsonArray(root, "products")
     if (products.size > 64) throw protocolFailure()
@@ -379,13 +412,18 @@ private fun assetOf(root: SyncJson.Object): ReferenceAsset {
         products.map { bounded(string(it), 64) },
         meters.map { item ->
             val meter = objectValue(item)
-            exactKeys(meter, METER_KEYS)
+            val latest = meter.fields["latest"]?.let { value ->
+                val row = objectValue(value)
+                exactKeys(row, setOf("at", "value"))
+                ShiftReading(instant(text(row, "at")), integer(row["value"], 0))
+            }
+            exactKeys(meter, if (latest != null) METER_KEYS + "latest" else METER_KEYS)
             ReferenceMeter(uuid(text(meter, "id")), closed(text(meter, "kind")),
                 meter["modulus"].let { if (it === SyncJson.Null) null else integer(it, 1) },
-                uuid(text(meter, "segment_id")), instant(text(meter, "installed_at")))
+                uuid(text(meter, "segment_id")), instant(text(meter, "installed_at")), latest)
         },
         ReferenceAssignment(closed(text(assignment, "kind")),
-            assignment["valid_to"].let { if (it === SyncJson.Null) null else instant(string(it)) }))
+            assignment["valid_to"].let { if (it === SyncJson.Null) null else instant(string(it)) }), tanks)
 }
 
 private fun assetJson(asset: ReferenceAsset): SyncJson = SyncJson.Object(mapOf(
@@ -398,7 +436,14 @@ private fun assetJson(asset: ReferenceAsset): SyncJson = SyncJson.Object(mapOf(
         "id" to SyncJson.Text(meter.id), "kind" to SyncJson.Text(meter.kind.name),
         "modulus" to (meter.modulus?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
         "segment_id" to SyncJson.Text(meter.segmentId),
-        "installed_at" to SyncJson.Text(EnterpriseTime.formatInstant(meter.installedAt)))) }),
+        "installed_at" to SyncJson.Text(EnterpriseTime.formatInstant(meter.installedAt))) + (meter.latest?.let {
+            mapOf("latest" to SyncJson.Object(mapOf("at" to SyncJson.Text(EnterpriseTime.formatInstant(it.at)),
+                "value" to SyncJson.Integer(it.value.toString()))))
+        } ?: emptyMap())) }),
     "assignment" to SyncJson.Object(mapOf("kind" to SyncJson.Text(asset.assignment.kind.name),
         "valid_to" to (asset.assignment.validTo?.let { SyncJson.Text(EnterpriseTime.formatInstant(it)) } ?: SyncJson.Null))),
-))
+) + if (asset.tanks.isEmpty()) emptyMap() else mapOf("tanks" to SyncJson.Array(asset.tanks.map { tank ->
+    SyncJson.Object(mapOf("position" to SyncJson.Integer(tank.position.toString()), "role" to SyncJson.Text(tank.role.name),
+        "unit" to SyncJson.Text(tank.unit.name), "capacity" to (tank.capacity?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
+        "products" to SyncJson.Array(tank.products.map { SyncJson.Text(it) })))
+})))

@@ -74,6 +74,14 @@ func (v *liveReadRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type liveListRequest struct {
+	SkipAlerts    bool     `json:"skip_alerts"`
+	AlertRevision string   `json:"alert_revision"`
+	KnownAlertIDs []string `json:"known_alert_ids"`
+	PageAfter     *string  `json:"page_after"`
+	Watch         []struct {
+		TripID   string `json:"trip_id"`
+		Revision int64  `json:"revision"`
+	} `json:"watch"`
 	UnitID        *string `json:"unit_id"`
 	SinceRevision *int64  `json:"since_revision"`
 	Limit         *int    `json:"limit"`
@@ -190,7 +198,14 @@ func RegisterLive(router chi.Router, service app.LiveService, cookies company.Ha
 		if err != nil {
 			return nil, trackMapped(err)
 		}
-		req := app.LiveListRequest{Limit: app.MaxLivePage}
+		req := app.LiveListRequest{Limit: app.MaxLivePage, PageAfter: in.PageAfter}
+		if in.Watch != nil {
+			req.Watch = make([]app.WatchTrip, len(in.Watch))
+			for i, item := range in.Watch {
+				req.Watch[i] = app.WatchTrip{TripID: item.TripID, Revision: item.Revision}
+			}
+		}
+		req.AlertRequest = app.AlertRequest{Skip: in.SkipAlerts, Revision: in.AlertRevision, Known: in.KnownAlertIDs}
 		if in.UnitID != nil {
 			if *in.UnitID != "" {
 				uid, err := kernel.ParseOrgID(*in.UnitID)
@@ -219,12 +234,18 @@ func RegisterLive(router chi.Router, service app.LiveService, cookies company.Ha
 			alerts = append(alerts, projectAlert(a))
 		}
 		return map[string]any{
-			"items":           items,
-			"alerts":          alerts,
-			"max_revision":    view.MaxRevision,
-			"current_seconds": view.CurrentSeconds,
-			"stale_seconds":   view.StaleSeconds,
-			"data_mode":       "SYNTHETIC",
+			"items":            items,
+			"next_trip_id":     view.NextTripID,
+			"removed_trip_ids": view.RemovedTripIDs,
+			"alerts_unchanged": view.AlertsUnchanged,
+			"case_statuses":    view.Cases,
+			"alert_revision":   view.AlertRevision,
+			"alert_ids":        view.AlertIDs,
+			"alerts":           alerts,
+			"max_revision":     view.MaxRevision,
+			"current_seconds":  view.CurrentSeconds,
+			"stale_seconds":    view.StaleSeconds,
+			"data_mode":        "SYNTHETIC",
 		}, nil
 	})
 }

@@ -1,7 +1,7 @@
 import { intervalLabel, reviewBox } from './dispatchreview.js';
 import { type Authority, may } from './model.js';
 import { AVAILABILITY } from './format.js';
-import { type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, recurringIssues, waitingReports, reportStateLabel, runOutcomeLabel } from './checks.js';
+import { CONDITION, type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, recurringIssues, waitingReports, reportStateLabel, runOutcomeLabel } from './checks.js';
 
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
@@ -182,6 +182,19 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
     if (open) {
       el('checks-detail-title').textContent = run ? `Checklist — ${assetLabel(state, run.assetId)}` : `${rep!.type === 'DAMAGE' ? 'Dano' : 'Ocorrência'} — ${assetLabel(state, rep!.assetId)}`;
       for (const [name, value] of run ? runFields(state, run) : reportFields(state)) fields.append(node('dt', name), node('dd', value));
+      if (run) {
+        for (const change of run.comparison)
+          fields.append(node('dt', `Item ${change.position} · ${change.label}`), node('dd', CONDITION[change.condition]));
+        for (const photo of run.photos) {
+          const status = node('dd', photo.stored ? 'Recebida e verificada' : 'Verificação pendente');
+          if (controller.canOpenContent(photo.documentId)) {
+            const controls = node('div', ''); controls.className = 'state-actions';
+            controls.append(button(`Baixar foto do item ${photo.position} (acesso registrado)`, () => { void download(photo.documentId, photo.position); }));
+            status.append(controls);
+          }
+          fields.append(node('dt', `Foto do item ${photo.position}`), status);
+        }
+      }
       el('checks-read-at').textContent = `Situação consultada no servidor em ${when(state.readAt)}.${state.stale ? ' Esta situação pode estar desatualizada; atualize o registro.' : ''}${state.conflict ? ' Uma alteração concorrente foi encontrada; estes são os dados atuais.' : ''}`;
       const key = (run ? 'run:' : 'report:') + open.id + ':' + open.revision;
       if (key !== shown) { shown = key; input('release-reason').value = ''; input('decide-note').value = ''; }

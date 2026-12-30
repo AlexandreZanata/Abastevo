@@ -253,10 +253,14 @@ func RegisterRoutes(router chi.Router, service app.RoutePlanService, cookies com
 		for _, c := range view.Computations {
 			comps = append(comps, projectComputation(c))
 		}
-		return map[string]any{
+		out := map[string]any{
 			"owner_kind": string(view.OwnerKind), "owner_id": view.OwnerID, "unit_id": nullable(view.UnitID),
 			"plan": planObj, "latest_computation": latestComp, "history": hist, "computations": comps, "data_mode": "SYNTHETIC",
-		}, nil
+		}
+		if view.LinkedMissionID != "" {
+			out["linked_mission_id"] = view.LinkedMissionID
+		}
+		return out, nil
 	}); err != nil {
 		return err
 	}

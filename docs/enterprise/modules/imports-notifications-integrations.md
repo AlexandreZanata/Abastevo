@@ -108,8 +108,8 @@ approvals.
 
 ### Company tracker registry
 
-Pilot workspaces cannot access the tracker list or save equipment. This
-keeps external device identifiers and reception times outside the pilot
+Pilot workspaces cannot access the tracker list, compare signal quality
+or save equipment. This keeps identifiers and reception times outside the pilot
 boundary. The signed positioning channel separately refuses pilot intake.
 
 A company session with organization-wide `integ.connection.manage` and
@@ -128,13 +128,26 @@ Credential files and signing secrets remain outside the company panel.
 
 Without a ready review, the tracker remains pending with no connection.
 The manager can correct its vehicle, provider and equipment code while
-pending. Saving checks for a single ready telematics approval for that exact
-company, vehicle and provider. Ambiguity fails closed. A match reuses the
-corresponding connection or creates a configured one. A new connection needs
-explicit activation. An already active connection retains its state. Once
-bound, vehicle, provider and equipment identity stay fixed. The manager can
-change the label and interval, disable or activate the connection, and save
-again to bind a replacement approval after withdrawal.
+pending. At registration the server checks for a single ready telematics
+approval for that exact company, vehicle and provider. Ambiguity fails closed.
+A match reuses the corresponding connection or creates a configured one.
+A new connection needs explicit activation. An already active connection
+retains its state. Once bound, vehicle, provider and equipment identity stay
+fixed. The manager can change the label and interval or disable the connection.
+
+For a later approval, including one replacing a withdrawn or expired review,
+refresh the list, check the device, provider and vehicle, and choose
+**Confirmar vínculo**. This sends the single matching `binding_token` with
+the current tracker revision and settings. A metadata edit alone cannot
+bind it. A change in either revision invalidates the confirmation. Activation
+remains a separate action.
+
+The external reviewer may specify an exclusive `expires_at` for a ready
+telematics approval. It must be later than `ready_at`. Only the most recent
+revision can be current, even when it expires. A review without a deadline
+continues until superseded. Confirmation, activation and fresh deliveries
+require a current review. Coverage stops counting expected observations at
+the recorded deadline even without a subsequent status change.
 
 To replace a bound device, disable its current connection first. Confirm
 the new equipment code with `replace_connection_revision` equal to that
@@ -152,6 +165,25 @@ version 2 batch for the current binding. It remains null until one arrives.
 A replay, version 1 quality report or phone fix cannot refresh it. The list
 does not return positions, drivers, trips or review references. Reading
 positions still requires separate location authority.
+
+The `quality` read uses the same two permissions as the tracker list and
+accepts up to ten distinct vehicles in one common half-open period of up to
+seven days. The effective end is capped at the server clock. A reporting
+window begins at installation or activation and changes when equipment,
+approval, connection state or the expected cadence changes. Existing active
+equipment starts at rollout. Earlier receipt times cannot establish
+historical collection times.
+
+Only periods of precise authorized recording during a running trip count.
+Each uninterrupted interval contributes its duration divided by the
+configured cadence, rounded up to whole slots. A slot is covered once
+even if multiple fixes arrive together. Identical observation times use
+their earliest signed receipt. Mean and peak delay use receipt time minus
+collection time. Coverage in thousandths is withheld until at least two
+slots have observations. Unobserved intervals, missing evidence and delay
+are separate fields. The comparison returns no coordinates, driver or trip
+identifiers. The receipt stores only the additional observation times of
+bound, accepted version 2 batches.
 
 After binding, include the exact `device_code` in the signed version 2 JSON.
 A different or missing code cannot contribute a fix. Vehicles with no bound tracker

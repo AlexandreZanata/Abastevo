@@ -3,7 +3,7 @@ import { FleetApi, type Asset, type Meter } from './fleet.js';
 import { latest } from './meters.js';
 import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
-import { check, day, known, positive } from './reviewqueue.js';
+import { check, day, instant, known, positive } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
 
 export const TABS = { plans: 'maint.plan.manage', orders: 'maint.workorder.manage', review: 'maint.workorder.review' };
@@ -20,7 +20,7 @@ type Action = keyof typeof ACTIONS;
 type Row = Record<string, unknown>;
 export interface Fields { [key: string]: string | undefined }
 export interface OrderFields {
-  quote?: string; until?: string; reason?: string; invoice?: string; supplier?: string;
+  bids?: Fields[]; choice?: number; quote?: string; until?: string; reason?: string; invoice?: string; supplier?: string;
   lines?: Fields[]; discount?: string; paid?: string;
 }
 
@@ -77,10 +77,34 @@ function parsePlan(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.id) && isUuid(v.asset_id) && label(v.name, 160) && typeof v.name === 'string' && typeof v.blocking === 'boolean' &&
     (v.state === 'ACTIVE' || v.state === 'ARCHIVED') && isUuid(v.occurrence_id) && known(DUE, v.occurrence_state) && positive(v.revision) &&
+    (v.occurrence_revision === undefined || positive(v.occurrence_revision)) &&
     (v.due_day === undefined || day(v.due_day)) && (v.projected_due_day === undefined || day(v.projected_due_day)) &&
     (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)));
-  return { id: v.id, asset: v.asset_id, name: v.name, active: v.state === 'ACTIVE', occurrence: v.occurrence_id, state: v.occurrence_state,
+  return { id: v.id, asset: v.asset_id, name: v.name, active: v.state === 'ACTIVE', occurrence: v.occurrence_id, occurrenceRevision:v.occurrence_revision, state: v.occurrence_state,
     blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, seconds: v.due_hour_s };
+}
+export function workshopOffer(v: Fields) {
+  const parts = v.parts?.trim() ?? '', service = v.service?.trim() ?? '';
+  const parts_cents = scaled(v.partsCost || '0',100,1e12), labor_cents = scaled(v.serviceCost || '0',100,1e12);
+  const days = scaled(v.days,1,3650), warranty_days = scaled(v.warranty,1,36500);
+  valid(isUuid(v.supplier) && day(v.until) && (parts || service) && parts_cents + labor_cents <= 1e12 &&
+    (parts ? label(parts,500) : !parts_cents) && (service ? label(service,500) : !labor_cents));
+  return {supplier_id:v.supplier, parts, service, parts_cents, labor_cents,days,warranty_days,valid_until:v.until};
+}
+function comparison(value: unknown) {
+  if (value === undefined) return;
+  const row=record(value);
+  check(Array.isArray(row.offers) && row.offers.length >= 2 && row.offers.length <= 6 &&
+    positive(row.revision) && isUuid(row.selected) && typeof row.reason==='string' && label(row.reason,500));
+  const offers=row.offers.map(v=>{
+    const offer=record(v);
+    check(isUuid(offer.supplier_id) && amount(offer.parts_cents) && amount(offer.labor_cents) &&
+      amount(offer.days) && amount(offer.warranty_days) && day(offer.valid_until) &&
+      typeof offer.parts==='string' && typeof offer.service==='string');
+    return offer as ReturnType<typeof workshopOffer>;
+  });
+  check(offers.some(v=>v.supplier_id===row.selected) && new Set(offers.map(v=>v.supplier_id)).size===offers.length);
+  return {offers, selected:row.selected, reason:row.reason, revision:row.revision};
 }
 function parseOrder(raw: unknown) {
   const v = record(raw);
@@ -96,7 +120,8 @@ function parseOrder(raw: unknown) {
     (v.reason === undefined || typeof v.reason === 'string') && (v.invoice_document_id === undefined || isUuid(v.invoice_document_id)) &&
     (v.invoice_required === undefined || typeof v.invoice_required === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
-  return { id: v.id, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  check(v.created_at === undefined || instant(v.created_at));
+  return { comparison:comparison(v.comparison), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
     mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason };
@@ -120,7 +145,45 @@ export function serviceCalendar(plans: Plan[], period = ''): Slot[] {
       priority(a.plan) - priority(b.plan) || a.kind.localeCompare(b.kind) || a.plan.name.localeCompare(b.plan.name, 'pt-BR'));
 }
 export type Service = 'oil' | 'inspection' | 'orders';
+// Never blend two meters, two company days that are actually the same
+// day, or a correction that reversed the measured distance.
+export function serviceEstimate(data: unknown, target: number) {
+  if (!data || typeof data !== 'object' || !amount(target)) return null;
+  const {start_day: start, end_day: end, from_m: from, to_m: to} = record(data);
+  if (!day(start) || !day(end) || start >= end ||
+      typeof from !== 'string' || typeof to !== 'string' || !/^\d+$/.test(from) || !/^\d+$/.test(to) ||
+      !amount(Number(from)) || !amount(Number(to)) || Number(to) <= Number(from)) return null;
+  const elapsed = (Date.parse(end)-Date.parse(start))/86400000;
+  if (elapsed < 7 || elapsed > 30) return null;
+  const use = BigInt(to)-BigInt(from), remaining = BigInt(Math.max(0,target-Number(to)));
+  const delta = (remaining*BigInt(elapsed)+use-1n)/use;
+  const when = Date.parse(end) + Number(delta)*86400000;
+  if (when > Date.parse('9999-12-31')) return null;
+  return {start, end, from:Number(from)/1000, to:Number(to)/1000, elapsed, due:new Date(when).toISOString().slice(0,10),
+    daily:Number(use)/1000/elapsed, overdue:remaining === 0n};
+}
+
+export const TYRE_EVENTS={INSTALL:'Instalar',ROTATE:'Fazer rodízio',TRANSFER:'Transferir',REMOVE:'Retirar',RETREAD:'Recapar',SCRAP:'Descartar'};
+export const TYRE_STATES={INSTALLED:'Instalado',REMOVED:'Retirado',SCRAPPED:'Descartado'};
+function parseTyre(raw:unknown) {
+  const v=record(raw);
+  check(typeof v.enabled==='boolean' && typeof v.serial_number==='string' && amount(v.revision) &&
+    amount(v.cost_cents) && (v.distance_m===undefined||amount(v.distance_m)) &&
+    Array.isArray(v.events) && v.events.length===v.revision && typeof v.position==='string');
+  const events=v.events.map(raw=>{
+    const e=record(raw);
+    check(known(TYRE_EVENTS,e.kind) && isUuid(e.work_order_id) && isUuid(e.asset_id) && instant(e.at) && amount(e.cost_cents) && typeof e.position==='string');
+    return {kind:e.kind,work:e.work_order_id,asset:e.asset_id,at:e.at,cost:e.cost_cents,position:e.position};
+  });
+  const state=known(TYRE_STATES,v.state)?v.state:undefined;
+  check(v.revision ? state&&isUuid(v.asset_id)&&isUuid(v.component_id) : !state&&!v.component_id);
+  return {enabled:v.enabled,serial:v.serial_number,id:v.component_id,asset:v.asset_id,state,revision:v.revision,events,
+    position:v.position,cost:v.cost_cents,distance_m:v.distance_m};
+}
+type HistoryFilter = Partial<Record<'state'|'asset_id'|'supplier_id'|'period_start'|'period_end',string>>;
 interface State {
+  tyre?: ReturnType<typeof parseTyre>;
+  history: HistoryFilter; older: string;
   focus?: { asset: string; service: Service; odometer?: { km: string; at: string } };
   suppliers: SupplierName[]; vehicles: Asset[]; cursor: string; tab: Tab | ''; plans: Plan[]; orders: Order[];
 }
@@ -128,7 +191,7 @@ const route = (tab: Tab) => 'maintenance/' + ({ plans: 'plans/', orders: 'work-o
 
 export class Maintenance extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Maintenance['state']) => void, lost: (message: string) => void) {
-    super(api, render, lost, Object.values(TABS), () => ({ suppliers: [], vehicles: [], cursor: '', tab: '', plans: [], orders: [] }));
+    super(api, render, lost, Object.values(TABS), () => ({ history: {}, older: '', suppliers: [], vehicles: [], cursor: '', tab: '', plans: [], orders: [] }));
   }
   protected refused(error: ApiError): string {
     switch (error.code) {
@@ -149,7 +212,7 @@ export class Maintenance extends CompanyPanel<State> {
     await this.run(async (base, signal) => {
       const vehicle = await new FleetApi(this.api).detail(owner.organization.id, asset, signal);
       check(vehicle.state === 'ACTIVE' && (service !== 'oil' || vehicle.kind !== 'IMPLEMENT'));
-      const records = await this.#read(base, tab, signal);
+      const records = await this.#read(base, tab, signal, tab === 'orders' ? {asset_id:asset} : {});
       let odometer;
       if (tab === 'plans' && meter?.kind === 'ODOMETER' && isUuid(meter.id) && !meter.removed_at) {
         const raw = await this.api.privatePost(base + 'fleet/assets/' + asset + '/meters/' + meter.id + '/latest', {}, signal);
@@ -163,6 +226,42 @@ export class Maintenance extends CompanyPanel<State> {
         message: 'Veículo confirmado. Confira o histórico antes de criar outro registro.' };
     });
   }
+  async estimate(v: Plan) {
+    const owner = this.state.authority;
+    type Estimate = NonNullable<ReturnType<typeof serviceEstimate>> & {meterId:string;revision:number};
+    let estimate: Estimate|null = null;
+    if (!owner || !this.has('fleet.asset.read') || !this.state.plans.includes(v) || v.metres === undefined) return null;
+    await this.run(async (base, signal) => {
+      const fleet = new FleetApi(this.api);
+      let cursor = '';
+      const seen = new Set<string>();
+      try {
+        do {
+          const page = await fleet.meters(owner.organization.id,v.asset,cursor,signal);
+          if (signal.aborted) return {message:''};
+          const meter = page.items.find(m => m.kind === 'ODOMETER' && !m.removed_at);
+          if (meter) {
+            const raw = await this.api.privatePost(base+'fleet/assets/'+v.asset+'/meters/'+meter.id+'/latest',{},signal);
+            const info = latest(raw,v.asset,meter);
+            const result = serviceEstimate(raw.service_window,v.metres!);
+            if (result && info.current && !info.removed && Number(info.current.value)/1000===result.to) {
+              const revision=record(raw.service_window).revision;
+              if (positive(revision)) estimate={...result,meterId:meter.id,revision};
+            }
+            break;
+          }
+          check(!seen.has(page.nextCursor));
+          cursor = page.nextCursor; seen.add(cursor);
+        } while (cursor);
+      } catch (err) {
+        if (err instanceof ApiError && ['fresh','unauthenticated','denied'].includes(err.kind)) throw err;
+        return {message:'Não foi possível consultar o histórico do medidor. A avaliação manual continua disponível.'};
+      }
+      return {message:estimate ? 'Projeção atualizada pelas leituras confirmadas.' : 'Histórico insuficiente para projetar.'};
+    });
+    return this.state.authority === owner && this.state.plans.includes(v) ? estimate as Estimate|null : null;
+  }
+
   async vehicles(append = false) {
     const { vehicles, cursor, authority } = this.state;
     if (this.locked || !authority || !this.has('fleet.asset.read') || append && !cursor) return;
@@ -183,20 +282,65 @@ export class Maintenance extends CompanyPanel<State> {
       return {};
     }
   }
-  async #read(base: string, tab: Tab, signal: AbortSignal) {
-    const raw = await this.api.privatePost(base + route(tab) + 'list', {}, signal);
+  async #read(base: string, tab: Tab, signal: AbortSignal, history: HistoryFilter & {work_order_id?:string} = {}, cursor = '') {
+    const raw = await this.api.privatePost(base + route(tab) + 'list', { ...history, ...(cursor && {cursor}) }, signal);
     check(isDataMode(raw.data_mode));
     const rows = tab === 'plans' ? raw.plans ?? [] : raw.work_orders;
     check(Array.isArray(rows));
     const plans = tab === 'plans' ? rows.map(parsePlan) : [];
     const orders = tab === 'plans' ? [] : rows.map(parseOrder);
     check(orders.length <= 200 && new Set([...plans, ...orders].map(v => v.id)).size === rows.length);
-    return { plans, orders, tab };
+    const older = raw.next_cursor ?? '';
+    check(typeof older === 'string' && older.length <= 2048 && (!older || older !== cursor && orders.length > 0));
+    return { plans, orders, tab, history, older };
   }
-  async list(tab: Tab) {
+  async tyre(serial:string, command?:Row) {
+    if (this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || command&&!this.active) return;
+    const normalized=serial.trim().replace(/\s+/g,' ').toUpperCase();
+    if(normalized && !label(normalized,120)) return;
+    await this.run(async(base,signal,received)=>{
+      const path=base+route('orders');
+      if(command) {
+        const response=await this.api.privatePost(path+'save',{...command,schema_version:1},signal);
+        check(isDataMode(response.data_mode)&&typeof response.replayed==='boolean');
+        const result=record(response.result);
+        check(command.action==='ENABLE_TYRES'?result.tyres_enabled===true:
+          isUuid(result.component_id)&&result.work_order_id===command.work_order_id&&result.revision===Number(command.revision??0)+1);
+        received();check(!signal.aborted);
+      }
+      const response=await this.api.privatePost(path+'list',{tyre_serial:normalized},signal);
+      check(isDataMode(response.data_mode));
+      const tyre=parseTyre(response.tyre);
+      check(tyre.serial===normalized);
+      return {tyre,message:!tyre.enabled?'Controle individual desativado.':command?'Registro confirmado. Histórico atualizado.':
+        tyre.state?'Histórico confirmado.':'Identificação livre para a primeira instalação.'};
+    },!!command);
+  }
+  async moveTyre(work:string,kind:string,position:string,cost:string,operation:string) {
+    const h=this.state.tyre, order=this.state.orders.find(v=>v.id===work);
+    if(!h?.enabled||!order||!known(TYRE_EVENTS,kind)||!h.serial||!isUuid(operation)||h.state==='SCRAPPED')return;
+    let cents;
+    try { cents=scaled(cost,100,1e12); }
+    catch {this.message('Informe o custo em reais, com até duas casas decimais.');return;}
+    const slot=['INSTALL','ROTATE','TRANSFER'].includes(kind)?position.trim():'';
+    if(slot && !label(slot,64))return;
+    await this.tyre(h.serial,{action:'TYRE_EVENT',operation_id:operation,tyre:{kind,cost_cents:cents},serial_number:h.serial,
+      ...(isUuid(h.id)?{component_id:h.id,revision:h.revision}:{}),work_order_id:work,asset_id:order.asset,position:slot});
+  }
+  async moreOrders() {
+    const {tab, orders, older, history} = this.state;
+    if (this.locked || !tab || tab === 'plans' || !this.has(TABS[tab]) || !older) return;
+    await this.run(async (base, signal) => {
+      const page = await this.#read(base, tab, signal, history, older);
+      const all = orders.concat(page.orders);
+      check(new Set(all.map(v => v.id)).size === all.length);
+      return { orders:all, older:page.older, message:'Mais ' + page.orders.length + ' ordens consultadas.' };
+    });
+  }
+  async list(tab: Tab, history: HistoryFilter = {}) {
     if (this.locked || !known(TABS, tab) || !this.has(TABS[tab])) return;
     await this.run(async (base, signal) => {
-      const patch = { ...await this.#read(base, tab, signal), ...(tab !== 'plans' && await this.#suppliers(signal)) };
+      const patch = { ...await this.#read(base, tab, signal, tab==='plans'?{}:history), ...(tab !== 'plans' && await this.#suppliers(signal)) };
       return { ...patch, focus: undefined, message: patch.plans.length || patch.orders.length ? 'Dados confirmados pelo servidor.' : 'Nenhum registro encontrado.' };
     });
   }
@@ -219,9 +363,14 @@ export class Maintenance extends CompanyPanel<State> {
     catch { this.message('Confira as datas e complete os intervalos, avisos e leituras de cada critério escolhido.'); return; }
     await this.#submit('plans', { action: 'SAVE', asset_id: asset, ...payload }, operation);
   }
-  async occurrence(plan: Plan, action: keyof typeof OCCURRENCES, v: Fields, operation: string) {
+  async occurrence(plan: Plan, action: keyof typeof OCCURRENCES, v: Fields, operation: string,
+                   basis?: {meterId:string;revision:number}) {
     if (this.locked || !this.active || !this.state.plans.includes(plan) || !plan.active || !known(OCCURRENCES, action)) return;
     const fields: Row = { action, plan_id: plan.id, eval_day: v.date };
+    if (plan.occurrenceRevision) {
+      fields.occurrence_id=plan.occurrence;
+      fields.revision=plan.occurrenceRevision;
+    }
     try {
       valid(day(v.date));
       if (plan.metres !== undefined) fields.current_odometer_m = scaled(v.km, 1000);
@@ -230,6 +379,10 @@ export class Maintenance extends CompanyPanel<State> {
       if (action === 'RECOMPUTE' && plan.metres !== undefined && (v.windowDay || v.windowKm)) {
         valid(day(v.windowDay) && v.windowDay < v.date);
         fields.window_start_day = v.windowDay; fields.window_start_odom = scaled(v.windowKm, 1000);
+        if (basis) {
+          valid(plan.occurrenceRevision && isUuid(basis.meterId) && positive(basis.revision));
+          fields.service_meter_id=basis.meterId; fields.reading_revision=basis.revision;
+        }
       }
     } catch { this.message('Confira a data, as leituras do medidor e o motivo da dispensa.'); return; }
     await this.#submit('plans', fields, operation);
@@ -259,7 +412,16 @@ export class Maintenance extends CompanyPanel<State> {
     if (this.locked || !this.actions(v).includes(action) || !tab) return;
     const payload: Row = { work_order_id: v.id, revision: v.revision, ...(tab === 'review' ? { decision: action } : { action }) };
     try {
-      if (action === 'QUOTE') {
+      if (action === 'QUOTE' && fields.bids) {
+        const offers=fields.bids.map(workshopOffer);
+        const winner=offers[fields.choice ?? -1];
+        valid(winner && offers.length>=2 && offers.length<=6 && offers.every(v=>this.#offered(v.supplier_id)) &&
+          new Set(offers.map(v=>v.supplier_id)).size===offers.length && label(fields.reason,500));
+        payload.comparison={offers,reason:fields.reason!.trim()};
+        payload.selected_quote_cents=winner.parts_cents+winner.labor_cents;
+        payload.quote_valid_until=winner.valid_until;
+        payload.supplier_id=winner.supplier_id;
+      } else if (action === 'QUOTE') {
         payload.selected_quote_cents = scaled(fields.quote, 100);
         if (fields.until) { valid(day(fields.until)); payload.quote_valid_until = fields.until; }
         valid(this.#offered(fields.supplier));
@@ -279,6 +441,7 @@ export class Maintenance extends CompanyPanel<State> {
   async #submit(tab: Tab, fields: Row, operation: string) {
     if (!this.has(TABS[tab]) || !isUuid(operation)) return;
     const body = { ...fields, schema_version: 1, operation_id: operation };
+    const filters = tab !== 'plans' && this.state.tab === tab ? this.state.history : {};
     await this.run(async (base, signal, received) => {
       const path = base + route(tab) + (tab === 'review' ? 'decide' : 'save');
       const raw = await this.api.privatePost(path, body, signal);
@@ -287,7 +450,7 @@ export class Maintenance extends CompanyPanel<State> {
       const id = tab === 'plans' ? result.plan_id ?? fields.plan_id : tab === 'review' ? result.id : result.work_order_id;
       check(isUuid(id) && (!fields.work_order_id || fields.work_order_id === id) && (!fields.plan_id || fields.plan_id === id));
       received(); check(!signal.aborted);
-      const current = await this.#read(base, tab, signal);
+      const current = await this.#read(base, tab, signal, filters);
       if (tab === 'review') {
         check(result.revision === Number(fields.revision) + 1);
         if (fields.decision === 'APPROVE') {
@@ -305,10 +468,20 @@ export class Maintenance extends CompanyPanel<State> {
         const plan = current.plans.find(p => p.id === id);
         check(plan && plan.occurrence === (result.next_occurrence_id ?? result.occurrence_id) && (!fields.asset_id || plan.asset === fields.asset_id));
       } else {
-        const order = current.orders.find(w => w.id === id);
+        let order = current.orders.find(w => w.id === id);
+        const visible = !!order;
+        if (!order) {
+          // Older records and changes that leave a filter are outside page one.
+          // Confirm the exact revision without appending an out-of-scope row.
+          check(!signal.aborted);
+          const exact = await this.#read(base, tab, signal, {work_order_id:id});
+          check(exact.orders.length === 1 && !exact.older && exact.orders[0].id === id);
+          order = exact.orders[0];
+        }
         check(order && (!fields.asset_id || order.asset === fields.asset_id) && positive(result.revision) &&
           result.revision === Number(fields.revision ?? 0) + 1 && order.revision >= result.revision &&
           (order.revision > result.revision || (fields.action === 'RELEASE_HOLD' ? order.hold === false && result.hold_open === false : order.state === result.state)));
+        if (!visible) return { ...current, message: `Ordem atualizada. OS nº ${order.number} · ${STATES[order.state]} · revisão ${order.revision}. A consulta voltou à primeira página.` };
       }
       return { ...current, message: tab === 'plans' ? 'Plano atualizado. Confira a próxima ocorrência.' : 'Ordem atualizada. Confira a revisão atual.' };
     }, true);

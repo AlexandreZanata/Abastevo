@@ -30,6 +30,15 @@ func trackReadGrants(t *testing.T, x trackingState) {
 	if err := x.f.Admin.QueryRow(t.Context(), `SELECT to_regclass('org_tracking_live_positions') IS NOT NULL`).Scan(&hasF5); err != nil {
 		t.Fatal(err)
 	}
+	var hasCases bool
+	if err := x.f.Admin.QueryRow(t.Context(), "SELECT to_regclass('org_tracking_alert_cases') IS NOT NULL").Scan(&hasCases); err != nil {
+		t.Fatal(err)
+	}
+	if hasCases {
+		if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_tracking_alert_cases TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if hasF5 {
 		if _, err := x.f.Admin.Exec(t.Context(), `GRANT SELECT,INSERT ON org_tracking_purge_receipts,org_tracking_geofence_commands,org_tracking_geofence_events,org_tracking_alerts,org_route_plans,org_route_plan_commands,org_route_computations TO `+role+`;
  GRANT SELECT ON org_trip_events,org_tracking_summaries,org_employee_profiles TO `+role+`;

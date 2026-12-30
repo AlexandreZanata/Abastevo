@@ -117,6 +117,14 @@ class AttachmentBook private constructor(val membershipId: String, val enrollmen
         return AttachmentBook(membershipId, enrollmentId, values + item)
     }
 
+    /** Replacing an open checklist answer may discard only its own unsubmitted draft. */
+    fun withoutDraft(id: String, owner: String): AttachmentBook {
+        val entry = requireNotNull(item(id))
+        require(entry.ownerOperationId == owner && entry.target.kind == DocumentTargetKind.CHECKLIST_ITEM &&
+            entry.state == AttachmentState.WAITING_FOR_RECORD && entry.target.id == id)
+        return AttachmentBook(membershipId, enrollmentId, values.filterNot { it.documentId == id })
+    }
+
     /** Compare-and-set of one attachment; null when the stored one differs from [expected]. */
     fun replace(expected: EnterpriseAttachment, next: EnterpriseAttachment): AttachmentBook? {
         require(next.sameDeclaration(expected))

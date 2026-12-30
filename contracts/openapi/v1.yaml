@@ -9212,6 +9212,7 @@ paths:
               type: object
               required: [family_id, access_token]
               properties:
+                cursor: {type: string, format: uuid, description: Previous next_cursor. A missing or foreign anchor produces an empty page.}
                 family_id: {type: string, format: uuid}
                 access_token: {type: string}
       responses:
@@ -9225,6 +9226,7 @@ paths:
                 type: object
                 required: [items]
                 properties:
+                  next_cursor: {type: string, format: uuid, description: Present only when older owner records remain.}
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/StationCorrection'}
@@ -9383,6 +9385,7 @@ paths:
               type: object
               required: [family_id, access_token]
               properties:
+                cursor: {type: string, format: uuid, description: Previous next_cursor. A missing or foreign anchor produces an empty page.}
                 family_id:
                   type: string
                   format: uuid
@@ -9400,6 +9403,7 @@ paths:
                 type: object
                 required: [items]
                 properties:
+                  next_cursor: {type: string, format: uuid, description: Present only when older owner records remain.}
                   items:
                     type: array
                     items:
@@ -20573,6 +20577,209 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/mine/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnAdvanceRead
+      summary: Read an own advance, eligible costs and proposals
+      description: Only the current employee of this membership can see their own costs, movements and proposals.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/mine/propose:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnAdvancePropose
+      summary: Propose settlement of an approved employee expense
+      description: Proposes an amount up to the two current balances. A proposal never moves money or approves the employee expense. Stale revisions require a new read.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.record
+        write: true
+        fresh: false
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, revision, expense_id, expense_revision, amount_centavos]
+              properties:
+                schema_version: {type: integer, enum: [1]}
+                operation_id: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1, format: int64}
+                expense_id: {type: string, format: uuid}
+                expense_revision: {type: integer, minimum: 1, format: int64}
+                amount_centavos: {type: string}
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002210
+              revision: 1
+              expense_id: 7b0e2a54-0000-4000-8000-000000002210
+              expense_revision: 1
+              amount_centavos: '500'
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/decline:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceDecline
+      summary: Decline a pending proposal
+      description: Requires fresh finance authority by a different person. Records the decision without a payment. To approve a proposal use the settlement command with the proposal id and the exact revisions and amount.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, revision, proposal_id]
+              properties:
+                schema_version: {type: integer, enum: [1]}
+                operation_id: {type: string, format: uuid}
+                revision: {type: integer, minimum: 1, format: int64}
+                proposal_id: {type: string, format: uuid}
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002210
+              revision: 1
+              proposal_id: 7b0e2a54-0000-4000-8000-000000002210
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/advances/{advance_id}/settle:
     post:
       tags:
@@ -27591,6 +27798,212 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseDriverReservations
+      summary: Find free periods and own requests on an assigned vehicle
+      description: Up to 48 hours. Only the current assignment permits access. Available windows exclude confirmed bookings and blocks. No other member or booking information is returned.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.start
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [starts_at, ends_at]
+              properties:
+                starts_at: {type: string, format: date-time}
+                ends_at: {type: string, format: date-time}
+            example:
+              starts_at: '2027-03-02T10:00:00Z'
+              ends_at: '2027-03-02T12:00:00Z'
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/request:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseDriverReserve
+      summary: Request a reservation on an assigned vehicle
+      description: The employee comes from the current membership. A request never confirms the vehicle. Conflicts omit details about other reservations.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.start
+        write: true
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, starts_at, ends_at, purpose]
+              properties:
+                schema_version: {type: integer, enum: [1]}
+                operation_id: {type: string, format: uuid}
+                starts_at: {type: string, format: date-time}
+                ends_at: {type: string, format: date-time}
+                purpose: {type: string}
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002210
+              starts_at: '2027-03-02T10:00:00Z'
+              ends_at: '2027-03-02T12:00:00Z'
+              purpose: 'Synthetic delivery'
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/cancel:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseDriverReservationCancel
+      summary: Cancel an own vehicle reservation
+      description: Only the same requester and employee can cancel their own non-mission booking on an assigned vehicle.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.start
+        write: true
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, reservation_id]
+              properties:
+                schema_version: {type: integer, enum: [1]}
+                operation_id: {type: string, format: uuid}
+                reservation_id: {type: string, format: uuid}
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002210
+              reservation_id: 7b0e2a54-0000-4000-8000-000000002210
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/request:
     post:
       tags:
@@ -32467,7 +32880,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+              $ref: '#/components/schemas/EnterpriseTrackingReplayRequest'
             example: {}
       responses:
         '200':
@@ -32479,6 +32892,218 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/tracking/alerts/cases/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAlertCaseRead
+      summary: Read the alert queue or its decision history
+      description: Use closed and after_id for a queue or alert_id and before_revision for the immutable history. Each page contains up to twenty entries.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: gps.geofence.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAlertCaseReadRequest'
+            example: {}
+      responses:
+        '200':
+          description: Read the alert queue or its decision history.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAlertCasePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/tracking/alerts/cases/change:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAlertCaseChange
+      summary: Record a decision on an alert
+      description: The first claim is against revision one. A claim, deadline change or reopening needs a future due_at. A note is required except on first claim. A racing or stale decision returns conflict.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: gps.geofence.manage
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAlertCaseChangeRequest'
+            example: {"schema_version": 1, "operation_id": "22222222-2222-4222-8222-222222222222", "alert_id": "11111111-1111-4111-8111-111111111111", "action": "CLAIM", "revision": 1, "due_at": "2030-01-01T08:00:00Z"}
+      responses:
+        '200':
+          description: Record a decision on an alert.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAlertCasePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/integrations/trackers/quality:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseTrackerQuality
+      summary: Compare tracker reception and delivery delays
+      description: Also requires fleet.asset.read. Half-open period up to seven days, clipped at server time. Only precise recording and active installations contribute. A missing ratio means fewer than two filled intervals. No coordinates or employee identities.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: integ.connection.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAssetPeriodRequest'
+            example: {"asset_ids": ["11111111-1111-4111-8111-111111111111"], "starts_at": "2026-01-01T00:00:00Z", "ends_at": "2026-01-01T08:00:00Z"}
+      responses:
+        '200':
+          description: Compare tracker reception and delivery delays.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTrackerQualityPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/coverage:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFleetShiftCoverage
+      summary: Check assignment gaps for selected vehicles
+      description: Half-open shift up to seven days, with microsecond precision. Applies fleet collection reach to each active non-implement asset. Unknown, inactive and hidden assets have null windows. Any such omission or uncovered interval marks the result partial.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAssetPeriodRequest'
+            example: {"asset_ids": ["11111111-1111-4111-8111-111111111111"], "starts_at": "2026-01-01T00:00:00Z", "ends_at": "2026-01-01T08:00:00Z"}
+      responses:
+        '200':
+          description: Check assignment gaps for selected vehicles.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetShiftCoveragePage'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -32702,7 +33327,7 @@ paths:
               $ref: '#/components/schemas/EnterpriseRoutePlanReadRequest'
       responses:
         '200':
-          description: Route plan history and computations.
+          description: Route plan history and computations. An unplanned trip may include linked_mission_id for a separate authorized read of its mission plan.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -36614,7 +37239,11 @@ paths:
       - enterprise-organizations
       operationId: enterpriseStockMovementsList
       summary: List internal fuel stock movements and reconciliations
-      description: Lists append-only tank movements and dip reconciliations under stock.movement.record.
+      description: >
+        Lists append-only tank movements and dip reconciliations under stock.movement.record.
+        The optional replenishment-only read also requires stock.tank.manage and one active tank.
+        It returns a consistent balance and all withdrawals over the last 720 hours, independent
+        of ledger pagination. Transfers, corrections and receipts affect only the balance.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -36636,7 +37265,7 @@ paths:
               $ref: '#/components/schemas/EnterpriseF6MovementListRequest'
       responses:
         '200':
-          description: Stock movements and reconciliations.
+          description: Stock movements and reconciliations or an explicitly requested replenishment basis.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -36644,6 +37273,9 @@ paths:
             application/json:
               schema:
                 type: object
+                properties:
+                  replenishment:
+                    $ref: '#/components/schemas/EnterpriseTankReplenishment'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -36921,7 +37553,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+              $ref: '#/components/schemas/EnterpriseF6OrderHistory'
             example: {}
       responses:
         '200':
@@ -37033,7 +37665,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EnterpriseEmptyRequest'
+              $ref: '#/components/schemas/EnterpriseF6OrderHistory'
             example: {}
       responses:
         '200':
@@ -37098,6 +37730,126 @@ paths:
       responses:
         '200':
           description: Decided work order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/maintenance/requests/mine/status:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseDriverRequestStatus
+      summary: Read the workshop status of one own trip incident
+      description: Read only the reporting membership’s incident and its corresponding work order number, state and hold. No price, supplier or other driver data.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: maint.request.create
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [incident_id]
+              properties:
+                incident_id: {type: string, format: uuid}
+            example:
+              incident_id: 7b0e2a54-0000-4000-8000-000000002210
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/maintenance/requests/mine/create:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseDriverRequestCreate
+      summary: Request service for an own trip incident
+      description: Creates one corrective REQUESTED order from an open signed report. The asset and description come from the report. Retries return the order already linked to it.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: maint.request.create
+        write: true
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [schema_version, operation_id, incident_id]
+              properties:
+                schema_version: {type: integer, enum: [1]}
+                operation_id: {type: string, format: uuid}
+                incident_id: {type: string, format: uuid}
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002210
+              incident_id: 7b0e2a54-0000-4000-8000-000000002210
+      responses:
+        '200':
+          description: Current private result or the authorized receipt of a retry.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -43895,6 +44647,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        check_qualifications: {type: boolean, description: Requires organization maintenance planning rights in addition to mission access. Default false.}
         limit:
           type: integer
           minimum: 1
@@ -43907,8 +44660,9 @@ components:
     EnterpriseMissionAssignee:
       type: object
       additionalProperties: false
-      description: An employee the assignment command would accept now; descriptive fields only (EDR-304).
+      description: An employee eligible under EDR-304. Optional advisory readiness contains no licence or course facts.
       properties:
+        readiness: {type: string, enum: [NO_ASSET, NO_RULE, DISABLED, QUALIFIED, LICENCE_MISSING, LICENCE_CATEGORY, LICENCE_INVALID, LICENCE_EXPIRES, TRAINING_MISSING, TRAINING_EXPIRES]}
         employee_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         display_name:
@@ -43925,6 +44679,18 @@ components:
       type: object
       additionalProperties: false
       properties:
+        requirement:
+          type: object
+          additionalProperties: false
+          required: [asset_id, load_kind, category, courses, revision, mission_revision, enabled]
+          properties:
+            asset_id: {type: string}
+            load_kind: {type: string, enum: [NONE, CARGO, PASSENGERS]}
+            category: {type: string}
+            courses: {type: array, maxItems: 10, items: {type: string}}
+            revision: {type: integer, minimum: 0}
+            mission_revision: {type: integer, minimum: 1}
+            enabled: {type: boolean}
         items:
           type: array
           maxItems: 100
@@ -44892,10 +45658,54 @@ components:
     EnterpriseEmptyRequest:
       type: object
       additionalProperties: false
+    EnterpriseTrackingReplayRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        since_revision:
+          type: integer
+          minimum: 0
+          description: An accepted segment revision for this trip. An unknown base or effective trip end requests a full replay.
+        metadata_revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Fingerprint of the previously returned summary, gaps, transitions and logbook.
     EnterpriseTrackingLiveListRequest:
       type: object
       additionalProperties: false
       properties:
+        page_after:
+          type: string
+          description: Empty for the first stable roster page, then the previous next_trip_id.
+          maxLength: 36
+        watch:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Revalidate loaded trips independent of page order. Returns changed items and removed_trip_ids.
+          items:
+            type: object
+            required: [trip_id, revision]
+            additionalProperties: false
+            properties:
+              trip_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              revision:
+                type: integer
+                minimum: 1
+        skip_alerts:
+          type: boolean
+          description: Skip alert work on secondary position or fence pages.
+        alert_revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Last ordered alert window fingerprint in this scope.
+        known_alert_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
         unit_id:
           type:
           - string
@@ -44912,10 +45722,137 @@ components:
           - 'null'
           minimum: 1
           maximum: 100
+    EnterpriseAssetPeriodRequest:
+      type: object
+      additionalProperties: false
+      required: [asset_ids, starts_at, ends_at]
+      properties:
+        asset_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+    EnterpriseTrackerQualityPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [asset_id, tracker_id, asset_label, provider, expected, received, missing, samples, sufficient, coverage_permille, mean_delay_ms, peak_delay_ms]
+            properties:
+              asset_id: {type: string, format: uuid}
+              tracker_id: {type: string, format: uuid}
+              asset_label: {type: string}
+              provider: {type: string}
+              expected: {type: integer, minimum: 0}
+              received: {type: integer, minimum: 0}
+              missing: {type: integer, minimum: 0}
+              samples: {type: integer, minimum: 0}
+              sufficient: {type: boolean}
+              coverage_permille: {type: [integer, 'null'], minimum: 0, maximum: 1000}
+              mean_delay_ms: {type: [integer, 'null'], minimum: 0}
+              peak_delay_ms: {type: [integer, 'null'], minimum: 0}
+    EnterpriseFleetShiftCoveragePage:
+      type: object
+      required: [items, partial]
+      properties:
+        partial: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            required: [asset_id, window]
+            properties:
+              asset_id: {type: string, format: uuid}
+              window:
+                type: [object, 'null']
+                required: [covered_by, gaps]
+                properties:
+                  covered_by: {type: integer, minimum: 0}
+                  gaps:
+                    type: array
+                    items:
+                      type: object
+                      required: [start, end]
+                      properties:
+                        start: {type: string, format: date-time}
+                        end: {type: string, format: date-time}
+    EnterpriseAlertCaseReadRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        alert_id: {type: string, format: uuid}
+        closed: {type: boolean}
+        after_id: {type: string, format: uuid}
+        before_revision: {type: integer, minimum: 0}
+    EnterpriseAlertCaseChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [alert_id, operation_id, schema_version, revision, action]
+      properties:
+        alert_id: {type: string, format: uuid}
+        operation_id: {type: string, format: uuid}
+        schema_version: {type: integer, enum: [1]}
+        revision: {type: integer, minimum: 1}
+        action: {type: string, enum: [CLAIM, SET_DUE, ESCALATE, RESOLVE, REOPEN]}
+        due_at: {type: string, format: date-time}
+        note: {type: string, maxLength: 280}
+    EnterpriseAlertCaseState:
+      type: object
+      required: [revision, status]
+      properties:
+        revision: {type: integer, minimum: 1}
+        status: {type: string, enum: [OPEN, ASSIGNED, ESCALATED, RESOLVED]}
+        owner_membership_id: {type: string, format: uuid}
+        due_at: {type: string, format: date-time}
+    EnterpriseAlertCasePage:
+      type: object
+      required: [items, next_id, next_before_revision, replayed, data_mode]
+      properties:
+        next_id: {type: string}
+        next_before_revision: {type: integer, minimum: 0}
+        replayed: {type: boolean}
+        data_mode: {type: string}
+        current:
+          $ref: '#/components/schemas/EnterpriseAlertCaseState'
+        items:
+          type: array
+          maxItems: 20
+          items:
+            allOf:
+            - $ref: '#/components/schemas/EnterpriseAlertCaseState'
+            - type: object
+              required: [alert_id]
+              properties:
+                alert_id: {type: string, format: uuid}
+                kind: {type: string}
+                trip_id: {type: string, format: uuid}
+                actor_membership_id: {type: string, format: uuid}
+                recorded_at: {type: string, format: date-time}
+                note: {type: string}
+                action: {type: string, enum: [CLAIM, SET_DUE, ESCALATE, RESOLVE, REOPEN]}
     EnterpriseGeofenceListRequest:
       type: object
       additionalProperties: false
       properties:
+        skip_alerts:
+          type: boolean
+          description: Skip alert work on secondary position or fence pages.
+        alert_revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Last ordered alert window fingerprint in this scope.
+        known_alert_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
         unit_id:
           type:
           - string
@@ -44963,6 +45900,49 @@ components:
       properties:
         owner_kind: {type: string, enum: [MISSION, TRIP]}
         owner_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+    EnterpriseItineraryPoint:
+      type: object
+      additionalProperties: false
+      required: [label, source, lat_e7, lon_e7]
+      properties:
+        sequence: {type: integer, minimum: 1, maximum: 102}
+        label: {type: string, minLength: 1, maxLength: 160}
+        source: {type: string, enum: [COORDINATES, OFFLINE_MAP_SEARCH, ORGANIZATION_PLACE, STATION_CATALOG]}
+        place_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        station_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        note: {type: string, maxLength: 280}
+        lat_e7: {type: integer, minimum: -900000000, maximum: 900000000}
+        lon_e7: {type: integer, minimum: -1800000000, maximum: 1800000000}
+        truck:
+          type: object
+          description: Origin only. Requires heavy_asset_notice. No car computation may qualify as a truck route.
+          additionalProperties: false
+          required: [height_mm, gross_kg, cargo]
+          properties:
+            height_mm: {type: integer, minimum: 1, maximum: 100000}
+            gross_kg: {type: integer, minimum: 1, maximum: 10000000}
+            cargo: {type: string, enum: [GENERAL, HAZARDOUS, OVERSIZE]}
+        restriction:
+          type: object
+          description: Company evidence for the incoming leg. Missing values are unknown. Incompatible legs are refused.
+          additionalProperties: false
+          required: [source, verified_day]
+          properties:
+            source: {type: string, minLength: 1, maxLength: 120}
+            verified_day: {type: string, format: date}
+            max_height_mm: {type: integer, minimum: 1, maximum: 100000}
+            max_weight_kg: {type: integer, minimum: 1, maximum: 10000000}
+            cargo_allowed: {type: boolean}
+        delivery:
+          type: object
+          additionalProperties: false
+          required: [reference, window_start, window_end, service_minutes, travel_minutes]
+          properties:
+            reference: {type: string, minLength: 1, maxLength: 40}
+            window_start: {type: string, format: date-time}
+            window_end: {type: string, format: date-time}
+            service_minutes: {type: integer, minimum: 0, maximum: 10080}
+            travel_minutes: {type: integer, minimum: 0, maximum: 10080}
     EnterpriseRoutePlanSaveRequest:
       type: object
       additionalProperties: false
@@ -44977,8 +45957,7 @@ components:
           type: array
           minItems: 2
           maxItems: 102
-          items:
-            type: object
+          items: {$ref: '#/components/schemas/EnterpriseItineraryPoint'}
         options:
           type: object
         planned_distance_m: {type: ['integer', 'null'], minimum: 1}
@@ -45074,6 +46053,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        tank_number: {type: integer, minimum: 1, maximum: 256, description: Optional one-based tank position supplied with tank_reason.}
+        tank_reason: {type: string, maxLength: 280, description: Reason when above stated capacity or an empty string.}
         asset_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         responsible_employee_id:
@@ -47100,7 +48081,7 @@ components:
       type: object
       additionalProperties: false
       description: One answer per item in item order. NOT_APPLICABLE only on optional items (rechecked). photo is a
-        declaration of a photo of a NOT_OK item; it is RETRY/UNAVAILABLE until the run-photo channel exists.
+        declaration of a JPEG of a NOT_OK item. The attachment manifest follows the order of answers with photo true.
       properties:
         answer:
           type: string
@@ -47125,7 +48106,8 @@ components:
       type: object
       additionalProperties: false
       description: Owner schema1 for check.run.complete (EMP-CHECK-002, B-BR-EMP-439). Entity type checklist_run with the
-        device run UUID and no expected revision; no depends_on, soft_references or attachments. The envelope declaration
+        device run UUID and no expected revision, depends_on or soft_references. Each declared photo has one matching
+        JPEG manifest in the envelope (1 to 5242880 bytes). Upload follows acceptance. The envelope declaration
         is the completion. template_version and policy_revision are the cached ones the device used; device_outcome is
         the device's own computation and never governs; acknowledged ("Estou ciente das pendências") is true only with
         COMPLETED_WITH_ISSUES. The server recheck and its flags are never fields of the payload.
@@ -47345,6 +48327,30 @@ components:
             type: integer
             minimum: 1
             maximum: 40
+        comparison:
+          type: array
+          description: A returned vehicle compared with the linked departure inspection when available.
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [position, label, condition]
+            properties:
+              position: {type: integer, minimum: 1, maximum: 40}
+              label: {type: string}
+              condition: {type: string, enum: [PREVIOUS, NEW, CLEARED, UNKNOWN]}
+        photos:
+          type: array
+          description: Manifest and storage status only. Reading verified bytes requires separate document authorization.
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [position, document_id, stored]
+            properties:
+              position: {type: integer, minimum: 1, maximum: 40}
+              document_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              stored: {type: boolean}
         released_at:
           type: string
           format: date-time
@@ -47844,8 +48850,10 @@ components:
           type: object
           description: Filters of the format, lower-snake keys, no null, at most 4096 canonical bytes. Each admitted list kind accepts
             only its closed filter object (EnterpriseAssetListExportParameters, EnterpriseMeterReadingListExportParameters,
-            EnterpriseEmployeeListExportParameters). rpt.trip_logbook.pdf, rpt.fueling_statement.pdf and org.full_export.zip
-            take no filter, so the object is empty and any key is VALIDATION_FAILED. For data.market_comparison.json use baseline and
+            EnterpriseEmployeeListExportParameters). org.full_export.zip requires an empty object.
+            rpt.trip_logbook.pdf and rpt.fueling_statement.pdf accept an empty object for the latest 200 records,
+            period_start and period_end (inclusive organization calendar dates) with optional asset_id for a signed index,
+            or index_id and volume (1 to 200) for a verified part of that index. An index covers at most 40000 rows. For data.market_comparison.json use baseline and
             reference objects each with a dataset key and a positive integer revision, plus the fuel product code. Both input revisions must
             be prepared and admitted. Source rights and Data entitlement are checked again when the report is built and delivered.
       required:
@@ -48248,6 +49256,7 @@ components:
     EnterpriseReferenceFeedRequest:
       type: object
       additionalProperties: false
+      not: {required: [equipment, trip_id]}
       properties:
         schema_version:
           type: integer
@@ -48265,6 +49274,10 @@ components:
           $ref: '#/components/schemas/EnterpriseUUID'
         enrollment_id:
           $ref: '#/components/schemas/EnterpriseUUID'
+        equipment:
+          type: boolean
+          const: true
+          description: Opt in to tank details and latest effective readings for the assigned assets. Omit with trip_id.
         trip_id:
           $ref: '#/components/schemas/EnterpriseUUID'
           description: Exact trip of the enrolled driver. Requires a null cursor.
@@ -48313,7 +49326,7 @@ components:
                     type: array
                     minItems: 2
                     maxItems: 102
-                    items: {type: object}
+                    items: {$ref: '#/components/schemas/EnterpriseItineraryPoint'}
                   avoid_toll: {type: boolean}
                   avoid_motorway: {type: boolean}
                   avoid_ferry: {type: boolean}
@@ -48388,6 +49401,20 @@ components:
           items:
             type: string
             maxLength: 64
+        tanks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [position, role, capacity, unit, products]
+            properties:
+              position: {type: integer, minimum: 0, maximum: 255}
+              role: {type: string}
+              capacity: {type: integer, format: int64, minimum: 1, description: Capacity in thousandths of the stated unit.}
+              unit: {type: string}
+              products:
+                type: array
+                items: {type: string}
         meters:
           type: array
           maxItems: 16
@@ -48402,6 +49429,14 @@ components:
                 enum:
                 - ODOMETER
                 - HOUR_METER
+              latest:
+                type: object
+                additionalProperties: false
+                description: Last effective reading on the current meter segment as of the feed.
+                required: [at, value]
+                properties:
+                  at: {type: string, format: date-time}
+                  value: {type: integer, format: int64, minimum: 0}
               modulus:
                 anyOf:
                 - type: integer
@@ -48589,7 +49624,7 @@ components:
           $ref: '#/components/schemas/EnterpriseUUID'
         target_kind:
           type: string
-          enum: [ASSET, EMPLOYEE, METER_READING, INCIDENT, FUELING, EXPENSE]
+          enum: [ASSET, EMPLOYEE, METER_READING, INCIDENT, FUELING, EXPENSE, CHECKLIST_ITEM]
         target_id:
           $ref: '#/components/schemas/EnterpriseUUID'
       required:
@@ -49567,6 +50602,21 @@ components:
       type: object
       additionalProperties: false
       properties:
+        service_window:
+          type: object
+          description: Confirmed positive odometer use in the current segment over 7 to 30 company days. Missing for insufficient observations.
+          additionalProperties: false
+          required: [start_day, end_day, from_m, to_m, revision]
+          properties:
+            revision:
+              type: integer
+              format: int64
+              minimum: 1
+              description: Odometer projection revision to echo as reading_revision with service_meter_id on an automatic reevaluation.
+            start_day: {type: string, format: date}
+            end_day: {type: string, format: date}
+            from_m: {type: string, pattern: '^[0-9]+$'}
+            to_m: {type: string, pattern: '^[0-9]+$'}
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
         asset_id:
@@ -57081,6 +58131,10 @@ components:
             - exp.expense.review
             - check.incident.manage
             - auth.delegation.manage
+        field_gps_until:
+          type: string
+          format: date-time
+          description: Optional short-lived phone GPS clearance for this selected organization. Absence disables commercial capture. Requires current signed device, trip and recording authority.
         role_guide:
           type: object
           description: Reference for role managers only. Rules and requirements are evaluated at each use.
@@ -67136,6 +68190,20 @@ components:
       additionalProperties: false
       required: [advance_id, employee_id, employee_name, given_on, state, revision, given_centavos, settled_centavos, returned_centavos, open_centavos, employee_open_centavos, entries, costs, more_costs]
       properties:
+        proposals:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [proposal_id, expense_id, advance_revision, expense_revision, amount_centavos, state]
+            properties:
+              proposal_id: {type: string, format: uuid}
+              expense_id: {type: string, format: uuid}
+              advance_revision: {type: integer, minimum: 1}
+              expense_revision: {type: integer, minimum: 1}
+              amount_centavos: {type: string}
+              state: {type: string, enum: [PENDING, ACCEPTED, DECLINED, STALE, REVERSED]}
         advance_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         employee_id:
@@ -67254,6 +68322,8 @@ components:
         amount_centavos:
           type: string
           pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        proposal_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
         note:
           type: string
           maxLength: 280
@@ -68903,6 +69973,8 @@ components:
       additionalProperties: false
       required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable, amendments, amount_locked]
       properties:
+        tank_number: {type: integer, minimum: 1, maximum: 256}
+        tank_reason: {type: string, maxLength: 280}
         approvals:
           $ref: '#/components/schemas/EnterpriseReviewApprovals'
         duplicates:
@@ -69171,6 +70243,7 @@ components:
         operation_id: {type: string, format: uuid}
         tracker_id: {type: string, format: uuid}
         revision: {type: integer, format: int64, minimum: 1}
+        binding_token: {type: string, pattern: '^[0-9a-f]{64}$', description: Explicitly confirm the current tracker and eligible review. Edits only. Mutually exclusive with replacement.}
         replace_connection_revision:
           type: integer
           format: int64
@@ -69195,6 +70268,7 @@ components:
         device_code: {type: string}
         expected_seconds: {type: integer, minimum: 3, maximum: 3600}
         changed_at: {type: string, format: date-time}
+        binding_token: {type: string, pattern: '^[0-9a-f]{64}$', description: Opaque confirmation tied to the listed device and current ready review.}
         last_received_at:
           type: [string, 'null']
           format: date-time
@@ -72025,7 +73099,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [ASSET, EMPLOYEE, METER_READING, INCIDENT, FUELING, EXPENSE]
+          enum: [ASSET, EMPLOYEE, METER_READING, INCIDENT, FUELING, EXPENSE, CHECKLIST_ITEM]
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
       example:
@@ -72222,6 +73296,21 @@ components:
       additionalProperties: false
       properties:
         tank_id: {type: string}
+        replenishment_only: {type: boolean, default: false}
+    EnterpriseTankReplenishment:
+      type: object
+      additionalProperties: false
+      required: [tank_id, product, unit, capacity_milli, balance_milli, as_of, days, dispenses, dispensed_milli]
+      properties:
+        tank_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        product: {type: string}
+        unit: {type: string, enum: [L, M3, KWH]}
+        capacity_milli: {type: integer, format: int64, minimum: 1}
+        balance_milli: {type: integer, format: int64}
+        as_of: {type: string, format: date-time}
+        days: {type: integer, minimum: 1, maximum: 30, description: Observation days rounded up for a new tank.}
+        dispenses: {type: integer, format: int64, minimum: 0}
+        dispensed_milli: {type: integer, format: int64, minimum: 0}
     EnterpriseF6MovementRecordRequest:
       type: object
       additionalProperties: false
@@ -72256,11 +73345,29 @@ components:
       additionalProperties: false
       required: [schema_version, operation_id, action]
       properties:
+        qualification:
+          type: object
+          additionalProperties: false
+          description: QUALIFICATION_POLICY sets rules by asset and load. Revision zero creates. Empty category and courses retire a rule.
+          required: [load_kind, category, courses, revision]
+          properties:
+            revision: {type: integer, minimum: 0}
+            load_kind: {type: string, enum: [NONE, CARGO, PASSENGERS]}
+            category: {type: string, enum: ['', A, ACC, B, C, D, E]}
+            courses: {type: array, uniqueItems: true, maxItems: 10, items: {type: string, pattern: '^[A-Z][A-Z0-9_-]{0,31}$'}}
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
         action: {type: string}
         plan_id: {type: string}
+        occurrence_id:
+          type: string
+          format: uuid
+          description: Open occurrence shown in the plan list. Send with its occurrence_revision in revision to reject stale service decisions.
+        service_meter_id:
+          type: string
+          format: uuid
+          description: For an automatic RECOMPUTE only. Requires occurrence_id, revision, reading_revision and the exact service_window dates and metre readings.
         asset_id: {type: string}
         name: {type: string}
         distance_interval_m: {type: integer}
@@ -72311,11 +73418,79 @@ components:
         kind: {type: string}
         expiry_day: {type: string}
         is_cover_photo: {type: boolean}
+    EnterpriseF6OrderHistory:
+      type: object
+      additionalProperties: false
+      properties:
+        work_order_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: Restrict the authorized page to this order. All other filters still apply. Cannot be combined with tyre_serial.
+        asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        state: {type: string, enum: [DRAFT, REQUESTED, QUOTED, APPROVED, SCHEDULED, IN_EXECUTION, COMPLETED, CLOSED, REJECTED, CANCELLED]}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        limit: {type: integer, minimum: 1, maximum: 200}
+        cursor: {type: string}
+        tyre_serial: {type: string, maxLength: 120, description: Exclusive manager lookup. An empty label asks for activation status.}
+    EnterpriseF6QuoteComparison:
+      type: object
+      additionalProperties: false
+      required: [offers, reason]
+      properties:
+        selected: {type: string, format: uuid, readOnly: true}
+        revision: {type: integer, minimum: 1, readOnly: true}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        offers:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [supplier_id, parts, parts_cents, service, labor_cents, days, warranty_days, valid_until]
+            properties:
+              supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              parts: {type: string, maxLength: 500}
+              parts_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+              service: {type: string, maxLength: 500}
+              labor_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+              days: {type: integer, minimum: 0, maximum: 3650}
+              warranty_days: {type: integer, minimum: 0, maximum: 36500}
+              valid_until: {type: string, format: date}
     EnterpriseF6WorkOrderList:
       type: object
       additionalProperties: false
       required: [work_orders, data_mode]
       properties:
+        next_cursor: {type: string}
+        tyre:
+          type: object
+          additionalProperties: false
+          required: [enabled, serial_number, revision, asset_id, state, position, events, cost_cents]
+          properties:
+            enabled: {type: boolean}
+            serial_number: {type: string}
+            component_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+            revision: {type: integer, minimum: 0}
+            asset_id: {type: string}
+            state: {type: string, enum: ['', INSTALLED, REMOVED, SCRAPPED]}
+            position: {type: string}
+            distance_m: {type: integer, minimum: 0, description: Absent if any installation lacks independent readings.}
+            cost_cents: {type: integer, minimum: 0}
+            events:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [kind, cost_cents, asset_id, work_order_id, position, at]
+                properties:
+                  kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, RETREAD, SCRAP]}
+                  cost_cents: {type: integer, minimum: 0}
+                  asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+                  work_order_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+                  position: {type: string}
+                  at: {type: string, format: date-time}
         data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
         work_orders:
           type: array
@@ -72327,6 +73502,8 @@ components:
       additionalProperties: false
       required: [id, number, asset_id, kind, origin_kind, description, state, requester_membership_id, quote_required, invoice_required, tolerance_percent, parts_cents, service_cents, discount_cents, arithmetic_mismatch, hold_open, after_the_fact, revision]
       properties:
+        created_at: {type: string, format: date-time}
+        comparison: {$ref: '#/components/schemas/EnterpriseF6QuoteComparison'}
         id: {$ref: '#/components/schemas/EnterpriseUUID'}
         number: {type: integer, minimum: 1}
         asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
@@ -72366,6 +73543,15 @@ components:
       additionalProperties: false
       required: [schema_version, operation_id, action]
       properties:
+        comparison: {$ref: '#/components/schemas/EnterpriseF6QuoteComparison'}
+        tyre:
+          type: object
+          description: TYRE_EVENT after ENABLE_TYRES. Requires serial_number, asset_id and work_order_id. Later events include component_id and current revision.
+          additionalProperties: false
+          required: [kind, cost_cents]
+          properties:
+            kind: {type: string, enum: [INSTALL, ROTATE, TRANSFER, REMOVE, RETREAD, SCRAP]}
+            cost_cents: {type: integer, minimum: 0, maximum: 1000000000000}
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
@@ -72393,7 +73579,9 @@ components:
         component_kind: {type: string}
         serial_number: {type: string}
         position: {type: string}
-        component_state: {type: string}
+        component_state:
+          type: string
+          description: For legacy COMPONENT_SAVE updates. A removed tyre can return to its stored position only if the position is free and individual tyre tracking is still disabled. Scrapped tyres cannot be restored. Use TYRE_EVENT for tracked tyres.
         meter_value: {type: integer}
         part_code: {type: string}
         part_name: {type: string}

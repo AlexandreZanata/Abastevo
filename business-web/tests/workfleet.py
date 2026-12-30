@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from panels import open_section
-from workspace import ACCOUNT, COMPANY, ORIGIN, Company, check_layout, uid
+from workspace import ACCOUNT, COMPANY, MEMBER, ORIGIN, Company, check_layout, uid
 
 
 class Board(Company):
@@ -28,6 +28,8 @@ class Board(Company):
         index = json.dumps({"version":2,"source":"OpenStreetMap","sha256":"f"*64,
                             "tiles":{"-24:-47":[len(data),len(directory)]}}).encode()
         self.roads = b"ABMAP2\n"+struct.pack("<I",len(index))+index+data+directory
+        self.case = dict(status="OPEN", revision=1)
+        self.decisions = []
         self.replays = 0
         self.refuse = False
         self.fences = [dict(id=uid(500), name="Pátio norte", kind="CIRCLE", center_lat_e7=-234017000,
@@ -64,6 +66,22 @@ class Board(Company):
             return reply(dict(items=rows, next_cursor="more", jobs=[dict(title="Motorista", employees=48),
                               dict(title="Assistente", employees=12), dict(title="Supervisor de operações", employees=3)],
                               jobs_partial=False))
+        if "/tracking/alerts/cases/" in path:
+            data = route.request.post_data_json
+            if path.endswith("/read") and "alert_id" not in data:
+                matches = self.decisions and data["closed"] == (self.case["status"] == "RESOLVED")
+                entry = dict(**self.case, alert_id=uid(890), trip_id=uid(100), kind="LONG_STOP")
+                return reply(dict(items=[entry] if matches else [], next_before_revision=0, next_id="", replayed=False))
+            assert data["alert_id"] == uid(890)
+            if path.endswith("/change"):
+                assert data["revision"] == self.case["revision"]
+                self.case.update(status="RESOLVED" if data["action"] == "RESOLVE" else "ASSIGNED",
+                                 revision=self.case["revision"]+1, owner_membership_id=MEMBER)
+                if data.get("due_at"):
+                    self.case["due_at"] = data["due_at"]
+                self.decisions.insert(0, dict(**self.case, actor_membership_id=MEMBER, alert_id=uid(890),
+                                              recorded_at=self.at, action=data["action"], note=data["note"]))
+            return reply(dict(items=self.decisions, current=self.case, next_before_revision=0, next_id="", replayed=False))
         if path.endswith("/tracking/live/list"):
             self.live_reads.append(route.request.post_data_json["since_revision"])
             if self.refuse:
@@ -82,7 +100,9 @@ class Board(Company):
             if self.version > 1:
                 items[0].update(revision=1100+self.version, source="PHONE" if self.version == 3 else "VEHICLE_GPS")
             items = sorted((row for row in items if row["revision"] > start), key=lambda row: row["revision"])[:100]
-            return reply(dict(items=items, alerts=[], max_revision=items[-1]["revision"] if items else 0))
+            alert = dict(id=uid(890), kind="LONG_STOP", trip_id=uid(100), observed_at=self.at,
+                         duration_seconds=780, threshold_seconds=600)
+            return reply(dict(items=items, alerts=[alert], max_revision=items[-1]["revision"] if items else 0))
         if path.endswith("/track/replay"):
             self.replays += 1
             points = [dict(lat_e7=-234016000 + i * 1000, lon_e7=-465012000 + min(i, 12)*1000, accuracy_m=8,
@@ -258,10 +278,28 @@ def verify(screenshots):
         expect(page.locator(".ops-fleet li")).to_have_count(25)
         page.locator("#ops-toggle-view").click()
         expect(page.locator("#ops-map-host")).to_contain_text("Condutor 04")
+        page.locator("#ops-alert-list").get_by_role("button", name="Atendimento").click()
+        page.locator("#ops-cases input[type=datetime-local]").fill("2027-01-15T12:00")
+        page.locator("#ops-cases").get_by_role("button", name="Assumir alerta").click()
+        expect(page.locator("#ops-cases-status")).to_contain_text("Você")
+        page.locator("#ops-case-note").fill("Descarga concluída.")
+        page.locator("#ops-cases").get_by_role("button", name="Registrar solução").click()
+        expect(page.locator("#ops-cases-status")).to_contain_text("Resolvido")
+        page.locator("#ops-cases").get_by_role("button", name="Resolvidos", exact=True).click()
+        expect(page.locator("#ops-cases-list")).to_contain_text("Parada prolongada · viagem "+uid(100)[:8])
+        page.locator("#ops-cases").get_by_role("button", name="Abrir atendimento").click()
+        page.locator("#ops-cases input[type=datetime-local]").fill("2027-01-20T12:00")
+        page.locator("#ops-case-note").fill("Revisar a mudança de turno.")
+        page.locator("#ops-cases").get_by_role("button", name="Reabrir e assumir").click()
+        expect(page.locator("#ops-cases-list")).to_contain_text("Reabriu")
+        expect(page.locator("#ops-cases-list")).to_contain_text("Descarga concluída.")
+        expect(page.locator("#ops-load")).to_be_enabled()
         api.refuse = True
         page.locator("#ops-load").click()
         expect(page.locator("#ops-geofence-list")).not_to_contain_text("Garagem de apoio")
         assert "Condutor 04" not in page.locator("#ops-panel").text_content()
+        expect(page.locator("#ops-cases")).to_be_hidden()
+        expect(page.locator("#ops-cases-list")).to_be_empty()
         expect(page.locator(".ops-layer")).not_to_contain_text("Referências no mapa")
         expect(page.locator("#ops-live-card")).to_be_hidden()
         expect(page.locator("#ops-map-host canvas")).to_have_count(0)

@@ -96,13 +96,14 @@ type Approval struct {
 	Credential             CredentialRef
 	MaxBytes               int64
 	MaxItems               int32
-	ReadyAt                time.Time
+	ReadyAt, ExpiresAt     time.Time
 }
 
 func (a Approval) Check(kind Kind, resource string, now time.Time, requireReady bool) error {
 	if !validID(a.ID) || a.Revision < 1 || !kind.Valid() || !providerCode.MatchString(a.Provider) ||
 		len(a.Provider) > 64 || a.MaxBytes < 1 || a.MaxItems < 1 || now.IsZero() ||
-		(a.Resource != "" && !validID(a.Resource)) || a.Kind != kind || a.Resource != resource || a.Decision != "APPROVED" {
+		(a.Resource != "" && !validID(a.Resource)) || a.Kind != kind || a.Resource != resource || a.Decision != "APPROVED" ||
+		(!a.ExpiresAt.IsZero() && !now.Before(a.ExpiresAt)) {
 		return ErrDenied
 	}
 	if requireReady && (a.ReadyAt.IsZero() || a.ReadyAt.After(now) || kind != FuelCardStatement && a.Credential.Reference() == "") {

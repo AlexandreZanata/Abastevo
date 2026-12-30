@@ -272,15 +272,24 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	readPressure := platformjobs.NewReadPressure()
 	refused := func(cause string) func(string) {
-		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
+		return func(kind string) {
+			if cause == "busy" {
+				readPressure.Busy()
+			}
+			_ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind})
+		}
 	}
 	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
 	sharedReads.Unseen = unseenWrite
 	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
-	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	startup := startupReads{failed: func() {
+		logger.Error(context.Background(), "api.boards-unavailable", "startup board preparation stopped")
+	}}
+	router.Use(httpserver.AnswerExpired, startup.capture, sharedReads.Middleware)
 	// The defence sees what the cache did not answer, the refusals of the next
 	// limits included (B-BR-DEF, ADR-036).
 	defense := newActiveDefense(cfg.Defense, logger, clientIP, regions.Lookup)
@@ -327,6 +336,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
 		})
 		checks = append(checks, health.Check{Name: "nearby-index", Fn: func(context.Context) error { return nearby.Ready() }})
+	}
+	if cfg.PublicCacheMegabytes > 0 {
+		checks = append(checks, health.Check{Name: "public-boards", Fn: startup.ready})
 	}
 	healthHandler, err := health.New(logger, 0, checks...)
 	if err != nil {
@@ -2015,6 +2027,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		defer close(usageDone)
 		usageRecorder.Run(usageCtx, time.Minute)
 	}()
+	if cfg.PublicCacheMegabytes > 0 {
+		var after func() error
+		if nearby != nil {
+			after = nearby.Ready
+		}
+		go startup.run(ctx, after)
+	}
+	go readPressure.Run(ctx, primaryPool)
 	go defense.run(ctx, primaryPool, rawPool)
 	err = server.Run(ctx)
 	stopUsage()

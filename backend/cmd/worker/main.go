@@ -1087,6 +1087,7 @@ func run() error {
 		}
 		if cfg.EnterprisePortalRefreshEnabled {
 			handlers[enterprisejobs.RefreshKind] = enterprisejobs.Refresh{
+				Pressure:   queue.APIBusy,
 				ExportRoot: cfg.EnterpriseExportRoot, PortalRoot: cfg.EnterprisePortalRoot,
 				SiteURL: cfg.EnterprisePortalSiteURL, Indexable: cfg.EnterprisePortalIndexable,
 				OfficialOnly:     cfg.EnterprisePortalOfficialOnly,
@@ -1321,6 +1322,7 @@ func run() error {
 		helpdeskjobs.SweepSchedule(),
 		sourceHealthSchedule(cfg.SourceHealthEnabled),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
+		trackingSilenceSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),

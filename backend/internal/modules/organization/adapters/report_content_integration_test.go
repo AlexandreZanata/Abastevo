@@ -34,7 +34,7 @@ func (reportRights) CheckRequesterTx(context.Context, pgx.Tx, kernel.OrgScope, e
 	return nil
 }
 
-func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Time, limits exports.Limits) (exports.File, error) {
+func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Time, limits exports.Limits, filters ...[]byte) (exports.File, error) {
 	t.Helper()
 	registry, err := exportapp.NewRegistry(intelligencepg.ExportFormats(fx.f.Runtime, reportRights{})...)
 	if err != nil {
@@ -48,7 +48,11 @@ func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Ti
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := format.Produce(t.Context(), exportapp.ProduceInput{Scope: fx.scope, ExportID: onboardingID(t), Requester: exportapp.Requester{AccountID: fx.actor.AccountID, MembershipID: fx.member}, Parameters: []byte(`{}`), AsOf: asOf}, sink); err != nil {
+	params := []byte(`{}`)
+	if len(filters) > 0 {
+		params = filters[0]
+	}
+	if err := format.Produce(t.Context(), exportapp.ProduceInput{Scope: fx.scope, ExportID: onboardingID(t), Requester: exportapp.Requester{AccountID: fx.actor.AccountID, MembershipID: fx.member}, Parameters: params, AsOf: asOf}, sink); err != nil {
 		return exports.File{}, err
 	}
 	return sink.Result()
@@ -126,6 +130,26 @@ func TestTripLogbookListsTripsApprovedAtItsInstant(t *testing.T) {
 		}
 	}
 	check(asOf, map[string]bool{approved: true, amended: true})
+	for _, sample := range []struct {
+		asset, start, end string
+		rows              bool
+	}{
+		{x.vehicle.AssetID, "2000-01-01", "2099-12-31", true},
+		{onboardingID(t), "2000-01-01", "2099-12-31", false},
+		{x.vehicle.AssetID, "2000-01-01", "2000-01-02", false},
+	} {
+		params, err := json.Marshal(map[string]string{"period_start": sample.start, "period_end": sample.end, "asset_id": sample.asset})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := reportContent(t, x.legalFixtureState, intelligencepg.TripLogbookPDFKind, asOf, exports.DefaultLimits(), params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(file.Bytes, []byte("volume=1 first=1 last=2 sha256=")) != sample.rows || bytes.Contains(file.Bytes, []byte("volume=")) != sample.rows {
+			t.Fatal("wrong period, vehicle or cutoff in logbook index")
+		}
+	}
 	check(databaseInstant(t, x.legalFixtureState), map[string]bool{approved: true, amended: true, late: true})
 }
 

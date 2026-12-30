@@ -32,14 +32,22 @@ class ChecklistRunEnvelope(val binding: SyncBinding, val membershipId: String, v
     override fun toString(): String = "EnterpriseChecklistRunEnvelope(redacted)"
 }
 
-/** One answer in wire form; the builder validates it. A photo claim is never produced (EDR-286). */
-class ChecklistRunAnswerInput(val answer: String, val note: String?, val photo: Boolean = false) {
+/** An immutable declaration of a sealed JPEG, distinct from proof of verified storage. */
+data class ChecklistEvidence(val ownerId: String, val documentId: String, val hash: String, val bytes: Long) {
+    init {
+        EnterprisePartition.requireId(ownerId)
+        EnterprisePartition.requireId(documentId)
+        require(ownerId != documentId && bytes in 1..5_242_880 && hash.matches(Regex("[0-9a-f]{64}")))
+    }
+    override fun toString() = "ChecklistEvidence(redacted)"
+}
+class ChecklistRunAnswerInput(val answer: String, val note: String?, val photo: Boolean = false, val evidence: ChecklistEvidence? = null) {
     override fun toString(): String = "EnterpriseChecklistRunAnswerInput(redacted)"
 }
 
 /** One decoded answer; the note is private field text and never rendered by a log. */
-class ChecklistRunAnswer(val answer: String, val note: String?) {
-    override fun equals(other: Any?): Boolean = other is ChecklistRunAnswer && answer == other.answer && note == other.note
+class ChecklistRunAnswer(val answer: String, val note: String?, val evidence: ChecklistEvidence? = null) {
+    override fun equals(other: Any?): Boolean = other is ChecklistRunAnswer && answer == other.answer && note == other.note && evidence == other.evidence
     override fun hashCode(): Int = 31 * answer.hashCode() + (note?.hashCode() ?: 0)
     override fun toString(): String = "EnterpriseChecklistRunAnswer(redacted)"
 }
@@ -82,8 +90,7 @@ object ChecklistRunOperations {
     const val MAX_COUNTER = 2_147_483_647L
 
     /**
-     * `check.run.complete` schema 1 (B-BR-EMP-439): no expected revision, dependency, soft reference or attachment.
-     * Every malformed value is refused first; a photo claim on a NOT_OK answer is then UNSUPPORTED, like the intake.
+     * `check.run.complete` schema 1. Photo flags are paired with signed manifests in ascending answer order.
      */
     fun complete(envelope: ChecklistRunEnvelope, runId: String, assetId: String, context: String, templateId: String, templateVersion: Long,
         policyRevision: Long, startedAt: String, answers: List<ChecklistRunAnswerInput>, deviceOutcome: String,
@@ -102,13 +109,15 @@ object ChecklistRunOperations {
         val started = startedInstant(startedAt)
         val declared = declaration(envelope.declared)
         if (started.isAfter(declared.occurredAt)) throw malformed()
-        if (photo) throw unsupported()
+        val manifests = answers.mapNotNull { it.evidence }
+        if (photo != manifests.isNotEmpty()) throw unsupported()
+        if (answers.any { it.photo != (it.evidence != null) } || manifests.any { it.ownerId != envelope.operationId }) throw malformed()
         val payload = mapOf(
             "asset_id" to text(assetId), "context" to text(moment.name), "template_id" to text(templateId),
             "template_version" to SyncJson.Integer(templateVersion.toString()), "policy_revision" to SyncJson.Integer(policyRevision.toString()),
             "started_at" to text(startedAt),
             "answers" to SyncJson.Array(answers.map {
-                SyncJson.Object(mapOf("answer" to text(it.answer), "note" to (it.note?.let(::text) ?: SyncJson.Null), "photo" to SyncJson.Bool(false)))
+                SyncJson.Object(mapOf("answer" to text(it.answer), "note" to (it.note?.let(::text) ?: SyncJson.Null), "photo" to SyncJson.Bool(it.photo)))
             }),
             "device_outcome" to text(claimed.name), "acknowledged" to SyncJson.Bool(acknowledged),
         )
@@ -122,7 +131,10 @@ object ChecklistRunOperations {
                 "occurred_at" to text(EnterpriseTime.formatInstant(declared.occurredAt)), "entry_zone" to text(declared.entryZone),
                 "device_offset_seconds" to SyncJson.Integer(declared.deviceOffsetSeconds.toString()),
                 "depends_on" to SyncJson.Array(emptyList()), "soft_references" to SyncJson.Array(emptyList()),
-                "attachments" to SyncJson.Array(emptyList()), "payload" to SyncJson.Object(payload),
+                "attachments" to SyncJson.Array(manifests.map {
+                    SyncJson.Object(mapOf("id" to text(it.documentId), "sha256" to text(it.hash),
+                        "bytes" to SyncJson.Integer(it.bytes.toString()), "mime" to text("image/jpeg")))
+                }), "payload" to SyncJson.Object(payload),
             ))
             EnterpriseOperation.seal(CanonicalJson.encode(root, CanonicalJson.MAX_OPERATION_DEPTH), envelope.binding)
         } catch (_: SyncProtocolException) { throw malformed() }
@@ -155,6 +167,7 @@ object ChecklistRunOperations {
         val items = (fields["answers"] as? SyncJson.Array)?.values ?: throw malformed()
         if (items.isEmpty() || items.size > ChecklistDefinition.MAX_ITEMS) throw malformed()
         var photo = false
+        val photos = operation.attachments.iterator()
         val answers = items.map { item ->
             val answer = (item as? SyncJson.Object)?.fields ?: throw malformed()
             if (answer.keys != ANSWER_KEYS) throw malformed()
@@ -168,7 +181,13 @@ object ChecklistRunOperations {
             val declared = flag(answer["photo"])
             if (declared && token != ChecklistAnswer.NOT_OK) throw malformed()
             photo = photo || declared
-            ChecklistRunAnswer(token, note)
+            val manifest = if (declared && photos.hasNext()) {
+                val file = photos.next()
+                if (file.mime != "image/jpeg") throw malformed()
+                try { ChecklistEvidence(operation.operationId, file.id, file.sha256, file.bytes) }
+                catch (_: IllegalArgumentException) { throw malformed() }
+            } else null
+            ChecklistRunAnswer(token, note, manifest)
         }
         if (!Checklist.canonicalId(asset) || !Checklist.canonicalId(template)) throw malformed()
         val moment = context(rawContext)
@@ -177,7 +196,9 @@ object ChecklistRunOperations {
         val started = startedInstant(rawStarted)
         val declared = declaration(operation.declaration)
         if (started.isAfter(declared.occurredAt)) throw malformed()
-        if (photo || operation.attachments.isNotEmpty() || operation.softReferences.isNotEmpty()) throw unsupported()
+        if (photo != operation.attachments.isNotEmpty() || operation.softReferences.isNotEmpty()) throw unsupported()
+        if (photos.hasNext() || answers.count { it.evidence != null } != items.count { flag((it as SyncJson.Object).fields["photo"]) })
+            throw malformed()
         return ChecklistRunFact(operation.operationId, declared, entity.reference.id, asset, moment, template, version, policy, started, answers,
             claimed, acknowledged)
     }
@@ -249,9 +270,9 @@ class ChecklistApplicable(val assetId: String, val context: ChecklistContext, va
 }
 
 /** One saved answer of a run in progress; null is unanswered. */
-class ChecklistSavedAnswer(val answer: String?, val note: String?) {
-    init { require((answer == null || answer in ANSWERS) && (note == null || answer != null && validNote(note))) }
-    override fun equals(other: Any?): Boolean = other is ChecklistSavedAnswer && answer == other.answer && note == other.note
+class ChecklistSavedAnswer(val answer: String?, val note: String?, val evidence: ChecklistEvidence? = null) {
+    init { require(evidence == null || answer == ChecklistAnswer.NOT_OK); require((answer == null || answer in ANSWERS) && (note == null || answer != null && validNote(note))) }
+    override fun equals(other: Any?): Boolean = other is ChecklistSavedAnswer && answer == other.answer && note == other.note && evidence == other.evidence
     override fun hashCode(): Int = 31 * (answer?.hashCode() ?: 0) + (note?.hashCode() ?: 0)
     override fun toString(): String = "EnterpriseChecklistSavedAnswer(redacted)"
 }
@@ -392,8 +413,21 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
         val run = open(runId)
         if (position !in 1..run.answers.size || answer !in ANSWERS || note != null && !validNote(note)) refuse(ChecklistLocalFailure.INVALID_ANSWER)
         if (run.expiredAt(at)) refuse(ChecklistLocalFailure.CHECKLIST_EXPIRED)
-        val answers = run.answers.toMutableList().also { it[position - 1] = ChecklistSavedAnswer(answer, note) }
+        val photo = run.answers[position - 1].evidence.takeIf { answer == ChecklistAnswer.NOT_OK }
+        val answers = run.answers.toMutableList().also { it[position - 1] = ChecklistSavedAnswer(answer, note, photo) }
         return replace(run.copy(answers = answers))
+    }
+
+    fun withEvidence(runId: String, position: Int, photo: ChecklistEvidence, at: Instant): ChecklistBook {
+        val run = open(runId)
+        if (run.expiredAt(at)) refuse(ChecklistLocalFailure.CHECKLIST_EXPIRED)
+        val answer = run.answers.getOrNull(position - 1) ?: refuse(ChecklistLocalFailure.INVALID_ANSWER)
+        if (answer.answer != ChecklistAnswer.NOT_OK || answer.evidence != null || at < run.startedAt ||
+            run.answers.mapNotNull { it.evidence }.any { it.ownerId != photo.ownerId || it.documentId == photo.documentId })
+            refuse(ChecklistLocalFailure.INVALID_ANSWER)
+        val changed = run.answers.toMutableList()
+        changed[position - 1] = ChecklistSavedAnswer(answer.answer, answer.note, photo)
+        return replace(run.copy(answers = changed))
     }
 
     /** The local outcome of a run in progress at [at] with the shared rule and its pinned policy (B-BR-EMP-334/438). */
@@ -403,7 +437,7 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
         if (run.expiredAt(at)) refuse(ChecklistLocalFailure.CHECKLIST_EXPIRED)
         return try {
             Checklist.evaluate(run.template.items, run.policy.mode.name, run.policy.validitySeconds,
-                run.answers.map { ChecklistResponse(it.answer, it.note ?: "", photo = false) })
+                run.answers.map { ChecklistResponse(it.answer, it.note ?: "", photo = it.evidence != null) })
         } catch (refused: ChecklistDomainException) {
             refuse(when (refused.failure) {
                 ChecklistFailure.ANSWER_NOT_ALLOWED -> ChecklistLocalFailure.ANSWER_NOT_ALLOWED
@@ -550,7 +584,12 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
         fun run(value: LocalChecklistRun): SyncJson = SyncJson.Object(mapOf(
             "run_id" to SyncJson.Text(value.runId), "asset_id" to SyncJson.Text(value.assetId), "context" to SyncJson.Text(value.context.name),
             "template" to template(value.template), "policy" to policy(value.policy), "started_at" to stamp(value.startedAt),
-            "answers" to SyncJson.Array(value.answers.map { SyncJson.Object(mapOf("answer" to optional(it.answer), "note" to optional(it.note))) }),
+            "answers" to SyncJson.Array(value.answers.map { a -> SyncJson.Object(buildMap {
+                put("answer", optional(a.answer))
+                put("note", optional(a.note))
+                a.evidence?.let { put("photo", SyncJson.Object(mapOf("owner" to SyncJson.Text(it.ownerId),
+                    "id" to SyncJson.Text(it.documentId), "hash" to SyncJson.Text(it.hash), "bytes" to int(it.bytes)))) }
+            }) }),
             "operation_id" to optional(value.operationId), "completed_at" to (value.completedAt?.let(::stamp) ?: SyncJson.Null),
             "device_outcome" to optional(value.deviceOutcome?.name), "acknowledged" to SyncJson.Bool(value.acknowledged),
             "server" to (value.server?.let(::server) ?: SyncJson.Null),
@@ -560,7 +599,14 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
                 "device_outcome", "acknowledged", "server"))
             return LocalChecklistRun(text(r, "run_id"), text(r, "asset_id"), enumOf(ChecklistContext.entries, text(r, "context")), template(r.fields["template"]),
                 policy(r.fields["policy"]), instant(text(r, "started_at")),
-                array(r, "answers").map { raw -> obj(raw, setOf("answer", "note")).let { ChecklistSavedAnswer(nullableText(it, "answer"), nullableText(it, "note")) } },
+                array(r, "answers").map { raw ->
+                    val answer = raw as SyncJson.Object
+                    val file = answer.fields["photo"]?.let { value ->
+                        val photo = obj(value, setOf("owner", "id", "hash", "bytes"))
+                        ChecklistEvidence(text(photo, "owner"), text(photo, "id"), text(photo, "hash"), integer(photo, "bytes"))
+                    }
+                    ChecklistSavedAnswer(nullableText(answer, "answer"), nullableText(answer, "note"), file)
+                },
                 nullableText(r, "operation_id"), nullableText(r, "completed_at")?.let(::instant),
                 nullableText(r, "device_outcome")?.let { enumOf(ChecklistOutcome.entries, it) }, bool(r, "acknowledged"),
                 r.fields["server"].takeIf { it !== SyncJson.Null }?.let(::server))
@@ -590,7 +636,7 @@ object ChecklistPresentation {
         val fact = ChecklistRunOperations.read(entry.operation)
         require(fact.runId == run.runId && fact.assetId == run.assetId && fact.deviceOutcome == run.deviceOutcome) { "Foreign checklist record" }
         val evaluation = Checklist.evaluate(run.template.items, run.policy.mode.name, run.policy.validitySeconds,
-            run.answers.map { ChecklistResponse(it.answer, it.note ?: "") })
+            run.answers.map { ChecklistResponse(it.answer, it.note ?: "", photo = it.evidence != null) })
         val receipt = entry.acknowledgement
         val valid = !at.isAfter(run.completedAt!!.plusSeconds(run.policy.validitySeconds))
         return ChecklistRunView(run, evaluation, !valid, EnterpriseSyncProjection.status(EnterpriseSyncProjection.item(entry)), receipt?.code,

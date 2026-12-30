@@ -105,7 +105,8 @@
     "steps": [
       "Em Modo empresa, toque em Abrir meus ativos. Com internet, use Atualizar lista e confira a hora da consulta.",
       "Localize o item pela frota ou placa e toque nele. Verifique o tipo de atribuição, o prazo e a situação do ativo.",
-      "Em Detalhes do ativo, consulte os produtos aceitos e medidores instalados. Se a lista estiver vazia ou a atribuição tiver vencido, confirme com o gestor."
+      "Em Detalhes do ativo, consulte os produtos aceitos e medidores instalados. Se a lista estiver vazia ou a atribuição tiver vencido, confirme com o gestor.",
+      "Confira em Leitura confirmada o valor e a data do último registro aceito no medidor atual. Se a informação estiver ausente ou antiga, atualize a lista antes de comparar com o painel."
     ],
     "sources": [
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
@@ -113,6 +114,23 @@
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
     ],
     "key": "app-conferir-seus-veiculos-e-equipamentos"
+  },
+  {
+    "title": "Solicitar ou cancelar uma reserva",
+    "group": "App Android · Frota",
+    "steps": [
+      "Com internet, abra Meus ativos e escolha o veículo atribuído a você. Em Reservar este veículo, toque em Consultar agora.",
+      "Use Dia anterior ou Dia seguinte para conferir a data. Os intervalos livres usam o fuso do celular. Preencha Retirada e Devolução no formato HH:mm dentro do mesmo intervalo e descreva a Finalidade.",
+      "Toque em Solicitar reserva. Consulte novamente para acompanhar a aprovação. Aguarde a confirmação da empresa antes da retirada.",
+      "Se desistir, confira o horário na sua lista, toque em Cancelar reserva e depois em Confirmar cancelamento. Atualize a consulta se outra pessoa já tiver alterado a reserva."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt"
+    ],
+    "key": "app-reservar-veiculo"
   },
   {
     "title": "Registrar a leitura atual do veículo",
@@ -180,7 +198,7 @@
       "No checklist em andamento, veja os totais de Sem resposta, Não OK e Com pedido de foto.",
       "Toque em Ir ao item seguido do número sem resposta para ir direto à primeira pendência. Depois de responder, volte ao topo para conferir a contagem.",
       "Toque em Revisar problemas e escolha um item pelo número e pela descrição. Os críticos aparecem primeiro.",
-      "Se houver Foto solicitada, avise a empresa. O app ainda não recebe fotos de checklist e bloqueia a conclusão com essa pendência. Preserve o resultado da inspeção."
+      "Se aparecer Foto solicitada, confira se a captura está disponível. Se estiver bloqueada, preserve a resposta e avise a empresa. Um item com foto obrigatória impede concluir a inspeção sem o anexo."
     ],
     "sources": [
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
@@ -188,6 +206,21 @@
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
     ],
     "key": "app-revisar-itens-faltantes-e-problemas"
+  },
+  {
+    "title": "Anexar foto a um problema da vistoria",
+    "group": "App Android · Inspeção",
+    "steps": [
+      "A captura está disponível na demonstração interna habilitada. Use somente imagens de teste. Não envie fotos pessoais ou do piloto.",
+      "No item marcado Não OK, toque em Anexar foto ou Anexar foto obrigatória. Confira a imagem do item certo e toque em Salvar no aparelho.",
+      "Verifique se aparece Foto protegida no aparelho. Se trocar a resposta, confira o anexo novamente. Conclua o checklist e envie com conexão. A foto segue depois da vistoria."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/ChecklistRunScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-anexar-foto-vistoria"
   },
   {
     "title": "Concluir a inspeção e consultar a decisão",
@@ -338,6 +371,43 @@
     "key": "app-abrir-o-destino-e-as-paradas-no-mapa"
   },
   {
+    "title": "Conferir uma mudança de roteiro",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Estacione e abra Rota da viagem. Com internet, toque em Atualizar dados e roteiro da viagem. Se a velocidade estiver indisponível, encerre a navegação antes de revisar.",
+      "Quando houver uma revisão, compare as paradas e as opções de rota. Confira as referências e as janelas de entrega. No mesmo endereço, cada entrega tem o seu número.",
+      "Em veículo pesado, verifique a altura, o peso e a carga, além da fonte e da data dos limites. A orientação no mapa é de carro. Confirme restrições com o despacho.",
+      "Toque em Aplicar revisão para trocar de roteiro. No primeiro acesso ou se a confirmação tiver sido recusada, use Confirmar revisão e confira o envio no diário da viagem."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripNavigationAction.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripFieldCards.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripRouteCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-comparar-roteiro"
+  },
+  {
+    "title": "Confirmar chegada ou pular uma parada",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Estacione e abra Rota da viagem. Confira o número, o nome e, quando houver, a referência da entrega na próxima parada.",
+      "Se tiver chegado ao destino, toque em Confirmar chegada à parada. A indicação de proximidade do GPS sozinha não comprova a chegada.",
+      "Se a parada não será atendida, use Pular parada. Confira o lançamento no diário da viagem e o envio à empresa quando tiver conexão."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripNavigationAction.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripFieldCards.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripRouteCard.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
+    ],
+    "key": "app-confirmar-parada"
+  },
+  {
     "title": "Consultar alertas e autorizações em campo",
     "group": "App Android · Viagens",
     "steps": [
@@ -402,10 +472,28 @@
     "key": "app-relatar-um-problema-durante-a-viagem"
   },
   {
+    "title": "Pedir manutenção e acompanhar a oficina",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Abra a viagem com a ocorrência enviada por você e aceita pela empresa. Em Oficina para esta ocorrência, toque em Consultar agora com internet.",
+      "Se estiver disponível, confira o relato e toque em Pedir manutenção com este relato. A solicitação fica ligada ao mesmo veículo.",
+      "Consulte novamente para ver o número e a situação da ordem. Se houver bloqueio, aguarde a liberação pelo responsável antes de usar o veículo."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripIncident.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt"
+    ],
+    "key": "app-pedir-manutencao"
+  },
+  {
     "title": "Encerrar a viagem e registrar a leitura final",
     "group": "App Android · Viagens",
     "steps": [
-      "Abra a viagem e toque em Encerrar viagem. Confirme o medidor e informe a Leitura final.",
+      "Abra a viagem e toque em Encerrar viagem. Confira a Vistoria de devolução antes de preencher a leitura final. Confirme o medidor e informe a Leitura final.",
       "Confira alertas de valor abaixo da partida ou de variação inesperada. Para leitura indisponível, use Sem leitura e justifique.",
       "Toque em Salvar encerramento. Confira o horário e a situação Encerrada no aparelho antes de revisar os vínculos e enviar."
     ],
@@ -415,6 +503,22 @@
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt"
     ],
     "key": "app-encerrar-a-viagem-e-registrar-a-leitura-final"
+  },
+  {
+    "title": "Comparar a vistoria de devolução com a de saída",
+    "group": "App Android · Viagens",
+    "steps": [
+      "Em Encerrar viagem, confira o veículo. Em Vistoria de devolução, toque em Abrir checklists e responda à inspeção de retorno.",
+      "Conclua a inspeção e volte ao encerramento. Compare Nova avaria, Já informada na saída e Em ordem no retorno. Sem comparação com a saída significa que faltam respostas equivalentes.",
+      "Confira o resultado antes de salvar o encerramento. Envie a vistoria e a viagem. Se o veículo estiver bloqueado, aguarde a decisão da empresa."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseListState.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/ReturnInspectionLine.kt"
+    ],
+    "key": "app-vistoria-devolucao"
   },
   {
     "title": "Medir o uso do veículo durante a viagem",
@@ -533,10 +637,11 @@
     "title": "Escolher se quer rastrear a viagem",
     "group": "App Android · Rastreamento",
     "steps": [
-      "Recurso de demonstração interna com dados sintéticos, fora da versão da loja. Use somente em ambiente de teste autorizado. No piloto, não colete localização de funcionários.",
+      "O piloto não permite localização de funcionários. Na versão comercial, o controle depende de autorização vigente da empresa e confirmação online para o seu vínculo. Use a demonstração interna somente com dados sintéticos.",
       "Em Abrir viagens, abra uma viagem em andamento. Em Rastreamento da viagem, toque em Atualizar política de rastreamento com internet.",
       "Leia o aviso e a política. Se decidir participar, toque em Iniciar rastreamento e responda às permissões de localização e notificação do Android. Para seguir sem coleta, toque em Continuar sem rastrear.",
-      "Confira se aparece Rastreamento ativo. O app registra a posição deste celular durante a viagem."
+      "Confira se aparece Rastreamento ativo. O app registra a posição deste celular durante a viagem.",
+      "A autorização comercial dura no máximo cinco minutos por confirmação. Se ela vencer sem renovação ou for retirada, a coleta para. Reconecte e confira sua autorização antes de retomar."
     ],
     "sources": [
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseFieldControls.kt",
@@ -551,7 +656,7 @@
     "title": "Verificar sinal e entrega do GPS",
     "group": "App Android · Rastreamento",
     "steps": [
-      "Na demonstração interna com rastreamento habilitado, abra a viagem e veja Sinal de GPS. Confira o horário e a precisão do último registro.",
+      "Com rastreamento ativo, abra a viagem e veja Sinal de GPS. Confira o horário e a precisão do último registro.",
       "Em movimento e com localização precisa, o app tenta enviar a cada três segundos. Observe avisos de economia de bateria, falta de sinal e Capacidade offline.",
       "Em Recibos de envio, confira aceitos, pendentes e recusados. Com conexão, use Enviar pendências liberadas da empresa quando disponível. A frequência de envio não garante chegada imediata."
     ],
@@ -583,6 +688,7 @@
     "group": "App Android · Despesas e abastecimentos",
     "steps": [
       "Na empresa, toque em Abrir abastecimentos e em Registrar abastecimento. Escolha o ativo e confirme o produto e a unidade de medida.",
+      "Quando o cadastro incluir tanques, selecione o número compatível com o produto e a unidade. Se a quantidade exceder a capacidade, confira o valor e preencha Justificativa para revisão.",
       "Informe Quantidade e Total pago (R$). Confira o preço unitário e o desconto se forem informados. Selecione Tanque cheio, Parcial ou Não sei.",
       "Escolha Quem pagou e Forma de pagamento. Registre a leitura do medidor ou explique a ausência em Sem leitura. Se desejar, informe o local e vincule a viagem correspondente.",
       "Toque em Salvar abastecimento. Confira a confirmação local, abra o registro e, com conexão, use Enviar agora quando disponível."
@@ -712,6 +818,22 @@
       "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt"
     ],
     "key": "app-conferir-saldo-e-pagamentos-de-reembolso"
+  },
+  {
+    "title": "Prestar contas de um adiantamento",
+    "group": "App Android · Despesas e abastecimentos",
+    "steps": [
+      "Em Abrir reembolsos, procure Meus adiantamentos. Com internet, toque em Consultar agora e confira o total a prestar contas. Use Mais adiantamentos para avançar.",
+      "Abra o adiantamento pela data e pelo valor. Confira o saldo, os acertos, as devoluções e os estornos. Escolha uma despesa aprovada que você pagou.",
+      "Confira Valor do acerto (R$). Para um acerto parcial, reduza o valor dentro do saldo e da despesa em aberto. Toque em Enviar proposta de acerto.",
+      "Consulte novamente para acompanhar a decisão do financeiro. O envio da proposta não reduz o saldo. Se os valores mudaram, confira os lançamentos antes de propor outro acerto."
+    ],
+    "sources": [
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/OwnReimbursementScreen.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseShortcut.kt",
+      "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/DriverActions.kt"
+    ],
+    "key": "app-acertar-adiantamento"
   },
   {
     "title": "Ler avisos da empresa",

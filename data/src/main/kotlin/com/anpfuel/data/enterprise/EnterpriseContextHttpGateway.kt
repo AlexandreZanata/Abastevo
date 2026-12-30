@@ -51,7 +51,57 @@ class EnterpriseContextHttpGateway(
             .put("membership_id", context.membershipId)), binding) { root ->
             summary(root.getJSONObject("organization"), binding, now()).also {
                 if (it.partition != context.partition || it.membershipId != context.membershipId || it.dataMode != context.dataMode) throw BindingDenied()
-            }.copy(employeeId = employee(root), panelGuide = panelGuide(root))
+            }.copy(employeeId = employee(root), panelGuide = panelGuide(root), fieldGpsUntil = gpsHint(root))
+        }
+    }
+
+    internal suspend fun driver(binding: EnterpriseAccessBinding, context: EnterpriseContextSummary, task: DriverTask,
+        operation: String?): EnterpriseAccessResult<JSONObject> {
+        require(task.write == (operation != null))
+        val body = JSONObject()
+        if (operation != null) body.put("schema_version", 1).put("operation_id", EnterprisePartition.requireId(operation))
+        fun window(period: DriverPeriod) {
+            body.put("starts_at", period.start.toString()).put("ends_at", period.end.toString())
+        }
+        val path = when (task) {
+            is DriverTask.Workshop -> {
+                body.put("incident_id", task.report)
+                "maintenance/requests/mine/" + if (task.request) "create" else "status"
+            }
+            is DriverTask.Schedule -> {
+                window(DriverPeriod.day(task.day))
+                "fleet/assets/${task.asset}/reservations/mine/list"
+            }
+            is DriverTask.Cancel -> {
+                body.put("reservation_id", task.reservation)
+                "fleet/assets/${task.asset}/reservations/mine/cancel"
+            }
+            is DriverTask.Reserve -> {
+                window(task.period)
+                body.put("purpose", task.purpose)
+                "fleet/assets/${task.asset}/reservations/mine/request"
+            }
+            is DriverTask.Advances -> {
+                body.put("limit", 5).put("history", true)
+                if (task.cursor.isNotEmpty()) body.put("cursor", task.cursor)
+                "advances/mine/list"
+            }
+            is DriverTask.Statement -> "advances/${task.advance}/mine/read"
+            is DriverTask.Offer -> {
+                body.put("revision", task.revision).put("expense_id", task.bill.id)
+                    .put("expense_revision", task.bill.version).put("amount_centavos", task.amount.toString())
+                "advances/${task.advance}/mine/propose"
+            }
+        }
+        return client.post(owner, binding, "/v1/orgs/${context.partition.organizationId}/$path", body)
+    }
+
+    private fun gpsHint(root: JSONObject): Instant? {
+        if (root.getJSONObject("organization").opt("data_mode") != "SYNTHETIC") return null
+        val raw = root.opt("field_gps_until") as? String ?: return null
+        val current = now()
+        return runCatching { Instant.parse(raw) }.getOrNull()?.takeIf {
+            raw.endsWith("Z") && it > current && it <= current.plusSeconds(300)
         }
     }
 

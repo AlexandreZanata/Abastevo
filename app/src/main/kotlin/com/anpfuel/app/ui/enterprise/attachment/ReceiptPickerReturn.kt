@@ -4,7 +4,7 @@ import com.anpfuel.application.enterprise.EnterpriseContextSummary
 
 /** A form and its target, without a session, a queue lease or the selected image. */
 internal interface ReceiptEditor {
-    enum class Area { FUELING, EXPENSE, TRIP }
+    enum class Area { FUELING, EXPENSE, TRIP, CHECKLIST }
     val area: Area
 }
 

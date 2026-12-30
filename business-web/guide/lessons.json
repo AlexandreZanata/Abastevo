@@ -130,6 +130,20 @@
         "image": "mission-compare"
       },
       {
+        "title": "Escolha as exigências da empresa",
+        "instruction": "Selecione a missão com veículo. Abra Qualificações da missão e clique em Conferir qualificações e substitutos. Escolha a categoria e informe os códigos separados por vírgula. Salve e confirme o alcance da regra.",
+        "expected": "As exigências passam a valer para o mesmo ativo e tipo de transporte. A categoria é comparada literalmente.",
+        "recovery": "Confira a carga e o veículo no planejamento. Para retirar uma regra, deixe os dois campos vazios e salve de novo.",
+        "image": "requirements"
+      },
+      {
+        "title": "Encontre quem atende até o fim da missão",
+        "instruction": "Confira os motivos ao lado dos nomes. Use Selecionar para a escala em uma pessoa que atenda aos requisitos e confira a matrícula no formulário de designação.",
+        "expected": "A escolha preenche a escala. A designação só é enviada quando você confirma a ação no formulário.",
+        "recovery": "Se a capacitação vencer durante a viagem, consulte mais pessoas ou registre a renovação em Pessoas e confira novamente.",
+        "image": "substitute"
+      },
+      {
         "title": "Repita uma programação",
         "instruction": "Abra a missão, expanda Repetir missão em outra data, informe a nova saída e escolha Preparar nova missão. Confira os campos antes de criar.",
         "expected": "O formulário reaproveita título, duração e veículo ainda ativo. A missão original permanece intacta.",
@@ -396,6 +410,20 @@
         "image": "checks-repeat"
       },
       {
+        "title": "Separe avarias novas e anteriores",
+        "instruction": "Abra a vistoria de retorno vinculada à viagem e compare os itens com a saída. Localize as avarias novas e encaminhe cada pendência.",
+        "expected": "A comparação mantém os dois registros de vistoria disponíveis.",
+        "recovery": "Se não houver vistoria inicial, confira o vínculo da viagem antes de atribuir a origem do dano.",
+        "image": "checklist-return"
+      },
+      {
+        "title": "Consulte a foto do item",
+        "instruction": "Localize o item com evidência e use Baixar foto. Confira o número do item e mantenha o arquivo em local autorizado.",
+        "expected": "O acesso é registrado e a foto corresponde ao item escolhido.",
+        "recovery": "Se a evidência ainda não chegou, confira a sincronização do app e as permissões da empresa.",
+        "image": "checklist-photo"
+      },
+      {
         "title": "Confira o bloqueio",
         "instruction": "Leia os motivos de restrição. Após a solução, registre o motivo da liberação, selecione Liberar o veículo e confirme com acesso recente.",
         "expected": "O histórico preserva o checklist e a liberação.",
@@ -459,6 +487,27 @@
         "image": "replay"
       },
       {
+        "title": "Assuma um alerta",
+        "instruction": "Abra o alerta no mapa. Confira a ocorrência e o veículo, escolha o prazo e assuma a pendência.",
+        "expected": "O caso passa a mostrar o responsável e o prazo.",
+        "recovery": "Se outra pessoa assumiu antes, consulte a versão atual e combine o atendimento.",
+        "image": "alert-claim"
+      },
+      {
+        "title": "Registre o atendimento",
+        "instruction": "Abra o caso sob sua responsabilidade, descreva a solução e confirme o registro.",
+        "expected": "A solução aparece no histórico do caso.",
+        "recovery": "Se o prazo não puder ser cumprido, escale a pendência com o motivo.",
+        "image": "alert-resolve"
+      },
+      {
+        "title": "Reabra uma ocorrência",
+        "instruction": "Se o problema continuar, consulte a ocorrência resolvida. Informe o novo prazo e a justificativa e escolha Reabrir e assumir.",
+        "expected": "O histórico preserva a solução anterior e a nova responsabilidade.",
+        "recovery": "Confira a permissão e atualize o caso se a situação tiver mudado.",
+        "image": "alert-reopen"
+      },
+      {
         "title": "Analise uma ocorrência",
         "instruction": "Abra Despacho e análise de viagens. Escolha a consulta, marque a ocorrência no mapa ou informe as coordenadas. Ajuste a referência de velocidade ou os parâmetros de parada e use Analisar.",
         "expected": "Os resultados permitem conferir os trechos correspondentes e usar Ver ocorrência.",
@@ -485,6 +534,13 @@
         "expected": "O roteiro confirmado fica vinculado à viagem ou missão escolhida.",
         "recovery": "Se a revisão mudou, carregue o roteiro atual antes de salvar novamente.",
         "image": "route"
+      },
+      {
+        "title": "Confira trechos e janelas de entrega",
+        "instruction": "Marque a sequência no mapa. Abra Janelas de entrega e restrições por trecho. Para veículo pesado, informe altura total, peso bruto e carga. Registre a fonte e os limites verificados em cada trecho. Preencha referências únicas, horários e durações e confira os trechos.",
+        "expected": "O painel sinaliza incompatibilidades e dados incompletos. A navegação no app usa perfil de carro.",
+        "recovery": "Ajuste a rota se houver impedimento. Deixe limites desconhecidos em branco. Não interprete falta de dados como autorização de passagem.",
+        "image": "freight"
       }
     ],
     "group": "Operação"
@@ -536,6 +592,13 @@
         "image": "service-calendar"
       },
       {
+        "title": "Confira a base da previsão",
+        "instruction": "Abra um plano com vencimento por quilometragem. Compare o intervalo entre as leituras, o uso por dia e a data estimada antes de recalcular.",
+        "expected": "A data de referência e os quilômetros são preenchidos quando existem leituras confirmadas suficientes no mesmo medidor.",
+        "recovery": "Se houver troca de medidor ou poucos registros, confira as leituras e preencha a referência manualmente. A data prevista varia com o uso.",
+        "image": "service-estimate"
+      },
+      {
         "title": "Localize uma ordem",
         "instruction": "Selecione Ordens de serviço para conferir as ordens que já existem antes de abrir outra.",
         "expected": "A consulta mostra os registros disponíveis para o veículo escolhido.",
@@ -548,6 +611,41 @@
         "expected": "A ordem ganha um número e uma situação de acompanhamento.",
         "recovery": "Se a cotação vencer, registre uma nova antes de pedir a decisão.",
         "image": "service-open"
+      },
+      {
+        "title": "Consulte ordens antigas",
+        "instruction": "Abra Ordens de serviço e consulte a frota ativa. Combine ativo, fornecedor, situação e datas de abertura. Escolha Filtrar ordens e use Carregar ordens anteriores para avançar.",
+        "expected": "A quantidade consultada aumenta a cada página. O painel indica quando chegou ao fim.",
+        "recovery": "Se uma ordem não aparecer, limpe os filtros e confira o período de abertura.",
+        "image": "service-history"
+      },
+      {
+        "title": "Compare propostas de oficinas",
+        "instruction": "Abra a ordem, escolha Registrar orçamento e indique quantas propostas recebeu. Preencha fornecedor, peças, serviços, prazo, garantia e validade de cada uma.",
+        "expected": "Os totais aparecem por proposta e as partes ausentes ficam sinalizadas.",
+        "recovery": "Cadastre fornecedores diferentes e confira se uma oferta sem peças também está sem valor de peças.",
+        "image": "service-offers"
+      },
+      {
+        "title": "Documente a escolha",
+        "instruction": "Selecione a proposta e descreva o motivo da decisão, por exemplo um prazo mais curto. Registre o orçamento, reabra a ordem e confira os valores e a justificativa.",
+        "expected": "A ordem preserva as propostas e a escolha para quem vai revisar.",
+        "recovery": "Se o orçamento tiver vencido, peça uma nova proposta antes de enviar para revisão.",
+        "image": "service-choice"
+      },
+      {
+        "title": "Registre o movimento do pneu",
+        "instruction": "Em Ordens de serviço, abra Pneus e consulte o identificador. Ative o controle se necessário. Escolha a movimentação e a ordem do veículo de destino. Para instalar ou transferir, informe a posição livre. Registre o custo e confirme.",
+        "expected": "A posição anterior deixa de valer no instante da transferência. O histórico mantém a identificação do pneu.",
+        "recovery": "Ajuste os filtros de ordens se o destino estiver ausente. Para recapar ou descartar, registre primeiro a retirada.",
+        "image": "tyre-transfer"
+      },
+      {
+        "title": "Interprete o custo por quilômetro",
+        "instruction": "Pesquise o mesmo identificador e confira cada instalação, rodízio e retirada. Compare o custo acumulado com a distância apurada pelos medidores dos veículos.",
+        "expected": "O custo por quilômetro aparece quando todos os períodos têm leituras suficientes e há distância positiva. O histórico não cria outra despesa.",
+        "recovery": "Confira os medidores de cada veículo se faltar distância. Não digite uma quilometragem estimada para completar o histórico.",
+        "image": "tyre-history"
       },
       {
         "title": "Encontre orçamentos pendentes",
@@ -660,6 +758,13 @@
         "expected": "O cadastro mostra a situação da habilitação, sem número nem foto do documento.",
         "recovery": "Antes de ligar ou desligar o controle, confirme o impacto para toda a empresa. A validade não bloqueia viagens.",
         "image": "person-licence"
+      },
+      {
+        "title": "Registre uma capacitação",
+        "instruction": "Abra o cadastro do funcionário e consulte a CNH. Preencha o código de capacitação definido pela empresa e o último dia de validade. Escolha Registrar capacitação e confirme a pessoa.",
+        "expected": "O painel confirma o código e a validade. A escala usa o registro mais recente desse código.",
+        "recovery": "Confira as permissões de cadastro e manutenção e se o controle de habilitações está ligado. Para renovar, use o mesmo código.",
+        "image": "course"
       },
       {
         "title": "Resolva duplicidades",
@@ -856,6 +961,13 @@
         "expected": "A consulta mostra os intervalos sem vínculo registrado no período escolhido.",
         "recovery": "Se a consulta estiver incompleta, confira o cadastro do ativo. Verifique a disponibilidade separadamente.",
         "image": "fleet-coverage"
+      },
+      {
+        "title": "Leia a cobertura do turno",
+        "instruction": "Confira os ativos consultados e as faixas de horário sem alocação na comparação do turno.",
+        "expected": "O resultado mostra lacunas por ativo dentro da janela solicitada.",
+        "recovery": "Se a consulta estiver parcial, atualize a lista e confira os veículos pendentes antes de fechar a escala.",
+        "image": "fleet-coverage-result"
       },
       {
         "title": "Confira leituras retidas",
@@ -1089,6 +1201,34 @@
         "image": "tank-compare"
       },
       {
+        "title": "Calcule a autonomia da base",
+        "instruction": "Escolha o tanque próprio, confira a reserva mínima e o prazo de entrega e solicite o cálculo.",
+        "expected": "O painel relaciona o saldo utilizável com o consumo recente.",
+        "recovery": "Se faltarem dados, confira as medições e saídas reais do tanque antes de estimar a compra.",
+        "image": "supply-calculate"
+      },
+      {
+        "title": "Antecipe o pedido de combustível",
+        "instruction": "Compare a data sugerida para o pedido com a autonomia e a média de consumo. Ajuste o prazo se o fornecedor atrasar e recalcule.",
+        "expected": "A data considera a antecedência da entrega e o nível de reserva.",
+        "recovery": "Atualize o estoque após uma correção de saldo. A previsão não envia uma compra ao fornecedor.",
+        "image": "supply-order"
+      },
+      {
+        "title": "Escolha a base de custo",
+        "instruction": "Selecione o ativo e o período observado. Confira as despesas incluídas antes de aplicar o custo por quilômetro ao cenário.",
+        "expected": "A simulação usa o custo observado como referência.",
+        "recovery": "Exclua despesas já incluídas nas premissas para evitar contagem dupla.",
+        "image": "vehicle-cost-rate"
+      },
+      {
+        "title": "Compare manter, comprar ou alugar",
+        "instruction": "Use o mesmo prazo e quilometragem nas opções. Revise aquisição, valor residual, locação e a parte do uso já coberta pelo contrato.",
+        "expected": "As alternativas ficam comparáveis no mesmo horizonte e separadas dos gastos lançados.",
+        "recovery": "Se o uso previsto mudar, atualize todos os cenários antes de decidir.",
+        "image": "vehicle-cost-result"
+      },
+      {
         "title": "Mude o recorte",
         "instruction": "Em Recorte, escolha a empresa, unidade ou ativo. Selecione o destino solicitado e confira a inclusão de pendências antes de atualizar.",
         "expected": "Os indicadores passam a refletir o recorte consultado.",
@@ -1299,6 +1439,20 @@
         "image": "advance-settle"
       },
       {
+        "title": "Confira a proposta de acerto",
+        "instruction": "Confira as despesas e o saldo do adiantamento. Use Aprovar acerto se os valores conciliam com a prestação do funcionário.",
+        "expected": "A decisão aceita o acerto e preserva o saldo restante.",
+        "recovery": "Peça a outro responsável que decida uma proposta enviada por você.",
+        "image": "advance-proposal"
+      },
+      {
+        "title": "Devolva uma proposta para revisão",
+        "instruction": "Se houver divergência, confira a proposta, explique o motivo e use Recusar proposta.",
+        "expected": "A decisão fica disponível para acompanhamento pelo funcionário.",
+        "recovery": "Atualize a consulta se a proposta já tiver sido analisada por outra pessoa.",
+        "image": "advance-decline"
+      },
+      {
         "title": "Registre devolução ou estorno",
         "instruction": "Se a pessoa devolveu o restante, informe valor, data e meio e escolha Registrar devolução. Para corrigir um lançamento, selecione o registro, informe o motivo e use Registrar estorno.",
         "expected": "O saldo reflete as operações confirmadas.",
@@ -1451,6 +1605,13 @@
         "expected": "Após a confirmação, o painel identifica o pedido e permite acompanhar o processamento e a disponibilidade do arquivo.",
         "recovery": "Se perder a resposta, use Confirmar o mesmo pedido para evitar duplicidade. Na consulta, use Carregar mais pedidos e confira se foi você quem solicitou o arquivo.",
         "image": "issue"
+      },
+      {
+        "title": "Emita todos os volumes do período",
+        "instruction": "No diário de viagens ou extrato de abastecimentos, preencha as datas e, se preciso, o veículo. Emita o índice, atualize a situação e solicite cada volume pelo número indicado.",
+        "expected": "Cada volume tem serial e verificação próprios. O índice identifica a sequência e permite conferir os totais do período.",
+        "recovery": "Se os registros mudarem ou o índice expirar, emita outro índice. Evite misturar volumes de índices diferentes.",
+        "image": "volume"
       },
       {
         "title": "Baixe o arquivo",
@@ -1754,6 +1915,13 @@
         "image": "agreement-new"
       },
       {
+        "title": "Encontre o funcionário certo",
+        "instruction": "Abra Emitir autorização. Busque pelo nome ou matrícula, use Próxima página se houver mais resultados e confira a matrícula antes de escolher.",
+        "expected": "O campo de funcionário mostra apenas os resultados consultados na empresa selecionada.",
+        "recovery": "Se houver homônimos, busque a matrícula completa. Use Voltar ao início para retirar o filtro.",
+        "image": "employee-search"
+      },
+      {
         "title": "Autorize um abastecimento",
         "instruction": "Em Emitir autorização, escolha o convênio ativo, o produto e o funcionário. Informe os limites e a validade. Confira os dados antes de confirmar a emissão.",
         "expected": "A autorização aparece com sua situação e pode ser comparada aos resgates confirmados pelo posto.",
@@ -1812,9 +1980,9 @@
       },
       {
         "title": "Confira passagens pelo roteiro",
-        "instruction": "Com a viagem e o roteiro disponíveis, abra Passagens pelo roteiro. Informe o raio por parada e consulte os pontos.",
-        "expected": "A lista aponta as aproximações observadas nas coordenadas do roteiro.",
-        "recovery": "Compare horários e eventos com a equipe. Proximidade não comprova uma entrega.",
+        "instruction": "Selecione a viagem, abra Despacho e análise de viagens e carregue o roteiro. Confira a revisão confirmada, os pedidos, as chegadas manuais, as paradas puladas e os horários previstos.",
+        "expected": "O painel separa proximidade do GPS e declaração do motorista. A previsão seguinte incorpora atrasos até que uma folga os absorva.",
+        "recovery": "Se a posição estiver defasada, confira a última comunicação. Uma confirmação anterior não vale para a revisão atual.",
         "image": "visits"
       }
     ]
@@ -1840,7 +2008,7 @@
       },
       {
         "title": "Atualize o vínculo após a aprovação",
-        "instruction": "Se aparecer Aguardando aprovação ou Aprovação vencida, peça ao integrador a autorização para o veículo. Com a autorização em vigor, escolha Editar, confira os códigos e use Salvar rastreador de novo.",
+        "instruction": "Peça a aprovação ao integrador e atualize a lista. Escolha Confirmar vínculo e confira a empresa, o veículo, o provedor e o código do aparelho antes de confirmar.",
         "expected": "Quando a conexão tiver uma aprovação válida e estiver desativada, aparece Ativar.",
         "recovery": "Se continuar pendente, confira com o integrador o provedor, a empresa, o veículo e o prazo da autorização.",
         "image": "tracker-approve"
@@ -1858,6 +2026,13 @@
         "expected": "O painel indica se o envio chegou no intervalo ou está atrasado.",
         "recovery": "Se o relógio divergir ou o sinal atrasar, confira conexão e relógio do equipamento. Não presuma que o veículo parou.",
         "image": "signal"
+      },
+      {
+        "title": "Compare a qualidade dos integradores",
+        "instruction": "Em Rastreadores, selecione os veículos e o período, depois escolha Comparar sinal. Confira atrasos, lacunas e cobertura por integrador.",
+        "expected": "A comparação considera apenas o tempo de acompanhamento aplicável a cada veículo.",
+        "recovery": "Amplie a janela se houver pouca amostra. Confira pausas e encerramentos antes de interpretar o resultado.",
+        "image": "tracker-quality"
       },
       {
         "title": "Troque de aparelho",

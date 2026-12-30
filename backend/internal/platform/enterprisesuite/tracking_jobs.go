@@ -11,9 +11,8 @@ import (
 
 var errTrackingComposition = errors.New("enterprisesuite: incomplete tracking job composition")
 
-// TrackingHandlers composes the track processing job (EMP-GPS-005,
-// EDR-298) and retention purge job (EMP-GPS-011) over the ordinary runtime
-// pool for the general dispatcher.
+// TrackingHandlers composes processing (EMP-GPS-005, EDR-298), retention
+// (EMP-GPS-011) and signal monitoring over the ordinary runtime pool.
 func TrackingHandlers(o Options) ([]jobs.Handler, error) {
 	if !o.Enabled {
 		return nil, nil
@@ -26,5 +25,6 @@ func TrackingHandlers(o Options) ([]jobs.Handler, error) {
 	return []jobs.Handler{
 		trackingpg.ProcessHandler{Processor: processor},
 		trackingapp.RetentionHandler{Store: retention},
+		trackingpg.SilenceHandler{Pool: o.Pool},
 	}, nil
 }

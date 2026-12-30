@@ -2,6 +2,8 @@ package adapters
 
 import (
 	"context"
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fleet"
+	"slices"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -82,20 +84,49 @@ func (s *AssetStore) ReferenceAssetsDBTX(ctx context.Context, db syncapp.DBTX, s
 	if meters.Err() != nil {
 		return nil, syncapp.ErrUnavailable
 	}
-	products, err := db.Query(ctx, `SELECT DISTINCT asset_id::text,product FROM org_asset_tank_products WHERE org_id=$1::uuid AND asset_id=ANY($2::uuid[]) ORDER BY 1,2`, org, ids)
+
+	queries := q.New(db)
+	readings, err := queries.ShiftMeterReadings(ctx, q.ShiftMeterReadingsParams{OrgID: org, AssetIds: ids})
 	if err != nil {
 		return nil, syncapp.ErrUnavailable
 	}
-	defer products.Close()
-	for products.Next() {
-		var asset, product string
-		if err := products.Scan(&asset, &product); err != nil {
-			return nil, syncapp.ErrUnavailable
+	for _, reading := range readings {
+		asset := &out[index[reading.AssetID]].Asset
+		for i, m := range asset.Meters {
+			if m.ID == reading.MeterID && m.SegmentID == reading.SegmentID {
+				asset.Meters[i].Latest = &syncapp.ShiftReading{
+					Value: reading.Value,
+					At:    orgtime.FormatInstant(reading.OccurredAt.Time.Add(time.Duration(reading.OccurredSubmicro))),
+				}
+			}
 		}
-		out[index[asset]].Asset.Products = append(out[index[asset]].Asset.Products, product)
 	}
-	if products.Err() != nil {
+	tanks, err := queries.AssetTanks(ctx, q.AssetTanksParams{OrgID: org, AssetIds: ids})
+	if err != nil {
 		return nil, syncapp.ErrUnavailable
+	}
+	for _, tank := range tanks {
+		asset := &out[index[tank.AssetID]].Asset
+		asset.Tanks = append(asset.Tanks, syncapp.ReferenceTank{
+			Position: tank.Position, Capacity: tank.Capacity, Role: tank.Role, Unit: tank.Unit, Products: []string{},
+		})
+	}
+	products, err := queries.AssetTankProducts(ctx, q.AssetTankProductsParams{OrgID: org, AssetIds: ids})
+	if err != nil {
+		return nil, syncapp.ErrUnavailable
+	}
+	for _, p := range products {
+		asset := &out[index[p.AssetID]].Asset
+		asset.Products = append(asset.Products, p.Product)
+		for i, tank := range asset.Tanks {
+			if tank.Position == p.TankPosition {
+				asset.Tanks[i].Products = append(asset.Tanks[i].Products, p.Product)
+			}
+		}
+	}
+	for i := range out {
+		slices.Sort(out[i].Asset.Products)
+		out[i].Asset.Products = slices.Compact(out[i].Asset.Products)
 	}
 	return out, nil
 }

@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi } from './fleet.js';
-import { type Board, type TrackerConfig, type Tracker, trackerAccess, trackerIssue, trackerRow, uniqueTrackers, sameBinding,
+import { type Board, type TrackerConfig, type Tracker, trackerAccess, trackerIssue, trackerRow, signalRows, uniqueTrackers, sameBinding,
   validLabel as label, validProvider } from './trackers.js';
 import { type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known, positive } from './reviewqueue.js';
@@ -198,13 +198,34 @@ export class Connections {
     }, false, false, true);
   }
 
-  async saveTracker(draft: TrackerConfig, operation: string, editing?: Tracker, replace = false): Promise<void> {
+  async compareQuality(assetIds: string[], hours: number, end = Date.now()): Promise<void> {
+    const { board, authority } = this.state;
+    if (!board || !authority || !this.hardware || this.locked || ![1,8,24,168].includes(hours) ||
+        !Number.isFinite(new Date(end).getTime()) || !assetIds.length || assetIds.length > 10 ||
+        new Set(assetIds).size !== assetIds.length || assetIds.some(id => !board.items.some(t => t.asset_id === id))) return;
+    const starts_at = new Date(end - hours * 3600000).toISOString(), ends_at = new Date(end).toISOString();
+    await this.#run(async (_, signal) => {
+      const result = await this.api.privatePost('/v1/orgs/' + authority.organization.id + '/integrations/trackers/quality',
+        { asset_ids: assetIds, starts_at, ends_at }, signal);
+      const rows = signalRows(result.items, assetIds);
+      return { board: { ...board, quality: { starts_at, ends_at, rows } }, message: 'Sinal consultado.' };
+    }, false, false, true);
+  }
+
+  async confirmTracker(t: Tracker, operation: string): Promise<void> {
+    if (!t.binding_token || t.connection?.current || !this.state.board?.items.includes(t)) return;
+    const {asset_id, label, provider, device_code, expected_seconds} = t;
+    await this.saveTracker({asset_id, label, provider, device_code, expected_seconds}, operation, t, false, true);
+  }
+
+  async saveTracker(draft: TrackerConfig, operation: string, editing?: Tracker, replace = false, confirm = false): Promise<void> {
     const { board, authority } = this.state;
     if (this.locked || !board || !authority || !this.hardware || !isUuid(operation)) return;
     const issue = trackerIssue(board, draft, editing, replace);
     if (issue) { this.state.message = issue; this.render(this.state); return; }
     const body = { schema_version: 1, operation_id: operation, ...draft,
       ...(editing && { tracker_id: editing.id, revision: editing.revision }),
+      ...(confirm && { binding_token: editing?.binding_token }),
       ...(replace && { replace_connection_revision: editing?.connection?.revision }) };
     const path = '/v1/orgs/' + authority.organization.id + '/integrations/trackers/save';
     await this.#run(async (_, signal) => {
@@ -220,11 +241,12 @@ export class Connections {
         saved.label === body.label && saved.expected_seconds === body.expected_seconds);
       if (replace) check(saved.connection && saved.connection.id === editing?.connection?.id &&
         (raw.replayed || saved.connection.state === 'DISABLED' && saved.last_received_at === null));
+      if (confirm && !raw.replayed) check(saved.connection?.current);
       const items = uniqueTrackers([saved, ...board.items.filter(t => t !== editing)]);
       return { board: { ...board, items }, saved: operation, message: replace && saved.connection?.state === 'DISABLED' ?
         'Aparelho substituído. Confira o novo código antes de reativar a conexão.' : saved.connection?.current ?
         'Rastreador salvo. Confira a conexão e a recepção.' :
-        'Cadastro salvo. Após a aprovação deste veículo e provedor, edite e salve novamente para vincular.' };
+        'Cadastro salvo. Atualize a lista após a aprovação para confirmar o vínculo.' };
     }, true, false, true);
   }
 

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	trackingq "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/tracking"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	auditapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
@@ -194,44 +195,39 @@ func (s *ReplayStore) ReadReplay(ctx context.Context, scope kernel.OrgScope, act
 			return nil
 		}
 
-		srows, err := tx.Query(ctx, `SELECT seq,received_at,collected_at,lat_e7,lon_e7,accuracy_m,speed_cm_s,bearing_deg,coarse
- FROM org_tracking_segments WHERE org_id=$1 AND trip_id=$2 ORDER BY seq ASC`, org, request.TripID)
+		q := trackingq.New(tx)
+		since := int64(-1)
+		// Ended trips can trim previously visible fixes. A missing base
+		// (including a purge) also forces a complete replacement.
+		if request.SinceRevision > 0 && effectiveEnd == nil {
+			ok, err := q.ReplayBase(ctx, trackingq.ReplayBaseParams{OrgID: org, Trip: request.TripID, Revision: request.SinceRevision})
+			if err != nil {
+				return err
+			}
+			if ok {
+				since = request.SinceRevision
+				view.BaseRevision = since
+				view.ReplayRevision = since
+			}
+		}
+		segments, err := q.ReplaySegments(ctx, trackingq.ReplaySegmentsParams{OrgID: org, Trip: request.TripID, Since: since})
 		if err != nil {
 			return err
 		}
-		defer srows.Close()
-		for srows.Next() {
-			var seq int64
-			var rcv time.Time
-			var at []time.Time
-			var lat, lon, acc []int32
-			var spd []*int32
-			var brg []*int16
-			var crs []bool
-			if err := srows.Scan(&seq, &rcv, &at, &lat, &lon, &acc, &spd, &brg, &crs); err != nil {
-				return err
-			}
-			rcv = rcv.UTC()
-			for i := range at {
-				ts := at[i].UTC()
+		for _, r := range segments {
+			view.ReplayRevision = max(view.ReplayRevision, r.ReplayRevision)
+			for i, at := range r.CollectedAt {
+				ts := at.Time.UTC()
 				if effectiveEnd != nil && ts.After(effectiveEnd.UTC()) {
 					view.TrimmedCount++
 					continue
 				}
-				view.Points = append(view.Points, app.ReplayPoint{
-					Sequence:   seq,
-					At:         ts,
-					ReceivedAt: rcv,
-					Lat:        lat[i],
-					Lon:        lon[i],
-					Accuracy:   acc[i],
-					Speed:      spd[i],
-					Bearing:    brg[i],
-					Coarse:     crs[i],
-				})
+				view.Points = append(view.Points, app.ReplayPoint{Sequence: int64(r.Seq), At: ts, ReceivedAt: r.ReceivedAt.Time.UTC(),
+					Lat: r.LatE7[i], Lon: r.LonE7[i], Accuracy: r.AccuracyM[i], Coarse: r.Coarse[i],
+					Speed: present(r.SpeedCmS[i], r.SpeedCmS[i] >= 0), Bearing: present(r.BearingDeg[i], r.BearingDeg[i] >= 0)})
 			}
 		}
-		return srows.Err()
+		return nil
 	})
 	if err != nil {
 		return app.ReplayView{}, err

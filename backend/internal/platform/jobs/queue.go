@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -48,7 +49,8 @@ type Job struct {
 
 // Queue moves jobs through the owned tables.
 type Queue struct {
-	pool *pgxpool.Pool
+	busyUntil atomic.Int64
+	pool      *pgxpool.Pool
 }
 
 // NewQueue wires the owned generated queries to a pool.

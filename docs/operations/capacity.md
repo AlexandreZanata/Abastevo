@@ -215,6 +215,69 @@ ALTER SYSTEM SET jit = off;
 
 `ALTER SYSTEM RESET <name>` returns to the default.
 
+## Disposable overload and recovery checks
+
+Use the integration runner's isolated PostGIS with synthetic accounts only.
+Run each scenario separately from `backend/`, recording machine limits,
+background load and wall time. The commands below assume a test-only DSN
+provided by that runner.
+
+```sh
+export GOMAXPROCS=2
+pkg=./internal/modules/organization/adapters
+ANPFUEL_MEASURE_FLEETS=1 go test -p 1 -tags=integration -count=1 -timeout=90m -v -run '^TestFleetGPSCapacity$' "$pkg"
+ANPFUEL_MEASURE_FLEETS=5 go test -p 1 -tags=integration -count=1 -timeout=90m -v -run '^TestFleetGPSCapacity$' "$pkg"
+ANPFUEL_MEASURE_OUTAGE=1 go test -p 1 -tags=integration -count=1 -v -run '^TestFleetDatabaseInterruption$' "$pkg"
+ANPFUEL_MEASURE_IDLE=1 go test -p 1 -tags=integration -count=1 -v -run '^TestIdleMinute$' ./internal/platform/jobs
+ANPFUEL_MEASURE_WORKER=1 GOMEMLIMIT=640MiB go test -p 1 -tags=integration -count=1 -v -run '^TestWorkerPeakAndPublication$' "$pkg"
+ANPFUEL_MEASURE_WARM=1 go test -p 1 -tags=integration -count=1 -v -run '^TestWarmPublicProcessWindows$' ./cmd/api
+```
+
+For the stock history boundary, provide the integration runner's disposable
+object store as well as PostGIS. Run
+`TestReplenishmentOnlyCountsDispensesInOneAuthorizedTank` from the same
+package to verify 201 eligible withdrawals and an older excluded one.
+
+The Linux fleet trial enrolls real synthetic identities and vehicles in
+100, 500 and 1,000 device cohorts. For synthetic enrollment alone, the
+fixture stores use the supported hourly signup ceiling of 2,500. This
+allows both cohorts of drivers and their operators to be provisioned on
+one disposable server. The default 1,000 would reject the final accounts.
+No GPS or session policy changes. Preparation runs in at most two
+independent companies concurrently, before the measured window. A dedicated
+synthetic manager provisions vehicles and assignments. Its access is rotated
+through the normal account refresh and company login before proof expiry.
+`TestCapacityManagerNeedsCurrentProofToGrowTheFleet` verifies rejection of
+an expired proof and requires a fresh session for the same account.
+`ANPFUEL_MEASURE_VEHICLES` selects one
+size. Two scheduled fixes per vehicle are separated by three seconds. API
+handlers run in-process, backed by PostGIS. Anonymous community reads and
+one authenticated panel per fleet run alongside them. The first page shows
+up to 100 positions. The bounded sender group queues excess samples so
+admission latency alone cannot describe freshness. Compare pending time,
+screen age, refusals and total drain time. Process CPU includes the synthetic
+clients. Sample PostGIS and container usage separately. An accepted count
+does not establish sustained three-second service. The single-fleet 500
+trial also schedules offline deliveries with a shared 16-second minimum and
+0–15 seconds of jitter, loses every tenth response deliberately, signs each
+retry anew and checks persisted effects, receipts and geofence crossings.
+
+The outage trial cuts a test-only loopback proxy for 30 seconds with public
+reads, the private panel, signed GPS from two fleets and a worker report
+running together. It never stops the database. A pool admits two concurrent
+dials, then one probing connection after failure. Exponential backoff runs
+from 100 to 1,600 ms plus up to 50% jitter. For ten seconds following a
+failure each verified company may occupy at most two concurrent scoped
+transactions in that pool. Callers must present fresh proofs on retry and
+retain original operation IDs. No transaction is replayed by the pool.
+
+The worker trial samples a concurrent synthetic portal generation, weekly
+workbook checks and import, image sanitizer and PDF renderer with database-backed jobs.
+Compare the complete release digest, pages rendered, resident use and queue
+age. The cold-start trial sends five requests per second across two equal
+two-minute windows, counting misses, database transactions including
+probes and refused requests.
+
 ## Worker memory
 
 The worker rebuilds the public station pages when their data changes. With a
@@ -224,7 +287,15 @@ disk, because the page cache counts against the limit. It has 1 GiB and
 
 Photo checks run in a [lane of their own](monitoring.md#worker-process), still
 one at a time. So do the export build, the portal rebuild and the ANP history
-import, so all four can run at the same moment.
+import. One worker-wide admission budget now coordinates those lanes.
+It reserves 720 MiB for portal refresh, 640 for enterprise export, 192 per
+photo or weekly import, 96 for history import and 64 for company export.
+These are scheduling weights. The 928 MiB ceiling keeps the two national
+builds apart and leaves space for small jobs, cancellation and lease renewal.
+A new reservation also has to fit in the available memory measured from
+the Go runtime and cgroup v2 anonymous and kernel memory, allowing reuse
+of free Go spans. Other jobs can continue. The deployment assumes the
+1 GiB envelope above. A smaller limit can keep a large job waiting.
 
 A national-size build (45,700 stations, 152,000 pages, the production export
 window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded
@@ -255,18 +326,28 @@ Peak of each of those jobs, each measured alone with `GOMAXPROCS=1` and
 | ANP history import | 83 MiB |
 | Weekly ANP import | not measured |
 
-The total was **not** measured. The separate peaks add up to 1 541 to 1 623 MiB
-without the weekly import, above the 1 GiB limit. One process shares one heap, so
-the real total can be lower than that sum, but nothing proves that it fits. After
-the release, watch the memory of the worker container and its restart count; an
-`OOMKilled` worker means the limit has to go up.
+These isolated peaks do not establish concurrent usage. Measure the
+combination at a representative scale and check the worker's restart count,
+unreclaimable memory and oldest queued job before increasing concurrency.
+
+The full portal refresh can reuse station, city and state pages from the
+current release when the generation settings and the complete render model
+match. The private `.portal-page-index` records bounded SHA-256 keys, page
+digests and publication-time offsets. Its own digest is in the refresh
+receipt. The generator checks the source bytes and writes a fresh independent
+candidate with the new timestamp. An absent or damaged index costs a rebuild.
+Official-only builds start cold. Promotion still requires full verification.
+`portal.refresh.pages` reports rendered and reused page counts.
+On a full API read room, an advisory database notification can slow publication
+for 15 seconds. The renderer yields for 50 ms every 32 pages during pressure.
+A lost notification does not affect publication correctness.
 
 Progressive photos are refused: a single-scan file passed every check and cost
 595 MiB of allocation and 320 MiB of heap.
 
 | Resource | Sum |
 |---|---|
-| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
+| Database connections | None. All lanes share one pool of 10 plus one dedicated notification connection per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
 | Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
 The deploy agent changes images only: apply a new limit with `kubectl patch`.

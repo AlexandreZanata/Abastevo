@@ -156,6 +156,18 @@ func TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse(t *testing.T) {
 		t.Fatal("test secret was not stored as a verifier", err)
 	}
 
+	// A lock on a live position or an upsert of a fence watermark must
+	// never let the runtime login rewrite history or edit configuration.
+	for _, table := range []string{
+		"org_tracking_alerts", "org_tracking_geofence_events", "org_tracking_sessions",
+		"org_tracking_transitions", "org_tracking_settings", "org_field_gps_decisions",
+	} {
+		var mutable bool
+		err := f.Admin.QueryRow(ctx, "SELECT has_table_privilege($1, $2, 'UPDATE,DELETE,TRUNCATE')", role, table).Scan(&mutable)
+		if err != nil || mutable {
+			t.Errorf("unexpected runtime write authority on %s: %v", table, err)
+		}
+	}
 	pool := f.ScriptRuntimePool(t, role, secret, 2)
 	scope := f.Organizations[0].Scope(t)
 	if err := database.WithOrgTx(ctx, pool, scope, func(tx pgx.Tx) error { return nil }); err != nil {

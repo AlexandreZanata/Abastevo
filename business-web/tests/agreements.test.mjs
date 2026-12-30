@@ -191,3 +191,33 @@ test('a station is found by its exact CNPJ and a repeated authorization never sh
   await ctrl.find(cnpj);
   assert.equal(ctrl.state.station, null); assert.match(ctrl.state.message, /Nenhum posto/);
 });
+
+test('search reaches employee 1001 on the server, pages homonyms and cancels on organization change', async () => {
+  const { uuid } = await import('./support.mjs');
+  const people = Array.from({length: 1001}, (_, i) => ({ id: uuid(i+1), display_name: 'Alex Silva', registration_number: 'M'+(i+1),
+    state: 'ACTIVE', access_state: 'ACTIVE', profile_revision: 1, home_unit_id: '', work_email: '', work_phone: '', job_title: '' }));
+  const calls = [], pending = deferred();
+  const api = new AgreementsApi({ async privatePost(path, body, signal) {
+    if (!path.endsWith('employees/list')) return {};
+    calls.push({body,signal});
+    if (body.search === 'pending') return pending.promise;
+    const start = Number(body.cursor || 0), list=people.filter(p => !body.search || p.registration_number === body.search);
+    return {items:list.slice(start,start+50),next_cursor:start+50<list.length?String(start+50):''};
+  }});
+  const ctrl = new AgreementsController(api, () => {});
+  ctrl.select(authority(['agree.agreement.manage','agree.authorization.issue','idn.employee.read']));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.length,1);
+  assert.match(ctrl.state.employees[1].name,/M2$/);
+  await ctrl.searchEmployees('',true);
+  assert.equal(calls[1].body.cursor,'50');
+  assert.equal(ctrl.state.employees[0].id,uuid(51));
+  await ctrl.searchEmployees(' M1001 ');
+  assert.deepEqual(ctrl.state.employees,[{id:uuid(1001),name:'Alex Silva · M1001'}]);
+  const searching = ctrl.searchEmployees('pending');
+  ctrl.select(authority(['agree.authorization.issue']));
+  assert.ok(calls.at(-1).signal.aborted);
+  pending.resolve({items:[people[0]],next_cursor:''});
+  await searching;
+  assert.deepEqual(ctrl.state.employees,[]);
+});

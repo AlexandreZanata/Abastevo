@@ -76,13 +76,30 @@ func trackingIntakeConfig(fx syncFixtureState) syncpg.Config {
 	return config
 }
 
+// Historical migration rehearsals run today's handlers against the exact
+// 240/245 schemas before the remaining chain is applied. These versions
+// have no decision registry and admit only the legacy synthetic fixture.
+type preFieldAuthority struct{ trackingapp.Authority }
+
+func (preFieldAuthority) FieldGPSTx(context.Context, syncapp.DBTX, kernel.OrgScope, time.Time, time.Time, int64) (bool, error) {
+	return true, nil
+}
+
 func (x *trackingState) install(t *testing.T, store trackingapp.Store) {
 	t.Helper()
-	sessions, err := trackingpg.NewSessionHandlers(x.authority, x.store, store)
+	var authority trackingapp.Authority = x.authority
+	var previous bool
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version>='000531') AND to_regclass('public.org_field_gps_decisions') IS NULL`).Scan(&previous); err != nil {
+		t.Fatal(err)
+	}
+	if previous {
+		authority = preFieldAuthority{authority}
+	}
+	sessions, err := trackingpg.NewSessionHandlers(authority, x.store, store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	batch, err := trackingpg.NewBatchHandler(x.authority, x.store, store)
+	batch, err := trackingpg.NewBatchHandler(authority, x.store, store)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,18 +21,18 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
     }
   }
   const steps = catalog.filter(l=>!l.mobile).flatMap(l=>l.steps);
-  assert.equal(steps.length,222);
+  assert.equal(steps.length,247);
   for (const step of steps) {
     assert.match(step.image,/^\/empresas\/assets\/guide-.*\.jpg$/);
     assert.equal(step.focus.length,2);
   }
   const android = catalog.filter(l=>l.mobile);
-  assert.equal(android.length,50);
-  assert.equal(android.flatMap(l=>l.steps).length,165);
+  assert.equal(android.length,57);
+  assert.equal(android.flatMap(l=>l.steps).length,192);
   for (const l of android) assert.ok(l.steps.every(s=>!s.image||s.image.endsWith('access.png')));
   const gallery = new Set(catalog.flatMap(l=>l.steps.flatMap(s=>s.image?[s.image.split('/').pop()]:[])));
   assert.deepEqual(gallery,new Set(seen.keys()));
-  assert.equal(gallery.size,220);
+  assert.equal(gallery.size,245);
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
 });
 

@@ -86,3 +86,82 @@ test('route response must match the requested trip, revision and validated coord
  assert.equal((await read({})).plan.ownerId,uuid(3));
  for(const m of [{owner_id:uuid(2)},{revision:0},{options:{}},{waypoints:[...stops,wp(4,90e8,80)]}])await assert.rejects(read(m));
 });
+
+test('dispatch binds manual arrivals to the exact revision and only propagates an unabsorbed delay',async()=>{
+ const {deliveryBoard,assessLeg}=await load('delivery');
+ const truck={height_mm:3900,gross_kg:10000,cargo:'GENERAL'};
+ assert.match(assessLeg(truck,{max_height_mm:3600}),/altura/);
+ assert.match(assessLeg(truck,undefined),/Sem dados/);
+ const iso=(hours,minutes=0)=>new Date(Date.UTC(2026,11,1,hours,minutes)).toISOString();
+ const point=(sequence,hour)=>({...stops[1],sequence,delivery:{reference:'Ref '+sequence,window_start:iso(hour),window_end:iso(hour,15),service_minutes:30,travel_minutes:30}});
+ const plan={id:uuid(5),createdAt:iso(8),ownerKind:'TRIP',ownerId:uuid(6),revision:2,waypoints:[stops[0],point(2,9),point(3,10),point(4,12)]};
+ const mark=(kind,action,revision=2)=>({kind,occurredAt:iso(9,30),summary:'ROUTE/'+plan.id+'/'+revision+'/'+action});
+ const log=[mark('NOTE','ACK',1),mark('ARRIVAL','ARRIVAL/2/MANUAL'),mark('STOP','SKIP/3/MANUAL',1)];
+ const result=deliveryBoard(plan,log);
+ assert.equal(result.ack,false);
+ assert.deepEqual(result.stops.map(v=>v.eta),[null,iso(9,30),iso(10,30),iso(12)]);
+ assert.equal(result.stops[2].late,true);
+ assert.equal(result.stops[3].late,false);
+ const noWindow=deliveryBoard({...plan,waypoints:[stops[0],point(2,9),stops[2],point(4,10)]},log);
+ assert.equal(noWindow.stops[3].eta,null);
+ assert.equal(noWindow.stops[3].insufficient,true);
+ const skipped=deliveryBoard(plan,log.concat(mark('NOTE','ACK'),mark('STOP','SKIP/3/MANUAL')));
+ assert.equal(skipped.ack,true);assert.equal(skipped.stops[2].action,'SKIP');assert.equal(skipped.stops[2].eta,null);
+ assert.equal(deliveryBoard({...plan,id:uuid(9)},log).stops[1].action,'');
+});
+
+test('only the visit reader follows the signed link to a mission when the trip lacks its own plan',async()=>{
+ const calls=[];
+ const mission={ownerId:uuid(4),ownerKind:'MISSION',revision:4,waypoints:stops};
+ const controller=new OperationsController({async readRoutePlan(org,kind,id){
+  calls.push([org,kind,id]);
+  return kind==='TRIP'?{plan:null,missionId:uuid(4)}:{plan:mission};
+ }},()=>{});
+ controller.select(owner());
+ await controller.loadItinerary('TRIP',uuid(3));
+ assert.equal(controller.state.routePlan,null);
+ assert.equal(calls.length,1);
+ await controller.loadVisitPlan(uuid(3));
+ assert.equal(controller.state.routePlan.inheritedBy,uuid(3));
+ assert.equal(controller.state.routePlan.revision,4);
+ assert.deepEqual(calls.at(-1).slice(1),['MISSION',uuid(4)]);
+ const read=more=>new OperationsApi({privatePost:async()=>({owner_id:uuid(3),owner_kind:'TRIP',plan:null,...more})}).readRoutePlan(uuid(1),'TRIP',uuid(3));
+ assert.equal((await read({linked_mission_id:uuid(4)})).missionId,uuid(4));
+ await assert.rejects(read({linked_mission_id:'bad'}));
+ const gate=deferred();
+ const late=new OperationsController({async readRoutePlan(org,kind){return kind==='TRIP'?{plan:null,missionId:uuid(4)}:gate.promise;}},()=>{});
+ late.select(owner()); const loading=late.loadVisitPlan(uuid(3));
+ await Promise.resolve(); late.select(owner(2)); gate.resolve({plan:mission});await loading;
+ assert.equal(late.state.routePlan,null);
+});
+
+test('the dispatch board keeps prepublication or undated declarations out of the live revision',async()=>{
+ const {deliveryBoard}=await load('delivery');
+ const options={avoid_toll:false,avoid_motorway:false,avoid_unpaved:false,avoid_ferry:false};
+ const reply={id:uuid(9),revision:5,owner_id:uuid(3),owner_kind:'TRIP',waypoints:stops,options,heavy_asset_notice:false};
+ const read=async published=>(await new OperationsApi({privatePost:async()=>({owner_id:uuid(3),owner_kind:'TRIP',plan:{...reply,created_at:published}})}).readRoutePlan(uuid(1),'TRIP',uuid(3))).plan;
+ const mark=(kind,action,when)=>({kind,occurredAt:at(when),summary:'ROUTE/'+reply.id+'/5/'+action});
+ const early=[mark('NOTE','ACK',4),mark('ARRIVAL','ARRIVAL/2/MANUAL',4)];
+ for(const published of [at(5),'invalid',undefined]){
+   const board=deliveryBoard(await read(published),early);
+   assert.equal(board.ack,false);
+   assert.equal(board.stops[1].action,'');
+   assert.equal(board.unverified,true);
+ }
+ const fresh=deliveryBoard(await read(at(5)),early.concat(mark('NOTE','ACK',5),mark('STOP','SKIP/2/MANUAL',6)));
+ assert.equal(fresh.ack,true);
+ assert.equal(fresh.stops[1].action,'SKIP');
+});
+
+test('an oversize itinerary reports the transport limit before attempting to save and allows a shorter correction',async()=>{
+ let saved;
+ const controller=new OperationsController({async saveRoutePlan(org,body){saved=body;return {plan:{ownerId:uuid(3),ownerKind:'TRIP'}};}},()=>{});
+ controller.select(owner());
+ const waypoints=Array.from({length:102},(_,i)=>({...wp(i+1,i*100,0),label:'á'.repeat(150),note:'ç'.repeat(240)}));
+ const plan={ownerId:uuid(3),ownerKind:'TRIP',revision:2,waypoints,plannedDistanceM:null,options:{avoid_toll:true,avoid_unpaved:false,avoid_motorway:false,avoid_ferry:false}};
+ assert.equal(await controller.saveItinerary(uuid(7),plan),false);
+ assert.equal(saved,undefined);
+ assert.match(controller.state.message,/64 KiB/);
+ assert.equal(await controller.saveItinerary(uuid(8),{...plan,waypoints:waypoints.map(w=>({...w,note:''}))}),true);
+ assert.equal(saved.waypoints.length,102);
+});

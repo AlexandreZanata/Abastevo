@@ -2,7 +2,7 @@ import { type Authority, may, partial } from './model.js';
 import { reviewBox, intervalLabel } from './dispatchreview.js';
 import { missionChip } from './overview.js';
 import { AVAILABILITY, dateTime } from './format.js';
-import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, MAX_COMPARED, missionCollisions, sharedDepartures, repeatDraft, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
+import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, READINESS, MAX_COMPARED, missionCollisions, sharedDepartures, repeatDraft, visibleMissions, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
@@ -38,6 +38,64 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   reserveSubmit.id = 'mission-reserve-submit'; reserveSubmit.type = 'submit'; reserveSubmit.className = 'button-quiet';
   booking.append(node('legend', 'Reserva do veículo'), purposeLabel, purpose, reserveHelp, reserveSubmit); reserve.append(booking);
   el('mission-cancel-form').before(reserved, reserve);
+  const qualifications=node('details',''),assess=node('button','Conferir qualificações e substitutos');
+  const rules=node('form',''),category=node('select',''),courses=node('input',''),requirementHelp=node('p','');
+  const matches=node('ul',''),qualificationStatus=node('p',''),saveRule=node('button','Salvar requisitos e conferir');
+  qualifications.id='mission-qualifications';qualifications.append(node('summary','Qualificações da missão'));
+  assess.type='button';assess.id='mission-assess';assess.className='button-quiet';
+  assess.onclick=()=>{void controller.checkQualifications();};
+  const criteria=node('div','');criteria.className='field-grid';
+  const ruleField=(name:string,title:string,item:HTMLInputElement|HTMLSelectElement)=>{
+    const group=node('div',''),label=node('label',title);
+    label.htmlFor=item.id='mission-'+name;group.append(label,item);criteria.append(group);
+  };
+  category.append(option('','Sem categoria exigida'));
+  for(const name of ['ACC','A','B','C','D','E'])category.append(option(name,name));
+  ruleField('category','Categoria de CNH exigida pela empresa',category);
+  courses.maxLength=329;courses.autocomplete='off';
+  ruleField('courses','Códigos das capacitações, separados por vírgula',courses);
+  requirementHelp.className='field-help';qualificationStatus.setAttribute('role','status');
+  saveRule.type='submit';saveRule.className='button-quiet';saveRule.id='mission-save-requirements';
+  rules.append(requirementHelp,criteria,node('p','Use os mesmos códigos registrados em Pessoas. Deixe ambos os campos em branco para remover as exigências.'),saveRule);
+  rules.onsubmit=e=>{
+    e.preventDefault();
+    if(!controller.state.requirement||!browser.confirm('Aplicar estes requisitos a todas as missões deste veículo ou equipamento com o mesmo tipo de carga?'))return;
+    void controller.checkQualifications({category:category.value,courses:courses.value.trim()?courses.value.split(',').map(v=>v.trim().toUpperCase()):[],operation:browser.crypto.randomUUID()});
+  };
+  matches.className='record-list';
+  qualifications.append(node('p','Confere a validade durante toda a missão. A orientação complementa a decisão de quem faz a escala.'),assess,qualificationStatus,rules,matches);
+  el('mission-assign-form').before(qualifications);
+  let shownRule:BoardState['requirement'];
+  function readiness(state:BoardState) {
+    const {selected,requirement:r,authority}=state;
+    qualifications.hidden=!selected?.assetId||!ASSIGN.includes(selected.state)||authority?.organization.dataMode!=='SYNTHETIC'||
+      !authority.permissions?.includes('maint.plan.manage')||!authority.permissions?.includes('trip.mission.manage');
+    qualifications.inert=controller.pendingWrite||state.stale;
+    matches.replaceChildren();rules.hidden=!r?.enabled;qualificationStatus.textContent='';
+    if(!r||qualifications.hidden||!selected){
+      shownRule=undefined;rules.reset();requirementHelp.textContent='';
+      if(qualifications.hidden)qualifications.open=false;
+      return;
+    }
+    if(!r.enabled){qualificationStatus.textContent='O controle de habilitação está desligado. Confira as configurações em Pessoas.';return;}
+    if(shownRule!==r){category.value=r.category;courses.value=r.courses.join(', ');shownRule=r;}
+    requirementHelp.textContent=[assetLabel(r.asset_id),{CARGO:'Carga',PASSENGERS:'Passageiros',NONE:'Sem carga'}[r.load_kind],
+      'Regras da empresa para este ativo e tipo de transporte. A categoria é conferida exatamente como cadastrada.'].join(' · ');
+    const rows=state.assignees.slice().sort((a,b)=>Number(b.readiness==='QUALIFIED')-Number(a.readiness==='QUALIFIED'));
+    const eligible=rows.filter(a=>a.id!==selected.assigneeId&&a.readiness==='QUALIFIED');
+    qualificationStatus.textContent=eligible.length+' substituto(s) com requisitos atendidos nesta consulta.'+(state.assigneeCursor?' Há mais pessoas disponíveis.':'');
+    for(const person of rows){
+      const item=node('li','');
+      item.append(node('strong',personLabel(state,person.id)),node('p',person.readiness?READINESS[person.readiness]:'Sem avaliação'));
+      if(person.id===selected.assigneeId)item.append(node('span','Já na escala'));
+      else if(person.readiness==='QUALIFIED'){
+        const choose=node('button','Selecionar para a escala');choose.type='button';choose.className='button-quiet';
+        choose.onclick=()=>{const field=select('assign-employee');field.value=person.id;field.focus();};
+        item.append(choose);
+      }
+      matches.append(item);
+    }
+  }
   let vehiclesById = new Map<string, string>();
   function assetLabel(id: string): string {
     if (!id) return 'Sem veículo';
@@ -329,7 +387,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       centres.value = state.costCentres?.some(c => c.id === centre) ? centre : '';
       el('plan-cost-help').textContent = state.costCentres === null ? 'Sua conta não pode consultar os centros de custo; o planejamento será salvo sem centro de custo.' : 'Escolha o cliente, contrato ou projeto, se houver.';
       const people = select('assign-employee'), person = people.value; people.replaceChildren(option('', state.assignees.some(a => a.id !== detail.assigneeId) ? 'Selecione uma pessoa elegível' : 'Nenhuma pessoa elegível nesta consulta'));
-      for (const a of state.assignees) if (a.id !== detail.assigneeId) people.append(option(a.id, personLabel(state, a.id)));
+      for (const a of state.assignees) if (a.id !== detail.assigneeId) people.append(option(a.id, personLabel(state, a.id)+(a.readiness?' · '+READINESS[a.readiness]:'')));
       people.value = state.assignees.some(a => a.id === person) ? person : '';
       el('assignees-next').hidden = state.assigneeCursor === '';
       const swap = select('vehicle-asset'), next = swap.value; swap.replaceChildren(option('', 'Selecione o novo veículo'));
@@ -352,6 +410,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
         purpose.value = '';
       }
     }
+    readiness(state);
     agenda(state);
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = busy || state.authority === null;
     capacity.inert = controller.pendingWrite;

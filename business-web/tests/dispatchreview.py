@@ -20,7 +20,7 @@ class Operations(Company):
         self.scoped = []
         self.paths = []
         self.deny = ""
-        self.assignment_pages = 0
+        self.partial = False
         self.people = [dict(id=uid(40 + i), display_name=name, registration_number=f"F-0{i+1}", work_email="",
                             work_phone="", job_title="Motorista", home_unit_id="", state="ACTIVE", access_state="NONE",
                             identity_revision=1, profile_revision=1, merged_into="")
@@ -66,6 +66,17 @@ class Operations(Company):
             return reply(account_id=ACCOUNT, organization=self.directory[0], permissions=self.permissions,
                          scoped_permissions=self.scoped, invitation_validity_days=7, invitation_grants=[],
                          role_guide=dict(DRIVER=dict(assigned=[], own=["fleet.asset.read", "trip.trip.read"])))
+        if path.endswith("/station-agreements/list"):
+            return reply(agreements=[dict(id=uid(80), org_label="Convênio de teste", station_id=uid(81),
+                                         state="ACTIVE", usable=True, revision=2, valid_from="2026-11-01T00:00:00Z",
+                                         valid_until="2026-12-21T12:00:00Z", terms=[dict(
+                                             fuel_product="DIESEL_S10", unit="LITRE", price_milli_brl=6010)])])
+        if path.endswith("/fueling-authorizations/list"):
+            return reply(authorizations=[])
+        if path.endswith("/fueling-redemptions/list"):
+            return reply(redemptions=[])
+        if path.endswith("/fueling-authorizations/issue"):
+            return reply(code="DEMO-1001", replayed=False)
         if path.endswith("/employees/list"):
             return rows(self.people)
         if path.endswith("/driver-profile/read"):
@@ -79,13 +90,13 @@ class Operations(Company):
                               valid_from=AT, valid_to="2026-11-20T09:00:00Z")])
         if path.endswith("/fleet/assets/list"):
             return rows(self.fleet)
+        if path.endswith("/fleet/assets/coverage"):
+            data = route.request.post_data_json
+            assert len(data["asset_ids"]) == 1
+            window = None if self.partial else dict(covered_by=0, gaps=[dict(start=data["starts_at"], end=data["ends_at"])])
+            return reply(items=[dict(asset_id=data["asset_ids"][0], window=window)], partial=True)
         if path.endswith("/assignments/list"):
             key = path.split("/")[-3]
-            if self.assignment_pages:
-                self.assignment_pages += 1
-                return reply(items=[dict(assignment_id=uid(500 + self.assignment_pages), asset_id=key, employee_id=DRIVER,
-                                         kind="TEMPORARY", state="ENDED", valid_from="2026-10-01T10:00:00Z", valid_to=AT)],
-                             next_cursor=f"page-{self.assignment_pages}")
             return rows([dict(assignment_id=uid(81), asset_id=key, employee_id=DRIVER, kind="PRIMARY", state="ACTIVE",
                               valid_from=AT, valid_to="2026-11-16T19:00:00Z")] if key == VEHICLE else [])
         if path.endswith("/missions/list"):
@@ -175,11 +186,11 @@ def verify(capture=None):
         expect(q("#fleet-coverage-list")).to_contain_text("Sem vínculo")
         record("fleet-coverage", "#fleet-coverage-read")
         check_layout(page, "#fleet-panel")
-        api.assignment_pages = 1
+        api.partial = True
         q("#fleet-coverage-read").click()
         expect(q("#fleet-coverage-list")).to_contain_text("Consulta incompleta")
-        assert api.assignment_pages == 6
-        api.deny = "/assignments/list"
+        assert sum(p.endswith("/fleet/assets/coverage") for p in api.paths) == 2
+        api.deny = "/fleet/assets/coverage"
         q("#fleet-coverage-read").click()
         expect(q("#fleet-coverage")).to_be_hidden()
         expect(q("#fleet-volumes-list")).to_be_empty()
@@ -236,10 +247,31 @@ def verify(capture=None):
         q("#triplist-load").click()
         expect(q("#triplist-turnaround-list")).to_be_empty()
         expect(q("#triplist-breaks-list")).to_be_empty()
+        api.permissions.extend(["agree.agreement.manage", "agree.authorization.issue"])
+        q("#organization-form").evaluate("form => form.requestSubmit()")
+        open_section(page, "agreements")
+        q("#authorization-issue-section summary").click()
+        q("#authorization-search").fill("Bruno")
+        q("#authorization-search").press("Enter")
+        q("#authorization-employee-input").select_option(uid(40))
+        q("#authorization-quantity-input").fill("10")
+        q("#authorization-total-input").fill("100")
+        q("#authorization-until-input").fill("2026-11-20T12:00")
+        q("#authorization-issue-form button").click()
+        expect(q("#authorization-code-note")).to_contain_text("DEMO-1001")
+        expect(q("#authorization-employee-input")).to_contain_text("F-01")
+        q("#agreements-list button").first.click()
+        q("#agreements-decision-reason").fill("Operação de teste")
+        expect(q("#agreements-decision-label")).to_contain_text("Suspender")
         api.paths.clear()
         api.permissions, api.scoped = [], ["idn.employee.read", "trip.mission.manage"]
         q("#organization-form").evaluate("form => form.requestSubmit()")
         expect(q("#scope-note")).to_contain_text("uma parte")
+        expect(q("#authorization-search")).to_have_value("")
+        expect(q("#agreements-decision-reason")).to_have_value("")
+        for field in ("authorization-employee-input", "authorization-agreement-input", "authorization-product-input",
+                      "authorization-code-note", "agreements-list", "agreements-decision-label"):
+            expect(q("#" + field)).to_be_empty()
         for key in ["people-renewals", "roles-ending", "fleet-volumes", "fleet-coverage", "mission-collisions", "mission-departures",
                     "checks-repeat", "checks-waiting", "triplist-turnaround", "triplist-breaks"]:
             expect(q("#" + key + "-list")).to_be_empty()

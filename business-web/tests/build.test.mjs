@@ -8,7 +8,7 @@ import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
 const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
-const files = 161 + images;
+const files = 166 + images;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
@@ -19,7 +19,8 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   // A panel never names an archive without a recorded source, license and offer.
   assert.ok(fs.readFileSync(path.join(root,'../docs/architecture/sources/register.md'),'utf8').includes('streets-'+named+'.abmap'));
   for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js',
-    'trackers.js','trackerpanel.js','dispatch.js','fieldops.js','itinerary.js','mappoints.js']) assert.ok(assets[asset],asset);
+    'trackers.js','trackerpanel.js','dispatch.js','fieldops.js','itinerary.js','mappoints.js',
+    'alertcases.js','delivery.js','deliveryeditor.js','fleetplanning.js','fleetplanningpanel.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
