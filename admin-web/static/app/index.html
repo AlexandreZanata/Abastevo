@@ -1126,8 +1126,9 @@
         <form class="admin-form admin-filter" id="audit-filter-form" method="get" action="#">
           <label class="admin-control" for="audit-action">
             Ação
-            <input id="audit-action" name="action" type="text">
+            <input id="audit-action" name="action" type="text" list="audit-actions" autocomplete="off" placeholder="Nome ou código">
           </label>
+          <datalist id="audit-actions"></datalist>
           <label class="admin-control" for="audit-target">
             ID do alvo
             <input id="audit-target" name="target" type="text">

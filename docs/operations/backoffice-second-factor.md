@@ -73,7 +73,8 @@ whoever was logged in with the key alone is out.
   `.required` is a right key sent without a code and `.replayed` a used code
   sent again, each recorded once per address in 15 minutes. A normal login in
   the panel writes `.required` too, so look for an address or a time that is not
-  yours. A wrong key typed at **Começar** is `admin.login.failed`.
+  yours: each row shows `endereço` and the start of its hash, the same for the
+  same address. A wrong key typed at **Começar** is `admin.login.failed`.
 
 ### Right codes are refused
 

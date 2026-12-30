@@ -174,3 +174,31 @@ test('audit paging: a filter applied while "more" is in flight drops the stale p
   assert.equal(page.byId('audit-more').hidden, true, 'cursor comes from the filtered page');
   assert.equal(page.byId('audit-more').disabled, false);
 });
+
+// BO-10.
+test('audit: two addresses show two marks, and a row without one says so by its absence', async () => {
+  const refused = (id, client_ip_hash) => ({ ...auditEvent(id), action: 'admin.login.failed', client_ip_hash });
+  const page = await loggedIn(pagedServer({ pages: { [`${AUDIT}#`]: {
+    items: [refused(1, 'a1b2c3d4e5f60718'), refused(2, 'ffee00112233'), refused(3, '')], next_cursor: '',
+  } } }), '/admin/audit/');
+  const rows = page.byId('audit-list').children.map((row) => row.textContent);
+  assert.match(rows[0], /Entrada recusadaSem sessão · .* · endereço a1b2c3d4 · /);
+  assert.match(rows[1], /endereço ffee0011 · /);
+  assert.match(rows[2], /^Entrada recusadaServidor/);
+  assert.doesNotMatch(rows[2], /endereço/);
+});
+
+test('audit: the action is chosen by name, and an empty answer is said', async () => {
+  const page = await loggedIn(pagedServer({ pages: { [`${AUDIT}#`]: { items: [], next_cursor: '' } } }), '/admin/audit/');
+  assert.equal(page.byId('audit-status').textContent, 'Nenhum registro com este filtro.');
+  const chosen = page.byId('audit-actions').children.find((option) => /visibilidade/i.test(option.getAttribute('value')) && /fórum/i.test(option.getAttribute('value')));
+  assert.equal(chosen.getAttribute('label'), 'admin.forum.post.visibility');
+  page.byId('audit-action').value = chosen.getAttribute('value');
+  page.byId('audit-filter-form').dispatch('submit');
+  await settle();
+  assert.equal(page.calls.at(-1).input, `${AUDIT}?action=admin.forum.post.visibility`);
+  page.byId('audit-action').value = 'admin.future.action';
+  page.byId('audit-filter-form').dispatch('submit');
+  await settle();
+  assert.equal(page.calls.at(-1).input, `${AUDIT}?action=admin.future.action`);
+});

@@ -84,7 +84,11 @@ only.
   catalog. Editing uses the revision that was read; a stale one is `409`. A role
   in use can be archived, and then opens nothing.
 - **BO-10** Every mutation and every opened document writes the append-only
-  audit in the same transaction, with the person who acted.
+  audit in the same transaction, with the person who acted. The audit page shows
+  the start of the keyed hash of the address (`endereço`), so two addresses can be
+  told apart without being shown. A row without a session is `Sem sessão` when it
+  came from an address and `Servidor` when it was done on the server. The action
+  is chosen by its name; an action that has none yet is found by its code.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
 - **BO-52** The panel offers ready roles that most teams need. The first is
   "Revisor de fotos", with `coins.review` only. A ready role is created at its
