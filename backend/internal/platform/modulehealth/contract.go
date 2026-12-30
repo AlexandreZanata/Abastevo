@@ -45,6 +45,10 @@ type Check struct {
 	Every time.Duration
 	// Count selects one number: the rows that break the rule.
 	Count string
+	// EachCompany asks Count inside every company and adds the answers. The rows
+	// of a company are hidden outside of it, so without this the count is always
+	// zero and looks healthy.
+	EachCompany bool
 	// Last selects one timestamptz: the last time that the thing happened. No
 	// row or NULL means that nothing is expected now, for example because the
 	// module is switched off.
@@ -128,6 +132,8 @@ func (c Check) validate() error {
 		return errors.New("between five minutes and one day")
 	case (c.Count == "") == (c.Last == ""), (c.Last == "") != (c.Limit == 0):
 		return errors.New("either Count, or Last with its Limit")
+	case c.EachCompany && c.Count == "":
+		return errors.New("only a Count is asked inside each company")
 	case !question.MatchString(text) || writes.MatchString(text) || strings.Contains(strings.TrimRight(text, "; \n\t"), ";"):
 		return errors.New("only one statement, and it only reads")
 	}

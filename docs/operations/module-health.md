@@ -39,6 +39,10 @@ watch never changes an answer of the product.
 - **B-BR-MODULE-08 — After a release.** `ops modules check` looks at every
   contract once, writes nothing and ends with an error when a module is broken. It
   is a reason to [go back one release](rollback.md).
+- **B-BR-MODULE-09 — A question that cannot be asked is not health.** Every
+  question runs in the tests on the migrated database with the login of the
+  worker. The rows of a company are hidden outside of it, so a question about
+  them is asked inside each company and the answers are added.
 
 The limits of 03 and 04 are proved in
 [`ModuleHealth.lean`](../../contracts/lean/Abastevo/Rules/ModuleHealth.lean)
@@ -67,6 +71,8 @@ a table.
 - `Count` counts the rows that break a rule; it is zero on a healthy product. `Last`
   is the last time that something happened, with its `Limit`; it answers nothing
   while the module is switched off.
+- `EachCompany: true` for a `Count` about tables that belong to a company (`org_*`
+  with row security). Without it the answer is always zero.
 - Ask what the database does not already refuse: a constraint needs no check.
 - The question uses an index. `ops modules check` prints the time of each one.
 - The login of the worker must be able to read the tables: generate the

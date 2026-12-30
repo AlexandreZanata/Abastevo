@@ -259,8 +259,8 @@ func (l Looker) ask(ctx context.Context, module string, check Check, now time.Ti
 			return err
 		}
 		if check.Count != "" {
-			var rows int64
-			if err := tx.QueryRow(ctx, check.Count).Scan(&rows); err != nil {
+			rows, err := count(ctx, tx, check)
+			if err != nil {
 				return err
 			}
 			found.Level, found.Detail = Healthy, fmt.Sprintf("rows=%d", rows)
@@ -287,6 +287,34 @@ func (l Looker) ask(ctx context.Context, module string, check Check, now time.Ti
 		found.Level, found.Detail = Unknown, "code="+errorCode(err)
 	}
 	return found
+}
+
+// count asks once, or once inside each company. When the companies are too many
+// for the time of one question, the look says that it does not know.
+func count(ctx context.Context, tx pgx.Tx, check Check) (total int64, err error) {
+	if !check.EachCompany {
+		err = tx.QueryRow(ctx, check.Count).Scan(&total)
+		return total, err
+	}
+	rows, err := tx.Query(ctx, "SELECT org_id::text FROM org_platform_index")
+	if err != nil {
+		return 0, err
+	}
+	companies, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	for _, company := range companies {
+		if _, err := tx.Exec(ctx, "SELECT set_config('anpfuel.org_id', $1, true)", company); err != nil {
+			return 0, err
+		}
+		var one int64
+		if err := tx.QueryRow(ctx, check.Count).Scan(&one); err != nil {
+			return 0, err
+		}
+		total += one
+	}
+	return total, nil
 }
 
 // errorCode names a fault without its text, which can hold values of a row.

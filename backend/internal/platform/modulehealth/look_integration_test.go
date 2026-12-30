@@ -194,6 +194,46 @@ func TestAQuestionOnlyReadsAndEnds(t *testing.T) {
 	}
 }
 
+// B-BR-MODULE-09: every question of the product runs on the migrated database with
+// the login of the worker, and an empty product breaks none of them.
+func TestEveryContractCanBeAsked(t *testing.T) {
+	f := orgtest.New(t)
+	role, secret := f.ProvisionScriptRole(t)
+	looker := Looker{Pool: f.ScriptRuntimePool(t, role, secret, 4), Contracts: Contracts(), Now: time.Now}
+	found, err := looker.Inspect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	for _, one := range found {
+		if one.Says != "" {
+			asked++
+		}
+		if one.Level != Healthy {
+			t.Errorf("%s/%s: %s %s", one.Module, one.Signal, one.Level, one.Detail)
+		}
+	}
+	if asked < 100 {
+		t.Fatalf("only %d questions were asked", asked)
+	}
+}
+
+// B-BR-MODULE-09: the rows of a company are hidden outside of it.
+func TestAQuestionInsideEachCompany(t *testing.T) {
+	f := orgtest.New(t)
+	role, secret := f.ProvisionScriptRole(t)
+	looker := Looker{Pool: f.ScriptRuntimePool(t, role, secret, 2)}
+	check := Check{Name: "companies", Level: Broken, Count: "SELECT count(*) FROM organizations"}
+	if found := looker.ask(t.Context(), "lab", check, time.Now()); found.Detail != "rows=0" {
+		t.Fatalf("outside: %+v", found)
+	}
+	check.EachCompany = true
+	want := fmt.Sprintf("rows=%d", len(f.Organizations))
+	if found := looker.ask(t.Context(), "lab", check, time.Now()); found.Detail != want || len(f.Organizations) < 2 {
+		t.Fatalf("inside: %+v, want %s", found, want)
+	}
+}
+
 // B-BR-MODULE-08: the check after a release sees everything and writes nothing.
 func TestInspectWritesNothing(t *testing.T) {
 	l := newLab(t, lateCheck)
