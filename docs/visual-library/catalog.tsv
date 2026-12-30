@@ -13743,3 +13743,23 @@ AV-013583	add	business-web	renderer	entry	business-web/src/fiscalledger.ts
 AV-013584	add	business-web	renderer	parseOverview.lines	business-web/src/fiscalledger.ts
 AV-013585	add	business-web	renderer	parseProduct	business-web/src/fiscalproducts.ts
 AV-013586	add	business-web	renderer	readProducts	business-web/src/fiscalproducts.ts
+AV-013587	add	business-web	css	#fiscal-allocation	business-web/static/assets/business.css
+AV-013588	add	business-web	css	#fiscal-allocation .field-grid	business-web/static/assets/business.css
+AV-013589	add	business-web	css	#fiscal-allocation fieldset	business-web/static/assets/business.css
+AV-013590	add	business-web	css	#fiscal-allocation legend	business-web/static/assets/business.css
+AV-013591	add	business-web	css	#fiscal-write-off	business-web/static/assets/business.css
+AV-013592	add	business-web	css	#fiscal-write-off form > div	business-web/static/assets/business.css
+AV-013593	add	business-web	renderer	Fiscal.settle	business-web/src/fiscal.ts
+AV-013594	add	business-web	renderer	ofxLines	business-web/src/fiscalofx.ts
+AV-013595	add	business-web	renderer	ofxLines.rows	business-web/src/fiscalofx.ts
+AV-013596	add	business-web	renderer	settlement	business-web/src/fiscalsettlement.ts
+AV-013597	add	business-web	renderer	calendar	business-web/src/fiscalsettlementpanel.ts
+AV-013598	add	business-web	renderer	mountAllocation	business-web/src/fiscalsettlementpanel.ts
+AV-013599	add	business-web	renderer	mountAllocation.decimal	business-web/src/fiscalsettlementpanel.ts
+AV-013600	add	business-web	renderer	mountAllocation.offer	business-web/src/fiscalsettlementpanel.ts
+AV-013601	add	business-web	renderer	mountAllocation.offer.recalculate	business-web/src/fiscalsettlementpanel.ts
+AV-013602	add	business-web	renderer	mountAllocation.populate	business-web/src/fiscalsettlementpanel.ts
+AV-013603	add	business-web	renderer	mountAllocation.render	business-web/src/fiscalsettlementpanel.ts
+AV-013604	add	business-web	renderer	mountAllocation.update	business-web/src/fiscalsettlementpanel.ts
+AV-013605	add	business-web	renderer	mountWriteOff	business-web/src/fiscalsettlementpanel.ts
+AV-013606	add	business-web	renderer	mountWriteOff.render	business-web/src/fiscalsettlementpanel.ts

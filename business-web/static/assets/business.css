@@ -713,6 +713,11 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-cash > summary { font-weight:700; cursor:pointer; padding-block:.85rem; }
 #fiscal-cash .record-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 #fiscal-cash .record-fields dd { font-weight:650; font-variant-numeric:tabular-nums; }
+#fiscal-allocation, #fiscal-write-off { margin-block:1rem; overflow-wrap:anywhere; }
+#fiscal-allocation fieldset { min-width:0; margin-block:1rem; }
+#fiscal-allocation legend { max-width:100%; font-weight:700; }
+#fiscal-allocation .field-grid, #fiscal-write-off form > div { margin-block:1rem; }
+@media print { #fiscal-allocation, #fiscal-write-off { display:none; } }
 #fiscal-cash-items > li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; }
 #fiscal-cash-items li > div { min-width:0; }
 #fiscal-cash-items strong { display:block; font-variant-numeric:tabular-nums; }

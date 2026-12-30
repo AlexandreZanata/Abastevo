@@ -35,6 +35,15 @@ substitute for the documents in the
   draft may still be corrected. When both fields are present the draft
   is historical and has no fiscal value. Recheck eligibility on the server
   under lock before accepting a command.
+- **B-BR-FIS-281 to 282 / BUC-FIS-281 to 282** From a single
+  establishment, [allocate a bank transaction](settlements.md) to one
+  through 20 distinct open accounts on the current page. Review the
+  direction, bank amount, each principal, interest, discount and fee
+  before recording the whole allocation. Only the principal reduces
+  the balance. Report financial income and expense separately. From
+  one account, a write-off closes its entire remaining principal only
+  after an explicit reason and confirmation. Keep that reason on the
+  reversal. Do not offer a statement match for a write-off.
 - **B-BR-FIS-283 / BUC-FIS-283** Read a synthetic OFX XML file locally
   in either the single-event review or batch selection, with the same
   64 KiB and 500 row limits as CSV. Use UTF-8, optionally with an XML 1.0
@@ -549,6 +558,13 @@ reference edition and preservation of leading zeros.
 Run `node --test tests/fiscalcash.test.mjs` for cash rules and
 `python3 -B tests/fiscal_cash.py --chrome` for the local API flow with
 disposable PostGIS and the same prerequisites.
+
+Run `node --test tests/fiscalsettlement.test.mjs tests/fiscalofx.test.mjs`
+for the component rules and local statement profile, then run
+`EMP_EXPORT_BROWSER=0 python3 -B tests/fiscal_settlement.py --chrome`
+with disposable PostGIS for the split receipt, individual OFX matches,
+write-off and reversal. Use `--screenshots` with a directory for images
+of both forms at 390 and 1440 pixels.
 
 Run `node --test tests/fiscalcommercial.test.mjs tests/fiscalgoods.test.mjs`
 for commercial documents and the existing single-sale preview. Use

@@ -1,4 +1,5 @@
 import { CASH_AUTHORITY, type Fiscal, KINDS } from './fiscal.js';
+import { breakdown, mountAllocation, mountWriteOff } from './fiscalsettlementpanel.js';
 import { mountFiscalBatch } from './fiscalbatchpanel.js';
 import { canReverse, type CashEvent, type CashHistory, type CashInput, type CashPage, DIRECTIONS, EVENTS, METHODS,
   type MovementPage, MOVEMENT_STATES, type Position, POSITIONS, statementCandidates, statementLimit } from './fiscalcash.js';
@@ -19,7 +20,9 @@ function balance(i: Position) {
 }
 
 function transaction(e: CashEvent) {
-  return [EVENTS[e.kind], DIRECTIONS[e.direction], money(e.amount) + (e.whole > e.amount ? ' de uma transação de ' + money(e.whole) : ''), METHODS[e.method], e.occurred ? dayText(e.occurred) : dateTime(e.at), e.id.slice(-8)].join(' · ');
+  const cash = e.components?.reason ? '' : [DIRECTIONS[e.direction], money(e.amount) +
+    (e.whole > e.amount ? ' de uma transação de ' + money(e.whole) : ''), METHODS[e.method]].join(' · ');
+  return [EVENTS[e.kind],cash,breakdown(e.components),e.occurred ? dayText(e.occurred) : dateTime(e.at),e.id.slice(-8)].filter(Boolean).join(' · ');
 }
 
 // Use the parent panel's existing authority, abort signal, busy state and
@@ -73,6 +76,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   };
 
   const renderBatch = mountFiscalBatch(ui,box,browser,c);
+  const renderAllocation = mountAllocation(ui,box,browser,c,source);
   const result = area(box);
   const balances = area(result);
   const heading = make(balances, 'h3', 'cash-period');
@@ -152,6 +156,9 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     fields(make(movements, 'dl', 'cash-flows', '', 'record-fields'), {
       'Entradas':exactMoney(page.inflow), 'Saídas':exactMoney(page.outflow), 'Fluxo líquido':exactMoney(page.net),
     });
+    if (page.financial) fields(make(movements,'dl','cash-financial','','record-fields'), {
+      'Receitas financeiras':exactMoney(page.financial.income), 'Despesas financeiras':exactMoney(page.financial.expense),
+    });
     drawBalance(page);
     make(position, 'p', '', 'Posição atual de todas as páginas, com devoluções pendentes.', 'field-help');
     make(movements, 'p', '', 'Inclui baixas de outros meses e estornos em sentido contrário.', 'field-help');
@@ -204,6 +211,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
   occurred.setAttribute('aria-describedby', wholeHelp.id);
   const submit = button(payment, 'cash-post', 'Confirmar baixa');
 
+  const renderWriteOff = mountWriteOff(ui,movements,browser,c,source);
   const historyTitle = make(movements, 'h4', 'cash-history-title');
   historyTitle.tabIndex = -1;
   const events = make(movements, 'ol', 'cash-events', '', 'record-list');
@@ -348,9 +356,9 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
       const row = make(events, 'li');
       make(row, 'strong', '', transaction(event));
       make(row, 'p', '', event.original ? 'Origem ' + event.original + (event.kind === 'MATCH' ? ' · Sem efeito no caixa' : '')
-        : event.reversed ? 'Estornado' : event.matched ? 'Conferido manualmente' : 'A conferir');
+        : event.reversed ? 'Estornado' : event.kind === 'WRITE_OFF' ? 'Sem conferência no extrato' : event.matched ? 'Conferido manualmente' : 'A conferir');
       if (!write || event.original || event.reversed) continue;
-      if (!event.matched) button(row, '', 'Conferir no extrato', () => {
+      if (!event.matched && event.kind !== 'WRITE_OFF') button(row, '', 'Conferir no extrato', () => {
         if (!row.isConnected || !c.writable) return;
         stopCheck();
         selected = event;
@@ -358,7 +366,7 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
         check.hidden = false;
         checkTitle.focus();
       });
-      if (canReverse(i,event)) button(row, '', 'Estornar registro', () => {
+      if (canReverse(i,event,history.events)) button(row, '', 'Estornar registro', () => {
         if (row.isConnected) record({kind:'REVERSE', original:event.id}, event);
       });
     }
@@ -383,6 +391,8 @@ export function mountFiscalCash(ui: ReturnType<typeof controls>, host: HTMLEleme
     detail.hidden = !history;
     status.textContent = c.movementLoading ? 'Consultando movimentos…' : (cash || state.agenda || state.movements) && !state.busy ? state.message : '';
     renderBatch(state);
+    renderAllocation(state);
+    renderWriteOff(state);
     agenda.render(state);
     flows.render(state);
     renderTerms(state);
@@ -472,6 +482,7 @@ function mountFiscalMovements(ui: ReturnType<typeof controls>, host: HTMLElement
       const info = area(details);
       make(info,'p','',[EVENTS[e.kind] + ' em ' + calendar(line.day),'movimento ' + e.id.slice(-8),
         e.original && 'estorno de ' + e.original.slice(-8)].filter(Boolean).join(' · '));
+      if (e.components) make(info,'p','',breakdown(e.components));
       make(info,'span','',account,'field-help');
       const open = button(details,'','Ver conta',() => {
         if (row.isConnected && c.state.movements === data && !section.hidden) void c.cashOpen(line.id);

@@ -36,6 +36,7 @@ ELSEWHERE = {
     "fiscal_parties.py": FISCAL,
     "fiscal_review.py": FISCAL,
     "fiscal_schedule.py": FISCAL,
+    "fiscal_settlement.py": FISCAL,
     "fiscal_sites.py": FISCAL,
     "fiscal_stock.py": FISCAL,
     "caddy.py": "Caddy container: quick (web)",

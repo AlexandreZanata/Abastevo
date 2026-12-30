@@ -8,6 +8,7 @@ import { type CashHistory, type CashInput, type CashPage, type Comparison, type 
 import { type Agenda, type Proposal, type Terms, parseAgenda, parseTerms, scheduleCommand, validPeriod, verifyAgenda } from './fiscalschedule.js';
 import { CLIENT_LIMIT, type Client, type ClientList, type ClientReview, type GrantInput, grantInput, parseClients, publicFingerprint } from './fiscalclients.js';
 import { type FiscalInput, type Overview, type StockLookup, PLANS, allowedModels, currentItem, entry, entryInput, item, otherModel, parseOverview, parseReport, stripeLink } from './fiscalledger.js';
+import { type Settlement, type SettlementInput, settlement } from './fiscalsettlement.js';
 import { type CommercialInput, type CommercialReview, commercialInput } from './fiscalcommercial.js';
 import { type Journal, parseJournal } from './fiscaljournal.js';
 import { monthPattern, validCode } from './fiscalvalues.js';
@@ -685,7 +686,8 @@ export class Fiscal extends CompanyPanel<State> {
     await this.run(async (base, signal) => {
       const cash = await this.positions(base, signal, month, cursors);
       if (next && current) check(current.receivable === cash.receivable && current.payable === cash.payable &&
-        current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched);
+        current.inflow === cash.inflow && current.outflow === cash.outflow && current.unmatched === cash.unmatched &&
+        current.financial?.income === cash.financial?.income && current.financial?.expense === cash.financial?.expense);
       return {cash, movements:null, history:null, terms:null, agenda:null, comparison:null, message:'Recebimentos e pagamentos atualizados.'};
     });
   }
@@ -815,6 +817,27 @@ export class Fiscal extends CompanyPanel<State> {
     }
     if (!consent(command) || this.state.history !== history || !this.cashAccess || !this.writable) return;
     await this.changeCash('record',{schema_version:1,operation_id:operation,...command});
+  }
+  async settle(input:SettlementInput, operation:string, consent:(command:Settlement)=>boolean) {
+    const {cash,history,terms,site} = this.state;
+    const allowed = () => this.writable && this.cashAccess && !this.state.range && !this.state.comparison &&
+      this.state.site === site && this.state.cash === cash && this.state.history === history && this.state.terms === terms;
+    if (!allowed() || !isUuid(operation) || (history && !terms)) return;
+    let command;
+    try { command = settlement(input,cash,history); }
+    catch { this.message('Confira as contas, o motivo da baixa ou os valores da transação.'); return; }
+    if (!consent(command) || !allowed()) return;
+    const body = {schema_version:1,operation_id:operation,...command,...this.here};
+    if (history) return this.changeCash('record',body);
+    if (!cash) return;
+    await this.run(async (base,signal,received) => {
+      this.sent = command.kind;
+      const result = await this.cashRequest(base,'record',body,signal);
+      check(result.operation_id === operation && typeof result.replayed === 'boolean');
+      received();
+      if (signal.aborted) return {message:''};
+      return {cash:await this.positions(base,signal,cash.month),comparison:null,message:'Transação registrada. Confira os saldos atualizados.'};
+    },true);
   }
   private async changeCash(action: 'record' | 'schedule', body: Record<string,unknown>) {
     const {cash,agenda,movements,history} = this.state;

@@ -1,3 +1,4 @@
+import { componentFields, METHODS, readComponents, referencePattern } from './fiscalsettlement.js';
 import { ofxLines } from './fiscalofx.js';
 import { ApiError } from './api.js';
 import { keyCount, occurredInput, occurrence, integer, monthPattern, signedCents, tally, validCode } from './fiscalvalues.js';
@@ -5,10 +6,10 @@ import { isUuid, record } from './model.js';
 import { check, day, known } from './reviewqueue.js';
 import { scaledStock } from './stock.js';
 
-export const METHODS = { PIX: 'Pix', CASH: 'Dinheiro', CARD: 'Cartão', TRANSFER: 'Transferência', OTHER: 'Outro' };
+export { METHODS };
 export const DIRECTIONS = { IN: 'Entrada', OUT: 'Saída' };
 export const POSITIONS = { OPEN: 'Em aberto', PARTIAL: 'Parcial', SETTLED: 'Quitado', OVERPAID: 'Valor a devolver', CANCELLED: 'Cancelado' };
-export const EVENTS = { SETTLE: 'Baixa', REFUND: 'Devolução', REVERSE: 'Estorno', MATCH: 'Conferência manual' };
+export const EVENTS = { SETTLE: 'Baixa', REFUND: 'Devolução', REVERSE: 'Estorno', MATCH: 'Conferência manual', WRITE_OFF:'Baixa sem movimento de caixa' };
 export const origins = { SALE: 'IN', SERVICE: 'IN', PURCHASE: 'OUT', EXPENSE: 'OUT', OPENING_RECEIVABLE: 'IN', OPENING_PAYABLE: 'OUT' } as const;
 const opposite = (direction: string) => direction === 'IN' ? 'OUT' : 'IN';
 
@@ -80,7 +81,9 @@ export function parseCash(raw: unknown, month: string, cursors: readonly string[
   const balance = Object.hasOwn(r,'balance') ? cashBalance(r.balance,month) : null;
   const balances = Object.hasOwn(r,'balances') ? cashBalances(r.balances,month) : null;
   check(!balance || !balances);
-  return {month, items, balance, balances, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
+  const financial = Object.hasOwn(r,'financial_income_centavos') || Object.hasOwn(r,'financial_expense_centavos')
+    ? {income:signedCents(r.financial_income_centavos),expense:signedCents(r.financial_expense_centavos)} : null;
+  return {month, items, balance, balances, financial, receivable, payable, inflow, outflow, net, unmatched, ...page(r, items.length, cursors)};
 }
 
 function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
@@ -89,19 +92,19 @@ function cashEvent(raw: unknown, item: Pick<Position,'id'|'kind'|'face'>) {
     known(METHODS, r.method) && typeof r.matched === 'boolean' && typeof r.reversed === 'boolean' &&
     typeof r.original_id === 'string' && !('reference' in r || 'reference_digest' in r));
   const amount = integer(r.amount_centavos);
-  check(amount > 0 && amount <= limit(item.kind,item.face));
+  const components = readComponents(r,origins[item.kind],amount,limit(item.kind,item.face));
   // Present only when this payment is a part of a larger bank transaction.
   const divided = Object.hasOwn(r,'transaction_centavos'), whole = divided ? integer(r.transaction_centavos) : amount;
   check(!divided || whole > amount && !r.original_id);
-  if (r.kind === 'SETTLE' || r.kind === 'REFUND') {
+  if (r.kind === 'SETTLE' || r.kind === 'REFUND' || r.kind === 'WRITE_OFF') {
     const original = origins[item.kind];
     check(r.original_id === '' && !(r.reversed && r.matched) &&
-      r.direction === (r.kind === 'SETTLE' ? original : opposite(original)));
+      r.direction === (r.kind === 'REFUND' ? opposite(original) : original));
   } else {
     check(!r.reversed && !r.matched && isUuid(r.original_id) && r.original_id !== r.operation_id && r.original_id !== item.id);
   }
   return {id:r.operation_id, kind:r.kind, original:r.original_id, at:moment(r.recorded_at), occurred:occurrence(r), amount, whole, direction:r.direction,
-    method:r.method, matched:r.matched, reversed:r.reversed};
+    method:r.method, matched:r.matched, reversed:r.reversed, components};
 }
 
 export function parseHistory(raw: unknown, id: string, cursors: readonly string[] = []) {
@@ -118,8 +121,8 @@ export function parseHistory(raw: unknown, id: string, cursors: readonly string[
     links.add(key);
     const source = entries.get(e.original);
     if (source) check(!source.original && source.method === e.method && source.amount === e.amount &&
-      (e.kind === 'REVERSE' ? source.reversed && e.direction !== source.direction :
-        (source.matched || source.reversed) && e.direction === source.direction));
+      (e.kind === 'REVERSE' ? source.reversed && e.direction !== source.direction && JSON.stringify(e.components) === JSON.stringify(source.components) :
+        source.kind !== 'WRITE_OFF' && (source.matched || source.reversed) && e.direction === source.direction));
   }
   return {item, events, ...page(r, events.length, cursors)};
 }
@@ -128,18 +131,17 @@ export type CashPage = ReturnType<typeof parseCash>;
 export type CashHistory = ReturnType<typeof parseHistory>;
 export type CashEvent = CashHistory['events'][number];
 export interface CashInput {
-  kind: keyof typeof EVENTS; amount?: string; method?: string; reference?: string; direction?: string; original?: string; whole?: string; occurred?: string;
+  kind: Exclude<keyof typeof EVENTS,'WRITE_OFF'>; amount?: string; method?: string; reference?: string; direction?: string; original?: string; whole?: string; occurred?: string;
 }
 
-export function canReverse(item: Position, event: CashEvent) {
-  if (event.reversed || event.original) return false;
-  return event.kind === 'SETTLE' ? item.paid >= event.amount : item.paid + event.amount <= limit(item.kind,item.face);
+export function canReverse(item: Position, event: CashEvent, events:CashEvent[] = []) {
+  if (event.reversed || event.original || events.some(e => e.kind === 'WRITE_OFF' && !e.reversed && e.id !== event.id)) return false;
+  return event.kind === 'REFUND' ? item.paid + event.amount <= limit(item.kind,item.face) : item.paid >= (event.components?.principal ?? event.amount);
 }
 
 function requireInput(condition: unknown): asserts condition {
   if (!condition) throw new ApiError('invalid');
 }
-const referencePattern = /^[A-Z0-9][A-Z0-9_-]{5,63}$/;
 export const statementLimit = 64 * 1024;
 export const batchLimit = 20;
 export interface StatementLine {
@@ -168,7 +170,7 @@ export function statementLines(bytes: Uint8Array) {
 }
 
 export function statementCandidates(bytes: Uint8Array, event: CashEvent) {
-  requireInput(!event.original && !event.matched && !event.reversed);
+  requireInput(!event.original && !event.matched && !event.reversed && event.kind !== 'WRITE_OFF');
   return statementLines(bytes).filter(row => row.direction === event.direction && row.amount_centavos === event.whole)
     .map(({line,reference}) => ({line,reference}));
 }
@@ -198,7 +200,7 @@ export function parseComparison(raw: unknown, rows: StatementLine[]) {
       return Object.freeze({line,direction,amount,status:'UNRESOLVED' as const});
     }
     check(r.status === 'READY' && Object.keys(r).length === 3 &&
-      keyCount(r.item,12,'occurred_on','returned') && keyCount(r.event,9,'occurred_on'));
+      keyCount(r.item,12,'occurred_on','returned') && keyCount(r.event,9,'occurred_on',...componentFields));
     const item = Object.freeze(position(r.item)), event = Object.freeze(cashEvent(r.event,item));
     check(!event.original && !event.matched && !event.reversed && event.direction === direction && event.amount === amount &&
       !events.has(event.id) && !entries.has(event.id) && !events.has(item.id));
@@ -231,14 +233,14 @@ export function cashCommand(input: CashInput, history: CashHistory) {
   const source = events.find(e => e.id === original);
   const common = {entry_id:item.id, revision:item.revision};
   if (kind === 'REVERSE') {
-    requireInput(source && canReverse(item, source));
+    requireInput(source && canReverse(item, source,events));
     return {...common, kind, original_id:source.id};
   }
   requireInput(typeof reference === 'string' && referencePattern.test(reference));
   const amount = scaledStock(input.amount ?? '', 2);
   requireInput(amount > 0);
   if (kind === 'MATCH') {
-    requireInput(source && !source.original && !source.matched && !source.reversed &&
+    requireInput(source && source.kind !== 'WRITE_OFF' && !source.original && !source.matched && !source.reversed &&
       amount === source.whole && direction === source.direction);
     return {...common, kind, original_id:source.id, amount_centavos:amount, direction, reference};
   }
@@ -268,12 +270,12 @@ function movementLine(raw: unknown, filters: MovementFilters) {
   const r = record(raw);
   check(Object.keys(r).length === 6 && isUuid(r.entry_id) && known(origins,r.entry_kind) &&
     day(r.origin_day) && day(r.reporting_day) && r.reporting_day.slice(0,7) === filters.month &&
-    keyCount(r.event,9,'transaction_centavos','occurred_on'));
+    keyCount(r.event,9,'transaction_centavos','occurred_on',...componentFields));
   check(r.entry_kind === 'SALE' || r.entry_kind === 'PURCHASE' ? validCode(r.sku) : r.sku === '');
   const event = cashEvent(r.event,{id:r.entry_id,kind:r.entry_kind,face:1_000_000_000_000});
   const status: keyof typeof MOVEMENT_STATES = event.kind === 'REVERSE' ? 'REVERSAL' :
     event.reversed ? 'REVERSED' : event.matched ? 'MATCHED' : 'PENDING';
-  check(event.kind !== 'MATCH' && (event.occurred ?? r.reporting_day) === r.reporting_day && (!filters.method || filters.method === event.method) &&
+  check(event.kind !== 'MATCH' && event.kind !== 'WRITE_OFF' && !event.components?.reason && (event.occurred ?? r.reporting_day) === r.reporting_day && (!filters.method || filters.method === event.method) &&
     (!filters.direction || filters.direction === event.direction) && (!filters.status || status === filters.status));
   return {id:r.entry_id,kind:r.entry_kind,sku:r.sku as string,origin:r.origin_day,day:r.reporting_day,event,status};
 }
@@ -329,7 +331,7 @@ export function parseMovements(raw:unknown, filters:MovementFilters, trail:reado
       reversed.add(e.original);
       const original = events.get(e.original);
       if (original) check(original.id === line.id && original.event.reversed && original.event.amount === e.amount &&
-        original.event.method === e.method && original.event.direction !== e.direction);
+        original.event.method === e.method && original.event.direction !== e.direction && JSON.stringify(original.event.components) === JSON.stringify(e.components));
     }
     if (e.direction === 'IN') end.inflow += BigInt(e.amount);
     else end.outflow += BigInt(e.amount);
