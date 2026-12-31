@@ -25,7 +25,7 @@ const FIND: Record<string, string> = {
   fiscal: 'nota fiscal notas fiscais nf-e nfe nfc-e nfce nfs-e nfse rascunhos vendas estoque despesas compras inventário estorno',
   fiscalaccountant: 'contador dre lucro receita custo inadimplência vencido receber pagar',
   fiscalarchive: 'xml nota fiscal guarda arquivo retenção contador',
-  intel: 'relatório indicador alerta', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório pdf série qr code verificar autenticidade agendar enviar', payables: 'pagar boleto fornecedor',
+  intel: 'relatório indicador alerta reposição estoque tanque depreciação custo locação comprar alugar', audit: 'auditor registro alterações histórico quem mudou', consumption: 'km por litro média', budgets: 'limite saldo', exports: 'baixar planilha relatório pdf série qr code verificar autenticidade agendar enviar', payables: 'pagar boleto fornecedor',
   connections: 'integração api chave telemetria provedor', support: 'ajuda', subscription: 'plano assinatura cobrança', data: 'exportar excluir privacidade lgpd', agreements: 'posto convênio desconto autorização',
 };
 

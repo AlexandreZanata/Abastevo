@@ -64,9 +64,12 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 
 - **Vehicle GPS delivery.** Connect approved vendor bridges to the local
   signed v2 receiver and provision each scoped credential only after the
-  required external approvals. Measure fleet-wide sync and audit capacity. Validate field accuracy, delay, pause and
+  required external approvals. Repeat the [synthetic load tests](docs/operations/capacity.md) on representative hardware and measure sustained end-to-end delay. Validate field accuracy, battery use, pause and
   revocation on approved devices before any real operation. A separate
   vehicle history needs a retention decision.
+- **Heavy vehicle routing.** Operator-supplied limits can block incompatible
+  legs. Evaluate a licensed and dated road restriction source with coverage
+  by vehicle and load before offering automatic truck navigation.
 - **Workforce administration.** Keep job titles independent of the system
   role catalog. Custom access policies, a formal job hierarchy and payroll
   require separate product decisions and access review.
@@ -75,7 +78,7 @@ Task specifications live in [docs/enterprise/backlog/](docs/enterprise/backlog/I
 (79 indexed open tasks). Summary:
 
 - **M4 acceptance (BLOCKED).** Native runs on the locked emulator, real-device tracking interruption matrix on three or more manufacturers, VAL-23(f) clock skew, `trip.start` through the suspension check, VAL-02 sweep, and the GPS and odometer divergence of a trip, which the panel does not show yet (VAL-27). Tracking stays off for real employees until it passes or the owner records the accepted risk. (EMP-REL-005, EDR-362)
-- **F5–F7 Android integration.** The open trip shows the enrolled driver's route, field-management and fueling-authorization cards after signed confirmation. Coordinates open a transient native route preview. Trip-aware guidance, arrival confirmation, the shared guidance/tracking location lease, protected offline plan use, and the cross-service revocation and organization-switch matrix remain open. (EDR-373, EDR-383, EDR-391)
+- **F5–F7 Android integration.** The open trip shows the enrolled driver's route, field-management and fueling-authorization cards after signed confirmation. Coordinates open a transient native route preview. A protected copy supports offline review and manual arrival by stop and plan revision. Trip-aware guidance, a shared location lease across navigation and recording, and the cross-service revocation and organization-switch matrix remain open. (EDR-373, EDR-383, EDR-391)
 - **Earlier gates never accepted.** C1 end-to-end scenario and pilot runbook/rollback, M1 access/isolation, M3 cost acceptance; each needs its gate run before a pilot with a real company. (REL-001–004)
 - **Enterprise release grants.** The migration job adds the runtime privileges of each release (EDR-411). Left: converge the role with the complete script when a release stops needing a privilege. (EDR-364)
 - **Retained design obligations.** Per-operation authority denial must not become a whole-batch denial (L2), managed-account managers on acceptance (L5), DB defense for ACTIVE↔SUSPENDED (L6), per-reading time-zone scan (L10), synthetic intake budget measurement (L11), sign-in trigger for delivery, automatic deletion of licence facts 90 days after the membership ends (privacy §10.1) and the own-data screen (SCR-IDN-13).
@@ -86,7 +89,7 @@ Task specifications live in [docs/enterprise/backlog/](docs/enterprise/backlog/I
 - **F2 remainder (3).** Personal-vehicle separation; the C1 scenario gate and its pilot runbook.
 - **F3 remainder (15).** Choice of the supplier in the app, document conference, fiscal items, on-device extraction, reconciliation, budget holds; notification delivery; historical imports. The app does not yet read supplier names or record a fueling at a private supplier.
 - **Company notice rollout.** Verify counts and own returns on two company memberships before enabling the app entries. Offline access, iOS and lock-screen-safe alerts remain open. (UX-APP 4.14)
-- **Own reimbursements and advances in the app.** A member sees what the company still owes and the paid total of each cost. Advances stay in the company panel. The separate payments need a read of the member's own, because the present one asks for `fin.payment.record`. Only a manager corrects readings, times and vehicle of a trip. The list derives every obligation from the expenses at read time; a company with tens of thousands of employee-paid expenses needs a stored open balance first. (EDR-410, EDR-437, EDR-440)
+- **Own reimbursements and advances in the app.** A member sees what the company still owes and the paid total of each cost. Android also shows the member's advances and accepts settlement proposals for a separate financial review. The individual reimbursement payments still need a member-scoped read, since the existing one requires `fin.payment.record`. Only a manager corrects readings, times and vehicle of a trip. The list derives every obligation from the expenses at read time; a company with tens of thousands of employee-paid expenses needs a stored open balance first. (EDR-410, EDR-437, EDR-440)
 - **Sign out on one phone, unsent work on another.** Signing out revokes every session of the account. A second phone whose session is refused as revoked erases its company data, sent or not (BR-PRIV-017). Decide whether an ordinary sign out should end only the session of that phone, or keep unsent work on the others.
 - **Supplier payables stay a panel feature.** Work orders and stock receipts have their own costs and cannot enter a payable yet, and the due day or the number of a payable cannot be corrected without cancelling it. The list adds the expenses of every payable at read time, with the same limit as the reimbursements. (EDR-446, EDR-447)
 - **Field entries without their last step.** A checklist item that requires a photo cannot be finished as not OK until run photos have an upload channel. The author of an expense that was approved in part sees the approved amount in the panel; the apps show the submitted share, the decision and its reason (EMP-APPR-007). (B-BR-EMP-439, JRN-06, JRN-08)

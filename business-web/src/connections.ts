@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi } from './fleet.js';
-import { type Board, type TrackerConfig, type Tracker, trackerAccess, trackerIssue, trackerRow, uniqueTrackers, sameBinding,
+import { type Board, type TrackerConfig, type Tracker, trackerAccess, trackerIssue, trackerRow, signalRows, uniqueTrackers, sameBinding,
   validLabel as label, validProvider } from './trackers.js';
 import { type Authority, isUuid, record, validOrganization } from './model.js';
 import { check, day, instant, known, positive } from './reviewqueue.js';
@@ -84,6 +84,7 @@ function refusal(error: ApiError, statement: boolean, tracker: boolean): string 
 export class Connections {
   state = initial();
   #scope = new AbortController();
+  #comparison?: AbortController;
   #retry: Work | null = null;
   #retryTracker = false;
   #receipt: Receipt | null = null;
@@ -101,6 +102,7 @@ export class Connections {
       action === 'activate' && item.current && item.state !== 'ACTIVE' && !restricted(item));
   }
   clear(): void {
+    this.clearQuality();
     this.#scope.abort(); this.#scope = new AbortController(); this.#retry = null; this.#receipt = null;
     this.state = initial(); this.render(this.state);
   }
@@ -115,14 +117,14 @@ export class Connections {
     this.#receipt = null; this.state.rows = []; this.state.phase = 'idle'; this.state.message = '';
     this.render(this.state);
   }
-  async #run(work: Work, command = false, statement = false, tracker = false): Promise<void> {
+  async #run(work: Work, command = false, statement = false, tracker = false, comparison?: AbortSignal): Promise<void> {
     const { authority, busy } = this.state;
     if (!authority || busy || tracker && !this.hardware || this.#retry && this.#retry !== work || !(statement ? this.importer : this.manage)) return;
     const signal = this.#scope.signal;
     this.state.busy = true; this.render(this.state);
     try {
-      const patch = await work('/v1/orgs/' + authority.organization.id + '/integrations/connections/', signal);
-      if (signal.aborted) return;
+      const patch = await work('/v1/orgs/' + authority.organization.id + '/integrations/connections/', comparison ?? signal);
+      if (signal.aborted || comparison?.aborted) return;
       this.#retry = null;
       if (patch.phase !== 'preview') this.#receipt = null;
       // The same connection can be open in the device and provider views.
@@ -136,6 +138,9 @@ export class Connections {
           ? { ...t, connection: byID.get(t.connection.id)! } : t);
         patch.board = { ...this.state.board, items };
       }
+      // A registry or connection update can change the installation being
+      // compared. Only a new signal query may populate a refreshed board.
+      if (patch.board && !comparison) delete patch.board.quality;
       Object.assign(this.state, { rows: [], phase: 'idle' }, patch);
     } catch (e) {
       if (signal.aborted) return;
@@ -143,6 +148,7 @@ export class Connections {
       if (error.kind === 'fresh' || error.kind === 'unauthenticated') {
         this.clear(); this.lost('Entre novamente para confirmar sua identidade.'); return;
       }
+      if (comparison?.aborted && error.kind !== 'denied') return;
       this.#retry = command && error.kind === 'unavailable' ? work : null;
       this.#retryTracker = tracker;
       if (this.#retry) this.state.message = 'Sem confirmação do servidor. Tente novamente com o mesmo pedido.';
@@ -198,13 +204,42 @@ export class Connections {
     }, false, false, true);
   }
 
-  async saveTracker(draft: TrackerConfig, operation: string, editing?: Tracker, replace = false): Promise<void> {
+  clearQuality(): void {
+    this.#comparison?.abort();
+    this.#comparison = undefined;
+    delete this.state.board?.quality;
+  }
+
+  async compareQuality(assetIds: string[], hours: number, end = Date.now()): Promise<void> {
+    const { board, authority } = this.state;
+    if (!board || !authority || !this.hardware || this.locked || ![1,8,24,168].includes(hours) ||
+        !Number.isFinite(new Date(end).getTime()) || !assetIds.length || assetIds.length > 10 ||
+        new Set(assetIds).size !== assetIds.length || assetIds.some(id => !board.items.some(t => t.asset_id === id))) return;
+    const starts_at = new Date(end - hours * 3600000).toISOString(), ends_at = new Date(end).toISOString();
+    this.clearQuality();
+    this.#comparison = new AbortController();
+    await this.#run(async (_, signal) => {
+      const result = await this.api.privatePost('/v1/orgs/' + authority.organization.id + '/integrations/trackers/quality',
+        { asset_ids: assetIds, starts_at, ends_at }, signal);
+      const rows = signalRows(result.items, assetIds);
+      return { board: { ...board, quality: { starts_at, ends_at, rows } }, message: 'Sinal consultado.' };
+    }, false, false, true, this.#comparison.signal);
+  }
+
+  async confirmTracker(t: Tracker, operation: string): Promise<void> {
+    if (!t.binding_token || t.connection?.current || !this.state.board?.items.includes(t)) return;
+    const {asset_id, label, provider, device_code, expected_seconds} = t;
+    await this.saveTracker({asset_id, label, provider, device_code, expected_seconds}, operation, t, false, true);
+  }
+
+  async saveTracker(draft: TrackerConfig, operation: string, editing?: Tracker, replace = false, confirm = false): Promise<void> {
     const { board, authority } = this.state;
     if (this.locked || !board || !authority || !this.hardware || !isUuid(operation)) return;
     const issue = trackerIssue(board, draft, editing, replace);
     if (issue) { this.state.message = issue; this.render(this.state); return; }
     const body = { schema_version: 1, operation_id: operation, ...draft,
       ...(editing && { tracker_id: editing.id, revision: editing.revision }),
+      ...(confirm && { binding_token: editing?.binding_token }),
       ...(replace && { replace_connection_revision: editing?.connection?.revision }) };
     const path = '/v1/orgs/' + authority.organization.id + '/integrations/trackers/save';
     await this.#run(async (_, signal) => {
@@ -220,11 +255,12 @@ export class Connections {
         saved.label === body.label && saved.expected_seconds === body.expected_seconds);
       if (replace) check(saved.connection && saved.connection.id === editing?.connection?.id &&
         (raw.replayed || saved.connection.state === 'DISABLED' && saved.last_received_at === null));
+      if (confirm && !raw.replayed) check(saved.connection?.current);
       const items = uniqueTrackers([saved, ...board.items.filter(t => t !== editing)]);
       return { board: { ...board, items }, saved: operation, message: replace && saved.connection?.state === 'DISABLED' ?
         'Aparelho substituído. Confira o novo código antes de reativar a conexão.' : saved.connection?.current ?
         'Rastreador salvo. Confira a conexão e a recepção.' :
-        'Cadastro salvo. Após a aprovação deste veículo e provedor, edite e salve novamente para vincular.' };
+        'Cadastro salvo. Atualize a lista após a aprovação para confirmar o vínculo.' };
     }, true, false, true);
   }
 

@@ -61,6 +61,7 @@ internal fun OwnReimbursementPanel(
     onMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    advances: (@Composable () -> Unit)? = null,
 ) {
     val page = state.page
     LazyColumn(modifier.testTag("enterprise-reimbursement-panel").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -83,6 +84,7 @@ internal fun OwnReimbursementPanel(
                 if (state.busy) CircularProgressIndicator(Modifier.testTag("enterprise-reimbursement-loading"))
             }
         }
+        if (advances != null) item(key = "advances") { advances() }
         if (page != null) item {
             PanelCard(Modifier.testTag("enterprise-reimbursement-total")) {
                 Text(stringResource(R.string.enterprise_reimbursements_total), style = MaterialTheme.typography.titleMedium)

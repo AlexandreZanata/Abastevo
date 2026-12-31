@@ -60,7 +60,7 @@ func (f *fakeStore) GetSuggestion(_ context.Context, id string) (application.Sug
 	return application.SuggestionRow{}, application.ErrSuggestionNotFound
 }
 
-func (f *fakeStore) ListOwned(_ context.Context, accountID string, _, _ int) ([]application.SuggestionRow, error) {
+func (f *fakeStore) ListOwned(_ context.Context, accountID string, _ int, _ string) ([]application.SuggestionRow, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []application.SuggestionRow

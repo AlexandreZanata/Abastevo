@@ -205,6 +205,28 @@ def maintenance(page, capture):
     capture(page, "service-parts", "#maintenance-add-line")
 
 
+class ReturnedVehicle(Workshop):
+    def __init__(self):
+        super().__init__()
+        self.permissions.append("doc.document.view_content")
+        self.latest.update(context="RETURN", issues=[1, 2], comparison=[
+            dict(position=1, label="Lanterna", condition="PREVIOUS"),
+            dict(position=2, label="Freios", condition="NEW"),
+            dict(position=3, label="Pneus", condition="CLEARED")],
+            photos=[dict(position=1, document_id=uid(817), stored=False),
+                    dict(position=2, document_id=uid(818), stored=True)])
+
+
+def return_check(page, capture):
+    open_section(page, "checks")
+    q = page.locator
+    q("#checks-load").click()
+    q("#checks-runs button").first.click()
+    expect(q("#checks-fields")).to_contain_text("Nova avaria")
+    capture(page, "checklist-return", q("#checks-fields dd").filter(has_text="Nova avaria"))
+    capture(page, "checklist-photo", "#checks-fields button")
+
+
 def checks(page, capture):
     open_section(page, "checks")
     q = page.locator
@@ -447,12 +469,15 @@ def review_meter(page, capture):
 
 
 def run(capture):
+    import guide_fleet
+    guide_fleet.run(capture)
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:
             for fixture, scenes in (
                 (Workshop, [employees, registers, vehicles, missions, maintenance, checks]),
+                (ReturnedVehicle, [return_check]),
                 (Trips, [review_travel]), (Costs, [review_costs]), (Splits, [review_expense]),
                 (Reviews, [review_history]), (MeterApi, [review_meter]),
                 *remaining_scenes(),

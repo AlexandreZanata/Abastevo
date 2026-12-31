@@ -326,6 +326,36 @@ private fixture format are recorded in the [subscription module](modules/subscri
 - **Then** (a) the session is `INTERRUPTED` and the track has a gap of `10:35:00 − 10:20:00 = 900` seconds with no invented fixes; (b) recording does not resume silently: the app asks Bruno to resume, and the gap is 360 seconds; (c) the track quality is `APPROXIMATE` and is shown as such; (d) no fix is recorded while the trip is paused or after it ends, and the session is `ENDED`. The manifest requests no background location and the location guard in `scripts/check-mobile.sh` passes with the tracking service listed. Behaviour on real devices of several manufacturers is owed evidence (§7).
 - **Proves** BR-PRIV-006, BR-PRIV-015, BR-TIME-005, EDR-015 · **Profiles** `V-APP`, `V-SYNC`, `V-PRIV` · **Run by** EMP-REL-005.
 
+#### Emulator procedure for fleet feature reviews
+
+Use a disposable Android emulator in place of physical devices for the local
+fleet review. Use only the synthetic validation organization. Build the Play
+debug app and its test APK with `-PandroidDistribution=play` and
+`-PenterpriseDeviceValidation=true`. Target that AVD explicitly by serial,
+verify its name and the `com.abastevo.enterprisevalidation` package, and
+keep it isolated from external networks. Never target the default adb device.
+
+1. Run `EnterpriseTrackingServiceDeviceTest` and
+   `EnterpriseTrackingInterruptionDeviceTest` without interruptions. Repeat
+   the service case with `enterpriseBattery=low` and the interruption case
+   with `enterpriseAccuracy=approximate` as instrumentation arguments.
+2. Start a fresh synthetic trip for each interruption. Confirm the foreground
+   notification and a location request for the validation package before
+   switching the screen off, entering deep Doze, enabling battery saver,
+   dismissing the task from Recents, force-stopping the package or rebooting.
+   Record the actual Android state at each transition. Restore power, idle
+   and permission settings between runs.
+3. Check the listener and foreground service after each event and after a
+   cold open. Stopping a process can terminate instrumentation itself.
+   Record the external observations separately from completed assertions.
+   Check recovery, gap accounting and explicit driver resumption with
+   VAL-28. A process that died cannot report a passing test on its own.
+
+This replaces physical-device testing for feature review only. It provides
+no measurements of vendor-specific power management, battery drain or
+cellular use. The field activation hold in
+[B-BR-EMP-554](contract.md#m4-gate-trips-logbook-sync-and-tracking-fundamentals-acceptance-2026-11-16) still applies.
+
 ### VAL-29 — Trip-aware navigation keeps one trip
 
 - **Given** a trip of A in progress with a destination, a route plan with a planned distance of 42 300 m, a downloaded map region and a tracking session `RECORDING`.

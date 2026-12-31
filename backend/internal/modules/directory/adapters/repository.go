@@ -43,6 +43,13 @@ func NewUUIDv4() (string, error) {
 		hexed[16:20] + "-" + hexed[20:32], nil
 }
 
+func ownerCursor(text string) (pgtype.UUID, error) {
+	if text == "" {
+		return pgtype.UUID{}, nil
+	}
+	return mustUUID(text)
+}
+
 func mustUUID(text string) (pgtype.UUID, error) {
 	clean := strings.ReplaceAll(text, "-", "")
 	raw, err := hex.DecodeString(clean)

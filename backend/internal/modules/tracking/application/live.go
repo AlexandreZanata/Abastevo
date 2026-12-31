@@ -51,6 +51,9 @@ func (r LiveReadRequest) Validate() error {
 }
 
 type LiveListRequest struct {
+	AlertRequest
+	PageAfter     *string
+	Watch         []WatchTrip
 	UnitID        string
 	SinceRevision int64
 	Limit         int
@@ -60,7 +63,20 @@ func (r LiveListRequest) Validate() error {
 	if (r.UnitID != "" && !canonicalID(r.UnitID)) || r.SinceRevision < 0 || r.Limit < 1 || r.Limit > MaxLivePage {
 		return ErrMalformed
 	}
-	return nil
+	if r.PageAfter != nil && (*r.PageAfter != "" && !canonicalID(*r.PageAfter) || r.Watch != nil || r.SinceRevision != 0) {
+		return ErrMalformed
+	}
+	if r.Watch != nil && (len(r.Watch) < 1 || len(r.Watch) > r.Limit) {
+		return ErrMalformed
+	}
+	seen := map[string]bool{}
+	for _, item := range r.Watch {
+		if !canonicalID(item.TripID) || seen[item.TripID] || item.Revision < 1 {
+			return ErrMalformed
+		}
+		seen[item.TripID] = true
+	}
+	return r.AlertRequest.Validate()
 }
 
 // LiveRecord holds raw DB state prior to read-time freshness derivation.
@@ -107,8 +123,10 @@ type LiveTripView struct {
 }
 
 type LiveListView struct {
-	Items          []LiveTripView
-	Alerts         []AlertView
+	Items []LiveTripView
+	AlertWindow
+	NextTripID     string
+	RemovedTripIDs []string
 	MaxRevision    int64
 	CurrentSeconds int64
 	StaleSeconds   int64

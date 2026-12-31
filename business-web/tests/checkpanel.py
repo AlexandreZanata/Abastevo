@@ -90,6 +90,12 @@ class Synthetic:
         self.runs = {BLOCKING: run(BLOCKING), REVIEW: run(REVIEW, device_outcome="COMPLETED_OK", recheck_outcome="COMPLETED_WITH_ISSUES", outcome="COMPLETED_WITH_ISSUES",
                                                           outcome_differs=True, review_required=True, issues=[3], critical_issues=[]),
                      PLAIN: run(PLAIN, asset_id=SPARE, device_outcome="COMPLETED_OK", recheck_outcome="COMPLETED_OK", outcome="COMPLETED_OK", issues=[], critical_issues=[])}
+        self.runs[BLOCKING].update(context="RETURN", issues=[1, 2], comparison=[
+            dict(position=1, label="Lanterna", condition="PREVIOUS"),
+            dict(position=2, label="Freios", condition="NEW"),
+            dict(position=3, label="Pneus", condition="CLEARED")],
+            photos=[dict(position=1, document_id=UPLOADING, stored=False),
+                    dict(position=2, document_id=STORED, stored=True)])
         self.reports = {CLOSED: report(CLOSED, state="RESOLVED", revision=2, blocks_use=False, attachments=[], history=[
             {"revision": 2, "action": "RESOLVE", "from_state": "REPORTED", "to_state": "RESOLVED", "note": "Retrovisor ajustado", "actor_membership_id": HANDLER, "recorded_at": AT}]),
             DAMAGE: report(DAMAGE)}
@@ -230,6 +236,9 @@ def main():
             expect(page.locator("#checks-availability")).to_contain_text("Bloqueado")
             expect(page.locator("#checks-causes")).to_contain_text("Checklist bloqueante — este checklist")
             expect(page.locator("#checks-fields")).to_contain_text("item 2")
+            for label in ("Informada na saída", "Nova avaria", "Em ordem no retorno", "Verificação pendente"):
+                expect(page.locator("#checks-fields")).to_contain_text(label)
+            expect(page.locator("#checks-fields button")).to_have_count(0)
             expect(page.locator("#checks-release-form")).to_be_visible()
             unlabelled = page.evaluate("[...document.querySelectorAll('#checks-panel input, #checks-panel select')].filter(e => e.labels.length === 0).map(e => e.id)")
             assert unlabelled == [], unlabelled
@@ -303,6 +312,12 @@ def main():
             content = [c for c in api.calls if "/documents/" in c]
             assert content == [f"/v1/orgs/{ORG}/documents/{STORED}/content/access", f"/v1/orgs/{ORG}/documents/{STORED}/content/read"], content
             expect(page.locator("#checks-status")).to_contain_text("o acesso foi registrado")
+            page.locator("#checks-runs > li").first.get_by_role("button").click()
+            expect(page.locator("#checks-fields button")).to_have_count(1)
+            with page.expect_download() as photo:
+                page.get_by_role("button", name="Baixar foto do item 2", exact=False).click()
+            assert photo.value.suggested_filename == "foto-2.jpg"
+            assert [c for c in api.calls if "/documents/" in c] == content + content
             html = page.content()
             assert "cap-synthetic-PRIVATE" not in html and JPEG not in html, "the page kept the capability or the content"
             assert page.evaluate("localStorage.length + sessionStorage.length") == 0

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
-	"sync"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/domain"
@@ -78,11 +77,6 @@ type Service struct {
 	paths       *pathCache
 }
 
-type pathCache struct {
-	mu    sync.Mutex
-	paths map[pathKey]domain.Path
-}
-
 // WithOwnSlots returns the same service with search slots of its own, so the
 // anonymous routes can never hold the ones of the paid API.
 func (s *Service) WithOwnSlots() *Service {
@@ -120,7 +114,7 @@ func New(files fs.FS) (*Service, error) {
 	s := &Service{
 		documents: map[string]Document{}, generatedOn: listed.GeneratedOn, byID: map[string]domain.Toll{},
 		wait:  pathWait,
-		paths: &pathCache{paths: map[pathKey]domain.Path{}},
+		paths: newPathCache(),
 	}
 	bodies := map[string][]byte{}
 	filesToCheck := []string{CatalogTolls + ".json", CatalogOperators + ".json", CatalogVehicles + ".json", CatalogEnergy + ".json", CatalogMotorOils + ".json", CatalogFreightFloor + ".json", graphFile}
@@ -252,10 +246,10 @@ func (s *Service) Trip(ctx context.Context, from, to string, avoidTolls bool) (T
 }
 
 func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (domain.Path, error) {
-	s.paths.mu.Lock()
-	path, ok := s.paths.paths[key]
-	s.paths.mu.Unlock()
-	if ok {
+	if err := ctx.Err(); err != nil {
+		return domain.Path{}, err
+	}
+	if path, ok := s.paths.load(key); ok {
 		return path, nil
 	}
 	turn := time.NewTimer(s.wait)
@@ -269,17 +263,13 @@ func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (
 	case <-ctx.Done():
 		return domain.Path{}, ctx.Err()
 	}
-	path, ok = search.Path(from, to, key.avoid)
-	if !ok {
-		return domain.Path{}, ErrNoRoute
-	}
-	s.paths.mu.Lock()
-	defer s.paths.mu.Unlock()
-	if len(s.paths.paths) >= maxCachedPaths {
-		clear(s.paths.paths)
-	}
-	s.paths.paths[key] = path
-	return path, nil
+	return s.paths.resolve(ctx, s.slots, key, func() (domain.Path, error) {
+		path, ok := search.Path(from, to, key.avoid)
+		if !ok {
+			return domain.Path{}, ErrNoRoute
+		}
+		return path, nil
+	})
 }
 
 // FreightQuestion joins the act with a route or a typed distance.

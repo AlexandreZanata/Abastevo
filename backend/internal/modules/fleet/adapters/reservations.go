@@ -113,6 +113,7 @@ func txNow(ctx context.Context, queries *q.Queries) (time.Time, error) {
 
 // reservationCommand is one write of EMP-FLEET-007 bound to its receipt.
 type reservationCommand struct {
+	driver                                 bool
 	asset, operation, kind, action, digest string
 	// effect returns the target identifier and the result state ("" for
 	// blocks) at the transaction instant.
@@ -130,7 +131,24 @@ func (s *AssetStore) reservationTx(ctx context.Context, scope kernel.OrgScope, a
 	var target, state string
 	replayed := false
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if err := s.authorize(ctx, tx, scope, actor, member, c.asset, app.FleetReserve); err != nil {
+		authorize := func() error {
+			if c.driver {
+				if err := s.authorize(ctx, tx, scope, actor, member, member, app.FleetDriverReserve); err != nil {
+					return err
+				}
+				now, err := txNow(ctx, q.New(tx))
+				if err != nil {
+					return err
+				}
+				_, err = driverEmployee(ctx, q.New(tx), org, member, c.asset, now)
+				return err
+			}
+			return s.authorize(ctx, tx, scope, actor, member, c.asset, app.FleetReserve)
+		}
+		if c.driver {
+			c.digest = app.DriverReservationDigest(scope, member, c.digest)
+		}
+		if err := authorize(); err != nil {
 			return err
 		}
 		queries := q.New(tx)
@@ -143,7 +161,7 @@ func (s *AssetStore) reservationTx(ctx context.Context, scope kernel.OrgScope, a
 				return app.ErrOperationReused
 			}
 			target, state, replayed = prior.TargetID, prior.ResultState, true
-			return s.authorize(ctx, tx, scope, actor, member, c.asset, app.FleetReserve)
+			return authorize()
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -169,7 +187,7 @@ func (s *AssetStore) reservationTx(ctx context.Context, scope kernel.OrgScope, a
 		if repeated {
 			return app.ErrUnavailable
 		}
-		return s.authorize(ctx, tx, scope, actor, member, c.asset, app.FleetReserve)
+		return authorize()
 	})
 	if err != nil {
 		return "", "", false, reservationError(ctx, err)
@@ -307,6 +325,9 @@ func windowConflict(ctx context.Context, queries *q.Queries, org, asset, id stri
 // RequestReservation creates one reservation REQUESTED, or CONFIRMED when the
 // intent confirms, after settling due outcomes and checking windows.
 func (s *AssetStore) RequestReservation(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member, id string, command app.ReservationRequest) (app.ReservationResult, bool, error) {
+	return s.requestReservation(ctx, scope, actor, member, id, command, false)
+}
+func (s *AssetStore) requestReservation(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member, id string, command app.ReservationRequest, driver bool) (app.ReservationResult, bool, error) {
 	if err := validCall(scope, actor, member); err != nil {
 		return app.ReservationResult{}, false, err
 	}
@@ -318,7 +339,17 @@ func (s *AssetStore) RequestReservation(ctx context.Context, scope kernel.OrgSco
 		return app.ReservationResult{}, false, fleet.ErrInvalid
 	}
 	org := scope.OrgID().String()
-	target, state, replayed, err := s.reservationTx(ctx, scope, actor, member, reservationCommand{asset: v.AssetID, operation: v.OperationID, kind: "REQUEST", action: reservationRequestedAction, digest: command.Digest(scope), effect: func(tx pgx.Tx, queries *q.Queries, now time.Time) (string, string, error) {
+	target, state, replayed, err := s.reservationTx(ctx, scope, actor, member, reservationCommand{driver: driver, asset: v.AssetID, operation: v.OperationID, kind: "REQUEST", action: reservationRequestedAction, digest: command.Digest(scope), effect: func(tx pgx.Tx, queries *q.Queries, now time.Time) (string, string, error) {
+		if driver {
+			if v.Confirm || v.EmployeeID != "" {
+				return "", "", fleet.ErrInvalid
+			}
+			employee, err := driverEmployee(ctx, queries, org, member, v.AssetID, now)
+			if err != nil {
+				return "", "", err
+			}
+			v.EmployeeID = employee
+		}
 		window := fleet.ReservationWindow{From: v.Start, To: v.End}
 		if err := fleet.ValidNewReservation(window, fleet.DefaultNoShowTolerance, now); err != nil {
 			return "", "", err
@@ -356,6 +387,9 @@ func (s *AssetStore) RequestReservation(ctx context.Context, scope kernel.OrgSco
 // REQUESTED (confirm) or REQUESTED/CONFIRMED (cancel) at the transaction
 // instant, after settling due outcomes; anything else is ErrReservationEnded.
 func (s *AssetStore) ActOnReservation(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member string, command app.ReservationAct) (app.ReservationResult, bool, error) {
+	return s.actOnReservation(ctx, scope, actor, member, command, false)
+}
+func (s *AssetStore) actOnReservation(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member string, command app.ReservationAct, driver bool) (app.ReservationResult, bool, error) {
 	if err := validCall(scope, actor, member); err != nil {
 		return app.ReservationResult{}, false, err
 	}
@@ -368,13 +402,22 @@ func (s *AssetStore) ActOnReservation(ctx context.Context, scope kernel.OrgScope
 	if command.Command() == fleet.CancelReservation {
 		kind, action = "CANCEL", reservationCancelledAction
 	}
-	target, state, replayed, err := s.reservationTx(ctx, scope, actor, member, reservationCommand{asset: v.AssetID, operation: v.OperationID, kind: kind, action: action, digest: command.Digest(scope), effect: func(tx pgx.Tx, queries *q.Queries, now time.Time) (string, string, error) {
+	target, state, replayed, err := s.reservationTx(ctx, scope, actor, member, reservationCommand{driver: driver, asset: v.AssetID, operation: v.OperationID, kind: kind, action: action, digest: command.Digest(scope), effect: func(tx pgx.Tx, queries *q.Queries, now time.Time) (string, string, error) {
 		if err := s.settleDueTx(ctx, tx, scope, v.AssetID, now); err != nil {
 			return "", "", err
 		}
 		row, err := queries.ReservationForUpdate(ctx, q.ReservationForUpdateParams{OrgID: org, ID: v.ReservationID})
 		if err != nil {
 			return "", "", err
+		}
+		if driver {
+			employee, err := driverEmployee(ctx, queries, org, member, v.AssetID, now)
+			if err != nil {
+				return "", "", err
+			}
+			if command.Command() != fleet.CancelReservation || row.Mission || row.RequestedBy != actor.AccountID || row.EmployeeID != employee {
+				return "", "", app.ErrNotFound
+			}
 		}
 		if row.AssetID != v.AssetID {
 			return "", "", app.ErrNotFound

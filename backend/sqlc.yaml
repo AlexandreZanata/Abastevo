@@ -161,7 +161,10 @@ sql:
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
-      - db/migrations/000523_company_vehicle_trackers.sql
+      - db/migrations/000550_company_vehicle_trackers.sql
+      - db/migrations/000233_organization_trip_lifecycle.sql
+      - db/migrations/000563_tracker_signal_quality.sql
+      - db/migrations/000564_telematics_expiry.sql
     gen:
       go:
         package: orgconnector
@@ -223,6 +226,8 @@ sql:
       - db/migrations/000188_employee_invitations.sql
       - db/migrations/000286_organization_closure.sql
       - db/migrations/000332_organization_platform_index.sql
+      - db/migrations/000240_organization_tracking_intake.sql
+      - db/migrations/000558_field_gps_decisions.sql
     gen:
       go:
         package: organization
@@ -304,6 +309,7 @@ sql:
       - db/migrations/000149_station_address_provenance.sql
       - db/migrations/000329_station_public_search.sql
       - db/migrations/000440_station_survey_facts.sql
+      - db/migrations/000553_directory_read_keys.sql
     gen:
       go:
         package: directory
@@ -347,6 +353,7 @@ sql:
       - db/migrations/000054_community_helpfulness.sql
       - db/migrations/000392_photo_capture_presence.sql
       - db/migrations/000470_community_decision_refs.sql
+      - db/migrations/000554_community_mission_prices.sql
     gen:
       go:
         package: community
@@ -368,7 +375,7 @@ sql:
       - db/migrations/000070_evidence_confirmed_hash_purge.sql
       - db/migrations/000071_evidence_original_cleanup_index.sql
       - db/migrations/000073_evidence_intake_assurance.sql
-      - db/migrations/000526_ocr_evaluation_consent.sql
+      - db/migrations/000565_ocr_evaluation_consent.sql
     gen:
       go:
         package: evidence
@@ -489,8 +496,8 @@ sql:
       - db/migrations/000047_shared_photo_evidence.sql
       - db/migrations/000029_evidence_received_at.sql
       - db/migrations/000068_evidence_final_output.sql
-      - db/migrations/000526_ocr_evaluation_consent.sql
-      - db/migrations/000527_ocr_evaluation_binding.sql
+      - db/migrations/000565_ocr_evaluation_consent.sql
+      - db/migrations/000566_ocr_evaluation_binding.sql
     gen:
       go:
         package: privacy
@@ -894,7 +901,7 @@ sql:
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
       - db/migrations/000207_org_export_jobs.sql
-      - db/migrations/000525_public_report_issuances.sql
+      - db/migrations/000552_public_report_issuances.sql
     gen:
       go:
         package: orgexport
@@ -994,6 +1001,8 @@ sql:
       - db/migrations/000223_organization_checklist_templates.sql
       - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000242_organization_checklist_runs.sql
+      - db/migrations/000255_organization_trip_checklist_gate.sql
+      - db/migrations/000557_checklist_evidence.sql
     gen:
       go:
         package: maintenance
@@ -1044,6 +1053,7 @@ sql:
       - db/migrations/000176_employee_profiles.sql
       - db/migrations/000357_organization_fueling_imports.sql
       - db/migrations/000366_organization_receipt_matches.sql
+      - db/migrations/000561_fueling_tank_declaration.sql
     gen:
       go:
         package: fueling
@@ -1088,6 +1098,7 @@ sql:
       - db/migrations/000355_organization_expense_categories.sql
       - db/migrations/000356_organization_supplier_payables.sql
       - db/migrations/000366_organization_receipt_matches.sql
+      - db/migrations/000559_advance_proposals.sql
     gen:
       go:
         package: expense
@@ -1153,11 +1164,13 @@ sql:
       - db/migrations/000202_org_sensitive_access_events.sql
       - db/migrations/000205_org_documents.sql
       - db/migrations/000206_organization_asset_allocation_history.sql
+      - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000216_organization_meter_reading_states.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000227_organization_trip_missions.sql
+      - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
@@ -1173,6 +1186,8 @@ sql:
       - db/migrations/000354_organization_expense_splits.sql
       - db/migrations/000357_organization_fueling_imports.sql
       - db/migrations/000410_organization_scheduled_work.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000344_organization_driver_profiles.sql
     gen:
       go:
         package: intelligence
@@ -1543,6 +1558,32 @@ sql:
       go:
         package: fiscal
         out: db/queries/fiscal
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+
+  - engine: postgresql
+    queries: db/queries/tracking
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000220_organization_trips.sql
+      - db/migrations/000332_organization_platform_index.sql
+      - db/migrations/000240_organization_tracking_intake.sql
+      - db/migrations/000258_organization_f5_live_navigation.sql
+      - db/migrations/000217_organization_asset_reservations.sql
+      - db/migrations/000227_organization_trip_missions.sql
+      - db/migrations/000249_organization_trip_reservation_links.sql
+      - db/migrations/000556_tracking_scale.sql
+      - db/migrations/000562_tracking_alert_cases.sql
+    gen:
+      go:
+        package: tracking
+        out: db/queries/tracking
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true

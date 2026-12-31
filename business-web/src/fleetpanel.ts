@@ -1,7 +1,7 @@
 import {ApiError, type CompanyTransport} from './api.js';
 import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {reviewBox} from './dispatchreview.js';
-import {driverWindow, tankPlan, FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
+import {tankPlan, FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
   type Asset, type Assignment, type Unit, type Action, type Meter} from './fleet.js';
 import {AVAILABILITY, PRODUCTS, counted, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
@@ -212,29 +212,19 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       if (request !== generation) return;
       coverage.clear();
       const start = Date.now(), end = start + Number(length.value)*3_600_000;
-      const results = [];
-      for (const asset of selected) {
-        const entries: Assignment[] = [];
-        let after = '';
-        for (let page=0; page<5; page++) {
-          signal.throwIfAborted();
-          const reply = await source.assignments(org, asset.id, after, signal);
-          signal.throwIfAborted();
-          entries.push(...reply.items); after = reply.nextCursor;
-          if (!after) break;
-        }
-        const partial = !!after || new Set(entries.map(a=>a.assignment_id)).size !== entries.length;
-        results.push({asset, window:driverWindow(entries,start,end,partial)});
-      }
+      const windows = await source.coverage(org, selected.map(asset => asset.id), start, end, signal);
+      signal.throwIfAborted();
       if (request !== generation) return;
-      coverage.status.textContent = dateTime(new Date(start).toISOString()) + ' até ' + dateTime(new Date(end).toISOString()) +
+      const results = selected.map((asset,index) => ({asset,window:windows[index]}));
+      const partial = windows.some(w => !w || w.gaps.length);
+      coverage.status.textContent = (partial ? 'Cobertura parcial · ' : 'Cobertura completa · ') + dateTime(new Date(start).toISOString()) + ' até ' + dateTime(new Date(end).toISOString()) +
         ' · Com lacunas de vínculo em ' + results.filter(v=>v.window?.gaps.length).length +
         ' · Sem confirmação em ' + results.filter(v=>!v.window).length;
       for (const {asset,window} of results) {
-        const row = coverage.row(assetName(asset), !window ? 'Consulta incompleta. Confira o cadastro.' :
+        const row = coverage.row(assetName(asset), !window ? 'Consulta incompleta. Confira o acesso e se o cadastro continua ativo.' :
           !window.gaps.length ? 'Todo o período com vínculo · ' + counted(window.coveredBy,'vínculo','vínculos') :
           'Sem vínculo de ' + window.gaps.map(g=>dateTime(g.start)+' até '+dateTime(g.end)).join(' · '));
-        coverage.action(row,'Ver condutores',() => void open(asset.id),assetName(asset));
+        if (window) coverage.action(row,'Ver condutores',() => void open(asset.id),assetName(asset));
       }
       status('Vínculos consultados.');
     });

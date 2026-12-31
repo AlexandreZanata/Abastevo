@@ -38,7 +38,18 @@ type advanceGiveRequest struct {
 	Reason     string `json:"reason"`
 }
 
+type declineProposal struct {
+	orgapi.Command
+	ProposalID string `json:"proposal_id"`
+}
+type advanceOffer struct {
+	orgapi.Command
+	ExpenseID       string `json:"expense_id"`
+	ExpenseRevision int64  `json:"expense_revision"`
+	Amount          string `json:"amount_centavos"`
+}
 type advanceSettleRequest struct {
+	ProposalID string `json:"proposal_id,omitempty"`
 	orgapi.Command
 	ExpenseID       string `json:"expense_id"`
 	ExpenseRevision int64  `json:"expense_revision"`
@@ -92,6 +103,27 @@ func RegisterAdvances(router chi.Router, service app.AdvanceService, cookies com
 			return err
 		}
 	}
+	if err := registerReimbursement(owned, advances+"/{advance_id}/mine/read", gateway, authorization, app.ReimbursementOwn,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ readRequest) (any, error) {
+			view, err := service.ReadOwnAdvance(ctx, p.Scope, actor, p.MembershipID, id)
+			return view, reimbursementError(err, app.ReimbursementOwn)
+		}); err != nil {
+		return err
+	}
+	if err := registerReimbursement(owned, advances+"/{advance_id}/mine/propose", gateway, authorization, app.ReimbursementPropose,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, in advanceOffer) (any, error) {
+			replay, err := service.SubmitAdvanceProposal(ctx, p.Scope, actor, p.MembershipID, id, in.OperationID, app.AdvanceInput{Revision: *in.Revision, ExpenseID: in.ExpenseID, ExpenseRevision: in.ExpenseRevision, Amount: in.Amount}, false)
+			return map[string]any{"advance_id": id, "proposal_id": in.OperationID, "replayed": replay}, reimbursementError(err, app.ReimbursementPropose)
+		}); err != nil {
+		return err
+	}
+	if err := registerReimbursement(owned, advances+"/{advance_id}/decline", gateway, authorization, app.ReimbursementWrite,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, in declineProposal) (any, error) {
+			replay, err := service.SubmitAdvanceProposal(ctx, p.Scope, actor, p.MembershipID, id, in.OperationID, app.AdvanceInput{Revision: *in.Revision, ProposalID: in.ProposalID}, true)
+			return map[string]any{"advance_id": id, "proposal_id": in.ProposalID, "replayed": replay}, reimbursementError(err, app.ReimbursementWrite)
+		}); err != nil {
+		return err
+	}
 	if err := registerReimbursement(owned, AdvanceReadPath, gateway, authorization, app.ReimbursementRead,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ readRequest) (any, error) {
 			view, err := service.ReadAdvance(ctx, p.Scope, actor, p.MembershipID, id)
@@ -116,7 +148,7 @@ func RegisterAdvances(router chi.Router, service app.AdvanceService, cookies com
 	}
 	if err := registerReimbursement(owned, AdvanceSettlePath, gateway, authorization, app.ReimbursementWrite,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, in advanceSettleRequest) (any, error) {
-			return record(ctx, p, actor, id, in.Command, app.AdvanceInput{Kind: app.Settlement, ExpenseID: in.ExpenseID, ExpenseRevision: in.ExpenseRevision, Amount: in.Amount, Note: in.Note})
+			return record(ctx, p, actor, id, in.Command, app.AdvanceInput{Kind: app.Settlement, ProposalID: in.ProposalID, ExpenseID: in.ExpenseID, ExpenseRevision: in.ExpenseRevision, Amount: in.Amount, Note: in.Note})
 		}); err != nil {
 		return err
 	}

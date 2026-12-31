@@ -334,6 +334,19 @@ func (h *sessionHandler) Apply(ctx context.Context, db syncapp.DBTX, source sync
 			return syncapp.Outcome{}, syncapp.ErrUnavailable
 		}
 	}
+	if h.kind == app.StartOperationType || h.kind == app.ResumeOperationType {
+		revision := policy.Revision
+		if previous != nil {
+			revision = previous.PolicyRevision
+		}
+		allowed, err := h.authority.FieldGPSTx(ctx, syncapp.Borrow(db), source.Scope, v.Declared, v.Declared, revision)
+		if err != nil {
+			return syncapp.Outcome{}, syncapp.ErrUnavailable
+		}
+		if !allowed {
+			return syncapp.Outcome{Result: protocol.Rejected, Code: "FORBIDDEN"}, nil
+		}
+	}
 	next, err := app.Decide(source.Scope, v, facts, existing, policy)
 	if err != nil {
 		switch refusal := app.Refusal(err); {
@@ -499,6 +512,13 @@ func (h *batchHandler) Apply(ctx context.Context, db syncapp.DBTX, source syncap
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
 	first, last := v.Fixes[0].At, v.Fixes[len(v.Fixes)-1].At
+	allowed, err := h.authority.FieldGPSTx(ctx, syncapp.Borrow(db), source.Scope, first, last, stored.PolicyRevision)
+	if err != nil {
+		return syncapp.Outcome{}, syncapp.ErrUnavailable
+	}
+	if !allowed {
+		return syncapp.Outcome{Result: protocol.Rejected, Code: "FORBIDDEN"}, nil
+	}
 	// The recording periods follow the trip's stored pauses, cancellation and
 	// finish (GPS-001 FOLLOW) up to the batch's last fix.
 	if session, err = app.FollowTrip(source.Scope, record, session, last.Add(time.Microsecond)); err != nil {
@@ -555,7 +575,7 @@ func (h *batchHandler) Confirm(ctx context.Context, db syncapp.DBTX, source sync
 		}
 		return nil
 	case protocol.Rejected:
-		if outcome.Code != "MALFORMED" && outcome.Code != "OPERATION_ID_REUSED" || outcome.EntityRevision != nil {
+		if outcome.Code != "MALFORMED" && outcome.Code != "FORBIDDEN" && outcome.Code != "OPERATION_ID_REUSED" || outcome.EntityRevision != nil {
 			return syncapp.ErrUnavailable
 		}
 		return nil

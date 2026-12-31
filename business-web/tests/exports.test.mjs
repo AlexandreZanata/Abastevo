@@ -248,3 +248,13 @@ test('only ready or expired PDF jobs may display a canonical issuance serial, wi
   const {r}=fixture(()=>page(item));await r.list();assert.equal(r.state.jobs.length,0);
  }
 });
+
+test('request an indexed period or one numbered volume, never combine the two',()=>{
+  for(const kind of ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf']){
+    const period = {period_start:'2026-12-01',period_end:'2026-12-10', asset_id:id};
+    assert.deepEqual(parameters(kind,period),period);
+    assert.deepEqual(parameters(kind,{index_id:id,volume:'10'}),{index_id:id,volume:10});
+    for(const fields of [{period_end:period.period_end},{asset_id:id},{index_id:id,volume:'0'},{...period,index_id:id,volume:'1'}])
+      assert.throws(()=>parameters(kind,fields));
+  }
+});

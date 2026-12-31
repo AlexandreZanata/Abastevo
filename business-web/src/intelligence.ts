@@ -155,6 +155,8 @@ export interface IntelligenceSource {
   listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }>;
   saveTank(orgId: string, payload: Record<string, unknown>): Promise<void>;
   movements(orgId:string, tank:string, signal?:AbortSignal):Promise<Record<string, unknown>>;
+  replenishment(orgId: string, tank: string, signal: AbortSignal): Promise<Record<string, unknown>>;
+  planningVehicles(orgId: string, cursor: string, signal: AbortSignal): Promise<{items: Choice[]; nextCursor: string}>;
   recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal):Promise<Record<string, unknown>>;
   suppliers(orgId:string, signal:AbortSignal):Promise<SupplierName[]>;
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
@@ -347,6 +349,16 @@ export class IntelligenceApi implements IntelligenceSource {
   async listTanks(orgId: string): Promise<{ tanks: StockTankItem[] }> {
     const res = await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/list`, {});
     return {tanks:stockTanks(res)};
+  }
+
+  async planningVehicles(org: string, cursor: string, signal: AbortSignal) {
+    const page = await new FleetApi(this.api).assets(org, '', cursor, signal, 'VEHICLE');
+    return { ...page, items: page.items.map(a => ({ id: a.id, name: [a.name, a.fleet_number, a.plate].filter(Boolean).join(' · ') })) };
+  }
+
+  replenishment(orgId: string, tank: string, signal: AbortSignal) {
+    if (!isUuid(tank)) throw new ApiError('invalid');
+    return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/list`, { tank_id: tank, replenishment_only: true }, signal);
   }
 
   movements(orgId:string, tank:string, signal?:AbortSignal) {

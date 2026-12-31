@@ -64,6 +64,52 @@ class EnterpriseTrackingInterruptionTest {
         }
     }
 
+    @Test fun `VAL-28 queues only actual moving fixes and preserves exact revocation and process gaps at both provider cadences`() = runTest {
+        for (cadence in listOf(3L, 10L)) {
+            val r = Rig()
+            r.open()
+            val supplied = mutableListOf<Instant>()
+            suspend fun drive(): TrackingCollector {
+                val collector = r.collector()
+                assertEquals(TrackingBeginResult.STARTED, r.begin(collector))
+                repeat(5) { index ->
+                    r.move(if (index == 0) 1L else cadence)
+                    supplied += Instant.ofEpochMilli(r.x.platform.wall)
+                    collector.drain()
+                }
+                assertEquals(supplied, r.batchInstants() + r.buffer()!!.pending.map { it.at })
+                return collector
+            }
+            val first = drive()
+            r.idle(1)
+            val revoked = Instant.ofEpochMilli(r.x.platform.wall)
+            r.x.platform.permission = LocationPermission.NONE
+            assertFalse(first.tick())
+            assertEquals(TrackingCause.PERMISSION_REVOKED, r.view().cause)
+            r.idle(900)
+            r.x.platform.permission = LocationPermission.PRECISE
+            assertNull(r.x.platform.sink)
+            assertEquals(TrackingSessionState.INTERRUPTED, r.view().state)
+            r.service.start(r.x.account(), r.x.a, r.trip, r.x.device())
+            val second = drive()
+            r.idle(1)
+            val killed = Instant.ofEpochMilli(r.x.platform.wall)
+            assertTrue(second.tick())
+            r.x.platform.port.detach()
+            r.idle(360)
+            assertEquals(1, r.service.recover(r.x.account(), r.x.a.partition, { false }, r.x.platform.boot, r.x.device()))
+            assertEquals(TrackingCause.PROCESS_STOPPED, r.view().cause)
+            assertNull(r.x.platform.sink)
+            assertEquals(supplied, r.batchInstants())
+            val resumed = r.service.start(r.x.account(), r.x.a, r.trip, r.x.device())
+            assertEquals(listOf(revoked to revoked.plusSeconds(900), killed to killed.plusSeconds(360)),
+                resumed.interruptions.map { it.start to it.end })
+            assertTrue(drive().stopByDriver())
+            assertEquals(supplied, r.batchInstants())
+            r.assertConserved("VAL-28 at ${cadence}s")
+        }
+    }
+
     @Test fun `unapproved restart - recovery, a stale start intent and a grant for an interrupted session never resume collection`() = runTest {
         val r = Rig(); r.open()
         val first = r.collector()

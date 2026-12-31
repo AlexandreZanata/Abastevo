@@ -109,6 +109,11 @@ func (c RoutePlanSaveCommand) Validate() error {
 	if _, err := domain.ValidateRoutePlanInput(c.OwnerKind, c.OwnerID, rev, c.Waypoints, c.Options, c.PlannedDistanceMetres, c.PlannedDistanceSource, compID); err != nil {
 		return err
 	}
+	for _, p := range c.Waypoints {
+		if p.Truck != nil && (!c.HeavyAssetNotice || c.Computation != nil) || p.Restriction != nil && p.Restriction.VerifiedDay > time.Now().UTC().Format(time.DateOnly) {
+			return domain.ErrRouteValidation
+		}
+	}
 	if c.Computation != nil {
 		comp := domain.RouteComputation{
 			OwnerID:         c.OwnerID,
@@ -139,6 +144,7 @@ func (c RoutePlanSaveCommand) Hash() string {
 }
 
 type RoutePlanView struct {
+	LinkedMissionID   string
 	OwnerKind         domain.RouteOwnerKind
 	OwnerID           string
 	UnitID            string

@@ -34,7 +34,7 @@ func (reportRights) CheckRequesterTx(context.Context, pgx.Tx, kernel.OrgScope, e
 	return nil
 }
 
-func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Time, limits exports.Limits) (exports.File, error) {
+func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Time, limits exports.Limits, filters ...[]byte) (exports.File, error) {
 	t.Helper()
 	registry, err := exportapp.NewRegistry(intelligencepg.ExportFormats(fx.f.Runtime, reportRights{})...)
 	if err != nil {
@@ -48,7 +48,11 @@ func reportContent(t *testing.T, fx legalFixtureState, kind string, asOf time.Ti
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := format.Produce(t.Context(), exportapp.ProduceInput{Scope: fx.scope, ExportID: onboardingID(t), Requester: exportapp.Requester{AccountID: fx.actor.AccountID, MembershipID: fx.member}, Parameters: []byte(`{}`), AsOf: asOf}, sink); err != nil {
+	params := []byte(`{}`)
+	if len(filters) > 0 {
+		params = filters[0]
+	}
+	if err := format.Produce(t.Context(), exportapp.ProduceInput{Scope: fx.scope, ExportID: onboardingID(t), Requester: exportapp.Requester{AccountID: fx.actor.AccountID, MembershipID: fx.member}, Parameters: params, AsOf: asOf}, sink); err != nil {
 		return exports.File{}, err
 	}
 	return sink.Result()
@@ -126,7 +130,63 @@ func TestTripLogbookListsTripsApprovedAtItsInstant(t *testing.T) {
 		}
 	}
 	check(asOf, map[string]bool{approved: true, amended: true})
+	for _, sample := range []struct {
+		asset, start, end string
+		rows              bool
+	}{
+		{x.vehicle.AssetID, "2000-01-01", "2099-12-31", true},
+		{onboardingID(t), "2000-01-01", "2099-12-31", false},
+		{x.vehicle.AssetID, "2000-01-01", "2000-01-02", false},
+	} {
+		params, err := json.Marshal(map[string]string{"period_start": sample.start, "period_end": sample.end, "asset_id": sample.asset})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := reportContent(t, x.legalFixtureState, intelligencepg.TripLogbookPDFKind, asOf, exports.DefaultLimits(), params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(file.Bytes, []byte("volume=1 first=1 last=2 sha256=")) != sample.rows || bytes.Contains(file.Bytes, []byte("volume=")) != sample.rows {
+			t.Fatal("wrong period, vehicle or cutoff in logbook index")
+		}
+	}
 	check(databaseInstant(t, x.legalFixtureState), map[string]bool{approved: true, amended: true, late: true})
+}
+
+// BR-RPT-007 and BR-TIME-004 use the day fixed at intake, even if headquarters
+// moves across the date line before a finance user requests an index.
+func TestFuelingStatementRetainsReportingDayAfterZoneChange(t *testing.T) {
+	a := fuelingAmendsFixture(t)
+	id, at := a.buy(t, "80000", "51920", "184190000", nil)
+	day := a.read(t, id)["reporting_day"].(string)
+	zone := "Pacific/Kiritimati"
+	if at.UTC().Add(14*time.Hour).Format(time.DateOnly) == day {
+		zone = "Pacific/Pago_Pago"
+	}
+	if err := settingsSchemaWrite(t, a.legalFixtureState, `jsonb_set(v.settings_values,'{time_zone}','"`+zone+`"')`, true); err != nil {
+		t.Fatal(err)
+	}
+	var local string
+	if err := a.f.Admin.QueryRow(t.Context(), `SELECT ($2::timestamptz AT TIME ZONE time_zone)::date::text FROM organizations WHERE org_id=$1`, a.scope.OrgID().String(), at).Scan(&local); err != nil || local == day {
+		t.Fatal("expected distinct reporting and headquarters dates", err)
+	}
+	checkStatementDay(t, a.legalFixtureState, a.vehicle.AssetID, day, true)
+	checkStatementDay(t, a.legalFixtureState, a.vehicle.AssetID, local, false)
+}
+
+func checkStatementDay(t *testing.T, fx legalFixtureState, asset, day string, present bool) {
+	t.Helper()
+	params, err := json.Marshal(map[string]string{"period_start": day, "period_end": day, "asset_id": asset})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := reportContent(t, fx, intelligencepg.FuelingStatementPDFKind, databaseInstant(t, fx), exports.DefaultLimits(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(file.Bytes, []byte("volume=1 first=1 last=1 sha256=")) != present || bytes.Contains(file.Bytes, []byte("volume=")) != present {
+		t.Errorf("fueling statement on %s: expected single entry=%t", day, present)
+	}
 }
 
 // BR-RPT-012, B-BR-EMP-585: the complete package holds every audit event up to

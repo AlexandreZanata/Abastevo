@@ -403,11 +403,11 @@ class GuidanceService : Service() {
                 signalLost()
                 return@launch
             }
-            applyFeed(fix, feed)
+            applyFeed(fix, feed, location.hasSpeed())
         }
     }
 
-    private fun applyFeed(fix: NavigationFix, feed: GuidanceFeed?) {
+    private fun applyFeed(fix: NavigationFix, feed: GuidanceFeed?, hasSpeed: Boolean) {
         if (feed == null || feed.unreliableFix) {
             voice.pause()
             GuidanceServiceState.update { it.pauseSignal(lost = false) }
@@ -420,7 +420,10 @@ class GuidanceService : Service() {
             return
         }
         val previous = GuidanceServiceState.current()
-        val next = previous.advance(feed, System.currentTimeMillis())
+        val next = previous.advance(feed, System.currentTimeMillis()).copy(
+            speedCmPerSecond = fix.speedMetersPerSecond.takeIf { hasSpeed && it.isFinite() && it >= 0f }
+                ?.let { (it * 100).toInt() },
+        )
         if (next.instructionsPaused || next.routeRevision != previous.routeRevision) voice.pause()
         GuidanceServiceState.update { next }
         if (!next.instructionsPaused && !next.voiceMuted && GuidancePolicy.nativeLocaleFor(activeRequest?.language ?: "en") != null) {

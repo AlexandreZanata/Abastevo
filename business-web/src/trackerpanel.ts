@@ -1,5 +1,6 @@
 import type { Connections } from './connections.js';
 import { canReplace, coverage, normalize, reception, trackerIssue, type Tracker, type Vehicle } from './trackers.js';
+import { reviewBox } from './dispatchreview.js';
 import { moment } from './format.js';
 
 const installation = {
@@ -61,6 +62,74 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
   const form = make(board, 'form', '', 'delivery-card', 'form');
   form.hidden = true; form.autocomplete = 'off';
   form.setAttribute('aria-labelledby', 'trackers-form-title');
+  const quality = reviewBox(form, 'trackers-quality', 'Comparar qualidade do sinal',
+    'Selecione até 10 veículos da lista carregada. Comparamos os envios esperados na mesma janela, só durante viagens com GPS preciso autorizado e conexão ativa. Pausas ficam de fora.');
+  const hours = quality.select('hours', 'Período', {'1':'1 hora', '8':'8 horas', '24':'24 horas', '168':'7 dias'});
+  hours.value = '24';
+  const end = field(quality.controls, 'input', 'until', 'Até (horário local, em branco para agora)');
+  end.type = 'datetime-local';
+  const choose = make(quality.box, 'div', '', 'capacity-select', 'compare-vehicles');
+  choose.setAttribute('role', 'group'); choose.setAttribute('aria-label', 'Veículos e provedores');
+  quality.actions.before(choose);
+  const picks = () => Array.from(choose.querySelectorAll<HTMLInputElement>('input:checked'), input => input.value);
+  const clearComparison = () => { source.clearQuality(); quality.clear(); };
+  const compare = quality.action(quality.actions, 'Comparar sinal', () => {
+    const selected = picks();
+    const until = end.value ? Date.parse(end.value) : Date.now();
+    clearComparison();
+    if (!selected.length || selected.length > 10) {
+      quality.status.textContent = 'Escolha de 1 a 10 veículos para comparar.'; choose.querySelector('input')?.focus(); return;
+    }
+    if (!end.validity.valid || !Number.isFinite(until) || until > Date.now()) {
+      quality.status.textContent = 'Confira o horário final. Ele não pode ficar no futuro.'; end.focus(); return;
+    }
+    quality.status.textContent = 'Consultando envios aceitos…';
+    void source.compareQuality(selected, Number(hours.value), until);
+  });
+  hours.onchange = end.oninput = end.onchange = clearComparison;
+  const clearPicks = quality.action(quality.actions, 'Limpar seleção', () => {
+    for (const box of choose.querySelectorAll('input')) box.checked = false;
+    clearComparison(); choose.querySelector('input')?.focus();
+  });
+  function renderQuality() {
+    quality.clear();
+    if (!current || !current.items.length) {
+      quality.show(false); end.value = ''; hours.value = '24'; choose.replaceChildren(); return;
+    }
+    quality.show(true);
+    const initial = !choose.querySelector('input');
+    const selected = new Set(picks());
+    choose.replaceChildren();
+    for (const [i,t] of current.items.entries()) {
+      const line = make(choose, 'label');
+      const box = make(line, 'input');
+      box.type = 'checkbox'; box.value = t.asset_id;
+      box.checked = initial ? i < 10 : selected.has(t.asset_id);
+      make(line, 'span', t.asset_label + ' · ' + t.provider);
+      box.onchange = () => {
+        clearComparison();
+        if (picks().length > 10) {
+          box.checked = false; quality.status.textContent = 'Desmarque um veículo para incluir outro.';
+        } else quality.status.textContent = picks().length + ' de 10 selecionados.';
+      };
+    }
+    const sample = current.quality;
+    if (!sample) return;
+    quality.status.textContent = moment(sample.starts_at) + ' a ' + moment(sample.ends_at) + (sample.rows.length ?
+      ' · Cada intervalo com envio conta uma vez. A cobertura exige ao menos dois intervalos recebidos.' :
+      ' · Nenhum rastreador no período.');
+    const seconds = (ms: number) => (ms / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 3}) + ' s';
+    for (const q of sample.rows) {
+      const ratio = q.coverage_permille === null ? 'Amostra insuficiente' :
+        (q.coverage_permille / 10).toLocaleString('pt-BR') + '% de cobertura';
+      const row = quality.row(q.asset_label + ' · ' + q.provider, ratio);
+      make(row, 'p', q.expected ? q.received + ' de ' + q.expected + ' intervalos com sinal · ' + q.missing + ' sem envio' :
+        'Sem intervalo ativo registrado no período.');
+      if (q.mean_delay_ms !== null && q.peak_delay_ms !== null) {
+        make(row, 'p', q.samples + ' amostras · Atraso médio de ' + seconds(q.mean_delay_ms) + ' · Máximo de ' + seconds(q.peak_delay_ms), 'field-help');
+      }
+    }
+  }
   const heading = make(form, 'h4', '', '', 'form-title');
   const inputs = make(form, 'div', '', 'field-grid');
   const asset = field(inputs, 'select', 'asset', 'Veículo ativo');
@@ -150,7 +219,7 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
     const issue = trackerIssue(current, draft, selected, replacing);
     if (issue) { error.textContent = issue; return; }
     const company = source.state.authority?.organization.name;
-    const prompt = replacing ? 'Substituir ' + selected?.device_code + ' por ' + draft.device_code : 'Salvar “' + draft.label + '”';
+    const prompt = replacing ? 'Substituir ' + selected?.device_code + ' por ' + draft.device_code : 'Salvar “' + draft.label + '” · ' + draft.provider + ' · ' + draft.device_code + (selected ? '' : ' e vincular se já houver conexão aprovada');
     if (browser.confirm(prompt + ' para ' + asset.selectedOptions[0]?.textContent + ' em ' + company + '?')) {
       submitting = true;
       void source.saveTracker(draft, browser.crypto.randomUUID(), selected, replacing);
@@ -175,19 +244,25 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
 
   function card(t: Tracker, row: HTMLLIElement) {
     const c = t.connection;
-    const link = !c ? 'Aguardando aprovação' : !c.current ? 'Aprovação vencida' : c.state === 'CONFIGURED' ?
+    const link = t.binding_token ? 'Pronto para vincular' : !c ? 'Aguardando aprovação' : !c.current ? 'Aprovação vencida' : c.state === 'CONFIGURED' ?
       'Pronto para ativar' : c.state === 'DISABLED' ? 'Desativado' : c.state === 'DEGRADED' ? 'Com falhas' : 'Ativo';
     const state = reception(t);
     const top = make(row, 'div', '', 'tracker-head');
     make(top, 'strong', t.label + ' · ' + t.asset_label);
     make(top, 'span', link, 'tracker-state').dataset.state = state;
     make(row, 'p', t.provider + ' · ' + t.device_code + ' · Intervalo de ' + t.expected_seconds + ' s', 'field-help');
-    if (!c?.current) make(row, 'p', 'Após a aprovação para o veículo, edite e salve novamente para vincular.');
+    if (t.binding_token) make(row, 'p', 'Aprovação disponível. Confira os dados antes de confirmar.');
+    else if (!c?.current) make(row, 'p', 'Após a aprovação pelo integrador, atualize a lista para confirmar o vínculo.');
     else if (state !== 'inactive') {
       const received = t.last_received_at ? ' · Último lote aceito em ' + moment(t.last_received_at) : '';
       make(row, 'p', signals[state] + received + ' · Consulta em ' + moment(new Date(t.checked).toISOString()));
     }
     const buttons = make(row, 'div', '', 'state-actions');
+    if (t.binding_token) action(buttons, 'Confirmar vínculo', '', () => {
+      if (!source.locked && browser.confirm(`Confirmar vínculo do aparelho ${t.device_code} ao veículo ${t.asset_label} pelo provedor ${t.provider} em ${source.state.authority?.organization.name}? A conexão manterá o estado atual.`)) {
+        void source.confirmTracker(t, browser.crypto.randomUUID());
+      }
+    }, 'Confirmar vínculo de ' + t.label);
     action(buttons, 'Editar', '', () => open(t), 'Editar ' + t.label);
     if (!c) return;
     if (canReplace(t)) action(buttons, 'Substituir aparelho', '', () => open(t, '', true), 'Substituir aparelho de ' + t.label);
@@ -236,17 +311,19 @@ export function mountTrackers(parent: HTMLElement, browser: Window, source: Conn
     const state = source.state;
     panel.hidden = !source.hardware;
     const nextBoard = state.board;
+    compare.disabled = clearPicks.disabled = hours.disabled = end.disabled = source.locked;
+    for (const box of choose.querySelectorAll('input')) box.disabled = source.locked;
     note.hidden = !!nextBoard;
     board.hidden = !nextBoard;
     map.hidden = !state.authority?.permissions?.includes('gps.location.read_live');
     load.textContent = nextBoard ? 'Atualizar rastreadores' : 'Consultar rastreadores';
     if (!nextBoard) {
-      saved = ''; current = null; close(); changeView(false); summary.replaceChildren();
+      saved = ''; current = null; renderQuality(); close(); changeView(false); summary.replaceChildren();
       status.textContent = completeness.textContent = '';
       return;
     }
     if (current !== nextBoard) {
-      current = nextBoard;
+      current = nextBoard; renderQuality();
       const rows = coverage(current);
       add.hidden = !current.nextVehicles && rows.every(r => !!r.tracker);
       fleet.hidden = !add.hidden;

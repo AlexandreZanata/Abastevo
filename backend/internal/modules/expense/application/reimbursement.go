@@ -22,6 +22,7 @@ const (
 	ReimbursementRead ReimbursementAction = iota + 1
 	ReimbursementWrite
 	ReimbursementOwn
+	ReimbursementPropose
 )
 
 // ReimbursementPolicy reads under the recording permission: the catalog
@@ -36,6 +37,8 @@ func ReimbursementPolicy(a ReimbursementAction) access.Policy {
 		return policy
 	case ReimbursementOwn:
 		return Policy(ReadAction)
+	case ReimbursementPropose:
+		return Policy(RecordAction)
 	}
 	return access.Policy{}
 }

@@ -12,6 +12,11 @@ import com.anpfuel.data.enterprise.VaultQueueChange
 import com.anpfuel.data.enterprise.VaultSnapshot
 import com.anpfuel.data.enterprise.protectedqueue.ProtectedQueueCodec
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistBook
+import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistEvidence
+import com.anpfuel.domain.enterprise.attachment.AttachmentBook
+import com.anpfuel.domain.enterprise.attachment.AttachmentPolicy
+import com.anpfuel.domain.enterprise.attachment.EnterpriseAttachment
+import com.anpfuel.domain.enterprise.document.DocumentTargetKind
 import com.anpfuel.domain.enterprise.maintenance.checklist.ChecklistLocalException
 
 /**
@@ -38,6 +43,29 @@ class ProtectedChecklistStore(private val persistence: ProtectedEnterprisePersis
         VaultQueueChange(EnterpriseChecklistSnapshot(book, entries))
     }
 
+    /** Keep the bytes, reserved queue owner and answer position in one encrypted generation. */
+    override suspend fun attach(attempt: EnterpriseQueueAttempt, runId: String, position: Int, file: EnterpriseAttachment,
+        jpeg: ByteArray) {
+        require(file.target.kind == DocumentTargetKind.CHECKLIST_ITEM && file.target.id == file.documentId)
+        val copy = jpeg.copyOf()
+        try {
+            require(copy.size.toLong() == file.bytes && AttachmentPolicy.checkJpeg(copy) == file.sha256)
+            persistence.queueAccess(attempt) { snapshot ->
+                val current = book(snapshot, attempt) ?: throw EnterprisePersistenceUnavailable()
+                require(snapshot.entries["QUEUE:" + file.ownerOperationId] == null)
+                val photo = ChecklistEvidence(file.ownerOperationId, file.documentId, file.sha256, file.bytes)
+                val next = current.withEvidence(runId, position, photo, file.capturedAt)
+                val files = (snapshot.entries[FILES]?.let { AttachmentBook.decode(it.bytes) }
+                    ?: AttachmentBook.empty(current.membershipId, current.enrollmentId))
+                    .requireBinding(current.membershipId, current.enrollmentId).withCapture(file)
+                snapshot.entries[KEY] = VaultEntry(VaultKind.RECORD, EnterpriseChecklistProducers.BOOK_RECORD_ID, "", next.canonicalBytes)
+                snapshot.entries[FILES] = VaultEntry(VaultKind.RECORD, AttachmentBook.RECORD_ID, "", files.canonicalBytes)
+                snapshot.entries["ATTACHMENT:" + file.documentId] = VaultEntry(VaultKind.ATTACHMENT, file.documentId, "", copy.copyOf())
+                VaultQueueChange(Unit, changed = true)
+            }
+        } finally { copy.fill(0) }
+    }
+
     override suspend fun update(attempt: EnterpriseQueueAttempt, change: (ChecklistBook) -> ChecklistBook): ChecklistBook {
         val member = attempt.enrollment.target.membershipId
         val enrollment = attempt.enrollment.enrollmentId
@@ -50,6 +78,19 @@ class ProtectedChecklistStore(private val persistence: ProtectedEnterprisePersis
                 return@queueAccess VaultQueueChange<ChecklistBook?>(null)
             }
             next.requireBinding(member, enrollment)
+            val removed = current.runs.filterNot { it.completed }.flatMap { run ->
+                val retained = next.run(run.runId)?.answers.orEmpty().mapNotNull { it.evidence }.toSet()
+                run.answers.mapNotNull { it.evidence }.filterNot { it in retained }
+            }
+            if (removed.isNotEmpty()) {
+                var files = AttachmentBook.decode(requireNotNull(snapshot.entries[FILES]).bytes).requireBinding(member, enrollment)
+                for (photo in removed) {
+                    require(snapshot.entries["QUEUE:" + photo.ownerId] == null)
+                    files = files.withoutDraft(photo.documentId, photo.ownerId)
+                    snapshot.entries.remove("ATTACHMENT:" + photo.documentId)
+                }
+                snapshot.entries[FILES] = VaultEntry(VaultKind.RECORD, AttachmentBook.RECORD_ID, "", files.canonicalBytes)
+            }
             val bytes = next.canonicalBytes
             if (snapshot.entries[KEY]?.bytes?.contentEquals(bytes) == true) VaultQueueChange(next)
             else {
@@ -63,5 +104,8 @@ class ProtectedChecklistStore(private val persistence: ProtectedEnterprisePersis
 
     override fun toString(): String = "ProtectedChecklistStore(redacted)"
 
-    private companion object { const val KEY = "RECORD:" + EnterpriseChecklistProducers.BOOK_RECORD_ID }
+    private companion object {
+        const val KEY = "RECORD:" + EnterpriseChecklistProducers.BOOK_RECORD_ID
+        const val FILES = "RECORD:" + AttachmentBook.RECORD_ID
+    }
 }

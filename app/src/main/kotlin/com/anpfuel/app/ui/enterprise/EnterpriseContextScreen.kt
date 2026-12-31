@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -131,6 +132,11 @@ fun EnterpriseContextScreen(
     reimbursementViewModel: OwnReimbursementViewModel = hiltViewModel(),
     /** B-BR-EMP-844: the own notices of the company. */
     noticeViewModel: CompanyNoticeViewModel = hiltViewModel(),
+    driverWork: DriverWorkViewModel = hiltViewModel(),
+    // Receive only a local interaction hint. A company screen cannot read the route, owner or destination.
+    guiding: Boolean = false,
+    guidanceSpeedCmPerSecond: Int? = null,
+    mayReviewNow: () -> Boolean = { com.anpfuel.domain.enterprise.route.DrivingModePolicy.canReview(guiding, guidanceSpeedCmPerSecond) },
 ) {
     // These are cheap local invalidation flows; keep private presentation current
     // while stopped rather than briefly resuming an earlier confirmed context.
@@ -144,6 +150,11 @@ fun EnterpriseContextScreen(
     var assetsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val tripState by tripViewModel.state.collectAsState()
     val fieldView by tripViewModel.tripField.collectAsState()
+    val fieldStatus by tripViewModel.fieldStatus.collectAsState()
+    val renderedTripGeneration = tripState.generation
+    val gpsCheck by tripViewModel.trackingCheck.collectAsState()
+    val speed = guidanceSpeedCmPerSecond.takeIf { guiding }
+    val canReview = com.anpfuel.domain.enterprise.route.DrivingModePolicy.canReview(guiding, speed)
     // EMP-DOC-004: one capture sheet owner; its unsaved photo stays in memory only (B-BR-EMP-453).
     val receiptState by receiptViewModel.state.collectAsState()
     val receiptPickers = rememberSystemReceiptPickers(receiptViewModel)
@@ -182,7 +193,8 @@ fun EnterpriseContextScreen(
     // Old UI callbacks retain their rendered primitive, never the newer delegate.
     val renderedEpoch = viewModel.epochs.collectAsState().value
     fun fieldControls(context: EnterpriseContextSummary?) = EnterpriseFieldControls.forContext(
-        context?.dataMode, BuildConfig.PLAY_STORE_BUILD, BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED, receiptViewModel.enabled,
+        context?.dataMode, BuildConfig.PLAY_STORE_BUILD || !BuildConfig.DEBUG, BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED, receiptViewModel.enabled,
+        authorized = context?.fieldGpsUntil != null,
     )
     val controls = fieldControls(renderedSelected)
     val receiptCapture = if (controls.capture && renderedSelected != null && renderedSelected.offersNewWork) {
@@ -204,6 +216,18 @@ fun EnterpriseContextScreen(
     }
     fun currentGesture(): Boolean = syncViewModel.isCurrent(renderedEpoch, renderedGeneration, allowBusy = true) &&
         viewModel.state.value.selected == renderedSelected
+    val driverState by driverWork.state.collectAsState()
+    DisposableEffect(renderedEpoch, renderedSelected, resumed, showTrips, showAssets, showReimbursements, canReview) {
+        onDispose { driverWork.withdraw() }
+    }
+    val actions = if (renderedSelected?.employeeId != null && resumed && canReview) {
+        val current = driverState.takeIf { it.company == renderedSelected && it.epoch == renderedEpoch }
+            ?: com.anpfuel.application.enterprise.DriverViewState()
+        DriverActions(current, connected, connected && !current.busy && !state.busy && renderedSelected.offersNewWork) { task ->
+            if (currentGesture() && resumed && !viewModel.state.value.busy && connected && canReview)
+                driverWork.execute(renderedSelected, renderedEpoch, task)
+        }
+    } else null
     fun closeAssets() {
         assetsViewModel.withdraw()
         readingViewModel.withdraw()
@@ -246,8 +270,11 @@ fun EnterpriseContextScreen(
         noticesFor = null
     }
     // Checklists (EMP-CHECK-002): withdrawn with the same gestures and lifecycle as the trips.
-    fun closeChecklists() {
-        if (showChecklists) workAssetId = null
+    fun closeChecklists(keepEditor: Boolean = false) {
+        if (showChecklists) {
+            if (!keepEditor) discardReceipt()
+            workAssetId = null
+        }
         checklistViewModel.withdraw()
         showChecklists = false
         checklistsFor = null
@@ -326,6 +353,11 @@ fun EnterpriseContextScreen(
             val moment = checklistState.checklistContext
             if (asset != null && moment != null) checklistViewModel.open(selected, asset, moment, renderedEpoch)
         },
+        capture = receiptCapture,
+        onAttach = { run, position, draft ->
+            if (checklistMatch && currentGesture() && controls.capture && checklistState.open?.run?.runId == run)
+                checklistViewModel.attach(run, position, draft, renderedEpoch, checklistState.generation)
+        },
         onStart = { if (checklistMatch) checklistViewModel.start(renderedEpoch, checklistState.generation) },
         onAnswer = { run, position, answer, note -> if (checklistMatch) checklistViewModel.answer(run, position, answer, note, renderedEpoch, checklistState.generation) },
         onComplete = { run, acknowledged -> if (checklistMatch) checklistViewModel.complete(run, acknowledged, renderedEpoch, checklistState.generation) },
@@ -346,6 +378,13 @@ fun EnterpriseContextScreen(
             val editor = receiptReturn.resume(selected, epoch, viewModel.backgroundEpoch)
             if (selected == null || editor == null || !fieldControls(selected).capture || !selected.offersNewWork) discardReceipt()
             else when (editor.area) {
+                ReceiptEditor.Area.CHECKLIST -> {
+                    val inspection = editor as com.anpfuel.app.ui.enterprise.checklist.InspectionEditor
+                    assetsViewModel.open(selected, epoch)
+                    checklistViewModel.open(selected, inspection.assetId, inspection.moment, epoch)
+                    checklistsFor = selected
+                    showChecklists = true
+                }
                 ReceiptEditor.Area.FUELING -> {
                     fuelingViewModel.open(selected, epoch)
                     fuelingsFor = selected
@@ -366,10 +405,10 @@ fun EnterpriseContextScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         // An external camera or image picker also backgrounds this activity. Withdraw all leases as usual.
-        val keepEditor = receiptReturn.stop(receiptPickers.pending && (showTrips || showExpenses || showFuelings))
+        val keepEditor = receiptReturn.stop(receiptPickers.pending && (showTrips || showExpenses || showFuelings || showChecklists))
         resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets()
         closeTrips(keepEditor); closeFuelings(keepEditor); closeExpenses(keepEditor)
-        closeReimbursements(); closeNotices(); closeChecklists(); closeMyTracking(); viewModel.unconfirm()
+        closeReimbursements(); closeNotices(); closeChecklists(keepEditor); closeMyTracking(); viewModel.unconfirm()
     }
     LaunchedEffect(renderedSelected, renderedEpoch, resumed, choosing, state.busy, state.selectionConfirmed) {
         val selected = renderedSelected
@@ -468,6 +507,7 @@ fun EnterpriseContextScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) else if (showReimbursements && resumed && renderedSelected != null && !choosing &&
             reimbursementsFor?.partition == renderedSelected.partition && reimbursementsFor?.membershipId == renderedSelected.membershipId) OwnReimbursementPanel(
+            advances = if (reimbursementsMatch && actions != null && reimbursementState.error == null) ({ AdvancesCard(actions) }) else null,
             // A source loss clears the owner; keep only its safe message and withhold every balance.
             state = if (reimbursementsMatch) reimbursementState else OwnReimbursementViewState(error = reimbursementState.error ?: EnterpriseAccessError.STALE),
             connected = connected,
@@ -540,6 +580,7 @@ fun EnterpriseContextScreen(
             },
         ) else if (showTrips && resumed && renderedSelected != null && !choosing &&
             tripsFor?.partition == renderedSelected.partition && tripsFor?.membershipId == renderedSelected.membershipId) TripPanel(
+            workshop = if (tripsMatch && actions != null) ({ report -> WorkshopCard(actions, report) }) else null,
             // A source loss clears the owner; keep only its safe message and withhold every trip fact.
             state = if (tripsMatch) tripState else tripState.copy(trips = emptyList(), openTripId = null, missions = null, authorReview = null, incidents = null,
                 error = tripState.error ?: EnterpriseAccessError.STALE),
@@ -549,6 +590,7 @@ fun EnterpriseContextScreen(
             onRetry = { tripViewModel.open(renderedSelected, renderedEpoch) },
             onOpenTrip = { id -> if (tripsMatch) tripViewModel.openTrip(id, renderedEpoch, tripState.generation) },
             initialAssetId = workAssetId,
+            driving = !canReview,
             onPick = { if (currentGesture()) assetsViewModel.open(renderedSelected, renderedEpoch) },
             onChoose = { id, warning -> if (assetsMatches) assetsViewModel.choose(id, warning, renderedEpoch, assetsState.generation) else null },
             // EMP-TRIP-019: the start names the chosen vehicle's latest valid, non-blocking departure run shown on the form.
@@ -560,7 +602,12 @@ fun EnterpriseContextScreen(
                 if (tripsMatch && currentGesture()) tripViewModel.reportIncident(trip, report, renderedEpoch, tripState.generation)
             },
             onLog = { trip, type, text -> if (tripsMatch) tripViewModel.log(trip, type, text, renderedEpoch, tripState.generation) },
-            onFinish = { trip, final -> if (tripsMatch) tripViewModel.finish(trip, final, renderedEpoch, tripState.generation) },
+            onReturnCheck = { asset -> checklistViewModel.open(renderedSelected, asset, ChecklistContext.RETURN, renderedEpoch) },
+            onFinish = { trip, final ->
+                val run = tripState.openTrip?.takeIf { it.trip.tripId == trip && BuildConfig.ENTERPRISE_CHECKLIST_UI_ENABLED }
+                    ?.let { com.anpfuel.app.ui.enterprise.trip.returnInspection(it, renderedChecklist)?.run?.runId }
+                if (tripsMatch) tripViewModel.finish(trip, final, renderedEpoch, tripState.generation, run)
+            },
             finishWarnings = { trip, final -> if (tripsMatch) tripViewModel.finishWarnings(trip, final) else emptyList() },
             onReady = { trip -> if (tripsMatch) tripViewModel.markReady(trip, renderedEpoch, tripState.generation) },
             onReview = { trip, revision ->
@@ -583,6 +630,9 @@ fun EnterpriseContextScreen(
                 onRefresh = { if (tripsMatch) tripViewModel.refreshTrackingPolicy(renderedEpoch, tripState.generation) },
                 // EMP-GPS-015: a stored recording session that this phone does not collect says so on its card.
                 collecting = { trackingActivity?.sessionId },
+                checking = gpsCheck?.takeIf {
+                    tripsMatch && it.epoch == renderedEpoch && it.generation == tripState.generation && it.tripId == tripState.openTripId
+                }?.checking,
                 activity = trackingActivity?.takeIf { tripsMatch && it.partition == renderedSelected.partition },
             ),
             // EMP-TRIP-021: the missions inbox, answers, planned starts and the trip lifecycle, with the same exact-partition guards.
@@ -596,12 +646,27 @@ fun EnterpriseContextScreen(
             onLifecycle = { trip, command, reason -> if (tripsMatch) tripViewModel.lifecycle(trip, command, reason, renderedEpoch, tripState.generation) },
             tripExtra = { trip ->
                 val snapshot = fieldView?.takeIf {
-                    tripsMatch && connected && it.context == renderedSelected && it.epoch == renderedEpoch &&
-                        it.generation == tripState.generation && it.value.tripId == trip.trip.tripId
+                    tripsMatch && it.context == renderedSelected && it.epoch == renderedEpoch &&
+                        it.value.tripId == trip.trip.tripId && tripViewModel.matchesField(it, tripState)
                 }
-                if (snapshot != null) TripFieldCards(snapshot.value, trip.trip.state) { target ->
-                    if (currentGesture() && tripViewModel.tripField.value === snapshot && tripViewModel.connected.value) {
-                        onNavigateTripStop(target)
+                if (snapshot != null) TripFieldCards(snapshot.value, trip, speed, canReview, busy = tripState.busy,
+                    onLog = if (renderedSelected.offersNewWork) { type, text ->
+                        val safe = type == com.anpfuel.domain.enterprise.trip.TripLogbookType.ARRIVAL || mayReviewNow()
+                        if (safe && currentGesture() && tripViewModel.matchesField(snapshot, tripViewModel.state.value))
+                            tripViewModel.log(trip.trip.tripId, type, text, renderedEpoch, renderedTripGeneration)
+                    } else null) { target ->
+                    if (currentGesture() && mayReviewNow() && tripViewModel.isCurrent(renderedEpoch, renderedTripGeneration) &&
+                        tripViewModel.matchesField(snapshot, tripViewModel.state.value)) onNavigateTripStop(target)
+                }
+                if (tripsMatch && canReview && connected && trip.trip.open &&
+                    trip.start.sync == com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus.ACCEPTED) {
+                    if (fieldStatus == TripViewModel.FieldStatus.READING) CircularProgressIndicator()
+                    if (fieldStatus == TripViewModel.FieldStatus.FAILED) Text(stringResource(R.string.enterprise_work_route_unavailable))
+                    OutlinedButton(onClick = {
+                        if (currentGesture() && mayReviewNow()) tripViewModel.refreshField(renderedEpoch, renderedTripGeneration)
+                    }, enabled = fieldStatus != TripViewModel.FieldStatus.READING,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text(stringResource(R.string.enterprise_work_route_reload))
                     }
                 }
             },
@@ -645,6 +710,7 @@ fun EnterpriseContextScreen(
                 if (renderedSelected.offersNewWork && assetsMatches && assetsState.snapshot?.forbidden == false) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (BuildConfig.ENTERPRISE_TRIP_UI_ENABLED && vehicle.kind != AssetKind.IMPLEMENT) {
+                            if (actions != null && enabled) ReservationCard(actions, vehicle.id)
                             Button(onClick = { launch(true) }, enabled = enabled,
                                 modifier = Modifier.fillMaxWidth().testTag("enterprise-asset-trip")) {
                                 Text(stringResource(R.string.enterprise_trips_start))

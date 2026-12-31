@@ -391,6 +391,23 @@ All data is synthetic. Asset "Caminhão 07", usage basis `DISTANCE`, odometer M1
 
 `ASSET_BUSY`, `ASSET_UNAVAILABLE`, `STALE_REVISION` and `PERIOD_LOCKED` are defined in [10-offline-sync](../offline-sync.md) §10.2; `CONFLICT`, `VALIDATION_FAILED` and `LIMIT_REACHED` in [09-architecture](../architecture.md) §6.
 
+### Grouped shift coverage
+
+`POST /v1/orgs/{org_id}/fleet/assets/coverage` accepts one to ten distinct
+asset IDs and a half-open period of up to seven days with microsecond
+precision. It requires current company `fleet.asset.read` collection
+authority. The transaction proves reach before and after the grouped
+read. The same unit, cost centre and asset predicates as the fleet list
+apply to each active vehicle or machine at statement time.
+
+Each result echoes only the requested asset ID and its coverage window.
+A hidden, inactive, unknown or ineligible asset has a null window. An
+authorized asset with no assignment has one gap spanning the period.
+Overlapping or adjacent assignment periods cover their union. The count
+represents intersecting assignments, never distinct people. Gaps or
+unconfirmed assets mark the response as partial. No employee identifiers,
+reasons or individual assignment records appear in this response.
+
 ## 11. Screens
 
 | ID | Surface | Objective | Actor | Data | Actions | Rules and permissions | Validations and states |

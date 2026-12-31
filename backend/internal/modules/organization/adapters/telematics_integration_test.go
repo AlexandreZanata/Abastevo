@@ -43,7 +43,7 @@ func activeTelematics(t *testing.T) (trackingState, connpg.Access, string, strin
 	ctx := t.Context()
 	org, asset := x.scope.OrgID().String(), x.vehicle.AssetID
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
-	if _, err := x.f.Admin.Exec(ctx, "GRANT SELECT ON org_connector_approvals TO "+role+
+	if _, err := x.f.Admin.Exec(ctx, "GRANT SELECT ON org_connector_approvals,org_tracker_signal_windows TO "+role+
 		"; GRANT SELECT,INSERT,UPDATE ON org_connections TO "+role+
 		"; GRANT SELECT,INSERT,UPDATE ON org_vehicle_trackers TO "+role+
 		"; GRANT SELECT,INSERT ON org_telematics_evidence TO "+role); err != nil {
@@ -147,7 +147,7 @@ func TestTelematicsKeepsScopedQualityEvidenceOutsidePhoneTracks(t *testing.T) {
 	}
 	var vendorRows, phoneRows int
 	if err := x.f.Admin.QueryRow(ctx, `SELECT
- (SELECT count(*) FROM org_telematics_evidence WHERE org_id=$1),
+ (SELECT count(*) FROM org_telematics_evidence WHERE org_id=$1 AND observed_at IS NULL AND tracker_id IS NULL),
  (SELECT count(*) FROM org_tracking_segments WHERE org_id=$1)`, org).Scan(&vendorRows, &phoneRows); err != nil ||
 		vendorRows != 1 || phoneRows != 0 {
 		t.Fatalf("provider evidence altered device tracks: vendor=%d phone=%d err=%v", vendorRows, phoneRows, err)
@@ -329,7 +329,7 @@ func TestTelematicsVehicleGPSLocalIngestion(t *testing.T) {
 	}
 	var live, receipts, tracks int
 	if err := x.f.Admin.QueryRow(ctx, `SELECT count(*),
- (SELECT count(*) FROM org_telematics_evidence WHERE org_id=$1),
+ (SELECT count(*) FROM org_telematics_evidence WHERE org_id=$1 AND cardinality(observed_at)=1 AND tracker_id IS NOT NULL),
  (SELECT count(*) FROM org_tracking_segments WHERE org_id=$1)
  FROM org_tracking_live_positions WHERE org_id=$1 AND trip_id=$2 AND source='VEHICLE_GPS' AND operation_id=$3`, org, x.trip, batch).Scan(&live, &receipts, &tracks); err != nil || live != 1 || receipts != 1 || tracks != 0 {
 		t.Fatal("unexpected projection, duplicate receipt or modified phone history")

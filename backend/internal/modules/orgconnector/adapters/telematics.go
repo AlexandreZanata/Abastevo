@@ -279,8 +279,14 @@ func (batch evidenceBatch) positions(received time.Time) ([]tracking.StoredFix, 
 func persistEvidence(ctx context.Context, q *db.Queries, org, connection, provider string, batch evidenceBatch, session, trackerID, digest string,
 	counts TelematicsReceipt, at pgtype.Timestamptz,
 ) (TelematicsReceipt, error) {
+	var observed []pgtype.Timestamptz
+	if trackerID != "" {
+		for _, sample := range batch.Samples {
+			observed = append(observed, pgtype.Timestamptz{Time: sample.At.UTC(), Valid: true})
+		}
+	}
 	inserted, err := q.AddTelematicsEvidence(ctx, db.AddTelematicsEvidenceParams{OrgID: org, ConnectionID: connection,
-		BatchID: batch.ID, TripID: batch.Trip, SessionID: session, TrackerID: trackerID, ProviderCode: provider, PayloadHash: digest,
+		BatchID: batch.ID, TripID: batch.Trip, SessionID: session, ObservedAt: observed, TrackerID: trackerID, ProviderCode: provider, PayloadHash: digest,
 		Precise: counts.Precise, Approximate: counts.Approximate, Insufficient: counts.Insufficient, ReceivedAt: at})
 	if err != nil {
 		return TelematicsReceipt{}, err

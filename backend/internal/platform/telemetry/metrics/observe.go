@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -19,7 +20,8 @@ import (
 func Observe(reg *Registry, requests, seconds *Counter, hooks ...func(method, route string, status int)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			timing := &RequestTime{}
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK, timing: timing}
 			start := time.Now()
 			crashed := true
 			// Deferred: a handler that panics is a 5xx too.
@@ -34,6 +36,8 @@ func Observe(reg *Registry, requests, seconds *Counter, hooks ...func(method, ro
 						route = pattern
 					}
 				}
+				timing.Add(total, time.Since(start))
+				reg.stages.record(r.URL.Path, timing)
 				labels := map[string]string{"method": method, "route": route, "class": statusClass(rec.status)}
 				_ = requests.Inc(reg, labels)
 				_ = seconds.Add(reg, time.Since(start).Seconds(), labels)
@@ -41,7 +45,7 @@ func Observe(reg *Registry, requests, seconds *Counter, hooks ...func(method, ro
 					hook(method, route, rec.status)
 				}
 			}()
-			next.ServeHTTP(rec, r)
+			next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), timingKey{}, timing)))
 			crashed = false
 		})
 	}
@@ -64,6 +68,7 @@ type statusRecorder struct {
 	http.ResponseWriter
 	status  int
 	written bool
+	timing  *RequestTime
 }
 
 func (w *statusRecorder) WriteHeader(status int) {
@@ -74,6 +79,8 @@ func (w *statusRecorder) WriteHeader(status int) {
 	if w.written {
 		return
 	}
+	started := time.Now()
+	defer func() { w.timing.Add(response, time.Since(started)) }()
 	w.status = status
 	w.written = true
 	w.ResponseWriter.WriteHeader(status)
@@ -82,6 +89,8 @@ func (w *statusRecorder) Write(body []byte) (int, error) {
 	if !w.written {
 		w.WriteHeader(http.StatusOK)
 	}
+	started := time.Now()
+	defer func() { w.timing.Add(response, time.Since(started)) }()
 	return w.ResponseWriter.Write(body)
 }
 
@@ -94,5 +103,7 @@ func (w *statusRecorder) FlushError() error {
 	if !w.written {
 		w.WriteHeader(http.StatusOK)
 	}
+	started := time.Now()
+	defer func() { w.timing.Add(response, time.Since(started)) }()
 	return http.NewResponseController(w.ResponseWriter).Flush()
 }

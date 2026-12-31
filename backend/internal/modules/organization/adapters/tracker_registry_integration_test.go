@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestTrackerRegistryScopesActivatesAndRebindsApprovedVehicles(t *testing.T) {
@@ -117,8 +119,9 @@ func TestTrackerRegistryScopesActivatesAndRebindsApprovedVehicles(t *testing.T) 
 	review := func(rev int, decision string) {
 		t.Helper()
 		if _, err := x.f.Admin.Exec(ctx, `INSERT INTO org_connector_approvals
-(org_id,id,revision,kind,provider_code,resource_id,credential_ref,maximum_bytes,maximum_items,decision,decision_ref,ready_at)
-VALUES($1,$2,$3,'TELEMATICS','tracker-operator',$4,$5,8192,4,$6,'synthetic-contract',CASE WHEN $6='APPROVED' THEN clock_timestamp() END)`, org, approval, rev, asset, credential, decision); err != nil {
+(org_id,id,revision,kind,provider_code,resource_id,credential_ref,maximum_bytes,maximum_items,decision,decision_ref,ready_at,expires_at)
+VALUES($1,$2,$3,'TELEMATICS','tracker-operator',$4,$5,8192,4,$6,'synthetic-contract',CASE WHEN $6='APPROVED' THEN clock_timestamp() END,
+CASE WHEN $6='APPROVED' THEN clock_timestamp()+interval '1 day' END)`, org, approval, rev, asset, credential, decision); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,6 +140,15 @@ VALUES($1,$2,$3,'TELEMATICS','tracker-operator',$4,$5,8192,4,$6,'synthetic-contr
 	approval = approved
 	// Concurrent submissions of the same operation never create two connections.
 	body := edit(1)
+	candidate := call(list, map[string]any{"asset_id": asset}, 200, "")["trackers"].([]any)[0].(map[string]any)
+	token, ok := candidate["binding_token"].(string)
+	if !ok || len(token) != 64 {
+		t.Fatal("ready approval requires confirmation")
+	}
+	stale := edit(1)
+	stale["binding_token"] = strings.Repeat("f", 64)
+	call(save, stale, 409, "CONFLICT")
+	body["binding_token"] = token
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -222,6 +234,12 @@ VALUES($1,$2,$3,'TELEMATICS','tracker-operator',$4,$5,8192,4,$6,'synthetic-contr
 	if get()["connection"].(map[string]any)["state"] != "ACTIVE" {
 		t.Fatal("activation not reflected")
 	}
+	var capped bool
+	if err := x.f.Admin.QueryRow(ctx, `SELECT w.expires_at=a.expires_at
+ FROM org_tracker_signal_windows w JOIN org_connector_approvals a ON w.org_id=a.org_id AND a.id=$3 AND a.revision=1
+ WHERE w.org_id=$1 AND w.tracker_id=$2 AND w.active ORDER BY w.seq DESC LIMIT 1`, org, first["id"], approval).Scan(&capped); err != nil || !capped {
+		t.Fatal("signal coverage did not retain service deadline", err)
+	}
 	changed := edit(2)
 	changed["device_code"] = "OTHER"
 	call(save, changed, 409, "CONFLICT")
@@ -229,8 +247,31 @@ VALUES($1,$2,$3,'TELEMATICS','tracker-operator',$4,$5,8192,4,$6,'synthetic-contr
 	if get()["connection"].(map[string]any)["approval_current"] != false {
 		t.Fatal("withdrawn approval still current")
 	}
-	review(3, "APPROVED")
+	// A new but expired review must neither authorize a binding nor
+	// reactivate the preceding revision, even before an explicit withdrawal.
+	if _, err := x.f.Admin.Exec(ctx, `INSERT INTO org_connector_approvals
+(org_id,id,revision,kind,provider_code,resource_id,credential_ref,maximum_bytes,maximum_items,decision,decision_ref,ready_at,expires_at)
+VALUES($1,$2,3,'TELEMATICS','tracker-operator',$3,$4,8192,4,'APPROVED','limited-contract',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour')`, org, approval, asset, credential); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := get()["binding_token"]; found {
+		t.Fatal("expired candidate advertised")
+	}
+	_, bindErr := x.f.Admin.Exec(ctx, `INSERT INTO org_connections(org_id,id,approval_id,approval_revision,label,state,revision,changed_at)
+VALUES($1,$2,$3,3,'Expired test','CONFIGURED',1,clock_timestamp())`, org, onboardingID(t), approval)
+	var constraint *pgconn.PgError
+	if !errors.As(bindErr, &constraint) || constraint.Code != "23514" || constraint.Message != "expired telematics review" {
+		t.Fatal("expired review binding not blocked", bindErr)
+	}
+	late := edit(2)
+	late["binding_token"] = token
+	call(save, late, 409, "CONFLICT")
+	review(4, "APPROVED")
+	expired := edit(2)
+	expired["binding_token"] = token
+	call(save, expired, 409, "CONFLICT")
 	updated := edit(2)
+	updated["binding_token"] = get()["binding_token"]
 	updated["label"], updated["expected_seconds"] = "Troca de turno", 60
 	newRow := call(save, updated, 200, "")["tracker"].(map[string]any)
 	newConn := newRow["connection"].(map[string]any)

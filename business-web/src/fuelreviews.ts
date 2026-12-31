@@ -137,6 +137,9 @@ export function parseFuel(raw: unknown, id: string) {
     (v.payment_method === undefined || known(PAYMENT, v.payment_method)));
   // Servers before this field offer no void.
   check(v.voidable === undefined || typeof v.voidable === 'boolean' && (!v.voidable || item.review === 'APPROVED' && !item.waiting));
+  check(v.tank_number === undefined || positive(v.tank_number) && v.tank_number <= 256);
+  check(v.tank_reason === undefined || v.tank_number !== undefined && validReason(v.tank_reason, true));
+  const tank = v.tank_number === undefined ? null : { number: v.tank_number as number, reason: (v.tank_reason ?? '') as string };
   const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
   const duplicates = similar(v.duplicates, id, item.unit);
   check(v.suspected_duplicate || duplicates.every(p => p.decided));
@@ -144,7 +147,7 @@ export function parseFuel(raw: unknown, id: string) {
   check((v.amendments === undefined) === (v.amount_locked === undefined) && (v.amount_locked === undefined || typeof v.amount_locked === 'boolean'));
   const amendments = proposals(v.amendments, item);
   check(item.waiting === amendments.some(a => a.state === 'PENDING'));
-  return { ...item, ...latest, amendments, amendable: v.amendments !== undefined && v.voidable === true, amountLocked: v.amount_locked === true, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, matches: parseMatches(v.receipt_matches, id), attachments };
+  return { ...item, ...latest, tank, amendments, amendable: v.amendments !== undefined && v.voidable === true, amountLocked: v.amount_locked === true, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, matches: parseMatches(v.receipt_matches, id), attachments };
 }
 // Servers before this field say nothing about the place.
 function place(raw: unknown, linkable: unknown) {

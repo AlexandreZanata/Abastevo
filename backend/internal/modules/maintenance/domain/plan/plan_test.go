@@ -166,3 +166,23 @@ func TestMaintenanceGoldenVectorsVAL31(t *testing.T) {
 		t.Fatalf("expected merged unavailability 194400s, got %d", unavail)
 	}
 }
+
+func TestOccurrenceForecastKeepsCalendarDeadlineThroughMonthEnd(t *testing.T) {
+	months, lead := 1, 3
+	for _, tt := range []struct{ start, target string }{
+		{"2026-01-31", "2026-02-28"},
+		{"2028-01-31", "2028-02-29"},
+		{"2028-03-31", "2028-04-30"},
+	} {
+		if got := plan.AddIntervalDay(day(t, tt.start), &months, nil); !got.Equal(day(t, tt.target)) {
+			t.Errorf("one month from %s yielded %v", tt.start, got)
+		}
+	}
+	// Old occurrences retain their published deadline across a recalculation.
+	due := day(t, "2026-03-03")
+	spec := plan.PlanSpec{TimeLeadDays: &lead, TimeIntervalMonths: &months, BaselineDay: day(t, "2026-01-31")}
+	result, err := plan.Evaluate(plan.PlanEvalInput{Plan: spec, EvalDay: day(t, "2026-02-27"), OccurrenceDueDay: &due})
+	if err != nil || result.DueDay == nil || !due.Equal(*result.DueDay) || *result.DaysToDue != 4 || result.State != plan.StateUpcoming {
+		t.Fatal("recalculation changed an existing calendar deadline", result, err)
+	}
+}

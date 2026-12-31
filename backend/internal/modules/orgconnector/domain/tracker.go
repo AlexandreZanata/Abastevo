@@ -32,6 +32,7 @@ func (s TrackerSettings) CheckChange(next TrackerSettings, bound bool) error {
 type Tracker struct {
 	TrackerSettings
 	ID, AssetLabel string
+	BindingToken   string
 	Revision       int64
 	ChangedAt      time.Time
 	LastReceivedAt *time.Time

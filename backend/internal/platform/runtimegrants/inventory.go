@@ -108,6 +108,30 @@ func ReviewedExceptions() Exceptions {
 		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
+		}, {
+			Table:   "org_tracking_alerts",
+			Allowed: []string{Select, Insert},
+			Reason:  "fence projection updates the watermark and only appends alerts",
+		}, {
+			Table:   "org_tracking_geofence_events",
+			Allowed: []string{Select, Insert},
+			Reason:  "fence projection updates the watermark and only appends crossings",
+		}, {
+			Table:   "org_tracking_sessions",
+			Allowed: []string{Select, Insert},
+			Reason:  "the silence check locks trips and live positions, never session history",
+		}, {
+			Table:   "org_tracking_transitions",
+			Allowed: []string{Select, Insert},
+			Reason:  "the silence check reads session transitions without locking them",
+		}, {
+			Table:   "org_tracking_settings",
+			Allowed: []string{Select},
+			Reason:  "the silence check reads settings without locking them",
+		}, {
+			Table:   "org_field_gps_decisions",
+			Allowed: []string{Select},
+			Reason:  "only the external provisioning authority may record field clearance",
 		}},
 		OperatorOnly: []OperatorOnly{{
 			Signature: "org_meter_current_rebuild(uuid)",

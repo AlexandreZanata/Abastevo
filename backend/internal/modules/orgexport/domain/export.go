@@ -358,6 +358,41 @@ func (s *Sink) CountRow() error { return s.append(nil, true) }
 func (s *Sink) Rows() int64  { return s.rows }
 func (s *Sink) Bytes() int64 { return int64(len(s.buf)) }
 
+// Reserve anticipates a bounded format's final size. It does not change the
+// byte count or increase the configured ceiling.
+func (s *Sink) Reserve(size int64) {
+	if s.failed {
+		return
+	}
+	size = min(size, s.limits.Bytes)
+	if size <= int64(cap(s.buf)) {
+		return
+	}
+	buf := make([]byte, len(s.buf), size)
+	copy(buf, s.buf)
+	s.buf = buf
+}
+
+// Len is the current PDF byte offset. Failed indicates a poisoned stream.
+func (s *Sink) Len() int     { return len(s.buf) }
+func (s *Sink) Failed() bool { return s.failed }
+
+// Take transfers the final buffer to the worker once. No future writes can
+// alias the returned file. Result remains a defensive snapshot for callers
+// that need to keep using the sink.
+func (s *Sink) Take() (File, error) {
+	if s.failed {
+		return File{}, ErrTooLarge
+	}
+	if len(s.buf) == 0 {
+		return File{}, ErrInvalid
+	}
+	sum := sha256.Sum256(s.buf)
+	file := File{Bytes: s.buf[:len(s.buf):len(s.buf)], Rows: s.rows, SHA256: hex.EncodeToString(sum[:])}
+	s.buf, s.rows, s.failed = nil, 0, true
+	return file, nil
+}
+
 // Result returns the complete file, or ErrTooLarge after any refusal and
 // ErrInvalid for an empty file.
 func (s *Sink) Result() (File, error) {

@@ -18,6 +18,11 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 	// payment-inbox retains its dedicated slot; native imports are excluded from general work.
 	// A photo check has its own slot, so no long general job delays a photo.
 	kinds := []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox", "verify-evidence"}
+	// Account reconciliation can enqueue an erasure that waits for the
+	// same deletion. Keep that wait off the general dispatcher.
+	if _, registered := handlers["privacy-erasure"]; registered {
+		kinds = append(kinds, "privacy-erasure")
+	}
 	fixedExcluded := []string{"quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery", "quality-enforcement-import", "quality-enforcement-discovery", "org-export-build", "org-export-cleanup", "org-document-safety"}
 	excluded := append(append([]string(nil), kinds...), fixedExcluded...)
 	excluded = append(excluded, nativeKinds...)
@@ -47,6 +52,10 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 			return nil, errors.New("worker: native handler unavailable")
 		}
 		dispatchers = append(dispatchers, &jobs.Dispatcher{Queue: queue, Handlers: handlers, WorkerID: "worker-1-" + kind, Kind: kind, LeaseTTL: 5 * time.Minute, RetryDelay: time.Minute})
+	}
+	budget := &memoryBudget{available: workerHeadroom}
+	for _, d := range dispatchers {
+		d.Admit = budget.admit
 	}
 	return dispatchers, nil
 }
@@ -93,6 +102,10 @@ func runDispatchers(ctx context.Context, dispatchers []*jobs.Dispatcher) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	listener := jobs.NewWakeListener(dispatchers)
+	joined := make(chan struct{})
+	go func() { defer close(joined); listener.Run(runCtx) }()
+	defer func() { cancel(); <-joined }()
 	results := make(chan error, len(dispatchers))
 	for _, d := range dispatchers {
 		go func(d *jobs.Dispatcher) { results <- d.Run(runCtx) }(d)

@@ -132,6 +132,9 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 			if v.FiscalDocumentPreparation && slices.Contains(e.features, "fiscal") {
 				response["fiscal_document_preparation"] = true
 			}
+			if v.FieldGPSUntil != "" {
+				response["field_gps_until"] = v.FieldGPSUntil
+			}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
 				response["role_guide"] = e.roleGuide()
 			}

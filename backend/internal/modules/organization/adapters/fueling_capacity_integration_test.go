@@ -66,6 +66,9 @@ func TestFuelingAboveTheTankIsStoredWithAWarningTheReviewerAnswers(t *testing.T)
 		total++
 		op := x.op(t, d, x.declaredNow(t), func(e, p map[string]any) {
 			missing("Synthetic dark panel")(e, p)
+			if quantity == "210001" {
+				p["tank_number"], p["tank_reason"] = 1, "Synthetic capacity check"
+			}
 			p["quantity"], p["product"], p["paid_total"], p["unit_price"], p["unit_price_text"] = quantity, product, strconv.Itoa(total), nil, nil
 		})
 		if ack := signed.dispatch(t, op, 200); ack.Result() != protocol.Accepted {
@@ -89,6 +92,13 @@ func TestFuelingAboveTheTankIsStoredWithAWarningTheReviewerAnswers(t *testing.T)
 	warned(purchase("210000", "DIESEL_S10"))
 	over := purchase("210001", "DIESEL_S10")
 	warned(over, "OVER_CAPACITY")
+	checkDeclaration := func() {
+		view := post("/fuelings/"+over+"/review/read", map[string]any{}, 200, "")
+		if view["tank_number"] != float64(1) || view["tank_reason"] != "Synthetic capacity check" {
+			t.Fatal("review lost the original tank declaration")
+		}
+	}
+	checkDeclaration()
 	// A product no tank accepts has no tank to exceed.
 	warned(purchase("900000", "DIESEL_S500"), "PRODUCT_NOT_ACCEPTED")
 
@@ -96,6 +106,7 @@ func TestFuelingAboveTheTankIsStoredWithAWarningTheReviewerAnswers(t *testing.T)
 	decide(over, "APPROVE", 2, nil, 422, "VALIDATION_FAILED")
 	decide(over, "RETURN", 2, nil, 200, "")
 	correct(over, 1, "209000")
+	checkDeclaration()
 	warned(over)
 	decide(over, "OPEN", 4, nil, 200, "")
 	decide(over, "RETURN", 5, nil, 200, "")

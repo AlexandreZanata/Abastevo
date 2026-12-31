@@ -433,6 +433,7 @@ type MissionPage struct {
 // MissionAssigneeFilter pages the eligible assignees of one mission by the
 // last scanned employee (EMP-TRIP-022, EDR-304).
 type MissionAssigneeFilter struct {
+	Qualifications bool
 	private
 	AfterID string
 	Limit   int
@@ -449,6 +450,7 @@ func (f MissionAssigneeFilter) Validate() error {
 // only the employee list's descriptive name and registration number
 // (B-BR-EMP-470).
 type MissionAssignee struct {
+	Readiness string
 	private
 	EmployeeID, DisplayName, RegistrationNumber string
 }
@@ -456,7 +458,18 @@ type MissionAssignee struct {
 // MissionAssigneePage holds the eligible employees of one scanned page;
 // NextID is the last scanned employee when more candidates remain, so a page
 // may be empty while NextID is set.
+type MissionRequirement struct {
+	Asset           string   `json:"asset_id"`
+	Load            string   `json:"load_kind"`
+	Revision        int64    `json:"revision"`
+	Category        string   `json:"category"`
+	Courses         []string `json:"courses"`
+	Enabled         bool     `json:"enabled"`
+	MissionRevision int64    `json:"mission_revision"`
+}
+
 type MissionAssigneePage struct {
+	Requirement *MissionRequirement
 	private
 	Assignees []MissionAssignee
 	NextID    string
@@ -703,13 +716,13 @@ func (s MissionService) Assignees(ctx context.Context, scope kernel.OrgScope, ac
 		return MissionAssigneePage{}, ErrUnavailable
 	}
 	prior := filter.AfterID
-	out := MissionAssigneePage{Assignees: make([]MissionAssignee, 0, len(v.Assignees)), NextID: v.NextID}
+	out := MissionAssigneePage{Requirement: v.Requirement, Assignees: make([]MissionAssignee, 0, len(v.Assignees)), NextID: v.NextID}
 	for _, a := range v.Assignees {
 		if !canonicalID(a.EmployeeID) || a.EmployeeID <= prior || v.NextID != "" && a.EmployeeID > v.NextID ||
 			!validAssigneeText(a.DisplayName, 200) || !validAssigneeText(a.RegistrationNumber, 64) {
 			return MissionAssigneePage{}, ErrUnavailable
 		}
-		out.Assignees = append(out.Assignees, MissionAssignee{EmployeeID: a.EmployeeID, DisplayName: a.DisplayName, RegistrationNumber: a.RegistrationNumber})
+		out.Assignees = append(out.Assignees, MissionAssignee{Readiness: a.Readiness, EmployeeID: a.EmployeeID, DisplayName: a.DisplayName, RegistrationNumber: a.RegistrationNumber})
 		prior = a.EmployeeID
 	}
 	return out, nil

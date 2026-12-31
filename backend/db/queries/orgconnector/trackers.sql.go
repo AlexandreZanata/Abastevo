@@ -94,15 +94,27 @@ SELECT t.id::text AS id,t.asset_id::text AS asset_id,a.name AS asset_label,t.lab
        t.expected_seconds,t.revision,t.changed_at,COALESCE(t.connection_id::text,'')::text AS connection_id,
        COALESCE(c.label,'')::text AS connection_label,COALESCE(c.state,'')::text AS connection_state,
        COALESCE(c.revision,0)::bigint AS connection_revision,c.changed_at AS connection_changed,
-       ((r.decision='APPROVED' AND NOT EXISTS (
+       ((r.decision='APPROVED' AND (r.expires_at IS NULL OR r.expires_at>statement_timestamp()) AND NOT EXISTS (
           SELECT 1 FROM org_connector_approvals newer
           WHERE newer.org_id=r.org_id AND newer.id=r.id AND newer.revision>r.revision
        )) IS TRUE)::boolean AS approval_current,
+       COALESCE(candidate.approval_id,'')::text AS candidate_id,COALESCE(candidate.revision,0)::bigint AS candidate_revision,
        latest.received_at AS last_received_at
 FROM org_vehicle_trackers t
 JOIN org_assets a ON (a.org_id,a.id)=(t.org_id,t.asset_id)
 LEFT JOIN org_connections c ON (c.org_id,c.id)=(t.org_id,t.connection_id)
 LEFT JOIN org_connector_approvals r ON (r.org_id,r.id,r.revision)=(c.org_id,c.approval_id,c.approval_revision)
+LEFT JOIN LATERAL (
+    SELECT max(ready.id::text) AS approval_id,max(ready.revision) AS revision FROM (
+        SELECT ar.id,ar.revision FROM org_connector_approvals ar
+        WHERE (ar.org_id,ar.resource_id,ar.provider_code)=(t.org_id,t.asset_id,t.provider_code)
+          AND ar.kind='TELEMATICS' AND ar.decision='APPROVED' AND ar.credential_ref IS NOT NULL
+          AND ar.ready_at<=statement_timestamp() AND (ar.expires_at IS NULL OR ar.expires_at>statement_timestamp())
+          AND NOT EXISTS(SELECT 1 FROM org_connector_approvals n
+              WHERE n.org_id=ar.org_id AND n.id=ar.id AND n.revision>ar.revision)
+        LIMIT 2
+    ) ready HAVING count(*)=1
+) candidate ON true
 LEFT JOIN LATERAL (
     SELECT e.received_at FROM org_telematics_evidence e
     WHERE (e.org_id,e.tracker_id,e.connection_id)=(t.org_id,t.id,t.connection_id)
@@ -139,6 +151,8 @@ type ListVehicleTrackersRow struct {
 	ConnectionRevision int64              `json:"connection_revision"`
 	ConnectionChanged  pgtype.Timestamptz `json:"connection_changed"`
 	ApprovalCurrent    bool               `json:"approval_current"`
+	CandidateID        string             `json:"candidate_id"`
+	CandidateRevision  int64              `json:"candidate_revision"`
 	LastReceivedAt     pgtype.Timestamptz `json:"last_received_at"`
 }
 
@@ -173,6 +187,8 @@ func (q *Queries) ListVehicleTrackers(ctx context.Context, arg ListVehicleTracke
 			&i.ConnectionRevision,
 			&i.ConnectionChanged,
 			&i.ApprovalCurrent,
+			&i.CandidateID,
+			&i.CandidateRevision,
 			&i.LastReceivedAt,
 		); err != nil {
 			return nil, err
@@ -272,7 +288,7 @@ LEFT JOIN org_connections c ON (c.org_id,c.approval_id,c.approval_revision)=(a.o
 WHERE a.org_id=$1::text::uuid
   AND a.resource_id=$2::text::uuid AND a.provider_code=$3::text
   AND a.kind='TELEMATICS' AND a.decision='APPROVED' AND a.credential_ref IS NOT NULL
-  AND a.ready_at<=$4::timestamptz
+  AND a.ready_at<=$4::timestamptz AND (a.expires_at IS NULL OR a.expires_at>$4::timestamptz)
   AND NOT EXISTS (SELECT 1 FROM org_connector_approvals newer
        WHERE newer.org_id=a.org_id AND newer.id=a.id AND newer.revision>a.revision)
 ORDER BY a.id LIMIT 2

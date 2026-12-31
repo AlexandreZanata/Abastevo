@@ -201,6 +201,54 @@ func (s *MeterStore) InstallMeter(ctx context.Context, scope kernel.OrgScope, ac
 	}
 	return result, replay, nil
 }
+
+// ServiceWindowTx pins the same observations that were shown to the planner
+// until the preventive occurrence is committed. A correction or replacement
+// waits for the asset's meter locks, and a stale window cannot be reused.
+func (s *MeterStore) ServiceWindowTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.FleetActor, member, asset, id string) (app.ServiceWindow, error) {
+	var empty app.ServiceWindow
+	if !s.ready() || validCall(scope, actor, member) != nil || !validID(asset) || !validID(id) || database.ValidateOrgTx(ctx, tx, scope) != nil {
+		return empty, app.ErrUnavailable
+	}
+	source := app.MeterSource{Web: &actor}
+	if err := s.check(ctx, tx, scope, source, member, asset, app.MeterReadAction); err != nil {
+		return empty, meterError(ctx, err)
+	}
+	db := q.New(tx)
+	locked, err := db.LockAssetKindMeters(ctx, q.LockAssetKindMetersParams{OrgID: scope.OrgID().String(), AssetID: asset, Kind: string(meter.Odometer)})
+	if err != nil {
+		return empty, meterError(ctx, err)
+	}
+	found := false
+	for _, key := range locked {
+		if key == id {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return empty, nil
+	}
+	view, err := loadMeter(ctx, tx, scope, asset, id, true)
+	if err != nil {
+		return empty, meterError(ctx, err)
+	}
+	if view.RemovedAt != nil || view.Latest == nil {
+		return empty, nil
+	}
+	window, err := db.OdometerServiceWindow(ctx, q.OdometerServiceWindowParams{OrgID: scope.OrgID().String(), MeterID: id, ReadingID: view.Latest.Snapshot().Reference.ID(), SegmentID: view.Segment.ID()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return empty, nil
+	}
+	if err != nil {
+		return empty, meterError(ctx, err)
+	}
+	if err := s.check(ctx, tx, scope, source, member, asset, app.MeterReadAction); err != nil {
+		return empty, meterError(ctx, err)
+	}
+	return app.ServiceWindow(window), nil
+}
+
 func (s *MeterStore) ReadLatestMeter(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member, asset, id string) (app.MeterView, error) {
 	if err := validCall(scope, actor, member); err != nil {
 		return app.MeterView{}, err
@@ -221,6 +269,15 @@ func (s *MeterStore) ReadLatestMeter(ctx context.Context, scope kernel.OrgScope,
 		view, err = loadMeter(ctx, tx, scope, asset, id, true)
 		if err != nil {
 			return err
+		}
+		if view.RemovedAt == nil && view.Latest != nil && view.Reference.Kind() == meter.Odometer {
+			window, e := q.New(tx).OdometerServiceWindow(ctx, q.OdometerServiceWindowParams{OrgID: scope.OrgID().String(), MeterID: id, ReadingID: view.Latest.Snapshot().Reference.ID(), SegmentID: view.Segment.ID()})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return e
+			}
+			if e == nil {
+				view.Window = app.ServiceWindow(window)
+			}
 		}
 		return s.check(ctx, tx, scope, source, member, asset, app.MeterReadAction)
 	})

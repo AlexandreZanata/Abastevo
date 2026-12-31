@@ -113,6 +113,7 @@ class FuelingForm(
     val reading: TripCapture,
     val placeName: String? = null,
     val linkedTripId: String? = null,
+    val tank: TankDeclaration? = null,
 ) {
     override fun toString(): String = "FuelingForm(redacted)"
 }
@@ -175,9 +176,14 @@ class EnterpriseFuelingService(
                 FuelingReadingInput(capture.meter.meterId, capture.meter.segmentId, newId(), value.kind.name, value.units.toString()) to null
             }
         }
+        form.tank?.let { declaration ->
+            val tank = choice.tanks.singleOrNull { it.position + 1 == declaration.number && form.product.name in it.products &&
+                it.unit == form.product.unit } ?: throw FuelingCaptureInvalid()
+            if (tank.aboveCapacity(quantity.toLong(), form.product.unit) && declaration.reason.isBlank()) throw FuelingCaptureInvalid()
+        }
         return FuelingSubmitInput(choice.assetId, responsible, form.product.name, form.product.unit.name, quantity, paid, discount, price, null,
             form.fill.name, form.payer.name, form.payment.name, reading, reason,
-            form.placeName?.takeIf { it.isNotBlank() }?.let { PlaceKind.NOT_FOUND.name }, form.placeName?.takeIf { it.isNotBlank() })
+            form.placeName?.takeIf { it.isNotBlank() }?.let { PlaceKind.NOT_FOUND.name }, form.placeName?.takeIf { it.isNotBlank() }, tank = form.tank)
     }
 
     /** Builds and durably queues one `fueling.submit` in the context's own partition (B-BR-EMP-456). */

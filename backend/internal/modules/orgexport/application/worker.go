@@ -192,7 +192,7 @@ func (w Worker) produce(ctx context.Context, scope kernel.OrgScope, claim Claim,
 	case err != nil:
 		return domain.File{}, errRetry
 	}
-	return sink.Result()
+	return sink.Take()
 }
 
 // retry releases the lease for a later attempt; the last attempt settles the

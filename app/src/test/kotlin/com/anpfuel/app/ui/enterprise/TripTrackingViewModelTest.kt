@@ -7,11 +7,18 @@ import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.enterprise.sync.EnterpriseDeliveryActivity
 import com.anpfuel.application.enterprise.tracking.TrackingScreen
 import com.anpfuel.application.enterprise.tracking.TrackingSessionView
+import com.anpfuel.application.enterprise.management.FieldManagementAdvisory
+import com.anpfuel.application.enterprise.trip.TripFieldReader
+import com.anpfuel.application.enterprise.trip.TripFieldReference
 import com.anpfuel.application.enterprise.trip.TripCapture
 import com.anpfuel.application.enterprise.trip.TripFlow
 import com.anpfuel.application.enterprise.trip.TripViewState
 import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.TimeDeclaration
+import com.anpfuel.domain.enterprise.route.*
+import com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus
+import com.anpfuel.domain.enterprise.trip.*
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingPolicy
@@ -55,8 +62,112 @@ class TripTrackingViewModelTest {
 
     @BeforeEach fun setup() { Dispatchers.setMain(dispatcher); every { flow.state } returns states }
     @AfterEach fun cleanup() { holder.clear(); Dispatchers.resetMain() }
-    private fun model() = TripViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
-        fence, EnterpriseDeliveryActivity(), launcher).also { holder.put("tracking", it) }
+    private fun model(service: TrackingServiceLauncher = launcher) = TripViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
+        fence, EnterpriseDeliveryActivity(), service).also { holder.put("tracking", it) }
+
+    @Test fun `a trip override arriving on reconnection leaves the mission in the offline cache until its exact acknowledgement`(): Unit = runTest(dispatcher) {
+        fun id(n: Int) = "10000000-0000-4000-8000-" + n.toString().padStart(12, '0')
+        val at = Instant.parse("2030-01-10T12:00:00Z")
+        val time = TimeDeclaration(at, "UTC", 0)
+        fun plan(n: Int, rev: Long, kind: RoutePlanOwnerKind, owner: String) =
+            EnterpriseRoutePlan.create(id(n), rev, kind, owner,
+                listOf(RouteWaypoint(1, "Base", RouteWaypointSource.TEXT_ONLY),
+                    RouteWaypoint(2, "Dock $n", RouteWaypointSource.TEXT_ONLY)), updatedAt = at)
+        val mission = plan(91, 7, RoutePlanOwnerKind.MISSION, id(90))
+        val replacement = plan(92, 1, RoutePlanOwnerKind.TRIP, trip)
+        val retained = mutableListOf(mission)
+        var reads = 0
+        val reader = object : TripFieldReader {
+            override suspend fun held(context: EnterpriseContextSummary, tripId: String, missionId: String?) = retained.last()
+            override suspend fun read(context: EnterpriseContextSummary, tripId: String): TripFieldReference {
+                reads++
+                kotlinx.coroutines.delay(10_000)
+                return TripFieldReference(tripId, replacement, FieldManagementAdvisory(0, 0, null, 0, 0), null)
+            }
+            override suspend fun retain(context: EnterpriseContextSummary, plan: EnterpriseRoutePlan) { retained += plan }
+        }
+        val start = TripOperationFact.Start(id(81), time, emptyList(), trip, id(80), id(5), TripEvidence.Absent("Synthetic"), null, missionId = id(90))
+        val departure = TripRecordView(start, EnterpriseSyncStatus.ACCEPTED, null, at)
+        fun open(ack: String? = null) {
+            val events = if (ack == null) emptyList() else listOf(TripRecordView(
+                TripOperationFact.Event(id(83), time, listOf(id(81)), id(82), trip, TripLogbookType.NOTE, ack),
+                EnterpriseSyncStatus.SAVED_ON_DEVICE, null, null))
+            val local = LocalTrip(trip, id(80), TripAssetLabel("Van", "F1", ""), false, id(81), at,
+                eventOperationIds = events.map { it.fact.operationId }, missionId = id(90))
+            val item = TripView(local, departure, events, null, null, TripReviewLine.NOT_READY, false)
+            states.value = states.value.copy(openTripId = trip, trips = listOf(item))
+        }
+        open()
+        val model = TripViewModel(flow, object : NetworkConnectivityGateway { override fun observeIsConnected() = online },
+            fence, EnterpriseDeliveryActivity(), launcher, reader).also { holder.put("tracking", it) }
+        advanceUntilIdle()
+        assertEquals(true, model.tripField.value?.value?.offline)
+        assertSame(mission, model.tripField.value?.value?.plan)
+        online.value = true
+        runCurrent()
+        // Each local delivery can change gesture generation before a slower revision read returns.
+        repeat(4) {
+            advanceTimeBy(3_000)
+            states.value = states.value.copy(generation = states.value.generation + 1)
+            runCurrent()
+        }
+        assertEquals(1, reads)
+        assertSame(replacement, model.tripField.value?.value?.plan)
+        val rendered = model.tripField.value
+        states.value = states.value.copy(generation = states.value.generation + 1)
+        runCurrent()
+        assertSame(rendered, model.tripField.value)
+        model.refreshField(0, states.value.generation - 1)
+        advanceUntilIdle()
+        assertEquals(1, reads)
+        model.refreshField(0, states.value.generation)
+        advanceUntilIdle()
+        assertEquals(2, reads)
+        assertSame(replacement, model.tripField.value?.value?.plan)
+        assertSame(mission, model.tripField.value?.value?.held)
+        open(RouteHandover.ack(mission))
+        advanceUntilIdle()
+        assertEquals(listOf(mission), retained)
+        open(RouteHandover.ack(replacement))
+        advanceUntilIdle()
+        assertEquals(listOf(mission, replacement), retained)
+        online.value = false
+        advanceUntilIdle()
+        assertSame(replacement, model.tripField.value?.value?.plan)
+    }
+
+    @Test fun `a pending GPS check is single flight and denial never starts a session`(): Unit = runTest(dispatcher) {
+        val service = mockk<TrackingServiceLauncher>()
+        val answer = kotlinx.coroutines.CompletableDeferred<((String) -> Unit)?>()
+        coEvery { service.authorized(context, true) } coAnswers { answer.await() }
+        online.value = true
+        val model = model(service)
+        advanceUntilIdle()
+        repeat(2) { model.startTracking(trip, TrackingDevice(LocationPermission.PRECISE, true), 0, 7) }
+        runCurrent()
+        assertEquals(true, model.trackingCheck.value?.checking)
+        coVerify(exactly = 1) { service.authorized(context, true) }
+        answer.complete(null)
+        advanceUntilIdle()
+        assertEquals(false, model.trackingCheck.value?.checking)
+        coVerify(exactly = 0) { flow.startTracking(any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun `a GPS confirmation after leaving the company does not start a session`(): Unit = runTest(dispatcher) {
+        val service = mockk<TrackingServiceLauncher>()
+        val answer = kotlinx.coroutines.CompletableDeferred<((String) -> Unit)?>()
+        coEvery { service.authorized(context, true) } coAnswers { answer.await() }
+        online.value = true
+        val model = model(service)
+        advanceUntilIdle()
+        model.startTracking(trip, TrackingDevice(LocationPermission.PRECISE, true), 0, 7)
+        runCurrent()
+        model.withdraw()
+        answer.complete { fail<Unit>("Stale lease") }
+        advanceUntilIdle()
+        assertNull(model.trackingCheck.value)
+        coVerify(exactly = 0) { flow.startTracking(any(), any(), any(), any(), any()) }
+    }
 
     @Test fun `a stale tracking gesture cannot start recording against a pilot membership`(): Unit = runTest(dispatcher) {
         val model = model()
@@ -66,6 +177,19 @@ class TripTrackingViewModelTest {
         advanceUntilIdle()
         coVerify(exactly = 0) { flow.startTracking(any(), any(), any(), any(), any()) }
         assertTrue(launched.isEmpty())
+    }
+
+    @Test fun `the accepted tracking write rotates its gesture generation before launching the same authorized session`(): Unit = runTest(dispatcher) {
+        val model = model()
+        advanceUntilIdle()
+        val granted = TrackingDevice(LocationPermission.PRECISE, true)
+        coEvery { flow.startTracking(trip, granted, 0, 7) } answers {
+            states.value = tracked(TrackingSessionState.RECORDING).copy(generation = 8, lastSaved = session)
+        }
+        model.startTracking(trip, granted, 0, 7)
+        advanceUntilIdle()
+        assertEquals(listOf(context.partition to session), launched)
+        assertNull(model.trackingCheck.value)
     }
 
     @Test fun `only a session recording after the tap launches the service, and an attempt launches nothing`(): Unit = runTest(dispatcher) {

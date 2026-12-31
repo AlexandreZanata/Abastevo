@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.enterprise
 
+import com.anpfuel.application.enterprise.DriverGateway
+import com.anpfuel.application.enterprise.DriverOperations
+import com.anpfuel.application.enterprise.DriverTask
 import com.anpfuel.domain.enterprise.EnterpriseDataMode
 import com.anpfuel.domain.enterprise.EnterprisePanelGuide
 import com.anpfuel.application.enterprise.EnterpriseAccessBinding
@@ -114,6 +117,14 @@ class EnterpriseContextDeviceGateway @Inject constructor(
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [EnterpriseContextModule::class])
 object EnterpriseContextDeviceModule {
+    // These context fixtures intentionally have no employee identity or authority.
+    @Provides
+    fun driverOperations(fence: EnterpriseSessionFence) = DriverOperations(object : DriverGateway {
+        override suspend fun execute(context: EnterpriseContextSummary, task: DriverTask, operation: String?) =
+            EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        override fun invalidate() = Unit
+    }, fence)
+
     @Provides
     fun membershipHints(store: EnterpriseMembershipHintStore): EnterpriseMembershipHints = store
 

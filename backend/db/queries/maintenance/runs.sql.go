@@ -53,6 +53,24 @@ func (q *Queries) ChecklistBlockingRuns(ctx context.Context, arg ChecklistBlocki
 	return items, nil
 }
 
+const checklistPhotoAuthor = `-- name: ChecklistPhotoAuthor :one
+SELECT r.author_membership_id::text AS author FROM org_checklist_run_answers a
+JOIN org_checklist_runs r ON (r.org_id,r.id)=(a.org_id,a.run_id)
+WHERE a.org_id=CAST($1::text AS uuid) AND a.photo_document_id=CAST($2::text AS uuid)
+`
+
+type ChecklistPhotoAuthorParams struct {
+	OrgID string `json:"org_id"`
+	ID    string `json:"id"`
+}
+
+func (q *Queries) ChecklistPhotoAuthor(ctx context.Context, arg ChecklistPhotoAuthorParams) (string, error) {
+	row := q.db.QueryRow(ctx, checklistPhotoAuthor, arg.OrgID, arg.ID)
+	var author string
+	err := row.Scan(&author)
+	return author, err
+}
+
 const checklistPolicyHistory = `-- name: ChecklistPolicyHistory :many
 SELECT revision,mode,validity_seconds,effective_at FROM org_checklist_policy_revisions
 WHERE org_id=CAST($1::text AS uuid) AND template_id=CAST($2::text AS uuid) ORDER BY revision
@@ -238,6 +256,55 @@ func (q *Queries) ChecklistRunOperation(ctx context.Context, arg ChecklistRunOpe
 	return operation_id, err
 }
 
+const checklistRunPhotos = `-- name: ChecklistRunPhotos :many
+SELECT a.position,COALESCE(a.photo_document_id::text,'')::text AS photo_document_id,
+ COALESCE(a.photo_sha256,'')::text AS photo_sha256, COALESCE(a.photo_bytes,0)::bigint AS photo_bytes,
+ EXISTS(SELECT 1 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+   WHERE l.org_id=a.org_id AND l.checklist_photo_id=a.photo_document_id AND d.storage_state='STORED') AS stored
+ FROM org_checklist_run_answers a
+WHERE a.org_id=CAST($1::text AS uuid) AND a.run_id=CAST($2::text AS uuid) AND a.photo ORDER BY a.position
+`
+
+type ChecklistRunPhotosParams struct {
+	OrgID string `json:"org_id"`
+	RunID string `json:"run_id"`
+}
+
+type ChecklistRunPhotosRow struct {
+	Position        int32  `json:"position"`
+	PhotoDocumentID string `json:"photo_document_id"`
+	PhotoSha256     string `json:"photo_sha256"`
+	PhotoBytes      int64  `json:"photo_bytes"`
+	Stored          bool   `json:"stored"`
+}
+
+// Load all declared manifests together, only for runs with photo answers.
+func (q *Queries) ChecklistRunPhotos(ctx context.Context, arg ChecklistRunPhotosParams) ([]ChecklistRunPhotosRow, error) {
+	rows, err := q.db.Query(ctx, checklistRunPhotos, arg.OrgID, arg.RunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChecklistRunPhotosRow
+	for rows.Next() {
+		var i ChecklistRunPhotosRow
+		if err := rows.Scan(
+			&i.Position,
+			&i.PhotoDocumentID,
+			&i.PhotoSha256,
+			&i.PhotoBytes,
+			&i.Stored,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const checklistRunReleaseByOperation = `-- name: ChecklistRunReleaseByOperation :one
 SELECT run_id::text AS run_id,actor_account_id::text AS actor_account_id,request_hash,recorded_at
 FROM org_checklist_run_releases WHERE org_id=CAST($1::text AS uuid) AND operation_id=CAST($2::text AS uuid)
@@ -292,6 +359,57 @@ func (q *Queries) ChecklistVersionStamps(ctx context.Context, arg ChecklistVersi
 	for rows.Next() {
 		var i ChecklistVersionStampsRow
 		if err := rows.Scan(&i.Version, &i.PublishedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const compareReturnedChecklist = `-- name: CompareReturnedChecklist :many
+WITH compared AS (
+ SELECT l.context,a.position,i.label,a.answer,count(*) OVER (PARTITION BY l.context,i.label) AS occurrences
+ FROM org_trip_checklist_links t
+ JOIN org_trip_checklist_links l ON (l.org_id,l.trip_id)=(t.org_id,t.trip_id)
+ JOIN org_checklist_runs r ON (r.org_id,r.id)=(l.org_id,l.run_id)
+ JOIN org_checklist_run_answers a ON (a.org_id,a.run_id)=(r.org_id,r.id)
+ JOIN org_checklist_template_items i ON (i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
+ WHERE t.org_id=CAST($1::text AS uuid) AND t.run_id=CAST($2::text AS uuid)
+ AND t.context='RETURN' AND r.asset_id=CAST($3::text AS uuid)
+)
+SELECT b.position,b.label,
+ CASE WHEN b.answer='OK' AND d.answer='NOT_OK' THEN 'CLEARED'
+      WHEN d.answer='NOT_OK' THEN 'PREVIOUS' WHEN d.answer='OK' THEN 'NEW' ELSE 'UNKNOWN' END::text AS condition
+FROM compared b LEFT JOIN compared d ON d.context='DEPARTURE' AND d.label=b.label AND b.occurrences=1 AND d.occurrences=1
+WHERE b.context='RETURN' AND (b.answer='NOT_OK' OR (b.answer='OK' AND d.answer='NOT_OK')) ORDER BY b.position
+`
+
+type CompareReturnedChecklistParams struct {
+	OrgID   string `json:"org_id"`
+	RunID   string `json:"run_id"`
+	AssetID string `json:"asset_id"`
+}
+
+type CompareReturnedChecklistRow struct {
+	Position  int32  `json:"position"`
+	Label     string `json:"label"`
+	Condition string `json:"condition"`
+}
+
+// Only the exact two runs bound to one trip. A repeated label never establishes identity.
+func (q *Queries) CompareReturnedChecklist(ctx context.Context, arg CompareReturnedChecklistParams) ([]CompareReturnedChecklistRow, error) {
+	rows, err := q.db.Query(ctx, compareReturnedChecklist, arg.OrgID, arg.RunID, arg.AssetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompareReturnedChecklistRow
+	for rows.Next() {
+		var i CompareReturnedChecklistRow
+		if err := rows.Scan(&i.Position, &i.Label, &i.Condition); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -464,9 +582,10 @@ func (q *Queries) InsertChecklistRun(ctx context.Context, arg InsertChecklistRun
 }
 
 const insertChecklistRunAnswer = `-- name: InsertChecklistRunAnswer :exec
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note)
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::int,
- $5::int,$6::text,$7::text)
+ $5::int,$6::text,$7::text,$8::bool,
+ CAST($9::text AS uuid),$10::text,$11::bigint)
 `
 
 type InsertChecklistRunAnswerParams struct {
@@ -477,10 +596,48 @@ type InsertChecklistRunAnswerParams struct {
 	Position        int32       `json:"position"`
 	Answer          string      `json:"answer"`
 	Note            pgtype.Text `json:"note"`
+	Photo           bool        `json:"photo"`
+	PhotoDocumentID pgtype.Text `json:"photo_document_id"`
+	PhotoSha256     pgtype.Text `json:"photo_sha256"`
+	PhotoBytes      pgtype.Int8 `json:"photo_bytes"`
 }
 
 func (q *Queries) InsertChecklistRunAnswer(ctx context.Context, arg InsertChecklistRunAnswerParams) error {
 	_, err := q.db.Exec(ctx, insertChecklistRunAnswer,
+		arg.OrgID,
+		arg.RunID,
+		arg.TemplateID,
+		arg.TemplateVersion,
+		arg.Position,
+		arg.Answer,
+		arg.Note,
+		arg.Photo,
+		arg.PhotoDocumentID,
+		arg.PhotoSha256,
+		arg.PhotoBytes,
+	)
+	return err
+}
+
+const insertChecklistRunAnswerWithoutPhoto = `-- name: InsertChecklistRunAnswerWithoutPhoto :exec
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo)
+VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::int,
+ $5::int,$6::text,$7::text,false)
+`
+
+type InsertChecklistRunAnswerWithoutPhotoParams struct {
+	OrgID           string      `json:"org_id"`
+	RunID           string      `json:"run_id"`
+	TemplateID      string      `json:"template_id"`
+	TemplateVersion int32       `json:"template_version"`
+	Position        int32       `json:"position"`
+	Answer          string      `json:"answer"`
+	Note            pgtype.Text `json:"note"`
+}
+
+// Answers without a manifest retain the original pre-evidence projection.
+func (q *Queries) InsertChecklistRunAnswerWithoutPhoto(ctx context.Context, arg InsertChecklistRunAnswerWithoutPhotoParams) error {
+	_, err := q.db.Exec(ctx, insertChecklistRunAnswerWithoutPhoto,
 		arg.OrgID,
 		arg.RunID,
 		arg.TemplateID,

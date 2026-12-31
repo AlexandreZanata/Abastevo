@@ -170,7 +170,7 @@ func currentApproval(ctx context.Context, q *db.Queries, org, id string) (domain
 	}
 	return domain.Approval{ID: row.ID, Kind: domain.Kind(row.Kind), Provider: row.ProviderCode, Revision: row.Revision,
 		Decision: row.Decision, Resource: row.ResourceID, Credential: ref,
-		MaxBytes: row.MaximumBytes, MaxItems: row.MaximumItems, ReadyAt: row.ReadyAt.Time.UTC()}, nil
+		MaxBytes: row.MaximumBytes, MaxItems: row.MaximumItems, ReadyAt: row.ReadyAt.Time.UTC(), ExpiresAt: row.ExpiresAt.Time.UTC()}, nil
 }
 
 func connection(row db.GetConnectionRow) domain.Connection {

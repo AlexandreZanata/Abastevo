@@ -845,12 +845,12 @@ Export jobs run on dedicated serial slots `org-export-build` and
 
 | Screen | Mechanism | Interval | Why |
 |---|---|---|---|
-| Live operations map | Reconcile requested pages and poll changes since revision, or just the selected trip while pagination is incomplete | 15 s reconciliation, 3 s map changes | A visible map can pick up confirmed vehicle and phone fixes without scanning the entire roster on each check |
+| Live operations map | Reconcile the requested pages, poll per-trip revisions in groups of up to 100 and recheck the selected track independently | 15 s reconciliation, 3 s map changes | A visible map can pick up confirmed vehicle and phone fixes without scanning the entire roster on each check |
 | Review and approval queues | Polling a count and first page | 60 s | Decisions are not time-critical to the second |
 | Lists and details | On open and on user refresh | — | — |
 | Exports | Polling the job state while the dialog is open | 5 s | Short-lived |
 
-The live delta response carries a revision and an empty item list when nothing changed. Only a full reconciliation retires missing rows. Server-sent events are reconsidered only when measurements show polling load or latency is a problem (EDR-026).
+The live delta response carries a revision and an empty item list when nothing changed. An explicit removal retires a watched position immediately. Periodic reconciliation also drops absent rows and rechecks access to the open track, even for a viewer with no live access. Server-sent events are reconsidered only when measurements show polling load or latency is a problem (EDR-026).
 
 ## 9. Storage and capacity
 

@@ -15,6 +15,33 @@ Never print, paste or commit a password, a DSN with credentials, an account
 key or a session token. Every command below prints names, schemes, counts or
 HTTP codes only.
 
+## Field tracking clearance
+
+Deployment does not grant field tracking. The API and worker roles have
+read-only access to the append-only `org_field_gps_decisions` record.
+Only a separate authorized provisioning process may record a revision after
+the required legal, notice and device approvals. It must bind the current
+effective non-OFF policy and retain the external approval reference. Never
+use this runbook or a company settings change as approval. Pilot organizations
+cannot receive a grant. No migration seeds one.
+
+For an eligible company the signed context can return `field_gps_until`,
+capped at the earlier of five minutes and the external expiry. A new policy,
+expired approval or a newer revocation (null expiry) invalidates the decision.
+The server checks the latest decision again on field start, resume and intake,
+including offline uploads. There is no fallback to an older decision.
+A disconnected client must stop at the lease deadline. Existing accepted
+operations keep their original replay result.
+
+The silence job locks trips and live positions. The fence batch updates
+watermarks. The runtime role can read the tracking settings and clearance
+decisions, and can read and append sessions, transitions, crossings and
+alerts. It cannot rewrite these six tables. The grant inventory explicitly
+limits those privileges because a multi-table statement also refers to the
+history it reads or appends. Regenerate both grant scripts and exercise
+`TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse` on a disposable
+database when changing the projection.
+
 ## What changes
 
 | Object | Before | After | Rollback |

@@ -7,8 +7,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
-// B-BR-EMP-585/857: the logbook, the statement and the complete package take no
-// filter, so a filter is refused instead of being ignored.
+// B-BR-EMP-585/857: refuse incomplete periods and unsupported options instead
+// of silently ignoring them. The complete package admits no filters.
 func TestReportsWithoutFiltersRefuseThem(t *testing.T) {
 	canonical := func(kind, raw string) ([]byte, error) {
 		for _, format := range ExportFormats(nil, nil) {
@@ -38,6 +38,24 @@ func TestReportsWithoutFiltersRefuseThem(t *testing.T) {
 	for _, raw := range []string{`{}`, `{"period_end":"2026-12-31","period_start":"2026-12-01"}`, `{"include_pending":true}`} {
 		if got, err := canonical(PeriodSummaryPDFKind, raw); err != nil || string(got) != raw {
 			t.Fatal("period summary filter", raw, string(got), err)
+		}
+	}
+}
+
+func TestReportsRequireCompleteWindowOrExactIndexVolume(t *testing.T) {
+	for _, f := range ExportFormats(nil, nil) {
+		if f.Kind() != TripLogbookPDFKind && f.Kind() != FuelingStatementPDFKind {
+			continue
+		}
+		for _, raw := range []string{`{"period_start":"2026-12-01","period_end":"2026-12-31"}`, `{"index_id":"` + demoExport + `","volume":1}`} {
+			if _, e := f.Canonical([]byte(raw)); e != nil {
+				t.Fatal("complete report rejected", e)
+			}
+		}
+		for _, raw := range []string{`{"volume":1}`, `{"period_start":"2026-12-01","period_end":"2026-11-30"}`, `{"index_id":"` + demoExport + `","volume":0}`, `{"index_id":"` + demoExport + `","volume":1,"asset_id":"` + demoExport + `"}`, `{"period_start":"2026-12-01","period_end":"2026-12-01","asset_id":"invalid"}`} {
+			if _, e := f.Canonical([]byte(raw)); e == nil {
+				t.Fatal("invalid filter")
+			}
 		}
 	}
 }

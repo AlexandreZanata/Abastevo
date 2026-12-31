@@ -476,8 +476,11 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Rehearse the actual predecessor. Later migrations such as the
+	// mission price projection depend on 000054's visibility columns.
+	const helpfulness = "000054_community_helpfulness.sql"
 	for _, name := range files {
-		if name == "000054_community_helpfulness.sql" {
+		if name >= helpfulness {
 			continue
 		}
 		data, err := fs.ReadFile(dbmigrations.Files, name)
@@ -498,7 +501,12 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO directory_stations(id,display_name,state,municipality_code) VALUES ('00000000-0000-0000-0000-000000000002','Upgrade station','MT','5107925')`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
+	upgrade, err := fs.ReadFile(dbmigrations.Files, helpfulness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous[helpfulness] = &fstest.MapFile{Data: upgrade}
+	applied, err := migratetest.Apply(ctx, dsn, previous)
 	if err != nil || len(applied) != 1 || applied[0] != "000054" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -509,6 +517,14 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 	var cols int
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_name='community_observations' AND column_name IN ('hidden_at','deleted_at')`).Scan(&cols); err != nil || cols != 2 {
 		t.Fatalf("visibility columns %d %v", cols, err)
+	}
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	var preserved bool
+	if err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT FROM directory_stations
+		WHERE id='00000000-0000-0000-0000-000000000002' AND display_name='Upgrade station')`).Scan(&preserved); err != nil || !preserved {
+		t.Fatal("upgrade lost the existing station", err)
 	}
 	again, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(again) != 0 {

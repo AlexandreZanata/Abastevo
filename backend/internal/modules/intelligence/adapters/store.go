@@ -35,10 +35,12 @@ type Authority interface {
 }
 
 type Store struct {
-	Pool      *pgxpool.Pool
-	Authority Authority
-	Audit     auditing.TransactionRunner
-	NewID     func() (string, error)
+	ServiceMeter ServiceMeter
+	Usage        TyreUsage
+	Pool         *pgxpool.Pool
+	Authority    Authority
+	Audit        auditing.TransactionRunner
+	NewID        func() (string, error)
 }
 
 var _ app.ManagementRepository = (*Store)(nil)

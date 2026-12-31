@@ -787,7 +787,7 @@ func (q *Queries) ReservationCommandReceipt(ctx context.Context, arg Reservation
 }
 
 const reservationForUpdate = `-- name: ReservationForUpdate :one
-SELECT id::text AS id,asset_id::text AS asset_id,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
+SELECT id::text AS id,asset_id::text AS asset_id,COALESCE(employee_id::text,'')::text AS employee_id,(mission_id IS NOT NULL)::boolean AS mission,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
 FROM org_asset_reservations WHERE org_id=CAST($1::text AS uuid) AND id=CAST($2::text AS uuid)
 FOR UPDATE
 `
@@ -800,6 +800,8 @@ type ReservationForUpdateParams struct {
 type ReservationForUpdateRow struct {
 	ID              string             `json:"id"`
 	AssetID         string             `json:"asset_id"`
+	EmployeeID      string             `json:"employee_id"`
+	Mission         bool               `json:"mission"`
 	RequestedBy     string             `json:"requested_by"`
 	State           string             `json:"state"`
 	Revision        int64              `json:"revision"`
@@ -816,6 +818,8 @@ func (q *Queries) ReservationForUpdate(ctx context.Context, arg ReservationForUp
 	err := row.Scan(
 		&i.ID,
 		&i.AssetID,
+		&i.EmployeeID,
+		&i.Mission,
 		&i.RequestedBy,
 		&i.State,
 		&i.Revision,

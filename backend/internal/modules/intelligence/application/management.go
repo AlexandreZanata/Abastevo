@@ -91,24 +91,25 @@ type RecordMovementInput struct {
 }
 
 type PlanView struct {
-	ID              string `json:"id"`
-	AssetID         string `json:"asset_id"`
-	Name            string `json:"name"`
-	RebaseRule      string `json:"rebase_rule"`
-	Blocking        bool   `json:"blocking"`
-	State           string `json:"state"`
-	OccurrenceID    string `json:"occurrence_id,omitempty"`
-	OccurrenceState string `json:"occurrence_state,omitempty"`
-	DueOdometerM    *int64 `json:"due_odometer_m,omitempty"`
-	DueHourS        *int64 `json:"due_hour_s,omitempty"`
-	DueDay          string `json:"due_day,omitempty"`
-	RemainingM      *int64 `json:"remaining_m,omitempty"`
-	RemainingS      *int64 `json:"remaining_s,omitempty"`
-	DaysToDue       *int   `json:"days_to_due,omitempty"`
-	ProjectedDueDay string `json:"projected_due_day,omitempty"`
-	DecidingTrigger string `json:"deciding_trigger,omitempty"`
-	ReadingRevision int64  `json:"reading_revision,omitempty"`
-	Revision        int64  `json:"revision"`
+	ID                 string `json:"id"`
+	AssetID            string `json:"asset_id"`
+	Name               string `json:"name"`
+	RebaseRule         string `json:"rebase_rule"`
+	Blocking           bool   `json:"blocking"`
+	State              string `json:"state"`
+	OccurrenceID       string `json:"occurrence_id,omitempty"`
+	OccurrenceRevision int64  `json:"occurrence_revision,omitempty"`
+	OccurrenceState    string `json:"occurrence_state,omitempty"`
+	DueOdometerM       *int64 `json:"due_odometer_m,omitempty"`
+	DueHourS           *int64 `json:"due_hour_s,omitempty"`
+	DueDay             string `json:"due_day,omitempty"`
+	RemainingM         *int64 `json:"remaining_m,omitempty"`
+	RemainingS         *int64 `json:"remaining_s,omitempty"`
+	DaysToDue          *int   `json:"days_to_due,omitempty"`
+	ProjectedDueDay    string `json:"projected_due_day,omitempty"`
+	DecidingTrigger    string `json:"deciding_trigger,omitempty"`
+	ReadingRevision    int64  `json:"reading_revision,omitempty"`
+	Revision           int64  `json:"revision"`
 }
 
 type ComplianceView struct {
@@ -125,45 +126,49 @@ type ComplianceView struct {
 }
 
 type SavePlanInput struct {
-	OperationID        string   `json:"operation_id"`
-	Action             string   `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
-	PlanID             string   `json:"plan_id,omitempty"`
-	AssetID            string   `json:"asset_id,omitempty"`
-	Name               string   `json:"name,omitempty"`
-	DistanceIntervalM  *int64   `json:"distance_interval_m,omitempty"`
-	DistanceLeadM      *int64   `json:"distance_lead_m,omitempty"`
-	HourIntervalS      *int64   `json:"hour_interval_s,omitempty"`
-	HourLeadS          *int64   `json:"hour_lead_s,omitempty"`
-	TimeIntervalDays   *int     `json:"time_interval_days,omitempty"`
-	TimeIntervalMonths *int     `json:"time_interval_months,omitempty"`
-	TimeLeadDays       *int     `json:"time_lead_days,omitempty"`
-	BaselineDay        string   `json:"baseline_day,omitempty"`
-	BaselineOdometerM  *int64   `json:"baseline_odometer_m,omitempty"`
-	BaselineHourS      *int64   `json:"baseline_hour_s,omitempty"`
-	EvalDay            string   `json:"eval_day,omitempty"`
-	CurrentOdometerM   *int64   `json:"current_odometer_m,omitempty"`
-	CurrentHourS       *int64   `json:"current_hour_s,omitempty"`
-	WindowStartDay     string   `json:"window_start_day,omitempty"`
-	WindowStartOdoM    *int64   `json:"window_start_odom,omitempty"`
-	ReadingRevision    int64    `json:"reading_revision,omitempty"`
-	RebaseRule         string   `json:"rebase_rule,omitempty"`
-	Blocking           bool     `json:"blocking,omitempty"`
-	Reason             string   `json:"reason,omitempty"`
-	SubjectKind        string   `json:"subject_kind,omitempty"`
-	SubjectID          string   `json:"subject_id,omitempty"`
-	ItemKind           string   `json:"item_kind,omitempty"`
-	ExpiryDay          string   `json:"expiry_day,omitempty"`
-	LeadDays           int      `json:"lead_days,omitempty"`
-	DocumentID         string   `json:"document_id,omitempty"`
-	LicenceCategory    string   `json:"licence_category,omitempty"`
-	LicenceEnabled     *bool    `json:"licence_enabled,omitempty"`
-	PolicyID           string   `json:"policy_id,omitempty"`
-	PolicyNumber       string   `json:"policy_number,omitempty"`
-	InsurerName        string   `json:"insurer_name,omitempty"`
-	ValidFrom          string   `json:"valid_from,omitempty"`
-	AssetIDs           []string `json:"asset_ids,omitempty"`
-	IncidentReportID   string   `json:"incident_report_id,omitempty"`
-	ClaimState         string   `json:"claim_state,omitempty"`
+	OccurrenceID       string         `json:"occurrence_id,omitempty"`
+	OccurrenceRevision int64          `json:"occurrence_revision,omitempty"`
+	ServiceMeterID     string         `json:"service_meter_id,omitempty"`
+	Qualification      *Qualification `json:"qualification,omitempty"`
+	OperationID        string         `json:"operation_id"`
+	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
+	PlanID             string         `json:"plan_id,omitempty"`
+	AssetID            string         `json:"asset_id,omitempty"`
+	Name               string         `json:"name,omitempty"`
+	DistanceIntervalM  *int64         `json:"distance_interval_m,omitempty"`
+	DistanceLeadM      *int64         `json:"distance_lead_m,omitempty"`
+	HourIntervalS      *int64         `json:"hour_interval_s,omitempty"`
+	HourLeadS          *int64         `json:"hour_lead_s,omitempty"`
+	TimeIntervalDays   *int           `json:"time_interval_days,omitempty"`
+	TimeIntervalMonths *int           `json:"time_interval_months,omitempty"`
+	TimeLeadDays       *int           `json:"time_lead_days,omitempty"`
+	BaselineDay        string         `json:"baseline_day,omitempty"`
+	BaselineOdometerM  *int64         `json:"baseline_odometer_m,omitempty"`
+	BaselineHourS      *int64         `json:"baseline_hour_s,omitempty"`
+	EvalDay            string         `json:"eval_day,omitempty"`
+	CurrentOdometerM   *int64         `json:"current_odometer_m,omitempty"`
+	CurrentHourS       *int64         `json:"current_hour_s,omitempty"`
+	WindowStartDay     string         `json:"window_start_day,omitempty"`
+	WindowStartOdoM    *int64         `json:"window_start_odom,omitempty"`
+	ReadingRevision    int64          `json:"reading_revision,omitempty"`
+	RebaseRule         string         `json:"rebase_rule,omitempty"`
+	Blocking           bool           `json:"blocking,omitempty"`
+	Reason             string         `json:"reason,omitempty"`
+	SubjectKind        string         `json:"subject_kind,omitempty"`
+	SubjectID          string         `json:"subject_id,omitempty"`
+	ItemKind           string         `json:"item_kind,omitempty"`
+	ExpiryDay          string         `json:"expiry_day,omitempty"`
+	LeadDays           int            `json:"lead_days,omitempty"`
+	DocumentID         string         `json:"document_id,omitempty"`
+	LicenceCategory    string         `json:"licence_category,omitempty"`
+	LicenceEnabled     *bool          `json:"licence_enabled,omitempty"`
+	PolicyID           string         `json:"policy_id,omitempty"`
+	PolicyNumber       string         `json:"policy_number,omitempty"`
+	InsurerName        string         `json:"insurer_name,omitempty"`
+	ValidFrom          string         `json:"valid_from,omitempty"`
+	AssetIDs           []string       `json:"asset_ids,omitempty"`
+	IncidentReportID   string         `json:"incident_report_id,omitempty"`
+	ClaimState         string         `json:"claim_state,omitempty"`
 }
 
 type AssetDocumentInput struct {
@@ -194,7 +199,14 @@ type WorkOrderLineInput struct {
 	Description    string `json:"description,omitempty"`
 }
 
+type OrderHistory struct {
+	WorkOrderID, AssetID, SupplierID, State, Start, End, BeforeID string
+	BeforeAt                                                      time.Time
+	Limit                                                         int
+}
 type WorkOrderView struct {
+	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
+	CreatedAt          time.Time            `json:"created_at,omitzero"`
 	ID                 string               `json:"id"`
 	Number             int64                `json:"number"`
 	AssetID            string               `json:"asset_id"`
@@ -228,6 +240,8 @@ type WorkOrderView struct {
 }
 
 type SaveWorkOrderInput struct {
+	Tyre               *TyreCommand         `json:"tyre,omitempty"`
+	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	OperationID        string               `json:"operation_id"`
 	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | AMEND | COMPONENT_SAVE | PART_MOVEMENT
 	WorkOrderID        string               `json:"work_order_id,omitempty"`
@@ -555,8 +569,10 @@ type ConsolidationSaveInput struct {
 }
 
 type ManagementRepository interface {
+	DriverRequest(ctx context.Context, scope kernel.OrgScope, actor Actor, member, incident, operation string) (DriverRequest, error)
 	ListTanks(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) ([]TankView, error)
 	SaveTank(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SaveTankInput) (TankView, bool, error)
+	Replenishment(ctx context.Context, scope kernel.OrgScope, actor Actor, member, tankID string) (ReplenishmentView, error)
 	ListMovements(ctx context.Context, scope kernel.OrgScope, actor Actor, member, tankID string) ([]MovementView, []ReconciliationView, error)
 	RecordMovement(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in RecordMovementInput) (map[string]any, bool, error)
 
@@ -564,7 +580,8 @@ type ManagementRepository interface {
 	SavePlan(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SavePlanInput) (map[string]any, bool, error)
 	SaveAssetDocument(ctx context.Context, scope kernel.OrgScope, actor Actor, member, assetID string, in AssetDocumentInput) (AssetDocumentView, bool, error)
 
-	ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool) ([]WorkOrderView, error)
+	ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool, page OrderHistory) ([]WorkOrderView, error)
+	Tyre(ctx context.Context, scope kernel.OrgScope, actor Actor, member, serial string) (TyreHistory, error)
 	SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SaveWorkOrderInput) (map[string]any, bool, error)
 	ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in ReviewWorkOrderInput) (WorkOrderView, bool, error)
 
@@ -638,11 +655,11 @@ func (s Service) SaveAssetDocument(ctx context.Context, scope kernel.OrgScope, a
 	return s.Repository.SaveAssetDocument(ctx, scope, actor, member, assetID, in)
 }
 
-func (s Service) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool) ([]WorkOrderView, error) {
+func (s Service) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool, page OrderHistory) ([]WorkOrderView, error) {
 	if !s.ready() {
 		return nil, ErrUnavailable
 	}
-	return s.Repository.ListWorkOrders(ctx, scope, actor, member, forReview, mineOnly)
+	return s.Repository.ListWorkOrders(ctx, scope, actor, member, forReview, mineOnly, page)
 }
 
 func (s Service) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SaveWorkOrderInput) (map[string]any, bool, error) {

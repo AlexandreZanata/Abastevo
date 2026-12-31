@@ -80,6 +80,8 @@ type Options struct {
 	// Context optionally ends the run between two files. The partial folder
 	// then stays on disk for the next run, since removing it takes minutes.
 	Context      context.Context
+	Reuse        *PageReuse
+	Pressure     func() bool
 	localeAssets fs.FS
 }
 
@@ -531,6 +533,10 @@ func Generate(opts Options) (Result, error) {
 	manifest, snapshot, projection, err := readInput(opts.SnapshotDir)
 	if err != nil {
 		return Result{}, err
+	}
+	if opts.Reuse != nil {
+		closeIndex := opts.Reuse.open(opts)
+		defer closeIndex()
 	}
 	g := &generator{
 		opts: opts, outDir: tmp, files: map[string]FileDigest{}, indexable: opts.Indexable,
@@ -1036,6 +1042,9 @@ func (g *generator) writePage(rel, templateName string, data any) error {
 	if err := stopped(g.opts.Context); err != nil {
 		return err
 	}
+	if err := g.opts.yieldPage(g.pages); err != nil {
+		return err
+	}
 	if g.pages+1 > g.opts.MaxPages {
 		return &BudgetError{Msg: "portalgen: page budget exceeded"}
 	}
@@ -1049,8 +1058,7 @@ func (g *generator) writePage(rel, templateName string, data any) error {
 		return err
 	}
 	buf := &g.page
-	buf.Reset()
-	if err := g.tmpl.ExecuteTemplate(buf, templateName, data); err != nil {
+	if err := g.renderPage(rel, templateName, data); err != nil {
 		return err
 	}
 	if g.bytes+int64(buf.Len()) > g.opts.MaxBytes {

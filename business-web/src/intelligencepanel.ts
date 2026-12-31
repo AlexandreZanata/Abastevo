@@ -1,3 +1,4 @@
+import { mountFleetPlanning } from './fleetplanningpanel.js';
 import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
 import { type Activation, type FindingItem, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
@@ -107,6 +108,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   dimension.after(label, choice, more);
   let identity = '';
   const controller = new IntelligenceController(source, render, sessionLost);
+  const planning = mountFleetPlanning(doc, source, sessionLost);
   const stock = mountStock(doc,browser,source, message => controller.refresh(message),sessionLost);
   const txt = (tag: 'li' | 'p', value: string): HTMLElement => {
     const n = doc.createElement(tag);
@@ -153,6 +155,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     el('intel-body').hidden = !open;
     el('intel-load').hidden = !open;
     if (!open) {
+      planning.clear();
       stock.clear();
       for (const list of root.querySelectorAll('ul,ol')) list.replaceChildren();
       choice.replaceChildren();
@@ -217,6 +220,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length);
     }
     stock.render(state);
+    planning.render(state);
   }
 
   el('intel-load').addEventListener('click', () => { void controller.refresh(); });

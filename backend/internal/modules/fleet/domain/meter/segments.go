@@ -218,6 +218,31 @@ func (t Track) Cumulative(at time.Time) (Figure, error) {
 	return Figure{Value: value, Equivalent: equivalent, To: a.ID}, nil
 }
 
+// ObservedBetween uses only the distance confirmed inside an installation.
+// An earlier reading could count distance covered without that component.
+func (t Track) ObservedBetween(from, to time.Time) (Figure, error) {
+	if !t.valid() || !validInstant(from) || !validInstant(to) || from.After(to) {
+		return Figure{}, ErrInvalid
+	}
+	for _, a := range t.ordered {
+		if a.OccurredAt.Before(from) {
+			continue
+		}
+		if !a.OccurredAt.Before(to) {
+			break
+		}
+		f, err := t.Between(a.OccurredAt, to)
+		if err != nil || !f.Known() {
+			return f, err
+		}
+		if f.From != f.To {
+			return f, nil
+		}
+		break
+	}
+	return Figure{Reason: NoReadingBefore}, nil
+}
+
 // Between is usage(t1, t2) with both anchors; nothing is interpolated.
 func (t Track) Between(from, to time.Time) (Figure, error) {
 	if !t.valid() || !validInstant(from) || !validInstant(to) || from.After(to) {

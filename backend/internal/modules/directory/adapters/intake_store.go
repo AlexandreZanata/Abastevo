@@ -97,13 +97,17 @@ func (s IntakeStore) GetSuggestion(ctx context.Context, id string) (application.
 	return intakeRow(row), nil
 }
 
-func (s IntakeStore) ListOwned(ctx context.Context, accountID string, limit, offset int) ([]application.SuggestionRow, error) {
+func (s IntakeStore) ListOwned(ctx context.Context, accountID string, limit int, after string) ([]application.SuggestionRow, error) {
 	ownerID, err := mustUUID(accountID)
 	if err != nil {
 		return nil, application.ErrSuggestionNotFound
 	}
+	cursor, err := ownerCursor(after)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.Q.ListOwnedSuggestions(ctx, directory.ListOwnedSuggestionsParams{
-		AccountID: ownerID, PageLimit: int32(limit), PageOffset: int32(offset),
+		AccountID: ownerID, PageLimit: int32(limit), AfterID: cursor,
 	})
 	if err != nil {
 		return nil, err

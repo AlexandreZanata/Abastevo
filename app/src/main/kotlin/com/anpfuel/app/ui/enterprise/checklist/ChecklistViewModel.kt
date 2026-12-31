@@ -75,6 +75,10 @@ class ChecklistViewModel @Inject constructor(
     fun start(renderedEpoch: Long, generation: Long) = action(renderedEpoch, generation) { flow.start(renderedEpoch, generation) }
     fun answer(runId: String, position: Int, answer: String, note: String?, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) { flow.answer(runId, position, answer, note, renderedEpoch, generation) }
+    fun attach(runId: String, position: Int, draft: com.anpfuel.application.enterprise.attachment.ReceiptDraft,
+        renderedEpoch: Long, generation: Long) = action(renderedEpoch, generation) {
+        flow.attach(runId, position, draft, renderedEpoch, generation)
+    }
     fun complete(runId: String, acknowledged: Boolean, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) { flow.complete(runId, acknowledged, renderedEpoch, generation) }
     /** "Enviar agora" exists only with a connection (12-ux-app §6). */

@@ -10,6 +10,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 )
 
 // AccessLog records sensitive access through the audit runner: the generic
@@ -45,6 +46,45 @@ func (log AccessLog) RecordAccess(ctx context.Context, scope kernel.OrgScope, ac
 		return domain.ErrUnavailable
 	case replayed:
 		return domain.ErrReplayed
+	}
+	return nil
+}
+
+var _ application.LivePageRecorder = AccessLog{}
+
+// RecordLiveAccessTx admits only a bounded live read under a single
+// principal. Both insert counts are checked before the caller can commit.
+func (log AccessLog) RecordLiveAccessTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, page []domain.SensitiveAccess) error {
+	store, ok := log.Runner.(*Store)
+	if !ok || store == nil {
+		return domain.ErrUnavailable
+	}
+	if len(page) < 1 || len(page) > 100 {
+		return domain.ErrInvalid
+	}
+	if err := database.ValidateOrgTx(ctx, tx, scope); err != nil {
+		return domain.ErrDenied
+	}
+	first := page[0]
+	params := qorgaudit.ReserveLivePageParams{OrgID: scope.OrgID().String(), Actor: first.AccountID, DelegationID: first.DelegationID}
+	for _, item := range page {
+		if item.Category != domain.LocationLive || item.Stage != domain.AccessServed || item.AccountID != first.AccountID || item.MembershipID != first.MembershipID || item.DelegationID != first.DelegationID {
+			return domain.ErrInvalid
+		}
+		event, err := item.Event(scope)
+		if err != nil || store.catalog.Validate(event) != nil {
+			return domain.ErrInvalid
+		}
+		params.Requests = append(params.Requests, event.OperationID)
+		params.Targets = append(params.Targets, event.TargetID)
+		params.Hashes = append(params.Hashes, event.RequestHash)
+	}
+	q := qorgaudit.New(tx)
+	if n, err := q.ReserveLivePage(ctx, params); err != nil || n != int64(len(page)) {
+		return domain.ErrUnavailable
+	}
+	if n, err := q.InsertLivePageDetails(ctx, qorgaudit.InsertLivePageDetailsParams{OrgID: params.OrgID, Requests: params.Requests, Membership: first.MembershipID}); err != nil || n != int64(len(page)) {
+		return domain.ErrUnavailable
 	}
 	return nil
 }

@@ -84,6 +84,30 @@ data class RouteAvoidOptions(
         "RouteAvoidOptions(toll=$avoidToll,motorway=$avoidMotorway,ferry=$avoidFerry,unpaved=$avoidUnpaved)"
 }
 
+data class DeliveryWindow(val reference: String, val start: Instant, val end: Instant, val serviceMinutes: Int, val travelMinutes: Int) {
+    init {
+        validateRouteText(reference, 40, required = true)
+        if (end <= start || serviceMinutes !in 0..10_080 || travelMinutes !in 0..10_080) throw invalid()
+    }
+    override fun toString() = "DeliveryWindow(redacted)"
+}
+
+enum class TruckCargo { GENERAL, HAZARDOUS, OVERSIZE }
+
+data class TruckProfile(val heightMm: Int, val grossKg: Int, val cargo: TruckCargo) {
+    init { if (heightMm <= 0 || grossKg <= 0) throw invalid() }
+    override fun toString() = "TruckProfile(redacted)"
+}
+
+data class RouteRestriction(val source: String, val verifiedDay: java.time.LocalDate, val maxHeightMm: Int?, val maxWeightKg: Int?,
+    val cargoAllowed: Boolean?) {
+    init {
+        validateRouteText(source, 280, required = true)
+        if ((maxHeightMm != null && maxHeightMm <= 0) || (maxWeightKg != null && maxWeightKg <= 0)) throw invalid()
+    }
+    override fun toString() = "RouteRestriction(redacted)"
+}
+
 /** Ordered route waypoint; TEXT_ONLY omits coordinates until driver resolves it on device. */
 class RouteWaypoint(
     val sequence: Int,
@@ -94,6 +118,9 @@ class RouteWaypoint(
     note: String? = null,
     val point: GeoPointE7? = null,
     val dwellMinutes: Int? = null,
+    val delivery: DeliveryWindow? = null,
+    val truck: TruckProfile? = null,
+    val restriction: RouteRestriction? = null,
 ) {
     val label: String = validateRouteText(label, 160, required = true)
     val note: String? = note?.let { validateRouteText(it, 280, required = false).takeIf(String::isNotEmpty) }
@@ -114,7 +141,7 @@ class RouteWaypoint(
     val resolvable: Boolean get() = point != null
 
     fun withSequence(newSequence: Int): RouteWaypoint =
-        RouteWaypoint(newSequence, label, source, placeId, stationId, note, point, dwellMinutes)
+        RouteWaypoint(newSequence, label, source, placeId, stationId, note, point, dwellMinutes, delivery, truck, restriction)
 
     override fun equals(other: Any?): Boolean =
         other is RouteWaypoint &&
@@ -125,7 +152,7 @@ class RouteWaypoint(
             stationId == other.stationId &&
             note == other.note &&
             point == other.point &&
-            dwellMinutes == other.dwellMinutes
+            dwellMinutes == other.dwellMinutes && delivery == other.delivery && truck == other.truck && restriction == other.restriction
 
     override fun hashCode(): Int {
         var result = sequence
@@ -136,6 +163,9 @@ class RouteWaypoint(
         result = 31 * result + (note?.hashCode() ?: 0)
         result = 31 * result + (point?.hashCode() ?: 0)
         result = 31 * result + (dwellMinutes ?: 0)
+        result = 31 * result + (delivery?.hashCode() ?: 0)
+        result = 31 * result + (truck?.hashCode() ?: 0)
+        result = 31 * result + (restriction?.hashCode() ?: 0)
         return result
     }
 
@@ -299,10 +329,16 @@ class EnterpriseRoutePlan private constructor(
             if (revision < 1L) throw invalid()
             if (waypoints.size > MAX_WAYPOINTS) throw invalid(RouteFailure.POINT_LIMIT)
             if (waypoints.size < MIN_WAYPOINTS) throw invalid()
-            val seenCoords = HashSet<GeoPointE7>()
+            val seenCoords = mutableMapOf<GeoPointE7, RouteWaypoint>()
+            val deliveries = mutableSetOf<String>()
             val normalized = waypoints.mapIndexed { index, wp ->
                 if (wp.sequence != index + 1) throw invalid()
-                wp.point?.let { pt -> if (!seenCoords.add(pt)) throw invalid() }
+                if (index == 0 && (wp.delivery != null || wp.restriction != null) || index != 0 && wp.truck != null) throw invalid()
+                if (wp.delivery != null && !deliveries.add(wp.delivery.reference.trim())) throw invalid()
+                wp.point?.let { pt ->
+                    val previous = seenCoords.put(pt, wp)
+                    if (previous != null && (wp.delivery == null || previous.delivery == null)) throw invalid()
+                }
                 wp
             }
             if ((plannedDistanceMetres == null) != (plannedDistanceSource == null)) throw invalid()
@@ -455,7 +491,19 @@ class EnterpriseRouteBook private constructor(
                 "lat_e7" to (w.point?.latE7?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
                 "lon_e7" to (w.point?.lonE7?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
                 "dwell_minutes" to (w.dwellMinutes?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
-            ),
+            ) + listOfNotNull(
+                w.delivery?.let { "delivery" to SyncJson.Object(mapOf(
+                    "reference" to SyncJson.Text(it.reference), "window_start" to SyncJson.Text(it.start.toString()),
+                    "window_end" to SyncJson.Text(it.end.toString()), "service_minutes" to SyncJson.Integer(it.serviceMinutes.toString()),
+                    "travel_minutes" to SyncJson.Integer(it.travelMinutes.toString()))) },
+                w.truck?.let { "truck" to SyncJson.Object(mapOf("height_mm" to SyncJson.Integer(it.heightMm.toString()),
+                    "gross_kg" to SyncJson.Integer(it.grossKg.toString()), "cargo" to SyncJson.Text(it.cargo.name))) },
+                w.restriction?.let { r -> "restriction" to SyncJson.Object(mapOf(
+                    "source" to SyncJson.Text(r.source), "verified_day" to SyncJson.Text(r.verifiedDay.toString()),
+                    "max_height_mm" to (r.maxHeightMm?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
+                    "max_weight_kg" to (r.maxWeightKg?.let { SyncJson.Integer(it.toString()) } ?: SyncJson.Null),
+                    "cargo_allowed" to (r.cargoAllowed?.let(SyncJson::Bool) ?: SyncJson.Null))) },
+            ).toMap(),
         )
 
         private fun encodeOptions(o: RouteAvoidOptions): SyncJson.Object = SyncJson.Object(
@@ -515,7 +563,8 @@ class EnterpriseRouteBook private constructor(
         }
 
         private fun decodeWaypoint(node: SyncJson): RouteWaypoint {
-            val w = obj(node, WAYPOINT_KEYS)
+            val extra = setOf("delivery", "truck", "restriction")
+            val w = obj(node, WAYPOINT_KEYS + ((node as? SyncJson.Object)?.fields?.keys?.intersect(extra).orEmpty()))
             val lat = optInteger(w, "lat_e7")?.toIntExact()
             val lon = optInteger(w, "lon_e7")?.toIntExact()
             val pt = when {
@@ -532,6 +581,21 @@ class EnterpriseRouteBook private constructor(
                 note = optText(w, "note"),
                 point = pt,
                 dwellMinutes = optInteger(w, "dwell_minutes")?.toIntExact(),
+                delivery = w.fields["delivery"]?.let {
+                    val d = obj(it, setOf("reference", "window_start", "window_end", "service_minutes", "travel_minutes"))
+                    DeliveryWindow(text(d, "reference"), Instant.parse(text(d, "window_start")), Instant.parse(text(d, "window_end")),
+                        integer(d, "service_minutes").toIntExact(), integer(d, "travel_minutes").toIntExact())
+                },
+                truck = w.fields["truck"]?.let {
+                    val t = obj(it, setOf("height_mm", "gross_kg", "cargo"))
+                    TruckProfile(integer(t, "height_mm").toIntExact(), integer(t, "gross_kg").toIntExact(), TruckCargo.valueOf(text(t, "cargo")))
+                },
+                restriction = w.fields["restriction"]?.let {
+                    val r = obj(it, setOf("source", "verified_day", "max_height_mm", "max_weight_kg", "cargo_allowed"))
+                    RouteRestriction(text(r, "source"), java.time.LocalDate.parse(text(r, "verified_day")),
+                        optInteger(r, "max_height_mm")?.toIntExact(), optInteger(r, "max_weight_kg")?.toIntExact(),
+                        if (r.fields["cargo_allowed"] === SyncJson.Null) null else bool(r, "cargo_allowed"))
+                },
             )
         }
 

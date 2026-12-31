@@ -2,6 +2,7 @@ import { above, dispatch, episodes, occupancy, progress, type Point } from './fi
 import { mapControls, readPair, setPair, type Pick } from './mappoints.js';
 import { type LiveItem, type OperationsController } from './operations.js';
 import { counted, distance, duration, moment, speed } from './format.js';
+import { deliveryBoard,assessLeg } from './delivery.js';
 import { may } from './model.js';
 
 interface Actions {
@@ -41,7 +42,7 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
   const plan=button(row,'Carregar roteiro da viagem',async()=>{
     const id=controller.state.selectedTripId;
     if (!id) return;
-    await controller.loadItinerary('TRIP',id);
+    await controller.loadVisitPlan(id);
     update();
   },'visit-read');
   const help=make(section,'p','','field-help'), note=make(section,'p','','ops-result');
@@ -113,17 +114,28 @@ export function dispatchDesk(doc:Document, before:HTMLElement, controller:Operat
     } else if (visits) {
       help.textContent='Proximidade observada no trajeto do app. Não confirma entrega nem registra chegada. A viagem pode ter começado com outra revisão.';
       const itinerary=s.routePlan;
-      if(!itinerary || itinerary.ownerKind!=='TRIP' || itinerary.ownerId!==s.selectedTripId || !s.replay) {
+      if(!itinerary || !s.replay || !s.selectedTripId || (itinerary.ownerKind==='TRIP'?itinerary.ownerId:itinerary.inheritedBy)!==s.selectedTripId) {
         count(!s.replay?'Selecione uma viagem com histórico.':'Carregue o roteiro desta viagem. '+s.message);return;
       }
       if (!radius.value || !radius.validity.valid) {count('Use um raio entre 1 e 50.000 metros.');return;}
       const evidence=progress(itinerary.waypoints,s.replay,radius.valueAsNumber);
       const status={near:'Passagem na sequência',earlier:'Ponto anterior ou já usado',unknown:'Sem dados precisos',
         absent:'Sem registro no raio',uncertain:'Precisão inconclusiva'};
-      count('Revisão '+itinerary.revision+' · '+evidence.filter(v=>v.status==='near').length+' de '+counted(evidence.length,'ponto','pontos')+' na sequência'+part);
+      const schedule=deliveryBoard(itinerary,s.replay.logbook);
+      const now=s.liveItems.find(v=>v.tripId===s.selectedTripId);
+      const position=!now?.collectedAt?'Sem posição ao vivo':now.freshness==='CURRENT'&&Date.now()-Date.parse(now.collectedAt)<60000?'Posição atual':'Posição defasada';
+      help.textContent='Chegada manual e passagem por GPS são independentes. Previsão de atendimento pelas janelas, deslocamentos e registros da viagem. '+position+'.';
+      if(schedule.unverified)help.textContent+=' Há registros no diário sem correspondência de data ou parada. Confira o horário da publicação e o do aparelho.';
+      count((itinerary.inheritedBy?'Roteiro da missão · ':'')+'Revisão '+itinerary.revision+' · '+(schedule.ack?'Confirmada pelo motorista':'Sem confirmação desta revisão')+' · '+evidence.filter(v=>v.status==='near').length+' de '+counted(evidence.length,'ponto','pontos')+' na sequência'+part);
       for(const [i,v] of evidence.entries()) {
         const sample=s.replay.points[v.index];
-        entry((i+1)+'. '+itinerary.waypoints[i].label,status[v.status]+(sample?' · '+moment(sample.collectedAt):''),
+        const p=itinerary.waypoints[i],d=p.delivery,visit=schedule.stops[i];
+        const action=visit.action==='SKIP'?'Parada pulada':visit.action==='ARRIVAL'?'Chegada manual':'';
+        const details=[action && action+' · '+moment(visit.at!),d && 'Janela de '+moment(d.window_start)+' a '+moment(d.window_end),
+          visit.eta&&!action && 'Previsão '+moment(visit.eta),visit.insufficient && 'Sem previsão · falta o tempo de uma etapa anterior',visit.late && 'Após a janela',d&&d.service_minutes+' min de atendimento',
+          i>0 && itinerary.heavyAssetNotice && assessLeg(itinerary.waypoints[0].truck,p.restriction),
+          'GPS · '+status[v.status]+(sample?' · '+moment(sample.collectedAt):'')].filter(Boolean);
+        entry((i+1)+'. '+p.label+(d?' · '+d.reference:''),details.join(' · '),
           sample?()=>actions.review(v.index):undefined,'point-'+i);
       }
     } else {

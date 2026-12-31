@@ -26,7 +26,10 @@ func BenchmarkTripMiss(b *testing.B) {
 			key := pathKey{q.from, q.to, q.avoid}
 			var want Trip
 			for range parallelPaths {
-				delete(s.paths.paths, key)
+				if e := s.paths.paths[key]; e != nil {
+					s.paths.recent.Remove(e)
+					delete(s.paths.paths, key)
+				}
 				var err error
 				want, err = s.Trip(b.Context(), q.from, q.to, q.avoid)
 				if err != nil {
@@ -35,7 +38,10 @@ func BenchmarkTripMiss(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				delete(s.paths.paths, key)
+				if e := s.paths.paths[key]; e != nil {
+					s.paths.recent.Remove(e)
+					delete(s.paths.paths, key)
+				}
 				got, err := s.Trip(b.Context(), q.from, q.to, q.avoid)
 				if err != nil || got.Path.DistanceMeters != want.Path.DistanceMeters || len(got.Tolls) != len(want.Tolls) {
 					b.Fatalf("changed trip: %v", err)

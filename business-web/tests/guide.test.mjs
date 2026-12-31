@@ -21,18 +21,18 @@ test('every panel has steps, outcomes, recovery and a real annotated capture, wi
     }
   }
   const steps = catalog.filter(l=>!l.mobile).flatMap(l=>l.steps);
-  assert.equal(steps.length,229);
+  assert.equal(steps.length,255);
   for (const step of steps) {
     assert.match(step.image,/^\/empresas\/assets\/guide-.*\.jpg$/);
     assert.equal(step.focus.length,2);
   }
   const android = catalog.filter(l=>l.mobile);
-  assert.equal(android.length,50);
-  assert.equal(android.flatMap(l=>l.steps).length,165);
+  assert.equal(android.length,57);
+  assert.equal(android.flatMap(l=>l.steps).length,192);
   for (const l of android) assert.ok(l.steps.every(s=>!s.image||s.image.endsWith('access.png')));
   const gallery = new Set(catalog.flatMap(l=>l.steps.flatMap(s=>s.image?[s.image.split('/').pop()]:[])));
   assert.deepEqual(gallery,new Set(seen.keys()));
-  assert.equal(gallery.size,227);
+  assert.equal(gallery.size,253);
   assert.doesNotMatch(JSON.stringify(catalog),/\.kt\b|\/home\/|data:|https?:|[?]key=/);
 });
 
@@ -45,6 +45,14 @@ test('lessons about location say at the start that the free pilot does not have 
   }
   // The server does not let a pilot read or change the rule, so no lesson may ask it to keep one.
   assert.doesNotMatch(JSON.stringify(lessons.find(l=>l.key==='gps').steps),/durante o piloto/);
+});
+
+test('the fueling guide explains both issuance modes and how to resolve a pending day',()=>{
+  const catalog=guide(root, (name) => name);
+  const statement=catalog.find(l=>l.key==='exports').steps.find(step=>step.image.endsWith('fueling-period.jpg'));
+  assert.match(statement.instruction,/Sem filtros.+200/);
+  assert.match(statement.expected,/dia de referência/);
+  assert.match(statement.recovery,/Dia pendente/);
 });
 
 test('every Android company Compose source has a reviewed lesson reference',()=>{

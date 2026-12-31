@@ -13,6 +13,20 @@ class EnterpriseQueueTest {
     private fun ack(operation: EnterpriseOperation): ByteArray = """{"schema_version":1,"operation_id":"${operation.operationId}","payload_digest":"${operation.payloadDigest}","result":"ACCEPTED","code":null,"entity_revision":1,"received_at":"2026-11-13T00:00:01Z","review_item_id":null,"warnings":[]}""".toByteArray()
     private fun clock(boot: String = "boot", elapsed: Long = 1000) = EnterpriseDeviceClock(boot, elapsed, 10000)
 
+    @Test fun aCommonRetryAfterDoesNotResynchronizeFiveHundredDrivers() {
+        val policy = QueueRetryPolicy()
+        val rng = kotlin.random.Random(37)
+        val schedule = (1..500).map { id -> id to policy.delayMillis(1, rng::nextLong, 120_000L) }
+        val peak = schedule.groupingBy { it.second / 1_000 }.eachCount().values.max()
+        assertEquals(500, schedule.map { it.first }.distinct().size)
+        assertTrue(schedule.all { it.second in 120_000L..135_000L })
+        assertTrue(peak < 60, "peak=$peak")
+        val later = (1..500).map { policy.delayMillis(3, rng::nextLong, 120_000L) }
+        assertTrue(later.groupingBy { it / 1_000 }.eachCount().values.max() < 60)
+        assertEquals(Long.MAX_VALUE, policy.delayMillis(1, { it - 1 }, Long.MAX_VALUE))
+        println("Synthetic recovery (500 requests), peak/s=$peak, p95=${schedule.map { it.second }.sorted()[474]}, drain=${schedule.maxOf { it.second }}")
+    }
+
     @Test fun batchEncodingKeepsExactIntentAndFitsActualEscapedDeliveryProof() {
         val operations = listOf(op(10), op(11, listOf(10)))
         val encoded = SyncBatch.encode(id(8), "\\\"token", operations)

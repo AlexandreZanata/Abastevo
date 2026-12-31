@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/orgconnector"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -55,12 +56,21 @@ func (s Store) ListTrackers(ctx context.Context, scope kernel.OrgScope, actor or
 	return page, nil
 }
 
+// Bind the exact review and hardware version without exposing credential
+// references or approval identities. Authority is independently rechecked.
+func trackerToken(id string, revision int64, approval string, version int64) string {
+	return app.Digest([]byte(fmt.Sprintf("tracker:%s:%d:%s:%d", id, revision, approval, version)))
+}
+
 func trackerRecord(row db.ListVehicleTrackersRow) domain.Tracker {
 	item := domain.Tracker{ID: row.ID, AssetLabel: row.AssetLabel, Revision: row.Revision, ChangedAt: row.ChangedAt.Time.UTC(),
 		TrackerSettings: domain.TrackerSettings{AssetID: row.AssetID, Label: row.Label, Provider: row.ProviderCode, DeviceCode: row.DeviceCode, ExpectedSeconds: row.ExpectedSeconds}}
 	if row.ConnectionID != "" {
 		item.Connection = &domain.Connection{ID: row.ConnectionID, Label: row.ConnectionLabel, Kind: domain.Telematics, Provider: row.ProviderCode,
 			Revision: row.ConnectionRevision, State: domain.State(row.ConnectionState), ApprovalCurrent: row.ApprovalCurrent, ChangedAt: row.ConnectionChanged.Time.UTC()}
+	}
+	if !row.ApprovalCurrent && row.CandidateID != "" {
+		item.BindingToken = trackerToken(row.ID, row.Revision, row.CandidateID, row.CandidateRevision)
 	}
 	if row.LastReceivedAt.Valid {
 		at := row.LastReceivedAt.Time.UTC()
@@ -132,6 +142,9 @@ func applyTracker(ctx context.Context, q *db.Queries, org, id string, change app
 			return domain.ErrConflict
 		}
 		previous = current.Connection
+		if change.BindingToken != "" && (current.BindingToken != change.BindingToken || current.CheckChange(s, true) != nil) {
+			return domain.ErrConflict
+		}
 		if change.ReplaceConnectionRevision > 0 {
 			if err := current.CheckReplacement(s, change.ReplaceConnectionRevision); err != nil {
 				return err
@@ -202,6 +215,9 @@ func trackerBinding(ctx context.Context, q *db.Queries, org string, change app.T
 		return "", err
 	}
 	if len(rows) == 0 {
+		if change.BindingToken != "" {
+			return "", domain.ErrConflict
+		}
 		if previous != nil {
 			return previous.ID, nil
 		}
@@ -211,6 +227,18 @@ func trackerBinding(ctx context.Context, q *db.Queries, org string, change app.T
 		return "", domain.ErrConflict
 	}
 	match := rows[0]
+	if change.TrackerID != "" {
+		if change.BindingToken == "" {
+			// A metadata edit does not confirm a newly available approval.
+			if previous != nil {
+				return previous.ID, nil
+			}
+			return "", nil
+		}
+		if change.BindingToken != trackerToken(change.TrackerID, change.Revision, match.ApprovalID, match.Revision) {
+			return "", domain.ErrConflict
+		}
+	}
 	review, err := currentApproval(ctx, q, org, match.ApprovalID)
 	if err != nil {
 		return "", err
@@ -224,4 +252,45 @@ func trackerBinding(ctx context.Context, q *db.Queries, org string, change app.T
 	err = apply(ctx, q, org, change.OperationID, app.Change{Action: app.Configure, OperationID: change.OperationID, Label: s.Label,
 		ApprovalID: review.ID, ApprovalRevision: review.Revision}, now)
 	return change.OperationID, err
+}
+
+// SignalQuality uses the same two permissions and transaction lock as the
+// registry. No employee, GPS coordinate or approval credential is returned.
+func (s Store) SignalQuality(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, f app.SignalFilter) ([]app.SignalRow, error) {
+	if s.Pool == nil || s.Authority == nil {
+		return nil, app.ErrUnavailable
+	}
+	if scope.Validate() != nil || actor.Validate() != nil || !audit.ValidID(member) || !f.Valid() {
+		return nil, domain.ErrInvalid
+	}
+	out := make([]app.SignalRow, 0)
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		if err := s.Authority.CheckConnectionTx(ctx, tx, scope, actor, member, app.ListTrackers); err != nil {
+			return err
+		}
+		rows, err := db.New(tx).SignalQuality(ctx, db.SignalQualityParams{OrgID: scope.OrgID().String(), Assets: f.AssetIDs, StartsAt: pgtype.Timestamptz{Time: f.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: f.EndsAt, Valid: true}})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			signal, err := domain.NewSignal(r.Slots, r.Filled)
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			item := app.SignalRow{TrackerID: r.Tracker, AssetID: r.Asset, Label: r.Name, Provider: r.ProviderCode, Samples: r.Samples, Signal: signal}
+			if signal.Sufficient {
+				item.Ratio = &signal.CoveragePermille
+			}
+			if r.Samples > 0 {
+				item.MeanDelay = &r.DelayMs
+				item.PeakDelay = &r.PeakMs
+			}
+			out = append(out, item)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }

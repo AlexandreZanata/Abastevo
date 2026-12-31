@@ -86,45 +86,6 @@ func EvaluateStaleTracker(tripID, sessionID, unitID string, tripInProgress, sess
 	}, nil
 }
 
-// judgesStop reports whether a fix is precise enough to decide where the vehicle stood.
-func judgesStop(f TrackFix) bool {
-	return !f.Coarse && f.Accuracy >= 0 && f.Accuracy <= MaxPreciseAccuracyMetres && validPoint(Point{Lat: f.Lat, Lon: f.Lon})
-}
-
-// StopTrail takes the fixes of a session newest first and keeps the part that
-// decides EvaluateLongStop. A caller can then leave the older fixes unread.
-type StopTrail struct {
-	redacted
-	now   time.Time
-	fixes []TrackFix
-}
-
-// NewStopTrail starts a trail that is judged at now.
-func NewStopTrail(now time.Time) *StopTrail { return &StopTrail{now: now.UTC()} }
-
-// Add takes the next older fix and reports whether no older one can change the
-// answer: the latest precise fix is not recent, or the vehicle was away from it.
-func (t *StopTrail) Add(f TrackFix) bool {
-	if len(t.fixes) == 0 && t.now.Sub(f.At.UTC()) > LongStopCurrentWindow {
-		return true
-	}
-	if !judgesStop(f) {
-		return false
-	}
-	t.fixes = append(t.fixes, f)
-	last := t.fixes[0]
-	return Metres(Point{Lat: f.Lat, Lon: f.Lon}, Point{Lat: last.Lat, Lon: last.Lon}) > float64(LongStopRadiusMetres)
-}
-
-// Fixes returns the kept fixes in chronological order.
-func (t *StopTrail) Fixes() []TrackFix {
-	out := make([]TrackFix, len(t.fixes))
-	for i, f := range t.fixes {
-		out[len(out)-1-i] = f
-	}
-	return out
-}
-
 // EvaluateLongStop inspects precise accepted fixes in chronological order to
 // detect whether the trailing cluster remains within 200m of its anchor fix
 // for at least thresholdSeconds (BR-GPS-016, BR-GPS-038). Old stops whose
@@ -135,7 +96,7 @@ func EvaluateLongStop(tripID, sessionID, unitID string, fixes []TrackFix, now ti
 	}
 	var precise []TrackFix
 	for _, f := range fixes {
-		if judgesStop(f) {
+		if f.Precise() {
 			precise = append(precise, f)
 		}
 	}

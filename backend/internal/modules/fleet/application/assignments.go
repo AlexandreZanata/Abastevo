@@ -232,6 +232,7 @@ type AssignmentPage struct {
 }
 
 type AssignmentRepository interface {
+	ReadShiftCoverage(context.Context, kernel.OrgScope, FleetActor, string, CoverageFilter) (map[string]fleet.ShiftCoverage, error)
 	CreateAssignments(context.Context, kernel.OrgScope, FleetActor, string, []string, AssignmentCreate) (AssignmentResult, bool, error)
 	EndAssignment(context.Context, kernel.OrgScope, FleetActor, string, AssignmentEnd) (AssignmentResult, bool, error)
 	ListAssetAssignments(context.Context, kernel.OrgScope, FleetActor, string, string, AssignmentFilter) (AssignmentPage, error)
@@ -480,4 +481,77 @@ type AssignedPeriod struct {
 	private
 	From, To      time.Time
 	DisposalEnded bool
+}
+
+type CoverageFilter struct {
+	AssetIDs []string  `json:"asset_ids"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+}
+
+func (f CoverageFilter) Valid() bool {
+	if len(f.AssetIDs) == 0 || len(f.AssetIDs) > 10 || !validInstant(f.StartsAt) || !validInstant(f.EndsAt) || !f.StartsAt.Before(f.EndsAt) || f.EndsAt.Sub(f.StartsAt) > 7*24*time.Hour ||
+		f.StartsAt.Nanosecond()%1000 != 0 || f.EndsAt.Nanosecond()%1000 != 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, id := range f.AssetIDs {
+		if !canonicalID(id) || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
+}
+
+type ShiftResult struct {
+	AssetID string               `json:"asset_id"`
+	Window  *fleet.ShiftCoverage `json:"window"`
+}
+type CoveragePage struct {
+	Items   []ShiftResult `json:"items"`
+	Partial bool          `json:"partial"`
+}
+
+func (s AssignmentService) Coverage(ctx context.Context, scope kernel.OrgScope, actor FleetActor, decision access.Decision, f CoverageFilter) (CoveragePage, error) {
+	if !s.Enabled {
+		return CoveragePage{}, ErrSurfaceDisabled
+	}
+	if !f.Valid() {
+		return CoveragePage{}, fleet.ErrInvalid
+	}
+	target := scope.OrgID().String()
+	if err := current(ctx, scope, actor, decision, target, false); err != nil {
+		return CoveragePage{}, err
+	}
+	if unavailable(s.Repository) {
+		return CoveragePage{}, ErrUnavailable
+	}
+	covered, err := s.Repository.ReadShiftCoverage(ctx, scope, actor, decision.Subject().MembershipID(), f)
+	if guard := current(ctx, scope, actor, decision, target, false); guard != nil {
+		return CoveragePage{}, guard
+	}
+	if err != nil {
+		return CoveragePage{}, err
+	}
+	out := CoveragePage{Items: make([]ShiftResult, 0, len(f.AssetIDs))}
+	for _, id := range f.AssetIDs {
+		row := ShiftResult{AssetID: id}
+		if window, ok := covered[id]; ok {
+			cursor := f.StartsAt
+			if window.CoveredBy < 0 || window.Gaps == nil || window.CoveredBy == 0 && (len(window.Gaps) != 1 || !window.Gaps[0].Start.Equal(f.StartsAt) || !window.Gaps[0].End.Equal(f.EndsAt)) {
+				return CoveragePage{}, ErrUnavailable
+			}
+			for _, gap := range window.Gaps {
+				if gap.Start.Before(cursor) || !gap.Start.Before(gap.End) || gap.End.After(f.EndsAt) {
+					return CoveragePage{}, ErrUnavailable
+				}
+				cursor = gap.End
+			}
+			row.Window = &window
+		}
+		out.Partial = out.Partial || row.Window == nil || len(row.Window.Gaps) > 0
+		out.Items = append(out.Items, row)
+	}
+	return out, nil
 }

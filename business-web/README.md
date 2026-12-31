@@ -112,7 +112,11 @@ Copy reviewed JPEGs and the corresponding entries in `index.json` to
 `guide/captures/`. The index binds each image to a SHA-256 digest and the
 control's center for keyboard and small-screen zoom. A partial run accepts
 area names from the script's help. Use `fiscal-reports` for the accountant and
-stored document panels. Keep all unaffected index entries.
+stored document panels. For example, `operations` includes work order history,
+forecasts and tyre events, `monitoring` includes alert ownership and provider
+quality, and `accounts` includes replenishment. Only `reports` needs the proof
+vectors and only `maps` needs the local archive. Keep all unaffected index
+entries.
 Rebuild, run `npm --prefix business-web run check`, the Node suite and
 `python3 -B business-web/tests/guide.py`. Panel inventory changes require a
 matching lesson and an explicit review of the coverage test.
@@ -123,6 +127,13 @@ links or uploads it. See [the receipt and page format](../docs/enterprise/module
 The download and audit acceptance test in `tests/browser.py` uses
 `EMP_EXPORT_BROWSER=1` with disposable PostGIS and MinIO fixtures. It checks
 the actual worker publication, public lookup and rejection of a modified file.
+For a dated fuel ledger or trip log, first issue the index, then choose a
+numbered volume from the completed index. Fuel statements use the reporting
+day recorded for each purchase or tank withdrawal. The timestamp displayed
+in the company's time zone may fall on a different day. The same requester
+needs current access for each operation. If the set changes across the
+original cutoff, generate a fresh index. A pending job never offers its
+temporary object for download. Verify the index and each volume independently.
 
 ### Fiscal beta
 

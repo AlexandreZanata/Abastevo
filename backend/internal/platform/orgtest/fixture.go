@@ -717,7 +717,11 @@ func (f *Fixture) GrantReferenceFeed(t *testing.T) {
 			";GRANT SELECT(org_id,id,revision,kind,usage_basis,state,name,fleet_number,plate,unit_id) ON org_assets TO "+role+
 			";GRANT SELECT(org_id,id,asset_id,employee_id,kind,valid_from,valid_to) ON org_asset_assignments TO "+role+
 			";GRANT SELECT(org_id,id,asset_id,kind,modulus,installed_at,installed_submicro,removed_at) ON org_meters TO "+role+
-			";GRANT SELECT(org_id,id,meter_id,closed_at) ON org_meter_segments TO "+role+";GRANT SELECT(org_id,asset_id,product) ON org_asset_tank_products TO "+role); err != nil {
+			";GRANT SELECT(org_id,id,meter_id,closed_at,opened_at,opened_submicro) ON org_meter_segments TO "+role+
+			";GRANT SELECT(org_id,asset_id,tank_position,product) ON org_asset_tank_products TO "+role+
+			";GRANT SELECT(org_id,asset_id,position,role,capacity,unit) ON org_asset_tanks TO "+role+
+			";GRANT SELECT(org_id,meter_id,id,value,occurred_at,occurred_submicro,received_at,origin,state) ON org_meter_readings TO "+role+
+			";GRANT SELECT(org_id,meter_id,reading_id,revision,state) ON org_meter_reading_states TO "+role); err != nil {
 			t.Fatal(err)
 		}
 	}

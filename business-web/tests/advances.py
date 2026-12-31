@@ -24,7 +24,7 @@ class Ledger(Reviews):
         super().__init__()
         self.permissions = list(permissions)
         self.costs = {TOLL: ["TOLL", "2026-12-11", 3250, 0, 1], PARKING: ["PARKING", "2026-12-11", 18000, 0, 1]}
-        self.advances, self.sent = {}, []
+        self.advances, self.sent, self.proposals = {}, [], []
         self.append(OLD, DRIVER, OLD, "GIVEN", 12000, "2026-12-01", method="CASH", note="Troco para pedágios")
 
     def append(self, advance, employee, entry, kind, amount, on, **more):
@@ -69,11 +69,19 @@ class Ledger(Reviews):
         held = self.advances[advance]
         if command == "read":
             costs = [dict(expense_id=i, category=c, reporting_day=d, remaining_centavos=str(due - paid), revision=r) for i, (c, d, due, paid, r) in self.costs.items() if due > paid]
-            return 200, dict(self.item(advance), entries=held["entries"], more_costs=False,
+            return 200, dict(self.item(advance), entries=held["entries"], proposals=self.proposals, more_costs=False,
                              costs=costs if held["employee"] == DRIVER and self.item(advance)["open_centavos"] != "0" else [])
         assert body["revision"] == len(held["entries"]), body
         self.sent.append((command, body))
         entry = body["operation_id"]
+        if "proposal_id" in body:
+            proposal = next(x for x in self.proposals if x["proposal_id"] == body["proposal_id"])
+            assert proposal["state"] == "PENDING"
+            if command == "decline":
+                proposal["state"] = "DECLINED"
+                return 200, dict(advance_id=advance, proposal_id=body["proposal_id"], replayed=False)
+            assert all(body[key] == proposal[key] for key in ["expense_id", "amount_centavos", "expense_revision"])
+            proposal["state"] = "ACCEPTED"
         if command == "reverse":
             undone = next(e for e in held["entries"] if e["entry_id"] == body["entry_id"])
             if "expense_id" in undone:
@@ -167,6 +175,27 @@ def exercise(browser, origin, screenshots):
     expect(at("list").locator("li li")).to_have_count(6)
     viewport_checks(page, "advances", screenshots / "own" if screenshots else None)
     assert not errors, errors
+    context.close()
+
+    # Every proposal references a live cost and remains unpaid until finance acts.
+    api = Ledger()
+    api.proposals = [
+        dict(proposal_id=uid(325), expense_id=TOLL, expense_revision=1, advance_revision=1, amount_centavos="1200", state="PENDING"),
+        dict(proposal_id=uid(326), expense_id=PARKING, expense_revision=1, advance_revision=1, amount_centavos="2700", state="PENDING"),
+    ]
+    context, page = session(browser, origin, api, errors, section="advances")
+    page.locator("#advances-load").click()
+    page.locator("#advances-list button").first.click()
+    choices = page.locator("#advances-proposals")
+    expect(choices).to_contain_text("Aguardando decisão")
+    viewport_checks(page, "advances", screenshots / "proposals" if screenshots else None)
+    choices.get_by_role("button", name="Recusar proposta").last.click()
+    expect(choices).to_contain_text("Recusada")
+    expect(page.locator("#advances-facts")).to_contain_text("Em abertoR$ 120,00")
+    choices.get_by_role("button", name="Aprovar acerto").click()
+    expect(choices).to_contain_text("Acerto aprovado")
+    expect(page.locator("#advances-facts")).to_contain_text("Em abertoR$ 108,00")
+    assert [name for name, _ in api.sent] == ["decline", "settle"]
     context.close()
 
     # An employee without the payment permission has only the own list.

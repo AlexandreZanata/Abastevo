@@ -311,3 +311,18 @@ test('dispatch treats unavailable as unknown and discards partial results on den
  const late=c.compare([spare],...range); c.open(otherAuthority);wait.reject(new ApiError('denied'));await late;
  assert.equal(c.state.authority,otherAuthority);assert.equal(c.state.comparison,null);
 });
+
+test('qualification check requires active mission, asset, load and sanitized reasons only',async()=>{
+ const req={asset_id:vehicle,category:'C',courses:['LIFT'],revision:1,load_kind:'NONE',enabled:true,mission_revision:4};
+ const row={employee_id:driver,display_name:'Ana',registration_number:'AB',readiness:'TRAINING_EXPIRES'};
+ const api=new MissionBoardApi({privatePost:async(_,body)=>{
+   assert.equal(body.check_qualifications,true);
+   return {items:[row],requirement:req,next_cursor:'',data_mode:'SYNTHETIC'};
+ }});
+ const selected={id:mission,assetId:vehicle,revision:4,plan:null};
+ const read=()=>api.qualifications(org.id,selected,'',new AbortController().signal);
+ assert.equal((await read()).items[0].readiness,'TRAINING_EXPIRES');
+ row.licence_expiry_day='2026-10-30';await assert.rejects(read);
+ delete row.licence_expiry_day;req.mission_revision=3;await assert.rejects(read);
+ req.mission_revision=4;req.asset_id=spare;await assert.rejects(read);
+});

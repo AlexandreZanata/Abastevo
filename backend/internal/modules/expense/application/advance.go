@@ -87,10 +87,19 @@ type AdvanceCost struct {
 }
 
 // AdvanceView is one advance and the costs it can settle, at most MaxAdvanceCosts.
+type AdvanceProposal struct {
+	ID              string `json:"proposal_id"`
+	ExpenseID       string `json:"expense_id"`
+	Amount          string `json:"amount_centavos"`
+	ExpenseRevision int64  `json:"expense_revision"`
+	AdvanceRevision int64  `json:"advance_revision"`
+	State           string `json:"state"`
+}
 type AdvanceView struct {
 	Advance
-	Costs     []AdvanceCost `json:"costs"`
-	MoreCosts bool          `json:"more_costs"`
+	Proposals []AdvanceProposal `json:"proposals,omitempty"`
+	Costs     []AdvanceCost     `json:"costs"`
+	MoreCosts bool              `json:"more_costs"`
 }
 
 const MaxAdvanceCosts = 100
@@ -105,6 +114,7 @@ type AdvancePage struct {
 // AdvanceInput is one command. A settlement names the cost and the revision of
 // its reimbursement; a reversal names the entry it undoes.
 type AdvanceInput struct {
+	ProposalID      string      `json:"proposal_id,omitempty"`
 	Kind            AdvanceKind `json:"kind"`
 	Revision        int64       `json:"revision,omitempty"`
 	EmployeeID      string      `json:"employee_id,omitempty"`
@@ -238,6 +248,8 @@ func dayBetween(first, day, last string) bool {
 // AdvanceService shares the actions of the reimbursements: the permissions, the
 // lock and the people are the same (B-BR-EMP-776..778).
 type AdvanceService interface {
+	ReadOwnAdvance(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (AdvanceView, error)
+	SubmitAdvanceProposal(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, AdvanceInput, bool) (bool, error)
 	ListAdvances(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReimbursementAction, ReviewFilter) (AdvancePage, error)
 	ReadAdvance(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (AdvanceView, error)
 	// RecordAdvance appends one entry. A new advance takes the operation as its id.

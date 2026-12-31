@@ -7,11 +7,12 @@ export interface TrackerConfig {
   label: string; asset_id: string; provider: string; device_code: string; expected_seconds: number;
 }
 export interface Tracker extends TrackerConfig {
-  id: string; revision: number; asset_label: string; changed_at: string;
+  binding_token?: string; id: string; revision: number; asset_label: string; changed_at: string;
   last_received_at: string | null; connection: Connection | null; checked: number;
 }
 export type Vehicle = Pick<Asset, 'id' | 'name' | 'plate' | 'fleet_number'>;
 export interface Board {
+  quality?: { starts_at: string; ends_at: string; rows: ReturnType<typeof signalRows> };
   items: Tracker[]; cursor: string; vehicles: Vehicle[]; nextVehicles: string;
 }
 
@@ -35,12 +36,15 @@ function config(value: unknown): value is TrackerConfig {
 }
 export function trackerRow(raw: unknown, parseConnection: (input: unknown) => Connection): Tracker {
   const v = record(raw);
-  check(Object.keys(v).length === 11 && config(v) && isUuid(v.id) && positive(v.revision) &&
+  const token = v.binding_token;
+  check(token === undefined || typeof token === 'string' && /^[a-f0-9]{64}$/.test(token));
+  check(Object.keys(v).length === (token ? 12 : 11) && config(v) && isUuid(v.id) && positive(v.revision) &&
     typeof v.asset_label === 'string' && v.asset_label.trim() && instant(v.changed_at) &&
     (v.last_received_at === null || instant(v.last_received_at)));
   const connection = v.connection === null ? null : parseConnection(v.connection);
   check(!connection || connection.kind === 'TELEMATICS' && connection.provider === v.provider);
-  return { id: v.id, label: v.label, revision: v.revision, asset_id: v.asset_id, asset_label: v.asset_label,
+  check(!token || !connection?.current);
+  return { ...(token && { binding_token: token }), id: v.id, label: v.label, revision: v.revision, asset_id: v.asset_id, asset_label: v.asset_label,
     device_code: v.device_code, provider: v.provider, expected_seconds: v.expected_seconds, connection,
     changed_at: v.changed_at, last_received_at: v.last_received_at, checked: Date.now() };
 }
@@ -105,4 +109,26 @@ export function incidents(items: Connection[], query: string, provider: string, 
   return items.filter(c => (!provider || c.provider === provider) && normalize(c.label + ' ' + c.provider).includes(term) &&
     (!filter || (filter === 'attention' ? priority(c) < 2 : filter === 'expired' ? !c.current : c.current && c.state === filter)))
     .sort((a,b) => priority(a) - priority(b));
+}
+
+function count(v: unknown): v is number { return v === 0 || positive(v); }
+export function signalRows(raw: unknown, assets: string[]) {
+  check(Array.isArray(raw));
+  const seen = new Set<string>();
+  return raw.map(item => {
+    const v = record(item);
+    check(Object.keys(v).length === 12 && isUuid(v.tracker_id) && !seen.has(v.tracker_id) &&
+      isUuid(v.asset_id) && assets.includes(v.asset_id) && typeof v.asset_label === 'string' && v.asset_label.trim() &&
+      validProvider(v.provider) && count(v.expected) && count(v.received) && count(v.missing) &&
+      v.received + v.missing === v.expected && count(v.samples) && v.samples >= v.received && (!v.samples === !v.received) &&
+      v.sufficient === (v.received >= 2) &&
+      (v.sufficient ? v.coverage_permille === Math.floor(v.received * 1000 / v.expected) : v.coverage_permille === null) &&
+      (v.samples ? count(v.mean_delay_ms) && count(v.peak_delay_ms) && v.mean_delay_ms <= v.peak_delay_ms :
+        v.mean_delay_ms === null && v.peak_delay_ms === null));
+    seen.add(v.tracker_id);
+    return { tracker_id: v.tracker_id, asset_id: v.asset_id, asset_label: v.asset_label, provider: v.provider,
+      expected: v.expected, received: v.received, missing: v.missing, samples: v.samples, sufficient: v.sufficient,
+      coverage_permille: v.coverage_permille as number | null, mean_delay_ms: v.mean_delay_ms as number | null,
+      peak_delay_ms: v.peak_delay_ms as number | null };
+  });
 }

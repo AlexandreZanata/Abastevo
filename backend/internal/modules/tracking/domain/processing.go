@@ -97,6 +97,11 @@ type TrackFix struct {
 	Coarse   bool
 }
 
+// Precise identifies fixes eligible for stop and geofence decisions.
+func (f TrackFix) Precise() bool {
+	return !f.Coarse && f.Accuracy >= 0 && f.Accuracy <= MaxPreciseAccuracyMetres && validPoint(Point{Lat: f.Lat, Lon: f.Lon})
+}
+
 // TrackInput is everything one summary is derived from.
 type TrackInput struct {
 	redacted

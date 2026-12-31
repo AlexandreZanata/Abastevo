@@ -89,3 +89,51 @@ func TestAPhotoCheckDoesNotWaitForALongGeneralJob(t *testing.T) {
 		t.Fatalf("second general job = %s, want queued", waiting)
 	}
 }
+
+// Memory pressure is different from an occupied general lane. Deferring
+// the photo must preserve both its attempt and its place in durable storage.
+func TestPhotoAdmissionPreservesTheAttemptUntilMemoryReturns(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	ctx := t.Context()
+	const kind = "verify-evidence"
+	available := uint64(191 << 20)
+	budget := &memoryBudget{available: func() uint64 { return available }}
+	handled := 0
+	d := platformjobs.Dispatcher{
+		Queue: platformjobs.NewQueue(pool), Kind: kind, WorkerID: "photo",
+		Admit: budget.admit,
+		Handlers: map[string]platformjobs.Handler{
+			kind: funcHandler{kind: kind, handle: func(context.Context) error {
+				handled++
+				return nil
+			}},
+		},
+	}
+	if _, err := platformjobs.Enqueue(ctx, pool, kind, []byte(`{"version":1}`), "photo-budget", 1, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	run := func() {
+		t.Helper()
+		if found, err := d.RunOnce(ctx); err != nil || !found {
+			t.Fatal("photo was not claimed", err)
+		}
+	}
+	run()
+	if handled != 0 {
+		t.Fatal("photo ran without enough memory")
+	}
+	// Advance only a correctly postponed job without sleeping for the retry.
+	tag, err := pool.Exec(ctx, `UPDATE job_queue SET not_before=now()
+		WHERE dedupe_key='photo-budget' AND status='queued' AND attempts=0
+		AND lease_expires_at IS NULL AND last_error='waiting for worker memory'
+		AND not_before >= created_at + interval '15 seconds'`)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("the postponement lost the photo or spent its attempt", err)
+	}
+	available = 192 << 20
+	run()
+	var done bool
+	if err := pool.QueryRow(ctx, "SELECT status='done' AND attempts=1 FROM job_queue WHERE dedupe_key='photo-budget'").Scan(&done); err != nil || !done || handled != 1 || budget.reserved != 0 {
+		t.Fatal("the recovered photo did not finish exactly once", err)
+	}
+}

@@ -83,6 +83,16 @@ def issue(browser, origin, data, serial, capture):
     expect(q(".report-options button")).to_have_count(3)
     summary = q(f'.report-options button[value="{SUMMARY}"]')
     capture(page, "exports", summary)
+    statement = q('.report-options button[value="rpt.fueling_statement.pdf"]')
+    expect(statement).to_contain_text("dia de referência")
+    statement.click()
+    expect(q("#exports-help")).to_contain_text("dia de referência")
+    expect(q("#exports-help")).not_to_contain_text("no horário da empresa")
+    expect(q("#exports-period_start")).to_be_visible()
+    expect(q("#exports-period_end")).to_be_visible()
+    q("#exports-period_start").fill("2026-11-01")
+    q("#exports-period_end").fill("2026-11-30")
+    capture(page, "fueling-period", "#exports-help")
     summary.click()
     q("#exports-period_start").fill("2026-11-01")
     q("#exports-period_end").fill("2026-11-30")
@@ -192,6 +202,50 @@ def verify(browser, origin, data, rows, capture):
     page.close()
 
 
+def issue_volume(browser, origin, capture):
+    from checkpanel import uid
+    kind, part_id = "rpt.trip_logbook.pdf", uid(887)
+    class Period(Reports):
+        def answer(self, path, body, csrf):
+            if path.endswith("exports/request"):
+                params = body["parameters"]
+                assert csrf and body["kind"] == kind
+                if "volume" in params:
+                    assert params == dict(index_id=REPORT, volume=10)
+                    job_id = part_id
+                else:
+                    assert params == dict(period_start="2026-12-01", period_end="2026-12-31")
+                    job_id = REPORT
+                digest = sha(encode(["orgexport.parameters.v1", ORG, kind, encode(params)]).encode())
+                job = dict(self.job, kind=kind, parameters=params, parameters_digest=digest, export_id=job_id)
+                if job_id == REPORT:
+                    self.index = job
+                return 202, dict(export=job, replayed=False)
+            if path.endswith(f"/{REPORT}/read"):
+                return 200, dict(self.index, media_type="application/pdf", sha256="c"*64, byte_count=128,
+                                 row_count=10, state="READY", attempts=1, ready_at=AT, expires_at=EXPIRES,
+                                 report_serial="b"*32)
+            return super().answer(path, body, csrf)
+    api, errors = Period(), []
+    api.permissions.append("trip.trip.read")
+    ctx, page = session(browser, origin, api, errors, section="exports")
+    q = page.locator
+    q(f'.report-options button[value="{kind}"]').click()
+    q("#exports-period_start").fill("2026-12-01")
+    q("#exports-period_end").fill("2026-12-31")
+    q("#exports-request").click()
+    expect(q("#exports-detail")).to_contain_text("Na fila")
+    q("#exports-refresh").click()
+    q("#exports-volume").select_option("10")
+    capture(page, "volume", "#exports-volume-issue")
+    q("#exports-volume-issue").click()
+    expect(q("#exports-detail")).to_contain_text(part_id)
+    q("#exports-index").click()
+    expect(q("#exports-volume")).to_be_visible()
+    assert not errors, errors
+    ctx.close()
+
+
 def run(directory=None, capture=lambda *_: None):
     server = ThreadingHTTPServer(("127.0.0.1",0), partial(PublicPages, directory=str(DIST)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -200,6 +254,7 @@ def run(directory=None, capture=lambda *_: None):
         expect.set_options(timeout=15000)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
+            issue_volume(browser, origin, capture)
             for name, data, rows in vectors(directory):
                 if name == SUMMARY:
                     issue(browser, origin, data, rows[0]["serial"], capture)

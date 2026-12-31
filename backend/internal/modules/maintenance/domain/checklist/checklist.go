@@ -248,9 +248,12 @@ const (
 // declaration. The note is private field text and never formatted.
 type Response struct {
 	private
-	Answer Answer
-	Note   string
-	Photo  bool
+	Answer                       Answer
+	Note                         string
+	Photo                        bool
+	PhotoDocumentID, PhotoSHA256 string
+	PhotoBytes                   int64
+	PhotoStored                  bool
 }
 
 // Outcome is the computed result of a completed answer set (BR-CHECK-004).

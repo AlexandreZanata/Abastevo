@@ -62,6 +62,7 @@ class FuelingSubmitInput(
     /** Retained payload references. EDR-396 uses the envelope for the explicit trip choice. */
     val tripId: String? = null,
     val contractedSupplierId: String? = null,
+    val tank: TankDeclaration? = null,
 ) {
     override fun toString(): String = "EnterpriseFuelingSubmitInput(redacted)"
 }
@@ -71,6 +72,14 @@ sealed class FuelingEvidence {
     class Reading(val meterId: String, val segmentId: String, val readingId: String, val value: MeterValue) : FuelingEvidence()
     class Absent(val reason: String) : FuelingEvidence()
     final override fun toString(): String = "EnterpriseFuelingEvidence(redacted)"
+}
+
+class TankDeclaration(val number: Int, val reason: String) {
+    init {
+        require(number in 1..256 && (reason.isEmpty() || reason.isNotBlank() && reason.codePointCount(0, reason.length) <= 280 &&
+            reason.none { it.isISOControl() }))
+    }
+    override fun toString() = "TankDeclaration(redacted)"
 }
 
 /** One decoded device fueling; it proves only its own shape. */
@@ -88,6 +97,7 @@ class FuelingFact(
     val evidence: FuelingEvidence,
     val placeName: String?,
     val linkedTripId: String? = null,
+    val tank: TankDeclaration? = null,
 ) {
     override fun toString(): String = "EnterpriseFuelingFact(redacted)"
 }
@@ -197,7 +207,9 @@ object FuelingOperations {
             "discount" to optional(input.discount), "unit_price" to optional(input.unitPrice), "unit_price_text" to optional(input.unitPriceText),
             "fill" to text(input.fill), "payer" to text(input.payer), "payment_method" to text(input.paymentMethod), "reading" to reading,
             "missing_reading_reason" to optional(reason), "place" to place, "trip_id" to SyncJson.Null, "contracted_supplier_id" to SyncJson.Null)
-        return seal(envelope, TYPE, id, null, payload)
+        return seal(envelope, TYPE, id, null, payload + (input.tank?.let {
+            mapOf("tank_number" to SyncJson.Integer(it.number.toString()), "tank_reason" to text(it.reason))
+        } ?: emptyMap()))
     }
 
     /** Strict decode mirroring the Go intake parser; anything else is refused with its intake class. */
@@ -205,7 +217,11 @@ object FuelingOperations {
         val entity = operation.entity
         if (operation.type != TYPE || !operation.supportsSchema || entity.reference.type != ENTITY || entity.expectedRevision != null ||
             !canonical(entity.reference.id)) throw malformed()
-        val fields = exact(operation.payload, PAYLOAD_KEYS)
+        val hasTank = "tank_number" in operation.payload.fields
+        val fields = exact(operation.payload, if (hasTank) PAYLOAD_KEYS + setOf("tank_number", "tank_reason") else PAYLOAD_KEYS)
+        val tank = if (!hasTank) null else try {
+            TankDeclaration((fields.fields["tank_number"] as SyncJson.Integer).lexeme.toInt(), required(fields, "tank_reason"))
+        } catch (_: Exception) { throw malformed() }
         val rawReading = fields.fields["reading"]
         val reading = if (rawReading === SyncJson.Null) null else exact(rawReading, READING_KEYS).let {
             FuelingReadingInput(required(it, "meter_id"), required(it, "segment_id"), required(it, "reading_id"), required(it, "kind"), required(it, "value"))
@@ -229,7 +245,7 @@ object FuelingOperations {
             operation.softReferences.isNotEmpty() && link == null)
             throw unsupported()
         return FuelingFact(operation.operationId, operation.declaration, entity.reference.id, input.assetId, input.responsibleEmployeeId,
-            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id)
+            checked.quantity, checked.amounts, checked.fill, checked.payer, checked.payment, checked.evidence, checked.placeName, link?.id, tank)
     }
 }
 

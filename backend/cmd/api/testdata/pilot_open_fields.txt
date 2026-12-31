@@ -40,6 +40,8 @@ budget_exception
 bytes
 cadence
 capacity_milli
+cargo
+cargo_allowed
 category
 category_id
 category_version
@@ -67,6 +69,7 @@ context
 contract_reference
 corrects_id
 cost_centre_id
+cost_cents
 count
 counterpart_org_id
 counterpart_tank_id
@@ -99,6 +102,7 @@ doc_date_tolerance_days
 doc_quantity_tolerance_percent
 document_number
 draft_id
+due_at
 due_date
 due_on
 duplicate_of
@@ -155,9 +159,11 @@ fueling_id
 given_on
 grant_id
 grants
+gross_kg
 gtin
 handover_digest
 heavy_asset_notice
+height_mm
 hold_active
 home_unit_id
 hour_interval_s
@@ -165,6 +171,7 @@ hour_lead_s
 id
 identifier
 ie_indicator
+incident_id
 incident_report_id
 installments
 interest_centavos
@@ -176,6 +183,7 @@ keep_active
 kind
 kinds
 label
+labor_cents
 late_entry_days
 lead_days
 legal_name
@@ -185,10 +193,13 @@ lines
 link_id
 link_revision
 load
+load_kind
 map_data_version
 max_centavos
+max_height_mm
 max_quantity_milli
 max_speed_kmh
+max_weight_kg
 maximum_centavos
 measured_milli
 media_type
@@ -209,6 +220,8 @@ notice_in_force_at
 notice_version
 occurred_at
 occurred_on
+occurrence_id
+offers
 on_enter
 on_exit
 opening_reading_id
@@ -238,6 +251,7 @@ part_delta_milli
 part_name
 part_unit
 parts
+parts_cents
 party
 party_id
 party_revision
@@ -269,6 +283,7 @@ product
 products
 profile
 proposal_code
+proposal_id
 provider
 public_key
 purpose
@@ -295,6 +310,7 @@ replace_primary
 replaces_id
 report_kind
 request_id
+reservation_id
 responsible_context
 retention_days
 returned_on
@@ -313,8 +329,12 @@ schema_version
 scope
 scopes
 second_from_centavos
+selected
 selected_quote_cents
 sequence
+service
+service_meter_id
+service_minutes
 severity
 sha256
 sku
@@ -359,6 +379,7 @@ tracker_id
 trade_name
 transaction_centavos
 transfer_id
+travel_minutes
 unit
 unit_id
 unit_price_milli
@@ -371,9 +392,13 @@ value
 value_delta_centavos
 values
 vehicle
+verified_day
 vertices
 warning_notes
+warranty_days
 waypoints
+window_end
+window_start
 window_start_day
 window_start_odom
 work_order_id

@@ -135,6 +135,17 @@ class TrackerFleet(Cards):
                                          fleet_number=f"F-{n}", plate="", serial_number="", usage_basis="KM", tanks=[],
                                          expected_consumption=[]) for n, name in enumerate(("Caminhão Sul", "Baú Centro"))],
                              next_cursor="")
+        if path == BASE + "integrations/trackers/quality":
+            assert csrf and set(body["asset_ids"]) == {uid(920), uid(921)}
+            assert set(body) == {"asset_ids", "starts_at", "ends_at"}
+
+            def sample(device, expected, received, ratio):
+                return dict(tracker_id=device["id"], asset_id=device["asset_id"], asset_label=device["asset_label"],
+                            provider=device["provider"], expected=expected, received=received, missing=expected-received,
+                            samples=received, sufficient=ratio is not None, coverage_permille=ratio,
+                            mean_delay_ms=1700 if ratio else None, peak_delay_ms=2200 if ratio else None)
+
+            return 200, dict(items=[sample(self.device, 10, 8, 800), sample(self.added, 0, 0, None)])
         if path == BASE + "integrations/trackers/list":
             assert csrf
             self.calls.append(path)
@@ -158,6 +169,7 @@ class TrackerFleet(Cards):
             revision, link = 1, None
             if self.added:
                 assert body["tracker_id"] == self.added["id"] and body["revision"] == 1
+                assert body["binding_token"] == "c" * 64
                 revision, link = 2, {**self.gps, "id": uid(931), "label": "Central 02", "state": "CONFIGURED", "revision": 1}
             self.added = dict(id=body.get("tracker_id", body["operation_id"]), asset_id=uid(921), asset_label="Baú Centro",
                               provider=body["provider"], device_code=body["device_code"], label=body["label"],
@@ -206,14 +218,43 @@ def tracker_checks(browser, origin, screenshots, capture=None):
     viewport_checks(page, "connections", screenshots and screenshots / "cadastro")
     page.locator("#trackers-save").click()
     expect(roster).to_contain_text("Aguardando aprovação")
+    expect(roster.get_by_role("button", name="Confirmar vínculo de Central 02")).to_have_count(0)
+    api.added["binding_token"] = "c" * 64
+    page.locator("#trackers-load").click()
+    confirm = roster.get_by_role("button", name="Confirmar vínculo de Central 02")
+    expect(confirm).to_be_visible()
     if capture:
-        capture(page, "tracker-approve", roster.get_by_role("button", name="Editar Central 02"))
-    roster.get_by_role("button", name="Editar Central 02").click()
-    page.locator("#trackers-save").click()
+        capture(page, "tracker-approve", confirm)
+    confirm.click()
+    expect(roster).to_contain_text("Pronto para ativar")
     if capture:
         capture(page, "activate", roster.get_by_role("button", name="Ativar Central 02", exact=True))
     roster.get_by_role("button", name="Ativar Central 02", exact=True).click()
     expect(roster).to_contain_text("Sem recepção")
+    page.locator("#trackers-quality summary").click()
+    page.locator("#trackers-compare-vehicles input").last.check()
+    page.locator("#trackers-compare-vehicles input").first.check()
+    page.locator("#trackers-quality").get_by_role("button", name="Comparar sinal").click()
+    expect(page.locator("#trackers-quality-list")).to_contain_text("80% de cobertura")
+    expect(page.locator("#trackers-quality-list")).to_contain_text("Amostra insuficiente")
+    # Neither the registry nor a fresh receipt can restore a different comparison.
+    picks = page.locator("#trackers-compare-vehicles input")
+    results = page.locator("#trackers-quality-list")
+    page.locator("#trackers-quality-hours").select_option("8")
+    expect(results).to_be_empty()
+    roster.get_by_role("button", name="Conferir sinal de Expresso").click()
+    expect(page.locator("#connections-status")).to_contain_text("Recepção consultada")
+    expect(results).to_be_empty()
+    page.locator("#trackers-quality").get_by_role("button", name="Comparar sinal").click()
+    expect(results).to_contain_text("80% de cobertura")
+    picks.last.uncheck()
+    expect(results).to_be_empty()
+    page.locator("#trackers-quality").get_by_role("button", name="Limpar seleção").click()
+    roster.get_by_role("button", name="Conferir sinal de Expresso").click()
+    expect(page.locator("#connections-status")).to_contain_text("Recepção consultada")
+    expect(page.locator("#trackers-compare-vehicles input:checked")).to_have_count(0)
+    expect(results).to_be_empty()
+    page.locator("#trackers-quality summary").click()
     roster.get_by_role("button", name="Editar Central 02").click()
     expect(page.locator("#trackers-asset")).to_be_disabled()
     assert page.locator("#trackers-device").evaluate("e=>e.readOnly")
@@ -267,6 +308,17 @@ class DenseInventory(TrackerFleet):
                 {**result["items"][0], "id": uid(3000 + n), "name": f"Caminhão {n}", "fleet_number": f"N-{n}"}
                 for n in range(first, first + 20)]
             return 200, dict(items=items, next_cursor="nextAssets" if items and not first else "")
+        if path == BASE + "integrations/trackers/quality":
+            assert csrf and set(body["asset_ids"]) == {uid(920), uid(921)}
+            assert set(body) == {"asset_ids", "starts_at", "ends_at"}
+
+            def sample(device, expected, received, ratio):
+                return dict(tracker_id=device["id"], asset_id=device["asset_id"], asset_label=device["asset_label"],
+                            provider=device["provider"], expected=expected, received=received, missing=expected-received,
+                            samples=received, sufficient=ratio is not None, coverage_permille=ratio,
+                            mean_delay_ms=1700 if ratio else None, peak_delay_ms=2200 if ratio else None)
+
+            return 200, dict(items=[sample(self.device, 10, 8, 800), sample(self.added, 0, 0, None)])
         if path == BASE + "integrations/trackers/list":
             assert csrf and body["limit"] == 50 and body.get("cursor") in (None, "nextDevices")
             first = "cursor" not in body

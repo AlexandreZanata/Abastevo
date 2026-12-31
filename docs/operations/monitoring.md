@@ -15,6 +15,8 @@ Alerts fire on codes and counts, never on identifiers.
 ```text
 http_requests_total{method,route,class}
 http_request_seconds_total{method,route,class}
+http_stage_seconds_bucket{family,stage,le}
+http_stage_seconds_count{family,stage} http_stage_seconds_sum{family,stage}
 http_refused_total{cause,kind}
 web_origin_refused_total{reason}
 public_cache_reads_total{outcome}
@@ -30,6 +32,17 @@ metrics_dropped_total
   templates plus `unmatched`. Contributor, station and observation
   IDs cannot become label values (pinned by unit test); per-metric
   series cap 512 drops runaways loudly via `metrics_dropped_total`.
+- `http_stage_seconds` observes request totals for each stage used.
+  `acquire` covers pgxpool acquisition, `sql` covers pgx queries and batches
+  through result consumption, `response` measures writes and flushes, and
+  `total` measures wall time. A request with no SQL contributes no SQL sample.
+  Concurrent SQL spans add, so stage values need not sum to elapsed time.
+  The seven fixed route families are `tracking`, `sync` (including signed GPS
+  operations), `reports`, `company`, `stations`, `community` and `other`.
+  No request parameter, company identifier or SQL text is exposed.
+  Use `histogram_quantile(0.95, sum by (family,stage,le)
+  (rate(http_stage_seconds_bucket[5m])))` and repeat with `0.99`.
+  Check sample counts and the infinite bucket before interpreting a percentile.
 - `http_refused_total` counts answers given before any work: `cause="busy"` is
   a full [room](edge-cache.md#rooms-for-anonymous-reads) (`503`) and
   `cause="client"` an address without allowance (`429`). `outcome` of a
@@ -286,6 +299,14 @@ the schema is not the one it was built for.
   time, so a screen recording never delays a price photo. The
   [daily check of the sources](source-health.md) (`source-health`) has one because
   a source may answer slowly.
+  Contributor erasure (`privacy-erasure`) and account reconciliation
+  (`account-erasure-reconcile`) each have a serial lane. An erasure waiting
+  on the deleting account cannot occupy the general lane and delay visits
+  or rewards. Both use the same durable queue, leases and retry rules.
+  Account reconciliation executes the contributor erasure inline. Its
+  durable backup becomes eligible at the end of the repair budget so it
+  cannot race the first attempt. A completed request replays as a no-op.
+  Direct erasure requests and downstream price recomputations stay immediate.
 - **Database away.** The start check, the claim, the outcome of a job and the
   schedules are retried after 1 s, doubling to 30 s. Log codes:
   `worker.database-unreachable`, `jobs.queue-unavailable`,
@@ -329,6 +350,13 @@ the schema is not the one it was built for.
   `postponed` (not a failure, the attempt was given back) and `unstored` (the
   database was away, so the effect may repeat). Scheduled jobs that succeed in
   less than 30 seconds are not logged.
+- **Queue wake-ups.** One dedicated worker connection listens for committed
+  work by hashed job kind. A signal is a hint. The database claim and lease
+  still decide who may run a job. Each idle dispatcher polls after 1, 2, 4
+  and then 8 seconds, including for scheduled work and lost notifications.
+  Reconnection wakes all lanes once. A job held for memory returns to the
+  queue after 15 seconds with its attempt restored. Check queue age, resident
+  use, memory limit and restarts together if the same job keeps waiting.
 - **Portal refresh.** `portal.refresh.started` names the cause (`export`,
   `official`, `serving`, `design` or `no-live-release`), and one
   `portal.refresh.phase` line gives the duration of each of `generate`,

@@ -1,6 +1,7 @@
 import { type OperationsController, type RouteWaypoint, type Options, validStops } from './operations.js';
 import { mapControls, pointsEditor, readPair, setPair, waypoint, type Pick } from './mappoints.js';
 import { isUuid } from './model.js';
+import { deliveryEditor } from './deliveryeditor.js';
 import { distance } from './format.js';
 import type { Point } from './fieldops.js';
 
@@ -24,7 +25,7 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
   const choices={avoid_toll:check('Evitar pedágios'),avoid_motorway:check('Evitar rodovias'),
     avoid_ferry:check('Evitar balsas'),avoid_unpaved:check('Evitar vias sem pavimento')};
   const heavy=check('Veículo pesado');
-  make(form,'p','O cálculo no app usa perfil de carro. Não considera restrições de altura, peso ou carga. Os pontos numerados indicam a ordem planejada.','field-help');
+  make(form,'p','O app navega com perfil de carro. Para veículo pesado, confira as restrições de cada trecho antes de enviar.','field-help');
   const stops=pointsEditor(doc,form,'stop',pick,redraw);
   const end=make(form,'div','','field-grid');
   end.append(dest.parentElement!,dlat.parentElement!,dlon.parentElement!,metres.parentElement!,revision.parentElement!);
@@ -47,7 +48,7 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
   choose('Marcar origem',olat,olon,origin);
   choose('Marcar destino',dlat,dlon,dest);
   function clear() {
-    selection++;original=[];savedKey='';dirty=false;hadEngineDistance=false;form.reset();stops.clear();
+    selection++;original=[];savedKey='';dirty=false;hadEngineDistance=false;form.reset();stops.clear();delivery.load([]);
     message.textContent='Informe o vínculo ou use uma viagem selecionada no mapa.';
   }
   function populate() {
@@ -65,7 +66,7 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
     }
     stops.load(original.slice(1,-1));
     for (const k of Object.keys(choices) as (keyof Options)[]) choices[k].checked=!!plan?.options[k];
-    heavy.checked=!!plan?.heavyAssetNotice;
+    heavy.checked=!!plan?.heavyAssetNotice;delivery.load(original);
     revision.value=plan?String(plan.revision):'';
     metres.value=plan?.plannedDistanceSource==='MANUAL'?String(plan.plannedDistanceM):'';
     message.textContent=controller.state.message+(plan && hadEngineDistance ?
@@ -85,6 +86,12 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
     if (ok) populate(); else message.textContent=controller.state.message;
   }
   const middle=()=>stops.stops().filter((p):p is RouteWaypoint=>!!p);
+  function draft(){
+    const a=readPair(olat,olon), b=readPair(dlat,dlon),via=middle();
+    if(!a||!b||stops.points().length!==via.length)return [];
+    return [waypoint(1,origin.value,a,original[0]),...via,waypoint(via.length+2,dest.value,b,original.at(-1))];
+  }
+  const delivery=deliveryEditor(doc,browser,form,heavy,draft,text=>{message.textContent=text;});
   function pinsForMap() {
     if (!section.open || section.hidden) return [];
     const points=[readPair(olat,olon),...stops.points(),readPair(dlat,dlon)];
@@ -116,8 +123,9 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
     if (!linked() || !a || !b) return;
     const via=middle();
     const waypoints=[waypoint(1,origin.value,a,original[0]),...via,waypoint(via.length+2,dest.value,b,original.at(-1))];
+    if(stops.points().length===via.length && !delivery.apply(waypoints))return;
     if (stops.points().length!==via.length || !validStops(waypoints)) {
-      message.textContent='Confira os nomes e as coordenadas. Cada ponto precisa de uma posição diferente.';return;
+      message.textContent='Confira os nomes e as coordenadas. Para repetir um endereço, use referências de entrega distintas.';return;
     }
     if (savedKey===key() && hadEngineDistance && !metres.value &&
         !browser.confirm('Salvar a nova revisão sem a distância calculada pelo app?')) return;

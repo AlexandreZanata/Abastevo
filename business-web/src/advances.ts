@@ -9,6 +9,7 @@ import { check, day, instant, known, positive, validReason } from './reviewqueue
 
 const ROOT = 'advances/', RECORD = 'fin.payment.record', OWN = 'exp.expense.read', PEOPLE = 'idn.employee.read';
 export const SITUATION = { PAID: 'Entregue, nada acertado', PARTIALLY_ACCOUNTED: 'Acertado em parte', ACCOUNTED: 'Acertado', CANCELLED: 'Cancelado' };
+export const PROPOSAL = { PENDING: 'Aguardando decisão', ACCEPTED: 'Acerto aprovado', DECLINED: 'Recusada', STALE: 'Saldo ou despesa mudou', REVERSED: 'Acerto estornado' };
 export const ENTRY = { GIVEN: 'Entrega', SETTLEMENT: 'Acerto com despesa', RETURN: 'Devolução' };
 const UNDONE = { GIVEN: 'Estorno da entrega', SETTLEMENT: 'Estorno do acerto', RETURN: 'Estorno da devolução' };
 const amount = (v: unknown): v is string => typeof v === 'string' && /^(?:0|[1-9]\d{0,12})$/.test(v);
@@ -64,7 +65,19 @@ export function parseAdvance(raw: unknown, id: string) {
     return { id: c.expense_id, category: c.category, day: c.reporting_day, left: c.remaining_centavos, revision: c.revision };
   });
   check(new Set(costs.map(c => c.id)).size === costs.length);
-  return { ...item, entries: movements(v.entries, item), costs, more: v.more_costs };
+  const offers = v.proposals ?? [];
+  check(Array.isArray(offers) && offers.length <= 100);
+  const proposals = offers.map(raw => {
+    const p = record(raw);
+    check(isUuid(p.proposal_id) && isUuid(p.expense_id) && positive(p.advance_revision) && positive(p.expense_revision) &&
+      amount(p.amount_centavos) && p.amount_centavos !== '0' && known(PROPOSAL, p.state));
+    const cost = costs.find(c => c.id === p.expense_id);
+    if (p.state === 'PENDING') check(p.advance_revision === item.revision && BigInt(p.amount_centavos) <= BigInt(item.open) &&
+      (cost ? p.expense_revision === cost.revision && BigInt(p.amount_centavos) <= BigInt(cost.left) : v.more_costs));
+    return { id: p.proposal_id, state: p.state, amount: p.amount_centavos, cost };
+  });
+  check(new Set(proposals.map(p => p.id)).size === proposals.length);
+  return { ...item, entries: movements(v.entries, item), costs, proposals, more: v.more_costs };
 }
 function listed(raw: unknown, mine: boolean) {
   const item = row(raw), { entries } = record(raw);
@@ -139,6 +152,15 @@ export class Advances extends DatedPanel<State> {
     }
     await this.#write(detail.id, 'settle', { expense_id: cost, expense_revision: chosen.revision, amount_centavos: value, ...(note && { note }) }, operation, 'Acerto registrado.');
   }
+  async decide(id: string, approve: boolean, operation: string) {
+    const { detail } = this.state, proposal = detail?.proposals.find(p => p.id === id && p.state === 'PENDING');
+    if (!this.#ready(operation) || !detail || !proposal) return;
+    if (!approve) return this.#write(detail.id, 'decline', { proposal_id: id }, operation, 'Proposta recusada. O saldo foi mantido.');
+    const cost = proposal.cost;
+    if (!cost) return;
+    await this.#write(detail.id, 'settle', { proposal_id: id, expense_id: cost.id, expense_revision: cost.revision,
+      amount_centavos: proposal.amount }, operation, 'Acerto da proposta registrado.');
+  }
   async giveBack(v: { amount: string; day: string; method: string; note: string }, operation: string) {
     const { detail } = this.state, value = cents(v.amount);
     if (!this.#ready(operation) || !detail) return;
@@ -159,7 +181,8 @@ export class Advances extends DatedPanel<State> {
     const { detail, history, mine } = this.state, id = advance || operation, revision = advance && detail ? detail.revision : 0;
     await this.run(async (base, signal, received) => {
       const ack = await this.api.privatePost(base + ROOT + (advance && advance + '/') + command, { schema_version: 1, operation_id: operation, ...(revision && { revision }), ...body }, signal);
-      check(ack.advance_id === id && ack.entry_id === operation && ack.revision === revision + 1 && typeof ack.replayed === 'boolean');
+      check(ack.advance_id === id && typeof ack.replayed === 'boolean' && (command === 'decline'
+        ? ack.proposal_id === body.proposal_id : ack.entry_id === operation && ack.revision === revision + 1));
       received(); check(!signal.aborted);
       const current = await this.#detail(base, signal, id);
       return { ...await this.#page(base, signal, false, !mine && history), detail: current, giving: false, people: [], more: '', written: operation, message };

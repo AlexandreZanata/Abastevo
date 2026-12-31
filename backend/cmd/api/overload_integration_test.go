@@ -200,6 +200,8 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	f := orgtest.New(t)
 	private, scrape := metricsAddress(t)
 	h, _ := startAPIProcess(t, f.AdminDSN, "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_PUBLIC_CACHE_MB=1", private)
+	// Inject overload only after startup has prepared the anonymous boards.
+	h.becomesReady()
 	release := stuck(t, f, "forum_posts", 30, 3, func(i int) *http.Request {
 		return h.req("GET", fmt.Sprintf("/v1/forum/posts?limit=%d", i+1), nil)
 	})
@@ -237,7 +239,7 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	for name, want := range map[string]float64{
 		`http_refused_total{cause="busy",kind="community"}`: 27,
 		`public_cache_reads_total{outcome="hit"}`:           1,
-		`public_cache_reads_total{outcome="miss"}`:          1,
+		`public_cache_reads_total{outcome="miss"}`:          1 + float64(len(startupPaths)), // station list plus the anonymous startup boards
 	} {
 		if got := metricValue(t, exposed, name); got != want {
 			t.Errorf("%s is %v, want %v", name, got, want)

@@ -212,22 +212,24 @@ func (g GeofenceSpec) Contains(p Point) bool {
 		if len(g.Vertices) < MinPolygonVertices {
 			return false
 		}
-		const k = math.Pi / 180 / 1e7
-		cos := math.Cos(float64(g.Vertices[0].Lat) * k)
-		px := float64(p.Lon-g.Vertices[0].Lon) * k * cos * EarthRadiusMetres
-		py := float64(p.Lat-g.Vertices[0].Lat) * k * EarthRadiusMetres
+		// Compare the two sides of the ray intersection in E7 integers.
+		// A longitude span times a latitude span fits int64. Comparing
+		// the products directly also avoids rounding at an edge or vertex.
 		inside := false
-		n := len(g.Vertices)
-		j := n - 1
-		for i := 0; i < n; i++ {
-			xi := float64(g.Vertices[i].Lon-g.Vertices[0].Lon) * k * cos * EarthRadiusMetres
-			yi := float64(g.Vertices[i].Lat-g.Vertices[0].Lat) * k * EarthRadiusMetres
-			xj := float64(g.Vertices[j].Lon-g.Vertices[0].Lon) * k * cos * EarthRadiusMetres
-			yj := float64(g.Vertices[j].Lat-g.Vertices[0].Lat) * k * EarthRadiusMetres
-			if ((yi > py) != (yj > py)) && (px < (xj-xi)*(py-yi)/(yj-yi)+xi) {
+		a := g.Vertices[len(g.Vertices)-1]
+		for _, b := range g.Vertices {
+			dy := int64(b.Lat) - int64(a.Lat)
+			dx := int64(b.Lon) - int64(a.Lon)
+			left := (int64(p.Lon) - int64(a.Lon)) * dy
+			right := (int64(p.Lat) - int64(a.Lat)) * dx
+			if left == right && min(a.Lon, b.Lon) <= p.Lon && p.Lon <= max(a.Lon, b.Lon) &&
+				min(a.Lat, b.Lat) <= p.Lat && p.Lat <= max(a.Lat, b.Lat) {
+				return true
+			}
+			if (a.Lat > p.Lat) != (b.Lat > p.Lat) && (left < right) == (dy > 0) {
 				inside = !inside
 			}
-			j = i
+			a = b
 		}
 		return inside
 	default:
@@ -263,13 +265,10 @@ func EvaluateGeofence(g GeofenceSpec, tripID, sessionID string, state GeofenceSt
 	var events []GeofenceEvent
 	det := detectedAt.UTC()
 	for _, f := range fixes {
-		if f.Coarse || f.Accuracy < 0 || f.Accuracy > MaxPreciseAccuracyMetres {
+		if !f.Precise() {
 			continue
 		}
 		p := Point{Lat: f.Lat, Lon: f.Lon}
-		if !validPoint(p) {
-			continue
-		}
 		inside := g.Contains(p)
 		at := f.At.UTC()
 		late := det.Sub(at) > LateGeofenceAlertThreshold

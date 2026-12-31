@@ -29,12 +29,18 @@ type reportPDF struct {
 	sourceNotes                              []string
 	internal                                 int
 	paid                                     int64
-	older, invalid                           bool
+	index                                    bool
+	partDigest                               string
+	vehicleFilter                            string
+	pendingDay                               bool
+	// series holds every record of a period, which volumes divide later.
+	series, older, invalid bool
 }
 type reportEntry struct {
 	columns               [4]string
 	detail, source, asset string
 	amount                int64
+	internal              bool
 }
 type reportMetric struct{ label, value string }
 
@@ -97,7 +103,7 @@ func amountBRL(value int64) string { return "R$ " + displayNumber(value, 2) }
 
 // full notes a record that the document has no place for.
 func (r *reportPDF) full() bool {
-	if len(r.rows) < reportRows {
+	if r.series || len(r.rows) < reportRows {
 		return false
 	}
 	r.older = true
@@ -130,7 +136,7 @@ var reportProducts = map[string]string{
 	"ELECTRIC_AC":            "Energia elétrica (AC)", "ELECTRIC_DC": "Energia elétrica (DC)",
 }
 
-func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int64, at time.Time, source string) {
+func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int64, at time.Time, source, day string) {
 	if !domain.ValidID(id) || !domain.ValidID(asset) || at.IsZero() || cents < 0 || quantity < 1 || math.MaxInt64-r.paid < cents {
 		r.invalid = true
 		return
@@ -148,14 +154,21 @@ func (r *reportPDF) fueling(id, asset, product, unit string, quantity, cents int
 	if name == "" {
 		name = product
 	}
+	reference := "Dia pendente"
+	if day != "" {
+		reference = "Dia " + displayDay(day)
+	} else {
+		r.pendingDay = true
+	}
 	suffix := map[string]string{"L": "L", "M3": "m³", "KWH": "kWh"}[unit]
 	if suffix == "" {
 		suffix = unit
 	}
 	r.rows = append(r.rows, reportEntry{
+		asset: asset, amount: cents, internal: source == "INTERNAL_TANK",
 		columns: [4]string{at.In(r.location).Format("02/01/2006 15:04"), name, displayNumber(quantity, 3) + " " + suffix, amountBRL(cents)},
-		detail:  origin + "    /    Veículo " + asset + "    /    Registro " + id,
-		source:  fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s", id, source, asset, product, quantity, unit, cents, at.UTC().Format(time.RFC3339)),
+		detail:  origin + "  /  " + reference + "  /  Veículo " + asset + "  /  ID " + id,
+		source:  fmt.Sprintf("id=%s src=%s asset=%s prod=%s qty=%d(%s) cents=%d at=%s day=%s", id, source, asset, product, quantity, unit, cents, at.UTC().Format(time.RFC3339), day),
 	})
 }
 
@@ -213,6 +226,9 @@ func (r *reportPDF) summary(totals map[string]expenseTotal, orders, findings int
 	}
 }
 func (r reportPDF) prepare() reportPDF {
+	if r.index {
+		return r
+	}
 	switch r.kind {
 	case TripLogbookPDFKind:
 		if len(r.rows) == 0 {
@@ -240,10 +256,5 @@ func (r reportPDF) write(ctx context.Context, sink *domain.Sink) error {
 			return err
 		}
 	}
-	raw, err := r.render(ctx)
-	if err != nil {
-		return err
-	}
-	_, err = sink.Write(raw)
-	return err
+	return r.renderTo(ctx, sink)
 }

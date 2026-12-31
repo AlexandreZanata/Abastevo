@@ -209,7 +209,9 @@ func projectView(v app.View) (map[string]any, error) {
 	if v.FailureCode != "" {
 		out["failure_code"] = v.FailureCode
 	}
-	if v.SHA256 != "" {
+	// A worker may stage metadata while the object is still provisional.
+	// Only a published file has a corresponding public job representation.
+	if v.State == domain.Ready || v.State == domain.Expired {
 		if v.ReportSerial != "" {
 			out["report_serial"] = v.ReportSerial
 		}

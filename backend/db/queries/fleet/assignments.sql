@@ -78,3 +78,18 @@ WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.asset_id=CAST(sqlc.arg
  AND(a.valid_to IS NULL OR GREATEST(a.valid_from,m.started_at)<a.valid_to)
  AND(m.ended_at IS NULL OR GREATEST(a.valid_from,m.started_at)<m.ended_at)
 ORDER BY 1,2 NULLS LAST;
+
+-- name: AssetShiftIntervals :many
+-- Match the asset list reach at the same statement instant. A left join
+-- distinguishes an authorized vehicle with no assignment from an unknown one.
+SELECT a.id::text AS asset_id, d.valid_from, d.valid_to
+FROM org_assets a
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=a.org_id AND c.asset_id=a.id AND c.valid_from<=statement_timestamp() AND(c.valid_to IS NULL OR statement_timestamp()<c.valid_to)
+LEFT JOIN org_asset_assignments d ON d.org_id=a.org_id AND d.asset_id=a.id
+ AND d.valid_from<sqlc.arg(ends_at)::timestamptz AND(d.valid_to IS NULL OR d.valid_to>sqlc.arg(starts_at)::timestamptz)
+ AND (d.valid_to IS NULL OR d.valid_to>d.valid_from)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.id=ANY(sqlc.arg(asset_ids)::text[]::uuid[])
+ AND a.state='ACTIVE' AND a.kind<>'IMPLEMENT'
+ AND(sqlc.arg(reach_all)::boolean OR a.id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR u.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR u.unit_id IS NOT NULL AND c.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]))
+ORDER BY a.id,d.valid_from,d.valid_to;

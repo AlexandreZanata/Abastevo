@@ -412,6 +412,8 @@ func run() error {
 	// already references it would make two boards of one driver deadlock.
 	contributionDecided := decided(coinsVisits(coins, enqueueCoinsVisit, logger),
 		contributionNotices(contributionProducers(raw, identityRegistrar, accountStore)))
+	accountErasePorts := privacyErasePorts
+	accountErasePorts.EnqueueJob = enqueueAccountErasureJob
 	accountRecovery := accountapp.ErasureRecovery{
 		Store: accountStore, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 		EraseFeedback: func(ctx context.Context, id string) error {
@@ -446,7 +448,7 @@ func run() error {
 		// Nothing stores snapshots yet, so there is no object storage to give.
 		ErasePrivate: eraseAccountPrivateData(raw, nil),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
-			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
+			_, err := privacyapp.Erase(ctx, accountErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
 		},
 	}
@@ -1087,6 +1089,7 @@ func run() error {
 		}
 		if cfg.EnterprisePortalRefreshEnabled {
 			handlers[enterprisejobs.RefreshKind] = enterprisejobs.Refresh{
+				Pressure:   queue.APIBusy,
 				ExportRoot: cfg.EnterpriseExportRoot, PortalRoot: cfg.EnterprisePortalRoot,
 				SiteURL: cfg.EnterprisePortalSiteURL, Indexable: cfg.EnterprisePortalIndexable,
 				OfficialOnly:     cfg.EnterprisePortalOfficialOnly,
@@ -1321,6 +1324,7 @@ func run() error {
 		helpdeskjobs.SweepSchedule(),
 		sourceHealthSchedule(cfg.SourceHealthEnabled),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
+		trackingSilenceSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),

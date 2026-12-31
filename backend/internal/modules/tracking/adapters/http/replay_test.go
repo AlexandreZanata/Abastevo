@@ -26,3 +26,17 @@ func TestReplayPointsAtTheLimitFitThePanel(t *testing.T) {
 		t.Fatal("the answer does not say how many points were left out", answer["omitted_count"])
 	}
 }
+
+// The count of an update belongs to its own points. It neither changes the
+// metadata fingerprint nor disappears with unchanged metadata.
+func TestReplayUpdateKeepsTheOmittedCountOutsideTheMetadata(t *testing.T) {
+	first := projectReplayUpdate(app.ReplayView{TripID: "trip", OmittedCount: 7, ReplayRevision: 3}, "")
+	digest, _ := first["metadata_revision"].(string)
+	if first["omitted_count"] != 7 || first["metadata_unchanged"] != false || len(digest) != 64 {
+		t.Fatalf("full answer %v", first)
+	}
+	update := projectReplayUpdate(app.ReplayView{TripID: "trip", OmittedCount: 2, BaseRevision: 3, ReplayRevision: 4}, digest)
+	if update["omitted_count"] != 2 || update["metadata_unchanged"] != true || update["metadata_revision"] != digest {
+		t.Fatalf("update %v", update)
+	}
+}

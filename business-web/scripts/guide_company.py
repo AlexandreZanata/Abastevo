@@ -60,6 +60,9 @@ def run(studio, capture):
                                               state="ACTIVE",usable=True,revision=2,valid_from=start,valid_until=end,
                                               terms=[dict(fuel_product="DIESEL_S10",unit="LITRE",price_milli_brl=6010)])])
             if path.endswith("/employees/list"):
+                if (request.post_data_json or {}).get("search") == "Lima":
+                    return items("items", [dict(p,id=uid(1000+i),display_name="Ana Lima",registration_number="F-"+str(1000+i))
+                                           for i,p in enumerate(Operations().people)])
                 return items("items", Operations().people)
             if path.endswith("/support/list"):
                 return send(category="FUEL_CARD_IMPORT", duration_minutes=120,
@@ -116,6 +119,11 @@ def run(studio, capture):
         capture(page,"plan-limits","#subscription-list li")
         open_section(page,"agreements")
         q("#authorization-issue-section summary").click()
+        q("#authorization-search").fill("Lima")
+        q("#authorization-search").press("Enter")
+        expect(q("#authorization-employee-input")).to_contain_text("F-1001")
+        q("#authorization-employee-input").select_option(uid(1001))
+        capture(page,"employee-search","#authorization-search")
         capture(page,"authorize","#authorization-agreement-input")
         capture(page,"suspend",page.get_by_role("button",name="Suspender convênio",exact=False))
         open_section(page,"support")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	orgqueries "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/checklist"
@@ -69,6 +70,15 @@ func (h *runHandler) request(ctx context.Context, db syncapp.DBTX, source syncap
 	in, err := command.Snapshot()
 	if err != nil {
 		return app.RunCommand{}, app.RunInput{}, syncapp.ErrUnavailable
+	}
+	if len(v.Attachments) > 0 {
+		pilot, err := orgqueries.New(syncapp.Borrow(db)).IsPilot(ctx, v.OrgID)
+		if err != nil {
+			return app.RunCommand{}, app.RunInput{}, syncapp.ErrUnavailable
+		}
+		if pilot {
+			return app.RunCommand{}, app.RunInput{}, syncapp.SourceDenied(orgapi.NotFound)
+		}
 	}
 	return command, in, nil
 }
@@ -288,7 +298,9 @@ func sameRun(source syncapp.Source, in app.RunInput, r app.RunRecord) bool {
 		return false
 	}
 	for i := range in.Responses {
-		if r.Responses[i].Answer != in.Responses[i].Answer || r.Responses[i].Note != in.Responses[i].Note || r.Responses[i].Photo != in.Responses[i].Photo {
+		if r.Responses[i].Answer != in.Responses[i].Answer || r.Responses[i].Note != in.Responses[i].Note || r.Responses[i].Photo != in.Responses[i].Photo ||
+			r.Responses[i].PhotoDocumentID != in.Responses[i].PhotoDocumentID || r.Responses[i].PhotoBytes != in.Responses[i].PhotoBytes ||
+			r.Responses[i].PhotoSHA256 != in.Responses[i].PhotoSHA256 {
 			return false
 		}
 	}

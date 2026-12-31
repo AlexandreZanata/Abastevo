@@ -996,20 +996,25 @@ const listOwnedCorrections = `-- name: ListOwnedCorrections :many
 SELECT id, station_id, account_id, field, proposed_value, note, evidence_ref,
     proximity_bucket, client_submission_id, status, reason_codes,
     created_at, updated_at, decided_at
-FROM station_corrections
-WHERE account_id = $1
-ORDER BY created_at DESC
-LIMIT $3::int OFFSET $2::int
+FROM station_corrections AS mine
+WHERE mine.account_id = $1
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN $2::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_corrections AS a
+                 WHERE a.account_id = $1 AND a.id = $2::uuid) END,
+      $2::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT $3::int
 `
 
 type ListOwnedCorrectionsParams struct {
-	AccountID  pgtype.UUID `json:"account_id"`
-	PageOffset int32       `json:"page_offset"`
-	PageLimit  int32       `json:"page_limit"`
+	AccountID pgtype.UUID `json:"account_id"`
+	AfterID   pgtype.UUID `json:"after_id"`
+	PageLimit int32       `json:"page_limit"`
 }
 
 func (q *Queries) ListOwnedCorrections(ctx context.Context, arg ListOwnedCorrectionsParams) ([]StationCorrection, error) {
-	rows, err := q.db.Query(ctx, listOwnedCorrections, arg.AccountID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listOwnedCorrections, arg.AccountID, arg.AfterID, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1046,20 +1051,25 @@ func (q *Queries) ListOwnedCorrections(ctx context.Context, arg ListOwnedCorrect
 const listOwnedSuggestions = `-- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
     state, created_at, decided_at
-FROM station_suggestions
-WHERE account_id = $1
-ORDER BY created_at DESC
-LIMIT $3::int OFFSET $2::int
+FROM station_suggestions AS mine
+WHERE mine.account_id = $1
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN $2::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_suggestions AS a
+                 WHERE a.account_id = $1 AND a.id = $2::uuid) END,
+      $2::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT $3::int
 `
 
 type ListOwnedSuggestionsParams struct {
-	AccountID  pgtype.UUID `json:"account_id"`
-	PageOffset int32       `json:"page_offset"`
-	PageLimit  int32       `json:"page_limit"`
+	AccountID pgtype.UUID `json:"account_id"`
+	AfterID   pgtype.UUID `json:"after_id"`
+	PageLimit int32       `json:"page_limit"`
 }
 
 func (q *Queries) ListOwnedSuggestions(ctx context.Context, arg ListOwnedSuggestionsParams) ([]StationSuggestion, error) {
-	rows, err := q.db.Query(ctx, listOwnedSuggestions, arg.AccountID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listOwnedSuggestions, arg.AccountID, arg.AfterID, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}

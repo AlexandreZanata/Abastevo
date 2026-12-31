@@ -22,6 +22,12 @@ The detail may include the current membership reference only on a fresh
 read with management authority. Opening a linked profile or membership
 revalidates the selected company and person.
 
+The fueling authorization form queries the active employee directory by
+name or registration number. It never infers the recipient from a single
+match. Closing the panel or losing authority cancels outstanding directory
+reads and removes employee options, draft reasons and one-time codes from
+the document, including hidden controls.
+
 Invitations can combine distinct permitted role and scope pairs. The
 admission still requires all existing checks on issue and acceptance,
 including confirmation where applicable. Offboarding ends access. Ending
@@ -254,6 +260,26 @@ Account deletion:
 **UC-IDN-13 — Resolve duplicate employees.** Actor: member with `idn.employee.manage`. Main flow: open the duplicates list or a warning → compare the two records → choose the survivor → confirm → the other record becomes `TERMINATED` with a pointer; team links move to the survivor. Alternatives: both have a live membership → `MERGE_CONFLICT`, end one first; records of different organizations → never offered. Result: one record going forward; history readable through the pointer (BR-IDN-035).
 
 **UC-IDN-14 — Change an employee's contact.** Actor: member with `idn.employee.manage`. Main flow: edit the work e-mail or phone → the server revokes pending invitations and issued codes for that employee (BR-IDN-018) → the manager reissues when needed. Alternatives: nothing outstanding → plain edit. Result: nothing sent to the old contact can be used.
+
+### Mission qualifications and candidate privacy
+
+With driver control enabled outside the pilot, a maintenance manager can
+version a requirement by asset and load kind and record a course code and
+expiry day. Credentials carry no certificate image or licence number.
+Disabling control hides employee items from maintenance reads and returns
+disabled readiness. Existing records remain subject to retention.
+
+The mission assignee query first applies its normal reach and eligibility
+rules. With `check_qualifications` it also evaluates the required category
+and courses through the last company-local day touched by the half-open
+mission interval. A missing record and an expiry during the mission have
+different explanations. The dispatcher gets a readiness code per candidate,
+without document contents. Suggested substitutes come from that same list.
+A readiness check is advisory and never assigns a driver on its own.
+
+The agreement picker queries the current company by name or employee code
+and requests subsequent pages explicitly. A changed query or company
+invalidates the old response and the selection.
 
 **UC-IDN-15 — Maintain a driver profile (F2).** Actor: member with `idn.employee.manage`. Main flow: add licence categories and expiry to an employee → eligibility is shown as eligible, expired or not informed. Alternatives: expiry in the past → saved with a warning; licence control disabled → nothing is accepted and what is stored can only be removed. Result: other modules can ask whether the employee may drive (BR-IDN-041).
 

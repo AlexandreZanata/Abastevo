@@ -1,14 +1,15 @@
+import { caseHeading, caseLabels, mountCases } from './alertcases.js';
 import { mapTools } from './maptools.js';
 import { type Authority } from './model.js';
 import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
 import { count, dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
+import { declarationText } from './delivery.js';
 
-const ALERTS: Record<string, string> = { STALE_TRACKER: 'Posição sem atualização', LONG_STOP: 'Parada prolongada', GEOFENCE: 'Cerca geográfica' };
 const DIARY: Record<string, string> = { TRIP_STARTED: 'Viagem iniciada', TRIP_PAUSE: 'Viagem pausada', TRIP_RESUME: 'Viagem retomada', TRIP_CANCEL: 'Viagem cancelada',
   TRIP_FINISHED: 'Viagem encerrada', NOTE: 'Anotação', STOP: 'Parada', ARRIVAL: 'Chegada', DEPARTURE: 'Saída' };
 /** One diary line: the event's own name, and the person's words when there are any. */
 export function diaryLine(event: { kind: string; occurredAt: string; summary: string }): string {
-  const words = event.kind.startsWith('TRIP_') ? '' : event.summary.trim();
+  const words = event.kind.startsWith('TRIP_') ? '' : declarationText(event) || event.summary.trim();
   return [moment(event.occurredAt), DIARY[event.kind] ?? 'Evento da viagem', words].filter(Boolean).join(' · ');
 }
 export function trackSummary(replay: ReplayData): string {
@@ -25,9 +26,8 @@ export function trackSummary(replay: ReplayData): string {
 const FENCE_EVENTS: Record<string, string> = { ENTER: 'entrada', EXIT: 'saída', DWELL: 'permanência' };
 const FENCE_KINDS: Record<string, string> = { CIRCLE: 'Circular', POLYGON: 'Poligonal' };
 export function alertLine(a: { kind: string; tripId: string; eventKind: string; observedAt: string; durationSeconds: number; thresholdSeconds: number }): string {
-  const kind = ALERTS[a.kind] ?? 'Alerta operacional';
   const event = a.kind === 'GEOFENCE' && FENCE_EVENTS[a.eventKind] ? ` (${FENCE_EVENTS[a.eventKind]})` : '';
-  return `${kind}${event} · viagem ${a.tripId.slice(0, 8)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
+  return `${caseHeading(a.kind,a.tripId,event)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
 }
 
 export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; locate(owner: Authority, asset: string): Promise<void>; showTrack(trip: string): Promise<void> } {
@@ -38,19 +38,32 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   };
   let pollTimer = 0;
   const controller = new OperationsController(source, render, sessionLost);
+  const cases = mountCases(el('ops-alert-list'),browser,source.cases,()=>void controller.refresh(true),sessionLost);
   const tools = mapTools(doc, browser, controller);
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
 
   // The status is read aloud when it is written, so the same text is not written again by a poll.
   function say(text: string) { if (el('ops-status').textContent !== text) el('ops-status').textContent = text; }
 
-  function stopPolling(): void { browser.clearInterval(pollTimer); pollTimer = 0; }
+  function stopPolling(): void { browser.clearTimeout(pollTimer); pollTimer = 0; }
   function visible() { return !doc.hidden && el('ops-panel').getClientRects().length > 0; }
   function startPolling(): void {
     stopPolling();
-    pollTimer = browser.setInterval(() => {
-      if (visible()) void controller.poll();
-    }, 3_000);
+    const schedule = () => {
+      const timer = browser.setTimeout(async () => {
+        const started = Date.now();
+        if (visible()) await controller.poll();
+        if (timer === pollTimer) scheduleAfter(started);
+      }, delay);
+      pollTimer = timer;
+    };
+    let delay = 3_000;
+    const scheduleAfter = (started: number) => {
+      const regular = Math.max(0, 3_000 - (Date.now() - started));
+      delay = controller.nextPollDelay(regular);
+      schedule();
+    };
+    schedule();
   }
   let wasVisible = false;
   function resume() {
@@ -63,6 +76,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   function render(state: OperationsState): void {
     const root = el('ops-panel');
     root.hidden = state.phase === 'closed';
+    cases.select(state.confirmed ? state.authority : null);
     tools.draw();
     // A refresh can move the selected vehicle out of the active filter.
     if (controller.state !== state) return;
@@ -92,7 +106,11 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     }
     if (state.alerts.length === 0) alertList.append(txt('li', pending || 'Nenhum alerta operacional ativo.'));
     for (const a of state.alerts) {
-      const row = txt('li', alertLine(a)); linkTrip(row, a.tripId); alertList.append(row);
+      const row = txt('li', alertLine(a));
+      linkTrip(row, a.tripId);
+      if (a.caseStatus) row.append(txt('p',caseLabels[a.caseStatus]));
+      if (can('gps.geofence.manage') && source.cases) tools.button(row,'Atendimento',()=>cases.open(a.id));
+      alertList.append(row);
     }
 
     const fenceList = el('ops-geofence-list'); fenceList.replaceChildren();

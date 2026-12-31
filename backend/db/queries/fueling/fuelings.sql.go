@@ -239,7 +239,7 @@ const insertFueling = `-- name: InsertFueling :exec
 INSERT INTO org_fuelings(org_id,id,operation_id,payload_digest,asset_id,responsible_employee_id,author_membership_id,author_employee_id,enrollment_id,
  occurred_at,occurred_submicro,entry_zone,device_offset_seconds,product,unit,quantity,paid_centavos,discount_centavos,unit_price_milli_brl,unit_price_text,
  fill,payer,payment_method,origin,place_kind,place_name,meter_id,segment_id,reading_id,missing_reading_reason,unit_id,cost_centre_id,
- gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision)
+ gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision,tank_number,tank_reason)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::text,
  CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),
  CAST($8::text AS uuid),CAST($9::text AS uuid),
@@ -249,7 +249,7 @@ VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::
  $24::text,$25::text,$26::text,CAST($27::text AS uuid),CAST($28::text AS uuid),
  CAST($29::text AS uuid),$30::text,CAST($31::text AS uuid),CAST($32::text AS uuid),
  $33::bigint,$34::bigint,$35::bigint,$36::text,
- $37::text,$38::bigint)
+ $37::text,$38::bigint,$39::int,$40::text)
 `
 
 type InsertFuelingParams struct {
@@ -291,6 +291,8 @@ type InsertFuelingParams struct {
 	DerivedPriceMilliBrl  pgtype.Text        `json:"derived_price_milli_brl"`
 	ReviewState           string             `json:"review_state"`
 	Revision              int64              `json:"revision"`
+	TankNumber            int32              `json:"tank_number"`
+	TankReason            string             `json:"tank_reason"`
 }
 
 func (q *Queries) InsertFueling(ctx context.Context, arg InsertFuelingParams) error {
@@ -333,6 +335,8 @@ func (q *Queries) InsertFueling(ctx context.Context, arg InsertFuelingParams) er
 		arg.DerivedPriceMilliBrl,
 		arg.ReviewState,
 		arg.Revision,
+		arg.TankNumber,
+		arg.TankReason,
 	)
 	return err
 }
@@ -390,4 +394,116 @@ func (q *Queries) InsertFuelingWarning(ctx context.Context, arg InsertFuelingWar
 		arg.Code,
 	)
 	return err
+}
+
+const insertFuelingWithoutTank = `-- name: InsertFuelingWithoutTank :execrows
+INSERT INTO org_fuelings(org_id,id,operation_id,payload_digest,asset_id,responsible_employee_id,author_membership_id,author_employee_id,enrollment_id,
+ occurred_at,occurred_submicro,entry_zone,device_offset_seconds,product,unit,quantity,paid_centavos,discount_centavos,unit_price_milli_brl,unit_price_text,
+ fill,payer,payment_method,origin,place_kind,place_name,meter_id,segment_id,reading_id,missing_reading_reason,unit_id,cost_centre_id,
+ gross_centavos,expected_centavos,difference_centavos,derived_price_milli_brl,review_state,revision)
+SELECT CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::text,
+ CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),
+ CAST($8::text AS uuid),CAST($9::text AS uuid),
+ $10::timestamptz,$11::smallint,$12::text,$13::bigint,
+ $14::text,$15::text,$16::bigint,$17::bigint,$18::bigint,
+ $19::bigint,$20::text,$21::text,$22::text,$23::text,
+ $24::text,$25::text,$26::text,CAST($27::text AS uuid),CAST($28::text AS uuid),
+ CAST($29::text AS uuid),$30::text,CAST($31::text AS uuid),CAST($32::text AS uuid),
+ $33::bigint,$34::bigint,$35::bigint,$36::text,
+ $37::text,$38::bigint
+WHERE $39::int=0 AND $40::text=''
+`
+
+type InsertFuelingWithoutTankParams struct {
+	OrgID                 string             `json:"org_id"`
+	ID                    string             `json:"id"`
+	OperationID           string             `json:"operation_id"`
+	PayloadDigest         string             `json:"payload_digest"`
+	AssetID               string             `json:"asset_id"`
+	ResponsibleEmployeeID string             `json:"responsible_employee_id"`
+	AuthorMembershipID    string             `json:"author_membership_id"`
+	AuthorEmployeeID      string             `json:"author_employee_id"`
+	EnrollmentID          string             `json:"enrollment_id"`
+	OccurredAt            pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro      int16              `json:"occurred_submicro"`
+	EntryZone             string             `json:"entry_zone"`
+	DeviceOffsetSeconds   int64              `json:"device_offset_seconds"`
+	Product               string             `json:"product"`
+	Unit                  string             `json:"unit"`
+	Quantity              int64              `json:"quantity"`
+	PaidCentavos          int64              `json:"paid_centavos"`
+	DiscountCentavos      pgtype.Int8        `json:"discount_centavos"`
+	UnitPriceMilliBrl     pgtype.Int8        `json:"unit_price_milli_brl"`
+	UnitPriceText         pgtype.Text        `json:"unit_price_text"`
+	Fill                  string             `json:"fill"`
+	Payer                 string             `json:"payer"`
+	PaymentMethod         string             `json:"payment_method"`
+	Origin                string             `json:"origin"`
+	PlaceKind             pgtype.Text        `json:"place_kind"`
+	PlaceName             pgtype.Text        `json:"place_name"`
+	MeterID               pgtype.Text        `json:"meter_id"`
+	SegmentID             pgtype.Text        `json:"segment_id"`
+	ReadingID             pgtype.Text        `json:"reading_id"`
+	MissingReadingReason  pgtype.Text        `json:"missing_reading_reason"`
+	UnitID                pgtype.Text        `json:"unit_id"`
+	CostCentreID          pgtype.Text        `json:"cost_centre_id"`
+	GrossCentavos         int64              `json:"gross_centavos"`
+	ExpectedCentavos      pgtype.Int8        `json:"expected_centavos"`
+	DifferenceCentavos    pgtype.Int8        `json:"difference_centavos"`
+	DerivedPriceMilliBrl  pgtype.Text        `json:"derived_price_milli_brl"`
+	ReviewState           string             `json:"review_state"`
+	Revision              int64              `json:"revision"`
+	TankNumber            int32              `json:"tank_number"`
+	TankReason            string             `json:"tank_reason"`
+}
+
+// Preserve the original signed fact shape for submissions without a tank.
+// Guard both declaration fields so this path can never discard evidence.
+func (q *Queries) InsertFuelingWithoutTank(ctx context.Context, arg InsertFuelingWithoutTankParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertFuelingWithoutTank,
+		arg.OrgID,
+		arg.ID,
+		arg.OperationID,
+		arg.PayloadDigest,
+		arg.AssetID,
+		arg.ResponsibleEmployeeID,
+		arg.AuthorMembershipID,
+		arg.AuthorEmployeeID,
+		arg.EnrollmentID,
+		arg.OccurredAt,
+		arg.OccurredSubmicro,
+		arg.EntryZone,
+		arg.DeviceOffsetSeconds,
+		arg.Product,
+		arg.Unit,
+		arg.Quantity,
+		arg.PaidCentavos,
+		arg.DiscountCentavos,
+		arg.UnitPriceMilliBrl,
+		arg.UnitPriceText,
+		arg.Fill,
+		arg.Payer,
+		arg.PaymentMethod,
+		arg.Origin,
+		arg.PlaceKind,
+		arg.PlaceName,
+		arg.MeterID,
+		arg.SegmentID,
+		arg.ReadingID,
+		arg.MissingReadingReason,
+		arg.UnitID,
+		arg.CostCentreID,
+		arg.GrossCentavos,
+		arg.ExpectedCentavos,
+		arg.DifferenceCentavos,
+		arg.DerivedPriceMilliBrl,
+		arg.ReviewState,
+		arg.Revision,
+		arg.TankNumber,
+		arg.TankReason,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

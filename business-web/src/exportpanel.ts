@@ -3,6 +3,7 @@ import { bytes, count, dateTime, instant, moment } from './format.js';
 import { KINDS, STATES } from './fleet.js';
 import { AUTHORS, CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
 import { auditArea } from './intelligencepanel.js';
+import { isUuid } from './model.js';
 import { day, known } from './reviewqueue.js';
 
 const companyScope = 'O arquivo abrange toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal.';
@@ -13,8 +14,8 @@ const help: Record<Format, string> = {
   'fin.accounting_competence.csv': 'CSV de despesas aprovadas no período por competência. Informe as duas datas.',
   'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
-  'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
-  'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'rpt.trip_logbook.pdf': 'Use as duas datas de referência para emitir um índice com todas as viagens concluídas e aprovadas e solicitar os volumes. Sem filtros, o PDF mostra as 200 mais recentes.',
+  'rpt.fueling_statement.pdf': 'O período usa o dia de referência de cada abastecimento. Informe as duas datas para emitir o índice e solicitar os volumes. Sem filtros, veja os 200 aprovados mais recentes.',
   'fiscal.entries.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por lançamento, de 1 a 12 meses, em centavos. O saldo inicial do caixa fica de fora.',
   'fiscal.income_statement.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por mês, de 1 a 12 meses, em centavos. Valores gerenciais, antes de qualquer imposto.',
   'fiscal.open_balance.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por parcela ou conta em aberto no momento do pedido, com a idade do vencimento.',
@@ -132,6 +133,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const data = make(detail, 'dl', 'exports-data', '', 'record-fields');
   const detailHelp = make(detail, 'p', 'exports-detail-help', '', 'field-help');
   const actions = area(detail, 'state-actions');
+  const volumes = area(detail, 'state-actions');
   const refresh = button(actions, 'exports-refresh', 'Atualizar pedido');
   const download = button(actions, 'exports-download', 'Baixar arquivo'); download.className = 'button-primary';
 
@@ -166,6 +168,19 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     fields.replaceChildren(); request.hidden = !known(FORMATS, kind);
     hint.textContent = known(FORMATS, kind) ? help[kind] : '';
     switch (kind) {
+      case 'rpt.trip_logbook.pdf':
+      case 'rpt.fueling_statement.pdf': {
+        const start = input(fields, 'exports-period_start', 'Data inicial', 'date');
+        const end = input(fields, 'exports-period_end', 'Data final', 'date');
+        const asset = input(fields, 'exports-asset_id', 'ID do veículo (opcional)');
+        const sync = () => {
+          const series = !!(start.value || end.value || asset.value);
+          start.required = end.required = series;
+          end.min = start.value; start.max = end.value;
+        };
+        for (const f of [start,end,asset]) f.oninput = sync;
+        break;
+      }
       case 'fleet.asset_list.csv':
         dropdown(fields, 'exports-state', 'Situação do ativo', { '': 'Todos, exceto arquivados', ...STATES });
         dropdown(fields, 'exports-kind-filter', 'Tipo de ativo', all(KINDS));
@@ -266,7 +281,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     detail.hidden = !job;
     if (selected !== job) {
       selected = job;
-      data.replaceChildren(); title.textContent = ''; detailHelp.textContent = '';
+      data.replaceChildren(); volumes.replaceChildren(); volumes.hidden = true; title.textContent = ''; detailHelp.textContent = '';
       verify.hidden = true; verify.onclick = null;
       if (job) {
         title.textContent = FORMATS[job.kind][0];
@@ -276,10 +291,30 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
         if (typeof params.from === 'string' && typeof params.to === 'string') pair(data, 'Período', date(params.from) + ' a ' + date(params.to));
         if (day(params.day) || typeof params.month === 'string') pair(data, 'Período', date(params.day ?? params.month));
+        if (job.kind === 'rpt.trip_logbook.pdf' || job.kind === 'rpt.fueling_statement.pdf') {
+          if (isUuid(params.asset_id)) pair(data, 'Veículo', params.asset_id);
+          if (day(params.period_start) && day(params.period_end)) {
+            title.textContent = 'Índice · ' + FORMATS[job.kind][0];
+            if (job.file && job.serial && c.downloadable && job.file.rows <= 200 && job.file.rows > 0) {
+              volumes.hidden = false;
+              const items = Object.fromEntries(Array.from({length:job.file.rows},(_,i)=>[i+1,'Volume '+(i+1)+' de '+job.file!.rows]));
+              const part = dropdown(volumes, 'exports-volume', 'Até 200 registros por PDF', items);
+              const issue = button(volumes, 'exports-volume-issue', 'Emitir volume');
+              issue.onclick = () => {
+                if (c.state.job === job && c.downloadable && !c.retryable && browser.confirm('Emitir ' + part.selectedOptions[0].textContent + ' do índice ' + job.serial + '?'))
+                  void c.request(job.kind, {index_id:job.id,volume:part.value}, browser.crypto.randomUUID());
+              };
+            }
+          } else if (isUuid(params.index_id) && Number.isSafeInteger(params.volume)) {
+            pair(data, 'Volume', String(params.volume));
+            volumes.hidden = false;
+            button(volumes, 'exports-index', 'Voltar ao índice').onclick = () => void c.read(params.index_id);
+          }
+        }
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
         if (job.file) {
-          pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (job.file.rows === 1 ? ' registro' : ' registros'));
+          pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (day(params.period_start) && ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf'].includes(job.kind) ? job.file.rows === 1 ? ' volume' : ' volumes' : job.file.rows === 1 ? ' registro' : ' registros'));
           pair(data, 'Validade', dateTime(job.file.expires));
         }
         if (job.serial) {

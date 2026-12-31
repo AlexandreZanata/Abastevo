@@ -112,13 +112,17 @@ func (s CorrectionStore) GetCorrection(ctx context.Context, id string) (applicat
 	return correctionRow(row), nil
 }
 
-func (s CorrectionStore) ListOwned(ctx context.Context, accountID string, limit, offset int) ([]application.CorrectionRow, error) {
+func (s CorrectionStore) ListOwned(ctx context.Context, accountID string, limit int, after string) ([]application.CorrectionRow, error) {
 	uid, err := mustUUID(accountID)
 	if err != nil {
 		return nil, application.ErrCorrectionNotFound
 	}
+	cursor, err := ownerCursor(after)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := directory.New(s.Pool).ListOwnedCorrections(ctx, directory.ListOwnedCorrectionsParams{
-		AccountID: uid, PageLimit: int32(limit), PageOffset: int32(offset),
+		AccountID: uid, PageLimit: int32(limit), AfterID: cursor,
 	})
 	if err != nil {
 		return nil, err

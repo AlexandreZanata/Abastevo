@@ -36,7 +36,7 @@ export const FAILURES = {
   EXPORT_ATTEMPTS_EXHAUSTED: 'O servidor esgotou as tentativas de geração.',
 };
 // These formats take no parameter, so their limit cannot be avoided with one.
-const UNFILTERED: Format[] = ['rpt.trip_logbook.pdf', 'rpt.fueling_statement.pdf', 'fiscal.open_balance.csv', 'org.full_export.zip'];
+const UNFILTERED: Format[] = ['fiscal.open_balance.csv', 'org.full_export.zip'];
 function failure(kind: Format, code: unknown): string {
   if (code === 'EXPORT_TOO_LARGE' && UNFILTERED.includes(kind)) return 'O arquivo excedeu o limite. Este formato não aceita período nem filtros.';
   return known(FAILURES, code) ? FAILURES[code] : '';
@@ -65,6 +65,17 @@ export function parameters(kind: Format, fields: Fields): Json {
   valid(known(FORMATS, kind));
   const { state, period_start: start, period_end: end } = fields;
   switch (kind) {
+    case 'rpt.trip_logbook.pdf':
+    case 'rpt.fueling_statement.pdf':
+      if (fields.index_id) {
+        exact(fields, ['index_id','volume']);
+        valid(isUuid(fields.index_id) && /^[1-9][0-9]{0,2}$/.test(fields.volume) && Number(fields.volume) <= 200);
+        return {index_id:fields.index_id, volume:Number(fields.volume)};
+      }
+      exact(fields, ['period_start','period_end','asset_id']);
+      valid(!Object.keys(fields).length || day(start) && day(end) && start <= end && !start.startsWith('0000') &&
+        (!fields.asset_id || isUuid(fields.asset_id)));
+      break;
     case 'fleet.asset_list.csv':
       exact(fields, ['state','kind']);
       valid((!state || known(STATES, state)) && (!fields.kind || known(KINDS, fields.kind)));
@@ -289,10 +300,13 @@ export class Reports {
   async next(): Promise<void> { await this.list(this.state.filter, true); }
   async read(id: string): Promise<void> {
     const knownJob = this.state.job?.id === id ? this.state.job : this.state.jobs.find(j => j.id === id);
-    if (!knownJob) return;
+    const part = this.state.job;
+    if (!knownJob && (!part || !isUuid(id) || JSON.parse(part.params).index_id !== id)) return;
     await this.#run('exports', async (org, signal) => {
       const detail = await job(await this.api.privatePost(root(org) + id + '/read', {}, signal), org);
-      check(detail.id === id && detail.kind === knownJob.kind && detail.params === knownJob.params && detail.requested === knownJob.requested);
+      check(detail.id === id);
+      if (knownJob) check(detail.kind === knownJob.kind && detail.params === knownJob.params && detail.requested === knownJob.requested);
+      else check(detail.kind === part?.kind && day(JSON.parse(detail.params).period_start) && day(JSON.parse(detail.params).period_end));
       return { job: detail, jobs: this.state.jobs.map(j => j.id === id ? detail : j), message: 'Pedido atualizado.' };
     });
   }
@@ -325,7 +339,10 @@ export class Reports {
       check(!signal.aborted);
       const blob = await verifyFile(selected, data);
       check(!signal.aborted && this.api.authenticated && this.state.job === selected && this.downloadable);
-      this.save(blob, 'abastevo-' + selected.requested.slice(0, 10) + '-' + FORMATS[selected.kind][3]);
+      const params = JSON.parse(selected.params);
+      const edition = selected.serial && ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf'].includes(selected.kind) ?
+        Number.isSafeInteger(params.volume) ? 'volume-' + params.volume + '-' : params.period_start ? 'indice-' : '' : '';
+      this.save(blob, 'abastevo-' + selected.requested.slice(0, 10) + '-' + edition + FORMATS[selected.kind][3]);
       return { message: 'Arquivo verificado e enviado para download.' };
     });
     this.downloading = false;

@@ -40,3 +40,23 @@ func TestPilotDeniesEquipmentIdentifiersAndTrackerReceipts(t *testing.T) {
 		t.Fatal("registry restriction disabled unrelated connections")
 	}
 }
+
+func TestPilotProtectsDriverActionsAndOperationalMetadata(t *testing.T) {
+	for _, body := range []string{`{"truck":{}}`, `{"tyre":{}}`, `{"comparison":{}}`, `{"qualification":{"category":"D"}}`, `{"courses":["TEST"]}`, `{"binding_token":"abc"}`, `{"alert_id":"x"}`, `{"waypoints":[{"delivery":{"reference":"x"}}]}`, `{"waypoints":[{"restriction":{"source":"x"}}]}`} {
+		if PilotBodyOK([]byte(body)) {
+			t.Fatal("pilot accepted sensitive operational data")
+		}
+	}
+	for _, suffix := range []string{"integrations/trackers/quality", "tracking/alerts/cases/read", "tracking/alerts/cases/change",
+		"advances/id/mine/read", "advances/id/mine/propose", "advances/id/decline", "fleet/assets/id/reservations/mine/list",
+		"fleet/assets/id/reservations/mine/request", "fleet/assets/id/reservations/mine/cancel", "maintenance/requests/mine/create", "maintenance/requests/mine/status"} {
+		if !excludedFromPilot("company.permission", "/v1/orgs/test/"+suffix) {
+			t.Fatal("pilot can use restricted action", suffix)
+		}
+	}
+	for _, suffix := range []string{"fleet/assets/coverage", "maintenance/requests/mine", "integrations/connections/list", "fleet/assets/list"} {
+		if excludedFromPilot("company.permission", "/v1/orgs/test/"+suffix) {
+			t.Fatal("ordinary route was hidden", suffix)
+		}
+	}
+}

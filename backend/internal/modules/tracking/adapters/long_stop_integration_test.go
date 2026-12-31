@@ -5,10 +5,11 @@ package adapters
 import (
 	"context"
 	"math/rand/v2"
-	"slices"
 	"testing"
 	"time"
 
+	trackingq "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/tracking"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
@@ -46,6 +47,39 @@ func storeFixes(t *testing.T, tx pgx.Tx, org, trip, session string, seq int, fix
   $15::integer+CASE WHEN $15=0 THEN 1 ELSE 0 END,$15,CASE WHEN $15=0 THEN 1 ELSE 0 END,0,0,0,0,0,0`,
 		org, longStopID(t), session, trip, seq, first, last, at, lat, lon, accuracy, speed, bearing, coarse, n); err != nil {
 		t.Fatal("synthetic segment", err)
+	}
+}
+
+// receiveFixes stores one segment and judges the stop as an upload does: the
+// checkpoint of the batch before is on the live position of the trip.
+func receiveFixes(t *testing.T, tx pgx.Tx, org, trip, session string, seq int, fixes []domain.TrackFix) {
+	t.Helper()
+	storeFixes(t, tx, org, trip, session, seq, fixes)
+	stored := make([]app.StoredFix, len(fixes))
+	for i, f := range fixes {
+		stored[i] = app.StoredFix{At: f.At, Lat: f.Lat, Lon: f.Lon, Accuracy: f.Accuracy, Coarse: f.Coarse}
+	}
+	if len(stored) > 0 {
+		judgeStop(t, tx, org, trip, session, seq, stored)
+	}
+}
+
+func judgeStop(t *testing.T, tx pgx.Tx, org, trip, session string, seq int, fixes []app.StoredFix) {
+	t.Helper()
+	refs, radius, err := evaluateSessionLongStopTx(t.Context(), tx, org, trip, session, "", int32(seq), fixes)
+	if err != nil {
+		t.Fatal(seq, err)
+	}
+	if _, err := tx.Exec(t.Context(), `UPDATE org_tracking_live_positions SET stop_refs=$3,stop_radius=$4 WHERE org_id=$1 AND trip_id=$2`, org, trip, refs, radius); err != nil {
+		t.Fatal(seq, err)
+	}
+}
+
+// openLive is the live position that the start of a session writes.
+func openLive(t *testing.T, tx pgx.Tx, org, trip, session string) {
+	t.Helper()
+	if _, err := tx.Exec(t.Context(), `INSERT INTO org_tracking_live_positions(org_id,trip_id,session_id,last_communication_at) VALUES($1,$2,$3,clock_timestamp())`, org, trip, session); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -92,6 +126,13 @@ func longStopAlerts(t *testing.T, tx pgx.Tx, org, session string) []storedStop {
 	}
 	return stops
 }
+
+// stopTimes names the checkpoint by the instants that decide an alert.
+func stopTimes(s domain.StopCheckpoint) [3]time.Time {
+	return [3]time.Time{s.Anchor.At.UTC(), s.Last.At.UTC(), s.Boundary.At.UTC()}
+}
+
+func sameStop(a, b domain.StopCheckpoint) bool { return stopTimes(a) == stopTimes(b) }
 
 // tableReads counts the segments that this transaction took from the table.
 func tableReads(t *testing.T, tx pgx.Tx) int64 {
@@ -199,20 +240,18 @@ func TestLongStopReadsOnlyTheEndOfTheSession(t *testing.T) {
 			r := rand.New(rand.NewPCG(seed, 391))
 			trip, session := longStopID(t), longStopID(t)
 			var want []storedStop
+			openLive(t, tx, org, trip, session)
 			for seq, fixes := range batches(r, drive(r, 40+r.IntN(260), time.Now().Add(-time.Duration(r.IntN(40))*time.Minute))) {
-				storeFixes(t, tx, org, trip, session, seq+1, fixes)
-				if err := evaluateSessionLongStopTx(t.Context(), tx, org, trip, session, ""); err != nil {
-					t.Fatal(seed, seq, err)
-				}
+				receiveFixes(t, tx, org, trip, session, seq+1, fixes)
 				all, now := sessionFixes(t, tx, org, session), time.Now()
-				trail := domain.NewStopTrail(now)
-				for i := len(all) - 1; i >= 0 && !trail.Add(all[i]); i-- {
+				samples := make([]domain.StopSample, len(all))
+				for i, fix := range all {
+					samples[i] = domain.StopSample{TrackFix: fix, Seq: 1}
 				}
-				read, err := stopTrailTx(t.Context(), tx, org, session, now)
-				if err != nil || !slices.EqualFunc(read, trail.Fixes(), func(a, b domain.TrackFix) bool {
-					return a.At.Equal(b.At) && a.Lat == b.Lat && a.Lon == b.Lon && a.Accuracy == b.Accuracy && a.Coarse == b.Coarse
-				}) {
-					t.Fatalf("seed %d, segment %d: the read trail has %d fixes, the whole session gives %d, %v", seed, seq, len(read), len(trail.Fixes()), err)
+				whole := domain.RebuildStop(samples)
+				read, err := readStopTail(t.Context(), trackingq.New(tx), org, session)
+				if err != nil || !sameStop(read, whole) {
+					t.Fatalf("seed %d, segment %d: the read trail gives %v, the whole session %v, %v", seed, seq, stopTimes(read), stopTimes(whole), err)
 				}
 				alert, err := domain.EvaluateLongStop(trip, session, "", all, now, 3600)
 				if err != nil {
@@ -277,12 +316,21 @@ func TestLongStopReadsOnlyTheEndOfTheSession(t *testing.T) {
 			t.Fatal(err)
 		}
 		tx := begin(t)
+		openLive(t, tx, org, trip, session)
+		// The newest stored segment is the batch that each round judges.
+		all := sessionFixes(t, tx, org, session)
+		newest := all[len(all)-1]
+		batch := []app.StoredFix{{At: newest.At, Lat: newest.Lat, Lon: newest.Lon, Accuracy: newest.Accuracy, Coarse: newest.Coarse}}
 		// The server may replace the plan of a repeated statement by a generic one.
-		for range 10 {
-			before, started := tableReads(t, tx), time.Now()
-			if err := evaluateSessionLongStopTx(t.Context(), tx, org, trip, session, ""); err != nil {
-				t.Fatal(err)
+		// The first five rounds have no checkpoint, like a session from before it.
+		for round := range 10 {
+			if round <= 5 {
+				if _, err := tx.Exec(t.Context(), `UPDATE org_tracking_live_positions SET stop_refs=NULL,stop_radius=NULL WHERE org_id=$1 AND trip_id=$2`, org, trip); err != nil {
+					t.Fatal(err)
+				}
 			}
+			before, started := tableReads(t, tx), time.Now()
+			judgeStop(t, tx, org, trip, session, segments, batch)
 			// Each batch then asks for the processing of a session that ended.
 			if err := requestProcessing(t.Context(), tx, f.Organizations[0].Scope(t), session); err != nil {
 				t.Fatal(err)

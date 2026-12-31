@@ -20,7 +20,7 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
  CAST(sqlc.arg(operation_id)::text AS uuid),CAST(sqlc.arg(requested_by)::text AS uuid),NULLIF(sqlc.arg(confirm_operation_id)::text,'')::uuid,NULLIF(sqlc.arg(confirmed_by)::text,'')::uuid);
 
 -- name: ReservationForUpdate :one
-SELECT id::text AS id,asset_id::text AS asset_id,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
+SELECT id::text AS id,asset_id::text AS asset_id,COALESCE(employee_id::text,'')::text AS employee_id,(mission_id IS NOT NULL)::boolean AS mission,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
 FROM org_asset_reservations WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND id=CAST(sqlc.arg(id)::text AS uuid)
 FOR UPDATE;
 

@@ -514,14 +514,18 @@ var selfNoticePaths = map[string]string{
 }
 
 func exactTripReferenceRequest(schema *openapi3.Schema) bool {
-	if schema == nil || len(schema.Properties) != 8 || schema.Properties["trip_id"] == nil ||
+	if schema == nil || len(schema.Properties) != 9 || schema.Properties["trip_id"] == nil ||
 		schema.Properties["trip_id"].Ref != "#/components/schemas/EnterpriseUUID" {
 		return false
 	}
+	equipment := schema.Properties["equipment"]
+	if equipment == nil || equipment.Value == nil || !equipment.Value.Type.Is("boolean") || equipment.Value.Const != true {
+		return false
+	}
 	assetSchema := *schema
-	assetSchema.Properties = make(openapi3.Schemas, len(schema.Properties)-1)
+	assetSchema.Properties = make(openapi3.Schemas, len(schema.Properties)-2)
 	for key, value := range schema.Properties {
-		if key != "trip_id" {
+		if key != "trip_id" && key != "equipment" {
 			assetSchema.Properties[key] = value
 		}
 	}

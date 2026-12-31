@@ -189,6 +189,18 @@ export class People extends CompanyPanel<State> {
         message: removal ? 'Dados da CNH apagados.' : raw.eligibility === 'EXPIRED' ? 'Dados da CNH salvos. Atenção: a validade já passou.' : 'Dados da CNH salvos.' };
     }, true);
   }
+  async course(name:string,expiry:string,operation:string) {
+    const item=this.state.item,code=name.trim().toUpperCase();
+    if(!item||this.locked||!this.controls||!this.licences||!isUuid(operation))return;
+    if(!/^[A-Z][A-Z0-9_-]{0,31}$/.test(code)||!day(expiry)){this.message('Confira o código da capacitação e a validade.');return;}
+    await this.run(async(base,signal,received)=>{
+      const raw=await this.api.privatePost(base+'maintenance/plans/save',{schema_version:1,operation_id:operation,
+        action:'COMPLIANCE_UPSERT',subject_kind:'EMPLOYEE',subject_id:item.id,item_kind:'TRAINING:'+code,expiry_day:expiry,lead_days:30},signal);
+      check(isDataMode(raw.data_mode)&&typeof raw.replayed==='boolean'&&isUuid(record(raw.result).compliance_item_id));
+      received();
+      return {saved:operation,message:'Capacitação '+code+' registrada para '+item.display_name+' até '+plain(expiry)+'.'};
+    },true);
+  }
   // The control belongs to the whole company, not to the open record.
   async control(on: boolean, operation: string): Promise<void> {
     const { item } = this.state;

@@ -113,6 +113,16 @@ func projectRun(v app.RunView) (map[string]any, error) {
 		"received_at": received, "device_outcome": v.DeviceOutcome, "recheck_outcome": v.RecheckOutcome, "outcome": v.Outcome, "outcome_differs": v.Differs,
 		"review_required": v.Differs, "template_superseded": v.Superseded, "acknowledged": v.Acknowledged, "issues": ints(v.Issues), "critical_issues": ints(v.Critical),
 		"data_mode": "SYNTHETIC"}
+	if len(v.Comparison) > 0 {
+		out["comparison"] = v.Comparison
+	}
+	if len(v.Photos) > 0 {
+		photos := make([]map[string]any, 0, len(v.Photos))
+		for _, a := range v.Photos {
+			photos = append(photos, map[string]any{"position": a.Position, "document_id": a.DocumentID, "stored": a.Stored})
+		}
+		out["photos"] = photos
+	}
 	if v.ReleasedAt != nil {
 		at, err := stamp(*v.ReleasedAt)
 		if err != nil {

@@ -143,3 +143,26 @@ func TestEvaluateGeofenceVAL30AndQualityAndLateSuppression(t *testing.T) {
 		t.Fatalf("expected single dwell event at +120s, got %+v", evDwell)
 	}
 }
+
+func TestGeofenceIncludesEveryEdgeAndVertexInEitherDirection(t *testing.T) {
+	for _, points := range [][]Point{
+		{{Lat: -100, Lon: -100}, {Lat: 100, Lon: -100}, {Lat: 100, Lon: 100}, {Lat: -100, Lon: 100}},
+		{{Lat: -300, Lon: -100}, {Lat: 150, Lon: 230}, {Lat: 500, Lon: -40}},
+	} {
+		for range 2 {
+			g := GeofenceSpec{Kind: GeofencePolygon, Vertices: points}
+			for i, p := range points {
+				q := points[(i+1)%len(points)]
+				if !g.Contains(p) || !g.Contains(Point{Lat: (p.Lat + q.Lat) / 2, Lon: (p.Lon + q.Lon) / 2}) {
+					t.Errorf("edge %d or its vertex was treated as outside", i)
+				}
+			}
+			if g.Contains(Point{Lat: 501}) || g.Contains(Point{Lat: -301}) || g.Contains(Point{Lon: -101}) {
+				t.Error("points outside the edges must not be included")
+			}
+			for i, j := 0, len(points)-1; i < j; i, j = i+1, j-1 {
+				points[i], points[j] = points[j], points[i]
+			}
+		}
+	}
+}

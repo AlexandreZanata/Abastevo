@@ -70,6 +70,15 @@ type CommunityHelpfulnessVote struct {
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type CommunityMissionPrice struct {
+	ObservationID    pgtype.UUID        `json:"observation_id"`
+	StationID        pgtype.UUID        `json:"station_id"`
+	ReceivedAt       pgtype.Timestamptz `json:"received_at"`
+	Visible          bool               `json:"visible"`
+	DecisionSequence pgtype.Int8        `json:"decision_sequence"`
+	Validated        bool               `json:"validated"`
+}
+
 type CommunityObservation struct {
 	ID                 pgtype.UUID        `json:"id"`
 	ContributorRef     string             `json:"contributor_ref"`

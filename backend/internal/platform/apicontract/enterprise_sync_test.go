@@ -14,6 +14,27 @@ import (
 // the structural DTOs and result catalog agree with the shared wire oracle.
 func TestEnterpriseSyncComponents(t *testing.T) {
 	doc := loadSpec(t)
+	feed := doc.Components.Schemas["EnterpriseReferenceFeedRequest"].Value
+	request := map[string]any{"schema_version": float64(1), "access_token": "synthetic", "cursor": nil}
+	for _, name := range []string{"request_id", "family_id", "membership_id", "enrollment_id"} {
+		request[name] = "7b0e2a54-0000-4000-8000-000000000001"
+	}
+	if err := feed.VisitJSON(request); err != nil {
+		t.Fatal("legacy reference client", err)
+	}
+	request["equipment"] = true
+	if err := feed.VisitJSON(request); err != nil {
+		t.Fatal("equipment opt-in", err)
+	}
+	request["trip_id"] = request["request_id"]
+	if feed.VisitJSON(request) == nil {
+		t.Fatal("trip field request must not include the equipment projection")
+	}
+	delete(request, "trip_id")
+	request["equipment"] = false
+	if feed.VisitJSON(request) == nil {
+		t.Fatal("equipment is an opt-in, not a nullable flag")
+	}
 	// Exactly the delivered sync routes: the OFFL-002 batch, the OFFL-008
 	// company Meter review and signed own-result endpoints and the OFFL-006
 	// signed reference feed and the OFFL-005 signed attachment session.

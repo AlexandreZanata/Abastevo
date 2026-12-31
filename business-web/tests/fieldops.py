@@ -26,6 +26,7 @@ class Dispatch(Board):
         self.plan = None
         self.route_only = False
         self.fail_read = False
+        self.revoke_track = False
         self.mission_saves = 0
         self.fixes = None
         self.busy = 0
@@ -61,11 +62,16 @@ class Dispatch(Board):
             items = [row for row in items if row["revision"]>route.request.post_data_json["since_revision"]]
             return reply(dict(items=items,max_revision=4+(self.fixes or 0),alerts=[]))
         if path.endswith("/track/replay"):
+            if self.revoke_track:
+                return route.fulfill(status=403, json={"error":{"code":"FORBIDDEN"}})
             points=[dict(lat_e7=-235620000-min(i,2)*9000,lon_e7=-466547000-min(i,2)*8000,accuracy_m=8,
                          speed_cm_s=3000 if i==1 else 0,coarse=False,received_at=self.at,
                          collected_at=f"2026-11-20T13:0{5+i}:00Z") for i in range(5)]
             return reply(dict(trip_id=path.split('/')[-3],points=points,summary=dict(quality="PRECISE",distance_m=300),
-                              raw_expired=False,logbook=[],gaps=[],simplified_lines=[]))
+                              raw_expired=False,logbook=[
+                                  dict(kind="NOTE",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/2/ACK"),
+                                  dict(kind="ARRIVAL",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/2/ARRIVAL/2/MANUAL"),
+                                  dict(kind="STOP",occurred_at=self.at,summary=f"ROUTE/{uid(777)}/1/SKIP/3/MANUAL")],gaps=[],simplified_lines=[]))
         if path.endswith("/geofences/create") or path.endswith("/geofences/"+uid(601)+"/change"):
             body=route.request.post_data_json
             assert body["kind"]=="POLYGON" and len(body["vertices"])==3 and "radius_m" not in body
@@ -97,7 +103,7 @@ class Dispatch(Board):
                     assert "revision" not in body and "planned_distance_m" not in body
                 assert [p["sequence"] for p in body["waypoints"]]==[1,2,3]
                 assert body["options"]["avoid_toll"] and body["heavy_asset_notice"]
-                self.plan=dict(body,revision=1+body.get("revision",0))
+                self.plan=dict(body,id=uid(777),created_at=self.at,revision=1+body.get("revision",0))
             return reply(dict(owner_kind="TRIP",owner_id=uid(100),plan=self.plan))
         return super().route(route)
 
@@ -213,7 +219,7 @@ def verify(screenshots=None, intercept=None, capture=None):
             capture(page, "street-reference", "#ops-reference")
             q(".ops-layer summary").click()
         snap("patios","#ops-title")
-        q("#ops-route-plan summary").click()
+        q("#ops-route-plan > summary").click()
         q("#ops-route-selected").click()
         expect(q("#ops-route-form")).to_contain_text("Nenhum roteiro")
         for name,value in dict(origin="Base",olat="-23.562",olon="-46.6547",dest="Entrega",dlat="-23.5638",dlon="-46.6563").items():
@@ -229,6 +235,29 @@ def verify(screenshots=None, intercept=None, capture=None):
         q("#ops-route-read").click()
         expect(q("#ops-route-form")).to_contain_text("revisão 1 carregada")
         q("#ops-route-distance").fill("450")
+        q("#ops-deliveries > summary").click()
+        q("#ops-schedule-check").click()
+        q("#ops-truck-height").fill("3950")
+        q("#ops-truck-weight").fill("18000")
+        q("#ops-truck-cargo").select_option("GENERAL")
+        for i in (1,2):
+            for key,value in {"ref":f"Pedido {i}","from":f"2026-11-20T1{i-1}:00","to":f"2026-11-20T1{i-1}:20","travel":"25","service":"30"}.items():
+                q(f"#ops-leg-{i}-"+key).fill(value)
+        q("#ops-leg-1-source").fill("Vistoria de teste")
+        q("#ops-leg-1-day").fill("2026-11-18")
+        q("#ops-leg-1-height").fill("3600")
+        q("#ops-leg-1-weight").fill("25000")
+        q("#ops-leg-1-cargo").select_option("yes")
+        q("#ops-schedule-check").click()
+        expect(q("#ops-deliveries")).to_contain_text("Incompatível · altura")
+        q("#ops-route-form button[type=submit]").click()
+        expect(q("#ops-route-revision")).to_have_value("1")
+        q("#ops-leg-1-height").fill("4200")
+        q("#ops-schedule-check").click()
+        expect(q("#ops-deliveries")).to_contain_text("1 trecho(s) com dados incompletos")
+        snap("trechos","#ops-deliveries")
+        if capture:
+            capture(page,"freight","#ops-schedule-check")
         q("#ops-route-form button[type=submit]").click()
         expect(q("#ops-route-revision")).to_have_value("2")
         if capture:
@@ -239,6 +268,10 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-desk .ops-result")).to_contain_text("3 de 3 pontos")
         if capture:
             capture(page, "visits", "#ops-visit-read")
+        expect(q("#ops-desk")).to_contain_text("Confirmada pelo motorista")
+        expect(q("#ops-desk")).to_contain_text("Chegada manual")
+        expect(q("#ops-desk")).not_to_contain_text("Parada pulada")
+        expect(q("#ops-desk")).to_contain_text("Pedido 2")
         snap("passagens","#ops-desk")
         check_layout(page,"#ops-panel")
         page.set_viewport_size({"width":390,"height":850})
@@ -309,6 +342,20 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(rows).to_have_count(0)
         expect(q("#ops-geofence-list")).not_to_contain_text("Pátio")
         assert page.evaluate("localStorage.length+sessionStorage.length")==0
+        # A manager can lose only track access without any new vehicle fix.
+        # An unchanged live revision must not leave old positions on screen.
+        api.refuse = False
+        q("#ops-load").click()
+        q(".ops-fleet button").first.click()
+        expect(q("#ops-replay-summary")).to_contain_text("5 ponto")
+        expect(q("#ops-replay-logbook li")).to_have_count(3)
+        api.revoke_track = True
+        page.clock.fast_forward(16000)
+        expect(q("#ops-replay-detail")).to_be_hidden()
+        expect(q("#ops-replay-logbook")).to_be_empty()
+        expect(q("#ops-replay-summary")).to_be_empty()
+        expect(q("#ops-replay-cursor-readout")).to_be_empty()
+        expect(q("#ops-map-host canvas")).to_have_count(0)
         # A planner may use the map without reading fleet positions.
         api.route_only, api.fail_read, api.refuse = True, False, False
         page.goto(ORIGIN+"/empresas/")
@@ -316,7 +363,7 @@ def verify(screenshots=None, intercept=None, capture=None):
         q("#account-key").press("Enter")
         q("#company-choices button").press("Enter")
         open_section(page,"ops")
-        q("#ops-route-plan summary").click()
+        q("#ops-route-plan > summary").click()
         q("#ops-route-form").get_by_role("button",name="Marcar origem").click()
         expect(q("#ops-map-host canvas")).to_be_visible()
         expect(q("#ops-street-status")).to_contain_text(re.compile("cobertura parcial|Ruas carregadas"))

@@ -50,10 +50,11 @@ func TestEvaluateLongStop(t *testing.T) {
 }
 
 // BR-GPS-016/038: reading newest first and leaving the rest unread gives the
-// alert of the whole session, with the same anchor.
-func TestStopTrailDecidesLikeTheWholeSession(t *testing.T) {
+// alert of the whole session, with the same anchor. So does going on from the
+// checkpoint of the batches before.
+func TestStopCheckpointDecidesLikeTheWholeSession(t *testing.T) {
 	now := time.Date(2026, 11, 18, 20, 0, 0, 0, time.UTC)
-	raised, unread := 0, 0
+	raised, unread, resumed := 0, 0, 0
 	for seed := range uint64(1500) {
 		r := rand.New(rand.NewPCG(seed, 16))
 		n, step := r.IntN(400), time.Duration(1+r.IntN(240))*time.Second
@@ -81,22 +82,42 @@ func TestStopTrailDecidesLikeTheWholeSession(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		trail := NewStopTrail(now)
+		samples := make([]StopSample, n)
+		for i, f := range fixes {
+			samples[i] = StopSample{TrackFix: f, Seq: int32(i + 1), Ord: 1}
+		}
+		// The same rule as the read of the stored segments.
+		start, last := n, -1
 		for i := n - 1; i >= 0; i-- {
-			if trail.Add(fixes[i]) {
-				unread += i
+			if start = i; !samples[i].Precise() {
+				continue
+			}
+			if last < 0 {
+				last = i
+			}
+			if Metres(samples[i].point(), samples[last].point()) > float64(LongStopRadiusMetres) {
 				break
 			}
 		}
-		got, err := EvaluateLongStop("t", "s", "u", trail.Fixes(), now, threshold)
-		if err != nil || (got == nil) != (want == nil) || got != nil && *got != *want {
-			t.Fatalf("seed %d: trail %+v, whole session %+v, %v", seed, got, want, err)
+		unread += start
+		cut := r.IntN(n + 1)
+		next, ok := RebuildStop(samples[:cut]).Advance(samples[cut:])
+		if ok {
+			resumed++
+		} else {
+			next = RebuildStop(samples)
+		}
+		for name, state := range map[string]StopCheckpoint{"tail": RebuildStop(samples[start:]), "checkpoint": next} {
+			got, err := state.Alert("t", "s", "u", now, threshold)
+			if err != nil || (got == nil) != (want == nil) || got != nil && *got != *want {
+				t.Fatalf("seed %d: %s %+v, whole session %+v, %v", seed, name, got, want, err)
+			}
 		}
 		if want != nil {
 			raised++
 		}
 	}
-	if raised < 150 || raised > 1350 || unread == 0 {
-		t.Fatal("the generated sessions do not cover both answers", raised, unread)
+	if raised < 150 || raised > 1350 || unread == 0 || resumed < 150 {
+		t.Fatal("the generated sessions do not cover both answers", raised, unread, resumed)
 	}
 }

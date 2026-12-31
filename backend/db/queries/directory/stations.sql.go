@@ -682,19 +682,12 @@ func (q *Queries) NearbyIndexStations(ctx context.Context, arg NearbyIndexStatio
 
 const nearbyIndexVersion = `-- name: NearbyIndexVersion :one
 
-SELECT concat_ws(' ',
-    (SELECT count(*) || ':' || COALESCE(sum(s.xmin::text::bigint), 0) FROM directory_stations AS s WHERE s.current_point IS NOT NULL),
-    (SELECT count(*) || ':' || COALESCE(sum(i.xmin::text::bigint), 0) FROM directory_identifiers AS i WHERE i.valid_to IS NULL),
-    (SELECT count(*) || ':' || COALESCE(sum(a.xmin::text::bigint + r.xmin::text::bigint), 0)
-     FROM registry_assertions AS a
-     JOIN registry_source_runs AS r ON r.id = a.run_id
-     WHERE a.source IN ('registry-csv', 'registry-api')))::text AS version
+SELECT COALESCE(string_agg(lane::text || ':' || revision, ',' ORDER BY lane), '')::text AS version
+FROM directory_nearby_versions
 `
 
 // The nearby index holds every positioned station in memory. These queries fill
 // it, and must return what NearbyStations and SearchPageReferences return.
-// Every write gives a row a new xmin, so the counts or the sums change with any
-// station, active identifier or official registry run.
 func (q *Queries) NearbyIndexVersion(ctx context.Context) (string, error) {
 	row := q.db.QueryRow(ctx, nearbyIndexVersion)
 	var version string

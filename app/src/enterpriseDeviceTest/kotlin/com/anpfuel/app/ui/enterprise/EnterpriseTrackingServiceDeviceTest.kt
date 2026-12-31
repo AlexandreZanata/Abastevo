@@ -103,6 +103,7 @@ class EnterpriseTrackingServiceDeviceTest {
         }
     }
     private fun book() = records[EnterpriseTrackingProducers.BOOK_RECORD_ID]?.let { TrackingBook.decode(it.envelope) }
+    private val observed = linkedMapOf<Long, Long>()
     private fun buffers() = records[EnterpriseTrackingProducers.BUFFER_RECORD_ID]?.let { TrackingBufferBook.decode(it.envelope) }
     private fun put(id: String, bytes: ByteArray) { records[id] = EnterpriseLocalRecord(partition, id, bytes) }
     private val store = object : EnterpriseTrackingStore {
@@ -122,7 +123,11 @@ class EnterpriseTrackingServiceDeviceTest {
                 if (book()?.sessionById(sessionId) == null) return null
                 val current = buffers() ?: TrackingBufferBook.empty(summary.membershipId, enrollment.enrollmentId)
                 val next = change(current.session(sessionId)) ?: return current.session(sessionId)
-                put(EnterpriseTrackingProducers.BUFFER_RECORD_ID, current.with(next).canonicalBytes); next
+                put(EnterpriseTrackingProducers.BUFFER_RECORD_ID, current.with(next).canonicalBytes)
+                next.lastRecorded?.elapsedMillis?.let { tick ->
+                    if (tick !in observed) observed[tick] = android.os.SystemClock.elapsedRealtime() - tick
+                }
+                next
             }
     }
     private val tripStore = com.anpfuel.application.enterprise.trip.EnterpriseTripStore {
@@ -162,6 +167,32 @@ class EnterpriseTrackingServiceDeviceTest {
     }
     private fun trackingNotification() = notifications.activeNotifications.firstOrNull { it.id == OrganizationTrackingNotifications.NOTIFICATION_ID }
 
+    @Test fun aRevokedCompanyGrantEndsTheListenerWithoutAnotherDriverTap(): Unit = runBlocking {
+        val choice = EnterpriseAssetChoice(partition.organizationId, id(), 1, AssetKind.VEHICLE, UsageBasis.DISTANCE,
+            emptyList(), Instant.now(), false)
+        trips.start(source.account(), summary, choice, TripAssetLabel("Synthetic", "F-2", ""), TripCapture.Absent("Synthetic"))
+        val trip = trips.trips(source.account(), partition).single().trip.tripId
+        tracking.refreshPolicy(source.account(), summary)
+        val started = tracking.start(source.account(), summary, trip, TrackingDevice(LocationPermission.PRECISE, true))
+        val selected = summary.copy(fieldGpsUntil = Instant.now().plusSeconds(30))
+        val gateway = SimulatedGpsContext(selected)
+        val lease = com.anpfuel.application.enterprise.tracking.FieldGpsLease(selected, gateway, android.os.SystemClock::elapsedRealtime)
+        assertTrue(lease.renew())
+        OrganizationTrackingHost.arm(started.sessionId, lease)
+        runtime.gate.arm(partition, started.sessionId)
+        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, started.sessionId, summary.organizationName))
+        waitFor("the listener and notification") { runtime.collector != null && trackingNotification() != null }
+        val active = requireNotNull(runtime.collector)
+        gateway.response = summary.copy(fieldGpsUntil = null)
+        waitFor("the refused renewal", 25) { runtime.collector == null && trackingNotification() == null }
+        val view = tracking.screen(source.account(), partition).session(trip)!!
+        assertEquals(TrackingSessionState.INTERRUPTED, view.state)
+        assertEquals(TrackingCause.OWNER_CHANGED, view.cause)
+        val count = active.state.value.accepted
+        Thread.sleep(4_000)
+        assertEquals(count, active.state.value.accepted)
+    }
+
     @Test fun theServiceListensOnlyAfterTheVisibleGrantShowsItsNotificationAndStopsFromIt(): Unit = runBlocking {
         val choice = EnterpriseAssetChoice(partition.organizationId, id(), 1, AssetKind.VEHICLE, UsageBasis.DISTANCE, emptyList(),
             Instant.now(), false)
@@ -177,8 +208,7 @@ class EnterpriseTrackingServiceDeviceTest {
         waitFor("the refused start to stop", 10) { trackingNotification() == null }
         assertNull(runtime.collector)
         // The visible trip screen's tap: grant, then start.
-        runtime.gate.arm(partition, started.sessionId)
-        ContextCompat.startForegroundService(context, start)
+        launchSimulatedTracking(context, runtime, summary, started.sessionId)
         waitFor("the ongoing notification") { trackingNotification() != null && runtime.collector != null }
         val notification = trackingNotification()!!.notification
         assertEquals(context.getString(R.string.enterprise_tracking_notification_title, summary.organizationName),
@@ -189,10 +219,19 @@ class EnterpriseTrackingServiceDeviceTest {
         assertFalse("No coordinate in the notification", notification.extras.toString().contains("-15."))
         // The emulator's simulated route (the driver's geo fixes) reaches the one listener and is recorded in the sealed buffer.
         val collector = runtime.collector!!
-        waitFor("recorded emulator fixes", 120) { collector.state.value.recorded >= 2 }
+        val economy = InstrumentationRegistry.getArguments().getString("enterpriseBattery")
+        waitFor("recorded emulator fixes", 120) { collector.state.value.recorded >= if (economy == "normal") 5L else 2L }
+        if (economy != null) assertEquals(economy == "low", collector.state.value.economy)
+        val timings = synchronized(records) { observed.toMap() }
+        assertTrue(timings.size >= 2)
+        assertTrue(timings.values.all { it >= 0L })
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("enterpriseSyntheticAgeMs", timings.values.joinToString(","))
+            putString("enterpriseSyntheticCadenceMs", timings.keys.zipWithNext { first, second -> second - first }.joinToString(","))
+            putBoolean("enterpriseEconomyMode", collector.state.value.economy)
+        })
         // A second visible start of the same session adds no listener: the same collector keeps running.
-        runtime.gate.arm(partition, started.sessionId)
-        ContextCompat.startForegroundService(context, start)
+        launchSimulatedTracking(context, runtime, summary, started.sessionId)
         Thread.sleep(2_000)
         assertSame(collector, runtime.collector)
         assertEquals(1, collector.state.value.let { if (it.active) 1 else 0 })

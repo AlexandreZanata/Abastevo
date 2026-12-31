@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ const demoExport = "1a212731-18af-41fc-8b85-bcc0f7605001"
 func demoReport(kind string, count int) reportPDF {
 	asOf := time.Date(2026, 12, 20, 17, 25, 0, 0, time.UTC)
 	r := newReport(kind, "Transportes São Mateus • Demonstração", "America/Sao_Paulo", demoExport, "d67ab831-6288-4409-a2b9-bd14f688b86c", asOf)
+	r.series = count > reportRows
 	for i := 0; i < count; i++ {
 		id := fmt.Sprintf("5544689e-86fc-4639-b1a3-%012d", i)
 		asset := fmt.Sprintf("6f42c1f%d-1201-4ec4-bf20-%012d", i%4, i%4)
@@ -33,7 +35,7 @@ func demoReport(kind string, count int) reportPDF {
 		case TripLogbookPDFKind:
 			r.trip(id, asset, at.Format("2006-01-02"), at)
 		case FuelingStatementPDFKind:
-			r.fueling(id, asset, []string{"DIESEL_S10", "GASOLINE_REGULAR", "ETHANOL"}[i%3], "L", int64(48000+i*1400), int64(31152+i*735), at, []string{"INTERNAL_TANK", "EXTERNAL"}[i%2])
+			r.fueling(id, asset, []string{"DIESEL_S10", "GASOLINE_REGULAR", "ETHANOL"}[i%3], "L", int64(48000+i*1400), int64(31152+i*735), at, []string{"INTERNAL_TANK", "EXTERNAL"}[i%2], at.In(r.location).Format(time.DateOnly))
 		}
 	}
 	if kind == PeriodSummaryPDFKind {
@@ -228,8 +230,8 @@ func TestReportCutsAnOverlongCompanyName(t *testing.T) {
 // The query reads one record more than the page prints, so the document says
 // when it is not the whole list and never presents a partial sum as a total.
 func TestReportSaysWhenOlderRecordsAreLeftOut(t *testing.T) {
-	limit := fmt.Sprintf("LIMIT %d", reportRows+1)
-	if !strings.HasSuffix(strings.TrimRight(intelligence.ReportTrips, "\n"), limit) || !strings.HasSuffix(strings.TrimRight(intelligence.ReportFuelings, "\n"), limit) {
+	bounded := regexp.MustCompile(`LIMIT \$\d+::int\s*$`)
+	if (reportSeries{}).limit() != reportRows+1 || !bounded.MatchString(intelligence.ReportTrips) || !bounded.MatchString(intelligence.ReportFuelings) {
 		t.Error("the queries cannot tell a full list from a cut one")
 	}
 	for kind, want := range map[string]struct{ notice, card, value string }{
@@ -242,7 +244,7 @@ func TestReportSaysWhenOlderRecordsAreLeftOut(t *testing.T) {
 				if kind == TripLogbookPDFKind {
 					r.trip(demoExport, demoExport, "2026-12-20", r.asOf)
 				} else {
-					r.fueling(demoExport, demoExport, "DIESEL_S10", "L", 1000, 100, r.asOf, "EXTERNAL")
+					r.fueling(demoExport, demoExport, "DIESEL_S10", "L", 1000, 100, r.asOf, "EXTERNAL", "2026-12-20")
 				}
 			}
 			p := r.prepare()
@@ -283,7 +285,7 @@ func TestReportLabelsCoverFuelAndCostVocabulary(t *testing.T) {
 		}
 	}
 	for product, unit := range units {
-		r.fueling(demoExport, demoExport, product, unit, 1234, 12501, r.asOf, "EXTERNAL")
+		r.fueling(demoExport, demoExport, product, unit, 1234, 12501, r.asOf, "EXTERNAL", r.asOf.Format(time.DateOnly))
 		row := r.rows[len(r.rows)-1]
 		if row.columns[1] == product || !strings.HasPrefix(row.columns[2], "1,234 ") || row.columns[3] != "R$ 125,01" || !strings.Contains(row.source, "prod="+product) {
 			t.Error("incomplete fueling label", product)
@@ -295,6 +297,65 @@ func TestReportLabelsCoverFuelAndCostVocabulary(t *testing.T) {
 	for _, category := range []string{"FUEL", "MAINTENANCE", "FINE", "LEASE", "INSURANCE", "TOLL", "PARKING", "OTHER"} {
 		if reportCategory[category] == "" {
 			t.Error("missing category", category)
+		}
+	}
+}
+
+func BenchmarkReportDelivery(b *testing.B) {
+	for _, n := range []int{1, 200} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			r := demoReport(TripLogbookPDFKind, n)
+			b.ReportAllocs()
+			for b.Loop() {
+				sink, _ := domain.NewSink(domain.DefaultLimits())
+				if err := r.write(b.Context(), sink); err != nil {
+					b.Fatal(err)
+				}
+				file, err := sink.Take()
+				if err != nil {
+					b.Fatal(err)
+				}
+				p, err := domain.InspectReport(r.exportID, file.Bytes)
+				if err != nil || p.File != file.SHA256 {
+					b.Fatal("invalid publication")
+				}
+				b.ReportMetric(float64(len(file.Bytes)), "bytes/pdf")
+				b.Logf("sha256 %s pages %d", p.File, len(p.Pages))
+			}
+		})
+	}
+}
+
+func TestReportDeliveryTransfersFinalBufferAndPreservesProof(t *testing.T) {
+	for _, size := range []int{1, 200} {
+		r := demoReport(TripLogbookPDFKind, size)
+		original, e := r.render(t.Context())
+		if e != nil {
+			t.Fatal(e)
+		}
+		sink, _ := domain.NewSink(domain.DefaultLimits())
+		if e = r.write(t.Context(), sink); e != nil {
+			t.Fatal(e)
+		}
+		file, e := sink.Take()
+		if e != nil || !bytes.Equal(original, file.Bytes) || sink.Bytes() != 0 || file.Rows != int64(size) {
+			t.Fatal("delivery differs")
+		}
+		if _, e = sink.Write([]byte("later")); e == nil {
+			t.Fatal("delivery buffer reused")
+		}
+		p, e := domain.InspectReport(r.exportID, file.Bytes)
+		if e != nil || p.File != file.SHA256 || len(p.Pages) != (size+pageRows-1)/pageRows {
+			t.Fatal("inspection differs")
+		}
+		limits := domain.DefaultLimits()
+		limits.Bytes = int64(len(original) - 1)
+		small, _ := domain.NewSink(limits)
+		if e = r.write(t.Context(), small); e != domain.ErrTooLarge {
+			t.Fatal("byte ceiling ignored", e)
+		}
+		if _, e = small.Take(); e != domain.ErrTooLarge {
+			t.Fatal("partial file")
 		}
 	}
 }
