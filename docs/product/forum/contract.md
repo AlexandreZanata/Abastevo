@@ -184,6 +184,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   - The start screen of the backoffice counts the posts that need a person: a
     refused publication, a text that changed after its approval, or a date late
     by more than five minutes.
+  - The same count reaches the operator's phone while it is above zero, so a
+    missed date is known without opening the backoffice
+    ([`forum_agenda_problems`](../../operations/monitoring.md#alert-catalog)).
+    The notice carries the number only: no title, text, person or post
+    reference. It repeats when the number changes, or once a day.
   - Scheduling and cancelling are audited. The publication itself is recorded
     as `SYSTEM` with the reference of the action that approved it.
 

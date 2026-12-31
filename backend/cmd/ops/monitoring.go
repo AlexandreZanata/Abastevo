@@ -213,19 +213,24 @@ func monitoringEval(m monitoringArgs) error {
 			return helpdeskStorageRule(held, cfg.HelpdeskStorageBudgetBytes)
 		}),
 	})
-	// These stand last for the same reason, and need the grants of migration 000501.
+	// These stand after them for the same reason, and need the grants of migration 000501.
 	for _, rule := range sourceRules(cfg.SourceAlertsEnabled, func(ctx context.Context) ([]sourcehealth.Check, error) {
 		return sourcehealth.Tell(ctx, pool.Underlying())
 	}, time.Now) {
 		rule.Check = dbCheck(rule.Check)
 		rules = append(rules, rule)
 	}
-	// Needs the grant of migration 000642, so it stands after all of them.
+	// Needs the grant of migration 000642, so it stands after them.
 	fiscal := fiscalRule(cfg.FiscalAlertsEnabled, func(ctx context.Context) ([]fiscalSignal, error) {
 		return readFiscalHealth(ctx, pool.Underlying())
 	})
 	fiscal.Check = dbCheck(fiscal.Check)
 	rules = append(rules, fiscal)
+	// It stands last, so a login without its grants loses only it. The count is
+	// the one of the backoffice.
+	agenda := forumAgendaRule(qviews.New(pool.Underlying()).CountForumAgendaProblems)
+	agenda.Check = dbCheck(agenda.Check)
+	rules = append(rules, agenda)
 
 	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
 	for _, a := range notices {

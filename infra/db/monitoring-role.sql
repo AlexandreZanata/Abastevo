@@ -3,8 +3,10 @@
 -- job rules need, the lifecycle facts that count companies waiting for
 -- approval, the state and deadline that count coin photos about to expire, the
 -- state and sizes that total the attachments of help reports, the state and
--- reason of each data source and the counts of public.fiscal_health(): no payload, no error text, no company, account or
--- station, no other table.
+-- reason of each data source, the date, state and revisions that count
+-- scheduled forum posts and the counts of public.fiscal_health(): no payload,
+-- no error text, no post title or text, no company, account or station, no
+-- other table.
 -- Apply after 000642 as the migration owner to an existing ordinary login;
 -- the operator creates the login and sets its password from a secret first:
 --   psql "<owner DSN>" -v ON_ERROR_STOP=1 -v monitoring_role=abastevo_monitoring -f infra/db/monitoring-role.sql
@@ -30,7 +32,9 @@ BEGIN
        OR pg_catalog.has_table_privilege(role_oid, 'public.org_platform_index', 'INSERT,UPDATE,DELETE,TRUNCATE')
        OR pg_catalog.has_table_privilege(role_oid, 'public.coin_visits', 'INSERT,UPDATE,DELETE,TRUNCATE')
        OR pg_catalog.has_table_privilege(role_oid, 'public.helpdesk_files', 'INSERT,UPDATE,DELETE,TRUNCATE')
-       OR pg_catalog.has_table_privilege(role_oid, 'public.source_checks', 'INSERT,UPDATE,DELETE,TRUNCATE') THEN
+       OR pg_catalog.has_table_privilege(role_oid, 'public.source_checks', 'INSERT,UPDATE,DELETE,TRUNCATE')
+       OR pg_catalog.has_table_privilege(role_oid, 'public.forum_post_schedules', 'INSERT,UPDATE,DELETE,TRUNCATE')
+       OR pg_catalog.has_table_privilege(role_oid, 'public.forum_posts', 'INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'the monitoring evaluator requires a dedicated read-only ordinary login';
     END IF;
     EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', pg_catalog.current_database(), role_name);
@@ -45,5 +49,7 @@ GRANT SELECT (state, pilot, approved, requested_at) ON TABLE public.org_platform
 GRANT SELECT (review_state, review_deadline) ON TABLE public.coin_visits TO :"monitoring_role";
 GRANT SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON TABLE public.helpdesk_files TO :"monitoring_role";
 GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON TABLE public.source_checks TO :"monitoring_role";
+GRANT SELECT (post_id, state, approved_revision, publish_at) ON TABLE public.forum_post_schedules TO :"monitoring_role";
+GRANT SELECT (id, revision) ON TABLE public.forum_posts TO :"monitoring_role";
 GRANT EXECUTE ON FUNCTION public.fiscal_health() TO :"monitoring_role";
 COMMIT;
