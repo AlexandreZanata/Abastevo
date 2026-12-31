@@ -99,6 +99,7 @@ becomes a refund in the opposite direction. Recheck plans, outstanding amounts
 and closure against the reduced amount. Two commands reviewed at the same
 revision can commit only once. An exact authorized retry recovers its receipt.
 A failure leaves neither stock, audit nor account effects.
+A quantity return has no undo, and the panel says so before the confirmation.
 
 These are management calculations on synthetic records. Statutory handling
 of returned goods remains UNCONFIRMED. No payment or tax event is sent.

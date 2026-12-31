@@ -3,6 +3,7 @@
 package adapters_test
 
 import (
+	"fmt"
 	"maps"
 	"testing"
 )
@@ -74,6 +75,26 @@ func TestFiscalQuantityReturnSupplier(t *testing.T) {
 		wantFields(t, x.call(t, x.owner, fiscalPost, cmd, 200, "", ""), fiscalBody{"replayed": true})
 	}
 	x.valid(t, "EnterpriseFiscalStockHistory", x.call(t, x.owner, "/fiscal/stock/history", fiscalBody{"sku": sku, "revision": 5}, 200, "", ""))
+}
+
+// B-BR-FIS-277. A quantity return has no undo. Accepting one would restore the
+// revenue or the purchase and leave the reduced account behind.
+func TestFiscalQuantityReturnHasNoUndo(t *testing.T) {
+	x := expenseSplitFixture(t)
+	const sku = "FINAL"
+	buy := x.fiscalEntry(t, fiscalBody{"kind": "PURCHASE", "sku": sku, "unit": "UN", "quantity_milli": 3000, "amount_centavos": 90})
+	sale := x.fiscalEntry(t, fiscalBody{"kind": "SALE", "sku": sku, "unit": "UN", "quantity_milli": 1000, "amount_centavos": 100})
+	for i, source := range []string{sale, buy} {
+		cmd := quantityReturn(t, []string{"CUSTOMER_RETURN", "SUPPLIER_RETURN"}[i], source, 500, 2+i)
+		x.call(t, x.owner, fiscalPost, cmd, 200, "", "")
+		stock := x.call(t, x.owner, fiscalRead, fiscalBody{}, 200, "", "")["stock"]
+		for _, kind := range []string{"REVERSAL", "RETURN"} {
+			x.call(t, x.owner, fiscalPost, fiscalCommand(t, fiscalBody{"kind": kind, "original_id": cmd["operation_id"]}), 409, "CONFLICT", "")
+		}
+		if after := x.call(t, x.owner, fiscalRead, fiscalBody{}, 200, "", "")["stock"]; fmt.Sprint(after) != fmt.Sprint(stock) {
+			t.Error("a refused undo changed the stock", stock, after)
+		}
+	}
 }
 
 // B-BR-FIS-277. Failure after the audit claim must release the operation.
