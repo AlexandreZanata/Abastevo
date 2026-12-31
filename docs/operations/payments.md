@@ -68,8 +68,13 @@ Keep personal test payments on an isolated database. The app reads active
 grants from its own database. Do not connect a sandbox to public accounts.
 Do not publish a personal payment link. Before live checkout, authenticate
 the website account, bind the order to the original Stripe subscription
-and deduplicate renewals by verified invoice service period. A second
-settlement on one order currently follows the excess-payment path.
+and deduplicate renewals by verified invoice service period.
+
+Stripe names the order of the checkout in every invoice of a subscription. A
+renewal (`billing_reason: subscription_cycle`) therefore gets an order of its
+own, keyed by the subscription and the start of the paid month, with the offer
+and the price of the first one. A second payment for the same month is an
+excess payment.
 
 ## Key rotation
 

@@ -77,6 +77,8 @@ cross-account capability. Premium and Enterprise remain independent.
 - Exactly one settled payment funds exactly one paid period. A payment may not
   fund two periods and a period may not be funded twice. A repeated settlement
   for the same order is excess even when a future-period slot exists.
+  Each month that a provider charges by itself, by card or automatic Pix, is an
+  order of its own with the offer and the price of the first one.
 - At most one future period may be held beyond the current paid-through period.
   A second early payment is `EXCESS_UNAPPLIED` and does not extend access.
 - No trial, coupon, zero-price grant, installment, wallet credit or automatic

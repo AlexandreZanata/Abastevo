@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	qpay "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/payments"
@@ -1409,17 +1410,69 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 	if err := input.Environment.Validate(); err != nil {
 		return "", err
 	}
-	accountID, err := toUUID(input.AccountID)
+	return s.ensureCycleOrder(ctx, cycleOrder{
+		scope: "payment-pix-auto-cycle", operation: "pix-auto-payment:", key: input.RemotePaymentID,
+		provider: domain.ProviderAsaas, channel: domain.ChannelPixAutomatic,
+		accountID: input.AccountID, offerID: input.OfferID, family: input.Family, catalogVersion: input.CatalogVersion,
+		capabilities: input.Capabilities, amount: input.Amount, environment: input.Environment, merchant: input.Merchant,
+		remotePaymentID: input.RemotePaymentID, settledAt: input.SettledAt,
+	})
+}
+
+// EnsureCardCycleOrder gives the order of one renewed month. The key is the month,
+// not the invoice: a second invoice for the same month finds the order paid and
+// is an excess payment.
+func (s *Store) EnsureCardCycleOrder(ctx context.Context, input app.CardCycleOrderInput) (string, error) {
+	if s == nil || s.Pool == nil {
+		return "", domain.ErrUnavailable
+	}
+	if !validText(input.First.AccountID) || !validText(input.First.OfferID) || !validText(input.First.CatalogVersion) ||
+		len(input.First.Capabilities) == 0 || !validText(input.Merchant) || !validText(input.RemotePaymentID) ||
+		!validText(input.Cycle.SubscriptionID) || input.Cycle.Start.IsZero() || input.SettledAt.IsZero() ||
+		input.First.Amount.Positive() != nil {
+		return "", domain.ErrInvalid
+	}
+	if err := input.Environment.Validate(); err != nil {
+		return "", err
+	}
+	return s.ensureCycleOrder(ctx, cycleOrder{
+		scope: "payment-card-cycle", operation: "card-cycle:",
+		key:      input.Cycle.SubscriptionID + ":" + strconv.FormatInt(input.Cycle.Start.Unix(), 10),
+		provider: domain.ProviderStripe, channel: domain.ChannelCard,
+		accountID: input.First.AccountID, offerID: input.First.OfferID, family: input.First.Family,
+		catalogVersion: input.First.CatalogVersion, capabilities: input.First.Capabilities, amount: input.First.Amount,
+		environment: input.Environment, merchant: input.Merchant,
+		remotePaymentID: input.RemotePaymentID, settledAt: input.SettledAt,
+	})
+}
+
+// cycleOrder is one month that a provider charged by itself. The key names the
+// month inside its scope, and every identity of the order comes from both.
+type cycleOrder struct {
+	scope, operation, key      string
+	provider                   domain.Provider
+	channel                    domain.Channel
+	accountID, offerID, family string
+	catalogVersion             string
+	capabilities               []string
+	amount                     domain.Money
+	environment                domain.Environment
+	merchant, remotePaymentID  string
+	settledAt                  time.Time
+}
+
+func (s *Store) ensureCycleOrder(ctx context.Context, cycle cycleOrder) (string, error) {
+	accountID, err := toUUID(cycle.accountID)
 	if err != nil {
 		return "", domain.ErrInvalid
 	}
-	orderID := derivedUUID("payment-pix-auto-cycle-order", string(input.Environment), input.Merchant, input.RemotePaymentID)
+	orderID := derivedUUID(cycle.scope+"-order", string(cycle.environment), cycle.merchant, cycle.key)
 	orderUID, _ := toUUID(orderID)
-	operationID := derivedUUID("payment-pix-auto-cycle-operation", string(input.Environment), input.Merchant, input.RemotePaymentID)
+	operationID := derivedUUID(cycle.scope+"-operation", string(cycle.environment), cycle.merchant, cycle.key)
 	operationUID, _ := toUUID(operationID)
-	attemptID := derivedUUID("payment-pix-auto-cycle-attempt", string(input.Environment), input.Merchant, input.RemotePaymentID)
+	attemptID := derivedUUID(cycle.scope+"-attempt", string(cycle.environment), cycle.merchant, cycle.key)
 	attemptUID, _ := toUUID(attemptID)
-	operationKey := "pix-auto-payment:" + digestValue(input.RemotePaymentID)
+	operationKey := cycle.operation + digestValue(cycle.key)
 
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
@@ -1429,14 +1482,14 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 	}
 	defer rollback(tx)
 	q := qpay.New(tx)
-	if err := q.LockPaymentKey(ctx, "payment-pix-auto-cycle:"+string(input.Environment)+":"+input.Merchant+":"+input.RemotePaymentID); err != nil {
+	if err := q.LockPaymentKey(ctx, cycle.scope+":"+string(cycle.environment)+":"+cycle.merchant+":"+cycle.key); err != nil {
 		return "", dbError(err)
 	}
 	if row, err := q.GetPaymentSettlementByRemote(ctx, qpay.GetPaymentSettlementByRemoteParams{
-		Provider: "asaas", Environment: string(input.Environment), Merchant: input.Merchant,
-		RemotePaymentID: input.RemotePaymentID,
+		Provider: string(cycle.provider), Environment: string(cycle.environment), Merchant: cycle.merchant,
+		RemotePaymentID: cycle.remotePaymentID,
 	}); err == nil {
-		if row.Channel != string(domain.ChannelPixAutomatic) || row.AmountCentavos != input.Amount.Centavos {
+		if row.Channel != string(cycle.channel) || row.AmountCentavos != cycle.amount.Centavos {
 			return "", domain.ErrConflict
 		}
 		return uuidText(row.OrderID), nil
@@ -1444,8 +1497,8 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 		return "", dbError(err)
 	}
 	if operation, err := q.GetPaymentOperationByKey(ctx, qpay.GetPaymentOperationByKeyParams{
-		AccountID: accountID, Provider: "asaas", Environment: string(input.Environment),
-		Merchant: input.Merchant, OperationKey: operationKey,
+		AccountID: accountID, Provider: string(cycle.provider), Environment: string(cycle.environment),
+		Merchant: cycle.merchant, OperationKey: operationKey,
 	}); err == nil {
 		if !operation.OrderID.Valid {
 			return "", domain.ErrBinding
@@ -1456,11 +1509,11 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 	}
 	now := time.Now().UTC()
 	rows, err := q.InsertPaymentOrder(ctx, qpay.InsertPaymentOrderParams{
-		ID: orderUID, AccountID: accountID, OfferID: input.OfferID,
-		Family: input.Family, CatalogVersion: input.CatalogVersion, Channel: string(domain.ChannelPixAutomatic),
-		AmountCentavos: input.Amount.Centavos, Currency: "BRL", Capabilities: input.Capabilities,
-		State: string(domain.OrderPending), QuotedAt: stamp(input.SettledAt),
-		ExpiresAt: stamp(input.SettledAt.Add(domain.QuoteTTL)),
+		ID: orderUID, AccountID: accountID, OfferID: cycle.offerID,
+		Family: cycle.family, CatalogVersion: cycle.catalogVersion, Channel: string(cycle.channel),
+		AmountCentavos: cycle.amount.Centavos, Currency: "BRL", Capabilities: cycle.capabilities,
+		State: string(domain.OrderPending), QuotedAt: stamp(cycle.settledAt),
+		ExpiresAt: stamp(cycle.settledAt.Add(domain.QuoteTTL)),
 	})
 	if err != nil {
 		return "", dbError(err)
@@ -1470,22 +1523,22 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 		if getErr != nil {
 			return "", dbError(getErr)
 		}
-		if uuidText(existing.AccountID) != input.AccountID || existing.OfferID != input.OfferID ||
-			existing.Channel != string(domain.ChannelPixAutomatic) || existing.AmountCentavos != input.Amount.Centavos ||
-			existing.CatalogVersion != input.CatalogVersion || !sameSet(existing.Capabilities, input.Capabilities) {
+		if uuidText(existing.AccountID) != cycle.accountID || existing.OfferID != cycle.offerID ||
+			existing.Channel != string(cycle.channel) || existing.AmountCentavos != cycle.amount.Centavos ||
+			existing.CatalogVersion != cycle.catalogVersion || !sameSet(existing.Capabilities, cycle.capabilities) {
 			return "", domain.ErrConflict
 		}
 	}
 	if err := q.InsertPaymentOperation(ctx, qpay.InsertPaymentOperationParams{
-		ID: operationUID, AccountID: accountID, Provider: "asaas",
-		Environment: string(input.Environment), Merchant: input.Merchant,
-		OperationKey: operationKey, Kind: "reconcile", PayloadHash: digestValue(input.RemotePaymentID),
+		ID: operationUID, AccountID: accountID, Provider: string(cycle.provider),
+		Environment: string(cycle.environment), Merchant: cycle.merchant,
+		OperationKey: operationKey, Kind: "reconcile", PayloadHash: digestValue(cycle.key),
 		OrderID: orderUID, LeaseUntil: stamp(now.Add(time.Minute)),
 	}); err != nil {
 		return "", dbError(err)
 	}
 	resolved, err := q.ResolvePaymentOperation(ctx, qpay.ResolvePaymentOperationParams{
-		State: "SUCCEEDED", RemoteID: nullableText(input.RemotePaymentID), LeaseUntil: stamp(now),
+		State: "SUCCEEDED", RemoteID: nullableText(cycle.remotePaymentID), LeaseUntil: stamp(now),
 		CompletedAt: stamp(now), ID: operationUID, Generation: 1,
 	})
 	if err != nil {
@@ -1494,11 +1547,12 @@ func (s *Store) EnsurePixAutoCycleOrder(ctx context.Context, input app.PixAutoCy
 	if resolved != 1 {
 		return "", domain.ErrConflict
 	}
-	if err := q.InsertPaymentPixAutoCycleAttempt(ctx, qpay.InsertPaymentPixAutoCycleAttemptParams{
-		ID: attemptUID, OperationID: operationUID, OrderID: orderUID,
-		Environment: string(input.Environment), Merchant: input.Merchant,
-		PayloadHash: digestValue(input.RemotePaymentID), RemoteID: nullableText(input.RemotePaymentID),
-		LeaseUntil: stamp(input.SettledAt), CreatedAt: stamp(input.SettledAt),
+	if err := q.InsertPaymentCycleAttempt(ctx, qpay.InsertPaymentCycleAttemptParams{
+		Provider: string(cycle.provider),
+		ID:       attemptUID, OperationID: operationUID, OrderID: orderUID,
+		Environment: string(cycle.environment), Merchant: cycle.merchant,
+		PayloadHash: digestValue(cycle.key), RemoteID: nullableText(cycle.remotePaymentID),
+		LeaseUntil: stamp(cycle.settledAt), CreatedAt: stamp(cycle.settledAt),
 	}); err != nil {
 		return "", dbError(err)
 	}

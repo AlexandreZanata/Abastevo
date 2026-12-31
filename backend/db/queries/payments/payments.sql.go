@@ -1615,6 +1615,47 @@ func (q *Queries) InsertPaymentCycle(ctx context.Context, arg InsertPaymentCycle
 	return result.RowsAffected(), nil
 }
 
+const insertPaymentCycleAttempt = `-- name: InsertPaymentCycleAttempt :exec
+INSERT INTO payment_attempts(
+ id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
+ state,remote_id,lease_until,created_at,updated_at,completed_at
+) VALUES(
+ $1::uuid,$2::uuid,$3::uuid,1,1,
+ $4,$5,$6,$7,
+ 'SUCCEEDED',$8,$9::timestamptz,
+ $10::timestamptz,$10::timestamptz,$10::timestamptz
+)
+`
+
+type InsertPaymentCycleAttemptParams struct {
+	ID          pgtype.UUID        `json:"id"`
+	OperationID pgtype.UUID        `json:"operation_id"`
+	OrderID     pgtype.UUID        `json:"order_id"`
+	Provider    string             `json:"provider"`
+	Environment string             `json:"environment"`
+	Merchant    string             `json:"merchant"`
+	PayloadHash string             `json:"payload_hash"`
+	RemoteID    pgtype.Text        `json:"remote_id"`
+	LeaseUntil  pgtype.Timestamptz `json:"lease_until"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) InsertPaymentCycleAttempt(ctx context.Context, arg InsertPaymentCycleAttemptParams) error {
+	_, err := q.db.Exec(ctx, insertPaymentCycleAttempt,
+		arg.ID,
+		arg.OperationID,
+		arg.OrderID,
+		arg.Provider,
+		arg.Environment,
+		arg.Merchant,
+		arg.PayloadHash,
+		arg.RemoteID,
+		arg.LeaseUntil,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const insertPaymentDispute = `-- name: InsertPaymentDispute :one
 INSERT INTO payment_disputes(
  id,account_id,offer_id,grant_id,settlement_id,provider,environment,merchant,
@@ -1898,45 +1939,6 @@ func (q *Queries) InsertPaymentOrder(ctx context.Context, arg InsertPaymentOrder
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const insertPaymentPixAutoCycleAttempt = `-- name: InsertPaymentPixAutoCycleAttempt :exec
-INSERT INTO payment_attempts(
- id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
- state,remote_id,lease_until,created_at,updated_at,completed_at
-) VALUES(
- $1::uuid,$2::uuid,$3::uuid,1,1,
- 'asaas',$4,$5,$6,
- 'SUCCEEDED',$7,$8::timestamptz,
- $9::timestamptz,$9::timestamptz,$9::timestamptz
-)
-`
-
-type InsertPaymentPixAutoCycleAttemptParams struct {
-	ID          pgtype.UUID        `json:"id"`
-	OperationID pgtype.UUID        `json:"operation_id"`
-	OrderID     pgtype.UUID        `json:"order_id"`
-	Environment string             `json:"environment"`
-	Merchant    string             `json:"merchant"`
-	PayloadHash string             `json:"payload_hash"`
-	RemoteID    pgtype.Text        `json:"remote_id"`
-	LeaseUntil  pgtype.Timestamptz `json:"lease_until"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) InsertPaymentPixAutoCycleAttempt(ctx context.Context, arg InsertPaymentPixAutoCycleAttemptParams) error {
-	_, err := q.db.Exec(ctx, insertPaymentPixAutoCycleAttempt,
-		arg.ID,
-		arg.OperationID,
-		arg.OrderID,
-		arg.Environment,
-		arg.Merchant,
-		arg.PayloadHash,
-		arg.RemoteID,
-		arg.LeaseUntil,
-		arg.CreatedAt,
-	)
-	return err
 }
 
 const insertPaymentProviderHold = `-- name: InsertPaymentProviderHold :one

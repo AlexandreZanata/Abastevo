@@ -141,6 +141,7 @@ type SettlementStore interface {
 	MandateForSubscription(context.Context, domain.Environment, string, string) (MandateRecord, error)
 	RecordSettlement(context.Context, SettlementInput) (SettlementOutcome, error)
 	EnsurePixAutoCycleOrder(context.Context, PixAutoCycleOrderInput) (string, error)
+	EnsureCardCycleOrder(context.Context, CardCycleOrderInput) (string, error)
 	MarkInbox(context.Context, InboxEvent, string, string) error
 	RevokeGrant(context.Context, string, time.Time) error
 }

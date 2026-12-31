@@ -334,13 +334,13 @@ RETURNING *;
 SELECT * FROM payment_pix_auto_eligibility
 WHERE provider='asaas' AND environment=sqlc.arg(environment) AND merchant=sqlc.arg(merchant);
 
--- name: InsertPaymentPixAutoCycleAttempt :exec
+-- name: InsertPaymentCycleAttempt :exec
 INSERT INTO payment_attempts(
  id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
  state,remote_id,lease_until,created_at,updated_at,completed_at
 ) VALUES(
  sqlc.arg(id)::uuid,sqlc.arg(operation_id)::uuid,sqlc.arg(order_id)::uuid,1,1,
- 'asaas',sqlc.arg(environment),sqlc.arg(merchant),sqlc.arg(payload_hash),
+ sqlc.arg(provider),sqlc.arg(environment),sqlc.arg(merchant),sqlc.arg(payload_hash),
  'SUCCEEDED',sqlc.arg(remote_id),sqlc.arg(lease_until)::timestamptz,
  sqlc.arg(created_at)::timestamptz,sqlc.arg(created_at)::timestamptz,sqlc.arg(created_at)::timestamptz
 );
