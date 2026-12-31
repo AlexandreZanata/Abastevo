@@ -1,0 +1,12 @@
+{"model":"community/forum-public","rules":["B-BR-FOR-04","B-BR-FOR-08"],"cases":[
+{"in":{"state":"DRAFT","visible":true},"out":false},
+{"in":{"state":"DRAFT","visible":false},"out":false},
+{"in":{"state":"PENDING_REVIEW","visible":true},"out":false},
+{"in":{"state":"PENDING_REVIEW","visible":false},"out":false},
+{"in":{"state":"PUBLISHED","visible":true},"out":true},
+{"in":{"state":"PUBLISHED","visible":false},"out":false},
+{"in":{"state":"REJECTED","visible":true},"out":false},
+{"in":{"state":"REJECTED","visible":false},"out":false},
+{"in":{"state":"REMOVED","visible":true},"out":false},
+{"in":{"state":"REMOVED","visible":false},"out":false}
+]}

@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-UPDATE-01", "title": "New version notice", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-UPDATE-01", "title": "New version notice", "doc": "docs/product/notifications.md", "kind": "logic", "state": "proved", "code": ["domain/src/main/kotlin/com/anpfuel/domain/rule/UpdateNoticeRule.kt#isDue", "domain/src/main/kotlin/com/anpfuel/domain/rule/UpdateNoticeRule.kt#notice"], "tests": ["domain/src/test/kotlin/com/anpfuel/domain/contract/LeanCommunityDeviceContractTest.kt#theDayOfTheUpdateNotice", "domain/src/test/kotlin/com/anpfuel/domain/contract/LeanCommunityDeviceContractTest.kt#theUpdateNotice"], "models": ["community/device-update-day", "community/device-update"], "note": "What Google Play answers about the version is outside the proof."}
 ]

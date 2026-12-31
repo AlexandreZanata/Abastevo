@@ -1,0 +1,15 @@
+{"model":"core/garage","rules":["BR-027"],"cases":[
+{"in":{"asks":[],"count":0},"out":{"count":0,"room":true}},
+{"in":{"asks":[],"count":1},"out":{"count":1,"room":true}},
+{"in":{"asks":[],"count":2},"out":{"count":2,"room":true}},
+{"in":{"asks":[],"count":3},"out":{"count":3,"room":false}},
+{"in":{"asks":[],"count":4},"out":{"count":4,"room":false}},
+{"in":{"asks":[],"count":5},"out":{"count":5,"room":false}},
+{"in":{"asks":[],"count":0},"out":{"count":0,"room":true}},
+{"in":{"asks":[true],"count":0},"out":{"count":1,"room":true}},
+{"in":{"asks":[true,true,true],"count":0},"out":{"count":3,"room":false}},
+{"in":{"asks":[true,true,true,true],"count":0},"out":{"count":3,"room":false}},
+{"in":{"asks":[true,true,true,false,true,true],"count":0},"out":{"count":3,"room":false}},
+{"in":{"asks":[false,true],"count":0},"out":{"count":1,"room":true}},
+{"in":{"asks":[true,true,true,true,false,false,true,true,true],"count":0},"out":{"count":3,"room":false}}
+]}

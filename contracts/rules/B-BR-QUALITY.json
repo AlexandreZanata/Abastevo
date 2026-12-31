@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-QUALITY-01", "title": "(reading again)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-QUALITY-01", "title": "(reading again)", "doc": "docs/backend/anp-ingestion.md", "kind": "data", "state": "tested", "code": ["backend/internal/modules/quality/adapters/jobs/live_discovery.go#discoveryDedupe"], "tests": ["backend/internal/modules/quality/adapters/jobs/live_discovery_integration_test.go#TestANewReaderReadsRefusedFilesOnceMore", "backend/internal/modules/quality/adapters/jobs/live_discovery_integration_test.go#TestLiveDiscoveryReplayCorrectionDeadAndRecovery"], "models": [], "note": ""}
 ]

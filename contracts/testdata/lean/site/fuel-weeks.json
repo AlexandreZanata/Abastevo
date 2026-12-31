@@ -1,0 +1,13 @@
+{"model":"site/fuel-weeks","rules":["B-BR-SEO-11"],"cases":[
+{"in":[],"out":[]},
+{"in":[null],"out":[]},
+{"in":[6000],"out":[6000]},
+{"in":[null,null,null],"out":[]},
+{"in":[6000,null,null],"out":[6000]},
+{"in":[null,6000],"out":[null,6000]},
+{"in":[null,null,6000,null],"out":[null,null,6000]},
+{"in":[6100,null,6000],"out":[6100,null,6000]},
+{"in":[6100,null,null,6000,null],"out":[6100,null,null,6000]},
+{"in":[6200,6100,6000,5900],"out":[6200,6100,6000,5900]},
+{"in":[null,6100,null,5900,null,null],"out":[null,6100,null,5900]}
+]}

@@ -1,0 +1,17 @@
+{"model":"defense/own-account","rules":["CTB-15"],"cases":[
+{"in":{"command":"approve","linked":0},"out":{"audit":3,"outcome":"done"}},
+{"in":{"command":"approve","linked":1},"out":{"audit":0,"outcome":"forbidden"}},
+{"in":{"command":"approve","linked":2},"out":{"audit":3,"outcome":"done"}},
+{"in":{"command":"reject","linked":0},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"reject","linked":1},"out":{"audit":0,"outcome":"forbidden"}},
+{"in":{"command":"reject","linked":2},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"link","linked":0},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"link","linked":1},"out":{"audit":0,"outcome":"forbidden"}},
+{"in":{"command":"link","linked":2},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"hide","linked":0},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"hide","linked":1},"out":{"audit":0,"outcome":"forbidden"}},
+{"in":{"command":"hide","linked":2},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"show","linked":0},"out":{"audit":1,"outcome":"done"}},
+{"in":{"command":"show","linked":1},"out":{"audit":0,"outcome":"forbidden"}},
+{"in":{"command":"show","linked":2},"out":{"audit":1,"outcome":"done"}}
+]}

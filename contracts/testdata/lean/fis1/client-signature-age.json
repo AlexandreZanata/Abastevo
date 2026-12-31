@@ -1,0 +1,17 @@
+{"model":"fis1/client-signature-age","rules":["B-BR-FIS-018"],"cases":[
+{"in":{"now":1000,"signed":939},"out":false},
+{"in":{"now":1000,"signed":940},"out":true},
+{"in":{"now":1000,"signed":941},"out":true},
+{"in":{"now":1000,"signed":1000},"out":true},
+{"in":{"now":1000,"signed":1059},"out":true},
+{"in":{"now":1000,"signed":1060},"out":true},
+{"in":{"now":1000,"signed":1061},"out":false},
+{"in":{"now":0,"signed":0},"out":false},
+{"in":{"now":30,"signed":0},"out":false},
+{"in":{"now":30,"signed":-1},"out":false},
+{"in":{"now":0,"signed":30},"out":false},
+{"in":{"now":-1,"signed":30},"out":false},
+{"in":{"now":1,"signed":1},"out":true},
+{"in":{"now":61,"signed":1},"out":true},
+{"in":{"now":62,"signed":1},"out":false}
+]}

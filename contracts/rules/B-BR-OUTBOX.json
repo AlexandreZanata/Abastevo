@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-OUTBOX-LEASE-01", "title": "Only the attempt holding the current dispatch nonce may park a", "doc": "docs/architecture/android-stack.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-OUTBOX-LEASE-01", "title": "Only the attempt holding the current dispatch nonce may park a", "doc": "docs/architecture/android-stack.md", "kind": "data", "state": "tested", "code": ["data/src/main/kotlin/com/anpfuel/data/local/dao/ContributionOutboxDao.kt#markRefused"], "tests": ["data/src/androidTest/kotlin/com/anpfuel/data/local/ContributionLeaseRaceTest.kt#onlyTheCurrentAttemptCanParkAnInFlightRow", "data/src/test/kotlin/com/anpfuel/data/repository/RoomContributionOutboxRepositoryTest.kt#an expired attempt cannot park a later dispatch of the same revision"], "models": [], "note": "Read, not run here. The real query is asked only by the device test; the other one uses a store in memory."}
 ]

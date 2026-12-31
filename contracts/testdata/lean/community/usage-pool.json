@@ -1,0 +1,11 @@
+{"model":"community/usage-pool","rules":["B-BR-USAGE-07"],"cases":[
+{"in":{"totals":[]},"out":{"pooled":0,"shown":[]}},
+{"in":{"totals":[0]},"out":{"pooled":0,"shown":[0]}},
+{"in":{"totals":[4]},"out":{"pooled":4,"shown":[0]}},
+{"in":{"totals":[5]},"out":{"pooled":0,"shown":[5]}},
+{"in":{"totals":[4,5]},"out":{"pooled":4,"shown":[0,5]}},
+{"in":{"totals":[5,4]},"out":{"pooled":4,"shown":[5,0]}},
+{"in":{"totals":[1,1,1,1,1]},"out":{"pooled":5,"shown":[0,0,0,0,0]}},
+{"in":{"totals":[4,4,4]},"out":{"pooled":12,"shown":[0,0,0]}},
+{"in":{"totals":[100,3,7,0,5,4]},"out":{"pooled":7,"shown":[100,0,7,0,5,0]}}
+]}

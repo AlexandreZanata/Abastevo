@@ -1,0 +1,17 @@
+{"model":"vehicles/work-views","rules":["B-BR-DRV-04","B-BR-DRV-12"],"cases":[
+{"in":{"cash":[],"earned":[]},"out":{"bank":0,"cash":0,"earned":0,"wallet":0}},
+{"in":{"cash":[],"earned":[500]},"out":{"bank":0,"cash":0,"earned":500,"wallet":0}},
+{"in":{"cash":[{"account":"BANK","amount":300,"id":"a","kind":"PAYOUT"}],"earned":[500,-200]},"out":{"bank":300,"cash":0,"earned":300,"wallet":0}},
+{"in":{"cash":[{"account":"BANK","amount":500,"id":"a","kind":"PAYOUT"},{"account":"WALLET","amount":20,"id":"b","kind":"WALLET_TRANSFER"},{"account":"CASH","amount":7,"id":"c","kind":"CASH_RECEIPT"},{"account":"BANK","amount":1,"id":"d","kind":"PAYOUT"}],"earned":[500]},"out":{"bank":501,"cash":7,"earned":500,"wallet":20}},
+{"in":{"cash":[{"account":"BANK","amount":1,"id":"a","kind":"PAYOUT"},{"account":"BANK","amount":1,"id":"a","kind":"PAYOUT"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":1,"id":"","kind":"PAYOUT"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":-1,"id":"a","kind":"PAYOUT"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":1,"id":"a","kind":"EARNING"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"CARD","amount":1,"id":"a","kind":"PAYOUT"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":1000000000000,"id":"a","kind":"PAYOUT"}],"earned":[1000000000000]},"out":{"bank":1000000000000,"cash":0,"earned":1000000000000,"wallet":0}},
+{"in":{"cash":[],"earned":[1000000000000,1]},"out":null},
+{"in":{"cash":[],"earned":[1000000000001]},"out":null},
+{"in":{"cash":[],"earned":[-1000000000000,-1]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":1000000000000,"id":"a","kind":"PAYOUT"},{"account":"BANK","amount":1,"id":"b","kind":"PAYOUT"}],"earned":[500]},"out":null},
+{"in":{"cash":[{"account":"BANK","amount":1000000000000,"id":"a","kind":"PAYOUT"},{"account":"CASH","amount":1,"id":"b","kind":"PAYOUT"}],"earned":[500]},"out":{"bank":1000000000000,"cash":1,"earned":500,"wallet":0}}
+]}

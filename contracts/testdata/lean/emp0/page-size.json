@@ -1,0 +1,15 @@
+{"model":"emp0/page-size","rules":["B-BR-EMP-12"],"cases":[
+{"in":{"limit":-100},"out":null},
+{"in":{"limit":-1},"out":null},
+{"in":{"limit":0},"out":20},
+{"in":{"limit":1},"out":1},
+{"in":{"limit":2},"out":2},
+{"in":{"limit":19},"out":19},
+{"in":{"limit":20},"out":20},
+{"in":{"limit":21},"out":21},
+{"in":{"limit":50},"out":50},
+{"in":{"limit":99},"out":99},
+{"in":{"limit":100},"out":100},
+{"in":{"limit":101},"out":null},
+{"in":{"limit":1000},"out":null}
+]}

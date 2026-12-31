@@ -1,9 +1,617 @@
+import Abastevo.Rules.Access
+import Abastevo.Rules.AccessAgreement
+import Abastevo.Rules.AccessAmend
+import Abastevo.Rules.AccessApi
+import Abastevo.Rules.AccessBudget
+import Abastevo.Rules.AccessCatalog
+import Abastevo.Rules.AccessExpiry
+import Abastevo.Rules.AccessGate
+import Abastevo.Rules.AccessMembership
+import Abastevo.Rules.AccessReview
+import Abastevo.Rules.AccessStation
+import Abastevo.Rules.AccessTrail
+import Abastevo.Rules.BackofficeAccess
+import Abastevo.Rules.BackofficeData
+import Abastevo.Rules.BackofficeDefense
+import Abastevo.Rules.BackofficeDoor
+import Abastevo.Rules.BackofficeFactor
+import Abastevo.Rules.BackofficeLogin
+import Abastevo.Rules.BackofficeReview
+import Abastevo.Rules.ClaimsAuthority
+import Abastevo.Rules.ClaimsCheck
+import Abastevo.Rules.ClaimsFinding
+import Abastevo.Rules.ClaimsIntake
+import Abastevo.Rules.ClaimsKpi
+import Abastevo.Rules.CoinsAds
+import Abastevo.Rules.CoinsCommunity
+import Abastevo.Rules.CoinsDoors
+import Abastevo.Rules.CoinsExchange
+import Abastevo.Rules.CoinsPauta
+import Abastevo.Rules.CoinsPlans
+import Abastevo.Rules.CoinsPremium
+import Abastevo.Rules.CoinsPurchase
+import Abastevo.Rules.CoinsQuote
+import Abastevo.Rules.CoinsRanking
+import Abastevo.Rules.CoinsRecords
+import Abastevo.Rules.CoinsRelease
+import Abastevo.Rules.CoinsStore
+import Abastevo.Rules.CoinsVehicle
+import Abastevo.Rules.CoinsVisit
+import Abastevo.Rules.CommunityAlerts
+import Abastevo.Rules.CommunityChat
+import Abastevo.Rules.CommunityDevice
+import Abastevo.Rules.CommunityForms
+import Abastevo.Rules.CommunityForum
+import Abastevo.Rules.CommunityHelpdesk
+import Abastevo.Rules.CommunityNotices
+import Abastevo.Rules.CommunityPublishing
+import Abastevo.Rules.CommunityRevendas
+import Abastevo.Rules.CommunitySafety
+import Abastevo.Rules.CommunityUsage
+import Abastevo.Rules.CoreApp
+import Abastevo.Rules.CoreConsensus
+import Abastevo.Rules.CoreFleet
+import Abastevo.Rules.CoreMoney
+import Abastevo.Rules.CoreNames
+import Abastevo.Rules.CoreScenarios
+import Abastevo.Rules.CoreWrites
+import Abastevo.Rules.DefenseAsk
+import Abastevo.Rules.DefenseClient
+import Abastevo.Rules.DefenseContributor
+import Abastevo.Rules.DefenseCorrection
+import Abastevo.Rules.DefenseCrash
+import Abastevo.Rules.DefenseExport
+import Abastevo.Rules.DefenseFine
+import Abastevo.Rules.DefenseGrant
+import Abastevo.Rules.DefenseMeasure
+import Abastevo.Rules.DefensePolicy
+import Abastevo.Rules.DefenseRoute
+import Abastevo.Rules.DefenseShare
+import Abastevo.Rules.DefenseSnapshot
+import Abastevo.Rules.DefenseSwitch
+import Abastevo.Rules.Emp0Access
+import Abastevo.Rules.Emp0Membership
+import Abastevo.Rules.Emp0Organization
+import Abastevo.Rules.Emp0Page
+import Abastevo.Rules.Emp0Party
+import Abastevo.Rules.Emp0Settings
+import Abastevo.Rules.Emp0Structure
+import Abastevo.Rules.Emp0Sync
+import Abastevo.Rules.Emp0Values
+import Abastevo.Rules.Emp1Amend
+import Abastevo.Rules.Emp1Budget
+import Abastevo.Rules.Emp1Document
+import Abastevo.Rules.Emp1Expense
+import Abastevo.Rules.Emp1Fueling
+import Abastevo.Rules.Emp1Held
+import Abastevo.Rules.Emp1Intake
+import Abastevo.Rules.Emp1Meter
+import Abastevo.Rules.Emp1Payable
+import Abastevo.Rules.Emp1Queue
+import Abastevo.Rules.Emp1Review
+import Abastevo.Rules.Emp1Source
+import Abastevo.Rules.Emp2Access
+import Abastevo.Rules.Emp2Budget
+import Abastevo.Rules.Emp2Document
+import Abastevo.Rules.Emp2Export
+import Abastevo.Rules.Emp2Fiscal
+import Abastevo.Rules.Emp2Fleet
+import Abastevo.Rules.Emp2Fueling
+import Abastevo.Rules.Emp2Intake
+import Abastevo.Rules.Emp2Meter
+import Abastevo.Rules.Emp2Notice
+import Abastevo.Rules.Emp2Period
+import Abastevo.Rules.Emp2Trail
+import Abastevo.Rules.Emp2Trip
+import Abastevo.Rules.Emp3Attachment
+import Abastevo.Rules.Emp3Checklist
+import Abastevo.Rules.Emp3Device
+import Abastevo.Rules.Emp3Incident
+import Abastevo.Rules.Emp3Late
+import Abastevo.Rules.Emp3Logbook
+import Abastevo.Rules.Emp3Mission
+import Abastevo.Rules.Emp3Reference
+import Abastevo.Rules.Emp3Review
+import Abastevo.Rules.Emp3Start
+import Abastevo.Rules.Emp3Trip
+import Abastevo.Rules.Emp4Batch
+import Abastevo.Rules.Emp4Checklist
+import Abastevo.Rules.Emp4Closure
+import Abastevo.Rules.Emp4Conflict
+import Abastevo.Rules.Emp4Distance
+import Abastevo.Rules.Emp4Expense
+import Abastevo.Rules.Emp4Meter
+import Abastevo.Rules.Emp4Mission
+import Abastevo.Rules.Emp4Policy
+import Abastevo.Rules.Emp4PolicyRead
+import Abastevo.Rules.Emp4Reuse
+import Abastevo.Rules.Emp4Session
+import Abastevo.Rules.Emp4Stops
+import Abastevo.Rules.Emp4Summary
+import Abastevo.Rules.Emp4Track
+import Abastevo.Rules.Emp5Agreement
+import Abastevo.Rules.Emp5Closing
+import Abastevo.Rules.Emp5Content
+import Abastevo.Rules.Emp5Expense
+import Abastevo.Rules.Emp5Gate
+import Abastevo.Rules.Emp5Insight
+import Abastevo.Rules.Emp5Interruption
+import Abastevo.Rules.Emp5Live
+import Abastevo.Rules.Emp5Maintenance
+import Abastevo.Rules.Emp5Mission
+import Abastevo.Rules.Emp5Permission
+import Abastevo.Rules.Emp5Reference
+import Abastevo.Rules.Emp5Revocation
+import Abastevo.Rules.Emp5Route
+import Abastevo.Rules.Emp5Sampler
+import Abastevo.Rules.Emp5Stock
+import Abastevo.Rules.Emp6Billing
+import Abastevo.Rules.Emp6Connector
+import Abastevo.Rules.Emp6Data
+import Abastevo.Rules.Emp6Finding
+import Abastevo.Rules.Emp6Fleet
+import Abastevo.Rules.Emp6Fueling
+import Abastevo.Rules.Emp6Money
+import Abastevo.Rules.Emp6Panel
+import Abastevo.Rules.Emp6Pilot
+import Abastevo.Rules.Emp6Plan
+import Abastevo.Rules.Emp6Reading
+import Abastevo.Rules.Emp6Settlement
+import Abastevo.Rules.Emp6Sheet
+import Abastevo.Rules.Emp7Advance
+import Abastevo.Rules.Emp7Amendment
+import Abastevo.Rules.Emp7Approval
+import Abastevo.Rules.Emp7Consumption
+import Abastevo.Rules.Emp7Delegation
+import Abastevo.Rules.Emp7Member
+import Abastevo.Rules.Emp7Overrun
+import Abastevo.Rules.Emp7Reach
+import Abastevo.Rules.Emp8Category
+import Abastevo.Rules.Emp8Days
+import Abastevo.Rules.Emp8History
+import Abastevo.Rules.Emp8Payable
+import Abastevo.Rules.Emp8Reports
+import Abastevo.Rules.Emp8Split
+import Abastevo.Rules.Emp8Trail
+import Abastevo.Rules.Fis1Billing
+import Abastevo.Rules.Fis1Cash
+import Abastevo.Rules.Fis1Client
+import Abastevo.Rules.Fis1Codes
+import Abastevo.Rules.Fis1Entry
+import Abastevo.Rules.Fis1Ledger
+import Abastevo.Rules.Fis1Order
+import Abastevo.Rules.Fis1Panel
+import Abastevo.Rules.Fis1Party
+import Abastevo.Rules.Fis1Product
+import Abastevo.Rules.Fis1Schedule
+import Abastevo.Rules.Fis2Allowance
+import Abastevo.Rules.Fis2Chain
+import Abastevo.Rules.Fis2Checkout
+import Abastevo.Rules.Fis2Dispatch
+import Abastevo.Rules.Fis2Event
+import Abastevo.Rules.Fis2Reply
+import Abastevo.Rules.Fis2Review
+import Abastevo.Rules.Fis2Service
+import Abastevo.Rules.Fis3Accountant
+import Abastevo.Rules.Fis3Allocate
+import Abastevo.Rules.Fis3Archive
+import Abastevo.Rules.Fis3Cash
+import Abastevo.Rules.Fis3Document
+import Abastevo.Rules.Fis3Goods
+import Abastevo.Rules.Fis3Number
+import Abastevo.Rules.Fis3Operation
+import Abastevo.Rules.Fis3Protocol
+import Abastevo.Rules.Fis3Service
+import Abastevo.Rules.Fis3Simples
+import Abastevo.Rules.Fis3Site
+import Abastevo.Rules.Fis3Stock
+import Abastevo.Rules.Fis3Table
+import Abastevo.Rules.Fis4GameCargo
+import Abastevo.Rules.Fis4GameCheckers
+import Abastevo.Rules.Fis4GameCore
+import Abastevo.Rules.Fis4GameDomino
+import Abastevo.Rules.Fis4GameSolitaire
+import Abastevo.Rules.Fis4GameTiles
+import Abastevo.Rules.Fis4Operations
+import Abastevo.Rules.Fis4Panel
+import Abastevo.Rules.Fis4Print
+import Abastevo.Rules.Fis4Report
+import Abastevo.Rules.Fis4Schedule
+import Abastevo.Rules.Fis4Settlement
 import Abastevo.Rules.Forum
+import Abastevo.Rules.FuelingsForm
+import Abastevo.Rules.FuelingsMaintenance
+import Abastevo.Rules.FuelingsReview
+import Abastevo.Rules.FuelingsSpans
+import Abastevo.Rules.FuelingsValues
+import Abastevo.Rules.MapsAssistant
+import Abastevo.Rules.MapsEnergy
+import Abastevo.Rules.MapsPhone
+import Abastevo.Rules.MapsPlanner
+import Abastevo.Rules.MapsPublication
+import Abastevo.Rules.MapsReports
+import Abastevo.Rules.MapsRoutes
+import Abastevo.Rules.MapsSaved
 import Abastevo.Rules.ModuleHealth
+import Abastevo.Rules.Money
+import Abastevo.Rules.MoneyDay
+import Abastevo.Rules.MoneyFleetLife
+import Abastevo.Rules.MoneyFleetUse
+import Abastevo.Rules.MoneyMeter
+import Abastevo.Rules.MoneyMeterUse
+import Abastevo.Rules.MoneyRatios
+import Abastevo.Rules.MoneyShift
+import Abastevo.Rules.MoneyTrip
+import Abastevo.Rules.OrganizationIdentity
+import Abastevo.Rules.OrganizationLife
+import Abastevo.Rules.OrganizationStructure
+import Abastevo.Rules.PricesApp
+import Abastevo.Rules.PricesHealth
+import Abastevo.Rules.PricesHistory
+import Abastevo.Rules.PricesQuality
+import Abastevo.Rules.PricesRelease
+import Abastevo.Rules.PricesReview
+import Abastevo.Rules.PricesStation
+import Abastevo.Rules.PricesWeek
+import Abastevo.Rules.ReportsBooks
+import Abastevo.Rules.ReportsExport
+import Abastevo.Rules.ReportsFigures
+import Abastevo.Rules.ReportsPlatform
+import Abastevo.Rules.ReportsReview
+import Abastevo.Rules.ReportsStation
+import Abastevo.Rules.RestAnswer
+import Abastevo.Rules.RestChat
+import Abastevo.Rules.RestMarket
+import Abastevo.Rules.RestPanel
+import Abastevo.Rules.RestReport
+import Abastevo.Rules.RestRoad
+import Abastevo.Rules.RestSite
+import Abastevo.Rules.SiteAddress
+import Abastevo.Rules.SiteAreas
+import Abastevo.Rules.SiteBudget
+import Abastevo.Rules.SiteBulletin
+import Abastevo.Rules.SiteGasoline
+import Abastevo.Rules.SiteIndex
+import Abastevo.Rules.SiteLanguage
+import Abastevo.Rules.SiteLinks
+import Abastevo.Rules.SiteMean
+import Abastevo.Rules.SiteNotice
+import Abastevo.Rules.SiteOffline
+import Abastevo.Rules.SiteReading
+import Abastevo.Rules.SiteRoads
+import Abastevo.Rules.SiteSearch
+import Abastevo.Rules.SiteTitle
+import Abastevo.Rules.SiteVisit
+import Abastevo.Rules.TrackingAccess
+import Abastevo.Rules.TrackingDistance
+import Abastevo.Rules.TrackingLive
+import Abastevo.Rules.TrackingOffline
+import Abastevo.Rules.TrackingRoute
+import Abastevo.Rules.TrackingSession
+import Abastevo.Rules.TrackingTrack
+import Abastevo.Rules.VehiclesCharging
+import Abastevo.Rules.VehiclesConsumption
+import Abastevo.Rules.VehiclesDevice
+import Abastevo.Rules.VehiclesElectric
+import Abastevo.Rules.VehiclesFuel
+import Abastevo.Rules.VehiclesLedger
+import Abastevo.Rules.VehiclesMetrics
+import Abastevo.Rules.VehiclesPhoto
+import Abastevo.Rules.VehiclesPlaces
+import Abastevo.Rules.VehiclesSavings
+import Abastevo.Rules.VehiclesShift
+import Abastevo.Rules.VehiclesToll
+import Abastevo.Rules.VehiclesTrip
+import Abastevo.Rules.VehiclesWeather
+import Abastevo.Rules.VehiclesWork
 
 -- Written by scripts/rule_contracts.py sync. Do not edit.
 namespace Abastevo
 def allVectors : List Vectors :=
+  Access.vectors ++
+  AccessAgreement.vectors ++
+  AccessAmend.vectors ++
+  AccessApi.vectors ++
+  AccessBudget.vectors ++
+  AccessCatalog.vectors ++
+  AccessExpiry.vectors ++
+  AccessGate.vectors ++
+  AccessMembership.vectors ++
+  AccessReview.vectors ++
+  AccessStation.vectors ++
+  AccessTrail.vectors ++
+  BackofficeAccess.vectors ++
+  BackofficeData.vectors ++
+  BackofficeDefense.vectors ++
+  BackofficeDoor.vectors ++
+  BackofficeFactor.vectors ++
+  BackofficeLogin.vectors ++
+  BackofficeReview.vectors ++
+  ClaimsAuthority.vectors ++
+  ClaimsCheck.vectors ++
+  ClaimsFinding.vectors ++
+  ClaimsIntake.vectors ++
+  ClaimsKpi.vectors ++
+  CoinsAds.vectors ++
+  CoinsCommunity.vectors ++
+  CoinsDoors.vectors ++
+  CoinsExchange.vectors ++
+  CoinsPauta.vectors ++
+  CoinsPlans.vectors ++
+  CoinsPremium.vectors ++
+  CoinsPurchase.vectors ++
+  CoinsQuote.vectors ++
+  CoinsRanking.vectors ++
+  CoinsRecords.vectors ++
+  CoinsRelease.vectors ++
+  CoinsStore.vectors ++
+  CoinsVehicle.vectors ++
+  CoinsVisit.vectors ++
+  CommunityAlerts.vectors ++
+  CommunityChat.vectors ++
+  CommunityDevice.vectors ++
+  CommunityForms.vectors ++
+  CommunityForum.vectors ++
+  CommunityHelpdesk.vectors ++
+  CommunityNotices.vectors ++
+  CommunityPublishing.vectors ++
+  CommunityRevendas.vectors ++
+  CommunitySafety.vectors ++
+  CommunityUsage.vectors ++
+  CoreApp.vectors ++
+  CoreConsensus.vectors ++
+  CoreFleet.vectors ++
+  CoreMoney.vectors ++
+  CoreNames.vectors ++
+  CoreScenarios.vectors ++
+  CoreWrites.vectors ++
+  DefenseAsk.vectors ++
+  DefenseClient.vectors ++
+  DefenseContributor.vectors ++
+  DefenseCorrection.vectors ++
+  DefenseCrash.vectors ++
+  DefenseExport.vectors ++
+  DefenseFine.vectors ++
+  DefenseGrant.vectors ++
+  DefenseMeasure.vectors ++
+  DefensePolicy.vectors ++
+  DefenseRoute.vectors ++
+  DefenseShare.vectors ++
+  DefenseSnapshot.vectors ++
+  DefenseSwitch.vectors ++
+  Emp0Access.vectors ++
+  Emp0Membership.vectors ++
+  Emp0Organization.vectors ++
+  Emp0Page.vectors ++
+  Emp0Party.vectors ++
+  Emp0Settings.vectors ++
+  Emp0Structure.vectors ++
+  Emp0Sync.vectors ++
+  Emp0Values.vectors ++
+  Emp1Amend.vectors ++
+  Emp1Budget.vectors ++
+  Emp1Document.vectors ++
+  Emp1Expense.vectors ++
+  Emp1Fueling.vectors ++
+  Emp1Held.vectors ++
+  Emp1Intake.vectors ++
+  Emp1Meter.vectors ++
+  Emp1Payable.vectors ++
+  Emp1Queue.vectors ++
+  Emp1Review.vectors ++
+  Emp1Source.vectors ++
+  Emp2Access.vectors ++
+  Emp2Budget.vectors ++
+  Emp2Document.vectors ++
+  Emp2Export.vectors ++
+  Emp2Fiscal.vectors ++
+  Emp2Fleet.vectors ++
+  Emp2Fueling.vectors ++
+  Emp2Intake.vectors ++
+  Emp2Meter.vectors ++
+  Emp2Notice.vectors ++
+  Emp2Period.vectors ++
+  Emp2Trail.vectors ++
+  Emp2Trip.vectors ++
+  Emp3Attachment.vectors ++
+  Emp3Checklist.vectors ++
+  Emp3Device.vectors ++
+  Emp3Incident.vectors ++
+  Emp3Late.vectors ++
+  Emp3Logbook.vectors ++
+  Emp3Mission.vectors ++
+  Emp3Reference.vectors ++
+  Emp3Review.vectors ++
+  Emp3Start.vectors ++
+  Emp3Trip.vectors ++
+  Emp4Batch.vectors ++
+  Emp4Checklist.vectors ++
+  Emp4Closure.vectors ++
+  Emp4Conflict.vectors ++
+  Emp4Distance.vectors ++
+  Emp4Expense.vectors ++
+  Emp4Meter.vectors ++
+  Emp4Mission.vectors ++
+  Emp4Policy.vectors ++
+  Emp4PolicyRead.vectors ++
+  Emp4Reuse.vectors ++
+  Emp4Session.vectors ++
+  Emp4Stops.vectors ++
+  Emp4Summary.vectors ++
+  Emp4Track.vectors ++
+  Emp5Agreement.vectors ++
+  Emp5Closing.vectors ++
+  Emp5Content.vectors ++
+  Emp5Expense.vectors ++
+  Emp5Gate.vectors ++
+  Emp5Insight.vectors ++
+  Emp5Interruption.vectors ++
+  Emp5Live.vectors ++
+  Emp5Maintenance.vectors ++
+  Emp5Mission.vectors ++
+  Emp5Permission.vectors ++
+  Emp5Reference.vectors ++
+  Emp5Revocation.vectors ++
+  Emp5Route.vectors ++
+  Emp5Sampler.vectors ++
+  Emp5Stock.vectors ++
+  Emp6Billing.vectors ++
+  Emp6Connector.vectors ++
+  Emp6Data.vectors ++
+  Emp6Finding.vectors ++
+  Emp6Fleet.vectors ++
+  Emp6Fueling.vectors ++
+  Emp6Money.vectors ++
+  Emp6Panel.vectors ++
+  Emp6Pilot.vectors ++
+  Emp6Plan.vectors ++
+  Emp6Reading.vectors ++
+  Emp6Settlement.vectors ++
+  Emp6Sheet.vectors ++
+  Emp7Advance.vectors ++
+  Emp7Amendment.vectors ++
+  Emp7Approval.vectors ++
+  Emp7Consumption.vectors ++
+  Emp7Delegation.vectors ++
+  Emp7Member.vectors ++
+  Emp7Overrun.vectors ++
+  Emp7Reach.vectors ++
+  Emp8Category.vectors ++
+  Emp8Days.vectors ++
+  Emp8History.vectors ++
+  Emp8Payable.vectors ++
+  Emp8Reports.vectors ++
+  Emp8Split.vectors ++
+  Emp8Trail.vectors ++
+  Fis1Billing.vectors ++
+  Fis1Cash.vectors ++
+  Fis1Client.vectors ++
+  Fis1Codes.vectors ++
+  Fis1Entry.vectors ++
+  Fis1Ledger.vectors ++
+  Fis1Order.vectors ++
+  Fis1Panel.vectors ++
+  Fis1Party.vectors ++
+  Fis1Product.vectors ++
+  Fis1Schedule.vectors ++
+  Fis2Allowance.vectors ++
+  Fis2Chain.vectors ++
+  Fis2Checkout.vectors ++
+  Fis2Dispatch.vectors ++
+  Fis2Event.vectors ++
+  Fis2Reply.vectors ++
+  Fis2Review.vectors ++
+  Fis2Service.vectors ++
+  Fis3Accountant.vectors ++
+  Fis3Allocate.vectors ++
+  Fis3Archive.vectors ++
+  Fis3Cash.vectors ++
+  Fis3Document.vectors ++
+  Fis3Goods.vectors ++
+  Fis3Number.vectors ++
+  Fis3Operation.vectors ++
+  Fis3Protocol.vectors ++
+  Fis3Service.vectors ++
+  Fis3Simples.vectors ++
+  Fis3Site.vectors ++
+  Fis3Stock.vectors ++
+  Fis3Table.vectors ++
+  Fis4GameCargo.vectors ++
+  Fis4GameCheckers.vectors ++
+  Fis4GameCore.vectors ++
+  Fis4GameDomino.vectors ++
+  Fis4GameSolitaire.vectors ++
+  Fis4GameTiles.vectors ++
+  Fis4Operations.vectors ++
+  Fis4Panel.vectors ++
+  Fis4Print.vectors ++
+  Fis4Report.vectors ++
+  Fis4Schedule.vectors ++
+  Fis4Settlement.vectors ++
   Forum.vectors ++
-  ModuleHealth.vectors
+  FuelingsForm.vectors ++
+  FuelingsMaintenance.vectors ++
+  FuelingsReview.vectors ++
+  FuelingsSpans.vectors ++
+  FuelingsValues.vectors ++
+  MapsAssistant.vectors ++
+  MapsEnergy.vectors ++
+  MapsPhone.vectors ++
+  MapsPlanner.vectors ++
+  MapsPublication.vectors ++
+  MapsReports.vectors ++
+  MapsRoutes.vectors ++
+  MapsSaved.vectors ++
+  ModuleHealth.vectors ++
+  Money.vectors ++
+  MoneyDay.vectors ++
+  MoneyFleetLife.vectors ++
+  MoneyFleetUse.vectors ++
+  MoneyMeter.vectors ++
+  MoneyMeterUse.vectors ++
+  MoneyRatios.vectors ++
+  MoneyShift.vectors ++
+  MoneyTrip.vectors ++
+  OrganizationIdentity.vectors ++
+  OrganizationLife.vectors ++
+  OrganizationStructure.vectors ++
+  PricesApp.vectors ++
+  PricesHealth.vectors ++
+  PricesHistory.vectors ++
+  PricesQuality.vectors ++
+  PricesRelease.vectors ++
+  PricesReview.vectors ++
+  PricesStation.vectors ++
+  PricesWeek.vectors ++
+  ReportsBooks.vectors ++
+  ReportsExport.vectors ++
+  ReportsFigures.vectors ++
+  ReportsPlatform.vectors ++
+  ReportsReview.vectors ++
+  ReportsStation.vectors ++
+  RestAnswer.vectors ++
+  RestChat.vectors ++
+  RestMarket.vectors ++
+  RestPanel.vectors ++
+  RestReport.vectors ++
+  RestRoad.vectors ++
+  RestSite.vectors ++
+  SiteAddress.vectors ++
+  SiteAreas.vectors ++
+  SiteBudget.vectors ++
+  SiteBulletin.vectors ++
+  SiteGasoline.vectors ++
+  SiteIndex.vectors ++
+  SiteLanguage.vectors ++
+  SiteLinks.vectors ++
+  SiteMean.vectors ++
+  SiteNotice.vectors ++
+  SiteOffline.vectors ++
+  SiteReading.vectors ++
+  SiteRoads.vectors ++
+  SiteSearch.vectors ++
+  SiteTitle.vectors ++
+  SiteVisit.vectors ++
+  TrackingAccess.vectors ++
+  TrackingDistance.vectors ++
+  TrackingLive.vectors ++
+  TrackingOffline.vectors ++
+  TrackingRoute.vectors ++
+  TrackingSession.vectors ++
+  TrackingTrack.vectors ++
+  VehiclesCharging.vectors ++
+  VehiclesConsumption.vectors ++
+  VehiclesDevice.vectors ++
+  VehiclesElectric.vectors ++
+  VehiclesFuel.vectors ++
+  VehiclesLedger.vectors ++
+  VehiclesMetrics.vectors ++
+  VehiclesPhoto.vectors ++
+  VehiclesPlaces.vectors ++
+  VehiclesSavings.vectors ++
+  VehiclesShift.vectors ++
+  VehiclesToll.vectors ++
+  VehiclesTrip.vectors ++
+  VehiclesWeather.vectors ++
+  VehiclesWork.vectors
 end Abastevo
