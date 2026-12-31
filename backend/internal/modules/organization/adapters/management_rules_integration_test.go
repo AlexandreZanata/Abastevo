@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -434,5 +435,41 @@ func TestFindingQueueStartsWithTheMostSevere(t *testing.T) {
 	}
 	if len(list) != 200 || order != "HIGH OPEN,MEDIUM IN_REVIEW,LOW OPEN," {
 		t.Fatal("queue of findings", len(list), order)
+	}
+}
+
+// BR-ORG-009: a unit or cost centre that a trip in progress points to is not
+// archived, also after its vehicles left.
+func TestUnitAndCostCentreWithATripInProgressAreNotArchived(t *testing.T) {
+	x := payableHTTP(t)
+	unit := x.ask(t, x.owner, "/units/create", advanceCommand(t, 0, map[string]any{"name": "Synthetic yard", "code": "Y01"}), 201, "")
+	centre := x.ask(t, x.owner, "/cost-centres/create", advanceCommand(t, 0, map[string]any{"name": "Synthetic works", "code": "W01"}), 201, "")
+	id := func(v map[string]any) string {
+		for _, key := range []string{"id", "unit_id", "cost_centre_id"} {
+			if s, ok := v[key].(string); ok {
+				return s
+			}
+		}
+		t.Fatal("created structure", v)
+		return ""
+	}
+	trip := onboardingID(t)
+	plantRow(t, x.f, `INSERT INTO org_trips(org_id,id,operation_id,payload_digest,asset_id,driver_employee_id,author_membership_id,author_employee_id,enrollment_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,
+ missing_reading_reason,unit_id,cost_centre_id,reporting_day,reporting_zone,reporting_source,state)
+ VALUES($1,$2,$2,'sha256:'||repeat('a',64),$3,$4,$5,$4,$2,clock_timestamp()-interval '1 hour',0,'UTC',0,'Synthetic reason',$6,$7,CURRENT_DATE,'UTC','unit','IN_PROGRESS')`,
+		x.org, trip, x.vehicle.AssetID, x.owner.employee, x.owner.member, id(unit), id(centre))
+	for path, target := range map[string]string{"/units/": id(unit), "/cost-centres/": id(centre)} {
+		t.Run(path, func(t *testing.T) {
+			for _, state := range []string{"IN_PROGRESS", "PAUSED"} {
+				plantRow(t, x.f, `UPDATE org_trips SET state=$3 WHERE org_id=$1 AND id=$2`, x.org, trip, state)
+				status, refused := x.send(x.owner, path+target+"/archive", advanceCommand(t, 1, nil))
+				raw, _ := json.Marshal(refused["error"].(map[string]any)["details"])
+				if status != http.StatusConflict || refused["error"].(map[string]any)["code"] != "STRUCTURE_IN_USE" || strings.Count(string(raw), `"count":"0"`) != 3 || strings.Count(string(raw), `"count":"1"`) != 1 {
+					t.Fatal("use of the structure", state, status, refused)
+				}
+			}
+			plantRow(t, x.f, `UPDATE org_trips SET state='COMPLETED' WHERE org_id=$1 AND id=$2`, x.org, trip)
+			x.ask(t, x.owner, path+target+"/archive", advanceCommand(t, 1, nil), 200, "")
+		})
 	}
 }
