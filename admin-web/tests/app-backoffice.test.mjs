@@ -804,3 +804,42 @@ test('who only reads the forum and the contributors sees texts, not forms', asyn
   await settle();
   assert.equal(buttons(editor.byId('claims-list')).map((b) => b.textContent).join(), 'Aprovar,Rejeitar');
 });
+
+// BO-05, BO-08: only what the server accepts in the state of the person.
+test('the team offers what the state of each person accepts, and looks at the end date first', async () => {
+  const over = '2026-12-20T02:59:59Z';
+  const people = [
+    { ...ana, access_until: null },
+    { ...ana, id: id(6), name: 'Beto', state: 'INVITED', access_until: over },
+    { ...ana, id: id(7), name: 'Caio', state: 'SUSPENDED', access_until: over },
+    { ...ana, id: id(8), name: 'Duda', state: 'SUSPENDED', access_until: null },
+    { ...ana, id: id(9), name: 'Eva', state: 'REMOVED' },
+  ];
+  const sent = [];
+  const page = await open('/admin/team/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, { permissions: [], roles: [usage], members: people });
+    sent.push(input);
+    return jsonResponse(200, { member_id: id(8), expires_at: '2026-12-25T12:00:00Z', invitation: 'abv_invite_once' });
+  });
+  const rows = page.byId('team-members').children;
+  const common = ['Mudar cargos', 'Editar', 'Novo convite'];
+  assert.deepEqual([...rows].map((row) => buttons(row).map((b) => b.textContent)), [
+    [...common, 'Suspender', 'Remover'], [...common, 'Remover'],
+    [...common, 'Reativar', 'Remover'], [...common, 'Reativar', 'Remover'], [],
+  ]);
+  const form = page.byId('team-form');
+  const confirm = async (row, button) => {
+    await press(rows[row], button);
+    form.querySelector('[id="team-reason"]').value = 'Volta depois das férias';
+    await press(form, 'Confirmar');
+  };
+  for (const [row, button] of [[1, 'Novo convite'], [2, 'Novo convite'], [2, 'Reativar']]) {
+    await confirm(row, button);
+    assert.equal(page.byId('team-form-error').textContent, 'O acesso desta pessoa já terminou. Use “Editar” e escolha outra data.');
+  }
+  assert.deepEqual(sent, []);
+  await press(rows[3], 'Novo convite');
+  assert.match(form.textContent, /deixa de funcionar para sempre\. Para a pessoa voltar com a mesma chave, use “Reativar”/);
+  await confirm(3, 'Novo convite');
+  assert.deepEqual(sent, [`/v1/admin/team/members/${id(8)}/invite`]);
+});

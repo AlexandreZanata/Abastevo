@@ -52,12 +52,18 @@ const MOVES: Record<string, [button: string, question: string, done: string]> = 
   remove: ['Remover', 'A remoção é definitiva. Remover', 'Pessoa removida.'],
 };
 
+const ENDED = 'O acesso desta pessoa já terminou. Use “Editar” e escolha outra data.';
+
 interface Role { id: string; name: string; permissions: string[]; revision: number; people: number }
 interface Member {
   id: string; name: string; state: string; role_ids: string[]; account_id?: string; revision: number;
   invite_expires_at: string | null; access_until: string | null; last_login_at: string | null;
 }
 interface Team { permissions: string[]; roles: Role[]; members: Member[] }
+
+// The server refuses to let such a person in, and says only that the state is
+// another one.
+const ended = (member: Member): boolean => member.access_until !== null && !(Date.parse(member.access_until) > Date.now());
 
 export class TeamView {
   private generation = 0;
@@ -136,10 +142,14 @@ export class TeamView {
       const actions = add(row, 'div', '', { class: 'admin-actions' });
       button(actions, 'Mudar cargos', () => this.changeRoles(member));
       button(actions, 'Editar', () => this.editMember(member));
-      button(actions, 'Novo convite', () => this.confirmReason(`Novo convite para ${member.name}`, 'O convite ou a chave atual deixa de funcionar.', (reason) => this.invite(`${TEAM}/members/${member.id}/invite`, { reason })));
-      for (const move of member.state === 'SUSPENDED' ? ['reactivate', 'remove'] : ['suspend', 'remove']) {
+      button(actions, 'Novo convite', () => this.confirmReason(`Novo convite para ${member.name}`,
+        `O convite ou a chave atual deixa de funcionar para sempre.${member.state === 'SUSPENDED' ? ' Para a pessoa voltar com a mesma chave, use “Reativar”.' : ''}`,
+        (reason) => this.invite(`${TEAM}/members/${member.id}/invite`, { reason }), () => (ended(member) ? ENDED : null)));
+      for (const move of [{ ACTIVE: 'suspend', SUSPENDED: 'reactivate' }[member.state] ?? '', 'remove']) {
         const [text, question, finished] = MOVES[move] ?? ['', '', ''];
-        button(actions, text, () => this.confirmReason(`${text} ${member.name}`, `${question} ${member.name}?`, (reason) => this.command(`${TEAM}/members/${member.id}/${move}`, { reason }, finished)));
+        if (text === '') continue;
+        button(actions, text, () => this.confirmReason(`${text} ${member.name}`, `${question} ${member.name}?`, (reason) => this.command(`${TEAM}/members/${member.id}/${move}`, { reason }, finished),
+          () => (move === 'reactivate' && ended(member) ? ENDED : null)));
       }
     }
     const ready = this.ready();
@@ -201,7 +211,7 @@ export class TeamView {
     add(form, 'p', 'Marque o que a pessoa pode fazer. Sem nenhum cargo, ela não abre as áreas da equipe.');
     const chosen = this.roleBoxes(form, member.role_ids);
     this.finish(form, 'Salvar cargos', (reason) => {
-      if (member.access_until !== null && !(Date.parse(member.access_until) > Date.now())) return 'O acesso desta pessoa já terminou. Use “Editar” e escolha outra data.';
+      if (ended(member)) return ENDED;
       const [role_ids, ready] = chosen();
       const body = { name: member.name, role_ids, account_id: member.account_id ?? '', access_until: member.access_until, reason, revision: member.revision };
       this.command(`${TEAM}/members/${member.id}/edit`, body, `Cargos de ${member.name} atualizados. Valem no próximo clique da pessoa.`, ready);
@@ -238,10 +248,14 @@ export class TeamView {
     button(actions, 'Cancelar', () => this.closeEditor());
   }
 
-  private confirmReason(title: string, question: string, act: (reason: string) => void): void {
+  private confirmReason(title: string, question: string, act: (reason: string) => void, blocked: () => string | null = () => null): void {
     const form = this.openEditor(title);
     add(form, 'p', question);
-    this.finish(form, 'Confirmar', (reason) => { act(reason); return null; });
+    this.finish(form, 'Confirmar', (reason) => {
+      const why = blocked();
+      if (why === null) act(reason);
+      return why;
+    });
   }
 
   private editRole(role: Role | null): void {
