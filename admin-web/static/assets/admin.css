@@ -514,15 +514,18 @@
   color: var(--muted);
 }
 
-.modules-table :is(th, td) {
+.modules-table td,
+.modules-table tbody th {
   vertical-align: top;
 }
 
-.modules-table :is(th, td):is(:first-child, :nth-child(2), :last-child) {
+.modules-table tr > :nth-child(2),
+.modules-table tr > :last-child {
   text-align: left;
 }
 
-.modules-table tbody :is(th, td:last-child) {
+.modules-table tbody th,
+.modules-table td:last-child {
   min-width: 10rem;
   white-space: normal;
 }

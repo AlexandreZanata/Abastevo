@@ -12830,3 +12830,90 @@ AV-012734	add	admin-web	renderer	Session.stay	admin-web/src/session.ts
 AV-012735	add	admin-web	renderer	Session.used	admin-web/src/session.ts
 AV-012736	add	admin-web	renderer	SourcesView.leave	admin-web/src/sources.ts
 AV-012737	add	admin-web	renderer	UsageView.leave	admin-web/src/usage.ts
+AV-000853	move	admin-web	renderer	bindAccounts.renderBadge	admin-web/src/accounts.ts
+AV-000994	retire	admin-web	renderer	PilotsView.leave	admin-web/src/pilots.ts
+AV-000997	retire	admin-web	renderer	node	admin-web/src/pilots.ts
+AV-011576	move	admin-web	renderer	bindAccounts.renderBadge.reasonInput	admin-web/src/accounts.ts
+AV-011577	move	admin-web	renderer	bindAccounts.renderBadge.revokeButton	admin-web/src/accounts.ts
+AV-011578	move	admin-web	renderer	bindAccounts.renderBadge.revokeForm	admin-web/src/accounts.ts
+AV-011579	move	admin-web	renderer	bindAccounts.renderBadge.row	admin-web/src/accounts.ts
+AV-011588	retire	admin-web	renderer	bindAccounts.resetRoleEvents.hint	admin-web/src/accounts.ts
+AV-011624	retire	admin-web	renderer	PilotsView.render.child	admin-web/src/pilots.ts
+AV-012738	add	admin-web	css	#audit-list > li > strong	admin-web/static/assets/admin.css
+AV-012739	add	admin-web	css	#forum-detail-read .admin-quote	admin-web/static/assets/admin.css
+AV-012740	add	admin-web	css	#modules-status	admin-web/static/assets/admin.css
+AV-012741	add	admin-web	css	.admin-name	admin-web/static/assets/admin.css
+AV-012742	add	admin-web	css	.modules-history tbody th	admin-web/static/assets/admin.css
+AV-012743	add	admin-web	css	.modules-history td:nth-child(2)	admin-web/static/assets/admin.css
+AV-012744	add	admin-web	css	.modules-history td:nth-child(3)	admin-web/static/assets/admin.css
+AV-012745	add	admin-web	css	.modules-problem	admin-web/static/assets/admin.css
+AV-012746	add	admin-web	css	.modules-problem p + p	admin-web/static/assets/admin.css
+AV-012747	add	admin-web	css	.modules-table details li	admin-web/static/assets/admin.css
+AV-012748	add	admin-web	css	.modules-table details p + p	admin-web/static/assets/admin.css
+AV-012749	add	admin-web	css	.modules-table details ul	admin-web/static/assets/admin.css
+AV-012750	add	admin-web	css	.modules-table summary	admin-web/static/assets/admin.css
+AV-012751	add	admin-web	css	.modules-table tbody th	admin-web/static/assets/admin.css
+AV-012752	add	admin-web	css	.modules-table td	admin-web/static/assets/admin.css
+AV-012753	add	admin-web	css	.modules-table td:last-child	admin-web/static/assets/admin.css
+AV-012754	add	admin-web	css	.modules-table td:last-child:has(details[open])	admin-web/static/assets/admin.css
+AV-012755	add	admin-web	css	.modules-table tr > :last-child	admin-web/static/assets/admin.css
+AV-012756	add	admin-web	css	.modules-table tr > :nth-child(2)	admin-web/static/assets/admin.css
+AV-012757	add	admin-web	css	[data-look="conversa"] .hd-wait	admin-web/static/assets/admin.css
+AV-012758	add	admin-web	dom-class	ModulesView	admin-web/src/modules.ts
+AV-012759	add	admin-web	element	#audit-everybody	admin-web/static/app/index.html
+AV-012760	add	admin-web	element	#audit-person	admin-web/static/app/index.html
+AV-012761	add	admin-web	element	#audit-person-name	admin-web/static/app/index.html
+AV-012762	add	admin-web	element	#forum-detail-read	admin-web/static/app/index.html
+AV-012763	add	admin-web	element	#forum-edit-section	admin-web/static/app/index.html
+AV-012764	add	admin-web	element	#modules-error	admin-web/static/app/index.html
+AV-012765	add	admin-web	element	#modules-history	admin-web/static/app/index.html
+AV-012766	add	admin-web	element	#modules-history-status	admin-web/static/app/index.html
+AV-012767	add	admin-web	element	#modules-history-table	admin-web/static/app/index.html
+AV-012768	add	admin-web	element	#modules-history-title	admin-web/static/app/index.html
+AV-012769	add	admin-web	element	#modules-now-title	admin-web/static/app/index.html
+AV-012770	add	admin-web	element	#modules-problems	admin-web/static/app/index.html
+AV-012771	add	admin-web	element	#modules-refresh	admin-web/static/app/index.html
+AV-012772	add	admin-web	element	#modules-rows	admin-web/static/app/index.html
+AV-012773	add	admin-web	element	#modules-status	admin-web/static/app/index.html
+AV-012774	add	admin-web	element	#modules-title	admin-web/static/app/index.html
+AV-012775	add	admin-web	element	#overview-modules	admin-web/static/app/index.html
+AV-012776	add	admin-web	element	#overview-watch	admin-web/static/app/index.html
+AV-012777	add	admin-web	element	#overview-watch-part	admin-web/static/app/index.html
+AV-012778	add	admin-web	element	#pilots-section	admin-web/static/app/index.html
+AV-012779	add	admin-web	element	#view-accounts-title	admin-web/static/app/index.html
+AV-012780	add	admin-web	element	#view-affiliates-title	admin-web/static/app/index.html
+AV-012781	add	admin-web	element	#view-agenda-title	admin-web/static/app/index.html
+AV-012782	add	admin-web	element	#view-audit-title	admin-web/static/app/index.html
+AV-012783	add	admin-web	element	#view-coins-title	admin-web/static/app/index.html
+AV-012784	add	admin-web	element	#view-contributors-title	admin-web/static/app/index.html
+AV-012785	add	admin-web	element	#view-crashes-title	admin-web/static/app/index.html
+AV-012786	add	admin-web	element	#view-defense-title	admin-web/static/app/index.html
+AV-012787	add	admin-web	element	#view-forum-title	admin-web/static/app/index.html
+AV-012788	add	admin-web	element	#view-helpdesk-title	admin-web/static/app/index.html
+AV-012789	add	admin-web	element	#view-indicators-title	admin-web/static/app/index.html
+AV-012790	add	admin-web	element	#view-moderation-title	admin-web/static/app/index.html
+AV-012791	add	admin-web	element	#view-modules	admin-web/static/app/index.html
+AV-012792	add	admin-web	element	#view-modules-title	admin-web/static/app/index.html
+AV-012793	add	admin-web	element	#view-overview-title	admin-web/static/app/index.html
+AV-012794	add	admin-web	element	#view-pilots-title	admin-web/static/app/index.html
+AV-012795	add	admin-web	element	#view-security-title	admin-web/static/app/index.html
+AV-012796	add	admin-web	element	#view-sources-title	admin-web/static/app/index.html
+AV-012797	add	admin-web	element	#view-stations-title	admin-web/static/app/index.html
+AV-012798	add	admin-web	element	#view-support-title	admin-web/static/app/index.html
+AV-012799	add	admin-web	element	#view-team-title	admin-web/static/app/index.html
+AV-012800	add	admin-web	element	#view-usage-title	admin-web/static/app/index.html
+AV-012801	add	admin-web	renderer	bindAccounts.loadBadges	admin-web/src/accounts.ts
+AV-012802	add	admin-web	renderer	arrive	admin-web/src/app.ts
+AV-012803	add	admin-web	renderer	route	admin-web/src/app.ts
+AV-012804	add	admin-web	renderer	start	admin-web/src/app.ts
+AV-012805	add	admin-web	renderer	AuditView.choose	admin-web/src/auditview.ts
+AV-012806	add	admin-web	renderer	AuditView.row	admin-web/src/auditview.ts
+AV-012807	add	admin-web	renderer	ContributorsView.emptyLink	admin-web/src/contributors.ts
+AV-012808	add	admin-web	renderer	openTab	admin-web/src/dom.ts
+AV-012809	add	admin-web	renderer	ModulesView.leave	admin-web/src/modules.ts
+AV-012810	add	admin-web	renderer	ModulesView.load	admin-web/src/modules.ts
+AV-012811	add	admin-web	renderer	ModulesView.render	admin-web/src/modules.ts
+AV-012812	add	admin-web	renderer	OverviewView.line	admin-web/src/overview.ts
+AV-012813	add	admin-web	renderer	OverviewView.lines	admin-web/src/overview.ts
+AV-012814	add	admin-web	renderer	OverviewView.month	admin-web/src/overview.ts
+AV-012815	add	admin-web	renderer	badge	admin-web/src/overview.ts
