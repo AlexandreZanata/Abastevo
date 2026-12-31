@@ -232,6 +232,8 @@ func monitoringEval(m monitoringArgs) error {
 	// 000540 loses only them.
 	for _, rule := range moduleRules(func(ctx context.Context) ([]modulehealth.Finding, time.Time, error) {
 		return modulehealth.Open(ctx, pool.Underlying())
+	}, func(ctx context.Context) ([]modulehealth.Finding, error) {
+		return modulehealth.Blind(ctx, pool.Underlying())
 	}, time.Now) {
 		rule.Check = dbCheck(rule.Check)
 		rules = append(rules, rule)

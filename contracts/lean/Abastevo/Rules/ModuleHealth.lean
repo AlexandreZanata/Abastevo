@@ -94,6 +94,75 @@ def next (confirm : Nat) (w : Watch) : Look → Watch × Event
 @[rule "B-BR-MODULE-04"]
 theorem unknown_changes_nothing (c : Nat) (w : Watch) : next c w none = (w, .none) := rfl
 
+/-! ### A check that does not answer -/
+
+/-- Looks in a row that must fail before a person hears of it. -/
+def blindToTell : Nat := 3
+
+/-- `modulehealth.nextBlind`: the looks in a row that failed. -/
+def nextBlind (blind : Nat) : Look → Nat
+  | none => min (blind + 1) cap
+  | some _ => 0
+
+/-- The alert `modules_blind` names the check. -/
+def told (blind : Nat) : Bool := decide (blindToTell ≤ blind)
+
+theorem told_iff (blind : Nat) : told blind = true ↔ 3 ≤ blind := by unfold told; rw [decide_eq_true_iff]; rfl
+
+def blinds (blind : Nat) (ls : List Look) : Nat := ls.foldl nextBlind blind
+
+/-- One or two failed looks between answers are no news, whatever came before them. -/
+@[rule "B-BR-MODULE-10"]
+theorem two_failed_looks_are_not_told (b : Nat) (l : Level) :
+    told (blinds b [some l, none]) = false ∧ told (blinds b [some l, none, none]) = false := by
+  simp [blinds, nextBlind, told, blindToTell, cap]
+
+/-- A check that does not answer is always told, at the third look. -/
+@[rule "B-BR-MODULE-10"]
+theorem three_failed_looks_are_told (b : Nat) : told (blinds b [none, none, none]) = true := by
+  rw [told_iff]; simp only [blinds, List.foldl, nextBlind, cap]; omega
+
+/-- While it does not answer it stays told. -/
+@[rule "B-BR-MODULE-10"]
+theorem a_failed_look_keeps_it_told (b : Nat) (h : told b = true) : told (nextBlind b none) = true := by
+  rw [told_iff] at h ⊢; simp only [nextBlind, cap]; omega
+
+/-- One answer, also a bad one, ends it: from there the incident of the module speaks. -/
+@[rule "B-BR-MODULE-10"]
+theorem an_answer_ends_it (b : Nat) (l : Level) : told (nextBlind b (some l)) = false := rfl
+
+/-- Minutes between two looks while something is wrong. -/
+def interval : Nat := 5
+/-- Minutes between two looks of a check that does not answer and that a person knows about. -/
+def blindPace : Nat := 60
+
+/-- `modulehealth.pace`, in minutes. -/
+def pace (every bad : Nat) (opened : Bool) (blind : Nat) : Nat :=
+  if blindToTell ≤ blind then min every blindPace
+  else if 0 < blind ∨ 0 < bad ∨ opened = true then min every interval
+  else every
+
+/-- Nothing makes a check wait longer than its contract says. -/
+@[rule "B-BR-MODULE-10"]
+theorem never_later_than_the_contract (e b : Nat) (o : Bool) (n : Nat) : pace e b o n ≤ e := by
+  simp only [pace]; repeat' split
+  all_goals omega
+
+/-- The looks that decide whether a failure is told come five minutes apart, also for a daily check. -/
+@[rule "B-BR-MODULE-10"]
+theorem a_failed_look_is_repeated_soon (e b : Nat) (o : Bool) (n : Nat) (h : 0 < n) (t : told n = false) :
+    pace e b o n ≤ interval := by
+  simp only [told, decide_eq_false_iff_not] at t
+  simp only [pace, t, h, true_or, ↓reduceIte]
+  omega
+
+/-- A question that always runs out of time is asked once an hour at most: the watch is not a load. -/
+@[rule "B-BR-MODULE-05"]
+theorem a_told_check_is_not_a_load (e b : Nat) (o : Bool) (n : Nat) (h : told n = true) :
+    pace e b o n = min e blindPace := by
+  simp only [told, decide_eq_true_eq] at h
+  simp only [pace, h, ↓reduceIte]
+
 /-- An incident is told once: it cannot open while it is open. -/
 @[rule "B-BR-MODULE-04"]
 theorem an_open_incident_never_opens_again (c : Nat) (w : Watch) (l : Look) (h : w.opened = true) :
@@ -178,8 +247,21 @@ def watchCases : Array Json :=
     vector (Json.mkObj [("watch", w.json), ("look", (l.map Level.code).getD "UNKNOWN"), ("confirm", c)])
       (Json.mkObj [("watch", after.1.json), ("event", after.2.code)])).toArray
 
+def blindCases : Array Json :=
+  ([0, 1, 2, 3, cap - 1, cap].flatMap fun b => ([none, some .healthy, some .degraded, some .broken] : List Look).map fun l =>
+    let after := nextBlind b l
+    vector (Json.mkObj [("blind", (b : Nat)), ("look", (l.map Level.code).getD "UNKNOWN")])
+      (Json.mkObj [("blind", after), ("told", told after)])).toArray
+
+def paceCases : Array Json :=
+  ([5, 60, 1440].flatMap fun e => ([(0, false), (1, false), (0, true), (2, true)] : List (Nat × Bool)).flatMap fun (b, o) =>
+    [0, 1, 2, 3, cap].map fun n =>
+    vector (Json.mkObj [("every", (e : Nat)), ("bad", b), ("open", o), ("blind", (n : Nat))]) (pace e b o n)).toArray
+
 def vectors : List Vectors :=
   [ ⟨"module-health/answers", ["B-BR-MODULE-03"], answerCases⟩,
-    ⟨"module-health/watch", ["B-BR-MODULE-04"], watchCases⟩ ]
+    ⟨"module-health/watch", ["B-BR-MODULE-04"], watchCases⟩,
+    ⟨"module-health/blind", ["B-BR-MODULE-10"], blindCases⟩,
+    ⟨"module-health/pace", ["B-BR-MODULE-05", "B-BR-MODULE-10"], paceCases⟩ ]
 
 end Abastevo.ModuleHealth

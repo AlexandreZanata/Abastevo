@@ -198,6 +198,7 @@ type StationSuggestion struct {
 	State              string             `json:"state"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
+	CheckedAt          pgtype.Timestamptz `json:"checked_at"`
 }
 
 type SuggestionDecision struct {

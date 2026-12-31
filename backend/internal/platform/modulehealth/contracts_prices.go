@@ -56,7 +56,7 @@ WHERE n.switched_at < now() - interval '1 day'
     WHERE c.survey_start = (SELECT max(survey_start) FROM official_current_revisions))`,
 		}},
 		Probes: []Probe{{
-			Path: "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&ibge_code=3550308" +
+			Path: "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=SP&ibge_code=3550308" +
 				"&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=1",
 		}},
 	}

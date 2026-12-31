@@ -142,3 +142,16 @@ func Open(ctx context.Context, pool *pgxpool.Pool) ([]Finding, time.Time, error)
 	}
 	return open, last.Time, nil
 }
+
+// Blind lists the checks that failed to answer three looks in a row (B-BR-MODULE-10).
+func Blind(ctx context.Context, pool *pgxpool.Pool) ([]Finding, error) {
+	rows, err := queries.New(pool).BlindSignals(ctx, blindToTell)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Finding, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Finding{Module: row.Module, Signal: row.Signal, Level: Unknown})
+	}
+	return out, nil
+}

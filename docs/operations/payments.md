@@ -73,8 +73,13 @@ Keep personal test payments on an isolated database. The app reads active
 grants from its own database. Do not connect a sandbox to public accounts.
 Do not publish a personal payment link. Before live checkout, authenticate
 the website account, bind the order to the original Stripe subscription
-and deduplicate renewals by verified invoice service period. A second
-settlement on one order currently follows the excess-payment path.
+and deduplicate renewals by verified invoice service period.
+
+Stripe names the order of the checkout in every invoice of a subscription. A
+renewal (`billing_reason: subscription_cycle`) therefore gets an order of its
+own, keyed by the subscription and the start of the paid month, with the offer
+and the price of the first one. A second payment for the same month is an
+excess payment.
 
 ## Key rotation
 
@@ -116,6 +121,16 @@ existing subscriptions.
   exactly-once guards.
 - Dead letters follow the standard job policy (bounded retries with
   backoff, then park for audited replay).
+- `payment-billing-exit` runs every fifteen minutes and tries again to end
+  the renewals that a person or an account deletion asked to end
+  (`payment_billing_exit_sources`). A source waits fifteen minutes after its
+  first failure and twice as long after each other one, up to twelve hours;
+  twenty attempts take a week. An outage or a refused key is tried again; an
+  answer that names another subscription, and the twentieth failure, become
+  `REVIEW`. The watch of the modules tells a request that is open for a day
+  or in `REVIEW` while the subscription still renews (`payments/leaving-stuck`):
+  end the subscription in the page of the provider, and the notice of the
+  provider closes the incident.
 
 ## Backup, restore, rollback
 

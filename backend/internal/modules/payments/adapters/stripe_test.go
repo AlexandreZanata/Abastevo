@@ -312,11 +312,22 @@ func stripeInvoice(invoiceID string, mutate func(map[string]any)) map[string]any
 				"subscription": map[string]any{"id": "sub_synthetic", "metadata": map[string]string{}},
 			},
 		},
+		"lines": map[string]any{"object": "list", "has_more": false, "url": "/v1/invoices/" + invoiceID + "/lines", "data": []map[string]any{stripeInvoiceLine(1700000000)}},
 	}
 	if mutate != nil {
 		mutate(body)
 	}
 	return body
+}
+
+// stripeInvoiceLine is one month of the subscription.
+func stripeInvoiceLine(start int64) map[string]any {
+	return map[string]any{
+		"id": "il_synthetic", "object": "line_item", "amount": 1234, "currency": "brl", "quantity": 1,
+		"period": map[string]any{"start": start, "end": time.Unix(start, 0).UTC().AddDate(0, 1, 0).Unix()},
+		"parent": map[string]any{"type": "subscription_item_details", "subscription_item_details": map[string]any{
+			"subscription": "sub_synthetic", "subscription_item": "si_synthetic", "proration": false}},
+	}
 }
 
 func TestStripeVerifySettlementCanonicalInvoice(t *testing.T) {
@@ -343,6 +354,9 @@ func TestStripeVerifySettlementCanonicalInvoice(t *testing.T) {
 		candidate.Channel != domain.ChannelCard || candidate.Provider != domain.ProviderStripe {
 		t.Fatalf("candidate = %+v", candidate)
 	}
+	if candidate.Cycle == nil || candidate.Cycle.SubscriptionID != "sub_synthetic" || candidate.Cycle.Start.Unix() != 1700000000 {
+		t.Fatalf("renewed month = %+v", candidate.Cycle)
+	}
 }
 
 func TestStripeVerifySettlementRefusals(t *testing.T) {
@@ -362,6 +376,18 @@ func TestStripeVerifySettlementRefusals(t *testing.T) {
 		"pending":        {func(b map[string]any) { b["status"] = "open" }, app.ErrNotSettled},
 		"manual-reason":  {func(b map[string]any) { b["billing_reason"] = "manual" }, domain.ErrBinding},
 		"missing-meta":   {func(b map[string]any) { b["parent"] = nil }, domain.ErrBinding},
+		"no-line":        {func(b map[string]any) { b["lines"] = nil }, domain.ErrBinding},
+		"more-lines":     {func(b map[string]any) { b["lines"].(map[string]any)["has_more"] = true }, domain.ErrBinding},
+		"no-period":      {func(b map[string]any) { stripeLine(b)["period"] = nil }, domain.ErrBinding},
+		"foreign-line": {func(b map[string]any) {
+			stripeLine(b)["parent"].(map[string]any)["subscription_item_details"].(map[string]any)["subscription"] = "sub_other"
+		}, domain.ErrBinding},
+		"proration": {func(b map[string]any) {
+			stripeLine(b)["parent"].(map[string]any)["subscription_item_details"].(map[string]any)["proration"] = true
+		}, domain.ErrBinding},
+		"two-months": {func(b map[string]any) {
+			b["lines"].(map[string]any)["data"] = []map[string]any{stripeInvoiceLine(1700000000), stripeInvoiceLine(1710000000)}
+		}, domain.ErrBinding},
 	} {
 		t.Run(name, func(t *testing.T) {
 			provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -377,6 +403,26 @@ func TestStripeVerifySettlementRefusals(t *testing.T) {
 		t.Fatal("ignored event called provider")
 	})).VerifySettlement(context.Background(), event); !errors.Is(err, app.ErrIgnored) {
 		t.Fatalf("ignored err = %v", err)
+	}
+}
+
+func stripeLine(invoice map[string]any) map[string]any {
+	return invoice["lines"].(map[string]any)["data"].([]map[string]any)[0]
+}
+
+// The first invoice of a subscription pays the order of the checkout itself.
+func TestStripeFirstInvoiceIsNoRenewal(t *testing.T) {
+	provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(stripeInvoice("in_1", func(b map[string]any) {
+			b["billing_reason"], b["lines"] = "subscription_create", nil
+		}))
+	}))
+	candidate, err := provider.VerifySettlement(t.Context(), app.InboxRecord{InboxEvent: app.InboxEvent{
+		Provider: domain.ProviderStripe, Environment: domain.EnvironmentTest, Merchant: "acct_synthetic",
+		EventID: "evt_first", EventType: "invoice.paid", ResourceType: "invoice", ResourceID: "in_1",
+	}})
+	if err != nil || candidate.Cycle != nil || candidate.OrderID == "" {
+		t.Fatalf("candidate = %+v, err = %v", candidate, err)
 	}
 }
 

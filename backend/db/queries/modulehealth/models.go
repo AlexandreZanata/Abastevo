@@ -29,4 +29,5 @@ type ModuleSignal struct {
 	LookedAt pgtype.Timestamptz
 	Look     string
 	Detail   string
+	Blind    int32
 }

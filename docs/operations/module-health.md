@@ -30,8 +30,10 @@ watch never changes an answer of the product.
   worse. It closes after three clean looks. A look that failed neither opens nor
   closes anything.
 - **B-BR-MODULE-05 — The watch is not a load.** A check is one read-only
-  statement with three seconds, asked between every five minutes and once a day. A
-  round of looks ends after half a minute and the rest waits for the next minute.
+  statement with three seconds, asked between every five minutes and once a day.
+  `EachCompany` checks batch company lookups inside one read-only transaction with
+  the three-second per-statement timeout and a ten-second total budget. A round
+  of looks ends after half a minute and the rest waits for the next minute.
 - **B-BR-MODULE-06 — No person in it.** Counts, codes, names of the code and times
   only. A detail is never the text of an error, of a row or of a request.
 - **B-BR-MODULE-07 — The watch is watched.** The alert `modules_unwatched` fires
@@ -42,9 +44,17 @@ watch never changes an answer of the product.
 - **B-BR-MODULE-09 — A question that cannot be asked is not health.** Every
   question runs in the tests on the migrated database with the login of the
   worker. The rows of a company are hidden outside of it, so a question about
-  them is asked inside each company and the answers are added.
+  them is asked inside each company and the answers are added. Disabled optional
+  job kinds (such as `org-document-safety` when no document bucket is configured)
+  do not raise a `late` warning, while still reporting dead and failing jobs.
+- **B-BR-MODULE-10 — A blind check is told.** A check that did not answer is asked
+  again after five minutes. One or two failures say nothing: a release, a lock or a
+  busy database ends by itself. After three in a row the warning `modules_blind`
+  names the check until it answers again, and it is asked once an hour, so that a
+  question that always runs out of time does not become the load. The incident of
+  the module does not change meanwhile (04).
 
-The limits of 03 and 04 are proved in
+The limits of 03, 04 and 10 are proved in
 [`ModuleHealth.lean`](../../contracts/lean/Abastevo/Rules/ModuleHealth.lean)
 ([rule contracts](../architecture/rule-contracts.md)).
 
@@ -74,6 +84,9 @@ a table.
 - `EachCompany: true` for a `Count` about tables that belong to a company (`org_*`
   with row security). Without it the answer is always zero.
 - Ask what the database does not already refuse: a constraint needs no check.
+- Count only what the product promises, after the longest time that its job takes. A
+  new fact about companies goes into `TestCompanyFactsOnHealthyAndBrokenCompanies`:
+  it answers zero on two healthy companies and counts the rows of the broken one.
 - The question uses an index. `ops modules check` prints the time of each one.
 - The login of the worker must be able to read the tables: generate the
   [runtime grants](../backend/testing.md) again in the same change.

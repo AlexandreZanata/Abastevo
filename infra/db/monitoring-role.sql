@@ -54,6 +54,6 @@ GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON TABLE pu
 GRANT SELECT (post_id, state, approved_revision, publish_at) ON TABLE public.forum_post_schedules TO :"monitoring_role";
 GRANT SELECT (id, revision) ON TABLE public.forum_posts TO :"monitoring_role";
 GRANT SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON TABLE public.module_incidents TO :"monitoring_role";
-GRANT SELECT (looked_at) ON TABLE public.module_signals TO :"monitoring_role";
+GRANT SELECT (module, signal, blind, looked_at) ON TABLE public.module_signals TO :"monitoring_role";
 GRANT EXECUTE ON FUNCTION public.fiscal_health() TO :"monitoring_role";
 COMMIT;

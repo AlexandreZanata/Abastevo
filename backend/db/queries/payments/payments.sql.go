@@ -17,16 +17,17 @@ SET state='CANCELING',lease_until=$1::timestamptz,
     attempts=attempts+1,updated_at=clock_timestamp()
 WHERE id=$2::uuid AND state IN ('PENDING','CANCELING')
   AND (lease_until IS NULL OR lease_until<=clock_timestamp())
-  AND attempts<20
+  AND attempts=$3::int AND attempts<20
 `
 
 type ClaimPaymentBillingExitSourceParams struct {
 	LeaseUntil pgtype.Timestamptz `json:"lease_until"`
 	ID         pgtype.UUID        `json:"id"`
+	Attempts   int32              `json:"attempts"`
 }
 
 func (q *Queries) ClaimPaymentBillingExitSource(ctx context.Context, arg ClaimPaymentBillingExitSourceParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimPaymentBillingExitSource, arg.LeaseUntil, arg.ID)
+	result, err := q.db.Exec(ctx, claimPaymentBillingExitSource, arg.LeaseUntil, arg.ID, arg.Attempts)
 	if err != nil {
 		return 0, err
 	}
@@ -1381,6 +1382,22 @@ func (q *Queries) GetPaymentSourceSwitchByOperation(ctx context.Context, arg Get
 	return i, err
 }
 
+const giveUpPaymentBillingExitSource = `-- name: GiveUpPaymentBillingExitSource :execrows
+UPDATE payment_billing_exit_sources
+SET state='REVIEW',lease_until=NULL,updated_at=clock_timestamp(),
+    last_error=CASE WHEN last_error='' THEN 'attempts-spent' ELSE last_error END
+WHERE id=$1::uuid AND state IN ('PENDING','CANCELING') AND attempts>=20
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+`
+
+func (q *Queries) GiveUpPaymentBillingExitSource(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, giveUpPaymentBillingExitSource, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertPaymentAttempt = `-- name: InsertPaymentAttempt :exec
 INSERT INTO payment_attempts(
  id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
@@ -1596,6 +1613,47 @@ func (q *Queries) InsertPaymentCycle(ctx context.Context, arg InsertPaymentCycle
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const insertPaymentCycleAttempt = `-- name: InsertPaymentCycleAttempt :exec
+INSERT INTO payment_attempts(
+ id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
+ state,remote_id,lease_until,created_at,updated_at,completed_at
+) VALUES(
+ $1::uuid,$2::uuid,$3::uuid,1,1,
+ $4,$5,$6,$7,
+ 'SUCCEEDED',$8,$9::timestamptz,
+ $10::timestamptz,$10::timestamptz,$10::timestamptz
+)
+`
+
+type InsertPaymentCycleAttemptParams struct {
+	ID          pgtype.UUID        `json:"id"`
+	OperationID pgtype.UUID        `json:"operation_id"`
+	OrderID     pgtype.UUID        `json:"order_id"`
+	Provider    string             `json:"provider"`
+	Environment string             `json:"environment"`
+	Merchant    string             `json:"merchant"`
+	PayloadHash string             `json:"payload_hash"`
+	RemoteID    pgtype.Text        `json:"remote_id"`
+	LeaseUntil  pgtype.Timestamptz `json:"lease_until"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) InsertPaymentCycleAttempt(ctx context.Context, arg InsertPaymentCycleAttemptParams) error {
+	_, err := q.db.Exec(ctx, insertPaymentCycleAttempt,
+		arg.ID,
+		arg.OperationID,
+		arg.OrderID,
+		arg.Provider,
+		arg.Environment,
+		arg.Merchant,
+		arg.PayloadHash,
+		arg.RemoteID,
+		arg.LeaseUntil,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const insertPaymentDispute = `-- name: InsertPaymentDispute :one
@@ -1881,45 +1939,6 @@ func (q *Queries) InsertPaymentOrder(ctx context.Context, arg InsertPaymentOrder
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const insertPaymentPixAutoCycleAttempt = `-- name: InsertPaymentPixAutoCycleAttempt :exec
-INSERT INTO payment_attempts(
- id,operation_id,order_id,attempt_no,generation,provider,environment,merchant,payload_hash,
- state,remote_id,lease_until,created_at,updated_at,completed_at
-) VALUES(
- $1::uuid,$2::uuid,$3::uuid,1,1,
- 'asaas',$4,$5,$6,
- 'SUCCEEDED',$7,$8::timestamptz,
- $9::timestamptz,$9::timestamptz,$9::timestamptz
-)
-`
-
-type InsertPaymentPixAutoCycleAttemptParams struct {
-	ID          pgtype.UUID        `json:"id"`
-	OperationID pgtype.UUID        `json:"operation_id"`
-	OrderID     pgtype.UUID        `json:"order_id"`
-	Environment string             `json:"environment"`
-	Merchant    string             `json:"merchant"`
-	PayloadHash string             `json:"payload_hash"`
-	RemoteID    pgtype.Text        `json:"remote_id"`
-	LeaseUntil  pgtype.Timestamptz `json:"lease_until"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-}
-
-func (q *Queries) InsertPaymentPixAutoCycleAttempt(ctx context.Context, arg InsertPaymentPixAutoCycleAttemptParams) error {
-	_, err := q.db.Exec(ctx, insertPaymentPixAutoCycleAttempt,
-		arg.ID,
-		arg.OperationID,
-		arg.OrderID,
-		arg.Environment,
-		arg.Merchant,
-		arg.PayloadHash,
-		arg.RemoteID,
-		arg.LeaseUntil,
-		arg.CreatedAt,
-	)
-	return err
 }
 
 const insertPaymentProviderHold = `-- name: InsertPaymentProviderHold :one
@@ -2264,6 +2283,68 @@ func (q *Queries) ListActivePaymentMandates(ctx context.Context, arg ListActiveP
 			&i.CancelRequestedAt,
 			&i.CancelReason,
 			&i.CancelledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDuePaymentBillingExitSources = `-- name: ListDuePaymentBillingExitSources :many
+SELECT id, exit_id, account_id, source, local_id, remote_id, offer_id, provider, environment, merchant, state, attempts, lease_until, last_error, last_event_at, created_at, updated_at FROM payment_billing_exit_sources
+WHERE state IN ('PENDING','CANCELING') AND attempts<20
+  AND provider=$1 AND environment=$2 AND merchant=$3
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+  AND (attempts=0 OR updated_at<=clock_timestamp()-make_interval(mins=>LEAST(15*power(2,attempts-1),720)::int))
+ORDER BY updated_at,id
+LIMIT $4::int
+`
+
+type ListDuePaymentBillingExitSourcesParams struct {
+	Provider    string `json:"provider"`
+	Environment string `json:"environment"`
+	Merchant    string `json:"merchant"`
+	LimitCount  int32  `json:"limit_count"`
+}
+
+// What the worker tries now. Each failure doubles the wait, from fifteen minutes
+// to twelve hours: twenty attempts take a week.
+func (q *Queries) ListDuePaymentBillingExitSources(ctx context.Context, arg ListDuePaymentBillingExitSourcesParams) ([]PaymentBillingExitSource, error) {
+	rows, err := q.db.Query(ctx, listDuePaymentBillingExitSources,
+		arg.Provider,
+		arg.Environment,
+		arg.Merchant,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentBillingExitSource
+	for rows.Next() {
+		var i PaymentBillingExitSource
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExitID,
+			&i.AccountID,
+			&i.Source,
+			&i.LocalID,
+			&i.RemoteID,
+			&i.OfferID,
+			&i.Provider,
+			&i.Environment,
+			&i.Merchant,
+			&i.State,
+			&i.Attempts,
+			&i.LeaseUntil,
+			&i.LastError,
+			&i.LastEventAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2745,6 +2826,64 @@ func (q *Queries) ListPendingPaymentInbox(ctx context.Context, arg ListPendingPa
 	return items, nil
 }
 
+const listSpentPaymentBillingExitSources = `-- name: ListSpentPaymentBillingExitSources :many
+SELECT id,exit_id FROM payment_billing_exit_sources
+WHERE state IN ('PENDING','CANCELING') AND attempts>=20
+  AND provider=$1 AND environment=$2 AND merchant=$3
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+ORDER BY updated_at,id
+LIMIT $4::int
+`
+
+type ListSpentPaymentBillingExitSourcesParams struct {
+	Provider    string `json:"provider"`
+	Environment string `json:"environment"`
+	Merchant    string `json:"merchant"`
+	LimitCount  int32  `json:"limit_count"`
+}
+
+type ListSpentPaymentBillingExitSourcesRow struct {
+	ID     pgtype.UUID `json:"id"`
+	ExitID pgtype.UUID `json:"exit_id"`
+}
+
+// The last attempt ended without an answer: the process stopped in the middle.
+func (q *Queries) ListSpentPaymentBillingExitSources(ctx context.Context, arg ListSpentPaymentBillingExitSourcesParams) ([]ListSpentPaymentBillingExitSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listSpentPaymentBillingExitSources,
+		arg.Provider,
+		arg.Environment,
+		arg.Merchant,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSpentPaymentBillingExitSourcesRow
+	for rows.Next() {
+		var i ListSpentPaymentBillingExitSourcesRow
+		if err := rows.Scan(&i.ID, &i.ExitID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPaymentBillingExit = `-- name: LockPaymentBillingExit :one
+SELECT id FROM payment_billing_exits WHERE id=$1::uuid FOR UPDATE
+`
+
+func (q *Queries) LockPaymentBillingExit(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPaymentBillingExit, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockPaymentKey = `-- name: LockPaymentKey :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
@@ -2977,7 +3116,7 @@ UPDATE payment_billing_exit_sources
 SET state=$1,last_error=$2,
     last_event_at=$3::timestamptz,lease_until=NULL,
     updated_at=clock_timestamp()
-WHERE id=$4::uuid AND state='CANCELING'
+WHERE id=$4::uuid AND state='CANCELING' AND attempts=$5::int
 `
 
 type ResolvePaymentBillingExitSourceParams struct {
@@ -2985,6 +3124,7 @@ type ResolvePaymentBillingExitSourceParams struct {
 	LastError   string             `json:"last_error"`
 	LastEventAt pgtype.Timestamptz `json:"last_event_at"`
 	ID          pgtype.UUID        `json:"id"`
+	Attempts    int32              `json:"attempts"`
 }
 
 func (q *Queries) ResolvePaymentBillingExitSource(ctx context.Context, arg ResolvePaymentBillingExitSourceParams) (int64, error) {
@@ -2993,6 +3133,7 @@ func (q *Queries) ResolvePaymentBillingExitSource(ctx context.Context, arg Resol
 		arg.LastError,
 		arg.LastEventAt,
 		arg.ID,
+		arg.Attempts,
 	)
 	if err != nil {
 		return 0, err
@@ -3078,6 +3219,34 @@ type RevokePaymentGrantParams struct {
 
 func (q *Queries) RevokePaymentGrant(ctx context.Context, arg RevokePaymentGrantParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokePaymentGrant, arg.RevokedAt, arg.OrderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const settlePaymentBillingExit = `-- name: SettlePaymentBillingExit :execrows
+UPDATE payment_billing_exits e
+SET state=s.state,last_error=s.last_error,updated_at=clock_timestamp(),
+    last_event_at=GREATEST(e.last_event_at,$1::timestamptz)
+FROM (
+  SELECT CASE WHEN bool_or(x.state='REVIEW') THEN 'REVIEW'
+              WHEN bool_or(x.state<>'DONE') THEN 'PENDING' ELSE 'DONE' END AS state,
+         COALESCE((array_agg(x.last_error ORDER BY (x.state='REVIEW') DESC,x.updated_at DESC)
+                   FILTER (WHERE x.state<>'DONE' AND x.last_error<>''))[1],'') AS last_error
+  FROM payment_billing_exit_sources x WHERE x.exit_id=$2::uuid
+) s
+WHERE e.id=$2::uuid
+`
+
+type SettlePaymentBillingExitParams struct {
+	LastEventAt pgtype.Timestamptz `json:"last_event_at"`
+	ID          pgtype.UUID        `json:"id"`
+}
+
+// The request says what its sources say; the caller holds LockPaymentBillingExit.
+func (q *Queries) SettlePaymentBillingExit(ctx context.Context, arg SettlePaymentBillingExitParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settlePaymentBillingExit, arg.LastEventAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}

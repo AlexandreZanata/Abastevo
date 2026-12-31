@@ -13,10 +13,11 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 )
 
-// moduleWatch looks at the contracts of the modules (B-BR-MODULE-01 to 08).
-func moduleWatch(pool *pgxpool.Pool, logger *telemetry.Logger) func(context.Context) {
+// moduleWatch looks at the contracts of the modules (B-BR-MODULE-01 to 10).
+func moduleWatch(pool *pgxpool.Pool, logger *telemetry.Logger, disabledJobs ...string) func(context.Context) {
 	looker := modulehealth.Looker{
 		Pool: pool, Contracts: modulehealth.Contracts(), Revision: os.Getenv("ANPFUEL_REVISION"), Now: time.Now,
+		DisabledJobs: disabledJobs,
 		Changed: func(ctx context.Context, found modulehealth.Finding, event modulehealth.Event) {
 			tell := logger.Warn
 			if event == modulehealth.Closed {

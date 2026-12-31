@@ -42,6 +42,35 @@ func (q *Queries) AddSample(ctx context.Context, arg AddSampleParams) error {
 	return err
 }
 
+const blindSignals = `-- name: BlindSignals :many
+SELECT module, signal FROM module_signals WHERE blind >= $1::int ORDER BY module, signal
+`
+
+type BlindSignalsRow struct {
+	Module string
+	Signal string
+}
+
+func (q *Queries) BlindSignals(ctx context.Context, looks int32) ([]BlindSignalsRow, error) {
+	rows, err := q.db.Query(ctx, blindSignals, looks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlindSignalsRow
+	for rows.Next() {
+		var i BlindSignalsRow
+		if err := rows.Scan(&i.Module, &i.Signal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeForgotten = `-- name: CloseForgotten :execrows
 UPDATE module_incidents i SET closed_at = $1 WHERE i.closed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM module_signals s WHERE s.module = i.module AND s.signal = i.signal)
@@ -312,10 +341,11 @@ func (q *Queries) SamplesSince(ctx context.Context, bucket pgtype.Timestamptz) (
 }
 
 const saveSignal = `-- name: SaveSignal :exec
-INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail, blind)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (module, signal) DO UPDATE SET open = EXCLUDED.open, level = EXCLUDED.level, bad = EXCLUDED.bad,
-    clean = EXCLUDED.clean, looked_at = EXCLUDED.looked_at, look = EXCLUDED.look, detail = EXCLUDED.detail
+    clean = EXCLUDED.clean, looked_at = EXCLUDED.looked_at, look = EXCLUDED.look, detail = EXCLUDED.detail,
+    blind = EXCLUDED.blind
 `
 
 type SaveSignalParams struct {
@@ -328,6 +358,7 @@ type SaveSignalParams struct {
 	LookedAt pgtype.Timestamptz
 	Look     string
 	Detail   string
+	Blind    int32
 }
 
 func (q *Queries) SaveSignal(ctx context.Context, arg SaveSignalParams) error {
@@ -341,12 +372,13 @@ func (q *Queries) SaveSignal(ctx context.Context, arg SaveSignalParams) error {
 		arg.LookedAt,
 		arg.Look,
 		arg.Detail,
+		arg.Blind,
 	)
 	return err
 }
 
 const signals = `-- name: Signals :many
-SELECT module, signal, open, level, bad, clean, looked_at, look, detail FROM module_signals ORDER BY module, signal
+SELECT module, signal, open, level, bad, clean, looked_at, look, detail, blind FROM module_signals ORDER BY module, signal
 `
 
 func (q *Queries) Signals(ctx context.Context) ([]ModuleSignal, error) {
@@ -368,6 +400,7 @@ func (q *Queries) Signals(ctx context.Context) ([]ModuleSignal, error) {
 			&i.LookedAt,
 			&i.Look,
 			&i.Detail,
+			&i.Blind,
 		); err != nil {
 			return nil, err
 		}

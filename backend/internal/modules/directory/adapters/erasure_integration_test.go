@@ -122,7 +122,7 @@ func TestEraseAccountStationIntake(t *testing.T) {
 	}
 
 	// Nothing of the account waits for review; the other account's rows do.
-	if rows, err := (IntakeStore{Q: query}).ListPending(ctx, 10); err != nil || len(rows) != 1 || rows[0].ID != kept.ID || rows[0].AccountID != other {
+	if rows, err := (IntakeStore{Q: query}).TakePending(ctx, 10); err != nil || len(rows) != 1 || rows[0].ID != kept.ID || rows[0].AccountID != other {
 		t.Errorf("suggestions waiting %+v %v", rows, err)
 	}
 	if rows, err := (CorrectionStore{Pool: pool}).ListPending(ctx, 10); err != nil || len(rows) != 1 || rows[0].ID != keptCorrection || rows[0].Note != "synthetic note" {

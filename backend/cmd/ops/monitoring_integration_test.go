@@ -437,17 +437,54 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		delivered[36].Name != "modules_unwatched" || delivered[36].Detail != "age_minutes=21" {
 		t.Fatalf("nobody looks: err %v, delivered %+v", err, delivered[34:])
 	}
+	// A check that failed twice is no news; its fresh looked_at resolves
+	// modules_unwatched. The third time in a row fires modules_blind
+	// (B-BR-MODULE-10), which ends once it answers.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail, blind)
+		VALUES ('coins', 'balance-differs', false, 'HEALTHY', 0, 0, now(), 'UNKNOWN', 'code=sql_42501', 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 38 || delivered[37].Name != "modules_unwatched" || delivered[37].State != alerts.StateResolved {
+		t.Fatalf("two failed looks: err %v, delivered %+v", err, delivered[37:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET blind = 3 WHERE module = 'coins'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 39 || delivered[38].Name != "modules_blind" || delivered[38].Severity != alerts.SeverityWarning ||
+		delivered[38].State != alerts.StateFiring || delivered[38].Detail != "coins/balance-differs" {
+		t.Fatalf("blind check: err %v, delivered %+v", err, delivered[37:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET look = 'HEALTHY', detail = 'rows=0', blind = 0 WHERE module = 'coins' AND signal = 'balance-differs'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 40 || delivered[39].Name != "modules_blind" || delivered[39].State != alerts.StateResolved {
+		t.Fatalf("blind resolved: err %v, delivered %+v", err, delivered[39:])
+	}
+	// An older role without module/signal/blind on module_signals still evaluates
+	// modules_broken, modules_degraded and modules_unwatched.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (module, signal, blind) ON module_signals FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 41 || delivered[40].Name != evalFailedRule || delivered[40].Detail != "code=check_failed rule=modules_blind" {
+		t.Fatalf("without blind column grants: err %v, delivered %+v", err, delivered[40:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (module, signal, blind) ON module_signals TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 42 || delivered[41].Name != evalFailedRule || delivered[41].State != alerts.StateResolved {
+		t.Fatalf("blind column grants restored: err %v, delivered %+v", err, delivered[41:])
+	}
 	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 38 || delivered[37].Detail != "code=check_failed rule=modules_broken" {
-		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[37:])
+	if err := eval(); err == nil || count() != 43 || delivered[42].Detail != "code=check_failed rule=modules_broken" {
+		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[42:])
 	}
 	if _, err := f.Admin.Exec(ctx, provision+`; UPDATE module_signals SET looked_at = now()`); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err != nil || count() != 40 {
-		t.Fatalf("somebody looks again: err %v, delivered %+v", err, delivered[38:])
+	if err := eval(); err != nil || count() != 44 {
+		t.Fatalf("somebody looks again: err %v, delivered %+v", err, delivered[43:])
 	}
 	// The role script refuses a login that could change what it judges.
 	for _, table := range []string{"forum_posts", "forum_post_schedules", "module_incidents", "module_signals"} {
@@ -463,7 +500,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	t.Setenv("ANPFUEL_SOURCE_ALERTS_ENABLED", "false")
 	if err := eval(); err != nil {
-		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[40:])
+		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[44:])
 	}
 	// A signed event that names no company still becomes a count (B-BR-FIS-195),
 	// and only after somebody turned the rule on.

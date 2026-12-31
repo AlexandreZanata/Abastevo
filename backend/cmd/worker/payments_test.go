@@ -56,3 +56,26 @@ func TestPAY19WorkerInboxIsolatedAndFailClosed(t *testing.T) {
 		t.Fatalf("empty payload err=%v", err)
 	}
 }
+
+// B-BR-PAY-19: the retry of a cancellation has the providers that are configured,
+// also when nothing is sold any more, and does nothing without one.
+func TestBillingExitWorkerHasTheConfiguredProviders(t *testing.T) {
+	if empty := composeBillingExits(config.Config{}, nil, time.Now); len(empty.Channels) != 0 {
+		t.Fatalf("channels without a provider: %+v", empty.Channels)
+	} else if err := empty.Handle(t.Context(), platform.Job{Payload: []byte(`{"version":1}`)}); err != nil {
+		t.Fatalf("nothing to drain: %v", err)
+	}
+	handler := composeBillingExits(config.Config{Payments: config.PaymentsConfig{
+		CatalogVersion: "pay-catalog-v1",
+		Stripe: config.StripePaymentConfig{
+			Mode: "test", ExpectedMode: "test", Configured: true, MaintenanceEnabled: true,
+			SecretKey: "sk_test_" + strings.Repeat("synthetic", 4), WebhookSecret: "whsec_" + strings.Repeat("w", 32),
+			MerchantID: "acct_synthetic", PriceID: "price_synthetic", PriceCentavos: 1625,
+		},
+	}}, nil, time.Now)
+	exits := handler.Exits.(*paymentsapp.BillingExitService)
+	if len(handler.Channels) != 1 || handler.Channels[0].Provider != paydomain.ProviderStripe ||
+		handler.Channels[0].Merchant != "acct_synthetic" || exits.Stripe == nil || exits.PixAuto != nil {
+		t.Fatalf("channels %+v, stripe %v, pix %v", handler.Channels, exits.Stripe != nil, exits.PixAuto != nil)
+	}
+}

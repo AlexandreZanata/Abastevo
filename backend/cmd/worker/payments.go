@@ -124,3 +124,31 @@ func composePaymentInbox(cfg config.Config, pool *pgxpool.Pool, clock func() tim
 	router.Dispute = dispute
 	return payjobs.Handler{Router: router}
 }
+
+// composeBillingExits builds the job that ends the renewals that somebody asked to
+// end (B-BR-PAY-19). It has the providers of the inbox and never sells anything.
+func composeBillingExits(cfg config.Config, pool *pgxpool.Pool, clock func() time.Time) payjobs.BillingExitHandler {
+	payments, preflight := cfg.Payments, cfg.Payments.Preflight()
+	exits := &paymentsapp.BillingExitService{Store: payadapters.NewStore(pool), Clock: clock, WorkerID: "worker-payments", LeaseTTL: payWorkerLease}
+	handler := payjobs.BillingExitHandler{Exits: exits}
+	if preflight.Stripe.MaintenanceReady {
+		env := payWorkerStripeEnv(payments.Stripe.Mode)
+		stripe := payadapters.NewStripeProvider(payments.Stripe.SecretKey, env, nil)
+		stripe.Merchant = payments.Stripe.MerchantID
+		exits.Stripe = stripe
+		handler.Channels = append(handler.Channels, payjobs.Channel{
+			Provider: paydomain.ProviderStripe, Environment: env, Merchant: payments.Stripe.MerchantID,
+		})
+	}
+	if preflight.PixManual.MaintenanceReady {
+		env := payWorkerAsaasEnv(payments.Asaas.Mode)
+		exits.PixAuto = &paymentsapp.PixAutoService{
+			Provider: payadapters.NewAsaasProvider(payments.Asaas.APIKey, env, nil),
+			Config:   paymentsapp.PixAutoConfig{Environment: env, MerchantID: payments.Asaas.MerchantID},
+		}
+		handler.Channels = append(handler.Channels, payjobs.Channel{
+			Provider: paydomain.ProviderAsaas, Environment: env, Merchant: payments.Asaas.MerchantID,
+		})
+	}
+	return handler
+}

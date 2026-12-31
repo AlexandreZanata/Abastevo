@@ -36,7 +36,7 @@ func (f *verifyStore) DecideSuggestion(_ context.Context, decision SuggestionDec
 	return 1, nil
 }
 
-func (f *verifyStore) ListPending(_ context.Context, _ int) ([]SuggestionRow, error) {
+func (f *verifyStore) TakePending(_ context.Context, _ int) ([]SuggestionRow, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []SuggestionRow

@@ -5,6 +5,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -298,4 +299,71 @@ func TestDecisionIsWrittenWholeOrNotAtAll(t *testing.T) {
 		t.Fatalf("again = %d, %v", n, err)
 	}
 	check("again", "approved", 1)
+}
+
+// A full batch of old suggestions that nothing can resolve does not hold the
+// newer ones: each pass takes the ones that waited longest since their last look.
+func TestOldSuggestionsDoNotHoldTheNewOnes(t *testing.T) {
+	pool, store, canon, svc := verifyTestSetup(t)
+	ctx := t.Context()
+	acc := "11111111-1111-4111-8111-111111111111"
+	if _, err := pool.Exec(ctx, `INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, created_at)
+		SELECT gen_random_uuid(), $1, 'old-' || n, jsonb_build_object('DisplayName', 'Posto ' || n, 'CNPJ', lpad(n::text, 14, '9'), 'MunicipalityCode', '3550308', 'State', 'SP'),
+			now() - interval '90 days' + n * interval '1 minute'
+		FROM generate_series(1, 60) n`, acc); err != nil {
+		t.Fatal(err)
+	}
+	created, _, err := svc.Submit(ctx, acc, "key-new", suggestionInput("04218406000104", "3550308", 0, 0, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := verifyHandler(store, canon)
+	payload := []byte(`{"version":1,"batch":25}`)
+	state := func() string {
+		t.Helper()
+		owned, err := svc.Owned(ctx, acc, created.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return owned.State
+	}
+	for range 3 {
+		if err := handler.Handle(ctx, platformjobs.Job{Kind: handler.Kind(), Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := state(); got != application.DecisionApproved {
+		t.Fatalf("after three passes of 25 over 61 suggestions the new one is %q", got)
+	}
+}
+
+// One suggestion that ends in an error does not stop the rest of the pass, and
+// the job still says that it failed.
+func TestOneFaultySuggestionDoesNotStopThePass(t *testing.T) {
+	pool, store, canon, svc := verifyTestSetup(t)
+	ctx := t.Context()
+	acc := "11111111-1111-4111-8111-111111111111"
+	if _, err := pool.Exec(ctx, `INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal, created_at)
+		VALUES (gen_random_uuid(), $1, 'old', '{"CNPJ":"99999999999999","MunicipalityCode":"3550308","State":"SP"}', now() - interval '1 day')`, acc); err != nil {
+		t.Fatal(err)
+	}
+	created, _, err := svc.Submit(ctx, acc, "key-new", suggestionInput("04218406000104", "3550308", 0, 0, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fault := errors.New("synthetic registry fault")
+	handler := verifyHandler(store, canon)
+	official := handler.Official
+	handler.Official = func(ctx context.Context, cnpj string) (application.OfficialStation, error) {
+		if cnpj == "99999999999999" {
+			return application.OfficialStation{}, fault
+		}
+		return official(ctx, cnpj)
+	}
+	if err := handler.Handle(ctx, platformjobs.Job{Kind: handler.Kind(), Payload: []byte(`{"version":1,"batch":25}`)}); !errors.Is(err, fault) {
+		t.Fatalf("err = %v, want the fault", err)
+	}
+	if owned, err := svc.Owned(ctx, acc, created.ID); err != nil || owned.State != application.DecisionApproved {
+		t.Fatalf("the suggestion behind the fault is %q, err %v", owned.State, err)
+	}
 }

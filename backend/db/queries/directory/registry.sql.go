@@ -380,7 +380,7 @@ INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal,
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
 RETURNING id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 `
 
 type CreateSuggestionParams struct {
@@ -409,6 +409,7 @@ func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionPara
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
@@ -879,7 +880,7 @@ func (q *Queries) GetReviewEvidence(ctx context.Context, id pgtype.UUID) (GetRev
 
 const getSuggestion = `-- name: GetSuggestion :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE id = $1
 `
@@ -896,13 +897,14 @@ func (q *Queries) GetSuggestion(ctx context.Context, id pgtype.UUID) (StationSug
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
 
 const getSuggestionByKey = `-- name: GetSuggestionByKey :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE account_id = $1 AND client_submission_id = $2
 `
@@ -924,6 +926,7 @@ func (q *Queries) GetSuggestionByKey(ctx context.Context, arg GetSuggestionByKey
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
@@ -1050,7 +1053,7 @@ func (q *Queries) ListOwnedCorrections(ctx context.Context, arg ListOwnedCorrect
 
 const listOwnedSuggestions = `-- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions AS mine
 WHERE mine.account_id = $1
   AND (mine.created_at, mine.id) < (
@@ -1086,6 +1089,7 @@ func (q *Queries) ListOwnedSuggestions(ctx context.Context, arg ListOwnedSuggest
 			&i.State,
 			&i.CreatedAt,
 			&i.DecidedAt,
+			&i.CheckedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1130,44 +1134,6 @@ func (q *Queries) ListPendingCorrections(ctx context.Context, pageLimit int32) (
 			&i.ReasonCodes,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.DecidedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPendingSuggestions = `-- name: ListPendingSuggestions :many
-SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
-ORDER BY created_at ASC
-LIMIT $1::int
-`
-
-func (q *Queries) ListPendingSuggestions(ctx context.Context, pageLimit int32) ([]StationSuggestion, error) {
-	rows, err := q.db.Query(ctx, listPendingSuggestions, pageLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StationSuggestion
-	for rows.Next() {
-		var i StationSuggestion
-		if err := rows.Scan(
-			&i.ID,
-			&i.AccountID,
-			&i.ClientSubmissionID,
-			&i.Proposal,
-			&i.EvidenceRef,
-			&i.State,
-			&i.CreatedAt,
 			&i.DecidedAt,
 		); err != nil {
 			return nil, err
@@ -1684,6 +1650,51 @@ func (q *Queries) StageRegistryAssertion(ctx context.Context, arg StageRegistryA
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const takePendingSuggestions = `-- name: TakePendingSuggestions :many
+WITH next AS (
+    SELECT p.id FROM station_suggestions p
+    WHERE p.state = 'pending' AND COALESCE(p.proposal->>'kind', '') = ''
+    ORDER BY p.checked_at NULLS FIRST, p.created_at, p.id
+    LIMIT $1::int FOR UPDATE SKIP LOCKED
+)
+UPDATE station_suggestions s SET checked_at = clock_timestamp()
+FROM next WHERE s.id = next.id
+RETURNING s.id, s.account_id, s.client_submission_id, s.proposal, s.evidence_ref,
+    s.state, s.created_at, s.decided_at, s.checked_at
+`
+
+// The next batch of the hourly check: what it never saw, then what waits longest
+// since the last look, so that a suggestion without an answer holds no other.
+func (q *Queries) TakePendingSuggestions(ctx context.Context, pageLimit int32) ([]StationSuggestion, error) {
+	rows, err := q.db.Query(ctx, takePendingSuggestions, pageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StationSuggestion
+	for rows.Next() {
+		var i StationSuggestion
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.ClientSubmissionID,
+			&i.Proposal,
+			&i.EvidenceRef,
+			&i.State,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const transformPoint = `-- name: TransformPoint :one
