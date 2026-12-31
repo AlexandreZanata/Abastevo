@@ -83,9 +83,9 @@ read without this step.
 
 ## Release and rollback
 
-Apply the [runtime role script](enterprise-activation.md#after-every-later-release)
-right after the release that adds `org_support_operator_grants`. Until then the
-default privileges also allow the service to write bindings.
+Nothing by hand: the migration job gives the service its
+[list](enterprise-activation.md#after-every-later-release), and that list only reads
+`org_support_operator_grants`. The service can never write a binding.
 
 To close the feature, revoke every open binding with step 4. Reads stop at
 once. The company keeps its history and its decisions. The schema and the
