@@ -127,6 +127,9 @@ func TestPublicOpenAPIDescribesOnlyTheAnonymousAnswer(t *testing.T) {
 	if document.Paths.Len() != len(published) || len(document.Components.SecuritySchemes) != 0 || document.Info.License != nil {
 		t.Errorf("paths %v, credentials %v, license %v", document.Paths.InMatchingOrder(), document.Components.SecuritySchemes, document.Info.License)
 	}
+	if !strings.Contains(document.Info.Description, "amostra e não cobre todos os postos") {
+		t.Errorf("the file does not say that the survey is a sample: %s", document.Info.Description)
+	}
 	f := newFuelAnswers(sorrisoReader(7), true)
 	for _, path := range published {
 		item := document.Paths.Value(path)
@@ -159,6 +162,17 @@ func TestPublicOpenAPIDescribesOnlyTheAnonymousAnswer(t *testing.T) {
 		}
 		if err := schema.VisitJSON(schema.Example); err != nil {
 			t.Errorf("%s: the example departs from its schema: %v", path, err)
+		}
+		answer, example := body.(map[string]any), schema.Example.(map[string]any)
+		for _, name := range []string{"method", "notice"} {
+			if example[name] != answer[name] {
+				t.Errorf("%s: the example says %q in %s, the answer %q", path, example[name], name, answer[name])
+			}
+		}
+		for _, name := range []string{"min_brl", "max_brl", "stations"} {
+			if text := schema.Properties[name].Value.Description; !strings.Contains(text, "surveyed stations") {
+				t.Errorf("%s: %s does not say that the survey is a sample: %q", path, name, text)
+			}
 		}
 	}
 }

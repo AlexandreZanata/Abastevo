@@ -20,7 +20,8 @@ const (
 	answerSource = "ANP, Levantamento de Preços de Combustíveis"
 	answerMethod = "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. " +
 		"Cálculo do Abastevo, feito só com pelo menos 5 postos."
-	answerNotice = "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba."
+	answerNotice = "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. " +
+		"Não é preço ao vivo: confira na bomba."
 )
 
 // brasilia is the day that a reader in Brazil writes in a citation.

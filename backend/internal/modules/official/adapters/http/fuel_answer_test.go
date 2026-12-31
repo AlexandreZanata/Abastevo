@@ -84,7 +84,7 @@ func TestFuelAnswerOfACityIsReadyToCite(t *testing.T) {
 		`"source":{"name":"ANP, Levantamento de Preços de Combustíveis","url":"https://example.test/anp.xlsx","checksum":"sha256:test"},` +
 		`"page_url":"https://abastevo.com.br/precos/mt/sorriso/",` +
 		`"citation":"Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de 06/01/2025 a 12/01/2025. Média calculada pelo Abastevo. Disponível em: https://abastevo.com.br/precos/mt/sorriso/. Acesso em: 29/12/2026.",` +
-		`"notice":"Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.","generated_at":"2026-12-30T00:30:00Z"}`
+		`"notice":"Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.","generated_at":"2026-12-30T00:30:00Z"}`
 	if got := w.Body.String(); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}

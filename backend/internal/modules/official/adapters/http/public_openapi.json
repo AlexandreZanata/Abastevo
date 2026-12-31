@@ -3,7 +3,7 @@
   "info": {
     "title": "Abastevo: preços de combustíveis da pesquisa semanal da ANP",
     "version": "1.0.0",
-    "description": "Consulta gratuita e sem cadastro: a média, o menor e o maior preço de um combustível no Brasil, em um estado ou em uma cidade, na pesquisa semanal mais recente da ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis).\n\nOs preços são da semana pesquisada, com início e fim na resposta. Não são preços ao vivo. A média é um cálculo do Abastevo e só aparece com pelo menos 5 postos.\n\nPara citar, copie o campo `citation`: ele traz a fonte, o período, o endereço da página e a data de acesso.\n\nSe a resposta for 429, espere os segundos do cabeçalho Retry-After. Histórico e grandes volumes ficam na API de dados para empresas: https://developers.abastevo.com.br/developers/\n\nIn English: the latest weekly fuel price survey of ANP, the Brazilian petroleum agency, for Brazil, a state or a city. Free, no account, not live prices."
+    "description": "Consulta gratuita e sem cadastro: a média, o menor e o maior preço de um combustível no Brasil, em um estado ou em uma cidade, na pesquisa semanal mais recente da ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis).\n\nOs preços são da semana pesquisada, com início e fim na resposta. Não são preços ao vivo. A pesquisa é uma amostra e não cobre todos os postos: o menor preço da resposta é o menor entre os postos pesquisados, e outro posto pode cobrar menos. A média é um cálculo do Abastevo e só aparece com pelo menos 5 postos.\n\nPara citar, copie o campo `citation`: ele traz a fonte, o período, o endereço da página e a data de acesso.\n\nSe a resposta for 429, espere os segundos do cabeçalho Retry-After. Histórico e grandes volumes ficam na API de dados para empresas: https://developers.abastevo.com.br/developers/\n\nIn English: the latest weekly fuel price survey of ANP, the Brazilian petroleum agency, for Brazil, a state or a city. It is a sample and does not cover every station. Free, no account, not live prices."
   },
   "externalDocs": {
     "description": "Guia em português: como pesquisar e citar preços de combustíveis com ajuda de IA",
@@ -17,7 +17,7 @@
   "paths": {
     "/v1/public/fuel-prices": {
       "get": {
-        "description": "Mean, lowest and highest price of one fuel in one area in the latest\nweekly survey of ANP, the Brazilian petroleum agency, with its dates, its\nsource and a citation in Portuguese. Send `fuel` and either `state` or\n`city`; with neither, the area is Brazil. These are not live prices.\n",
+        "description": "Mean, lowest and highest price of one fuel in one area in the latest\nweekly survey of ANP, the Brazilian petroleum agency, with its dates, its\nsource and a citation in Portuguese. Send `fuel` and either `state` or\n`city`; with neither, the area is Brazil. These are not live prices, and\nthe survey is a sample: a station outside it may be cheaper than the\nlowest price here.\n",
         "operationId": "publicFuelPrice",
         "parameters": [
           {
@@ -221,7 +221,7 @@
           "mean_brl": "6.641",
           "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
           "min_brl": "6.250",
-          "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+          "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
           "page_url": "https://abastevo.com.br/precos/mt/sorriso/",
           "source": {
             "checksum": "sha256:b249d9afc40db4f5dfd7425d91aac21b987c75272f7be33d55f02b66f5f7040c",
@@ -317,7 +317,7 @@
             "type": "string"
           },
           "max_brl": {
-            "description": "Highest price in reais.",
+            "description": "Highest price of the surveyed stations, in reais. A station outside the sample may charge more.",
             "pattern": "^[0-9]+\\.[0-9]{3}$",
             "type": [
               "string",
@@ -337,7 +337,7 @@
             "type": "string"
           },
           "min_brl": {
-            "description": "Lowest price in reais.",
+            "description": "Lowest price of the surveyed stations, in reais. A station outside the sample may be cheaper.",
             "pattern": "^[0-9]+\\.[0-9]{3}$",
             "type": [
               "string",
@@ -376,7 +376,7 @@
             "type": "object"
           },
           "stations": {
-            "description": "Stations behind the figures, each with its latest price in the survey.",
+            "description": "Number of surveyed stations behind the figures, each with its latest price in the survey. The survey does not cover every station.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"

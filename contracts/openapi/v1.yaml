@@ -7235,7 +7235,9 @@ paths:
         Mean, lowest and highest price of one fuel in one area in the latest
         weekly survey of ANP, the Brazilian petroleum agency, with its dates, its
         source and a citation in Portuguese. Send `fuel` and either `state` or
-        `city`; with neither, the area is Brazil. These are not live prices.
+        `city`; with neither, the area is Brazil. These are not live prices, and
+        the survey is a sample: a station outside it may be cheaper than the
+        lowest price here.
       parameters:
         - name: fuel
           in: query
@@ -64304,7 +64306,7 @@ components:
           checksum: sha256:b249d9afc40db4f5dfd7425d91aac21b987c75272f7be33d55f02b66f5f7040c
         page_url: https://abastevo.com.br/precos/mt/sorriso/
         citation: 'Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de 20/12/2026 a 26/12/2026. Média calculada pelo Abastevo. Disponível em: https://abastevo.com.br/precos/mt/sorriso/. Acesso em: 30/12/2026.'
-        notice: 'Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.'
+        notice: 'Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.'
         generated_at: '2026-12-30T21:40:01Z'
       properties:
         status:
@@ -64339,9 +64341,9 @@ components:
             start: {type: string, format: date}
             end: {type: string, format: date}
         mean_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Mean in reais with three decimals. Null with fewer than five stations.}
-        min_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Lowest price in reais.}
-        max_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Highest price in reais.}
-        stations: {type: integer, format: int64, minimum: 0, description: 'Stations behind the figures, each with its latest price in the survey.'}
+        min_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: 'Lowest price of the surveyed stations, in reais. A station outside the sample may be cheaper.'}
+        max_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: 'Highest price of the surveyed stations, in reais. A station outside the sample may charge more.'}
+        stations: {type: integer, format: int64, minimum: 0, description: 'Number of surveyed stations behind the figures, each with its latest price in the survey. The survey does not cover every station.'}
         method: {type: string, description: 'How the mean is made, in Portuguese.'}
         source:
           type: object
