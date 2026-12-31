@@ -2,6 +2,7 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,16 @@ func TestNormalizeCorrectionTextAndAddress(t *testing.T) {
 	}
 	if _, _, err := NormalizeCorrection(CorrectionFieldAddress, json.RawMessage(`{"street":"Rua A","postal_code":"123"}`), ""); err == nil {
 		t.Fatal("short postal code must fail")
+	}
+	// COR-04: a code is made of digits and a state exists. A number with a sign is neither.
+	for _, member := range []string{
+		`"postal_code":"+9980000"`, `"postal_code":"-9980000"`, `"municipality_code":"+550308"`, `"municipality_code":"-550308"`,
+		`"state":"ZZ"`, `"state":"BR"`, `"state":"S1"`,
+	} {
+		raw := json.RawMessage(`{"street":"Rua A",` + member + `}`)
+		if got, _, err := NormalizeCorrection(CorrectionFieldAddress, raw, ""); !errors.Is(err, ErrCorrectionInvalid) {
+			t.Errorf("accepted %s as %+v", member, got)
+		}
 	}
 }
 

@@ -71,22 +71,51 @@ def clean (least most : Nat) (s : List Char) : Option (List Char) :=
   let t := trim s
   if t.length < least ∨ most < t.length then none else if t.any refused then none else some t
 
-/-- `normalizeDigits`: the exact length or nothing. The code reads the text as a number, so it also takes a sign in
-the place of the first digit, as in `+1000000`. That is a fault of the code, not a rule: see the note of COR-04. -/
+/-- `normalizeDigits`: exactly so many digits, or nothing. -/
 def digits (length : Nat) (s : List Char) : Option (List Char) :=
   let t := trim s
-  let body := match t with
-    | '+' :: rest | '-' :: rest => rest
-    | _ => t
-  if t = [] then some [] else if t.length ≠ length then none else if body.all Char.isDigit then some t else none
+  if t = [] then some [] else if t.length ≠ length then none else if t.all Char.isDigit then some t else none
 
 /-- The capital of a letter, with the two letters outside a to z that have one of A to Z as their capital. -/
 def capital (c : Char) : Char := if c = '\u0131' then 'I' else if c = '\u017f' then 'S' else c.toUpper
 
-/-- `normalizeState`: any two letters. -/
+/-- The 26 states and the Federal District. -/
+def states : List String :=
+  ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ",
+    "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"]
+
+/-- `normalizeState`: one of them, or nothing. -/
 def stateCode (s : List Char) : Option (List Char) :=
   let t := (trim s).map capital
-  if t = [] then some [] else if t.length ≠ 2 then none else if t.all Char.isUpper then some t else none
+  if t = [] then some [] else if states.contains (String.ofList t) then some t else none
+
+/-- A stored postal or city code has only digits, in its exact length: no sign and no letter takes a place. -/
+@[rule "COR-04"]
+theorem a_stored_code_has_only_digits (length : Nat) (s t : List Char) (h : digits length s = some t) (k : t ≠ []) :
+    t.length = length ∧ ∀ c ∈ t, c.isDigit = true := by
+  unfold digits at h; simp only at h
+  split at h
+  · injection h with h; exact absurd h.symm k
+  · split at h
+    · cases h
+    · split at h
+      · rename_i exact_ all
+        injection h with h; subst h
+        exact ⟨by simpa using exact_, by simpa using all⟩
+      · cases h
+
+/-- A stored state is one that exists. -/
+@[rule "COR-04"]
+theorem a_stored_state_exists (s t : List Char) (h : stateCode s = some t) (k : t ≠ []) :
+    String.ofList t ∈ states := by
+  unfold stateCode at h; simp only at h
+  split at h
+  · injection h with h; exact absurd h.symm k
+  · split at h
+    · rename_i known
+      injection h with h; subst h
+      simpa using known
+    · cases h
 
 def inBrazil (lat lon : Int) : Bool :=
   !(decide (lat = 0) && decide (lon = 0)) && decide (-33750 ≤ lat) && decide (lat ≤ 5270) &&
@@ -384,7 +413,7 @@ def valueCases : Array Json :=
     ["01000000", "0100000", "010000000", "0100000a", " 01000000 ", "", "+1000000", "0100000+"].map
       (address .postalCode) ++
     ["3550308", "355030", "35503080", "355030x", "-550308", "--50308"].map (address .city) ++
-    ["SP", "sp", " mt ", "S", "SPA", "S1", "", "ZZ", "\u017fp", "\u00e7a"].map (address .state)
+    (states ++ ["sp", " mt ", "S", "SPA", "S1", "", "ZZ", "BR", "PZ", "\u017fp", "\u00e7a"]).map (address .state)
   (names.map (fun f => valueCase f full) ++ names.map (fun f => valueCase f { full with unknown := true }) ++
     points.map (fun (lat, lon) => valueCase "location" { lat, lon }) ++
     ["display_name", "brand"].flatMap (fun f => valueTexts.map fun s => valueCase f { texts := [(.value, s)] }) ++
@@ -426,7 +455,7 @@ def cancelCases : Array Json :=
       (outcome (cancel ⟨.location, s⟩ owner first))).toArray
 
 def vectors : List Vectors :=
-  [ ⟨"defense/correction-value", ["COR-01", "B-BR-COR-01"], valueCases⟩,
+  [ ⟨"defense/correction-value", ["COR-01", "COR-04", "B-BR-COR-01"], valueCases⟩,
     ⟨"defense/correction-submit", ["COR-03"], submitCases⟩,
     ⟨"defense/correction-decide", ["COR-02", "COR-06"], decideCases⟩,
     ⟨"defense/correction-cancel", ["COR-02", "COR-06"], cancelCases⟩ ]

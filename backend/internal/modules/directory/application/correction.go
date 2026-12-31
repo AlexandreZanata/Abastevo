@@ -9,7 +9,6 @@ import (
 	"math"
 	"reflect"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -485,10 +484,7 @@ func normalizeDigits(value string, length int) (string, error) {
 	if value == "" {
 		return "", nil
 	}
-	if len(value) != length {
-		return "", ErrCorrectionInvalid
-	}
-	if _, err := strconv.Atoi(value); err != nil {
+	if len(value) != length || strings.Trim(value, "0123456789") != "" {
 		return "", ErrCorrectionInvalid
 	}
 	return value, nil
@@ -496,13 +492,13 @@ func normalizeDigits(value string, length int) (string, error) {
 
 func normalizeState(value string) (string, error) {
 	value = strings.ToUpper(strings.TrimSpace(value))
-	if value == "" {
-		return "", nil
-	}
-	if len(value) != 2 || value[0] < 'A' || value[0] > 'Z' || value[1] < 'A' || value[1] > 'Z' {
+	switch value {
+	case "", "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA",
+		"PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO":
+		return value, nil
+	default:
 		return "", ErrCorrectionInvalid
 	}
-	return value, nil
 }
 
 func normalizeEvidenceRef(value string) (string, error) {
