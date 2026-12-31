@@ -303,6 +303,7 @@ sql:
       - db/migrations/000149_station_address_provenance.sql
       - db/migrations/000329_station_public_search.sql
       - db/migrations/000440_station_survey_facts.sql
+      - db/migrations/000545_station_suggestion_rotation.sql
     gen:
       go:
         package: directory

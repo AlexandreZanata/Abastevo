@@ -143,23 +143,23 @@ INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal,
 VALUES (@id, @account_id, @client_submission_id, @proposal, @evidence_ref)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
 RETURNING id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at;
+    state, created_at, decided_at, checked_at;
 
 -- name: GetSuggestion :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE id = @id;
 
 -- name: GetSuggestionByKey :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE account_id = @account_id AND client_submission_id = @client_submission_id;
 
 -- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE account_id = @account_id
 ORDER BY created_at DESC
@@ -194,13 +194,19 @@ WITH decided AS (
 INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
 SELECT @id::uuid, d.suggestion_id, @decision::text, @reason::text, @reviewer::text, @station_id::uuid FROM decided AS d;
 
--- name: ListPendingSuggestions :many
-SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
-ORDER BY created_at ASC
-LIMIT @page_limit::int;
+-- The next batch of the hourly check: what it never saw, then what waits longest
+-- since the last look, so that a suggestion without an answer holds no other.
+-- name: TakePendingSuggestions :many
+WITH next AS (
+    SELECT p.id FROM station_suggestions p
+    WHERE p.state = 'pending' AND COALESCE(p.proposal->>'kind', '') = ''
+    ORDER BY p.checked_at NULLS FIRST, p.created_at, p.id
+    LIMIT @page_limit::int FOR UPDATE SKIP LOCKED
+)
+UPDATE station_suggestions s SET checked_at = clock_timestamp()
+FROM next WHERE s.id = next.id
+RETURNING s.id, s.account_id, s.client_submission_id, s.proposal, s.evidence_ref,
+    s.state, s.created_at, s.decided_at, s.checked_at;
 
 -- The deletion of the account closes what it suggested, takes its name off and
 -- empties what review did not approve. The rows stay: decisions reference them.

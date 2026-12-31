@@ -166,22 +166,19 @@ func (s IntakeStore) DecideSuggestion(ctx context.Context, decision application.
 	return s.Q.DecideSuggestion(ctx, params)
 }
 
-func (s IntakeStore) ListPending(ctx context.Context, limit int) ([]application.SuggestionRow, error) {
+// TakePending gives the next batch of the check and moves it to the end of the
+// line, also when the check stops in the middle.
+func (s IntakeStore) TakePending(ctx context.Context, limit int) ([]application.SuggestionRow, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 25
 	}
-	rows, err := s.Q.ListPendingSuggestions(ctx, int32(limit))
+	rows, err := s.Q.TakePendingSuggestions(ctx, int32(limit))
 	if err != nil {
 		return nil, err
 	}
 	out := make([]application.SuggestionRow, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, intakeRow(directory.StationSuggestion{
-			ID: row.ID, AccountID: row.AccountID,
-			ClientSubmissionID: row.ClientSubmissionID, Proposal: row.Proposal,
-			EvidenceRef: row.EvidenceRef, State: row.State,
-			CreatedAt: row.CreatedAt, DecidedAt: row.DecidedAt,
-		}))
+		out = append(out, intakeRow(row))
 	}
 	return out, nil
 }

@@ -179,13 +179,13 @@ func TestIntakeIntegrationChargingIsPrivateAndOutsideFuelQueue(t *testing.T) {
 	if _, err := svc.Owned(ctx, other, created.ID); err != application.ErrSuggestionNotFound {
 		t.Fatalf("foreign private read = %v", err)
 	}
-	if rows, err := store.ListPending(ctx, 25); err != nil || len(rows) != 0 {
+	if rows, err := store.TakePending(ctx, 25); err != nil || len(rows) != 0 {
 		t.Fatalf("fuel pending queue received charger: %v, %v", rows, err)
 	}
 	if _, _, err := svc.Submit(ctx, owner, "fuel-1", intakeInput()); err != nil {
 		t.Fatal(err)
 	}
-	if rows, err := store.ListPending(ctx, 25); err != nil || len(rows) != 1 {
+	if rows, err := store.TakePending(ctx, 25); err != nil || len(rows) != 1 {
 		t.Fatalf("fuel pending queue lost fuel proposal: %v, %v", rows, err)
 	}
 }

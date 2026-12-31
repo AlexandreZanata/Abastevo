@@ -44,7 +44,9 @@ type VerifyStore interface {
 	// DecideSuggestion writes a decision whole, or nothing and zero when the
 	// suggestion is no longer pending.
 	DecideSuggestion(ctx context.Context, decision SuggestionDecision) (int64, error)
-	ListPending(ctx context.Context, limit int) ([]SuggestionRow, error)
+	// TakePending gives the pending suggestions that waited longest since the last
+	// look and counts this one.
+	TakePending(ctx context.Context, limit int) ([]SuggestionRow, error)
 }
 
 var (
