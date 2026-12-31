@@ -712,7 +712,7 @@
       "mean_brl": null,
       "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
       "min_brl": "5.890",
-      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
       "page_url": "https://abastevo.com.br/precos/",
       "source": {
         "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
@@ -749,7 +749,7 @@
       "mean_brl": null,
       "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
       "min_brl": "6.090",
-      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
       "page_url": "https://abastevo.com.br/precos/mt/",
       "source": {
         "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
@@ -786,7 +786,7 @@
       "mean_brl": null,
       "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
       "min_brl": "6.090",
-      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
       "page_url": "https://abastevo.com.br/precos/mt/sorriso/",
       "source": {
         "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
@@ -823,7 +823,7 @@
       "mean_brl": null,
       "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
       "min_brl": null,
-      "notice": "Preço de referência da semana pesquisada. Não é preço ao vivo: confira na bomba.",
+      "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
       "page_url": "https://abastevo.com.br/precos/mt/",
       "source": {
         "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
