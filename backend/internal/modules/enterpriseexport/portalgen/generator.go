@@ -538,7 +538,7 @@ func Generate(opts Options) (Result, error) {
 	}
 	g := &generator{
 		opts: opts, outDir: tmp, files: map[string]FileDigest{}, indexable: opts.Indexable,
-		siteURL: siteURL, buildDate: isoDate(manifest.BuiltAt),
+		siteURL: siteURL, buildDate: dayInBrazil(manifest.BuiltAt),
 		statePages: map[string]bool{}, cityPages: map[string]bool{},
 		priceRoutes: map[string]string{}, marketRoutes: map[string]string{},
 	}
@@ -1270,19 +1270,21 @@ func digestBytes(data []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// isoDate is the UTC calendar day of an RFC 3339 instant, or "".
-func isoDate(value string) string {
+// dayInBrazil is the calendar day in Brasília of an RFC 3339 instant, or "".
+// The survey import runs at 00:00 UTC, so its UTC day is still the next day for
+// a reader in Brazil.
+func dayInBrazil(value string) string {
 	at, err := time.Parse(time.RFC3339, value)
 	if err != nil {
 		return ""
 	}
-	return at.UTC().Format("2006-01-02")
+	return at.In(forumZone()).Format("2006-01-02")
 }
 
-// revisionDataDate is the day the revision's data changed: its publication
-// day, else its survey end, else fallback.
+// revisionDataDate is the day the revision's data changed on the site: the day
+// its import was published, else its survey end, else fallback.
 func revisionDataDate(revision enterpriseexport.Revision, fallback string) string {
-	if day := isoDate(revision.PublishedAt); day != "" {
+	if day := dayInBrazil(revision.PublishedAt); day != "" {
 		return day
 	}
 	if _, err := parseDay(revision.SurveyEnd); err == nil {

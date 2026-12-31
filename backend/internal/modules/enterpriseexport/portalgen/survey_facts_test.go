@@ -144,6 +144,50 @@ func TestTheBuildDayIsNeverTheDataDay(t *testing.T) {
 	}
 }
 
+// The import runs at 00:00 UTC, when Brazil still has the day before
+// (docs/backend/anp-ingestion.md).
+func TestTheDataDayIsTheOneInBrasilia(t *testing.T) {
+	t.Parallel()
+	for instant, want := range map[string]string{
+		"2026-10-18T00:00:29Z": "2026-10-17", "2026-10-18T02:59:59Z": "2026-10-17", "2026-10-18T03:00:00Z": "2026-10-18",
+		"2026-10-17T21:00:29-03:00": "2026-10-17", "2026-10-18": "", "": "",
+	} {
+		if got := dayInBrazil(instant); got != want {
+			t.Errorf("dayInBrazil(%q) = %q, want %q", instant, got, want)
+		}
+	}
+
+	dir, out := writePricePagesSnapshot(t, nil), filepath.Join(t.TempDir(), "portal")
+	rewriteStable(t, dir, "revisions.jsonl", "2026-10-18T12:00:00Z", "2026-10-18T00:00:29Z")
+	if _, err := Generate(Options{SnapshotDir: dir, OutputDir: out, Indexable: true, SiteURL: seoSite, LandingURL: seoSite}); err != nil {
+		t.Fatal(err)
+	}
+	for path, visible := range map[string]string{
+		"precos/index.html":           "Dados atualizados no Abastevo em 17/10/2026.",
+		"precos/mt/cuiaba/index.html": "Dados atualizados no Abastevo em 17/10/2026.",
+		"en/fuel-prices/index.html":   "Abastevo updated this data on Oct 17, 2026.",
+		"es/precios/mt/index.html":    "Datos actualizados en Abastevo el 17/10/2026.",
+	} {
+		body := readPortal(t, out, path)
+		if !strings.Contains(htmlTag.ReplaceAllString(body, ""), visible) {
+			t.Errorf("%s does not say %q", path, visible)
+		}
+		if node := pageGraph(t, path, body)["CollectionPage"]; node["dateModified"] != "2026-10-17" {
+			t.Errorf("%s: dateModified %v", path, node["dateModified"])
+		}
+	}
+	data := readPortal(t, out, "dados/index.html")
+	if node := pageGraph(t, "data", data)["Dataset"]; node["dateModified"] != "2026-10-17" {
+		t.Errorf("Dataset: dateModified %v", node["dateModified"])
+	}
+	if day := readCatalog(t, out).UpdatedOn; day != "2026-10-17" {
+		t.Errorf("catalog: updated_on %s", day)
+	}
+	if !strings.Contains(readPortal(t, out, "sitemaps/portal-precos-pt-BR-1.xml"), "<loc>"+seoSite+"/precos/mt/cuiaba/</loc>\n    <lastmod>2026-10-17</lastmod>") {
+		t.Error("the sitemap has another day")
+	}
+}
+
 func TestUnknownDataDayIsLeftOut(t *testing.T) {
 	t.Parallel()
 	g := &generator{siteURL: seoSite, buildDate: "2026-10-24"}

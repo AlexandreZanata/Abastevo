@@ -183,7 +183,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   the page data last changed: the current revision publication date for price
   pages and hubs derived from it, the latest valid observation date for a
   station, the official edition publication for `/fiscalizacao/`, and the build
-  date only for pages without a data date. Translations share the data date
+  date only for pages without a data date. Each of these days is the one in
+  Brasília. Translations share the data date
   of the Portuguese source page. No `priority` or `changefreq`.
   The same-origin web tier serves both the landing and portal sitemap URLs in
   its robots response, which mirrors the rendered landing robots file. Every
@@ -557,10 +558,13 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   source line and in the page node of B-BR-SEO-06.
   - `temporalCoverage` is the period of the page. A dated bulletin has its own
     week. A history page goes from its first shown week to its last one.
-  - `dateModified` is the visible “Dados atualizados em”: the day ANP published
-    the revision, or without it the last survey day. It is the sitemap day of
-    B-BR-SEO-04 and never the build day, so a new build of the same survey keeps
-    it. Without a known day neither of them appears.
+  - `dateModified` is the visible “Dados atualizados no Abastevo em”: the day
+    Abastevo published its import of the survey, or without it the last survey
+    day. It is not the day ANP published the survey, and a week imported again
+    has the day of the new import. The day is the one in Brasília, because the
+    import runs at 00:00 UTC, still the day before in Brazil. It is the sitemap
+    day of B-BR-SEO-04 and never the build day, so a new build of the same survey
+    keeps it. Without a known day neither of them appears.
   - `isBasedOn` is the ANP survey, with the address linked in the source line,
     and `publisher` is Abastevo.
 

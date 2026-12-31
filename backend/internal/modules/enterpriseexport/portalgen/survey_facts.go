@@ -7,7 +7,8 @@ import "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/e
 // page without a price.
 type surveyFacts struct {
 	Start, End string
-	// Updated is the day the data changed at the source, never the build day.
+	// Updated is the day Abastevo published its import of the survey. It is not
+	// the day ANP published the survey, and it is never the build day.
 	Updated string
 	// Mean is true when the page shows a sample mean.
 	Mean bool

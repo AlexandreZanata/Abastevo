@@ -246,7 +246,7 @@
     "publication.snapshot": "Snapshot {hash} · calculation version {version} · published {publication}",
     "data.release": "Data release: {release} · Survey: {period}",
     "source.link": "View source",
-    "source.updated": "Data updated on",
+    "source.updated": "Abastevo updated this data on",
     "insights.lead": "These questions cover approved metrics for the published data.",
     "insights.caveat": "Source: ANP. Abastevo calculates and presents the figures for the published sample.",
     "insights.print.title": "How can I verify the figures?",

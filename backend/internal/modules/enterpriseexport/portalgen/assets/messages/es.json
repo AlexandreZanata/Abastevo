@@ -246,7 +246,7 @@
     "publication.snapshot": "Versión {hash} · cálculos {version} · publicación {publication}",
     "data.release": "Versión de los datos: {release} · Encuesta: {period}",
     "source.link": "Ver fuente",
-    "source.updated": "Datos actualizados el",
+    "source.updated": "Datos actualizados en Abastevo el",
     "insights.lead": "Las preguntas abarcan métricas aprobadas para los datos publicados.",
     "insights.caveat": "Fuente: ANP. Abastevo calcula y presenta las cifras de la muestra publicada.",
     "insights.print.title": "¿Cómo puedo verificar las cifras?",

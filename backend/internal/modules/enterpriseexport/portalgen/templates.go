@@ -197,7 +197,7 @@ const templates = `
 {{define "nameBreak"}}<span class="search-label"> · </span>{{end}}
 {{define "citationAddress"}}{{if .Canonical}} Disponível em: <span class="source-url">{{.Canonical}}</span>.{{end}}{{end}}
 {{define "priceSource"}}<div class="source">{{if .Survey.Start}}<p data-citation>{{template "anpPriceSource"}}, {{if .Survey.Series}}pesquisas semanais{{else}}pesquisa{{end}} de {{periodLabel .Survey.Start .Survey.End}}.{{if .Survey.Mean}} Média calculada pelo Abastevo.{{end}}{{template "citationAddress" .}}</p>{{template "updated" .}}{{if .HasLanding}}<p><a href="{{.Landing}}/pesquisa-com-ia/">Como usar e citar estes dados</a></p>{{end}}{{else}}<p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p>{{end}}</div>{{end}}
-{{define "updated"}}{{with .Survey.Updated}}<p>Dados atualizados em <time datetime="{{.}}">{{dateBR .}}</time>.</p>{{end}}{{end}}
+{{define "updated"}}{{with .Survey.Updated}}<p>Dados atualizados no Abastevo em <time datetime="{{.}}">{{dateBR .}}</time>.</p>{{end}}{{end}}
 {{define "anpFinesSource"}}<strong>Fonte:</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos">ANP</a>, multas aplicadas{{end}}
 
 {{define "parity"}}{{template "head" .}}{{template "crumbs" .}}
