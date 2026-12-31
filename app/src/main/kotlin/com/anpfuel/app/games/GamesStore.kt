@@ -2,11 +2,16 @@ package com.anpfuel.app.games
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.anpfuel.domain.games.CargoGame
 import com.anpfuel.domain.games.CargoPace
+import com.anpfuel.domain.games.CheckersGame
 import com.anpfuel.domain.games.CheckersLevel
+import com.anpfuel.domain.games.DominoGame
 import com.anpfuel.domain.games.GameId
 import com.anpfuel.domain.games.GameRecords
 import com.anpfuel.domain.games.SavedGame
+import com.anpfuel.domain.games.SolitaireGame
+import com.anpfuel.domain.games.TilesGame
 
 /** What the player chose for all the games. */
 data class GameOptions(
@@ -59,6 +64,16 @@ class GamesStore(private val preferences: SharedPreferences) {
             edit.remove(game.name + SAVED)
         }
         edit.apply()
+    }
+
+    /** The unfinished game that the page of the games offers. One that no longer opens is dropped here and not offered. */
+    fun resumable(): GameId? {
+        restore(GameId.TILES, TilesGame::decode)
+        restore(GameId.CARGO, CargoGame::decode)
+        restore(GameId.SOLITAIRE, SolitaireGame::decode)
+        restore(GameId.CHECKERS, CheckersGame::decode)
+        restore(GameId.DOMINOES, DominoGame::decode)
+        return last()
     }
 
     /** The unfinished game played last. */

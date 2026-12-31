@@ -56,6 +56,16 @@ public final class GameStore {
         }
     }
 
+    /// The unfinished game that the page of the games offers. One that no longer opens is dropped here and not offered.
+    public func resumable() -> GameId? {
+        _ = restore(.tiles, decode: TilesGame.decode)
+        _ = restore(.cargo, decode: CargoGame.decode)
+        _ = restore(.solitaire, decode: SolitaireGame.decode)
+        _ = restore(.checkers, decode: CheckersGame.decode)
+        _ = restore(.dominoes, decode: DominoGame.decode)
+        return last()
+    }
+
     /// The unfinished game played last.
     public func last() -> GameId? {
         let waiting = GameId.allCases.filter { saved($0) != nil }

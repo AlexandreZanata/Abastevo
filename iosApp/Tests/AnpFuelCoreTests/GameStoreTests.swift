@@ -76,6 +76,20 @@ final class GameStoreTests: XCTestCase {
         XCTAssertEqual(store.last(), .tiles)
     }
 
+    func testThePageOfTheGamesOffersOnlyAGameThatStillOpens() throws {
+        let first = TilesGame.start(seed: 3)
+        let waits = try XCTUnwrap(first.play(XCTUnwrap(first.hint())))
+        store.save(.tiles, waits)
+        let damaged: KeyValuePairs<GameId, String> = [
+            .cargo: "1;3;2", .solitaire: "1;3;0;zz", .checkers: "1;0;3;a1b2", .dominoes: "2;3;66R",
+        ]
+        for (game, text) in damaged { store.save(game, Game(text: text)) }
+        XCTAssertEqual(store.last(), .dominoes)
+        XCTAssertEqual(store.resumable(), .tiles)
+        for (game, _) in damaged { XCTAssertNil(store.saved(game)) }
+        XCTAssertEqual(store.saved(.tiles), waits.encode())
+    }
+
     func testTheBestScoreStaysTheShortestTimeStaysWinsAreCounted() {
         XCTAssertTrue(store.finish(.tiles, 900))
         XCTAssertFalse(store.finish(.tiles, 400))

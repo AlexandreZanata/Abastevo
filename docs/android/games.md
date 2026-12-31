@@ -31,7 +31,8 @@ changes nothing.
 on the device after every action, so closing the app, a call or an empty battery
 costs nothing; Carga Certa keeps it after every piece and when it pauses. The games
 page offers the last unfinished game first. A saved text that is damaged, impossible
-or of another version is dropped and a new game starts. A finished game is not kept.
+or of another version is dropped before the page can offer it, and a new game starts.
+A finished game is not kept.
 
 **B-BR-GAME-04 · New game asks first.** "Novo jogo" asks before it drops a game that
 has at least one action. Ignore both answers for the first 700 milliseconds
