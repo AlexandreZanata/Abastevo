@@ -38,6 +38,7 @@ type FuelAnswerHandler struct {
 
 func (h FuelAnswerHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/v1/public/fuel-prices", h.answer)
+	r.Get("/v1/public/openapi.json", h.contract)
 }
 
 type fuelAnswerProduct struct {

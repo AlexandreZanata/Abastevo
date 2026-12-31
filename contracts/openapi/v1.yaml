@@ -7303,6 +7303,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicReadError'
+  /v1/public/openapi.json:
+    get:
+      summary: OpenAPI file of the simple price answer alone (anonymous).
+      operationId: publicOpenAPI
+      tags: [official]
+      security: []
+      description: For tools that import a contract. It describes `/v1/public/fuel-prices` with the same operation and schemas as here.
+      responses:
+        '200':
+          description: OpenAPI 3.1 document.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [openapi, info, servers, paths, components]
+                properties:
+                  openapi: {type: string, const: 3.1.0}
+                  info: {type: object}
+                  servers: {type: array, items: {type: object}}
+                  paths: {type: object}
+                  components: {type: object}
+        '404':
+          description: The simple answer is turned off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
   /v1/quality/reports/commands:
     post:
       tags:

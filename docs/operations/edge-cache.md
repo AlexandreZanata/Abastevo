@@ -45,6 +45,7 @@ image, so validate there again before the switch.
 | `GET /v1/quality/…`, `/v1/charging/…` | `public, max-age=60` | yes | `/v1/charging/catalog/*` is immutable; `/v1/quality/enforcement/stations` is `no-store` |
 | `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
 | `GET /v1/public/fuel-prices` | `public, max-age=0, must-revalidate` | yes | Not stored at the edge: no Cloudflare rule names `/v1/public/`, so each request reaches the primary ([rule](../backend/api.md#simple-answer-for-people-and-agents)) |
+| `GET /v1/public/openapi.json` | `public, max-age=3600` | yes | File held in memory; not stored at the edge either |
 | `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
 | `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
 | `GET /v1/stations/nearby?...`, `GET /v1/community/missions?...` | `no-store` | n/a | Request position never cached, logged or echoed |

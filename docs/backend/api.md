@@ -62,6 +62,11 @@ DISPUTED/UNKNOWN returns `amount_milli_brl:null`; historical/stale data may be i
 - Only ANP figures: no community price, station, CNPJ or person.
 - It has the switch (`ANPFUEL_PRICE_RANKING_ENABLED`), the room and the allowance of the ranking, and a memory of its own with the same size, so a reader who asks for every city does not push the pages of the apps out. A city costs three small queries once in `ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS`; each request also resolves the current revision.
 
+**B-BR-AGENT-02 A contract for tools.** `GET /v1/public/openapi.json` is an OpenAPI 3.1 file with the simple answer alone, for tools that import one. It has no list of stations, no history of a station and no route that asks for a proof: history and large volumes belong to the [commercial API](../enterprise/modules/commercial-api.md).
+
+- The operation and its schemas are copied from `v1.yaml` into `backend/internal/modules/official/adapters/http/public_openapi.json`, and `TestPublicOpenAPIIsACopyOfTheContract` fails on any difference. After a change of the contract, run that test with `ANPFUEL_PUBLIC_OPENAPI_WRITE=1` and review the file. Its title, texts and server are written there by hand.
+- It has the switch of the answer and is held in memory: `public, max-age=3600` with an ETag, no database, no room and no allowance.
+
 ## Identity and proof of possession
 
 - `POST /v1/identity/challenges`: bounded anonymous request with purpose REGISTER or SIGN and public-key fingerprint for registration, otherwise key_id. Response challenge_id, random nonce, server_time, expires_at (5 min). No indication whether an arbitrary key belongs to a blocked contributor. Rate limit and cap outstanding challenges.

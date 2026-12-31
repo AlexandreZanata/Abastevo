@@ -34,6 +34,7 @@ var roomless = map[string]string{
 	"/v1/market/fleet/{area}":       "held in memory",
 	"/v1/premium/catalog":           "held in memory",
 	"/v1/privacy/training-terms":    "held in memory",
+	"/v1/public/openapi.json":       "held in memory",
 	"/v1/road-costs/cities":         "held in memory",
 	"/v1/road-costs/energy":         "held in memory",
 	"/v1/road-costs/freight-floor":  "held in memory",
