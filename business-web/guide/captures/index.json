@@ -158,7 +158,7 @@
       557,
       463
     ],
-    "sha256": "42f8fb1eef3978fd65488acb0e1c201f71de12fccd682c8f40051b1b04c28a50"
+    "sha256": "b3fd99c0e25a524f91816f414ff41c405b8d7b5d88a23597700e155813b1d0ce"
   },
   "batch-undo": {
     "focus": [
@@ -506,9 +506,9 @@
   "exports": {
     "focus": [
       487,
-      388
+      412
     ],
-    "sha256": "8904b0e7ca6d0a636516d4c2ffe58b5c8dbea686ec60fbf1452228b778c1e820"
+    "sha256": "0a6f9e6501eb2b2dfdc5b91f14e230f563862dd103a88adb1fccbe7e9ec93a61"
   },
   "fence": {
     "focus": [
@@ -848,10 +848,10 @@
   },
   "issue": {
     "focus": [
-      397,
+      396,
       635
     ],
-    "sha256": "572cd7853cc0ae615d1434187ead2a36fb70d410d430210fc66e143aa988d2ff"
+    "sha256": "fad32f282d362a6e163d360d728fe1fc870598638faa28b38854d60de3da69ba"
   },
   "issue-action": {
     "focus": [
@@ -1296,10 +1296,10 @@
   },
   "service-history": {
     "focus": [
-      376,
+      375,
       463
     ],
-    "sha256": "b68e5abf5474e41df02289bdd17c78082e5ee28256ca3620af1898e0a486c4b0"
+    "sha256": "a3191f8c331f6d56cdbc25b59c4a8555b70747cf6016e0c4ccd549cb366e7065"
   },
   "service-offers": {
     "focus": [
@@ -1334,7 +1334,7 @@
       812,
       585
     ],
-    "sha256": "bcb708dda5a64cd2a1aafd4cbb1de8da7917b44fc785ee05fbe367c41fe7ee80"
+    "sha256": "a9f39fdf00268fbad9b70d02dc29de1135d76bfa6436825867f44cc4e40597ce"
   },
   "settings": {
     "focus": [
@@ -1362,14 +1362,14 @@
       1157,
       573
     ],
-    "sha256": "285dd67722987be6a13c4054c948353a51dabcfbf6f0233499ad93d4328f32d8"
+    "sha256": "4d3457ef0b64cf42063fcc36d20d402642c0539240541b7d90cee9b9ebbab762"
   },
   "stops": {
     "focus": [
       1157,
       573
     ],
-    "sha256": "e395b3a8f6e087652ffd129bc9c1fb79d938c9198a2987fd8cda512c8b8f0d49"
+    "sha256": "2dcd924071d0906f4759ca699c7b881a1ec4ad95fe7b1a9a67822fd481670089"
   },
   "street-package": {
     "focus": [
@@ -1639,10 +1639,10 @@
   },
   "tyre-transfer": {
     "focus": [
-      413,
+      411,
       463
     ],
-    "sha256": "cfdc5ce84d5035c950ef7ae4ccb6e0b07c3c6793c0543142c032af35bf3dfa77"
+    "sha256": "9af882a3a6a4bad81f2635ab02e8cac9654f716e1dc25a590feacaffa64d7a7d"
   },
   "usage-details": {
     "focus": [
