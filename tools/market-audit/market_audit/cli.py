@@ -343,9 +343,16 @@ def interrupt(number, _frame):
     raise KeyboardInterrupt
 
 
+def dropped(lost):
+    """Python prints what a destructor raises, with private paths, and goes on."""
+    if lost.exc_type is not KeyboardInterrupt:
+        sys.__unraisablehook__(lost)
+
+
 def entry():
     """Every end has its own exit, also outside the work of `main`."""
     try:
+        sys.unraisablehook = dropped
         listen(interrupt)
         code = main()
         # The verdict is said. Python only has to close.

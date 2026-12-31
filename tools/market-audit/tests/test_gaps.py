@@ -426,11 +426,17 @@ class Measure(Case):
             run.send_signal(signal.SIGINT)
             self.assertEqual(run.stdout.read(), "")
         self.assertNotEqual(run.returncode, 0)
-        command = Path(f"/proc/{int(seen.read_text())}/cmdline")
         limit = time.monotonic() + 20
-        while command.exists() and command.read_bytes():
+        while self.runs(int(seen.read_text())):
             self.assertLess(time.monotonic(), limit, "the command is still running")
             time.sleep(0.02)
+
+    @staticmethod
+    def runs(pid):
+        try:
+            return Path(f"/proc/{pid}/cmdline").read_bytes() != b""
+        except OSError:  # It ended, perhaps between the two steps of the reading.
+            return False
 
     def test_the_command_can_be_interrupted_too(self):
         """A blocked signal would pass from the helper to the command."""
@@ -524,6 +530,13 @@ class Words(Case):
             with patch.object(cli, "execute", side_effect=OSError(number, "x")):
                 self.assertEqual(self.call(*args, "--output", self.out), 2)
             self.assertEqual(json.loads(self.stderr)["class"], name)
+
+    def test_only_a_lost_interruption_is_silent(self):
+        for kind, times in ((KeyboardInterrupt, 0), (ValueError, 1)):
+            lost = SimpleNamespace(exc_type=kind)
+            with patch.object(cli.sys, "__unraisablehook__") as shown:
+                cli.dropped(lost)
+            self.assertEqual(shown.call_count, times, kind)
 
     def test_a_wrong_command_line_without_a_known_option(self):
         args = ("--edition", self.root, "--edition-only", "--output", self.out)

@@ -305,8 +305,8 @@ class Interrupted(Case):
             with self.subTest(number):
                 done = self.run_signal(number, script)
                 self.assertEqual(done.returncode, 130, done.stderr)
-                last = done.stderr.splitlines()[-1]
-                self.assertEqual(json.loads(last)["class"], "interrupted")
+                # One line, without the note of Python and its private paths.
+                self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
                 self.assertEqual(snapshot(self.out), before)
 
     def test_a_signal_outside_the_work_has_no_traceback(self):
