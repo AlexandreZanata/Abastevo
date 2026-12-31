@@ -19,16 +19,15 @@ var completeStatement = regexp.MustCompile(`(?is)^(?:\s|--[^\n]*\n)*(SELECT|INSE
 
 var refusedObject = regexp.MustCompile(`permission denied for (?:table|sequence|function) ([a-z0-9_]+)`)
 
-// What ops asks for and the serving login must not have: each of these
-// commands runs with the login that the named file describes. A new line is a
-// reviewed limit, not the answer to a command that must run in the API container.
+// What a package asks for and the serving login must not have: these statements
+// run with the login that the named file describes. A new line is a reviewed
+// limit, not the answer to a command that must run in the API container.
 var operatorLogins = map[string]string{
-	"org_billing_charge_approvals":       "infra/db/billing-binding-role.sql",
-	"org_billing_charge_bindings":        "infra/db/billing-binding-role.sql",
-	"org_billing_suspension_approvals":   "infra/db/billing-suspension-role.sql",
-	"enterprise_data_source_reviews":     "infra/db/data-rights-role.sql",
-	"enterprise_regional_series":         "docs/enterprise/modules/data.md",
-	"enterprise_regional_series_samples": "docs/enterprise/modules/data.md",
+	"db/queries/orgbillingops org_billing_charge_bindings":                             "infra/db/billing-binding-role.sql",
+	"db/queries/orgbillingops org_billing_suspension_approvals":                        "infra/db/billing-suspension-role.sql",
+	"db/queries/orgdataops enterprise_data_source_reviews":                             "infra/db/data-rights-role.sql",
+	"internal/modules/orgdata/adapters/preparation enterprise_regional_series":         "docs/enterprise/modules/data.md",
+	"internal/modules/orgdata/adapters/preparation enterprise_regional_series_samples": "docs/enterprise/modules/data.md",
 }
 
 // The inventory reads the SQL with regular expressions. Here PostgreSQL itself
@@ -36,7 +35,8 @@ var operatorLogins = map[string]string{
 // received the inventory: planning one checks the same privileges as running it.
 // The statements of ops follow, which the runbooks run in the API container with
 // that same login: the inventory does not read them, so a table that only ops
-// uses is refused here and not in production.
+// uses is refused here and not in production. A table that a reviewed limit
+// closes to the serving login (EDR-363) belongs to another login as a whole.
 func TestEveryStatementRunsUnderTheGrants(t *testing.T) {
 	f := orgtest.New(t)
 	role, secret := f.ProvisionScriptRole(t)
@@ -46,12 +46,17 @@ func TestEveryStatementRunsUnderTheGrants(t *testing.T) {
 	}
 	defer conn.Release()
 	backend := filepath.Join(repositoryRoot(t), "backend")
+	module := modulePath(t, backend)
 	inventory, _ := headScript(t, f.Admin)
+	closed := map[string]bool{}
+	for _, limit := range inventory.Limits {
+		closed[limit.Table] = len(limit.Allowed) == 0
+	}
 	seen := map[string]bool{}
 	refused := map[string]bool{}
 	planned, pieces := 0, 0
 	for _, mains := range [][]string{{"cmd/api", "cmd/worker"}, {"cmd/ops"}} {
-		packages, err := runtimegrants.Closure(runtimegrants.ProductionContext(), backend, modulePath(t, backend), mains...)
+		packages, err := runtimegrants.Closure(runtimegrants.ProductionContext(), backend, module, mains...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,12 +83,15 @@ func TestEveryStatementRunsUnderTheGrants(t *testing.T) {
 				case err == nil:
 					planned++
 				case sqlState(err) == "42501":
-					object := refusedObject.FindStringSubmatch(err.Error())
-					if mains[0] == "cmd/ops" && object != nil && operatorLogins[object[1]] != "" {
-						refused[object[1]] = true
-						continue
+					object := ""
+					if m := refusedObject.FindStringSubmatch(err.Error()); m != nil {
+						object = m[1]
 					}
-					t.Errorf("%s: %v\n%s", pkg.ImportPath, err, text)
+					line := strings.TrimPrefix(pkg.ImportPath, module+"/") + " " + object
+					refused[line] = true
+					if !closed[object] && operatorLogins[line] == "" {
+						t.Errorf("%s: %v\n%s", pkg.ImportPath, err, text)
+					}
 				default:
 					pieces++
 				}
@@ -94,9 +102,9 @@ func TestEveryStatementRunsUnderTheGrants(t *testing.T) {
 	if pieces*20 > planned {
 		t.Fatal("too many texts were not read as statements")
 	}
-	for object, login := range operatorLogins {
-		if !refused[object] {
-			t.Errorf("stale line: no statement of ops was refused on %s (%s)", object, login)
+	for line, login := range operatorLogins {
+		if !refused[line] {
+			t.Errorf("stale line: nothing was refused for %s (%s)", line, login)
 		}
 	}
 }
