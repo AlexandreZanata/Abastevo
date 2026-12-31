@@ -36818,7 +36818,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseRoutePlanSave
       summary: Save or revise a route plan for a mission or trip
-      description: Saves a new insert-only route plan revision and optional device computation under fresh route.plan.manage.
+      description: Saves a new insert-only route plan revision and optional device computation under fresh route.plan.manage. A planned distance with the source ENGINE is the distance of the computation sent with it.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

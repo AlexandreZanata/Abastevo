@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {compile,uuid,deferred} from './support.mjs';
 const {load,cleanup}=compile();
 process.on('exit',cleanup);
@@ -164,4 +165,19 @@ test('an oversize itinerary reports the transport limit before attempting to sav
  assert.match(controller.state.message,/64 KiB/);
  assert.equal(await controller.saveItinerary(uuid(8),{...plan,waypoints:waypoints.map(w=>({...w,note:''}))}),true);
  assert.equal(saved.waypoints.length,102);
+});
+test('a planned distance that nobody gave is shown as not informed, never as zero (BR-ROUTE-004)',async()=>{
+ const field=/<input id="ops-route-distance"[^>]*>/.exec(fs.readFileSync(new URL('../static/index.html',import.meta.url),'utf8'))[0];
+ assert.match(field,/ placeholder="Não informada"/);assert.doesNotMatch(field,/ value=/);
+ const options={avoid_toll:false,avoid_unpaved:false,avoid_motorway:false,avoid_ferry:false};
+ const stored={owner_kind:'TRIP',owner_id:uuid(3),revision:1,waypoints:stops,options,heavy_asset_notice:false};
+ const read=async more=>{
+  const api=new OperationsApi({privatePost:async()=>({owner_kind:'TRIP',owner_id:uuid(3),plan:{...stored,...more}})});
+  const {plan}=await api.readRoutePlan(uuid(1),'TRIP',uuid(3));
+  return [plan.plannedDistanceM,plan.plannedDistanceSource];
+ };
+ assert.deepEqual(await read({}),[null,null]);
+ assert.deepEqual(await read({planned_distance_m:null,planned_distance_source:null}),[null,null]);
+ assert.deepEqual(await read({planned_distance_m:181000,planned_distance_source:'ENGINE'}),[181000,'ENGINE']);
+ for(const more of [{planned_distance_m:181000},{planned_distance_source:'MANUAL'}])await assert.rejects(read(more));
 });

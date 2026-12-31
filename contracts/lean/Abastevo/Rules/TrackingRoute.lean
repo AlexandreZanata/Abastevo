@@ -89,7 +89,10 @@ def save (p : Plan) : Answer :=
   else if p.points.length < 2 ∨ walk [] p.points = false ∨ p.distance = false then .invalid
   else match p.computation with
     | none => .ok
-    | some c => c.check
+    | some c =>
+      if c.check ≠ .ok then c.check
+      else if p.source = some "ENGINE" ∧ p.metres ≠ some c.metres then .invalid
+      else .ok
 
 theorem walked (seen : List Nat) (l : List Point) :
     walk seen l = true ↔ (∀ p ∈ l, p.ok = true) ∧ (l.map (·.place)).Nodup ∧ ∀ p ∈ l, p.place ∉ seen := by
@@ -118,7 +121,7 @@ theorem walked (seen : List Nat) (l : List Point) :
 theorem saved (p : Plan) (ok : save p = .ok) :
     ((p.owner = "MISSION" ∨ p.owner = "TRIP") ∧ p.ownerId = .good) ∧ (2 ≤ p.points.length ∧ p.points.length ≤ 102) ∧
       (∀ w ∈ p.points, w.ok = true) ∧ (p.points.map (·.place)).Nodup ∧ p.distance = true ∧
-      ∀ c, p.computation = some c → c.check = .ok := by
+      ∀ c, p.computation = some c → c.check = .ok ∧ (p.source = some "ENGINE" → p.metres = some c.metres) := by
   unfold save at ok
   split at ok
   · simp at ok
@@ -134,7 +137,16 @@ theorem saved (p : Plan) (ok : save p = .ok) :
   rename_i shape
   simp only [not_or, Bool.not_eq_false] at shape
   obtain ⟨all, distinct, _⟩ := (walked [] p.points).mp shape.2.1
-  refine ⟨?_, by omega, all, distinct, shape.2.2, fun c is => by simpa [is] using ok⟩
+  refine ⟨?_, by omega, all, distinct, shape.2.2, fun c is => ?_⟩
+  rotate_left
+  · simp only [is] at ok
+    split at ok
+    · rename_i bad; exact absurd ok bad
+    rename_i good
+    split at ok
+    · simp at ok
+    rename_i copied
+    exact ⟨Decidable.not_not.mp good, fun engine => Decidable.not_not.mp fun other => copied ⟨engine, other⟩⟩
   simp only [not_or, Decidable.not_not] at owner
   refine ⟨?_, owner.2⟩
   by_cases m : p.owner = "MISSION"
@@ -187,12 +199,14 @@ theorem every_point_says_where_it_comes_from (p : Plan) :
     simp only [Point.ok, decide_eq_true_eq] at good
     exact strange good.2.2.2.1
 
-/-- What the code holds of BR-ROUTE-004: no distance and no source, or a distance of at least one metre with one of the
-two sources, and a computation next to it when the engine is the source. An absent distance is never zero. -/
+/-- A plan has no distance and no source, or a distance of at least one metre that was typed, or the very distance of the
+computation that came with it when the engine is the source. An absent distance is never zero. -/
+@[rule "BR-ROUTE-004"]
 theorem a_planned_distance_has_a_source (p : Plan) (ok : save p = .ok) :
     (p.metres = none ↔ p.source = none) ∧
       ∀ m, p.metres = some m → 0 < m ∧
-        (p.source = some "MANUAL" ∨ p.source = some "ENGINE" ∧ ∃ c, p.computation = some c ∧ c.check = .ok) := by
+        (p.source = some "MANUAL" ∨ p.source = some "ENGINE" ∧
+          ∃ c, p.computation = some c ∧ c.check = .ok ∧ c.metres = m) := by
   obtain ⟨_, _, _, _, distance, computed⟩ := saved p ok
   unfold Plan.distance at distance
   split at distance
@@ -210,15 +224,20 @@ theorem a_planned_distance_has_a_source (p : Plan) (ok : save p = .ok) :
     · have := distance.2.2.2 k
       cases c : p.computation with
       | none => exact absurd c this
-      | some c' => exact .inr ⟨by rw [b, k], c', rfl, computed c' c⟩
+      | some c' =>
+        have made := computed c' c
+        have copy := made.2 (by rw [b, k])
+        rw [a, Option.some.injEq] at copy
+        exact .inr ⟨by rw [b, k], c', rfl, made.1, copy.symm⟩
 
 def two : List Point := [{ place := 1 }, { place := 2 }]
 
-/-- What it does not hold: a distance is taken as a copy of the computation of the engine although the computation says
-another one. -/
-theorem a_distance_of_the_engine_can_differ_from_its_computation :
+/-- A distance that the computation next to it does not say is no copy of it, and a typed one may be any other. -/
+theorem a_distance_of_the_engine_is_the_one_of_its_computation :
     save { points := two, metres := some 999, source := some "ENGINE", computation := some { metres := 181000 } } =
-      .ok := by decide
+        .invalid ∧
+      save { points := two, metres := some 999, source := some "MANUAL", computation := some { metres := 181000 } } =
+        .ok := by decide
 
 /-- What the server holds of BR-ROUTE-005: a saved computation names its engine and its map data, says when and why it
 was made, how far and how long, and was made for a car. -/
@@ -226,7 +245,7 @@ theorem a_computation_says_how_it_was_made (p : Plan) (c : Computation) (ok : sa
     (is : p.computation = some c) :
     1 ≤ c.engine ∧ 1 ≤ c.data ∧ c.dated = true ∧ 0 ≤ c.metres ∧ 0 ≤ c.seconds ∧
       c.kind ∈ ["PLANNING", "DEPARTURE", "RECALCULATION"] ∧ (c.profile = "" ∨ c.profile = "CAR") := by
-  have good := (saved p ok).2.2.2.2.2 c is
+  have good := ((saved p ok).2.2.2.2.2 c is).1
   unfold Computation.check at good
   split at good
   · simp at good
@@ -391,8 +410,8 @@ def planCases : Array Json :=
     ([-1, 0, 10000000, 10000001] : List Int).map (fun seconds => { made with seconds }) ++
     [{ made with dated := false }, { made with line := 0 }, { made with line := 1000 }, { made with line := 1001 },
       { made with kind := "LATER", profile := "TRUCK" }, { made with profile := "TRUCK", engine := 0 }]
-  let distances : List (Option Int × Option String) := ([none, some (-1), some 0, some 1, some 999, some 181000,
-      some 100000000, some 100000001] : List (Option Int)).flatMap fun metres =>
+  let distances : List (Option Int × Option String) := ([none, some (-1), some 0, some 1, some 999, some 180999,
+      some 181000, some 181001, some 100000000, some 100000001] : List (Option Int)).flatMap fun metres =>
     [none, some "MANUAL", some "ENGINE", some "GUESS"].map fun source => (metres, source)
   let plans : List Plan := points.map with_ ++
     [0, 1, 2, 3, 101, 102, 103].map (fun n => { points := long n }) ++
