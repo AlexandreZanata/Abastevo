@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -197,7 +198,13 @@ private fun GameTableScope.HandNode(figure: DominoFigure, game: DominoGame, onTo
     )
 }
 
-/** One finger on the table: a tap on a tile or on a free place, or a tile that is dragged to its place. */
+/** A finger on the table since [start], in units, that did nothing yet. */
+private class DominoFinger(val start: Offset, val tile: DominoTile?, val place: DominoEnd?)
+
+/**
+ * A tap on a tile or on a free place, or a tile that is dragged to its place. The first finger that does one of these plays.
+ * The others on the table then, like the thumb of the hand that holds the phone, do nothing any more.
+ */
 @Composable
 private fun Fingers(places: DominoPlaces, motion: DominoMotion, lessMotion: Boolean, touches: DominoTouches) {
     val now by rememberUpdatedState(places)
@@ -206,40 +213,53 @@ private fun Fingers(places: DominoPlaces, motion: DominoMotion, lessMotion: Bool
     Box(
         Modifier.fillMaxSize().pointerInput(motion) {
             awaitPointerEventScope {
-                while (true) {
-                    // Only on a tile or a free place: the thumb of the hand that holds the phone may rest on the wood.
-                    val down = awaitPointerEvent().changes.firstOrNull { it.changedToDown() && now.takes(it.position / density) } ?: continue
-                    val start = down.position / density
-                    val tile = now.tileAt(start)
-                    val place = now.endAt(start)
-                    val pose = now.figures.firstOrNull { it.key == tile }?.let(motion::pose)
-                    var moved = Offset.Zero
-                    var isHeld = false
-                    val isUp = follow(down.id) { at ->
-                        moved = at / density - start
-                        if (tile == null || pose == null) return@follow
-                        if (!isHeld && moved.getDistance() > SLOP && now.game.fits(tile)) {
-                            isHeld = true
-                            on.onHold(tile)
-                        }
-                        if (isHeld) motion.hold(tile, pose.copy(x = pose.x + moved.x, y = pose.y + moved.y))
-                    }
-                    // The finger or the middle of the tile: who holds a tile at its lower half aims with the tile.
-                    val end = now.endAt(start + moved) ?: if (isHeld && pose != null) now.endAt(Offset(pose.x, pose.y) + moved) else null
-                    if (isHeld) motion.release(isInstant)
+                val resting = mutableMapOf<PointerId, DominoFinger>()
+                while (true) for (change in awaitPointerEvent().changes) {
+                    val at = change.position / density
+                    if (change.changedToDown() && now.takes(at)) resting[change.id] = DominoFinger(at, now.tileAt(at), now.endAt(at))
+                    val finger = resting[change.id] ?: continue
                     when {
-                        !isUp -> Unit
-                        isHeld && tile != null ->
-                            if (end != null && now.game.fits(tile, end)) on.onPlay(tile, end)
-                            else if (now.tileAt(start + moved) == tile) on.onTouch(tile) // a hand that shakes
-                        // Also one that does not fit and was dragged to a place: no other tile goes there instead.
-                        tile != null -> on.onTouch(tile)
-                        end != null && end == place -> now.tileFor(end)?.let { on.onPlay(it, end) }
+                        // The system took the finger away.
+                        change.isConsumed -> resting -= change.id
+                        change.changedToUp() -> {
+                            resting.clear()
+                            // Also a tile that does not fit and was dragged to a place: no other tile goes there instead.
+                            if (finger.tile != null) on.onTouch(finger.tile)
+                            else if (finger.place == now.endAt(at)) finger.place?.let { end -> now.tileFor(end)?.let { on.onPlay(it, end) } }
+                        }
+                        finger.tile != null && now.game.fits(finger.tile) && (at - finger.start).getDistance() > SLOP -> {
+                            resting.clear()
+                            drag(change, finger.start, finger.tile, motion, { now }, { on }) { isInstant }
+                            break
+                        }
                     }
                 }
             }
         },
     )
+}
+
+/** Takes the [tile] along with its finger until it leaves, and tells where it goes. */
+private suspend fun AwaitPointerEventScope.drag(
+    first: PointerInputChange, start: Offset, tile: DominoTile, motion: DominoMotion,
+    places: () -> DominoPlaces, touches: () -> DominoTouches, isInstant: () -> Boolean,
+) {
+    val pose = places().figures.firstOrNull { it.key == tile }?.let(motion::pose) ?: return
+    var at = first.position / density
+    fun middle() = Offset(pose.x, pose.y) + at - start
+    fun hold() = middle().let { motion.hold(tile, pose.copy(x = it.x, y = it.y)) }
+    touches().onHold(tile)
+    hold()
+    val isUp = follow(first.id) {
+        at = it / density
+        hold()
+    }
+    motion.release(isInstant())
+    if (!isUp) return
+    // The finger or the middle of the tile: who holds a tile at its lower half aims with the tile.
+    val end = places().endAt(at) ?: places().endAt(middle())
+    if (end != null && places().game.fits(tile, end)) touches().onPlay(tile, end)
+    else if (places().tileAt(at) == tile) touches().onTouch(tile) // a hand that shakes
 }
 
 /** Tells where the [finger] is until it leaves, whatever the other fingers do. False when the system took the touch away. */
