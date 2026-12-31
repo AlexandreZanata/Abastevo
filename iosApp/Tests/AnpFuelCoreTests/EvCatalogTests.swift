@@ -101,6 +101,7 @@ final class EvCatalogTests: XCTestCase {
         XCTAssertEqual(ChargingRules.assess(vehicleConnector: .ccs2, groups: place.groups), .compatible)
         XCTAssertEqual(ChargingRules.assess(vehicleConnector: .type2, groups: place.groups), .incompatible)
         XCTAssertEqual(ChargingRules.assess(vehicleConnector: nil, groups: place.groups), .unknown)
+        XCTAssertEqual(ChargingRules.assess(vehicleConnector: .unknown, groups: place.groups), .unknown)
         XCTAssertEqual(ChargingRules.assess(vehicleConnector: .ccs2, groups: []), .unknown)
 
         XCTAssertEqual(ChargingRules.age(nowEpochSeconds: 100, savedAtEpochSeconds: nil), .unknown)

@@ -618,7 +618,7 @@ public enum ChargingRules {
 
     /// EE-21: compatible when a group carries the connector; unknown is never upgraded.
     public static func assess(vehicleConnector: ChargingConnector?, groups: [ChargingConnectionGroup]) -> ChargingCompatibilityVerdict {
-        guard let vehicleConnector, !groups.isEmpty else { return .unknown }
+        guard let vehicleConnector, vehicleConnector != .unknown, !groups.isEmpty else { return .unknown }
         if groups.contains(where: { $0.connector == vehicleConnector }) { return .compatible }
         if groups.contains(where: { $0.connector == .unknown }) { return .unknown }
         return .incompatible

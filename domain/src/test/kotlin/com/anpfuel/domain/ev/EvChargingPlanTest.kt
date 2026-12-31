@@ -173,6 +173,15 @@ class EvChargingPlanTest {
     }
 
     @Test
+    fun `a charger that declares its power is chosen before one that does not`() {
+        val silent = candidate("a", candidateId = "c-1", powerW = null)
+        val weak = candidate("a", candidateId = "c-2", powerW = 1)
+        for (order in listOf(listOf(silent, weak), listOf(weak, silent))) {
+            assertEquals(listOf("c-2"), EvChargingPlanRules.bestPerSite(order).map { it.candidateId })
+        }
+    }
+
+    @Test
     fun `route geometry prefilter projects onto the polyline and keeps a bounded box`() {
         val route = listOf(
             RoutePoint(-25.0, -49.0, "a"),

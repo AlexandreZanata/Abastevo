@@ -38,6 +38,12 @@ class ChargingCompatibilityTest {
         assertEquals(Compatibility.UNKNOWN, ChargingCompatibility.assess(null, groups))
         assertEquals(Compatibility.UNKNOWN, ChargingCompatibility.assess(ChargingConnector.CCS2, emptyList()))
         assertEquals(Compatibility.INCOMPATIBLE, ChargingCompatibility.assess(ChargingConnector.CHADEMO, groups))
+        // The plug of the car may be saved as unknown: that proves nothing either way.
+        assertEquals(Compatibility.UNKNOWN, ChargingCompatibility.assess(ChargingConnector.UNKNOWN, groups))
+        assertEquals(
+            Compatibility.UNKNOWN,
+            ChargingCompatibility.assess(ChargingConnector.UNKNOWN, listOf(group(ChargingConnector.UNKNOWN, ChargingCurrent.UNKNOWN))),
+        )
     }
 
     @Test

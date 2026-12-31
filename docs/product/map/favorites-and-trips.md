@@ -20,10 +20,11 @@ B-BR-MAP25-02 (data): a station favorite keeps the station UUID (compatible with
 existing cloud-sync `favorites` dataset `{station_id}`), name, position, source kind
 (ANP, COMMUNITY, MANUAL, IMPORT) and the original source id. A trip is a ROUTE_PLAN
 (ordered origin/stops/destination plus avoid options, never the computed geometry), a
-RECORDED_TRACK or an IMPORTED_TRACK. Coordinates are exact micro-degrees; invalid,
-non-finite, out-of-range or over-precise (>9 decimals) input is refused, never
-clamped. Bounds: 5,000 places, 500 trips, 10,000 points per track, 102 route-plan
-points, 120-character names, 500-character notes. Quotas refuse; they never evict.
+RECORDED_TRACK or an IMPORTED_TRACK. Coordinates are exact micro-degrees: a text with
+up to 18 decimals, as track files of other apps write, is rounded half-up; invalid,
+non-finite, out-of-range or longer input is refused, never clamped. Bounds: 5,000
+places, 500 trips, 10,000 points per track, 102 route-plan points, 120-character
+names, 500-character notes. Quotas refuse; they never evict.
 The suggested name of a planned route shows both ends: when they do not fit, each
 keeps at least half of the room, and a shortened one ends with an ellipsis.
 No home/work classification and no server sync is created: this phase does not claim
