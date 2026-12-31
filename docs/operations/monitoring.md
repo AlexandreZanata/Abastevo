@@ -75,8 +75,8 @@ the same and what to do is not:
 
 | `cause` | Meaning | What to do |
 |---|---|---|
-| `storage` | The private storage gave no station document or photo | Look at the storage; the file itself is not in doubt |
-| `mismatch` | The storage gave a document or photo whose SHA-256 is not the one recorded | The file was changed or damaged: decide nothing on it and look at who wrote to the storage |
+| `storage` | The private storage gave no station document or photo: it is down, refuses the login or has no such file | Look at the storage; nothing says that a file was changed |
+| `mismatch` | The storage gave a document or photo whose SHA-256 is not the one recorded, or a document larger than any upload | The file was changed or damaged: decide nothing on it and look at who wrote to the storage |
 | `company-index-mismatch` | The list of companies has a company that its own scope does not show | The index and the companies disagree: the list stays unavailable until that is repaired |
 
 ## PromQL starters

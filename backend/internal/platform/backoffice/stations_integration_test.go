@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
 )
 
@@ -25,6 +26,7 @@ type fakeDocuments struct {
 	stored map[string][]byte
 	reads  int
 	during func() // what happens while the storage answers
+	fails  error
 }
 
 func (f *fakeDocuments) Get(_ context.Context, key string) ([]byte, error) {
@@ -33,6 +35,9 @@ func (f *fakeDocuments) Get(_ context.Context, key string) ([]byte, error) {
 	f.reads++
 	if f.during != nil {
 		f.during()
+	}
+	if f.fails != nil {
+		return nil, f.fails
 	}
 	body, ok := f.stored[key]
 	if !ok {
@@ -213,6 +218,10 @@ func TestStationClaims_BO32_TheLogTellsTheCause(t *testing.T) {
 	docs.stored[key] = []byte("%PDF-1.7 trocado")
 	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
 	causes.only("mismatch")
+	docs.fails = storage.ErrTooLarge
+	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
+	causes.only("mismatch")
+	docs.fails = nil
 	delete(docs.stored, key)
 	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
 	causes.only("storage")

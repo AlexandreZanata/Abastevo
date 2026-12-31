@@ -20,6 +20,7 @@ import (
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
 	stationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
 	stationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
@@ -296,7 +297,8 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 	sum := sha256.Sum256(body)
 	if err != nil || hex.EncodeToString(sum[:]) != file.Sha256 {
 		cause := causeMismatch
-		if err != nil {
+		// No upload is larger than the read allows, so a larger one was changed.
+		if err != nil && !errors.Is(err, storage.ErrTooLarge) {
 			cause = causeStorage
 		}
 		note(r, cause)
