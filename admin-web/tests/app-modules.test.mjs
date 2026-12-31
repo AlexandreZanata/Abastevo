@@ -173,12 +173,15 @@ test('only the owner opens it, a failure is no good news, and a late answer pain
   assert.equal(asked.length, 2);
   assert.deepEqual([text('status'), text('rows')], ['', '']);
   assert.notEqual(text('error'), '');
-  let release;
-  answer = () => new Promise((resolve) => { release = () => resolve(jsonResponse(200, health([module('prices', 'Preços', [signal('http')])]))); });
+  // The first screen of the owner asks for the same: both answers arrive late.
+  const held = [];
+  answer = () => new Promise((resolve) => { held.push(() => resolve(jsonResponse(200, health([module('prices', 'Preços', [signal('http')])])))); });
   page.byId('modules-refresh').dispatch('click');
   await settle();
   page.window.popTo('/admin/overview/');
-  release();
+  await settle();
+  assert.equal(held.length, 2);
+  for (const release of held) release();
   await settle();
   assert.deepEqual([text('status'), text('rows'), text('error')], ['', '', '']);
 });

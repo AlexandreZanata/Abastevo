@@ -710,6 +710,7 @@ test('the account directory opens with accounts.read and keeps benefits and badg
   assert.equal(page.byId('detail-facts').hidden, false);
   assert.equal(page.byId('grant-section').hidden, true);
   assert.equal(page.byId('roles-section').hidden, true);
+  assert.ok(!page.calls.some(({ input }) => input.endsWith('/roles')), 'the badges are not asked for either');
 });
 
 // BO-07: the first screen shows the work, the last actions and the month.
