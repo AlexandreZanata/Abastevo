@@ -239,8 +239,12 @@ func (data *localizedPage) addRankings(p localizedPortal, rankings []rankingView
 			if row.TieCount > 1 {
 				position = p.text("ranking.tie", "position", position, "ties", p.integer(row.TieCount))
 			}
+			place := row.Place
+			if place == "" {
+				place = p.text("station.location.unknown")
+			}
 			table.Rows = append(table.Rows, []localizedCell{
-				{Text: position}, p.rankingStation(row), {Text: row.Place}, {Text: p.money(row.Amount)},
+				{Text: position}, p.rankingStation(row), {Text: place}, {Text: p.money(row.Amount)},
 				{Text: p.date(row.CollectedISO)}, {Text: p.operationStatus(row.SourceStatus)},
 			})
 		}

@@ -297,7 +297,7 @@ const templates = `
       {{range .Rows}}<tr>
         <td>{{.Position}}</td>
         <td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}<br><span class="muted">{{.CNPJ}}</span></td>
-        <td>{{.Place}}</td><td>{{.Status}}</td>
+        <td>{{or .Place "localização não informada"}}</td><td>{{.Status}}</td>
         <td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td>
         <td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td>
       </tr>{{end}}

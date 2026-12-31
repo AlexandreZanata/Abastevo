@@ -593,7 +593,8 @@ continue the weekly price history rules of
 ## Page fields (public allowlist)
 
 - **Station list:** canonical UUID, display name, CNPJ only while the active
-  binding exists, municipality/UF when known, source-reported operation status,
+  binding exists, municipality/UF when known, written as "Sorriso (MT)" in the
+  three languages and never as the IBGE code, source-reported operation status,
   survey period, fuel, unit, exact milli-BRL amount formatted as BRL, collection
   date, source revision and an explicit sample/coverage note.
 - **Station detail:** all list fields plus allowlisted address components,
