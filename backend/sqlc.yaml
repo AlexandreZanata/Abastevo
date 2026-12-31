@@ -1483,6 +1483,7 @@ sql:
       - db/migrations/000007_jobs.sql
       - db/migrations/000305_job_dead_acknowledgements.sql
       - db/migrations/000540_module_health.sql
+      - db/migrations/000544_module_blind_looks.sql
     gen:
       go:
         package: modulehealth

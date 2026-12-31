@@ -33,10 +33,11 @@ SELECT * FROM module_signals ORDER BY module, signal;
 SELECT pg_try_advisory_xact_lock(540001) AS locked;
 
 -- name: SaveSignal :exec
-INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail, blind)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (module, signal) DO UPDATE SET open = EXCLUDED.open, level = EXCLUDED.level, bad = EXCLUDED.bad,
-    clean = EXCLUDED.clean, looked_at = EXCLUDED.looked_at, look = EXCLUDED.look, detail = EXCLUDED.detail;
+    clean = EXCLUDED.clean, looked_at = EXCLUDED.looked_at, look = EXCLUDED.look, detail = EXCLUDED.detail,
+    blind = EXCLUDED.blind;
 
 -- name: OpenIncident :exec
 INSERT INTO module_incidents (id, module, signal, level, detail, revision, opened_at)
@@ -72,4 +73,4 @@ SELECT * FROM module_incidents ORDER BY opened_at DESC LIMIT $1;
 SELECT max(looked_at)::timestamptz AS looked_at FROM module_signals;
 
 -- name: BlindSignals :many
-SELECT module, signal FROM module_signals WHERE look = 'UNKNOWN' ORDER BY module, signal;
+SELECT module, signal FROM module_signals WHERE blind >= sqlc.arg(looks)::int ORDER BY module, signal;

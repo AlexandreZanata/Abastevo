@@ -49,7 +49,7 @@ func moduleRules(
 			age := now().Sub(last)
 			return age > modulesUnwatched, fmt.Sprintf("age_minutes=%d", int64(age.Minutes())), nil
 		}},
-		// Last so an older monitoring login without module/signal/look grants on
+		// Last so an older monitoring login without module/signal/blind grants on
 		// module_signals keeps the three rules above working.
 		{Name: "modules_blind", Severity: alerts.SeverityWarning, Cooldown: 24 * time.Hour, RenotifyOnChange: true, Check: func(ctx context.Context) (bool, string, error) {
 			if readBlind == nil {

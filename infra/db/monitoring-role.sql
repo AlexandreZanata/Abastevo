@@ -49,5 +49,5 @@ GRANT SELECT (review_state, review_deadline) ON TABLE public.coin_visits TO :"mo
 GRANT SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until) ON TABLE public.helpdesk_files TO :"monitoring_role";
 GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON TABLE public.source_checks TO :"monitoring_role";
 GRANT SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON TABLE public.module_incidents TO :"monitoring_role";
-GRANT SELECT (module, signal, look, looked_at) ON TABLE public.module_signals TO :"monitoring_role";
+GRANT SELECT (module, signal, blind, looked_at) ON TABLE public.module_signals TO :"monitoring_role";
 COMMIT;

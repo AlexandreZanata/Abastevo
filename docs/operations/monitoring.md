@@ -113,7 +113,7 @@ jobs_dead
 | `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | [A module that is broken](#a-module-that-is-broken). Told at once when the list changes |
 | `modules_degraded` | warning | the same for *degraded* ones | The same steps, within the day. Reminds once a day |
 | `modules_unwatched` | warning | nobody looked at the modules for 20 minutes (`age_minutes=N`, `code=never_looked`) | The two rules above say nothing new until this ends. See that the worker runs, then look for `modules.watch-unavailable` in its log |
-| `modules_blind` | warning | one or more contract checks returned `UNKNOWN` (`module/signal,…`) | The check itself failed (missing grant, schema drift or timeout) and neither opens nor closes its module incident (B-BR-MODULE-10). Inspect the worker log and `ops modules check --module NAME`; reminds once a day |
+| `modules_blind` | warning | a check did not answer three times in a row (`module/signal,…`) | Nobody knows whether its rule holds (B-BR-MODULE-10). `ops modules check --module NAME` prints the code: `sql_42501` is a missing grant, `sql_42P01` or `sql_42703` a schema of another release, `sql_57014` or `timeout` a question that got too slow. It is asked again once an hour. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -221,7 +221,7 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` and `module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at)` and `module_signals (looked_at)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` and `module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at)` and `module_signals (module, signal, blind, looked_at)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
@@ -299,7 +299,7 @@ Operate:
 - `modules_broken`, `modules_degraded`, `modules_unwatched` and `modules_blind`
   came with migration 000540. They are the last rules and have no switch:
   re-apply the role script, which now also grants the incidents and the
-  `module`, `signal`, `look` and `looked_at` columns of `module_signals`, and
+  `module`, `signal`, `blind` and `looked_at` columns of `module_signals`, and
   then re-pin the image. In the other order `eval_failed` names `modules_broken`
   (or `modules_blind` for an older 000540 login), and only these rules are lost.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,

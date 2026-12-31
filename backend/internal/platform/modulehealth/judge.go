@@ -1,5 +1,7 @@
 package modulehealth
 
+import "time"
+
 // Level is how bad a look at a module was. The rules below are proved in
 // contracts/lean/Abastevo/Rules/ModuleHealth.lean and replayed by a test.
 type Level string
@@ -12,12 +14,6 @@ const (
 	// Unknown says that the look itself failed: it neither opens nor closes.
 	Unknown Level = "UNKNOWN"
 )
-
-// IsBlind reports whether a look itself failed and left the check blind
-// (B-BR-MODULE-10).
-func IsBlind(look Level) bool {
-	return look == Unknown
-}
 
 func (l Level) rank() int {
 	switch l {
@@ -66,7 +62,34 @@ const (
 const (
 	cleanToClose = 3
 	streakCap    = 1000
+	// blindToTell is how many looks in a row must fail before a person hears of it.
+	blindToTell = 3
+	// blindPace is for a check that a person already knows about: a question that
+	// always runs out of time must not run all day (B-BR-MODULE-05).
+	blindPace = time.Hour
 )
+
+// nextBlind counts the looks in a row that failed (B-BR-MODULE-10).
+func nextBlind(blind int32, look Level) int32 {
+	if look != Unknown {
+		return 0
+	}
+	return min(blind+1, streakCap)
+}
+
+// pace is the time until the next look: short while something is wrong or was
+// not answered, to confirm it or to see it end, and long again once the blind
+// check was told.
+func pace(every time.Duration, bad int32, open bool, blind int32) time.Duration {
+	switch {
+	case blind >= blindToTell:
+		return min(every, blindPace)
+	case blind > 0, bad > 0, open:
+		return min(every, Interval)
+	default:
+		return every
+	}
+}
 
 // Watch is the memory of one signal of one module between two looks.
 type Watch struct {

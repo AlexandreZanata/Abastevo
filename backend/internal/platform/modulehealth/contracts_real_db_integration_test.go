@@ -268,30 +268,58 @@ func TestRoundBudgetPausesAndResumesOldest(t *testing.T) {
 	}
 }
 
-// B-BR-MODULE-10: a blind check retries on the short 5-minute interval even if
-// its contract Every is 24 hours, appears in Blind(), and disappears once healthy.
+// B-BR-MODULE-10: a check that fails to answer is asked again after five minutes,
+// also when its contract asks once a day. The first failures are no news.
 func TestBlindCheckRetriesFastAndReportsInBlind(t *testing.T) {
 	daily := Check{Name: "daily", Rule: "B-BR-LAB-01", Says: "Diário.", Level: Degraded, Every: 24 * time.Hour, Count: "SELECT count(*) FROM lab_facts WHERE late"}
 	l := newLab(t, daily)
 	l.exec(`ALTER TABLE lab_facts RENAME TO lab_away`)
 
-	if err := l.looker.Look(t.Context()); err != nil {
-		t.Fatal(err)
+	told := func(when string, want int) {
+		t.Helper()
+		blind, err := Blind(t.Context(), l.pool)
+		if err != nil || len(blind) != want {
+			t.Fatalf("%s: blind = %+v, err = %v, want %d", when, blind, err, want)
+		}
+		if want == 1 && (blind[0].Module != "lab" || blind[0].Signal != "daily" || blind[0].Level != Unknown) {
+			t.Fatalf("%s: blind = %+v", when, blind)
+		}
 	}
-	blind, err := Blind(t.Context(), l.pool)
-	if err != nil || len(blind) != 1 || blind[0].Module != "lab" || blind[0].Signal != "daily" || blind[0].Level != Unknown {
-		t.Fatalf("blind = %+v, err = %v", blind, err)
+	answered := func(when string, want bool) {
+		t.Helper()
+		if got := l.number(`SELECT count(*) FROM module_signals WHERE signal = 'daily' AND look = 'HEALTHY'`) == 1; got != want {
+			t.Fatalf("%s: answered = %v, want %v", when, got, want)
+		}
 	}
-	// Restore table and advance only 5 minutes (NOT 24 hours).
+
+	l.look()
+	told("one look ran out of time", 0)
+	l.look()
+	told("two looks", 0)
 	l.exec(`ALTER TABLE lab_away RENAME TO lab_facts`)
-	l.now = l.now.Add(Interval)
-	if err := l.looker.Look(t.Context()); err != nil {
-		t.Fatal(err)
+	l.look()
+	answered("five minutes after the fault ended", true)
+	told("it answered", 0)
+
+	// It breaks for good on the next day.
+	l.exec(`ALTER TABLE lab_facts RENAME TO lab_away`)
+	l.now = l.now.Add(24 * time.Hour)
+	for range 2 {
+		l.look()
+		told("again one and two looks", 0)
 	}
-	blind, err = Blind(t.Context(), l.pool)
-	if err != nil || len(blind) != 0 {
-		t.Fatalf("after 5m recovery blind = %+v, err = %v, want empty", blind, err)
-	}
+	l.look()
+	told("three looks in a row", 1)
+
+	// Who knows about it does not need a question that fails every five minutes.
+	l.exec(`ALTER TABLE lab_away RENAME TO lab_facts`)
+	l.look()
+	answered("five minutes after it was told", false)
+	told("nobody asked", 1)
+	l.now = l.now.Add(time.Hour)
+	l.look()
+	answered("one hour after it was told", true)
+	told("it answers", 0)
 }
 
 // B-BR-MODULE-07: schedules-stopped opens Broken while Looker itself stays alive.

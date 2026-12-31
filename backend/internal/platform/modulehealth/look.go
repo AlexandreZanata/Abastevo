@@ -136,15 +136,9 @@ func (l Looker) Look(ctx context.Context) error {
 	})
 }
 
-// wait is shorter while something is wrong or blind: to confirm it, see it end,
-// or retry a failing check promptly (B-BR-MODULE-10). Half a minute is taken off
-// so that the tick of the same minute is not lost.
+// wait takes half a minute off, so that the tick of the same minute is not lost.
 func (s signal) wait(row queries.ModuleSignal) time.Duration {
-	every := s.every
-	if row.Bad > 0 || row.Open || row.Look == string(Unknown) {
-		every = min(every, Interval)
-	}
-	return every - 30*time.Second
+	return pace(s.every, row.Bad, row.Open, row.Blind) - 30*time.Second
 }
 
 func (l Looker) take(ctx context.Context, q *queries.Queries, s signal, row queries.ModuleSignal, now time.Time) error {
@@ -156,7 +150,7 @@ func (l Looker) take(ctx context.Context, q *queries.Queries, s signal, row quer
 	next, event := watch.Next(found.Level, s.confirm)
 	if err := q.SaveSignal(ctx, queries.SaveSignalParams{
 		Module: s.module, Signal: s.name, Open: next.Open, Level: string(next.Level), Bad: next.Bad, Clean: next.Clean,
-		LookedAt: at(now), Look: string(found.Level), Detail: found.Detail,
+		LookedAt: at(now), Look: string(found.Level), Detail: found.Detail, Blind: nextBlind(row.Blind, found.Level),
 	}); err != nil {
 		return err
 	}

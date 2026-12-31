@@ -47,10 +47,12 @@ watch never changes an answer of the product.
   them is asked inside each company and the answers are added. Disabled optional
   job kinds (such as `org-document-safety` when no document bucket is configured)
   do not raise a `late` warning, while still reporting dead and failing jobs.
-- **B-BR-MODULE-10 — A blind check is told.** A look that failed (`UNKNOWN`)
-  still neither opens nor closes the module's own incident (`B-BR-MODULE-04`),
-  but retries at the five-minute interval and fires the warning alert
-  `modules_blind` until the check answers again.
+- **B-BR-MODULE-10 — A blind check is told.** A check that did not answer is asked
+  again after five minutes. One or two failures say nothing: a release, a lock or a
+  busy database ends by itself. After three in a row the warning `modules_blind`
+  names the check until it answers again, and it is asked once an hour, so that a
+  question that always runs out of time does not become the load. The incident of
+  the module does not change meanwhile (04).
 
 The limits of 03, 04 and 10 are proved in
 [`ModuleHealth.lean`](../../contracts/lean/Abastevo/Rules/ModuleHealth.lean)
@@ -82,6 +84,9 @@ a table.
 - `EachCompany: true` for a `Count` about tables that belong to a company (`org_*`
   with row security). Without it the answer is always zero.
 - Ask what the database does not already refuse: a constraint needs no check.
+- Count only what the product promises, after the longest time that its job takes. A
+  new fact about companies goes into `TestCompanyFactsOnHealthyAndBrokenCompanies`:
+  it answers zero on two healthy companies and counts the rows of the broken one.
 - The question uses an index. `ops modules check` prints the time of each one.
 - The login of the worker must be able to read the tables: generate the
   [runtime grants](../backend/testing.md) again in the same change.
