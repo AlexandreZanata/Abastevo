@@ -459,6 +459,23 @@ SET status = @status, reason_codes = @reason_codes, updated_at = now(),
     decided_at = now()
 WHERE id = @id AND status = 'pending';
 
+-- name: LockCorrectionTarget :exec
+-- Decisions about one station and field wait for each other, so two accepted
+-- corrections never supersede each other's rows in opposite order (COR-06).
+SELECT pg_advisory_xact_lock(hashtextextended('station-correction-target:' || station_id::text || ':' || field, 0))
+FROM station_corrections WHERE id = @id;
+
+-- name: SupersedeOlderCorrections :many
+-- The open corrections sent before the accepted one, for its station and field.
+UPDATE station_corrections older
+SET status = 'superseded', reason_codes = ARRAY['superseded'], updated_at = now(), decided_at = now()
+FROM station_corrections accepted
+WHERE accepted.id = @id AND accepted.status = 'accepted'
+  AND older.station_id = accepted.station_id AND older.field = accepted.field
+  AND older.status IN ('pending', 'auto_verified')
+  AND (older.created_at, older.id) < (accepted.created_at, accepted.id)
+RETURNING older.id;
+
 -- name: CreateCorrectionDecision :one
 INSERT INTO station_correction_decisions (
     id, correction_id, decision, reason, decider_kind, decider_id, evidence
