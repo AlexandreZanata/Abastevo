@@ -4,9 +4,8 @@ import Abastevo.Rules.Fis3Operation
 
 /-! B-BR-FIS-260 to 263: the rehearsal of a document with several items (`docs/enterprise/fiscal/goods-document.md`,
 `internal/modules/fiscalissuance/domain/goods/document.go` and `adapters/nfe/document.go`). The header is the one of
-`Fis3Goods`, the shares are those of `Fis3Allocate` and the taxes those of `Fis3Operation`. No theorem carries
-B-BR-FIS-263: it says that a changed item invalidates the document, and the code compares only the count of the items,
-the day and the amounts, so another product, NCM, unit or quantity with the same amount is still accepted. -/
+`Fis3Goods`, the shares are those of `Fis3Allocate` and the taxes those of `Fis3Operation`. An item is its product,
+unit, quantity, amount and NCM; the description and the other product fields are compared too and have a Go test. -/
 
 namespace Abastevo.Fis3Document
 
@@ -275,6 +274,7 @@ theorem an_electronic_payment_carries_invented_data (n : Nat) (m : String) (know
 /-! ### The taxes of the items -/
 
 structure Assessment where
+  items : List Item
   date : Nat
   lines : List Fis3Operation.Line
   classes : List (String × String)
@@ -298,10 +298,10 @@ def assess (d : Doc) (table : Fis3Operation.Table) (classes : List (String × St
     Fis3Number.stop (classes.any (· != fullTaxation) = true) "UNSUPPORTED_TREATMENT" "classification"
     let result ← Fis3Operation.calculate table (operation d shares duties rounding)
     Fis3Number.stop (20261231 < d.head.day ∨ result.document ≠ result.net) "UNSUPPORTED_DATE" "window"
-    .ok ⟨d.head.day, linesOf d.items shares, classes, result⟩
+    .ok ⟨d.items, d.head.day, linesOf d.items shares, classes, result⟩
 
 def Assessment.fits (a : Assessment) (d : Doc) (shares : List (Int × Int)) : Bool :=
-  a.classes.length == d.items.length && a.date == d.head.day && a.lines == linesOf d.items shares
+  a.items == d.items && a.date == d.head.day && a.lines == linesOf d.items shares
 
 def Item.snap (i : Item) : Snap :=
   { sku := i.sku, unit := i.unit, quantity := i.quantity, amount := i.amount, ncm := i.ncm }
@@ -370,7 +370,7 @@ theorem assess_ok {d : Doc} {table : Fis3Operation.Table} {classes : List (Strin
       classes.length = d.items.length ∧ (∀ c ∈ classes, c = fullTaxation) ∧
       Fis3Operation.calculate table (operation d shares duties rounding) = .ok a.result ∧ d.head.day ≤ 20261231 ∧
       a.result.document = a.result.net ∧ a.date = d.head.day ∧ a.lines = linesOf d.items shares ∧
-        a.classes = classes := by
+        a.classes = classes ∧ a.items = d.items := by
   simp only [assess] at h
   split at h
   · cases h
@@ -378,15 +378,16 @@ theorem assess_ok {d : Doc} {table : Fis3Operation.Table} {classes : List (Strin
   simp only [Fis3Number.bind_ok, Fis3Number.passed, Fis3Number.stop_ok, Except.ok.injEq] at h
   obtain ⟨count, full, result, worked, window, rfl⟩ := h
   refine ⟨shares, t, found, by simpa using count, by simpa using full, worked, by omega,
-    Decidable.byContradiction fun n => window (.inr n), rfl, rfl, rfl⟩
+    Decidable.byContradiction fun n => window (.inr n), rfl, rfl, rfl, rfl⟩
 
 /-- Only full taxation and only a day of 2026 whose taxes stay outside the total are accepted. -/
+@[rule "B-BR-FIS-263"]
 theorem only_full_taxation_of_2026_is_assessed (d : Doc) (table : Fis3Operation.Table)
     (classes : List (String × String))
     (duties rounding : String) (a : Assessment) (h : assess d table classes duties rounding = .ok a) :
     (∀ c ∈ a.classes, c = ("000", "000001")) ∧ a.classes.length = d.items.length ∧ d.head.day ≤ 20261231 ∧
       a.result.document = a.result.net := by
-  obtain ⟨_, _, _, count, full, _, day, total, _, _, e⟩ := assess_ok h
+  obtain ⟨_, _, _, count, full, _, day, total, _, _, e, _⟩ := assess_ok h
   rw [e]; exact ⟨full, count, day, total⟩
 
 theorem each_sum {α β : Type} {f : α → Fis3Number.Answer β} {g : β → Int} {k : α → Int} : ∀ {l : List α} {r : List β},
@@ -419,6 +420,7 @@ theorem lines_sum : ∀ (items : List Item) (shares : List (Int × Int)), shares
 
 /-- The engine gets the items themselves: the taxed value of the whole document is its total to the centavo, and no tax
 is added to it. -/
+@[rule "B-BR-FIS-263"]
 theorem the_taxed_value_is_the_total_of_the_document (d : Doc) (table : Fis3Operation.Table)
     (classes : List (String × String))
     (duties rounding : String) (a : Assessment) (h : assess d table classes duties rounding = .ok a) :
@@ -475,27 +477,27 @@ theorem lines_inj : ∀ (i j : List Item) (s u : List (Int × Int)), s.length = 
           simp only [List.map_cons, p, this.1, this.2, List.cons.injEq, true_and, and_true]
           exact Prod.ext r q
 
-/-- The taxes stay bound to the document that they were calculated from: a document with another value of an item,
-another share or another day is refused with them. -/
+/-- The taxes stay bound to the document that they were calculated from. A document with another item, share or day is
+refused with them, also when another product, NCM, unit or quantity leaves every amount as it was. -/
+@[rule "B-BR-FIS-263"]
 theorem the_taxes_belong_to_one_document (d e : Doc) (table : Fis3Operation.Table) (classes : List (String × String))
     (duties rounding : String) (a : Assessment) (h : assess d table classes duties rounding = .ok a)
     (used : e.valid (some a) = true) : e.layout = "ORDINARY_ASSESSED_ITEMS_V1" ∧ e.head.day = d.head.day ∧
-      e.items.map (·.amount) = d.items.map (·.amount) ∧ e.discount = d.discount ∧ e.freight = d.freight ∧
-      e.allocate = d.allocate := by
-  obtain ⟨shares, t, found, _, _, _, _, _, date, lines, _⟩ := assess_ok h
+      e.items = d.items ∧ e.discount = d.discount ∧ e.freight = d.freight ∧ e.allocate = d.allocate := by
+  obtain ⟨shares, t, found, _, _, _, _, _, date, lines, _, items⟩ := assess_ok h
   obtain ⟨others, u, other, _, _, _, _, _, layout⟩ := valid_ok used
   rcases layout with ⟨_, no⟩ | ⟨name, a', e', fits⟩
   · cases no
   cases e'
   simp only [Assessment.fits, Bool.and_eq_true, beq_iff_eq] at fits
-  obtain ⟨⟨_, day⟩, same⟩ := fits
+  obtain ⟨⟨whole, day⟩, same⟩ := fits
   have x := the_totals_are_the_sums_of_the_items d shares t found
   have y := the_totals_are_the_sums_of_the_items e others u other
   obtain ⟨amounts, equal⟩ := lines_inj e.items d.items others shares y.2.2.1 x.2.2.1 (by rw [← same, ← lines])
   subst equal
   have dis : e.discount = d.discount := by rw [← y.2.2.2.1, ← x.2.2.2.1]
   have fre : e.freight = d.freight := by rw [← y.2.2.2.2.1, ← x.2.2.2.2.1]
-  refine ⟨name, by rw [← day, date], amounts, dis, fre, ?_⟩
+  refine ⟨name, by rw [← day, date], by rw [← whole, items], dis, fre, ?_⟩
   obtain ⟨_, _, _, _, _, ht, _⟩ := allocate_ok found
   obtain ⟨_, _, _, _, _, hu, _⟩ := allocate_ok other
   rw [found, other, ht, hu]
@@ -511,6 +513,7 @@ def percent (rate : Int) : Option String :=
 def percentValue (rate : Int) : Int := (rate / 1000000 * 10000 + rate % 1000000 / 100) * 100
 
 /-- A rate is written only when its four decimals say the whole of it. -/
+@[rule "B-BR-FIS-263"]
 theorem a_rate_with_more_decimals_is_refused (rate : Int) : (percent rate).isSome = true ↔
     percentValue rate = rate := by
   simp only [percent, percentValue]
@@ -628,6 +631,12 @@ def asks : List Ask :=
     { own base with duties := "NOT_MET" },
     { own base with rounding := "" }, { own base with rounding := "DOWN" }, { own base with rounding := "EXACT" },
     { own base with last := 20271231 }] ++
+  -- Another item at the same price: refused with the old taxes and accepted with its own.
+  ([fun i => { i with sku := "ITEM-9" }, fun i => { i with ncm := "94036000" }, fun i => { i with unit := "KG" },
+    fun i => { i with quantity := 999 }, fun i => { i with quantity := 1001 }, id] : List (Item → Item)).flatMap
+      (fun change => [0, 1].flatMap fun place =>
+        let d := { base with items := base.items.zipIdx.map fun x => if x.2 = place then change x.1 else x.1 }
+        [own d, { doc := d, source := some d, classes := full }]) ++
   [20260101, 20251231, 20270101].map (fun day =>
     let d := { base with head := { head55 with day := day, scenario := Fis3Goods.scenarioAt day } }
     { doc := d, source := some d, classes := full, last := 20271231 })

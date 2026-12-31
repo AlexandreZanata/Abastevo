@@ -177,9 +177,11 @@ func (d Document) AccessKey() string {
 // Classification is the reviewed CST and cClassTrib of one item.
 type Classification struct{ CST, Class string }
 
-// Assessment binds one result of the tax engine to the lines it was
-// calculated from. Only Assess creates it.
+// Assessment binds one result of the tax engine to the items and the lines it
+// was calculated from. Only Assess creates it.
 type Assessment struct {
+	private
+	items     []Item
 	operation tax.Operation
 	result    tax.Result
 	classes   []Classification
@@ -208,7 +210,7 @@ func Assess(d Document, table *tax.Table, classes []Classification, duties tax.D
 	if op.Date > "2026-12-31" || result.DocumentTotal != result.Net {
 		return nil, &tax.Refusal{Code: tax.UnsupportedDate, Field: "window"}
 	}
-	return &Assessment{op, result, slices.Clone(classes)}, nil
+	return &Assessment{items: slices.Clone(d.Items), operation: op, result: result, classes: slices.Clone(classes)}, nil
 }
 
 func (d Document) lines(shares []Shares) []tax.Line {
@@ -220,8 +222,10 @@ func (d Document) lines(shares []Shares) []tax.Line {
 	return lines
 }
 
+// matches compares the whole items, because another product, unit or quantity
+// at the same price can have other taxes (B-BR-FIS-263).
 func (a *Assessment) matches(d Document, shares []Shares) bool {
-	return a != nil && len(a.classes) == len(d.Items) && string(a.operation.Date) == d.Head.IssuedAt.Format("2006-01-02") &&
+	return a != nil && slices.Equal(a.items, d.Items) && string(a.operation.Date) == d.Head.IssuedAt.Format("2006-01-02") &&
 		slices.Equal(a.operation.Lines, d.lines(shares))
 }
 
