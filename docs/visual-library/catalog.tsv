@@ -14392,3 +14392,4 @@ AV-014208	add	portal	css	html:lang(es) .topbar-actions > .topbar-link	backend/in
 AV-014209	add	portal	css	html:lang(es) .topnav a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
 AV-014210	add	portal	template	crumbTrail	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014211	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-014212	add	landing	css	.fi-intro > header	landing/static/assets/fiscal.css
