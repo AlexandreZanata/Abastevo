@@ -1,0 +1,10 @@
+{"model":"prices/source-stale","rules":["B-BR-HEALTH-09"],"cases":[
+{"in":{"ages":[]},"out":true},
+{"in":{"ages":[0]},"out":false},
+{"in":{"ages":[107999]},"out":false},
+{"in":{"ages":[108000]},"out":false},
+{"in":{"ages":[108001]},"out":true},
+{"in":{"ages":[108001,5]},"out":false},
+{"in":{"ages":[108001,200000]},"out":true},
+{"in":{"ages":[90000,300000]},"out":false}
+]}

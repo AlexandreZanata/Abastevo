@@ -1,0 +1,8 @@
+{"model":"fis1/entry-reviewed","rules":["B-BR-FIS-130"],"cases":[
+{"in":{"acquired_quantity":null,"acquired_value":null,"quantity":5,"value":9},"out":true},
+{"in":{"acquired_quantity":5,"acquired_value":9,"quantity":5,"value":9},"out":true},
+{"in":{"acquired_quantity":5,"acquired_value":8,"quantity":5,"value":9},"out":false},
+{"in":{"acquired_quantity":4,"acquired_value":9,"quantity":5,"value":9},"out":false},
+{"in":{"acquired_quantity":5,"acquired_value":null,"quantity":5,"value":9},"out":true},
+{"in":{"acquired_quantity":null,"acquired_value":9,"quantity":5,"value":9},"out":true}
+]}

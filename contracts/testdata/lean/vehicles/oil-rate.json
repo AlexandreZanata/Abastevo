@@ -1,0 +1,17 @@
+{"model":"vehicles/oil-rate","rules":["B-BR-ROAD-11"],"cases":[
+{"in":{"bad":0,"samples":0},"out":null},
+{"in":{"bad":1,"samples":1},"out":null},
+{"in":{"bad":0,"samples":4},"out":null},
+{"in":{"bad":4,"samples":4},"out":null},
+{"in":{"bad":0,"samples":5},"out":0},
+{"in":{"bad":1,"samples":5},"out":200},
+{"in":{"bad":5,"samples":5},"out":1000},
+{"in":{"bad":1,"samples":6},"out":167},
+{"in":{"bad":5,"samples":6},"out":833},
+{"in":{"bad":9,"samples":9},"out":1000},
+{"in":{"bad":42,"samples":380},"out":111},
+{"in":{"bad":1,"samples":2000},"out":1},
+{"in":{"bad":1,"samples":2001},"out":0},
+{"in":{"bad":2,"samples":3},"out":null},
+{"in":{"bad":3,"samples":7},"out":429}
+]}

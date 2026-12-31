@@ -1,0 +1,19 @@
+{"model":"vehicles/station-link","rules":["B-BR-SHARE-01","B-BR-SHARE-07"],"cases":[
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"pt"},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0A1B2C3D-1111-4222-8333-44445555ABCD","language":"pt"},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-44445555abcd/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-44445555abcd/"}},
+{"in":{"id":"","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"12345678000190","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3d111142228333444455556666","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666?a=1","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":" 0a1b2c3d-1111-4222-8333-444455556666","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"ga1b2c3d-1111-4222-8333-444455556666","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-44445555666","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3-d1111-4222-8333-444455556666","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666/","language":"pt"},"out":{"history":null,"station":null}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"en"},"out":{"history":"https://abastevo.com.br/en/stations/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"es"},"out":{"history":"https://abastevo.com.br/es/estaciones/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"fr"},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":""},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"EN"},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}},
+{"in":{"id":"0a1b2c3d-1111-4222-8333-444455556666","language":"pt-BR"},"out":{"history":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/#anp-history","station":"https://abastevo.com.br/postos/0a1b2c3d-1111-4222-8333-444455556666/"}}
+]}

@@ -1,0 +1,25 @@
+{"model":"emp8/category-name","rules":["B-BR-EMP-810"],"cases":[
+{"in":{"raw":""},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":" "},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"  　"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lavagem"},"out":{"name":"Lavagem","refused":""}},
+{"in":{"raw":"  Lavagem "},"out":{"name":"Lavagem","refused":""}},
+{"in":{"raw":"Lavagem  completa"},"out":{"name":"Lavagem completa","refused":""}},
+{"in":{"raw":" Lavagem   completa　"},"out":{"name":"Lavagem completa","refused":""}},
+{"in":{"raw":"a"},"out":{"name":"a","refused":""}},
+{"in":{"raw":"Lava\u0009gem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lava\ngem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lava​gem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lava‮gem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lava­gem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lavagem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Lavagem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"﻿Lavagem"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":"Água e óleo"},"out":{"name":"Água e óleo","refused":""}},
+{"in":{"raw":"lavagem"},"out":{"name":"lavagem","refused":""}},
+{"in":{"raw":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},"out":{"name":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé","refused":""}},
+{"in":{"raw":"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},"out":{"name":"","refused":"INVALID"}},
+{"in":{"raw":" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "},"out":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","refused":""}},
+{"in":{"raw":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  aaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaa","refused":""}},
+{"in":{"raw":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":{"name":"","refused":"INVALID"}}
+]}

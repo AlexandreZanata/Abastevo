@@ -1,0 +1,6 @@
+{"model":"access/owner-protection","rules":["BR-AUTH-016"],"cases":[
+{"in":{"actorOwner":true,"targetOwner":true},"out":false},
+{"in":{"actorOwner":true,"targetOwner":false},"out":false},
+{"in":{"actorOwner":false,"targetOwner":true},"out":true},
+{"in":{"actorOwner":false,"targetOwner":false},"out":false}
+]}

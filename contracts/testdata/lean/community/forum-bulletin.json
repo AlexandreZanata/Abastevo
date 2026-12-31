@@ -1,0 +1,21 @@
+{"model":"community/forum-bulletin","rules":["B-BR-FOR-15"],"cases":[
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":30,"sum":180000},"out":"Média amostral de 30 postos: R$ 6,000/L, contra R$ 6,000/L na semana anterior (0,000/L, 0,0%)."},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":30,"sum":180015},"out":"Média amostral de 30 postos: R$ 6,001/L, contra R$ 6,000/L na semana anterior (+0,001/L, 0,0%)."},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":30,"sum":180014},"out":"Média amostral de 30 postos: R$ 6,000/L, contra R$ 6,000/L na semana anterior (0,000/L, 0,0%)."},
+{"in":{"previous_stations":30,"previous_sum":180015,"stations":30,"sum":180000},"out":"Média amostral de 30 postos: R$ 6,000/L, contra R$ 6,001/L na semana anterior (-0,001/L, 0,0%)."},
+{"in":{"previous_stations":30,"previous_sum":180014,"stations":30,"sum":180000},"out":"Média amostral de 30 postos: R$ 6,000/L, contra R$ 6,000/L na semana anterior (0,000/L, 0,0%)."},
+{"in":{"previous_stations":30,"previous_sum":181000,"stations":30,"sum":179000},"out":"Média amostral de 30 postos: R$ 5,967/L, contra R$ 6,033/L na semana anterior (-0,067/L, -1,1%)."},
+{"in":{"previous_stations":40,"previous_sum":239999,"stations":41,"sum":245559},"out":"Média amostral de 41 postos: R$ 5,989/L, contra R$ 6,000/L na semana anterior (-0,011/L, -0,2%)."},
+{"in":{"previous_stations":41,"previous_sum":245559,"stations":40,"sum":239999},"out":"Média amostral de 40 postos: R$ 6,000/L, contra R$ 5,989/L na semana anterior (+0,011/L, +0,2%)."},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":29,"sum":180000},"out":""},
+{"in":{"previous_stations":29,"previous_sum":180000,"stations":30,"sum":180000},"out":""},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":30,"sum":0},"out":""},
+{"in":{"previous_stations":30,"previous_sum":0,"stations":30,"sum":180000},"out":""},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":0,"sum":180000},"out":""},
+{"in":{"previous_stations":30,"previous_sum":180000,"stations":30,"sum":1},"out":"Média amostral de 30 postos: R$ 0,000/L, contra R$ 6,000/L na semana anterior (-6,000/L, -100,0%)."},
+{"in":{"previous_stations":30,"previous_sum":1,"stations":30,"sum":180000},"out":"Média amostral de 30 postos: R$ 6,000/L, contra R$ 0,000/L na semana anterior (+6,000/L, +17999900,0%)."},
+{"in":{"previous_stations":30,"previous_sum":14,"stations":30,"sum":15},"out":"Média amostral de 30 postos: R$ 0,001/L, contra R$ 0,000/L na semana anterior (0,000/L, +7,1%)."},
+{"in":{"previous_stations":100,"previous_sum":599950,"stations":100,"sum":599999},"out":"Média amostral de 100 postos: R$ 6,000/L, contra R$ 6,000/L na semana anterior (0,000/L, 0,0%)."},
+{"in":{"previous_stations":32,"previous_sum":200000,"stations":32,"sum":200100},"out":"Média amostral de 32 postos: R$ 6,253/L, contra R$ 6,250/L na semana anterior (+0,003/L, +0,1%)."},
+{"in":{"previous_stations":32,"previous_sum":200000,"stations":32,"sum":199900},"out":"Média amostral de 32 postos: R$ 6,247/L, contra R$ 6,250/L na semana anterior (-0,003/L, -0,1%)."}
+]}

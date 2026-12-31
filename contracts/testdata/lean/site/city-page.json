@@ -1,0 +1,11 @@
+{"model":"site/city-page","rules":["B-BR-SEO-03"],"cases":[
+{"in":[],"out":[]},
+{"in":[{"code":"5103403","known":"cuiaba","name":"CUIABA","uf":"MT"}],"out":["/precos/mt/cuiaba/"]},
+{"in":[{"code":"2201903","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"2401701","known":"bom-jesus","name":"Outro nome","uf":"RN"},{"code":"2502201","known":"bom-jesus","name":"Outro nome","uf":"PB"}],"out":["/precos/pi/bom-jesus/","/precos/rn/bom-jesus/","/precos/pb/bom-jesus/"]},
+{"in":[{"code":"2201903","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"2401701","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"2502201","known":"bom-jesus","name":"Outro nome","uf":"PB"}],"out":["/precos/pi/bom-jesus-2201903/","/precos/pi/bom-jesus-2401701/","/precos/pb/bom-jesus/"]},
+{"in":[{"code":"2201903","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"2401701","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"2502201","known":"bom-jesus","name":"Outro nome","uf":"PI"},{"code":"9999990","known":"","name":"Bom Jesus","uf":"PI"}],"out":["/precos/pi/bom-jesus-2201903/","/precos/pi/bom-jesus-2401701/","/precos/pi/bom-jesus-2502201/","/precos/pi/bom-jesus-9999990/"]},
+{"in":[{"code":"5103403","known":"cuiaba","name":"CUIABA","uf":"MT"},{"code":"9999997","known":"","name":"Cuiabá","uf":"MT"}],"out":["/precos/mt/cuiaba/","/precos/mt/cuiaba-9999997/"]},
+{"in":[{"code":"9999998","known":"","name":"Vila Nova","uf":"MT"},{"code":"9999999","known":"","name":"Vila Nova","uf":"MT"}],"out":["/precos/mt/vila-nova-9999998/","/precos/mt/vila-nova-9999999/"]},
+{"in":[{"code":"9999998","known":"","name":"","uf":"MT"},{"code":"9999999","known":"","name":"''","uf":"MT"}],"out":["/precos/mt/9999998/","/precos/mt/9999999/"]},
+{"in":[{"code":"9999998","known":"","name":"Cuiabá 5103403","uf":"MT"},{"code":"5103403","known":"cuiaba","name":"CUIABA","uf":"MT"}],"out":["/precos/mt/cuiaba-5103403-9999998/","/precos/mt/cuiaba/"]}
+]}

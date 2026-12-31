@@ -1,0 +1,13 @@
+{"model":"community/forum-category","rules":["B-BR-FOR-07"],"cases":[
+{"in":{"category":"FUELS"},"out":true},
+{"in":{"category":"ELECTRIC"},"out":true},
+{"in":{"category":"TRAFFIC_RULES"},"out":true},
+{"in":{"category":"VEHICLES_TECH"},"out":true},
+{"in":{"category":"ROADS_MOBILITY"},"out":true},
+{"in":{"category":"DRIVER_ECONOMY"},"out":true},
+{"in":{"category":"ABASTEVO_DATA"},"out":true},
+{"in":{"category":""},"out":false},
+{"in":{"category":"fuels"},"out":false},
+{"in":{"category":"NEWS"},"out":false},
+{"in":{"category":"OTHER"},"out":false}
+]}

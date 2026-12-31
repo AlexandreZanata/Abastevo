@@ -1,0 +1,8 @@
+{"model":"community/device-feed","rules":["B-BR-NOTIF-01"],"cases":[
+{"in":{"account":[],"phone":[]},"out":[]},
+{"in":{"account":[{"account":true,"at":30,"ends":null,"id":1,"read":false},{"account":true,"at":10,"ends":null,"id":2,"read":false}],"phone":[{"account":false,"at":20,"ends":null,"id":3,"read":false}]},"out":[101,3,102]},
+{"in":{"account":[{"account":true,"at":5,"ends":null,"id":1,"read":true},{"account":true,"at":9,"ends":null,"id":1,"read":false}],"phone":[{"account":false,"at":5,"ends":null,"id":1,"read":false}]},"out":[101,1]},
+{"in":{"account":[{"account":true,"at":5,"ends":null,"id":2,"read":false},{"account":true,"at":5,"ends":null,"id":1,"read":false}],"phone":[{"account":false,"at":5,"ends":null,"id":2,"read":false},{"account":false,"at":5,"ends":null,"id":0,"read":false}]},"out":[0,101,102,2]},
+{"in":{"account":[],"phone":[{"account":false,"at":1,"ends":null,"id":3,"read":false},{"account":false,"at":2,"ends":null,"id":2,"read":false},{"account":false,"at":3,"ends":null,"id":3,"read":false}]},"out":[2,3]},
+{"in":{"account":[{"account":true,"at":7,"ends":null,"id":4,"read":false},{"account":true,"at":8,"ends":null,"id":5,"read":true},{"account":true,"at":9,"ends":null,"id":6,"read":false},{"account":true,"at":6,"ends":null,"id":7,"read":false},{"account":true,"at":5,"ends":null,"id":8,"read":false},{"account":true,"at":9,"ends":null,"id":9,"read":false}],"phone":[{"account":false,"at":10,"ends":null,"id":4,"read":false}]},"out":[4,106,109,105,104,107,108]}
+]}

@@ -1,0 +1,21 @@
+{"model":"emp1/fueling-total","rules":["B-BR-EMP-143"],"cases":[
+{"in":[],"out":{"products":[],"total":"NONE"}},
+{"in":[{"amount":40000,"product":"DIESEL_S10"},{"amount":9000,"product":"ARLA_32"}],"out":{"products":["ARLA_32 9000","DIESEL_S10 40000"],"total":"NONE"}},
+{"in":[{"amount":9000,"product":"ARLA_32"},{"amount":40000,"product":"DIESEL_S10"}],"out":{"products":["ARLA_32 9000","DIESEL_S10 40000"],"total":"NONE"}},
+{"in":[{"amount":40000,"product":"DIESEL_S10"},{"amount":250,"product":"DIESEL_S500"},{"amount":7,"product":"DIESEL_S10"}],"out":{"products":["DIESEL_S10 40007","DIESEL_S500 250"],"total":"LIQUID_FUEL L 40257"}},
+{"in":[{"amount":7,"product":"DIESEL_S10"},{"amount":40000,"product":"DIESEL_S10"},{"amount":250,"product":"DIESEL_S500"}],"out":{"products":["DIESEL_S10 40007","DIESEL_S500 250"],"total":"LIQUID_FUEL L 40257"}},
+{"in":[{"amount":5,"product":"CNG"},{"amount":6,"product":"ELECTRICITY"}],"out":{"products":["CNG 5","ELECTRICITY 6"],"total":"NONE"}},
+{"in":[{"amount":5,"product":"CNG"},{"amount":6,"product":"CNG"}],"out":{"products":["CNG 11"],"total":"GAS_FUEL M3 11"}},
+{"in":[{"amount":5,"product":"ETHANOL"},{"amount":6,"product":"CNG"},{"amount":7,"product":"ARLA_32"}],"out":{"products":["ARLA_32 7","CNG 6","ETHANOL 5"],"total":"NONE"}},
+{"in":[{"amount":1,"product":"ARLA_32"},{"amount":2,"product":"ARLA_32"}],"out":{"products":["ARLA_32 3"],"total":"ADDITIVE L 3"}},
+{"in":[{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"},{"amount":1000000000,"product":"GASOLINE_REGULAR"}],"out":{"products":["GASOLINE_REGULAR 12000000000"],"total":"LIQUID_FUEL L 12000000000"}},
+{"in":[{"amount":40000,"product":"ARLA_32"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ARLA_32 40000","ETHANOL 1"],"total":"NONE"}},
+{"in":[{"amount":40000,"product":"CNG"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["CNG 40000","ETHANOL 1"],"total":"NONE"}},
+{"in":[{"amount":40000,"product":"DIESEL_S10"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["DIESEL_S10 40000","ETHANOL 1"],"total":"LIQUID_FUEL L 40001"}},
+{"in":[{"amount":40000,"product":"DIESEL_S500"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["DIESEL_S500 40000","ETHANOL 1"],"total":"LIQUID_FUEL L 40001"}},
+{"in":[{"amount":40000,"product":"ELECTRICITY"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ELECTRICITY 40000","ETHANOL 1"],"total":"NONE"}},
+{"in":[{"amount":40000,"product":"ETHANOL"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ETHANOL 40001"],"total":"LIQUID_FUEL L 40001"}},
+{"in":[{"amount":40000,"product":"GASOLINE_ADDITIVED"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ETHANOL 1","GASOLINE_ADDITIVED 40000"],"total":"LIQUID_FUEL L 40001"}},
+{"in":[{"amount":40000,"product":"GASOLINE_PREMIUM_GRADE"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ETHANOL 1","GASOLINE_PREMIUM_GRADE 40000"],"total":"LIQUID_FUEL L 40001"}},
+{"in":[{"amount":40000,"product":"GASOLINE_REGULAR"},{"amount":1,"product":"ETHANOL"}],"out":{"products":["ETHANOL 1","GASOLINE_REGULAR 40000"],"total":"LIQUID_FUEL L 40001"}}
+]}

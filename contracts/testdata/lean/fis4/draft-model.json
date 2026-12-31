@@ -1,0 +1,5 @@
+{"model":"fis4/draft-model","rules":["B-BR-FIS-134"],"cases":[
+{"in":{"model":"55"},"out":"65"},
+{"in":{"model":"65"},"out":"55"},
+{"in":{"model":"NFSE"},"out":null}
+]}

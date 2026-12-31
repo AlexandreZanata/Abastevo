@@ -1,0 +1,17 @@
+{"model":"fis2/series-account","rules":["B-BR-FIS-126"],"cases":[
+{"in":{"first":7,"last":11,"reserved":5,"unused":2,"used":2},"out":1},
+{"in":{"first":7,"last":11,"reserved":5,"unused":2,"used":3},"out":0},
+{"in":{"first":7,"last":11,"reserved":5,"unused":2,"used":4},"out":null},
+{"in":{"first":7,"last":11,"reserved":5,"unused":0,"used":0},"out":5},
+{"in":{"first":7,"last":11,"reserved":5,"unused":0,"used":5},"out":0},
+{"in":{"first":7,"last":11,"reserved":5,"unused":5,"used":0},"out":0},
+{"in":{"first":7,"last":11,"reserved":4,"unused":0,"used":0},"out":null},
+{"in":{"first":7,"last":11,"reserved":6,"unused":0,"used":0},"out":null},
+{"in":{"first":7,"last":6,"reserved":0,"unused":0,"used":0},"out":0},
+{"in":{"first":7,"last":6,"reserved":1,"unused":0,"used":0},"out":null},
+{"in":{"first":7,"last":7,"reserved":1,"unused":0,"used":1},"out":0},
+{"in":{"first":7,"last":7,"reserved":1,"unused":1,"used":1},"out":null},
+{"in":{"first":7,"last":5,"reserved":-1,"unused":0,"used":0},"out":null},
+{"in":{"first":1,"last":999999999,"reserved":999999999,"unused":1,"used":1},"out":999999997},
+{"in":{"first":1,"last":999999999,"reserved":999999998,"unused":1,"used":1},"out":null}
+]}

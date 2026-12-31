@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-REVIEW-01", "title": "Google Play rating request", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-REVIEW-01", "title": "Google Play rating request", "doc": "docs/product/notifications.md", "kind": "logic", "state": "proved", "code": ["domain/src/main/kotlin/com/anpfuel/domain/rule/DriverEngagementRule.kt#mayRequestReview"], "tests": ["domain/src/test/kotlin/com/anpfuel/domain/contract/LeanCommunityDeviceContractTest.kt#theRatingRequest"], "models": ["community/device-rating"], "note": "The moment on the screen in which it is asked is outside the proof."}
 ]

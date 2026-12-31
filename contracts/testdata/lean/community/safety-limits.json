@@ -1,0 +1,13 @@
+{"model":"community/safety-limits","rules":["B-BR-SAFE-04","B-BR-SAFE-05"],"cases":[
+{"in":{"held":0},"out":{"block":true,"report":true}},
+{"in":{"held":1},"out":{"block":true,"report":true}},
+{"in":{"held":9},"out":{"block":true,"report":true}},
+{"in":{"held":10},"out":{"block":true,"report":false}},
+{"in":{"held":11},"out":{"block":true,"report":false}},
+{"in":{"held":49},"out":{"block":true,"report":false}},
+{"in":{"held":50},"out":{"block":true,"report":false}},
+{"in":{"held":499},"out":{"block":true,"report":false}},
+{"in":{"held":500},"out":{"block":false,"report":false}},
+{"in":{"held":501},"out":{"block":false,"report":false}},
+{"in":{"held":5000},"out":{"block":false,"report":false}}
+]}

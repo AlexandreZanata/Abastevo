@@ -1,0 +1,10 @@
+{"model":"community/radar-memory","rules":["B-BR-NOTIF-11"],"cases":[
+{"in":{"now":0,"told":0},"out":true},
+{"in":{"now":2591999,"told":0},"out":true},
+{"in":{"now":2592000,"told":0},"out":false},
+{"in":{"now":2592001,"told":0},"out":false},
+{"in":{"now":1000,"told":1000},"out":true},
+{"in":{"now":2592999,"told":1000},"out":true},
+{"in":{"now":2593000,"told":1000},"out":false},
+{"in":{"now":2593001,"told":1000},"out":false}
+]}

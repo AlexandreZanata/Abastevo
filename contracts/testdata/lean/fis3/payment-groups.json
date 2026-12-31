@@ -1,0 +1,10 @@
+{"model":"fis3/payment-groups","rules":["B-BR-FIS-262"],"cases":[
+{"in":["CASH"],"out":[["01","","","",""]]},
+{"in":["PIX"],"out":[["17","1","ZZADQUIRENTE04","","SIMULADO-1"]]},
+{"in":["CREDIT_CARD"],"out":[["03","1","ZZADQUIRENTE04","99","SIMULADO-1"]]},
+{"in":["DEBIT_CARD"],"out":[["04","1","ZZADQUIRENTE04","99","SIMULADO-1"]]},
+{"in":["CASH","PIX","CREDIT_CARD","DEBIT_CARD"],"out":[["01","","","",""],["17","1","ZZADQUIRENTE04","","SIMULADO-2"],["03","1","ZZADQUIRENTE04","99","SIMULADO-3"],["04","1","ZZADQUIRENTE04","99","SIMULADO-4"]]},
+{"in":["DEBIT_CARD","CREDIT_CARD","PIX","CASH"],"out":[["04","1","ZZADQUIRENTE04","99","SIMULADO-1"],["03","1","ZZADQUIRENTE04","99","SIMULADO-2"],["17","1","ZZADQUIRENTE04","","SIMULADO-3"],["01","","","",""]]},
+{"in":["PIX","PIX"],"out":[["17","1","ZZADQUIRENTE04","","SIMULADO-1"],["17","1","ZZADQUIRENTE04","","SIMULADO-2"]]},
+{"in":["CASH","CASH","DEBIT_CARD"],"out":[["01","","","",""],["01","","","",""],["04","1","ZZADQUIRENTE04","99","SIMULADO-3"]]}
+]}

@@ -1,0 +1,17 @@
+{"model":"maps/charge-reachable","rules":["B-BR-MAP27-03","B-BR-MAP-11"],"cases":[
+{"in":{"arrival":null,"reserve":null},"out":false},
+{"in":{"arrival":null,"reserve":0},"out":false},
+{"in":{"arrival":null,"reserve":2000},"out":false},
+{"in":{"arrival":0,"reserve":null},"out":false},
+{"in":{"arrival":0,"reserve":0},"out":true},
+{"in":{"arrival":0,"reserve":2000},"out":false},
+{"in":{"arrival":1999,"reserve":null},"out":false},
+{"in":{"arrival":1999,"reserve":0},"out":true},
+{"in":{"arrival":1999,"reserve":2000},"out":false},
+{"in":{"arrival":2000,"reserve":null},"out":false},
+{"in":{"arrival":2000,"reserve":0},"out":true},
+{"in":{"arrival":2000,"reserve":2000},"out":true},
+{"in":{"arrival":2001,"reserve":null},"out":false},
+{"in":{"arrival":2001,"reserve":0},"out":true},
+{"in":{"arrival":2001,"reserve":2000},"out":true}
+]}

@@ -1,0 +1,11 @@
+{"model":"fis3/document-step","rules":["B-BR-FIS-250"],"cases":[
+{"in":"read","out":{"effect":"READ","fresh":false,"permission":"fiscal.document.read"}},
+{"in":"prepare","out":{"effect":"OPERATIONAL_WRITE","fresh":true,"permission":"fiscal.document.prepare"}},
+{"in":"hold","out":{"effect":"REDUCE_ACCESS","fresh":true,"permission":"fiscal.document.approve"}},
+{"in":"issue","out":{"effect":"","fresh":false,"permission":""}},
+{"in":"cancel","out":{"effect":"","fresh":false,"permission":""}},
+{"in":"approve","out":{"effect":"","fresh":false,"permission":""}},
+{"in":"export","out":{"effect":"","fresh":false,"permission":""}},
+{"in":"","out":{"effect":"","fresh":false,"permission":""}},
+{"in":"READ","out":{"effect":"","fresh":false,"permission":""}}
+]}

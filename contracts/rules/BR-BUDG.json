@@ -1,3 +1,3 @@
 [
-{"rule": "BR-BUDG-001", "title": "Atomic remaining capacity", "doc": "docs/enterprise/modules/expenses-finance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "BR-BUDG-001", "title": "Atomic remaining capacity", "doc": "docs/enterprise/modules/expenses-finance.md", "kind": "data", "state": "tested", "code": ["backend/db/migrations/000353_organization_budget_overruns.sql#org_budget_guard_approval"], "tests": ["backend/internal/modules/organization/adapters/budget_http_integration_test.go#TestBudgetPostingSerializesApprovalsThroughCompanyHTTP"], "models": [], "note": "Two approvals for the last capacity have a test; reservations do not exist yet, and nothing calls Reserve and Post of the domain."}
 ]

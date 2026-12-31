@@ -1,0 +1,16 @@
+{"model":"emp3/attachment-start","rules":["B-BR-EMP-325"],"cases":[
+{"in":{"now":0,"period":{"from":-30,"to":null}},"out":false},
+{"in":{"now":0,"period":{"from":-30,"to":40}},"out":false},
+{"in":{"now":0,"period":{"from":-30,"to":-10}},"out":false},
+{"in":{"now":0,"period":{"from":-30,"to":0}},"out":false},
+{"in":{"now":0,"period":{"from":-30,"to":1}},"out":false},
+{"in":{"now":0,"period":{"from":0,"to":null}},"out":true},
+{"in":{"now":0,"period":{"from":0,"to":90}},"out":true},
+{"in":{"now":0,"period":{"from":30,"to":null}},"out":true},
+{"in":{"now":0,"period":{"from":30,"to":90}},"out":true},
+{"in":{"now":0,"period":{"from":30,"to":30}},"out":false},
+{"in":{"now":0,"period":{"from":-30,"to":-30}},"out":false},
+{"in":{"now":0,"period":{"from":1,"to":null}},"out":true},
+{"in":{"now":0,"period":{"from":-1,"to":5}},"out":false},
+{"in":{"now":0,"period":{"from":30,"to":29}},"out":false}
+]}

@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-PAY-01", "title": "24", "doc": "docs/product/payments/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-PAY-01", "title": "24", "doc": "docs/product/payments/README.md", "kind": "logic", "state": "proved", "code": ["backend/internal/modules/payments/domain/policy.go#Quote", "backend/internal/modules/payments/domain/policy.go#NewCatalog", "backend/internal/modules/payments/domain/policy.go#Validate"], "tests": ["backend/internal/modules/payments/domain/lean_coins_contract_test.go#TestLeanContractOfferQuote", "backend/internal/modules/payments/domain/policy_test.go#TestCatalogQuoteRejectsTamperingAndUnfinishedSales"], "models": ["coins/offer-quote"], "note": "The proof covers the quote: the price of the server wins over the one of the client. Quantity, discount, the customer and the paid period are not in the model. The mapping to the products of a provider is configuration."}
 ]

@@ -1,0 +1,5 @@
+{"model":"fis4/checkers-opener","rules":["B-BR-GAME-42"],"cases":[
+{"in":{"last":null},"out":"PLAYER"},
+{"in":{"last":"PLAYER"},"out":"PHONE"},
+{"in":{"last":"PHONE"},"out":"PLAYER"}
+]}
