@@ -16,7 +16,7 @@ var publicOpenAPI []byte
 
 // contract describes the answer to the tools that import such a file.
 func (h FuelAnswerHandler) contract(w http.ResponseWriter, r *http.Request) {
-	if !h.Ranking.Enabled {
+	if !h.ranking.Enabled {
 		httpapi.WriteError(w, r, http.StatusNotFound, "prices.ranking-disabled", "ranking unavailable", nil)
 		return
 	}

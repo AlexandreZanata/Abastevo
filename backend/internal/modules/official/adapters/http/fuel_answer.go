@@ -30,11 +30,17 @@ var brasilia = time.FixedZone("BRT", -3*60*60)
 // FuelAnswerHandler serves the simple anonymous answer (B-BR-AGENT-01). It asks
 // the ranking, so both always give the same figures.
 type FuelAnswerHandler struct {
-	// Ranking needs a Cache of its own: somebody who reads every city here must
-	// not push the pages of the apps out of the memory of the ranking.
-	Ranking RankingHandler
-	// City gives the name of a city and the path of its page on the site.
-	City func(ibge, uf string) (name, path string)
+	ranking RankingHandler
+	city    func(ibge, uf string) (name, path string)
+}
+
+// NewFuelAnswerHandler answers with the figures of ranking. city gives the name
+// of a city and the path of its page on the site. The pages are kept apart from
+// those of ranking: somebody who reads every city here must not push the pages
+// of the apps out of its memory.
+func NewFuelAnswerHandler(ranking RankingHandler, city func(ibge, uf string) (name, path string)) FuelAnswerHandler {
+	ranking.Cache = ranking.Cache.empty()
+	return FuelAnswerHandler{ranking: ranking, city: city}
 }
 
 func (h FuelAnswerHandler) RegisterRoutes(r chi.Router) {
@@ -142,7 +148,7 @@ func (h FuelAnswerHandler) question(raw string) (fuelQuestion, *refusedParameter
 		ibge = values.Get("city")
 		city, _ := municipalities.ByCode(ibge)
 		uf = city.UF
-		name, page := h.City(ibge, uf)
+		name, page := h.city(ibge, uf)
 		if name == "" || page == "" {
 			return refuse("city", "unknown", "city must be the seven-digit IBGE code of a Brazilian city")
 		}
@@ -154,8 +160,8 @@ func (h FuelAnswerHandler) question(raw string) (fuelQuestion, *refusedParameter
 }
 
 func (h FuelAnswerHandler) answer(w http.ResponseWriter, r *http.Request) {
-	now := h.Ranking.now()
-	if !h.Ranking.ready(w, r) {
+	now := h.ranking.now()
+	if !h.ranking.ready(w, r) {
 		return
 	}
 	question, refused := h.question(r.URL.RawQuery)
@@ -164,17 +170,17 @@ func (h FuelAnswerHandler) answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	revision, err := h.Ranking.Read.ResolveRankingRevision(ctx, "")
+	revision, err := h.ranking.Read.ResolveRankingRevision(ctx, "")
 	var result application.RankingResult
 	if err == nil {
 		question.query.Source.SurveyWeekStart = revision.SurveyWeekStart
-		result, err = h.Ranking.page(ctx, question.query, revision, rankingFilterHash(question.query, revision))
+		result, err = h.ranking.page(ctx, question.query, revision, rankingFilterHash(question.query, revision))
 	}
 	if ctx.Err() != nil {
 		return
 	}
 	if err != nil {
-		h.Ranking.writeReadError(w, r, err)
+		h.ranking.writeReadError(w, r, err)
 		return
 	}
 	response := wireFuelAnswer(question, result, now)

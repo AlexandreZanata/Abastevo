@@ -43,7 +43,7 @@ func TestFuelAnswerOverAPublishedSurvey(t *testing.T) {
 
 	router := chi.NewRouter()
 	ranking := RankingHandler{Read: officialread.NewReader(fixture.pool), Enabled: true, Secrets: testSecrets, Cache: NewRankingCache(8, 100, time.Minute, time.Now)}
-	FuelAnswerHandler{Ranking: ranking, City: func(string, string) (string, string) { return "São Paulo", "/precos/sp/sao-paulo/" }}.RegisterRoutes(router)
+	NewFuelAnswerHandler(ranking, func(string, string) (string, string) { return "São Paulo", "/precos/sp/sao-paulo/" }).RegisterRoutes(router)
 	type figures struct {
 		Status   string
 		Mean     *string `json:"mean_brl"`

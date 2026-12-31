@@ -42,13 +42,12 @@ func newFuelAnswers(reader application.RankingReader, enabled bool) *fuelAnswerF
 	clock := func() time.Time { return f.now }
 	ranking := RankingHandler{Read: reader, Enabled: enabled, Secrets: rankingTestSecrets, Cache: NewRankingCache(8, 100, time.Minute, clock), Now: clock}
 	ranking.RegisterRoutes(f.router)
-	ranking.Cache = NewRankingCache(8, 100, time.Minute, clock)
-	FuelAnswerHandler{Ranking: ranking, City: func(ibge, uf string) (string, string) {
+	NewFuelAnswerHandler(ranking, func(ibge, uf string) (string, string) {
 		if ibge != sorriso || uf != "MT" {
 			return "", ""
 		}
 		return "Sorriso", "/precos/mt/sorriso/"
-	}}.RegisterRoutes(f.router)
+	}).RegisterRoutes(f.router)
 	return f
 }
 
@@ -244,6 +243,28 @@ func TestFuelAnswerReadsACityOncePerLifetime(t *testing.T) {
 	f.body(t, "?fuel=gasolina&city="+sorriso)
 	if _, reads := reader.counts(); reads != 2 {
 		t.Fatalf("reads %d after the lifetime", reads)
+	}
+}
+
+// Somebody who reads every state here must not push the pages of the apps out
+// of the memory of the ranking, which holds eight in this fixture.
+func TestFuelAnswersLeaveTheMemoryOfTheRankingAlone(t *testing.T) {
+	reader := sorrisoReader(7)
+	f := newFuelAnswers(reader, true)
+	page := func() int {
+		t.Helper()
+		if w := rankingRequest(t, f.router, "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=ASC", nil); w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		_, reads := reader.counts()
+		return reads
+	}
+	page()
+	for _, uf := range strings.Fields("AC AL AM AP BA CE DF ES GO MA MG MS") {
+		f.body(t, "?fuel=gasolina&state="+uf)
+	}
+	if reads := page(); reads != 13 {
+		t.Fatalf("%d reads: one page of the ranking and twelve states need 13", reads)
 	}
 }
 
