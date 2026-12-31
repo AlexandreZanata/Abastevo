@@ -31,7 +31,7 @@ SELECT count(*) FROM contributor_claims WHERE state = 'PENDING' AND expires_at >
 `
 
 // Work of other modules that waits for a person (BUC-BO-07). Each count uses
-// the index of the queue that shows it.
+// the index of the queue that shows it, unless it says why not.
 func (q *Queries) CountPendingContributors(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countPendingContributors)
 	var count int64
@@ -45,6 +45,20 @@ SELECT count(*) FROM forum_comments WHERE publication_state = 'PENDING_REVIEW' A
 
 func (q *Queries) CountPendingForumComments(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countPendingForumComments)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingForumTopics = `-- name: CountPendingForumTopics :one
+SELECT count(*) FROM forum_posts
+WHERE kind = 'TOPIC' AND publication_state = 'PENDING_REVIEW' AND visibility = 'VISIBLE'
+`
+
+// No index serves this state: the table holds the posts of the team and the
+// topics of people, and the list of the panel reads it the same way.
+func (q *Queries) CountPendingForumTopics(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingForumTopics)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

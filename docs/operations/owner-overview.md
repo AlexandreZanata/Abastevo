@@ -22,6 +22,15 @@ as declines or infer individual locations.
 Review the survey end, public API server errors, pending and failed/dead
 jobs, schema compatibility, pool usage and database connectivity. An
 unavailable report must be checked via external readiness and cluster status.
+
+- **Accounts** counts every account that was not deleted. A suspended one
+  still counts.
+- **Failed or dead jobs** counts the dead jobs of the `jobs_dead` alert and the
+  jobs marked as failed. Reading a dead job does not take it out of the number:
+  replay it, or acknowledge this death with `ops jobs ack-dead`
+  ([dead-job review](monitoring.md#dead-job-review)). A job that dies again
+  counts again.
+
 The reports complement the [existing monitoring checks](monitoring.md).
 
 ## Commands

@@ -369,6 +369,16 @@ is in `B-BR-DEF-*`; these are the rules of the screen.
   spent against each ceiling. The switch of the AI never changes the mode, and the
   mode never changes the switch of the AI.
 
+### Work that waits
+
+- **BO-100** A forum topic waits for review while it is `PENDING_REVIEW` and
+  visible: a new one, or one that its author edited (B-BR-FOR-09). The first
+  screen and the menu count it for a person with `forum.publish`, who may publish
+  or reject it. News and drafts of the team are not in this count.
+- **BO-101** The first screen counts the [data sources](../operations/source-health.md)
+  that need somebody (B-BR-HEALTH-10), for a person with `sources.read`. Nothing
+  is decided about them in the panel: the page only reads.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
