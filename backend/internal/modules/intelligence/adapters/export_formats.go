@@ -389,7 +389,7 @@ func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgN
 	}
 	entries := []entrySpec{
 		{file: "tanks.csv", basis: currentTable, query: `SELECT id::text, name, product, unit, quantity_milli::text, value_centavos::text, state FROM org_fuel_tanks WHERE org_id=$1::uuid ORDER BY name, id`, args: []any{org}, cols: []string{"id", "name", "product", "unit", "quantity_milli", "value_centavos", "state"}},
-		{file: "work_orders.csv", basis: currentTable, query: `SELECT id::text, number::text, asset_id::text, kind, state, COALESCE(paid_cents,0)::text FROM org_work_orders WHERE org_id=$1::uuid ORDER BY number, id`, args: []any{org}, cols: []string{"id", "number", "asset_id", "kind", "state", "paid_cents"}},
+		{file: "work_orders.csv", basis: currentTable, query: `SELECT id::text, number::text, asset_id::text, kind, state, COALESCE(paid_cents::text,'') FROM org_work_orders WHERE org_id=$1::uuid ORDER BY number, id`, args: []any{org}, cols: []string{"id", "number", "asset_id", "kind", "state", "paid_cents"}},
 		{file: "findings.csv", basis: currentTable, query: `SELECT id::text, finding_type, subject_key, severity, state, method_version FROM org_findings WHERE org_id=$1::uuid ORDER BY created_at, id`, args: []any{org}, cols: []string{"id", "finding_type", "subject_key", "severity", "state", "method_version"}},
 		{file: "audit_events.csv", basis: auditTable, query: `SELECT operation_id::text, action, actor_id::text, target_type, target_id::text, recorded_at::text FROM org_audit_events WHERE org_id=$1::uuid AND recorded_at<=$2 ORDER BY recorded_at, operation_id`, args: []any{org, asOf}, cols: []string{"operation_id", "action", "actor_id", "target_type", "target_id", "recorded_at"}},
 	}
