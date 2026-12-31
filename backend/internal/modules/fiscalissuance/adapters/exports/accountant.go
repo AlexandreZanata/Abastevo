@@ -158,6 +158,7 @@ func cents(name, note string) domain.Column {
 const (
 	notTax      = "Management figures for all establishments of the company, before any tax. They are not a tax calculation, an accounting statement or a fiscal document."
 	reviewLabel = "registro sem revisão contábil"
+	declaredDay = "Day of the fact in the calendar of the company: the declared day, or the day of the record without one. The months follow it."
 )
 
 var actorOmitted = domain.Omission{Column: "actor_membership_id", Reason: "PURPOSE_LIMITED", Note: "Who recorded the fact stays in the change log of the company."}
@@ -165,12 +166,13 @@ var actorOmitted = domain.Omission{Column: "actor_membership_id", Reason: "PURPO
 var entrySpec = domain.ListSpec{
 	Kind: EntryListKind, File: "fiscal_company_entries.csv", ReadPermission: string(readLedger),
 	Columns: []domain.Column{
-		text("entry_id", ""), text("kind", ""), text("reporting_day", "Calendar day of the company when the fact was recorded. The months follow it."),
+		text("entry_id", ""), text("kind", ""), text("reporting_day", declaredDay),
 		column("recorded_at", domain.InstantColumn, "", ""), text("occurred_on", "Day declared by the person, when it is another one."),
 		text("sku", ""), text("unit", ""), column("quantity_delta", domain.IntegerColumn, "thousandths of the unit", "Signed change of the stock."),
 		cents("stock_value_delta", "Signed change of the stock value."), cents("revenue", "Negative in a return and in the reversal of a sale."),
-		cents("cost", ""), cents("expense", ""), cents("adjustment", "Differences of a count or of a corrected purchase."), cents("opening", "Balance that existed before the first entry. It is no result."),
-		text("expense_category", ""), text("original_id", "Entry that a return or a reversal undoes."), text("corrects_id", "Purchase that a correction changes."),
+		cents("cost", ""), cents("expense", ""), cents("adjustment", "Differences of a count, of a corrected purchase or of goods sent back to a supplier."), cents("opening", "Balance that existed before the first entry. It is no result."),
+		text("expense_category", ""), text("original_id", "Entry that a return or a reversal undoes."), text("corrects_id", "Purchase that a correction changes, or the sale or purchase of the goods in a quantity return."),
+		text("document_id", "Commercial sale that holds this line. Its payments and its open balance name this entry."),
 	},
 	Omitted: []domain.Omission{actorOmitted, {Column: "opening_cash", Reason: "FINANCE_ONLY",
 		Note: "The opening cash balance and its reversal need the finance permission and are not in this list. They change no result."}},
@@ -190,7 +192,7 @@ func writeEntries(ctx context.Context, s source) error {
 		for _, r := range rows {
 			if err := s.row(domain.Text(r.EntryID), domain.Text(r.Kind), domain.Text(r.Day), domain.Instant(r.RecordedAt.Time), optional(r.OccurredOn), optional(r.Sku), optional(r.Unit),
 				domain.Integer(r.Quantity), domain.Integer(r.Value), domain.Integer(r.Revenue), domain.Integer(r.Cost), domain.Integer(r.Expense), domain.Integer(r.Adjustment),
-				domain.Integer(r.Opening), optional(r.ExpenseCategory), optional(r.OriginalID), optional(r.CorrectsID)); err != nil {
+				domain.Integer(r.Opening), optional(r.ExpenseCategory), optional(r.OriginalID), optional(r.CorrectsID), optional(r.DocumentID)); err != nil {
 				return err
 			}
 		}
@@ -208,9 +210,11 @@ var incomeSpec = domain.ListSpec{
 		text("month", ""), cents("gross_revenue", "Sales and services."), cents("returned", "Returns recorded in the month, also of earlier sales."),
 		cents("reversed", "Sales and services undone by a reversal in the month."), cents("revenue", "gross_revenue - returned - reversed."),
 		cents("cost", "Average cost of the goods that left, less the goods that came back."), cents("gross_profit", "revenue - cost."),
-		cents("expense", "Expenses and goods withdrawn for own use."), cents("adjustment", "Differences of counts and corrected purchases."),
+		cents("expense", "Expenses and goods withdrawn for own use."), cents("adjustment", "Differences of counts, of corrected purchases and of goods sent back to a supplier."),
 		cents("result", "gross_profit - expense + adjustment."), column("entries", domain.IntegerColumn, "count", ""),
 	},
+	Omitted: []domain.Omission{{Column: "financial_result", Reason: "OTHER_FILE",
+		Note: "Interest, discounts and fees of payments and debts written off are not in the result. They are in the cash file of the same months."}},
 	Review: domain.NotApplicable, ReviewLabel: reviewLabel,
 	ContentBasis: "One row for each month of the period, from entries recorded at or before as_of. " + notTax,
 	Ordering:     []string{"month"},
@@ -242,7 +246,7 @@ var openSpec = domain.ListSpec{
 	Columns: []domain.Column{
 		text("direction", "IN is money to receive. OUT is money to pay, or to give back."), text("bucket", "Age at as_of in the calendar of the company. UNDATED has no due date, so it has no age."),
 		text("due_on", "Empty when no due date was recorded."), column("days_overdue", domain.IntegerColumn, "days", "Empty without a due date."),
-		cents("open_amount", ""), text("entry_id", ""), text("entry_kind", ""), text("sku", ""), text("entry_day", ""),
+		cents("open_amount", ""), text("entry_id", ""), text("entry_kind", ""), text("sku", "Product of the entry. A commercial sale shows its first line."), text("entry_day", ""),
 		column("installment", domain.IntegerColumn, "ordinal", "Empty without a due date."),
 	},
 	Omitted: []domain.Omission{{Column: "counterparty", Reason: "NOT_RECORDED", Note: "The journal records no name or document of a customer or supplier."}},
@@ -290,14 +294,16 @@ func writeOpen(ctx context.Context, s source) error {
 var cashSpec = domain.ListSpec{
 	Kind: CashListKind, File: "fiscal_company_cash.csv", ReadPermission: string(readLedger),
 	Columns: []domain.Column{
-		text("movement_id", ""), text("entry_id", ""), text("entry_kind", ""), text("kind", "SETTLE, REFUND or REVERSE, which undoes one of them."),
-		text("direction", "IN or OUT of the cash of the company."), text("method", ""), cents("amount", ""),
-		text("reporting_day", "Calendar day of the company when the fact was recorded."), column("recorded_at", domain.InstantColumn, "", ""),
+		text("movement_id", ""), text("entry_id", ""), text("entry_kind", ""), text("kind", "SETTLE, REFUND, WRITE_OFF or REVERSE, which undoes one of them."),
+		text("direction", "IN or OUT of the cash of the company. A write-off keeps the direction of the debt."), text("method", ""), cents("amount", "Money on the bank side. Zero in a write-off."),
+		cents("principal", "Part of the debt that this row clears. A row in the other direction gives it back."), cents("interest", ""), cents("discount", ""), cents("fee", ""),
+		text("write_off_reason", "UNCOLLECTIBLE is an expense and FORGIVEN is income, for the principal. Empty in a payment."),
+		text("reporting_day", declaredDay), column("recorded_at", domain.InstantColumn, "", ""),
 		text("occurred_on", "Day declared by the person, when it is another one."), text("original_id", "Movement that a reversal undoes."),
 	},
 	Omitted: []domain.Omission{actorOmitted, {Column: "reference", Reason: "PURPOSE_LIMITED", Note: "The bank reference is stored only as a digest."}},
 	Review:  domain.NotApplicable, ReviewLabel: reviewLabel,
-	ContentBasis: "Movements declared by people in the period and recorded at or before as_of. The system moves no money and confirms no payment. " + notTax,
+	ContentBasis: "Payments, refunds, write-offs and reversals declared by people in the period and recorded at or before as_of. The system moves no money and confirms no payment. " + notTax,
 	Ordering:     []string{"reporting_day", "recorded_at", "movement_id"},
 }
 
@@ -311,7 +317,7 @@ func writeCash(ctx context.Context, s source) error {
 		}
 		for _, r := range rows {
 			if err := s.row(domain.Text(r.MovementID), domain.Text(r.EntryID), domain.Text(r.EntryKind), domain.Text(r.Kind), domain.Text(r.Direction), domain.Text(r.Method),
-				domain.Integer(r.AmountCentavos), domain.Text(r.Day), domain.Instant(r.RecordedAt.Time), optional(r.OccurredOn), optional(r.OriginalID)); err != nil {
+				domain.Integer(r.AmountCentavos), domain.Integer(r.Principal), domain.Integer(r.Interest), domain.Integer(r.Discount), domain.Integer(r.Fee), optional(r.WriteOffReason), domain.Text(r.Day), domain.Instant(r.RecordedAt.Time), optional(r.OccurredOn), optional(r.OriginalID)); err != nil {
 				return err
 			}
 		}

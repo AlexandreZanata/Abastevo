@@ -60,6 +60,9 @@ def exercise(browser, origin, screenshots):
     scope = "toda a empresa, mesmo quando um estabelecimento está selecionado"
     expect(field("panel")).to_contain_text(scope)
     assert api.asked == [], "Nothing is asked before a period is chosen"
+    # B-BR-FIS-146 and 257: the declared day decides, and the result has no financial line.
+    expect(field("panel")).to_contain_text("O mês é o da data informada no lançamento.")
+    expect(field("panel")).to_contain_text("Juros, descontos, tarifas e saldos baixados sem pagamento não entram neste resultado.")
     field("from").fill("2026-12")
     field("to").fill("2026-11")
     field("income-load").click()
@@ -91,6 +94,7 @@ def exercise(browser, origin, screenshots):
     for kind in ("entries", "income_statement", "open_balance", "cash"):
         page.locator("#exports-kind").select_option("fiscal." + kind + ".csv")
         expect(page.locator("#exports-help")).to_contain_text(scope)
+    expect(page.locator("#exports-help")).to_contain_text("inclui as baixas sem pagamento")
     assert api.asked == ["income", "ageing"]
     page.locator("#organization-select").select_option(SECOND)
     page.locator("#organization-open").click()

@@ -13,10 +13,12 @@ import (
 
 const fiscalCashList = `-- name: FiscalCashList :many
 SELECT c.operation_id::text AS movement_id,c.entry_id::text AS entry_id,e.kind AS entry_kind,c.kind,c.direction,c.method,c.amount_centavos,
+ COALESCE(c.principal_centavos,c.amount_centavos)::bigint AS principal,COALESCE(c.interest_centavos,0)::bigint AS interest,
+ COALESCE(c.discount_centavos,0)::bigint AS discount,COALESCE(c.fee_centavos,0)::bigint AS fee,COALESCE(c.write_off_reason,'')::text AS write_off_reason,
  to_char(c.reporting_day,'YYYY-MM-DD')::text AS day,c.recorded_at,COALESCE(to_char(c.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,
  COALESCE(c.original_id::text,'')::text AS original_id
 FROM org_fiscal_cash c JOIN org_fiscal_entries e ON e.org_id=c.org_id AND e.operation_id=c.entry_id
-WHERE c.org_id=$1::text::uuid AND c.kind<>'MATCH' AND c.amount_centavos>0 AND c.recorded_at<=$2::timestamptz
+WHERE c.org_id=$1::text::uuid AND c.kind<>'MATCH' AND c.recorded_at<=$2::timestamptz
  AND c.reporting_day>=$3::text::date AND c.reporting_day<$4::date
  AND (c.reporting_day,c.recorded_at,c.operation_id)>($3::text::date,$5::timestamptz,$6::text::uuid)
 ORDER BY c.reporting_day,c.recorded_at,c.operation_id LIMIT $7::bigint
@@ -40,13 +42,19 @@ type FiscalCashListRow struct {
 	Direction      string             `json:"direction"`
 	Method         string             `json:"method"`
 	AmountCentavos int64              `json:"amount_centavos"`
+	Principal      int64              `json:"principal"`
+	Interest       int64              `json:"interest"`
+	Discount       int64              `json:"discount"`
+	Fee            int64              `json:"fee"`
+	WriteOffReason string             `json:"write_off_reason"`
 	Day            string             `json:"day"`
 	RecordedAt     pgtype.Timestamptz `json:"recorded_at"`
 	OccurredOn     string             `json:"occurred_on"`
 	OriginalID     string             `json:"original_id"`
 }
 
-// B-BR-FIS-259. Payments, refunds and reversals. A bank match moves no money.
+// B-BR-FIS-259. Payments, refunds, write-offs and reversals. A bank match
+// moves no money and clears no debt. A row without components is all principal.
 func (q *Queries) FiscalCashList(ctx context.Context, arg FiscalCashListParams) ([]FiscalCashListRow, error) {
 	rows, err := q.db.Query(ctx, fiscalCashList,
 		arg.OrgID,
@@ -72,6 +80,11 @@ func (q *Queries) FiscalCashList(ctx context.Context, arg FiscalCashListParams) 
 			&i.Direction,
 			&i.Method,
 			&i.AmountCentavos,
+			&i.Principal,
+			&i.Interest,
+			&i.Discount,
+			&i.Fee,
+			&i.WriteOffReason,
 			&i.Day,
 			&i.RecordedAt,
 			&i.OccurredOn,
@@ -92,7 +105,8 @@ SELECT e.operation_id::text AS entry_id,e.kind,to_char(e.reporting_day,'YYYY-MM-
  COALESCE(to_char(e.occurred_on,'YYYY-MM-DD'),'')::text AS occurred_on,e.sku,e.unit,
  (e.quantity_after-e.quantity_before)::bigint AS quantity,(e.value_after-e.value_before)::bigint AS value,
  e.revenue,e.cost,e.expense,e.adjustment,e.opening,e.expense_category,
- COALESCE(e.original_id::text,'')::text AS original_id,COALESCE(e.corrects_id::text,'')::text AS corrects_id
+ COALESCE(e.original_id::text,'')::text AS original_id,COALESCE(e.corrects_id::text,'')::text AS corrects_id,
+ COALESCE((SELECT l.order_id::text FROM org_fiscal_order_lines l WHERE l.org_id=e.org_id AND l.sale_id=e.operation_id),'')::text AS document_id
 FROM org_fiscal_entries e
 WHERE e.org_id=$1::text::uuid AND e.recorded_at<=$2::timestamptz
  AND e.reporting_day>=$3::text::date AND e.reporting_day<$4::date
@@ -130,6 +144,7 @@ type FiscalEntryListRow struct {
 	ExpenseCategory string             `json:"expense_category"`
 	OriginalID      string             `json:"original_id"`
 	CorrectsID      string             `json:"corrects_id"`
+	DocumentID      string             `json:"document_id"`
 }
 
 // B-BR-FIS-259. One page of a window of days. The opening cash balance and its
@@ -169,6 +184,7 @@ func (q *Queries) FiscalEntryList(ctx context.Context, arg FiscalEntryListParams
 			&i.ExpenseCategory,
 			&i.OriginalID,
 			&i.CorrectsID,
+			&i.DocumentID,
 		); err != nil {
 			return nil, err
 		}

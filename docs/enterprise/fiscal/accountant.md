@@ -22,7 +22,8 @@ document, and no accountant has reviewed the model.
   export is another file with [its own rights](../permissions.md).
 - **B-BR-FIS-257 — Result of a period.** One to twelve whole months, both ends
   included, each with a row even without an entry, and a total. Months follow the
-  day when the fact was recorded, as in the monthly report. For each month:
+  [declared day](corrections.md) of the fact, or the day of the record when none was
+  declared, as in the monthly report (B-BR-FIS-146). For each month:
   - gross revenue is what sales and services recorded, also those undone later;
   - returned is the revenue of the returns of that month, and reversed is the
     revenue of the reversals of that month, so an old month never changes;
@@ -30,8 +31,12 @@ document, and no accountant has reviewed the model.
   - gross profit = revenue - cost, where cost is the average cost of the goods
     that left, less the cost of the goods that came back;
   - result = gross profit - expense + adjustment, where expense includes goods
-    withdrawn for own use, and adjustment is the difference of counts and of
-    corrected purchases.
+    withdrawn for own use, and adjustment is the difference of counts, of
+    corrected purchases and of goods sent back to a supplier.
+
+  Interest, discounts and fees of payments and debts written off are in no line of
+  the result. They are [financial income and expense](settlements.md) of the cash
+  position, and the statement says so on the screen and in its manifest.
 
   The server proves these identities on every month and on the total. Figures that
   fail are refused, never shown. Opening balances are in no result.
@@ -64,7 +69,14 @@ establishments of the company.
 | `fiscal.entries.csv` | Entry of the journal | `from`, `to` | `fiscal.ledger.read` |
 | `fiscal.income_statement.csv` | Month | `from`, `to` | `fiscal.ledger.read` |
 | `fiscal.open_balance.csv` | Open part of an account | none | `fiscal.ledger.read`, `fin.payment.record` |
-| `fiscal.cash.csv` | Payment, refund or reversal | `from`, `to` | `fiscal.ledger.read`, `fin.payment.record` |
+| `fiscal.cash.csv` | Payment, refund, write-off or reversal | `from`, `to` | `fiscal.ledger.read`, `fin.payment.record` |
+
+Together they explain every open balance: what the entries of an account created,
+less the principal that the cash file clears. The cash file therefore gives the
+money of the bank (`amount`) apart from the principal, the interest, the discount
+and the fee, and shows a debt written off with an amount of zero and its reason.
+An entry that belongs to a [commercial sale](commercial.md) names it in
+`document_id`, because the payments and the open balance belong to the whole sale.
 
 The entries leave out the opening cash balance, which needs the finance right and
 changes no result. No file names the person who recorded a fact, a bank reference,
@@ -114,7 +126,10 @@ company and the closed switch. The
 [company scope test](../../../backend/internal/modules/organization/adapters/fiscal_accountant_company_integration_test.go)
 reconciles postings and settlements from two branches with all four files
 and checks that a finance role for only one unit can still read its own
-accounts but cannot take the company totals. The arithmetic is in the
+accounts but cannot take the company totals. The
+[reconciliation test](../../../backend/internal/modules/organization/adapters/fiscal_accountant_reconcile_integration_test.go)
+uses only the files. It explains the open balance of each account after payments
+with components, write-offs, returns and a sale with several lines. The arithmetic is in the
 [domain package](../../../backend/internal/modules/fiscalissuance/domain/accountant/accountant.go).
 
 ## Open decisions
@@ -122,5 +137,4 @@ accounts but cannot take the company totals. The arithmetic is in the
 | Question | Who decides | What changes |
 | --- | --- | --- |
 | Whether the lines suit the accountant of a real company | An accountant | Names, order and grouping of the lines |
-| Month by the day of the fact instead of the day of the record | The owner, with an accountant | The monthly report and this one, together |
 | Figures by establishment | The owner | The queries: today they add up the whole company |
