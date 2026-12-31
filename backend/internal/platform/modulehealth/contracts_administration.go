@@ -6,7 +6,11 @@ func administration() []Contract {
 	return []Contract{
 		backofficeContract(), defenseContract(), crashesContract(), jobQueueContract(), publicSiteContract(),
 		{Module: "owner-overview", Label: "Visão do dono", Paths: []string{"/v1/admin/owner-overview"}},
-		{Module: "health", Label: "Saúde do sistema", Paths: []string{"/health", "/v1/admin/module-health"}},
+		{
+			Module: "health", Label: "Saúde do sistema",
+			Paths:  []string{"/health", "/v1/admin/module-health"},
+			Probes: []Probe{{Path: "/health/live"}, {Path: "/health/ready"}},
+		},
 	}
 }
 
