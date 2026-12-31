@@ -63,6 +63,33 @@ test('without the permission the station requests are neither shown nor asked fo
   assert.equal(page.byId('view-stations').hidden, false);
 });
 
+// B-BR-BO-113.
+test('a representation changed by who left the page draws and asks for nothing', async () => {
+  const person = { id: id(8), station: { name: 'Posto Exemplo' }, alias: 'Alfa', role: 'owner', cnpj: '', status: 'active', valid_from: '2026-12-22T10:00:00Z', reason: '' };
+  const isList = (input) => input.startsWith('/v1/admin/station-representations?');
+  for (const leave of ['another page', 'Sair']) {
+    let release;
+    let gone = false;
+    const page = await open('/admin/stations/', (input) => {
+      if (isList(input)) return gone ? jsonResponse(401, { error: { code: 'admin.denied' } }) : jsonResponse(200, { items: [person], next_cursor: '' });
+      return input.includes('/station-representations/') ? new Promise((resolve) => { release = () => resolve(jsonResponse(200, {})); }) : jsonResponse(200, { items: [], next_cursor: '' });
+    });
+    const list = page.byId('representations-list');
+    list.querySelector('input').value = 'Pedido do próprio representante';
+    await press(list, 'Suspender');
+    if (leave === 'Sair') page.byId('logout-button').click();
+    else page.window.popTo('/admin/support/');
+    await settle();
+    gone = true;
+    const asked = page.calls.length;
+    release();
+    await settle();
+    assert.equal(page.calls.length, asked, leave);
+    assert.equal(list.children.length, 0, leave);
+    assert.equal(page.byId('login-status').textContent, '', `${leave}: the person ended the session, not the server`);
+  }
+});
+
 // BUC-BO-02: the key appears once and leaves the page when it is used.
 test('an invitation becomes a personal key that fills the login', async () => {
   const sent = [];

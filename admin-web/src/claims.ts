@@ -57,6 +57,8 @@ const cnpj = (raw: string): string => raw.replace(/^(..)(...)(...)(....)(..)$/, 
 
 export class ClaimsView {
   private generation = 0;
+  // Whether the page is on screen: only then a change reads the people again.
+  private active = false;
   private opened: string[] = [];
   private readonly queue: PagedList<Claim>;
   private readonly people: PagedList<Representation>;
@@ -81,11 +83,13 @@ export class ClaimsView {
 
   load(): void {
     if (!this.allows('claims.read')) return;
+    this.active = true;
     void this.queue.load();
     void this.people.load();
   }
 
   leave(): void {
+    this.active = false;
     this.close();
     this.queue.leave();
     this.people.leave();
@@ -249,7 +253,7 @@ export class ClaimsView {
         const body = { action, reason: text };
         void this.changes.run(path, body, async (operation) => {
           await this.api.send(path, body, operation);
-          await this.people.load('Representação atualizada.');
+          if (this.active) await this.people.load('Representação atualizada.');
         });
       });
     }
