@@ -233,3 +233,17 @@ test('an approval refreshes the list, a failure shows no company and leaving cle
   assert.equal(v.rows().length, 0);
   assert.match(v.error(), /indisponível/);
 });
+
+// The session is alive, so the person keeps the page and the text to copy.
+test('a command that needs a recent sign-in says so and loses nothing', async () => {
+  const v = await open({ list: () => ({ items: [company(1)] }), command: () => jsonResponse(403, { error: { code: 'admin.sign-in-required', message: 'x' } }) });
+  v.button(0, 'Suspender').click();
+  v.form(0).querySelector('select').value = 'TERMS';
+  v.form(0).querySelector('textarea').value = reason;
+  v.form(0).dispatch('submit');
+  await settle();
+  assert.equal(v.error(), 'Esta ação exige uma entrada feita há menos de 15 minutos. Copie o que você escreveu, saia e entre de novo com a sua chave.');
+  assert.equal(v.page.window.location.pathname, '/admin/pilots/');
+  assert.equal(v.form(0).querySelector('textarea').value, reason);
+  assert.equal(v.reads.length, 1);
+});

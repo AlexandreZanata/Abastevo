@@ -126,6 +126,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
   'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'admin.sign-in-required': 'Esta ação exige uma entrada feita há menos de 15 minutos. Copie o que você escreveu, saia e entre de novo com a sua chave.',
   'admin.unreachable': 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.',
   'admin.no-area': 'Esta área não respondeu: ou está desligada, ou sua rede mudou. Entre de novo para conferir.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
