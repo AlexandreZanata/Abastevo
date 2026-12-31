@@ -150,7 +150,8 @@ trips in groups of 100 every three seconds, even while further pages remain.
 The list view keeps the full reconciliation cadence. Hidden tabs and hidden
 sections do not poll. A denial suspends automatic reads until explicit retry
 or a new context. Network recovery adds randomized backoff and respects the
-server delay.
+server delay. A stored change ends the backoff of a lost answer, never the
+server delay: the panel then says that it was saved and the list waits.
 The roster covers the requested pages of up to 100 trips each plus
 a selected trip that has just moved beyond them. Keeping that trip
 requires a successful individual live read. Counts
