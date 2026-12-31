@@ -362,6 +362,27 @@ class Compared(Case):
         self.assertEqual(found.pop(MONTH)[0], "new")
         self.assertEqual(found, dict.fromkeys(months[:-1], ("compared", "equal")))
 
+    def test_a_brand_that_leaves_the_list_of_a_city_has_no_size(self):
+        """Its count outside the list is unknown, so it cannot be put in order."""
+        gone = {}
+
+        def left(places, _):
+            top = places[CITY]["brands"]["top"]
+            gone.update(top.pop())
+            places[CITY]["brands"]["other"] += gone["count"]
+
+        before = Edition(shared() / "edition")
+        after = copy.deepcopy(before)
+        left(after.places, after.manifest)
+        view = Comparison(before, after, None, Geography(shared() / "ibge.json"))
+        view.run()
+        found = [r for r in rows(view.report, "count-revision") if r["code"] == CITY]
+        self.assertEqual(
+            [(r["type"], r["expected"], r["observed"]) for r in found],
+            [(f"brands: {gone['name']}", gone["count"], None)],
+        )
+        self.assertEqual(view.revisions, [])
+
     def test_types_of_the_earlier_edition_need_the_same_total(self):
         """Equal files, no copy of them, and one total that is not the same."""
 
