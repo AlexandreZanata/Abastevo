@@ -22,7 +22,7 @@ func prices() []Contract {
 func pricesContract() Contract {
 	return Contract{
 		Module: "prices", Label: "Preços da ANP",
-		Paths: []string{"/v1/prices", "/v1/stations/{station_id}/prices", "/v1/stations/{station_id}/official-prices"},
+		Paths: []string{"/v1/prices", "/v1/public", "/v1/stations/{station_id}/prices", "/v1/stations/{station_id}/official-prices"},
 		Jobs:  []string{"anp-discovery", "anp-import", "anp-history-plan", "anp-history-import", "official-comparison-refresh"},
 		Checks: []Check{{
 			// A week has up to eleven days when the next one arrives, and Christmas adds
@@ -58,6 +58,11 @@ WHERE n.switched_at < now() - interval '1 day'
 		Probes: []Probe{{
 			Path: "/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=SP&ibge_code=3550308" +
 				"&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=1",
+		}, {
+			// The short answer that assistants cite (B-BR-AGENT-01), and its contract.
+			Path: "/v1/public/fuel-prices?fuel=gasolina-comum",
+		}, {
+			Path: "/v1/public/openapi.json",
 		}},
 	}
 }
