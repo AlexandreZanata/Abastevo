@@ -520,15 +520,22 @@ def printed(package, parser, check):
                     continue
                 missing = [w for w in cell.split() if w not in words]
                 check.same(missing, [], f"PDF {section} {cell}")
-    # Rows keep their order and values on one printed line.
+    # Every row keeps its label, order and values on one printed line.
     lines = {" ".join(line.split()) for line in text.splitlines()}
-    for section in ("evolucao", "tipos", "variacao-tipos", "marcas"):
-        for row in parser.sections[section][0]:
-            if row[-1] not in ("", "Veículos") and re.search(r"\d", row[-1]):
+    for section, tables in parser.sections.items():
+        for row in (row for table in tables for row in table):
+            if not re.search(r"\d", row[-1]):
+                continue
+            # The state and the code of a city sit below its name.
+            name, below = re.fullmatch(r"(.*?)( \w\w · IBGE \d{7})?", row[0]).groups()
+            for wanted in (
+                " ".join([name, *row[1:]]),
+                *([below.strip()] if below else ()),
+            ):
                 check.same(
-                    any(" ".join(row) in line for line in lines),
+                    any(wanted in line for line in lines),
                     True,
-                    f"PDF line {section} {row[0]}",
+                    f"PDF line {section} {wanted}",
                 )
 
 
