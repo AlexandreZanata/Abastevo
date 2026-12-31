@@ -53,7 +53,7 @@ func (p PilotEntitlements) Check(ctx context.Context, scope kernel.OrgScope, sub
 		return app.ErrUnavailable
 	}
 	switch policy.Effect {
-	case app.Read, app.ReduceAccess, app.RegularizePlan, app.RestoreOrganization:
+	case app.Read, app.ReduceAccess, app.RegularizePlan, app.RestoreOrganization, app.RetainedExport:
 		// Preserve already-authorized reads/exports and the existing safety paths.
 		// Current proof/roles and record policy are still mandatory independent gates.
 		return nil
@@ -67,7 +67,7 @@ func (p PilotEntitlements) Check(ctx context.Context, scope kernel.OrgScope, sub
 				return app.ErrUnavailable
 			}
 			if governed {
-				if state.Revision > 0 && !state.Enabled || !allowed && policy.Effect != app.RetainedExport {
+				if state.Revision > 0 && !state.Enabled || !allowed {
 					return app.ErrEntitlementRequired
 				}
 				return nil

@@ -325,10 +325,13 @@ func TestAuthorizationFailClosedAtEveryGate(t *testing.T) {
 }
 func TestOrganizationReadAndReductionExceptionsKeepOtherGates(t *testing.T) {
 	for _, state := range []o.State{o.Suspended, o.Archived} {
-		for _, effect := range []a.Effect{a.Read, a.ReduceAccess, a.RegularizePlan} {
+		for _, effect := range []a.Effect{a.Read, a.ReduceAccess, a.RegularizePlan, a.RetainedExport} {
 			f := setup(t)
 			f.source.value.OrganizationState = state
 			f.policy.Effect = effect
+			if effect == a.RetainedExport {
+				f.policy.Permission, f.policy.Fresh = "rpt.export.run", true
+			}
 			ctx, finish := a.BeginRequest(t.Context())
 			pending, err := f.service.Prepare(ctx, f.scope, a.Actor{AccountID: account, Channel: "android", ContributorID: member, DeviceKeyID: employee}, f.policy, f.resource)
 			if err != nil {

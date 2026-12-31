@@ -22,7 +22,7 @@ import (
 // ExportAuthority supplies the export permission port (EMP-RPT-001). Web
 // calls retain the company pipeline for the organization target (an
 // organization-wide rpt.export.run grant; a unit- or SELF-scoped grant never
-// covers it); a request needs an active or archived root. The worker re-evaluates a
+// covers it); a request needs an active, suspended or archived root. The worker re-evaluates a
 // recorded requester without a session (BR-RPT-002).
 type ExportAuthority struct {
 	Memberships  members.TransactionRepository
@@ -67,7 +67,7 @@ func (g *ExportAuthority) CheckExportTx(ctx context.Context, tx pgx.Tx, scope ke
 	if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
 		return exports.ErrUnavailable
 	}
-	if state != string(d.Active) && state != string(d.Archived) {
+	if state != string(d.Active) && state != string(d.Suspended) && state != string(d.Archived) {
 		return access.ErrSetupIncomplete
 	}
 	return nil
@@ -141,7 +141,8 @@ func (g *ExportAuthority) covers(ctx context.Context, tx pgx.Tx, scope kernel.Or
 
 // CheckRequesterTx returns ErrRightsLost when the recorded requester no
 // longer holds export authority now: inactive or deleting account, a
-// membership that is not the same ACTIVE one, an organization outside active or archived state,
+// membership that is not the same ACTIVE one, an organization outside active,
+// suspended or archived state,
 // or no current role covering rpt.export.run and the kind's declared
 // read permission for the whole organization. Only an unavailable source is
 // ErrUnavailable.
@@ -177,10 +178,12 @@ func (g *ExportAuthority) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope
 	if err != nil {
 		return unavailable(err)
 	}
-	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup || (d.State(root.State.String) != d.Active && d.State(root.State.String) != d.Archived) {
+	if !root.HasSnapshot || !root.State.Valid || !root.AcceptedSetup {
 		return exports.ErrRightsLost
 	}
-	if d.State(root.State.String) == d.Archived {
+	switch d.State(root.State.String) {
+	case d.Active, d.Suspended:
+	case d.Archived:
 		elapsed, err := queries.OrganizationClosureWindowElapsed(ctx, orgID)
 		if err != nil {
 			return exports.ErrUnavailable
@@ -188,6 +191,8 @@ func (g *ExportAuthority) CheckRequesterTx(ctx context.Context, tx pgx.Tx, scope
 		if elapsed {
 			return exports.ErrRightsLost
 		}
+	default:
+		return exports.ErrRightsLost
 	}
 	current, err := g.Memberships.ActiveByAccountTx(ctx, tx, scope, requester.AccountID)
 	if err != nil {

@@ -62,7 +62,7 @@ func reportError(err error) error {
 }
 
 func (e reportExports) CheckCompanyTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
-	err := e.company.GuardRetainedExport(ctx, tx, scope, exportapp.Policy(exportapp.ActionRequest).Capability)
+	err := e.company.GuardScheduledExport(ctx, tx, scope, exportapp.Policy(exportapp.ActionRequest).Capability)
 	if errors.Is(err, capability.ErrEntitlementRequired) {
 		return intelapp.ErrReportCompanyOff
 	}

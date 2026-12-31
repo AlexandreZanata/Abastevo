@@ -172,7 +172,7 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	switch d.State(root.State.String) {
 	case d.PendingSetup, d.Active:
 	case d.Suspended:
-		if write {
+		if write && policy.Effect != access.RetainedExport {
 			return access.ErrOrgSuspended
 		}
 	case d.Archived:

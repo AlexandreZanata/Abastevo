@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/adapters"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/domain"
 	capstore "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/adapters"
@@ -115,8 +116,19 @@ VALUES($1,'organizations',true)`, a.ID); err != nil {
 	}
 	if err := database.WithOrgTx(ctx, pool, scopeB, func(tx pgx.Tx) error {
 		return flags.GuardRetainedExport(ctx, tx, scopeB, "organizations")
-	}); !errors.Is(err, capability.ErrEntitlementRequired) {
-		t.Fatalf("pilot-only organization bypassed its absent flag on export: %v", err)
+	}); err != nil {
+		t.Fatalf("an absent flag blocked a retained export: %v", err)
+	}
+	scheduled := func(scope kernel.OrgScope) error {
+		return database.WithOrgTx(ctx, pool, scope, func(tx pgx.Tx) error {
+			return flags.GuardScheduledExport(ctx, tx, scope, "organizations")
+		})
+	}
+	if err := scheduled(scopeA); err != nil {
+		t.Fatalf("an ended term stopped a scheduled export: %v", err)
+	}
+	if err := scheduled(scopeB); !errors.Is(err, capability.ErrEntitlementRequired) {
+		t.Fatalf("an absent flag did not stop a scheduled export: %v", err)
 	}
 	if _, err := f.Admin.Exec(ctx, `UPDATE org_capabilities SET enabled=false
 WHERE org_id=$1 AND capability='organizations'`, a.ID); err != nil {
@@ -124,7 +136,10 @@ WHERE org_id=$1 AND capability='organizations'`, a.ID); err != nil {
 	}
 	if err := database.WithOrgTx(ctx, pool, scopeA, func(tx pgx.Tx) error {
 		return flags.GuardRetainedExport(ctx, tx, scopeA, "organizations")
-	}); !errors.Is(err, capability.ErrEntitlementRequired) {
-		t.Fatalf("retained export bypassed an explicit operator denial: %v", err)
+	}); err != nil {
+		t.Fatalf("a capability turned off blocked a retained export: %v", err)
+	}
+	if err := scheduled(scopeA); !errors.Is(err, capability.ErrEntitlementRequired) {
+		t.Fatalf("a scheduled export ignored a capability turned off: %v", err)
 	}
 }

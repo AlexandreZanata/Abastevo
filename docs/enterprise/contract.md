@@ -4097,8 +4097,8 @@ Evidence.
 - **B-BR-EMP-249 — The data permission is re-checked at every later step.**
   Each worker attempt re-evaluates the recorded requester's `rpt.export.run`
   and the kind's declared read permission; losing either (role ended or
-  changed, membership suspended or ended, organization not ACTIVE) ends the
-  job `FAILED` with `EXPORT_RIGHTS_LOST` and no file. Issuing a download
+  changed, membership suspended or ended, organization closed or past its
+  closure date) ends the job `FAILED` with `EXPORT_RIGHTS_LOST` and no file. Issuing a download
   capability and serving the file re-check both in the delivery transaction
   (BR-AUTH-014): a requester who lost the data permission is `FORBIDDEN` with
   that key and no `EXPORT_FILE` record is written; a ready job whose kind is
@@ -11405,10 +11405,11 @@ operator path; it does not enable anything by itself.
   skipped; a stop of more than 24 hours starts the wait again. A schedule that
   waits goes behind the other due ones. One pass takes at most 5 schedules of a
   company and requests at most 100 files. A company that is not `ACTIVE` runs
-  nothing. A run asks for no file while an interactive export request would be
-  refused for the `organizations` capability: the schedule stays due, nothing
-  is caught up, and it runs again when the capability returns. A company whose
-  paid plan ended keeps the export of its history, scheduled or not.
+  nothing. A run asks for no file while the `organizations` capability is off
+  or absent, although a member may still ask for one (B-BR-EMP-13): the
+  schedule stays due, nothing is caught up, and it runs again when the
+  capability returns. A company whose paid plan ended keeps the export of its
+  history, scheduled or not.
 - **B-BR-EMP-860 — The notice waits for the file.** The recipient is told only
   when the export is `READY`, after their rights are checked once more. A failed
   or expired export tells nobody that it is ready: the owner is told that a
