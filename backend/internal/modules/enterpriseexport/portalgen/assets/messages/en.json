@@ -467,7 +467,7 @@
     "station.revision": "Revision:",
     "station.checksum": "Checksum:",
     "station.parser": "Parser version:",
-    "station.sourcePublished": "Publication by the source:",
+    "station.sourcePublished": "Import into Abastevo:",
     "station.priceGuide": "How to read ANP survey prices",
     "station.ethanolTool": "Ethanol or gasoline calculator",
     "station.costTool": "Cost per kilometer calculator",

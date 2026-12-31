@@ -202,3 +202,32 @@ func TestUnknownDataDayIsLeftOut(t *testing.T) {
 		t.Errorf("a build without a survey states %+v", facts)
 	}
 }
+
+// The time on the revision line of a station page is when Abastevo imported the
+// survey: ANP publishes no such time, so the line must not say that it did.
+func TestStationPagesNameTheImportTimeAsAnImport(t *testing.T) {
+	t.Parallel()
+	pages := portalPages(t, generatePricePortal(t, twoBulletinWeeks))
+	for prefix, want := range map[string]string{
+		"postos/": "importação no Abastevo: ", "en/stations/": "Import into Abastevo:", "es/estaciones/": "Importación en Abastevo:",
+	} {
+		seen := 0
+		for path, body := range pages {
+			if !strings.HasPrefix(path, prefix+"00000000-") || !strings.Contains(body, `class="muted source-url"`) {
+				continue
+			}
+			seen++
+			for _, wrong := range []string{"publicação na fonte", "Publicação na fonte", "Publication by the source", "Publicación en la fuente"} {
+				if strings.Contains(body, wrong) {
+					t.Errorf("%s calls the import time %q", path, wrong)
+				}
+			}
+			if !strings.Contains(body, want) {
+				t.Errorf("%s does not say %q", path, want)
+			}
+		}
+		if seen == 0 {
+			t.Errorf("no station page under %s", prefix)
+		}
+	}
+}
