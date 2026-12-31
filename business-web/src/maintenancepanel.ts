@@ -261,7 +261,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const km = v.metres === undefined ? null : input(grid, 'odometer', 'Leitura atual (km)');
     const hours = v.seconds === undefined ? null : input(grid, 'meter', 'Leitura atual (h)');
     const projection = area(actions, 'field-grid');
-    const windowDay = input(projection, 'window-day', 'Para projetar, informe a data da leitura anterior', 'date', false);
+    const windowDay = input(projection, 'window-day', 'Para projetar, informe a data de uma leitura feita de 7 a 30 dias antes', 'date', false);
     const windowKm = input(projection, 'window-km', 'Leitura anterior (km)', 'text', false);
     let auto:Awaited<ReturnType<typeof c.estimate>>=null;
     let filled = false;
