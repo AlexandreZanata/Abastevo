@@ -62,8 +62,10 @@ func (s *ReferenceStore) PullTripField(ctx context.Context, source app.Source, t
 		}
 		if err := tx.QueryRow(ctx, `WITH pending AS (
            SELECT expiry_day-(($4::timestamptz AT TIME ZONE $5)::date) AS days, lead_days
-           FROM org_compliance_items WHERE org_id=$1 AND state IN ('UPCOMING','DUE','OVERDUE')
+           FROM org_compliance_items c WHERE org_id=$1 AND state IN ('UPCOMING','DUE','OVERDUE')
            AND ((subject_kind='ASSET' AND subject_id=$2) OR (subject_kind='EMPLOYEE' AND subject_id=$3))
+           AND NOT EXISTS (SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
+             AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')
          )
          SELECT count(*) FILTER (WHERE days<0),count(*) FILTER (WHERE days BETWEEN 0 AND lead_days),
            min(days) FILTER (WHERE days BETWEEN 0 AND lead_days) FROM pending`,

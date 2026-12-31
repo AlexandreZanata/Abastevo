@@ -88,6 +88,9 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			return out{}, err
 		}
 		for _, c := range items {
+			if c.State, err = expiryState(c); err != nil {
+				return out{}, err
+			}
 			res.comp = append(res.comp, app.ComplianceView{
 				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
 				ExpiryDay: c.ExpiryDay, LeadDays: int(c.LeadDays), State: c.State, DocumentID: c.DocumentID,
@@ -97,6 +100,27 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 		return res, nil
 	})
 	return v.plans, v.comp, err
+}
+
+// expiryState is the state of an expiry on the day of its place. The stored one
+// is the state on the day of the record (BR-MAINT-038).
+func expiryState(c qintel.VisibleComplianceRow) (string, error) {
+	if c.State == string(plan.StateSkipped) || c.State == string(plan.StateDone) {
+		return c.State, nil
+	}
+	if c.Renewed {
+		return string(plan.StateDone), nil
+	}
+	expiry, err := parseDay(c.ExpiryDay)
+	if err != nil {
+		return "", err
+	}
+	today, err := parseDay(c.Today)
+	if err != nil {
+		return "", err
+	}
+	state, _ := plan.EvaluateCompliance(expiry, today, int(c.LeadDays))
+	return string(state), nil
 }
 
 func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.SavePlanInput) (map[string]any, bool, error) {

@@ -40672,7 +40672,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansList
       summary: List preventive maintenance plans and compliance expiry items
-      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage.
+      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

@@ -205,6 +205,56 @@ func TestOpenWorkOrderKeepsTheVehicleInService(t *testing.T) {
 	})
 }
 
+// BR-MAINT-038, B-BR-EMP-577: the state of a document or licence is read from
+// the calendar of its unit each time, and a renewal ends the older one.
+func TestExpiryStateFollowsTheCalendar(t *testing.T) {
+	x := payableHTTP(t)
+	const plans = "/maintenance/plans/"
+	// Fourteen hours ahead of UTC, the unit is often one day ahead too.
+	plantRow(t, x.f, `UPDATE org_units SET time_zone='Pacific/Kiritimati' WHERE org_id=$1`, x.org)
+	day := func(offset int) string {
+		return x.value(t, `SELECT ((clock_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date+$2::int)::text FROM organizations WHERE org_id=$1`, offset)
+	}
+	store := func(t *testing.T, kind string, expires int) string {
+		t.Helper()
+		got := x.ask(t, x.owner, plans+"save", advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_UPSERT", "subject_kind": "ASSET", "subject_id": x.vehicle.AssetID,
+			"item_kind": kind, "expiry_day": day(expires), "lead_days": 30, "eval_day": day(-90)}), 200, "")["result"].(map[string]any)
+		if got["state"] != "UPCOMING" {
+			t.Fatal("state on the day of the record", got)
+		}
+		return got["compliance_item_id"].(string)
+	}
+	states := func(t *testing.T) map[string]string {
+		t.Helper()
+		out := map[string]string{}
+		for _, raw := range x.ask(t, x.owner, plans+"list", map[string]any{}, 200, "")["compliance"].([]any) {
+			item := raw.(map[string]any)
+			out[item["id"].(string)] = item["state"].(string)
+		}
+		return out
+	}
+	want := map[string]string{
+		store(t, "INSPECTION", -1): "OVERDUE", store(t, "INSURANCE", 0): "DUE", store(t, "LICENSING", 30): "DUE", store(t, "TACHOGRAPH", 31): "UPCOMING",
+	}
+	expired := store(t, "PERMIT", -5)
+	want[expired] = "OVERDUE"
+	compare := func(t *testing.T) {
+		t.Helper()
+		got := states(t)
+		for id, state := range want {
+			if got[id] != state {
+				t.Fatal("state of an expiry", got[id], "want", state, got)
+			}
+		}
+	}
+	compare(t)
+	// A shorter record is no renewal; a later expiry is.
+	want[store(t, "PERMIT", -8)] = "DONE"
+	compare(t)
+	want[store(t, "PERMIT", 200)], want[expired] = "UPCOMING", "DONE"
+	compare(t)
+}
+
 // repair takes one order from its request to its completion and answers it.
 func (x payableState) repair(t *testing.T, asset, occurrence string) (order string, complete func(revision int)) {
 	t.Helper()
