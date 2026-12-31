@@ -24,7 +24,7 @@ func TestOldestObservationMetric(t *testing.T) {
 		(id, contributor_ref, client_submission_id, station_id, fuel_product, unit,
 		 amount_milli_brl, condition_kind, qualifier_key, received_at, policy_version)
 		VALUES ('b3333333-0000-4000-8000-000000000001', 'tok-m', 'm1',
-		 'd2222222-0000-4000-8000-000000000001', 'L', 'L', 100,
+		 'd2222222-0000-4000-8000-000000000001', 'ETHANOL', 'L', 100,
 		 'STANDARD', 'STANDARD', $1, 'community-v1')`, base.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}

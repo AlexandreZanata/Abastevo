@@ -688,6 +688,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_paid_terms TO :"runtime_ro
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_proposals TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.revendas_stripe_events TO :"runtime_role";
+-- no access: public.runtime_grant_lists
 GRANT SELECT ON TABLE public.schema_migrations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.source_acceptances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.source_checks TO :"runtime_role";
@@ -735,11 +736,6 @@ GRANT EXECUTE ON FUNCTION public.org_fueling_import_actor(uuid,uuid,uuid,uuid,te
 GRANT EXECUTE ON FUNCTION public.org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_receipt_matches(uuid,text,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
--- Safety net until this script is re-run after a migration: objects the
--- owner creates later get ordinary DML (never TRUNCATE, REFERENCES, TRIGGER
--- or MAINTAIN); re-running converges them to the derived inventory (EDR-364).
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime_role";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO :"runtime_role";
 
 DO $runtime_verify$
 DECLARE
@@ -777,6 +773,12 @@ BEGIN
      AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_budget_exception_people(uuid,text,uuid)', 'org_fueling_amendment_people(uuid,uuid)', 'org_fueling_amendment_warnings(uuid,uuid)', 'org_fueling_amount_locked(uuid,uuid)', 'org_fueling_import_actor(uuid,uuid,uuid,uuid,text)', 'org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone)', 'org_receipt_matches(uuid,text,uuid)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
+  END IF;
+  SELECT pg_catalog.string_agg(DISTINCT d.defaclrole::regrole::text, ', ') INTO bad
+    FROM pg_catalog.pg_default_acl d CROSS JOIN LATERAL pg_catalog.aclexplode(d.defaclacl) a
+   WHERE a.grantee = role_name::regrole;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'new objects of % would be given to the runtime role', bad;
   END IF;
 END
 $runtime_verify$;

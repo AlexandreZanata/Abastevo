@@ -263,72 +263,140 @@ func TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse(t *testing.T) {
 	}
 }
 
-// privileges is the effective privilege fingerprint of role over schema public.
-// B-BR-EMP-671: the migration job adds what the release needs and takes nothing
-// from the release that still serves.
-func TestMigrationJobAddsRuntimeGrants(t *testing.T) {
+// B-BR-EMP-671: the migration job leaves the login with the list of its release
+// and with what a release that may still serve asks for.
+func TestMigrationJobLeavesTheListOfTheRelease(t *testing.T) {
 	f := orgtest.New(t)
 	ctx := t.Context()
 	complete, _ := f.ProvisionScriptRole(t)
-	want := privileges(t, f.Admin, complete)
 	role := "emp_added_" + strings.TrimPrefix(complete, "emp_script_")
 	name := pgx.Identifier{role}.Sanitize()
-	dsn := f.Admin.Config().ConnString()
-	grant := func(script, role string) (bool, error) {
-		return migrate.GrantRuntime(ctx, dsn, script, role)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := f.Admin.Exec(ctx, sql); err != nil {
+			t.Fatal(sql, err)
+		}
 	}
-	if granted, err := grant(roles.RuntimeGrants, role); granted || err != nil {
-		t.Fatal("a database without the login", granted, err)
+	install := func(script, role string) (migrate.GrantChange, error) {
+		return migrate.GrantRuntime(ctx, f.Admin.Config().ConnString(), script, roles.ServedGrants, role)
+	}
+	lists := func() (n int) {
+		t.Helper()
+		if err := f.Admin.QueryRow(ctx, `SELECT count(*) FROM runtime_grant_lists`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if change, err := install(roles.RuntimeGrants, role); change.Applied || err != nil || lists() != 0 {
+		t.Fatal("a database without the login", change, err)
 	}
 	var exists bool
 	if err := f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1)`, role).Scan(&exists); err != nil || exists {
 		t.Fatal("the job created a login", err)
 	}
-	if _, err := f.Admin.Exec(ctx, "CREATE ROLE "+name+" LOGIN NOINHERIT; GRANT USAGE ON SCHEMA public TO "+name); err != nil {
+	var owner string
+	if err := f.Admin.QueryRow(ctx, `SELECT current_user`).Scan(&owner); err != nil {
 		t.Fatal(err)
 	}
+	if change, err := install(roles.RuntimeGrants, owner); change.Applied || err != nil {
+		t.Fatal("the migration owner", change, err)
+	}
+
+	// The login of a server on which every migration gave its new tables away.
+	exec("CREATE ROLE " + name + " LOGIN NOINHERIT; GRANT USAGE ON SCHEMA public TO " + name)
 	t.Cleanup(func() {
 		if _, err := f.Admin.Exec(context.Background(), "DROP OWNED BY "+name+"; DROP ROLE "+name); err != nil {
 			t.Error(err)
 		}
 	})
-	empty := privileges(t, f.Admin, role)
-	var owner string
-	if err := f.Admin.QueryRow(ctx, `SELECT current_user`).Scan(&owner); err != nil {
-		t.Fatal(err)
-	}
-	if granted, err := grant(roles.RuntimeGrants, owner); granted || err != nil {
-		t.Fatal("the migration owner", granted, err)
-	}
-	// A failure in the middle, and grants of another schema, leave nothing.
+	exec("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + name +
+		"; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO " + name +
+		"; CREATE TABLE given_away(id bigserial PRIMARY KEY)" +
+		"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO " + name +
+		"; REVOKE SELECT ON accounts FROM " + name + "; GRANT SELECT(id) ON accounts TO " + name +
+		"; GRANT TRUNCATE ON org_audit_events TO " + name + "; GRANT UPDATE(checksum) ON schema_migrations TO " + name +
+		"; GRANT EXECUTE ON FUNCTION org_meter_current_rebuild(uuid) TO " + name)
+	wide := privileges(t, f.Admin, role)
+	// A failure in the middle, and a list for another schema, change nothing.
 	broken := roles.RuntimeGrants + "GRANT SELECT ON TABLE public.no_such_relation TO :\"runtime_role\";\n"
 	older := regexp.MustCompile(`Schema version: [0-9]{6}`).ReplaceAllString(roles.RuntimeGrants, "Schema version: 000001")
 	for label, script := range map[string]string{"broken": broken, "older": older} {
-		if granted, err := grant(script, role); granted || err == nil || privileges(t, f.Admin, role) != empty {
-			t.Fatal(label, "grants were kept", err)
+		if change, err := install(script, role); change.Applied || err == nil || privileges(t, f.Admin, role) != wide || lists() != 0 {
+			t.Fatal(label, "something was kept", change, err)
 		}
 	}
-	for range 2 {
-		if granted, err := grant(roles.RuntimeGrants, role); !granted || err != nil {
-			t.Fatal("grants were not added", err)
+
+	change, err := install(roles.RuntimeGrants, role)
+	if err != nil || !change.Applied || change.Added == 0 || change.Removed == 0 {
+		t.Fatal("the list was not applied", change, err)
+	}
+	t.Logf("first run: %d added, %d removed", change.Added, change.Removed)
+	// What the release before the record asks for is kept, and nothing else.
+	for line := range strings.Lines(roles.ServedGrants) {
+		grant, ok := strings.CutSuffix(strings.TrimSpace(line), ` TO :"runtime_role";`)
+		if !ok {
+			continue
+		}
+		var held bool
+		rights, object, _ := strings.Cut(strings.TrimPrefix(grant, "GRANT "), " ON ")
+		kind, object, _ := strings.Cut(object, " ")
+		if err := f.Admin.QueryRow(ctx, `SELECT CASE $1 WHEN 'TABLE' THEN has_table_privilege($2, $3, $4) WHEN 'SEQUENCE' THEN has_sequence_privilege($2, $3, $4)
+			WHEN 'FUNCTION' THEN has_function_privilege($2, $3, $4) ELSE has_schema_privilege($2, $3, $4) END`, kind, role, object, strings.Split(rights, ", ")[0]).Scan(&held); err != nil || !held {
+			t.Fatal("the release that serves lost", grant, err)
+		}
+		if kind == "TABLE" {
+			exec("GRANT " + rights + " ON " + object + " TO " + pgx.Identifier{complete}.Sanitize())
 		}
 	}
-	if got := privileges(t, f.Admin, role); got != want {
-		t.Fatal("the job and the complete script disagree")
+	list := privileges(t, f.Admin, complete)
+	if got := privileges(t, f.Admin, role); got != list {
+		t.Fatal("the login differs from the list of the release and of the one before")
 	}
-	// What the serving release still uses is never taken away.
-	if _, err := f.Admin.Exec(ctx, "GRANT DELETE ON org_audit_events TO "+name); err != nil {
-		t.Fatal(err)
+	if change, err := install(roles.RuntimeGrants, role); err != nil || change != (migrate.GrantChange{Applied: true}) || lists() != 2 {
+		t.Fatal("the second run changed something", change, err, lists())
 	}
-	if _, err := grant(roles.RuntimeGrants, role); err != nil {
-		t.Fatal(err)
+	// New objects start closed.
+	exec("CREATE TABLE later_table(id bigserial PRIMARY KEY)")
+	if got := privileges(t, f.Admin, role); got != list {
+		t.Fatal("a new table was given to the login")
 	}
-	var kept bool
-	if err := f.Admin.QueryRow(ctx, `SELECT has_table_privilege($1,'org_audit_events','DELETE')`, role).Scan(&kept); err != nil || !kept {
-		t.Fatal("a privilege was revoked by the job", err)
+
+	// A privilege leaves only after every release that may serve dropped it.
+	const probe = "org_audit_events"
+	held := func() (held bool) {
+		t.Helper()
+		if err := f.Admin.QueryRow(ctx, `SELECT has_table_privilege($1, $2, 'DELETE')`, role, probe).Scan(&held); err != nil {
+			t.Fatal(err)
+		}
+		return held
 	}
+	before := roles.RuntimeGrants + "GRANT DELETE ON TABLE public." + probe + " TO :\"runtime_role\";\n"
+	keeps := func(label string, want bool) {
+		t.Helper()
+		if _, err := install(roles.RuntimeGrants, role); err != nil || held() != want {
+			t.Fatal(label, err)
+		}
+	}
+	if _, err := install(before, role); err != nil || !held() {
+		t.Fatal("the earlier release lacks its own privilege", err)
+	}
+	keeps("the rollout took it from the release that serves", true)
+	exec(`UPDATE runtime_grant_lists SET installed_at = now() - interval '90 days' WHERE privileges @> ARRAY['DELETE ON TABLE public.` + probe + `']`)
+	keeps("a quiet quarter took it from the release that serves", true)
+	exec(`INSERT INTO runtime_grant_lists(digest, schema_version, privileges, installed_at)
+		SELECT encode(sha256(n::text::bytea), 'hex'), '000570', ARRAY['SELECT ON TABLE public.accounts'], now() - n * interval '1 day' FROM generate_series(1, 6) n`)
+	keeps("refused releases hid the one that serves", true)
+	exec(`INSERT INTO runtime_grant_lists(digest, schema_version, privileges, installed_at)
+		SELECT encode(sha256(n::text::bytea), 'hex'), '000570', ARRAY['SELECT ON TABLE public.accounts'], now() - n * interval '1 day' FROM generate_series(7, 12) n`)
+	keeps("an old privilege never left", false)
+	if n := lists(); n != 14 {
+		t.Fatal("lists kept:", n)
+	}
+	exec(`GRANT DELETE ON ` + probe + ` TO ` + name)
+	keeps("a privilege given by hand stayed", false)
 }
 
+// privileges is the effective privilege fingerprint of role over schema public.
 func privileges(t *testing.T, admin *pgxpool.Pool, role string) string {
 	t.Helper()
 	var out string

@@ -39,11 +39,13 @@ func TestGrantRuntimeAcceptsOnlyItsOwnGrants(t *testing.T) {
 		"public":     header + "GRANT SELECT ON TABLE public.accounts TO PUBLIC;\n",
 		"other":      header + "DROP TABLE accounts;\n",
 	} {
-		if granted, err := GrantRuntime(t.Context(), "postgres://unreachable.invalid/none", script, RuntimeRole); granted || err == nil || strings.Contains(err.Error(), "connect") {
-			t.Fatal(label, granted, err)
+		for _, lists := range [][2]string{{script, roles.ServedGrants}, {roles.RuntimeGrants, script}} {
+			if change, err := GrantRuntime(t.Context(), "postgres://unreachable.invalid/none", lists[0], lists[1], RuntimeRole); change.Applied || err == nil || strings.Contains(err.Error(), "connect") {
+				t.Fatal(label, change, err)
+			}
 		}
 	}
-	_, err := GrantRuntime(t.Context(), "postgres://127.0.0.1:1/none?connect_timeout=1", roles.RuntimeGrants, RuntimeRole)
+	_, err := GrantRuntime(t.Context(), "postgres://127.0.0.1:1/none?connect_timeout=1", roles.RuntimeGrants, roles.ServedGrants, RuntimeRole)
 	if err == nil || !strings.Contains(err.Error(), "connect") {
 		t.Fatal("the generated grants were refused before the connection", err)
 	}

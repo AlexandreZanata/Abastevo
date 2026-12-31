@@ -31,6 +31,9 @@ func TestUsualWritesReachAutovacuum(t *testing.T) {
 		{"official_station_prices", "autovacuum_analyze", 5_000_000, 19_000},       // one weekly import
 		{"official_station_prices", "autovacuum_vacuum_insert", 5_000_000, 19_000}, // one weekly import
 		{"directory_stations", "autovacuum_vacuum", 50_000, 1_000},                 // less than one registry sync leaves dead
+		{"job_queue", "autovacuum_analyze", 90_000, 1_500},                         // a small burst: each claim reads all of it until then
+		{"job_queue", "autovacuum_vacuum", 90_000, 3_000},                          // the same burst, claimed and finished
+		{"registry_assertions", "autovacuum_vacuum", 850_000, 32_000},              // one edition of the registry
 	} {
 		var needed float64
 		if err := conn.QueryRow(t.Context(), `

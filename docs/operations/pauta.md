@@ -31,9 +31,9 @@ python3 infra/stripe/pauta.py test --account "$MERCHANT_ID" --state-dir "$STATE_
 ## Deployment sequence
 
 1. Deploy the signed release with the migrations and public landing page.
-   The migration job adds the [generated grants](../../infra/db/runtime-role.sql)
-   of the release to the runtime role and prints `runtime grants added`
-   ([runtime role](enterprise-activation.md)). Check that line.
+   The migration job applies the [generated grants](../../infra/db/runtime-role.sql)
+   of the release to the runtime role and prints `runtime grants: N added, N removed`
+   ([runtime role](enterprise-activation.md#after-every-later-release)). Check that line.
    A pod restart alone does not apply Kubernetes environment references.
 2. Check that the public catalog shows current samples, prices and the
    correct city destinations. While the provider is unset, the webhook

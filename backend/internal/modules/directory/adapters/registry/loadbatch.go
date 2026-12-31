@@ -442,7 +442,7 @@ func validateBatch(manifestJSON []byte, streams BatchStreams) (*validatedBatch, 
 	return batch, &manifest, nil
 }
 
-// The shape that directory_stations keeps for a city and a state.
+// The shape that directory_stations and registry_assertions keep for a city and a state.
 var (
 	assertionCity  = regexp.MustCompile(`^[0-9]{7}$`)
 	assertionState = regexp.MustCompile(`^[A-Za-z]{2}$`)

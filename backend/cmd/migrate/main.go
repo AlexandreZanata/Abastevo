@@ -1,8 +1,8 @@
 // Command migrate is the restricted one-shot schema-migration tool.
 //
 // It applies the embedded append-only chain with lock/checksum ledger and
-// exits non-zero on any failure. It then adds the runtime grants of its release
-// to the API login (B-BR-EMP-671), which must never run DDL.
+// exits non-zero on any failure. It then leaves the API login, which must never
+// run DDL, with the runtime grants of its release (B-BR-EMP-671).
 package main
 
 import (
@@ -35,12 +35,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	granted, err := migrate.GrantRuntime(ctx, cfg.DatabaseURL, dbroles.RuntimeGrants, migrate.RuntimeRole)
+	grants, err := migrate.GrantRuntime(ctx, cfg.DatabaseURL, dbroles.RuntimeGrants, dbroles.ServedGrants, migrate.RuntimeRole)
 	if err != nil {
 		return err
 	}
-	if granted {
-		fmt.Fprintln(os.Stdout, "anpfuel migrate: runtime grants added")
+	if grants.Applied {
+		fmt.Fprintf(os.Stdout, "anpfuel migrate: runtime grants: %d added, %d removed\n", grants.Added, grants.Removed)
 	}
 	// The schema and the grants are in place: slow searches are no reason to
 	// refuse the release.

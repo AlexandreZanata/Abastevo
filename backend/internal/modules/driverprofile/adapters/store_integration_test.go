@@ -143,7 +143,7 @@ INSERT INTO directory_stations (id,display_name,state,municipality_code) VALUES
  ('11111111-0000-4000-8000-000000000003','C','SP','3550308');
 INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,qualifier_key,policy_version,hidden_at,deleted_at)
  SELECT gen_random_uuid(),'synthetic-'||author,seq::text,('11111111-0000-4000-8000-00000000000'||station)::uuid,
- 'GASOLINE','L',5990,'STANDARD','','test', CASE WHEN seq=4 THEN now() END,CASE WHEN seq=5 THEN now() END
+ 'GASOLINE_REGULAR','L',5990,'STANDARD','','test', CASE WHEN seq=4 THEN now() END,CASE WHEN seq=5 THEN now() END
  FROM (VALUES ('a',1,1),('a',2,2),('a',3,3),('a',4,1),('a',5,1),('a',6,1),
  ('b',1,1),('c',1,1),('d',1,1),('e',1,1),('f',6,1)) p(author,seq,station);
 INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version)

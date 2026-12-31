@@ -111,7 +111,7 @@ func TestCityWeekSeriesEqualsTheSumOfCurrentPublishedWeeks(t *testing.T) {
 	}
 	newest := []seriesCity{
 		city("5103403", 6, 4000), city("5107909", 4, 3500), city("3550308", 5, 3900),
-		{"5103403", "CNG", "M3", 5, 25000, 4800, 5200}, {"5103403", "CNG", "L", 7, 14000, 1900, 2100},
+		{"5103403", "CNG", "M3", 5, 25000, 4800, 5200}, {"5103403", "LPG_P13", "KG_13", 7, 14000, 1900, 2100},
 	}
 	replaced := []seriesCity{city("5103403", 8, 4100)}
 	older := []seriesCity{city("5103403", 5, 4200), city("3550308", 9, 4300)}

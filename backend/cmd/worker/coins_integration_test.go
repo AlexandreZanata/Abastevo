@@ -112,7 +112,7 @@ func (w *coinsWorker) board(contributor string, fuels ...string) (capture string
 		id := w.id()
 		w.exec(`INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,
 				qualifier_key,evidence_id,received_at,claimed_captured_at,policy_version,photo_capture_id)
-			VALUES($1::uuid,$2,$1::text,$3,$4,'LITRE',$5,'STANDARD','',$6,now(),now(),'v1',$7)`, id, ref, station, fuel, 5000+i, photo, capture)
+			VALUES($1::uuid,$2,$1::text,$3,$4,'L',$5,'STANDARD','',$6,now(),now(),'v1',$7)`, id, ref, station, fuel, 5000+i, photo, capture)
 		w.exec(`INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) VALUES($1,$2,1,'VALIDATING','v1')`, w.id(), id)
 		observations = append(observations, id)
 	}

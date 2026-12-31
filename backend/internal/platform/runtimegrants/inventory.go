@@ -58,6 +58,9 @@ func ReviewedExceptions() Exceptions {
 			Allowed: []string{Select},
 			Reason:  "the readiness probe reads the ledger (migrate.Check); only the migration owner writes it",
 		}, {
+			Table:  "runtime_grant_lists",
+			Reason: "the login must not choose what the migration job leaves it (B-BR-EMP-671)",
+		}, {
 			Table:  "org_billing_charge_approvals",
 			Reason: "only the restricted billing operator reads independent charge approvals (EMP-SUBS-004)",
 		}, {
