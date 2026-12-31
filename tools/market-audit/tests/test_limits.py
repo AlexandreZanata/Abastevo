@@ -722,23 +722,24 @@ class Output(Case):
             child = subprocess.Popen(
                 command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
             )
-            path = Path(f"/proc/{child.pid}/cmdline")
-            while child.poll() is None:
-                try:
-                    if b"audit.py" in path.read_bytes():
-                        break
-                except OSError:
-                    break
+            # Before this line the interpreter answers, and README.md says how.
+            while child.poll() is None and not self.listens(child.pid):
                 time.sleep(0.001)
-            time.sleep(0.05 + number * 0.03)
-            if child.poll() is None:
-                child.send_signal(signal.SIGINT)
+            time.sleep(number * 0.03)
+            child.send_signal(signal.SIGINT)
             _, err = child.communicate(timeout=60)
-            early = err.startswith((b"Fatal Python error", b"KeyboardInterrupt"))
-            if child.returncode != -signal.SIGINT and not early:
-                # Python itself had started.
-                self.assertNotIn(b"Traceback", err)
-                self.assertIn(child.returncode, (0, 130))
+            self.assertNotIn(b"Traceback", err)
+            self.assertIn(child.returncode, (0, 130), err)
+
+    @staticmethod
+    def listens(pid):
+        """SIGHUP is the last signal that audit.py takes and Python takes none."""
+        try:
+            text = Path(f"/proc/{pid}/status").read_text()
+        except OSError:
+            return False
+        caught = int(text.partition("SigCgt:")[2].split()[0], 16)
+        return bool(caught >> (signal.SIGHUP - 1) & 1)
 
     @needs_namespaces
     def test_a_full_work_folder_is_not_a_finding(self):
