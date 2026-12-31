@@ -1,16 +1,11 @@
 // Companies waiting for the pilot (B-BR-EMP-647..648). Rendered with
 // textContent and createElement only. The list leaves with the view.
 
-import { errorMessage, isUnauthorized, type AdminApi, type WaitingPilot } from './api.js';
+import { ApiError, errorMessage, isUnauthorized, type AdminApi, type WaitingPilot } from './api.js';
+import { add, clear, Commands, menuCount, node, restInside } from './dom.js';
 import { isUuid } from './validators.js';
 
 export const PILOTS_PATH = '/admin/pilots/';
-
-function node<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (found === null) throw new Error(`missing element #${id}`);
-  return found as T;
-}
 
 // An unexpected shape shows nothing.
 function parsePilots(raw: unknown): { items: WaitingPilot[]; more: boolean } {
@@ -23,25 +18,22 @@ function parsePilots(raw: unknown): { items: WaitingPilot[]; more: boolean } {
 
 export class PilotsView {
   private generation = 0;
-  private busy = false;
-  // An approval whose answer was lost repeats the same operation.
-  private pending: { organizationId: string; reason: string; operationId: string } | null = null;
+  private readonly commands = new Commands('pilots-status', 'pilots-error', restInside('pilots-list'));
+  // What is typed for a company is there again when the list is read again.
+  private reasons = new Map<string, HTMLInputElement>();
 
   constructor(
     private readonly api: AdminApi,
-    private readonly newId: () => string,
     private readonly allows: (permission: string) => boolean,
     private readonly approved: () => void,
   ) {
-    node<HTMLButtonElement>('pilots-refresh').addEventListener('click', () => void this.load());
+    node('pilots-refresh').addEventListener('click', () => void this.load());
   }
 
   leave(): void {
     ++this.generation;
-    this.pending = null;
     this.render([], false);
-    node('pilots-status').textContent = '';
-    node('pilots-error').textContent = '';
+    this.commands.reset();
   }
 
   async load(done = ''): Promise<void> {
@@ -50,8 +42,9 @@ export class PilotsView {
     node('pilots-status').textContent = 'Carregando…';
     try {
       const page = parsePilots(await this.api.waitingPilots());
-      if (ticket !== this.generation || window.location.pathname !== PILOTS_PATH) return;
+      if (ticket !== this.generation) return;
       this.render(page.items, page.more);
+      if (!page.more) menuCount('pilots', page.items.length);
       node('pilots-status').textContent = [done, page.items.length === 0 ? 'Nenhuma empresa aguardando liberação.' : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation) return;
@@ -61,58 +54,47 @@ export class PilotsView {
     }
   }
 
-  private async approve(pilot: WaitingPilot, reason: string): Promise<void> {
-    if (this.busy) return;
+  private approve(pilot: WaitingPilot, reason: string): void {
     const text = reason.trim();
     if (text.length < 10 || text.length > 500) {
       node('pilots-error').textContent = 'Descreva em 10 a 500 caracteres como você conferiu a empresa.';
       return;
     }
-    if (this.pending === null || this.pending.organizationId !== pilot.organization_id || this.pending.reason !== text) {
-      this.pending = { organizationId: pilot.organization_id, reason: text, operationId: this.newId() };
-    }
-    this.busy = true;
-    const ticket = this.generation;
-    node('pilots-error').textContent = '';
-    node('pilots-status').textContent = 'Liberando…';
-    try {
-      await this.api.approvePilot(pilot.organization_id, pilot.revision, text, this.pending.operationId);
-      this.pending = null;
-      if (ticket !== this.generation) return;
+    const name = pilot.name || 'Cadastro sem nome';
+    void this.commands.run(pilot.organization_id, { revision: pilot.revision, text }, async (operation, waited) => {
+      try {
+        await this.api.approvePilot(pilot.organization_id, pilot.revision, text, operation);
+      } catch (failure) {
+        // Someone changed it first: show what is true now, then say why.
+        if (failure instanceof ApiError && [404, 409].includes(failure.status) && waited()) await this.load();
+        throw failure;
+      }
+      if (!waited()) return;
       this.approved();
-      await this.load(`${pilot.name || 'Empresa'} liberada. O responsável já pode concluir a configuração.`);
-    } catch (failure) {
-      if (ticket !== this.generation) return;
-      node('pilots-status').textContent = '';
-      if (!isUnauthorized(failure)) node('pilots-error').textContent = errorMessage(failure);
-    } finally {
-      this.busy = false;
-    }
+      await this.load(`${name} liberada. O responsável já pode concluir a configuração.`);
+    }, (message) => { node('pilots-error').textContent = message === '' ? '' : `${name}: ${message}`; });
   }
 
   private render(items: WaitingPilot[], more: boolean): void {
+    const typed = this.reasons;
+    this.reasons = new Map();
     const list = node('pilots-list');
-    while (list.firstChild) list.removeChild(list.firstChild);
+    clear(list);
     items.forEach((pilot, index) => {
-      const add = (parent: HTMLElement, tag: string, text: string, attributes: Record<string, string> = {}): HTMLElement => {
-        const child = document.createElement(tag);
-        child.textContent = text;
-        for (const [name, value] of Object.entries(attributes)) child.setAttribute(name, value);
-        parent.appendChild(child);
-        return child;
-      };
-      const item = add(list, 'li', '');
+      const item = add(list, 'li');
       add(item, 'h3', pilot.name || 'Cadastro sem nome');
       add(item, 'p', `Pedido em ${new Date(pilot.requested_at).toLocaleString('pt-BR')}. Protocolo: ${pilot.organization_id}`);
       if (!this.allows('companies.manage')) return;
       const form = add(item, 'form', '', { class: 'admin-form' });
       const id = `pilot-reason-${index}`;
       const label = add(form, 'label', 'Como você conferiu esta empresa', { class: 'admin-control', for: id });
-      const reason = add(label, 'input', '', { id, maxlength: '500', autocomplete: 'off' }) as HTMLInputElement;
+      const reason = add<HTMLInputElement>(label, 'input', '', { id, maxlength: '500', autocomplete: 'off' });
+      reason.value = typed.get(pilot.organization_id)?.value ?? '';
+      this.reasons.set(pilot.organization_id, reason);
       add(form, 'button', 'Liberar empresa', { class: 'btn-dark' });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
-        void this.approve(pilot, reason.value);
+        this.approve(pilot, reason.value);
       });
     });
     node('pilots-more').hidden = !more;

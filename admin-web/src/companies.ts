@@ -61,7 +61,7 @@ export class CompaniesView {
   private readonly commands = new Commands('companies-status', 'companies-error');
 
   constructor(private readonly api: AdminApi, private readonly allows: (permission: string) => boolean) {
-    this.pilots = new PilotsView(api, () => crypto.randomUUID(), allows, () => void this.list.load());
+    this.pilots = new PilotsView(api, allows, () => void this.list.load());
     this.list = new PagedList<Company>('companies', (cursor) => {
       if (cursor === '') this.close();
       return this.api.read<Page<Company>>(`${COMPANIES}?${new URLSearchParams({ ...this.filter, cursor }).toString()}`);

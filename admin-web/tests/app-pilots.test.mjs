@@ -93,3 +93,82 @@ test('an unexpected answer shows nothing and leaving the view clears the list', 
   await settle();
   assert.equal(page.byId('pilots-list').children.length, 0);
 });
+
+// B-BR-EMP-648: the queue changed under the person who was deciding.
+test('a refused approval reads the queue again, keeps the reason and says which company', async () => {
+  let revision = 1;
+  let gone = false;
+  const reads = [];
+  const sent = [];
+  const page = await openPilots((input, init) => {
+    if (input === '/v1/admin/pilots') {
+      reads.push(revision);
+      return jsonResponse(200, { items: gone ? [] : [{ ...waiting.items[0], revision }], more: false });
+    }
+    sent.push([JSON.parse(init.body).revision, init.headers['Idempotency-Key']]);
+    revision += 1;
+    if (sent.length > 1) gone = true;
+    return sent.length < 3 ? jsonResponse(sent.length === 1 ? 409 : 404, { error: { code: sent.length === 1 ? 'organization.conflict' : 'organization.not-found', message: 'x' } }) : jsonResponse(200, {});
+  });
+  reasonInput(page).value = 'Conferida por telefone';
+  form(page).dispatch('submit');
+  await settle();
+  assert.deepEqual(reads, [1, 2]);
+  assert.match(page.byId('pilots-error').textContent, /^Transportes Piloto: ./);
+  assert.equal(reasonInput(page).value, 'Conferida por telefone');
+  form(page).dispatch('submit');
+  await settle();
+  assert.deepEqual(sent.map(([number]) => number), [1, 2]);
+  assert.notEqual(sent[0][1], sent[1][1]);
+  assert.equal(page.byId('pilots-list').children.length, 0);
+  assert.match(page.byId('pilots-error').textContent, /^Transportes Piloto: ./);
+});
+
+test('a refresh in the middle does not swallow the answer of an approval', async () => {
+  for (const [answer, said] of [
+    [() => jsonResponse(200, {}), ['Transportes Piloto liberada. O responsável já pode concluir a configuração.', '']],
+    [() => jsonResponse(403, { error: { code: 'organization.denied', message: 'x' } }), ['', /^Transportes Piloto: ./]],
+  ]) {
+    let release;
+    const page = await openPilots((input) => (input === '/v1/admin/pilots' ? jsonResponse(200, waiting) : new Promise((resolve) => { release = () => resolve(answer()); })));
+    reasonInput(page).value = 'Conferida por telefone';
+    form(page).dispatch('submit');
+    form(page).dispatch('submit');
+    page.byId('pilots-refresh').click();
+    await settle();
+    assert.equal(reasonInput(page).value, 'Conferida por telefone');
+    release();
+    await settle();
+    assert.equal(page.byId('pilots-status').textContent, said[0]);
+    if (said[1] === '') assert.equal(page.byId('pilots-error').textContent, '');
+    else assert.match(page.byId('pilots-error').textContent, said[1]);
+    assert.equal(page.calls.filter(({ method, input }) => method === 'POST' && input.endsWith('/approve')).length, 1);
+  }
+});
+
+test('the number in the menu follows the queue, not the empty page that is left', async () => {
+  let queue = { items: [waiting.items[0], { ...waiting.items[0], organization_id: `${org.slice(0, -1)}2` }], more: false };
+  const page = await openPilots((input) => {
+    if (input === '/v1/admin/pilots') return jsonResponse(200, queue);
+    queue = { ...queue, items: queue.items.slice(1) };
+    return jsonResponse(200, {});
+  });
+  const badge = page.byId('count-pilots');
+  assert.deepEqual([badge.hidden, badge.textContent], [false, '2 pendências']);
+  page.window.popTo('/admin/accounts/');
+  await settle();
+  assert.deepEqual([badge.hidden, badge.textContent], [false, '2 pendências']);
+  page.window.popTo(path);
+  await settle();
+  for (const left of [1, 0]) {
+    reasonInput(page).value = 'Conferida por telefone';
+    form(page).dispatch('submit');
+    await settle();
+    assert.equal(page.byId('pilots-list').children.length, left);
+  }
+  assert.equal(badge.hidden, true);
+  queue = { items: waiting.items, more: true };
+  page.byId('pilots-refresh').click();
+  await settle();
+  assert.equal(badge.hidden, true, 'one page is not the total');
+});
