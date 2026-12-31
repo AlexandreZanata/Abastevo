@@ -84,8 +84,9 @@ never enters Git.
   status line, and the same operation again after a lost answer. A command and
   what undoes it share one instance.
 - Each page has `leave()`, which drops its records and makes late answers write
-  nothing, and is in `pages` of `app.ts`. One where a person types also has
-  `reset()` and is in `keepers`: it runs for another person and at `Sair` (BO-113).
+  nothing, and is in `pages` of `app.ts`. One with `Commands`, or where a typed
+  text or a chosen filter stays after that, also has `reset()` and is in
+  `keepers`: it runs for another person and at `Sair` (BO-113).
 - The admin key is never displayed, logged or stored; the input is a cleared
   `type=password` field with autocomplete off.
 

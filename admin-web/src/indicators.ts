@@ -64,6 +64,11 @@ export class IndicatorsView {
     for (const key of sections) output(key, '');
   }
 
+  reset(): void {
+    element<HTMLSelectElement>('days').value = '30';
+    element<HTMLSelectElement>('metric').value = 'visits';
+  }
+
   async load(): Promise<void> {
     this.leave();
     const ticket = this.ticket;

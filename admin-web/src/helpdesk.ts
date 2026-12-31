@@ -115,6 +115,7 @@ export class HelpdeskView {
     this.drafts.clear();
     this.sending = null;
     this.commands.reset();
+    node<HTMLSelectElement>('helpdesk-filter').value = 'WAITING_SUPPORT';
   }
 
   // Presentation only: nothing is asked for and no field or file is rebuilt,

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -64,10 +64,10 @@ test('without the permission the station requests are neither shown nor asked fo
 });
 
 // B-BR-BO-113.
-test('a representation changed by who left the page draws and asks for nothing', async () => {
+test('a representation changed by who left draws and asks for nothing', async () => {
   const person = { id: id(8), station: { name: 'Posto Exemplo' }, alias: 'Alfa', role: 'owner', cnpj: '', status: 'active', valid_from: '2026-12-22T10:00:00Z', reason: '' };
   const isList = (input) => input.startsWith('/v1/admin/station-representations?');
-  for (const leave of ['another page', 'Sair']) {
+  for (const leave of ['another page', 'Sair', 'the next person is there']) {
     let release;
     let gone = false;
     const page = await open('/admin/stations/', (input) => {
@@ -77,15 +77,24 @@ test('a representation changed by who left the page draws and asks for nothing',
     const list = page.byId('representations-list');
     list.querySelector('input').value = 'Pedido do próprio representante';
     await press(list, 'Suspender');
-    if (leave === 'Sair') page.byId('logout-button').click();
-    else page.window.popTo('/admin/support/');
+    if (leave === 'another page') page.window.popTo('/admin/support/');
+    else page.byId('logout-button').click();
     await settle();
-    gone = true;
+    if (leave === 'the next person is there') {
+      page.byId('admin-key').value = 'fixture-login';
+      page.byId('login-form').dispatch('submit');
+      await settle();
+      page.window.popTo('/admin/stations/');
+      await settle();
+    } else {
+      gone = true;
+    }
     const asked = page.calls.length;
     release();
     await settle();
     assert.equal(page.calls.length, asked, leave);
-    assert.equal(list.children.length, 0, leave);
+    assert.equal(list.children.length, gone ? 0 : 1, leave);
+    assert.equal(page.byId('representations-status').textContent, '', leave);
     assert.equal(page.byId('login-status').textContent, '', `${leave}: the person ended the session, not the server`);
   }
 });
@@ -721,8 +730,79 @@ test('the roles and the counts of the earlier person never reach the next one', 
   assert.equal(page.byId('count-moderation').textContent, '2 pendências');
 });
 
-// BO-01: the owner report and the affiliate ledger belong to no role.
 const shell = renderShell(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'));
+
+// B-BR-BO-113.
+test('"Sair" empties every field of every page and forgets the command of every form', async (t) => {
+  const { Commands } = await import(pathToFileURL(`${app.outDir}/dom.js`).href);
+  const page = await open('/admin/overview/', () => jsonResponse(503, { error: { code: 'admin.unavailable', message: 'x' } }), { home: false, background: null });
+  const visit = async () => {
+    for (const [, name] of shell.matchAll(/id="view-([a-z]+)"/g)) {
+      page.window.popTo(`/admin/${name}/`);
+      await settle();
+    }
+  };
+  // The fake page has no options: each list opens on the one that the file chooses.
+  // The search of the frame is emptied by the frame.
+  const fields = [...shell.replace('"portal-query"', '""').matchAll(/<(?:input|select|textarea)\b[^>]* id="([^"]+)"[^>]*>((?:\s*<option.*<\/option>)*)/g)].map(([, name, list]) => {
+    const options = [...list.matchAll(/value="([^"]*)"( selected)?/g)];
+    const chosen = options.find(([, , selected]) => selected) ?? options[0];
+    if (chosen !== undefined) page.byId(name).value = chosen[1];
+    return { name, field: page.byId(name), other: options.filter((option) => option !== chosen).at(-1)?.[1] ?? 'x' };
+  });
+  const values = () => Object.fromEntries(fields.map(({ name, field }) => [name, field.type === 'checkbox' ? field.checked : field.value]));
+  await visit();
+  const first = values();
+  for (const { field, other } of fields) Object.assign(field, { value: other, checked: !field.checked });
+  assert.ok(Object.entries(values()).every(([name, value]) => value !== first[name]));
+  page.byId('companies-filter').dispatch('submit');
+  const forgotten = [];
+  const { reset } = Commands.prototype;
+  t.mock.method(Commands.prototype, 'reset', function forget() {
+    forgotten.push(this.errorId);
+    reset.call(this);
+  });
+  page.byId('logout-button').click();
+  await settle();
+  const source = fileURLToPath(new URL('../src/', import.meta.url));
+  const forms = readdirSync(source).flatMap((name) => [...readFileSync(source + name, 'utf8').matchAll(/new Commands\('[^']+', '([^']+)'/g)].map(([, error]) => error));
+  assert.ok(forms.length >= 19, String(forms.length));
+  assert.deepEqual(forgotten.sort(), forms.sort());
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  await visit();
+  assert.deepEqual(values(), first);
+  assert.equal(page.calls.findLast(({ input }) => input.startsWith('/v1/admin/organizations?')).input, '/v1/admin/organizations?state=&name=&cursor=');
+});
+
+test('a decision on its way neither holds back nor speaks to the next person', async () => {
+  const held = [];
+  const page = await open('/admin/moderation/', (input, init) => {
+    if (init.method === 'POST') return new Promise((resolve) => { held.push(resolve); });
+    return jsonResponse(200, input.includes('/cases/') ? { case: report, content: null, history: [], allowed: ['INVALIDATE'] } : { items: [report], counts: [], next_cursor: '' });
+  });
+  const decide = async () => {
+    await press(page.byId('moderation-list'), 'Comentário do fórum');
+    typeReason(page.byId('moderation-case'), 'Ofensa clara a outra pessoa');
+    await press(page.byId('moderation-case'), 'Retirar conteúdo');
+  };
+  await decide();
+  page.byId('logout-button').click();
+  await settle();
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/moderation/');
+  await settle();
+  await decide();
+  assert.equal(held.length, 2, 'the second one is sent');
+  held[0](jsonResponse(503, { error: { code: 'admin.unavailable', message: 'x' } }));
+  await settle();
+  assert.deepEqual([page.byId('moderation-status').textContent, page.byId('moderation-detail-error').textContent], ['Enviando…', '']);
+});
+
+// BO-01: the owner report and the affiliate ledger belong to no role.
 
 test('an employee with every other permission neither sees nor loads the sections that ask for more', async () => {
   const permissions = ['accounts.read', 'accounts.benefits', 'usage.read', 'audit.read', 'companies.manage'];

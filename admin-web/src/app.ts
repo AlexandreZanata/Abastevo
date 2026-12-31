@@ -57,9 +57,10 @@ const accounts = bindAccounts(api, allows);
 // Every page drops its records when it is left.
 const pages = [stationLookup, supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView,
   agendaView, helpdeskView, securityView, forumView, contributorsView, auditView, usageView, sourcesView, modulesView, accounts];
-// What was typed, chosen or open on these waits for the same person, never for
-// another (B-BR-BO-113).
-const keepers = [agendaView, helpdeskView, forumView, contributorsView, auditView, usageView, accounts];
+// What was typed, chosen, open or on its way on these waits for the same person,
+// never for another (B-BR-BO-113).
+const keepers = [stationLookup, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, indicatorsView, affiliateView,
+  agendaView, helpdeskView, forumView, contributorsView, auditView, usageView, accounts];
 let person = '';
 
 function forget(): void {

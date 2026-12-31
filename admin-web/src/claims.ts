@@ -96,6 +96,13 @@ export class ClaimsView {
     this.people.leave();
   }
 
+  reset(): void {
+    this.commands.reset();
+    this.changes.reset();
+    node<HTMLSelectElement>('claims-queue-view').value = 'ready';
+    node<HTMLSelectElement>('representations-filter').value = 'active';
+  }
+
   // Personal documents leave the memory of the page with the request.
   private close(): void {
     ++this.generation;
@@ -253,9 +260,9 @@ export class ClaimsView {
         if (!window.confirm(`${CHANGES[action]} a representação de ${place(item.station)}?`)) return;
         const path = `${REPRESENTATIONS}/${item.id}/state`;
         const body = { action, reason: text };
-        void this.changes.run(path, body, async (operation) => {
+        void this.changes.run(path, body, async (operation, waited) => {
           await this.api.send(path, body, operation);
-          if (this.active) await this.people.load('Representação atualizada.');
+          if (this.active && waited()) await this.people.load('Representação atualizada.');
         });
       });
     }

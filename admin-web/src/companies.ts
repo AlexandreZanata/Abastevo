@@ -89,6 +89,13 @@ export class CompaniesView {
     this.list.leave();
   }
 
+  reset(): void {
+    this.commands.reset();
+    this.filter = { state: '', name: '' };
+    node<HTMLSelectElement>('companies-state').value = '';
+    node<HTMLInputElement>('companies-name').value = '';
+  }
+
   // The row is painted again after a change, so the place in the list stays.
   private show(row: HTMLElement, company: Company): HTMLButtonElement | null {
     clear(row);

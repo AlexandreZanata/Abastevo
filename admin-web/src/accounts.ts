@@ -483,6 +483,7 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
     leave: clearAccounts,
     reset() {
       for (const commands of [benefits, names, roles]) commands.reset();
+      el<HTMLSelectElement>('role-select').value = 'project_creator';
     },
   };
 }

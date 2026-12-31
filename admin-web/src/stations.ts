@@ -66,6 +66,10 @@ export class StationLookup {
     this.clear();
   }
 
+  reset(): void {
+    node<HTMLInputElement>('station-id').value = '';
+  }
+
   private clear(): void {
     node<HTMLElement>('station-result').hidden = true;
     for (const id of ['station-display-name', 'station-legal-name', 'station-address-source']) {

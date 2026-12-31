@@ -127,6 +127,11 @@ export class ModerationView {
     this.queue.leave();
   }
 
+  reset(): void {
+    this.commands.reset();
+    node<HTMLSelectElement>('moderation-type').value = '';
+  }
+
   private close(): void {
     ++this.generation;
     node('moderation-detail').hidden = true;

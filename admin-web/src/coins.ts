@@ -196,6 +196,11 @@ export class CoinsView {
     for (const id of ['waiting', 'pending', 'credited', 'exchanged', 'enabled']) node(`coins-${id}`).textContent = '—';
   }
 
+  reset(): void {
+    this.decisions.reset();
+    this.suspensions.reset();
+  }
+
   private async loadTotals(): Promise<void> {
     node('coins-program-error').textContent = '';
     try {
@@ -420,7 +425,7 @@ export class CoinsView {
     const path = `${REVIEWS}/${visit.id}/decide`;
     const body = { decision, reason, ...(decision === 'fraud' ? { suspension_days: days } : {}) };
     const ticket = this.generation;
-    void this.decisions.run(path, body, async (operation) => {
+    void this.decisions.run(path, body, async (operation, waited) => {
       let done: Decided;
       try {
         done = await this.api.send<Decided>(path, body, operation);
@@ -429,7 +434,7 @@ export class CoinsView {
         if (ticket === this.generation && refused(failure, 'coins.closed', 'coins.review-not-ready')) await Promise.all([this.queue.load(), this.open(visit.id)]);
         throw failure;
       }
-      if (!this.active) return;
+      if (!this.active || !waited()) return;
       if (ticket === this.generation) this.close();
       if (this.account === visit.driver.account_id) this.closeAccount();
       void reach('coins-queue-title');

@@ -103,6 +103,10 @@ export class TeamView {
     node('team-error').textContent = '';
   }
 
+  reset(): void {
+    this.commands.reset();
+  }
+
   async load(done = ''): Promise<void> {
     const ticket = ++this.generation;
     this.state = 'reading';

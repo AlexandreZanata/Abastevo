@@ -344,6 +344,28 @@ test('a late answer never paints over the visit that is open', async () => {
   assert.deepEqual(drawn, ['closed jpeg bytes']);
 });
 
+// B-BR-BO-113.
+test('a decision of the earlier person says and reads nothing for the next one', async () => {
+  let release;
+  const page = await open({ [`POST reviews/${visit.id}/decide`]: () => new Promise((resolve) => { release = () => resolve(jsonResponse(200, { closed_visits: 1, reversed_coins: 0, suspended_until: null })); }) });
+  await press(page.byId('coins-queue-list'), 'Posto Modelo');
+  reason(page, 'coins-reason', 'O preço não é o da foto.');
+  await press(page.detail, 'Recusar visita');
+  assert.equal(page.sent.length, 1);
+  page.byId('logout-button').click();
+  await settle();
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/coins/');
+  await settle();
+  const asked = page.reads.length;
+  release();
+  await settle();
+  assert.equal(page.reads.length, asked);
+  assert.equal(page.byId('coins-queue-status').textContent, '');
+});
+
 test('the account view opens from a visit and suspends and lifts with a confirmation', async () => {
   let now = account;
   const suspended = { active: true, reason: 'team', from: at(0), until: at(30 * 1440) };

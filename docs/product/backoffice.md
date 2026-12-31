@@ -80,19 +80,24 @@ only.
 - **BO-112** A form of the panel sends one command at a time: a second click sends
   nothing, and the page says `Enviando…` and then what was done. A command whose
   answer was lost keeps its operation, so sending the same content again recovers
-  the first result (B-BR-ADM-14) and never acts twice. Changed content, or the same
-  content after another command, is a new operation. In Fórum, Contas,
-  Contribuidores and the companies that wait for their approval, the buttons rest
-  meanwhile, also those of a row that is drawn then. In Fórum, Contas, Chamados and
-  the same companies, a failure that arrives when its record is no longer on screen
-  says which one it was. A decision that empties a queue also updates its number in
-  the menu.
+  the first result (B-BR-ADM-14) and does not act twice. The server knows an
+  operation only within its session: after a new sign-in the person looks at the
+  record first. Changed content, or the same content after another command, is a
+  new operation. In Fórum, Contas, Contribuidores and the companies that wait for
+  their approval, the buttons rest meanwhile, also those of a row that is drawn
+  then. In Fórum, Contas, Chamados and the same companies, a failure that arrives
+  when its record is no longer on screen says which one it was. A decision that
+  empties a queue also updates its number in the menu.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
-  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. What was
-  typed or chosen on it, and the open forum post, wait in memory for the same
-  person, so an ended session loses no text. The option that skips the GitHub
-  check of a link does not wait: it is off after a link and when its page is
-  left. `Sair`, or another person at the sign-in, empties that too. A form whose record is no longer open says so.
+  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. In Fórum,
+  Agenda, Chamados and Contribuidores what was typed, and the open forum post,
+  wait in memory for the same person, so an ended session loses no text there.
+  Elsewhere the typed text belongs to the open record and leaves with it. The
+  search and the filter of a list wait too, except in Contas. The option that
+  skips the GitHub check of a link does not wait: it is off after a link and when
+  its page is left. `Sair`, or another person at the sign-in, empties all that
+  waits, and a command on its way is then not repeated, waited for or spoken of.
+  A form whose record is no longer open says so.
 - **BO-116** An answer that does not come within 30 seconds, more than any limit
   of the server, is given up: the page says so and its buttons work again. A
   command adds that trying again never does it twice (BO-112). The panel tells
