@@ -15,7 +15,8 @@ same root, an identifier that never changes and no reuse after removal. The
 An operating unit (`org_units`) is not an establishment. Several units can share
 one CNPJ and a unit can be linked to another one later. That would move history.
 The unit has one use here: roles are already given per unit, and a unit names its
-establishment. See [who sees what](#people-and-integrations).
+establishment. The [rules](#rules) B-BR-FIS-207 for a member and B-BR-FIS-208 for a
+signed client say who reaches which establishment.
 
 ## Rules
 
