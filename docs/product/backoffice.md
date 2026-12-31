@@ -68,8 +68,9 @@ only.
   open, in memory only and only if it is a page of the panel, and opens it after
   the sign-in if the person may. An address typed or reloaded is asked for in the
   same way. After 25 minutes without an answer of the session, five before the
-  idle limit, the panel says when the session ends and offers `Continuar`; it
-  never keeps a session alive by itself. A key that was accepted while the panel
+  idle limit, the panel says when the session ends, by the idle or by the absolute
+  limit, and offers `Continuar`; after that time, as when the computer slept, it
+  says that the session ended. It never keeps a session alive by itself. A key that was accepted while the panel
   did not open says so.
 - **BO-111** `Sair` empties the pages at once and remembers nothing. If the server
   does not confirm the end, the login page says that the session may still be open

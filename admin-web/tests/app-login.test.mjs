@@ -221,6 +221,25 @@ test('25 quiet minutes warn without a request, and "Continuar" sends one', async
   assert.equal(warning.hidden, true, 'nobody is signed in');
 });
 
+test('the warning never promises a session that is over', async (t) => {
+  const at = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // The sessions of these tests end at 20:00 at the latest.
+  for (const [now, slept, said] of [
+    ['2026-10-27T12:00:00Z', 0, `Painel sem uso. A sessão termina às ${at('2026-10-27T12:30:00Z')}.`],
+    ['2026-10-27T19:33:00Z', 0, `Painel sem uso. A sessão termina às ${at('2026-10-27T20:00:00Z')}.`],
+    ['2026-10-27T19:40:00Z', 0, `Painel sem uso. A sessão terminou às ${at('2026-10-27T20:00:00Z')}.`],
+    ['2026-10-27T12:00:00Z', 180 * MINUTE, `Painel sem uso. A sessão terminou às ${at('2026-10-27T12:30:00Z')}.`],
+  ]) {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse(now) });
+    const { text } = await signedIn();
+    // The timers of a computer that sleeps wait with it, and its clock does not.
+    if (slept > 0) t.mock.timers.setTime(Date.parse(now) + slept);
+    t.mock.timers.tick(slept > 0 ? 1 : 25 * MINUTE);
+    assert.equal(text('session-warning-text'), said, now);
+    t.mock.timers.reset();
+  }
+});
+
 test('"Continuar" says what failed and stays', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   let answer = null;

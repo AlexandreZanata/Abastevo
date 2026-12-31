@@ -39,6 +39,8 @@ export class Session {
   // The page to open after the sign-in, in memory only (BO-110).
   private wanted = '';
   private quiet: ReturnType<typeof setTimeout> | undefined;
+  // The absolute limit of the session.
+  private ends = Infinity;
   private leaving: Promise<void> = Promise.resolve();
   private accepting = false;
   // Raised when the invitation is emptied: a later answer shows nothing.
@@ -76,9 +78,11 @@ export class Session {
   // The server used the session: its idle time starts again.
   used(): void {
     this.rest();
-    const until = Date.now() + IDLE_MINUTES * MINUTE;
+    const idle = Date.now() + IDLE_MINUTES * MINUTE;
     this.quiet = setTimeout(() => {
-      node('session-warning-text').textContent = `Painel sem uso. A sessão termina às ${hour(until)}.`;
+      // A computer that slept is told late.
+      const end = Math.min(idle, this.ends);
+      node('session-warning-text').textContent = `Painel sem uso. A sessão ${end > Date.now() ? 'termina' : 'terminou'} às ${hour(end)}.`;
       node('session-warning').hidden = false;
     }, WARN_MINUTES * MINUTE);
   }
@@ -180,6 +184,7 @@ export class Session {
     const person = node('session-fingerprint');
     person.textContent = name === '' ? 'Dono' : name;
     person.setAttribute('title', `Sessão ${fingerprint}`);
+    this.ends = Date.parse(expiresAt) || Infinity;
     const expiry = node<HTMLTimeElement>('session-expiry');
     expiry.dateTime = expiresAt;
     expiry.textContent = hour(Date.parse(expiresAt));
