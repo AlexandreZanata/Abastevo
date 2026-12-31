@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -23,6 +24,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.games.DominoGame
 import com.anpfuel.domain.games.DominoSide
+import com.anpfuel.domain.games.DominoTile
 import com.anpfuel.domain.games.GameId
 import com.anpfuel.domain.games.TilesGame
 import com.anpfuel.domain.games.TilesMove
@@ -114,29 +116,58 @@ class GamesScreenDeviceTest {
         compose.onNodeWithTag("game_undo").assertIsNotEnabled()
     }
 
+    /** The panel of a round comes under the finger that played the last tile, like the one of a match. */
+    @Test
+    fun theResultOfARoundIgnoresASecondTap() {
+        val game = playerGame { it.lastTile() != null }
+        val end = game.play(game.lastTile()!!, game.playableEnds(game.lastTile()!!)[0])!!
+        store.save(GameId.DOMINOES, game)
+        open(GameId.DOMINOES)
+        tileNode(game.lastTile()!!).performClick()
+        // The last tile and the two open hands come first.
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("game_result_main").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("game_result_main").performClick().assertExists()
+        assertEquals(end.encode(), store.saved(GameId.DOMINOES))
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("game_result_main").performClick().assertDoesNotExist()
+        assertEquals(end.nextRound()!!.encode(), store.saved(GameId.DOMINOES))
+    }
+
     /** B-BR-GAME-06. */
     @Test
     fun aThumbOnATileLeavesTheOtherFingerFree() {
-        fun single(game: DominoGame) = game.player.hand.filter { game.playableEnds(it).size == 1 }
-        val game = generateSequence(1) { it + 1 }.firstNotNullOf { seed ->
-            generateSequence(DominoGame.start(seed)) { game -> (game.phoneAction() ?: game.hint())?.let(game::act) }
-                .firstOrNull { it.turn == DominoSide.PLAYER && it.roundResult == null && single(it).size > 1 }
-        }
+        val game = playerGame { it.sureTiles().size > 1 }
+        val (rest, tap) = game.sureTiles()
         store.save(GameId.DOMINOES, game)
         open(GameId.DOMINOES)
-        val (rest, tap) = single(game).map { tile ->
-            val name = context.getString(R.string.game_dominoes_tile, tile.a, tile.b)
-            compose.onNodeWithContentDescription(context.getString(R.string.game_dominoes_tile_fits, name)).fetchSemanticsNode().boundsInRoot.center
-        }
+        val places = listOf(rest, tap).map { tileNode(it).fetchSemanticsNode().boundsInRoot.center }
         compose.mainClock.autoAdvance = false
         compose.onRoot().performTouchInput {
-            down(0, rest)
-            down(1, tap)
+            down(0, places[0])
+            down(1, places[1])
             up(1)
             up(0)
         }
-        assertEquals(game.play(single(game)[1], game.playableEnds(single(game)[1])[0])!!.encode(), store.saved(GameId.DOMINOES))
+        assertEquals(game.play(tap, game.playableEnds(tap)[0])!!.encode(), store.saved(GameId.DOMINOES))
     }
+
+    /** The first position of the player that is [wanted]. */
+    private fun playerGame(wanted: (DominoGame) -> Boolean): DominoGame = generateSequence(1) { it + 1 }.firstNotNullOf { seed ->
+        generateSequence(DominoGame.start(seed)) { game -> (game.phoneAction() ?: game.hint())?.let(game::act) }
+            .firstOrNull { it.turn == DominoSide.PLAYER && it.roundResult == null && wanted(it) }
+    }
+
+    /** The tiles that a tap plays at once. */
+    private fun DominoGame.sureTiles(): List<DominoTile> = player.hand.filter { playableEnds(it).size == 1 }
+
+    /** The tile that ends the round, but not the match, with one tap. */
+    private fun DominoGame.lastTile(): DominoTile? = sureTiles().singleOrNull()?.takeIf { tile ->
+        player.hand.size == 1 && play(tile, playableEnds(tile)[0])!!.matchWinner == null
+    }
+
+    private fun tileNode(tile: DominoTile) = compose.onNodeWithContentDescription(
+        context.getString(R.string.game_dominoes_tile_fits, context.getString(R.string.game_dominoes_tile, tile.a, tile.b)),
+    )
 
     private fun open(game: GameId) = compose.onNodeWithTag("games_open_${game.name}").performScrollTo().performClick()
 

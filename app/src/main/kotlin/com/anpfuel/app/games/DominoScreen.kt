@@ -207,7 +207,7 @@ private fun DominoResult(game: DominoGame, onNext: () -> Unit, onAgain: () -> Un
         stringResource(R.string.game_dominoes_score, game.player.points, game.phone.points),
     ).joinToString("\n")
     when (game.matchWinner) {
-        null -> GamePanel(roundTitle(round.winner), text) { PanelButton(R.string.game_dominoes_next_round, "game_result_main", onNext) }
+        null -> GameResult(roundTitle(round.winner), text, again = R.string.game_dominoes_next_round, onAgain = onNext)
         else -> GameResult(
             stringResource(if (game.matchWinner == DominoSide.PLAYER) R.string.game_dominoes_match_won else R.string.game_dominoes_match_lost),
             text, onAgain = onAgain, onBack = onBack,

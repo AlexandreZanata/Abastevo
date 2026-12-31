@@ -174,9 +174,10 @@ struct DominoGameView: View {
                     text: DominoWords.result(game, round), onAgain: startNew, onBack: onBack
                 )
             } else {
-                GamePanel(title: DominoWords.title(round.winner), text: DominoWords.result(game, round)) {
-                    GamePanelButton(text: GameText.plain("android.game_dominoes_next_round"), tag: "game_result_main") { show(game.nextRound()) }
-                }
+                GameResult(
+                    title: DominoWords.title(round.winner), text: DominoWords.result(game, round),
+                    again: GameText.plain("android.game_dominoes_next_round"), onAgain: { show(game.nextRound()) }
+                )
             }
         }
     }

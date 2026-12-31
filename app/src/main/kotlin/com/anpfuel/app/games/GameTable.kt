@@ -229,14 +229,19 @@ internal fun PanelButton(text: Int, tag: String, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
 }
 
-/** The end of a game. B-BR-GAME-04: it can come under the finger that still taps the table, so its buttons wait too. */
+/**
+ * The end of a game or of a round, with the button [again] that goes on. B-BR-GAME-04: it can come under the finger that
+ * still taps the table, so its buttons wait too.
+ */
 @Composable
-internal fun GameResult(title: String, text: String, record: Boolean = false, onAgain: () -> Unit, onBack: () -> Unit) {
+internal fun GameResult(
+    title: String, text: String, record: Boolean = false, again: Int = R.string.games_play_again, onAgain: () -> Unit, onBack: (() -> Unit)? = null,
+) {
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(QUIET_MILLIS); ready = true }
     GamePanel(title, text, record) {
-        PanelButton(R.string.games_play_again, "game_result_main") { if (ready) onAgain() }
-        OutlinedButton({ if (ready) onBack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
+        PanelButton(again, "game_result_main") { if (ready) onAgain() }
+        if (onBack != null) OutlinedButton({ if (ready) onBack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
     }
 }
 
