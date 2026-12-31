@@ -57,7 +57,8 @@ const localizedTemplates = `
     {{else if .Forum}}{{template "localizedForum" .}}
     {{else}}
     <h1>{{.Title}}</h1>
-    {{if .Lead}}<p class="lead">{{.Lead}}</p>{{end}}
+    {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
+    {{if .Lead}}<p class="{{if .Answer}}muted{{else}}lead{{end}}">{{.Lead}}</p>{{end}}
     {{if .ShowPeriod}}<p><strong>{{msg $locale "period.label"}}</strong> · {{.Period}}</p>{{end}}
     {{if not (or .Enforcement .EnforcementRecord)}}<p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a></p>{{end}}
     {{if .Search}}{{template "localizedSearch" .}}{{end}}

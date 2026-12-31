@@ -4,11 +4,11 @@ package portalgen
 // Preços, Fiscalização, Curiosidades, Fórum and Metodologia. They share the
 // page opening, fields, divider lists and tables styled under body.hub.
 const hubTemplates = `
-{{define "priceSummary"}}{{if .}}<div class="table-wrap data-table table-stack">
+{{define "priceSummary"}}{{if .Rows}}<div class="table-wrap data-table table-stack">
   <table>
-    <caption>Resumo por combustível: postos na amostra, menor preço, média e maior preço; cálculo abastevo</caption>
+    <caption>Resumo por combustível{{if .Period}} na pesquisa da ANP de {{.Period}}{{end}}: postos na amostra, menor preço, média e maior preço; cálculo abastevo</caption>
     <thead><tr><th scope="col">Combustível</th><th scope="col" class="num">Postos na amostra</th><th scope="col" class="num">Menor preço</th><th scope="col" class="num">Média</th><th scope="col" class="num">Maior preço</th><th scope="col" class="go"><span class="search-label">Abrir</span></th></tr></thead>
-    <tbody>{{range .}}<tr{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
+    <tbody>{{range .Rows}}<tr{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
       <td data-label="Combustível">{{if .FuelHref}}<a class="row-title" href="{{.FuelHref}}">{{.Fuel}}</a>{{else}}<span class="row-title">{{.Fuel}}</span>{{end}}{{if ne .Unit "L"}} <span class="unit">por {{unitShort .Unit}}</span>{{end}}{{if .Insufficient}} <span class="tag tag-warn">amostra pequena</span>{{end}}</td>
       <td class="num" data-label="Postos na amostra">{{group .Stations}}</td>
       <td class="num" data-label="Menor preço">{{brl .Min}}</td>
@@ -63,7 +63,7 @@ const hubTemplates = `
   <h2>Estados com resumo</h2>
   {{if .States}}{{template "stateRows" .States}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem preços nesta publicação.</strong><p>A pesquisa mais recente não tem observações publicadas.</p></div></div>{{end}}
   <h2>Resumo nacional</h2>
-  {{template "priceSummary" .National}}
+  {{template "priceSummary" (summaryTable .National .Period)}}
   {{template "modules" .}}
   <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p></div>
 </main>
@@ -74,7 +74,7 @@ const hubTemplates = `
   <div class="page-head">
     <div>
       <h1>Preços por combustível</h1>
-      <p>Compare os preços encontrados nos postos pesquisados pela ANP.</p>
+      {{if .Answer}}<p class="lead" data-answer>{{.Answer}}</p>{{else}}<p>Compare os preços encontrados nos postos pesquisados pela ANP.</p>{{end}}
     </div>
   </div>
   <div class="head-controls">
@@ -85,7 +85,7 @@ const hubTemplates = `
     <a class="quiet-link" href="/metodologia/#media-da-amostra">Como calculamos a média</a>
   </div>
   <h2>Resumo nacional</h2>
-  {{template "priceSummary" .National}}
+  {{template "priceSummary" (summaryTable .National .Period)}}
   <p class="note-inline"><span class="ico ico-info" aria-hidden="true"></span><span>Cálculo do Abastevo com dados da ANP, em R$ por litro salvo indicação. Os preços podem ter mudado desde a coleta, e a amostra não cobre todos os postos.</span></p>
   <p class="arrow-row">{{if .MarketHref}}<a class="arrow-link" href="{{.MarketHref}}">Ver a frota do Brasil no Abastevo Mercado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .SearchFuels}}<a class="arrow-link" href="#explorar-precos">Ver preços posto a posto <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .States}}<a class="arrow-link" href="#estados">Comparar por estado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">

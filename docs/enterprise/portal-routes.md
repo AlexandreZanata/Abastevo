@@ -527,6 +527,23 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   whose only stations are delisted keeps its address and says that it has no
   price; the state page does not list that city. The next export after a change
   of status applies the rule, in both directions.
+- **B-BR-SEO-81 / BUC-SEO-81 Dated answer at the top.** On `/precos/`, on a
+  state and on a city, in the three languages, the first paragraph after the
+  title makes sense when read alone. Marked `data-answer`, it gives the survey
+  period, the place, the sample mean, the unit, the fuel, the range, the station
+  count and the source, and says that this is not a live price. It reads the
+  rows of the summary table of the page, written the same way. The fuels are
+  regular gasoline and hydrous ethanol, in this order. With only one of them it
+  reads that one, and with neither the first of additive gasoline, diesel S10,
+  diesel S500, CNG and LPG. Three samples get less text:
+  - A fuel with fewer than 5 stations gives its range and its count, and the
+    text says that there is no mean (B-BR-SEO-10).
+  - A city with fewer than 5 stations gives only the survey period and its
+    station count, because its page has no summary table.
+  - A place without a price in the survey keeps the no-data notice and has no
+    such paragraph.
+
+  The caption of the summary table also names the survey period.
 
 ## Price history series
 

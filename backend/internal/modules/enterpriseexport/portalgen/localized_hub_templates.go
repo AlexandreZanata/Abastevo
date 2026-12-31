@@ -7,7 +7,7 @@ const localizedHubTemplates = `
 
 {{define "localizedSummary"}}{{$locale := .Locale}}{{if .Summary}}<div class="table-wrap data-table table-stack">
   <table>
-    <caption>{{msg $locale "section.summary"}}</caption>
+    <caption>{{msg $locale "section.summary"}} · {{.Period}}</caption>
     <thead><tr><th scope="col">{{msg $locale "col.fuel"}}</th><th scope="col" class="num">{{msg $locale "col.stations"}}</th><th scope="col" class="num">{{msg $locale "hub.col.min"}}</th><th scope="col" class="num">{{msg $locale "hub.col.mean"}}</th><th scope="col" class="num">{{msg $locale "hub.col.max"}}</th><th scope="col" class="go"><span class="search-label">{{msg $locale "hub.open"}}</span></th></tr></thead>
     <tbody>{{range .Summary}}<tr{{if .Href}} data-href="{{.Href}}"{{end}}>
       <td data-label="{{msg $locale "col.fuel"}}">{{if .Href}}<a class="row-title" href="{{.Href}}">{{.Fuel}}</a>{{else}}<span class="row-title">{{.Fuel}}</span>{{end}}{{if .Unit}} <span class="unit">{{.Unit}}</span>{{end}}{{if .Small}} <span class="tag tag-warn">{{msg $locale "sample.small"}}</span>{{end}}</td>
@@ -60,7 +60,7 @@ const localizedHubTemplates = `
 {{end}}
 
 {{define "localizedPrices"}}{{$locale := .Locale}}
-  <div class="page-head"><div><h1>{{msg $locale "hub.prices.title"}}</h1><p>{{msg $locale "hub.prices.lead"}}</p></div></div>
+  <div class="page-head"><div><h1>{{msg $locale "hub.prices.title"}}</h1>{{if .Answer}}<p class="lead" data-answer>{{.Answer}}</p>{{else}}<p>{{msg $locale "hub.prices.lead"}}</p>{{end}}</div></div>
   <div class="head-controls">
     <div class="head-filters">
       {{if .Regions}}<details class="picker" name="hub-picker"><summary><span class="ico ico-pin" aria-hidden="true"></span><span class="search-label">{{msg $locale "hub.region"}}: </span>{{msg $locale "data.country"}}</summary><ul><li><a href="{{.Route}}" aria-current="page">{{msg $locale "data.country"}}</a></li>{{range .Regions}}<li><a href="{{.Href}}">{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a></li>{{end}}</ul></details>{{end}}

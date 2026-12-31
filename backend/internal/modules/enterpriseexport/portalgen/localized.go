@@ -428,6 +428,7 @@ func (p localizedPortal) write(source localizedSource) error {
 	case forumPostPage:
 		node = p.addForumPost(&data, page)
 	case precosPage:
+		data.Answer = p.openingAnswer(p.portalLocale, "", page.National, 0, false)
 		data.Lead = p.text("price.sampleWarning")
 		p.addRecentForumPosts(&data)
 		if len(page.SearchFuels) > 0 {
@@ -469,6 +470,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		}
 		p.addFamilyGuides(&data, []string{page.Code})
 	case statePage:
+		data.Answer = p.openingAnswer(p.portalLocale, page.Name, page.Summaries, 0, false)
 		data.Lead = p.text("price.stateLead", "place", placeLabel(page.Name, page.UF))
 		data.addRankings(p, page.Rankings, "ranking.emptyState")
 		p.addRatio(&data, page.Parity)

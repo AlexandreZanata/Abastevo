@@ -40,6 +40,9 @@ func (p localizedPortal) prices(rows []summaryRow, uf, title string) localizedTa
 		title = "section.summary"
 	}
 	table := p.table(title, "fuel", "unit", "stations", "observations", "min", "max", "mean", "spread")
+	if p.latest != nil {
+		table.Title += " · " + p.portalLocale.period(p.latest.SurveyStart, p.latest.SurveyEnd)
+	}
 	for _, row := range rows {
 		href := p.routes[row.FuelHref]
 		if area := p.fuelStateHref(row.Code, uf); uf != "" && area != "" {

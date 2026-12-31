@@ -145,6 +145,8 @@ type pageBase struct {
 	LastMod string
 	// JSONLD is the inline structured data graph (B-BR-SEO-06).
 	JSONLD template.JS
+	// Answer is the dated first paragraph of the area pages (B-BR-SEO-81).
+	Answer string
 	// HasForum adds the /forum/ navigation links (B-BR-SEO-08).
 	HasForum bool
 	// FeedHref is the Atom feed advertised in the head of the forum pages.
@@ -217,6 +219,12 @@ type summaryRow struct {
 	// minimum sample.
 	Mean    int64
 	HasMean bool
+}
+
+// summaryTable is the summary by fuel with the survey that its caption names.
+type summaryTable struct {
+	Rows   []summaryRow
+	Period string
 }
 
 type rankingRow struct {
@@ -559,6 +567,7 @@ func Generate(opts Options) (Result, error) {
 		},
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,
+		"summaryTable":   func(rows []summaryRow, period string) summaryTable { return summaryTable{rows, period} },
 		"periodLabel":    periodLabel, "fuelLabel": fuelLabel, "plural": plural, "unitShort": unitShort,
 	}).Parse(allTemplates())
 	if err != nil {

@@ -99,12 +99,12 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 	}
 }
 
-func (p localizedPortal) stationCount(count int) string {
+func (l portalLocale) stationCount(count int) string {
 	key := "explorer.stations"
 	if count == 1 {
 		key = "explorer.station"
 	}
-	return p.integer(count) + " " + p.text(key)
+	return l.integer(count) + " " + l.text(key)
 }
 
 func (p localizedPortal) addMunicipalities(data *localizedPage, sampled, registry []municipalityLink) {
@@ -140,6 +140,9 @@ func (p localizedPortal) addCity(data *localizedPage, page municipalityPage) {
 	place := placeLabel(page.Name, page.UF)
 	data.Lead = p.text("sample.cityLead", "uf", page.UF, "code", page.Code, "stations", p.stationCount(page.Population))
 	data.NoPrices = page.NoData
+	if !page.NoData {
+		data.Answer = p.openingAnswer(p.portalLocale, place, page.Summaries, page.Population, page.Insufficient)
+	}
 	switch {
 	case page.NoData:
 		data.Notes = append(data.Notes, localizedNote{Title: p.text("price.empty"), Body: p.text("sample.registryOnly")})

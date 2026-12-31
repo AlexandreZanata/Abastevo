@@ -167,14 +167,14 @@ const templates = `
 
 {{define "crumbs"}}{{if gt (len .Breadcrumbs) 1}}<nav class="wrap breadcrumbs" aria-label="Trilha de navegação">{{range $i, $c := .Breadcrumbs}}{{if $i}} · {{end}}{{if $c.Current}}<span aria-current="page">{{$c.Label}}</span>{{else}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}{{end}}</nav>{{end}}{{end}}
 
-{{define "summary"}}{{if .}}<div class="table-wrap">
+{{define "summary"}}{{if .Rows}}<div class="table-wrap">
   <table>
-    <caption>Resumo por combustível; amostra, observações de origem e média da amostra (cálculo abastevo)</caption>
+    <caption>Resumo por combustível{{if .Period}}, pesquisa da ANP de {{.Period}}{{end}}; amostra, observações de origem e média da amostra (cálculo abastevo)</caption>
     <thead>
       <tr><th scope="col">Combustível</th><th scope="col">Unidade</th><th scope="col" class="num">Amostra</th><th scope="col" class="num">Observações</th><th scope="col" class="num">Mínimo</th><th scope="col" class="num">Máximo</th><th scope="col" class="num">Média da amostra</th><th scope="col" class="num">Dispersão</th><th scope="col">Amostra</th></tr>
     </thead>
     <tbody>
-      {{range .}}<tr>
+      {{range .Rows}}<tr>
         <td>{{if .FuelHref}}<a href="{{.FuelHref}}">{{.Fuel}}</a>{{else}}{{.Fuel}}{{end}}</td><td>{{unitShort .Unit}}</td>
         <td class="num">{{.Stations}} {{plural .Stations "posto" "postos"}}</td><td class="num">{{.Observations}}</td>
         <td class="num">{{brl .Min}}</td><td class="num">{{brl .Max}}</td><td class="num">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num">{{brl .Spread}}</td>
@@ -308,10 +308,11 @@ const templates = `
 {{define "state"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>Preços em {{.Name}} ({{.UF}})</h1>
-  <p class="lead">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>{{if .MarketHref}}
+  {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
+  <p class="{{if .Answer}}muted{{else}}lead{{end}}">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>{{if .MarketHref}}
   <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
   <h2>Resumo por combustível</h2>
-  {{template "summary" .Summaries}}
+  {{template "summary" (summaryTable .Summaries .Period)}}
   {{template "parityLine" .Parity}}
   {{template "comparison" .Comparison}}
   {{if .Rankings}}<h2>Menores preços encontrados na amostra</h2>{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="notice"><strong>Sem ranking estadual.</strong></div>{{end}}
@@ -326,7 +327,8 @@ const templates = `
 {{define "municipality"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>{{if .NoData}}Postos de combustíveis em {{.Name}} ({{.UF}}){{else}}Preços de combustíveis em {{.Name}} ({{.UF}}){{end}}</h1>
-  <p class="lead">{{.UF}} · IBGE {{.Code}} · {{.Population}} {{plural .Population "posto" "postos"}} na amostra</p>{{if .MarketHref}}
+  {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
+  <p class="{{if .Answer}}muted{{else}}lead{{end}}">{{.UF}} · IBGE {{.Code}} · {{.Population}} {{plural .Population "posto" "postos"}} na amostra</p>{{if .MarketHref}}
   <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
   {{if .NoData}}
   <div class="notice"><strong>Sem preço na pesquisa ANP{{if .Period}} de {{.Period}}{{end}}.</strong><p>Nenhum posto desta cidade tem observação válida nesta pesquisa. A ausência não significa preço zero; veja as cidades próximas com preço ou o histórico de cada posto.</p></div>
@@ -336,7 +338,7 @@ const templates = `
   <ul class="station-list">{{range .Rows}}<li><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}} — {{brl .Amount}} · {{.Collected}} · {{.Status}}</li>{{end}}</ul>
   {{else}}
   <h2>Resumo por combustível</h2>
-  {{template "summary" .Summaries}}
+  {{template "summary" (summaryTable .Summaries .Period)}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "parityLine" .Parity}}
   {{template "comparison" .Comparison}}
@@ -407,7 +409,7 @@ const templates = `
   {{if .WeekSummary}}<p class="lead">{{.WeekSummary}}</p>{{end}}
   <div class="notice"><strong>Mesma unidade, mesmo combustível.</strong><p>Esta página compara apenas {{.Label}} em R$ por {{.UnitLabel}}. Mínimo, máximo e dispersão vêm dos postos com observação no período; a amostra não cobre todos os postos.</p></div>
   <h2>Brasil</h2>
-  {{template "summary" .National}}
+  {{template "summary" (summaryTable .National .Period)}}
   {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
   <h2>Por estado</h2>
   {{if .States}}<div class="table-wrap"><table>
@@ -471,7 +473,7 @@ const templates = `
   <p class="lead">{{.Lead}}</p>
   {{if .WeekSummary}}<p class="lead">{{.WeekSummary}}</p>{{end}}
   <h2>Resumo da amostra</h2>
-  {{template "summary" .Summary}}
+  {{template "summary" (summaryTable .Summary .Period)}}
   {{with .Detour}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
   {{template "fuelBudget" .}}
   {{template "comparison" .Comparison}}{{with .Trend}}{{template "trend" .}}{{end}}
