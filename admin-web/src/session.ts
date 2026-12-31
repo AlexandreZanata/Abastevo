@@ -21,8 +21,6 @@ export interface Panel {
   navigate(path: string): void;
   // A page of the panel, whoever is signed in.
   known(path: string): boolean;
-  // The person signed in may open it.
-  opens(path: string): boolean;
   // The person is known: what they may open, and their pages.
   enter(session: Whoami): Promise<void>;
   // Nobody is signed in any more.
@@ -166,7 +164,8 @@ export class Session {
     if (!this.api.hasSession()) return;
     const { wanted } = this;
     this.wanted = '';
-    this.panel.navigate(wanted !== '' && this.panel.opens(wanted.split('?')[0] ?? '') ? wanted : OVERVIEW_PATH);
+    // The panel itself refuses a page that the person may not open.
+    this.panel.navigate(wanted || OVERVIEW_PATH);
   }
 
   private async whoEntered(): Promise<Whoami | null> {
@@ -223,7 +222,6 @@ export class Session {
   private signOut(): void {
     if (!this.api.hasSession()) return;
     this.leaving = this.confirmSignOut();
-    this.wanted = '';
     this.panel.forget();
     this.close();
   }

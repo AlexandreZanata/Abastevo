@@ -165,7 +165,6 @@ async function followRoles(): Promise<void> {
 const session = new Session(api, {
   navigate,
   known: (path) => VIEWS[path] !== undefined,
-  opens,
   async enter(who) {
     access = { owner: who.owner, permissions: who.permissions };
     await securityView.probe();
