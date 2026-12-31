@@ -278,6 +278,7 @@ class RealServerAnswersTest {
             .replace("<trace_id>", "0".repeat(32))
             .replace("<policy_version>", "mex-exploration-v1")
             .replace("<next_cursor>", CURSOR)
+            .replace("<citation>", "Abastevo, com dados da ANP.")
             .also { check(!Regex("\"<[a-z_]+>\"").containsMatchIn(it)) { "a new placeholder needs a value here" } }
             .let(::JSONArray)
             .let { rows -> (0 until rows.length()).map(rows::getJSONObject).associateBy { it.getString("request") } }
