@@ -129,6 +129,8 @@ func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 		status, code = 422, "organization.invalid"
 	case errors.Is(e, app.ErrNotFound), errors.Is(e, d.ErrClosed), errors.Is(e, app.ErrSurfaceDisabled):
 		status, code = 404, "organization.not-found"
+	default:
+		httpapi.NoteFailure(r.Context(), e)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Del("ETag")

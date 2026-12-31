@@ -87,6 +87,8 @@ func refused(w http.ResponseWriter, r *http.Request, err error) {
 		status, code = 422, "support.invalid"
 	case errors.Is(err, d.ErrDenied), errors.Is(err, org.ErrNotFound):
 		status, code = 404, "support.not-found"
+	default:
+		httpapi.NoteFailure(r.Context(), err)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Del("ETag")
