@@ -62,6 +62,7 @@ DISPUTED/UNKNOWN returns `amount_milli_brl:null`; historical/stale data may be i
 - `citation` says "Média calculada pelo Abastevo." only when the answer has a mean, and is null without data. It carries the Brasília day of the access, so the ETag changes with that day and with the revision, never with `generated_at`.
 - Only ANP figures: no community price, station, CNPJ or person.
 - It has the switch (`ANPFUEL_PRICE_RANKING_ENABLED`), the room and the allowance of the ranking, and a memory of its own with the same size, so a reader who asks for every city does not push the pages of the apps out. A city costs three small queries once in `ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS`; each request also resolves the current revision.
+- It is not a step of the [usage funnel](../product/usage-funnel.md), which follows people toward a subscription: agents and scripts read here too. `http_requests_total` and the request log count it by its route.
 
 **B-BR-AGENT-02 A contract for tools.** `GET /v1/public/openapi.json` is an OpenAPI 3.1 file with the simple answer alone, for tools that import one. It has no list of stations, no history of a station and no route that asks for a proof: history and large volumes belong to the [commercial API](../enterprise/modules/commercial-api.md).
 

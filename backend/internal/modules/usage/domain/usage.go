@@ -39,7 +39,6 @@ var table = map[request]Step{
 	{http.MethodGet, "/v1/stations/{station_id}/prices"}:          PriceReads,
 	{http.MethodGet, "/v1/stations/{station_id}/official-prices"}: PriceReads,
 	{http.MethodGet, "/v1/prices/ranking"}:                        PriceReads,
-	{http.MethodGet, "/v1/public/fuel-prices"}:                    PriceReads,
 	{http.MethodPost, "/v1/premium/status"}:                       PremiumStatusChecks,
 	{http.MethodGet, "/v1/premium/catalog"}:                       PremiumCatalogReads,
 	{http.MethodPost, "/v1/premium/purchases/verify"}:             PurchaseVerifications,
