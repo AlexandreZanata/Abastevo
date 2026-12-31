@@ -5,8 +5,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -65,6 +68,27 @@ func TestOverview_BUCBO07_OneFailingCountHidesNoOther(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Slow areas share one budget, so the answer leaves before the server ends the
+// request. An area without time left is marked and not waited for.
+func TestOverview_BUCBO07_SlowAreasEndBeforeTheRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const slow = 20
+		handler, _ := watched(successStore())
+		handler.Pending = []PendingWork{{Area: "moderation", Need: domain.ModerationRead, Count: counted(3)}}
+		for range slow {
+			handler.Pending = append(handler.Pending, PendingWork{Area: "helpdesk", Need: domain.HelpdeskRead, Count: blocked})
+		}
+		start := time.Now()
+		w := serve(t, handler, sessionRequest(http.MethodGet, "/v1/admin/overview", ""))
+		if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), `{"items":[{"area":"moderation","count":3},`) || strings.Count(w.Body.String(), `"unavailable":true`) != slow {
+			t.Fatalf("status=%d body=%s", w.Code, w.Body)
+		}
+		if took := time.Since(start); took >= httpserver.DefaultRequestTimeout {
+			t.Fatalf("the answer took %s", took)
+		}
+	})
 }
 
 // Areas that the person may not handle are neither counted nor missed.
