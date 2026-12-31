@@ -85,7 +85,8 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
 
 - A folder under `releases/` stays only while it can still be served:
   - the **current** release;
-  - the **previous** release, which is the rollback target;
+  - the **previous** release, which is the rollback target, unless it was
+    withdrawn;
   - the **withdrawal fallback**: the newest release that is not withdrawn and
     has no official pin, other than current. A source withdrawal switches to
     it (`portalgen.WithdrawalFallback`). An official-only pipeline never uses
