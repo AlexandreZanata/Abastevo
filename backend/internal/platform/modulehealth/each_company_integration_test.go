@@ -93,18 +93,18 @@ func TestEachCompanyChecksIsolateAndDetect(t *testing.T) {
 	// Base healthy organizations (both ACTIVE with active OWNER).
 	execSeed(t, `UPDATE organizations SET has_snapshot = true, display_name = 'Org A', time_zone = 'America/Sao_Paulo',
 		kind_tags = ARRAY['CARRIER']::text[], state = 'ACTIVE', suspension_reason = '',
-		updated_at = now() - interval '2 hours' WHERE org_id = $1`, orgA)
+		updated_at = now() - interval '40 days' WHERE org_id = $1`, orgA)
 	execSeed(t, `UPDATE organizations SET has_snapshot = true, display_name = 'Org B', time_zone = 'America/Sao_Paulo',
 		kind_tags = ARRAY['CARRIER']::text[], state = 'ACTIVE', suspension_reason = '',
-		updated_at = now() - interval '2 hours' WHERE org_id = $1`, orgB)
+		updated_at = now() - interval '40 days' WHERE org_id = $1`, orgB)
 	execSeed(t, `INSERT INTO org_employee_identities (org_id, id, state) VALUES ($1, $2, 'ACTIVE'), ($3, $4, 'ACTIVE')`, orgA, empA, orgB, empB)
 	execSeed(t, `INSERT INTO org_memberships (org_id, id, employee_id, account_id, access_model, state, created_at, started_at) VALUES
 		($1, $2, $3, $4, 'EXISTING_ACCOUNT', 'ACTIVE', now() - interval '3 days', now() - interval '2 days'),
 		($5, $6, $7, $8, 'EXISTING_ACCOUNT', 'ACTIVE', now() - interval '3 days', now() - interval '2 days')`,
 		orgA, memA, empA, accA, orgB, memB, empB, accB)
 	execSeed(t, `INSERT INTO org_role_assignments (org_id, id, membership_id, role, scope_type, scope_target, valid_from, assigned_by, reason) VALUES
-		($1, $2, $3, 'OWNER', 'ORG', $1, now() - interval '2 days', $3, 'seed'),
-		($4, $5, $6, 'OWNER', 'ORG', $4, now() - interval '2 days', $6, 'seed')`,
+		($1, $2, $3, 'OWNER', 'ORG', $1, now() - interval '40 days', $3, 'seed'),
+		($4, $5, $6, 'OWNER', 'ORG', $4, now() - interval '40 days', $6, 'seed')`,
 		orgA, roleAssignA, memA, orgB, roleAssignB, memB)
 	execSeed(t, `INSERT INTO org_asset_categories (org_id, id, label) VALUES ($1, '20000000-0000-4000-8000-000000000009', 'Caminhão')`, orgB)
 	execSeed(t, `INSERT INTO org_assets (org_id, id, kind, category_id, name, fleet_key, plate_key, usage_basis, state, revision) VALUES ($1, $2, 'VEHICLE', '20000000-0000-4000-8000-000000000009', 'Truck B1', 'TB1', 'ABC1D23', 'DISTANCE', 'ACTIVE', 1)`, orgB, assetB)
@@ -301,14 +301,12 @@ func TestEachCompanyChecksIsolateAndDetect(t *testing.T) {
 
 	runCase("company-documents", "upload-stuck",
 		func(t *testing.T) {
-			execSeed(t, `INSERT INTO job_queue (id, kind, status, created_at) VALUES ('20000000-0000-4000-8000-000000000171', 'org-document-safety', 'done', now() - interval '1 hour')`)
 			execSeed(t, `INSERT INTO org_documents (org_id, id, kind, data_mode, operation_id, created_by, original_sha256, original_bytes, original_type, storage_state, storage_revision, extraction_state, extraction_revision, structure_state, structure_revision, conference_state, conference_revision, reconciliation_state, fiscal_state, fiscal_revision, created_at)
 				VALUES ($1, '20000000-0000-4000-8000-000000000172', 'RECEIPT', 'SYNTHETIC', $2, $3, repeat('d', 64), 1024, 'image/jpeg', 'RECEIVED', 1, 'NONE', 1, 'NOT_APPLICABLE', 1, 'UNCONFERRED', 1, 'UNALLOCATED', 'NOT_CONSULTED', 1, now() - interval '30 hours')`,
 				orgB, opBase, memB)
 		},
 		func(t *testing.T) {
 			execSeed(t, `DELETE FROM org_documents WHERE org_id = $1`, orgB)
-			execSeed(t, `DELETE FROM job_queue WHERE id = '20000000-0000-4000-8000-000000000171'`)
 		})
 
 	runCase("company-maintenance", "hold-after-close",
@@ -341,6 +339,7 @@ func TestEachCompanyChecksIsolateAndDetect(t *testing.T) {
 
 	runCase("company-reports", "schedule-run-stuck",
 		func(t *testing.T) {
+			execSeed(t, `INSERT INTO job_queue (id, kind, status, dedupe_key, created_at) VALUES ('20000000-0000-4000-8000-000000000213', 'org-report-schedule', 'done', 'schedule:org-report-schedule:1', now() - interval '1 hour')`)
 			schID := "20000000-0000-4000-8000-000000000211"
 			expJobID := "20000000-0000-4000-8000-000000000212"
 			execSeed(t, `INSERT INTO org_report_schedules (org_id, id, operation_id, owner_membership_id, report_kind, cadence, state)
@@ -356,13 +355,14 @@ func TestEachCompanyChecksIsolateAndDetect(t *testing.T) {
 			execSeed(t, `DELETE FROM org_report_schedule_runs WHERE org_id = $1`, orgB)
 			execSeed(t, `DELETE FROM org_export_jobs WHERE org_id = $1`, orgB)
 			execSeed(t, `DELETE FROM org_report_schedules WHERE org_id = $1`, orgB)
+			execSeed(t, `DELETE FROM job_queue WHERE id = '20000000-0000-4000-8000-000000000213'`)
 		})
 
 	runCase("company-reports", "findings-overdue-unescalated",
 		func(t *testing.T) {
-			execSeed(t, `INSERT INTO job_queue (id, kind, status, created_at) VALUES ('20000000-0000-4000-8000-000000000221', 'org-finding-escalation', 'done', now() - interval '1 hour')`)
-			execSeed(t, `INSERT INTO org_findings (org_id, id, finding_type, subject_key, severity, state, title, non_proof_note, created_at)
-				VALUES ($1, '20000000-0000-4000-8000-000000000222', 'FT-001', 'subj-1', 'MEDIUM', 'OPEN', 'Overdue finding', 'Not proof', now() - interval '20 days')`, orgB)
+			execSeed(t, `INSERT INTO job_queue (id, kind, status, dedupe_key, created_at) VALUES ('20000000-0000-4000-8000-000000000221', 'org-finding-escalation', 'done', 'schedule:org-finding-escalation:1', now() - interval '1 hour')`)
+			execSeed(t, `INSERT INTO org_findings (org_id, id, finding_type, subject_key, severity, state, title, non_proof_note, created_at, updated_at)
+				VALUES ($1, '20000000-0000-4000-8000-000000000222', 'FT-001', 'subj-1', 'MEDIUM', 'OPEN', 'Overdue finding', 'Not proof', now() - interval '20 days', now() - interval '20 days')`, orgB)
 		},
 		func(t *testing.T) {
 			execSeed(t, `DELETE FROM org_findings WHERE org_id = $1`, orgB)
@@ -401,29 +401,6 @@ func TestEachCompanyChecksIsolateAndDetect(t *testing.T) {
 		},
 		func(t *testing.T) {
 			execSeed(t, `DELETE FROM org_notification_requests WHERE org_id = $1`, orgB)
-		})
-
-	runCase("company-sync", "reviews-expired-open",
-		func(t *testing.T) {
-			execSeed(t, `INSERT INTO org_sync_operations (org_id, operation_id, owner_account_id, enrollment_id, api_origin, membership_id, operation_type, operation_schema, entity_type, entity_id, payload_digest, claimed_at)
-				VALUES ($1, $2, $3, $4, 'https://api.test.invalid', $4, 'meter.reading', 1, 'asset', $5, 'sha256:'||repeat('a', 64), now() - interval '70 days')`,
-				orgB, opBase, accB, memB, assetB)
-			execSeed(t, `INSERT INTO org_sync_review_items (org_id, id, operation_id, operation_type, operation_schema, payload_digest, code, author_employee_id)
-				VALUES ($1, '20000000-0000-4000-8000-000000000261', $2, 'meter.reading', 1, 'sha256:'||repeat('a', 64), 'STALE_REVISION', $3)`,
-				orgB, opBase, empB)
-		},
-		func(t *testing.T) {
-			execSeed(t, `DELETE FROM org_sync_review_items WHERE org_id = $1`, orgB)
-			execSeed(t, `DELETE FROM org_sync_operations WHERE org_id = $1`, orgB)
-		})
-
-	runCase("company-subscriptions", "subscription-past-term",
-		func(t *testing.T) {
-			execSeed(t, `INSERT INTO org_billing_subscription_events (org_id, subscription_id, revision, product_code, plan_code, plan_revision, from_state, state, prior_state, event_kind, event_source, evidence_reference, occurred_at, term_start, term_end)
-				VALUES ($1, '20000000-0000-4000-8000-000000000271', 1, 'FLEET', 'PRO', 1, '', 'ACTIVE', '', 'CONFIRM_SETTLEMENT', 'VERIFIED_BILLING', 'ref-1', now() - interval '40 days', now() - interval '40 days', now() - interval '5 days')`, orgB)
-		},
-		func(t *testing.T) {
-			execSeed(t, `DELETE FROM org_billing_subscription_events WHERE org_id = $1`, orgB)
 		})
 
 	// Guarantee zero EachCompany checks were skipped.

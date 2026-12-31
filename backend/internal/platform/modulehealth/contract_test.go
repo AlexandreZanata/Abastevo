@@ -1,7 +1,9 @@
 package modulehealth
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -112,6 +114,39 @@ func TestTheContractsCoverTheProduct(t *testing.T) {
 	for _, route := range routes {
 		if owner := Owner(contracts, route[1]); !declared[owner] {
 			t.Errorf("%s has no contract (it would be counted as %q)", route[1], owner)
+		}
+	}
+}
+
+// B-BR-MODULE-05: the rule of a check is written somewhere, so that who reads the
+// notice can learn what was promised. The companies name their rules in full.
+func TestTheCompanyChecksNameARuleThatExists(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..")
+	var text strings.Builder
+	for _, folder := range []string{"docs", filepath.Join("contracts", "rules")} {
+		if err := filepath.WalkDir(filepath.Join(root, folder), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".md") && !strings.HasSuffix(path, ".json") {
+				return err
+			}
+			raw, err := os.ReadFile(path)
+			text.Write(raw)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	written := map[string]bool{}
+	for _, id := range regexp.MustCompile(`\b(?:B-)?BR-[A-Z]+-\d+\b`).FindAllString(text.String(), -1) {
+		written[id] = true
+	}
+	for _, contract := range companies() {
+		for _, check := range contract.Checks {
+			if !strings.HasPrefix(contract.Module, "company-") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(root, check.Rule)); err != nil && !written[check.Rule] {
+				t.Errorf("%s/%s: nobody wrote the rule %s", contract.Module, check.Name, check.Rule)
+			}
 		}
 	}
 }
