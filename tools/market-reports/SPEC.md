@@ -95,8 +95,9 @@ resource and works with a keyboard from 320 CSS pixels up, and a phone zoomed
 to 200% still shows every number whole. A table wider than the screen slides,
 says so and sizes its columns to exact whole cities, or to one half of a city
 on narrow phones, so no number stops half hidden below the names or sliced at
-the right edge of the frame. The name of the city stays above each half. The
-PDF has searchable text, page numbers, source and competence on every page.
+the right edge of the frame. The name of the city, and a note that stands in for
+its two numbers, stay visible in each half. The PDF has searchable text, page
+numbers, source and competence on every page.
 
 CSV files use UTF-8 with BOM, semicolon, CRLF and decimal comma, as Brazilian
 spreadsheets expect. Quote every text. Prefix a text that a spreadsheet could
