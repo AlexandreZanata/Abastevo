@@ -174,8 +174,10 @@ struct GamePanel<Buttons: View>: View {
             // The table under it gets no touches.
             Color.black.opacity(0.6).contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
-                card
-                ScrollView { card }
+                card(isSmall: false)
+                // On a small phone lying down the first button stays in view.
+                card(isSmall: true)
+                ScrollView { card(isSmall: true) }
             }
             .frame(maxWidth: 380)
             .padding(16)
@@ -186,10 +188,10 @@ struct GamePanel<Buttons: View>: View {
         .onAppear { AccessibilityNotification.Announcement(title).post() }
     }
 
-    private var card: some View {
+    private func card(isSmall: Bool) -> some View {
         VStack(spacing: 8) {
             // Tracking takes away the ligature of "fi", which would hide the dot of the i.
-            Text(title).font(.sign(30)).tracking(-0.1).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(title).font(.sign(isSmall ? 24 : 30)).tracking(-0.1).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             if record {
                 Text(GameText.plain("android.games_new_record")).font(.titleMedium)
                     .foregroundStyle(AbastevoTheme.accent(scheme)).multilineTextAlignment(.center)
@@ -199,7 +201,7 @@ struct GamePanel<Buttons: View>: View {
             VStack(spacing: 8, content: buttons).padding(.top, 4)
         }
         .foregroundStyle(AbastevoTheme.primary(scheme), AbastevoTheme.muted(scheme))
-        .padding(20)
+        .padding(isSmall ? 12 : 20)
         .frame(maxWidth: .infinity)
         .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -216,9 +218,9 @@ struct GamePanelButton: View {
 
 /// The end of a game. B-BR-GAME-04: it can come under the finger that still taps the table, so its buttons wait too.
 struct GameResult: View {
+    @State private var ready = false
     let title: String
     let text: String
-    @State private var ready = false
     var record = false
     let onAgain: () -> Void
     let onBack: () -> Void

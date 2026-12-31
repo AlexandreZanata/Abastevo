@@ -197,22 +197,24 @@ internal fun Modifier.shrinksToFit(least: Float, byWords: Boolean = false): Modi
 /** What stands over the table at the end of a game or in a pause. TalkBack speaks its [title] when it comes. */
 @Composable
 internal fun GamePanel(title: String, text: String, record: Boolean = false, spoken: String? = null, buttons: @Composable ColumnScope.() -> Unit) {
-    Box(
+    BoxWithConstraints(
         // The table under it gets no touches.
         Modifier.fillMaxSize().background(Color(0x99000000)).pointerInput(Unit) {},
         contentAlignment = Alignment.Center,
     ) {
+        // On a small phone lying down the first button stays in view.
+        val isSmall = maxHeight < 290.dp && maxWidth < 320.dp
         Surface(
-            Modifier.padding(16.dp).widthIn(max = 380.dp).testTag("game_panel").semantics { paneTitle = title },
+            Modifier.padding(if (isSmall) 8.dp else 16.dp).widthIn(max = 380.dp).testTag("game_panel").semantics { paneTitle = title },
             shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             val speech = if (spoken == null) Modifier else Modifier.semantics { contentDescription = "$text $spoken" }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(speech).padding(20.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(speech).padding(if (isSmall) 12.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(title, Modifier.semantics { heading() }, style = SignStyle.copy(fontSize = 30.sp, lineHeight = 36.sp))
+                Text(title, Modifier.semantics { heading() }, style = SignStyle.copy(fontSize = if (isSmall) 24.sp else 30.sp, lineHeight = if (isSmall) 29.sp else 36.sp))
                 if (record) Text(stringResource(R.string.games_new_record), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
                 val detail = if (spoken == null) Modifier else Modifier.clearAndSetSemantics {}
                 Text(text, Modifier.padding(bottom = 4.dp).then(detail), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)

@@ -205,17 +205,18 @@ internal fun GamePage(
             Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             val lying = maxWidth > maxHeight * 1.15f
-            // On short phones leave both rows of large controls in view.
-            val wideScores = largeActions && maxHeight < 330.dp && maxWidth >= 580.dp
+            // On short phones leave both rows of large controls in view, and 240 dp of the width to the table and its panel.
+            val wideScores = largeActions && maxHeight < 330.dp && maxWidth >= 520.dp
+            val sideWidth = if (wideScores) minOf(330.dp, maxWidth - 240.dp) else 232.dp
             CappedFont {
                 if (lying) {
                     Row(Modifier.fillMaxSize()) {
                         Stage(Modifier.weight(1f).fillMaxHeight())
                         Column(
-                            covered.width(if (wideScores) 330.dp else 232.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                            covered.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState())
                                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(horizontal = 12.dp, vertical = if (wideScores) 2.dp else 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (wideScores) 6.dp else 8.dp),
                         ) {
                             score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth()) }
                             actions.chunked(2).forEach { ActionRow(it, largeActions) }

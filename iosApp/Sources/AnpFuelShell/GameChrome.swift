@@ -81,18 +81,19 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
 
     var body: some View {
         GeometryReader { room in
-            let wideScores = largeActions && room.size.height < 330 && room.size.width >= 580
+            // On short phones leave both rows of large controls in view, and 240 points of the width to the table and its panel.
+            let wideScores = largeActions && room.size.height < 330 && room.size.width >= 520
             if room.size.width > room.size.height * 1.15 {
                 HStack(spacing: 0) {
                     middle
                     ScrollView {
-                        VStack(spacing: 8) {
+                        VStack(spacing: wideScores ? 6 : 8) {
                             ForEach(rows(score.count, size: wideScores ? 3 : 2), id: \.lowerBound) { scoreRow(Array(score[$0])) }
                             ForEach(rows(actions.count, size: 2), id: \.lowerBound) { actionRow(Array(actions[$0])) }
                         }
-                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .padding(.horizontal, 12).padding(.vertical, wideScores ? 2 : 4)
                     }
-                    .frame(width: wideScores ? 330 : 232)
+                    .frame(width: wideScores ? min(330, room.size.width - 240) : 232)
                     .accessibilityHidden(isCovered)
                 }
             } else {
