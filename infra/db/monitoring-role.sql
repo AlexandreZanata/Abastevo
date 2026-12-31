@@ -6,7 +6,7 @@
 -- reason of each data source, and the incidents of the modules with the time of
 -- the last look at them: no payload, no error text, no company, account or
 -- station, no other table.
--- Apply after 000540 as the migration owner to an existing ordinary login;
+-- Apply after 000544 as the migration owner to an existing ordinary login;
 -- the operator creates the login and sets its password from a secret first:
 --   psql "<owner DSN>" -v ON_ERROR_STOP=1 -v monitoring_role=abastevo_monitoring -f infra/db/monitoring-role.sql
 -- Idempotent. It refuses a privileged, owning or member login.

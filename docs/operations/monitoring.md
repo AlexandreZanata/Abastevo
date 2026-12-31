@@ -227,7 +227,7 @@ daily copies, so the host check below watches them.
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000540 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000544 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -296,12 +296,14 @@ Operate:
 - `sources_unhealthy`, `survey_held` and `source_health_stale` came with migration
   000501. They read nothing while their switch is off, so re-pin the image at any
   time, but re-apply the role script before [turning them on](source-health.md#turn-it-on).
-- `modules_broken`, `modules_degraded`, `modules_unwatched` and `modules_blind`
-  came with migration 000540. They are the last rules and have no switch:
-  re-apply the role script, which now also grants the incidents and the
-  `module`, `signal`, `blind` and `looked_at` columns of `module_signals`, and
-  then re-pin the image. In the other order `eval_failed` names `modules_broken`
-  (or `modules_blind` for an older 000540 login), and only these rules are lost.
+- `modules_broken`, `modules_degraded` and `modules_unwatched` came with
+  migration 000540, and `modules_blind` with 000544. They are the last rules and
+  have no switch. Keep this order: the migrations of the release, then the role
+  script, which now also grants the incidents and the `module`, `signal`, `blind`
+  and `looked_at` columns of `module_signals`, then the image. Before 000544 the
+  script stops at the column `blind` and grants nothing. With the image before the
+  script, `eval_failed` names `modules_broken` (or `modules_blind` for a login of
+  000540), and only these rules are lost.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
   `org_platform_index`, `coin_visits`, `helpdesk_files`, `source_checks`,
   `module_incidents` or `module_signals`, re-apply the role script before
