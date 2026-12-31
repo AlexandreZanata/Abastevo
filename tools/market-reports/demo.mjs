@@ -28,13 +28,16 @@ function print(jobs, date, aborted) {
     let limit = /** @type {NodeJS.Timeout | undefined} */ (undefined);
     const stop = () => { child.kill(); limit = setTimeout(() => child.kill('SIGKILL'), 15_000); };
     const kill = () => child.kill('SIGKILL');
-    aborted.addEventListener('abort', stop, { once: true });
-    process.once('exit', kill);
-    child.on('error', reject);
-    child.on('exit', (code, signal) => {
+    const cleanup = () => {
       clearTimeout(limit);
       aborted.removeEventListener('abort', stop);
       process.off('exit', kill);
+    };
+    aborted.addEventListener('abort', stop, { once: true });
+    process.once('exit', kill);
+    child.on('error', (error) => { cleanup(); reject(error); });
+    child.on('exit', (code, signal) => {
+      cleanup();
       if (code === 0) resolve();
       else reject(new Error(`PDF printing failed (${signal ?? code}).`));
     });

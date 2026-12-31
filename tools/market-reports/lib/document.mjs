@@ -24,7 +24,7 @@ const caption = (title, detail) => html`<caption><span>${title}${detail ? html`<
 /** @param {string} text */
 const none = (text) => html`<span class="none">${text}</span>`;
 /** Bar for a share already printed beside it. @param {number} part @param {number} whole */
-const bar = (part, whole) => html`<span class="bar" aria-hidden="true"><i style="width:${(whole ? (part * 100) / whole : 0).toFixed(2)}%"></i></span>`;
+const bar = (part, whole) => html`<span class="bar" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, whole ? (part * 100) / whole : 0)).toFixed(2)}%"></i></span>`;
 /** @param {number} part @param {number} whole */
 const share = (part, whole) => (!whole ? none('base 0') : part === whole ? '100%' : percent({ part, whole }));
 
@@ -179,10 +179,27 @@ function method({ cities, month, baseMonth }, edition) {
   </section>`;
 }
 
+/** Pure YYYY-MM-DD calendar check without platform clocks. @param {unknown} value */
+export function isCalendarDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+/** @param {Brand} brand */
+export function checkBrand(brand) {
+  if (!brand || typeof brand !== 'object' || typeof brand.notice !== 'string' || !SVG_DATA.test(brand.mark) || !SVG_DATA.test(brand.word)
+    || brand.notice.includes('--') || /^(?:>|->)/.test(brand.notice) || /(?:-|<!-)$/.test(brand.notice)) {
+    throw new TypeError('Invalid report brand');
+  }
+}
+
 /** @param {Brand} brand @param {Edition | undefined} edition @param {Download[]} downloads */
-function checkOptions({ mark, word, notice }, edition, downloads) {
-  if (!SVG_DATA.test(mark) || !SVG_DATA.test(word) || notice.includes('--')) throw new TypeError('Invalid report brand');
-  if (edition && (!/^[0-9a-f]{64}$/.test(edition.sha256) || !/^\d{4}-\d{2}-\d{2}$/.test(edition.reviewed))) throw new TypeError('Invalid edition reference');
+function checkOptions(brand, edition, downloads) {
+  checkBrand(brand);
+  if (edition && (!/^[0-9a-f]{64}$/.test(edition.sha256) || !isCalendarDay(edition.reviewed))) throw new TypeError('Invalid edition reference');
   if (!downloads.every(({ href }) => /^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:pdf|csv)$/.test(href))) throw new TypeError('Invalid download name');
 }
 

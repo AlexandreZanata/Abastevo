@@ -44,7 +44,10 @@ test('refuses a damaged or unexpected edition', (t) => {
   refuse({ change: ({ manifest }) => { manifest.version = 2; } }, /version/);
   refuse({ change: ({ manifest }) => { manifest.month = '2026-13'; } }, /competence/);
   refuse({ change: ({ manifest }) => { manifest.reviewed = '2026-09-01'; } }, /competence/);
+  refuse({ change: ({ manifest }) => { manifest.reviewed = '2026-02-31'; } }, /competence/);
   refuse({ change: ({ manifest }) => { manifest.sources[0].url = 'https://www.gov.br.evil.test/x'; } }, /source/);
+  refuse({ change: ({ manifest }) => { manifest.sources[0].url = 'https://user@www.gov.br/transportes/x'; } }, /source/);
+  refuse({ change: ({ manifest }) => { manifest.sources[0].url = 'https://www.gov.br:8443/transportes/x'; } }, /source/);
   refuse({ change: ({ manifest }) => { manifest.sources[0].month = '2026-09'; } }, /city source/);
   refuse({ change: ({ manifest }) => { manifest.sources[1].total = 8; } }, /state source/);
   refuse({ change: ({ manifest }) => { manifest.geographyRules = 'fleet-v2'; } }, /version/);

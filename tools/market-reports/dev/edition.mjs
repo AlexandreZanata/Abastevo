@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import { isCalendarDay } from '../lib/document.mjs';
 
 export const EDITION = path.resolve(import.meta.dirname, '../../../backend/internal/modules/market/snapshot/data');
 const LIMIT = 32 << 20;
@@ -17,16 +18,19 @@ function need(ok, message) {
 }
 
 /** @param {any} source */
-const official = (source) => typeof source?.url === 'string' && URL.canParse(source.url)
-  && new URL(source.url).protocol === 'https:' && HOSTS.has(new URL(source.url).hostname)
-  && /^[0-9a-f]{64}$/.test(source.sha256) && source.rejected === 0;
+const official = (source) => {
+  if (typeof source?.url !== 'string' || !URL.canParse(source.url)) return false;
+  const parsed = new URL(source.url);
+  return parsed.href === source.url && parsed.protocol === 'https:' && HOSTS.has(parsed.hostname)
+    && parsed.username === '' && parsed.port === '' && /^[0-9a-f]{64}$/.test(source.sha256) && source.rejected === 0;
+};
 
 /** @param {string} [directory] */
 export function openEdition(directory = EDITION) {
   const { sha256, ...meta } = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
   need(meta.version === 1 && meta.geographyRules === 'fleet-v1', 'unknown version');
   need(typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256), 'invalid digest');
-  need(/^\d{4}-(?:0[1-9]|1[0-2])$/.test(meta.month) && /^\d{4}-\d{2}-\d{2}$/.test(meta.reviewed) && meta.reviewed >= `${meta.month}-01`, 'invalid competence');
+  need(/^\d{4}-(?:0[1-9]|1[0-2])$/.test(meta.month) && isCalendarDay(meta.reviewed) && meta.reviewed >= `${meta.month}-01`, 'invalid competence');
   need(Array.isArray(meta.sources) && meta.sources.every(official), 'unofficial or rejected source');
   /** @param {string} kind */
   const current = (kind) => {

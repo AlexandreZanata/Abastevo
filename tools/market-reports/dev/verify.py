@@ -516,7 +516,7 @@ def printed(package, parser, check):
     for section, tables in parser.sections.items():
         for row in (row for table in tables for row in table):
             for cell in row:
-                if not cell or " · IBGE " in cell:
+                if not cell:
                     continue
                 missing = [w for w in cell.split() if w not in words]
                 check.same(missing, [], f"PDF {section} {cell}")

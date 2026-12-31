@@ -36,11 +36,13 @@ export function changeFrom(count, base) {
 function rank(cities, read, compare, sign) {
   /** @type {{ city: Studied, value: T }[]} */
   const rows = [];
+  /** @type {Studied[]} */
+  const excluded = [];
   for (const city of cities) {
     const value = read(city);
-    if (value !== null) rows.push({ city, value });
+    if (value === null) excluded.push(city);
+    else rows.push({ city, value });
   }
-  const excluded = cities.filter((city) => read(city) === null);
   if (rows.length === 0) return { state: 'none', value: null, worstValue: null, winners: [], falls: [], worst: [], excluded };
   const ordered = rows.toSorted((a, b) => compare(b.value, a.value));
   const [value, worstValue] = [ordered[0].value, ordered[ordered.length - 1].value];

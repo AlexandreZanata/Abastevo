@@ -55,37 +55,41 @@ def print_jobs(jobs, day):
             executable_path=chrome,
             args=QUIET,
         )
-        for job in jobs:
-            url = Path(job["html"]).resolve().as_uri()
-            refused = []
-            context = browser.new_context(
-                offline=True, java_script_enabled=False, service_workers="block"
-            )
+        try:
+            for job in jobs:
+                url = Path(job["html"]).resolve().as_uri()
+                refused = []
+                context = browser.new_context(
+                    offline=True, java_script_enabled=False, service_workers="block"
+                )
+                try:
 
-            def admit(route, *, url=url, refused=refused):
-                if route.request.url == url:
-                    route.continue_()
-                else:
-                    refused.append(route.request.url)
-                    route.abort()
+                    def admit(route, *, url=url, refused=refused):
+                        if route.request.url == url:
+                            route.continue_()
+                        else:
+                            refused.append(route.request.url)
+                            route.abort()
 
-            context.route("**/*", admit)
-            page = context.new_page()
-            # Screen rules would make Chromium number elements in random order.
-            page.emulate_media(media="print")
-            page.goto(url, wait_until="load")
-            pdf = page.pdf(
-                prefer_css_page_size=True,
-                print_background=True,
-                tagged=True,
-                outline=True,
-            )
-            if refused:
-                raise ValueError(f"{len(refused)} external requests refused")
-            with open(job["pdf"], "xb") as output:
-                output.write(reproducible(pdf, day))
-            context.close()
-        browser.close()
+                    context.route("**/*", admit)
+                    page = context.new_page()
+                    # Screen rules would make Chromium number elements in random order.
+                    page.emulate_media(media="print")
+                    page.goto(url, wait_until="load")
+                    pdf = page.pdf(
+                        prefer_css_page_size=True,
+                        print_background=True,
+                        tagged=True,
+                        outline=True,
+                    )
+                    if refused:
+                        raise ValueError(f"{len(refused)} external requests refused")
+                    with open(job["pdf"], "xb") as output:
+                        output.write(reproducible(pdf, day))
+                finally:
+                    context.close()
+        finally:
+            browser.close()
 
 
 if __name__ == "__main__":

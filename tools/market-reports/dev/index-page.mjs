@@ -1,4 +1,5 @@
 // Local start page of the example package.
+import { checkBrand } from '../lib/document.mjs';
 import { html, raw } from '../lib/markup.mjs';
 import { list, monthName } from '../lib/numbers.mjs';
 import { stylesheet } from '../lib/style.mjs';
@@ -9,6 +10,7 @@ import { place } from '../lib/wording.mjs';
  * @param {import('../lib/document.mjs').Brand} brand
  */
 export function renderIndex(examples, brand) {
+  checkBrand(brand);
   const css = stylesheet({ fonts: brand.fonts, header: 'Abastevo Mercado', footer: 'Exemplos de comparação de frotas' });
   return html`<!doctype html>
 <html lang="pt-BR">

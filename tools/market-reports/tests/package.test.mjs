@@ -37,6 +37,7 @@ test('leaves nothing behind when a step fails', async (t) => {
   await assert.rejects(publish(target, async (stage) => { await complete(stage); throw new Error('disk full'); }), /disk full/);
   await assert.rejects(publish(target, async (stage) => { write(stage, 'a.csv', 'x'); }), /no manifest/);
   await assert.rejects(publish(target, async (stage) => { write(stage, 'a.csv', ''); writeManifest(stage, {}); }), /Empty output/);
+  await assert.rejects(publish(target, async (stage) => { write(stage, 'a.txt', 'x'); writeManifest(stage, {}); }), /Unsupported output type/);
   await assert.rejects(publish(target, async (stage) => { write(stage, 'a.csv', 'x'); write(stage, 'a.csv', 'y'); }), /EEXIST/);
   assert.deepEqual(fs.readdirSync(directory), []);
   fs.chmodSync(directory, 0o500);

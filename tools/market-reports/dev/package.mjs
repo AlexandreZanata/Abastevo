@@ -66,7 +66,9 @@ export function writeManifest(directory, about) {
   const arquivos = filesIn(directory).map((caminho) => {
     const bytes = fs.readFileSync(path.join(directory, caminho));
     if (bytes.length === 0) throw new Error(`Empty output: ${caminho}`);
-    return { caminho, tipo: TYPES[path.extname(caminho)], bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    const tipo = TYPES[path.extname(caminho)];
+    if (!tipo) throw new Error(`Unsupported output type: ${caminho}`);
+    return { caminho, tipo, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   });
   write(directory, MANIFEST, `${JSON.stringify({ versao: 1, ...about, arquivos }, null, 2)}\n`);
 }

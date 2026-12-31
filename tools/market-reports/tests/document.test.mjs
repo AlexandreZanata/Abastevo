@@ -180,6 +180,10 @@ test('runs anywhere: the library works without a platform, network or clock', ()
 test('refuses unsafe presentation options and inconsistent replies', () => {
   assert.throws(() => createReport(pair(), { ...options, folder: '../x' }), TypeError);
   assert.throws(() => createReport(pair(), { ...options, edition: { sha256: 'x', reviewed: '2026-12-30' } }), TypeError);
+  assert.throws(() => createReport(pair(), { ...options, edition: { sha256: 'a'.repeat(64), reviewed: '2026-02-31' } }), TypeError);
+  assert.throws(() => createReport(pair(), { brand: { ...brand, notice: '->bad' } }), TypeError);
+  assert.throws(() => createReport(pair(), { brand: { ...brand, notice: 'bad-' } }), TypeError);
+  assert.throws(() => createReport(pair(), { brand: { ...brand, notice: 'x --> y' } }), TypeError);
   assert.throws(() => createReport(pair(), { brand: { ...brand, mark: 'https://x.test/a.svg' } }), TypeError);
   assert.throws(() => createReport(pair(), { brand: { ...brand, fonts: [{ family: 'A', weight: '400 700', data: 'https://x.test/a.woff2' }] } }), TypeError);
   assert.throws(() => createReport({ ...pair(), rows: [] }, options), ReportError);
