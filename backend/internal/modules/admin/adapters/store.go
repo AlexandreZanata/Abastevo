@@ -637,24 +637,23 @@ func (s *Store) ConfirmFreshTx(ctx context.Context, tx pgx.Tx, sessionID string)
 }
 
 func (s *Store) confirm(ctx context.Context, tx pgx.Tx, m app.Mutation, fresh bool) error {
-	if fresh {
-		if err := s.ConfirmFreshTx(ctx, tx, m.SessionID); err != nil {
-			return err
-		}
-	}
+	// The person before the session: a login and a removal lock in that order, so
+	// a command cannot deadlock with them.
 	if err := confirmActor(ctx, tx, m); err != nil {
 		return err
 	}
-	if fresh || (m.Action != "admin.grant.create" && m.Action != "admin.grant.revoke") {
-		return nil
+	switch {
+	case fresh:
+		return s.ConfirmFreshTx(ctx, tx, m.SessionID)
+	case m.Action == "admin.grant.create", m.Action == "admin.grant.revoke":
+		return lockLiveSession(ctx, tx, m.SessionID)
 	}
-	return lockLiveSession(ctx, tx, m.SessionID)
+	return nil
 }
 
 // lockLiveSession holds a live session until the grant commits, so logout and
 // global revocation win or wait (B-BR-ADM-14). A replay needs the same
-// authority as a new grant. The person's row is locked before, in the order a
-// removal uses, so the two cannot deadlock.
+// authority as a new grant.
 func lockLiveSession(ctx context.Context, tx pgx.Tx, sessionID string) error {
 	_, err := qadmin.New(tx).LockGrantOperator(ctx, uid(sessionID))
 	if errors.Is(err, pgx.ErrNoRows) {

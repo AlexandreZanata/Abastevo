@@ -374,6 +374,55 @@ func TestTeam_BO08_ASuspendedPersonReturnsWithANewKey(t *testing.T) {
 	}
 }
 
+// A login holds the person and then ends the session that the browser sent
+// (ADM-05), as a suspension does. A command that needs a recent sign-in takes the
+// same order: the other one is a deadlock, and one of the two answers 503.
+func TestTeam_BO03_AFreshCommandLocksThePersonBeforeTheSession(t *testing.T) {
+	h := newTeam(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	id, key := h.member("Rita", h.role("Empresas", string(domain.CompaniesManage)))
+	session := h.login(key)
+	command := h.command(session, domain.CompaniesManage, "touch")
+	login, err := h.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rollback(login)
+	if _, err := login.Exec(ctx, "SELECT 1 FROM backoffice_members WHERE id = $1 FOR UPDATE", id); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.store.MutateFresh(ctx, command, touch)
+		done <- err
+	}()
+	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
+		if err := h.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := login.Exec(ctx, "UPDATE admin_sessions SET revoked_at = clock_timestamp() WHERE id = $1", session.ID); err != nil {
+		t.Fatalf("the login cannot end the session: %v", err)
+	}
+	if err := login.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("command of the ended session: %v", err)
+	}
+	// Signing in again would not help a person who does not hold the power.
+	old := h.login(key)
+	if _, err := h.pool.Exec(ctx, "UPDATE admin_sessions SET created_at = created_at - interval '16 minutes' WHERE id = $1", old.ID); err != nil {
+		t.Fatal(err)
+	}
+	for need, want := range map[domain.Permission]error{domain.CompaniesManage: domain.ErrSignInAge, domain.OwnerOnly: domain.ErrForbidden} {
+		if _, err := h.store.MutateFresh(ctx, h.command(old, need, "touch"), touch); !errors.Is(err, want) {
+			t.Fatalf("old sign-in, need %q: %v", need, err)
+		}
+	}
+}
+
 // A refused request is not activity (ADM-05): a session that its person could
 // not use goes idle, and a later end date does not bring it back.
 func TestTeam_BO08_RefusedRequestsDoNotKeepASessionAlive(t *testing.T) {
