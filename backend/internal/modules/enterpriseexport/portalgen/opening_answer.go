@@ -105,12 +105,14 @@ func (l portalLocale) answerSource(mean bool) string {
 	return strings.Join(append(parts, l.text("answer.notLive")), " ")
 }
 
-// answerPrice writes a price as the tables of the same language do.
+// answerPrice writes a price as the tables of the same language do, with a
+// no-break space: on a phone the line could end between "R$" and the number.
 func (l portalLocale) answerPrice(milli int64) string {
+	price := l.money(milli)
 	if l.Code == defaultPortalLocale {
-		return brl(milli)
+		price = brl(milli)
 	}
-	return l.money(milli)
+	return strings.Replace(price, "R$ ", "R$\u00a0", 1)
 }
 
 func (l portalLocale) join(items []string) string {

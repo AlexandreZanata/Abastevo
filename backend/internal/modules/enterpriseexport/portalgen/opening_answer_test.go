@@ -81,6 +81,22 @@ func TestStatesAreNamedAsStates(t *testing.T) {
 	}
 }
 
+// On a narrow screen a line must not end between the currency and the number.
+func TestOpeningAnswerKeepsThePriceTogether(t *testing.T) {
+	t.Parallel()
+	out := generatePricePortal(t, nil)
+	for path, prices := range map[string]int{
+		"precos/index.html": 6, "precos/mt/index.html": 6, "precos/mt/cuiaba/index.html": 6,
+		"en/fuel-prices/index.html": 6, "es/precios/mt/index.html": 6,
+	} {
+		_, answer, _ := strings.Cut(readPortal(t, out, path), "data-answer>")
+		answer, _, _ = strings.Cut(answer, "</p>")
+		if got := strings.Count(answer, "R$\u00a0"); got != prices || strings.Count(answer, "R$") != prices {
+			t.Errorf("%s: %d of %d prices stay together: %q", path, got, prices, answer)
+		}
+	}
+}
+
 // The figures of the answer are the cells of the summary table.
 func TestOpeningAnswerRepeatsTheSummaryTable(t *testing.T) {
 	t.Parallel()
@@ -173,7 +189,7 @@ func TestOpeningAnswerUnits(t *testing.T) {
 		{"es", cng, "el precio en Natal (RN) fue de R$ 4,59 a R$ 4,69 por m³ de GNV (GNC) en 2 estaciones."},
 	} {
 		l := locales[test.locale]
-		got := g.openingAnswer(l, l.text("answer.in", "place", "Natal (RN)"), []summaryRow{test.row}, 5, false)
+		got := plainText(g.openingAnswer(l, l.text("answer.in", "place", "Natal (RN)"), []summaryRow{test.row}, 5, false))
 		if !strings.Contains(got, test.want) {
 			t.Errorf("%s %s\n got %s\nwant %s", test.locale, test.row.Code, got, test.want)
 		}

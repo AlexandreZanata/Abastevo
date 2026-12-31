@@ -538,7 +538,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   count and the source, and says that this is not a live price. A state is named
   as a state, “no estado do Rio de Janeiro”, because São Paulo and Rio de Janeiro
   share their name with their capital. The paragraph reads the
-  rows of the summary table of the page, written the same way. The fuels are
+  rows of the summary table of the page, written the same way, and keeps “R$”
+  and its number on one line. The fuels are
   regular gasoline and hydrous ethanol, in this order. With only one of them it
   reads that one, and with neither the first of additive gasoline, diesel S10,
   diesel S500, CNG and LPG. Three samples get less text:
