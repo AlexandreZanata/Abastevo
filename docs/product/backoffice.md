@@ -66,12 +66,12 @@ only.
 - **BO-110** When the server ends a session, the login page says "Sua sessão
   terminou. Entre de novo para continuar." The panel remembers the page that was
   open, in memory only and only if it is a page of the panel, and opens it after
-  the sign-in if the person may. An address typed or reloaded is asked for in the
-  same way. After 25 minutes without an answer of the session, five before the
-  idle limit, the panel says when the session ends, by the idle or by the absolute
-  limit, and offers `Continuar`; after that time, as when the computer slept, it
-  says that the session ended. It never keeps a session alive by itself. A key that was accepted while the panel
-  did not open says so.
+  the sign-in if the person may. An address typed or reloaded is asked for in
+  the same way. After 25 minutes without an answer of the session, five before
+  the idle limit, the panel says when the session ends, by the idle or by the
+  absolute limit, and offers `Continuar`; after that time, as when the computer
+  slept, it says that the session ended. It never keeps a session alive by
+  itself. A key that was accepted while the panel did not open says so.
 - **BO-111** `Sair` empties the pages at once and remembers nothing. If the server
   does not confirm the end, the login page says that the session may still be open
   in this browser and offers `Tentar sair de novo`, which repeats the same
@@ -295,11 +295,11 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
   diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
   and closing. The panel offers only the actions the server lists for that
   report and person. An answer can also mark the report resolved. Closing is
-  final and asks for a confirmation. Neither resolving nor closing starts while an
-  answer is written and not sent, or still on its way. When a command is refused
-  because the report changed, the written answer and reason stay while an answer is still
-  possible. A command that fails after its report left the screen says which
-  report it was.
+  final and asks for a confirmation. Neither resolving nor closing starts while
+  an answer is written and not sent, or still on its way. When a command is
+  refused because the report changed, the written answer and reason stay while
+  an answer is still possible. A command that fails after its report left the
+  screen says which report it was.
 - **BO-115** An answer that is being written, with its reason and its choice to
   resolve, waits in memory when the report leaves the screen, and is back on its
   form, with `Seu texto não enviado foi mantido.`, when the report opens again.
