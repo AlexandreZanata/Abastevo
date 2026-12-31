@@ -5,7 +5,6 @@ import com.anpfuel.domain.model.StationPrice
 import com.anpfuel.domain.valueobject.GeoCoordinates
 import com.anpfuel.domain.valueobject.PriceAmount
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 /**
  * BR-028 — Recommends the cheapest station close to the user.
@@ -67,9 +66,9 @@ object NearestBestPriceStationRule {
         searchRadiusMeters: Double = MAX_SEARCH_RADIUS_METERS,
     ): Recommendation? {
         val cheapest = candidates.minByOrNull { it.price.value } ?: return null
+        // Exact: rounding it up would let a price above the limit compete.
         val toleranceFloor = cheapest.price.value
             .multiply(BigDecimal.ONE.add(BigDecimal.valueOf(PRICE_TOLERANCE_RATIO)))
-            .setScale(2, RoundingMode.HALF_UP)
 
         return candidates
             .filter { it.price.value <= toleranceFloor }

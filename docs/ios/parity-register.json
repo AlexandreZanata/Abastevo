@@ -1345,7 +1345,12 @@
         "FirstSurveyDownload",
         "AmountHeadline",
         "StationComparison"
-      ]
+      ],
+      "reviewed": {
+        "change": "1276627d1e0c",
+        "as": "equivalent",
+        "why": "The iPhone keeps the last file of a week whole, so a corrected ANP file already replaces the values (AnpDownloadStore.save, BR-003, ADR-040). Android also keeps a row that the new file no longer has."
+      }
     },
     "rules-savings": {
       "android": [
@@ -1362,7 +1367,12 @@
       "suites": [
         "CitySavingsRule",
         "DetourSavings"
-      ]
+      ],
+      "reviewed": {
+        "change": "b2735ea6bd34",
+        "as": "not for iOS",
+        "why": "The iPhone has no button for the nearest best price (BR-028), so its 2 % limit has no place there."
+      }
     },
     "rules-engagement": {
       "android": [
