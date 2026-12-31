@@ -1083,7 +1083,7 @@ function normProfile(raw: Record<string, unknown>): ContributorProfile {
 
 const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'contributor.invalid': 'Entrada inválida. Revise os campos.',
-  'contributor.forbidden': 'Operação não permitida para esta conta.',
+  'contributor.forbidden': 'Esta é a sua própria conta. Outra pessoa da equipe precisa decidir.',
   'contributor.not-found': 'Claim ou perfil não encontrado.',
   'contributor.conflict': 'Já existe um registro concorrente.',
   'contributor.quota': 'Cota esgotada. Tente mais tarde.',
