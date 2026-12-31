@@ -1,6 +1,7 @@
 package com.anpfuel.app.games
 
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,7 +23,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import com.anpfuel.domain.games.CargoAction
+import com.anpfuel.domain.games.CargoGame
+import com.anpfuel.domain.games.CargoPace
 import com.anpfuel.domain.games.DominoGame
+import com.anpfuel.domain.games.DominoMove
 import com.anpfuel.domain.games.DominoSide
 import com.anpfuel.domain.games.DominoTile
 import com.anpfuel.domain.games.GameId
@@ -149,6 +154,51 @@ class GamesScreenDeviceTest {
             up(0)
         }
         assertEquals(game.play(tap, game.playableEnds(tap)[0])!!.encode(), store.saved(GameId.DOMINOES))
+    }
+
+    /** B-BR-GAME-06: Dominó has no undo. */
+    @Test
+    fun aThumbOnATileDoesNothingAfterAButton() {
+        val game = playerGame { it.sureTiles().size > 1 }
+        val rest = game.sureTiles().first { it != (game.hint() as DominoMove.Play).tile }
+        store.save(GameId.DOMINOES, game)
+        open(GameId.DOMINOES)
+        restWhileTheButtonActs(tileNode(rest).fetchSemanticsNode().boundsInRoot.center, "game_hint")
+        compose.waitForIdle()
+        assertEquals(game.encode(), store.saved(GameId.DOMINOES))
+    }
+
+    /** B-BR-GAME-06: only the button moves the piece. */
+    @Test
+    fun aThumbOnTheTruckDoesNotTurnThePieceAfterAButton() {
+        val game = CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!
+        store.save(GameId.CARGO, game)
+        open(GameId.CARGO)
+        compose.waitForIdle()
+        // The page never comes to rest while a piece falls.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cargo_play").performClick()
+        repeat(4) { compose.mainClock.advanceTimeByFrame() }
+        restWhileTheButtonActs(compose.onNodeWithTag("cargo_field").fetchSemanticsNode().boundsInRoot.center, "cargo_left")
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag("game_pause").performClick()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        val paused = CargoGame.decode(store.saved(GameId.CARGO)!!)!!
+        assertEquals(game.column - 1 to game.turn, paused.column to paused.turn)
+    }
+
+    /** A thumb rests at [place]; the other hand uses the button [tag]; then the thumb leaves. */
+    private fun restWhileTheButtonActs(place: Offset, tag: String) {
+        val button = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            down(0, place)
+            advanceEventTime(500)
+            down(1, button)
+            advanceEventTime(60)
+            up(1)
+        }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().performTouchInput { up(0) }
     }
 
     /** The first position of the player that is [wanted]. */

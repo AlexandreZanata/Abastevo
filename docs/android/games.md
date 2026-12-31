@@ -49,8 +49,11 @@ board allows it, every action has a word under its icon and nothing depends on c
 alone. The text on the table keeps the size of the drawing; the text around it
 follows the font size of the phone. No clock presses the player except in Carga
 Certa, whose pace is calm until the player changes it. A resting finger on
-the table cannot block another finger or add a move when it lifts. At the
-end of 2048, the result includes the score. At a Carga Certa pause, the
+the table cannot block another finger. Once another finger has played on the
+table or used a button of the page, the resting finger adds no move when it
+lifts. In Carga Certa both hands may play at the same time, so a tap of up to
+400 milliseconds on the truck still turns the piece while a button is used. At
+the end of 2048, the result includes the score. At a Carga Certa pause, the
 screen reader can read the falling piece and all nine column heights.
 
 **B-BR-GAME-07 · Table.** The table is drawn on a page 412 units wide and scaled to

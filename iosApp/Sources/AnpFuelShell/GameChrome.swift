@@ -57,6 +57,23 @@ enum GameBuzz {
     }
 }
 
+/// The hands on the page. A button that acts calls `rest`, and the fingers that rest on the table then add no move when
+/// they lift.
+final class GameHands {
+    var rest: () -> Void = {}
+}
+
+private struct GameHandsKey: EnvironmentKey {
+    static let defaultValue = GameHands()
+}
+
+extension EnvironmentValues {
+    var gameHands: GameHands {
+        get { self[GameHandsKey.self] }
+        set { self[GameHandsKey.self] = newValue }
+    }
+}
+
 /// The page of one game: black bar with help and options, numbers, table and buttons. On a phone lying down the
 /// numbers and the buttons go to the side, so that the table keeps the whole height. A game that opens the options from
 /// its own table gives `optionsOpen`, and the bar keeps the room for `barAction`. `onSheet` tells when help or options
@@ -75,6 +92,7 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
     @ViewBuilder let choices: () -> Choices
     @ViewBuilder let table: () -> Table
     @ViewBuilder let panel: () -> Panel
+    @State private var hands = GameHands()
     @State private var showsHelp = false
     @State private var showsOptions = false
     /// VoiceOver stays away from the page under a panel. The bar with "back" stays.
@@ -108,15 +126,22 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
         .onPreferenceChange(CoversGamePage.self) { [$isCovered] in $isCovered.wrappedValue = $0 }
         // The numbers and words of the bars are large already; more than this would push the table off the screen.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .environment(\.gameHands, hands)
         .background(Color.black.ignoresSafeArea())
         .rootPageTitle(title)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { PageBackButton(action: onBack) }
             ToolbarItemGroup(placement: .primaryAction) {
                 barAction()
-                GameBarButton(icon: "help_outline", label: GameText.plain("android.games_how_to"), tag: "game_help") { showsHelp = true }
+                GameBarButton(icon: "help_outline", label: GameText.plain("android.games_how_to"), tag: "game_help") {
+                    hands.rest()
+                    showsHelp = true
+                }
                 if optionsOpen == nil {
-                    GameBarButton(icon: "tune", label: GameText.plain("android.games_options"), tag: "game_options") { showsOptions = true }
+                    GameBarButton(icon: "tune", label: GameText.plain("android.games_options"), tag: "game_options") {
+                        hands.rest()
+                        showsOptions = true
+                    }
                 }
             }
         }
@@ -191,6 +216,7 @@ private struct GameScoreCell: View {
 }
 
 private struct GameActionButton: View {
+    @Environment(\.gameHands) private var hands
     let item: GameActionItem
     let isLarge: Bool
 
@@ -199,7 +225,10 @@ private struct GameActionButton: View {
         let ink = item.enabled ? (item.main ? Color.black : .white) : Color(hex: 0xA3A4A6)
         // Closer together with a note, so that the row does not get higher.
         let isClose = item.note != nil
-        Button(action: item.action) {
+        Button {
+            hands.rest()
+            item.action()
+        } label: {
             VStack(spacing: isClose ? 0 : 3) {
                 AbIcon(item.icon, size: isLarge ? 34 : isClose ? 24 : 26)
                 label

@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -145,6 +146,13 @@ internal fun <T : SavedGame> rememberGame(store: GamesStore, game: GameId, decod
 
 internal fun newSeed(): Int = Random.nextInt()
 
+/** The hands on the page. A button that acts calls [rest], and the fingers that rest on the table then add no move when they lift. */
+internal class GameHands {
+    var rest: () -> Unit = {}
+}
+
+internal val LocalGameHands = staticCompositionLocalOf { GameHands() }
+
 /** A short buzz for a move that counts, unless the player turned it off. */
 internal fun View.gameBuzz(options: GameOptions, strong: Boolean = false) {
     if (!options.vibration) return
@@ -185,11 +193,14 @@ internal fun GamePage(
     val tellSheet by rememberUpdatedState(onSheet)
     LaunchedEffect(hasSheet) { tellSheet(hasSheet) }
     val covered = if (panel == null) Modifier else Modifier.clearAndSetSemantics {}
+    val hands = remember { GameHands() }
 
     @Composable
-    fun Stage(place: Modifier) = Box(place) {
-        Box(covered) { table() }
-        panel?.invoke()
+    fun Stage(place: Modifier) = CompositionLocalProvider(LocalGameHands provides hands) {
+        Box(place) {
+            Box(covered) { table() }
+            panel?.invoke()
+        }
     }
     Column(modifier.fillMaxSize().background(chrome.container)) {
         AnpTopAppBar(
@@ -197,8 +208,8 @@ internal fun GamePage(
             onNavigateUp = onBack,
             actions = {
                 barAction?.let { CappedFont(it) }
-                BarButton(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.games_how_to), "game_help") { showsHelp = true }
-                if (optionsOpen == null) BarButton(Icons.Filled.Tune, stringResource(R.string.games_options), "game_options") { showsOptions = true }
+                BarButton(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.games_how_to), "game_help") { hands.rest(); showsHelp = true }
+                if (optionsOpen == null) BarButton(Icons.Filled.Tune, stringResource(R.string.games_options), "game_options") { hands.rest(); showsOptions = true }
             },
         )
         BoxWithConstraints(
@@ -219,7 +230,7 @@ internal fun GamePage(
                             verticalArrangement = Arrangement.spacedBy(if (wideScores) 6.dp else 8.dp),
                         ) {
                             score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth()) }
-                            actions.chunked(2).forEach { ActionRow(it, largeActions) }
+                            actions.chunked(2).forEach { ActionRow(it, largeActions, hands) }
                         }
                     }
                 } else {
@@ -230,7 +241,7 @@ internal fun GamePage(
                             covered.fillMaxWidth()
                                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                                 .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-                        ) { ActionRow(actions, largeActions) }
+                        ) { ActionRow(actions, largeActions, hands) }
                     }
                 }
             }
@@ -297,7 +308,7 @@ private val ActionStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight =
 
 /** A button with a note is closer inside, so that its row is not higher than the others. [large] is for buttons that steer. */
 @Composable
-private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
+private fun ActionRow(actions: List<GameActionItem>, large: Boolean, hands: GameHands) {
     val chrome = LocalAbastevoChromeColors.current
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -309,7 +320,8 @@ private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
             }
             val hasNote = action.note != null
             val press = remember { MutableInteractionSource() }
-            val onClick = if (action.repeats) repeating(press, action.onClick) else action.onClick
+            val act = { hands.rest(); action.onClick() }
+            val onClick = if (action.repeats) repeating(press, act) else act
             Column(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = if (large) 72.dp else 68.dp).clip(shape)
                     .background(if (!action.enabled) Color(0xFF121212) else if (action.main) chrome.selected else chrome.control)

@@ -61,7 +61,7 @@ struct CheckersBoard: View {
 #if canImport(UIKit)
 /// The place where a finger came down counts, also when it trembles before it leaves; one that goes off the table takes its
 /// touch back. The hand that holds the phone may rest on the table: it does not stop the other fingers, as it would with a
-/// `DragGesture`, and it does nothing itself once one of them has touched.
+/// `DragGesture`, and it does nothing itself once one of them has touched the table or a button.
 private struct CheckersTouches: UIViewRepresentable {
     let onTouch: (CGPoint) -> Void
 
@@ -71,7 +71,10 @@ private struct CheckersTouches: UIViewRepresentable {
         return pad
     }
 
-    func updateUIView(_ pad: Pad, context: Context) { pad.onTouch = onTouch }
+    func updateUIView(_ pad: Pad, context: Context) {
+        pad.onTouch = onTouch
+        context.environment.gameHands.rest = { [weak pad] in pad?.rest() }
+    }
 
     final class Pad: UIView {
         var onTouch: (CGPoint) -> Void = { _ in }
@@ -97,6 +100,8 @@ private struct CheckersTouches: UIViewRepresentable {
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { forget(touches) }
+
+        func rest() { fingers = [] }
 
         private func forget(_ touches: Set<UITouch>) {
             fingers.removeAll { finger in touches.contains { ObjectIdentifier($0) == finger.id } }

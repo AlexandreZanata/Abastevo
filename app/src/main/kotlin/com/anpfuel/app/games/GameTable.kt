@@ -226,7 +226,8 @@ internal fun GamePanel(title: String, text: String, record: Boolean = false, spo
 
 @Composable
 internal fun PanelButton(text: Int, tag: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
+    val hands = LocalGameHands.current
+    Button({ hands.rest(); onClick() }, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
 }
 
 /**

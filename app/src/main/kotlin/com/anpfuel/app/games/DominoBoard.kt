@@ -203,17 +203,20 @@ private class DominoFinger(val start: Offset, val tile: DominoTile?, val place: 
 
 /**
  * A tap on a tile or on a free place, or a tile that is dragged to its place. The first finger that does one of these plays.
- * The others on the table then, like the thumb of the hand that holds the phone, do nothing any more.
+ * The others on the table then, like the thumb of the hand that holds the phone, do nothing any more. A button does the
+ * same to them.
  */
 @Composable
 private fun Fingers(places: DominoPlaces, motion: DominoMotion, lessMotion: Boolean, touches: DominoTouches) {
     val now by rememberUpdatedState(places)
     val isInstant by rememberUpdatedState(lessMotion)
     val on by rememberUpdatedState(touches)
+    val hands = LocalGameHands.current
     Box(
         Modifier.fillMaxSize().pointerInput(motion) {
             awaitPointerEventScope {
                 val resting = mutableMapOf<PointerId, DominoFinger>()
+                hands.rest = resting::clear
                 while (true) for (change in awaitPointerEvent().changes) {
                     val at = change.position / density
                     if (change.changedToDown() && now.takes(at)) resting[change.id] = DominoFinger(at, now.tileAt(at), now.endAt(at))

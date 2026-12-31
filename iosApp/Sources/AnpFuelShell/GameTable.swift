@@ -209,11 +209,18 @@ struct GamePanel<Buttons: View>: View {
 
 /// The filled button of a panel.
 struct GamePanelButton: View {
+    @Environment(\.gameHands) private var hands
     let text: String
     let tag: String
     let action: () -> Void
 
-    var body: some View { Button(text, action: action).buttonStyle(.abastevoWideFilled).accessibilityIdentifier(tag) }
+    var body: some View {
+        Button(text) {
+            hands.rest()
+            action()
+        }
+        .buttonStyle(.abastevoWideFilled).accessibilityIdentifier(tag)
+    }
 }
 
 /// The end of a game or of a round, with the button `again` that goes on. B-BR-GAME-04: it can come under the finger that

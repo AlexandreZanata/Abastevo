@@ -69,9 +69,10 @@ internal fun CheckersBoard(game: CheckersGame, choice: CheckersChoice?, line: St
         val pictures = checkersPictures()
         val touch by rememberUpdatedState(onTouch)
         val first = top
+        val hands = LocalGameHands.current
         Canvas(
             Modifier.fillMaxSize().testTag("game_table").pointerInput(first) {
-                eachFinger { CheckersTable.squareAt(it.x / density, it.y / density + first)?.let { square -> touch(square) } }
+                eachFinger(hands) { CheckersTable.squareAt(it.x / density, it.y / density + first)?.let { square -> touch(square) } }
             },
         ) {
             val unit = density
@@ -90,10 +91,12 @@ internal fun CheckersBoard(game: CheckersGame, choice: CheckersChoice?, line: St
 
 /**
  * The place where a finger came down counts, also when it trembles before it leaves. The hand that holds the phone may
- * rest on the table: it does not stop the other fingers, and it does nothing itself once one of them has touched.
+ * rest on the table: it does not stop the other fingers, and it does nothing itself once one of them has touched the table
+ * or a button.
  */
-private suspend fun PointerInputScope.eachFinger(onTouch: (Offset) -> Unit) = awaitPointerEventScope {
+private suspend fun PointerInputScope.eachFinger(hands: GameHands, onTouch: (Offset) -> Unit) = awaitPointerEventScope {
     val places = mutableMapOf<PointerId, Offset>()
+    hands.rest = places::clear
     while (true) for (finger in awaitPointerEvent().changes) {
         if (finger.changedToDown()) places[finger.id] = finger.position
         if (finger.isConsumed || finger.isOutOfBounds(size, Size.Zero)) places -= finger.id
