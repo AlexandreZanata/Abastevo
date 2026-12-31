@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -96,5 +98,27 @@ func TestFailure_KeepsTheOtherAnswers(t *testing.T) {
 	w := serve(t, handler, sessionRequest(http.MethodDelete, "/v1/admin/session", `{"reason":"synthetic logout reason"}`))
 	if w.Code != http.StatusConflict || len(*failures) != 0 {
 		t.Fatalf("status=%d failures=%+v", w.Code, *failures)
+	}
+}
+
+// A page that is switched off answers 503 on purpose. Only an answer that said
+// so stays silent: a cause that was noted is still told.
+func TestFailure_StaysSilentForAnExpectedRefusal(t *testing.T) {
+	handler, failures := watched(successStore())
+	answer := func(note error) {
+		h := handler.reportFailure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			httpapi.NoteExpected(r.Context())
+			httpapi.NoteFailure(r.Context(), note)
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		h.ServeHTTP(httptest.NewRecorder(), sessionRequest(http.MethodGet, "/v1/admin/helpdesk/reports", ""))
+	}
+	answer(nil)
+	if len(*failures) != 0 {
+		t.Fatalf("a switched-off page is no failure: %+v", *failures)
+	}
+	answer(&pgconn.PgError{Code: "42501"})
+	if len(*failures) != 1 || (*failures)[0].Cause != "42501" {
+		t.Fatalf("a noted cause is told: %+v", *failures)
 	}
 }

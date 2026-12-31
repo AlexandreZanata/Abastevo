@@ -21,8 +21,9 @@ type failureKey struct{}
 
 // failureNote holds only a class, so no text of an error can reach a log.
 type failureNote struct {
-	mu    sync.Mutex
-	class string
+	mu       sync.Mutex
+	class    string
+	expected bool
 }
 
 // WithFailureNote gives a request the place where NoteFailure writes.
@@ -44,6 +45,27 @@ func NoteFailure(ctx context.Context, err error) {
 	if note.class == "" || note.class == FailureUnknown {
 		note.class = class
 	}
+}
+
+// NoteExpected says that a 5xx answer is meant, as when a page is switched off.
+// A failure that is noted as well still counts.
+func NoteExpected(ctx context.Context) {
+	if note, ok := ctx.Value(failureKey{}).(*failureNote); ok {
+		note.mu.Lock()
+		defer note.mu.Unlock()
+		note.expected = true
+	}
+}
+
+// ExpectedAnswer tells whether NoteExpected was called for the request.
+func ExpectedAnswer(ctx context.Context) bool {
+	note, ok := ctx.Value(failureKey{}).(*failureNote)
+	if !ok {
+		return false
+	}
+	note.mu.Lock()
+	defer note.mu.Unlock()
+	return note.expected
 }
 
 // NotedFailure returns the class that NoteFailure kept, or an empty text.

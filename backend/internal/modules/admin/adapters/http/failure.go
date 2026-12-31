@@ -32,6 +32,9 @@ func (h Handler) reportFailure(next http.Handler) http.Handler {
 			return
 		}
 		if cause == "" {
+			if httpapi.ExpectedAnswer(ctx) {
+				return
+			}
 			cause = httpapi.FailureUnknown
 		}
 		route := "unmatched"

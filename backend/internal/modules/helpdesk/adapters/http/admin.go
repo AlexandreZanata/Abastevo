@@ -86,8 +86,9 @@ func (a *Admin) available(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // closed answers while the helpdesk is switched off or every download place is
-// taken. Neither is a failure, so it leaves no cause for the log.
+// taken. Neither is a failure, so it writes nothing to the log.
 func closed(w http.ResponseWriter, r *http.Request) {
+	httpapi.NoteExpected(r.Context())
 	adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "helpdesk.unavailable")
 }
 
