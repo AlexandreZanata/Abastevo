@@ -29,7 +29,7 @@ class MaintenanceDueVectorsTest {
     @Test
     fun `matches canonical maintenance and workorder golden vectors`() {
         val rows = loadVectors()
-        assertEquals(12, rows.size)
+        assertEquals(15, rows.size)
 
         for (line in rows) {
             val parts = line.split('|')
@@ -60,7 +60,7 @@ class MaintenanceDueVectorsTest {
                     assertEquals(DueState.valueOf(exp.getValue("state")), res.state, id)
                     exp["days_to_due"]?.toInt()?.let { assertEquals(it, res.daysToDue, id) }
                     exp["trigger"]?.let { assertEquals(TriggerKind.valueOf(it), res.decidingTrigger, id) }
-                    exp["projected_day"]?.let { assertEquals(LocalDate.parse(it), res.projectedDueDay, id) }
+                    exp["projected_day"]?.let { assertEquals(it, res.projectedDueDay?.toString() ?: "NONE", id) }
                 }
                 "EVAL_HOURS" -> {
                     val spec = PreventivePlanSpec(

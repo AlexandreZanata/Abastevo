@@ -60,6 +60,13 @@ const (
 	RebaseScheduled RebaseRule = "SCHEDULED"
 )
 
+// A projection needs valid readings at least 7 days apart inside the 30 days
+// before the last one (BR-MAINT-012).
+const (
+	ProjectionMinDays = 7
+	ProjectionMaxDays = 30
+)
+
 type PlanSpec struct {
 	DistanceIntervalM  *int64
 	DistanceLeadM      *int64
@@ -171,7 +178,7 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 			winDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC)
 			elapsedDays := int64(evalDate.Sub(winDate) / (24 * time.Hour))
 			winUsage := *in.CurrentOdoM - *in.WindowStartOdoM
-			if elapsedDays > 0 && winUsage > 0 {
+			if elapsedDays >= ProjectionMinDays && elapsedDays <= ProjectionMaxDays && winUsage > 0 {
 				num := new(big.Int).Mul(big.NewInt(rem), big.NewInt(elapsedDays))
 				den := big.NewInt(winUsage)
 				ceilDays := new(big.Int).Add(num, new(big.Int).Sub(den, big.NewInt(1)))

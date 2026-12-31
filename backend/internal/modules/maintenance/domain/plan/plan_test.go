@@ -97,8 +97,12 @@ func TestMaintenanceGoldenVectorsVAL31(t *testing.T) {
 						t.Fatalf("unexpected trigger/days: %+v vs %+v", res, exp)
 					}
 				} else {
-					if res.ProjectedDueDay == nil || res.ProjectedDueDay.Format("2006-01-02") != exp["projected_day"] {
-						t.Fatalf("unexpected projected day: %v vs %s", res.ProjectedDueDay, exp["projected_day"])
+					projected := "NONE"
+					if res.ProjectedDueDay != nil {
+						projected = res.ProjectedDueDay.Format("2006-01-02")
+					}
+					if projected != exp["projected_day"] {
+						t.Fatalf("unexpected projected day: %s vs %s", projected, exp["projected_day"])
 					}
 				}
 			case "EVAL_HOURS":

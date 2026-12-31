@@ -2277,9 +2277,9 @@
         "EnterpriseReturnChecklist"
       ],
       "reviewed": {
-        "change": "86e3b44e6ef8",
+        "change": "e7962ad43c32",
         "as": "pending",
-        "why": "Persist protected item evidence atomically, compare inspections and restore current segment readings and tanks offline."
+        "why": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet."
       }
     },
     "rules-company-sync": {
@@ -4248,6 +4248,13 @@
       "what": "Persist protected item evidence atomically, compare inspections and restore current segment readings and tanks offline.",
       "risk": "high",
       "since": "e89346412"
+    },
+    {
+      "unit": "rules-company-records",
+      "state": "pending",
+      "what": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet.",
+      "risk": "low",
+      "since": "96f8089d6"
     },
     {
       "unit": "rules-company-sync",
