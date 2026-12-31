@@ -184,6 +184,17 @@ test('saving a geofence reloads the panel and a late answer never reaches anothe
   assert.equal(ctrl.state.replay, null); assert.equal(ctrl.state.phase, 'idle');
 });
 
+test('a fence saved while the panel waits after a lost answer is read again at once', async () => {
+  let lost = true;
+  const ctrl = new OperationsController({ async createGeofence() {
+    if (lost) { lost = false; throw new ApiError('unavailable', '', [], null, { noAnswer: true }); }
+  }, async listGeofences() { return geofences; } }, () => {});
+  ctrl.select(authority(['gps.geofence.manage']));
+  const save = () => ctrl.saveCircle('00000000-0000-4000-8000-000000000030', 'Pátio', 1, 1, 100);
+  await save(); assert.equal(ctrl.state.phase, 'failed');
+  await save(); assert.equal(ctrl.state.phase, 'ready'); assert.equal(ctrl.state.confirmed, true);
+});
+
 const { diaryLine, trackSummary } = await load('operationspanel');
 const REPLAY = { tripId: 't', tripState: 'FINISHED', rawExpired: false, trimmedCount: 0, quality: 'GOOD', distanceM: 12500, points: [{}, {}], simplifiedLines: [], gaps: [], logbook: [] };
 

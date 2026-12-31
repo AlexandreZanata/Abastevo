@@ -824,6 +824,7 @@ export class OperationsController {
       if (id) await this.source.changeGeofence(auth.organization.id, id, body);
       else await this.source.createGeofence(auth.organization.id, body);
       if (this.state.authority !== auth) return;
+      this.retryAt = this.attempts = 0; // The server answered: the wait after a lost answer is over.
       this.state = { ...this.state, phase: 'idle' };
       await this.refresh(false);
     } catch (err) {
