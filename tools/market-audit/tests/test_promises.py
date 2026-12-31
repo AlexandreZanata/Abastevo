@@ -130,6 +130,217 @@ class Command(Case):
         path.write_bytes(path.read_bytes() + b" " * (256 << 10))
         self.assertEqual(self.verify(folder, sources=False), 2)
 
+    def test_cli_argument_validators_and_fail_fast_checks(self):
+        import argparse
+
+        for fn, bad in (
+            (cli.figure, "bad=1"),
+            (cli.figure, "areas=abc"),
+            (cli.output_digest, "2026-10/bad.json=" + "0" * 64),
+            (cli.output_digest, "2026-10/fleet.json=short"),
+        ):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                fn(bad)
+        for fn, bad in ((cli.positive, "0"), (cli.natural, "-1")):
+            with self.assertRaises(ValueError):
+                fn(bad)
+
+        reader = self.root / "reader"
+        reader.write_text("#!/bin/sh\nexit 0\n")
+        reader.chmod(0o755)
+        missing = self.root / "no-such-work"
+        inputs = self.root / "inputs.json"
+        manifest = json.loads((shared() / "edition/manifest.json").read_bytes())
+        inputs.write_text(json.dumps({k: manifest[k] for k in ("month", "sources")}))
+        for args in (
+            ("matrix", "--reader", reader, "--work", missing, "--output", self.out),
+            (
+                "replay",
+                "--reader",
+                reader,
+                "--inputs",
+                inputs,
+                "--sources",
+                shared() / "sources",
+                "--work",
+                missing,
+                "--output",
+                self.out,
+            ),
+        ):
+            self.assertEqual(self.refused(*args), "missing-folder")
+
+        # Non-owned output stops each command before doing real work.
+        self.out.mkdir()
+        (self.out / "foreign.txt").write_text("keep")
+        with patch.object(cli, "verify", side_effect=AssertionError("called")):
+            self.assertEqual(
+                self.refused(
+                    "verify",
+                    "--edition",
+                    shared() / "edition",
+                    "--edition-only",
+                    "--output",
+                    self.out,
+                ),
+                "output-not-owned",
+            )
+        with patch.object(cli, "compare", side_effect=AssertionError("called")):
+            self.assertEqual(
+                self.refused(
+                    "compare",
+                    "--before",
+                    september() / "edition",
+                    "--after",
+                    shared() / "edition",
+                    "--sources",
+                    shared() / "sources",
+                    "--output",
+                    self.out,
+                ),
+                "output-not-owned",
+            )
+        with patch.object(cli.Battery, "run", side_effect=AssertionError("called")):
+            self.assertEqual(
+                self.refused(
+                    "replay",
+                    "--reader",
+                    reader,
+                    "--inputs",
+                    inputs,
+                    "--sources",
+                    shared() / "sources",
+                    "--output",
+                    self.out,
+                ),
+                "output-not-owned",
+            )
+        with patch.object(cli.Bench, "run", side_effect=AssertionError("called")):
+            self.assertEqual(
+                self.refused(
+                    "matrix",
+                    "--reader",
+                    reader,
+                    "--output",
+                    self.out,
+                ),
+                "output-not-owned",
+            )
+
+    def test_cli_matrix_groups_and_compare_sources_and_measurements_started(self):
+        reader = self.root / "reader"
+        reader.write_text("#!/bin/sh\nexit 0\n")
+        reader.chmod(0o755)
+        captured = {}
+
+        def fake_run(self_bench, groups, only=()):
+            captured["groups"] = list(groups)
+            captured["only"] = list(only)
+            r = Report("matrix", {})
+            r.check("ok", 1)
+            return r
+
+        with patch.object(matrix.Bench, "run", fake_run):
+            self.assertEqual(
+                self.call("matrix", "--reader", reader, "--output", self.out), 0
+            )
+            self.assertNotIn("defects", captured["groups"])
+            self.setUp()
+            self.assertEqual(
+                self.call(
+                    "matrix",
+                    "--reader",
+                    reader,
+                    "--case",
+                    "control-grand-total",
+                    "--output",
+                    self.out,
+                ),
+                0,
+            )
+            self.assertEqual(captured["groups"], ["defects"])
+            self.setUp()
+            self.assertEqual(
+                self.call(
+                    "matrix",
+                    "--reader",
+                    reader,
+                    "--case",
+                    "no-such-case",
+                    "--output",
+                    self.out,
+                ),
+                2,
+            )
+            self.assertEqual(json.loads(self.stderr)["class"], "unknown-case")
+
+        self.setUp()
+        self.assertEqual(
+            self.compare(september(), shared(), sources=True), 0, self.stderr
+        )
+        self.assertEqual(self.report()["scope"]["sources"], "available")
+
+        self.setUp()
+        inputs = self.root / "inputs.json"
+        manifest = json.loads((shared() / "edition/manifest.json").read_bytes())
+        inputs.write_text(json.dumps({k: manifest[k] for k in ("month", "sources")}))
+        stub = self.root / "stub"
+        stub.write_text(
+            f"#!{sys.executable}\nimport pathlib, sys\n"
+            "out = pathlib.Path(sys.argv[4]); out.mkdir()\n"
+            "(out / 'fleet.json').write_text('{}')\n"
+            "(out / 'models.json').write_text('{}')\n"
+        )
+        stub.chmod(0o755)
+        self.assertEqual(
+            self.call(
+                "replay",
+                "--reader",
+                stub,
+                "--inputs",
+                inputs,
+                "--sources",
+                shared() / "sources",
+                "--runs",
+                "2",
+                "--warmup",
+                "0",
+                "--output",
+                self.out,
+            ),
+            0,
+            self.stderr,
+        )
+        started = json.loads((self.out / "latest/run.json").read_bytes())["startedAt"]
+        self.assertIn(started, (self.out / "latest/measurements.md").read_text())
+
+    def test_bundle_publish_checks_ownership_before_and_under_lock(self):
+        self.out.mkdir()
+        (self.out / "notes.txt").write_text("mine")
+        with (
+            patch.object(bundle, "locked", side_effect=AssertionError("locked")),
+            self.assertRaises(Problem) as seen,
+        ):
+            bundle.publish(self.out, {"report.json": b"a"}, {})
+        self.assertEqual(seen.exception.data["class"], "output-not-owned")
+
+        self.setUp()
+        real_locked = bundle.locked
+        from contextlib import contextmanager
+
+        @contextmanager
+        def tamper(path):
+            with real_locked(path) as fd:
+                (path / "other.txt").write_text("intruder")
+                yield fd
+
+        with (
+            patch.object(bundle, "locked", tamper),
+            self.assertRaises(Problem) as seen,
+        ):
+            bundle.publish(self.out, {"report.json": b"a"}, {})
+        self.assertEqual(seen.exception.data["class"], "output-not-owned")
+
 
 class Reports(Case):
     def test_a_check_that_examined_nothing_is_not_a_pass(self):
@@ -199,6 +410,28 @@ class Reports(Case):
         ):
             bundle.publish(self.out, {"report.json": b"a"}, {})
         self.assertEqual(seen.exception.data["class"], "no-space")
+
+    def test_summary_info_note_cell_formatting_and_empty_table(self):
+        from market_audit.report import cell
+
+        self.assertEqual(cell(None), "—")
+        self.assertEqual(cell(True), "yes")
+        self.assertEqual(cell(False), "no")
+        self.assertEqual(cell(12345), "12,345")
+        self.assertEqual(cell({"a": 1, "b": 2}), "1 · 2")
+        self.assertEqual(cell(["x", "y"]), "x, y")
+        self.assertEqual(cell([]), "—")
+
+        report = Report("verify", {})
+        report.check("c", 1, note="kept note")
+        report.row("c", "minor", "info")
+        report.tables.append({"title": "Empty", "columns": ["A"], "rows": []})
+        files, code, verdict = report.finish()
+        self.assertEqual((code, verdict), (0, "pass"))
+        data = json.loads(files["report.json"])
+        self.assertEqual(data["checks"][0]["status"], "pass")
+        self.assertEqual(data["checks"][0]["note"], "kept note")
+        self.assertIn("## Empty\n\nNone.", files["report.md"].decode())
 
 
 class Workbooks(unittest.TestCase):

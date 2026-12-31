@@ -123,6 +123,242 @@ class Limits(unittest.TestCase):
         report = judge(zero_city)
         self.assertNotIn("shares", {c for c, _, _ in report.found})
 
+    def test_exchanged_ignores_moves_below_jump_limit(self):
+        self.assertEqual(list(verify_module.exchanged([10, 20], [20, 10])), [])
+
+    def test_scope_reports_requested_checks(self):
+        plain = judge(sources=False, deep=False)
+        self.assertEqual(
+            plain.scope, {"sources": "not requested", "renavamRows": "not requested"}
+        )
+        full = judge(sources=True, deep=True)
+        self.assertEqual(
+            full.scope, {"sources": "read again", "renavamRows": "read again"}
+        )
+
+    def test_full_parent_ranking_caps_unlisted_child_brands(self):
+        def fill_top_ten(places, _):
+            mt = places["MT"]["brands"]
+            br = places["BR"]["brands"]
+            mt["top"] = [
+                {"name": f"B{i}", "count": 20 - i, "percent": 0.0} for i in range(10)
+            ]
+            mt["other"] = 100
+            mt["unknown"] = 0
+            places["MT"]["modelTotal"] = sum(t["count"] for t in mt["top"]) + 100
+            for code, place in places.items():
+                if len(code) == 7 and place["uf"] == "MT":
+                    place["brands"]["top"] = (
+                        [{"name": "SMALL", "count": 11, "percent": 0.0}]
+                        if code == CITY
+                        else []
+                    )
+                    place["brands"]["other"] = 0
+                    place["brands"]["unknown"] = place["modelTotal"] - (
+                        11 if code == CITY else 0
+                    )
+            br["top"] = list(mt["top"])
+
+        report = judge(fill_top_ten)
+        self.assertNotIn(
+            ("MT", "brands"),
+            {
+                (r["code"], r["type"])
+                for r in report.rows
+                if r["class"] == "larger-than-parent"
+            },
+        )
+
+    def test_verify_labels_ambiguous_crossed_and_unknown_range_bounds(self):
+        from market_audit.places import styled
+
+        self.assertEqual(styled("D'Oeste'", "D'OESTE'"), "")
+        self.assertEqual(styled("Vila Do Sul", "VILA DO SUL"), "small")
+        self.assertEqual(styled("vila do sul", "VILA DO SUL"), "capitals")
+
+        # Two equal-valued unusual spellings resolve by likeness without known map.
+        geography = Geography(shared() / "ibge.json")
+        lines = [("MT", "SORRISO X", (5, 1)), ("MT", "SINOP X", (5, 1))]
+        found = match(lines, geography, {CITY: 5, OTHER: 5}, lambda v: v[0])
+        self.assertEqual(found.rows[CITY][0], 5)
+        self.assertEqual(found.rows[OTHER][0], 5)
+        self.assertEqual(found.spellings[CITY]["label"], "SORRISO X")
+        self.assertEqual(found.spellings[OTHER]["label"], "SINOP X")
+
+        # Unknown count strictly below least reports expected == least.
+        def low_unknown(places, _):
+            places["BR"]["models"]["unknown"] = 0
+
+        report = judge(low_unknown, sources=True, deep=True)
+        row = next(r for r in report.rows if r["class"] == "unknown-out-of-range")
+        self.assertGreater(row["expected"], row["observed"])
+
+        # Ambiguous municipal labels emit ambiguous-label and avoid false count errors.
+        world = World()
+        world.names[CITY] = "ALFA"
+        world.names[OTHER] = "BETA"
+        old_city = world.counts(MONTH, CITY)
+        old_other = world.counts(MONTH, OTHER)
+        target = sum(old_city)
+        diff = target - sum(old_other)
+        if diff > 0:
+            world.revise(MONTH, OTHER, 0, old_other[0] + diff)
+        elif diff < 0:
+            world.revise(MONTH, CITY, 0, old_city[0] - diff)
+        # Ensure distinct type vectors so ambiguity cannot be auto-paired.
+        import tempfile
+        from pathlib import Path
+
+        rows = world.city_rows(MONTH)
+        corpus_ambig = Corpus()
+        corpus_ambig.files[(MONTH, "city")] = workbook(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pointed(
+                Path(tmp) / "ambig",
+                corpus_ambig,
+                Corpus(),
+            )
+            v_ambig = Verifier(
+                Edition(folder / "edition"),
+                None,
+                Geography(folder / "ibge.json"),
+            )
+            v_ambig.types = list(verify_module.TYPES)
+            v_ambig.places[CITY]["history"][MONTH] = target
+            v_ambig.places[OTHER]["history"][MONTH] = target
+            v_ambig.city_month(
+                MONTH, verify_module.workbook.city_sheet(workbook(rows), v_ambig.types)
+            )
+        self.assertIn("ambiguous-label", {r["class"] for r in v_ambig.report.rows})
+        self.assertNotIn(
+            "invented-observation", {r["class"] for r in v_ambig.report.rows}
+        )
+
+    def test_verify_spellings_table_and_state_exchanged_types(self):
+        v = self.verifier()
+        v.types = ["A", "B"]
+        v.states = {"MT": [1000, 10]}
+        sheet = type(
+            "S",
+            (),
+            {
+                "repeated": [],
+                "brazil": (1010, [10, 1000]),
+                "states": {"MT": (1010, [10, 1000])},
+                "regions": {},
+                "national": None,
+                "shares": None,
+                "whole": "",
+            },
+        )()
+        v.state_month("2026-03", sheet, None)
+        self.assertIn("types-exchanged", {r["class"] for r in v.report.rows})
+
+        v.spellings[(CITY, "SORRISOX")] = {
+            "code": CITY,
+            "uf": "MT",
+            "label": "SORRISO X",
+            "ibge": "SORRISO",
+            "evidence": "only code left in the UF",
+            "similarity": 0.9,
+        }
+        v.summary()
+        titles = [t["title"] for t in v.report.tables]
+        self.assertIn("Labels that are not the IBGE name", titles)
+
+    def test_verify_raw_place_missing_and_invented_observation(self):
+        from types import SimpleNamespace
+
+        folder = shared()
+        ed = Edition(folder / "edition")
+        v = Verifier(ed, None, Geography(folder / "ibge.json"))
+        v.types = list(verify_module.TYPES)
+        target = folder / "edition/manifest.json"
+        v.sources = SimpleNamespace(path=lambda s: (target, ""))
+        fake_raw = verify_module.renavam.Rows(
+            rows=0,
+            total=0,
+            unplaced={},
+            found=SimpleNamespace(
+                rows={},
+                repeated=[],
+                unresolved=[],
+                ambiguous=[],
+                crossed=list,
+                spellings={},
+            ),
+            listed={},
+            unknown={},
+            omitted={},
+        )
+        with (
+            patch.object(verify_module, "stamp", return_value=1),
+            patch.object(verify_module.renavam, "read", return_value=fake_raw),
+        ):
+            v.raw(target)
+        self.assertIn("place-missing", {r["class"] for r in v.report.rows})
+
+        # Absent official city row with published 0 emits absence-as-zero;
+        # with published > 0 emits invented-observation.
+        v2 = Verifier(ed, None, Geography(folder / "ibge.json"))
+        v2.types = list(verify_module.TYPES)
+        v2.places[CITY]["history"][MONTH] = 5
+        v2.places[OTHER]["history"][MONTH] = 0
+        empty_sheet = SimpleNamespace(lines=[], control=0)
+        v2.city_month(MONTH, empty_sheet)
+        by_code = {
+            r["code"]: r["class"]
+            for r in v2.report.rows
+            if r["check"] == "city-history"
+        }
+        self.assertEqual(by_code[CITY], "invented-observation")
+        self.assertEqual(by_code[OTHER], "absence-as-zero")
+
+        # Present official row with published None emits lost-observation.
+        v3 = Verifier(ed, None, Geography(folder / "ibge.json"))
+        v3.types = list(verify_module.TYPES)
+        v3.places[CITY]["history"][MONTH] = None
+        sheet_one = SimpleNamespace(lines=[("MT", "SORRISO", 21, [1] * 21)], control=21)
+        v3.city_month(MONTH, sheet_one)
+        self.assertIn(
+            "lost-observation",
+            {r["class"] for r in v3.report.rows if r["code"] == CITY},
+        )
+
+    def test_verify_labels_crossed_and_zero_residual_ignored(self):
+        from types import SimpleNamespace
+
+        folder = shared()
+        v = Verifier(Edition(folder / "edition"), None, Geography(folder / "ibge.json"))
+        item = {
+            "code": CITY,
+            "uf": "MT",
+            "label": "SINOP",
+            "ibge": "SORRISO",
+            "evidence": "only code with these counts",
+            "similarity": 0.2,
+        }
+        fake_found = SimpleNamespace(
+            rows={},
+            repeated=[],
+            unresolved=[],
+            ambiguous=[],
+            crossed=lambda: [item],
+            spellings={},
+            residual={"SP": (0, [0] * 21)},
+            doubtful=set(),
+        )
+        v.labels(fake_found, MONTH, "city")
+        self.assertIn("labels-crossed", {r["class"] for r in v.report.rows})
+
+        v.residuals[MONTH] = {}
+        sheet = SimpleNamespace(lines=[], control=0)
+        with patch.object(verify_module, "match", return_value=fake_found):
+            v.city_month(MONTH, sheet)
+        self.assertNotIn(
+            "official-residual-differs", {r["class"] for r in v.report.rows}
+        )
+
 
 class Labels(unittest.TestCase):
     """A spelling that is not of IBGE needs one possible place."""

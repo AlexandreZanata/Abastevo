@@ -117,6 +117,251 @@ except workbook.Unreadable:
         )
         self.assertLess(int(done.stdout), 40 << 10)
 
+    def test_workbook_size_sheet_header_and_table_errors(self):
+        from unittest.mock import patch
+
+        from market_audit.synthetic import workbook as book
+
+        # Declared member size mismatch raises "size".
+        fake_info = type(
+            "I",
+            (),
+            {"compress_type": zipfile.ZIP_DEFLATED, "file_size": 10},
+        )()
+        fake_book = type(
+            "B",
+            (),
+            {"open": lambda self, i: io.BytesIO(b"x" * 11)},
+        )()
+        with self.assertRaises(Unreadable) as caught:
+            workbook.member(fake_book, fake_info, 100)
+        self.assertEqual(str(caught.exception), "size")
+
+        name = "xl/worksheets/sheet1.xml"
+
+        # Packed archive > PACKED raises "size".
+        with patch.object(workbook, "PACKED", 10):
+            self.assertEqual(self.rows(Corpus().files[MONTH, "city"]), "size")
+
+        # Declared expanded sum > EXPANDED raises "size".
+        with patch.object(workbook, "EXPANDED", 10):
+            self.assertEqual(self.rows(Corpus().files[MONTH, "city"]), "size")
+
+        # Two worksheets raise "worksheets".
+        two = dict(parts(Corpus().files[MONTH, "city"]))
+        two["xl/worksheets/sheet2.xml"] = two[name]
+        self.assertEqual(self.rows(archive(two.items())), "worksheets")
+
+        # Empty <c> cell without <v> is skipped cleanly.
+        with_empty = dict(parts(Corpus().files[MONTH, "city"]))
+        with_empty[name] = with_empty[name].replace(
+            b"</row>", b'<c r="Z1"></c></row>', 1
+        )
+        self.assertTrue(list(workbook.rows(archive(with_empty.items()))))
+
+        # Non-sheet element with r:id in workbook.xml is ignored.
+        wb_xml = with_empty["xl/workbook.xml"].replace(
+            b"<sheets>", b'<other r:id="rId9"/><sheets>', 1
+        )
+        with_empty["xl/workbook.xml"] = wb_xml
+        self.assertTrue(list(workbook.rows(archive(with_empty.items()))))
+
+        # Columns: unknown header, duplicate type, missing total.
+        with self.assertRaises(Unreadable) as caught:
+            workbook.Columns(
+                {0: "UF", 1: "MUNICIPIO", 2: "TOTAL", 3: "UNKNOWN"},
+                ("A",),
+                ("UF", "MUNICIPIO"),
+            )
+        self.assertEqual(str(caught.exception), "header")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.Columns(
+                {0: "UF", 1: "MUNICIPIO", 2: "A", 3: "A"}, ("A",), ("UF", "MUNICIPIO")
+            )
+        self.assertEqual(str(caught.exception), "header")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.Columns(
+                {0: "UF", 1: "MUNICIPIO", 2: "A"}, ("A",), ("UF", "MUNICIPIO")
+            )
+        self.assertEqual(str(caught.exception), "header")
+
+        # city_sheet: preamble, empty municipality, zero data rows.
+        with self.assertRaises(Unreadable) as caught:
+            workbook.city_sheet(book([["T"], ["a", "b"]]), ("A",))
+        self.assertEqual(str(caught.exception), "preamble")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.city_sheet(
+                book(
+                    [
+                        ["T"],
+                        [None, None, 1],
+                        ["UF", "MUNICIPIO", "TOTAL", "A"],
+                        ["MT", None, 1, 1],
+                    ]
+                ),
+                ("A",),
+            )
+        self.assertEqual(str(caught.exception), "geography")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.city_sheet(
+                book([["T"], [None, None, 0], ["UF", "MUNICIPIO", "TOTAL", "A"]]),
+                ("A",),
+            )
+        self.assertEqual(str(caught.exception), "no-table")
+
+        # share: non-finite values raise ValueError.
+        for bad in ("NaN", "Infinity", "-Infinity"):
+            with self.assertRaises(ValueError):
+                workbook.share(bad)
+
+        # state_sheet: bad share cell, missing Brasil row.
+        rows = World().state_rows(MONTH)
+        share_row = next(r for r in rows if len(r) > 1 and r[1] == "100%")
+        share_row[2] = "not-a-number"
+        with self.assertRaises(Unreadable) as caught:
+            workbook.state_sheet(book(rows), tuple(World().state_rows(MONTH)[1][2:]))
+        self.assertEqual(str(caught.exception), "shares")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.state_sheet(
+                book(
+                    [
+                        ["T"],
+                        ["Grandes Regiões e Unidades da Federação", "TOTAL", "A"],
+                        ["Acre", 1, 1],
+                    ]
+                ),
+                ("A",),
+            )
+        self.assertEqual(str(caught.exception), "no-table")
+
+        # fuel_table: wrong header, missing column in row, empty table.
+        with self.assertRaises(Unreadable) as caught:
+            workbook.fuel_table(book([["A", "B"]]))
+        self.assertEqual(str(caught.exception), "header")
+        head = ["UF", "MUNICIPIO", "COMBUSTIVEL VEICULO", "QTD. VEICULOS"]
+        with self.assertRaises(Unreadable) as caught:
+            workbook.fuel_table(book([head, ["MT", "SORRISO", None, 1]]))
+        self.assertEqual(str(caught.exception), "empty")
+        with self.assertRaises(Unreadable) as caught:
+            workbook.fuel_table(book([head]))
+        self.assertEqual(str(caught.exception), "no-table")
+
+    def test_renavam_validation_and_parsing_errors(self):
+        import tempfile
+
+        from market_audit import renavam
+
+        with self.assertRaises(Unreadable) as caught:
+            renavam._amount(b"abc")
+        self.assertEqual(str(caught.exception), "quantity")
+
+        with self.assertRaises(Unreadable) as caught:
+            renavam._header(b"WRONG;HEADER\r\n")
+        self.assertEqual(str(caught.exception), "header")
+
+        # Quoted field with embedded delimiter and reordered header.
+        reordered = (
+            b"Qtd. Veiculos;Ano Fabricacao Veiculo CRV;Marca Modelo;Municipio;UF\r\n"
+        )
+        row = b'2.0;2020;"VW;GOL";SORRISO;MATO GROSSO\r\n'
+        groups = list(renavam._groups(io.BytesIO(reordered + row)))
+        self.assertEqual(groups, [("MATO GROSSO", "SORRISO", 1, {"VW;GOL": 2})])
+
+        # Wrong column count raises "columns".
+        with self.assertRaises(Unreadable) as caught:
+            list(renavam._groups(io.BytesIO(reordered + b"1;2;3\r\n")))
+        self.assertEqual(str(caught.exception), "columns")
+
+        # _judge: with 10 listed items vs <10 listed items.
+        ten = {"models": {"top": [{"name": f"M/{i}"} for i in range(10)]}}
+        counts = {f"M/{i}": 10 - i for i in range(10)} | {"Z/EXTRA": 5}
+        self.assertEqual(renavam._judge(ten, counts)[2], 5)
+        self.assertEqual(renavam._judge(ten, counts | {"Z/EXTRA": 1})[2], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Split municipality blocks raise "blocks".
+            member = model_member(MONTH)
+            split_text = (
+                MODEL_HEADER
+                + "\r\nMATO GROSSO;SORRISO;VW/GOL;2020;1.0\r\n"
+                + "MATO GROSSO;SINOP;VW/GOL;2020;1.0\r\n"
+                + "MATO GROSSO;SORRISO;VW/UP;2020;1.0\r\n"
+            ).encode()
+            split_zip = root / "split.zip"
+            split_zip.write_bytes(archive([(member, split_text)]))
+            ed = Edition(shared() / "edition")
+            from market_audit.places import Geography
+
+            geo = Geography(shared() / "ibge.json")
+            with self.assertRaises(Unreadable) as caught:
+                renavam.read(split_zip, MONTH, ed.places, geo)
+            self.assertEqual(str(caught.exception), "blocks")
+
+            # Corrupt ZIP raises "archive".
+            bad_zip = root / "bad.zip"
+            bad_zip.write_bytes(b"not a zip")
+            with self.assertRaises(Unreadable) as caught:
+                renavam.read(bad_zip, MONTH, ed.places, geo)
+            self.assertEqual(str(caught.exception), "archive")
+
+            # Invalid UTF-8 inside member raises "text".
+            bad_utf8 = root / "utf8.zip"
+            bad_utf8.write_bytes(
+                archive([(member, MODEL_HEADER.encode() + b"\r\n\xff;a;b;2020;1\r\n")])
+            )
+            with self.assertRaises(Unreadable) as caught:
+                renavam.read(bad_utf8, MONTH, ed.places, geo)
+            self.assertEqual(str(caught.exception), "text")
+
+    def test_edition_helpers_and_sources_validation(self):
+        import errno
+        import gzip
+        import hashlib
+        import tempfile
+
+        from market_audit import edition
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fifo = root / "pipe"
+            os.mkfifo(fifo)
+            with self.assertRaises(OSError) as caught:
+                edition.regular(fifo)
+            self.assertEqual(caught.exception.errno, errno.EINVAL)
+
+            with self.assertRaises(ValueError):
+                edition.parse(b'{"a": NaN}')
+            with self.assertRaises((ValueError, UnicodeEncodeError)):
+                edition.parse(b'"\\ud800"')
+
+            self.assertTrue(
+                edition.names_period(
+                    "https://www.gov.br/x/frota_maro_2026.xlsx", "2026-03"
+                )
+            )
+            self.assertFalse(
+                edition.names_period(
+                    "https://www.gov.br/x/frota_abril_2026.xlsx", "2026-03"
+                )
+            )
+
+            # Valid gzip archive with empty places dict raises invalid-archive.
+            folder = root / "empty-places"
+            folder.mkdir()
+            manifest = json.loads((shared() / "edition/manifest.json").read_bytes())
+            raw = gzip.compress(json.dumps({"places": {}, "metadata": {}}).encode())
+            manifest["sha256"] = hashlib.sha256(raw).hexdigest()
+            (folder / (manifest["sha256"] + ".json.gz")).write_bytes(raw)
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaises(Problem) as caught:
+                edition.Edition(folder)
+            self.assertEqual(caught.exception.data["class"], "invalid-archive")
+
+            with self.assertRaises(Problem) as caught:
+                edition.Sources([root / "missing-sources"])
+            self.assertEqual(caught.exception.data["class"], "missing-folder")
+
 
 class Commands(Case):
     def deep(self, corpus):

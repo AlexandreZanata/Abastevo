@@ -565,17 +565,17 @@ class Sheets(Case):
         self.assertEqual(self.classes(), {"region-missing"})
 
     def test_shares_with_fewer_digits_or_in_percent(self):
-        def rounded(form):
+        def rounded(form, scale=1):
             def change(rows):
                 row = next(r for r in rows if len(r) > 1 and r[1] == "100%")
                 whole = next(r for r in rows if r[0] == "Brasil" and len(r) > 2)
                 for i in range(2, len(row)):
-                    row[i] = Raw(form.format(whole[i] / whole[1]))
+                    row[i] = Raw(form.format(scale * whole[i] / whole[1]))
 
             return self.state_rows(change)
 
-        self.assertEqual(self.check(rounded("{:.6f}")), 0, self.stdout)
-        self.assertEqual(self.check(rounded("{:.2%}".replace("%}", "f}"))), 0)
+        self.assertEqual(self.check(rounded("{:.6f}", 1)), 0, self.stdout)
+        self.assertEqual(self.check(rounded("{:.6f}", 100)), 0, self.stdout)
 
     def test_the_second_table_has_a_period_and_a_total(self):
         def other_title(rows):
@@ -683,6 +683,72 @@ class Sheets(Case):
                 self.assertEqual(self.verify(folder, "--deep"), 1)
                 found = {(r["check"], r["source"]) for r in self.rows()}
                 self.assertEqual(found, {("source-rows", kind)})
+
+    def test_missing_current_month_pair_is_a_divergence(self):
+        def drop_current(_, manifest):
+            manifest["sources"] = [
+                s
+                for s in manifest["sources"]
+                if not (s["month"] == MONTH and s["kind"] in ("city", "state"))
+            ]
+
+        report = judge(drop_current)
+        self.assertIn(
+            ("calendar-coverage", "missing-current", "divergence"), report.found
+        )
+
+    def test_missing_sources_leave_official_checks_unverified(self):
+        folder = self.corpus("empty-src", Corpus())
+        for path in (folder / "sources").iterdir():
+            path.unlink()
+        self.assertEqual(self.verify(folder, "--deep"), 3)
+        checks = self.checks()
+        for name in ("city-history", "state-history", "raw-totals", "raw-rankings"):
+            self.assertEqual(checks[name]["status"], "unverified", name)
+
+    def test_non_dict_and_invented_variation_are_reported(self):
+        def bad_monthly(places, _):
+            places[CITY]["monthly"] = "bad"
+            places[CITY]["history"]["2025-10"] = None
+            places[CITY]["annual"] = {"delta": 1, "percent": 0.0}
+
+        report = judge(bad_monthly)
+        monthly = next(
+            r
+            for r in report.rows
+            if r["check"] == "variation" and r["type"] == "monthly"
+        )
+        annual = next(
+            r
+            for r in report.rows
+            if r["check"] == "variation" and r["type"] == "annual"
+        )
+        self.assertIsNone(monthly["observed"])
+        self.assertEqual(annual["class"], "invented-variation")
+
+    def test_title_without_period_and_second_table_source(self):
+        def no_period(rows):
+            rows[0][0] = "Frota por Município"
+
+        self.assertEqual(
+            self.check(
+                {
+                    (MONTH, "city"): workbook(
+                        World().city_rows(MONTH, title="Frota por Município")
+                    )
+                }
+            ),
+            3,
+        )
+        self.assertIn("no-period", self.classes())
+
+        def second_other_period(rows):
+            row = next(r for r in rows if str(r[0]).startswith("Tabela 2"))
+            row[0] = row[0][:-8] + "Set/2025"
+
+        self.assertEqual(self.check(self.state_rows(second_other_period)), 1)
+        row = next(r for r in self.rows() if r["class"] == "other-period")
+        self.assertEqual(row["source"], "state")
 
 
 if __name__ == "__main__":

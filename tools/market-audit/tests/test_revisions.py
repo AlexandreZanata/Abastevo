@@ -446,6 +446,132 @@ class Revised(Case):
         self.compare(september(), self.after(mutate=mutate))
         self.assertEqual(self.found("coverage-lost"), {(CITY, "")})
 
+    def test_compare_helpers_not_comparable_and_leaders_notes(self):
+        import copy
+
+        from market_audit.compare import Tables, compare, types_of
+        from market_audit.edition import Edition, Sources
+        from market_audit.places import Geography
+
+        geo = Geography(shared() / "ibge.json")
+        a = copy.deepcopy(Edition(september() / "edition"))
+        b = copy.deepcopy(Edition(shared() / "edition"))
+        # types_of returns None when a key is missing.
+        broken_place = copy.deepcopy(a.places[CITY])
+        broken_place["types"][0].pop("previous")
+        self.assertIsNone(types_of(broken_place, "previous"))
+
+        # Tables.published returns None for an intermediate month.
+        tbl = Tables(a, None, geo, sorted(types_of(a.places["BR"])))
+        self.assertIsNone(tbl.published("2026-03"))
+
+        # Tables._read returns source-changed when bytes change after digest check.
+        src = Sources([shared() / "sources"])
+        tbl_b = Tables(b, src, geo, sorted(types_of(b.places["BR"])))
+        from unittest.mock import patch
+
+        with patch.object(src, "read", return_value=None):
+            self.assertEqual(tbl_b._read("2026-05"), "source-changed")
+
+        # Compare with no common month vs changed types.
+        far = copy.deepcopy(Edition(self.corpus("far", Corpus("2025-07")) / "edition"))
+        r_far = compare(far, b, None, geo)
+        row_far = next(r for r in r_far.rows if r["class"] == "not-comparable")
+        self.assertEqual(row_far["note"], "no common month")
+
+        b_type = copy.deepcopy(b)
+        b_type.places["BR"]["types"][0]["name"] = "OutroTipo"
+        r_type = compare(a, b_type, None, geo)
+        row_type = next(r for r in r_type.rows if r["class"] == "not-comparable")
+        self.assertEqual(row_type["note"], "types changed")
+
+        # Leader notes for stated=None and now=None.
+        a_lead, b_lead = copy.deepcopy(a), copy.deepcopy(b)
+        a_lead.places["BR"]["brands"]["top"] = [
+            {"name": "A", "count": 5000, "percent": 10.0},
+            {"name": "ONLY_OLD", "count": 1000, "percent": 2.0},
+        ]
+        a_lead.places["BR"]["brands"]["other"] = 0
+        b_lead.places["BR"]["brands"]["top"] = [
+            {"name": "A", "count": 5000, "percent": 10.0},
+            {"name": "ONLY_NEW", "count": 1000, "percent": 2.0},
+        ]
+        b_lead.places["BR"]["brands"]["other"] = 0
+        r_lead = compare(a_lead, b_lead, None, geo)
+        notes = {
+            r["type"]: r["note"] for r in r_lead.rows if r["class"] == "national-break"
+        }
+        self.assertIn("outside the list, at most", notes["ONLY_OLD"])
+        self.assertIn("outside the list, at most", notes["ONLY_NEW"])
+
+        # Periods table distinguishes left window vs new month.
+        r_ok = compare(a, b, None, geo)
+        periods = next(t["rows"] for t in r_ok.tables if t["title"] == "Periods")
+        states = {row[0]: row[1] for row in periods}
+        self.assertEqual(states["2025-09"], "left the window")
+        self.assertEqual(states["2026-10"], "new")
+        # Brazil and UFs table only holds 2-char codes.
+        ufs = next(t["rows"] for t in r_ok.tables if t["title"] == "Brazil and UFs")
+        self.assertTrue(all(len(row[0]) == 2 for row in ufs))
+
+    def test_compare_month_lost_basis_and_missing_types(self):
+        import copy
+        from unittest.mock import patch
+
+        from market_audit.compare import compare
+        from market_audit.edition import Edition
+        from market_audit.places import Geography
+
+        geo = Geography(shared() / "ibge.json")
+        a = copy.deepcopy(Edition(september() / "edition"))
+        b = copy.deepcopy(Edition(shared() / "edition"))
+        for place in b.places.values():
+            place["history"]["2026-05"] = None
+        r_lost = compare(a, b, None, geo)
+        self.assertIn("month-lost", {r["class"] for r in r_lost.rows})
+        self.assertTrue(
+            any(
+                c["id"] == "history" and c["status"] == "divergence"
+                for c in r_lost.summary()
+            )
+        )
+
+        # File replaced in base month with no sources: basis() is {} -> types-not-comparable.
+        b_rep = copy.deepcopy(Edition(shared() / "edition"))
+        source(b_rep.manifest, "city", "2026-09")["sha256"] = "0" * 64
+        b_rep.metadata = {k: v for k, v in b_rep.manifest.items() if k != "sha256"}
+        r_rep = compare(a, b_rep, None, geo)
+        self.assertIn(
+            ("movement", "types-not-comparable", "unverified"),
+            {(r["check"], r["class"], r["status"]) for r in r_rep.rows},
+        )
+        t_row = next(r for r in r_rep.rows if r["check"] == "types")
+        self.assertEqual(t_row["note"], "no-sources")
+
+        # Basis present but one code missing -> per-code types-not-comparable.
+        b_ok = copy.deepcopy(Edition(shared() / "edition"))
+        from market_audit.compare import Comparison
+
+        cmp_obj = Comparison(a, b_ok, None, geo)
+        with patch.object(cmp_obj, "basis", return_value={"BR": {}}):
+            cmp_obj.movement()
+        self.assertTrue(
+            any(
+                r["check"] == "movement"
+                and r["class"] == "types-not-comparable"
+                and r.get("code") == CITY
+                for r in cmp_obj.report.rows
+            )
+        )
+
+        # Equal-file changed bytes in intermediate month still checks source-labels on unread=ok.
+        from market_audit.edition import Sources
+
+        srcs = Sources([september() / "sources", shared() / "sources"])
+        b_lbl = copy.deepcopy(Edition(shared() / "edition"))
+        r_lbl = compare(a, b_lbl, srcs, geo)
+        self.assertNotIn("source-labels", r_lbl.checks)
+
 
 if __name__ == "__main__":
     unittest.main()

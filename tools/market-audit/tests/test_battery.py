@@ -201,6 +201,91 @@ class Battery(Tools):
         self.assertEqual(code, 2)
         self.assertIn("--timeout", self.stderr)
 
+    def test_reader_validation_popen_failure_and_diagnostic_filter(self):
+        import subprocess
+        from unittest.mock import patch
+
+        from market_audit import replay
+        from market_audit.report import Problem
+
+        # Non-executable reader -> missing-reader.
+        bad = self.root / "not-exec"
+        bad.write_text("hi")
+        bad.chmod(0o644)
+        with self.assertRaises(Problem) as caught:
+            replay.Reader(bad, isolated=False)
+        self.assertEqual(caught.exception.data["class"], "missing-reader")
+
+        # Invalid CPU -> no-such-cpu.
+        with self.assertRaises(Problem) as caught:
+            replay.Reader(
+                self.stub(WRITE.format(text="{}")), cpu=999999, isolated=False
+            )
+        self.assertEqual(caught.exception.data["class"], "no-such-cpu")
+
+        # Popen failure exits cleanly without UnboundLocalError on child.
+        reader = replay.Reader(self.stub(WRITE.format(text="{}")), isolated=False)
+        with (
+            patch.object(subprocess, "Popen", side_effect=OSError("boom")),
+            self.assertRaises(OSError),
+        ):
+            reader.run(self.inputs(), self.root / "out", self.root)
+
+        # Non-zero helper exit -> reader-not-started.
+        fake_child = type(
+            "P",
+            (),
+            {
+                "stdout": type(
+                    "S", (), {"read": lambda s: b"", "close": lambda s: None}
+                )(),
+                "stdin": type("S", (), {"close": lambda s: None})(),
+                "wait": lambda s: 1,
+                "returncode": 1,
+            },
+        )()
+        with (
+            patch.object(subprocess, "Popen", return_value=fake_child),
+            self.assertRaises(Problem) as caught,
+        ):
+            reader.run(self.inputs(), self.root / "out", self.root)
+        self.assertEqual(caught.exception.data["class"], "reader-not-started")
+
+        # diagnostic() drops non-str and invalid entries.
+        diag_path = self.root / "diag.err"
+        diag_path.write_text(
+            json.dumps({"error": "bad space!", "month": 123, "kind": "city"})
+        )
+        self.assertEqual(replay.diagnostic(diag_path), {"kind": "city"})
+
+        # host() returns non-empty CPU model on Linux.
+        info = replay.host()
+        self.assertIn("cpu", info)
+        self.assertIn("governor", info)
+
+    def test_replay_report_fields_and_measurement_counters(self):
+        reader = self.stub(WRITE.format(text="{}"))
+        self.assertEqual(self.with_inputs(reader, "--runs", 2), 0, self.stderr)
+        report = self.report()
+        self.assertEqual(report["scope"]["network"], "separate empty namespace")
+        checks = {c["id"] for c in report["checks"]}
+        self.assertLessEqual(
+            {"reader-unchanged", "source-files", "reader-exit", "same-output"}, checks
+        )
+        run = json.loads((self.out / "latest/run.json").read_bytes())
+        sample = run["editions"][0]["runs"][0]
+        self.assertIn("bytesFromDisk", sample)
+        self.assertIn("bytesWritten", sample)
+
+        # Documented refusal marks the edition table row as "refused".
+        refusing = self.stub(
+            'print(json.dumps({"error": "invalid_schema"}), file=sys.stderr)\nsys.exit(1)\n'
+        )
+        self.setUp()
+        self.assertEqual(self.with_inputs(refusing), 1)
+        self.assertEqual(self.report()["tables"][0]["rows"][0][1], "refused")
+        self.assertNotIn("same-output", {c["id"] for c in self.report()["checks"]})
+
     def test_a_disk_error_is_not_a_finding_about_the_edition(self):
         reader = self.stub(WRITE.format(text="{}"))
         self.with_inputs(reader)
