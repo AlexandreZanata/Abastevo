@@ -385,6 +385,22 @@ test('live polling respects Retry-After and never sends a delta under a new orga
  ctrl.clear();ctrl.select(authority(['gps.location.read_live']));await ctrl.poll();
  assert.deepEqual(calls,[0,48,0]);
 });
+test('a fence saved while the server asks for a pause is told as saved and nothing is read before the deadline', async t => {
+  let now = Date.now(), lists = 0, creates = 0;
+  t.mock.method(Date, 'now', () => now); t.mock.method(Math, 'random', () => 0);
+  const ctrl = new OperationsController({ async listLive() {
+    if (++lists === 1) throw new ApiError('limited', '', [], null, { retryAfter: 90 });
+    return empty;
+  }, async createGeofence() { creates++; }, async listGeofences() { return geofences; } }, () => {});
+  ctrl.select(authority(['gps.geofence.manage', 'gps.location.read_live']));
+  await ctrl.refresh(); assert.equal(ctrl.state.phase, 'failed');
+  await ctrl.saveCircle('00000000-0000-4000-8000-000000000030', 'Pátio', 1, 1, 100);
+  assert.deepEqual([creates, lists], [1, 1]);
+  assert.equal(ctrl.state.phase, 'ready'); assert.equal(ctrl.state.confirmed, false);
+  assert.match(ctrl.state.message, /^Cerca salva\./);
+  now += 89_000; await ctrl.refresh(); assert.equal(lists, 1);
+  now += 1_000; await ctrl.refresh(); assert.equal(lists, 2); assert.equal(ctrl.state.confirmed, true);
+});
 
 test('a selected trip crossing the first page boundary stays visible only after a fresh individual read',async()=>{
  const first=activeFix.trip_id, reads=[]; let pass=0, refuse=false;

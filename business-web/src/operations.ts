@@ -456,10 +456,11 @@ export class OperationsController {
   private pages = 1;
   private snapshotAt = 0;
   private retryAt = 0;
+  private limitedUntil = 0; // The part of the wait that the server asked for.
   private attempts = 0;
   private nextTripId?: string;
   nextPollDelay(regular = 3_000) {
-    const remaining = this.retryAt - Date.now();
+    const remaining = Math.max(this.retryAt, this.limitedUntil) - Date.now();
     return remaining > 0 ? remaining : regular;
   }
   private paused = false;
@@ -547,7 +548,7 @@ export class OperationsController {
   select(authority?: Authority): void {
     this.replayRequest?.abort();
     this.generation++; this.polling = false; this.pages = 1;
-    this.snapshotAt = this.retryAt = this.attempts = 0; this.paused = false; this.nextTripId = undefined;
+    this.snapshotAt = this.retryAt = this.limitedUntil = this.attempts = 0; this.paused = false; this.nextTripId = undefined;
     if (!authority || authority.organization.dataMode === 'PILOT') { this.clear(); return; }
     const perms = authority.permissions ?? [];
     const allowed = perms.includes('gps.location.read_live') || may(authority, 'gps.track.read') || perms.includes('gps.geofence.manage') || perms.includes('route.plan.manage');
@@ -591,7 +592,7 @@ export class OperationsController {
     const auth = this.state.authority;
     if (!auth) return;
     const perms = auth.permissions ?? [];
-    if (this.state.phase === 'loading' || incremental && this.polling || Date.now()<this.retryAt) return;
+    if (this.state.phase === 'loading' || incremental && this.polling || Date.now() < Math.max(this.retryAt, this.limitedUntil)) return;
     if (!incremental) this.paused = false;
     const started = Date.now();
     const reconcile = !changes && !append;
@@ -725,6 +726,7 @@ export class OperationsController {
     if (err instanceof ApiError && (err.noAnswer || err.retryAfter > 0 || err.kind === 'limited')) {
       const minimum = err.retryAfter || (err.kind === 'limited' ? 15 : 0);
       this.retryAt = Date.now() + reconnectDelay(++this.attempts, minimum);
+      if (minimum) this.limitedUntil = this.retryAt;
     }
     this.state = { ...this.state, phase: 'failed', confirmed: false, message: opsErrorMessage(err), liveItems: [], alerts: [], alertRevision:undefined,
       replay: null, geofences: [], geofenceEvents: [], routePlan: null, updated: undefined, partial: false, selectedTripId: '' };
@@ -827,6 +829,10 @@ export class OperationsController {
       this.retryAt = this.attempts = 0; // The server answered: the wait after a lost answer is over.
       this.state = { ...this.state, phase: 'idle' };
       await this.refresh(false);
+      if (this.state.authority !== auth || this.state.phase !== 'idle') return;
+      // The server asked for a pause before the next read: the fence is stored and only the list waits.
+      this.state = { ...this.state, phase: 'ready', message: 'Cerca salva. A lista volta na próxima atualização.' };
+      this.onRender(this.state);
     } catch (err) {
       if (this.state.authority !== auth) return;
       this.#failed(err);
