@@ -52728,7 +52728,7 @@ components:
                   avoid_motorway: {type: boolean}
                   avoid_ferry: {type: boolean}
                   avoid_unpaved: {type: boolean}
-                  heavy_asset_notice: {type: boolean}
+                  heavy_asset_notice: {type: boolean, description: "True when the plan says so or the record of the vehicle shows that it is heavy (BR-ROUTE-010)."}
                   planned_distance_metres: {type: [integer, 'null'], minimum: 1}
                   planned_distance_source: {type: [string, 'null'], enum: [MANUAL, ENGINE, null]}
                   updated_at: {type: string, format: date-time}

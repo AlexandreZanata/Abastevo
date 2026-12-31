@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -14,7 +15,7 @@ import (
 const tripFieldPlan = `SELECT COALESCE((
  SELECT jsonb_build_object('id',p.id,'revision',p.revision,'owner_kind',p.owner_kind,'owner_id',p.owner_id,
   'waypoints',p.waypoints,'avoid_toll',p.avoid_toll,'avoid_motorway',p.avoid_motorway,
-  'avoid_ferry',p.avoid_ferry,'avoid_unpaved',p.avoid_unpaved,'heavy_asset_notice',p.heavy_asset_notice,
+  'avoid_ferry',p.avoid_ferry,'avoid_unpaved',p.avoid_unpaved,'heavy_asset_notice',p.heavy_asset_notice OR $3::boolean,
   'planned_distance_metres',p.planned_distance_m,'planned_distance_source',p.planned_distance_source,
   'updated_at',p.created_at)
  FROM org_route_plans p
@@ -22,6 +23,17 @@ const tripFieldPlan = `SELECT COALESCE((
   (p.owner_kind='MISSION' AND p.owner_id=(SELECT mission_id FROM org_trip_mission_links WHERE org_id=$1 AND trip_id=$2)))
  ORDER BY (p.owner_kind='TRIP') DESC,p.revision DESC LIMIT 1
 ),'null'::jsonb)`
+
+// tripFieldVehicle reads what says that a vehicle is heavy: its kind, its
+// category and the highest licence that its current policies ask for.
+const tripFieldVehicle = `SELECT a.kind,COALESCE(k.label,''),COALESCE((
+ SELECT max(p.category) FROM (
+  SELECT DISTINCT ON (c.result_json->'qualification'->>'load_kind') c.result_json->'qualification'->>'category' AS category
+  FROM org_f6_commands c WHERE c.org_id=a.org_id AND c.scope_kind='maint.plan.save' AND c.entity_id=a.id AND c.result_json ? 'qualification'
+  ORDER BY c.result_json->'qualification'->>'load_kind',(c.result_json->'qualification'->>'revision')::bigint DESC
+ ) p),'')
+FROM org_assets a LEFT JOIN org_asset_categories k ON (k.org_id,k.id)=(a.org_id,a.category_id)
+WHERE a.org_id=$1 AND a.id=$2`
 
 func (s *ReferenceStore) PullTripField(ctx context.Context, source app.Source, tripID string) (app.TripField, error) {
 	var field app.TripField
@@ -57,7 +69,11 @@ func (s *ReferenceStore) PullTripField(ctx context.Context, source app.Source, t
 			return orgapi.NotFound
 		}
 		field.TripID = tripID
-		if err := tx.QueryRow(ctx, tripFieldPlan, org, tripID).Scan(&field.Plan); err != nil {
+		var kind, category, licence string
+		if err := tx.QueryRow(ctx, tripFieldVehicle, org, asset).Scan(&kind, &category, &licence); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, tripFieldPlan, org, tripID, fleet.HeavyAsset(fleet.Kind(kind), category, licence)).Scan(&field.Plan); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `WITH pending AS (
