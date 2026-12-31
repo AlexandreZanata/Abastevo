@@ -350,6 +350,7 @@ export class ForumView {
         input(`${form}-reason`).value = '';
       }
       node(`forum-${here() ? place : 'detail'}-status`).textContent = done;
+      if (post.kind === 'TOPIC') void recount(this.api, 'forum-comments');
       this.refresh();
     }, (message) => {
       if (here()) setAlert(`forum-${place}-error`, message);

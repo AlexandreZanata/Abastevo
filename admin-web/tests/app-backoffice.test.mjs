@@ -843,3 +843,84 @@ test('the team offers what the state of each person accepts, and looks at the en
   await confirm(3, 'Novo convite');
   assert.deepEqual(sent, [`/v1/admin/team/members/${id(8)}/invite`]);
 });
+
+// BUC-BO-07: an area that could not be counted is named, never taken for empty.
+test('an area without a count is named, keeps its menu number and never means that nothing waits', async () => {
+  let items = [{ area: 'moderation', count: 4 }, { area: 'pilots', count: 1 }];
+  let usage = 503;
+  const page = await open('/admin/overview/', (input) => {
+    if (input === '/v1/admin/overview') return jsonResponse(200, { items });
+    if (input.startsWith('/v1/admin/usage')) return jsonResponse(usage, usage === 200 ? { days: [] } : { error: { code: 'usage.unavailable', message: 'x' } });
+    if (input.startsWith('/v1/admin/owner-overview')) {
+      return jsonResponse(200, { generated_at: '2026-12-22T12:00:00Z', accounts_total: 9, pauta_active: 1, play_last_day: '', pages: [], regions: [], days: [], health: { database: true, schema: true, pool_total: 4, pool_busy: 1, survey_end: '', pending_jobs: 0, failed_jobs: 3 } });
+    }
+    return jsonResponse(200, { items: [], next_cursor: '' });
+  }, { home: false, background: null });
+  const text = (name) => page.byId(name).textContent;
+  assert.equal(text('overview-month-error'), 'Cadastros: Serviço indisponível. Tente mais tarde.');
+  assert.equal(text('overview-new'), '—');
+  assert.equal(text('overview-failed'), '3');
+  const again = async () => {
+    page.window.popTo('/admin/overview/');
+    await settle();
+  };
+  usage = 200;
+  items = [{ area: 'moderation', count: 0, unavailable: true }, { area: 'pilots', count: 2 }];
+  await again();
+  assert.deepEqual(buttons(page.byId('overview-list')).map((b) => b.textContent), ['2Empresas aguardando liberação']);
+  assert.match(text('overview-lead'), /2 itens esperam uma decisão\.$/);
+  assert.equal(text('overview-status'), 'Não foi possível contar: Denúncias para analisar.');
+  assert.deepEqual([text('count-moderation'), text('count-pilots')], ['4 pendências', '2 pendências']);
+  items = [{ area: 'moderation', count: 0, unavailable: true }, { area: 'sources', count: 0, unavailable: true }];
+  await again();
+  assert.match(text('overview-lead'), /Não foi possível contar tudo\.$/);
+  assert.equal(text('overview-status'), 'Não foi possível contar: Denúncias para analisar, Fontes de dados que precisam de você.');
+  assert.equal(page.byId('count-pilots').hidden, true);
+});
+
+test('forum topics wait beside the comments, and a data source is no decision', async () => {
+  const both = [{ area: 'forum-comments', count: 2 }, { area: 'forum-topics', count: 3 }, { area: 'sources', count: 1 }];
+  let items = both;
+  const topic = {
+    ID: id(1), Kind: 'TOPIC', Category: 'FUELS', Title: 'Um tópico', Excerpt: '', BodyText: 'Texto.', Source: null, SourceAttribution: { Name: 'Motorista' },
+    FirstPublishedAt: null, LocalCreatedAt: '2026-12-23T12:00:00Z', LocalUpdatedAt: '2026-12-23T12:00:00Z', PublicationState: 'PENDING_REVIEW', Visibility: 'VISIBLE', Revision: 1, CommentsEnabled: true,
+    Correction: null, Region: null, FuelProduct: null, StationID: null, landing_route: '',
+  };
+  const answer = (input, init) => {
+    if (input === '/v1/admin/overview') return jsonResponse(200, { items });
+    if (input.endsWith('/publish')) {
+      items = [both[0], { ...both[1], count: 2 }, both[2]];
+      return jsonResponse(200, { ...topic, PublicationState: 'PUBLISHED', Revision: 2 });
+    }
+    if (input.endsWith(topic.ID)) return jsonResponse(200, topic);
+    return jsonResponse(200, { items: input.startsWith('/v1/admin/forum/posts') ? [topic] : [], next_cursor: '', time_zone: '', days: [] });
+  };
+  const who = { owner: false, member_name: 'Ana', permissions: ['forum.read', 'forum.publish', 'forum.comments', 'sources.read'] };
+  const page = await open('/admin/overview/', answer, { who, home: false, background: null });
+  const watch = page.byId('overview-watch');
+  assert.deepEqual(buttons(page.byId('overview-list')).map((b) => b.textContent), ['2Comentários do fórum para revisar', '3Tópicos do fórum para revisar']);
+  assert.match(page.byId('overview-lead').textContent, /5 itens esperam uma decisão/);
+  assert.equal(page.byId('count-forum-comments').textContent, '5 pendências');
+  assert.equal(page.byId('overview-watch-part').hidden, false);
+  assert.deepEqual(buttons(watch).map((b) => b.textContent), ['1Fontes de dados que precisam de você']);
+  await press(watch, '1');
+  assert.equal(page.window.location.pathname, '/admin/sources/');
+  page.window.popTo('/admin/forum/');
+  await settle();
+  await press(page.byId('forum-posts'), 'Ver / Editar');
+  page.byId('forum-publish-reason').value = 'Um tópico dentro das regras';
+  page.byId('forum-publish-form').dispatch('submit');
+  await settle();
+  assert.equal(page.byId('count-forum-comments').textContent, '4 pendências');
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(page.byId('count-forum-comments').hidden, true);
+
+  // Nothing about the sources is said by their absence, and a page that this
+  // person cannot open is not offered.
+  items = both.slice(0, 2);
+  const publisher = await open('/admin/overview/', answer, { who: { ...who, permissions: ['forum.publish'] }, home: false, background: null });
+  assert.equal(publisher.byId('overview-list').children.length, 0);
+  assert.equal(publisher.byId('overview-watch-part').hidden, true);
+  assert.match(publisher.byId('overview-lead').textContent, /Nada espera uma decisão sua/);
+});

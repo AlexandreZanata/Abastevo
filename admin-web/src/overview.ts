@@ -3,7 +3,7 @@
 
 import { auditActor, auditName } from './audit.js';
 import { errorMessage, isUnauthorized, type AdminApi, type OwnerOverview } from './api.js';
-import { add, clear, menuCount, node, when } from './dom.js';
+import { add, button, clear, menuCount, node, when } from './dom.js';
 
 export const OVERVIEW_PATH = '/admin/overview/';
 const AREAS: Record<string, [label: string, path: string]> = {
@@ -12,13 +12,28 @@ const AREAS: Record<string, [label: string, path: string]> = {
   'station-claims': ['Pedidos de posto com documento', '/admin/stations/'],
   'coin-reviews': ['Visitas com moedas para analisar', '/admin/coins/'],
   'forum-comments': ['Comentários do fórum para revisar', '/admin/forum/'],
+  'forum-topics': ['Tópicos do fórum para revisar', '/admin/forum/'],
   'forum-agenda': ['Posts agendados que precisam de você', '/admin/agenda/'],
   contributors: ['Contribuidores para conferir', '/admin/contributors/'],
   defense: ['Incidentes de defesa abertos', '/admin/defense/'],
   pilots: ['Empresas aguardando liberação', '/admin/pilots/'],
 };
+// Somebody has to look at these; nothing is decided about them here.
+const WATCH: typeof AREAS = {
+  sources: ['Fontes de dados que precisam de você', '/admin/sources/'],
+};
+interface Waiting { area: string; count: number; due?: number; unavailable?: boolean }
 const VALUES = ['visits', 'clicks', 'installs', 'coverage', 'new', 'db', 'failed', 'survey', 'errors'];
 const number = new Intl.NumberFormat('pt-BR');
+// The numbers of the menu. The one of Fórum has two kinds of work.
+const BADGES = Object.keys(AREAS).filter((area) => area !== 'forum-topics');
+
+function badge(area: string, items: Waiting[]): void {
+  const parts = items.filter((item) => item.area === area || (area === 'forum-comments' && item.area === 'forum-topics'));
+  // A number that the server could not count stays as it was.
+  if (!parts.some((item) => item.unavailable)) menuCount(area, parts.reduce((total, item) => total + item.count, 0));
+}
+
 const day = (date: string): string => date.split('-').reverse().slice(0, 2).join('/');
 
 export class OverviewView {
@@ -28,6 +43,7 @@ export class OverviewView {
     private readonly api: AdminApi,
     private readonly go: (path: string) => void,
     private readonly allows: (permission: string) => boolean,
+    private readonly opens: (path: string) => boolean,
   ) {
     for (const [id, path] of [['overview-audit-link', '/admin/audit/'], ['overview-indicators-link', '/admin/indicators/']] as const) {
       node(id).addEventListener('click', (event) => {
@@ -39,7 +55,8 @@ export class OverviewView {
 
   leave(): void {
     ++this.generation;
-    for (const id of ['overview-list', 'overview-audit', 'overview-chart']) clear(node(id));
+    for (const id of ['overview-list', 'overview-watch', 'overview-audit', 'overview-chart']) clear(node(id));
+    node('overview-watch-part').hidden = true;
     for (const id of ['lead', 'status', 'error', 'audit-error', 'month-error', 'start', 'peak', 'end']) node(`overview-${id}`).textContent = '';
     for (const id of VALUES) node(`overview-${id}`).textContent = '—';
   }
@@ -47,7 +64,7 @@ export class OverviewView {
   // The counts of the menu stay between pages and leave with the session.
   signOut(): void {
     this.leave();
-    for (const area of Object.keys(AREAS)) menuCount(area, 0);
+    for (const area of BADGES) menuCount(area, 0);
   }
 
   async load(): Promise<void> {
@@ -63,30 +80,38 @@ export class OverviewView {
   private async work(ticket: number): Promise<void> {
     node('overview-status').textContent = 'Carregando…';
     try {
-      const { items } = await this.api.read<{ items: { area: string; count: number; due?: number }[] }>('/v1/admin/overview');
+      const { items } = await this.api.read<{ items: Waiting[] }>('/v1/admin/overview');
       if (ticket !== this.generation) return;
-      const areas = new Map(items.map((item) => [item.area, item]));
-      const list = node('overview-list');
-      let waiting = 0;
-      for (const [area, [label, path]] of Object.entries(AREAS)) {
-        const { count, due = 0 } = areas.get(area) ?? { count: 0 };
-        menuCount(area, count);
-        if (count === 0) continue;
-        waiting += count;
-        const open = add<HTMLButtonElement>(add(list, 'li'), 'button', '', { type: 'button' });
-        add(open, 'strong', String(count));
-        const text = add(open, 'span', label);
-        if (due > 0) add(text, 'span', `${number.format(due)} ${due === 1 ? 'vence' : 'vencem'} em menos de 6 horas`, { class: 'portal-chip', 'data-tone': 'wait' });
-        open.addEventListener('click', () => this.go(path));
-      }
+      for (const area of BADGES) badge(area, items);
+      const unread: string[] = [];
+      const waiting = this.lines('overview-list', AREAS, items, unread);
+      node('overview-watch-part').hidden = this.lines('overview-watch', WATCH, items, unread) === 0;
       const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-      const lead = waiting === 0 ? 'Nada espera uma decisão sua.' : waiting === 1 ? '1 item espera uma decisão.' : `${number.format(waiting)} itens esperam uma decisão.`;
+      const lead = waiting === 0 ? (unread.length > 0 ? 'Não foi possível contar tudo.' : 'Nada espera uma decisão sua.') : waiting === 1 ? '1 item espera uma decisão.' : `${number.format(waiting)} itens esperam uma decisão.`;
       node('overview-lead').textContent = `${today.charAt(0).toUpperCase()}${today.slice(1)}. ${lead}`;
-      node('overview-status').textContent = waiting === 0 ? 'Nada pendente nas suas áreas.' : '';
+      node('overview-status').textContent = unread.length > 0 ? `Não foi possível contar: ${unread.join(', ')}.` : waiting === 0 ? 'Nada pendente nas suas áreas.' : '';
     } catch (failure) {
       this.fail(ticket, 'overview-error', failure);
       if (ticket === this.generation) node('overview-status').textContent = '';
     }
+  }
+
+  // Writes what waits in these areas and gives the total. One that the server
+  // could not count goes to `unread` instead of being taken for empty.
+  private lines(id: string, areas: typeof AREAS, items: Waiting[], unread: string[]): number {
+    let total = 0;
+    for (const [area, [label, path]] of Object.entries(areas)) {
+      const { count, due = 0, unavailable = false } = items.find((item) => item.area === area) ?? { count: 0 };
+      if (!this.opens(path)) continue;
+      if (unavailable) unread.push(label);
+      if (unavailable || count === 0) continue;
+      total += count;
+      const open = button(add(node(id), 'li'), '', () => this.go(path), '');
+      add(open, 'strong', String(count));
+      const text = add(open, 'span', label);
+      if (due > 0) add(text, 'span', `${number.format(due)} ${due === 1 ? 'vence' : 'vencem'} em menos de 6 horas`, { class: 'portal-chip', 'data-tone': 'wait' });
+    }
+    return total;
   }
 
   private async actions(ticket: number): Promise<void> {
@@ -109,6 +134,7 @@ export class OverviewView {
     const [report, usage] = await Promise.allSettled([this.api.ownerOverview(30), this.api.usage(30)]);
     if (ticket !== this.generation) return;
     if (usage.status === 'fulfilled') this.put('new', number.format(usage.value.days.reduce((total, entry) => total + entry.accounts_created, 0)));
+    else if (!isUnauthorized(usage.reason)) node('overview-month-error').textContent = `Cadastros: ${errorMessage(usage.reason)}`;
     if (report.status === 'rejected') {
       this.fail(ticket, 'overview-month-error', report.reason);
       return;
@@ -157,8 +183,8 @@ export async function recount(api: AdminApi, area: string): Promise<void> {
   if (!api.hasSession()) return;
   const same = api.thisSession();
   try {
-    const { items } = await api.read<{ items: { area: string; count: number }[] }>('/v1/admin/overview');
-    if (same()) menuCount(area, items.find((item) => item.area === area)?.count ?? 0);
+    const { items } = await api.read<{ items: Waiting[] }>('/v1/admin/overview');
+    if (same()) badge(area, items);
   } catch {
     // What was decided stays decided; the first screen counts again when it opens.
   }
