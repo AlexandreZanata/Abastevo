@@ -211,6 +211,7 @@ export function jsonResponse(status, body, extraHeaders = {}) {
 
 // What the first screen reads for the owner, with nothing in it.
 const HOME = {
+  '/v1/admin/module-health': { looked_at: null, modules: [], incidents: [] },
   '/v1/admin/overview': { items: [] },
   '/v1/admin/audit': { items: [], next_cursor: '' },
   '/v1/admin/usage': { time_zone: '', active_paid_accounts: 0, days: [] },

@@ -495,6 +495,69 @@
   min-width: 16rem;
 }
 
+/* The modules: the sentence of a fault and of a check is long, the numbers are not. */
+#modules-status {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.modules-problem {
+  margin-top: 0.5rem;
+}
+
+.modules-problem p + p {
+  color: var(--muted);
+}
+
+.modules-table :is(th, td) {
+  vertical-align: top;
+}
+
+.modules-table :is(th, td):is(:first-child, :nth-child(2), :last-child) {
+  text-align: left;
+}
+
+.modules-table tbody :is(th, td:last-child) {
+  min-width: 10rem;
+  white-space: normal;
+}
+
+.modules-table td:last-child:has(details[open]) {
+  min-width: 16rem;
+}
+
+.modules-table summary {
+  min-height: 44px;
+  margin-block: -0.5rem;
+  align-content: center;
+  cursor: pointer;
+}
+
+.modules-table details ul {
+  list-style: none;
+}
+
+.modules-table details li {
+  padding-top: 0.5rem;
+}
+
+.modules-table details p + p {
+  color: var(--muted);
+}
+
+.modules-history tbody th {
+  min-width: 8rem;
+}
+
+.modules-history td:nth-child(2) {
+  min-width: 14rem;
+  white-space: normal;
+}
+
+.modules-history td:nth-child(3) {
+  min-width: 0;
+}
+
 /* Home: numbers to act on first, then what was done and the month. */
 .admin-title {
   display: flex;

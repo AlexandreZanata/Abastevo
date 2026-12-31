@@ -701,6 +701,7 @@
       <section class="admin-card" id="overview-health" aria-labelledby="overview-health-title" hidden>
         <h2 id="overview-health-title">Saúde da aplicação</h2>
         <dl class="admin-facts admin-facts-ends">
+          <div><dt>Módulos com problema</dt><dd id="overview-modules">—</dd></div>
           <div><dt>Banco de dados</dt><dd id="overview-db">—</dd></div>
           <div><dt>Tarefas com falha</dt><dd id="overview-failed">—</dd></div>
           <div><dt>Última pesquisa ANP</dt><dd id="overview-survey">—</dd></div>
@@ -1156,6 +1157,58 @@
         <p id="audit-error" class="error" role="alert"></p>
         <ul class="admin-list" id="audit-list"></ul>
         <button class="admin-secondary" id="audit-more" type="button" hidden>Carregar mais</button>
+      </section>
+    </div>
+    <div class="admin-view admin-grid" id="view-modules" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title" id="view-modules-title">Saúde dos módulos</h1>
+        <p class="lp-lead">O que funciona e o que falhou no produto. As respostas e os trabalhos são olhados a cada cinco minutos.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="modules-now-title">
+        <div class="admin-title"><h2 id="modules-now-title">Situação agora</h2><button class="admin-secondary" id="modules-refresh" type="button">Atualizar</button></div>
+        <p id="modules-status" role="status"></p>
+        <p id="modules-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="modules-problems"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="modules-title">
+        <h2 id="modules-title">Todos os módulos</h2>
+        <p>Parado: não faz o que promete. Com falhas: funciona, mas não sempre ou com atraso. Os números são das últimas 24 horas. Uma resposta é recusada quando o servidor está cheio e pede para tentar de novo.</p>
+        <div class="usage-table-wrap" tabindex="0" role="region" aria-labelledby="modules-title">
+          <table class="usage-table modules-table">
+            <thead>
+              <tr>
+                <th scope="col">Módulo</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Respostas</th>
+                <th scope="col">Com erro</th>
+                <th scope="col">Demoradas</th>
+                <th scope="col">Recusadas</th>
+                <th scope="col">O que é verificado</th>
+              </tr>
+            </thead>
+            <tbody id="modules-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="admin-card" aria-labelledby="modules-history-title">
+        <h2 id="modules-history-title">Histórico de problemas</h2>
+        <p>Os 50 mais recentes, com a versão que estava no ar quando cada um começou.</p>
+        <p id="modules-history-status"></p>
+        <div class="usage-table-wrap" id="modules-history-table" tabindex="0" role="region" aria-labelledby="modules-history-title" hidden>
+          <table class="usage-table sources-table modules-history">
+            <thead>
+              <tr>
+                <th scope="col">Módulo</th>
+                <th scope="col">O que falhou</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Começou</th>
+                <th scope="col">Terminou</th>
+                <th scope="col">Versão</th>
+              </tr>
+            </thead>
+            <tbody id="modules-history"></tbody>
+          </table>
+        </div>
       </section>
     </div>
     <div class="admin-view" id="view-crashes" hidden>

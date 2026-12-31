@@ -411,6 +411,21 @@ is in `B-BR-DEF-*`; these are the rules of the screen.
   spent against each ceiling. The switch of the AI never changes the mode, and the
   mode never changes the switch of the AI.
 
+### Health of the modules
+
+**Saúde dos módulos** (`/admin/modules/`) shows the owner which parts of the
+product keep their [contract](../operations/module-health.md). It changes nothing.
+
+- **BO-118** The page says first whether everything works. Each open problem
+  follows, the worst first: the sentence of what failed, what it means, since
+  when, and the release that ran then. Then come all modules with their answers
+  of the last day and the sentence, the rule and the last look of each check, and
+  at the end the last 50 incidents. A level is a word: `Funciona`, `Com falhas` or
+  `Parado`. When nobody has looked for 20 minutes the page says that first and
+  never that everything works; a look without an answer is counted apart. The
+  first screen shows the owner how many modules have a problem, and `—` when it
+  cannot know.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |

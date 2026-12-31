@@ -4,6 +4,7 @@
 import { auditActor, auditName } from './audit.js';
 import { errorMessage, isUnauthorized, type AdminApi, type OwnerOverview } from './api.js';
 import { add, button, clear, menuCount, node, when } from './dom.js';
+import { MODULES_API, MODULES_PATH, troubled, unwatched, type ModuleHealth } from './modules.js';
 
 export const OVERVIEW_PATH = '/admin/overview/';
 const AREAS: Record<string, [label: string, path: string]> = {
@@ -23,7 +24,7 @@ const WATCH: typeof AREAS = {
   sources: ['Fontes de dados que precisam de você', '/admin/sources/'],
 };
 interface Waiting { area: string; count: number; due?: number; unavailable?: boolean }
-const VALUES = ['visits', 'clicks', 'installs', 'coverage', 'new', 'db', 'failed', 'survey', 'errors'];
+const VALUES = ['visits', 'clicks', 'installs', 'coverage', 'new', 'db', 'failed', 'survey', 'errors', 'modules'];
 const number = new Intl.NumberFormat('pt-BR');
 // The numbers of the menu. The one of Fórum has two kinds of work.
 const BADGES = Object.keys(AREAS).filter((area) => area !== 'forum-topics');
@@ -74,7 +75,7 @@ export class OverviewView {
     node('overview-actions').hidden = !audit;
     for (const id of ['overview-month', 'overview-visits-day', 'overview-health']) node(id).hidden = !owner;
     const ticket = this.generation;
-    await Promise.all([this.work(ticket), audit ? this.actions(ticket) : undefined, owner ? this.month(ticket) : undefined]);
+    await Promise.all([this.work(ticket), audit ? this.actions(ticket) : undefined, ...(owner ? [this.month(ticket), this.modules(ticket)] : [])]);
   }
 
   private async work(ticket: number): Promise<void> {
@@ -85,7 +86,8 @@ export class OverviewView {
       for (const area of BADGES) badge(area, items);
       const unread: string[] = [];
       const waiting = this.lines('overview-list', AREAS, items, unread);
-      node('overview-watch-part').hidden = this.lines('overview-watch', WATCH, items, unread) === 0;
+      this.lines('overview-watch', WATCH, items, unread);
+      this.watched();
       const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
       const lead = waiting === 0 ? (unread.length > 0 ? 'Não foi possível contar tudo.' : 'Nada espera uma decisão sua.') : waiting === 1 ? '1 item espera uma decisão.' : `${number.format(waiting)} itens esperam uma decisão.`;
       node('overview-lead').textContent = `${today.charAt(0).toUpperCase()}${today.slice(1)}. ${lead}`;
@@ -106,12 +108,35 @@ export class OverviewView {
       if (unavailable) unread.push(label);
       if (unavailable || count === 0) continue;
       total += count;
-      const open = button(add(node(id), 'li'), '', () => this.go(path), '');
-      add(open, 'strong', String(count));
-      const text = add(open, 'span', label);
+      const text = this.line(id, label, path, count);
       if (due > 0) add(text, 'span', `${number.format(due)} ${due === 1 ? 'vence' : 'vencem'} em menos de 6 horas`, { class: 'portal-chip', 'data-tone': 'wait' });
     }
     return total;
+  }
+
+  private line(id: string, label: string, path: string, count: number): HTMLElement {
+    const open = button(add(node(id), 'li'), '', () => this.go(path), '');
+    add(open, 'strong', String(count));
+    return add(open, 'span', label);
+  }
+
+  private watched(): void {
+    node('overview-watch-part').hidden = node('overview-watch').children.length === 0;
+  }
+
+  // Of the owner only. A number that is old or did not come stays unknown, and the
+  // page of the modules says why (B-BR-BO-118).
+  private async modules(ticket: number): Promise<void> {
+    try {
+      const health = await this.api.read<ModuleHealth>(MODULES_API);
+      if (ticket !== this.generation || unwatched(health)) return;
+      const count = troubled(health).length;
+      this.put('modules', number.format(count));
+      if (count > 0) this.line('overview-watch', 'Módulos com problema', MODULES_PATH, count);
+      this.watched();
+    } catch {
+      // Unknown, as said above.
+    }
   }
 
   private async actions(ticket: number): Promise<void> {
