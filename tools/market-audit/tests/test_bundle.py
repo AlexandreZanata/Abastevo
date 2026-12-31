@@ -335,6 +335,44 @@ class Text(Case):
 
         raw = table(("a", "b"), [{"a": '=HYPERLINK("x")', "b": -4}])
         self.assertEqual(raw, b'a,b\n"\'=HYPERLINK(""x"")",-4\n')
+        for payload in (" =1+1", "\r=1+1", "\n=1+1", "'=1+1", "\uff1d1+1"):
+            with self.subTest(payload=payload):
+                out = table(("a",), [{"a": payload}]).decode()
+                self.assertTrue(
+                    out.startswith("a\n'"),
+                    f"unquoted formula {payload!r} -> {out!r}",
+                ) if not out.startswith('a\n"') else self.assertTrue(
+                    out.startswith("a\n\"'"),
+                    f"quoted formula {payload!r} -> {out!r}",
+                )
+
+    def test_say_closes_devnull_fd_on_oserror(self):
+        from market_audit import cli
+
+        opened, closed = [], []
+
+        def fake_open(path, flags):
+            opened.append(99)
+            return 99
+
+        class BrokenStream:
+            def write(self, _):
+                raise OSError(32, "Broken pipe")
+
+            def flush(self):
+                pass
+
+            def fileno(self):
+                return 2
+
+        with (
+            patch.object(os, "open", fake_open),
+            patch.object(os, "dup2"),
+            patch.object(os, "close", closed.append),
+        ):
+            cli.say({"ok": True}, BrokenStream())
+        self.assertEqual(opened, [99])
+        self.assertEqual(closed, [99])
 
     def test_diagnostics_have_no_private_path(self):
         secret = self.root / "private-name"

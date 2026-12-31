@@ -248,6 +248,7 @@ except workbook.Unreadable:
 
     def test_renavam_validation_and_parsing_errors(self):
         import tempfile
+        from unittest.mock import patch
 
         from market_audit import renavam
 
@@ -271,6 +272,33 @@ except workbook.Unreadable:
         with self.assertRaises(Unreadable) as caught:
             list(renavam._groups(io.BytesIO(reordered + b"1;2;3\r\n")))
         self.assertEqual(str(caught.exception), "columns")
+
+        # Line length boundaries: exact 4096 bytes at EOF without newline passes;
+        # 4096 bytes + newline or 4097 bytes raises "line".
+        base_row = b"SP;SAO PAULO;;2026;1"
+        pad_4096 = 4096 - len(base_row)
+        line_4096 = b"SP;SAO PAULO;" + (b"A" * pad_4096) + b";2026;1"
+        self.assertEqual(len(line_4096), 4096)
+        std_header = b"UF;MUNICIPIO;MARCAMODELO;ANOFABRICACAOVEICULOCRV;QTDVEICULOS\n"
+        self.assertEqual(
+            len(list(renavam._groups(io.BytesIO(std_header + line_4096)))), 1
+        )
+        with self.assertRaises(Unreadable) as caught:
+            list(renavam._groups(io.BytesIO(std_header + line_4096 + b"\n")))
+        self.assertEqual(str(caught.exception), "line")
+        with self.assertRaises(Unreadable) as caught:
+            list(renavam._groups(io.BytesIO(std_header + line_4096 + b"X")))
+        self.assertEqual(str(caught.exception), "line")
+
+        # Chunk boundary splitting inside a line and inside a quoted field.
+        multi = (
+            std_header
+            + b'SP;SAO PAULO;"VW;GOL";2026;1\r\n'
+            + b"SP;SAO PAULO;FIAT/UNO;2026;2\n"
+        )
+        with patch.object(renavam, "CHUNK", 17):
+            groups = list(renavam._groups(io.BytesIO(multi)))
+        self.assertEqual(groups, [("SP", "SAO PAULO", 2, {"VW;GOL": 1, "FIAT/UNO": 2})])
 
         # _judge: with 10 listed items vs <10 listed items.
         ten = {"models": {"top": [{"name": f"M/{i}"} for i in range(10)]}}

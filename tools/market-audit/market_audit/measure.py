@@ -37,14 +37,17 @@ def main():
     pid = os.posix_spawnp(command[0], command, environment, file_actions=actions)
     fd, expired = os.pidfd_open(pid), False
     try:
-        ready = select.select([fd, 0], [], [], limit)[0]
-    except BaseException:
-        os.kill(pid, 9)
-        raise
-    if fd not in ready:
-        expired = not ready
-        os.kill(pid, 9)
-    os.waitid(os.P_PIDFD, fd, os.WEXITED | os.WNOWAIT)
+        try:
+            ready = select.select([fd, 0], [], [], limit)[0]
+        except BaseException:
+            os.kill(pid, 9)
+            raise
+        if fd not in ready:
+            expired = not ready
+            os.kill(pid, 9)
+        os.waitid(os.P_PIDFD, fd, os.WEXITED | os.WNOWAIT)
+    finally:
+        os.close(fd)
     wall = time.monotonic() - started
     io = counters(pid)
     _, status, usage = os.wait4(pid, 0)

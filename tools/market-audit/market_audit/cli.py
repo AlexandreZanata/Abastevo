@@ -69,7 +69,11 @@ def say(data, stream=None):
     try:
         print(json.dumps(data, sort_keys=True), file=stream, flush=True)
     except OSError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(devnull, stream.fileno())
+        finally:
+            os.close(devnull)
 
 
 class Arguments(argparse.ArgumentParser):

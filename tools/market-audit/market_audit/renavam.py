@@ -70,7 +70,8 @@ def _groups(stream):
     carry = b""
     while True:
         chunk = stream.read(CHUNK)
-        if not chunk:
+        at_eof = not chunk
+        if at_eof:
             if not carry:
                 break
             if len(carry) > LINE:
@@ -87,8 +88,9 @@ def _groups(stream):
             has_quote = b'"' in chunk or b'"' in carry
             parts = (carry + chunk).split(b"\n")
             carry = parts.pop()
+        line_limit = LINE + 1 if at_eof else LINE
         for part in parts:
-            if len(part) >= LINE:
+            if len(part) >= line_limit:
                 raise Unreadable("line")
             if has_quote and b'"' in part:
                 row = next(

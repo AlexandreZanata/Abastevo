@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 
 STATUSES = ("pass", "info", "review", "unverified", "divergence")
 VERDICT = {
@@ -29,6 +30,7 @@ COLUMNS = (
     "note",
 )
 SHOWN = 20
+_FORMULA = re.compile(r"^[\s'\"]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]")
 
 
 class Problem(Exception):
@@ -144,7 +146,7 @@ def table(columns, rows):
         # A spreadsheet must show an official label, never run it as a formula.
         writer.writerow(
             {
-                k: "'" + v if isinstance(v, str) and v[:1] in "=+-@\t" and v else v
+                k: "'" + v if isinstance(v, str) and v and _FORMULA.match(v) else v
                 for k, v in row.items()
             }
         )
