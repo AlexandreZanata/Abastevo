@@ -325,14 +325,24 @@ def main(argv=None):
     return EXIT["operational"]
 
 
+def listen(action):
+    for number in SIGNALS:
+        signal.signal(number, action)
+
+
 def interrupt(*_):
     """The first signal ends the work. Later ones may not stop the cleaning."""
-    for number in SIGNALS:
-        signal.signal(number, signal.SIG_IGN)
+    listen(signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
 def entry():
-    for number in SIGNALS:
-        signal.signal(number, interrupt)
-    return main()
+    """Every end has its own exit, also outside the work of `main`."""
+    try:
+        listen(interrupt)
+        code = main()
+        # The verdict is said. Python only has to close.
+        listen(signal.SIG_IGN)
+    except KeyboardInterrupt:
+        return INTERRUPTED
+    return code

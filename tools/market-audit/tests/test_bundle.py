@@ -279,6 +279,36 @@ class Interrupted(Case):
                 self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
                 self.assertNotIn("Traceback", done.stderr)
 
+    def test_a_signal_outside_the_work_has_no_traceback(self):
+        """Before `main` starts its work, while it says why it failed and after it."""
+        stop = "os.kill(os.getpid(), number)"
+        for name, change, code in (
+            ("before", f"cli.parser = lambda: {stop}", 130),
+            ("first line", f"cli.main = lambda: {stop}", 130),
+            ("failure", f"cli.say = lambda *a: {stop}", 130),
+            ("after", f"import atexit; atexit.register(lambda: {stop})", 2),
+        ):
+            script = (
+                "import os, sys; sys.path.insert(0, sys.argv[1]);"
+                f"from market_audit import cli; number = int(sys.argv[2]); {change};"
+                "sys.argv = ['audit.py', *sys.argv[3:]]; sys.exit(cli.entry())"
+            )
+            for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                with self.subTest(name, number=number):
+                    done = subprocess.run(
+                        [
+                            *(sys.executable, "-c", script, HOME, str(int(number))),
+                            *("verify", "--edition", self.root / "none"),
+                            *("--edition-only", "--output", self.out),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(done.returncode, code, done.stderr)
+                    self.assertNotIn("Traceback", done.stderr)
+                    self.assertNotIn("KeyboardInterrupt", done.stderr)
+
     def test_a_keyboard_interrupt_in_publish_cleans_first_and_keeps_previous(self):
         with (
             patch.object(bundle, "write", side_effect=KeyboardInterrupt),
