@@ -171,8 +171,10 @@ export class ForumView {
     const row = add(list, 'li', '', { class: 'admin-list-item forum-post-item' });
     add(row, 'strong', comment.public_alias === '' ? 'Autor sem apelido' : comment.public_alias);
     add(row, 'span', ` · revisão ${comment.revision} · ${when(comment.created_at)}`);
+    add(row, 'p', `Em: ${comment.post_title ?? `post ${comment.post_id}`}`);
+    const parent = comment.parent_text === undefined ? comment.parent_id : comment.parent_text || 'Comentário removido';
+    if (parent) add(row, 'p', `Resposta a: ${parent}`);
     add(row, 'p', comment.body_text, { class: 'forum-post-excerpt' });
-    add(row, 'span', `Post ${comment.post_id}${comment.parent_id ? ` · resposta a ${comment.parent_id}` : ''}`);
     for (const approve of [true, false]) {
       const form = add(row, 'form', '', { class: 'inline-form' });
       const reason = add<HTMLInputElement>(form, 'input', '', {

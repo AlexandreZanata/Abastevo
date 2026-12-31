@@ -991,6 +991,9 @@ export interface ForumCommentReview {
   id: string;
   post_id: string;
   parent_id?: string;
+  // Of the queue only. The parent has no text when it was removed.
+  post_title?: string;
+  parent_text?: string;
   public_alias: string;
   body_text: string;
   revision: number;

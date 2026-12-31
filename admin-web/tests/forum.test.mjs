@@ -879,3 +879,22 @@ test('what a decision says is beside its buttons, below the facts', () => {
   const places = ['forum-detail-published', 'forum-visibility-form', 'forum-detail-status', 'forum-detail-error', 'forum-edit-form'].map((id) => shell.indexOf(`id="${id}"`));
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
 });
+
+// B-BR-FOR-08: a comment is read with what it is about.
+test('a comment under review shows its post and what it answers', async (t) => {
+  const items = [
+    { ...comment, id: 'c1', post_title: 'Rende mais <b>na estrada</b>?', parent_id: 'p1', parent_text: 'Sim, rende bem mais.' },
+    { ...comment, id: 'c2', post_title: 'Outro', parent_id: 'p2', parent_text: '' },
+    { ...comment, id: 'c3', post_title: 'Outro' },
+    // An earlier server sends only the IDs.
+    { ...comment, id: 'c4', parent_id: 'p4' },
+  ];
+  const { field } = await forumPage(t, { answer: (call) => (call === 'GET comments' ? jsonResponse(200, { items, next_cursor: null }) : undefined) });
+  const told = field('comments').children.map((row) => row.querySelectorAll('p').map((line) => line.textContent));
+  assert.deepEqual(told, [
+    ['Em: Rende mais <b>na estrada</b>?', 'Resposta a: Sim, rende bem mais.', 'Um comentário.'],
+    ['Em: Outro', 'Resposta a: Comentário removido', 'Um comentário.'],
+    ['Em: Outro', 'Um comentário.'],
+    [`Em: post ${comment.post_id}`, 'Resposta a: p4', 'Um comentário.'],
+  ]);
+});
