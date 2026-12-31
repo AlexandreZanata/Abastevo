@@ -90,7 +90,7 @@
     <div class="admin-view" id="view-indicators" hidden>
       <div class="admin-view-heading indicators-heading">
         <div>
-          <h1 class="lp-title">Indicadores</h1>
+          <h1 class="lp-title" id="view-indicators-title">Indicadores</h1>
           <p id="indicators-updated" role="status"></p>
         </div>
         <form id="indicators-form" class="admin-actions admin-form">
@@ -191,7 +191,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-accounts" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Contas</h1>
+        <h1 class="lp-title" id="view-accounts-title">Contas</h1>
         <p class="lp-lead">Consulte as contas, conceda Premium por prazo e revise o histórico de benefícios.</p>
       </div>
       <section class="admin-card account-directory" aria-labelledby="search-title">
@@ -324,7 +324,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-contributors" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Contribuidores</h1>
+        <h1 class="lp-title" id="view-contributors-title">Contribuidores</h1>
         <p class="lp-lead">Acompanhe os vínculos com o GitHub e gerencie a visibilidade dos perfis.</p>
       </div>
       <section class="admin-card" aria-labelledby="claims-title" data-tab="Pedidos de vínculo" data-find="aprovar rejeitar vínculo prova">
@@ -405,7 +405,7 @@
     <div class="admin-view admin-grid" id="view-agenda" data-tabs hidden>
       <div class="admin-view-heading agenda-heading">
         <div>
-          <h1 class="lp-title">Agenda do fórum</h1>
+          <h1 class="lp-title" id="view-agenda-title">Agenda do fórum</h1>
           <p class="lp-lead">Escreva agora e escolha o dia. O post sai sozinho no app e, em cerca de meia hora, no site.</p>
         </div>
         <button class="btn-dark" id="agenda-new" type="button" data-find="agendar programar criar novo artigo notícia relatório">Escrever post</button>
@@ -502,7 +502,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-forum" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Fórum</h1>
+        <h1 class="lp-title" id="view-forum-title">Fórum</h1>
         <p class="lp-lead">Gerencie publicações editoriais e modere a visibilidade dos tópicos.</p>
       </div>
       <section class="admin-card" aria-labelledby="forum-posts-title" data-tab="Publicações">
@@ -665,7 +665,7 @@
     </div>
     <div class="admin-view admin-grid admin-home" id="view-overview" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Início</h1>
+        <h1 class="lp-title" id="view-overview-title">Início</h1>
         <p class="lp-lead" id="overview-lead" role="status"></p>
       </div>
       <section class="admin-card" aria-labelledby="overview-title">
@@ -707,7 +707,7 @@
 
     <div class="admin-view admin-grid" id="view-moderation" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Moderação</h1>
+        <h1 class="lp-title" id="view-moderation-title">Moderação</h1>
         <p class="lp-lead">As denúncias mais urgentes e mais antigas aparecem primeiro. Quem denunciou nunca é mostrado.</p>
       </div>
       <section class="admin-card" aria-labelledby="moderation-title">
@@ -732,7 +732,7 @@
     <div class="admin-view" id="view-helpdesk" data-look="conversa" hidden>
       <div class="admin-view-heading hd-heading">
         <div>
-          <h1 class="lp-title">Chamados</h1>
+          <h1 class="lp-title" id="view-helpdesk-title">Chamados</h1>
           <p class="lp-lead">Responda quem relatou um problema no aplicativo. Quem espera há mais tempo aparece primeiro.</p>
         </div>
         <div class="hd-switch" role="group" aria-label="Como ver os chamados" data-find="visão modo trocar lista tabela protocolo linha do tempo">
@@ -782,7 +782,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-coins" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Moedas</h1>
+        <h1 class="lp-title" id="view-coins-title">Moedas</h1>
         <p class="lp-lead">Compare a foto de cada visita com os preços enviados. A foto que vence primeiro aparece primeiro.</p>
       </div>
       <section class="admin-card" id="coins-review-section" aria-labelledby="coins-queue-title" data-tab="Visitas" data-find="analisar foto placa aprovar recusar fraude fila moedas">
@@ -830,7 +830,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-defense" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Defesa</h1>
+        <h1 class="lp-title" id="view-defense-title">Defesa</h1>
         <p class="lp-lead">Veja se alguém está atacando o servidor, o que a defesa fez e escolha o que ela pode fazer.</p>
       </div>
       <section class="admin-card defense-now" aria-labelledby="defense-now-title" data-tab="*">
@@ -919,7 +919,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-team" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Equipe</h1>
+        <h1 class="lp-title" id="view-team-title">Equipe</h1>
         <p class="lp-lead">Cada pessoa usa a própria chave e faz só o que o cargo permite. Tudo fica na auditoria com o nome dela.</p>
       </div>
       <div class="admin-card admin-answers">
@@ -951,7 +951,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-security" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Segurança</h1>
+        <h1 class="lp-title" id="view-security-title">Segurança</h1>
         <p class="lp-lead">Opcional: além da chave, peça um código do seu aplicativo autenticador para entrar.</p>
       </div>
       <section class="admin-card" aria-labelledby="security-title">
@@ -988,7 +988,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-stations" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Postos</h1>
+        <h1 class="lp-title" id="view-stations-title">Postos</h1>
         <p class="lp-lead">Decida quem pode representar um posto e consulte dados públicos.</p>
       </div>
       <section class="admin-card" id="claims-section" aria-labelledby="claims-queue-title" data-tab="Pedidos" data-find="aprovar recusar documento pdf">
@@ -1050,7 +1050,7 @@
     </div>
     <div class="admin-view admin-stack" id="view-pilots" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Empresas</h1>
+        <h1 class="lp-title" id="view-pilots-title">Empresas</h1>
         <p class="lp-lead">Libere quem pediu o piloto, encontre uma empresa e suspenda ou reative o uso dela.</p>
       </div>
       <section class="admin-card" aria-labelledby="pilots-title" data-tab="Aguardando liberação" data-find="aprovar liberar piloto">
@@ -1091,7 +1091,7 @@
     </div>
     <div class="admin-view" id="view-support" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Suporte a empresas</h1>
+        <h1 class="lp-title" id="view-support-title">Suporte a empresas</h1>
         <p class="lp-lead">Com a autorização da empresa, confira por até 2 horas quantas linhas de um extrato de cartão ficaram sem vínculo.</p>
       </div>
       <section class="admin-card" aria-labelledby="support-title">
@@ -1127,7 +1127,7 @@
     </div>
     <div class="admin-view" id="view-audit" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Auditoria</h1>
+        <h1 class="lp-title" id="view-audit-title">Auditoria</h1>
         <p class="lp-lead">Consulte o histórico de ações administrativas.</p>
       </div>
       <section class="admin-card" aria-labelledby="audit-title">
@@ -1151,13 +1151,13 @@
       </section>
     </div>
     <div class="admin-view" id="view-crashes" hidden>
-      <h1>Travamentos do Android</h1>
+      <h1 id="view-crashes-title">Travamentos do Android</h1>
       <p>Até 100 grupos mais frequentes nos últimos 90 dias (UTC). A contagem é de envios voluntários.</p>
       <pre id="crash-results" role="status"></pre>
     </div>
     <div class="admin-view" id="view-usage" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Uso do app</h1>
+        <h1 class="lp-title" id="view-usage-title">Uso do app</h1>
         <p class="lp-lead">Requisições diárias no horário de Brasília. Uma pessoa pode fazer várias consultas. Uma verificação de compra não comprova pagamento.</p>
       </div>
       <section class="admin-card" aria-labelledby="usage-title">
@@ -1197,7 +1197,7 @@
     </div>
     <div class="admin-view" id="view-sources" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Fontes de dados</h1>
+        <h1 class="lp-title" id="view-sources-title">Fontes de dados</h1>
         <p class="lp-lead">De onde vêm os preços, os postos e as tabelas, e como cada fonte estava na verificação diária.</p>
       </div>
       <section class="admin-card" aria-labelledby="sources-title">
@@ -1222,7 +1222,7 @@
     </div>
     <div class="admin-view" id="view-affiliates" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Afiliados</h1>
+        <h1 class="lp-title" id="view-affiliates-title">Afiliados</h1>
         <p class="lp-lead" id="affiliate-status" role="status"></p>
       </div>
       <section class="admin-card" aria-labelledby="affiliate-title">

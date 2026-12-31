@@ -41,7 +41,9 @@ them grows into a work area with more than one page, it takes this frame.
   one page. Pages do not stack. Parts of one subject become tabs.
 - **B-BR-PORTAL-05 Address and focus.** The address names the open page, by
   its path or after `#`. Reload and the back button return to it, and going back
-  keeps what was already loaded. Opening a page moves the focus to its title.
+  keeps what was already loaded. Opening a page moves the focus to its title and
+  shows its top. The same address read again leaves both where they are. In the
+  administration the browser tab begins with the name of the page.
 - **B-BR-PORTAL-06 Sign-in.** Before sign-in there is no menu and no search.
   Company and API console show the header of the home; administration shows only
   the logo. Leaving, or changing company, empties the search and the pages.

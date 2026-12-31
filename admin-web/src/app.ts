@@ -196,11 +196,26 @@ function hideAllViews(): void {
   }
 }
 
+// Who opened a page is at its title and top (B-BR-PORTAL-05). The same address
+// again, by a filter or by changed roles, leaves the person where they are.
+const PLAIN_TITLE = 'Administração · abastevo';
+let shown = '';
+
+function arrive(path: string, target: HTMLElement, name = ''): void {
+  if (path === shown) return;
+  shown = path;
+  document.title = name === '' ? PLAIN_TITLE : `${name} · ${PLAIN_TITLE}`;
+  if (name !== '') target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
 function showLogin(): void {
   hideAllViews();
   el<HTMLElement>('view-login').hidden = false;
   el<HTMLElement>('main-nav').hidden = true;
   el<HTMLButtonElement>('logout-button').hidden = true;
+  arrive(LOGIN_PATH, el('admin-key'));
 }
 
 function showAuthed(viewId: string): void {
@@ -236,6 +251,9 @@ function route(): void {
   const simple = api.hasSession() ? VIEWS[path] : undefined;
   if (simple !== undefined) {
     showAuthed(simple[0]);
+    // Before the page loads: what it opens by its address takes the focus then.
+    const title = el(`${simple[0]}-title`);
+    arrive(path, title, title.textContent ?? '');
     simple[1]?.();
     return;
   }

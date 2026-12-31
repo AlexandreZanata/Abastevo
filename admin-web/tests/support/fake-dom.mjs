@@ -158,12 +158,14 @@ export function createDocument(shellHtml) {
     node.hidden = /\bhidden\b/.test(attrs);
     const type = /\btype="([^"]+)"/.exec(attrs);
     if (type !== null) node.type = type[1];
+    if (tag === 'h1') node.ownText = /^[^<]*/.exec(shellHtml.slice(match.index + match[0].length))[0];
     const value = /\bvalue="([^"]*)"/.exec(attrs);
     if (value !== null) node.value = value[1];
     byId.set(id[1], node);
   }
   return {
     readyState: 'complete',
+    title: /<title>([^<]*)/.exec(shellHtml)[1],
     getElementById: (id) => byId.get(id) ?? null,
     createElement: (tag) => new FakeElement(tag),
     get activeElement() { return FakeElement.focused ?? null; },
@@ -191,6 +193,7 @@ export function createWindow(initialPath) {
     addEventListener: (type, listener) => { listeners.push([type, listener]); },
     fire,
     confirm: () => true,
+    scrollTo() {},
     // Browser back/forward to an in-app path.
     popTo: (url) => {
       go(url);

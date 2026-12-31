@@ -332,6 +332,47 @@ test('the pages close before the answer of the sign-out, and a sign-in waits for
   assert.equal(sent.filter(({ method }) => method === 'DELETE').length, 1);
 });
 
+// B-BR-PORTAL-05: who opens a page is at its title.
+test('an opened page takes the focus, the top and the name of the tab; the same address does not', async (t) => {
+  let permissions = ['moderation.read', 'helpdesk.read'];
+  const page = await app.mount({
+    fetchHandler: (input, init) => (input === '/v1/admin/session'
+      ? jsonResponse(200, init.method === 'POST' ? { csrf_token: 'fixture-session' } : { key_fingerprint: 'fixture', expires_at: '2026-10-27T20:00:00Z', owner: false, member_name: 'Ana', permissions })
+      : jsonResponse(200, { items: [], counts: [], next_cursor: '' })),
+  });
+  const top = t.mock.method(page.window, 'scrollTo');
+  const at = (id, title) => {
+    assert.equal(page.document.activeElement, page.byId(id));
+    assert.equal(page.document.title, title);
+  };
+  at('admin-key', 'Administração · abastevo');
+  submitLogin(page, 'fixture-login');
+  await settle();
+  at('view-overview-title', 'Início · Administração · abastevo');
+  page.window.popTo('/admin/moderation/');
+  await settle();
+  at('view-moderation-title', 'Moderação · Administração · abastevo');
+  page.window.popTo('/admin/helpdesk/');
+  await settle();
+  at('view-helpdesk-title', 'Chamados · Administração · abastevo');
+  assert.equal(page.byId('view-helpdesk-title').tabIndex, -1);
+  assert.equal(top.mock.callCount(), 3);
+
+  // One more click on what is open, and roles that changed meanwhile.
+  const search = page.byId('helpdesk-search') ?? page.byId('helpdesk-title');
+  for (const [address, roles] of [['/admin/helpdesk/?view=protocolo', permissions], ['/admin/helpdesk/', ['helpdesk.read']]]) {
+    permissions = roles;
+    search.focus();
+    page.window.popTo(address);
+    await settle();
+    at(search.getAttribute('id'), 'Chamados · Administração · abastevo');
+  }
+  assert.equal(top.mock.callCount(), 3);
+  page.byId('logout-button').click();
+  await settle();
+  at('admin-key', 'Administração · abastevo');
+});
+
 // B-BR-BO-116: the network fence answers a plain 404, and "later" never helps.
 const plain = (status, text) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 const NETWORK = 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.';
