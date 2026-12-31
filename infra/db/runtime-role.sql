@@ -9,8 +9,10 @@
 -- The script never sets, stores or prints a password: the operator sets it
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
--- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000698. Relations: 605 granted, 18 without access.
+-- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
+-- migration creates starts closed: the migration job of its release grants it
+-- (B-BR-EMP-671).
+-- Schema version: 000698. Relations: 605 granted, 19 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -83,6 +85,7 @@ GRANT USAGE ON SCHEMA public TO :"runtime_role";
 --   org_tracking_sessions at most SELECT, INSERT: the silence check locks trips and live positions, never session history.
 --   org_tracking_settings at most SELECT: the silence check reads settings without locking them.
 --   org_tracking_transitions at most SELECT, INSERT: the silence check reads session transitions without locking them.
+--   runtime_grant_lists no access: the login must not choose what the migration job leaves it (B-BR-EMP-671).
 --   schema_migrations at most SELECT: the readiness probe reads the ledger (migrate.Check); only the migration owner writes it.
 -- Operator-only functions referenced by the binaries, never granted here:
 --   org_meter_current_rebuild(uuid): operator projection rebuild (EMP-METER-006, EDR-317); never reachable from a route or job.
