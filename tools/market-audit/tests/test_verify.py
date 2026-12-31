@@ -336,6 +336,7 @@ class Evidence(Case):
         with patch.object(Sources, "path", late):
             self.assertEqual(self.verify(folder), 3)
         self.assertIn("source-changed", self.classes())
+        self.assertEqual(self.report()["verdict"], "incomplete")
 
     def test_damaged_source_is_not_evidence(self):
         folder = self.corpus("damaged", Corpus())

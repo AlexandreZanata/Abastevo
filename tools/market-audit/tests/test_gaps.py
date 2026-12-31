@@ -625,6 +625,7 @@ class Reader(Replay):
                 self.setUp()
                 self.assertEqual(self.replay(shared(), reader=self.stub(body)), 3)
                 self.assertEqual(self.classes(), {label})
+                self.assertEqual(self.report()["verdict"], "incomplete")
                 self.assertEqual(self.report()["tables"][0]["rows"][0][1], ended)
 
     def test_only_one_output_is_kept_during_the_runs(self):

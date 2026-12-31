@@ -13,7 +13,7 @@ from pathlib import Path
 from support import HOME, READER, Case, needs_namespaces, needs_reader
 from test_replay import Replay
 
-from market_audit import admission, cases, matrix
+from market_audit import admission, cases, matrix, synthetic
 from market_audit.report import Problem
 
 REQUIRED = {
@@ -120,6 +120,20 @@ class Matrix(Case):
         with unittest.mock.patch.dict(cases.GROUPS, {"fleet": (wrong,)}):
             self.assertEqual(self.matrix("fleet"), 1)
         self.assertEqual(self.result(), {"wrong": "DIFFERENT"})
+        self.assertEqual(self.classes(), {"unexpected-behaviour"})
+
+    def test_an_accepted_file_with_other_numbers_is_named(self):
+        def more():
+            world = synthetic.World()
+            first = world.counts(cases.MONTH, world.codes[0])[0]
+            world.revise(cases.MONTH, world.codes[0], 0, first + 1)
+            return cases.of(world, models=True)
+
+        other = cases.Case("other", "supported", "x", more, "same")
+        with unittest.mock.patch.dict(cases.GROUPS, {"fleet": (other,)}):
+            self.assertEqual(self.matrix("fleet"), 1)
+        (row,) = self.report()["tables"][0]["rows"]
+        self.assertEqual(row[3:], ["other numbers", "pass", "DIFFERENT"])
 
     def test_one_case_is_found_in_any_group(self):
         """A known defect stays a divergence when it is asked for by name."""
@@ -299,6 +313,7 @@ class KnownDefects(Case):
             "defects",
         )
         self.assertEqual(self.call(*args), 1)
+        self.assertEqual(self.classes(), {"known-defect"})
         notes = {r["type"]: r["note"] for r in self.rows()}
         wanted = {d.name for d in (*cases.DEFECTS, *admission.DEFECTS)}
         self.assertEqual(set(notes), wanted)

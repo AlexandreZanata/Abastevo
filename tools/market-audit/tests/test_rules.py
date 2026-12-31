@@ -349,7 +349,8 @@ class Limits(unittest.TestCase):
             doubtful=set(),
         )
         v.labels(fake_found, MONTH, "city")
-        self.assertIn("labels-crossed", {r["class"] for r in v.report.rows})
+        found = {(r["class"], r["status"]) for r in v.report.rows}
+        self.assertIn(("labels-crossed", "review"), found)
 
         v.residuals[MONTH] = {}
         sheet = SimpleNamespace(lines=[], control=0)

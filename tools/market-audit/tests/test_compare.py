@@ -71,6 +71,8 @@ class Compared(Case):
         self.assertEqual(self.compare(september(), after, sources=False), 3)
         self.assertNotIn("count-revision", self.classes())
         self.assertIn("types-not-comparable", self.classes())
+        self.assert_failed("types", "unverified")
+        self.assertEqual(self.report()["verdict"], "incomplete")
         self.assertEqual(self.compare(september(), after), 1)
         found = {
             (r["code"], r["type"], r["difference"])

@@ -120,6 +120,7 @@ class Battery(Tools):
         code = self.with_inputs(reader, "--runs", 1, "--warmup", 0)
         self.assertEqual(code, 3)
         self.assertEqual(self.classes(), {"one-run"})
+        self.assertEqual(self.report()["verdict"], "incomplete")
 
     def test_a_stopped_run_is_not_a_measurement(self):
         body = f"""

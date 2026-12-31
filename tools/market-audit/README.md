@@ -248,9 +248,11 @@ These classes are `unverified` and lead to exit 3. They never count as a pass.
 |---|---|
 | `no-percentage-table`, `no-regional-subtotals`, `region-missing` | An official figure that the check needs is not in the workbook. |
 | `ambiguous-label` | A label that several places could have. |
+| `source-missing`, `source-digest` | No given folder has the file, or its bytes are not those of the edition. |
 | `source-changed` | A source file changed between its integrity check and its reading. |
 | `unreadable-layout` | This tool cannot read a file that the edition lists. |
 | `reader-not-run`, `reader-failed`, `case-not-run` | The reader did not start, or ended without a documented reason. |
+| `reader-timeout`, `reader-killed` | The reader was stopped at its limit of time, or by the system. |
 | `one-run`, `not-compared` | Only one run, or a run without an edition to compare. |
 
 ## Limits
