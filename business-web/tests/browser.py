@@ -306,6 +306,11 @@ def capture_panel_response(page, suffix, trigger, expected=200):
             result["body"] = response.json()
         route.fulfill(response=response)
 
+    # Taking the last route away can lose the next request of the page: about one
+    # sign-in in fourteen waited ten seconds. This one matches nothing and stays.
+    if not getattr(page, "intercepts", False):
+        page.route("**/intercepted-by-no-walk", lambda route: route.abort())
+        page.intercepts = True
     page.route(url, capture)
     try:
         with page.expect_response(lambda response: response.url.endswith(suffix)) as observed:
