@@ -87,28 +87,52 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 @container (min-width:39rem) { .wide.series tr:not(.units) > th:first-child { width:9.25rem; } }
 .n2 { min-width:32.5rem; } .n3 { min-width:43rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
 /* The least width of a table is the names plus one step for each city. */
-.wide { --names:8.5rem; --step:12rem; } .n3 { --step:11.5rem; } .n5:not(.series) { --names:8rem; } .wide.series { --step:6rem; } .series.n2 { --step:5.75rem; }
-@container (max-width:20rem) { .wide:not(.series) { --step:6rem; } .n3:not(.series) { --step:5.75rem; } }
+.wide { --names:8.5rem; } .n5:not(.series) { --names:8rem; }
 .series.n2 { min-width:20rem; } .series.n3 { min-width:26.5rem; } .series.n4 { min-width:32.5rem; } .series.n5 { min-width:38.5rem; }
-@container (max-width:32.49rem) { .n2:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:42.99rem) { .n3:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:56.49rem) { .n4:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:67.99rem) { .n5:not(.series) { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:19.99rem) { .series.n2 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:26.49rem) { .series.n3 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:32.49rem) { .series.n4 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
-@container (max-width:38.49rem) { .series.n5 { --slides:block; --tail:mod(100cqi - var(--names),var(--step)); } }
 @container (min-width:43rem) { .wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; } }
 @media screen {
   .wide tr:not(.units) > th:first-child { position:sticky; left:0; z-index:1; background:#fff; }
-  /* A table that slides rests on a whole city, beside the edge of the names. */
+  /* A table that slides rests on a whole city (or subcolumn on narrow phones),
+     so no number is half hidden under the names or sliced at the right edge. */
   .scroll { scroll-snap-type:x mandatory; }
   .wide thead th { scroll-margin-left:var(--names); }
   .wide thead tr:first-child th + th { scroll-snap-align:start; }
-  @container (max-width:20rem) { .wide .units th { scroll-snap-align:start; } }
-  /* Blank room after the last city lets the end of the slide be a whole city too,
-     and widens the caption so its sticky title stays inside the frame. */
-  .wide caption { width:calc(100% + var(--tail,0px)); }
+  @container (max-width:20.49rem) {
+    .n2:not(.series) { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
+    .n4:not(.series) { --slides:block; width:calc(var(--names) + 8 * (100cqi - var(--names))); min-width:0; }
+    :is(.n2,.n4):not(.series) .units th { scroll-snap-align:start; }
+    .series.n3 { --slides:block; width:calc(var(--names) + 3 * (100cqi - var(--names))); min-width:0; }
+    .series.n4 { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
+    .series.n5 { --slides:block; width:calc(var(--names) + 5 * (100cqi - var(--names))); min-width:0; }
+  }
+  @container (max-width:19.99rem) {
+    .n3:not(.series) { --slides:block; width:calc(var(--names) + 6 * (100cqi - var(--names))); min-width:0; }
+    .n5:not(.series) { --slides:block; width:calc(var(--names) + 10 * (100cqi - var(--names))); min-width:0; }
+    :is(.n3,.n5):not(.series) .units th { scroll-snap-align:start; }
+    .series.n2 { --slides:block; width:calc(var(--names) + 2 * (100cqi - var(--names))); min-width:0; }
+  }
+  @container (min-width:20.5rem) and (max-width:32.49rem) {
+    .n2:not(.series) { --slides:block; width:calc(var(--names) + 2 * (100cqi - var(--names))); min-width:0; }
+    .n4:not(.series) { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
+  }
+  @container (min-width:20rem) and (max-width:31.49rem) { .n3:not(.series) { --slides:block; width:calc(var(--names) + 3 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:31.5rem) and (max-width:42.99rem) { .n3:not(.series) { --slides:block; width:calc(var(--names) + 1.5 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:32.5rem) and (max-width:44.49rem) { .n4:not(.series) { --slides:block; width:calc(var(--names) + 2 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:44.5rem) and (max-width:56.49rem) { .n4:not(.series) { --slides:block; width:calc(var(--names) + 4 / 3 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:20rem) and (max-width:31.99rem) { .n5:not(.series) { --slides:block; width:calc(var(--names) + 5 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:32rem) and (max-width:43.99rem) { .n5:not(.series) { --slides:block; width:calc(var(--names) + 2.5 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:44rem) and (max-width:55.99rem) { .n5:not(.series) { --slides:block; width:calc(var(--names) + 5 / 3 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:56rem) and (max-width:67.99rem) { .n5:not(.series) { --slides:block; width:calc(var(--names) + 1.25 * (100cqi - var(--names))); min-width:0; } }
+  @container (min-width:20.5rem) and (max-width:26.49rem) {
+    .series.n3 { --slides:block; width:calc(var(--names) + 1.5 * (100cqi - var(--names))); min-width:0; }
+    .series.n4 { --slides:block; width:calc(var(--names) + 2 * (100cqi - var(--names))); min-width:0; }
+    .series.n5 { --slides:block; width:calc(var(--names) + 2.5 * (100cqi - var(--names))); min-width:0; }
+  }
+  @container (min-width:26.5rem) and (max-width:32.49rem) {
+    .series.n4 { --slides:block; width:calc(var(--names) + 4 / 3 * (100cqi - var(--names))); min-width:0; }
+    .series.n5 { --slides:block; width:calc(var(--names) + 5 / 3 * (100cqi - var(--names))); min-width:0; }
+  }
+  @container (min-width:32.5rem) and (max-width:38.49rem) { .series.n5 { --slides:block; width:calc(var(--names) + 1.25 * (100cqi - var(--names))); min-width:0; } }
   .wide tr:not(.units) > th:first-child::after { content:""; display:var(--slides,none); position:absolute; top:0; bottom:0; left:100%; width:.375rem;
     background:linear-gradient(to right,#0c12101f,#0c121000); }
   .wide tfoot tr > th:first-child { background:var(--soft); }

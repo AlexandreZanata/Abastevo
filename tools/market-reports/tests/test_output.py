@@ -165,7 +165,7 @@ class Preview(unittest.TestCase):
         # A zoom of 200% halves the CSS viewport: 1440 becomes 720, 768 becomes 384.
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (1440, 768, 720, 384, 360, 320):
+            for width in (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320):
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.evaluate("innerWidth"), width)
@@ -186,7 +186,7 @@ class Preview(unittest.TestCase):
     def test_asks_to_slide_only_a_table_with_hidden_columns(self):
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (1440, 768, 720, 384, 360, 320):
+            for width in (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320):
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     tables = page.evaluate("""() => [...document.querySelectorAll('.scroll')]
@@ -200,20 +200,21 @@ class Preview(unittest.TestCase):
 
     def test_draws_no_shadow_beside_a_whole_table(self):
         # The edges round differently at each density, so a hairline could show.
-        for density in (1, 1.25, 1.5, 2, 2.625, 3):
-            page = self.open(
-                PACKAGE / "norte-de-mt/relatorio.html", 1009, density=density
-            )
-            page.evaluate(
-                "document.querySelectorAll('table').forEach((t) => { t.style.visibility = 'hidden'; })"
-            )
-            with self.subTest(density=density):
-                self.assertGreater(page.locator(".scroll").count(), 4)
-                drawn = page.screenshot(full_page=True)
-                page.evaluate(
-                    "document.querySelectorAll('.scroll').forEach((box) => { box.style.background = 'none'; })"
+        for width in (1009, 1440, 1920):
+            for density in (1, 1.25, 1.5, 2, 2.625, 3):
+                page = self.open(
+                    PACKAGE / "norte-de-mt/relatorio.html", width, density=density
                 )
-                self.assertTrue(drawn == page.screenshot(full_page=True), "it shows")
+                page.evaluate(
+                    "document.querySelectorAll('table').forEach((t) => { t.style.visibility = 'hidden'; })"
+                )
+                with self.subTest(width=width, density=density):
+                    self.assertGreater(page.locator(".scroll").count(), 4)
+                    drawn = page.screenshot(full_page=True)
+                    page.evaluate(
+                        "document.querySelectorAll('.scroll').forEach((box) => { box.style.background = 'none'; })"
+                    )
+                    self.assertTrue(drawn == page.screenshot(full_page=True), "it shows")
 
     def test_loads_nothing_but_itself(self):
         for name, file in previews():
@@ -274,34 +275,39 @@ class Preview(unittest.TestCase):
                 self.assertEqual(cut, 0)
 
     def test_a_table_rests_where_the_numbers_are_whole(self):
-        # The names stay in place, so a number that stops halfway below them
-        # could read as another one: 130.845 as 0.845.
+        # Neither the fixed names on the left nor the frame on the right may
+        # cut a number in half at any snap stop (130.845 as 0.845 or 13,78% as 78%).
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 360)
-            for width in (320, 360, 390, 412, 600, 768, 1009):
+            for width in (320, 354, 360, 384, 390, 412, 512, 600, 720, 768, 960, 1009, 1024):
                 page.set_viewport_size({"width": width, "height": 900})
                 rests = page.evaluate("""() => [...document.querySelectorAll('.scroll')].filter((box) => box.querySelector('.wide')).map((box) => {
-                  const end = box.scrollWidth - box.clientWidth, stops = {}, clipped = {};
-                  const frame = box.getBoundingClientRect().left;
+                  const end = box.scrollWidth - box.clientWidth, leftStops = {}, rightStops = {}, clipped = {};
+                  const frame = box.getBoundingClientRect();
                   for (let x = 0; x <= end + 40; x += 20) {
                     box.scrollLeft = x;
                     const at = Math.round(box.scrollLeft);
                     const edge = box.querySelector('tbody th').getBoundingClientRect().right;
-                    stops[at] = [...box.querySelectorAll('tbody td')].filter((cell) => {
+                    let leftCut = 0, rightCut = 0;
+                    for (const cell of box.querySelectorAll('tbody td')) {
                       const range = document.createRange(); range.selectNodeContents(cell.firstChild);
                       const text = range.getBoundingClientRect();
-                      return text.left < edge - 1 && text.right > edge + 1; }).length;
-                    clipped[at] = box.querySelector('caption > span').getBoundingClientRect().left < frame - 1 ? 1 : 0;
+                      if (!text.width) continue;
+                      if (text.left < edge - 1 && text.right > edge + 1) leftCut++;
+                      if (text.left < frame.right - 1 && text.right > frame.right + 1) rightCut++;
+                    }
+                    leftStops[at] = leftCut;
+                    rightStops[at] = rightCut;
+                    clipped[at] = box.querySelector('caption > span').getBoundingClientRect().left < frame.left - 1 ? 1 : 0;
                   }
                   box.scrollLeft = 0;
-                  return [end, stops, clipped]; })""")
-                for i, (end, stops, clipped) in enumerate(rests):
+                  return [end, leftStops, rightStops, clipped]; })""")
+                for i, (end, left_stops, right_stops, clipped) in enumerate(rests):
                     with self.subTest(name=name, width=width, table=i):
-                        self.assertAlmostEqual(max(map(int, stops)), end, delta=1)
-                        cut = {at: count for at, count in stops.items() if count}
-                        self.assertEqual(cut, {})
-                        caps = [at for at, count in clipped.items() if count]
-                        self.assertEqual(caps, [])
+                        self.assertAlmostEqual(max(map(int, left_stops)), end, delta=1)
+                        self.assertEqual({at: c for at, c in left_stops.items() if c}, {})
+                        self.assertEqual({at: c for at, c in right_stops.items() if c}, {})
+                        self.assertEqual([at for at, c in clipped.items() if c], [])
 
     def test_key_numbers_need_no_scroll_on_a_phone(self):
         page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 360)
