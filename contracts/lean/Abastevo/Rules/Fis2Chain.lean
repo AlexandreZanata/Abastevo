@@ -57,7 +57,7 @@ def chain (rows : List Row) (own : Nat) (letter : Bool) (sequence supersedes : N
   else some p.1
 
 /-- A registered or unresolved end leaves no place for any other event of the document. -/
-@[rule "B-BR-FIS-215" "B-BR-FIS-218"]
+@[rule "B-BR-FIS-215" "B-BR-FIS-218" "BR-FIS-009"]
 theorem end_closes_the_document (rows : List Row) (own sequence supersedes : Nat) (letter : Bool) (r : Row)
     (mem : r ∈ rows) (other : r.id ≠ own) (ending : r.ending = true) (stage : r.stage.failed = false) :
     chain rows own letter sequence supersedes = none := by
@@ -139,7 +139,7 @@ theorem place_is_registered (rows : List Row) (p : Place × Nat) (l : List Row)
     · simpa [m] using h
 
 /-- Every sequence after the first follows a registered event with the number just before it. -/
-@[rule "B-BR-FIS-218"]
+@[rule "B-BR-FIS-218" "BR-FIS-009"]
 theorem next_letter_follows_a_registered_one (rows : List Row) (own sequence supersedes : Nat) (letter : Bool)
     (p : Place) (h : chain rows own letter sequence supersedes = some p) :
     sequence = 1 ∨ ∃ r ∈ history rows own letter, r.stage = .matched ∧ r.id = p.last ∧ r.sequence + 1 = sequence := by
@@ -191,7 +191,7 @@ def reserved (first firstLot : Int) : Counters → List Ask → List Ask
     if admits first firstLot c a then a :: reserved first firstLot (c.take a) rest else reserved first firstLot c rest
 
 /-- The numbers of one model and series run without a gap or a repetition, whatever is asked between them. -/
-@[rule "B-BR-FIS-039"]
+@[rule "B-BR-FIS-039" "BR-FIS-005"]
 theorem numbers_follow_each_other (first firstLot : Int) (c : Counters) (asks : List Ask) (m : Bool) (s : Nat) :
     ((reserved first firstLot c asks).filter fun a => a.retail = m ∧ a.series = s).map (·.number) =
       (List.range ((reserved first firstLot c asks).filter fun a => a.retail = m ∧ a.series = s).length).map
@@ -251,7 +251,7 @@ theorem lots_run_across_the_series (first firstLot : Int) (c : Counters) (asks :
       exact ih c
 
 /-- No sequence passes its last number: it stops, it never starts again. -/
-@[rule "B-BR-FIS-039"]
+@[rule "B-BR-FIS-039" "BR-FIS-005"]
 theorem numbers_never_wrap (first firstLot : Int) (c : Counters) (asks : List Ask) (a : Ask)
     (h : a ∈ reserved first firstLot c asks) : first ≤ a.number ∧ a.number ≤ maxNumber ∧ a.lot ≤ maxLot := by
   induction asks generalizing c with
