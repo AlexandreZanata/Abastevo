@@ -151614,6 +151614,59 @@
         }
       }
     },
+    "ledger.reason.charge_cost_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "some charging sessions have no amount"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nem todas as recargas têm valor informado"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "falta el importe de algunas recargas"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bei einigen Ladevorgängen fehlt der Betrag"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le montant manque pour certaines recharges"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部の充電で金額が記録されていません"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "для нескольких зарядок не указана сумма"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分充电记录缺少金额"
+          }
+        }
+      }
+    },
     "ledger.reason.cng": {
       "extractionState": "manual",
       "localizations": {

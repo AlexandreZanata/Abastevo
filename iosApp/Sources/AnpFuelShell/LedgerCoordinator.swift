@@ -776,6 +776,7 @@ public final class LedgerCoordinator: ObservableObject {
         case "phev-shared-distance": return String(localized: "ledger.reason.phev_shared")
         case "energy-unmeasured": return String(localized: "ledger.reason.energy_unmeasured")
         case "partial-measurement": return String(localized: "ledger.reason.partial_energy")
+        case "charge-cost-missing": return String(localized: "ledger.reason.charge_cost_missing")
         case "soc-inconsistent": return String(localized: "ledger.reason.soc")
         case "comparison-baseline-zero": return String(localized: "ledger.reason.baseline_zero")
         case "input-out-of-bounds": return String(localized: "ledger.reason.out_of_bounds")

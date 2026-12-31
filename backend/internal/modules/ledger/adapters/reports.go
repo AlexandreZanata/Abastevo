@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const reportProjectionVersion = 3
+const reportProjectionVersion = 4
 
 type storedReportTotals struct {
 	application.ReportTotals
@@ -99,6 +99,7 @@ func (s *Store) BuildReport(ctx context.Context, accountID string, year, month i
 	byVehicleChargeCost := map[string]int64{}
 	chargeSessions := map[string]int{}
 	chargeStated := map[string]int{}
+	chargeCostMissing := map[string]bool{}
 	chargeEnergyStated := map[string]int{}
 	byVehicleSocBad := map[string]bool{}
 	for _, row := range rows {
@@ -156,6 +157,8 @@ func (s *Store) BuildReport(ctx context.Context, accountID string, year, month i
 				if err != nil {
 					return application.Report{}, err
 				}
+			} else {
+				chargeCostMissing[vehicle] = true
 			}
 			if charge.FeesCentavos != nil {
 				totals.ChargeFeesCentavos, err = checkedReportSum(totals.ChargeFeesCentavos, *charge.FeesCentavos)
@@ -311,6 +314,8 @@ func (s *Store) BuildReport(ctx context.Context, accountID string, year, month i
 				totals.CombinedCostPerKm[vehicle] = "declared-fill-gap"
 			case flags.CrossesSegment:
 				totals.CombinedCostPerKm[vehicle] = "odometer-segment-boundary"
+			case chargeCostMissing[vehicle]:
+				totals.CombinedCostPerKm[vehicle] = "charge-cost-missing"
 			default:
 				combined := metrics.CombinedCostPerKm(byVehicleFuel[vehicle], byVehicleChargeCost[vehicle], distance)
 				if combined.Unknown != "" {

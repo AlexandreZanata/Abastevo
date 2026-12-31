@@ -189,7 +189,7 @@ class MonthlyIndicatorsUseCasesTest {
         )
         coEvery { vehicles.findById(bevId) } returns bev
         coEvery { vehicles.listAll() } returns listOf(bev)
-        fun charge(id: String, wh: Long, total: Long, odo: Long, at: java.time.Instant) =
+        fun charge(id: String, wh: Long, total: Long?, odo: Long, at: java.time.Instant) =
             com.anpfuel.domain.premium.ChargeDraft(id, bevId.value, at, "UTC", wh, total, 20, 80, odo, null, null, null, null)
         drafts.save("local", "o", charge("aaaaaaaa-1111-4111-8111-111111111111", 10000, 1000, 100000, at1), 0, 1)
         drafts.save("local", "o", charge("bbbbbbbb-2222-4222-8222-222222222222", 30000, 3000, 250000, at2), 0, 2)
@@ -200,6 +200,13 @@ class MonthlyIndicatorsUseCasesTest {
         // Reference reuses the whole held history; comparison is exact.
         assertEquals("800/3", got.energyReference.whPerKm)
         assertEquals("0", got.energyComparison.changePercent)
+        // A session without its amount: the energy stays exact, the cost per km is not known (B-BR-EV-18).
+        drafts.save("local", "o", charge("cccccccc-3333-4333-8333-333333333333", 5000, null, 260000, at2.plusSeconds(60)), 0, 3)
+        val partial = useCase(bevId, 2026, 3, "UTC").single()
+        assertEquals(4000L, partial.chargeCostCentavos)
+        assertEquals("charge-cost-missing", partial.combinedUnknown)
+        assertEquals("", partial.combinedCentavosPerKm)
+        assertEquals("", partial.energyMeasured.unknown)
     }
     @Test fun `legacy unknown odometer units retain money but cannot certify consumption`() = runTest {
         drafts.rows.add(StoredLedgerDraft(refuel("aaaaaaaa-1111-4111-8111-111111111111",at1,10000),0,1))

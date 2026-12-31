@@ -146,6 +146,7 @@ class GetMonthlyIndicatorsUseCase(
         var energyStated = 0
         var chargeSessions = 0
         var socBad = false
+        var chargeCostMissing = false
         var missingOdo = false
         var energyOdoMissing = false
         for (stored in rows) {
@@ -183,6 +184,8 @@ class GetMonthlyIndicatorsUseCase(
                     if (chargeTotal != null) {
                         chargeCost = checkedAdd(chargeCost, chargeTotal)
                             ?: throw PremiumValidationException("input-out-of-bounds")
+                    } else {
+                        chargeCostMissing = true
                     }
                     val fees = d.feesCentavos
                     if (fees != null) {
@@ -233,6 +236,8 @@ class GetMonthlyIndicatorsUseCase(
             Triple("", "", "odometer-missing")
         } else if (gapHit) {
             Triple("", "", "declared-fill-gap")
+        } else if (chargeCostMissing) {
+            Triple("", "", "charge-cost-missing")
         } else {
             // Shared distance, counted once: exact money even for PHEV.
             val result = com.anpfuel.domain.premium.PremiumEnergy
