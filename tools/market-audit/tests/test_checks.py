@@ -574,8 +574,15 @@ class Sheets(Case):
 
             return self.state_rows(change)
 
-        self.assertEqual(self.check(rounded("{:.6f}", 1)), 0, self.stdout)
-        self.assertEqual(self.check(rounded("{:.6f}", 100)), 0, self.stdout)
+        for form, scale in (
+            ("{:.6f}", 1),
+            ("{:.2f}", 1),
+            ("{:.6f}", 100),
+            ("{:.2f}", 100),
+        ):
+            with self.subTest(form, scale=scale):
+                self.setUp()
+                self.assertEqual(self.check(rounded(form, scale)), 0, self.stdout)
 
     def test_the_second_table_has_a_period_and_a_total(self):
         def other_title(rows):
