@@ -871,8 +871,8 @@
       "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação.",
       "reviewed": {
         "change": "8f156c84e24a",
-        "as": "equivalent",
-        "why": "The iPhone already says it before the deletion: ending the account does not cancel the App Store subscription (premium.delete_warning in ProfileTabViews.deletionNotes, B-BR-STORE-09)."
+        "as": "different",
+        "why": "The warning before an account is deleted names the store of each phone: Google Play on Android, the App Store on the iPhone (premium.delete_warning)."
       }
     },
     "premium": {
@@ -1162,7 +1162,7 @@
       ],
       "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
       "reviewed": {
-        "change": "ae8b1ab5f0ac",
+        "change": "9bc963956766",
         "as": "pending",
         "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back. Show the return inspection and workshop request, compare and confirm route revisions and delivery windows, and distinguish manual arrivals and skips."
       }
@@ -1196,7 +1196,7 @@
       ],
       "acceptance": "Saída, retorno e foto obrigatória com recibo.",
       "reviewed": {
-        "change": "d4bde2b81474",
+        "change": "8cbb47c23d1d",
         "as": "pending",
         "why": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items. Capture protected JPEGs per failed item and compare the linked return inspection with departure."
       }
@@ -1593,7 +1593,7 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "2c9c86148f49",
+        "change": "1aee851add78",
         "as": "pending",
         "why": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace."
       }
@@ -3325,6 +3325,15 @@
       ]
     },
     {
+      "unit": "sign-in",
+      "state": "different",
+      "what": "The warning before an account is deleted names the store of each phone: Google Play on Android, the App Store on the iPhone (premium.delete_warning).",
+      "why": "Both say that deleting the account does not end the billing of the subscription (B-BR-STORE-09)",
+      "texts": [
+        "auth_delete_subscription_note"
+      ]
+    },
+    {
       "unit": "premium",
       "state": "pending",
       "risk": "low",
@@ -3814,6 +3823,13 @@
       ]
     },
     {
+      "unit": "company-trips",
+      "state": "pending",
+      "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back. Show the return inspection and workshop request, compare and confirm route revisions and delivery windows, and distinguish manual arrivals and skips.",
+      "risk": "high",
+      "since": "2e9ba5bf9"
+    },
+    {
       "unit": "company-tracking",
       "state": "pending",
       "risk": "high",
@@ -3876,6 +3892,13 @@
         "enterprise_work_required",
         "enterprise_work_sealed"
       ]
+    },
+    {
+      "unit": "company-checklists",
+      "state": "pending",
+      "what": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items. Capture protected JPEGs per failed item and compare the linked return inspection with departure.",
+      "risk": "high",
+      "since": "2e9ba5bf9"
     },
     {
       "unit": "company-checklists",
@@ -4071,7 +4094,7 @@
       "state": "pending",
       "what": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace.",
       "risk": "high",
-      "since": "a984277c9"
+      "since": "2e9ba5bf9"
     },
     {
       "unit": "rules-community",
