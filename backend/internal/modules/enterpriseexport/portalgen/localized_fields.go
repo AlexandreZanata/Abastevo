@@ -141,7 +141,7 @@ func (p localizedPortal) addCity(data *localizedPage, page municipalityPage) {
 	data.Lead = p.text("sample.cityLead", "uf", page.UF, "code", page.Code, "stations", p.stationCount(page.Population))
 	data.NoPrices = page.NoData
 	if !page.NoData {
-		data.Answer = p.openingAnswer(p.portalLocale, place, page.Summaries, page.Population, page.Insufficient)
+		data.Answer = p.openingAnswer(p.portalLocale, p.text("answer.in", "place", place), page.Summaries, page.Population, page.Insufficient)
 	}
 	switch {
 	case page.NoData:

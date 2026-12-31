@@ -535,7 +535,9 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   state and on a city, in the three languages, the first paragraph after the
   title makes sense when read alone. Marked `data-answer`, it gives the survey
   period, the place, the sample mean, the unit, the fuel, the range, the station
-  count and the source, and says that this is not a live price. It reads the
+  count and the source, and says that this is not a live price. A state is named
+  as a state, “no estado do Rio de Janeiro”, because São Paulo and Rio de Janeiro
+  share their name with their capital. The paragraph reads the
   rows of the summary table of the page, written the same way. The fuels are
   regular gasoline and hydrous ethanol, in this order. With only one of them it
   reads that one, and with neither the first of additive gasoline, diesel S10,

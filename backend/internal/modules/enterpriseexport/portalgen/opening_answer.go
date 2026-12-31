@@ -8,18 +8,16 @@ import (
 
 // openingAnswer is the first paragraph of the Brazil, state and city pages
 // (B-BR-SEO-81). It must make sense away from its page, so it names the
-// survey, the place, the unit and the source beside each figure. place is ""
-// for Brazil and few is a city below the municipal minimum, whose page shows no
-// summary. weekSummary is the longer reading of the pages of one fuel.
-func (g *generator) openingAnswer(l portalLocale, place string, rows []summaryRow, stations int, few bool) string {
+// survey, the place, the unit and the source beside each figure. where is the
+// place with its preposition and few is a city below the municipal minimum,
+// whose page shows no summary. weekSummary is the longer reading of the pages
+// of one fuel.
+func (g *generator) openingAnswer(l portalLocale, where string, rows []summaryRow, stations int, few bool) string {
 	if g.latest == nil || len(rows) == 0 {
 		return ""
 	}
 	period := l.period(g.latest.SurveyStart, g.latest.SurveyEnd)
-	where, minimum := l.text("answer.country"), l.integer(minMunicipality)
-	if place != "" {
-		where = l.text("answer.in", "place", place)
-	}
+	minimum := l.integer(minMunicipality)
 	if few {
 		return strings.Join([]string{
 			l.text("answer.few", "period", period, "stations", l.stationCount(stations), "where", where),
@@ -55,6 +53,32 @@ func (g *generator) openingAnswer(l portalLocale, place string, rows []summaryRo
 			l.text("answer.minimum", "minimum", minimum))
 	}
 	return strings.Join(append(sentences, l.answerSource(len(means) > 0)), " ")
+}
+
+// inState names the state as a state: two of them have the name of their
+// capital. The Federal District is not a state.
+func (l portalLocale) inState(uf string) string {
+	if uf == "DF" {
+		return l.text("answer.inFederalDistrict")
+	}
+	name := ufName(uf)
+	if l.Code == defaultPortalLocale {
+		name = ofState(uf)
+	}
+	return l.text("answer.inState", "place", name)
+}
+
+// ofState is the name of a state after "estado": "do Acre", "da Bahia" or
+// "de Goiás".
+func ofState(uf string) string {
+	switch uf {
+	case "AC", "AM", "AP", "CE", "ES", "MA", "PA", "PI", "PR", "RJ", "RN", "RS", "TO":
+		return "do " + ufName(uf)
+	case "BA", "PB":
+		return "da " + ufName(uf)
+	default:
+		return "de " + ufName(uf)
+	}
 }
 
 // openingFuels keeps the two fuels that most drivers compare, and without them

@@ -25,21 +25,58 @@ func TestAreaPagesOpenWithDatedAnswer(t *testing.T) {
 	out := generatePricePortal(t, nil)
 	pt, en, es := "Na pesquisa da ANP de 11/10/2026 a 17/10/2026, ", "In the ANP survey of Oct 11, 2026 to Oct 17, 2026, ", "En la encuesta de la ANP del 11/10/2026 al 17/10/2026, "
 	for path, want := range map[string]string{
-		"precos/index.html":                          pt + "a média da amostra no Brasil foi de R$ 6,153 por litro de gasolina comum (de R$ 5,800 a R$ 6,500 em 15 postos) e de R$ 4,320 por litro de etanol hidratado (de R$ 4,000 a R$ 4,700 em 15 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
-		"precos/mt/index.html":                       pt + "a média da amostra em Mato Grosso foi de R$ 6,230 por litro de gasolina comum (de R$ 6,000 a R$ 6,500 em 10 postos) e de R$ 4,230 por litro de etanol hidratado (de R$ 4,000 a R$ 4,500 em 10 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
-		"precos/mt/cuiaba/index.html":                pt + "a média da amostra em Cuiabá (MT) foi de R$ 6,250 por litro de gasolina comum (de R$ 6,000 a R$ 6,500 em 6 postos) e de R$ 4,250 por litro de etanol hidratado (de R$ 4,000 a R$ 4,500 em 6 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
-		"en/fuel-prices/index.html":                  en + "the sample mean in Brazil was R$ 6.153 per liter of regular gasoline (R$ 5.80 to R$ 6.50 at 15 stations) and R$ 4.32 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.70 at 15 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
-		"en/fuel-prices/mt/index.html":               en + "the sample mean in Mato Grosso was R$ 6.23 per liter of regular gasoline (R$ 6.00 to R$ 6.50 at 10 stations) and R$ 4.23 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.50 at 10 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
-		"en/fuel-prices/mt/cuiaba/index.html":        en + "the sample mean in Cuiabá (MT) was R$ 6.25 per liter of regular gasoline (R$ 6.00 to R$ 6.50 at 6 stations) and R$ 4.25 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.50 at 6 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
-		"es/precios/index.html":                      es + "el promedio de la muestra en Brasil fue de R$ 6,153 por litro de gasolina (nafta) regular (de R$ 5,80 a R$ 6,50 en 15 estaciones) y de R$ 4,32 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,70 en 15 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
-		"es/precios/mt/index.html":                   es + "el promedio de la muestra en Mato Grosso fue de R$ 6,23 por litro de gasolina (nafta) regular (de R$ 6,00 a R$ 6,50 en 10 estaciones) y de R$ 4,23 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,50 en 10 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
-		"es/precios/mt/cuiaba/index.html":            es + "el promedio de la muestra en Cuiabá (MT) fue de R$ 6,25 por litro de gasolina (nafta) regular (de R$ 6,00 a R$ 6,50 en 6 estaciones) y de R$ 4,25 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,50 en 6 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
+		"precos/index.html":                   pt + "a média da amostra no Brasil foi de R$ 6,153 por litro de gasolina comum (de R$ 5,800 a R$ 6,500 em 15 postos) e de R$ 4,320 por litro de etanol hidratado (de R$ 4,000 a R$ 4,700 em 15 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
+		"precos/mt/index.html":                pt + "a média da amostra no estado de Mato Grosso foi de R$ 6,230 por litro de gasolina comum (de R$ 6,000 a R$ 6,500 em 10 postos) e de R$ 4,230 por litro de etanol hidratado (de R$ 4,000 a R$ 4,500 em 10 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
+		"precos/mt/cuiaba/index.html":         pt + "a média da amostra em Cuiabá (MT) foi de R$ 6,250 por litro de gasolina comum (de R$ 6,000 a R$ 6,500 em 6 postos) e de R$ 4,250 por litro de etanol hidratado (de R$ 4,000 a R$ 4,500 em 6 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
+		"en/fuel-prices/index.html":           en + "the sample mean in Brazil was R$ 6.153 per liter of regular gasoline (R$ 5.80 to R$ 6.50 at 15 stations) and R$ 4.32 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.70 at 15 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
+		"en/fuel-prices/mt/index.html":        en + "the sample mean in the state of Mato Grosso was R$ 6.23 per liter of regular gasoline (R$ 6.00 to R$ 6.50 at 10 stations) and R$ 4.23 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.50 at 10 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
+		"en/fuel-prices/mt/cuiaba/index.html": en + "the sample mean in Cuiabá (MT) was R$ 6.25 per liter of regular gasoline (R$ 6.00 to R$ 6.50 at 6 stations) and R$ 4.25 per liter of hydrous ethanol (E100) (R$ 4.00 to R$ 4.50 at 6 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
+		"es/precios/index.html":               es + "el promedio de la muestra en Brasil fue de R$ 6,153 por litro de gasolina (nafta) regular (de R$ 5,80 a R$ 6,50 en 15 estaciones) y de R$ 4,32 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,70 en 15 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
+		"es/precios/mt/index.html":            es + "el promedio de la muestra en el estado de Mato Grosso fue de R$ 6,23 por litro de gasolina (nafta) regular (de R$ 6,00 a R$ 6,50 en 10 estaciones) y de R$ 4,23 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,50 en 10 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
+		"es/precios/mt/cuiaba/index.html":     es + "el promedio de la muestra en Cuiabá (MT) fue de R$ 6,25 por litro de gasolina (nafta) regular (de R$ 6,00 a R$ 6,50 en 6 estaciones) y de R$ 4,25 por litro de etanol hidratado (E100) (de R$ 4,00 a R$ 4,50 en 6 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
+		// The state and its capital have the same name and, here, the same sample.
+		"precos/sp/index.html":                       pt + "a média da amostra no estado de São Paulo foi de R$ 6,000 por litro de gasolina comum (de R$ 5,800 a R$ 6,200 em 5 postos) e de R$ 4,500 por litro de etanol hidratado (de R$ 4,300 a R$ 4,700 em 5 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
+		"precos/sp/sao-paulo/index.html":             pt + "a média da amostra em São Paulo (SP) foi de R$ 6,000 por litro de gasolina comum (de R$ 5,800 a R$ 6,200 em 5 postos) e de R$ 4,500 por litro de etanol hidratado (de R$ 4,300 a R$ 4,700 em 5 postos). Fonte: ANP. Média calculada pelo Abastevo. Não é preço ao vivo.",
+		"en/fuel-prices/sp/index.html":               en + "the sample mean in the state of São Paulo was R$ 6.00 per liter of regular gasoline (R$ 5.80 to R$ 6.20 at 5 stations) and R$ 4.50 per liter of hydrous ethanol (E100) (R$ 4.30 to R$ 4.70 at 5 stations). Source: ANP. Mean calculated by Abastevo. This is not a live price.",
+		"es/precios/sp/index.html":                   es + "el promedio de la muestra en el estado de São Paulo fue de R$ 6,00 por litro de gasolina (nafta) regular (de R$ 5,80 a R$ 6,20 en 5 estaciones) y de R$ 4,50 por litro de etanol hidratado (E100) (de R$ 4,30 a R$ 4,70 en 5 estaciones). Fuente: ANP. Promedio calculado por Abastevo. No es un precio en vivo.",
 		"precos/mt/varzea-grande/index.html":         "A pesquisa da ANP de 11/10/2026 a 17/10/2026 encontrou preço em 4 postos em Várzea Grande (MT). A média precisa de pelo menos 5 postos. Fonte: ANP. Não é preço ao vivo.",
 		"en/fuel-prices/mt/varzea-grande/index.html": "The ANP survey of Oct 11, 2026 to Oct 17, 2026 found prices at 4 stations in Várzea Grande (MT). A mean needs at least 5 stations. Source: ANP. This is not a live price.",
 	} {
 		got, marked := openingOf(t, out, path)
 		if got != want || !marked {
 			t.Errorf("%s (data-answer %v)\n got %s\nwant %s", path, marked, got, want)
+		}
+	}
+}
+
+func TestStatesAreNamedAsStates(t *testing.T) {
+	t.Parallel()
+	locales, err := loadPortalLocales(localizationAssets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := map[string]string{
+		"AC": "do Acre", "AL": "de Alagoas", "AM": "do Amazonas", "AP": "do Amapá", "BA": "da Bahia", "CE": "do Ceará",
+		"ES": "do Espírito Santo", "GO": "de Goiás", "MA": "do Maranhão", "MG": "de Minas Gerais", "MS": "de Mato Grosso do Sul",
+		"MT": "de Mato Grosso", "PA": "do Pará", "PB": "da Paraíba", "PE": "de Pernambuco", "PI": "do Piauí", "PR": "do Paraná",
+		"RJ": "do Rio de Janeiro", "RN": "do Rio Grande do Norte", "RO": "de Rondônia", "RR": "de Roraima", "RS": "do Rio Grande do Sul",
+		"SC": "de Santa Catarina", "SE": "de Sergipe", "SP": "de São Paulo", "TO": "do Tocantins",
+	}
+	if len(pt)+1 != len(ufNames) { // and the Federal District, which is not a state
+		t.Fatalf("%d states of %d", len(pt), len(ufNames))
+	}
+	for uf, name := range pt {
+		for locale, want := range map[string]string{
+			"pt-BR": "no estado " + name, "en": "in the state of " + ufName(uf), "es": "en el estado de " + ufName(uf),
+		} {
+			if got := locales[locale].inState(uf); got != want {
+				t.Errorf("%s %s = %q, want %q", locale, uf, got, want)
+			}
+		}
+	}
+	for locale, want := range map[string]string{"pt-BR": "no Distrito Federal", "en": "in Distrito Federal", "es": "en el Distrito Federal"} {
+		if got := locales[locale].inState("DF"); got != want {
+			t.Errorf("%s DF = %q, want %q", locale, got, want)
 		}
 	}
 }
@@ -135,15 +172,16 @@ func TestOpeningAnswerUnits(t *testing.T) {
 		{"en", lpg, "prices in Natal (RN) were R$ 130.00 per 13 kg cylinder of LPG (13 kg) at 1 station."},
 		{"es", cng, "el precio en Natal (RN) fue de R$ 4,59 a R$ 4,69 por m³ de GNV (GNC) en 2 estaciones."},
 	} {
-		got := g.openingAnswer(locales[test.locale], "Natal (RN)", []summaryRow{test.row}, 5, false)
+		l := locales[test.locale]
+		got := g.openingAnswer(l, l.text("answer.in", "place", "Natal (RN)"), []summaryRow{test.row}, 5, false)
 		if !strings.Contains(got, test.want) {
 			t.Errorf("%s %s\n got %s\nwant %s", test.locale, test.row.Code, got, test.want)
 		}
 	}
-	if got := g.openingAnswer(locales["pt-BR"], "Natal (RN)", nil, 0, false); got != "" {
+	if got := g.openingAnswer(locales["pt-BR"], "em Natal (RN)", nil, 0, false); got != "" {
 		t.Errorf("an area without prices has the answer %q", got)
 	}
-	if got := (&generator{}).openingAnswer(locales["pt-BR"], "Natal (RN)", []summaryRow{cng}, 5, false); got != "" {
+	if got := (&generator{}).openingAnswer(locales["pt-BR"], "em Natal (RN)", []summaryRow{cng}, 5, false); got != "" {
 		t.Errorf("a build without a survey has the answer %q", got)
 	}
 }

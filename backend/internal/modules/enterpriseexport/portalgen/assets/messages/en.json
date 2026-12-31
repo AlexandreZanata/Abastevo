@@ -205,6 +205,8 @@
     "reading.comparison": "Change in the mean across the same stations: {movement}.",
     "answer.country": "in Brazil",
     "answer.in": "in {place}",
+    "answer.inState": "in the state of {place}",
+    "answer.inFederalDistrict": "in Distrito Federal",
     "answer.and": "{first} and {second}",
     "answer.spread": "{min} to {max}",
     "answer.mean": "{mean} per {unit} of {fuel} ({spread} at {stations})",

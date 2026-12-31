@@ -150,7 +150,8 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 		National: national, Rankings: views, States: stateLinks(summaries, states), FuelHubs: g.orderedFuelHubs(),
 		SearchRelease: g.searchRelease, SearchFuels: g.searchFuels,
 	}
-	data.Answer = g.openingAnswer(g.locales[defaultPortalLocale], "", national, 0, false)
+	pt := g.locales[defaultPortalLocale]
+	data.Answer = g.openingAnswer(pt, pt.text("answer.country"), national, 0, false)
 	if g.hasParityPage() {
 		data.ParityHref = parityRoute
 	}
@@ -261,7 +262,8 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 		}
 		data := statePage{pageBase: base, UF: uf, Name: ufName(uf), Summaries: stateSummaries, Rankings: views, Municipalities: links, NoDataCities: noData}
 		data.MarketHref = g.exchangeRoutes(uf, base.Route, hasData)
-		data.Answer = g.openingAnswer(g.locales[defaultPortalLocale], ufName(uf), stateSummaries, 0, false)
+		pt := g.locales[defaultPortalLocale]
+		data.Answer = g.openingAnswer(pt, pt.inState(uf), stateSummaries, 0, false)
 		data.Comparison = g.comparison(summaries, analytics.LevelState, uf, "")
 		data.Parity = g.parityLine(analytics.LevelState, uf)
 		items := make([]listItem, 0, len(links))
@@ -343,7 +345,8 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 			Summaries: rows, Insufficient: insufficient, Population: municipalityStations[code],
 		}
 		if city.HasData {
-			data.Answer = g.openingAnswer(g.locales[defaultPortalLocale], placeLabel(name, uf), rows, municipalityStations[code], insufficient)
+			pt := g.locales[defaultPortalLocale]
+			data.Answer = g.openingAnswer(pt, pt.text("answer.in", "place", placeLabel(name, uf)), rows, municipalityStations[code], insufficient)
 			items := make([]observation, 0, len(byCity[code]))
 			for _, item := range byCity[code] {
 				if item.station.State == uf {

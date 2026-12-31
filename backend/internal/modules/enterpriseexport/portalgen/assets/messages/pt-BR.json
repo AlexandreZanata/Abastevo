@@ -205,6 +205,8 @@
     "reading.comparison": "Variação da média entre os mesmos postos: {movement}.",
     "answer.country": "no Brasil",
     "answer.in": "em {place}",
+    "answer.inState": "no estado {place}",
+    "answer.inFederalDistrict": "no Distrito Federal",
     "answer.and": "{first} e {second}",
     "answer.spread": "de {min} a {max}",
     "answer.mean": "de {mean} por {unit} de {fuel} ({spread} em {stations})",
