@@ -7,6 +7,7 @@ import json
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -17,13 +18,14 @@ from support import HOME, READER, Case, judge, needs_reader, pointed, september,
 from test_checks import CITY, MONTH, World, source, workbook
 from test_replay import Replay
 
-from market_audit import renavam, replay
+from market_audit import bundle, renavam, replay, synthetic
 from market_audit import verify as verify_module
+from market_audit import workbook as reading
 from market_audit.compare import Comparison
 from market_audit.edition import Edition, Sources
-from market_audit.places import Geography
+from market_audit.places import Geography, match
 from market_audit.synthetic import Corpus
-from market_audit.verify import Verifier
+from market_audit.verify import Verifier, exchanged
 from market_audit.workbook import Unreadable
 
 OTHER = "5107909"
@@ -100,11 +102,58 @@ class Lost(Case):
         self.assertEqual(rows(report, "lost-observation"), [])
 
 
+class Usual(Case):
+    """What looks like a finding and is not one."""
+
+    def test_two_types_that_both_move_are_not_exchanged(self):
+        self.assertEqual(list(exchanged([3000, 900], [905, 3010])), [(0, 1)])
+        self.assertEqual(list(exchanged([3000, 900], [4000, 1200])), [])
+
+    def test_a_break_without_a_similar_type_has_no_note(self):
+        world = World()
+        for month in synthetic.window(MONTH):
+            world.revise(month, CITY, 0, 90_000 if month == MONTH else 40_000)
+        self.verify(self.corpus("break", Corpus(world=world)))
+        found = [r for r in self.rows() if r["class"] == "type-break"]
+        self.assertEqual([(r["type"], r["note"]) for r in found], [("Automóvel", "")])
+
+    def test_a_uf_can_have_more_than_its_cities_list(self):
+        def more(places, _):
+            for code in ("MT", "BR"):
+                places[code]["models"]["top"][0]["count"] += 5
+
+        self.assertEqual(rows(judge(more), "larger-than-parent"), [])
+
+    def test_two_unusual_spellings_of_two_ufs_are_not_exchanged(self):
+        """The UF of the row already tells them apart."""
+        geography = Geography(shared() / "ibge.json")
+        far = next(c for c, uf in geography.uf.items() if len(c) == 7 and uf != "MT")
+        lines = [("MT", geography.name[far] + "X", 1)]
+        lines += [(geography.uf[far], "SORRISOX", 2)]
+        found = match(lines, geography, {CITY: 1, far: 2}, int)
+        self.assertEqual(set(found.spellings), {CITY, far})
+        self.assertEqual(found.crossed(), [])
+
+
 class Details(Case):
+    def test_a_wrong_fuel_count_that_is_not_the_plated_fleet(self):
+        def wrong(places, _):
+            for code in (CITY, "MT", "BR"):
+                places[code]["modelTotal"] += 1
+
+        report = judge(wrong, sources=True)
+        found = {r["class"] for r in report.rows if r["check"] == "fuel-total"}
+        self.assertIn("count-mismatch", found)
+        self.assertNotIn("denominator-swapped", found)
+
     def test_a_wrong_variation_shows_the_published_value(self):
         report = judge(lambda p, m: p[CITY]["monthly"].update(delta=12345))
         row = next(r for r in rows(report, "variation-differs"))
-        self.assertEqual((row["type"], row["observed"]), ("monthly", 12345))
+        history = Edition(shared() / "edition").places[CITY]["history"]
+        right = history[MONTH] - history["2026-09"]
+        self.assertEqual(
+            (row["type"], row["expected"], row["observed"]), ("monthly", right, 12345)
+        )
 
     def test_the_unknown_part_has_two_limits(self):
         """A name without a slash can be a bare brand, so the range is not a point."""
@@ -229,6 +278,17 @@ class Compared(Case):
             whole["examined"] - len(view.shared) + 1,
         )
 
+    def test_the_table_of_months_says_what_each_one_is(self):
+        table = self.compared(lambda p, m: None).report.tables[0]
+        self.assertEqual(table["title"], "Periods")
+        found = {row[0]: (row[1], row[4]) for row in table["rows"]}
+        months = synthetic.window(MONTH)
+        self.assertEqual(
+            found.pop(synthetic.window("2026-09")[0])[0], "left the window"
+        )
+        self.assertEqual(found.pop(MONTH)[0], "new")
+        self.assertEqual(found, dict.fromkeys(months[:-1], ("compared", "equal")))
+
     def test_types_of_the_earlier_edition_need_the_same_total(self):
         """Equal files, no copy of them, and one total that is not the same."""
 
@@ -280,6 +340,28 @@ class Measure(Case):
             time.sleep(0.02)
 
 
+class Books(unittest.TestCase):
+    TYPES = tuple(verify_module.TYPES)
+
+    def test_a_long_header_that_is_no_type(self):
+        for label in ("Hovercraft anfibio", "Automóvel de luxo"):
+            with self.subTest(label), self.assertRaises(Unreadable) as seen:
+                reading.Columns({0: "TOTAL", 1: label}, self.TYPES, ())
+            self.assertEqual(str(seen.exception), "header")
+
+    def test_a_header_cut_at_the_same_letters_of_two_types(self):
+        header = {0: "TOTAL", 1: "Caminhone"}
+        types = ("Caminhonete", "Caminhoneta")
+        with self.assertRaises(Unreadable) as seen:
+            reading.Columns(header | {2: "Caminhoneta"}, types, ())
+        self.assertEqual(str(seen.exception), "header")
+
+    def test_a_cell_with_only_spaces_is_an_empty_cell(self):
+        self.assertEqual(
+            list(reading.rows(workbook([["a", " "], [" "], [7]]))), [{0: "a"}, {0: "7"}]
+        )
+
+
 class Rows(unittest.TestCase):
     def test_a_line_without_an_end_is_refused_early(self):
         """The rest of the file must not be kept in memory first."""
@@ -290,6 +372,23 @@ class Rows(unittest.TestCase):
                 list(renavam._groups(stream))
         self.assertEqual(str(seen.exception), "line")
         self.assertLess(stream.tell(), 10_000)
+
+
+class Kept(unittest.TestCase):
+    def test_a_failed_write_keeps_an_empty_folder_that_existed(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name) / "report"
+            for exists in (False, True):
+                if exists:
+                    folder.mkdir()
+                with (
+                    self.subTest(exists),
+                    patch.object(bundle, "write", side_effect=OSError(28, "full")),
+                    self.assertRaises(replay.Problem) as seen,
+                ):
+                    bundle.publish(folder, {"report.json": b"{}"}, {})
+                self.assertEqual(seen.exception.data["class"], "no-space")
+                self.assertEqual(folder.exists(), exists)
 
 
 class Reader(Replay):
