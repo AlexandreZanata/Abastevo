@@ -186,3 +186,28 @@ func TestOccurrenceForecastKeepsCalendarDeadlineThroughMonthEnd(t *testing.T) {
 		t.Fatal("recalculation changed an existing calendar deadline", result, err)
 	}
 }
+
+// BR-MAINT-035: a stop counts only while the asset is in service, and only once.
+func TestInServiceSecondsKeepsStopsInsideTheService(t *testing.T) {
+	at := func(hour int) time.Time { return time.Date(2026, 11, 1, hour, 0, 0, 0, time.UTC) }
+	window := func(from, to int) plan.HoldWindow { return plan.HoldWindow{Start: at(from), End: at(to)} }
+	for _, c := range []struct {
+		name            string
+		service, stops  []plan.HoldWindow
+		active, stopped int64
+	}{
+		{"no service", nil, []plan.HoldWindow{window(1, 2)}, 0, 0},
+		{"no stop", []plan.HoldWindow{window(0, 4)}, nil, 4, 0},
+		{"stop past the service", []plan.HoldWindow{window(2, 6)}, []plan.HoldWindow{window(5, 9)}, 4, 1},
+		{"stop before the service", []plan.HoldWindow{window(2, 6)}, []plan.HoldWindow{window(0, 2)}, 4, 0},
+		{"stop over two services", []plan.HoldWindow{window(0, 4), window(6, 10)}, []plan.HoldWindow{window(3, 7), window(3, 4)}, 8, 2},
+		{"outside the period", []plan.HoldWindow{window(0, 30)}, []plan.HoldWindow{window(20, 30)}, 24, 4},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			active, stopped := plan.InServiceSeconds(c.service, c.stops, at(0), at(24))
+			if active != c.active*3600 || stopped != c.stopped*3600 {
+				t.Fatal("seconds", active, stopped)
+			}
+		})
+	}
+}

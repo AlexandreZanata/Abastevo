@@ -1,0 +1,176 @@
+//go:build integration
+
+package adapters_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+	"github.com/jackc/pgx/v5"
+)
+
+// plantRow stores a past or a state that no command reaches within a test.
+func plantRow(t *testing.T, f *orgtest.Fixture, statement string, args ...any) {
+	t.Helper()
+	if err := pgx.BeginFunc(t.Context(), f.Admin, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(t.Context(), statement, args...)
+		return err
+	}); err != nil {
+		t.Fatal(statement, err)
+	}
+}
+
+// send answers a call whose refusal carries more than one detail, or that runs
+// beside the test.
+func (x payableState) send(who matrixPerson, path string, body map[string]any) (int, map[string]any) {
+	raw, _ := json.Marshal(body)
+	r := httptest.NewRequest(http.MethodPost, deviceTestOrigin+x.base+path, bytes.NewReader(raw))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Origin", deviceTestOrigin)
+	r.Header.Set("X-CSRF", who.csrf)
+	r.AddCookie(who.cookie)
+	w := httptest.NewRecorder()
+	x.router.ServeHTTP(w, r)
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+// anotherVehicle copies the vehicle of the fixture with its whole history.
+func (x payableState) anotherVehicle(t *testing.T) string {
+	t.Helper()
+	id := onboardingID(t)
+	plantRow(t, x.f, `INSERT INTO org_assets SELECT c.* FROM org_assets a,jsonb_populate_record(a,jsonb_build_object('id',$3::text,'plate','','plate_key','','fleet_number','SYN-'||left($3::text,8),'fleet_key','SYN'||left($3::text,8))) c WHERE a.org_id=$1 AND a.id=$2`,
+		x.org, x.vehicle.AssetID, id)
+	plantRow(t, x.f, `INSERT INTO org_asset_revisions SELECT c.* FROM org_asset_revisions a,jsonb_populate_record(a,jsonb_build_object('asset_id',$3::text)) c WHERE a.org_id=$1 AND a.asset_id=$2`,
+		x.org, x.vehicle.AssetID, id)
+	return id
+}
+
+// inServiceSince moves the whole history of a vehicle to an instant.
+func (x payableState) inServiceSince(t *testing.T, asset string, days int) {
+	t.Helper()
+	plantRow(t, x.f, `UPDATE org_asset_revisions SET created_at=clock_timestamp()-make_interval(days=>$3)+revision*interval '1 millisecond' WHERE org_id=$1 AND asset_id=$2`, x.org, asset, days)
+}
+
+// stopped stores a work order that keeps the vehicle in the workshop.
+func (x payableState) stopped(t *testing.T, asset string, from, to float64) string {
+	t.Helper()
+	id := onboardingID(t)
+	plantRow(t, x.f, `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id,expense_id,hold_open,hold_started_at,hold_ended_at)
+ VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair',CASE WHEN $6::float8=0 THEN 'IN_EXECUTION' ELSE 'CLOSED' END,$4,CASE WHEN $6<>0 THEN $2::uuid END,$6=0,clock_timestamp()-make_interval(secs=>86400*$5::float8),CASE WHEN $6<>0 THEN clock_timestamp()-make_interval(secs=>86400*$6) END)`,
+		x.org, id, asset, x.owner.member, from, to)
+	return id
+}
+
+// BR-MAINT-035, BR-KPI-003, BR-KPI-005, IND-012: the availability of the fleet
+// adds up what each vehicle was in service and stopped. A company that never
+// recorded a stop has no history to show.
+func TestFleetAvailabilityCountsEachVehicleOnItsOwn(t *testing.T) {
+	x := payableHTTP(t)
+	shown := func(t *testing.T, want string) {
+		t.Helper()
+		v := x.amends.kpis(t, map[string]any{"dimension": "ORG"})["IND-012"]
+		got := fmt.Sprint(v["status"], " ", v["display_value"])
+		if v["status"] != "COMPUTED" {
+			got = fmt.Sprint(v["status"], " ", v["insufficiency_reason"])
+		}
+		if got != want {
+			t.Fatal("availability", got, "want", want, v)
+		}
+	}
+	first, second := x.vehicle.AssetID, x.anotherVehicle(t)
+	x.inServiceSince(t, first, 40)
+	x.inServiceSince(t, second, 40)
+	shown(t, "INSUFFICIENT_DATA NO_AVAILABILITY_HISTORY")
+	// A stop that ended before the period says nothing about it.
+	x.stopped(t, first, 39, 38)
+	shown(t, "INSUFFICIENT_DATA NO_AVAILABILITY_HISTORY")
+
+	clear := func() { plantRow(t, x.f, `DELETE FROM org_work_orders WHERE org_id=$1`, x.org) }
+	clear()
+	x.stopped(t, first, 15, 0)
+	x.stopped(t, second, 15, 0)
+	shown(t, "COMPUTED 50.0")
+	clear()
+	x.stopped(t, first, 35, 0)
+	x.stopped(t, second, 35, 0)
+	shown(t, "COMPUTED 0.0")
+
+	// The second one entered service ten days ago and stopped for five.
+	clear()
+	x.inServiceSince(t, second, 10)
+	x.stopped(t, second, 5, 0)
+	shown(t, "COMPUTED 87.5")
+	// Stops of one vehicle that overlap count once, a block included.
+	x.stopped(t, second, 4, 3)
+	plantRow(t, x.f, `INSERT INTO org_asset_blocks(org_id,id,asset_id,reason_kind,valid_from,valid_to,operation_id,blocked_by)
+ VALUES($1,$2,$3,'SAFETY',clock_timestamp()-interval '6 days',clock_timestamp()-interval '4 days',$2,$4)`, x.org, onboardingID(t), second, x.owner.account)
+	shown(t, "COMPUTED 85.0")
+	plantRow(t, x.f, `DELETE FROM org_asset_blocks WHERE org_id=$1`, x.org)
+
+	// It left service five days ago with the order still open.
+	clear()
+	plantRow(t, x.f, `INSERT INTO org_asset_revisions SELECT c.* FROM org_asset_revisions a,jsonb_populate_record(a,jsonb_build_object('revision',a.revision+1,'operation_id',$3::text,'created_at',clock_timestamp()-interval '5 days','snapshot',jsonb_set(a.snapshot,'{state}','"INACTIVE"'))) c
+ WHERE a.org_id=$1 AND a.asset_id=$2 ORDER BY a.revision DESC LIMIT 1`, x.org, second, onboardingID(t))
+	x.stopped(t, second, 7, 0)
+	shown(t, "COMPUTED 94.3")
+	// Out of service all along, it leaves the count and the first one stays.
+	x.inServiceSince(t, second, 90)
+	shown(t, "INSUFFICIENT_DATA NO_AVAILABILITY_HISTORY")
+	x.stopped(t, first, 3, 0)
+	shown(t, "COMPUTED 90.0")
+}
+
+// repair takes one order from its request to its completion and answers it.
+func (x payableState) repair(t *testing.T, asset, occurrence string) (order string, complete func(revision int)) {
+	t.Helper()
+	save := func(revision int, fields map[string]any) map[string]any {
+		t.Helper()
+		return x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, revision, fields), 200, "")["result"].(map[string]any)
+	}
+	order = save(0, map[string]any{"action": "CREATE", "kind": "PREVENTIVE", "asset_id": asset, "description": "Synthetic service", "origin_kind": "PREVENTIVE_OCCURRENCE", "origin_id": occurrence})["work_order_id"].(string)
+	save(1, map[string]any{"action": "QUOTE", "work_order_id": order, "selected_quote_cents": 50000})
+	x.ask(t, x.finance, "/maintenance/work-orders/review/decide", advanceCommand(t, 2, map[string]any{"work_order_id": order, "decision": "APPROVE", "approved_cents": 50000, "reason": "Synthetic review"}), 200, "")
+	return order, func(revision int) {
+		t.Helper()
+		save(revision, map[string]any{"action": "START", "work_order_id": order})
+		save(revision+1, map[string]any{"action": "COMPLETE", "work_order_id": order, "paid_cents": 50000, "lines": []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 500000}}})
+	}
+}
+
+// servicePlan saves one plan whose service is due after some metres.
+func (x payableState) servicePlan(t *testing.T, name, rule string, reading, left int64) (plan, occurrence string) {
+	t.Helper()
+	got := x.ask(t, x.owner, "/maintenance/plans/save", advanceCommand(t, 0, map[string]any{"action": "SAVE", "asset_id": x.vehicle.AssetID, "name": name, "rebase_rule": rule,
+		"distance_interval_m": 10000000, "distance_lead_m": 1000000, "time_interval_days": 100, "time_lead_days": 10, "baseline_day": time.Now().UTC().AddDate(0, 0, -50).Format(time.DateOnly),
+		"baseline_odometer_m": reading + left - 10000000, "current_odometer_m": reading}), 200, "")["result"].(map[string]any)
+	return got["plan_id"].(string), got["occurrence_id"].(string)
+}
+
+// occurrences lists the services of a plan as "state due_metres due_day".
+func (x payableState) occurrences(t *testing.T, plan string) string {
+	t.Helper()
+	return x.value(t, `SELECT string_agg(concat_ws(' ',state,due_odometer_m,due_day),',' ORDER BY sequence) FROM org_maintenance_occurrences WHERE org_id=$1 AND plan_id=$2`, plan)
+}
+
+// lastReading is the latest valid odometer of the vehicle, in metres.
+func (x payableState) lastReading(t *testing.T) int64 {
+	t.Helper()
+	n, err := strconv.ParseInt(x.value(t, `SELECT r.value::text FROM org_meter_readings r JOIN org_meters m ON (m.org_id,m.id)=(r.org_id,r.meter_id) WHERE m.org_id=$1 AND m.asset_id=$2 AND m.kind='ODOMETER' AND m.removed_at IS NULL
+ AND org_meter_reading_state(r.org_id,r.meter_id,r.id)='VALID' ORDER BY r.occurred_at DESC,r.occurred_submicro DESC LIMIT 1`, x.vehicle.AssetID), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

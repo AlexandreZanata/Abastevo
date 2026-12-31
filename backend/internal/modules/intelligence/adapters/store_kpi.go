@@ -22,6 +22,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// fleetAvailability adds up what each asset was in service and stopped in the
+// last 30 days. Without one recorded stop there is no history to show, and the
+// answer is never 100 % by default (BR-KPI-003, IND-012).
+func fleetAvailability(ctx context.Context, queries *intelligence.Queries, org string) (intel.AvailabilitySummary, error) {
+	rows, err := queries.AvailabilityPeriods(ctx, org)
+	if err != nil {
+		return intel.AvailabilitySummary{}, err
+	}
+	var active, stopped int64
+	for len(rows) > 0 {
+		var service, stops []plan.HoldWindow
+		first, n := rows[0], 0
+		for ; n < len(rows) && rows[n].AssetID == first.AssetID; n++ {
+			w := plan.HoldWindow{Start: rows[n].StartsAt.Time, End: rows[n].EndsAt.Time}
+			if rows[n].Service {
+				service = append(service, w)
+			} else {
+				stops = append(stops, w)
+			}
+		}
+		in, out := plan.InServiceSeconds(service, stops, first.Since.Time, first.Until.Time)
+		active, stopped, rows = active+in, stopped+out, rows[n:]
+	}
+	if stopped == 0 {
+		active = 0
+	}
+	return intel.ComputeAvailability(active, stopped), nil
+}
+
 func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.KPIOverviewQuery) (app.KPIOverviewView, error) {
 	org := scope.OrgID().String()
 	if q.Dimension == "" {
@@ -79,14 +108,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 
 		pendingReview += totals["ALL"].directPending + int(pendingTrips)
-		// Availability from ACTIVE assets minus merged maintenance holds over 30d window
-		var activeAssets int64
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_assets WHERE org_id=$1::uuid AND state='ACTIVE'`, org).Scan(&activeAssets); err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		activeSec := activeAssets * 30 * 86400
-		var unavailSec int64
-		wRows, err := tx.Query(ctx, `SELECT hold_started_at, COALESCE(hold_ended_at, clock_timestamp()) FROM org_work_orders WHERE org_id=$1::uuid AND hold_started_at IS NOT NULL`, org)
+		avail, err := fleetAvailability(ctx, queries, org)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}

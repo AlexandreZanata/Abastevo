@@ -1167,6 +1167,7 @@ sql:
       - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000216_organization_meter_reading_states.sql
+      - db/migrations/000217_organization_asset_reservations.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000227_organization_trip_missions.sql

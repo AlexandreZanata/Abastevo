@@ -386,6 +386,26 @@ func UnavailableSeconds(windows []HoldWindow, periodStart, periodEnd time.Time) 
 	return total
 }
 
+// InServiceSeconds is how long one asset was in service inside the period and,
+// of that time, how long it was stopped. A stop outside its service counts
+// nowhere, and overlapping stops count once (BR-MAINT-032, BR-MAINT-035).
+func InServiceSeconds(service, stops []HoldWindow, periodStart, periodEnd time.Time) (active, stopped int64) {
+	var both []HoldWindow
+	for _, s := range service {
+		for _, h := range stops {
+			w := s
+			if h.Start.After(w.Start) {
+				w.Start = h.Start
+			}
+			if h.End.Before(w.End) {
+				w.End = h.End
+			}
+			both = append(both, w)
+		}
+	}
+	return UnavailableSeconds(service, periodStart, periodEnd), UnavailableSeconds(both, periodStart, periodEnd)
+}
+
 // EvaluateCompliance evaluates expiry state for asset documents or driver licences (BR-MAINT-038).
 func EvaluateCompliance(expiryDay, evalDay time.Time, leadDays int) (DueState, int) {
 	exp := time.Date(expiryDay.Year(), expiryDay.Month(), expiryDay.Day(), 0, 0, 0, 0, time.UTC)
