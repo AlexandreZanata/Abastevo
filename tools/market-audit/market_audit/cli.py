@@ -295,6 +295,9 @@ def execute(args):
     aside = {"run.json": encode(volatile)}
     for name, data in (more[0] if more else {}).items():
         aside[name] = data.replace(b"{started}", volatile["startedAt"].encode())
+    if stopped:
+        # Python drops an exception that a destructor raises. The signal counts.
+        raise KeyboardInterrupt
     folder = bundle.publish(args.output, files, aside)
     shown = {"verdict": verdict, "exit": code, "report": f"runs/{folder.name}"}
     say(shown | report.subject, sys.stdout)
@@ -330,9 +333,13 @@ def listen(action):
         signal.signal(number, action)
 
 
-def interrupt(*_):
+stopped = []  # the signal that ended the work
+
+
+def interrupt(number, _frame):
     """The first signal ends the work. Later ones may not stop the cleaning."""
     listen(signal.SIG_IGN)
+    stopped.append(number)
     raise KeyboardInterrupt
 
 

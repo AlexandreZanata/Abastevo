@@ -205,8 +205,8 @@ class Publishing(Case):
 
 
 class Interrupted(Case):
-    def run_signal(self, number):
-        code = (
+    def run_signal(self, number, code=None):
+        code = code or (
             "import os, sys; sys.path.insert(0, sys.argv[1]);"
             "from market_audit import cli, workbook;"
             "sig = int(sys.argv[2]);"
@@ -278,6 +278,36 @@ class Interrupted(Case):
                 self.assertEqual(done.returncode, 130, done.stderr)
                 self.assertEqual(json.loads(done.stderr)["class"], "interrupted")
                 self.assertNotIn("Traceback", done.stderr)
+
+    def test_a_signal_inside_a_destructor_is_not_lost(self):
+        """Python prints an exception of `__del__` and goes on as if nothing happened."""
+        script = textwrap.dedent(
+            """
+            import os, sys
+            sys.path.insert(0, sys.argv[1])
+            from market_audit import cli, workbook
+            number, real = int(sys.argv[2]), workbook.city_sheet
+            class Last:
+                def __del__(self):
+                    os.kill(os.getpid(), number)
+                    self.done = True
+            def sheet(*args):
+                Last()
+                return real(*args)
+            workbook.city_sheet = sheet
+            sys.argv = ["audit.py", *sys.argv[3:]]
+            sys.exit(cli.entry())
+            """
+        )
+        self.assertEqual(self.verify(shared()), 0)
+        before = snapshot(self.out)
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number):
+                done = self.run_signal(number, script)
+                self.assertEqual(done.returncode, 130, done.stderr)
+                last = done.stderr.splitlines()[-1]
+                self.assertEqual(json.loads(last)["class"], "interrupted")
+                self.assertEqual(snapshot(self.out), before)
 
     def test_a_signal_outside_the_work_has_no_traceback(self):
         """Before `main` starts its work, while it says why it failed and after it."""
