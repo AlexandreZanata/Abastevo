@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_goods import exercise_goods
@@ -58,9 +58,9 @@ def variants(page, base, field, archive, screenshots):
         with page.expect_response(base + "drafts/preview") as seen:
             field("submit").click()
         assert seen.value.status == 200
-        request, xml = seen.value.request.post_data_json, seen.value.json()["xml"]
+        request, xml = seen.value.request.post_data_json, answer_json(seen.value)["xml"]
         assert request["profile"] == "DOMESTIC_SIMPLES_SERVICE_V1" and request["variant"] == fields
-        assert seen.value.json()["amount_centavos"] == 16500 and xml.count("<vServ>165.00</vServ>") == 1
+        assert answer_json(seen.value)["amount_centavos"] == 16500 and xml.count("<vServ>165.00</vServ>") == 1
         for part in expected:
             assert xml.count(part) == 1
         if archive:
@@ -224,7 +224,7 @@ def preview(page, base, headers, draft, sale, again, archive, screenshots, comma
     assert response.request.method == "POST" and request["issued_at"] == "2026-11-02T08:00:00-04:00"
     assert request["draft_id"] == draft and request["sale_id"] == sale and request["service_code"] == "140101"
     assert "amount_centavos" not in request and "provider_cnpj" not in request
-    result = response.json()
+    result = answer_json(response)
     xml = result["xml"]
     assert result["legal_entity_id"] == entity and result["establishment_id"] == place and result["amount_centavos"] == 16500
     assert result["issuance"] == "BLOCKED" and result["signed"] is False and result["reserved"] is False
@@ -292,7 +292,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
         op = str(uuid.uuid4())
         response = page.context.request.post(base + action, headers=headers, max_redirects=0,
                                              data=dict(fields, schema_version=1, operation_id=op))
-        assert response.status == 200 and response.json() == {"operation_id": op, "replayed": False}
+        assert response.status == 200 and answer_json(response) == {"operation_id": op, "replayed": False}
         return op
 
     def field(name):
@@ -325,7 +325,7 @@ def exercise(page, origin, dsn, screenshots, archive, goods_archive):
             "draft_id": draft_id, "competence": "2026-11-01", "regime": "SIMPLES_ME_EPP",
             "provider_city": "5107925", "service_city": "5107925", "service_code": "140101"}
         expect(page.locator("#fiscal-panel")).to_have_attribute("aria-busy", "false")
-        return response.json()
+        return answer_json(response)
 
     sale = command("entries/post", kind="SERVICE", amount_centavos=16500)
     draft = command("drafts/create", sale_id=sale, model="NFSE")

@@ -5,7 +5,7 @@ import uuid
 from functools import partial
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, answer_text, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_review import capture
@@ -46,8 +46,8 @@ def exercise(page, origin, dsn, shots):
     def response(observed):
         result = observed.value
         assert result.status == 200 and result.headers["cache-control"] == "no-store"
-        assert "reference" not in result.text() and "digest" not in result.text()
-        return result.json()
+        assert "reference" not in answer_text(result) and "digest" not in answer_text(result)
+        return answer_json(result)
 
     def submit(button, kind):
         with (page.expect_response(base + "cash/record") as posted,

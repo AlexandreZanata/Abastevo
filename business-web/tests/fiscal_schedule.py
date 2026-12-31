@@ -4,7 +4,7 @@ import os
 import secrets
 import uuid
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, answer_text, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from playwright.sync_api import expect
@@ -20,8 +20,8 @@ def exercise(page, origin, dsn):
         reply = result.value
         assert reply.request.method == "POST" and reply.status == status
         assert reply.headers.get("cache-control") == "no-store"
-        assert "reference" not in reply.text() and "digest" not in reply.text()
-        return reply.json()
+        assert "reference" not in answer_text(reply) and "digest" not in answer_text(reply)
+        return answer_json(reply)
 
     def overview():
         field("load").click()
@@ -100,7 +100,7 @@ def exercise(page, origin, dsn):
     assert remaining["receivable_centavos"] == "0" and remaining["payable_centavos"] == "1950"
     assert [row["amount_centavos"] for row in terms["installments"]] == [3334, 3333, 3333]
     repeated = page.context.request.post(base + "cash/schedule", max_redirects=0, headers=headers, data=submitted)
-    assert repeated.status == 200 and repeated.json()["replayed"]
+    assert repeated.status == 200 and answer_json(repeated)["replayed"]
 
     print("Checking an independently selected due month and earliest-first settlement", flush=True)
     assert agenda("2020-02")["receivable_centavos"] == "3333"

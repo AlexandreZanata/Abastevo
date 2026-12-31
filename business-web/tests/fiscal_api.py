@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import expect, sync_playwright
 
-from browser import (EXPORT_STORAGE, ROOT, capture_panel_login, disposable_database, enable_test_operator_capability,
-                     let_through, run, synthetic_client)
+from browser import (EXPORT_STORAGE, ROOT, answer_json, capture_panel_login, disposable_database,
+                     enable_test_operator_capability, let_through, run, synthetic_client)
 from panels import open_section
 
 ZONE = "America/Cuiaba"
@@ -66,7 +66,7 @@ def exercise(page, base, headers, screenshots):
         req = observed.value
         assert req.status == expected, f"Fiscal {req.url.split('/')[-2]} returned HTTP {req.status}"
         assert req.request.method == "POST" and req.headers.get("cache-control") == "no-store"
-        return req.json()
+        return answer_json(req)
 
     def overview():
         with page.expect_response(base + "overview/read") as read:

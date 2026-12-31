@@ -316,13 +316,32 @@ def capture_panel_response(page, suffix, trigger, expected=200):
         page.unroute(url, capture)
 
 
+ANSWERS = {}  # the body of each answer of the API that let_through handed over
+
+
 def let_through(route):
-    """Hand over the real answer of the API. Chromium may drop the body of an
-    answer that was intercepted and only continued, and the walks read it."""
-    if "/v1/" in route.request.url:
-        route.fulfill(response=route.fetch(max_redirects=0))
-    else:
+    """Hand over the real answer of the API and keep a copy for the walk.
+    Chromium may drop the body of an answer that was intercepted."""
+    if "/v1/" not in route.request.url:
         route.continue_()
+        return
+    try:
+        answer = route.fetch(max_redirects=0)
+        ANSWERS[route.request] = answer.body()
+        route.fulfill(response=answer)
+    except PlaywrightError:  # The page, or the whole browser, was left before the answer.
+        if not route.request.frame.page.is_closed():
+            route.abort()
+
+
+def answer_text(response):
+    """The body of an answer as the API sent it."""
+    kept = ANSWERS.get(getattr(response, "request", None))
+    return response.text() if kept is None else kept.decode()
+
+
+def answer_json(response):
+    return json.loads(answer_text(response))
 
 
 def capture_panel_login(page, trigger):

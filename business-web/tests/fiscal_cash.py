@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import psycopg
-from browser import EXPORT_STORAGE, disposable_database, let_through, run, synthetic_client
+from browser import EXPORT_STORAGE, answer_json, answer_text, disposable_database, let_through, run, synthetic_client
 from fiscal_api import ZONE, setup
 from panels import open_section
 from playwright.sync_api import expect, sync_playwright
@@ -370,8 +370,8 @@ def exercise(page, origin, dsn, shots=None, drop_ack=False):
     def response(observed, status=200):
         r = observed.value
         assert r.status == status and r.request.method == "POST" and r.headers.get("cache-control") == "no-store"
-        assert "reference" not in r.text() and "digest" not in r.text()
-        return r.json()
+        assert "reference" not in answer_text(r) and "digest" not in answer_text(r)
+        return answer_json(r)
 
     def refresh():
         with page.expect_response(base + "overview/read") as read:

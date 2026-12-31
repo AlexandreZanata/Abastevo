@@ -7,7 +7,7 @@ import os
 import uuid
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_goods import TEST_CPF
@@ -25,7 +25,7 @@ def exercise(page, origin, dsn, screenshots):
     def command(action, **fields):
         op = str(uuid.uuid4())
         response = request.post(base + action, headers=headers, max_redirects=0, data=dict(fields, schema_version=1, operation_id=op))
-        assert response.status == 200 and response.json() == {"operation_id": op, "replayed": False}, action
+        assert response.status == 200 and answer_json(response) == {"operation_id": op, "replayed": False}, action
         return op
 
     def field(name):
@@ -45,7 +45,7 @@ def exercise(page, origin, dsn, screenshots):
 
     def find(text):
         field("query").fill(text)
-        return post("list", field("find").click).json()["items"]
+        return answer_json(post("list", field("find").click))["items"]
 
     def fill(**values):
         for name, value in values.items():
@@ -125,7 +125,7 @@ def exercise(page, origin, dsn, screenshots):
     documents = page.locator("#fiscal-documents")
     documents.locator("summary").first.click()
     choice = page.locator(f'#fiscal-drafts button[data-party-draft="{draft}"]')
-    answer = post("draft", choice.click).json()
+    answer = answer_json(post("draft", choice.click))
     assert answer == {"draft_id": draft, "model": "55", "choice": 0, "reserved": False}
     expect(field("draft-title")).to_be_focused()
     expect(field("draft-facts")).to_contain_text("Nenhum cliente escolhido")
@@ -167,7 +167,7 @@ def exercise(page, origin, dsn, screenshots):
         with page.expect_response(base + "drafts/goods-preview") as seen:
             goods("submit").click()
         assert seen.value.status == status
-        return seen.value.json()
+        return answer_json(seen.value)
 
     goods("buyer-street").fill("Rua trocada")
     refused = preview(422)["error"]
