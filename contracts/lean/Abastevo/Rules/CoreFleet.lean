@@ -172,7 +172,7 @@ def Freshness.code : Freshness → String
 
 /-- `FreshnessLimits.Validate`. -/
 def limitsOk (fresh old : Nat) : Bool :=
-  decide (60 ≤ fresh ∧ fresh ≤ 600 ∧ 300 ≤ old ∧ old ≤ 3600 ∧ fresh < old)
+  decide (180 ≤ fresh ∧ fresh ≤ 600 ∧ 300 ≤ old ∧ old ≤ 3600 ∧ fresh < old)
 
 /-- `EvaluateFreshness`. -/
 def freshness (l : Live) (now fresh old : Nat) : Option Freshness :=
@@ -571,12 +571,12 @@ def liveCases : Array Json :=
         ("fresh", fresh), ("old", old)])
       (Json.mkObj <| optional "fix" l.fix ++ optional "contact" l.contact ++ [("revision", toJson l.revision)] ++
         optional "freshness" ((freshness l now fresh old).map (·.code)))
-  let ages := [0, 90, 119, 120, 121, 899, 900, 901].map fun age => ask [⟨start, start + 5⟩] (start + age) 120 900
-  let limits := [(59, 900), (60, 900), (600, 900), (601, 900), (180, 299), (180, 300), (180, 3600), (180, 3601),
+  let ages := [0, 90, 179, 180, 181, 899, 900, 901].map fun age => ask [⟨start, start + 5⟩] (start + age) 180 900
+  let limits := [(60, 900), (179, 900), (180, 900), (600, 900), (601, 900), (180, 299), (180, 300), (180, 3600), (180, 3601),
     (300, 300), (299, 300)].map fun (fresh, old) => ask [⟨start, start⟩] (start + 200) fresh old
   let orders := [ [], [⟨start, start + 1⟩, ⟨start - 60, start + 90⟩], [⟨start - 60, start + 90⟩, ⟨start, start + 1⟩],
     [⟨start, start + 50⟩, ⟨start, start + 20⟩], [⟨start + 30, start⟩, ⟨start + 10, start + 9⟩, ⟨start + 31, start + 2⟩]
-    ].flatMap fun l => [0, 121, 1000].map fun after => ask l (start + after) 120 900
+    ].flatMap fun l => [0, 181, 1000].map fun after => ask l (start + after) 180 900
   (ages ++ limits ++ orders).toArray
 
 def Gps.json : Gps → Json
