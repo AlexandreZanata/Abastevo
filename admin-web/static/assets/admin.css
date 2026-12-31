@@ -334,9 +334,14 @@
   color: var(--muted);
 }
 
+#audit-list > li > strong {
+  display: block;
+}
+
 /* A name in a line of text that is also a button. */
 .admin-name {
   min-height: 44px;
+  margin-block: -0.625rem;
   padding: 0;
   border: 0;
   background: none;
