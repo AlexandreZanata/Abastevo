@@ -218,6 +218,38 @@ test('a charging report says what each decision does to its text', async () => {
   assert.match(page.byId('moderation-status').textContent, /^Texto publicado\./);
 });
 
+// BO-20: what people said about the content, and the state a reader sees.
+test('moderation names every reason and state, and shows what people wrote about a forum item', async () => {
+  const code = (file) => readFileSync(new URL(`../../backend/internal/modules/${file}`, import.meta.url), 'utf8');
+  const reasons = [
+    ...[...code('forum/domain/models.go').matchAll(/ReportReason\w* +ReportReason = "([A-Z_]+)"/g)].map(([, name]) => name),
+    .../case ("[^:]+"):/.exec(code('driverprofile/domain/report.go'))[1].match(/[A-Z_]+/g),
+  ];
+  assert.ok(reasons.includes('DEFAMATION') && reasons.includes('HATE'));
+  const states = { PENDING_REVIEW: 'Aguardando revisão', DRAFT: 'Rascunho', REJECTED: 'Rejeitado', REMOVED: 'Removido' };
+  const cases = [...reasons, ...Object.keys(states)].map((name) => ({ ...report, id: `case-${name}`, reason: name in states ? 'SPAM' : name, detail: '' }));
+  const page = await open('/admin/moderation/', (input) => {
+    if (input.startsWith('/v1/admin/moderation/cases?')) return jsonResponse(200, { items: cases, counts: [], next_cursor: '' });
+    const name = input.split('/case-')[1];
+    return jsonResponse(200, { case: cases.find((item) => item.id === `case-${name}`), history: [], allowed: [], content: {
+      state: name in states ? name : 'VISIBLE', author: 'motorista', title: '', body: 'Texto', created_at: null, station: null,
+      facts: { post_id: 'x', ...(name === 'HATE' ? { reports: 7, report_details: [{ reason: 'DEFAMATION', detail: 'mente <b>sobre</b> o posto' }, { reason: 'SPAM', detail: 'vende curso' }] } : name === 'SPAM' ? { reports: 1, report_details: [] } : {}) },
+    } });
+  });
+  const rows = page.byId('moderation-list');
+  assert.doesNotMatch(rows.textContent, new RegExp(reasons.join('|')));
+  const detail = page.byId('moderation-case');
+  for (const [at, item] of cases.entries()) {
+    buttons(rows)[at].click();
+    await settle();
+    const text = detail.textContent;
+    if (item.id.slice(5) in states) assert.match(text, new RegExp(`Estado${states[item.id.slice(5)]}`));
+    if (item.reason === 'HATE') {
+      assert.match(text, /O que as pessoas escreveram.*pode revelar quem denunciou.*Calúnia ou difamação: mente <b>sobre<\/b> o posto.*Spam: vende curso.*Denúncias recebidas7/s);
+    } else assert.doesNotMatch(text, /O que as pessoas escreveram|report_details/);
+  }
+});
+
 const station = { id: id(3), name: 'Posto Modelo', uf: 'MT' };
 const request = { id: id(4), station, cnpj: '11222333000181', role: 'administrator', state: 'in_review', documents: 1, documents_until: '2026-12-23T12:00:00Z', competing: true, created_at: '2026-12-22T12:00:00Z', updated_at: '2026-12-22T12:00:00Z' };
 const requestDetail = {

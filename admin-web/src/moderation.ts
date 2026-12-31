@@ -26,6 +26,7 @@ const PRIORITY: Record<string, string> = { P1: 'Urgente', P2: 'Média', P3: 'Bai
 const REASONS: Record<string, string> = {
   SPAM: 'Spam', HARASSMENT: 'Ofensa ou assédio', VOTE_GAMING: 'Manipulação de votos', OFF_TOPIC: 'Fora do assunto',
   IMPERSONATION: 'Se passa por outra pessoa', OTHER: 'Outro motivo',
+  DEFAMATION: 'Calúnia ou difamação', ILLEGAL: 'Conteúdo ilegal', SEXUAL: 'Conteúdo sexual', VIOLENCE: 'Violência ou ameaça', HATE: 'Discurso de ódio',
   NOTE_REVIEW: 'Texto novo para ler', INACCURATE: 'Informação errada', PRIVATE_DATA: 'Dados pessoais',
 };
 const ACTIONS: Record<string, [button: string, history: string]> = {
@@ -53,6 +54,7 @@ const FACTS: Record<string, string> = {
 
 const VISIBILITY: Record<string, string> = {
   VISIBLE: 'No ar', PUBLIC: 'No ar', PUBLISHED: 'No ar', ACTIVE: 'Ativo', HIDDEN: 'Oculto', REMOVED: 'Removido', DELETED: 'Apagado', STORED: 'Guardado', PENDING: 'Pendente',
+  PENDING_REVIEW: 'Aguardando revisão', DRAFT: 'Rascunho', REJECTED: 'Rejeitado',
 };
 export const FUELS: Record<string, string> = {
   GASOLINE: 'Gasolina', GASOLINE_REGULAR: 'Gasolina comum', GASOLINE_ADDITIVED: 'Gasolina aditivada', GASOLINE_PREMIUM_GRADE: 'Podium', ETHANOL: 'Etanol',
@@ -159,6 +161,7 @@ export class ModerationView {
     const { case: item, content } = detail;
     add(box, 'h3', label(TYPES, item.target_type));
     facts(box, [['Situação', label(STATUS, item.status)], ['Motivo da denúncia', label(REASONS, item.reason)], ['Detalhe da denúncia', item.detail], ['Recebida em', when(item.opened_at)], ['Referência', item.target_id]]);
+    this.showReports(box, content?.facts.report_details);
     add(box, 'h3', 'Conteúdo denunciado');
     if (content === null) {
       add(box, 'p', 'O conteúdo não existe mais.');
@@ -176,6 +179,15 @@ export class ModerationView {
     }
     this.showDecision(box, detail);
     node('moderation-detail').hidden = false;
+  }
+
+  // What the people who reported wrote, without who they are (B-BR-BO-20).
+  private showReports(box: HTMLElement, reports: unknown): void {
+    if (!Array.isArray(reports) || reports.length === 0) return;
+    add(box, 'h3', 'O que as pessoas escreveram');
+    add(box, 'p', 'Os textos mais novos, até cinco. Um texto pode revelar quem denunciou: não o repita na decisão.');
+    const list = add(box, 'ul', '', { class: 'admin-list' });
+    for (const { reason, detail } of reports as { reason: string; detail: string }[]) add(list, 'li', `${label(REASONS, reason)}: ${detail}`);
   }
 
   private showContent(box: HTMLElement, item: Case, content: NonNullable<Detail['content']>): void {
