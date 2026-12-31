@@ -48,7 +48,7 @@ func (s *Store) SecondFactorStatus(ctx context.Context, member string) (app.Seco
 	case errors.Is(err, pgx.ErrNoRows):
 		return app.SecondFactor{State: app.SecondFactorOff}, nil
 	case err != nil:
-		return app.SecondFactor{}, domain.ErrUnavailable
+		return app.SecondFactor{}, unavailable(err)
 	case !row.ConfirmedAt.Valid:
 		return app.SecondFactor{State: app.SecondFactorPending}, nil
 	}
@@ -74,14 +74,14 @@ func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, proof app
 		}
 		actor, err := q.MutationActor(ctx, uid(m.SessionID))
 		if err != nil {
-			return false, domain.ErrUnavailable
+			return false, unavailable(err)
 		}
 		member := idstr(actor)
 		if ok, err := ownKey(ctx, q, member, proof, m.Now); err != nil || !ok {
 			return false, err
 		}
 		if _, err := io.ReadFull(s.Random, secret); err != nil {
-			return false, domain.ErrUnavailable
+			return false, unavailable(err)
 		}
 		sealed, err := s.Sealer.Seal(s.Random, member, secret)
 		if err != nil {
@@ -89,14 +89,14 @@ func (s *Store) BeginSecondFactor(ctx context.Context, m app.Mutation, proof app
 		}
 		id, err := s.NewID()
 		if err != nil {
-			return false, domain.ErrUnavailable
+			return false, unavailable(err)
 		}
 		factor, err := q.StartSecondFactor(ctx, qadmin.StartSecondFactorParams{ID: uid(id), MemberID: actor, SealedSecret: sealed, CreatedAt: stamp(m.Now)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, domain.ErrState
 		}
 		if err != nil {
-			return false, domain.ErrUnavailable
+			return false, unavailable(err)
 		}
 		codes, err := s.newRecoveryCodes(ctx, q, factor)
 		if err != nil {
@@ -127,7 +127,7 @@ func ownKey(ctx context.Context, q *qadmin.Queries, member string, proof app.Key
 		return false, nil
 	}
 	if err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	return idstr(row.ID) == member, nil
 }
@@ -140,7 +140,7 @@ func (s *Store) newRecoveryCodes(ctx context.Context, q *qadmin.Queries, factor 
 	raw := make([]byte, domain.RecoveryCodeBytes)
 	for i := range codes {
 		if _, err := io.ReadFull(s.Random, raw); err != nil {
-			return nil, domain.ErrUnavailable
+			return nil, unavailable(err)
 		}
 		codes[i] = domain.NewRecoveryCode(raw)
 		normalized, ok := domain.NormalizeRecoveryCode(codes[i])
@@ -150,10 +150,10 @@ func (s *Store) newRecoveryCodes(ctx context.Context, q *qadmin.Queries, factor 
 		hashes[i] = domain.HashRecoveryCode(normalized)
 	}
 	if err := q.DeleteRecoveryCodes(ctx, factor); err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	if err := q.AddRecoveryCodes(ctx, qadmin.AddRecoveryCodesParams{FactorID: factor, CodeHashes: hashes}); err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	return codes, nil
 }
@@ -169,7 +169,7 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 			return domain.ErrState
 		}
 		if err != nil {
-			return domain.ErrUnavailable
+			return unavailable(err)
 		}
 		if row.ConfirmedAt.Valid {
 			return domain.ErrState
@@ -188,11 +188,11 @@ func (s *Store) ConfirmSecondFactor(ctx context.Context, m app.Mutation, code st
 			return refuse(ctx, q, row.ID, failures, proofOf(m, member, code), m.Now)
 		}
 		if err := q.ConfirmSecondFactor(ctx, qadmin.ConfirmSecondFactorParams{ConfirmedAt: stamp(m.Now), LastUsedStep: step, ID: row.ID}); err != nil {
-			return domain.ErrUnavailable
+			return unavailable(err)
 		}
 		// A session opened with the key alone may not outlive the factor.
 		if _, err := q.RevokePersonSessions(ctx, qadmin.RevokePersonSessionsParams{Now: stamp(m.Now), MemberID: uid(member), KeepID: uid(m.SessionID)}); err != nil {
-			return domain.ErrUnavailable
+			return unavailable(err)
 		}
 		return factorAudit(ctx, q, auditFactorConfirm, proofOf(m, member, ""), m.Reason)
 	})
@@ -221,7 +221,7 @@ func (s *Store) DisableSecondFactor(ctx context.Context, m app.Mutation, code st
 			return nil
 		}
 		if _, err := q.DeleteSecondFactor(ctx, uid(member)); err != nil {
-			return domain.ErrUnavailable
+			return unavailable(err)
 		}
 		return factorAudit(ctx, q, auditFactorDisable, proofOf(m, member, ""), m.Reason)
 	})
@@ -243,7 +243,7 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	defer rollback(tx)
 	q := qadmin.New(tx)
@@ -254,19 +254,19 @@ func (s *Store) ResetSecondFactor(ctx context.Context, member, reason string) (b
 		return false, domain.ErrReadOnlyCopy
 	}
 	if err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	if n == 0 {
 		return false, nil
 	}
 	if _, err := q.RevokePersonSessions(ctx, qadmin.RevokePersonSessionsParams{Now: stamp(time.Now()), MemberID: uid(member)}); err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	if err := factorAudit(ctx, q, auditFactorReset, app.SecondFactorProof{MemberID: member}, reason); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, domain.ErrUnavailable
+		return false, unavailable(err)
 	}
 	return true, nil
 }
@@ -285,7 +285,7 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 		return false, false, nil
 	}
 	if err != nil {
-		return false, false, domain.ErrUnavailable
+		return false, false, unavailable(err)
 	}
 	// A missing code is no guess, so it is asked for also during a lock.
 	if proof.Code == "" {
@@ -302,11 +302,11 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 	if normalized, is := domain.NormalizeRecoveryCode(proof.Code); is {
 		n, err := q.UseRecoveryCode(ctx, qadmin.UseRecoveryCodeParams{UsedAt: stamp(now), FactorID: row.ID, CodeHash: domain.HashRecoveryCode(normalized)})
 		if err != nil {
-			return true, false, domain.ErrUnavailable
+			return true, false, unavailable(err)
 		}
 		if n == 1 {
 			if err := q.SetSecondFactorFailures(ctx, qadmin.SetSecondFactorFailuresParams{FailedAt: []pgtype.Timestamptz{}, ID: row.ID}); err != nil {
-				return true, false, domain.ErrUnavailable
+				return true, false, unavailable(err)
 			}
 			return true, true, factorAudit(ctx, q, auditFactorRecovery, proof, "")
 		}
@@ -332,7 +332,7 @@ func (s *Store) checkSecondFactor(ctx context.Context, q *qadmin.Queries, proof 
 		return true, false, refuse(ctx, q, row.ID, failures, proof, now)
 	}
 	if err := q.AcceptSecondFactorCode(ctx, qadmin.AcceptSecondFactorCodeParams{LastUsedStep: step, ID: row.ID}); err != nil {
-		return true, false, domain.ErrUnavailable
+		return true, false, unavailable(err)
 	}
 	return true, true, nil
 }
@@ -346,7 +346,7 @@ func (s *Store) ownFactor(ctx context.Context, m app.Mutation, fn func(*qadmin.Q
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	defer rollback(tx)
 	m.Need = domain.OwnSession
@@ -356,13 +356,13 @@ func (s *Store) ownFactor(ctx context.Context, m app.Mutation, fn func(*qadmin.Q
 	q := qadmin.New(tx)
 	member, err := q.MutationActor(ctx, uid(m.SessionID))
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	if err := fn(q, idstr(member)); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return nil
 }
@@ -399,7 +399,7 @@ func refuse(ctx context.Context, q *qadmin.Queries, factor pgtype.UUID, failures
 		err = q.SetSecondFactorFailures(ctx, qadmin.SetSecondFactorFailuresParams{FailedAt: stored, ID: factor})
 	}
 	if err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return factorAudit(ctx, q, auditFactorRefused, proof, "")
 }
@@ -410,7 +410,7 @@ func auditOnce(ctx context.Context, q *qadmin.Queries, action string, proof app.
 		SessionID: uid(proof.SessionID), Action: action, TargetType: factorTarget, TargetID: factorSubject(proof.MemberID),
 		RequestID: proof.RequestID, ClientIpHash: proof.IPHash,
 	}); err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return nil
 }
@@ -420,7 +420,7 @@ func factorAudit(ctx context.Context, q *qadmin.Queries, action string, proof ap
 		SessionID: uid(proof.SessionID), Action: action, TargetType: factorTarget, TargetID: factorSubject(proof.MemberID),
 		Reason: reason, RequestID: proof.RequestID, ClientIpHash: proof.IPHash,
 	}); err != nil {
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	return nil
 }

@@ -45,6 +45,9 @@ type Handler struct {
 	// CodeAsked, when set, learns that a login with the right key was asked for
 	// the code of the second factor.
 	CodeAsked func(*http.Request)
+	// Failed, when set, learns the cause of an answer that could not be given,
+	// for the log. Set it before the routes are mounted.
+	Failed func(context.Context, Failure)
 }
 
 func (h Handler) RegisterRoutes(r chi.Router) {
@@ -80,6 +83,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 }
 
 func (h Handler) securityHeaders(next http.Handler) http.Handler {
+	next = h.reportFailure(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
@@ -129,6 +133,7 @@ func (h Handler) RequireSession(next http.Handler) http.Handler {
 			case errors.Is(err, domain.ErrUnauthorized):
 				writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
 			case errors.Is(err, domain.ErrUnavailable):
+				httpapi.NoteFailure(r.Context(), err)
 				writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
 			default:
 				writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
@@ -178,7 +183,11 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
-	result, err := h.Service.LoginWithCode(r.Context(), key, code, hashIP(rawIP), r.Header.Get("X-Request-ID"))
+	held := ""
+	if cookie, err := r.Cookie(cookieName); err == nil {
+		held = cookie.Value
+	}
+	result, err := h.Service.LoginWithCode(r.Context(), key, code, held, hashIP(rawIP), r.Header.Get("X-Request-ID"))
 	if err != nil {
 		if h.CodeAsked != nil && errors.Is(err, domain.ErrCodeRequired) {
 			h.CodeAsked(r)
@@ -506,14 +515,25 @@ func (h Handler) audit(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
-	filter := app.AuditFilter{Action: action, TargetID: targetID, Limit: limit + 1}
+	member := strings.TrimSpace(r.URL.Query().Get("member"))
+	if member != "" && member != app.AuditByOwner && !domain.ValidUUID(member) {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	filters := []string{"admin-audit-v1", action + "|" + targetID}
+	// Only when given, so the cursors issued before the filter existed open.
+	if member != "" {
+		filters = append(filters, member)
+	}
+	hash := httpapi.FilterHash(filters...)
+	filter := app.AuditFilter{Action: action, TargetID: targetID, Member: member, Limit: limit + 1}
 	cursor := strings.TrimSpace(r.URL.Query().Get("cursor"))
 	if cursor != "" {
 		if len(h.CursorSecret) < 32 {
 			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
 			return
 		}
-		position, err := httpapi.Open(h.CursorSecret, cursor, httpapi.FilterHash("admin-audit-v1", action+"|"+targetID), time.Now())
+		position, err := httpapi.Open(h.CursorSecret, cursor, hash, time.Now())
 		if err != nil {
 			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 			return
@@ -544,7 +564,7 @@ func (h Handler) audit(w http.ResponseWriter, r *http.Request) {
 	if len(events) > limit {
 		events = events[:limit]
 		last := events[len(events)-1]
-		next = httpapi.Seal(h.CursorSecret, httpapi.FilterHash("admin-audit-v1", action+"|"+targetID), last.At.UTC().Format(time.RFC3339Nano)+","+strconv.FormatInt(last.ID, 10), time.Now())
+		next = httpapi.Seal(h.CursorSecret, hash, last.At.UTC().Format(time.RFC3339Nano)+","+strconv.FormatInt(last.ID, 10), time.Now())
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": events, "next_cursor": next})
 }
@@ -655,6 +675,8 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrDenied), errors.Is(err, domain.ErrUnauthorized):
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
 	// Never 401: the panel reads that as a lost session.
+	case errors.Is(err, domain.ErrSignInAge):
+		writeAdminError(w, r, http.StatusForbidden, "admin.sign-in-required")
 	case errors.Is(err, domain.ErrCodeRefused):
 		writeAdminError(w, r, http.StatusForbidden, "admin.code-refused")
 	case errors.Is(err, domain.ErrKeyRefused):
@@ -688,8 +710,10 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, entdomain.ErrInvalid):
 		writeAdminError(w, r, http.StatusBadRequest, "entitlement.invalid")
 	case errors.Is(err, entdomain.ErrUnavailable):
+		httpapi.NoteFailure(r.Context(), err)
 		writeAdminError(w, r, http.StatusServiceUnavailable, "entitlement.unavailable")
 	default:
+		httpapi.NoteFailure(r.Context(), err)
 		writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
 	}
 }

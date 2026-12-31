@@ -16,6 +16,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/go-chi/chi/v5"
@@ -41,11 +42,13 @@ type fakeStore struct {
 	logouts     int
 	loginCode   string
 	loginHashes []string
+	replaces    string
 	revokes     int
+	audit       func(app.AuditFilter) []app.AuditRecord
 }
 
 func (f *fakeStore) Login(_ context.Context, in app.LoginInput) (app.LoginResult, error) {
-	f.loginCode = in.Code
+	f.loginCode, f.replaces = in.Code, in.Replaces
 	f.loginHashes = append(f.loginHashes, in.IPHash)
 	if f.loginErr != nil {
 		return app.LoginResult{}, f.loginErr
@@ -503,6 +506,82 @@ func TestGrant_ENT01_RequiresAdminSession(t *testing.T) {
 	}
 }
 
-func (f *fakeStore) ListAudit(context.Context, app.AuditFilter) ([]app.AuditRecord, error) {
+func (f *fakeStore) ListAudit(_ context.Context, filter app.AuditFilter) ([]app.AuditRecord, error) {
+	if f.audit != nil {
+		return f.audit(filter), nil
+	}
 	return nil, domain.ErrUnavailable
+}
+
+// TestLogin_ADM05_PassesTheSessionOfTheBrowser: the store learns the digest of
+// the cookie, never its value, and only when it has the shape of a token.
+func TestLogin_ADM05_PassesTheSessionOfTheBrowser(t *testing.T) {
+	for held, want := range map[string]string{"": "", "not-a-token": "", testSession: domain.LookupDigest(testSession)} {
+		store := successStore()
+		req := loginRequest(`{"key":"` + testKey + `"}`)
+		if held != "" {
+			req.AddCookie(&http.Cookie{Name: cookieName, Value: held})
+		}
+		if w := serve(t, testHandler(store, nil), req); w.Code != http.StatusOK || store.replaces != want {
+			t.Errorf("cookie %q: status=%d replaces=%q, want %q", held, w.Code, store.replaces, want)
+		}
+	}
+}
+
+// TestSignInAge_KeepsThePersonSignedIn: a 401 sends the panel to the login page
+// and the typed text is lost.
+func TestSignInAge_KeepsThePersonSignedIn(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeAdminServiceError(w, httptest.NewRequest(http.MethodPost, "/", nil), domain.ErrSignInAge)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"code":"admin.sign-in-required"`) {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body)
+	}
+}
+
+func TestAudit_ADM10_FilterByPersonAndItsCursor(t *testing.T) {
+	const other = "44444444-4444-4444-8444-444444444444"
+	var asked app.AuditFilter
+	store := successStore()
+	store.audit = func(filter app.AuditFilter) []app.AuditRecord {
+		asked = filter
+		at := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+		return []app.AuditRecord{{ID: 2, At: at, MemberID: testMutation}, {ID: 1, At: at}}
+	}
+	handler := testHandler(store, func(h *Handler) { h.CursorSecret = []byte(strings.Repeat("x", 32)) })
+	page := func(query string, want int) string {
+		t.Helper()
+		w := serve(t, handler, sessionRequest(http.MethodGet, "/v1/admin/audit?limit=1"+query, ""))
+		if w.Code != want {
+			t.Fatalf("%s: status=%d want=%d body=%s", query, w.Code, want, w.Body)
+		}
+		var dto struct {
+			Items []map[string]any `json:"items"`
+			Next  string           `json:"next_cursor"`
+		}
+		if want != http.StatusOK {
+			return ""
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &dto); err != nil || len(dto.Items) != 1 || dto.Items[0]["member_id"] != testMutation || dto.Next == "" {
+			t.Fatalf("%s: %v %s", query, err, w.Body)
+		}
+		return dto.Next
+	}
+	for _, member := range []string{testMutation, app.AuditByOwner} {
+		cursor := page("&member="+member, http.StatusOK)
+		if asked.Member != member {
+			t.Fatalf("asked for %q, want %q", asked.Member, member)
+		}
+		page("&member="+member+"&cursor="+cursor, http.StatusOK)
+		page("&member="+other+"&cursor="+cursor, http.StatusBadRequest)
+		page("&cursor="+cursor, http.StatusBadRequest)
+	}
+	page("&member=anyone", http.StatusBadRequest)
+	page("&member="+strings.ToUpper("aaaaaaaa-1111-4111-8111-111111111111"), http.StatusBadRequest)
+
+	// A cursor issued before the filter existed still opens.
+	old := httpapi.Seal(handler.CursorSecret, httpapi.FilterHash("admin-audit-v1", "touch|x"), "2026-10-27T12:00:00Z,2", time.Now())
+	page("&action=touch&target_id=x&cursor="+old, http.StatusOK)
+	if asked.Member != "" || asked.BeforeID != 2 {
+		t.Fatalf("asked=%+v", asked)
+	}
 }

@@ -65,6 +65,7 @@ identifier or a position:
 | `http.request` | info | `method route status duration_ms` | Every request, also one whose connection was cut |
 | `http.slow` | warning | `method route status duration_ms` | A request took longer than 1 s after it got its place in a room; the wait before is not counted. Live streams and requests that carry a file are left out |
 | `http.panic` | error | `method route cause frames` | A handler crashed: the Go type of the cause and the first functions of this repository, with file and line. The value is never logged |
+| `admin.failed` | warning | `method route cause` | The backoffice answered 5xx, or a success that left a part out. `cause` is the SQLSTATE of the database (`42501` is a missing grant, `53300` too many connections), `timeout`, `connection` or `unknown`. The text of the error is never logged. A person who closed the page writes nothing |
 
 A crash after the first byte of the answer cuts the connection, so half an
 answer never looks complete. An aborted copy from the storage is a cut

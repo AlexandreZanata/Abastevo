@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	qent "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/entitlement"
@@ -20,6 +21,10 @@ import (
 type Store struct{ Pool *pgxpool.Pool }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
+
+// unavailable keeps the cause behind ErrUnavailable, so the log can name its
+// class. The text of the cause may hold a value: never write it anywhere.
+func unavailable(cause error) error { return fmt.Errorf("%w: %w", domain.ErrUnavailable, cause) }
 
 func uid(raw string) pgtype.UUID {
 	var id pgtype.UUID
@@ -80,7 +85,7 @@ func (s *Store) LockEligibleAccount(ctx context.Context, tx pgx.Tx, accountID st
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Grant{}, domain.ErrIneligible
 		}
-		return domain.Grant{}, domain.ErrUnavailable
+		return domain.Grant{}, unavailable(err)
 	}
 	if row.Status != "active" {
 		return domain.Grant{}, domain.ErrIneligible
@@ -110,7 +115,7 @@ func (s *Store) CreateTx(ctx context.Context, tx pgx.Tx, in domain.NewGrant) (do
 				return domain.Grant{}, domain.ErrIneligible
 			}
 		}
-		return domain.Grant{}, domain.ErrUnavailable
+		return domain.Grant{}, unavailable(err)
 	}
 	return convert(row), nil
 }
@@ -123,14 +128,14 @@ func (s *Store) RevokeTx(ctx context.Context, tx pgx.Tx, id string, now time.Tim
 		return convert(row), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return domain.Grant{}, domain.ErrUnavailable
+		return domain.Grant{}, unavailable(err)
 	}
 	existing, getErr := qent.New(tx).GetGrant(ctx, uid(id))
 	if errors.Is(getErr, pgx.ErrNoRows) {
 		return domain.Grant{}, domain.ErrNotFound
 	}
 	if getErr != nil {
-		return domain.Grant{}, domain.ErrUnavailable
+		return domain.Grant{}, unavailable(getErr)
 	}
 	if existing.State == string(domain.StateRevoked) {
 		return domain.Grant{}, domain.ErrAlreadyRevoked
@@ -149,7 +154,7 @@ func (s *Store) SupersedeExpiredTx(ctx context.Context, tx pgx.Tx, accountID str
 		return nil, nil
 	}
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	if !row.EndAt.Valid || row.EndAt.Time.After(now) {
 		return nil, nil
@@ -167,7 +172,7 @@ func (s *Store) GetTx(ctx context.Context, tx pgx.Tx, id string) (domain.Grant, 
 		return domain.Grant{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return domain.Grant{}, domain.ErrUnavailable
+		return domain.Grant{}, unavailable(err)
 	}
 	return convert(row), nil
 }
@@ -175,7 +180,7 @@ func (s *Store) GetTx(ctx context.Context, tx pgx.Tx, id string) (domain.Grant, 
 func (s *Store) ActiveTx(ctx context.Context, tx pgx.Tx, accountID string, now time.Time) ([]domain.Grant, error) {
 	rows, err := qent.New(tx).ActiveGrants(ctx, qent.ActiveGrantsParams{AccountID: uid(accountID), Now: stamp(now)})
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	return convertAll(rows), nil
 }
@@ -183,7 +188,7 @@ func (s *Store) ActiveTx(ctx context.Context, tx pgx.Tx, accountID string, now t
 func (s *Store) ListByAccountTx(ctx context.Context, tx pgx.Tx, accountID string) ([]domain.Grant, error) {
 	rows, err := qent.New(tx).AccountGrants(ctx, uid(accountID))
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	return convertAll(rows), nil
 }
@@ -205,7 +210,7 @@ func (s *Store) ListTx(ctx context.Context, tx pgx.Tx, filter domain.GrantFilter
 		BeforeID: uid(filter.BeforeID), RowLimit: int32(limit),
 	})
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
 	}
 	return convertAll(rows), nil
 }

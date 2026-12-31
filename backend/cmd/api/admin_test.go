@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,7 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -146,5 +149,27 @@ func TestAdminStart_ADM08_NamesTheMissingNetworks(t *testing.T) {
 				t.Errorf("%d lines about the networks, want %d", lines, tc.lines)
 			}
 		})
+	}
+}
+
+// TestAdminFailedRecord: the log gets the class of the failure with the route
+// and the request, in the shape that docs/operations/monitoring.md lists.
+func TestAdminFailedRecord(t *testing.T) {
+	var out bytes.Buffer
+	logger, err := telemetry.New(&out, "info", telemetry.RoleAPI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminFailed(logger)(telemetry.ContextWithRequest(t.Context(), "synthetic-request"), adminhttp.Failure{Method: "GET", Route: "/v1/admin/audit", Cause: "42501"})
+	var record map[string]any
+	if err := json.Unmarshal(out.Bytes(), &record); err != nil {
+		t.Fatal(err)
+	}
+	for field, want := range map[string]string{
+		"level": "WARN", "code": "admin.failed", "method": "GET", "route": "/v1/admin/audit", "cause": "42501", "request_id": "synthetic-request",
+	} {
+		if record[field] != want {
+			t.Errorf("%s=%v, want %s", field, record[field], want)
+		}
 	}
 }

@@ -1327,6 +1327,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
 		adminSurface.Pending = append(screens.Pending(), defense.pending(pool.Underlying()))
+		adminSurface.Failed = adminFailed(logger)
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {

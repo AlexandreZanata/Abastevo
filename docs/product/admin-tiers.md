@@ -50,7 +50,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   configured hash that matched), `created_at`, `last_seen_at`, `expires_at`,
   `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. A request refused
   because the person's end date has passed (`401`) does not count as activity.
-  Login always issues a new session (no fixation).
+  Login always issues a new session (no fixation) and, in the same transaction,
+  ends the one whose cookie the browser sent with it. A refused login, or one
+  that still needs a code, ends nothing.
 - **ADM-06** CSRF: login also returns `{"csrf_token": "..."}` (random, stored
   hashed per session). Every non-GET admin request must carry header
   `X-Admin-CSRF` matching it **and** an `Origin` header exactly equal to
@@ -72,11 +74,16 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   action, target_type, target_id, reason, before (jsonb), after (jsonb),
   request_id, client_ip_hash. Failed logins are audited without any key material.
   Every successful mutation writes its audit row **in the same transaction**.
+  A row done inside a session of an employee carries `member_id`. The reading
+  accepts `member=<uuid>` for one person or `member=owner`: both show only what
+  was done inside a session, so a failed login or an accepted invitation is in
+  neither. A cursor serves only the person it was issued for.
 - **ADM-11** An account bearer/session token never authenticates an admin
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
-  result; same key + different body → `409`. The second factor commands of the
+  result; same key + different body → `409`. The stored result leaves 24 hours
+  after its session expired ([retention](../security/retention.md)). The second factor commands of the
   person logged in (start, confirm, disable) are the exception: they take no
   reason and never replay an answer, because it can hold a secret.
 
@@ -275,7 +282,7 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `GET /v1/admin/roles` | Role catalog |
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
-| `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
+| `GET /v1/admin/audit?action=&target_id=&member=&cursor=` | Audit read |
 | `GET /v1/admin/usage?days=` | Daily usage funnel ([B-BR-USAGE-04](usage-funnel.md)) |
 
 The account detail reports `paid.state = ACTIVE` when the account is active
