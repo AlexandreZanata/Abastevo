@@ -12917,3 +12917,4 @@ AV-012812	add	admin-web	renderer	OverviewView.line	admin-web/src/overview.ts
 AV-012813	add	admin-web	renderer	OverviewView.lines	admin-web/src/overview.ts
 AV-012814	add	admin-web	renderer	OverviewView.month	admin-web/src/overview.ts
 AV-012815	add	admin-web	renderer	badge	admin-web/src/overview.ts
+AV-012816	add	admin-web	renderer	linkText	admin-web/src/contributors.ts
