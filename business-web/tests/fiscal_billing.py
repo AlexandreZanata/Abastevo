@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, capture_panel_login, disposable_database, let_through, run
 from fiscal_api import setup
 from panels import open_section
 from playwright.sync_api import expect, sync_playwright
@@ -368,10 +368,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
         page.goto(origin + "/empresas/")
         expect(page.locator("#login-button")).to_be_enabled()
         page.locator("#account-key").fill(owner_key)
-        with page.expect_response(origin + "/v1/org-access/session/login") as login:
-            page.locator("#login-button").click()
-        assert login.value.status == 200
-        headers = {"Origin": origin, "X-CSRF": login.value.json()["csrf_token"]}
+        headers = {"Origin": origin, "X-CSRF": capture_panel_login(page, page.locator("#login-button").click)}
         expect(page.locator("#page-title")).to_have_text("Escolha sua empresa")
         page.locator("#organization-select").select_option(base.split("/")[-3])
         page.locator("#organization-open").click()
@@ -486,7 +483,7 @@ def checks(origin, dsn, channel, config, screenshots):
             def local_only(route):
                 request = route.request
                 if request.url.startswith(origin + "/"):
-                    route.continue_()
+                    let_through(route)
                     return
                 if request.is_navigation_request() and request.method == "GET":
                     attempts.append(request.url)

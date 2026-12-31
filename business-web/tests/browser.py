@@ -316,6 +316,15 @@ def capture_panel_response(page, suffix, trigger, expected=200):
         page.unroute(url, capture)
 
 
+def let_through(route):
+    """Hand over the real answer of the API. Chromium may drop the body of an
+    answer that was intercepted and only continued, and the walks read it."""
+    if "/v1/" in route.request.url:
+        route.fulfill(response=route.fetch(max_redirects=0))
+    else:
+        route.continue_()
+
+
 def capture_panel_login(page, trigger):
     return capture_panel_response(page, "/v1/org-access/session/login", trigger)["csrf_token"]
 
@@ -2111,9 +2120,9 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     open_section(page, "maintenance")
     field("odometer").fill("11980")
     open_section(page, "maintenance")
-    field("window-day").fill("2026-09-20")
+    field("window-day").fill("2026-09-14")
     open_section(page, "maintenance")
-    field("window-km").fill("11950")
+    field("window-km").fill("11770")
     open_section(page, "maintenance")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
     expect(field("detail")).to_be_hidden()

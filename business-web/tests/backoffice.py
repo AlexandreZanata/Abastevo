@@ -214,6 +214,7 @@ def exercise(origin, dsn, key):
         assert ana.evaluate("id => fetch('/v1/stations/' + id + '/profile').then(r => r.json())", STATION)["has_badge"] is True
         print("PASS: the employee reads the document and approves the request, and the station shows the badge")
 
+        menu(owner, "Equipe")  # The list was read before the invitation was accepted.
         owner.get_by_role("button", name="Suspender", exact=True).click()
         owner.locator("#team-reason").fill("Fim do período de teste")
         owner.get_by_role("button", name="Confirmar", exact=True).click()

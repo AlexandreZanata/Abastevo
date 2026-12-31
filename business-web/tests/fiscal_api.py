@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 
 from playwright.sync_api import expect, sync_playwright
 
-from browser import (EXPORT_STORAGE, ROOT, disposable_database, enable_test_operator_capability,
-                     run, synthetic_client)
+from browser import (EXPORT_STORAGE, ROOT, capture_panel_login, disposable_database, enable_test_operator_capability,
+                     let_through, run, synthetic_client)
 from panels import open_section
 
 ZONE = "America/Cuiaba"
@@ -31,10 +31,7 @@ def setup(page, origin, dsn, *, return_key=False):
     page.goto(origin + "/empresas/")
     expect(page.locator("#login-button")).to_be_enabled()
     page.locator("#account-key").fill(created.json()["account_key"])
-    with page.expect_response(origin + "/v1/org-access/session/login") as login:
-        page.locator("#login-button").click()
-    assert login.value.status == 200, "Owner sign-in failed"
-    headers = {"Origin": origin, "X-CSRF": login.value.json()["csrf_token"]}
+    headers = {"Origin": origin, "X-CSRF": capture_panel_login(page, page.locator("#login-button").click)}
     expect(page.locator("#page-title")).to_have_text("Nenhuma empresa por aqui ainda")
     source = (ROOT / "backend/internal/modules/organization/domain/onboarding.go").read_text()
     terms = {name.lower(): re.search(r'SyntheticTerms' + name + r' = "([^"]+)"', source)[1]
@@ -273,7 +270,7 @@ def checks(origin, dsn, channel, screenshots):
 
             def local_only(route):
                 if route.request.url.startswith(origin + "/"):
-                    route.continue_()
+                    let_through(route)
                 else:
                     errors.append("external request blocked")
                     route.abort()
