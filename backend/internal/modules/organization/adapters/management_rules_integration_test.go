@@ -297,3 +297,77 @@ func (x payableState) lastReading(t *testing.T) int64 {
 	}
 	return n
 }
+
+// BR-MAINT-010: the service is done when its work order is completed, and the
+// next one starts from the day and the reading of that service. An order that
+// goes back for rework does not open another one.
+func TestCompletedWorkOrderClosesItsService(t *testing.T) {
+	x := payableHTTP(t)
+	x.fuel(t, "81240", "184190000", "PIX")
+	reading := x.lastReading(t)
+	today := x.value(t, `SELECT ((clock_timestamp() AT TIME ZONE COALESCE((SELECT u.time_zone FROM org_asset_unit_periods p JOIN org_units u ON (u.org_id,u.id)=(p.org_id,p.unit_id) WHERE p.org_id=o.org_id AND p.asset_id=$2 AND p.valid_to IS NULL),o.time_zone))::date)::text FROM organizations o WHERE o.org_id=$1`, x.vehicle.AssetID)
+	base, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().UTC().AddDate(0, 0, 50).Format(time.DateOnly)
+	plan, occurrence := x.servicePlan(t, "Synthetic oil change", "ACTUAL", reading, 500000)
+	if got := x.occurrences(t, plan); got != fmt.Sprintf("DUE %d %s", reading+500000, old) {
+		t.Fatal("open service", got)
+	}
+	order, complete := x.repair(t, x.vehicle.AssetID, occurrence)
+	if got := x.occurrences(t, plan); got != fmt.Sprintf("DUE %d %s", reading+500000, old) {
+		t.Fatal("an approved order ended the service", got)
+	}
+	complete(3)
+	want := fmt.Sprintf("DONE %d %s,UPCOMING %d %s", reading+500000, old, reading+10000000, base.AddDate(0, 0, 100).Format(time.DateOnly))
+	if got := x.occurrences(t, plan); got != want {
+		t.Fatal("service after its order", got, "want", want)
+	}
+	if got := x.value(t, `SELECT concat_ws(' ',completed_day,completed_odometer_m) FROM org_maintenance_occurrences WHERE org_id=$1 AND id=$2`, occurrence); got != fmt.Sprint(today, " ", reading) {
+		t.Fatal("day and reading of the service", got)
+	}
+	complete(5)
+	if got := x.occurrences(t, plan); got != want {
+		t.Fatal("rework opened another service", got)
+	}
+	x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 7, map[string]any{"action": "RELEASE_HOLD", "work_order_id": order}), 200, "")
+
+	// By schedule, the next service keeps the distance and the day of the plan.
+	scheduled, open := x.servicePlan(t, "Synthetic inspection", "SCHEDULED", reading, 500000)
+	_, complete = x.repair(t, x.vehicle.AssetID, open)
+	complete(3)
+	later := time.Now().UTC().AddDate(0, 0, 150).Format(time.DateOnly)
+	if got, want := x.occurrences(t, scheduled), fmt.Sprintf("DONE %d %s,UPCOMING %d %s", reading+500000, old, reading+10500000, later); got != want {
+		t.Fatal("scheduled service", got, "want", want)
+	}
+	// An order of another vehicle does not end the service of this one.
+	other, open := x.servicePlan(t, "Synthetic filter change", "ACTUAL", reading, 500000)
+	_, complete = x.repair(t, x.anotherVehicle(t), open)
+	complete(3)
+	if got := x.occurrences(t, other); got != fmt.Sprintf("DUE %d %s", reading+500000, old) {
+		t.Fatal("the order of another vehicle ended the service", got)
+	}
+}
+
+// BR-MAINT-011: whatever the plan says, the next service counts from the
+// moment of the skip. Without a reading in the command it is the last valid one.
+func TestSkippedServiceCountsFromTheSkip(t *testing.T) {
+	x := payableHTTP(t)
+	x.fuel(t, "81240", "184190000", "PIX")
+	reading := x.lastReading(t)
+	for name, fields := range map[string]map[string]any{"reading of the command": {"current_odometer_m": reading}, "last valid reading": {}} {
+		for _, rule := range []string{"SCHEDULED", "ACTUAL"} {
+			t.Run(name+" "+rule, func(t *testing.T) {
+				plan, _ := x.servicePlan(t, "Synthetic "+rule, rule, reading, 6000000)
+				command := advanceCommand(t, 0, fields)
+				command["action"], command["plan_id"], command["reason"], command["eval_day"] = "SKIP_OCCURRENCE", plan, "Synthetic skip", "2026-12-01"
+				x.ask(t, x.owner, "/maintenance/plans/save", command, 200, "")
+				want := fmt.Sprintf("SKIPPED %d %s,UPCOMING %d 2027-03-11", reading+6000000, time.Now().UTC().AddDate(0, 0, 50).Format(time.DateOnly), reading+10000000)
+				if got := x.occurrences(t, plan); got != want {
+					t.Fatal("service after the skip", got, "want", want)
+				}
+			})
+		}
+	}
+}

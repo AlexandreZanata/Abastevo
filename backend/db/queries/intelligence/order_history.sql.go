@@ -35,6 +35,45 @@ func (q *Queries) CheckWorkshopOffers(ctx context.Context, arg CheckWorkshopOffe
 	return i, err
 }
 
+const LatestServiceReadings = `-- name: LatestServiceReadings :many
+SELECT m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
+ SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=statement_timestamp()
+  AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
+ ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1) r
+WHERE m.org_id=$1::text::uuid AND m.asset_id=$2::text::uuid AND m.removed_at IS NULL
+`
+
+type LatestServiceReadingsParams struct {
+	OrgID   string `json:"org_id"`
+	AssetID string `json:"asset_id"`
+}
+
+type LatestServiceReadingsRow struct {
+	Kind  string `json:"kind"`
+	Value int64  `json:"value"`
+}
+
+// The last valid value of each meter in use, in metres or seconds.
+func (q *Queries) LatestServiceReadings(ctx context.Context, arg LatestServiceReadingsParams) ([]LatestServiceReadingsRow, error) {
+	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.OrgID, arg.AssetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestServiceReadingsRow
+	for rows.Next() {
+		var i LatestServiceReadingsRow
+		if err := rows.Scan(&i.Kind, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const LockServiceOccurrence = `-- name: LockServiceOccurrence :one
 SELECT p.asset_id::text AS asset_id,p.distance_interval_m,p.distance_lead_m,p.hour_interval_s,p.hour_lead_s,
  p.time_interval_days,p.time_interval_months,p.time_lead_days,
@@ -103,6 +142,24 @@ func (q *Queries) LockServiceOccurrence(ctx context.Context, arg LockServiceOccu
 		&i.DueDay,
 	)
 	return i, err
+}
+
+const PlanOfAssetService = `-- name: PlanOfAssetService :one
+SELECT plan_id::text FROM org_maintenance_occurrences
+WHERE org_id=$1::text::uuid AND id=NULLIF($2::text,'')::uuid AND asset_id=$3::text::uuid
+`
+
+type PlanOfAssetServiceParams struct {
+	OrgID        string `json:"org_id"`
+	OccurrenceID string `json:"occurrence_id"`
+	AssetID      string `json:"asset_id"`
+}
+
+func (q *Queries) PlanOfAssetService(ctx context.Context, arg PlanOfAssetServiceParams) (string, error) {
+	row := q.db.QueryRow(ctx, PlanOfAssetService, arg.OrgID, arg.OccurrenceID, arg.AssetID)
+	var plan_id string
+	err := row.Scan(&plan_id)
+	return plan_id, err
 }
 
 const WorkOrderHistory = `-- name: WorkOrderHistory :many
