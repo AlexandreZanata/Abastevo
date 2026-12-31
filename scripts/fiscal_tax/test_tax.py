@@ -50,6 +50,45 @@ class SharedVectorTests(unittest.TestCase):
         got = vectors.result(engine.Table(table, True), case["kind"], case["input"])
         self.assertEqual(got, {"refusal": ["NO_WINDOW", "date"]})
 
+    def test_city_rate_floor(self):
+        """B-BR-FIS-157: only the steps of 2029 and 2030 lower the floor."""
+        for transition, start, floor in (
+            ("STATUTORY", "2026-01-01", "2"),
+            ("STATUTORY", "2030-01-01", "2"),
+            ("ADJUSTED", "2025-01-01", "2"),
+            ("ADJUSTED", "2026-01-01", "2"),
+            ("ADJUSTED", "2028-12-31", "2"),
+            ("ADJUSTED", "2029-01-01", "1.8"),
+            ("ADJUSTED", "2030-01-01", "1.6"),
+            ("ADJUSTED", "2031-01-01", "2"),
+        ):
+            below = Decimal(floor) - Decimal("0.000001")
+            for rate, exempt, accepted in (
+                (floor, False, True),
+                (below, False, False),
+                (below, True, True),
+                ("5", False, True),
+                ("5.000001", True, False),
+            ):
+                row = {
+                    "tax": "ISS",
+                    "jurisdiction": "9999999",
+                    "subject": "140101",
+                    "from": start,
+                    "until": "2031-12-31",
+                    "rate": str(rate),
+                    "transition": transition,
+                    "floor_exempt": exempt,
+                    "evidence": {"act": "Synthetic act", "synthetic": True},
+                }
+                with self.subTest(transition=transition, start=start, rate=str(rate)):
+                    if accepted:
+                        engine.Table({"rates": [row]}, True)
+                        continue
+                    with self.assertRaises(engine.Refused) as caught:
+                        engine.Table({"rates": [row]}, True)
+                    self.assertEqual(caught.exception.reason, ["INVALID_INPUT", "rate"])
+
     def test_display_only_window_collects_nothing(self):
         cases = self.named["cases"] + vectors.load(vectors.GENERATED)["cases"]
         checked = 0

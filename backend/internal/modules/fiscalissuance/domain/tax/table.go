@@ -247,12 +247,32 @@ func (r RateRow) valid() bool {
 	case ICMS:
 		return digits(r.Jurisdiction, 2) && !municipal && r.Transition.valid()
 	case ISS:
-		// LC 116/2003 arts. 8 II and 8-A. An adjusted rate already contains
-		// the transition factor, so only a statutory rate has this floor.
 		return digits(r.Jurisdiction, 7) && r.Subject != "" && r.Transition.valid() &&
-			r.Rate <= 5*OnePercent && (r.FloorExempt || r.Transition == Adjusted || r.Rate >= 2*OnePercent)
+			r.Rate <= 5*OnePercent && (r.FloorExempt || r.Rate >= r.floor())
 	}
 	return false
+}
+
+// floor is 2% of LC 116/2003 art. 8-A. An adjusted rate already contains the
+// step of its year, so its floor contains it too. The steps only go down, so
+// the first day of the row has the highest floor (B-BR-FIS-157).
+func (r RateRow) floor() Rate {
+	if r.Transition == Adjusted {
+		return 2 * OnePercent / 10 * Rate(tenths(r.Period.From))
+	}
+	return 2 * OnePercent
+}
+
+// tenths is the part of an old tax in force in the year (EC 132/2023, ADCT
+// art. 128, B-BR-FIS-155).
+func tenths(date Date) int64 {
+	switch date[:4] {
+	case "2029":
+		return 9
+	case "2030":
+		return 8
+	}
+	return 10
 }
 
 func (t Transition) valid() bool { return t == Statutory || t == Adjusted }
@@ -357,17 +377,12 @@ func (t *Table) LegacyRate(tax Tax, jurisdiction, subject string, date Date) (Ra
 
 func (t *tracer) legacy(row RateRow, date Date) Rate {
 	field, basis := string(row.Tax)+".rate", row.Evidence.Act
-	tenths := int64(10)
+	part := int64(10)
 	if row.Transition == Statutory {
-		switch date[:4] {
-		case "2029":
-			tenths = 9
-		case "2030":
-			tenths = 8
-		}
+		part = tenths(date)
 	}
-	if tenths != 10 {
+	if part != 10 {
 		basis += " with EC 132/2023, ADCT art. 128"
 	}
-	return t.scale(field, basis, row.Rate-row.Less, tenths, 10)
+	return t.scale(field, basis, row.Rate-row.Less, part, 10)
 }

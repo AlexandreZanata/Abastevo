@@ -107,6 +107,14 @@ def transitions (t : String) : Bool := decide (t = "STATUTORY") || decide (t = "
 
 def Row.municipal (r : Row) : Bool := r.deduction || r.benefit || r.withholding || r.exempt
 
+/-- Tenths of an old tax that are in force in the year. -/
+def step (date : Nat) : Int := if date / 10000 = 2029 then 9 else if date / 10000 = 2030 then 8 else 10
+
+/-- The least rate of a city: 2%, and for a rate that is already adjusted the step of 2% on the first day of the row,
+which is the highest of its days. -/
+def Row.floor (r : Row) : Int :=
+  if r.transition = "ADJUSTED" then 2 * onePercent / 10 * step r.since else 2 * onePercent
+
 def Row.shape (r : Row) : Bool := match r.tax with
   | "CBS" => decide (r.jurisdiction = "BR") && !r.municipal && decide (r.transition = "")
   | "IBS_STATE" => digits r.jurisdiction 2 && !r.municipal && decide (r.transition = "")
@@ -114,7 +122,7 @@ def Row.shape (r : Row) : Bool := match r.tax with
   | "ICMS" => digits r.jurisdiction 2 && !r.municipal && transitions r.transition
   | "ISS" => digits r.jurisdiction 7 && decide (r.subject ≠ "") && transitions r.transition &&
       decide (r.rate ≤ 5 * onePercent) &&
-      (r.exempt || decide (r.transition = "ADJUSTED") || decide (2 * onePercent ≤ r.rate))
+      (r.exempt || decide (r.floor ≤ r.rate))
   | _ => false
 
 def Row.valid (r : Row) : Bool :=
@@ -127,16 +135,25 @@ def Row.valid (r : Row) : Bool :=
        decide (r.unitRate ≠ 0)) && r.shape
 
 /-- The rate of the service tax of a city is at most 5%, and at least 2% unless the row says that the floor does not
-apply. The code also lets a row below 2% when it says that its rate is already adjusted, in every year: B-BR-FIS-157
-does not say so. -/
+apply. The word ADJUSTED lowers that floor only from 2029, to 1.8%, and from 2030, to 1.6%: before 2029 there is no
+step, so it changes nothing. -/
+@[rule "B-BR-FIS-157"]
 theorem a_city_rate_is_between_two_and_five_percent (r : Row) (h : r.valid = true) (iss : r.tax = "ISS") :
-    r.rate ≤ 5 * onePercent ∧ (r.exempt = false → r.transition = "STATUTORY" → 2 * onePercent ≤ r.rate) := by
+    r.rate ≤ 5 * onePercent ∧ (r.exempt = false →
+      (r.transition = "STATUTORY" ∨ r.since / 10000 < 2029 → 2 * onePercent ≤ r.rate) ∧
+      (r.since / 10000 < 2030 → 1800000 ≤ r.rate) ∧ 1600000 ≤ r.rate) := by
   simp only [Row.valid, Row.shape, iss, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-  refine ⟨h.2.1.2, fun e s => ?_⟩
-  rcases h.2.2 with (x | x) | x
-  · rw [e] at x; cases x
-  · rw [s] at x; exact absurd x (by decide)
-  · exact x
+  refine ⟨h.2.1.2, fun e => ?_⟩
+  have x : r.floor ≤ r.rate := h.2.2.resolve_left (by simp [e])
+  by_cases a : r.transition = "ADJUSTED"
+  · simp only [Row.floor, a, ite_true, step, onePercent] at x ⊢
+    refine ⟨fun s => ?_, fun s => ?_, ?_⟩
+    · have : r.since / 10000 < 2029 := s.resolve_left (by decide)
+      split at x <;> (try split at x) <;> omega
+    · split at x <;> (try split at x) <;> omega
+    · split at x <;> (try split at x) <;> omega
+  · simp only [Row.floor, a, ite_false, onePercent] at x ⊢
+    exact ⟨fun _ => x, fun _ => by omega, by omega⟩
 
 /-! ### The table (B-BR-FIS-151) -/
 
@@ -297,11 +314,8 @@ theorem an_ordinary_table_holds_only_reviewed_rows {rows table : List Row} :
 
 /-! ### The steps of the old taxes (B-BR-FIS-155) -/
 
-/-- Tenths of the rate that are in force in the year. -/
-def tenths (transition : String) (date : Nat) : Int :=
-  if transition = "STATUTORY" then
-    if date / 10000 = 2029 then 9 else if date / 10000 = 2030 then 8 else 10
-  else 10
+/-- Only a rate that still has the value of its statute takes the step of the year. -/
+def tenths (transition : String) (date : Nat) : Int := if transition = "STATUTORY" then step date else 10
 
 def scaled (r : Row) (date : Nat) : Answer Int :=
   match divide ((r.rate - r.less) * tenths r.transition date) 10 .exact with
@@ -360,11 +374,11 @@ theorem the_step_is_applied_once_and_exactly {rehearsal : Bool} {rows table : Li
     refine ⟨r, m, a, b, c, by simp [Row.covers, d1, d2], fun t => ?_, fun t => ⟨fun y => ?_, fun y => ?_, fun y => ?_⟩⟩
     · rw [show tenths r.transition date = 10 by rw [t]; simp [tenths]] at q; omega
     · rw [show tenths r.transition date = 10 by
-        simp only [tenths, t, ite_true]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]] at q; omega
+        simp only [tenths, step, t, ite_true]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]] at q; omega
     · rw [show tenths r.transition date = 9 by
-        simp only [tenths, t, ite_true]; rw [ite_eq_left (by omega)]] at q; omega
+        simp only [tenths, step, t, ite_true]; rw [ite_eq_left (by omega)]] at q; omega
     · rw [show tenths r.transition date = 8 by
-        simp only [tenths, t, ite_true]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]] at q; omega
+        simp only [tenths, step, t, ite_true]; rw [ite_eq_right (by omega), ite_eq_left (by omega)]] at q; omega
   · cases h
 
 /-- The step gives no rate to another tax, and outside the five years of the calendar it gives none at all. -/
@@ -386,6 +400,35 @@ theorem the_step_creates_no_other_rate (rows : List Row) (tax jurisdiction subje
   split at ok
   · cases ok
   · omega
+
+/-- Both words lead to one floor: on every day the rate that is applied is at least the step of that day on 2%, so a
+row that is already adjusted never gives less than its statute could. -/
+@[rule "B-BR-FIS-157"]
+theorem the_applied_city_rate_keeps_the_step_of_two_percent {rehearsal : Bool} {rows table : List Row}
+    (built : build rehearsal [] rows = .ok table) {jurisdiction subject : String} {date : Nat} {v : Int}
+    (h : legacy table "ISS" jurisdiction subject date = .ok v) :
+    ∃ r ∈ table, r.tax = "ISS" ∧ r.jurisdiction = jurisdiction ∧ r.subject = subject ∧ r.covers date = true ∧
+      (r.exempt = false → 2 * onePercent * step date ≤ 10 * v) := by
+  have range := (the_step_creates_no_other_rate table "ISS" jurisdiction subject date v h).2
+  obtain ⟨r, m, a, b, c, d, adjusted, statutory⟩ := the_step_is_applied_once_and_exactly built h
+  refine ⟨r, m, a, b, c, d, fun e => ?_⟩
+  have valid := ((build_ok rows built ⟨.nil, by simp⟩).2.2 r m).1
+  simp only [Row.valid, Row.shape, a, transitions, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at valid
+  have x : r.floor ≤ r.rate := valid.2.2.resolve_left (by simp [e])
+  simp only [Row.covers, Bool.and_eq_true, decide_eq_true_eq] at d
+  rcases valid.2.1.1.2 with t | t
+  · obtain ⟨before, first, second⟩ := statutory t
+    simp only [Row.floor, t, show ("STATUTORY" : String) ≠ "ADJUSTED" by decide, ite_false, onePercent] at x
+    simp only [step, onePercent]
+    split
+    · have := first (by omega); omega
+    · split
+      · have := second (by omega); omega
+      · have := before (by omega); omega
+  · have same := adjusted t
+    simp only [Row.floor, t, ite_true, step, onePercent] at x
+    simp only [step, onePercent]
+    split <;> (try split) <;> split at x <;> (try split at x) <;> omega
 
 /-! ### Cases for the code -/
 
@@ -433,6 +476,13 @@ def rowCases : Array Json :=
     [true, false].flatMap (fun e => ["STATUTORY", "ADJUSTED"].flatMap fun t =>
       ([0, 1999999, 2000000, 4999999, 5000000, 5000001] : List Int).map fun x =>
         { iss with exempt := e, transition := t, rate := x }) ++
+    -- The floor of an adjusted rate follows the first day of its row, and that of a statutory rate never moves.
+    ([(20250101, 2000000), (20281231, 2000000), (20290101, 1800000), (20291231, 1800000), (20300101, 1600000),
+      (20301231, 1600000), (20310101, 2000000)] : List (Nat × Int)).flatMap (fun (day, floor) =>
+        ([floor - 1, floor] : List Int).map (fun x =>
+          { iss with transition := "ADJUSTED", since := day, until_ := 20311231, rate := x }) ++
+        [{ iss with since := day, until_ := 20311231, rate := 1999999 },
+          { iss with since := day, until_ := 20311231, rate := 2000000 }]) ++
     [{ iss with subject := "" }, { iss with deduction := true, benefit := true, withholding := true },
       { icms with deduction := true }, { icms with exempt := true }, { cbs with benefit := true },
       { cbs with withholding := true }, { icms with subject := "A B" }, { icms with subject := " A" },
@@ -458,14 +508,14 @@ def tables : List (List Row) :=
   let icms (since until_ : Nat) (rate : Int) (transition : String := "STATUTORY") (subject : String := "") : Row :=
     { tax := "ICMS", jurisdiction := "51", subject := subject, since := since, until_ := until_, rate := rate,
       transition := transition, evidence := rehearsed }
-  let iss (city : String) (rate : Int) (transition : String) : Row :=
-    { tax := "ISS", jurisdiction := city, subject := "010101", since := 20260101, until_ := 20301231, rate := rate,
+  let iss (city : String) (rate : Int) (transition : String) (since : Nat := 20260101) : Row :=
+    { tax := "ISS", jurisdiction := city, subject := "010101", since := since, until_ := 20301231, rate := rate,
       transition := transition, evidence := rehearsed }
   [[],
     [icms 20260101 20280630 17000000, icms 20280702 20301231 19500000,
      icms 20260101 20301231 12000001 "STATUTORY" "FOOD",
       { (icms 20260101 20301231 18000000) with jurisdiction := "35" }, iss "5107925" 3000000 "STATUTORY",
-      iss "5107958" 1800000 "ADJUSTED"],
+      iss "5107958" 2500000 "ADJUSTED", iss "5107941" 1800000 "ADJUSTED" 20290101],
     [icms 20280702 20301231 19500000, icms 20260101 20280702 17000000],
     [icms 20260101 20260101 17000000, icms 20260102 20260102 16000000, icms 20260101 20260101 15000000]]
 
@@ -490,7 +540,7 @@ def tableCases : Array Json := (tables.map fun rows => asked rows look_
 
 def legacyCases : Array Json := (tables.drop 1 |>.take 1 |>.map fun rows => asked rows legacy
   [("ICMS", "51", ""), ("ICMS", "51", "FOOD"), ("ICMS", "35", ""), ("ISS", "5107925", "010101"),
-    ("ISS", "5107958", "010101"), ("IBS_STATE", "51", ""), ("CBS", "BR", "")]
+    ("ISS", "5107958", "010101"), ("ISS", "5107941", "010101"), ("IBS_STATE", "51", ""), ("CBS", "BR", "")]
   [20251231, 20260101, 20260230, 20270601, 20280701, 20281231, 20290101, 20290630, 20291231, 20300101, 20301231,
     20310101]).toArray
 

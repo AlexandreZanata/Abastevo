@@ -115,6 +115,32 @@ func TestServiceProperties(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-157. Before the steps of 2029 the word ADJUSTED moves no floor.
+// After them the floor is the step of 2 per cent, on the first day of the row.
+func TestCityRateFloor(t *testing.T) {
+	for _, c := range []struct {
+		transition Transition
+		from       Date
+		floor      Rate
+	}{
+		{Statutory, "2026-01-01", 2_000_000}, {Statutory, "2029-01-01", 2_000_000}, {Statutory, "2030-01-01", 2_000_000},
+		{Adjusted, "2025-01-01", 2_000_000}, {Adjusted, "2026-01-01", 2_000_000}, {Adjusted, "2028-12-31", 2_000_000},
+		{Adjusted, "2029-01-01", 1_800_000}, {Adjusted, "2029-12-31", 1_800_000}, {Adjusted, "2030-01-01", 1_600_000},
+		{Adjusted, "2031-01-01", 2_000_000},
+	} {
+		row := RateRow{Tax: ISS, Jurisdiction: "9999999", Subject: "140101", Period: Period{c.from, "2031-12-31"}, Transition: c.transition}
+		for rate, want := range map[Rate]bool{0: false, c.floor - 1: false, c.floor: true, 5_000_000: true, 5_000_001: false} {
+			row.Rate = rate
+			if row.FloorExempt = false; row.valid() != want {
+				t.Errorf("%s from %s: a rate of %d gave %v", c.transition, c.from, rate, !want)
+			}
+			if row.FloorExempt = true; row.valid() != (rate <= 5_000_000) {
+				t.Errorf("%s from %s: the exemption of %d was not applied", c.transition, c.from, rate)
+			}
+		}
+	}
+}
+
 func TestSimplesProperties(t *testing.T) {
 	table, r := rehearsal(t), rand.New(rand.NewPCG(seed, 3))
 	capped := 0

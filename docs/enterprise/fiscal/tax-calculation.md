@@ -62,7 +62,11 @@ has reviewed the engine, its vectors or this reading of the sources.
   benefit uses the remainder. The city row must permit each deduction,
   benefit and withholding. The party that owes ISS is explicit. Unless the
   row is exempt, an ISS row must be at least 2% and at most 5%, and a deduction
-  or benefit cannot take ISS below 2% of the full price. Net value subtracts
+  or benefit cannot take ISS below 2% of the full price. An `ADJUSTED` row
+  already contains the factor of B-BR-FIS-155, so its floor contains it too:
+  2% times the factor of its first day, 1.8% from 2029 and 1.6% from 2030.
+  Before 2029 no factor exists, so an adjusted row below 2% is refused like
+  any other. Net value subtracts
   both discounts and withheld amounts. ISS withholding changes the net value,
   not the tax. CBS/IBS exclude ISS from their base.
 - **B-BR-FIS-158. Allocation and reconciliation.** Allocate a discount in
@@ -120,7 +124,11 @@ Each item stays refused or explicit until a professional or authority decides.
    A nonzero amount on a service from 2027 returns `CONFLICTING_RULE`.
 4. **ISS floor.** Comparison with the full price is the stricter reading. A
    deduction or benefit from 2029 is refused, because its proportional
-   reduction needs municipal rules.
+   reduction needs municipal rules. The floor of an adjusted row is a reading
+   of two texts together: LC 116 art. 8-A limits the rate of the city, and
+   ADCT art. 128 then takes 9/10 or 8/10 of that rate. The limit of 5% is not
+   scaled. From 2029 an adjusted row above 4.5%, or 4% in 2030, is accepted,
+   although no statutory rate within 5% gives it.
 5. **Simples.** A state sublimit below BRL 3,600,000.00, the start
    of activity, regular CBS/IBS option,
    March 2027 `gTribSN` group, ISS withholding and PGDAS-D parity are absent.
