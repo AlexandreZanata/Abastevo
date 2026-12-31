@@ -840,6 +840,42 @@ func TestStockCorrectionNeedsTankManagement(t *testing.T) {
 	}
 }
 
+// BR-STOCK-002: an absent amount is not free fuel and an absent measurement is
+// not an empty tank. A gift and an empty tank are said with an explicit zero.
+func TestStockRefusesAnAbsentAmountOrMeasurement(t *testing.T) {
+	x := payableHTTP(t)
+	tank := x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": "Synthetic tank", "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000}), 200, "")["tank"].(map[string]any)["id"].(string)
+	record := func(t *testing.T, fields map[string]any, status int, code string) {
+		t.Helper()
+		body := advanceCommand(t, 0, fields)
+		body["tank_id"], body["product"] = tank, "DIESEL_S10"
+		x.ask(t, x.owner, "/stock/movements/record", body, status, code)
+	}
+	stored := func() string {
+		return x.value(t, `SELECT concat_ws(' ',quantity_milli,value_centavos,(SELECT count(*) FROM org_fuel_tank_movements WHERE org_id=$1),(SELECT count(*) FROM org_fuel_tank_reconciliations WHERE org_id=$1)) FROM org_fuel_tanks WHERE org_id=$1 AND id=$2`, tank)
+	}
+	record(t, map[string]any{"kind": "RECEIPT", "quantity_milli": 100000, "amount_centavos": 60000}, 200, "")
+	for name, fields := range map[string]map[string]any{
+		"purchase without an amount":                {"kind": "RECEIPT", "quantity_milli": 100000},
+		"purchase with a null amount":               {"kind": "RECEIPT", "quantity_milli": 100000, "amount_centavos": nil},
+		"purchase without a quantity":               {"kind": "RECEIPT", "amount_centavos": 60000},
+		"measurement without a value":               {"kind": "RECONCILE", "reason": "Synthetic measurement"},
+		"measurement that corrects without a value": {"kind": "RECONCILE", "reason": "Synthetic measurement", "apply_adjustment": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			record(t, fields, 422, "VALIDATION_FAILED")
+			if got := stored(); got != "100000 60000 1 0" {
+				t.Fatal("a refused movement changed the stock", got)
+			}
+		})
+	}
+	record(t, map[string]any{"kind": "RECEIPT", "quantity_milli": 100000, "amount_centavos": 0}, 200, "")
+	record(t, map[string]any{"kind": "RECONCILE", "measured_milli": 0, "apply_adjustment": true, "reason": "Synthetic measurement"}, 200, "")
+	if got := stored(); got != "0 0 3 1" {
+		t.Fatal("explicit zeros", got)
+	}
+}
+
 // BR-TIME-004, BR-MAINT-030: the cost of a closed work order and of an internal
 // fueling belongs to the local day of the asset's unit, and so does the month
 // whose lock refuses it.

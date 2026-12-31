@@ -79142,8 +79142,8 @@ components:
         unit: {type: string}
         quantity_milli: {type: integer}
         delta_milli: {type: integer}
-        amount_centavos: {type: integer}
-        measured_milli: {type: integer}
+        amount_centavos: {type: integer, description: Required for a RECEIPT. Send 0 only for fuel received free of charge.}
+        measured_milli: {type: integer, description: Required for a RECONCILE. Send 0 only for a tank measured empty.}
         asset_id: {type: string}
         counterpart_tank_id: {type: string}
         supplier_id: {type: string}

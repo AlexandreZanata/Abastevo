@@ -182,7 +182,7 @@ func mappedError(err error) error {
 		return orgapi.SelfApproval
 	case errors.Is(err, intelpg.ErrExportTooLarge):
 		return orgapi.ExportTooLarge
-	case errors.Is(err, app.ErrInvalid):
+	case errors.Is(err, app.ErrInvalid), errors.Is(err, app.ErrStockInput), errors.Is(err, app.ErrStockQuantity):
 		return orgapi.ValidationFailed
 	case errors.Is(err, access.ErrFreshAuthRequired):
 		return orgapi.FreshAuthRequired
@@ -281,8 +281,8 @@ type movementRecordRequest struct {
 	Unit              string `json:"unit"`
 	QuantityMilli     int64  `json:"quantity_milli"`
 	DeltaMilli        int64  `json:"delta_milli"`
-	AmountCentavos    int64  `json:"amount_centavos"`
-	MeasuredMilli     int64  `json:"measured_milli"`
+	AmountCentavos    *int64 `json:"amount_centavos"`
+	MeasuredMilli     *int64 `json:"measured_milli"`
 	AssetID           string `json:"asset_id"`
 	CounterpartTankID string `json:"counterpart_tank_id"`
 	SupplierID        string `json:"supplier_id"`
@@ -294,6 +294,22 @@ type movementRecordRequest struct {
 }
 
 func (movementRecordRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+
+// basis refuses a purchase without its amount and a measurement without its
+// value: an absent number is not zero (BR-STOCK-002). A gift and an empty tank
+// say the zero.
+func (v movementRecordRequest) basis() (amountCentavos, measuredMilli int64, err error) {
+	if v.Kind == "RECEIPT" && v.AmountCentavos == nil || v.Kind == "RECONCILE" && v.MeasuredMilli == nil {
+		return 0, 0, orgapi.ValidationFailed
+	}
+	if v.AmountCentavos != nil {
+		amountCentavos = *v.AmountCentavos
+	}
+	if v.MeasuredMilli != nil {
+		measuredMilli = *v.MeasuredMilli
+	}
+	return amountCentavos, measuredMilli, nil
+}
 func (v movementRecordRequest) CommandFields() orgapi.Command {
 	return orgapi.Command{SchemaVersion: v.SchemaVersion, OperationID: v.OperationID, Revision: v.Revision}
 }
@@ -744,9 +760,13 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		if err != nil {
 			return nil, mappedError(err)
 		}
+		amount, measured, err := in.basis()
+		if err != nil {
+			return nil, err
+		}
 		res, replayed, err := service.RecordMovement(ctx, p.Scope, actor, p.MembershipID, app.RecordMovementInput{
 			OperationID: in.OperationID, TankID: in.TankID, Kind: in.Kind, Product: in.Product, Unit: in.Unit,
-			QuantityMilli: in.QuantityMilli, DeltaMilli: in.DeltaMilli, AmountCentavos: in.AmountCentavos, MeasuredMilli: in.MeasuredMilli,
+			QuantityMilli: in.QuantityMilli, DeltaMilli: in.DeltaMilli, AmountCentavos: amount, MeasuredMilli: measured,
 			AssetID: in.AssetID, CounterpartTankID: in.CounterpartTankID, SupplierID: in.SupplierID, DocumentID: in.DocumentID,
 			FillKind: in.FillKind, ApplyAdjustment: in.ApplyAdjustment, Reason: in.Reason, OccurredAt: in.OccurredAt,
 		})

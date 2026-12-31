@@ -15,7 +15,7 @@ The organization owns internal tank, product stock, movement, measurement and re
 ## 4. Business rules
 
 - **BR-STOCK-001 — Exact compatible stock.** Quantity and value are exact and product units remain distinct.
-- **BR-STOCK-002 — Moving average.** Valuation follows EDR-029, with the input basis retained. Missing quantity or valuation is not zero.
+- **BR-STOCK-002 — Moving average.** Valuation follows EDR-029, with the input basis retained. Missing quantity or valuation is not zero: a receipt without `amount_centavos` and a measurement without `measured_milli` are refused with `VALIDATION_FAILED`, and only a sent zero means a gift or an empty tank.
 - **BR-STOCK-003 — One consumption cost.** Inventory purchase does not duplicate the cost recognized at the approved dispense (EDR-013).
 - **BR-STOCK-004 — Audited reconciliation.** Measurements and adjustments record their reason and authority and never rewrite prior movements.
 

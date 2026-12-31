@@ -152,6 +152,8 @@ func HashRequest(v any) (string, error) {
 var (
 	ErrInsufficientStock  = stock.ErrInsufficientStock
 	ErrProductMismatch    = stock.ErrProductMismatch
+	ErrStockInput         = stock.ErrInvalidInput
+	ErrStockQuantity      = stock.ErrNegativeQuantityError
 	ErrSelfApproval       = plan.ErrSelfApproval
 	ErrOverrunDenied      = plan.ErrOverrunDenied
 	ErrHoldOpen           = plan.ErrHoldOpen
