@@ -1,0 +1,214 @@
+"""BUC-MARKET-AUDIT-MATRIX. Known defects run apart from the required behaviour."""
+
+import json
+import os
+import time
+import unittest
+import unittest.mock
+from pathlib import Path
+
+from support import READER, Case, needs_namespaces, needs_reader
+from test_replay import Replay
+
+from market_audit import admission, cases, matrix
+from market_audit.report import Problem
+
+REQUIRED = {
+    "header-repeated",
+    "columns-reordered",
+    "header-spaces-accents",
+    "place-accents",
+    "tab-other-month",
+    "title-other-month",
+    "percentages-absent",
+    "percentages-without-marker",
+    "column-missing",
+    "text-delimiter-comma",
+    "text-delimiter-colon",
+    "text-bom",
+    "text-invalid-utf8",
+    "count-negative",
+    "text-negative",
+    "text-decimal-zero",
+    "text-fraction",
+    "row-repeated",
+    "text-row-repeated",
+    "place-unknown",
+    "month-missing",
+    "new-year",
+    "archive-truncated",
+    "archive-extra-member",
+    "archive-digest",
+    "workbook-digest",
+    "workbook-html",
+    "archive-html",
+    "year-page-first-month",
+    "replacement-hidden",
+    "killed-while-writing",
+}
+
+
+class List(unittest.TestCase):
+    def test_every_requested_change_has_a_case_and_names_are_unique(self):
+        names = [c.name for g in matrix.NAMES for c in matrix.Bench.cases(g)]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertLessEqual(REQUIRED, set(names))
+        for group in ("fleet", "renavam", "admission"):
+            for case in matrix.Bench.cases(group):
+                self.assertIn(case.decision, ("supported", "reject", "review"), case)
+                if case.decision == "supported" and case.audit != "pass":
+                    self.assertTrue(case.finds, case.name)
+
+    def test_a_defect_is_never_also_a_required_behaviour(self):
+        """Its correction would then look like a regression."""
+        defects = {d.make for d in cases.DEFECTS}
+        self.assertFalse([c.name for c in cases.FLEET if c.make in defects])
+        inputs = {d.name: d.make().files for d in cases.DEFECTS}
+        for group in ("fleet", "renavam"):
+            for case in matrix.Bench.cases(group):
+                self.assertNotIn(case.make().files, inputs.values(), case.name)
+
+    def test_every_defect_has_a_proposed_correction(self):
+        for defect in matrix.Bench.cases("defects"):
+            self.assertRegex(defect.fix, r"^[a-z]+\.(rs|py), `\w+`: .+\.$", defect.name)
+
+    def test_admission_never_opens_a_socket(self):
+        import socket
+
+        def stop(*_, **__):
+            raise Problem("network-attempt", "offline")
+
+        with unittest.mock.patch.object(socket, "create_connection", stop):
+            for case in admission.ADMISSION:
+                with self.subTest(case.name):
+                    self.assertNotEqual(admission.outcome(case)[0], "network")
+
+
+@needs_reader
+class Matrix(Case):
+    def matrix(self, *groups):
+        args = ["matrix", "--reader", READER, "--output", self.out]
+        for group in groups:
+            args += ["--group", group]
+        return self.call(*args)
+
+    def result(self):
+        return {
+            row[0]: row[-1]
+            for table in self.report()["tables"]
+            for row in table["rows"]
+            if table["title"].startswith("Group")
+        }
+
+    def test_fleet_workbooks(self):
+        self.assertEqual(self.matrix("fleet"), 0, self.stdout)
+        self.assertEqual(len(self.result()), len(cases.FLEET))
+
+    def test_renavam_files(self):
+        self.assertEqual(self.matrix("renavam"), 0, self.stdout)
+        self.assertEqual(len(self.result()), len(cases.RENAVAM))
+
+    def test_admission_and_process(self):
+        self.assertEqual(self.matrix("admission", "process"), 0, self.stdout)
+
+    def test_a_wrong_expectation_is_reported(self):
+        """The matrix must be able to fail."""
+        wrong = cases.Case("wrong", "reject", "x", cases.corpus, "invalid_count")
+        with unittest.mock.patch.dict(cases.GROUPS, {"fleet": (wrong,)}):
+            self.assertEqual(self.matrix("fleet"), 1)
+        self.assertEqual(self.result(), {"wrong": "DIFFERENT"})
+
+    def test_one_case_is_found_in_any_group(self):
+        """A known defect stays a divergence when it is asked for by name."""
+        args = ("matrix", "--reader", READER, "--output", self.out, "--case")
+        for name, code, group in (
+            ("new-year", 0, "fleet"),
+            ("missing-label-capitals", 1, "defects"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.call(*args, name), code, self.stderr)
+                self.assertEqual(self.report()["subject"], {"groups": [group]})
+                self.assertEqual(list(self.result()), [name])
+
+    def test_an_unknown_case_is_an_operational_error(self):
+        code = self.call(
+            *("matrix", "--reader", READER, "--output", self.out, "--case", "none")
+        )
+        self.assertEqual(code, 2)
+        self.assertFalse(Path(self.out).exists())
+
+
+PROCESS = ("killed", "killed-while-writing", "concurrent", "disk-full")
+
+
+@needs_namespaces
+class Process(Replay):
+    """The cases that start the reader themselves keep the same guarantees."""
+
+    def cases(self, body, *extra, names=PROCESS):
+        args = ["matrix", "--reader", self.stub(body), "--output", self.out]
+        for name in names:
+            args += ["--case", name]
+        return self.call(*args, *extra)
+
+    def test_every_start_has_no_network_and_a_minimal_environment(self):
+        log = self.root / "log"
+        body = f"""
+        with open({str(log)!r}, "a") as handle:
+            net = os.readlink("/proc/self/ns/net")
+            handle.write(json.dumps([net, sorted(os.environ)]) + "\\n")
+        output.mkdir()
+        for name in ("fleet.json", "models.json"):
+            (output / name).write_text("{{}}")
+        """
+        with unittest.mock.patch.dict(os.environ, {"SECRET_TOKEN": "x"}):
+            self.cases(body)
+        lines = [json.loads(v) for v in log.read_text().splitlines()]
+        self.assertGreater(len(lines), 20)
+        self.assertNotIn(os.readlink("/proc/self/ns/net"), {net for net, _ in lines})
+        names = {name for _, environment in lines for name in environment}
+        self.assertLessEqual(names, {"PATH", "LC_ALL", "LC_CTYPE", "PWD", "SHLVL", "_"})
+
+    def test_a_reader_that_never_ends_is_stopped(self):
+        started = time.monotonic()
+        code = self.cases("time.sleep(300)\n", "--timeout", 1)
+        self.assertIn(code, (1, 3))
+        self.assertLess(time.monotonic() - started, 90)
+
+    def test_a_reader_without_output_gives_a_result_for_every_case(self):
+        self.assertEqual(self.cases("pass\n", names=["new-year", "repeat"]), 1)
+        self.assertEqual(self.classes(), {"unexpected-behaviour"})
+
+    def test_a_case_that_cannot_run_is_missing_evidence(self):
+        code = self.cases("sys.exit(1)\n", "--no-isolation", names=["disk-full"])
+        self.assertEqual(code, 3)
+        self.assertEqual(self.classes(), {"case-not-run"})
+
+
+@needs_reader
+class KnownDefects(Case):
+    """Reproductions, not requirements. A fixed reader makes this class fail.
+
+    Then move the case to its group in `cases.py` and delete it from `DEFECTS`.
+    """
+
+    def test_recorded_defects_are_still_reproduced(self):
+        args = (
+            "matrix",
+            "--reader",
+            READER,
+            "--output",
+            self.out,
+            "--group",
+            "defects",
+        )
+        self.assertEqual(self.call(*args), 1)
+        notes = {r["type"]: r["note"] for r in self.rows()}
+        wanted = {d.name for d in (*cases.DEFECTS, *admission.DEFECTS)}
+        self.assertEqual(set(notes), wanted)
+        for name, note in notes.items():
+            self.assertTrue(note.startswith("reproduced"), f"{name}: {note}")
+
+
+if __name__ == "__main__":
+    unittest.main()
