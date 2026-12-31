@@ -140,7 +140,7 @@ struct DominoGameView: View {
     private var actions: [GameActionItem] {
         let hasTile = game.player.hand.contains { game.fits($0) }
         return [
-            game.isPlayerTurn && game.canPass ? passing : drawing(isStuck: game.isPlayerTurn && !hasTile),
+            game.isPlayerTurn && game.canPass ? passing : drawing(hasTile: hasTile),
             GameActionItem(
                 label: GameText.plain("android.games_hint"), icon: "lightbulb", enabled: hasTile, tag: "game_hint", action: giveHint
             ),
@@ -148,10 +148,12 @@ struct DominoGameView: View {
         ]
     }
 
-    /// The note stays while the phone plays and a blank one keeps its line, or the table would change its size at every turn.
-    private func drawing(isStuck: Bool) -> GameActionItem {
-        let whenOff = game.roundResult == nil ? GameText.plain("android.game_dominoes_can_play") : " "
-        let note = isStuck ? GameText.plain("android.game_dominoes_none_fits") : whenOff
+    /// The note tells about the hand as it is now, also while the phone plays. A blank one keeps its line after a round, or the
+    /// table would change its size.
+    private func drawing(hasTile: Bool) -> GameActionItem {
+        let isStuck = game.isPlayerTurn && !hasTile
+        let hand = hasTile ? GameText.plain("android.game_dominoes_can_play") : GameText.plain("android.game_dominoes_none_fits")
+        let note = game.roundResult == nil ? hand : " "
         return GameActionItem(
             label: GameText.plain("android.game_dominoes_draw"), icon: "game_draw", enabled: isStuck, main: isStuck, note: note,
             tag: "domino_draw"

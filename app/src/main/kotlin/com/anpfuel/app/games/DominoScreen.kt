@@ -107,12 +107,8 @@ internal fun DominoScreen(
             ) { show(game.pass()) }
             else GameActionItem(
                 stringResource(R.string.game_dominoes_draw), painterResource(R.drawable.ic_game_draw), enabled = isStuck, main = isStuck,
-                note = when {
-                    isStuck -> stringResource(R.string.game_dominoes_none_fits)
-                    // Nobody has a turn now.
-                    game.roundResult != null -> ""
-                    else -> stringResource(R.string.game_dominoes_can_play)
-                },
+                // About the hand as it is now, also while the phone plays. After a round nobody has a turn.
+                note = if (game.roundResult != null) "" else stringResource(if (hasTile) R.string.game_dominoes_can_play else R.string.game_dominoes_none_fits),
                 tag = "domino_draw",
             ) { show(game.draw()) },
             GameActionItem(stringResource(R.string.games_hint), icon(Icons.Outlined.Lightbulb), enabled = hasTile, tag = "game_hint") {
