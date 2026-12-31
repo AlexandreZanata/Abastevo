@@ -98,8 +98,9 @@ only.
   command adds that trying again never does it twice (BO-112). The panel tells
   three failures apart: no connection, a refusal of the server, and a defect of
   the panel itself, which it never calls a network failure. Every code of the
-  administrative routes has a text, and a test compares both. A code that is not
-  known yet is shown with the sentence that asks to report it.
+  administrative routes has a text without internal words, and a test compares
+  both. A code that is not known yet is shown with the sentence that asks to
+  report it.
   A plain `404` is the network fence (ADM-08) or an area that is switched off. At
   the sign-in the page says that the network may have changed and that waiting
   does not help; elsewhere it names both reasons.

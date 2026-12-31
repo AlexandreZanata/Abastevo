@@ -45,6 +45,7 @@ test('every code of the administrative routes has a text of its own', async () =
   const codes = [...new Set([...found, ...COMPOSED])].filter((name) => !others.has(name)).sort();
   assert.ok(codes.length > 60, `only ${codes.length} codes were found`);
   const unknown = errorMessage(new ApiError(500, 'a.b', '')).replace('a.b', '');
-  const missing = codes.filter((name) => errorMessage(new ApiError(500, name, '')).replace(name, '') === unknown);
-  assert.deepEqual(missing, []);
+  const said = (name) => errorMessage(new ApiError(500, name, '')).replace(name, '');
+  assert.deepEqual(codes.filter((name) => said(name) === unknown), []);
+  assert.deepEqual(codes.map(said).filter((text) => /\b(claim|csrf|grant|tier|token)\b/i.test(text)), [], 'the person reads no internal word');
 });

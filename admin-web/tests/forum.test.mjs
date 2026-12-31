@@ -350,7 +350,7 @@ test('forum error mapping', async () => {
   );
   assert.equal(
     api.errorMessage(new api.ApiError(404, 'forum.disabled', 'disabled')),
-    'O módulo de fórum está desativado nesta instância.',
+    'O fórum está desligado neste servidor.',
   );
   assert.equal(
     api.errorMessage(new api.ApiError(503, 'forum.unavailable', 'unavailable')),

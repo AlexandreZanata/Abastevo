@@ -144,14 +144,15 @@ test('error mapping: contract codes to pt-BR messages', async () => {
   const { errorMessage, ApiError } = await loadApi();
   const cases = [
     ['admin.denied', 'Chave ou sessão inválida.'],
-    ['admin.csrf', 'Falha de CSRF ou origem. Recarregue a página e tente de novo.'],
+    ['admin.csrf', 'Esta página perdeu a ligação com a sua sessão. Recarregue e entre de novo.'],
     ['admin.invalid', 'Entrada inválida. Revise os campos.'],
     ['admin.conflict', 'Os dados mudaram ou já existem. Atualize e tente de novo.'],
     ['admin.not-found', 'Recurso não encontrado.'],
-    ['entitlement.exists', 'Já existe um grant ativo desse tier para a conta.'],
+    ['entitlement.exists', 'A conta já tem este benefício. Abra a conta de novo para ver os dados de agora.'],
     ['entitlement.account-ineligible', 'Conta suspensa, excluída ou inexistente.'],
-    ['entitlement.invalid', 'Tier ou data final inválidos.'],
-    ['entitlement.already-revoked', 'Grant já revogado.'],
+    ['entitlement.invalid', 'Benefício ou data final inválidos.'],
+    ['entitlement.already-revoked', 'Este benefício já foi revogado.'],
+    ['entitlement.not-found', 'Este benefício não existe mais. Abra a conta de novo.'],
   ];
   for (const [code, message] of cases) {
     assert.equal(errorMessage(new ApiError(400, code, 'x')), message, code);
@@ -287,7 +288,7 @@ test('roles and audit: paths, bodies and error codes', async () => {
   assert.ok(fetchFn.calls[4].input.includes('action=admin.staff.assign'));
   assert.equal(errorMessage(new ApiError(409, 'contributor.override-required', 'x')), 'Falta a prova ou o login não está na lista do GitHub. Marque a opção de aceitar mesmo assim e escreva o motivo.');
   assert.equal(errorMessage(new ApiError(409, 'staff.exists', 'x')), 'A conta já tem este papel.');
-  assert.equal(errorMessage(new ApiError(409, 'contributor.claim-state', 'x')), 'A claim não está mais pendente.');
+  assert.equal(errorMessage(new ApiError(409, 'contributor.claim-state', 'x')), 'Este pedido já foi decidido, retirado ou venceu. Atualize a lista.');
 });
 
 test('login 401: wrong key is an error for the form, not a session expiry redirect', async () => {
