@@ -602,7 +602,8 @@ class IosAppIntegrityTests(unittest.TestCase):
         # On Linux the tests read the examples by path; on a Mac only the bundle has them.
         examples = {}
         for path in (ROOT / "contracts/testdata").rglob("*"):
-            if path.suffix in {".json", ".psv"}:
+            # The cases of the proofs have the names of models; no Swift test reads them yet.
+            if path.suffix in {".json", ".psv"} and "lean" not in path.relative_to(ROOT).parts:
                 examples.setdefault(path.stem, []).append("../" + path.relative_to(ROOT).as_posix())
         project = (ROOT / "iosApp/project.yml").read_text(encoding="utf-8")
         missing = set()
