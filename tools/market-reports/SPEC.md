@@ -9,7 +9,7 @@ a session. The access rules stay in
 
 ## B-BR-MREP-01 · Authorized input only
 
-The one input is the reply of `POST /v1/market/pro/compare`, `{month, rows}`,
+The one input is the reply of `POST /v1/market/pro/compare`, `{month, rows}`.
 The API sorts the rows by city code, so the caller puts them back in the order
 the reader chose, as Mercado Pro does on screen. Copy the listed fields into a new object and
 drop everything else, so an account, a token or billing state in the document
@@ -91,11 +91,12 @@ viable, and says so on the first page.
 The HTML preview and the A4 PDF come from the same markup. The first page
 stands alone. Every value drawn in a chart is also text in a table. Meaning
 never depends on color. The preview needs no server, script or external
-resource and works with a keyboard from 320 CSS pixels up. A table wider than
-the screen slides, says so and sizes its columns to exact whole cities (or
-subcolumns on narrow phones), so no number stops half hidden below the names
-or sliced at the right edge of the frame. The PDF has
-searchable text, page numbers, source and competence on every page.
+resource and works with a keyboard from 320 CSS pixels up, and a phone zoomed
+to 200% still shows every number whole. A table wider than the screen slides,
+says so and sizes its columns to exact whole cities, or to one half of a city
+on narrow phones, so no number stops half hidden below the names or sliced at
+the right edge of the frame. The name of the city stays above each half. The
+PDF has searchable text, page numbers, source and competence on every page.
 
 CSV files use UTF-8 with BOM, semicolon, CRLF and decimal comma, as Brazilian
 spreadsheets expect. Quote every text. Prefix a text that a spreadsheet could

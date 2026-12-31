@@ -29,7 +29,7 @@ a { color:inherit; text-underline-offset:.15em; }
 .skip { position:absolute; left:1rem; top:-6rem; z-index:3; padding:.75rem 1rem; background:#fff; color:#000; font-weight:700; }
 .skip:focus { top:.5rem; }
 .band { background:#000; color:#fff; }
-.band .wrap { display:flex; align-items:center; gap:.5rem; min-height:4rem; font:700 1.0625rem var(--display); }
+.band .wrap { display:flex; flex-wrap:wrap; align-items:center; align-content:center; gap:.5rem; min-height:4rem; font:700 1.0625rem var(--display); }
 .band img { display:block; }
 .band .mark { width:1.75rem; height:1.75rem; }
 .band .word { height:.95rem; width:auto; }
@@ -95,8 +95,12 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   /* A table that slides rests on a whole city (or subcolumn on narrow phones),
      so no number is half hidden under the names or sliced at the right edge. */
   .scroll { scroll-snap-type:x mandatory; }
+  /* A phone zoomed to 200% gives up room for the names before a number loses a digit. */
+  @container (max-width:14.24rem) { .wide,.wide.n5:not(.series) { --names:max(4.5rem,100cqi - 5.75rem); } }
   .wide thead th { scroll-margin-left:var(--names); }
   .wide thead tr:first-child th + th { scroll-snap-align:start; }
+  /* The name of a city stays above whichever half of its columns is on screen. */
+  .cities .start > span { position:sticky; right:.5rem; display:inline-block; max-width:min(100%,100cqi - var(--names) - 1rem); }
   @container (max-width:20.49rem) {
     .n2:not(.series) { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
     .n4:not(.series) { --slides:block; width:calc(var(--names) + 8 * (100cqi - var(--names))); min-width:0; }
@@ -152,6 +156,7 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 .ranks :is(th,td) { padding:.3125rem .375rem; }
 .ranks .pos { width:1.75rem; padding-left:0; text-align:left; color:var(--muted); }
 .ranks :is(tbody,thead) th:nth-child(2) { text-align:left; overflow-wrap:anywhere; }
+.ranks tfoot th { overflow-wrap:anywhere; }
 .method { border-top:2px solid var(--ink); padding-top:1.5rem; }
 .method h3 { margin-top:1.25rem; }
 .method ul { margin:.5rem 0 0; padding-left:1.125rem; max-width:46rem; }
@@ -172,6 +177,10 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   .cards > div { padding:0; border:0; }
   .cards > div + div { padding-top:1.25rem; border-top:1px solid var(--line); }
   .wide tr:not(.units) > th:first-child { border-right:1px solid var(--line); }
+}
+@media screen and (max-width:12.5rem) {
+  .wrap { padding-inline:.5rem; } .cards .value { font-size:1.875rem; }
+  .ranks table { font-size:.8125rem; } .ranks :is(th,td) { padding-inline:.25rem; }
 }
 @media (forced-colors:active) {
   .band { forced-color-adjust:none; }

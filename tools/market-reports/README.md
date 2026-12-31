@@ -45,7 +45,8 @@ python3 -B tools/market-reports/dev/verify.py build/market-reports/exemplos
 cd tools/market-reports/tests && python3 -B -m unittest test_output
 ```
 
-`test_output` opens the previews at six widths and reads the PDF pages. It
+`test_output` opens the previews at 14 widths, from 180 to 1920 CSS pixels, and
+reads the PDF pages. It
 needs `poppler-utils`. Set `MARKET_REPORTS` to an absolute package path to check
 that package instead of a new one.
 

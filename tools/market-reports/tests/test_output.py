@@ -35,6 +35,9 @@ HARD = (
     "vazio",
 )
 MM = 72 / 25.4
+# A zoom of 200% halves the CSS viewport: 1440 becomes 720 and 390 becomes 195.
+# At 354 a table changes from whole cities to one half of a city at a time.
+WIDTHS = (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320, 195, 180)
 
 # Text outside a scrolling region must stay inside the viewport, no cell text
 # may leave its cell and no number may continue on a second line.
@@ -162,23 +165,9 @@ class Preview(unittest.TestCase):
         return page
 
     def test_no_overflow_at_the_required_widths_and_zoom(self):
-        # A zoom of 200% halves the CSS viewport: 1440 becomes 720, 768 becomes 384.
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (
-                1920,
-                1440,
-                1024,
-                960,
-                768,
-                720,
-                512,
-                390,
-                384,
-                360,
-                354,
-                320,
-            ):
+            for width in WIDTHS:
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.evaluate("innerWidth"), width)
@@ -199,20 +188,7 @@ class Preview(unittest.TestCase):
     def test_asks_to_slide_only_a_table_with_hidden_columns(self):
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (
-                1920,
-                1440,
-                1024,
-                960,
-                768,
-                720,
-                512,
-                390,
-                384,
-                360,
-                354,
-                320,
-            ):
+            for width in WIDTHS:
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     tables = page.evaluate("""() => [...document.querySelectorAll('.scroll')]
@@ -307,21 +283,7 @@ class Preview(unittest.TestCase):
         # cut a number in half at any snap stop (130.845 as 0.845 or 13,78% as 78%).
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 360)
-            for width in (
-                320,
-                354,
-                360,
-                384,
-                390,
-                412,
-                512,
-                600,
-                720,
-                768,
-                960,
-                1009,
-                1024,
-            ):
+            for width in (*WIDTHS, 240, 412, 600, 1009):
                 page.set_viewport_size({"width": width, "height": 900})
                 rests = page.evaluate("""() => [...document.querySelectorAll('.scroll')].filter((box) => box.querySelector('.wide')).map((box) => {
                   const end = box.scrollWidth - box.clientWidth, leftStops = {}, rightStops = {}, clipped = {};
@@ -354,6 +316,34 @@ class Preview(unittest.TestCase):
                             {at: c for at, c in right_stops.items() if c}, {}
                         )
                         self.assertEqual([at for at, c in clipped.items() if c], [])
+
+    def test_every_resting_column_names_its_city(self):
+        # A phone shows one half of a city at a time, so the name must follow it.
+        for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
+            page = self.open(PACKAGE / name / "relatorio.html", 320)
+            for width in (180, 320, 354, 360, 768):
+                page.set_viewport_size({"width": width, "height": 900})
+                nameless = page.evaluate("""() => [...document.querySelectorAll('.wide.long')].flatMap((table) => {
+                  const box = table.closest('.scroll'), frame = box.getBoundingClientRect(), bad = [];
+                  const text = (cell) => {
+                    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT), boxes = [];
+                    for (let node; (node = walk.nextNode());) {
+                      const range = document.createRange(); range.selectNodeContents(node); boxes.push(...range.getClientRects());
+                    }
+                    return [Math.min(...boxes.map((b) => b.left)), Math.max(...boxes.map((b) => b.right))]; };
+                  const end = box.scrollWidth - box.clientWidth;
+                  for (let x = 0; x <= end + 40; x += 40) {
+                    box.scrollLeft = x;
+                    const edge = table.querySelector('tbody th').getBoundingClientRect().right;
+                    const whole = ([left, right]) => left > edge - 1 && right < frame.right + 1;
+                    [...table.querySelectorAll('.units th')].forEach((unit, i) => {
+                      const city = table.querySelectorAll('.cities .start')[i >> 1];
+                      if (whole(text(unit)) && !whole(text(city))) bad.push([Math.round(box.scrollLeft), city.textContent]); });
+                  }
+                  box.scrollLeft = 0;
+                  return bad; })""")
+                with self.subTest(name=name, width=width):
+                    self.assertEqual(nameless, [])
 
     def test_key_numbers_need_no_scroll_on_a_phone(self):
         page = self.open(PACKAGE / "cinco-ufs/relatorio.html", 360)

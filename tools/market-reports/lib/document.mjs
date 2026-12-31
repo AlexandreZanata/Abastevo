@@ -90,7 +90,7 @@ function evolution({ cities, months, baseMonth, month }) {
 
 /** Two columns for each city. @param {Studied[]} cities @param {string} first @param {string} units @param {string} rates */
 const paired = (cities, first, units, rates) => html`<colgroup><col></colgroup>${cities.map(() => html`<colgroup span="2"></colgroup>`)}<thead>
-  <tr class="cities"><th scope="col" rowspan="2">${first}</th>${cities.map((city) => html`<th class="start" scope="colgroup" colspan="2">${city.name}<small>${city.uf}</small></th>`)}</tr>
+  <tr class="cities"><th scope="col" rowspan="2">${first}</th>${cities.map((city) => html`<th class="start" scope="colgroup" colspan="2"><span>${city.name}<small>${city.uf}</small></span></th>`)}</tr>
   <tr class="units">${cities.map(() => html`<th class="start" scope="col">${units}</th><th scope="col">${rates}</th>`)}</tr></thead>`;
 
 /** @param {Analysis} analysis */
