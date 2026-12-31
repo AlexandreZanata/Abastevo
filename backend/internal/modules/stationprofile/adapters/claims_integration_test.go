@@ -72,6 +72,16 @@ func freshClaimDB(t *testing.T) (*pgxpool.Pool, ClaimStore, string) {
 	return pool, ClaimStore{Q: stationprofile.New(pool)}, stationID
 }
 
+// anotherStation adds a station, because one account has only one open claim
+// for each (BR-CLAIM-007).
+func anotherStation(t *testing.T, pool *pgxpool.Pool) (id string) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(), "INSERT INTO directory_stations (id, display_name) VALUES (gen_random_uuid(), 'Posto Claim') RETURNING id::text").Scan(&id); err != nil {
+		t.Fatalf("seed station: %v", err)
+	}
+	return id
+}
+
 func claimLifecyclePorts(pool *pgxpool.Pool, store ClaimStore) application.ClaimPorts {
 	n := 0
 	var idMu sync.Mutex
@@ -118,6 +128,7 @@ func TestClaimIntegrationLifecycleAndPrivacy(t *testing.T) {
 	// in the winner's publish window and get the documented retryable
 	// transient; like a real client it replays the same request until
 	// the declaration is visible, then convergence must be exact.
+	raced := anotherStation(t, pool)
 	var wg sync.WaitGroup
 	type result struct {
 		id      string
@@ -133,7 +144,7 @@ func TestClaimIntegrationLifecycleAndPrivacy(t *testing.T) {
 			var created bool
 			var err error
 			for attempt := 0; attempt < 50; attempt++ {
-				claim, created, err = application.OpenClaim(ctx, ports, "11111111-1111-4111-8111-111111111111", stationID, "administrator", []string{"profile.edit"}, "key-race")
+				claim, created, err = application.OpenClaim(ctx, ports, "11111111-1111-4111-8111-111111111111", raced, "administrator", []string{"profile.edit"}, "key-race")
 				if !errors.Is(err, application.ErrClaimBusy) {
 					break
 				}
@@ -266,23 +277,62 @@ func TestOpenClaimsStayWithinTheLimit(t *testing.T) {
 	ports := claimLifecyclePorts(pool, store)
 	ports.NewID = newReviewID
 	const limit, callers = 3, 8
+	stations := []string{stationID}
+	for len(stations) < limit-1+callers {
+		stations = append(stations, anotherStation(t, pool))
+	}
 	for round := range 5 {
 		account := fmt.Sprintf("11111111-1111-4111-8111-%012d", round)
-		open := func(key string) (application.Claim, bool, error) {
-			return application.OpenClaim(ctx, ports, account, stationID, "manager", []string{"profile.edit"}, key)
+		open := func(station int, key string) (application.Claim, bool, error) {
+			return application.OpenClaim(ctx, ports, account, stations[station], "manager", []string{"profile.edit"}, key)
 		}
 		for i := range limit - 1 {
-			if _, _, err := open(fmt.Sprint("stored ", i)); err != nil {
+			if _, _, err := open(i, fmt.Sprint("stored ", i)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		refused := together(t, callers, application.ErrClaimQuota, func(i int) error { _, _, err := open(fmt.Sprint("together ", i)); return err })
+		refused := together(t, callers, application.ErrClaimQuota, func(i int) error { _, _, err := open(limit-1+i, fmt.Sprint("together ", i)); return err })
 		if stored, err := store.CountOpenClaims(ctx, account); err != nil || stored != limit || refused != callers-1 {
 			t.Fatalf("round %d: %d open, %d refused, %v", round, stored, refused, err)
 		}
 		// The answer of an open claim is repeated at the limit too.
-		if again, created, err := open("stored 0"); err != nil || created || again.Declaration == "" {
+		if again, created, err := open(0, "stored 0"); err != nil || created || again.Declaration == "" {
 			t.Fatalf("replay at the limit: %+v, %v, %v", again, created, err)
+		}
+	}
+}
+
+// BR-CLAIM-007: however many calls run at once, one account has one open claim
+// for a station. Another account keeps its own, and a closed one frees the place.
+func TestOneOpenClaimForEachAccountAndStation(t *testing.T) {
+	pool, store, _ := freshClaimDB(t)
+	ctx := context.Background()
+	ports := claimLifecyclePorts(pool, store)
+	ports.NewID = newReviewID
+	const callers = 8
+	mine, other := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	for round := range 3 {
+		station := anotherStation(t, pool)
+		open := func(account, key string) (application.Claim, bool, error) {
+			return application.OpenClaim(ctx, ports, account, station, "manager", []string{"profile.edit"}, fmt.Sprint(round, key))
+		}
+		refused := together(t, callers, application.ErrClaimDuplicate, func(i int) error { _, _, err := open(mine, fmt.Sprint(" together ", i)); return err })
+		var id string
+		var stored int
+		if err := pool.QueryRow(ctx, `SELECT min(id::text), count(*) FROM profile_claims WHERE account_id = $1 AND station_id = $2`, mine, station).Scan(&id, &stored); err != nil || stored != 1 || refused != callers-1 {
+			t.Fatalf("round %d: %d stored, %d refused, %v", round, stored, refused, err)
+		}
+		if _, created, err := open(other, " competing"); err != nil || !created {
+			t.Fatalf("round %d, another account: %v, %v", round, created, err)
+		}
+		if err := application.CancelClaim(ctx, store, mine, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, created, err := open(mine, " again"); err != nil || !created {
+			t.Fatalf("round %d, after the cancellation: %v, %v", round, created, err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE profile_claims SET state = 'denied' WHERE station_id = $1`, station); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

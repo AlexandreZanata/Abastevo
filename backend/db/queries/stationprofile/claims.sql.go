@@ -289,6 +289,24 @@ func (q *Queries) GetDeclaration(ctx context.Context, id pgtype.UUID) (ClaimDecl
 	return i, err
 }
 
+const hasOpenClaim = `-- name: HasOpenClaim :one
+SELECT EXISTS (SELECT 1 FROM profile_claims
+WHERE account_id = $1 AND station_id = $2 AND state NOT IN ('approved', 'denied', 'cancelled', 'expired'))
+`
+
+type HasOpenClaimParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	StationID pgtype.UUID `json:"station_id"`
+}
+
+// One open request for each account and station (BR-CLAIM-007).
+func (q *Queries) HasOpenClaim(ctx context.Context, arg HasOpenClaimParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenClaim, arg.AccountID, arg.StationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const latestDeclaration = `-- name: LatestDeclaration :one
 SELECT id, claim_id, version, nonce_digest, expected_digest, declaration, state, attempts, expires_at, consumed_at, created_at
 FROM claim_declarations

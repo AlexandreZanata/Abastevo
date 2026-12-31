@@ -822,6 +822,7 @@
     <string name="station_claim_file_ready">PDF original cargado. Confirma el envío para revisión independiente.</string>
     <string name="station_claim_received">El servidor recibió la prueba. Esto no aprueba la representación.</string>
     <string name="station_claim_refused">Acceso rechazado. La cuenta o los poderes pueden haber cambiado. Actualiza y autentícate de nuevo.</string>
+    <string name="station_claim_duplicate">Ya tienes una solicitud abierta para esta estación. Toca “Actualizar mis solicitudes” y continúa con ella.</string>
     <string name="station_management_title">Gestión comercial</string>
     <string name="station_management_server">La solicitud aprobada no garantiza acceso actual. El servidor verifica cuenta, permiso y operador en cada acción.</string>
     <string name="station_management_canonical">Nombre, dirección, ubicación, operador, precios y valoraciones comunitarias quedan fuera de estos permisos.</string>

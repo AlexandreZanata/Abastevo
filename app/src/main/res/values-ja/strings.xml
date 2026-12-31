@@ -822,6 +822,7 @@
     <string name="station_claim_file_ready">元のPDFを読み込みました。独立審査への送信を確認してください。</string>
     <string name="station_claim_received">サーバーが証拠を受信しました。代表権の承認ではありません。</string>
     <string name="station_claim_refused">アクセスが拒否されました。アカウントまたは権限が変更された可能性があります。更新して再認証してください。</string>
+    <string name="station_claim_duplicate">このスタンドには、すでに受付中の申請があります。「自分の申請を更新」をタップして、その申請を続けてください。</string>
     <string name="station_management_title">営業情報の管理</string>
     <string name="station_management_server">承認済みの申請は現在のアクセス権を保証しません。サーバーは操作ごとにアカウント、権限、運営者を確認します。</string>
     <string name="station_management_canonical">名称、住所、場所、運営者、価格、コミュニティ評価は管理範囲外です。</string>

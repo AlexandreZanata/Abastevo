@@ -936,6 +936,7 @@
     <string name="station_claim_file_ready">Original PDF loaded. Confirm to send it for independent review.</string>
     <string name="station_claim_received">Server received the proof. This does not approve representation.</string>
     <string name="station_claim_refused">Access refused. The account or its authority may have changed. Refresh and authenticate again.</string>
+    <string name="station_claim_duplicate">You already have an open request for this station. Tap “Refresh my requests” and continue with it.</string>
     <string name="station_management_title">Business management</string>
     <string name="station_management_server">Your approved request does not guarantee current access. The server checks the current account, grant and operator on every action.</string>
     <string name="station_management_canonical">Name, address, location, operator, prices and community ratings are outside this management scope.</string>

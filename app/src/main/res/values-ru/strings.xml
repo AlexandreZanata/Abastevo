@@ -822,6 +822,7 @@
     <string name="station_claim_file_ready">Исходный PDF загружен. Подтвердите отправку на независимую проверку.</string>
     <string name="station_claim_received">Сервер получил доказательство. Это не одобряет представительство.</string>
     <string name="station_claim_refused">Доступ запрещён. Аккаунт или полномочия могли измениться. Обновите данные и войдите снова.</string>
+    <string name="station_claim_duplicate">У вас уже есть открытая заявка на эту станцию. Нажмите «Обновить мои заявки» и продолжите её.</string>
     <string name="station_management_title">Управление бизнесом</string>
     <string name="station_management_server">Одобренная заявка не гарантирует текущий доступ. Сервер проверяет аккаунт, разрешение и оператора при каждом действии.</string>
     <string name="station_management_canonical">Название, адрес, местоположение, оператор, цены и оценки сообщества не входят в эти полномочия.</string>

@@ -822,6 +822,7 @@
     <string name="station_claim_file_ready">原始PDF已加载。请确认发送以接受独立审核。</string>
     <string name="station_claim_received">服务器已收到证明，但这不代表资格已获批准。</string>
     <string name="station_claim_refused">访问被拒绝。账户或权限可能已更改，请刷新并重新认证。</string>
+    <string name="station_claim_duplicate">您已有一份针对该加油站的未结申请。请点按“更新我的申请”并继续处理该申请。</string>
     <string name="station_management_title">商业管理</string>
     <string name="station_management_server">申请获批不保证当前访问权限。服务器会逐次核对账户、授权及运营方。</string>
     <string name="station_management_canonical">名称、地址、位置、运营方、价格及社区评价不属于此管理范围。</string>

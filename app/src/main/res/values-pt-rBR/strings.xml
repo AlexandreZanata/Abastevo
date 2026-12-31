@@ -903,6 +903,7 @@
     <string name="station_claim_file_ready">PDF original carregado. Confirme para enviá-lo para análise independente.</string>
     <string name="station_claim_received">O servidor recebeu a prova. Isso não aprova a representação.</string>
     <string name="station_claim_refused">Acesso recusado. A conta ou sua autoridade pode ter mudado. Atualize e autentique-se novamente.</string>
+    <string name="station_claim_duplicate">Você já tem uma solicitação aberta para este posto. Toque em “Atualizar minhas solicitações” e continue por ela.</string>
     <string name="station_management_title">Gestão comercial</string>
     <string name="station_management_server">Sua solicitação aprovada não garante acesso atual. O servidor verifica a conta, a permissão e o operador em cada ação.</string>
     <string name="station_management_canonical">Nome, endereço, localização, operador, preços e avaliações da comunidade estão fora deste escopo de gestão.</string>

@@ -198,6 +198,8 @@ func failClaim(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, application.ErrClaimQuota):
 		httpapi.WriteError(w, r, http.StatusTooManyRequests, "claim.quota-exceeded", "too many open claims", nil)
+	case errors.Is(err, application.ErrClaimDuplicate):
+		httpapi.WriteError(w, r, http.StatusConflict, "claim.duplicate-open", "an open claim for this station already exists", nil)
 	case errors.Is(err, application.ErrClaimConflict):
 		httpapi.WriteError(w, r, http.StatusConflict, "claim.idempotency-conflict", "same key with different request", nil)
 	case errors.Is(err, application.ErrClaimBusy):

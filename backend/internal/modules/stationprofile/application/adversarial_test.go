@@ -48,13 +48,13 @@ func TestRivalClaimBurstStaysPrivate(t *testing.T) {
 				defer wg.Done()
 				account := fmt.Sprintf("rival-%02d", a)
 				key := fmt.Sprintf("burst-key-%d", k)
-				_, created, err := OpenClaim(context.Background(), ports, account, "station-1", "administrator", []string{"profile.edit"}, key)
+				_, created, err := OpenClaim(context.Background(), ports, account, fmt.Sprintf("station-%d", k), "administrator", []string{"profile.edit"}, key)
 				if err != nil {
 					errs <- err
 					return
 				}
 				if !created {
-					errs <- errors.New("rival burst: distinct (account,key) must create")
+					errs <- errors.New("rival burst: distinct (account,station) must create")
 				}
 			}(a, k)
 		}

@@ -8875,7 +8875,9 @@ paths:
         active free accounts open a private request bound to the
         station UUID with a server-generated one-use declaration for
         export. Same key plus same request replays (200); same key
-        plus changed request conflicts (409). No grant, CNPJ insight
+        plus changed request conflicts (409). An account has one open
+        claim for each station: another key for that station answers
+        409/claim.duplicate-open (BR-CLAIM-007). No grant, CNPJ insight
         or client flag creates authority; competing claims stay
         private.
       parameters:

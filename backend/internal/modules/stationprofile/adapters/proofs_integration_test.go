@@ -145,7 +145,7 @@ func TestProofIntegrationLifecycleExpiryAndRace(t *testing.T) {
 	// Parallel identical redelivery on a fresh claim binds once: one
 	// row wins the unique guard, the rest dedup onto it (single active
 	// proof per declaration, bytes effectively stored once).
-	traceClaim, traceCreated, err := application.OpenClaim(ctx, ports, "11111111-1111-4111-8111-111111111111", stationID, "administrator", []string{"profile.edit"}, "proof-race-key")
+	traceClaim, traceCreated, err := application.OpenClaim(ctx, ports, "11111111-1111-4111-8111-111111111111", anotherStation(t, pool), "administrator", []string{"profile.edit"}, "proof-race-key")
 	if err != nil || !traceCreated {
 		t.Fatalf("open race claim: %v %+v", err, traceClaim)
 	}
@@ -189,13 +189,13 @@ func TestProofIntegrationLifecycleExpiryAndRace(t *testing.T) {
 // first one, the second is confirmed only while the bytes stay, whichever of
 // them ends first.
 func TestProofIntegrationConfirmsOnlyStoredDocuments(t *testing.T) {
-	pool, claims, proofs, stationID := freshProofDB(t)
+	pool, claims, proofs, _ := freshProofDB(t)
 	ctx := context.Background()
 	const account = "11111111-1111-4111-8111-111111111111"
 	for _, secondEndsFirst := range []bool{true, false} {
 		ports := claimLifecyclePorts(pool, claims)
 		ports.NewID = newReviewID
-		claim, _, err := application.OpenClaim(ctx, ports, account, stationID, "manager", []string{"profile.edit"}, fmt.Sprint("two deliveries ", secondEndsFirst))
+		claim, _, err := application.OpenClaim(ctx, ports, account, anotherStation(t, pool), "manager", []string{"profile.edit"}, fmt.Sprint("two deliveries ", secondEndsFirst))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -273,7 +273,7 @@ func TestProofIntegrationRestoresADocumentThatStayed(t *testing.T) {
 }
 
 func TestLiveDocumentsStayWithinTheLimit(t *testing.T) {
-	pool, claims, proofs, stationID := freshProofDB(t)
+	pool, claims, proofs, _ := freshProofDB(t)
 	ctx := context.Background()
 	claimPorts := claimLifecyclePorts(pool, claims)
 	claimPorts.NewID = newReviewID
@@ -282,7 +282,7 @@ func TestLiveDocumentsStayWithinTheLimit(t *testing.T) {
 		account := fmt.Sprintf("22222222-2222-4222-8222-%012d", round)
 		var open []application.Claim
 		for i := range 3 {
-			claim, _, err := application.OpenClaim(ctx, claimPorts, account, stationID, "manager", []string{"profile.edit"}, fmt.Sprint("claim ", i))
+			claim, _, err := application.OpenClaim(ctx, claimPorts, account, anotherStation(t, pool), "manager", []string{"profile.edit"}, fmt.Sprint("claim ", i))
 			if err != nil {
 				t.Fatal(err)
 			}

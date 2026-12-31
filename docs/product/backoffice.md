@@ -125,7 +125,10 @@ only.
 - **BO-37** Receiving requests from the public stays behind
   `ANPFUEL_STATION_CLAIMS_ENABLED` (default off), because it starts the
   collection of personal documents. It needs private storage, a device
-  signature over the whole body and a session of the same account. Editing the
+  signature over the whole body and a session of the same account. An account
+  has one open request for each station: a second one answers `409`
+  `claim.duplicate-open`, and repeating the first one with its key returns it
+  (BR-CLAIM-007). Editing the
   profile, official replies, prices and agreements stay closed either way.
 - **BO-38** Deleting an account ends its open requests and representations and
   makes its documents due at once. The private storage sweep runs every
