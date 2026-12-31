@@ -312,6 +312,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				CitiesTitle: "Cidades de " + state + " com preço na amostra", Cities: cities, Rankings: views,
 				Trend: g.trend(g.locales[defaultPortalLocale], uf, state, hub.Code),
 			}
+			data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 			facts := fuelFacts{Code: hub.Code, Place: state, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
 			items := make([]listItem, 0, len(cities))
@@ -469,6 +470,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				data.CityHistory = g.historyYears(points)
 			}
 			data.Comparison.matchGasoline(current, prior)
+			data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 			facts := fuelFacts{Code: hub.Code, Place: place, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
 			items := make([]listItem, 0, len(stationRows))

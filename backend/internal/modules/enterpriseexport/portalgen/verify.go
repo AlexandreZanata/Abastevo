@@ -96,6 +96,7 @@ var LandingRoutes = map[string]bool{
 	"/en/how-to/": true, "/es/como-usar/": true, "/en/privacy/": true, "/es/privacidad/": true,
 	"/en/delete-account/": true, "/es/eliminar-cuenta/": true, "/en/terms/": true, "/es/terminos/": true,
 	"/revendas/": true, "/excluir-conta/": true, "/termos/": true, "/sobre/": true, "/politica-editorial/": true,
+	"/pesquisa-com-ia/":          true,
 	"/guias/etanol-ou-gasolina/": true, "/guias/como-ler-precos/": true, "/guias/pesquisa-anp/": true,
 	"/guias/combustivel-adulterado/": true, "/guias/como-calcular-consumo-medio/": true,
 	"/guias/como-e-formado-o-preco-da-gasolina/": true, "/guias/como-economizar-combustivel/": true,

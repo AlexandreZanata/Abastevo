@@ -272,7 +272,7 @@ const historyTemplate = `{{define "priceHistory"}}{{template "head" .}}{{templat
   </table></div>
   {{template "historyMonths" .Years}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}. Cálculo Abastevo para médias, menores e maiores preços e variações.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
   <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
 {{template "foot" .}}{{end}}

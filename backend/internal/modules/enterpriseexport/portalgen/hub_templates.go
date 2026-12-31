@@ -106,7 +106,8 @@ const hubTemplates = `
   <h2>Menores preços encontrados na amostra</h2>
   {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div></div>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p>{{template "updated" .}}</div>
+  <p>Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p>
+  {{template "priceSource" .}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -158,14 +159,14 @@ const hubTemplates = `
         <td class="num" data-label="Valor">{{if .Amount}}{{.Amount}}{{else}}—{{end}}</td>
         <td data-label="Vencimento">{{if .DueOn}}{{.DueOn}}{{else}}—{{end}}</td>
         <td data-label="Decisão">{{if .DecidedOn}}{{.DecidedOn}}{{else}}{{if .AsOf}}{{.AsOf}}{{else}}—{{end}}{{end}}</td>
-        <td data-label="Vínculo">{{if .StationHref}}<span><a href="{{.StationHref}}">{{.StationName}}</a>{{if .StationLegalName}}<small class="station-legal-name muted">{{.StationLegalName}}</small>{{end}}</span>{{else}}{{.AssociationLabel}}{{end}}</td>
+        <td data-label="Vínculo">{{if .StationHref}}<span><a href="{{.StationHref}}">{{.StationName}}</a>{{if .StationLegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.StationLegalName}}</small>{{end}}</span>{{else}}{{.AssociationLabel}}{{end}}</td>
         <td data-label="Detalhe"><a href="/fiscalizacao/registro/{{.RecordID}}/">Abrir</a></td>
       </tr>{{end}}</tbody>
     </table></div>{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem registros oficiais nesta edição.</strong></div></div>{{end}}
     <p class="arrow-row">{{if .PrevHref}}<a class="arrow-link" href="{{.PrevHref}}">Página anterior</a>{{end}}{{if .NextHref}}<a class="arrow-link" href="{{.NextHref}}">Próxima página <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   </section>
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpFinesSource"}}. Edição {{.Manifest.Edition}} · período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
+  <div class="source"><p data-citation>{{template "anpFinesSource"}}, edição {{.Manifest.Edition}}. Organização: Abastevo.{{template "citationAddress" .}}</p><p class="muted">Período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
   <div class="links"><a href="/metodologia/">Metodologia e fontes</a>{{if .OfficialOnly}}{{else}}<a href="/consultar/">Consultar preços</a>{{end}}</div>
   {{else}}
   <div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Fiscalização ainda não disponível</strong><p>Este recorte depende da aceitação do fluxo oficial de fiscalização e da associação segura ao posto. Até lá, nenhum registro é exibido.</p><p>O adaptador oficial existe como contrato local, mas o fluxo ao vivo, a cobertura completa e a associação segura ao posto ainda não foram aceitos. Publicar uma lista parcial ou inventar registros seria pior do que dizer “ainda não disponível”.</p></div></div>

@@ -193,9 +193,12 @@ const templates = `
     <tbody>{{range .}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{brl .EthanolMean}}</td><td class="num">{{brl .GasolineMean}}</td><td class="num">{{.Ratio}}</td><td class="num">{{.EthanolStations}} / {{.GasolineStations}}</td><td>{{.Position}}</td></tr>{{end}}</tbody>
   </table></div>{{end}}
 
-{{define "anpPriceSource"}}<strong>Fonte:</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">ANP</a> — Levantamento de Preços de Combustíveis{{end}}
+{{define "anpPriceSource"}}<strong>Fonte:</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">ANP</a>, Levantamento de Preços de Combustíveis{{end}}
+{{define "nameBreak"}}<span class="search-label"> · </span>{{end}}
+{{define "citationAddress"}}{{if .Canonical}} Disponível em: <span class="source-url">{{.Canonical}}</span>.{{end}}{{end}}
+{{define "priceSource"}}<div class="source">{{if .Survey.Start}}<p data-citation>{{template "anpPriceSource"}}, {{if .Survey.Series}}pesquisas semanais{{else}}pesquisa{{end}} de {{periodLabel .Survey.Start .Survey.End}}.{{if .Survey.Mean}} Média calculada pelo Abastevo.{{end}}{{template "citationAddress" .}}</p>{{template "updated" .}}{{if .HasLanding}}<p><a href="{{.Landing}}/pesquisa-com-ia/">Como usar e citar estes dados</a></p>{{end}}{{else}}<p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p>{{end}}</div>{{end}}
 {{define "updated"}}{{with .Survey.Updated}}<p>Dados atualizados em <time datetime="{{.}}">{{dateBR .}}</time>.</p>{{end}}{{end}}
-{{define "anpFinesSource"}}<strong>Fonte:</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos">ANP</a> — multas aplicadas{{end}}
+{{define "anpFinesSource"}}<strong>Fonte:</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos">ANP</a>, multas aplicadas{{end}}
 
 {{define "parity"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
@@ -210,7 +213,7 @@ const templates = `
   {{template "parityTable" .Cities}}{{end}}
   <p class="muted">Só há relação quando o etanol e a gasolina comum têm pelo menos 5 postos cada na amostra da área.</p>
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para as médias da amostra e para a relação.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
   <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
 {{template "foot" .}}{{end}}
@@ -297,7 +300,7 @@ const templates = `
     <tbody>
       {{range .Rows}}<tr>
         <td>{{.Position}}</td>
-        <td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}<br><span class="muted">{{.CNPJ}}</span></td>
+        <td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}<br><span class="muted">{{.CNPJ}}</span></td>
         <td>{{or .Place "localização não informada"}}</td><td>{{.Status}}</td>
         <td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td>
         <td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td>
@@ -321,7 +324,7 @@ const templates = `
   {{if .Municipalities}}<div class="grid cards">{{range .Municipalities}}<article class="card"><h3><a href="{{.Href}}">{{.Name}}</a></h3><p>{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra</p>{{if .Insufficient}}<p><span class="tag tag-warn">Amostra insuficiente (mínimo 5)</span></p>{{end}}</article>{{end}}</div>{{else}}<div class="notice"><strong>Sem municípios com resumo.</strong></div>{{end}}
   {{if .NoDataCities}}<section class="link-module"><h2>Cidades sem preço na pesquisa ANP mais recente</h2><p class="muted">Postos cadastrados na ANP, sem observação nesta pesquisa; a ausência não significa preço zero.</p><ul class="link-list">{{range .NoDataCities}}<li><a href="{{.Href}}">Postos em {{.Name}}</a> <span class="muted">{{.Stations}} {{plural .Stations "posto" "postos"}}</span></li>{{end}}</ul></section>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -336,7 +339,7 @@ const templates = `
   {{else if .Insufficient}}
   <div class="notice"><strong>Amostra insuficiente para um resumo municipal.</strong><p>Há {{.Population}} {{plural .Population "posto" "postos"}} com observação; o mínimo definido é 5. Não exibimos ranking ou média municipal abaixo desse mínimo.</p></div>
   <h2>Postos com observação (sem ranking)</h2>
-  <ul class="station-list">{{range .Rows}}<li><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}} — {{brl .Amount}} · {{.Collected}} · {{.Status}}</li>{{end}}</ul>
+  <ul class="station-list">{{range .Rows}}<li><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}} — {{brl .Amount}} · {{.Collected}} · {{.Status}}</li>{{end}}</ul>
   {{else}}
   <h2>Resumo por combustível</h2>
   {{template "summary" (summaryTable .Summaries .Period)}}
@@ -350,7 +353,7 @@ const templates = `
   {{if .Stations}}<section class="link-module"><h2>Postos em {{.Name}}</h2>{{if gt .StationsTotal (len .Stations)}}<p class="muted">Exibindo {{len .Stations}} de {{.StationsTotal}} postos.</p>{{end}}<ul class="link-list">{{range .Stations}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}
     {{if .Frequency}}<small class="frequency-link"><a href="{{.Href}}#anp-history">{{frequencyLabel .Frequency}}</a></small>{{end}}</li>{{end}}</ul></section>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para resumos e rankings.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -427,7 +430,7 @@ const templates = `
   {{template "faq" .FAQ}}
   {{if .Others}}<h2>Outros combustíveis</h2><ul class="station-list">{{range .Others}}<li><a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a></li>{{end}}</ul>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para mínimo, máximo, média da amostra e dispersão.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
   <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
 {{template "foot" .}}{{end}}
@@ -487,7 +490,7 @@ const templates = `
   <div class="table-wrap"><table>
     <caption>Preços encontrados nesta amostra e período; não é preço ao vivo</caption>
     <thead><tr><th scope="col">#</th><th scope="col">Posto</th><th scope="col" class="num">Preço</th><th scope="col">Bairro</th><th scope="col">Coleta</th><th scope="col">Empates</th></tr></thead>
-    <tbody>{{range .Stations}}<tr><td>{{.Position}}</td><td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}
+    <tbody>{{range .Stations}}<tr><td>{{.Position}}</td><td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}
       {{if .Frequency}}<small class="frequency-link"><a href="/postos/{{.StationID}}/#anp-history">{{frequencyLabel .Frequency}}</a></small>{{end}}</td>
       <td class="num">{{brl .Amount}}</td><td>{{if .District}}{{.District}}{{else}}—{{end}}</td><td>{{.Collected}}</td><td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td></tr>{{end}}</tbody>
   </table></div>{{end}}
@@ -508,7 +511,7 @@ const templates = `
   <ul class="station-list">{{range .Context}}<li><a href="{{.Href}}">{{.Label}}</a> — {{brl .Min}} a {{brl .Max}} em {{.Stations}} {{plural .Stations "posto" "postos"}}{{if .HasMean}}, média da amostra {{brl .Mean}}{{end}}</li>{{end}}</ul>{{end}}
   {{template "faq" .FAQ}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Cálculo Abastevo para mínimo, máximo, média da amostra e dispersão.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
   <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
 {{template "foot" .}}{{end}}
@@ -526,7 +529,7 @@ const templates = `
   </ul>
   <h2 id="notas">Notas</h2>
   <ul>{{range .Notes}}<li>{{.}}</li>{{end}}</ul>
-  <div class="source"><p>{{template "anpPriceSource"}}. Cálculo e exibição: Abastevo. Não afiliado à ANP. Código sob licença de atribuição visível Abastevo.</p>{{template "updated" .}}</div>
+  {{template "priceSource" .}}
   {{template "modules" .}}
   <div class="links"><a href="/curiosidades/">Perguntas aprovadas</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
@@ -537,8 +540,8 @@ const templates = `
   <h1>{{.Record.Status}}</h1>
   <p class="lead">CNPJ {{.Record.CNPJ}} · {{.Record.AssociationLabel}}</p>
   <div class="grid summary-grid">
-    <section class="card"><h2>Vínculo</h2>{{if .Record.StationHref}}<p><a href="{{.Record.StationHref}}">{{.Record.StationName}}</a>{{if .Record.StationLegalName}}<small class="station-legal-name muted">{{.Record.StationLegalName}}</small>{{end}}</p>{{else}}<p>{{.Record.AssociationLabel}}.</p>{{end}}<p class="muted">{{.Record.AssociationReason}}</p><p class="muted">Vínculo de empresa atual na data da decisão; não é histórico de propriedade.</p></section>
-    <section class="card"><h2>Fonte e datas</h2><p>Edição {{.Manifest.Edition}} · período {{.Manifest.SourcePeriod}}</p><p>Extração: {{if .Record.ExtractionMonth}}{{.Record.ExtractionMonth}}{{else}}não informada{{end}}</p><p>Publicação Abastevo: {{.PublishedAt}}</p><p class="muted">Fonte: ANP — multas aplicadas.</p></section>
+    <section class="card"><h2>Vínculo</h2>{{if .Record.StationHref}}<p><a href="{{.Record.StationHref}}">{{.Record.StationName}}</a>{{if .Record.StationLegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.Record.StationLegalName}}</small>{{end}}</p>{{else}}<p>{{.Record.AssociationLabel}}.</p>{{end}}<p class="muted">{{.Record.AssociationReason}}</p><p class="muted">Vínculo de empresa atual na data da decisão; não é histórico de propriedade.</p></section>
+    <section class="card"><h2>Fonte e datas</h2><p>Edição {{.Manifest.Edition}} · período {{.Manifest.SourcePeriod}}</p><p>Extração: {{if .Record.ExtractionMonth}}{{.Record.ExtractionMonth}}{{else}}não informada{{end}}</p><p>Publicação Abastevo: {{.PublishedAt}}</p><p class="muted">Fonte: ANP, multas aplicadas.</p></section>
   </div>
   <h2>Dados do registro</h2>
   <div class="card">
@@ -553,7 +556,7 @@ const templates = `
     <p><strong>Referência de evidência:</strong> {{.Record.Evidence}}</p>
   </div>
   <div class="notice"><strong>Limites do registro</strong><p>Uma multa ou ação não prova adulteração, interdição atual ou culpa definitiva. O vencimento não é a data da ocorrência nem prova de propriedade. Ausência de registro não é certidão negativa. O vínculo é a decisão de empresa atual na data indicada, não um histórico de propriedade.</p></div>
-  <div class="source"><p>{{template "anpFinesSource"}}. {{if .Record.SourceURL}}<a href="{{.Record.SourceURL}}">Página oficial da fonte</a>.{{end}}</p><p class="muted source-url">Revisão {{.Record.RevisionID}} · lease {{.Record.LeaseID}} · checksum {{.Record.SourceChecksum}} · publicação {{.Manifest.PublishedAt}}.</p></div>
+  <div class="source"><p data-citation>{{template "anpFinesSource"}}, edição {{.Manifest.Edition}}. Organização: Abastevo.{{template "citationAddress" .}}</p>{{if .Record.SourceURL}}<p><a href="{{.Record.SourceURL}}">Página oficial da fonte</a>.</p>{{end}}<p class="muted source-url">Revisão {{.Record.RevisionID}} · lease {{.Record.LeaseID}} · checksum {{.Record.SourceChecksum}} · publicação {{.Manifest.PublishedAt}}.</p></div>
   <div class="links"><a href="/fiscalizacao/">Voltar à fiscalização</a><a href="/metodologia/">Metodologia e fontes</a>{{if .OfficialOnly}}{{else}}<a href="/consultar/">Consultar preços</a>{{end}}</div>
 </main>
 {{template "foot" .}}{{end}}

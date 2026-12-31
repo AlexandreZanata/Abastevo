@@ -564,6 +564,22 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   A city or a state without a price, the search, the forum, the official records
   and the methodology carry none of these fields. `/dados/` shows the day too,
   and `Dataset` stays only there. The publication time of a build says UTC.
+- **B-BR-SEO-83 / BUC-SEO-83 The source line is the citation.** A reader who
+  wants to cite a page copies its source line. It gives the source, the period of
+  B-BR-SEO-82, “Média calculada pelo Abastevo.” only when the page shows a mean,
+  and the address of the page itself:
+  “Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de [início] a
+  [fim]. Média calculada pelo Abastevo. Disponível em: [endereço].”
+  - A history page says “pesquisas semanais de”. A page of fines says “Fonte:
+    ANP, multas aplicadas, edição [edição]. Organização: Abastevo.” and its
+    address. English and Spanish pages say the same in their language.
+  - The bulletin keeps the citation of B-BR-SEO-13, with its permanent address.
+    A page without a price has no citation.
+  - A Portuguese page with this line links the guide `/pesquisa-com-ia/` as
+    “Como usar e citar estes dados” when the build has the landing. The verifier
+    knows that route, so the guide is published before or with these pages.
+  - A legal name shown under a trade name has a visually hidden “ · ” before it.
+    Text taken from the page then keeps the two names apart.
 
 ## Price history series
 
@@ -665,7 +681,7 @@ continue the weekly price history rules of
 - Every price page shows the survey period, collection date, source and last
   Abastevo publication. A stopped scheduler cannot leave an undated “live”
   impression.
-- Attribution: “Fonte: ANP — Levantamento de Preços de Combustíveis” with a link
+- Attribution: “Fonte: ANP, Levantamento de Preços de Combustíveis” with a link
   to the official page; “Não afiliado à ANP”; MIT code notice in the footer.
 - No guaranteed savings, laboratory claims, risk ranking or generated article.
 

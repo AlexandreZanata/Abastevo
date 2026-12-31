@@ -27,7 +27,7 @@ const searchEnforcementTemplates = `
   </div>
   <div class="notice"><strong>{{msg $locale "fiscal.read"}}</strong><p>{{msg $locale "fiscal.limits"}}</p></div>
   <div class="source">
-    <p>{{template "localizedFinesSource" $locale}}. {{.Edition}}.</p>
+    <p data-citation>{{template "localizedFinesSource" $locale}}. {{.Edition}}. {{msg $locale "citation.compiled"}}{{template "localizedAddress" $}}</p>
     <details><summary>{{msg $locale "section.publication"}}</summary><p class="muted source-url">{{.Publication}}</p></details>
   </div>
   {{if .Release}}<section class="explorer" data-portal-fiscal data-shard-base="/dados/busca/" data-release="{{.Release}}" data-locale="{{$locale.Code}}" data-portal-copy="{{.Copy}}" data-record-prefix="{{.RecordPrefix}}" aria-labelledby="buscar-registros">
@@ -65,7 +65,7 @@ const searchEnforcementTemplates = `
   <p class="lead">CNPJ {{.CNPJ}} · {{.Association}}</p>
   <div class="grid summary-grid">
     <section class="card"><h2>{{msg $locale "col.association"}}</h2>
-      {{if .Station.Href}}<p><a href="{{.Station.Href}}">{{.Station.Label}}</a>{{if .Station.Note}}<small class="station-legal-name muted">{{.Station.Note}}</small>{{end}}</p>{{else}}<p>{{.Association}}.</p>{{end}}
+      {{if .Station.Href}}<p><a href="{{.Station.Href}}">{{.Station.Label}}</a>{{if .Station.Note}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.Station.Note}}</small>{{end}}</p>{{else}}<p>{{.Association}}.</p>{{end}}
       <p class="muted">{{.Reason}}</p><p class="muted">{{msg $locale "fiscal.record.scope"}}</p>
     </section>
     <section class="card"><h2>{{msg $locale "fiscal.record.sourceDates"}}</h2>
@@ -75,9 +75,9 @@ const searchEnforcementTemplates = `
   <h2>{{msg $locale "fiscal.record.details"}}</h2>
   <div class="card">{{range .Fields}}<p><strong>{{.Label}}</strong> {{.Value}}</p>{{end}}</div>
   <div class="notice"><strong>{{msg $locale "fiscal.record.limits"}}</strong><p>{{msg $locale "fiscal.limits"}}</p></div>
-  <div class="source"><p>{{template "localizedFinesSource" $locale}}{{if .SourceURL}} · <a href="{{.SourceURL}}">{{msg $locale "fiscal.record.sourcePage"}}</a>{{end}}</p><p class="muted source-url">{{.Metadata}}</p></div>
+  <div class="source"><p data-citation>{{template "localizedFinesSource" $locale}}. {{.Edition}}. {{msg $locale "citation.compiled"}}{{template "localizedAddress" $}}</p>{{if .SourceURL}}<p><a href="{{.SourceURL}}">{{msg $locale "fiscal.record.sourcePage"}}</a></p>{{end}}<p class="muted source-url">{{.Metadata}}</p></div>
   <div class="links"><a href="{{.BackHref}}">{{msg $locale "fiscal.back"}}</a></div>
 {{end}}{{end}}
 
-{{define "localizedFinesSource"}}<strong>{{msg . "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos">{{msg . "agency"}}</a> — {{msg . "fiscal.fines"}}{{end}}
+{{define "localizedFinesSource"}}<strong>{{msg . "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos">{{msg . "agency"}}</a>, {{msg . "fiscal.fines"}}{{end}}
 `

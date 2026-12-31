@@ -193,6 +193,7 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 			Comparison: g.comparison(summaries, analytics.LevelNational, "BR", hub.Code),
 			Trend:      g.trend(g.locales[defaultPortalLocale], trendBrazil, "Brasil", hub.Code),
 		}
+		data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 		if len(national) == 1 {
 			facts := fuelFacts{Code: hub.Code, States: len(states), Row: national[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)

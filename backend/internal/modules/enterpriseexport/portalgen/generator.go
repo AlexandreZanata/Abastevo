@@ -569,6 +569,7 @@ func Generate(opts Options) (Result, error) {
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,
 		"localDate":      portalLocale.date,
+		"localPeriod":    portalLocale.period,
 		"summaryTable":   func(rows []summaryRow, period string) summaryTable { return summaryTable{rows, period} },
 		"periodLabel":    periodLabel, "fuelLabel": fuelLabel, "plural": plural, "unitShort": unitShort,
 	}).Parse(allTemplates())
