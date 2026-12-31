@@ -179,7 +179,6 @@ function tollPage({ data, entry, locale, stateRoute }) {
       entry.html,
       openData(data, locale),
     ],
-    scripts: true,
   };
 }
 
@@ -199,7 +198,6 @@ function statePage({ site, data, entry, locale, stateRoute }) {
       section('outros-estados', s('tolls.otherStates'), `<ul class="road-links">${data.states.filter(({ uf }) => uf !== state.uf).map(({ uf }) => `<li><a href="${esc(stateRoute(uf))}">${esc(stateName(uf))}</a></li>`).join('')}</ul>`),
       section('veja-tambem', s('more'), linkList(site, tools, locale)),
     ],
-    scripts: true,
   };
 }
 
@@ -247,7 +245,6 @@ function freeFlowPage({ data, entry, locale, stateRoute }) {
         ]),
       })}`),
     ],
-    scripts: true,
   };
 }
 
@@ -289,7 +286,6 @@ function phonesPage({ data, entry, locale }) {
       })}`, { group: true }) : '',
       entry.html,
     ],
-    scripts: true,
   };
 }
 
@@ -338,7 +334,6 @@ function economyPage({ data, entry, locale, brandRoute }) {
       })))}`),
       entry.html,
     ],
-    scripts: true,
   };
 }
 
@@ -360,7 +355,6 @@ function brandPage({ site, data, entry, locale }) {
       section('como-ler', s('economy.howToRead'), `<ul class="road-notes"><li>${text(locale)('economy.noteLab')}</li><li>${text(locale)('economy.noteParity')}</li></ul>`),
       section('veja-tambem', s('more'), linkList(site, ['/consumo-de-carros/', '/ferramentas/etanol-ou-gasolina/', '/ferramentas/custo-de-viagem/', '/guias/como-calcular-consumo-medio/'], locale)),
     ],
-    scripts: true,
   };
 }
 
@@ -392,7 +386,6 @@ function energyPage({ data, entry, locale }) {
       }), { group: true }),
       entry.html,
     ],
-    scripts: true,
   };
 }
 
@@ -430,7 +423,6 @@ function motorOilPage({ data, entry, locale }) {
       })}`) : '',
       entry.html,
     ],
-    scripts: true,
   };
 }
 
@@ -462,7 +454,6 @@ function freightPage({ data, entry, locale }) {
       }),
       entry.html,
     ],
-    scripts: false,
   };
 }
 
@@ -571,6 +562,7 @@ export function renderRoad(site, entry, origin, locale) {
     breadcrumbNode(crumbs, origin, url),
   ];
   const stale = staleBanner(entry, locale);
+  const searches = page.body.some((part) => part && part.includes('data-road-search'));
   const main = `${breadcrumbNav(crumbs, locale)}
       <article class="road-doc" data-road-page>
         <header class="road-head">
@@ -586,7 +578,7 @@ export function renderRoad(site, entry, origin, locale) {
           <p>${esc(t(locale, 'roads.source.independent'))}</p>
           ${entry.dateModified ? datesLine(site, entry, locale, { published: false }) : ''}
         </section>
-        ${page.scripts ? roadDataScript(pageStrings(locale)) : ''}
+        ${searches ? roadDataScript(pageStrings(locale)) : ''}
       </article>`;
   return documentHtml({
     head: headHtml({
@@ -597,7 +589,7 @@ export function renderRoad(site, entry, origin, locale) {
       imageAlt: entry.headline,
       jsonLd: { '@context': 'https://schema.org', '@graph': graph },
       styles: ['/assets/roads.css'],
-      scripts: page.scripts ? ['/assets/road-pages.js'] : [],
+      scripts: searches ? ['/assets/road-pages.js'] : [],
       locale,
       robots: entry.stale ? 'noindex,follow' : undefined,
       canonical: !entry.stale,

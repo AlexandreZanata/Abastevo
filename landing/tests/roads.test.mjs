@@ -50,6 +50,18 @@ function changed(t, file, mutate) {
   return dir;
 }
 
+test('the script of the search loads only on the pages that have a search', () => {
+  const routes = fs.readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('index.html')).map((file) => read(file))
+    .filter((html) => html.includes('data-road-page'));
+  const loads = (html) => /\/assets\/road-pages\.[a-f0-9]{8}\.js/.test(html);
+  assert.ok(routes.some(loads) && routes.some((html) => !loads(html)));
+  for (const html of routes) {
+    const title = html.match(/<title>([^<]*)/)[1];
+    assert.equal(loads(html), html.includes('data-road-search'), title);
+    assert.equal(html.includes('id="road-i18n"'), loads(html), title);
+  }
+});
+
 test('the snapshot loads by state and road, and a charge without a reference keeps its state', () => {
   const data = loadRoadData(roadsDir);
   assert.deepEqual(data.states.map(({ uf }) => uf), ['PR', 'SP']);
