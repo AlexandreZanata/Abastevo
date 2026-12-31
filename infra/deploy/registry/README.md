@@ -132,8 +132,8 @@ about the station.
    ```
 
    `opencnpj` is the file of the present folder; its version did not change.
-2. On both servers, outside 03:17 to 03:40 UTC and with no `registry-sync` Job
-   running. The CronJob of the follower stays suspended:
+2. On both servers, outside 03:17 to 03:40 America/Cuiaba (07:17 to 07:40 UTC) and
+   with no `registry-sync` Job running. The CronJob of the follower stays suspended:
 
    ```sh
    NS=abastevo-temp BASE=/opt/abastevo-temp/registry-sync/releases REV=<commit>

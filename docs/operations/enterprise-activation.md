@@ -288,7 +288,9 @@ Nothing by hand. Before the rollout the migration job leaves `abastevo_runtime`
 with the list of its release and prints `runtime grants: N added, N removed`
 (B-BR-EMP-671, EDR-458). What a release of the last 30 days, or one of the last
 ten lists, asks for stays, so the release that still serves and the one of a
-rollback keep working. New tables start closed.
+rollback keep working. A new table starts closed and gets its list together with
+the migration that makes it, so a job that stops halfway leaves the release that
+serves complete.
 
 After a release that removed something, repeat the `permission denied` check. To see
 what is kept only for earlier releases, as the owner:

@@ -31,7 +31,7 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	applied, err := migrate.Apply(ctx, cfg.DatabaseURL, dbmigrations.Files)
+	applied, early, err := migrate.ApplyRelease(ctx, cfg.DatabaseURL, dbmigrations.Files, dbroles.RuntimeGrants, migrate.RuntimeRole)
 	if err != nil {
 		return err
 	}
@@ -40,7 +40,7 @@ func run() error {
 		return err
 	}
 	if grants.Applied {
-		fmt.Fprintf(os.Stdout, "anpfuel migrate: runtime grants: %d added, %d removed\n", grants.Added, grants.Removed)
+		fmt.Fprintf(os.Stdout, "anpfuel migrate: runtime grants: %d added, %d removed\n", early+grants.Added, grants.Removed)
 	}
 	// The schema and the grants are in place: slow searches are no reason to
 	// refuse the release.

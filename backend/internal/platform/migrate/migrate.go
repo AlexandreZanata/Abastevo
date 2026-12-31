@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -107,7 +108,8 @@ func Apply(ctx context.Context, dsn string, files fs.FS) ([]string, error) {
 	return apply(ctx, dsn, files, releasePatience)
 }
 
-func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) ([]string, error) {
+// apply also runs each function of within in the transaction of each file.
+func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience, within ...func(context.Context, pgx.Tx) error) ([]string, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("migrate: connect: %w", err)
@@ -169,7 +171,7 @@ func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) 
 		}
 		for {
 			started := time.Now()
-			err := applyOne(ctx, pool, m, patience.wait)
+			err := applyOne(ctx, pool, m, patience.wait, within...)
 			if err == nil {
 				break
 			}
@@ -195,7 +197,7 @@ func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) 
 
 // applyOne runs one file and records it in the same transaction, so a migration
 // that gives up on a lock leaves nothing behind.
-func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait time.Duration) error {
+func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait time.Duration, within ...func(context.Context, pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("migrate: begin %s: %w", m.version, err)
@@ -211,6 +213,11 @@ func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait tim
 		"INSERT INTO schema_migrations(version, checksum) VALUES ($1, $2)",
 		m.version, m.checksum); err != nil {
 		return fmt.Errorf("migrate: record %s: %w", m.version, err)
+	}
+	for _, step := range within {
+		if err := step(ctx, tx); err != nil {
+			return fmt.Errorf("%w (with %s)", err, m.version)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("migrate: commit %s: %w", m.version, err)

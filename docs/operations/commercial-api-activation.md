@@ -59,7 +59,7 @@ When the old secret is the cursor secret, the warning names `_NEXT` until step 3
 ## Rollout sequence
 
 1. Merge protected PR `dev → main`; wait for signed `release-staging` artifact and `abastevo-deploy-agent` migration through `000326`.
-2. Apply `infra/db/runtime-role.sql` (schema `000326`, 488 relations / 481 granted) as migration owner for `abastevo_runtime`.
+2. Check that the migration job printed `runtime grants: N added, N removed`. It gives `abastevo_runtime` the list of the release; [nothing is applied by hand](enterprise-activation.md#after-every-later-release).
 3. Provision Stripe resources outside the checkout in a mode-`0700` state directory:
    ```sh
    python3 infra/stripe/commercial_api.py test --account "$ACCOUNT" --state-dir "$STATE"

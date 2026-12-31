@@ -10218,10 +10218,14 @@ operator path; it does not enable anything by itself.
   stored values as they are. Who also holds `find.finding.resolve` checks a
   period from the same screen (B-BR-EMP-664).
 - **B-BR-EMP-671 — The migration job leaves the login with the list of its
-  release.** After the chain, the job applies the generated inventory
-  (`backend/db/roles/runtime-grants.sql`) to `abastevo_runtime`, in one
-  transaction and only at the schema version it was generated for. It adds what
-  the release asks for and takes away every other privilege on a table, view,
+  release.** Each migration commits together with what the generated inventory
+  (`backend/db/roles/runtime-grants.sql`) gives `abastevo_runtime` on the
+  objects that exist by then. A trigger that it adds to an old table may read a
+  new table or call a function closed to `PUBLIC`, and the release that still
+  serves runs it at once, also for as long as a release that stopped halfway is
+  not repeated. After the chain, the job converges the login to the inventory, in
+  one transaction and only at the schema version it was generated for. It adds
+  what is missing and takes away every other privilege on a table, view,
   sequence or function of `public`, except what a release that may still serve
   asks for: every list installed in the last 30 days and always the last ten,
   kept in `runtime_grant_lists`. The release that still serves during the

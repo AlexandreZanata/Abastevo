@@ -44,6 +44,9 @@ func TestGrantRuntimeAcceptsOnlyItsOwnGrants(t *testing.T) {
 				t.Fatal(label, change, err)
 			}
 		}
+		if applied, added, err := ApplyRelease(t.Context(), "postgres://unreachable.invalid/none", nil, script, RuntimeRole); applied != nil || added != 0 || err == nil || strings.Contains(err.Error(), "connect") {
+			t.Fatal(label, applied, added, err)
+		}
 	}
 	_, err := GrantRuntime(t.Context(), "postgres://127.0.0.1:1/none?connect_timeout=1", roles.RuntimeGrants, roles.ServedGrants, RuntimeRole)
 	if err == nil || !strings.Contains(err.Error(), "connect") {
