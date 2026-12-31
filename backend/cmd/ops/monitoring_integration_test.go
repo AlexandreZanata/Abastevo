@@ -83,6 +83,10 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT failure_code FROM forum_post_schedules",
 		"SELECT admin_audit_ref FROM forum_post_schedules",
 		"DELETE FROM forum_post_schedules",
+		"SELECT detail FROM module_signals",
+		"SELECT module FROM module_samples",
+		"UPDATE module_signals SET open = false",
+		"DELETE FROM module_incidents",
 		"UPDATE forum_posts SET revision = 1",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
@@ -93,6 +97,11 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	}
 
+	// Somebody looks at the modules, so only the rules below speak.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
+		VALUES ('forum', 'http', false, 'HEALTHY', 0, 1, now(), 'HEALTHY', 'answered=1 failed=0 slow=0 refused=0')`); err != nil {
+		t.Fatal(err)
+	}
 	admin := platformjobs.NewQueue(f.Admin)
 	if _, err := platformjobs.Enqueue(ctx, f.Admin, "anp-import", []byte(`{}`), "", 1, time.Time{}); err != nil {
 		t.Fatal(err)
@@ -376,8 +385,44 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 			t.Errorf("not resolved: %+v", notice)
 		}
 	}
-	// The role script refuses a login that could change the agenda.
-	for _, table := range []string{"forum_posts", "forum_post_schedules"} {
+	// The open incidents of the modules are told by level, once (B-BR-MODULE-04).
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at) VALUES
+		(gen_random_uuid(), 'forum', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'prices', 'jobs', 'DEGRADED', 'anp-import:dead=1,failing=0,late=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'coins', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 34 || delivered[32].Name != "modules_broken" || delivered[32].Detail != "forum/http" ||
+		delivered[32].Severity != alerts.SeverityCritical || delivered[33].Name != "modules_degraded" || delivered[33].Detail != "prices/jobs" {
+		t.Fatalf("open incidents: err %v, delivered %+v", err, delivered[32:])
+	}
+	if err := eval(); err == nil || count() != 34 {
+		t.Fatalf("the same incidents again: err %v, delivered %+v", err, delivered[34:])
+	}
+	// They end, and then nobody looks any more (B-BR-MODULE-07).
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_incidents SET closed_at = now() WHERE closed_at IS NULL;
+		UPDATE module_signals SET looked_at = now() - interval '21 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 37 || delivered[34].Name != "modules_broken" || delivered[34].State != alerts.StateResolved ||
+		delivered[35].Name != "modules_degraded" || delivered[35].State != alerts.StateResolved ||
+		delivered[36].Name != "modules_unwatched" || delivered[36].Detail != "age_minutes=21" {
+		t.Fatalf("nobody looks: err %v, delivered %+v", err, delivered[34:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 38 || delivered[37].Detail != "code=check_failed rule=modules_broken" {
+		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[37:])
+	}
+	if _, err := f.Admin.Exec(ctx, provision+`; UPDATE module_signals SET looked_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 40 {
+		t.Fatalf("somebody looks again: err %v, delivered %+v", err, delivered[38:])
+	}
+	// The role script refuses a login that could change what it judges.
+	for _, table := range []string{"forum_posts", "forum_post_schedules", "module_incidents", "module_signals"} {
 		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
 			t.Fatal(err)
 		}
@@ -390,7 +435,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	t.Setenv("ANPFUEL_SOURCE_ALERTS_ENABLED", "false")
 	if err := eval(); err != nil {
-		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[32:])
+		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[40:])
 	}
 	// A signed event that names no company still becomes a count (B-BR-FIS-195),
 	// and only after somebody turned the rule on.

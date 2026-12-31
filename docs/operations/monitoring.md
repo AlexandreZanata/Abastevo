@@ -125,6 +125,9 @@ jobs_dead
 | `source_health_stale` | warning | no source was checked for 30 hours (`age_hours=N`, `code=never_checked`) | Look for the `source-health` job in the worker log and whether its schedule is on |
 | `fiscal_attention` | warning | cases that wait for a person in the Fiscal journals or test billing (`nfe_review=N,…`) | [Look at each signal](../enterprise/fiscal/operations.md#health). Off until `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the CronJob. Reminds once a day |
 | `forum_agenda_problems` | warning | scheduled forum posts that need a person (`problems=N`): refused, changed after the approval, or more than 5 minutes late. The same count as the start screen of the backoffice (B-BR-FOR-20) | [Posts of the agenda](#posts-of-the-agenda). Reminds once a day |
+| `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | `ops modules check --module <module>` says which promise does not hold. Told at once when the list changes |
+| `modules_degraded` | warning | the same for *degraded* ones | The same, within the day. Reminds once a day |
+| `modules_unwatched` | warning | nobody looked at the modules for 20 minutes (`age_minutes=N`, `code=never_looked`) | The two rules above say nothing new until this ends. See that the worker runs, then look for `modules.watch-unavailable` in its log |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -226,7 +229,7 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` and `forum_post_schedules (post_id, state, approved_revision, publish_at)` and `forum_posts (id, revision)`, and `EXECUTE` on `fiscal_health()`, only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, kind, status, attempts, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` and `coin_visits (review_state, review_deadline)` and `helpdesk_files (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)` and `source_checks (source, checked_on, state, reason, detail, checked_at)` and `forum_post_schedules (post_id, state, approved_revision, publish_at)` and `forum_posts (id, revision)` and `module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at)` and `module_signals (looked_at)`, and `EXECUTE` on `fiscal_health()`, only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
@@ -305,15 +308,19 @@ Operate:
 - `forum_agenda_problems` came without a migration and has no switch: after the
   release that brings it, re-apply the role script, which now also grants four
   columns of `forum_post_schedules` and two of `forum_posts`, and then re-pin the
-  image. It is the last rule, so an older login loses only it and says so with
-  `eval_failed`.
+  image. In the other order `eval_failed` names it, and only it and the rules of
+  the modules are lost.
+- `modules_broken`, `modules_degraded` and `modules_unwatched` came with migration
+  000540. They are the last rules and have no switch: re-apply the role script,
+  which now also grants the incidents and the time of the last look, and then
+  re-pin the image.
 - `fiscal_attention` came with migration 000642 and stands right before
   `forum_agenda_problems`. It reads nothing while its switch is off: re-apply the
   role script, which now also grants `fiscal_health()`, before turning it on.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
   `org_platform_index`, `coin_visits`, `helpdesk_files`, `source_checks`,
-  `forum_post_schedules` or `forum_posts`, re-apply the role script before
-  re-pinning the image; `eval_failed` names a missing grant.
+  `forum_post_schedules`, `forum_posts`, `module_incidents` or `module_signals`,
+  re-apply the role script before re-pinning the image; `eval_failed` names a missing grant.
 
 ## Worker process
 

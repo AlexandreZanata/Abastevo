@@ -227,13 +227,13 @@ func monitoringEval(m monitoringArgs) error {
 	})
 	fiscal.Check = dbCheck(fiscal.Check)
 	rules = append(rules, fiscal)
-	// It stands last, so a login without its grants loses only it. The count is
-	// the one of the backoffice.
+	// Its grants came without a migration, so it stands after them too. The count
+	// is the one of the backoffice.
 	agenda := forumAgendaRule(qviews.New(pool.Underlying()).CountForumAgendaProblems)
 	agenda.Check = dbCheck(agenda.Check)
 	rules = append(rules, agenda)
-
-	// These need the grants of migration 000540.
+	// These have no switch and stand last: a login without the grants of migration
+	// 000540 loses only them.
 	for _, rule := range moduleRules(func(ctx context.Context) ([]modulehealth.Finding, time.Time, error) {
 		return modulehealth.Open(ctx, pool.Underlying())
 	}, time.Now) {

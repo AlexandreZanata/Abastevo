@@ -423,7 +423,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)","SELECT (source, checked_on, state, reason, detail, checked_at)","SELECT (post_id, state, approved_revision, publish_at)","SELECT (id, revision)","EXECUTE"])
+        self.assertEqual(grants,["USAGE","SELECT (id, kind, status, attempts, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)","SELECT (review_state, review_deadline)","SELECT (state, kind, declared_bytes, final_bytes, thumbnail_bytes, held_until)","SELECT (source, checked_on, state, reason, detail, checked_at)","SELECT (post_id, state, approved_revision, publish_at)","SELECT (id, revision)","SELECT (id, module, signal, level, detail, revision, opened_at, closed_at)","SELECT (looked_at)","EXECUTE"])
         # Counts only: the one function it may call, and no Fiscal table.
         self.assertEqual(role.count("ON FUNCTION public.fiscal_health() TO"),1)
         self.assertNotRegex(role,r"GRANT[^;]*(org_fiscal|fiscal_checkouts|fiscal_stripe)")
