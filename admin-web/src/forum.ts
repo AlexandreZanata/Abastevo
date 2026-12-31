@@ -89,7 +89,7 @@ export class ForumView {
       'forum',
       (cursor) => api.listForumPosts(this.filter.status, this.filter.category, cursor, PAGE),
       (list, post) => this.postRow(list, post),
-      '',
+      'Nenhuma publicação com este filtro.',
       { list: 'forum-posts', error: 'forum-list-error' },
     );
     this.comments = new PagedList<ForumCommentReview>(

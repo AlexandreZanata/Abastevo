@@ -267,7 +267,7 @@ test('contributors: each command repeats its operation after a lost answer', asy
     target.querySelector('input').value = REASON;
     await twice(() => target.dispatch('submit'), target.querySelector('input'), 'claims-error');
   }
-  assert.equal(text('claims-status'), 'Vínculo de login-c1 rejeitado.');
+  assert.equal(text('claims-status'), 'Vínculo de login-c1 rejeitado. Nenhuma solicitação com este filtro.');
   const field = (id, value) => Object.assign(page.byId(id), { value });
   const account = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   field('link-account', account);
@@ -285,4 +285,56 @@ test('contributors: each command repeats its operation after a lost answer', asy
     assert.equal(text('visibility-status'), done);
     assert.match(sent[0].path, new RegExp(`/${action}$`));
   }
+});
+
+test('contributors: the queue does not wait for GitHub, and what waits or is empty says so', async () => {
+  const github = gate();
+  const held = gate();
+  const server = pagedServer({
+    pages: { [`${CLAIMS}#`]: { items: [claim('c1')], next_cursor: 'cur-2' }, [`${CLAIMS}#cur-2`]: { items: [], next_cursor: '' } },
+    gates: { [`${CLAIMS}#`]: held.promise },
+  });
+  const page = await loggedIn(async (input, init) => {
+    if (input.startsWith('/v1/admin/github/contributors')) await github.promise;
+    return server(input, init);
+  }, '/admin/contributors/');
+  const said = (id) => page.byId(`${id}-status`).textContent;
+  assert.equal(said('claims'), 'Carregando…');
+  held.release();
+  await settle();
+  assert.match(page.byId('claims-list').textContent, /login-c1/);
+  assert.equal(said('claims'), '');
+  page.byId('claims-more').click();
+  await settle();
+  assert.equal(said('claims'), '', 'the list is not empty when its last page is');
+  github.release();
+  const empty = await loggedIn(pagedServer({ pages: { [`${CLAIMS}#`]: { items: [], next_cursor: '' }, '/v1/admin/forum/posts#': { items: [], next_cursor: '' } } }), '/admin/contributors/');
+  assert.equal(empty.byId('claims-status').textContent, 'Nenhuma solicitação com este filtro.');
+  empty.window.popTo('/admin/forum/');
+  await settle();
+  assert.equal(empty.byId('forum-status').textContent, 'Nenhuma publicação com este filtro.');
+  empty.window.popTo('/admin/audit/');
+  await settle();
+  assert.equal(empty.byId('audit-status').textContent, '', 'a failure is no empty list');
+  assert.notEqual(empty.byId('audit-error').textContent, '');
+});
+
+// CTB-05: what a person needs to decide, and what was decided.
+test('contributors: a request shows the account, the proof, the dates and the decision', async () => {
+  const account = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const page = await loggedIn(pagedServer({ pages: { [`${CLAIMS}#`]: { items: [
+    { ...claim('c1'), account_id: account, state: 'PENDING', gist_id: '0123456789abcdef', created_at: '2026-10-01T12:00:00Z', expires_at: '2026-11-01T12:00:00Z' },
+    { ...claim('c2'), account_id: account, override: true, proof_status: 'UNVERIFIED', decision_reason: '<b>Pedido</b> por carta', decided_at: '2026-10-05T12:00:00Z' },
+  ], next_cursor: '' } } }), '/admin/contributors/');
+  const [open, decided] = page.byId('claims-list').children;
+  const day = (iso) => new Date(iso).toLocaleString('pt-BR');
+  const told = (row) => Object.fromEntries(row.querySelectorAll('dt').map((term) => [term.textContent, term.parentNode.querySelector('dd').textContent]));
+  assert.deepEqual(told(open), {
+    Conta: account, Prova: 'Prova conferida', 'Gist da prova': '0123456789abcdef', 'Pedido em': day('2026-10-01T12:00:00Z'), 'Vence em': day('2026-11-01T12:00:00Z'),
+  });
+  assert.deepEqual(told(decided), {
+    Conta: account, Prova: 'Prova não conferida · aprovado com a opção de aceitar sem prova ou fora da lista', 'Pedido em': day('2026-10-01T00:00:00Z'), 'Vence em': day('2026-11-01T00:00:00Z'),
+    'Decidido em': day('2026-10-05T12:00:00Z'), 'Motivo da decisão': '<b>Pedido</b> por carta',
+  });
+  assert.equal(page.byId('claims-list').querySelector('a'), null);
 });

@@ -2,7 +2,7 @@
 // GitHub gives, and the visibility of a profile (B-BR-CTB).
 
 import { errorMessage, isUnauthorized, type AdminApi, type ClaimView, type SnapshotContributor } from './api.js';
-import { add, clear, Commands, node, PagedList, restButtons, restInside, setAlert, when } from './dom.js';
+import { add, clear, Commands, facts, node, PagedList, restButtons, restInside, setAlert, when } from './dom.js';
 import { rowTitle, stateName } from './labels.js';
 import { recount } from './overview.js';
 import { githubLoginError, isClaimState, isUuid, reasonError } from './validators.js';
@@ -23,7 +23,7 @@ export class ContributorsView {
   private readonly visibility = new Commands('visibility-status', 'visibility-error', restButtons('visibility-hide', 'visibility-unhide'));
 
   constructor(private readonly api: AdminApi, private readonly allows: (permission: string) => boolean) {
-    this.claims = new PagedList<ClaimView>('claims', (cursor) => api.listClaims(this.state, cursor), (list, claim) => this.claimRow(list, claim), '');
+    this.claims = new PagedList<ClaimView>('claims', (cursor) => api.listClaims(this.state, cursor), (list, claim) => this.claimRow(list, claim), 'Nenhuma solicitação com este filtro.');
     node('snapshot-form').addEventListener('submit', (event) => {
       event.preventDefault();
       void this.snapshot(true);
@@ -49,12 +49,13 @@ export class ContributorsView {
     });
   }
 
-  async load(): Promise<void> {
+  load(): void {
     const asked = input('claims-state').value;
     this.state = isClaimState(asked) ? asked : '';
     this.active = true;
-    await this.snapshot(false);
-    if (this.active) await this.claims.load();
+    // GitHub may take ten seconds, and the queue does not need it.
+    void this.snapshot(false);
+    void this.claims.load();
   }
 
   leave(): void {
@@ -101,7 +102,15 @@ export class ContributorsView {
   private claimRow(list: HTMLElement, claim: ClaimView): void {
     const row = add<HTMLLIElement>(list, 'li');
     rowTitle(row, claim.github_login, claim.state);
-    add(row, 'p', stateName(claim.proof_status));
+    facts(row, [
+      ['Conta', claim.account_id ?? ''],
+      ['Prova', `${stateName(claim.proof_status)}${claim.override ? ' · aprovado com a opção de aceitar sem prova ou fora da lista' : ''}`],
+      ['Gist da prova', claim.gist_id ?? ''],
+      ['Pedido em', when(claim.created_at)],
+      ['Vence em', when(claim.expires_at)],
+      ['Decidido em', claim.decided_at ? when(claim.decided_at) : ''],
+      ['Motivo da decisão', claim.decision_reason ?? ''],
+    ]);
     if (claim.state !== 'PENDING' || !this.allows('contributors.manage')) return;
     for (const action of ['approve', 'reject'] as const) {
       const form = add(row, 'form', '', { class: 'inline-form' });

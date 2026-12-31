@@ -135,7 +135,7 @@ const VIEWS: Record<string, [view: string, load?: () => void]> = {
   [AGENDA_PATH]: ['view-agenda', () => void agendaView.load()],
   [SECURITY_PATH]: ['view-security', () => void securityView.load()],
   [ACCOUNTS_PATH]: ['view-accounts'],
-  [CONTRIBUTORS_PATH]: ['view-contributors', () => void contributorsView.load()],
+  [CONTRIBUTORS_PATH]: ['view-contributors', () => contributorsView.load()],
   [FORUM_PATH]: ['view-forum', () => forumView.load()],
   [AUDIT_PATH]: ['view-audit', () => auditView.load()],
 };
