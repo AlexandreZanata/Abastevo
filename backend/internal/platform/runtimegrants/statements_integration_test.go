@@ -23,6 +23,9 @@ var refusedObject = regexp.MustCompile(`permission denied for (?:table|sequence|
 // run with the login that the named file describes. A new line is a reviewed
 // limit, not the answer to a command that must run in the API container.
 var operatorLogins = map[string]string{
+	"cmd/ops fiscal_health":                                                            "infra/db/monitoring-role.sql",
+	"db/queries/fiscal org_fiscal_archive":                                             "docs/enterprise/fiscal/archive.md",
+	"db/queries/fiscal org_fiscal_documents":                                           "infra/db/fiscal-operator-synthetic.sql",
 	"db/queries/orgbillingops org_billing_charge_bindings":                             "infra/db/billing-binding-role.sql",
 	"db/queries/orgbillingops org_billing_suspension_approvals":                        "infra/db/billing-suspension-role.sql",
 	"db/queries/orgdataops enterprise_data_source_reviews":                             "infra/db/data-rights-role.sql",
