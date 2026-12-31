@@ -162,6 +162,30 @@ func TestWebhookNotifier(t *testing.T) {
 	}
 }
 
+// The address is the secret of the route: whoever knows a private topic can read
+// it and write to it. A failed send says why, never where.
+func TestAFailedSendNeverNamesTheAddress(t *testing.T) {
+	away := httptest.NewServer(http.NotFoundHandler())
+	away.Close()
+	release := make(chan struct{})
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer silent.Close()
+	defer close(release)
+	moved := httptest.NewServer(http.RedirectHandler("/private-topic", http.StatusTemporaryRedirect))
+	defer moved.Close()
+	for name, address := range map[string]string{
+		"away": away.URL, "silent": silent.URL, "moved in a circle": moved.URL, "a broken Secret": "https://relay.example.invalid\n",
+	} {
+		err := WebhookNotifier{URL: address + "/private-topic", Timeout: 50 * time.Millisecond}.Notify(context.Background(), Alert{Name: "x"})
+		if err == nil || strings.Contains(err.Error(), "private-topic") {
+			t.Errorf("%s: err = %v, want the cause without the address", name, err)
+		}
+		if name == "silent" && !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("silent: err = %v, want the time limit", err)
+		}
+	}
+}
+
 func TestLogNotifier(t *testing.T) {
 	var logged []any
 	n := LogNotifier{Log: func(_ string, args ...any) { logged = args }}

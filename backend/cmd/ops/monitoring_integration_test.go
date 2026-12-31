@@ -49,6 +49,19 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	})
 	provision := strings.NewReplacer(`:'monitoring_role'`, "'"+role+"'", `:"monitoring_role"`, name).Replace(string(script))
+	// A login that may write what it judges is refused.
+	for _, table := range []string{"job_queue", "job_dead_acknowledgements", "org_platform_index", "coin_visits", "helpdesk_files",
+		"source_checks", "module_incidents", "module_signals"} {
+		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Admin.Exec(ctx, provision); err == nil || !strings.Contains(err.Error(), "dedicated read-only ordinary login") {
+			t.Errorf("a login that writes %s = %v, want a refusal", table, err)
+		}
+		if _, err := f.Admin.Exec(ctx, "REVOKE UPDATE ON "+table+" FROM "+name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
 		if _, err := f.Admin.Exec(ctx, provision); err != nil {
 			t.Fatal("provision:", err)
@@ -71,6 +84,10 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT answer FROM source_checks",
 		"SELECT source FROM source_reports",
 		"DELETE FROM source_checks",
+		"SELECT detail FROM module_signals",
+		"SELECT module FROM module_samples",
+		"UPDATE module_signals SET open = false",
+		"DELETE FROM module_incidents",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -80,6 +97,11 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	}
 
+	// Somebody looks at the modules, so only the rules below speak.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
+		VALUES ('forum', 'http', false, 'HEALTHY', 0, 1, now(), 'HEALTHY', 'answered=1 failed=0 slow=0 refused=0')`); err != nil {
+		t.Fatal(err)
+	}
 	admin := platformjobs.NewQueue(f.Admin)
 	if _, err := platformjobs.Enqueue(ctx, f.Admin, "anp-import", []byte(`{}`), "", 1, time.Time{}); err != nil {
 		t.Fatal(err)
@@ -94,6 +116,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 
 	var mu sync.Mutex
 	var delivered []alerts.Alert
+	broken := true
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		var a alerts.Alert
@@ -101,8 +124,12 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 			t.Errorf("webhook body %q: %v", raw, err)
 		}
 		mu.Lock()
+		defer mu.Unlock()
+		if broken {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		delivered = append(delivered, a)
-		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer hook.Close()
@@ -131,6 +158,16 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		return len(delivered)
 	}
 
+	// A run that could tell nobody leaves no ledger, so its age tells the host.
+	if err := eval(); err == nil || !strings.Contains(err.Error(), `notify "jobs_dead"`) {
+		t.Fatalf("broken route = %v, want the undelivered rule", err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("a run that told nobody kept a ledger: %v", err)
+	}
+	mu.Lock()
+	broken = false
+	mu.Unlock()
 	if err := eval(); err == nil {
 		t.Fatal("dead job evaluated as quiet")
 	}
@@ -292,6 +329,40 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err == nil || count() != 20 || delivered[19].Detail != "code=check_failed rule=sources_unhealthy" {
 		t.Fatalf("without the grant of the checks: err %v, delivered %+v", err, delivered[19:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON source_checks TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	// The open incidents of the modules are told by level, once (B-BR-MODULE-04).
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at) VALUES
+		(gen_random_uuid(), 'forum', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'prices', 'jobs', 'DEGRADED', 'anp-import:dead=1,failing=0,late=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'coins', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 23 || delivered[20].Name != "modules_broken" || delivered[20].Detail != "forum/http" ||
+		delivered[20].Severity != alerts.SeverityCritical || delivered[21].Name != "modules_degraded" || delivered[21].Detail != "prices/jobs" ||
+		delivered[22].Name != evalFailedRule || delivered[22].State != alerts.StateResolved {
+		t.Fatalf("open incidents: err %v, delivered %+v", err, delivered[20:])
+	}
+	if err := eval(); err == nil || count() != 23 {
+		t.Fatalf("the same incidents again: err %v, delivered %+v", err, delivered[23:])
+	}
+	// They end, and then nobody looks any more (B-BR-MODULE-07).
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_incidents SET closed_at = now() WHERE closed_at IS NULL;
+		UPDATE module_signals SET looked_at = now() - interval '21 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 26 || delivered[23].Name != "modules_broken" || delivered[23].State != alerts.StateResolved ||
+		delivered[24].Name != "modules_degraded" || delivered[24].State != alerts.StateResolved ||
+		delivered[25].Name != "modules_unwatched" || delivered[25].Detail != "age_minutes=21" {
+		t.Fatalf("nobody looks: err %v, delivered %+v", err, delivered[23:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 27 || delivered[26].Detail != "code=check_failed rule=modules_broken" {
+		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[26:])
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

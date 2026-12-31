@@ -106,7 +106,7 @@ func monitoringEval(m monitoringArgs) error {
 		}
 		ledger = loaded
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), evalBudget)
 	defer cancel()
 	pool, cfg, err := openPool(ctx)
 	if err != nil {
@@ -118,10 +118,6 @@ func monitoringEval(m monitoringArgs) error {
 	logRoute := alerts.LogNotifier{Log: func(msg string, args ...any) {
 		fmt.Fprintln(os.Stderr, msg, args)
 	}}
-	var notifier alerts.Notifier = logRoute
-	if m.webhook != "" {
-		notifier = multiNotifier{Notifier: logRoute, extra: alerts.WebhookNotifier{URL: m.webhook}}
-	}
 	dbDown := false
 	dbCheck := func(check func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
 		return func(ctx context.Context) (bool, string, error) {
@@ -230,12 +226,12 @@ func monitoringEval(m monitoringArgs) error {
 		rules = append(rules, rule)
 	}
 
-	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
+	notices, firing, evalErr := runChecks(ctx, rules, alertRoute(logRoute, m.webhook, len(rules)), ledger, m.repeat, time.Now)
 	for _, a := range notices {
 		fmt.Fprintf(os.Stdout, "%s name=%s severity=%s detail=%s\n", strings.ToUpper(a.State), a.Name, a.Severity, a.Detail)
 	}
 	if ledger != nil {
-		if err := ledger.Save(m.state); err != nil {
+		if err := saveLedger(ledger, m.state, notices, evalErr); err != nil {
 			return errors.Join(evalErr, err)
 		}
 		if names := ledger.Firing(); len(names) > 0 {
@@ -254,9 +250,10 @@ func monitoringEval(m monitoringArgs) error {
 
 // runChecks evaluates the rules, then the eval_failed meta-rule: it fires
 // when a check could not run (other than behind db_down) and resolves once
-// a full evaluation succeeds. Raw check errors go to the log only; the
-// notice carries the failing rule name as a code. It returns the notices
-// sent, whether anything is firing now, and the evaluation error.
+// every check ran again, also when a notice could not be delivered. Raw
+// check errors go to the log only; the notice carries the failing rule name
+// as a code. It returns the notices sent, whether anything is firing now,
+// and the evaluation error.
 func runChecks(ctx context.Context, rules []alerts.Rule, notifier alerts.Notifier,
 	ledger *alerts.Ledger, repeat time.Duration, clock func() time.Time) ([]alerts.Alert, bool, error) {
 	for i := range rules {
@@ -266,11 +263,12 @@ func runChecks(ctx context.Context, rules []alerts.Rule, notifier alerts.Notifie
 	notices, evalErr := ev.Eval(ctx)
 
 	var checkErr *alerts.CheckError
+	var undelivered *alerts.DeliveryError
 	var meta *alerts.Rule
 	switch {
-	case evalErr == nil:
+	case evalErr == nil, !errors.As(evalErr, &checkErr) && errors.As(evalErr, &undelivered):
 		meta = &alerts.Rule{Check: func(context.Context) (bool, string, error) { return false, "", nil }}
-	case errors.As(evalErr, &checkErr) && !errors.Is(evalErr, errDBDown):
+	case checkErr != nil && !errors.Is(evalErr, errDBDown):
 		fmt.Fprintln(os.Stderr, "monitoring check failed:", evalErr)
 		detail := "code=check_failed rule=" + checkErr.Rule
 		meta = &alerts.Rule{Check: func(context.Context) (bool, string, error) { return true, detail, nil }}
@@ -279,9 +277,7 @@ func runChecks(ctx context.Context, rules []alerts.Rule, notifier alerts.Notifie
 		meta.Name, meta.Severity, meta.Cooldown, meta.RenotifyOnChange = evalFailedRule, alerts.SeverityCritical, repeat, true
 		more, err := (&alerts.Evaluator{Rules: []alerts.Rule{*meta}, Notifier: notifier, Ledger: ledger, Clock: clock}).Eval(ctx)
 		notices = append(notices, more...)
-		if evalErr == nil {
-			evalErr = err
-		}
+		evalErr = errors.Join(evalErr, err)
 	}
 	firing := false
 	if ledger != nil {
