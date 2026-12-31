@@ -198,6 +198,7 @@ class Lists(unittest.TestCase):
         old, new = (sum(world.counts(month, CITY)) for month in (BEFORE, MONTH))
         (row,) = rows(judge(wrong), "variation-differs")
         self.assertEqual((row["expected"], row["observed"]), (new - old, new - old + 1))
+        self.assertEqual(row["month"], BEFORE)
 
     def test_a_name_outside_a_full_list_has_at_most_the_last_count(self):
         """The counts of the list go from 100 to 91, so 92 vehicles belong in it."""
