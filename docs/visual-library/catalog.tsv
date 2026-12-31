@@ -14600,3 +14600,4 @@ AV-014359	add	portal	template	nameBreak	backend/internal/modules/enterpriseexpor
 AV-014360	add	portal	template	navLinks	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014361	add	portal	template	priceSource	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014362	add	portal	template	updated	backend/internal/modules/enterpriseexport/portalgen/templates.go
+AV-014363	add	landing	css	.fi-intro > header	landing/static/assets/fiscal.css
