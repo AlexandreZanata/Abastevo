@@ -55,8 +55,8 @@ func (s *SettlementService) Process(ctx context.Context, event InboxRecord) erro
 
 // Settle records one already-verified provider payment. Each month that a
 // provider charges by itself, by automatic Pix or by card, receives an order of
-// its own; the mandate order and the order of the checkout are not reusable paid
-// periods.
+// its own with what the first one sold; the mandate order and the order of the
+// checkout are not reusable paid periods.
 func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCandidate) error {
 	if s == nil || s.Store == nil || s.Catalog.Version == "" {
 		return domain.ErrUnavailable
@@ -74,7 +74,7 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 	if err := candidate.Amount.Positive(); err != nil {
 		return err
 	}
-	orderID := candidate.OrderID
+	orderID, renewed := candidate.OrderID, candidate.Channel == domain.ChannelPixAutomatic || candidate.Cycle != nil
 	if candidate.Channel == domain.ChannelPixAutomatic {
 		if candidate.Provider != domain.ProviderAsaas || candidate.RemoteSubscriptionID == "" {
 			return domain.ErrBinding
@@ -123,14 +123,17 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 	if err != nil {
 		return err
 	}
-	if order.AccountID == "" || order.Channel != candidate.Channel || !order.Amount.Equal(candidate.Amount) ||
-		order.CatalogVersion != s.Catalog.Version || order.OfferID == "" {
+	if order.AccountID == "" || order.Channel != candidate.Channel || !order.Amount.Equal(candidate.Amount) || order.OfferID == "" {
 		return domain.ErrBinding
 	}
-	offer, ok := s.Catalog.Offers[order.OfferID]
-	if !ok || !offer.Price.Equal(candidate.Amount) || !sameStrings(offer.Capabilities, order.Capabilities) ||
-		!offer.Channels[candidate.Channel] || !capabilitiesAdmit(offer, order) {
-		return domain.ErrBinding
+	offer := order.Sold()
+	if !renewed {
+		listed, ok := s.Catalog.Offers[order.OfferID]
+		if !ok || order.CatalogVersion != s.Catalog.Version || !listed.Price.Equal(candidate.Amount) ||
+			!sameStrings(listed.Capabilities, order.Capabilities) || !listed.Channels[candidate.Channel] || !capabilitiesAdmit(listed, order) {
+			return domain.ErrBinding
+		}
+		offer = listed
 	}
 	attempt, err := s.Store.AttemptForOrder(ctx, order.ID)
 	if err != nil {
@@ -160,7 +163,7 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 		RemotePaymentID: candidate.RemotePaymentID, RemoteChargeID: candidate.RemoteChargeID,
 		ProviderStatus: candidate.ProviderStatus,
 		Amount:         candidate.Amount, Status: domain.SettlementSettled,
-		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt,
+		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt, PaidUntil: candidate.PaidUntil,
 	}
 	_, err = s.Store.RecordSettlement(ctx, SettlementInput{Offer: offer, Settlement: settlement})
 	return err

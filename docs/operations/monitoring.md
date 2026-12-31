@@ -138,7 +138,7 @@ jobs_dead
 | `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | [A module that is broken](#a-module-that-is-broken). Told at once when the list changes |
 | `modules_degraded` | warning | the same for *degraded* ones | The same steps, within the day. Reminds once a day |
 | `modules_unwatched` | warning | nobody looked at the modules for 20 minutes (`age_minutes=N`, `code=never_looked`) | The two rules above say nothing new until this ends. See that the worker runs, then look for `modules.watch-unavailable` in its log |
-| `modules_blind` | warning | a check did not answer three times in a row (`module/signal,…`) | Nobody knows whether its rule holds (B-BR-MODULE-10). `ops modules check --module NAME` prints the code: `sql_42501` is a missing grant, `sql_42P01` or `sql_42703` a schema of another release, `sql_57014` or `timeout` a question that got too slow. It is asked again once an hour. Reminds once a day |
+| `modules_blind` | warning | a check did not answer three times in a row (`module/signal,…`) | Nobody knows whether its rule holds (B-BR-MODULE-10). `ops modules check --module NAME` prints the code: `sql_42501` is a missing grant, `sql_42P01` or `sql_42703` a schema of another release, `sql_57014` or `timeout` a question that got too slow. It is asked again at its own interval, and at least once an hour. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -283,7 +283,7 @@ daily copies, so the host check below watches them.
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000540 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000544 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -358,12 +358,14 @@ Operate:
   columns of `forum_post_schedules` and two of `forum_posts`, and then re-pin the
   image. In the other order `eval_failed` names it, and only it and the rules of
   the modules are lost.
-- `modules_broken`, `modules_degraded`, `modules_unwatched` and `modules_blind`
-  came with migration 000540. They are the last rules and have no switch:
-  re-apply the role script, which now also grants the incidents and the
-  `module`, `signal`, `blind` and `looked_at` columns of `module_signals`, and
-  then re-pin the image. In the other order `eval_failed` names `modules_broken`
-  (or `modules_blind` for an older 000540 login), and only these rules are lost.
+- `modules_broken`, `modules_degraded` and `modules_unwatched` came with
+  migration 000540, and `modules_blind` with 000544. They are the last rules and
+  have no switch. Keep this order: the migrations of the release, then the role
+  script, which now also grants the incidents and the `module`, `signal`, `blind`
+  and `looked_at` columns of `module_signals`, then the image. Before 000544 the
+  script stops at the column `blind` and grants nothing. With the image before the
+  script, `eval_failed` names `modules_broken` (or `modules_blind` for a login of
+  000540), and only these rules are lost.
 - `fiscal_attention` came with migration 000642 and stands right before
   `forum_agenda_problems`. It reads nothing while its switch is off: re-apply the
   role script, which now also grants `fiscal_health()`, before turning it on.

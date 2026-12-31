@@ -78,15 +78,17 @@ cross-account capability. Premium and Enterprise remain independent.
   fund two periods and a period may not be funded twice. A repeated settlement
   for the same order is excess even when a future-period slot exists.
   Each month that a provider charges by itself, by card or automatic Pix, is an
-  order of its own with the offer and the price of the first one.
+  order of its own with the offer, the features and the price of the first one,
+  whatever the catalog sells by then.
 - At most one future period may be held beyond the current paid-through period.
   A second early payment is `EXCESS_UNAPPLIED` and does not extend access.
 - No trial, coupon, zero-price grant, installment, wallet credit or automatic
   proration is supported in v1. Requests for them are refused.
 - Only the monthly term is supported. Annual or multi-month terms require a new
   policy version.
-- A price/catalog change applies at the next term boundary; already earned
-  paid-through is preserved. A quote carries the catalog version and expires.
+- A price/catalog change applies at the next purchase; already earned
+  paid-through is preserved. A quote carries the catalog version and expires, and
+  a first payment that arrives under another catalog is refused.
 - Underpayment, overpayment, wrong currency or a client-supplied amount is
   refused; it never creates a partial period or a wallet balance.
 - Provider prices/plans are mapped by explicit IDs at PAY-02/05. Startup must not
@@ -107,15 +109,21 @@ half-open `[start, end)`.
 - **Late renewal** (settlement after current `end`) starts at the settlement
   instant and resets the anchor to that local day. It grants no retroactive
   access.
+- **A month that the provider charges by itself** lasts at least until the end of
+  the month that the invoice paid, and that day becomes the anchor. Stripe counts
+  its months from the purchase in UTC, so after a short month, or a purchase in the
+  last evening of one, a month from the day of the renewal would end up to three
+  days before the next charge.
 - Grace is **0 seconds** in v1. At `end`, access is no longer active; card
-  retries or a provider past-due state do not extend local access.
+  retries or a provider past-due state do not extend local access. Stripe charges
+  about one hour after a month begins, and that hour is without access.
 - Cancellation stops future renewal. It does not erase the paid-through period,
   automatically refund, delete data or disable free export.
 - Access also requires the existing live account proof and a verified settlement.
   A redirect, QR creation, authorization, invoice creation or unknown provider
   state grants nothing.
 
-Exact examples are in the golden fixture. The first and last examples:
+Exact examples are in the golden fixture and in the tests of the card renewal:
 
 | Case | Start | End |
 |---|---|---|
@@ -123,6 +131,7 @@ Exact examples are in the golden fixture. The first and last examples:
 | Leap-year settlement on 2028-01-31 | `2028-01-31T12:00:00Z` | `2028-02-29T12:00:00Z` |
 | Early renewal while paid through 2026-02-28 | `2026-02-28T12:00:00Z` | `2026-03-31T12:00:00Z` |
 | Late renewal after 2026-03-31, paid 2026-04-02 | `2026-04-02T12:00:00Z` | `2026-05-02T12:00:00Z` |
+| Card renewal of the month until 2026-03-31, charged an hour after 2026-02-28 | `2026-02-28T13:00:00Z` | `2026-03-31T12:00:00Z` |
 
 ## Refunds, disputes and excess money
 

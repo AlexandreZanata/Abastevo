@@ -208,6 +208,16 @@ func billingExitPasses(failure error) bool {
 		errors.Is(failure, context.DeadlineExceeded) || errors.Is(failure, context.Canceled)
 }
 
+// busyProvider lets a conflict pass that a provider answers to the call that ends a
+// renewal: another call about the same subscription was in its way. A conflict in
+// what is stored here still needs a person.
+func busyProvider(err error) error {
+	if errors.Is(err, domain.ErrConflict) {
+		return errors.Join(ErrAmbiguous, err)
+	}
+	return err
+}
+
 func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExitSource) (bool, error) {
 	switch source.Source {
 	case domain.ChannelCard:
@@ -229,7 +239,7 @@ func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExi
 		// Stripe repeats the first answer of a key for a day, also a failure, so
 		// each attempt has its own. To end a subscription twice changes nothing.
 		if err := s.Stripe.CancelRenewal(ctx, source.RemoteID, fmt.Sprintf("pay:exit:%s:cancel:%d", source.ID, source.Attempts)); err != nil {
-			return false, err
+			return false, busyProvider(err)
 		}
 		fact, err = s.Stripe.RetrieveLifecycle(ctx, source.RemoteID)
 		if err != nil {
@@ -272,7 +282,7 @@ func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExi
 			return true, nil
 		}
 		if err := s.PixAuto.Provider.CancelPixAutoAuthorization(ctx, source.RemoteID); err != nil {
-			return false, err
+			return false, busyProvider(err)
 		}
 		authorization, err = s.PixAuto.Provider.RetrievePixAutoAuthorization(ctx, source.RemoteID)
 		if err != nil {

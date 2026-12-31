@@ -7,15 +7,19 @@ Accepted (2026-12-30). It changes no image and no data.
 ## Context
 
 PostgreSQL 19.0 was released on 2026-11-19. Two studies on 2026-12-30 compared it
-with the version that we run: one with a copy of the production data, one with the
-migrated schema and synthetic rows. Both gave equal answers. The numbers and how to
-compare again are in [capacity](../operations/capacity.md#technology-choices): the
-weekly import gets cheaper, the nearby search and each job of the queue a little
-dearer, and no reader would notice. The database is idle most of the day, so none of it makes a
-server smaller.
+with the version that we run. The first used the migrated schema and synthetic
+rows. The second used a copy of the production data, and both versions gave the
+same answers. The numbers of the second and how to compare again are in
+[capacity](../operations/capacity.md#technology-choices): the weekly import gets
+cheaper, the nearby search a little dearer, and no reader would notice. A job of the
+queue took 6.5 % more instructions. The database is idle most of the day, so none of
+it makes a server smaller.
 
-The tests of this repository pass on 19.0 with PostGIS 3.7.0. One test refuses it on
-purpose: `read_metrics_test.go` accepts version 18 only.
+Only a part of the tests ran on 19.0, in the first study with PostGIS 3.7.0: the
+runtime grants, the module watch, two tests of `ops` that read the database, and
+the probes of the API. They passed. In the package of the station reads one test
+refused it on purpose: `read_metrics_test.go` accepts version 18 only. The tests of
+the companies, the payments and the other modules did not run on 19.
 
 ## Decision
 
@@ -31,6 +35,7 @@ Compare again when one of these is true:
 
 ## Before a change to 19
 
+- The complete suites pass on the new version, not only the part named above.
 - The extensions that no table uses (`fuzzystrmatch`, `postgis_topology` and
   `postgis_tiger_geocoder`, which the image creates) leave the database first. With
   them, a backup made on 19 does not restore cleanly.

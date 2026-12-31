@@ -59,7 +59,12 @@ type Settlement struct {
 	Status          SettlementStatus
 	Authority       SettlementAuthority
 	SettledAt       time.Time
+	// PaidUntil is the end of the month that the provider charged, when it names one.
+	PaidUntil time.Time
 }
+
+// longestMonth is one day more than any month.
+const longestMonth = 32 * 24 * time.Hour
 
 func (s Settlement) Validate() error {
 	if !validText(s.ID, MaxText) || !validText(s.OrderID, MaxText) ||
@@ -88,6 +93,9 @@ func (s Settlement) Validate() error {
 	}
 	if s.SettledAt.IsZero() {
 		return fmt.Errorf("%w: settlement time", ErrInvalid)
+	}
+	if s.PaidUntil.Sub(s.SettledAt) > longestMonth {
+		return fmt.Errorf("%w: settlement month", ErrInvalid)
 	}
 	return nil
 }
@@ -135,6 +143,21 @@ func NextPeriod(settledAt, currentEnd time.Time, anchorDay int) (Period, error) 
 		return Period{}, fmt.Errorf("%w: period duration", ErrInvalid)
 	}
 	return Period{Start: start, End: end, AnchorDay: anchor, Reason: reason}, nil
+}
+
+// through lengthens the period to the end of the month that the provider charged.
+// A provider counts its months from the purchase, in UTC and also over a short month,
+// so a month from the day of a renewal can end days before the next charge.
+func (p Period) through(paidUntil time.Time) (Period, error) {
+	if !paidUntil.After(p.End) {
+		return p, nil
+	}
+	location, err := time.LoadLocation(BillingTimezone)
+	if err != nil {
+		return Period{}, fmt.Errorf("%w: billing timezone", ErrUnavailable)
+	}
+	p.End, p.AnchorDay = paidUntil.UTC(), paidUntil.In(location).Day()
+	return p, nil
 }
 
 func addMonth(start time.Time, anchor int, location *time.Location) time.Time {
@@ -475,6 +498,9 @@ func (e *Entitlement) ApplySettlement(offer Offer, order *Order, attempt *Attemp
 	}
 	period, err := NextPeriod(settlement.SettledAt, paidThrough, anchor)
 	if err != nil {
+		return SettlementResult{}, err
+	}
+	if period, err = period.through(settlement.PaidUntil); err != nil {
 		return SettlementResult{}, err
 	}
 	grant := Grant{

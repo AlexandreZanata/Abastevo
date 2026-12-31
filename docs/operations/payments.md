@@ -78,8 +78,8 @@ and deduplicate renewals by verified invoice service period.
 Stripe names the order of the checkout in every invoice of a subscription. A
 renewal (`billing_reason: subscription_cycle`) therefore gets an order of its
 own, keyed by the subscription and the start of the paid month, with the offer
-and the price of the first one. A second payment for the same month is an
-excess payment.
+and the price of the first one, also after the catalog changed. A second payment
+for the same month is an excess payment.
 
 ## Key rotation
 
@@ -112,7 +112,11 @@ existing subscriptions.
   rows per configured channel. Missed, reordered or duplicate deliveries
   converge through the same drain — never per-read provider polling.
 - Unknown authenticated events are retained minimally with no effect;
-  conflicting deliveries are marked `CONFLICT`, never reprocessed.
+  conflicting deliveries are marked `CONFLICT`, never reprocessed. When such a
+  notice was about money that arrived (`invoice.paid`, `PAYMENT_RECEIVED`), the
+  watch of the modules tells it (`payments/notice-refused`) until the payment is
+  accepted, or for thirty days. Nothing here reads the notice again, so find the
+  payment in the page of the provider and give the money back there.
 - Temporary provider failures defer the affected verified event and allow
   other inbox rows to drain. Stuck `PENDING` rows: inspect `payment_inbox` (`state`, `attempts`,
   `last_error`, `received_at`); fix the blocking cause (credentials,
@@ -125,9 +129,9 @@ existing subscriptions.
   the renewals that a person or an account deletion asked to end
   (`payment_billing_exit_sources`). A source waits fifteen minutes after its
   first failure and twice as long after each other one, up to twelve hours;
-  twenty attempts take a week. An outage or a refused key is tried again; an
-  answer that names another subscription, and the twentieth failure, become
-  `REVIEW`. The watch of the modules tells a request that is open for a day
+  twenty attempts take a week. An outage, a refused key and a provider that is
+  busy with another call (409) are tried again; an answer that names another
+  subscription, and the twentieth failure, become `REVIEW`. The watch of the modules tells a request that is open for a day
   or in `REVIEW` while the subscription still renews (`payments/leaving-stuck`):
   end the subscription in the page of the provider, and the notice of the
   provider closes the incident.

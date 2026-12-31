@@ -1194,3 +1194,50 @@ func TestEnterpriseOfferNeverCarriesAppCapabilities(t *testing.T) {
 		t.Fatal("approved enterprise fixture must carry no app capabilities")
 	}
 }
+
+// B-BR-PAY-14: a paid month lasts at least until the end of the month that the
+// provider charged, and a payment that was late keeps its whole month.
+func TestAPaidMonthReachesTheEndThatTheProviderCharged(t *testing.T) {
+	at := func(text string) time.Time {
+		t.Helper()
+		when, err := time.Parse(time.RFC3339, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return when
+	}
+	for name, c := range map[string]struct {
+		paid, until, end string
+		anchor           int
+	}{
+		"no month is named":                    {"2027-02-28T16:00:00Z", "", "2027-03-28T16:00:00Z", 28},
+		"charged an hour after it began":       {"2027-02-28T16:00:00Z", "2027-03-31T15:00:00Z", "2027-03-31T15:00:00Z", 31},
+		"the month of a usual day":             {"2027-03-10T16:00:00Z", "2027-04-10T15:00:00Z", "2027-04-10T16:00:00Z", 10},
+		"the card worked ten days later":       {"2027-03-20T16:00:00Z", "2027-04-10T15:00:00Z", "2027-04-20T16:00:00Z", 20},
+		"paid after the month ended":           {"2027-04-20T16:00:00Z", "2027-04-10T15:00:00Z", "2027-05-20T16:00:00Z", 20},
+		"the last evening, by UTC a day later": {"2027-03-01T02:00:00Z", "2027-04-01T01:00:00Z", "2027-04-01T01:00:00Z", 31},
+	} {
+		t.Run(name, func(t *testing.T) {
+			entitlement := testEntitlement(t)
+			order, attempt, settlement := fixturePurchase(t, &entitlement, "month", at(c.paid))
+			if c.until != "" {
+				settlement.PaidUntil = at(c.until)
+			}
+			grant := applyGrant(t, &entitlement, &order, attempt, settlement)
+			if !grant.Start.Equal(at(c.paid)) || !grant.End.Equal(at(c.end)) || grant.AnchorDay != c.anchor {
+				t.Fatalf("from %s until %s, day %d, want until %s, day %d", grant.Start, grant.End, grant.AnchorDay, c.end, c.anchor)
+			}
+			// The next charge of a month is early or on time, so nothing is lost or paid twice.
+			order, attempt, settlement = fixturePurchase(t, &entitlement, "next", grant.End)
+			if next := applyGrant(t, &entitlement, &order, attempt, settlement); !next.Start.Equal(grant.End) || next.AnchorDay != c.anchor {
+				t.Fatalf("the month after it starts at %s with day %d", next.Start, next.AnchorDay)
+			}
+		})
+	}
+	entitlement := testEntitlement(t)
+	_, _, settlement := fixturePurchase(t, &entitlement, "year", at("2027-02-28T16:00:00Z"))
+	settlement.PaidUntil = at("2028-02-28T16:00:00Z")
+	if err := settlement.Validate(); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a month that ends after a year: %v", err)
+	}
+}

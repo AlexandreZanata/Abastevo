@@ -50,9 +50,10 @@ watch never changes an answer of the product.
 - **B-BR-MODULE-10 — A blind check is told.** A check that did not answer is asked
   again after five minutes. One or two failures say nothing: a release, a lock or a
   busy database ends by itself. After three in a row the warning `modules_blind`
-  names the check until it answers again, and it is asked once an hour, so that a
-  question that always runs out of time does not become the load. The incident of
-  the module does not change meanwhile (04).
+  names the check until it answers again. From then on it is asked at its own
+  interval, or once an hour when that is longer: a daily question that always runs
+  out of time must not run every five minutes. The incident of the module does not
+  change meanwhile (04).
 
 The limits of 03, 04 and 10 are proved in
 [`ModuleHealth.lean`](../../contracts/lean/Abastevo/Rules/ModuleHealth.lean)

@@ -14875,7 +14875,7 @@ paths:
       description: B-BR-MODULE-01 to 08. Names of the code, codes, times and counts only.
       responses:
         '200':
-          description: The state now, the answers of the last day and the last 50 incidents.
+          description: The state now, the answers of the last day, every open incident and the last 50 that closed.
           content:
             application/json:
               schema:
@@ -14918,7 +14918,6 @@ paths:
                               looked_at: {type: string, format: date-time}
                   incidents:
                     type: array
-                    maxItems: 50
                     items:
                       type: object
                       required: [module, label, signal, level, detail, revision, opened_at, closed_at]

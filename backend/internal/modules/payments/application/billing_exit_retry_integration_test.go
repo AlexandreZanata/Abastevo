@@ -3,6 +3,7 @@
 package application_test
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -111,6 +112,73 @@ func TestBillingExitWaitsWhileTheKeyIsRefused(t *testing.T) {
 		t.Fatalf("with a new key: %+v, %v", exit, err)
 	}
 	l.expect("with a new key", "DONE", "DONE")
+}
+
+// B-BR-PAY-19: a provider that answers that another call is in the way of this one is
+// asked again; one conflict must not leave a subscription running for good.
+func TestBillingExitGoesOnAfterAConflictOfTheProvider(t *testing.T) {
+	l := newLeavingByCard(t)
+	l.stripe.cancelErr = paydomain.ErrConflict
+	if err := l.service.RequestAccountExit(t.Context(), l.owner); err != nil {
+		t.Fatal(err)
+	}
+	l.expect("one conflict", "PENDING", "PENDING")
+	for range 25 {
+		l.later()
+		l.drain()
+	}
+	if l.stripe.cancelCount != 20 {
+		t.Fatalf("asked %d times about a conflict that does not end, want 20", l.stripe.cancelCount)
+	}
+	l.expect("a conflict that does not end", "REVIEW", "REVIEW")
+
+	l = newLeavingByCard(t)
+	l.stripe.cancelErr = paydomain.ErrConflict
+	if err := l.service.RequestAccountExit(t.Context(), l.owner); err != nil {
+		t.Fatal(err)
+	}
+	l.stripe.cancelErr = nil
+	l.later()
+	l.drain()
+	l.expect("the other call ended", "DONE", "DONE")
+}
+
+// busyPixAuto refuses the first calls that end a mandate, as Asaas does while it
+// works on another one.
+type busyPixAuto struct {
+	*fakePixAutoProvider
+	conflicts int
+}
+
+func (p *busyPixAuto) CancelPixAutoAuthorization(ctx context.Context, id string) error {
+	if p.conflicts > 0 {
+		p.conflicts--
+		return paydomain.ErrConflict
+	}
+	return p.fakePixAutoProvider.CancelPixAutoAuthorization(ctx, id)
+}
+
+func TestBillingExitGoesOnAfterAConflictOfPix(t *testing.T) {
+	pool := freshCheckoutDB(t)
+	store := payadapters.NewStore(pool)
+	owner := seedCheckoutOwner(t, pool)
+	provider := newFakePixAutoProvider()
+	pixAuto := newPixAutoService(t, store, provider)
+	activePixAuto(t, pixAuto, provider, owner)
+	pixAuto.Provider = &busyPixAuto{fakePixAutoProvider: provider, conflicts: 1}
+	service := newBillingExitService(store, &fakeOwnerProof{reject: map[string]bool{}}, nil, pixAuto)
+	if err := service.RequestAccountExit(t.Context(), owner); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"PENDING", "DONE"} {
+		exit, found, err := store.LatestBillingExit(t.Context(), owner)
+		if err != nil || !found || exit.State != want {
+			t.Fatalf("exit=%+v found=%v err=%v, want %s", exit, found, err, want)
+		}
+		if _, err := service.Reconcile(t.Context(), exit.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // B-BR-PAY-19: the attempts have an end, and the end is told: it needs a person.
