@@ -12725,3 +12725,19 @@ AV-012674	add	landing	renderer	addMarketNotice	landing/scripts/build.mjs
 AV-012675	add	landing	css	.mp-grid[hidden]	landing/static/assets/market-pro.css
 AV-012676	add	landing	renderer	start.mapTitle	landing/src/market-pro.ts
 AV-012677	add	landing	renderer	start.showRegion	landing/src/market-pro.ts
+AV-012678	add	admin-web	css	.modules-table td	admin-web/static/assets/admin.css
+AV-012679	add	admin-web	dom-class	ModulesView	admin-web/src/modules.ts
+AV-012680	add	admin-web	element	#modules-closed	admin-web/static/app/index.html
+AV-012681	add	admin-web	element	#modules-closed-table	admin-web/static/app/index.html
+AV-012682	add	admin-web	element	#modules-closed-title	admin-web/static/app/index.html
+AV-012683	add	admin-web	element	#modules-error	admin-web/static/app/index.html
+AV-012684	add	admin-web	element	#modules-open	admin-web/static/app/index.html
+AV-012685	add	admin-web	element	#modules-open-table	admin-web/static/app/index.html
+AV-012686	add	admin-web	element	#modules-open-title	admin-web/static/app/index.html
+AV-012687	add	admin-web	element	#modules-rows	admin-web/static/app/index.html
+AV-012688	add	admin-web	element	#modules-rows-table	admin-web/static/app/index.html
+AV-012689	add	admin-web	element	#modules-status	admin-web/static/app/index.html
+AV-012690	add	admin-web	element	#modules-title	admin-web/static/app/index.html
+AV-012691	add	admin-web	element	#view-modules	admin-web/static/app/index.html
+AV-012692	add	admin-web	renderer	ModulesView.load	admin-web/src/modules.ts
+AV-012693	add	admin-web	renderer	ModulesView.render	admin-web/src/modules.ts
