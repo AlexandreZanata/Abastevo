@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +68,7 @@ test('the list states the situation in words and offers only what the state acce
   // The frame makes the tabs; this one is of the approvals.
   const tab = v.page.byId('view-pilots').appendChild(new FakeElement('button'));
   tab.setAttribute('aria-controls', 'pilots-section');
+  assert.match(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'), /<section[^>]* id="pilots-section"[^>]* data-tab=/, 'the frame finds it');
   const order = [];
   tab.addEventListener('click', () => order.push(FakeElement.focused));
   v.button(2, 'Ir para os pedidos').click();

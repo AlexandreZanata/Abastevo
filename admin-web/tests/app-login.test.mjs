@@ -275,14 +275,26 @@ test('an accepted key with a panel that does not open says so, after one more tr
     assert.equal(text('login-error'), '');
     assert.equal(path(), '/admin/accounts/');
   }
-  let first = true;
-  const once = await signedIn((input, method) => {
-    if (input !== '/v1/admin/session' || method !== 'GET' || !first) return null;
-    first = false;
-    return lost();
-  });
-  assert.equal(once.path(), '/admin/overview/');
-  assert.equal(once.text('login-error'), '');
+  for (const answer of [lost, denied]) {
+    let first = true;
+    const once = await signedIn((input, method) => {
+      if (input !== '/v1/admin/session' || method !== 'GET' || !first) return null;
+      first = false;
+      return answer();
+    });
+    assert.equal(once.path(), '/admin/overview/');
+    assert.equal(once.text('login-error'), '');
+  }
+});
+
+test('a session that ends while the panel opens keeps the page that was asked for', async () => {
+  let ended = true;
+  const { signIn, text, path } = await signedIn((input) => (ended && input === '/v1/admin/second-factor' ? denied() : null), { path: '/admin/audit/', background: [] });
+  assert.equal(path(), '/admin/login/');
+  assert.equal(text('login-status'), ENDED);
+  ended = false;
+  await signIn();
+  assert.equal(path(), '/admin/audit/');
 });
 
 // BO-111.

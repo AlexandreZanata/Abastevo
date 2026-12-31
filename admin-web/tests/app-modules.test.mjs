@@ -129,6 +129,13 @@ test('each check shows its sentence, its rule and what the last look saw', async
   assert.equal(page.byId('modules-history-table').hidden, true);
 });
 
+test('a problem without an open incident never takes the date of one that ended', async () => {
+  const { lines } = await openModules(health([module('coins', 'Moedas', [signal('jobs', { level: 'BROKEN', look: 'BROKEN' })])], [
+    incident('coins', 'Moedas', 'jobs', { opened_at: ago(300), closed_at: ago(200) }),
+  ]));
+  assert.equal(lines('problems')[0].at(-1), 'Começou antes do que o histórico mostra.');
+});
+
 test('an old look is never shown as everything works', async () => {
   const works = [module('prices', 'Preços', [signal('http')])];
   const fine = await openModules(health(works));

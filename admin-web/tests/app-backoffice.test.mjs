@@ -778,8 +778,12 @@ test('"Sair" empties every field of every page and forgets the command of every 
 
 test('a decision on its way neither holds back nor speaks to the next person', async () => {
   const held = [];
+  const keys = [];
   const page = await open('/admin/moderation/', (input, init) => {
-    if (init.method === 'POST') return new Promise((resolve) => { held.push(resolve); });
+    if (init.method === 'POST') {
+      keys.push(init.headers['Idempotency-Key']);
+      return new Promise((resolve) => { held.push(resolve); });
+    }
     return jsonResponse(200, input.includes('/cases/') ? { case: report, content: null, history: [], allowed: ['INVALIDATE'] } : { items: [report], counts: [], next_cursor: '' });
   });
   const decide = async () => {
@@ -797,6 +801,7 @@ test('a decision on its way neither holds back nor speaks to the next person', a
   await settle();
   await decide();
   assert.equal(held.length, 2, 'the second one is sent');
+  assert.notEqual(keys[1], keys[0], 'and is an operation of its own');
   held[0](jsonResponse(503, { error: { code: 'admin.unavailable', message: 'x' } }));
   await settle();
   assert.deepEqual([page.byId('moderation-status').textContent, page.byId('moderation-detail-error').textContent], ['Enviando…', '']);
@@ -1010,6 +1015,7 @@ test('the team offers what the state of each person accepts, and looks at the en
     { ...ana, id: id(7), name: 'Caio', state: 'SUSPENDED', access_until: over },
     { ...ana, id: id(8), name: 'Duda', state: 'SUSPENDED', access_until: null },
     { ...ana, id: id(9), name: 'Eva', state: 'REMOVED' },
+    { ...ana, id: id(5), name: 'Gil', access_until: over },
   ];
   const sent = [];
   const page = await open('/admin/team/', (input, init) => {
@@ -1021,7 +1027,7 @@ test('the team offers what the state of each person accepts, and looks at the en
   const common = ['Mudar cargos', 'Editar', 'Novo convite'];
   assert.deepEqual([...rows].map((row) => buttons(row).map((b) => b.textContent)), [
     [...common, 'Suspender', 'Remover'], [...common, 'Remover'],
-    [...common, 'Reativar', 'Remover'], [...common, 'Reativar', 'Remover'], [],
+    [...common, 'Reativar', 'Remover'], [...common, 'Reativar', 'Remover'], [], [...common, 'Suspender', 'Remover'],
   ]);
   const form = page.byId('team-form');
   const confirm = async (row, button) => {
@@ -1037,7 +1043,8 @@ test('the team offers what the state of each person accepts, and looks at the en
   await press(rows[3], 'Novo convite');
   assert.match(form.textContent, /deixa de funcionar para sempre\. Para a pessoa voltar com a mesma chave, use “Reativar”/);
   await confirm(3, 'Novo convite');
-  assert.deepEqual(sent, [`/v1/admin/team/members/${id(8)}/invite`]);
+  await confirm(5, 'Suspender');
+  assert.deepEqual(sent, [`/v1/admin/team/members/${id(8)}/invite`, `/v1/admin/team/members/${id(5)}/suspend`], 'an end date in the past stops no suspension');
 });
 
 // BUC-BO-07: an area that could not be counted is named, never taken for empty.

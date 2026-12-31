@@ -343,3 +343,15 @@ test('a post without an answer frees the desk, and trying again is the same oper
   assert.match(page.text('status'), /^Rascunho salvo/);
   assert.equal(new Set(keys).size, 1);
 });
+
+test('an action on a line of the agenda that gets no answer says that it is safe to repeat', async (t) => {
+  const page = await open((input, { method, signal }) => {
+    if (method === 'POST' && input.startsWith('/v1/admin/forum/')) throw signal.reason;
+    return null;
+  }, { waiting: [entry()] });
+  const late = AbortSignal.abort(new DOMException('late', 'TimeoutError'));
+  t.mock.method(AbortSignal, 'timeout', () => late);
+  line(page, 'Tirar da agenda').click();
+  await settle();
+  assert.equal(page.text('error'), 'O servidor não respondeu a tempo. Tente de novo. A mesma ação não é feita duas vezes.');
+});

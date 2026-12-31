@@ -941,6 +941,14 @@ test('a failure after the row was clicked again gives the text back, unless ther
     await answer(refusal(409, 'helpdesk.conflict'));
     assert.equal(form()[0], 'Outra linha.');
   }
+  // A newer text that waits for its report stays as well.
+  const waiting = await sending();
+  await waiting.row(0);
+  input(waiting.page, 'helpdesk-reply').value = 'Outra linha.';
+  await waiting.row(1);
+  await waiting.answer(refusal(503, 'helpdesk.unavailable'));
+  await waiting.row(0);
+  assert.equal(waiting.form()[0], 'Outra linha.');
   // Written under another report meanwhile: each keeps its own.
   const { page, row, answer, form } = await sending();
   await row(1);

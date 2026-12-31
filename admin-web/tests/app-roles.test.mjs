@@ -217,6 +217,9 @@ test('accounts: each command repeats its operation after a lost answer, and says
   await settle();
   assert.equal(text('grant-success'), 'Benefício concedido por 30 dias.');
   assert.equal(sent.length, 1);
+  giveDays(page);
+  await settle();
+  assert.notEqual(sent[1].key, sent[0].key, 'what was done and is asked for again is a new operation');
   page.byId('grant-reason').value = REASON;
   await twice(() => page.byId('grant-form').dispatch('submit'), () => page.byId('grant-reason'), 'grant-error');
   const revoke = () => page.byId('grants').querySelector('form');
@@ -266,6 +269,8 @@ test('accounts: while a benefit is on its way no other is sent, also under anoth
   assert.equal(sent.length, 1);
   assert.equal(text('grant-success'), 'Enviando…');
   assert.equal(page.byId('grant-save').disabled, true);
+  await pick('alpha');
+  assert.equal(page.byId('grants').querySelector('button').disabled, true, 'the row that was drawn meanwhile rests too');
   await pick('bravo');
   assert.equal(page.byId('grant-save').disabled, true);
   assert.equal(text('grant-success'), '');
@@ -289,6 +294,26 @@ test('roles: a badge drawn while another one is on its way rests too', async () 
   release();
   await settle();
   assert.deepEqual(presses(), [false]);
+});
+
+test('roles: a late list of badges never shows under another account or over a newer one', async () => {
+  const held = [];
+  const badge = (label) => ({ id: label, role: 'support_agent', label, state: 'REVOKED', start_at: '2026-10-27T12:00:00Z', end_at: null, revoked_at: null });
+  const { page, pick } = await openAccounts((input, init) => (init.method !== 'POST' && (input.endsWith('/roles') || input.endsWith(ACCOUNT_B))
+    ? new Promise((resolve) => { held.push((label) => resolve(jsonResponse(200, { items: [badge(label)] }))); }) : handler(input, init)));
+  const list = () => page.byId('role-events').textContent;
+  await pick('alpha');
+  await pick('alpha');
+  held[1]('Papel novo');
+  await settle();
+  held[0]('Papel antigo');
+  await settle();
+  assert.match(list(), /^Papel novo/);
+  await pick('alpha');
+  await pick('bravo');
+  held[2]('Papel de alpha');
+  await settle();
+  assert.equal(list(), 'Carregando…');
 });
 
 // B-BR-BO-113.

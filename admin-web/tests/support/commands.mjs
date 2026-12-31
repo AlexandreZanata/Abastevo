@@ -8,7 +8,7 @@ export async function repeatsOperation({ sent, lose, send, change, error }) {
   sent.length = 0;
   lose(true);
   await send();
-  assert.match(error(), /Falha de rede/, sent[0]?.path);
+  assert.match(error(), /Falha de rede\. Verifique a conexão e tente de novo\.$/, sent[0]?.path);
   await send();
   change();
   await send();
