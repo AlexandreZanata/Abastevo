@@ -28,7 +28,7 @@ func (p *panel) seed() []string {
 	p.exec(`INSERT INTO community_driver_aliases(alias,account_id) VALUES ('rrrr-2222-rrrr',$1)`, author)
 	p.exec(`INSERT INTO directory_stations(id,display_name,address,municipality_code,state,status) VALUES ($1,'Posto Sintético','{}','5103403','MT','ACTIVE')`, station)
 	p.exec(`INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,raw_price_text,condition_kind,qualifier_key,received_at,policy_version)
-		VALUES ($1,'ref-synthetic','s1',$2,'ETHANOL','LITER',3990,'3,99','ANY','',now(),'community-v1')`, target(0), station)
+		VALUES ($1,'ref-synthetic','s1',$2,'ETHANOL','L',3990,'3,99','ANY','',now(),'community-v1')`, target(0), station)
 	for n, state := range []string{"VALIDATING", "VALIDATED"} {
 		p.exec(`INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,reason_codes,policy_version,occurred_at,actor_ref)
 			VALUES (gen_random_uuid(),$1,$2,$3,'{synthetic}','community-v1',now(),'policy')`, target(0), n+1, state)

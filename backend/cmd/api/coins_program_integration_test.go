@@ -77,7 +77,7 @@ func (c coinsAPI) threeDays(t *testing.T, account, station string) {
 	c.exec(t, `WITH o AS (
 			INSERT INTO community_observations (id, contributor_ref, client_submission_id, station_id, fuel_product, unit, amount_milli_brl,
 				condition_kind, qualifier_key, received_at, policy_version)
-			SELECT gen_random_uuid(), i.attribution_token, 'three-days-' || n, $2, 'GASOLINE', 'L', 5990, 'STANDARD', '', now() - n * interval '1 day', 'test'
+			SELECT gen_random_uuid(), i.attribution_token, 'three-days-' || n, $2, 'GASOLINE_REGULAR', 'L', 5990, 'STANDARD', '', now() - n * interval '1 day', 'test'
 			FROM account_contributor_bindings b JOIN identity_contributors i ON i.id::text = b.contributor_id, generate_series(1, 3) n
 			WHERE b.account_id = $1 RETURNING id)
 		INSERT INTO community_observation_decisions (id, observation_id, sequence, to_state, policy_version)
