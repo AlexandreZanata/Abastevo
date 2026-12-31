@@ -670,6 +670,57 @@ test('a role given or taken while the panel is open reaches the menu on the next
   assert.equal(page.byId('view-coins').hidden, true);
 });
 
+// B-BR-BO-113: what the earlier person asked for is answered after the next sign-in.
+test('the roles and the counts of the earlier person never reach the next one', async () => {
+  const who = { member_name: 'Ana', permissions: ['moderation.read'] };
+  let hold = false;
+  const held = [];
+  let logins = 0;
+  const answer = (input, method) => {
+    if (input === '/v1/admin/session') return method === 'POST' ? { csrf_token: `csrf-${logins += 1}` } : { key_fingerprint: 'fixture', expires_at: '', owner: false, ...who };
+    if (input === '/v1/admin/overview') return { items: [{ area: 'moderation', count: who.member_name === 'Ana' ? 7 : 2 }] };
+    if (input.includes(`/cases/${report.id}`)) return { case: report, content: null, history: [], allowed: ['INVALIDATE'] };
+    return { items: input.includes('/moderation/') ? [report] : [], counts: [], next_cursor: '' };
+  };
+  const page = await app.mount({
+    home: false,
+    background: ['/v1/admin/second-factor'],
+    fetchHandler(input, { method = 'GET' }) {
+      if (method === 'DELETE') return new Response(null, { status: 204 });
+      const given = jsonResponse(200, answer(input, method));
+      return hold && ['/v1/admin/session', '/v1/admin/overview'].includes(input) ? new Promise((resolve) => { held.push(() => resolve(given)); }) : given;
+    },
+  });
+  const signIn = async () => {
+    page.byId('admin-key').value = 'fixture-login';
+    page.byId('login-form').dispatch('submit');
+    await settle();
+  };
+  const go = async (path) => {
+    page.window.popTo(path);
+    await settle();
+  };
+  await signIn();
+  await go('/admin/moderation/');
+  await press(page.byId('moderation-list'), 'Comentário do fórum');
+  typeReason(page.byId('moderation-case'), 'Ofensa clara a outra pessoa');
+  hold = true;
+  who.permissions = ['moderation.read', 'usage.read'];
+  await press(page.byId('moderation-case'), 'Retirar conteúdo');
+  await go('/admin/moderation/');
+  assert.equal(held.length, 2, 'the count after the decision, and the roles with the page');
+  hold = false;
+  Object.assign(who, { member_name: 'Beto', permissions: ['moderation.read', 'audit.read'] });
+  page.byId('logout-button').click();
+  await settle();
+  await signIn();
+  await go('/admin/audit/');
+  for (const release of held) release();
+  await settle();
+  assert.equal(page.window.location.pathname, '/admin/audit/', 'Ana may not open it, and Beto is there');
+  assert.equal(page.byId('count-moderation').textContent, '2 pendências');
+});
+
 // BO-01: the owner report and the affiliate ledger belong to no role.
 const shell = renderShell(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'));
 

@@ -152,9 +152,10 @@ function navigate(path: string): void {
 // The owner may change the roles of a person whose panel is open. Each page
 // asks again, so the menu follows on the next click (B-BR-BO-52).
 async function followRoles(): Promise<void> {
+  const same = api.thisSession();
   try {
     const { owner, permissions } = await api.whoami();
-    if (!api.hasSession() || permissions.join() === access.permissions.join()) return;
+    if (!same() || permissions.join() === access.permissions.join()) return;
     access = { owner, permissions };
     route();
   } catch {
