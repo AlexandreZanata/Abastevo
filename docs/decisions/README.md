@@ -36,6 +36,6 @@ supersedes it, never by editing history.
 | [035](035-untrusted-helpdesk-attachments.md) | Help report attachments are untrusted bytes |
 | [036](036-active-defense.md) | Active defence: rules contain, AI only explains, the owner chooses the mode |
 | [037](037-external-photo-storage.md) | One private storage, ours or an external S3-compatible one, off by default |
-| [039](039-postgresql-19-evaluation.md) | Retain PostgreSQL 18 + PostGIS 3.6; defer PostgreSQL 19 + PostGIS 3.7 until 19.1+ / 3.7.1+ |
+| [039](039-postgresql-19-evaluation.md) | Stay on PostgreSQL 18; compare with 19 again from 19.2 |
 
 Enterprise-suite decisions are recorded in [enterprise/decisions.md](../enterprise/decisions.md).
