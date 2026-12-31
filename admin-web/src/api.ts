@@ -786,6 +786,9 @@ export interface RoleInfo {
   label: string;
 }
 
+/** A public badge that an account has or had (STF-07). */
+export type AccountBadge = Pick<StaffAssignment, 'id' | 'role' | 'label' | 'state' | 'start_at' | 'end_at' | 'revoked_at'>;
+
 export interface StaffAssignment {
   id: string;
   account_id: string;
@@ -1088,9 +1091,9 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'contributor.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'staff.invalid': 'Papel ou data inválidos.',
   'staff.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
-  'staff.exists': 'Já existe assignment ativo desse papel para a conta.',
-  'staff.already-revoked': 'Assignment já revogado.',
-  'staff.not-found': 'Assignment não encontrado.',
+  'staff.exists': 'A conta já tem este papel.',
+  'staff.already-revoked': 'Este papel já foi revogado.',
+  'staff.not-found': 'Este papel não existe mais.',
   'staff.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'forum.not-found': 'Publicação do fórum não encontrada.',
   'forum.revision-conflict': 'A publicação foi alterada por outro usuário. Recarregue os dados antes de salvar.',

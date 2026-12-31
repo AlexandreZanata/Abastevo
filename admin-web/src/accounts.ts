@@ -1,4 +1,4 @@
-import { errorMessage, isUnauthorized, type AdminApi, type AccountDetail, type AccountSummary, type GrantView, type StaffAssignment } from './api.js';
+import { ApiError, errorMessage, isUnauthorized, type AccountBadge, type AdminApi, type AccountDetail, type AccountSummary, type GrantView } from './api.js';
 import { clear as clearChildren, Commands, node as el, restButtons, restInside, setAlert, text, when as formatDateTime } from './dom.js';
 import { rowTitle } from './labels.js';
 import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
@@ -6,7 +6,7 @@ import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, sear
 export const ACCOUNTS_PATH = '/admin/accounts/';
 
 // The directory and its controls share one account selection for this session.
-export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): void; reset(): void } {
+export function bindAccounts(api: AdminApi, allows: (permission: string) => boolean): { leave(): void; reset(): void } {
   let selected: AccountDetail | null = null;
 
   let pageGeneration = 0;
@@ -15,6 +15,10 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
   let accountCursors: string[] = [];
   let accountFilters = { q: '', status: '', access: '' };
   const statusLabels = new Map([['active', 'Ativa'], ['suspended', 'Suspensa'], ['deleted', 'Excluída']]);
+
+  let badgeGeneration = 0;
+  // Whether a badge in the list was given on this page.
+  let done = false;
 
   let giving = false;
   // Giving and revoking share one `Commands`: after a revocation the same
@@ -150,7 +154,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
     for (const id of ['grant-panel', 'detail-facts', 'subscription-note']) el(id).hidden = false;
     const active = detail.status.toLowerCase() === 'active';
     el('name-panel').hidden = !detail.display_name || detail.status.toLowerCase() === 'deleted';
-    el('grant-form').hidden = el('grant-subtitle').hidden = el('role-panel').hidden = !active;
+    el('grant-form').hidden = el('grant-subtitle').hidden = el('role-form').hidden = !active;
+    el('role-panel').hidden = false;
     refreshGrantMode();
     el<HTMLElement>('detail-alias').textContent = detail.display_name
       ? `${detail.display_name} · ${detail.alias}`
@@ -229,6 +234,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
       if (ticket !== detailGeneration) return;
       if (detail.account_id !== accountId) throw new Error('Account mismatch');
       renderDetail(detail);
+      void loadBadges(detail);
       el(status).textContent = message;
       if (message) {
         el<HTMLInputElement>('grant-replace').checked = false;
@@ -267,7 +273,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
     function search(): void {
       const q = queryInput.value.trim();
       // Only the owner lists every account; the API refuses an employee without a search.
-      const invalid = q === '' && isOwner() ? null : searchError(q);
+      const invalid = q === '' && allows('owner') ? null : searchError(q);
       if (invalid !== null) {
         setAlert('search-error', invalid);
         return;
@@ -352,11 +358,11 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
     });
   }
 
-  function renderAssignmentRow(assignment: StaffAssignment, alias: string): HTMLLIElement {
+  function renderBadge(assignment: AccountBadge, account: AccountDetail): HTMLLIElement {
     const row = document.createElement('li');
-    const until = assignment.end_at === null || assignment.end_at === '' ? '' : formatDateTime(assignment.end_at);
     rowTitle(row, assignment.label, assignment.state);
-    row.appendChild(text('p', until === '' ? 'Sem data final' : `Válido até ${until}`));
+    row.appendChild(text('p', `Desde ${formatDateTime(assignment.start_at)} · ${assignment.end_at ? `até ${formatDateTime(assignment.end_at)}` : 'sem data final'}`));
+    if (assignment.revoked_at) row.appendChild(text('p', `Revogado em ${formatDateTime(assignment.revoked_at)}`));
     if (assignment.state === 'ACTIVE') {
       const revokeForm = document.createElement('form');
       revokeForm.className = 'inline-form';
@@ -385,8 +391,10 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
           const revoked = await api.revokeRole(assignment.id, reason.trim(), operation);
           clearChildren(row);
           rowTitle(row, revoked.label, revoked.state);
-          if (shows(assignment.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
-        }, under(assignment.account_id, alias, 'role-error'));
+          if (!shows(account.account_id)) return;
+          await loadBadges(account);
+          if (shows(account.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
+        }, under(account.account_id, account.alias, 'role-error'));
       });
       row.appendChild(revokeForm);
     }
@@ -396,9 +404,29 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
   function resetRoleEvents(): void {
     const list = el<HTMLUListElement>('role-events');
     clearChildren(list);
-    const hint = document.createElement('li');
-    hint.textContent = 'Nenhum papel atribuído nesta sessão — atribua abaixo ou consulte a auditoria.';
-    list.appendChild(hint);
+    list.appendChild(text('li', 'Carregando…'));
+    done = false;
+  }
+
+  // Asked for with the account and after each command. What an earlier server
+  // cannot list stays as this page did it.
+  async function loadBadges(account: AccountDetail): Promise<void> {
+    if (!allows('accounts.badges')) return;
+    const ticket = ++badgeGeneration;
+    const list = el('role-events');
+    try {
+      const { items } = await api.read<{ items: AccountBadge[] }>(`/v1/admin/accounts/${encodeURIComponent(account.account_id)}/roles`);
+      if (ticket !== badgeGeneration || !shows(account.account_id)) return;
+      clearChildren(list);
+      if (items.length === 0) list.appendChild(text('li', 'Nenhum papel atribuído.'));
+      for (const badge of items) list.appendChild(renderBadge(badge, account));
+    } catch (failure) {
+      if (ticket !== badgeGeneration || !shows(account.account_id) || isUnauthorized(failure)) return;
+      const missing = failure instanceof ApiError && failure.status === 404;
+      if (!done) clearChildren(list);
+      if (!missing) setAlert('role-error', errorMessage(failure));
+      else if (!done) list.appendChild(text('li', 'Este servidor ainda não lista os papéis de uma conta. Consulte a auditoria.'));
+    }
   }
 
   function wireRoles(): void {
@@ -431,7 +459,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
       if (!window.confirm(`Atribuir papel ${roleSelect.value} para ${selected.alias}?`)) {
         return;
       }
-      const { account_id: accountId, alias } = selected;
+      const account = selected;
+      const { account_id: accountId, alias } = account;
       const role = { code: roleSelect.value, endAt: endRaw === '' ? null : toEndOfDayIso(endRaw), reason: reasonInput.value.trim() };
       void roles.run(`${accountId}/roles`, role, async (operation) => {
         const assignment = await api.assignRole(accountId, role.code, role.endAt, role.reason, operation);
@@ -440,8 +469,10 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): { leave(): 
         reasonInput.value = '';
         const list = el<HTMLUListElement>('role-events');
         clearChildren(list);
-        list.appendChild(renderAssignmentRow(assignment, alias));
-        el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
+        list.appendChild(renderBadge(assignment, account));
+        done = true;
+        await loadBadges(account);
+        if (shows(accountId)) el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
       }, under(accountId, alias, 'role-error'));
     });
   }

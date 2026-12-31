@@ -38,6 +38,8 @@ function handler(input, init) {
   }
   if (input === `/v1/admin/accounts/${ACCOUNT_A}`) return jsonResponse(200, detail(ACCOUNT_A, 'alpha'));
   if (input === `/v1/admin/accounts/${ACCOUNT_B}`) return jsonResponse(200, detail(ACCOUNT_B, 'bravo'));
+  // An earlier server has no list of the badges: its GET is a plain 404.
+  if (input.endsWith('/roles') && init.method !== 'POST') return new Response('404 page not found\n', { status: 404 });
   if (input === `/v1/admin/accounts/${ACCOUNT_A}/roles`) {
     return jsonResponse(201, {
       id: 'assignment-a', account_id: ACCOUNT_A, role: 'support_agent', label: 'Suporte A',
@@ -143,7 +145,7 @@ test('roles: an assignment answered after switching accounts is not shown on the
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const { page, pick } = await openAccounts(async (input, init) => {
-    if (input === `/v1/admin/accounts/${ACCOUNT_A}/roles`) await gate;
+    if (input === `/v1/admin/accounts/${ACCOUNT_A}/roles` && init.method === 'POST') await gate;
     return handler(input, init);
   });
   await pick('alpha');
@@ -266,4 +268,52 @@ test('accounts: while a benefit is on its way no other is sent, also under anoth
   assert.equal(page.byId('grant-save').disabled, false);
   assert.equal(text('grant-error'), '', 'the failure of alpha is not said on the form of bravo');
   assert.equal(text('detail-error'), 'Conta alpha, envio não confirmado: Serviço indisponível. Tente mais tarde.');
+});
+
+// STF-07: what the account has or had, from the server.
+test('roles: the badges of an account come with it, also when it is suspended, and only a held one is revoked', async () => {
+  const badge = (n, state, more) => ({ id: `badge-${n}`, role: 'support_agent', label: `Papel ${n}`, state, start_at: '2026-10-27T12:00:00Z', end_at: null, revoked_at: null, ...more });
+  let badges = [badge(1, 'ACTIVE'), badge(2, 'EXPIRED', { end_at: '2026-11-01T02:59:59Z' }), badge(3, 'REVOKED', { revoked_at: '2026-11-02T12:00:00Z' })];
+  let status = 'SUSPENDED';
+  let fails = false;
+  const { page, pick } = await openAccounts((input, init) => {
+    if (input === `/v1/admin/accounts/${ACCOUNT_A}`) return jsonResponse(200, { ...detail(ACCOUNT_A, 'alpha'), status });
+    if (input.endsWith('/roles') && init.method === 'GET') return fails ? jsonResponse(503, { error: { code: 'staff.unavailable', message: 'x' } }) : jsonResponse(200, { items: input.includes(ACCOUNT_A) ? badges : [] });
+    if (input.endsWith('/badge-1/revoke')) {
+      badges = [badge(3, 'REVOKED'), badge(1, 'REVOKED', { revoked_at: '2026-12-01T12:00:00Z' })];
+      return jsonResponse(200, { label: 'Papel 1', state: 'REVOKED' });
+    }
+    if (input.endsWith('/roles')) badges = [badge(4, 'ACTIVE'), ...badges];
+    return handler(input, init);
+  });
+  const list = page.byId('role-events');
+  await pick('alpha');
+  assert.equal(page.byId('role-panel').hidden, false);
+  assert.equal(page.byId('role-form').hidden, true, 'nothing new for a suspended account');
+  const day = (iso) => new Date(iso).toLocaleString('pt-BR');
+  assert.deepEqual(list.children.map((row) => row.querySelectorAll('p').map((line) => line.textContent)), [
+    [`Desde ${day('2026-10-27T12:00:00Z')} · sem data final`], [`Desde ${day('2026-10-27T12:00:00Z')} · até ${day('2026-11-01T02:59:59Z')}`],
+    [`Desde ${day('2026-10-27T12:00:00Z')} · sem data final`, `Revogado em ${day('2026-11-02T12:00:00Z')}`],
+  ]);
+  assert.deepEqual(list.children.map((row) => row.querySelector('span').textContent), ['Ativo', 'Expirado', 'Revogado']);
+  assert.deepEqual(list.children.map((row) => row.querySelector('form') !== null), [true, false, false]);
+  const revoke = list.querySelector('form');
+  revoke.querySelector('input').value = REASON;
+  revoke.dispatch('submit');
+  await settle();
+  assert.equal(page.byId('role-status').textContent, 'Papel revogado: Papel 1.');
+  assert.match(list.textContent, /^Papel 3.*Papel 1/);
+  assert.equal(list.querySelector('form'), null);
+  await pick('bravo');
+  assert.equal(list.textContent, 'Nenhum papel atribuído.');
+  status = 'ACTIVE';
+  await pick('alpha');
+  assert.equal(page.byId('role-form').hidden, false);
+  await assignRoleTo(page);
+  assert.equal(page.byId('role-status').textContent, 'Papel atribuído: Suporte A.');
+  assert.match(list.textContent, /^Papel 4.*Papel 3/);
+  fails = true;
+  await pick('bravo');
+  assert.equal(page.byId('role-error').textContent, 'Serviço indisponível. Tente mais tarde.');
+  assert.equal(list.children.length, 0, 'a failure is no empty list');
 });

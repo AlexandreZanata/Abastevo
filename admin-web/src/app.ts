@@ -50,7 +50,7 @@ const securityView = new SecurityView(api);
 const contributorsView = new ContributorsView(api, allows);
 const forumView = new ForumView(api, allows);
 const auditView = new AuditView(api);
-const accounts = bindAccounts(api, () => access.owner);
+const accounts = bindAccounts(api, allows);
 
 // Every page drops its records when it is left.
 const pages = [stationLookup, supportView, companiesView, moderationView, claimsView, coinsView, defenseView, teamView, overviewView, indicatorsView, affiliateView,
