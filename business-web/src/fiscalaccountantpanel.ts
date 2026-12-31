@@ -10,7 +10,7 @@ const cutoffText = (at: string) => at ? 'Lançamentos registrados até ' + dateT
 export function mountFiscalAccountant(doc: Document, api: CompanyTransport, lost: (message: string) => void) {
   const { make, area, form, button, input, panel, title, retry, update } = controls(doc, 'fiscalaccountant');
   title.textContent = 'Resultado e saldos';
-  make(panel, 'p', '', 'O resultado e os saldos abrangem toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal. São valores gerenciais, antes de qualquer imposto. Não são apuração de tributos nem demonstração contábil. Os arquivos ficam em Minhas exportações, conforme o seu cargo, com os lançamentos até o momento de cada pedido.', 'field-help');
+  make(panel, 'p', '', 'O resultado e os saldos abrangem toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal. São valores gerenciais, antes de qualquer imposto. Não são apuração de tributos nem demonstração contábil. Os arquivos ficam em Relatórios e exportações, conforme o seu cargo, com os lançamentos até o momento de cada pedido.', 'field-help');
   const fields = (parent: HTMLElement, values: Record<string, string>) => {
     const list = make(parent, 'dl', '', '', 'record-fields');
     for (const [name, value] of Object.entries(values)) {

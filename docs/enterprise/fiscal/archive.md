@@ -93,7 +93,7 @@ include the full document ID. Other rows show the ID under `Conferência`.
 A hold asks for the reason and a confirmation, names the revision on the screen,
 repeats an uncertain command
 with the same operation and reads the month again. The package is one of the
-formats under `Minhas exportações`, offered with both document rights.
+formats under `Relatórios e exportações`, offered with both document rights.
 
 ## Storage
 
