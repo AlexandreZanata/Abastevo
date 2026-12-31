@@ -317,3 +317,17 @@ test('roles: the badges of an account come with it, also when it is suspended, a
   assert.equal(page.byId('role-error').textContent, 'Serviço indisponível. Tente mais tarde.');
   assert.equal(list.children.length, 0, 'a failure is no empty list');
 });
+
+// BO-47: the audit cannot be cleared, so the name does not go into it.
+test('accounts: a reason that repeats the name is not sent', async () => {
+  const { page, sent, text } = await commands();
+  page.byId('name-reason').value = 'Ofensivo: "alpha  EXAMPLE"';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.equal(sent.length, 0);
+  assert.equal(text('name-error'), 'O motivo repete o nome que vai ser removido, e a auditoria não pode ser apagada depois. Escreva de outro jeito, sem citar o nome.');
+  page.byId('name-reason').value = 'O nome de alpha é ofensivo';
+  page.byId('name-form').dispatch('submit');
+  await settle();
+  assert.equal(sent.length, 1);
+});

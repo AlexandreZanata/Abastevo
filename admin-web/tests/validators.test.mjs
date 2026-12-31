@@ -136,3 +136,14 @@ test('github login and roles mirror the contract rules', async () => {
   assert.equal(v.isClaimState('PENDING'), true);
   assert.equal(v.isClaimState('BOGUS'), false);
 });
+
+// BO-47: the same words and the same answers as TestRepeatsName_BO47 of the API.
+test('a reason repeats a name by its words in a row, in any case, spacing and punctuation', async () => {
+  const v = await loadValidators();
+  for (const [reason, name, repeats] of [
+    ['offensive: synthetic  RUDE name', 'Synthetic Rude Name', true], ['o nome é synthetic-rude.name, ofensivo', 'Synthetic Rude Name', true],
+    ['synthetic offensive name', 'Synthetic Rude Name', false], ['rude name of a synthetic person', 'Synthetic Rude Name', false],
+    ['nome ofensivo: jose\u0301', 'José', true], ['nome ofensivo: D’Ávila', "D'Ávila", true],
+    ['trocou bananas por ofensas', 'Ana', false], ['Ana', 'Ana Maria', false],
+  ]) assert.equal(v.repeatsName(reason, name), repeats, reason);
+});

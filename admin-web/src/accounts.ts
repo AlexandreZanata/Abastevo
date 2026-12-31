@@ -1,7 +1,7 @@
 import { ApiError, errorMessage, isUnauthorized, type AccountBadge, type AdminApi, type AccountDetail, type AccountSummary, type GrantView } from './api.js';
 import { clear as clearChildren, Commands, node as el, restButtons, restInside, setAlert, text, when as formatDateTime } from './dom.js';
 import { rowTitle } from './labels.js';
-import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
+import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, repeatsName, searchError, toEndOfDayIso } from './validators.js';
 
 export const ACCOUNTS_PATH = '/admin/accounts/';
 
@@ -346,7 +346,7 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
       const account = selected;
       if (!account?.display_name) return;
       const reason = el<HTMLTextAreaElement>('name-reason').value.trim();
-      const invalid = reasonError(reason);
+      const invalid = reasonError(reason) ?? (repeatsName(reason, account.display_name) ? errorMessage(new ApiError(400, 'account.reason-repeats-name', '')) : null);
       if (invalid !== null) return setAlert('name-error', invalid);
       if (!window.confirm(`Remover o nome público "${account.display_name}" de ${account.alias}?`)) return;
       void names.run(`${account.account_id}/public-name/reset`, { reason }, async (operation) => {

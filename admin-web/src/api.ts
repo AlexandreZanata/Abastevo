@@ -129,6 +129,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.sign-in-required': 'Esta ação exige uma entrada feita há menos de 15 minutos. Copie o que você escreveu, saia e entre de novo com a sua chave.',
   'admin.unreachable': 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.',
   'admin.no-area': 'Esta área não respondeu: ou está desligada, ou sua rede mudou. Entre de novo para conferir.',
+  'account.reason-repeats-name': 'O motivo repete o nome que vai ser removido, e a auditoria não pode ser apagada depois. Escreva de outro jeito, sem citar o nome.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'team.state': 'A situação mudou. Atualize a página e confira.',
   'team.stale': 'Outra mudança chegou antes desta. Atualize a página e confira.',
