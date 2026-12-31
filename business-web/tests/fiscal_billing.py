@@ -301,8 +301,12 @@ def inspect_resume(page, screenshots):
     """Check only the synthetic subscription panel. Keep session and company details out of captures."""
     panel = page.locator("#fiscal-billing").locator("..")
     original = page.viewport_size
+    named = re.search(r"use “([^”]+)”", panel.get_by_text("Se já concluiu o teste").inner_text())[1]
     for width in (390, 1440):
         page.set_viewport_size({"width": width, "height": 920})
+        # The hint names the button as it is on the screen now.
+        expect(page.locator("#fiscal-load")).to_be_visible()
+        expect(page.locator("#fiscal-load")).to_have_text(named)
         panel.evaluate("p => p.scrollIntoView({block: 'center'})")
         box = panel.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width

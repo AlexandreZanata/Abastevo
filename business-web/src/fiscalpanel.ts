@@ -492,7 +492,7 @@ export function mountFiscal(doc: Document, browser: Window, api: CompanyTranspor
               ' · ' + offer + '\nRetomar o mesmo pagamento na Stripe, sem cobrança real?'));
           });
           resume.className = 'button-primary';
-          make(box, 'small', '', 'Se já concluiu o teste, use “Consultar dados” para conferir a assinatura.');
+          make(box, 'small', '', 'Se já concluiu o teste, use “Atualizar dados” para conferir a assinatura.');
           continue;
         }
         button(box, 'checkout-' + plan, 'Simular ' + PLANS[plan] + ' na Stripe', () => {
