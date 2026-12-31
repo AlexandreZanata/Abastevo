@@ -71,8 +71,8 @@ func BenchmarkFiscalReads(b *testing.B) {
 			b.Error(err)
 		}
 	}()
-	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
-		b.Fatalf("runtime grants: %v %v", ok, err)
+	if change, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, role); err != nil || !change.Applied {
+		b.Fatalf("runtime grants: %v %v", change, err)
 	}
 	run("SET ROLE " + quoted)
 	q := fiscal.New(conn)

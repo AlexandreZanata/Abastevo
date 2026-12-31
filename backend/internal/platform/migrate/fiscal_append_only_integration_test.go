@@ -222,8 +222,8 @@ func TestFiscalHistoryRefusesChangesUnderDefaultPrivileges(t *testing.T) {
 		limited(table)
 	}
 	holds("before the grants of a release", "r,a,d", "org_fiscal_party_details")
-	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
-		t.Fatal(ok, err)
+	if change, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, role); err != nil || !change.Applied {
+		t.Fatal(change, err)
 	}
 	known := slices.Sorted(slices.Values(slices.Concat(fiscalHistory, fiscalResolutions, later, fiscalClosed, fiscalState)))
 	rows, err := conn.Query(ctx, `SELECT relname::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')

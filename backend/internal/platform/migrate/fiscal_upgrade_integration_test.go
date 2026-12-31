@@ -401,8 +401,8 @@ func TestFiscalUpgradeRecoveryAndRuntimeIsolation(t *testing.T) {
 		t.Fatal("lost legacy expense", legacy, err)
 	}
 	run("DELETE FROM org_fiscal_entries WHERE org_id=$1 AND operation_id=$2", org, checkout)
-	if ok, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, role); err != nil || !ok {
-		t.Fatalf("runtime grants: %v %v", ok, err)
+	if change, err := GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, role); err != nil || !change.Applied {
+		t.Fatalf("runtime grants: %v %v", change, err)
 	}
 	run("SET ROLE " + quoted)
 	// A valid organization scope must never give the serving role access

@@ -444,7 +444,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		VALUES ('coins', 'balance-differs', false, 'HEALTHY', 0, 0, now(), 'UNKNOWN', 'code=sql_42501', 2)`); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 38 || delivered[37].Name != "modules_unwatched" || delivered[37].State != alerts.StateResolved {
+	if err := eval(); err != nil || count() != 38 || delivered[37].Name != "modules_unwatched" || delivered[37].State != alerts.StateResolved {
 		t.Fatalf("two failed looks: err %v, delivered %+v", err, delivered[37:])
 	}
 	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET blind = 3 WHERE module = 'coins'`); err != nil {
@@ -457,7 +457,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET look = 'HEALTHY', detail = 'rows=0', blind = 0 WHERE module = 'coins' AND signal = 'balance-differs'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 40 || delivered[39].Name != "modules_blind" || delivered[39].State != alerts.StateResolved {
+	if err := eval(); err != nil || count() != 40 || delivered[39].Name != "modules_blind" || delivered[39].State != alerts.StateResolved {
 		t.Fatalf("blind resolved: err %v, delivered %+v", err, delivered[39:])
 	}
 	// An older role without module/signal/blind on module_signals still evaluates
@@ -471,7 +471,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (module, signal, blind) ON module_signals TO `+name); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 42 || delivered[41].Name != evalFailedRule || delivered[41].State != alerts.StateResolved {
+	if err := eval(); err != nil || count() != 42 || delivered[41].Name != evalFailedRule || delivered[41].State != alerts.StateResolved {
 		t.Fatalf("blind column grants restored: err %v, delivered %+v", err, delivered[41:])
 	}
 	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
