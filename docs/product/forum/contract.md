@@ -42,6 +42,12 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   No copied full article, automatic paraphrasing, hotlinked image or image upload
   in this baseline. An original editorial introduction must not be represented
   as a verbatim publisher summary. Unknown rights keep the candidate unpublished.
+  A `NEWS` item needs the title permission of its source, and the introduction
+  permission when it has one, to be scheduled, published or changed after it is
+  public; without the introduction it may still go out. The words of an
+  `EDITORIAL` or `BULLETIN` are ours, so there only the decision about the
+  source counts. A post has no image field: the image decision is kept for the
+  day it has one.
 - **B-BR-FOR-04 — Reading.** Anonymous clients receive only currently published,
   visible post projections and visible comments. Draft, pending, rejected,
   hidden, removed and foreign-owner private records are indistinguishable from
@@ -56,8 +62,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   and blank values after trimming. Proposed limits: title 1–120 Unicode scalar
   values; topic/editorial body 1–4,000; editorial/news introduction 1–400;
   comment/reply 1–280. Introduction is optional when rights permit no excerpt;
-  the scalar bound applies when present. Preserve meaningful line breaks. Do not interpret HTML,
-  Markdown, scripts, mentions, remote embeds or automatic link previews.
+  the scalar bound applies when present. An `EDITORIAL` draft may still have no
+  body; it is not scheduled or published like that, and an edit does not empty
+  one that is public. A post scheduled before this rule keeps its date. Preserve
+  meaningful line breaks. Do not interpret HTML, Markdown, scripts, mentions,
+  remote embeds or automatic link previews.
 - **B-BR-FOR-07 — Categories and regions.** One code-owned primary category per
   post: `FUELS`, `ELECTRIC`, `TRAFFIC_RULES`, `VEHICLES_TECH`, `ROADS_MOBILITY`,
   `DRIVER_ECONOMY`, `ABASTEVO_DATA`. Localize labels in the client. Optional UF,

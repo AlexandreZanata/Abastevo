@@ -199,6 +199,20 @@ func TestPostValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("nul_fails", func(t *testing.T) {
+		for name, put := range map[string]func(*Post){
+			"title":   func(p *Post) { p.Title = "Como\x00funciona" },
+			"excerpt": func(p *Post) { p.Excerpt = "\x00" },
+			"body":    func(p *Post) { p.BodyText = "Texto\x00" },
+		} {
+			p := validEditorial()
+			put(p)
+			if err := p.Validate(); err != ErrInvalidUTF8 {
+				t.Errorf("%s: Validate() = %v, want ErrInvalidUTF8", name, err)
+			}
+		}
+	})
+
 	t.Run("editorial_missing_source_fails", func(t *testing.T) {
 		p := validEditorial()
 		p.SourceID = ""

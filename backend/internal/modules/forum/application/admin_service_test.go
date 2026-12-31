@@ -493,6 +493,7 @@ func TestAdminService_PublishPost_RightsAndTransitions(t *testing.T) {
 	store.sources[sourceID] = &domain.Source{
 		ID:           sourceID,
 		RightsStatus: domain.RightsPending,
+		TitleAllowed: true,
 	}
 
 	store.posts[postID] = &domain.Post{
@@ -827,6 +828,7 @@ func TestAdminService_PublishPost_RightsEnforcement(t *testing.T) {
 	store.sources[disabledSrcID] = &domain.Source{
 		ID:                 disabledSrcID,
 		RightsStatus:       domain.RightsApproved,
+		TitleAllowed:       true,
 		PublicationEnabled: false,
 	}
 
@@ -857,6 +859,7 @@ func TestAdminService_PublishPost_RightsEnforcement(t *testing.T) {
 	store.sources[expiredSrcID] = &domain.Source{
 		ID:                 expiredSrcID,
 		RightsStatus:       domain.RightsApproved,
+		TitleAllowed:       true,
 		PublicationEnabled: true,
 		ReviewExpiresAt:    &expiredTime,
 	}

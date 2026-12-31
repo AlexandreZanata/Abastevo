@@ -1020,6 +1020,7 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.schedule-invalid': 'Escolha uma data entre agora e um ano à frente.',
   'forum.not-scheduled': 'Este post não está mais na agenda. Atualize a página.',
   'forum.agenda-full': 'A agenda está cheia: já há 200 posts esperando. Publique ou retire algum.',
+  'forum.body-empty': 'Escreva o texto da publicação antes de agendar ou publicar.',
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',

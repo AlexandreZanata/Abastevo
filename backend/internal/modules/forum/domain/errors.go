@@ -8,6 +8,7 @@ var (
 	ErrTitleEmpty               = errors.New("forum: title cannot be empty")
 	ErrTitleTooLong             = errors.New("forum: title exceeds 120 unicode characters")
 	ErrExcerptTooLong           = errors.New("forum: excerpt exceeds 400 unicode characters")
+	ErrBodyEmpty                = errors.New("forum: editorial body cannot be empty")
 	ErrBodyTooLong              = errors.New("forum: body exceeds 4000 unicode characters")
 	ErrInvalidCategory          = errors.New("forum: invalid category")
 	ErrInvalidPostKind          = errors.New("forum: invalid post kind")
@@ -84,6 +85,8 @@ func VerdictCode(err error) string {
 		return "title-too-long"
 	case errors.Is(err, ErrExcerptTooLong):
 		return "excerpt-too-long"
+	case errors.Is(err, ErrBodyEmpty):
+		return "body-empty"
 	case errors.Is(err, ErrBodyTooLong):
 		return "body-too-long"
 	case errors.Is(err, ErrInvalidCategory):

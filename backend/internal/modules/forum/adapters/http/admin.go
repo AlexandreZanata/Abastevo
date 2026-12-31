@@ -483,6 +483,8 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusConflict, "forum.revision-conflict")
 	case errors.Is(err, domain.ErrMissingRights):
 		writeError(w, r, http.StatusBadRequest, "forum.missing-rights")
+	case errors.Is(err, domain.ErrBodyEmpty):
+		writeError(w, r, http.StatusBadRequest, "forum.body-empty")
 	case errors.Is(err, domain.ErrInvalidSchedule):
 		writeError(w, r, http.StatusBadRequest, "forum.schedule-invalid")
 	case errors.Is(err, domain.ErrScheduleNotFound):

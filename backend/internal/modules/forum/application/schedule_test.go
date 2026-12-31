@@ -203,3 +203,93 @@ func TestAgendaAnswerNeverCarriesTheText(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FOR-03: title and introduction of a publisher have their own decision.
+// The words of an EDITORIAL are ours, so only the source decision counts there.
+func TestNewsNeedsTheRightOfEachPart(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		kind           domain.PostKind
+		title, excerpt bool
+		introduction   string
+		want           error
+	}{
+		"both allowed":                    {domain.KindNews, true, true, "Resumo do veículo", nil},
+		"title refused":                   {domain.KindNews, false, true, "", domain.ErrMissingRights},
+		"introduction refused":            {domain.KindNews, true, false, "Resumo do veículo", domain.ErrMissingRights},
+		"introduction refused and absent": {domain.KindNews, true, false, "", nil},
+		"editorial of ours":               {domain.KindEditorial, false, false, "Introdução nossa", nil},
+	} {
+		prepare := func() (*forumapp.AdminService, *mockAdminStore) {
+			service, store, _ := agendaService(t)
+			store.sources["source"].TitleAllowed, store.sources["source"].ExcerptAllowed = tc.title, tc.excerpt
+			post := store.posts[agendaPost]
+			post.Kind, post.Excerpt, post.SourcePublishedAt = tc.kind, tc.introduction, &agendaNow
+			return service, store
+		}
+		service, store := prepare()
+		if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); !errors.Is(err, tc.want) {
+			t.Errorf("%s: publish got %v, want %v", name, err, tc.want)
+		}
+		if published := store.posts[agendaPost].PublicationState == domain.StatePublished; published != (tc.want == nil) {
+			t.Errorf("%s: published=%t", name, published)
+		}
+		service, _ = prepare()
+		if _, err := service.SchedulePost(ctx, agendaMutation(), scheduleInput()); !errors.Is(err, tc.want) {
+			t.Errorf("%s: schedule got %v, want %v", name, err, tc.want)
+		}
+	}
+
+	// An edit of a published item cannot bring in what the source refuses.
+	service, store, _ := agendaService(t)
+	store.sources["source"].TitleAllowed = true
+	post := store.posts[agendaPost]
+	post.Kind, post.SourcePublishedAt = domain.KindNews, &agendaNow
+	if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); err != nil {
+		t.Fatal(err)
+	}
+	edit := forumapp.EditPostInput{ID: agendaPost, Title: "Preço", Excerpt: "Resumo do veículo", Body: "texto", Category: "FUELS", ExpectedRevision: 4}
+	if _, err := service.EditPost(ctx, agendaMutation(), edit); !errors.Is(err, domain.ErrMissingRights) {
+		t.Errorf("an edit published a refused introduction: %v", err)
+	}
+	edit.Excerpt, edit.Title = "", "Título do veículo"
+	store.sources["source"].TitleAllowed = false
+	if _, err := service.EditPost(ctx, agendaMutation(), edit); !errors.Is(err, domain.ErrMissingRights) {
+		t.Errorf("an edit published a refused title: %v", err)
+	}
+	edit.Title = "Preço"
+	if _, err := service.EditPost(ctx, agendaMutation(), edit); err != nil {
+		t.Errorf("a plain edit was refused: %v", err)
+	}
+}
+
+// B-BR-FOR-06: a draft may still be without text. Nobody approves it so.
+func TestEditorialWithoutTextIsNotApproved(t *testing.T) {
+	ctx := context.Background()
+	for _, body := range []string{"", " \n\t "} {
+		service, store, _ := agendaService(t)
+		store.posts[agendaPost].BodyText = body
+		if _, err := service.SchedulePost(ctx, agendaMutation(), scheduleInput()); !errors.Is(err, domain.ErrBodyEmpty) || len(store.schedules) != 0 {
+			t.Errorf("scheduled without text: %v", err)
+		}
+		if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); !errors.Is(err, domain.ErrBodyEmpty) || store.posts[agendaPost].PublicationState != domain.StateDraft {
+			t.Errorf("published without text: %v", err)
+		}
+	}
+	service, _, _ := agendaService(t)
+	if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); err != nil {
+		t.Fatal(err)
+	}
+	blank := forumapp.EditPostInput{ID: agendaPost, Title: "Preço", Body: " ", Category: "FUELS", ExpectedRevision: 4}
+	if _, err := service.EditPost(ctx, agendaMutation(), blank); !errors.Is(err, domain.ErrBodyEmpty) {
+		t.Errorf("an edit emptied a published editorial: %v", err)
+	}
+	// A news item and a bulletin need no text of ours.
+	service, store, _ := agendaService(t)
+	store.sources["source"].TitleAllowed = true
+	post := store.posts[agendaPost]
+	post.Kind, post.BodyText, post.SourcePublishedAt = domain.KindNews, "", &agendaNow
+	if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); err != nil {
+		t.Errorf("a news item without text was refused: %v", err)
+	}
+}
