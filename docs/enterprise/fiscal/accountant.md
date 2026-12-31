@@ -114,7 +114,7 @@ balances. The browser proves every identity again and shows nothing that fails.
 Without `fin.payment.record` there is no balance to ask for. The context of the
 company also names a delegated right, so the server may still refuse one, and the
 message says who can read cash. The files are among the formats of
-`Minhas exportações`, each offered with the rights of its row above.
+`Relatórios e exportações`, each offered with the rights of its row above.
 
 ## Evidence
 

@@ -60,6 +60,10 @@ def exercise(browser, origin, screenshots):
     scope = "toda a empresa, mesmo quando um estabelecimento está selecionado"
     expect(field("panel")).to_contain_text(scope)
     assert api.asked == [], "Nothing is asked before a period is chosen"
+    # The files are named by the section of the menu that holds them.
+    exports = page.locator('#workspace-nav a[href="#exports"]')
+    expect(exports).to_be_attached()
+    expect(field("panel")).to_contain_text("Os arquivos ficam em " + exports.text_content() + ",")
     # B-BR-FIS-146 and 257: the declared day decides, and the result has no financial line.
     expect(field("panel")).to_contain_text("O mês é o da data informada no lançamento.")
     expect(field("panel")).to_contain_text("Juros, descontos, tarifas e saldos baixados sem pagamento não entram neste resultado.")
