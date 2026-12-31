@@ -530,7 +530,7 @@ func parseRecord(index map[string]int, record []string) (Assertion, bool) {
 	}
 	ibge := at("COD_IBGE")
 	uf := strings.ToUpper(at("UF"))
-	if ibge == "" || len(uf) != 2 {
+	if !assertionCity.MatchString(ibge) || !assertionState.MatchString(uf) {
 		return Assertion{}, false
 	}
 	auth := MapStatus(at("SITUACAO"))

@@ -1,6 +1,6 @@
 [
 {"rule": "B-BR-001", "title": "Provenance", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
-{"rule": "B-BR-002", "title": "Exact money", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-002", "title": "Exact money", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "tested", "code": ["backend/internal/modules/kernel/price.go#ParsePrice", "backend/internal/modules/community/domain/observation.go#NewObservation"], "tests": ["backend/internal/modules/kernel/kernel_test.go#TestParsePrice", "backend/internal/modules/kernel/kernel_test.go#TestProductUnitFixed", "backend/internal/modules/community/domain/domain_test.go#TestVocabularyMatchesKernel", "backend/internal/platform/migrate/vocabulary_checks_upgrade_integration_test.go#TestStoredFuelUnitAndCityAreChecked"], "models": [], "note": ""},
 {"rule": "B-BR-002a", "title": "ANP XLSX float noise (owner-approved 2026-10-26)", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "B-BR-003", "title": "Append-only facts", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "B-BR-004", "title": "Attribution", "doc": "docs/backend/domain-model.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},

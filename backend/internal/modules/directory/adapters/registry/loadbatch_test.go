@@ -334,6 +334,11 @@ func TestAssertionPlaceHasTheShapeOfTheDirectory(t *testing.T) {
 		if _, err := mapAssertionRow(row); (err == nil) != place.valid {
 			t.Errorf("city %q state %q: err=%v, want valid=%v", place.city, place.state, err, place.valid)
 		}
+		// The CSV snapshot counts such a line as rejected and goes on.
+		header := map[string]int{"CNPJ": 0, "RAZAO_SOCIAL": 1, "COD_IBGE": 2, "UF": 3, "SITUACAO": 4}
+		if _, ok := parseRecord(header, []string{"48151623000191", "Synthetic station", place.city, place.state, "ATIVA"}); ok != place.valid {
+			t.Errorf("CSV line with city %q and state %q: read=%v, want %v", place.city, place.state, ok, place.valid)
+		}
 	}
 }
 
