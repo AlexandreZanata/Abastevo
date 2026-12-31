@@ -13746,7 +13746,7 @@ paths:
       tags:
       - admin
       summary: Exchange a backoffice key for an administrative session
-      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
+      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie, returns the per-session CSRF token and ends the session whose cookie the browser sent. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
       operationId: adminLogin
       x-implementation-status: source-local-done
       requestBody:
@@ -14594,7 +14594,8 @@ paths:
       operationId: adminChangePautaAffiliate
       description: >
         B-BR-PAF-02. Requires the owner key and a session less than 15 minutes
-        old. A zero revision creates one immutable account/code pair. Send
+        old; an older one that is still live gets 403 admin.sign-in-required.
+        A zero revision creates one immutable account/code pair. Send
         the observed revision for changes. Cannot enable the program.
       security:
       - AdminSessionCookie: []
@@ -15969,7 +15970,8 @@ paths:
       - admin
       summary: Replace the key of a person with a new invitation (owner)
       description: >
-        Cancels the earlier invitation or key and ends their sessions.
+        Cancels the earlier invitation or key and ends their sessions, also for
+        a suspended person. 409 team.state when removed or past the end date.
       operationId: adminTeamReinvite
       parameters:
       - name: id
@@ -16058,6 +16060,7 @@ paths:
       tags:
       - admin
       summary: Return a suspended person (owner)
+      description: Keeps the personal key. 409 team.state when the person is not suspended or is past the end date.
       operationId: adminTeamReactivate
       parameters:
       - name: id
@@ -24615,7 +24618,7 @@ paths:
       - admin
       operationId: adminSupportRequest
       summary: Request a two-hour card import diagnosis
-      description: Requires a fresh administrative session explicitly bound to an active support agent and organization. Its operation identifier becomes the request reference. No company data is released.
+      description: Requires a fresh administrative session explicitly bound to an active support agent and organization; a sign-in older than 15 minutes that is still live gets 403 admin.sign-in-required. Its operation identifier becomes the request reference. No company data is released.
       security:
       - AdminSessionCookie: []
       x-abastevo-organization-operator:
@@ -24748,7 +24751,8 @@ paths:
       summary: Approve one waiting pilot company
       description: >-
         B-BR-EMP-648. ADR-023 platform operator only, with the dedicated __Host-abv_admin cookie, the exact
-        administrative Origin, X-Admin-CSRF, Idempotency-Key and a proof fresh within 15 minutes. Opens the
+        administrative Origin, X-Admin-CSRF, Idempotency-Key and a proof fresh within 15 minutes; an older
+        sign-in that is still live gets 403 admin.sign-in-required. Opens the
         organizations capability of one company in PENDING_SETUP that accepted the pilot terms. The revision is
         the one the queue returned. The company audit, the platform audit and the switch commit together. The
         owner still concludes the setup.
@@ -24884,7 +24888,8 @@ paths:
       summary: Suspend one organization
       description: ADR-023 platform operator only; dedicated __Host-abv_admin cookie, exact configured administrative
         Origin, X-Admin-CSRF and Idempotency-Key. Fresh proof within 15 minutes is rechecked transactionally on new
-        commands and stored retries. Company roles and staff badges confer no authority. Root revision, retained period,
+        commands and stored retries; an older sign-in that is still live gets 403 admin.sign-in-required.
+        Company roles and staff badges confer no authority. Root revision, retained period,
         pending owner notice, admin audit and original result commit together. Archived roots keep ARCHIVED while
         their cause changes. Reactivation resolves the matching category and never promotes held field facts. Both
         the enterprise flag and configured admin credential plane must be enabled. Subscription integration and notification
@@ -25026,7 +25031,8 @@ paths:
       summary: Reactivate one organization
       description: ADR-023 platform operator only; dedicated __Host-abv_admin cookie, exact configured administrative
         Origin, X-Admin-CSRF and Idempotency-Key. Fresh proof within 15 minutes is rechecked transactionally on new
-        commands and stored retries. Company roles and staff badges confer no authority. Root revision, retained period,
+        commands and stored retries; an older sign-in that is still live gets 403 admin.sign-in-required.
+        Company roles and staff badges confer no authority. Root revision, retained period,
         pending owner notice, admin audit and original result commit together. Archived roots keep ARCHIVED while
         their cause changes. Reactivation resolves the matching category and never promotes held field facts. Both
         the enterprise flag and configured admin credential plane must be enabled. Subscription integration and notification

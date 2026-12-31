@@ -364,7 +364,7 @@ is in `B-BR-DEF-*`; these are the rules of the screen.
 |---|---|---|---|
 | BUC-BO-01 | Owner | Creates a role, invites a person, gives roles | duplicate name 409, unknown permission 400 |
 | BUC-BO-02 | Employee | Exchanges the invitation, keeps the key, logs in | used or expired invitation 401, limits 429 |
-| BUC-BO-03 | Owner | Suspends, returns or removes a person | their next request is 401 |
+| BUC-BO-03 | Owner | Suspends, returns, invites again or removes a person | their next request is 401; a return or an invitation past the end date 409 |
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
