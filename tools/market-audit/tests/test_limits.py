@@ -73,6 +73,31 @@ class Files(unittest.TestCase):
                 changed[name] = changed[name].replace(old, new, 1)
                 self.rows(archive(changed.items()))
 
+    def test_rows_of_another_namespace_are_read_as_the_reader_does(self):
+        """The Rust reader looks only at the local name of an element."""
+        members = parts(Corpus().files[MONTH, "city"])
+        name = "xl/worksheets/sheet1.xml"
+        whole = list(workbook.rows(archive(members.items())))
+        head, mark, tail = members[name].rpartition(b"<row ")
+        members[name] = head + b'<row xmlns="urn:other" ' + tail
+        self.assertTrue(mark)
+        self.assertEqual(list(workbook.rows(archive(members.items()))), whole)
+
+    def test_the_reference_of_a_cell(self):
+        for text, column in (
+            *(("A1", 0), ("Z9", 25), ("AA10", 26), ("AZ1", 51), ("BA1", 52)),
+            *(("ZZZ1234567", 18277), ("B", 1)),
+        ):
+            with self.subTest(text):
+                self.assertEqual(workbook._letters(text), column)
+        for text in (
+            *("", "1", "a1", "AAAA1", "A12345678", "A1B", "A-1", "A1 ", "A1\n"),
+            *("\u00c11", "A\u0661"),
+        ):
+            with self.subTest(text), self.assertRaises(Unreadable) as caught:
+                workbook._letters(text)
+            self.assertEqual(str(caught.exception), "cell")
+
     def test_a_wide_text_cannot_hide_an_entity(self):
         members = parts(Corpus().files[MONTH, "city"])
         name = "xl/worksheets/sheet1.xml"

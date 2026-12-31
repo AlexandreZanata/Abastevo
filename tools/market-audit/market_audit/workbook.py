@@ -70,10 +70,8 @@ UNPLACED = "MUNICIPIONAOINFORMADO"
 PACKED = 4 << 20
 EXPANDED = 16 << 20
 REFERENCE = re.compile("([A-Z]{1,3})[0-9]{0,7}")
-INDEX = re.compile("[0-9]{1,8}")
-INTEGER = re.compile(r"[0-9]{1,12}")
-_NON_ALNUM = re.compile(r"[^0-9A-Z]")
-_COL_CACHE = {}
+OTHER = re.compile("[^0-9A-Z]")
+_columns = {}  # the few columns of a workbook, by their letters
 
 
 class Unreadable(ValueError):
@@ -83,7 +81,7 @@ class Unreadable(ValueError):
 def fold(text):
     """Letters and digits only, without accents, in capitals."""
     text = unicodedata.normalize("NFKD", text).upper()
-    return _NON_ALNUM.sub("", text)
+    return OTHER.sub("", text)
 
 
 # Every official table may name a UF or give its code, in any case.
@@ -97,32 +95,28 @@ def state(text):
     return uf
 
 
+def digits(text, limit):
+    """Decimal digits of ASCII only. `int` alone would accept many other forms."""
+    return text.isascii() and text.isdigit() and len(text) <= limit
+
+
 def number(text):
-    if text is None or not (text.isascii() and text.isdigit() and 1 <= len(text) <= 12):
+    if text is None or not digits(text, 12):
         raise Unreadable("count")
     return int(text)
 
 
 def _letters(reference):
-    n = len(reference)
-    i = 0
-    while i < n and i < 4 and "A" <= reference[i] <= "Z":
-        i += 1
-    if not (1 <= i <= 3) or n - i > 7:
+    found = REFERENCE.fullmatch(reference)
+    if not found:
         raise Unreadable("cell")
-    if i < n:
-        tail = reference[i:]
-        if not (tail.isascii() and tail.isdigit()):
-            raise Unreadable("cell")
-    letters = reference[:i]
-    index = _COL_CACHE.get(letters)
-    if index is None:
+    letters = found[1]
+    if letters not in _columns:
         index = 0
         for char in letters:
             index = index * 26 + ord(char) - 64
-        index -= 1
-        _COL_CACHE[letters] = index
-    return index
+        _columns[letters] = index - 1
+    return _columns[letters]
 
 
 def member(book, info, limit):
@@ -178,16 +172,11 @@ def rows(raw):
             if "xl/sharedStrings.xml" in names:
                 root = ET.fromstring(_part(book, "xl/sharedStrings.xml"))
                 shared = ["".join(item.itertext()) for item in root]
-            row_tag = None
-            value_tag = None
             for _, node in ET.iterparse(BytesIO(_part(book, sheets[0]))):
-                tag = node.tag
-                if tag != row_tag:
-                    if row_tag is None and (tag == "row" or tag.endswith("}row")):
-                        row_tag = tag
-                        value_tag = tag[:-3] + "v"
-                    else:
-                        continue
+                # The reader also looks only at the local name of an element.
+                if node.tag.rpartition("}")[2] != "row":
+                    continue
+                value_tag = node.tag[:-3] + "v"
                 line = {}
                 for item in node:
                     if len(item) == 1 and item[0].tag == value_tag:
@@ -197,9 +186,7 @@ def rows(raw):
                     if text is None:
                         continue
                     if item.get("t") == "s":
-                        if not (
-                            text.isascii() and text.isdigit() and 1 <= len(text) <= 8
-                        ):
+                        if not digits(text, 8):
                             raise Unreadable("layout")
                         text = shared[int(text)]
                     text = text.strip()
