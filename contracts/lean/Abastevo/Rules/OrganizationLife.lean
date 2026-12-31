@@ -12,9 +12,9 @@ namespace Abastevo.OrganizationLife
 
 open Lean AccessGate
 
-/-! ### What each command asks for (BR-ORG-033) -/
+/-! ### What each command asks for (BR-ORG-030 and 033) -/
 
-/-- The commands about the company and its people. -/
+/-- The commands about the company and its people, its exports and its plan. -/
 inductive Command
   | readEmployees | reviewEmployees | writeEmployees | readMerge | merge | rehire
   | readInvitation | issueInvitation | resendInvitation | revokeInvitation
@@ -23,13 +23,18 @@ inductive Command
   | readSettings | listResponsible | writeSettings | readStructure | writeStructure | readLegal | writeLegal
   | readTransfer | proposeTransfer | acceptTransfer | stopTransfer
   | readLifecycle | moveLifecycle
+  /-- A legal hold, or a request of a person about their data; `openGovernance` is the route that both share with the
+  grants between companies. -/
+  | protect | openGovernance
+  | readGrants | manageGrants | requestExport | readExport | readPlan | chooseVehicles
   deriving DecidableEq, Repr
 
 namespace Command
 def all : List Command := [readEmployees, reviewEmployees, writeEmployees, readMerge, merge, rehire, readInvitation,
   issueInvitation, resendInvitation, revokeInvitation, readAccess, suspendAccess, reactivateAccess, readHandover,
   endAccess, readDevices, revokeDevice, readSettings, listResponsible, writeSettings, readStructure, writeStructure,
-  readLegal, writeLegal, readTransfer, proposeTransfer, acceptTransfer, stopTransfer, readLifecycle, moveLifecycle]
+  readLegal, writeLegal, readTransfer, proposeTransfer, acceptTransfer, stopTransfer, readLifecycle, moveLifecycle,
+  protect, openGovernance, readGrants, manageGrants, requestExport, readExport, readPlan, chooseVehicles]
 
 def code : Command → String
   | readEmployees => "EMPLOYEE_READ" | reviewEmployees => "EMPLOYEE_REVIEW" | writeEmployees => "EMPLOYEE_WRITE"
@@ -42,12 +47,18 @@ def code : Command → String
   | writeStructure => "STRUCTURE_WRITE" | readLegal => "LEGAL_READ" | writeLegal => "LEGAL_WRITE"
   | readTransfer => "TRANSFER_READ" | proposeTransfer => "TRANSFER_PROPOSE" | acceptTransfer => "TRANSFER_ACCEPT"
   | stopTransfer => "TRANSFER_STOP" | readLifecycle => "LIFECYCLE_READ" | moveLifecycle => "LIFECYCLE_MOVE"
+  | protect => "PROTECT" | openGovernance => "GOVERNANCE_ROUTE" | readGrants => "GRANTS_READ"
+  | manageGrants => "GRANTS_WRITE" | requestExport => "EXPORT_REQUEST" | readExport => "EXPORT_READ"
+  | readPlan => "PLAN_READ" | chooseVehicles => "PLAN_VEHICLES"
 
 /-- The effect in the policy of each command, and the right that it needs. -/
 def effect : Command → Effect
   | writeEmployees | merge | rehire | issueInvitation | resendInvitation | reactivateAccess | writeSettings
-  | writeStructure | writeLegal | proposeTransfer | acceptTransfer => .configurationWrite
-  | revokeInvitation | suspendAccess | endAccess | revokeDevice | stopTransfer | moveLifecycle => .reduceAccess
+  | writeStructure | writeLegal | proposeTransfer | acceptTransfer | manageGrants | chooseVehicles =>
+    .configurationWrite
+  | revokeInvitation | suspendAccess | endAccess | revokeDevice | stopTransfer | moveLifecycle | protect
+  | openGovernance => .reduceAccess
+  | requestExport => .retainedExport
   | _ => .read
 
 def right : Command → String
@@ -57,27 +68,46 @@ def right : Command → String
   | rehire | readAccess | suspendAccess | reactivateAccess | readHandover | endAccess => "idn.membership.manage"
   | readDevices | revokeDevice => "idn.credential.manage"
   | readSettings => "org.settings.read"
-  | listResponsible | writeSettings => "org.settings.manage"
+  | listResponsible | writeSettings | protect => "org.settings.manage"
   | readStructure | writeStructure => "org.structure.manage"
   | readLegal | writeLegal => "org.legal_entity.manage"
   | proposeTransfer => "org.ownership.transfer"
   | readTransfer | acceptTransfer | stopTransfer => "org.ownership.respond"
   | readLifecycle | moveLifecycle => "org.lifecycle.manage"
+  | openGovernance | readGrants | manageGrants => "org.group.manage"
+  | requestExport | readExport => "rpt.export.run"
+  | readPlan => "subs.plan.read"
+  | chooseVehicles => "subs.plan.manage"
 
 /-- The commands that bring somebody in, give something back or change a record. -/
 def writes : Command → Bool
   | writeEmployees | merge | rehire | issueInvitation | resendInvitation | reactivateAccess | writeSettings
-  | writeStructure | writeLegal | proposeTransfer | acceptTransfer => true
+  | writeStructure | writeLegal | proposeTransfer | acceptTransfer | manageGrants | chooseVehicles => true
   | _ => false
 end Command
 
-/-- Taking access away works in a suspended and in an archived company as in one in use. Legal holds and requests about
-personal data are not among these commands, so this carries no rule by itself (BR-ORG-032 names them too). -/
+/-- Taking an access away, holding a record and answering a person about their data work in a suspended and in an
+archived company as in one in use, and so does reading the plan. BR-ORG-032 also names putting the plan in order: the
+one command about the plan, the choice of the vehicles that stay, is new configuration and is refused there, so this
+carries no rule. -/
 theorem less_access_is_always_possible (q : Request) (c : Command)
-    (kind : c = .suspendAccess ∨ c = .endAccess ∨ c = .revokeDevice ∨ c = .revokeInvitation ∨ c = .stopTransfer)
+    (kind : c = .suspendAccess ∨ c = .endAccess ∨ c = .revokeDevice ∨ c = .revokeInvitation ∨ c = .stopTransfer ∨
+      c = .protect ∨ c = .openGovernance ∨ c = .readPlan)
     (company : Company) (in_ : company = .suspended ∨ company = .archived) :
     gate { q with company, effect := c.effect } = gate { q with company := .active, effect := c.effect } := by
-  rcases kind with rfl | rfl | rfl | rfl | rfl <;> rcases in_ with rfl | rfl <;> rfl
+  rcases kind with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases in_ with rfl | rfl <;> rfl
+
+/-- In a suspended company no command brings anybody in or changes a record, whoever asks; every other one, the export
+of what the company has included, answers exactly as in a company in use. -/
+@[rule "BR-ORG-030"]
+theorem a_suspended_company_is_read_and_exported (q : Request) (c : Command) :
+    (c.writes = true → gate { q with company := .suspended, effect := c.effect } ≠ .allowed) ∧
+      (c.writes = false → gate { q with company := .suspended, effect := c.effect }
+        = gate { q with company := .active, effect := c.effect }) := by
+  refine ⟨fun kind => ?_, fun kind => ?_⟩
+  · have work : c.effect = .configurationWrite := by cases c <;> first | rfl | cases kind
+    exact (a_suspended_company_takes_no_new_work q c.effect (.inr work)).1
+  · cases c <;> first | rfl | cases kind
 
 /-- In an archived company no command brings anybody in or changes a record, whoever asks. Reading, exporting and the
 way back answer exactly as in a company in use. -/
@@ -271,7 +301,7 @@ def transferCases : Array Json := Id.run do
   return out
 
 def vectors : List Vectors := [
-  ⟨"organization/command-effect", ["BR-ORG-033"], commandCases⟩,
+  ⟨"organization/command-effect", ["BR-ORG-030", "BR-ORG-033"], commandCases⟩,
   ⟨"organization/settings-defaults", ["BR-ORG-040"], startCases⟩,
   ⟨"organization/transfer", ["BR-ORG-034"], transferCases⟩]
 

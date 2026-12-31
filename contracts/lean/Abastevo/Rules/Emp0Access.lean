@@ -38,7 +38,7 @@ theorem a_record_opens_only_by_a_role_in_its_company (row : Row) (member now : N
 
 open AccessGate in
 /-- Whatever a plan says, a request is served only to a current member who holds the right on that record. -/
-@[rule "B-BR-EMP-02" "B-BR-EMP-50"]
+@[rule "B-BR-EMP-02" "B-BR-EMP-13" "B-BR-EMP-50" "B-BR-EMP-51"]
 theorem only_a_current_member_with_the_right_is_served (q : Request) (h : gate q = .allowed) :
     q.signedIn = true ∧ q.membership = .active ∧ q.right = true ∧ q.target = .covered ∧ q.proof = .allowed
       ∧ q.plan = .allowed ∧ q.record = .allowed := by
@@ -276,9 +276,9 @@ inductive Outcome | allowed | unavailable | refused
 
 def Outcome.code : Outcome → String | allowed => "" | unavailable => "unavailable" | refused => "entitlement"
 
-/-- What stays possible with the switch off. -/
+/-- What stays possible with the switch off, also when the plan refuses. -/
 def keeps : AccessGate.Effect → Bool
-  | .read | .reduceAccess | .regularizePlan | .restore => true
+  | .read | .retainedExport | .reduceAccess | .regularizePlan | .restore => true
   | _ => false
 
 /-- `PilotEntitlements.Check`. -/
@@ -290,8 +290,7 @@ def Switch.check (s : Switch) (effect : AccessGate.Effect) : Outcome :=
   else match s.plan with
     | .broken => .unavailable
     | .gives => if 0 < s.revision ∧ s.enabled = false then .refused else .allowed
-    | .refuses =>
-      if (0 < s.revision ∧ s.enabled = false) ∨ effect ≠ .retainedExport then .refused else .allowed
+    | .refuses => .refused
     | .absent | .silent => if s.enabled then .allowed else .refused
 
 /-- A switch that cannot be read, or that does not make sense, opens nothing. -/
@@ -309,7 +308,6 @@ theorem new_work_needs_a_yes_and_no_operator_refusal (s : Switch) (effect : Acce
     (work : effect = .operationalWrite ∨ effect = .configurationWrite) (h : s.check effect = .allowed) :
     s.module_ = true ∧ (s.enabled = true ∨ s.plan = .gives) ∧ ¬(0 < s.revision ∧ s.enabled = false) := by
   have off : keeps effect = false := by rcases work with rfl | rfl <;> rfl
-  have new_ : effect ≠ .retainedExport := by rcases work with rfl | rfl <;> decide
   unfold Switch.check at h
   split at h
   · simp at h
@@ -320,6 +318,38 @@ theorem new_work_needs_a_yes_and_no_operator_refusal (s : Switch) (effect : Acce
   · rename_i _ on _
     refine ⟨by simpa using on, ?_⟩
     cases plan : s.plan <;> cases yes : s.enabled <;> simp_all
+
+/-- The switch of the company off, or never made, and whatever its plan says: what it already has is still read and
+exported, and an access is still taken away. The switch has to be one that can be read. -/
+@[rule "B-BR-EMP-13" "B-BR-EMP-51"]
+theorem a_switch_that_is_off_keeps_reads_and_exports (s : Switch) (effect : AccessGate.Effect)
+    (kept : effect = .read ∨ effect = .retainedExport ∨ effect = .reduceAccess ∨ effect = .regularizePlan ∨
+      effect = .restore)
+    (on : s.module_ = true) (known : s.known = true) (read : s.read = true) (off : s.enabled = false)
+    (sound : 0 ≤ s.revision) : s.check effect = .allowed := by
+  have keep : keeps effect = true := by rcases kept with rfl | rfl | rfl | rfl | rfl <;> rfl
+  have a : ¬ s.revision < 0 := by omega
+  simp [Switch.check, on, known, read, off, keep, a]
+
+/-- The same switch refuses all new work, and says that the capability is missing: always when the operator turned it
+off, and without a switch unless the plan of the company gives the capability. -/
+@[rule "B-BR-EMP-13" "B-BR-EMP-51"]
+theorem a_switch_that_is_off_refuses_new_work (s : Switch) (effect : AccessGate.Effect)
+    (work : effect = .operationalWrite ∨ effect = .configurationWrite) (known : s.known = true)
+    (read : s.read = true) (off : s.enabled = false) (sound : 0 ≤ s.revision) (plan : s.plan ≠ .broken)
+    (no : 0 < s.revision ∨ s.plan ≠ .gives) : s.check effect = .refused := by
+  have keep : keeps effect = false := by rcases work with rfl | rfl <;> rfl
+  have a : ¬ s.revision < 0 := by omega
+  cases on : s.module_ <;> cases p : s.plan <;> simp_all [Switch.check]
+
+/-- With the module off for everybody nothing is open to anybody, reading included, whatever the company and its plan
+say. -/
+@[rule "B-BR-EMP-13"]
+theorem with_the_module_off_nothing_is_open (s : Switch) (effect : AccessGate.Effect) (off : s.module_ = false) :
+    s.check effect ≠ .allowed := by
+  unfold Switch.check
+  rw [off]
+  split <;> simp
 
 /-- Off and on again: what was possible before is possible again, and reading never stopped. -/
 @[rule "B-BR-EMP-52"]

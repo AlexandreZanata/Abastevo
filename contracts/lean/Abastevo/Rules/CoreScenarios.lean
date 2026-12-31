@@ -56,27 +56,21 @@ theorem the_first_lost_condition_answers (q : Request) :
   · simp [gate, Answer.then_, a, b, c]
   · simp [gate, Answer.then_, a, b, c, d]
 
-/-- Suspending a company stops its writes and keeps its reads, and changes nothing for another one:
-the answer uses only the company of the request. When it is active again, every request has the answer
-that it had before. -/
+/-- Suspending a company stops its writes and keeps its reads and exports, and changes nothing for another
+one: the answer uses only the company of the request. When it is active again, every request has the
+answer that it had before. -/
 @[rule "VAL-22"]
 theorem a_suspended_company_reads_and_does_not_write (q : Request)
     (clear : gate { q with company := .active } = .allowed) :
-    (gate { q with company := .suspended } = .allowed ↔
-      q.effect = .read ∨ q.effect = .reduceAccess ∨ q.effect = .regularizePlan) ∧
-    (¬(q.effect = .read ∨ q.effect = .reduceAccess ∨ q.effect = .regularizePlan) →
-      gate { q with company := .suspended } = .companySuspended) := by
+    gate { q with company := .suspended } =
+      if q.effect = .operationalWrite ∨ q.effect = .configurationWrite ∨ q.effect = .restore then .companySuspended
+      else .allowed := by
   have all := (allowed_exactly_when_the_four_conditions_hold _).mp clear
   obtain ⟨signed, ⟨active, employed, web⟩, ⟨right, covered⟩, ⟨_, plan⟩, proof, record⟩ := all
   simp only at signed active employed web right covered plan proof record
-  constructor
-  · rw [allowed_exactly_when_the_four_conditions_hold]
-    simp only [signed, active, employed, web, right, covered, plan, proof, record, true_and, and_true]
-    cases q.effect <;> simp [companyGate]
-  · intro write
-    have stopped : companyGate .suspended q.effect = .companySuspended := by
-      cases e : q.effect <;> simp_all [companyGate]
-    simp [gate, membershipGate, Answer.then_, signed, active, employed, web, stopped]
+  cases e : q.effect <;>
+    simp [gate, membershipGate, companyGate, targetGate, Answer.then_, signed, active, employed, web, right, covered,
+      plan, proof, record]
 
 end Access
 
