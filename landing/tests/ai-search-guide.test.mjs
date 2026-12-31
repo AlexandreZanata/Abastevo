@@ -32,7 +32,7 @@ const WITHOUT_MEAN = `${CITATION}Disponível em: [endereço]. Acesso em: [data].
 test('the guide is one indexable, dated page with a breadcrumb', () => {
   const html = read('pesquisa-com-ia/index.html');
   assert.equal(html.match(/<h1[\s>]/g).length, 1);
-  assert.equal(html.match(/class="breadcrumb-nav"/g).length, 1);
+  assert.equal(html.match(/class="site-crumb"/g).length, 1);
   assert.ok(html.includes(`<link rel="canonical" href="${origin}/pesquisa-com-ia/">`));
   assert.match(html, /<meta name="robots" content="index,follow/);
   assert.match(mainOf(html), /Atualizado em <time datetime="\d{4}-\d{2}-\d{2}">/);
