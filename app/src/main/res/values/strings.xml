@@ -687,6 +687,7 @@
     <string name="auth_delete_account">Delete my account</string>
     <string name="auth_delete_title">Delete account?</string>
     <string name="auth_delete_copy">This removes your account and signs you out on this device. Prices you reported stay anonymous.</string>
+    <string name="auth_delete_subscription_note">Deleting the account does not stop subscription billing. If you subscribed to Premium on Google Play, cancel it there before deleting.</string>
     <string name="auth_delete_confirm">Yes, delete</string>
     <string name="auth_pending_provider">Waiting for %1$s…</string>
     <string name="auth_logged_in">Signed in</string>

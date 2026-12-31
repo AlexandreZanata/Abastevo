@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Удалить мой аккаунт</string>
     <string name="auth_delete_title">Удалить аккаунт?</string>
     <string name="auth_delete_copy">Аккаунт будет удалён, вход на этом устройстве завершён. Сообщённые цены останутся анонимными.</string>
+    <string name="auth_delete_subscription_note">Удаление аккаунта не прекращает оплату подписки. Если вы оформили Premium через Google Play, сначала отмените подписку там, а затем удаляйте аккаунт.</string>
     <string name="auth_delete_confirm">Да, удалить</string>
     <string name="auth_pending_provider">Ожидание %1$s…</string>
     <string name="auth_logged_in">Вход выполнен</string>

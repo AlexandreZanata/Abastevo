@@ -710,6 +710,7 @@
     <string name="auth_delete_account">アカウントを削除</string>
     <string name="auth_delete_title">アカウントを削除しますか？</string>
     <string name="auth_delete_copy">アカウントが削除され、この端末からログアウトします。投稿した価格は匿名のまま残ります。</string>
+    <string name="auth_delete_subscription_note">アカウントを削除してもサブスクリプションの請求は止まりません。Google PlayでPremiumに登録している場合は、削除する前にGoogle Playで解約してください。</string>
     <string name="auth_delete_confirm">削除する</string>
     <string name="auth_pending_provider">%1$sを待っています…</string>
     <string name="auth_logged_in">ログイン済み</string>

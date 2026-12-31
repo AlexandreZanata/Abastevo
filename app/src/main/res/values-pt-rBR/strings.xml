@@ -686,6 +686,7 @@
     <string name="auth_delete_account">Excluir minha conta</string>
     <string name="auth_delete_title">Excluir conta?</string>
     <string name="auth_delete_copy">Isso remove sua conta e desconecta este aparelho. Preços que você informou seguem anônimos.</string>
+    <string name="auth_delete_subscription_note">Excluir a conta não encerra a cobrança da assinatura. Se você assina o Premium pelo Google Play, cancele lá antes de excluir.</string>
     <string name="auth_delete_confirm">Sim, excluir</string>
     <string name="auth_pending_provider">Aguardando %1$s…</string>
     <string name="auth_logged_in">Conectado</string>

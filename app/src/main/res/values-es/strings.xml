@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Eliminar mi cuenta</string>
     <string name="auth_delete_title">¿Eliminar la cuenta?</string>
     <string name="auth_delete_copy">Esto elimina tu cuenta y cierra la sesión en este dispositivo. Los precios que reportaste permanecen anónimos.</string>
+    <string name="auth_delete_subscription_note">Eliminar la cuenta no detiene el cobro de la suscripción. Si te suscribiste a Premium en Google Play, cancélala allí antes de eliminar la cuenta.</string>
     <string name="auth_delete_confirm">Sí, eliminar</string>
     <string name="auth_pending_provider">Esperando a %1$s…</string>
     <string name="auth_logged_in">Sesión iniciada</string>

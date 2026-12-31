@@ -532,7 +532,9 @@ internal fun ConfirmAccountDeletion(coins: Boolean, onDismiss: () -> Unit, onCon
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.auth_delete_title)) },
         text = {
-            Text(listOfNotNull(R.string.auth_delete_copy, R.string.coins_delete_note.takeIf { coins }).map { stringResource(it) }.joinToString(" "))
+            val copy = listOfNotNull(R.string.auth_delete_copy, R.string.coins_delete_note.takeIf { coins }).map { stringResource(it) }.joinToString(" ")
+            // The store goes on charging after the account ends (B-BR-STORE-09).
+            Text(copy + "\n\n" + stringResource(R.string.auth_delete_subscription_note))
         },
         confirmButton = { TextButton(onConfirm) { Text(stringResource(R.string.auth_delete_confirm)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_back)) } },

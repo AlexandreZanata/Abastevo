@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Mein Konto löschen</string>
     <string name="auth_delete_title">Konto löschen?</string>
     <string name="auth_delete_copy">Ihr Konto wird gelöscht und dieses Gerät abgemeldet. Ihre gemeldeten Preise bleiben anonym.</string>
+    <string name="auth_delete_subscription_note">Das Löschen des Kontos beendet die Abo-Zahlungen nicht. Wenn Sie Premium über Google Play abonniert haben, kündigen Sie dort, bevor Sie das Konto löschen.</string>
     <string name="auth_delete_confirm">Ja, löschen</string>
     <string name="auth_pending_provider">Warten auf %1$s…</string>
     <string name="auth_logged_in">Angemeldet</string>

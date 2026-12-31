@@ -868,7 +868,12 @@
         "PortableAuthFlow",
         "AccountAccess"
       ],
-      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação."
+      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação.",
+      "reviewed": {
+        "change": "8f156c84e24a",
+        "as": "equivalent",
+        "why": "The iPhone already says it before the deletion: ending the account does not cancel the App Store subscription (premium.delete_warning in ProfileTabViews.deletionNotes, B-BR-STORE-09)."
+      }
     },
     "premium": {
       "android": [
