@@ -75178,7 +75178,7 @@ components:
         reversed_centavos: {$ref: '#/components/schemas/EnterpriseFiscalCashTotal'}
         net_centavos: {$ref: '#/components/schemas/EnterpriseFiscalAmount'}
     EnterpriseFiscalReport:
-      description: Exact management totals for all pages. Sales count original postings. Open drafts exclude corrected sales.
+      description: Exact management totals for all pages. Sales count original postings, and a sale with several products counts once. Open drafts exclude corrected sales.
       type: object
       additionalProperties: false
       required: [month, revenue_centavos, cost_centavos, expense_centavos, adjustment_centavos, result_centavos, entries, sales, open_drafts]

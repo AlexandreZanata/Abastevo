@@ -19,7 +19,7 @@ const help: Record<Format, string> = {
   'fiscal.entries.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por lançamento, de 1 a 12 meses, em centavos. O saldo inicial do caixa fica de fora.',
   'fiscal.income_statement.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por mês, de 1 a 12 meses, em centavos. Valores gerenciais, antes de qualquer imposto.',
   'fiscal.open_balance.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por parcela ou conta em aberto no momento do pedido, com a idade do vencimento.',
-  'fiscal.cash.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por baixa, devolução ou estorno registrado, de 1 a 12 meses, em centavos.',
+  'fiscal.cash.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por baixa, devolução ou estorno registrado, de 1 a 12 meses, em centavos. Separa o principal, os juros, o desconto e a tarifa, e inclui as baixas sem pagamento.',
   'fiscal.archive_month.zip': 'Documentos de teste, sem valor fiscal. Arquivo ZIP com os XML guardados no mês e o manifesto com o SHA-256 de cada um. Se o mês exceder o limite, solicite um dia de cada vez.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',

@@ -56,6 +56,18 @@ func TestFormatsDeclareRightsAndParameters(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-146 and 257. The month of a fact is the month of its declared day,
+// and the manifest that leaves the product must say so.
+func TestDayColumnsNameTheDeclaredDay(t *testing.T) {
+	for _, spec := range []domain.ListSpec{entrySpec, cashSpec} {
+		for _, c := range spec.Columns {
+			if c.Name == "reporting_day" && (!strings.Contains(c.Note, "declared") || strings.Contains(c.Note, "when the fact was recorded")) {
+				t.Errorf("%s describes another day: %s", spec.Kind, c.Note)
+			}
+		}
+	}
+}
+
 // A sum that does not fit an integer cell has no file, never a rounded one.
 func TestExactRefusesWhatDoesNotFit(t *testing.T) {
 	if _, err := exact("-9223372036854775808"); err != nil {

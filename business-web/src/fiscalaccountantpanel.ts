@@ -34,7 +34,7 @@ export function mountFiscalAccountant(doc: Document, api: CompanyTransport, lost
   };
   const from = month('from', 'Primeiro mês'), to = month('to', 'Último mês');
   button(search, 'income-load', 'Consultar resultado');
-  make(statement, 'p', '', 'Até 12 meses. O mês é o do registro do lançamento. Uma devolução ou um estorno entra no mês em que foi registrado.', 'field-help');
+  make(statement, 'p', '', 'Até 12 meses. O mês é o da data informada no lançamento. Sem data, vale o dia do registro. Uma devolução ou um estorno entra no mês da própria data. Juros, descontos, tarifas e saldos baixados sem pagamento não entram neste resultado. Consulte-os em Recebimentos e pagamentos.', 'field-help');
   const income = area(statement);
   income.id = 'fiscalaccountant-statement';
 
