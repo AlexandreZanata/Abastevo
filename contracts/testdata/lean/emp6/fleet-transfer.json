@@ -1,0 +1,17 @@
+{"model":"emp6/fleet-transfer","rules":["B-BR-EMP-677"],"cases":[
+{"in":{"effective":100,"now":0,"withdrawn":null},"out":"SCHEDULED"},
+{"in":{"effective":100,"now":99,"withdrawn":null},"out":"SCHEDULED"},
+{"in":{"effective":100,"now":100,"withdrawn":null},"out":"APPLIED"},
+{"in":{"effective":100,"now":101,"withdrawn":null},"out":"APPLIED"},
+{"in":{"effective":100,"now":200,"withdrawn":null},"out":"APPLIED"},
+{"in":{"effective":100,"now":0,"withdrawn":90},"out":"CANCELLED"},
+{"in":{"effective":100,"now":99,"withdrawn":90},"out":"CANCELLED"},
+{"in":{"effective":100,"now":100,"withdrawn":90},"out":"CANCELLED"},
+{"in":{"effective":100,"now":101,"withdrawn":90},"out":"CANCELLED"},
+{"in":{"effective":100,"now":200,"withdrawn":90},"out":"CANCELLED"},
+{"in":{"effective":100,"now":0,"withdrawn":110},"out":"CANCELLED"},
+{"in":{"effective":100,"now":99,"withdrawn":110},"out":"CANCELLED"},
+{"in":{"effective":100,"now":100,"withdrawn":110},"out":"CANCELLED"},
+{"in":{"effective":100,"now":101,"withdrawn":110},"out":"CANCELLED"},
+{"in":{"effective":100,"now":200,"withdrawn":110},"out":"CANCELLED"}
+]}

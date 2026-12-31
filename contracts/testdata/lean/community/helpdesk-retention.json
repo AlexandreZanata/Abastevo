@@ -1,0 +1,5 @@
+{"model":"community/helpdesk-retention","rules":["B-BR-HELP-10"],"cases":[
+{"in":{"now":1900000000},"out":{"files_closed_before":1897408000,"text_closed_before":1868464000,"unfinished_before":1899913600,"uploaded_before":1884448000}},
+{"in":{"now":1900000001},"out":{"files_closed_before":1897408001,"text_closed_before":1868464001,"unfinished_before":1899913601,"uploaded_before":1884448001}},
+{"in":{"now":2000000000},"out":{"files_closed_before":1997408000,"text_closed_before":1968464000,"unfinished_before":1999913600,"uploaded_before":1984448000}}
+]}

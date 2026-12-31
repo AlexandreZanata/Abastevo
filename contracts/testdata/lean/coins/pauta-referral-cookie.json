@@ -1,0 +1,10 @@
+{"model":"coins/pauta-referral-cookie","rules":["B-BR-PAF-01","B-BR-PAF-03","B-BR-PAUTA-04"],"cases":[
+{"in":{"code":"boas-90","enabled":false,"secret":false},"out":false},
+{"in":{"code":"boas-90","enabled":false,"secret":true},"out":false},
+{"in":{"code":"boas-90","enabled":true,"secret":false},"out":false},
+{"in":{"code":"boas-90","enabled":true,"secret":true},"out":true},
+{"in":{"code":"abc","enabled":false,"secret":false},"out":false},
+{"in":{"code":"abc","enabled":false,"secret":true},"out":false},
+{"in":{"code":"abc","enabled":true,"secret":false},"out":false},
+{"in":{"code":"abc","enabled":true,"secret":true},"out":false}
+]}

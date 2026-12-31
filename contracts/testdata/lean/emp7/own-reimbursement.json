@@ -1,0 +1,14 @@
+{"model":"emp7/own-reimbursement","rules":["B-BR-EMP-780"],"cases":[
+{"in":{"due":0,"paid":0},"out":{"remaining":0,"state":"SETTLED","toReturn":0}},
+{"in":{"due":1,"paid":0},"out":{"remaining":1,"state":"OPEN","toReturn":0}},
+{"in":{"due":0,"paid":1},"out":{"remaining":0,"state":"OVERPAID","toReturn":1}},
+{"in":{"due":1,"paid":1},"out":{"remaining":0,"state":"SETTLED","toReturn":0}},
+{"in":{"due":3250,"paid":0},"out":{"remaining":3250,"state":"OPEN","toReturn":0}},
+{"in":{"due":3250,"paid":1},"out":{"remaining":3249,"state":"PARTIALLY_SETTLED","toReturn":0}},
+{"in":{"due":3250,"paid":3249},"out":{"remaining":1,"state":"PARTIALLY_SETTLED","toReturn":0}},
+{"in":{"due":3250,"paid":3250},"out":{"remaining":0,"state":"SETTLED","toReturn":0}},
+{"in":{"due":3250,"paid":3251},"out":{"remaining":0,"state":"OVERPAID","toReturn":1}},
+{"in":{"due":0,"paid":3250},"out":{"remaining":0,"state":"OVERPAID","toReturn":3250}},
+{"in":{"due":1000000000000,"paid":0},"out":{"remaining":1000000000000,"state":"OPEN","toReturn":0}},
+{"in":{"due":1000000000000,"paid":1000000000000},"out":{"remaining":0,"state":"SETTLED","toReturn":0}}
+]}

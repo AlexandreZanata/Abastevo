@@ -1,0 +1,19 @@
+{"model":"emp4/stops-planned","rules":["B-BR-EMP-475"],"cases":[
+{"in":{"stops":null},"out":{"legs":[["START","DESTINATION"]],"ok":true,"stops":[]}},
+{"in":{"stops":[]},"out":{"ok":false}},
+{"in":{"stops":["Client A"]},"out":{"legs":[["START","STOP1"],["STOP1","DESTINATION"]],"ok":true,"stops":["Client A"]}},
+{"in":{"stops":["Client B","Client A"]},"out":{"legs":[["START","STOP1"],["STOP1","STOP2"],["STOP2","DESTINATION"]],"ok":true,"stops":["Client B","Client A"]}},
+{"in":{"stops":["Client A","Client A"]},"out":{"legs":[["START","STOP1"],["STOP1","STOP2"],["STOP2","DESTINATION"]],"ok":true,"stops":["Client A","Client A"]}},
+{"in":{"stops":[""]},"out":{"ok":false}},
+{"in":{"stops":[" "]},"out":{"ok":false}},
+{"in":{"stops":["Client A"," "]},"out":{"ok":false}},
+{"in":{"stops":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},"out":{"legs":[["START","STOP1"],["STOP1","DESTINATION"]],"ok":true,"stops":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}},
+{"in":{"stops":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},"out":{"ok":false}},
+{"in":{"stops":["a\nb"]},"out":{"ok":false}},
+{"in":{"stops":["12345678909"]},"out":{"ok":false}},
+{"in":{"stops":["Client A","Call 123.456.789-09"]},"out":{"ok":false}},
+{"in":{"stops":["1234567890"]},"out":{"legs":[["START","STOP1"],["STOP1","DESTINATION"]],"ok":true,"stops":["1234567890"]}},
+{"in":{"stops":["Stop 1","Stop 2","Stop 3","Stop 4","Stop 5","Stop 6","Stop 7","Stop 8","Stop 9","Stop 10","Stop 11","Stop 12","Stop 13","Stop 14","Stop 15","Stop 16","Stop 17","Stop 18","Stop 19"]},"out":{"legs":[["START","STOP1"],["STOP1","STOP2"],["STOP2","STOP3"],["STOP3","STOP4"],["STOP4","STOP5"],["STOP5","STOP6"],["STOP6","STOP7"],["STOP7","STOP8"],["STOP8","STOP9"],["STOP9","STOP10"],["STOP10","STOP11"],["STOP11","STOP12"],["STOP12","STOP13"],["STOP13","STOP14"],["STOP14","STOP15"],["STOP15","STOP16"],["STOP16","STOP17"],["STOP17","STOP18"],["STOP18","STOP19"],["STOP19","DESTINATION"]],"ok":true,"stops":["Stop 1","Stop 2","Stop 3","Stop 4","Stop 5","Stop 6","Stop 7","Stop 8","Stop 9","Stop 10","Stop 11","Stop 12","Stop 13","Stop 14","Stop 15","Stop 16","Stop 17","Stop 18","Stop 19"]}},
+{"in":{"stops":["Stop 1","Stop 2","Stop 3","Stop 4","Stop 5","Stop 6","Stop 7","Stop 8","Stop 9","Stop 10","Stop 11","Stop 12","Stop 13","Stop 14","Stop 15","Stop 16","Stop 17","Stop 18","Stop 19","Stop 20"]},"out":{"legs":[["START","STOP1"],["STOP1","STOP2"],["STOP2","STOP3"],["STOP3","STOP4"],["STOP4","STOP5"],["STOP5","STOP6"],["STOP6","STOP7"],["STOP7","STOP8"],["STOP8","STOP9"],["STOP9","STOP10"],["STOP10","STOP11"],["STOP11","STOP12"],["STOP12","STOP13"],["STOP13","STOP14"],["STOP14","STOP15"],["STOP15","STOP16"],["STOP16","STOP17"],["STOP17","STOP18"],["STOP18","STOP19"],["STOP19","STOP20"],["STOP20","DESTINATION"]],"ok":true,"stops":["Stop 1","Stop 2","Stop 3","Stop 4","Stop 5","Stop 6","Stop 7","Stop 8","Stop 9","Stop 10","Stop 11","Stop 12","Stop 13","Stop 14","Stop 15","Stop 16","Stop 17","Stop 18","Stop 19","Stop 20"]}},
+{"in":{"stops":["Stop 1","Stop 2","Stop 3","Stop 4","Stop 5","Stop 6","Stop 7","Stop 8","Stop 9","Stop 10","Stop 11","Stop 12","Stop 13","Stop 14","Stop 15","Stop 16","Stop 17","Stop 18","Stop 19","Stop 20","Stop 21"]},"out":{"ok":false}}
+]}

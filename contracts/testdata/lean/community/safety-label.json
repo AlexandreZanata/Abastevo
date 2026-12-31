@@ -1,0 +1,19 @@
+{"model":"community/safety-label","rules":["B-BR-SAFE-07"],"cases":[
+{"in":{"alias":""},"out":""},
+{"in":{"alias":"  "},"out":""},
+{"in":{"alias":"driver one"},"out":"driver one"},
+{"in":{"alias":"  driver \n\u0009 one  "},"out":"driver one"},
+{"in":{"alias":"a\nb"},"out":"a b"},
+{"in":{"alias":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+{"in":{"alias":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+{"in":{"alias":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+{"in":{"alias":"你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你"},"out":"你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你你"},
+{"in":{"alias":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx "},
+{"in":{"alias":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+{"in":{"alias":"a\u0000b"},"out":"a b"},
+{"in":{"alias":"ab"},"out":"a b"},
+{"in":{"alias":"‮a"},"out":"a"},
+{"in":{"alias":"a‮b​"},"out":"a b"},
+{"in":{"alias":"a b"},"out":"a b"},
+{"in":{"alias":"\r\n"},"out":""}
+]}

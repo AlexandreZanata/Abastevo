@@ -1,0 +1,17 @@
+{"model":"site/oil-rate","rules":["B-BR-LH12-04"],"cases":[
+{"in":{"nonconforming":0,"samples":0},"out":null},
+{"in":{"nonconforming":0,"samples":1},"out":null},
+{"in":{"nonconforming":1,"samples":1},"out":null},
+{"in":{"nonconforming":0,"samples":4},"out":null},
+{"in":{"nonconforming":4,"samples":4},"out":null},
+{"in":{"nonconforming":0,"samples":5},"out":0},
+{"in":{"nonconforming":1,"samples":5},"out":200},
+{"in":{"nonconforming":5,"samples":5},"out":1000},
+{"in":{"nonconforming":1,"samples":6},"out":167},
+{"in":{"nonconforming":2,"samples":7},"out":286},
+{"in":{"nonconforming":1,"samples":20},"out":50},
+{"in":{"nonconforming":7,"samples":300},"out":23},
+{"in":{"nonconforming":1,"samples":1000},"out":1},
+{"in":{"nonconforming":1,"samples":3000},"out":0},
+{"in":{"nonconforming":998,"samples":999},"out":999}
+]}

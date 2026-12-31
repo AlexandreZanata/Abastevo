@@ -1,0 +1,16 @@
+{"model":"emp5/interruptions","rules":["B-BR-EMP-544"],"cases":[
+{"in":{"rows":[]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"PERMISSION_DENIED","minute":1,"state":"NOT_STARTED"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"TRIP_PAUSED","minute":5,"state":"SUSPENDED"}]},"out":[{"cause":"TRIP_PAUSED","start":5,"state":"SUSPENDED","stop":null}]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"LONG_STATIONARY","minute":5,"state":"SUSPENDED"},{"cause":"","minute":6,"state":"RECORDING"}]},"out":[{"cause":"LONG_STATIONARY","start":5,"state":"SUSPENDED","stop":6}]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"LONG_STATIONARY","minute":5,"state":"SUSPENDED"},{"cause":"NOTIFICATION_BLOCKED","minute":7,"state":"SUSPENDED"},{"cause":"","minute":9,"state":"RECORDING"}]},"out":[{"cause":"LONG_STATIONARY","start":5,"state":"SUSPENDED","stop":9}]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"DEVICE_RESTARTED","minute":5,"state":"INTERRUPTED"},{"cause":"PERMISSION_DENIED","minute":7,"state":"INTERRUPTED"}]},"out":[{"cause":"DEVICE_RESTARTED","start":5,"state":"INTERRUPTED","stop":null}]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"STOPPED_BY_DRIVER","minute":5,"state":"INTERRUPTED"},{"cause":"TRIP_COMPLETED","minute":8,"state":"ENDED"}]},"out":[{"cause":"STOPPED_BY_DRIVER","start":5,"state":"INTERRUPTED","stop":8}]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"TRIP_COMPLETED","minute":8,"state":"ENDED"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"TRIP_CANCELLED","minute":8,"state":"ENDED"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"","minute":1,"state":"RECORDING"},{"cause":"PRECISION_REDUCED","minute":4,"state":"RECORDING"},{"cause":"PROCESS_STOPPED","minute":5,"state":"INTERRUPTED"},{"cause":"","minute":5,"state":"RECORDING"},{"cause":"PERMISSION_REVOKED","minute":6,"state":"INTERRUPTED"},{"cause":"","minute":9,"state":"RECORDING"},{"cause":"TRIP_PAUSED","minute":9,"state":"SUSPENDED"},{"cause":"MEMBERSHIP_ENDED","minute":9,"state":"ENDED"}]},"out":[{"cause":"PROCESS_STOPPED","start":5,"state":"INTERRUPTED","stop":5},{"cause":"PERMISSION_REVOKED","start":6,"state":"INTERRUPTED","stop":9},{"cause":"TRIP_PAUSED","start":9,"state":"SUSPENDED","stop":9}]},
+{"in":{"rows":[{"cause":"PROCESS_STOPPED","minute":5,"state":"INTERRUPTED"}]},"out":[]},
+{"in":{"rows":[{"cause":"NOT_STARTED","minute":0,"state":"NOT_STARTED"},{"cause":"TRIP_PAUSED","minute":5,"state":"SUSPENDED"},{"cause":"","minute":6,"state":"RECORDING"}]},"out":[]}
+]}

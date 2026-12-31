@@ -1,0 +1,14 @@
+{"model":"emp1/fueling-issuer","rules":["B-BR-EMP-142"],"cases":[
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",4]],"revision":-1},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",4]],"revision":0},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",4]],"revision":1},"out":"OK"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",4]],"revision":2},"out":"OK"},
+{"in":{"document":{"id":1,"known":true,"org":2},"name":[["LETTER",4]],"revision":1},"out":"SCOPE"},
+{"in":{"document":{"id":1,"known":false,"org":1},"name":[["LETTER",4]],"revision":1},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":2},"name":[],"revision":0},"out":"SCOPE"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[],"revision":1},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["SPACE",1]],"revision":1},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",900]],"revision":1},"out":"OK"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["LETTER",1],["CONTROL",1]],"revision":1},"out":"INVALID"},
+{"in":{"document":{"id":1,"known":true,"org":1},"name":[["BROKEN",1]],"revision":1},"out":"INVALID"}
+]}

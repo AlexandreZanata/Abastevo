@@ -1,0 +1,15 @@
+{"model":"emp5/reference-order","rules":["B-BR-EMP-541"],"cases":[
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[]}]},"out":{"blocked":[],"order":[1]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[]}]},"out":{"blocked":[],"order":[2,1]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[]},{"creates":12,"depends":[],"id":2,"names":[11]}]},"out":{"blocked":[],"order":[1,2]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12,13]},{"creates":12,"depends":[],"id":2,"names":[13]},{"creates":13,"depends":[],"id":3,"names":[]}]},"out":{"blocked":[],"order":[3,2,1]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[99]},{"creates":12,"depends":[],"id":2,"names":[]}]},"out":{"blocked":[],"order":[1,2]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[11]}]},"out":{"blocked":[],"order":[1]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[11]}]},"out":{"blocked":[1,2],"order":[]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[1],"id":2,"names":[]},{"creates":13,"depends":[],"id":3,"names":[]}]},"out":{"blocked":[1,2],"order":[3]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[13]},{"creates":13,"depends":[],"id":3,"names":[11]},{"creates":14,"depends":[3],"id":4,"names":[]},{"creates":15,"depends":[],"id":5,"names":[]}]},"out":{"blocked":[1,2,3,4],"order":[5]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[]},{"creates":12,"depends":[],"id":3,"names":[]}]},"out":{"blocked":[],"order":[2,3,1]}},
+{"in":{"operations":[{"creates":13,"depends":[1],"id":3,"names":[12]},{"creates":12,"depends":[1],"id":2,"names":[]},{"creates":11,"depends":[],"id":1,"names":[]}]},"out":{"blocked":[],"order":[1,2,3]}},
+{"in":{"operations":[{"creates":11,"depends":[2],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[]}]},"out":{"blocked":[],"order":[2,1]}},
+{"in":{"operations":[{"creates":11,"depends":[],"id":1,"names":[12]},{"creates":12,"depends":[],"id":2,"names":[12]},{"creates":12,"depends":[],"id":3,"names":[12]}]},"out":{"blocked":[1,2,3],"order":[]}}
+]}

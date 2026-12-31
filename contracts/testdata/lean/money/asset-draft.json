@@ -1,0 +1,23 @@
+{"model":"money/asset-draft","rules":["BR-FLEET-003","BR-FLEET-004"],"cases":[
+{"in":{"fleetNumber":"","name":"Truck","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"","serial":""},"out":{"fleet":"T12","plate":""}},
+{"in":{"fleetNumber":"","name":"Truck","plate":"abc 1d23","serial":""},"out":{"fleet":"","plate":"ABC1D23"}},
+{"in":{"fleetNumber":"","name":"Truck","plate":"","serial":"SN 9"},"out":{"fleet":"","plate":""}},
+{"in":{"fleetNumber":"","name":"Truck","plate":"","serial":"  "},"out":null},
+{"in":{"fleetNumber":"t 12","name":"Truck","plate":"ABC-1D23","serial":"SN 9"},"out":{"fleet":"T12","plate":"ABC1D23"}},
+{"in":{"fleetNumber":" ","name":"Truck","plate":"","serial":"SN 9"},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"ABC","serial":""},"out":null},
+{"in":{"fleetNumber":"","name":"Truck","plate":"ABC","serial":"SN 9"},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"","serial":"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"},"out":{"fleet":"T12","plate":""}},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"","serial":"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"","serial":"S\n9"},"out":null},
+{"in":{"fleetNumber":"777777777777777777777","name":"Truck","plate":"ABC1D23","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":" ","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"   ","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN","plate":"","serial":""},"out":{"fleet":"T12","plate":""}},
+{"in":{"fleetNumber":"T-12","name":"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck\n1","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":"Truck","plate":"","serial":""},"out":null},
+{"in":{"fleetNumber":"T-12","name":" Truck ","plate":"","serial":""},"out":{"fleet":"T12","plate":""}}
+]}

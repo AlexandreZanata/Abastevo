@@ -1,0 +1,6 @@
+{"model":"emp1/document-lines","rules":["B-BR-EMP-189"],"cases":[
+{"in":{"amount":1000,"lines":1000},"out":["OK [1, 1, 1] 1000","OK [1, 1, 1] 1000"]},
+{"in":{"amount":999,"lines":1000},"out":["EXCEEDS_AMOUNT","OK [1, 1, 1] 999"]},
+{"in":{"amount":2500,"lines":1000},"out":["OK [1, 1, 1] 1000","OK [3, 3, 3] 1000"]},
+{"in":{"amount":2000,"lines":1001},"out":["INVALID","INVALID"]}
+]}

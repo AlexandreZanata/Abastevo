@@ -1,0 +1,9 @@
+{"model":"emp6/supplier-shown","rules":["B-BR-EMP-681"],"cases":[
+{"in":{"document":"12345678909","kind":"CPF"},"out":"*********09"},
+{"in":{"document":"98765432109","kind":"CPF"},"out":"*********09"},
+{"in":{"document":"00000000191","kind":"CPF"},"out":"*********91"},
+{"in":{"document":"12345678910","kind":"CPF"},"out":"*********10"},
+{"in":{"document":"11222333000181","kind":"CNPJ"},"out":"11222333000181"},
+{"in":{"document":"11222333000","kind":"CNPJ"},"out":"11222333000"},
+{"in":{"document":"","kind":""},"out":""}
+]}

@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-FIS-001", "title": "Separate issuer authority (PROPOSED)", "doc": "docs/enterprise/contract.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "B-BR-FIS-001", "title": "Only an admitted issuer may start a fiscal document (proposed)", "doc": "docs/enterprise/contract.md", "kind": "operation", "state": "open", "code": [], "tests": [], "models": [], "note": "A proposal: no issuer is admitted and no issuing route or code exists."}
 ]

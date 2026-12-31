@@ -1,0 +1,10 @@
+{"model":"community/device-update-day","rules":["B-BR-UPDATE-01"],"cases":[
+{"in":{"last":null,"today":500},"out":true},
+{"in":{"last":100,"today":500},"out":true},
+{"in":{"last":493,"today":500},"out":true},
+{"in":{"last":494,"today":500},"out":false},
+{"in":{"last":499,"today":500},"out":false},
+{"in":{"last":500,"today":500},"out":false},
+{"in":{"last":501,"today":500},"out":true},
+{"in":{"last":900,"today":500},"out":true}
+]}

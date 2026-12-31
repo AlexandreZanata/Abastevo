@@ -1,0 +1,16 @@
+{"model":"coins/ad-policy","rules":["B-BR-ADS-03"],"cases":[
+{"in":[360,4,7],"out":true},
+{"in":[0,4,7],"out":false},
+{"in":[1,4,7],"out":true},
+{"in":[1440,4,7],"out":true},
+{"in":[1441,4,7],"out":false},
+{"in":[360,0,7],"out":false},
+{"in":[360,1,7],"out":true},
+{"in":[360,48,7],"out":true},
+{"in":[360,49,7],"out":false},
+{"in":[360,4,0],"out":false},
+{"in":[360,4,1],"out":true},
+{"in":[360,4,31],"out":true},
+{"in":[360,4,32],"out":false},
+{"in":[1440,1,1],"out":true}
+]}

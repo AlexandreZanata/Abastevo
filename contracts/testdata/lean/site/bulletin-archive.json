@@ -1,0 +1,11 @@
+{"model":"site/bulletin-archive","rules":["B-BR-SEO-69"],"cases":[
+{"in":{"current":true,"weeks":[]},"out":{"dates":[],"latest":[],"links":[]}},
+{"in":{"current":true,"weeks":[{"cities":9,"day":40,"stations":100}]},"out":{"dates":[40],"latest":[40],"links":[[]]}},
+{"in":{"current":false,"weeks":[{"cities":9,"day":40,"stations":100}]},"out":{"dates":[],"latest":[],"links":[]}},
+{"in":{"current":true,"weeks":[{"cities":9,"day":40,"stations":100},{"cities":2,"day":33,"stations":5},{"cities":3,"day":26,"stations":50}]},"out":{"dates":[40,33,26],"latest":[40,33,26],"links":[[33,26],[40,26],[40,33]]}},
+{"in":{"current":true,"weeks":[{"cities":9,"day":40,"stations":100},{"cities":2,"day":33,"stations":4},{"cities":3,"day":26,"stations":50}]},"out":{"dates":[40,26],"latest":[40,26],"links":[[26],[40]]}},
+{"in":{"current":true,"weeks":[{"cities":9,"day":40,"stations":100},{"cities":1,"day":33,"stations":5},{"cities":0,"day":26,"stations":50},{"cities":2,"day":19,"stations":5}]},"out":{"dates":[40,19],"latest":[40,19],"links":[[19],[40]]}},
+{"in":{"current":false,"weeks":[{"cities":9,"day":40,"stations":100},{"cities":2,"day":33,"stations":5}]},"out":{"dates":[],"latest":[],"links":[]}},
+{"in":{"current":true,"weeks":[{"cities":9,"day":40,"stations":100},{"cities":9,"day":40,"stations":100},{"cities":2,"day":33,"stations":5}]},"out":{"dates":[40,33],"latest":[40,33],"links":[[33],[40]]}},
+{"in":{"current":true,"weeks":[{"cities":1,"day":40,"stations":100},{"cities":2,"day":40,"stations":100},{"cities":2,"day":33,"stations":5}]},"out":{"dates":[40,33],"latest":[40,33],"links":[[33],[40]]}}
+]}

@@ -1,0 +1,13 @@
+{"model":"vehicles/charge-rank","rules":["B-BR-EV-12"],"cases":[
+{"in":[100],"out":[{"index":0,"total":100}]},
+{"in":[null],"out":[{"index":0,"total":null}]},
+{"in":[200,100],"out":[{"index":1,"total":100},{"index":0,"total":200}]},
+{"in":[null,100],"out":[{"index":1,"total":100},{"index":0,"total":null}]},
+{"in":[100,null],"out":[{"index":0,"total":100},{"index":1,"total":null}]},
+{"in":[null,null],"out":[{"index":0,"total":null},{"index":1,"total":null}]},
+{"in":[5,5,5],"out":[{"index":0,"total":5},{"index":1,"total":5},{"index":2,"total":5}]},
+{"in":[5,null,5,null,4],"out":[{"index":4,"total":4},{"index":0,"total":5},{"index":2,"total":5},{"index":1,"total":null},{"index":3,"total":null}]},
+{"in":[null,null,0,1,0],"out":[{"index":2,"total":0},{"index":4,"total":0},{"index":3,"total":1},{"index":0,"total":null},{"index":1,"total":null}]},
+{"in":[3,2,1,null,9,2],"out":[{"index":2,"total":1},{"index":1,"total":2},{"index":5,"total":2},{"index":0,"total":3},{"index":4,"total":9},{"index":3,"total":null}]},
+{"in":[null,1000000,null,999999,null,0,1000000],"out":[{"index":5,"total":0},{"index":3,"total":999999},{"index":1,"total":1000000},{"index":6,"total":1000000},{"index":0,"total":null},{"index":2,"total":null},{"index":4,"total":null}]}
+]}

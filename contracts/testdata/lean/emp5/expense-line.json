@@ -1,0 +1,8 @@
+{"model":"emp5/expense-line","rules":["B-BR-EMP-521"],"cases":[
+{"in":{"answer":null,"decision":null},"out":"NOT_SENT"},
+{"in":{"answer":"ACCEPTED","decision":null},"out":"AWAITING_APPROVAL"},
+{"in":{"answer":"REJECTED","decision":null},"out":"REFUSED"},
+{"in":{"answer":"ACCEPTED_FOR_REVIEW","decision":null},"out":"NEEDS_REVIEW"},
+{"in":{"answer":"ACCEPTED_FOR_REVIEW","decision":true},"out":"AWAITING_APPROVAL"},
+{"in":{"answer":"ACCEPTED_FOR_REVIEW","decision":false},"out":"REFUSED"}
+]}
