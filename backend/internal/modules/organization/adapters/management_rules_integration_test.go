@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -130,6 +131,78 @@ func TestFleetAvailabilityCountsEachVehicleOnItsOwn(t *testing.T) {
 	shown(t, "INSUFFICIENT_DATA NO_AVAILABILITY_HISTORY")
 	x.stopped(t, first, 3, 0)
 	shown(t, "COMPUTED 90.0")
+}
+
+// BR-FLEET-010, B-BR-EMP-205: a vehicle with a work order that did not end
+// stays in service, and the refusal names the kind of work and nothing else.
+func TestOpenWorkOrderKeepsTheVehicleInService(t *testing.T) {
+	x := payableHTTP(t)
+	asset := x.vehicle.AssetID
+	order := x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 0, map[string]any{"action": "CREATE", "asset_id": asset, "description": "Synthetic repair"}), 200, "")["result"].(map[string]any)["work_order_id"].(string)
+	revision := func() int {
+		n, err := strconv.Atoi(x.value(t, `SELECT revision::text FROM org_assets WHERE org_id=$1 AND id=$2`, asset))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	state := func(value string) {
+		t.Helper()
+		plantRow(t, x.f, `UPDATE org_work_orders SET state=$3::text,expense_id=CASE WHEN $3='CLOSED' THEN id END WHERE org_id=$1 AND id=$2`, x.org, order, value)
+	}
+	leaving := map[string]map[string]any{
+		"deactivate": {"reason": "Synthetic idle"},
+		"dispose":    {"reason": "Synthetic sale", "kind": "SALE", "disposed_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)},
+	}
+	for _, open := range []string{"DRAFT", "REQUESTED", "QUOTED", "APPROVED", "SCHEDULED", "IN_EXECUTION", "COMPLETED"} {
+		t.Run(open, func(t *testing.T) {
+			state(open)
+			for command, fields := range leaving {
+				matrixCall(t, x.deviceFixtureState, x.router, x.owner, x.base+"/fleet/assets/"+asset+"/"+command, advanceCommand(t, revision(), fields), 409, "ASSET_HAS_OPEN_OPERATIONS", "open_operations:WORK_ORDER", nil)
+			}
+		})
+	}
+	for _, ended := range []string{"CLOSED", "REJECTED", "CANCELLED"} {
+		t.Run(ended, func(t *testing.T) {
+			state(ended)
+			x.ask(t, x.owner, "/fleet/assets/"+asset+"/deactivate", advanceCommand(t, revision(), leaving["deactivate"]), 200, "")
+			x.ask(t, x.owner, "/fleet/assets/"+asset+"/reactivate", advanceCommand(t, revision(), nil), 200, "")
+		})
+	}
+	t.Run("order of another vehicle", func(t *testing.T) {
+		state("REQUESTED")
+		plantRow(t, x.f, `UPDATE org_work_orders SET asset_id=$3 WHERE org_id=$1 AND id=$2`, x.org, order, x.anotherVehicle(t))
+		x.ask(t, x.owner, "/fleet/assets/"+asset+"/deactivate", advanceCommand(t, revision(), leaving["deactivate"]), 200, "")
+		x.ask(t, x.owner, "/fleet/assets/"+asset+"/reactivate", advanceCommand(t, revision(), nil), 200, "")
+	})
+	t.Run("order that is being stored", func(t *testing.T) {
+		answer, body := make(chan int, 1), advanceCommand(t, revision(), leaving["deactivate"])
+		if err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id) VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair','REQUESTED',$4)`,
+				x.org, onboardingID(t), asset, x.owner.member); err != nil {
+				return err
+			}
+			go func() {
+				status, _ := x.send(x.owner, "/fleet/assets/"+asset+"/deactivate", body)
+				answer <- status
+			}()
+			waitLockWaiters(t, missionState{tripState: tripState{selfIntakeState: x.selfIntakeState}}, 1)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-answer; got != http.StatusConflict {
+			t.Fatal("the vehicle left service while its order was stored", got)
+		}
+	})
+	t.Run("disposed vehicle is not archived", func(t *testing.T) {
+		plantRow(t, x.f, `DELETE FROM org_work_orders WHERE org_id=$1`, x.org)
+		x.ask(t, x.owner, "/fleet/assets/"+asset+"/dispose", advanceCommand(t, revision(), leaving["dispose"]), 200, "")
+		x.stopped(t, asset, 1, 0)
+		matrixCall(t, x.deviceFixtureState, x.router, x.owner, x.base+"/fleet/assets/"+asset+"/archive", advanceCommand(t, revision(), nil), 409, "ASSET_HAS_OPEN_OPERATIONS", "open_operations:WORK_ORDER", nil)
+		plantRow(t, x.f, `DELETE FROM org_work_orders WHERE org_id=$1`, x.org)
+		x.ask(t, x.owner, "/fleet/assets/"+asset+"/archive", advanceCommand(t, revision(), nil), 200, "")
+	})
 }
 
 // repair takes one order from its request to its completion and answers it.

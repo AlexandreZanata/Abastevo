@@ -3347,11 +3347,12 @@ Evidence.
   open (`TRIP` for a trip `IN_PROGRESS`/`PAUSED`, `WORK_ORDER` for an open
   maintenance work order). A non-empty answer refuses the command with
   `ASSET_HAS_OPEN_OPERATIONS` (409) whose details name each open kind once
-  (`field=open_operations`, `code=<kind>`) and nothing else. Until the trip and
-  maintenance epics exist the runtime wires the named `NoOpenWork` adapter,
-  which answers "none" because no such records can exist; each epic replaces
-  it with its real adapter and test. A missing port fails closed
-  (`UNAVAILABLE`). A test-only adapter proves the refusal; it is never wired.
+  (`field=open_operations`, `code=<kind>`) and nothing else. The runtime asks
+  both owners: the trips of the asset, and its work orders of every kind and
+  requester that are outside a terminal state (`CLOSED`, `REJECTED` or
+  `CANCELLED`, BR-MAINT-016). An order that is stored while the command runs
+  is counted: the command waits for it. A missing port fails closed
+  (`UNAVAILABLE`).
 - **B-BR-EMP-206 — Hold a field reading declared at or after the disposal.**
   The signed `meter.reading.record` intake, after retained authority yields
   APPLY, reads the asset's current disposal under the organization root and

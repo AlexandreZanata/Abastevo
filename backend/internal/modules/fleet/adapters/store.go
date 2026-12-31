@@ -37,8 +37,8 @@ type AssetStore struct {
 	// VehicleSlots evaluates the active vehicle count under the retained root lock.
 	VehicleSlots  vehicleSlotPlan
 	LifecycleJobs fleetLifecycleJobs
-	// OpenWork answers BR-FLEET-010 inside lifecycle commands. Runtime wires
-	// NoOpenWork explicitly; a nil port fails every removal from service.
+	// OpenWork answers BR-FLEET-010 inside lifecycle commands: the runtime wires
+	// trips and work orders; a nil port fails every removal from service.
 	OpenWork app.AssetOpenWork
 	// ActiveUse and MaintenanceHolds answer availability rows 2 and 3
 	// (EMP-FLEET-007). Runtime wires NoActiveUse and NoMaintenanceHolds

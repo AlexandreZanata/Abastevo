@@ -30228,7 +30228,7 @@ paths:
         source state outside the fleet lifecycle table is CONFLICT with no effect. Exactly one audit event, revision
         snapshot, receipt and (for a state change) immutable lifecycle history row commit together; an identical
         retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses are private no-store.
-        Source-pinned synthetic construction does not authorize production or legal disposal records. ACTIVE to INACTIVE with a required reason. Open trips or work orders refuse with ASSET_HAS_OPEN_OPERATIONS naming only the open kinds (until those modules exist the runtime source answers none). Assignments and allocation periods are unchanged.
+        Source-pinned synthetic construction does not authorize production or legal disposal records. ACTIVE to INACTIVE with a required reason. Open work refuses with ASSET_HAS_OPEN_OPERATIONS naming only the open kinds, TRIP for a trip in progress or paused and WORK_ORDER for a work order outside CLOSED, REJECTED and CANCELLED. Assignments and allocation periods are unchanged.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

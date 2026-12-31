@@ -640,6 +640,15 @@ func (f *Fixture) GrantMeterUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_work_orders') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		// BR-FLEET-010: open work reads the state of the work orders too.
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,asset_id,state) ON org_work_orders TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_trip_transitions') IS NOT NULL`).Scan(&installed); err != nil {
 		t.Fatal(err)
 	}

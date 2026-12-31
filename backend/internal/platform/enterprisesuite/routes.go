@@ -399,9 +399,9 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 	fleetAuthority := &orgpg.FleetAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}
-	// EMP-TRIP-002 (EDR-206): an IN_PROGRESS trip is BR-FLEET-010 open work;
-	// work orders join this source in F6 via maintpg.MaintenanceHolds.
-	assets := &fleetpg.AssetStore{Pool: o.Pool, Authority: fleetAuthority, Audit: auditStore, NewID: jobs.NewUUIDv4, OpenWork: trippg.OpenWork{}, ActiveUse: trippg.ActiveUse{}, MaintenanceHolds: maintpg.MaintenanceHolds{}, ChecklistBlocks: maintpg.ChecklistBlocks{}}
+	// BR-FLEET-010 (EDR-206): a trip in progress and a work order that did not
+	// end are the open work of an asset.
+	assets := &fleetpg.AssetStore{Pool: o.Pool, Authority: fleetAuthority, Audit: auditStore, NewID: jobs.NewUUIDv4, OpenWork: fleetapp.OpenWorkSources{trippg.OpenWork{}, maintpg.OpenWork{}}, ActiveUse: trippg.ActiveUse{}, MaintenanceHolds: maintpg.MaintenanceHolds{}, ChecklistBlocks: maintpg.ChecklistBlocks{}}
 	if o.BillingEnabled {
 		assets.VehicleSlots = plans
 		assets.LifecycleJobs = connectorpg.FleetWebhooks{}

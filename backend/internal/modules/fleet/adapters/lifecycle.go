@@ -19,9 +19,8 @@ import (
 
 var _ app.AssetLifecycleRepository = (*AssetStore)(nil)
 
-// NoOpenWork is the explicit "none" open-work adapter of B-BR-EMP-205/EDR-144.
-// No trip or maintenance work order can exist before the trip and maintenance
-// epics deliver them; each epic replaces this adapter with its actual source.
+// NoOpenWork is the explicit "none" open-work adapter of B-BR-EMP-205/EDR-144
+// for a composition without trips and work orders. The runtime never uses it.
 type NoOpenWork struct{}
 
 var _ app.AssetOpenWork = NoOpenWork{}
