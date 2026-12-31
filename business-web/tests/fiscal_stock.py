@@ -4,7 +4,7 @@ import os
 import uuid
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_review import capture
@@ -29,7 +29,7 @@ def exercise(page, origin, dsn, shots):
         op = str(uuid.uuid4())
         body = dict(fields, kind=kind, operation_id=op, schema_version=1)
         r = page.context.request.post(base + "entries/post", headers=headers, data=body, max_redirects=0)
-        assert r.status == 200 and r.json() == {"operation_id": op, "replayed": False}
+        assert r.status == 200 and answer_json(r) == {"operation_id": op, "replayed": False}
         return op
 
     def refresh():
@@ -50,7 +50,7 @@ def exercise(page, origin, dsn, shots):
             query["cursor"] = cursor
         assert r.request.post_data_json == query
         assert code not in page.url
-        result = r.json()
+        result = answer_json(r)
         expect(card).to_be_visible()
         expect(field("title")).to_contain_text(code)
         expect(field("title")).to_be_focused()
@@ -149,7 +149,7 @@ def exercise(page, origin, dsn, shots):
             assert r.status == status and r.request.method == "POST" and r.headers.get("cache-control") == "no-store"
             assert r.request.post_data_json == {"sku": code}
             assert code not in page.url
-            return r.json()
+            return answer_json(r)
         finally:
             page.remove_listener("request", observe)
 
@@ -176,7 +176,7 @@ def exercise(page, origin, dsn, shots):
     control("quantity").fill("0")
     with page.expect_response(base + "entries/post") as refused:
         control("post").click()
-    assert refused.value.status == 409 and refused.value.json()["error"]["code"] == "STOCK_CHANGED"
+    assert refused.value.status == 409 and answer_json(refused.value)["error"]["code"] == "STOCK_CHANGED"
     assert refused.value.request.post_data_json["expected_revision"] == 2
     expect(control("status")).to_contain_text("Atualize")
     expect(control("retry")).to_be_hidden()

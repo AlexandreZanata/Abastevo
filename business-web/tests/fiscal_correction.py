@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, answer_text, disposable_database, run
 from fiscal_api import ZONE, setup
 from fiscal_cash import checks
 from fiscal_review import capture
@@ -24,7 +24,7 @@ def exercise(page, origin, dsn, shots):
         op = str(uuid.uuid4())
         body = dict(fields, kind=kind, operation_id=op, schema_version=1)
         r = page.context.request.post(base + "entries/post", headers=headers, data=body, max_redirects=0)
-        assert r.status == status, r.text()
+        assert r.status == status, answer_text(r)
         return op
 
     def refresh():
@@ -169,7 +169,7 @@ def exercise(page, origin, dsn, shots):
             field("cash-load").click()
         assert listed.value.status == 200
         page.wait_for_function("document.querySelector('#fiscal-panel').getAttribute('aria-busy') === 'false'")
-        row = next(i for i, item in enumerate(listed.value.json()["items"]) if item["entry_id"] == entry)
+        row = next(i for i, item in enumerate(answer_json(listed.value)["items"]) if item["entry_id"] == entry)
         with page.expect_response(base + "cash/history") as opened:
             field("cash-items").locator("li").nth(row).get_by_role("button").click()
         assert opened.value.status == 200
@@ -239,7 +239,7 @@ def exercise(page, origin, dsn, shots):
         field("cash").locator("summary").first.click()
     with page.expect_response(base + "cash/read") as listed:
         field("cash-load").click()
-    assert listed.value.json()["balance"]["closing_centavos"] == "150000"
+    assert answer_json(listed.value)["balance"]["closing_centavos"] == "150000"
     expect(field("cash-balance")).to_contain_text("1.500,00")
     fits(field("cash-balance"))
     if shots:
@@ -257,7 +257,7 @@ def exercise(page, origin, dsn, shots):
     field("month").fill(past[:7])
     with page.expect_response(base + "report/read") as listed:
         field("report-load").click()
-    assert listed.value.json()["expense_centavos"] == "7000" and listed.value.json()["entries"] == 1
+    assert answer_json(listed.value)["expense_centavos"] == "7000" and answer_json(listed.value)["entries"] == 1
     field("kind").select_option("EXPENSE")
     field("amount").fill("1")
     field("occurred").fill((month + timedelta(days=62)).strftime("%Y-%m-%d"))
@@ -275,7 +275,7 @@ def exercise(page, origin, dsn, shots):
     field("cash-month").fill(past[:7])
     with page.expect_response(base + "cash/movements") as listed:
         field("cash-load").click()
-    assert listed.value.json()["items"][0]["event"]["occurred_on"] == past
+    assert answer_json(listed.value)["items"][0]["event"]["occurred_on"] == past
     expect(field("movements-items").locator("li")).to_contain_text("Baixa em " + "/".join(reversed(past.split("-"))))
 
     print("Changing the model of a draft", flush=True)
@@ -346,7 +346,7 @@ def exercise(page, origin, dsn, shots):
                         "expected_revision": revision, "occurred_on": today, "kind": "CUSTOMER_RETURN" if source == sale else "SUPPLIER_RETURN"}
         expect(field("panel")).to_have_attribute("aria-busy", "false")
         expect(field("return")).to_be_hidden()
-        entries = {row["operation_id"]: row for row in fresh.value.json()["entries"]}
+        entries = {row["operation_id"]: row for row in answer_json(fresh.value)["entries"]}
         assert entries[source]["returned"] and "corrected" not in entries[source]
         return entries[body["operation_id"]], entries[source]
 

@@ -6,7 +6,7 @@ import uuid
 from functools import partial
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_print import closed, on_screen, open_by_keyboard
@@ -17,7 +17,7 @@ from playwright.sync_api import expect
 def exercise(page, origin, dsn, shots):
     with page.expect_response(origin + "/v1/org-access/contexts/read") as context:
         base, headers = setup(page, origin, dsn)
-    current = context.value.json()
+    current = answer_json(context.value)
     assert {"fiscal.ledger.manage", "fin.payment.record"}.issubset(current["permissions"])
     assert current["fiscal_document_preparation"] is True and "fiscal.document.prepare" not in current["permissions"]
 
@@ -25,7 +25,7 @@ def exercise(page, origin, dsn, shots):
         answer = page.context.request.post(path, headers=headers, max_redirects=0,
                                            data=dict(fields, schema_version=1, operation_id=str(uuid.uuid4())))
         assert answer.status == status
-        return answer.json()
+        return answer_json(answer)
 
     legal = command(base.removesuffix("fiscal/") + "legal-entities/create", 201, kind="COMPANY",
                     legal_name="Oficina sintética", identifier="ZZTEST00000101",
@@ -105,7 +105,7 @@ def exercise(page, origin, dsn, shots):
         with page.expect_response(base + "products/read") as product:
             row.locator("button[data-draft-id]").click()
         assert product.value.status == 200
-        doc = product.value.json()["draft"]["document"]
+        doc = answer_json(product.value)["draft"]["document"]
         assert doc["total_centavos"] == (395 if model == "55" else 390)
         expect(field("product-summary")).to_contain_text("MESA-02")
         expect(field("product-summary")).to_contain_text("Cartão de débito")
@@ -129,7 +129,7 @@ def exercise(page, origin, dsn, shots):
         assert preview.value.status == 200, preview.value.status
         assert preview.value.request.post_data_json["document_items"] == [
             {k: item[k] for k in ("sale_id", "sku", "product_revision")} for item in doc["items"]]
-        result = preview.value.json()
+        result = answer_json(preview.value)
         assert result["issuance"] == "BLOCKED" and not result["signed"] and not result["reserved"]
         assert result["document"] == doc and result["amount_centavos"] == doc["total_centavos"]
         xml = result["xml"]

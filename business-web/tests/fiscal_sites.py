@@ -5,7 +5,7 @@ import uuid
 from functools import partial
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, disposable_database, run
+from browser import EXPORT_STORAGE, answer_json, disposable_database, run
 from fiscal_api import setup
 from fiscal_cash import checks
 from fiscal_review import capture
@@ -23,7 +23,7 @@ def start(page, origin, dsn):
         reply = page.context.request.post(base.removesuffix("fiscal/") + path, headers=headers, max_redirects=0,
                                           data={"schema_version": 1, "operation_id": str(uuid.uuid4()), **body})
         assert reply.status == expected, f"{path} returned HTTP {reply.status}"
-        return reply.json()
+        return answer_json(reply)
 
     def company(identifier, name):
         made = send("legal-entities/create", 201, kind="COMPANY", legal_name=name, identifier=identifier,
@@ -128,7 +128,7 @@ def exercise(page, origin, dsn, shots):
         with page.expect_response(base + "report/read") as read:
             field("report-load").click()
         ready("Relatório mensal do Fiscal atualizado.")
-        return read.value.json()
+        return answer_json(read.value)
 
     parts = [report()]
     expect(field("report-title")).to_contain_text("Filial Norte")

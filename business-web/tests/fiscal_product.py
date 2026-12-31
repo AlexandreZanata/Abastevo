@@ -7,6 +7,8 @@ from xml.etree import ElementTree as ET
 
 from playwright.sync_api import expect
 
+from browser import answer_json
+
 
 def check_goods(archive, response):
     # Local pinned schemas only. Never parse a user XML or sign the fixture.
@@ -65,12 +67,12 @@ def exercise_products(page, base, headers, command, sku, goods, first, service, 
             button.click()
         reply = seen.value
         assert reply.status == 200 and reply.request.post_data_json == lookup and reply.headers["cache-control"] == "no-store"
-        assert reply.json()["issuance"] == "BLOCKED" and reply.json()["revision"] == revision
+        assert answer_json(reply)["issuance"] == "BLOCKED" and answer_json(reply)["revision"] == revision
         expect(panel).to_be_visible()
         expect(panel).to_contain_text("Emissão bloqueada")
         expect(field("status")).to_contain_text(f"Revisão {revision}")
         expect(field("confirm")).not_to_be_checked()
-        return reply.json()
+        return answer_json(reply)
 
     def draft_button(key):
         return page.locator(f'#fiscal-drafts button[data-draft-id="{key}"]')
@@ -112,7 +114,7 @@ def exercise_products(page, base, headers, command, sku, goods, first, service, 
     assert receipt.value.status == 200 and receipt.value.headers["cache-control"] == "no-store"
     assert sent == {"schema_version": 1, "operation_id": str(uuid.UUID(sent["operation_id"])), "sku": code,
                     "expected_revision": 0, "profile": profile}
-    assert updated.value.json()["profile"] == profile and updated.value.json()["revision"] == 1
+    assert answer_json(updated.value)["profile"] == profile and answer_json(updated.value)["revision"] == 1
     expect(field("status")).to_contain_text("Revisão 1")
     expect(field("confirm")).not_to_be_checked()
     field("close").click()
@@ -149,7 +151,7 @@ def exercise_products(page, base, headers, command, sku, goods, first, service, 
     field("confirm").check()
     with page.expect_response(save) as stale:
         field("save").click()
-    assert stale.value.status == 409 and stale.value.json()["error"]["code"] == "CONFLICT"
+    assert stale.value.status == 409 and answer_json(stale.value)["error"]["code"] == "CONFLICT"
     expect(page.locator("#fiscal-status")).to_contain_text("declaração do produto mudou")
     expect(panel).to_be_hidden()
     expect(field("description")).to_have_value("")
@@ -189,7 +191,7 @@ def exercise_products(page, base, headers, command, sku, goods, first, service, 
     command("entries/post", kind="RETURN", original_id=goods)
     with page.expect_response(read) as gone:
         draft_button(first).click()
-    assert gone.value.status == 404 and gone.value.json()["error"]["code"] == "NOT_FOUND"
+    assert gone.value.status == 404 and answer_json(gone.value)["error"]["code"] == "NOT_FOUND"
     expect(panel).to_be_hidden()
     expect(page.locator("#fiscal-status")).to_contain_text("Produto ou rascunho indisponível")
     expect(field("summary")).to_have_text("")

@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from browser import EXPORT_STORAGE, capture_panel_login, disposable_database, let_through, run
+from browser import EXPORT_STORAGE, answer_json, capture_panel_login, disposable_database, let_through, run
 from fiscal_api import setup
 from panels import open_section
 from playwright.sync_api import expect, sync_playwright
@@ -134,12 +134,12 @@ def schedule_scopes(grant, refresh, entry_id):
 
     def forbidden(machine, action, payload):
         result = machine("cash/" + action, payload)
-        assert result.status == 403 and result.json()["code"] == "FORBIDDEN"
+        assert result.status == 403 and answer_json(result)["code"] == "FORBIDDEN"
 
     def allowed(machine, action, payload, used):
         result = machine("cash/" + action, payload)
         assert result.status == 200 and result.headers["x-fiscal-used"] == str(used)
-        return result.json()
+        return answer_json(result)
 
     print("Checking that cash permissions grant no schedule access", flush=True)
     cash, _ = grant(["cash.read", "cash.write"], 1)
@@ -173,7 +173,7 @@ def schedule_scopes(grant, refresh, entry_id):
     for _ in range(2):
         assert allowed(writer, "schedule", command, 6) == {"operation_id": command["operation_id"], "replayed": True}
     refused = writer("cash/schedule", command)
-    assert refused.status == 429 and refused.json() == {"code": "RATE_LIMITED"}
+    assert refused.status == 429 and answer_json(refused) == {"code": "RATE_LIMITED"}
     assert refused.headers["retry-after"] == "60" and "x-fiscal-used" not in refused.headers
     refresh(6, replays=2, limited=1)
 
@@ -194,7 +194,7 @@ def machine_access(page, origin, base, client, saved):
         response = observed.value
         assert response.status == 200 and response.headers.get("cache-control") == "no-store"
         assert response.request.post_data_json == {"include_activity": True}
-        data = response.json()
+        data = answer_json(response)
         assert data["enabled"] and data["plan"] == "STARTER"
         assert data["used"] == used and data["limit"] == 25000
         expect(field("usage")).to_have_attribute("value", str(used))
@@ -250,8 +250,8 @@ def machine_access(page, origin, base, client, saved):
                 assert fingerprint in consent.value.message
                 for name, label in SCOPE_LABELS.items():
                     assert (label in consent.value.message) == (name in scopes)
-            assert granted.value.status == 200 and not granted.value.json()["replayed"]
-        client_id = str(uuid.UUID(granted.value.json()["operation_id"]))
+            assert granted.value.status == 200 and not answer_json(granted.value)["replayed"]
+        client_id = str(uuid.UUID(answer_json(granted.value)["operation_id"]))
         data = read(listed, used)
         row = next(row for row in data["clients"] if row["client_id"] == client_id)
         assert sorted(row["scopes"]) == sorted(scopes)
@@ -273,13 +273,13 @@ def machine_access(page, origin, base, client, saved):
 
     # Scope refusals are free. A successful page costs one shared call.
     denied = machine("cash/read", {"month": "2026-12"})
-    assert denied.status == 403 and denied.json()["code"] == "FORBIDDEN"
+    assert denied.status == 403 and answer_json(denied)["code"] == "FORBIDDEN"
     refresh(0)
     response = machine("overview/read", {})
     assert response.status == 200 and response.headers["x-fiscal-used"] == "1"
     assert response.headers["x-fiscal-limit"] == "25000"
     assert response.headers["x-fiscal-term-end"] == str(data["term_end"])
-    assert "billing" not in response.json() and response.json()["entries"] == saved
+    assert "billing" not in answer_json(response) and answer_json(response)["entries"] == saved
     assert refresh(1)["clients"] == data["clients"]
 
     print("Checking revocation and refusal without consuming another call", flush=True)
@@ -288,11 +288,11 @@ def machine_access(page, origin, base, client, saved):
             with page.expect_event("dialog") as consent:
                 field("list").get_by_text("Revogar acesso").click()
             assert fingerprint in consent.value.message and client_id in consent.value.message
-        assert revoked.value.status == 200 and not revoked.value.json()["replayed"]
+        assert revoked.value.status == 200 and not answer_json(revoked.value)["replayed"]
     assert not read(listed, 1)["clients"]
     expect(field("id-1")).to_have_count(0)
     refused = machine("overview/read", {})
-    assert refused.status == 401 and refused.json()["code"] == "UNAUTHORIZED"
+    assert refused.status == 401 and answer_json(refused)["code"] == "UNAUTHORIZED"
     assert not refresh(1)["clients"]
     schedule_scopes(grant, refresh, saved[0]["operation_id"])
 
@@ -328,7 +328,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
             field("load").click()
         response = observed.value
         assert response.status == 200 and response.headers.get("cache-control") == "no-store"
-        data = response.json()
+        data = answer_json(response)
         billing = data["billing"]
         assert billing["state"] == state and billing["sales"] is sales
         assert billing["can_write"] is (state == "ACTIVE")
@@ -344,7 +344,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     def denied():
         result = page.context.request.post(base + "entries/post", max_redirects=0, headers=headers, data={
             "schema_version": 1, "operation_id": str(uuid.uuid4()), "kind": "SERVICE", "amount_centavos": 2300})
-        assert result.status == 403 and result.json()["error"]["code"] == "ENTITLEMENT_REQUIRED"
+        assert result.status == 403 and answer_json(result)["error"]["code"] == "ENTITLEMENT_REQUIRED"
 
     print("Checking owner checkout and blocked navigation", flush=True)
     base, owner_key = setup(page, origin, dsn, return_key=True)
@@ -357,7 +357,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     assert checkout.value.status == 200 and checkout.value.headers.get("cache-control") == "no-store"
     payload = checkout.value.request.post_data_json
     assert payload == {"schema_version": 1, "operation_id": str(uuid.UUID(payload["operation_id"])), "plan": "STARTER"}
-    assert len(attempts) == 1 and attempts[0] == checkout.value.json()["url"]
+    assert len(attempts) == 1 and attempts[0] == answer_json(checkout.value)["url"]
     match = re.fullmatch(re.escape(config[PREFIX + "STARTER_LINK_URL"]) + r"\?client_reference_id=(fiscal_[a-f0-9]{64})",
                          attempts[0])
     assert match
@@ -397,7 +397,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     assert "25.000 chamadas assinadas da API por mês" in confirmation.value.message
     assert "Até 100 documentos de teste por mês, sem valor fiscal" in confirmation.value.message
     assert resumed.value.status == 200 and resumed.value.headers.get("cache-control") == "no-store"
-    assert resumed.value.request.post_data_json == payload and resumed.value.json()["url"] == attempts[0]
+    assert resumed.value.request.post_data_json == payload and answer_json(resumed.value)["url"] == attempts[0]
     assert attempts == [attempts[0], attempts[0]]
     headers = return_to_company()
     denied()
@@ -413,9 +413,9 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
         page.expect_response(base + "checkout/start") as stale,
     ):
         field("checkout-resume").click()
-    assert stale.value.status == 409 and stale.value.json()["error"]["code"] == "CONFLICT"
+    assert stale.value.status == 409 and answer_json(stale.value)["error"]["code"] == "CONFLICT"
     assert stale.value.request.post_data_json == payload
-    assert updated.value.status == 200 and updated.value.json()["billing"]["state"] == "REVIEW"
+    assert updated.value.status == 200 and answer_json(updated.value)["billing"]["state"] == "REVIEW"
     expect(field("checkout-resume")).to_have_count(0)
     expect(field("billing")).to_contain_text("Assinatura em análise")
     assert len(attempts) == 2
@@ -438,9 +438,9 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
         page.expect_response(base + "entries/post") as posted,
     ):
         field("post").click()
-    assert posted.value.status == 200 and posted.value.json()["replayed"] is False
-    saved = refreshed.value.json()["entries"]
-    assert len(saved) == 1 and saved[0]["operation_id"] == posted.value.json()["operation_id"]
+    assert posted.value.status == 200 and answer_json(posted.value)["replayed"] is False
+    saved = answer_json(refreshed.value)["entries"]
+    assert len(saved) == 1 and saved[0]["operation_id"] == answer_json(posted.value)["operation_id"]
     assert saved[0]["kind"] == "SERVICE" and saved[0]["revenue_centavos"] == 2300
     expect(field("summary")).to_contain_text("Receita de serviçosR$ 23,00")
     # B-BR-FIS-246: the paid test term with no document yet.
@@ -448,12 +448,12 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     with page.expect_response(base + "journal/read") as counted:
         field("journal-load").click()
     assert counted.value.status == 200 and counted.value.headers.get("cache-control") == "no-store"
-    assert counted.value.json()["term"]["limit"] == 100 and counted.value.json()["goods"]["matched"] == 0
+    assert answer_json(counted.value)["term"]["limit"] == 100 and answer_json(counted.value)["goods"]["matched"] == 0
     expect(field("journal")).to_contain_text("0 de 100 documentos de teste")
     machine_access(page, origin, base, webhook, saved)
     legacy = page.context.request.post(base + "clients/list", headers=headers, data={}, max_redirects=0)
-    assert legacy.status == 200 and set(legacy.json()) == {"enabled", "plan", "term_start", "term_end", "limit", "used", "clients"}
-    assert legacy.json()["used"] == 6
+    assert legacy.status == 200 and set(answer_json(legacy)) == {"enabled", "plan", "term_start", "term_end", "limit", "used", "clients"}
+    assert answer_json(legacy)["used"] == 6
     deliver(webhook, secret, refund)
     denied()
     assert overview("REVIEW", "Somente consulta")["entries"] == saved
@@ -463,7 +463,7 @@ def exercise(page, origin, dsn, webhook, config, attempts, screenshots):
     with page.expect_response(base + "clients/list") as disabled:
         field("clients-load").click()
     assert disabled.value.status == 200 and disabled.value.request.post_data_json == {"include_activity": True}
-    inactive = disabled.value.json()
+    inactive = answer_json(disabled.value)
     assert not inactive["enabled"] and inactive["used"] == 0 and inactive["activity"] == NO_ACTIVITY
     expect(field("clients-limit")).to_contain_text("Sem assinatura ativa")
     expect(field("clients-activity")).to_be_empty()

@@ -7,6 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from fiscal_print import A4, ROLL58, ROLL80, closed, open_by_keyboard, representation
+from browser import answer_json
 from panels import open_section
 from playwright.sync_api import expect
 
@@ -141,7 +142,7 @@ def exercise_goods(page, base, command, provider, archive, capture, screenshots=
         assert sent["issued_at"] == "2026-12-22T11:00:00-04:00"
         assert sent["buyer_cnpj"] == ("ZZBUYER0000140" if model == "55" else "")
         assert not {"quantity_milli", "amount_centavos", "issuer_cnpj", "unit", "xml"}.intersection(sent)
-        answer = response.json()
+        answer = answer_json(response)
         assert len(answer) == 19 and answer["environment"] == 2 and answer["layout"] == "4.00"
         assert answer["issuance"] == "BLOCKED" and answer["reserved"] is False and answer["signed"] is False
         for name, value in {"sku": code, "model": model, "sale_id": sale, "draft_id": draft, "product_revision": 1,
@@ -210,7 +211,7 @@ def exercise_goods(page, base, command, provider, archive, capture, screenshots=
             command("products/save", sku=code, profile=dict(profile, description="Nova proposta"), expected_revision=1)
             field("confirm").check()
             stale = submit()
-            assert stale.status == 409 and stale.json()["error"]["code"] == "CONFLICT"
+            assert stale.status == 409 and answer_json(stale)["error"]["code"] == "CONFLICT"
             expect(page.locator("#fiscal-retry")).to_be_hidden()
         else:
             field("close").click()
