@@ -62,6 +62,7 @@ export class ContributorsView {
     this.active = false;
     ++this.generation;
     this.claims.leave();
+    input('link-override').checked = false;
     clear(node('snapshot-list'));
     for (const id of ['repo', 'fetched']) node(`snapshot-${id}`).textContent = '—';
     node('snapshot-stale').hidden = true;
@@ -70,7 +71,12 @@ export class ContributorsView {
 
   reset(): void {
     for (const commands of [this.decisions, this.links, this.visibility]) commands.reset();
-    for (const id of ['claims-state', 'link-account', 'link-login', 'link-reason', 'visibility-account', 'visibility-reason']) input(id).value = '';
+    for (const id of ['claims-state', 'visibility-account', 'visibility-reason']) input(id).value = '';
+    this.emptyLink();
+  }
+
+  private emptyLink(): void {
+    for (const id of ['link-account', 'link-login', 'link-reason']) input(id).value = '';
     input('link-override').checked = false;
   }
 
@@ -155,12 +161,12 @@ export class ContributorsView {
       setAlert('link-error', invalid);
       return;
     }
-    if (!window.confirm(`Vincular ${login} à conta?`)) return;
     const override = input('link-override').checked;
+    if (!window.confirm(`Vincular ${login} à conta${override ? ' sem conferir a lista do GitHub' : ''}?`)) return;
     void this.links.run(`${account}/link`, { login, reason, override }, async (operation, waited) => {
       await this.api.linkGitHub(account, login, reason, override, operation);
       if (!waited()) return;
-      input('link-reason').value = '';
+      this.emptyLink();
       node('link-status').textContent = `Conta vinculada a ${login}.`;
       if (this.active) void this.snapshot(false);
     });

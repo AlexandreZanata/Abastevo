@@ -85,8 +85,9 @@ only.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
   (B-BR-PORTAL-06), and an answer that arrives later writes nothing. What was
   typed or chosen on it, and the open forum post, wait in memory for the same
-  person, so an ended session loses no text. `Sair`, or another person at the
-  sign-in, empties that too. A form whose record is no longer open says so.
+  person, so an ended session loses no text. The option that skips the GitHub
+  check of a link does not wait: it is off after a link and when its page is
+  left. `Sair`, or another person at the sign-in, empties that too. A form whose record is no longer open says so.
 - **BO-116** An answer that does not come within 30 seconds, more than any limit
   of the server, is given up: the page says so and its buttons work again. A
   command adds that trying again never does it twice (BO-112). The panel tells

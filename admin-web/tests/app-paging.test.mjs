@@ -338,3 +338,29 @@ test('contributors: a request shows the account, the proof, the dates and the de
   });
   assert.equal(page.byId('claims-list').querySelector('a'), null);
 });
+
+// BO-113: a choice that skips a check never waits for the next account.
+test('contributors: the option that skips the GitHub check is off after a link and after the page', async (t) => {
+  const { page, sent, text } = await contributors();
+  const asked = [];
+  t.mock.method(page.window, 'confirm', (question) => { asked.push(question); return true; });
+  const fill = (override) => {
+    for (const [id, value] of Object.entries({ account: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', login: 'octocat', reason: REASON })) page.byId(`link-${id}`).value = value;
+    page.byId('link-override').checked = override;
+  };
+  for (const override of [true, false]) {
+    fill(override);
+    page.byId('link-form').dispatch('submit');
+    await settle();
+    assert.equal(sent.at(-1).body.override, override);
+    assert.equal(text('link-status'), 'Conta vinculada a octocat.');
+    assert.deepEqual(['account', 'login', 'reason'].map((id) => page.byId(`link-${id}`).value), ['', '', '']);
+    assert.equal(page.byId('link-override').checked, false);
+  }
+  assert.deepEqual(asked, ['Vincular octocat à conta sem conferir a lista do GitHub?', 'Vincular octocat à conta?']);
+  fill(true);
+  page.window.popTo('/admin/audit/');
+  await settle();
+  assert.equal(page.byId('link-override').checked, false);
+  assert.equal(page.byId('link-login').value, 'octocat', 'what was typed waits for the same person');
+});
