@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +47,41 @@ func TestCORS_CTB11(t *testing.T) {
 		if w.Header().Get("Access-Control-Allow-Credentials") != "" {
 			t.Fatal("credentials must stay disabled")
 		}
+	}
+}
+
+// Of every contributor route, only the two public reads answer a page of
+// another origin, and only to GET.
+func TestCORS_CTB11_OnlyTheTwoPublicReads(t *testing.T) {
+	const origin = "https://landing.example"
+	router := chi.NewRouter()
+	PublicHandler{AllowedOrigins: []string{origin}}.RegisterRoutes(router)
+	UserHandler{}.RegisterRoutes(router)
+	AdminHandler{}.RegisterRoutes(router)
+	open, total := []string{}, 0
+	if err := chi.Walk(router, func(method, route string, _ http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		total++
+		var handler http.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+		for _, middleware := range slices.Backward(middlewares) {
+			handler = middleware(handler)
+		}
+		request, answer := httptest.NewRequest(method, route, nil), httptest.NewRecorder()
+		request.Header.Set("Origin", origin)
+		handler.ServeHTTP(answer, request)
+		if answer.Header().Get("Access-Control-Allow-Origin") != "" {
+			open = append(open, method+" "+route)
+			if allowed := answer.Header().Get("Access-Control-Allow-Methods"); allowed != "GET" {
+				t.Errorf("%s allows %q", route, allowed)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(open)
+	want := []string{"GET /v1/contributors", "GET /v1/contributors/stats", "OPTIONS /v1/contributors", "OPTIONS /v1/contributors/stats"}
+	if !slices.Equal(open, want) || total != len(want)+13 {
+		t.Fatalf("%d routes, open to other pages: %v", total, open)
 	}
 }
 
