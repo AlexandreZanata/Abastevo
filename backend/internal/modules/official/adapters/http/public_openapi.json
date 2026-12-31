@@ -349,7 +349,7 @@
             "type": "string"
           },
           "page_url": {
-            "description": "Page of the site about the area. Without data for a city it is the page of its state.",
+            "description": "Page of the site about the area. Without data for a city it is the page of its state. Just after a new survey it may still show the week before.",
             "format": "uri",
             "type": "string"
           },

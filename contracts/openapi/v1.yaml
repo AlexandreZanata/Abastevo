@@ -64354,7 +64354,7 @@ components:
             name: {type: string}
             url: {type: string, format: uri}
             checksum: {type: string}
-        page_url: {type: string, format: uri, description: Page of the site about the area. Without data for a city it is the page of its state.}
+        page_url: {type: string, format: uri, description: 'Page of the site about the area. Without data for a city it is the page of its state. Just after a new survey it may still show the week before.'}
         citation: {type: [string, 'null'], description: 'Citation in Portuguese with the day of the access. Null without data.'}
         notice: {type: string, description: 'What the figures are not, in Portuguese.'}
         generated_at: {type: string, format: date-time}
