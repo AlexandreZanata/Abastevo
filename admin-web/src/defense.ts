@@ -145,7 +145,9 @@ export class DefenseView {
     } else if (mode === 'off' && alive.length === 0 && lost.length > 0) {
       [state, summary, tone] = ['Desligada, sem confirmação', 'Não dá para saber se ela parou. As medidas em vigor vão até a hora marcada; para parar já, use o comando no servidor.', 'wait'];
     } else if (mode === 'off') {
-      [state, summary, tone] = ['Desligada', 'Nada é contado e ninguém é desacelerado. As outras proteções do servidor continuam.', ''];
+      // Nobody is slowed only when every server said so.
+      const free = lost.length === 0 && holds === 0;
+      [state, summary, tone] = ['Desligada', `${free ? 'Nada é contado e ninguém é desacelerado.' : 'Os servidores que deram notícias pararam de contar. As medidas já tomadas vão até a hora marcada.'} As outras proteções do servidor continuam.`, ''];
     } else if (alive.length === 0) {
       const last = servers[0];
       [state, tone] = [last === undefined ? 'Sem notícias' : `Sem notícias há ${minutesAgo(last.reported_at, data.now)} min`, 'wait'];
