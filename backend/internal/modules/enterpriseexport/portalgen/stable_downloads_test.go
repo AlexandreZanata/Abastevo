@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -164,6 +165,53 @@ func TestStableAddressesSurviveANewRelease(t *testing.T) {
 		if strings.Contains(raw, "/v1/") || strings.Contains(raw, "manifest.json") {
 			t.Errorf("%s: the catalog names a file outside it", name)
 		}
+	}
+}
+
+// A program reads a column by its type, so the type must be true of every value
+// of every file, and a price written for people must say so.
+func TestCatalogTypesMatchTheFiles(t *testing.T) {
+	t.Parallel()
+	out := generatePricePortal(t, nil)
+	shapes := map[string]*regexp.Regexp{
+		"decimal": decimalAmount, "integer": regexp.MustCompile(`^\d+$`), "date": regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`),
+		"url": regexp.MustCompile(`^https://`), "text": regexp.MustCompile(``),
+	}
+	catalog, money := readCatalog(t, out), 0
+	for _, set := range catalog.Datasets {
+		for _, file := range set.Files {
+			records, err := csv.NewReader(strings.NewReader(readPortal(t, out, strings.TrimPrefix(file.URL, seoSite+"/")))).ReadAll()
+			if err != nil || len(records[0]) != len(set.Columns) {
+				t.Fatalf("%s: %d columns described, header %v, %v", file.URL, len(set.Columns), records[0], err)
+			}
+			for i, column := range set.Columns {
+				shape := shapes[column.Type]
+				if shape == nil || records[0][i] != column.Name {
+					t.Fatalf("%s: column %d is %+v", file.URL, i, column)
+				}
+				for _, record := range records[1:] {
+					value := record[i]
+					if value != "" && !shape.MatchString(value) {
+						t.Errorf("%s: %s is not a %s: %q", file.URL, column.Name, column.Type, value)
+					}
+					if !strings.HasPrefix(value, "R$") {
+						continue
+					}
+					money++
+					for _, want := range []string{"“R$”", "vírgula decimal", "amount_milli_brl"} {
+						if !strings.Contains(column.Description, want) {
+							t.Fatalf("%s has %q and its description does not say %s: %s", column.Name, value, want, column.Description)
+						}
+					}
+				}
+			}
+		}
+	}
+	if money == 0 {
+		t.Error("no file has a price written for people")
+	}
+	if !strings.Contains(catalog.Notice, "Nas colunas do tipo decimal, o separador é o ponto.") || strings.Contains(catalog.Notice, "os decimais têm ponto") {
+		t.Errorf("notice: %s", catalog.Notice)
 	}
 }
 

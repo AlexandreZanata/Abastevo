@@ -603,6 +603,9 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   (`abastevo.data-catalog-v1`) says what each data file is: survey, date of the
   data, publisher, citation model, the reuse note of `/dados/`, the meaning and
   unit of each column, and the address, size, rows and SHA-256 of each file.
+  - Only a column of type `decimal` has a decimal point. `amount_brl` is text
+    for people, with “R$” and a decimal comma, and its description sends
+    calculations to `amount_milli_brl`.
   - The stable summary has no hash in it, because a cache may serve the two
     files of different surveys for some minutes.
   - The toll data belongs to the landing. The catalog gives only its page and its

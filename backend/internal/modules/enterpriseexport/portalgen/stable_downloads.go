@@ -88,7 +88,7 @@ type catalogFile struct {
 const (
 	catalogNotice = "Os preços são de uma pesquisa semanal com data, feita em parte dos postos. Não é preço ao vivo. " +
 		"Com menos de 5 postos na amostra, mean_brl fica vazio. " +
-		"As datas estão em AAAA-MM-DD e os decimais têm ponto. " +
+		"As datas estão em AAAA-MM-DD. Nas colunas do tipo decimal, o separador é o ponto. " +
 		"Um arquivo com stable true mantém o endereço e muda a cada pesquisa. O endereço dos outros muda quando os dados mudam. " +
 		"Para citar um preço sem média, retire a frase “Média calculada pelo Abastevo.”"
 	tollRights = "Open Database License (ODbL) 1.0. A página traz a atribuição que deve acompanhar os dados."
@@ -133,7 +133,7 @@ var catalogColumns = map[string]catalogColumn{
 	"address_postal_code": {Type: "text", Description: "CEP."},
 	"latest_fuel_count":   {Type: "integer", Unit: "combustíveis", Description: "Combustíveis do posto com preço na última pesquisa."},
 	"amount_milli_brl":    {Type: "integer", Unit: "milésimos de real", Description: "Preço encontrado no posto."},
-	"amount_brl":          {Type: "text", Unit: "R$ por unidade", Description: "O mesmo preço escrito com vírgula, como na página."},
+	"amount_brl":          {Type: "text", Unit: "R$ por unidade", Description: "O mesmo preço em texto, como na página, com “R$” e vírgula decimal. Para contas, use amount_milli_brl."},
 	"collected_on":        {Type: "date", Description: "Dia em que a ANP coletou o preço."},
 	"window_start":        {Type: "date", Description: "Primeiro dia das semanas comparadas."},
 	"window_end":          {Type: "date", Description: "Último dia das semanas comparadas."},
