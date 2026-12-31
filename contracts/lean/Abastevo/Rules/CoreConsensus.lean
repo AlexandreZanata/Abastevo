@@ -1,7 +1,7 @@
 import Abastevo.Kernel.Contract
 
 /-! The published community price (`docs/backend/domain-model.md`): who counts (B-BR-006), the same price for the
-same facts (part of B-BR-007) and nothing expired (B-BR-008). Times are minutes. -/
+same facts (B-BR-007) and nothing expired (B-BR-008). Times are minutes. -/
 
 namespace Abastevo.CoreConsensus
 
@@ -92,7 +92,7 @@ structure Answer where
   supporters : Nat := 0
   confirmations : Nat := 0
   groups : Nat := 0
-  /-- In the order of the alphabet. The code keeps the order of the input for the exclusions. -/
+  /-- The exclusions in the order of the alphabet, then the reason of the answer. -/
   reasons : List String := []
   deriving DecidableEq
 
@@ -110,15 +110,11 @@ def conflict (leader : Group) : Option Group → Bool
 
 /-- `domain.Compute`, version `consensus-community-v2`. -/
 def compute (now : Nat) (review : Bool) (vs : List Vote) : Answer :=
-  let known : List String := ["blocked-voter-excluded", "confirmations-without-anchor", "open-moderation-case",
-    "photo-gate", "runner-up-conflict", "self-confirmation-excluded", "stale-vote-excluded"]
-  let excluded (more : List String) := known.filter fun r =>
-      more.contains r || (match r with
-        | "blocked-voter-excluded" => vs.any fun v => decide (v.tier = .blocked)
-        | "stale-vote-excluded" => vs.any fun v => decide (v.tier ≠ .blocked) && stale now v
-        | "self-confirmation-excluded" =>
-          vs.any fun v => decide (v.tier ≠ .blocked) && !stale now v && ownConfirmation v
-        | _ => false)
+  let excluded (more : List String) :=
+    (if vs.any fun v => decide (v.tier = .blocked) then ["blocked-voter-excluded"] else []) ++
+    (if vs.any fun v => decide (v.tier ≠ .blocked) && !stale now v && ownConfirmation v
+      then ["self-confirmation-excluded"] else []) ++
+    (if vs.any fun v => decide (v.tier ≠ .blocked) && stale now v then ["stale-vote-excluded"] else []) ++ more
   let votes := counted now vs
   let seen := votes.filter fun v => !v.confirmation
   if votes.isEmpty then { verdict := "UNKNOWN", reasons := excluded [] }
@@ -204,8 +200,8 @@ theorem latest_perm {l m : List Vote} (h : l.Perm m) : (latest l).Perm (latest m
       fun v => m.all fun u => !(decide (u.voter = v.voter) && newer u v) := funext fun v => h.all_eq
   rw [same]; exact h.filter _
 
-/-- The order in which the facts are read never changes the price, its confidence or the set of its reasons. It carries
-no rule: the code lists the reasons of the refused votes in the order in which it read them, against B-BR-007. -/
+/-- The order in which the facts are read never changes the price, its confidence or the list of its reasons. -/
+@[rule "B-BR-007"]
 theorem another_order_gives_the_same_answer (now : Nat) (review : Bool) {vs ws : List Vote} (h : vs.Perm ws) :
     compute now review vs = compute now review ws := by
   have votes : (counted now vs).Perm (counted now ws) := latest_perm (h.filter _)

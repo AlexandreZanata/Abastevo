@@ -45,21 +45,23 @@ func TestConsensusShadowNearDuplicatePhotos(t *testing.T) {
 	}
 }
 
-// Every input order yields the same bytes under the shadow version.
-func TestConsensusShadowPermutations(t *testing.T) {
-	for _, c := range loadReplay(t) {
-		first := ""
-		permute(append([]replayVote(nil), c.Votes...), 0, func(votes []replayVote) {
-			encoded, err := json.Marshal(computeReplay(t, c, votes, ConsensusShadow))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if first == "" {
-				first = string(encoded)
-			} else if string(encoded) != first {
-				t.Fatalf("%s depends on input order:\n%s\n%s", c.Name, first, encoded)
-			}
-		})
+// B-BR-007: every input order yields the same bytes, whatever the version.
+func TestConsensusPermutations(t *testing.T) {
+	for _, version := range []string{ConsensusV1, ConsensusCommunity, ConsensusShadow} {
+		for _, c := range loadReplay(t) {
+			first := ""
+			permute(append([]replayVote(nil), c.Votes...), 0, func(votes []replayVote) {
+				encoded, err := json.Marshal(computeReplay(t, c, votes, version))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if first == "" {
+					first = string(encoded)
+				} else if string(encoded) != first {
+					t.Fatalf("%s %s depends on input order:\n%s\n%s", c.Name, version, first, encoded)
+				}
+			})
+		}
 	}
 }
 
