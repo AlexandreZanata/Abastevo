@@ -262,7 +262,6 @@ export class AdminApi {
       throw new ApiError(500, 'admin.unavailable', 'Resposta de login inválida.');
     }
     this.csrfToken = body.csrf_token;
-    this.leaving = null;
     return { expiresAt: body.expires_at };
   }
 

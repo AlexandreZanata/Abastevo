@@ -136,8 +136,7 @@ export class SourcesView {
     node('sources-status').textContent = 'Carregando…';
     try {
       const items = await this.api.dataSources();
-      // A late answer never paints over another route.
-      if (ticket === this.generation && window.location.pathname === SOURCES_PATH) this.render(items);
+      if (ticket === this.generation) this.render(items);
     } catch (failure) {
       if (ticket !== this.generation) return;
       node('sources-status').textContent = '';
