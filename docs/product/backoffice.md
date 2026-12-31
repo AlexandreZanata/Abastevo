@@ -94,6 +94,9 @@ only.
   the panel itself, which it never calls a network failure. Every code of the
   administrative routes has a text, and a test compares both. A code that is not
   known yet is shown with the sentence that asks to report it.
+  A plain `404` is the network fence (ADM-08) or an area that is switched off. At
+  the sign-in the page says that the network may have changed and that waiting
+  does not help; elsewhere it names both reasons.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out

@@ -331,3 +331,43 @@ test('the pages close before the answer of the sign-out, and a sign-in waits for
   assert.equal(path(), '/admin/overview/');
   assert.equal(sent.filter(({ method }) => method === 'DELETE').length, 1);
 });
+
+// B-BR-BO-116: the network fence answers a plain 404, and "later" never helps.
+const plain = (status, text) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const NETWORK = 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.';
+
+test('a sign-in or an invitation from another network says that it is the network', async () => {
+  const page = await app.mount({ fetchHandler: () => plain(404, '404 page not found\n') });
+  submitLogin(page, 'fixture-login');
+  page.byId('invitation').value = 'abv_invite_fixture';
+  page.byId('invitation-form').dispatch('submit');
+  await settle();
+  assert.equal(page.byId('login-error').textContent, NETWORK);
+  assert.equal(page.byId('invitation-error').textContent, NETWORK);
+});
+
+test('other refusals of a sign-in keep their own text', async () => {
+  for (const [answer, text] of [
+    [() => jsonResponse(404, { error: { code: 'admin.not-found', message: 'x' } }), 'Recurso não encontrado.'],
+    [() => plain(503, 'upstream unavailable'), 'Serviço indisponível. Tente mais tarde.'],
+  ]) {
+    const page = await app.mount({ fetchHandler: answer });
+    submitLogin(page, 'fixture-login');
+    await settle();
+    assert.equal(page.byId('login-error').textContent, text);
+  }
+});
+
+test('an area without an answer may be off, or the network changed', async () => {
+  const page = await app.mount({
+    fetchHandler: (input, init) => (input === '/v1/admin/session'
+      ? jsonResponse(200, init.method === 'POST' ? { csrf_token: 'fixture-session' } : { key_fingerprint: 'fixture', expires_at: '2026-10-27T20:00:00Z' })
+      : plain(404, '404 page not found\n')),
+  });
+  submitLogin(page, 'fixture-login');
+  await settle();
+  page.window.popTo('/admin/sources/');
+  await settle();
+  assert.equal(page.byId('sources-error').textContent, 'Esta área não respondeu: ou está desligada, ou sua rede mudou. Entre de novo para conferir.');
+  assert.equal(page.window.location.pathname, '/admin/sources/');
+});

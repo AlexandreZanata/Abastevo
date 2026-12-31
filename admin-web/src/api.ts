@@ -126,6 +126,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
   'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'admin.unreachable': 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.',
+  'admin.no-area': 'Esta área não respondeu: ou está desligada, ou sua rede mudou. Entre de novo para conferir.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'team.state': 'A situação mudou. Atualize a página e confira.',
   'team.stale': 'Outra mudança chegou antes desta. Atualize a página e confira.',
@@ -704,13 +706,14 @@ export class AdminApi {
       else if (response.ok && path.startsWith('/v1/admin/')) this.onUsed();
     }
     if (!response.ok) {
-      throw await AdminApi.toApiError(response);
+      throw await AdminApi.toApiError(response, options.allowAnonymous === true);
     }
     return travel(() => read(response));
   }
 
-  private static async toApiError(response: Response): Promise<ApiError> {
-    let code = 'admin.unavailable';
+  private static async toApiError(response: Response, entering: boolean): Promise<ApiError> {
+    // The network fence and a route that is not there answer a plain 404.
+    let code = response.status !== 404 ? 'admin.unavailable' : entering ? 'admin.unreachable' : 'admin.no-area';
     let message = 'Serviço indisponível. Tente mais tarde.';
     try {
       const envelope = (await response.json()) as ErrorEnvelope;
