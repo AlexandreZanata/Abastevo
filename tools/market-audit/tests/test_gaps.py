@@ -4,11 +4,16 @@ import copy
 import hashlib
 import io
 import json
+import signal
+import subprocess
+import sys
+import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from support import READER, Case, judge, needs_reader, pointed, september, shared
+from support import HOME, READER, Case, judge, needs_reader, pointed, september, shared
 from test_checks import CITY, MONTH, World, source, workbook
 from test_replay import Replay
 
@@ -19,6 +24,7 @@ from market_audit.edition import Edition, Sources
 from market_audit.places import Geography
 from market_audit.synthetic import Corpus
 from market_audit.verify import Verifier
+from market_audit.workbook import Unreadable
 
 OTHER = "5107909"
 
@@ -219,6 +225,55 @@ class Compared(Case):
         found = view.basis("2026-09")
         self.assertNotIn(CITY, found)
         self.assertIn(OTHER, found)
+
+
+class Measure(Case):
+    """The small process that runs a reader and measures it."""
+
+    def start(self, *command):
+        code = HOME / "market_audit/measure.py"
+        ends = (self.root / "out", self.root / "err")
+        return subprocess.Popen(
+            [sys.executable, code, "60", *ends, *command],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+    def test_bytes_written_are_measured(self):
+        with self.start("/bin/sh", "-c", f"printf %70000d 1 > {self.root}/file") as run:
+            found = json.loads(run.stdout.read())  # Its input stays open until here.
+        self.assertEqual((run.returncode, found["exit"]), (0, 0))
+        self.assertEqual((self.root / "file").stat().st_size, 70_000)
+        self.assertGreaterEqual(found["bytesWritten"], 70_000)
+        self.assertLess(found["bytesWritten"], 80_000)
+
+    def test_an_interrupted_measurement_gives_no_result(self):
+        with self.start("/bin/sh", "-c", "echo $$; exec sleep 60") as run:
+            limit = time.monotonic() + 30
+            while not (seen := self.root / "out").exists() or not seen.read_text():
+                self.assertLess(time.monotonic(), limit)
+                time.sleep(0.02)
+            run.send_signal(signal.SIGINT)
+            self.assertEqual(run.stdout.read(), "")
+        self.assertNotEqual(run.returncode, 0)
+        command = Path(f"/proc/{int(seen.read_text())}/cmdline")
+        while command.exists() and command.read_bytes():
+            self.assertLess(time.monotonic(), limit, "the command is still running")
+            time.sleep(0.02)
+
+
+class Rows(unittest.TestCase):
+    def test_a_line_without_an_end_is_refused_early(self):
+        """The rest of the file must not be kept in memory first."""
+        head = b"UF;MUNICIPIO;MARCAMODELO;ANOFABRICACAOVEICULOCRV;QTDVEICULOS\n"
+        with patch.object(renavam, "CHUNK", 5000):
+            stream = io.BytesIO(head + b"A" * 1_000_000)
+            with self.assertRaises(Unreadable) as seen:
+                list(renavam._groups(stream))
+        self.assertEqual(str(seen.exception), "line")
+        self.assertLess(stream.tell(), 10_000)
 
 
 class Reader(Replay):

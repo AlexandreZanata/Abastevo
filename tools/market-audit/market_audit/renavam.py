@@ -67,32 +67,20 @@ def _groups(stream):
     mark, plain = delimiter.encode(), order == [0, 1, 2, 3, 4]
     labels, amounts = {}, {}
     cur_uf, cur_name, counts, size = None, None, {}, 0
-    carry = b""
-    while True:
+    carry, more = b"", True
+    while more:
         chunk = stream.read(CHUNK)
-        at_eof = not chunk
-        if at_eof:
-            if not carry:
-                break
-            if len(carry) > LINE:
-                raise Unreadable("line")
-            parts = [carry]
-            has_quote = b'"' in carry
-            carry = b""
-        elif b"\n" not in chunk:
-            carry += chunk
-            if len(carry) > LINE:
-                raise Unreadable("line")
-            continue
-        else:
-            has_quote = b'"' in chunk or b'"' in carry
-            parts = (carry + chunk).split(b"\n")
-            carry = parts.pop()
-        line_limit = LINE + 1 if at_eof else LINE
+        more = bool(chunk)
+        text = carry + chunk
+        parts = text.split(b"\n") if text else []
+        carry = parts.pop() if more else b""
+        quoted = b'"' in text
+        # The limit counts the end of a line. Only the last line can have none.
+        limit = LINE if more else LINE + 1
         for part in parts:
-            if len(part) >= line_limit:
+            if len(part) >= limit:
                 raise Unreadable("line")
-            if has_quote and b'"' in part:
+            if quoted and b'"' in part:
                 row = next(
                     csv.reader(
                         [(part + b"\n").decode("utf-8")],
@@ -106,9 +94,9 @@ def _groups(stream):
             if len(fields) != 5:
                 raise Unreadable("columns")
             if plain:
-                uf, name, text, _, n = fields
+                uf, name, raw, _, n = fields
             else:
-                uf, name, text, n = (fields[i] for i in (state, city, model, quantity))
+                uf, name, raw, n = (fields[i] for i in (state, city, model, quantity))
             if uf != cur_uf or name != cur_name:
                 if cur_uf is not None:
                     yield cur_uf.decode("utf-8"), cur_name.decode("utf-8"), size, counts
@@ -118,11 +106,13 @@ def _groups(stream):
             except KeyError:
                 amount = amounts[n] = _amount(n)
             try:
-                label = labels[text]
+                label = labels[raw]
             except KeyError:
-                label = labels[text] = _label(text)
+                label = labels[raw] = _label(raw)
             counts[label] = counts.get(label, 0) + amount
             size += 1
+        if len(carry) > LINE:
+            raise Unreadable("line")  # Before the rest of it fills the memory.
     if cur_uf is not None:
         yield cur_uf.decode("utf-8"), cur_name.decode("utf-8"), size, counts
 

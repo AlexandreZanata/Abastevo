@@ -179,10 +179,7 @@ def rows(raw):
                 value_tag = node.tag[:-3] + "v"
                 line = {}
                 for item in node:
-                    if len(item) == 1 and item[0].tag == value_tag:
-                        text = item[0].text or ""
-                    else:
-                        text = item.findtext(value_tag)
+                    text = item.findtext(value_tag)
                     if text is None:
                         continue
                     if item.get("t") == "s":
