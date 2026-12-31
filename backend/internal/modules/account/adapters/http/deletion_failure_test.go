@@ -47,7 +47,7 @@ func TestSelfDeleteInternalFailuresAreUnavailableNotUnauthenticated(t *testing.T
 func TestCancelRenewalBeforeAccountErasure(t *testing.T) {
 	f := newProviderHandler(t)
 	sess := f.signup(t, "renewal@example.invalid", "482916")
-	for code, open := range map[string]error{"account.revendas_renewal": domain.ErrRevendasRenewal, "account.pauta_renewal": domain.ErrPautaRenewal} {
+	for code, open := range map[string]error{"account.revendas_renewal": domain.ErrRevendasRenewal, "account.pauta_renewal": domain.ErrPautaRenewal, "account.market_renewal": domain.ErrMarketRenewal} {
 		svcOf(t, f).RequestBillingExit = func(context.Context, string) error { return open }
 		rec := f.call(t, "POST", "/v1/accounts/deletion", deleteBody(sess))
 		if rec.Code != 409 || !strings.Contains(rec.Body.String(), code) {

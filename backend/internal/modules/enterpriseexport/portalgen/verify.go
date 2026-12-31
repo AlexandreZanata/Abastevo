@@ -863,6 +863,7 @@ func checkDownloadCSV(dir, path string, entry downloadEntry) error {
 // contentScan applies the content rules to each file, given its verified
 // bytes, and collects what the rules across files need.
 type contentScan struct {
+	market        map[string]string
 	files         map[string]FileDigest
 	official      *officialPin
 	opts          VerifyOptions
@@ -889,8 +890,16 @@ func newContentScan(files map[string]FileDigest, manifest Manifest, opts VerifyO
 	if err != nil {
 		return nil, err
 	}
+	market, err := marketDestinations(manifest.MarketRoutes)
+	if err != nil {
+		return nil, err
+	}
+	if manifest.OfficialOnly && len(market) > 0 {
+		return nil, fmt.Errorf("portalcheck: market links in an official-only portal")
+	}
 	return &contentScan{
-		files: files, official: manifest.OfficialRecords, opts: opts, locales: locales,
+		market: market,
+		files:  files, official: manifest.OfficialRecords, opts: opts, locales: locales,
 		indexable: map[string]bool{}, canonicals: map[string]string{},
 		languagePages: map[string]portalLanguagePage{}, sizer: newGzipSizer(),
 	}, nil
@@ -913,6 +922,8 @@ func (s *contentScan) check(digest FileDigest, body []byte) error {
 
 func (s *contentScan) checkKind(path string, body []byte) error {
 	switch {
+	case path == priceRouteFile:
+		return verifyPriceRoutes(body, s.files)
 	case strings.HasSuffix(path, ".html"):
 		if s.official != nil && isOfficialRecordPage(path) {
 			if err := checkOfficialRecord(body, s.opts.OfficialOnly); err != nil {
@@ -991,7 +1002,7 @@ func (s *contentScan) checkPage(path string, body []byte) error {
 	if languagePage.identity != "" || len(languagePage.alternates) > 0 {
 		s.languagePages[route] = languagePage
 	}
-	return checkHTMLReferences(s.files, path, body)
+	return checkHTMLReferences(s.files, path, body, s.market[path])
 }
 
 // finish checks the rules across files.
@@ -1146,7 +1157,7 @@ func nextHTMLReference(body []byte) (value, rest []byte, ok bool) {
 	}
 }
 
-func checkHTMLReferences(files map[string]FileDigest, path string, body []byte) error {
+func checkHTMLReferences(files map[string]FileDigest, path string, body []byte, market string) error {
 	for {
 		value, rest, ok := nextHTMLReference(body)
 		if !ok {
@@ -1166,7 +1177,7 @@ func checkHTMLReferences(files map[string]FileDigest, path string, body []byte) 
 		if strings.HasSuffix(target, "/") {
 			target += "index.html"
 		}
-		if _, ok := files[target]; !ok && !isLandingRoute(ref) {
+		if _, ok := files[target]; !ok && !isLandingRoute(ref) && ref != market {
 			return fmt.Errorf("portalcheck: broken link %s in %s", ref, path)
 		}
 	}

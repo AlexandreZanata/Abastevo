@@ -318,6 +318,7 @@ type Config struct {
 	Revendas      RevendasConfig
 	Fiscal        FiscalConfig
 	Pauta         PautaConfig
+	MarketPro     MarketProConfig
 	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
@@ -936,6 +937,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.Revendas.Mode == "test" {
 		return Config{}, fmt.Errorf("revendas test checkout requires an isolated development database")
+	}
+	cfg.MarketPro, err = loadMarketPro(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Env != EnvDevelopment && cfg.MarketPro.Mode == "test" {
+		return Config{}, fmt.Errorf("market pro test mode requires an isolated development database")
 	}
 	cfg.Pauta, err = loadPauta(getenv)
 	if err != nil {

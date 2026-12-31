@@ -6,7 +6,10 @@ import path from 'node:path';
 import { build } from '../scripts/build.mjs';
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-policy-'));
-build({outDir:out, origin:'https://abastevo.com.br'});
+// Use the same edition as the CLI so the paid site's notices and links
+// are verified on the actual collection of routes.
+build({outDir:out, origin:'https://abastevo.com.br',
+ marketDir:path.resolve(import.meta.dirname,'../../backend/internal/modules/market/snapshot/data')});
 const read = route => fs.readFileSync(path.join(out,route,'index.html'),'utf8');
 const main = html => html.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? '';
 test.after(()=>fs.rmSync(out,{recursive:true,force:true}));
@@ -84,6 +87,23 @@ test('the separate chat notice covers grants, external copies and revocation in 
   assert.doesNotMatch(notice[1], /<script|<form|<iframe|<img/);
  }
  assert.doesNotMatch(main(read('termos')), /id="conexao-chat"/);
+});
+
+test('Mercado explains the optional plan separately from each accepted document', () => {
+ for (const [terms, privacy, price] of [
+  ['termos', 'privacidade', 'R$ 49,90'], ['en/terms', 'en/privacy', 'BRL 49.90'],
+  ['es/terminos', 'es/privacidad', '49,90 BRL'],
+ ]) {
+  for (const [route, topics] of [[terms, [price, '10', 'UTC', 'Gerenciar assinatura']], [privacy, ['IP', '10']]]) {
+   const body = main(read(route));
+   const notice = body.match(/<aside id="mercado-pro"[^>]*>([\s\S]*?)<\/aside>/);
+   assert.ok(notice && notice.index > body.lastIndexOf('</article>'), route);
+   assert.ok(notice[1].includes('href="/mercado/pro/#conta"'), route);
+   assert.ok(main(read('mercado/pro')).includes('id="conta"'));
+   for (const term of ['Abastevo Mercado Pro', 'Stripe', ...topics]) assert.ok(notice[1].includes(term), route + ' ' + term);
+   assert.doesNotMatch(notice[1], /<script|<form|<iframe|<img/);
+  }
+ }
 });
 
 test('the published legal documents carry one day',()=>{

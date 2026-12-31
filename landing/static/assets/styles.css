@@ -1237,6 +1237,32 @@ a.store-pill {
 .landing-home .explore-copy span { font-size: 0.9375rem; color: #d6d6d6; }
 .landing-home .explore-arrow { position: absolute; right: 1.25rem; bottom: 1.375rem; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: #ffffff; color: #000000; transition: transform 160ms ease; }
 .landing-home .explore-card:hover .explore-arrow { transform: translateX(3px); }
+.landing-home .market-feature { margin-top: clamp(2.5rem,5vw,4.5rem); display: grid; grid-template-columns: 1fr .94fr; align-items: center; gap: clamp(1.75rem,5vw,5rem); padding: clamp(1.375rem,4vw,3.5rem); background: #121c18; border: 1px solid #35463e; color: #fff; text-align: left; border-radius: 1.5rem; }
+.landing-home .mf-brand, .landing-home .mf-links, .landing-home .mf-links a, .mf-total, .mf-source { display:flex; align-items:center; flex-wrap:wrap; gap:.625rem; }
+.landing-home .mf-brand { font: 750 1.125rem var(--display); }
+.mf-brand svg, .mf-links svg { width:1.375rem; height:1.375rem; }
+.mf-brand svg { color:#91efb7; }
+.mf-brand span { font-size:.75rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:#91efb7; padding:.2rem .55rem; border:1px solid #577b66; border-radius:2rem; }
+.landing-home .market-feature h2 { text-align:left; max-width:14ch; margin:1.375rem 0 .875rem; font:800 clamp(2rem,3.4vw,3.375rem)/1.06 var(--display); letter-spacing:-.045em; color:white; }
+.landing-home .market-feature p { margin:0 0 1.375rem; font-size:clamp(1.0625rem,1.45vw,1.25rem); color:#e2ebe5; max-width:42ch; line-height:1.45; }
+.landing-home .mf-links { gap:.5rem 1.375rem; }
+.landing-home .mf-links a { min-height:48px; font-weight:700; color:#fff; text-underline-offset:4px; }
+.landing-home .mf-links a:first-child { padding:.75rem 1.375rem; background:#91efb7; color:#101b15; text-decoration:none; border-radius:99px; }
+.landing-home .mf-links a:first-child:hover { background:#fff; }
+.landing-home .market-feature small { display:block; font-size:.9375rem; color:#d5e3db; margin-top:.875rem; }
+.landing-home .market-feature figure { min-width:0; margin:0; font-variant-numeric:tabular-nums; }
+.market-feature figcaption, .mf-source { color:#c1d2c8; font-size:1rem; }
+.mf-total { gap:.375rem 1.125rem; margin:.35rem 0 .875rem; }
+.mf-total strong { font:800 clamp(1.75rem,3vw,2.75rem)/1.2 var(--display); letter-spacing:-.03em; }
+.mf-total span { font-size:1rem; font-weight:650; color:#91efb7; }
+.mf-graphic { display:block; width:100%; height:auto; }
+.mf-source { justify-content:space-between; margin-top:.4rem; font-size:.875rem; }
+@media(max-width:52rem) {
+  .landing-home .market-feature { grid-template-columns:minmax(0,1fr); }
+  .market-feature figure { padding-top:1.375rem; border-top:1px solid #35463e; }
+  .landing-home .market-feature h2 { max-width:22ch; }
+}
+
 .landing-home .explore :focus-visible { outline-color: #ffffff; }
 
 /* Features: on desktop the copy column (title to buttons) and the art tile
@@ -1346,7 +1372,10 @@ a.store-pill {
   --brand-blue: var(--accent);
 }
 :is(.learning-page, .legal-document) .legal-page { flex: 1; padding-block: 1.6rem clamp(3.5rem, 7vw, 6rem); }
+/* B-BR-SEO-78: one distance from the breadcrumb to the page. What follows the
+   breadcrumb brings no space of its own above it. */
 .legal-page .site-crumb { margin-bottom: 1.8rem; }
+.legal-page > .shell > nav:first-child + *, .legal-page > .shell > nav:first-child + * > header:first-child { margin-top: 0; padding-top: 0; }
 @media (max-width: 31rem) {
   :is(.learning-page, .legal-document) .legal-page { padding-top: .9rem; }
   .legal-page .site-crumb { margin-bottom: 1.25rem; }
@@ -2050,7 +2079,7 @@ html.capture-zoom-open { overflow: hidden; }
 
 /* Chat guide. The example works without client scripts or a live connection. */
 .ai-intro, .ai-body { display: grid; gap: clamp(2rem, 6vw, 5rem); overflow-wrap: anywhere; }
-.ai-intro { align-items: center; padding-block: 1rem clamp(3rem, 6vw, 5rem); }
+.ai-intro { align-items: center; padding-bottom: clamp(3rem, 6vw, 5rem); }
 .ai-status { display: inline-flex; align-items: center; gap: .5rem; padding: .375rem .875rem; border-radius: 2rem; background: #e0f6ec; color: #025a3e; font-weight: 700; }
 .ai-status::before { content: ''; width: .5rem; height: .5rem; background: currentColor; border-radius: 50%; }
 .ai-intro h1 { margin: 1.25rem 0; font: 800 clamp(2.375rem, 5vw, 4.5rem)/1.04 var(--display); letter-spacing: -.055em; text-wrap: balance; }
@@ -2122,4 +2151,10 @@ html.capture-zoom-open { overflow: hidden; }
   .ai-intro { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .ai-body { grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.5fr); }
   .ai-index { position: sticky; top: 6rem; max-height: calc(100dvh - 7rem); overflow: auto; }
+}
+
+@media(max-width:30rem) {
+  .landing-home .mf-links { column-gap: .875rem; }
+  .landing-home .mf-links a { font-size:.96rem; }
+  .landing-home .mf-links a:first-child { gap:.375rem; padding:.7rem .925rem; }
 }

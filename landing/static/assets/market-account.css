@@ -1,0 +1,53 @@
+/* Retain the typography, ink and focus treatment of the Mercado pages. */
+.market-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  color: var(--ink);
+  scroll-margin-top: 6rem;
+}
+.market-account [hidden] { display: none !important; }
+.market-account :is(h2, p) { margin: 0; }
+.market-account h2 { font: 800 clamp(1.65rem, 3vw, 2.35rem)/1.12 var(--display); letter-spacing: -.045em; }
+.market-account p { line-height: 1.45; }
+.market-account .ma-intro { display: grid; gap: .85rem; }
+.market-account .ma-plan { margin-top: .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.market-account .ma-plan strong { display: block; margin-bottom: .25rem; font: 700 1.15rem/1.3 var(--display); }
+.market-account .ma-panel { min-width: 0; }
+.market-account .ma-tabs, .market-account .ma-actions, .market-account .ma-links {
+  display: flex; flex-wrap: wrap; gap: .625rem; align-items: center;
+}
+.market-account .ma-tabs { margin: 0 0 1.15rem; gap: 1.25rem; border-bottom: 1px solid var(--line); }
+.market-account form { display: grid; gap: .875rem; margin: 0; }
+.market-account label { display: grid; gap: .4rem; font-weight: 600; line-height: 1.4; }
+.market-account label.ma-check { display: flex; gap: .625rem; align-items: flex-start; font-size: 1rem; font-weight: 400; }
+.market-account input:not([type=checkbox]) {
+  width: 100%; min-width: 0; min-height: 3rem; padding: .625rem .8rem; border: 1px solid var(--muted);
+  border-radius: .6rem; background: white; color: var(--ink); font: 400 1rem/1.4 var(--sans);
+}
+.market-account input[type=checkbox] { flex: none; width: 1.15rem; height: 1.15rem; margin: .125rem 0 0; accent-color: var(--ink); }
+.market-account :is(button, .ma-handoff) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.875rem; padding: .625rem 1rem;
+  border: 1px solid var(--ink); border-radius: .6rem; background: white; color: var(--ink);
+  font: 700 1rem/1.25 var(--sans); text-align: center; cursor: pointer; text-decoration: none;
+}
+.market-account :is(button[type=submit], .ma-handoff) { background: var(--ink); color: white; }
+.market-account .ma-tabs button {
+  padding: .625rem .125rem; min-height: 2.875rem; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+  color: var(--muted); background: transparent;
+}
+.market-account .ma-tabs [aria-pressed=true] { color: var(--ink); border-bottom-color: currentColor; }
+.market-account button:disabled { opacity: .65; cursor: progress; }
+.market-account :is(button, input, a):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.market-account .ma-links { gap: 1rem; }
+.market-account .ma-links a { text-decoration: underline; text-underline-offset: .2rem; }
+.market-account .ma-balance { margin: .55rem 0 1rem; }
+.market-account .ma-note:empty { display: none; }
+.market-account .ma-note, .market-account .ma-handoff { margin-top: 1rem; }
+.market-account .ma-note[data-error] { border-left: 3px solid currentColor; padding-left: .75rem; }
+.market-account .ma-purchase { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+@media (max-width: 47.999rem) {
+  .market-account { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; }
+  .market-account .ma-actions button { flex: auto; }
+}

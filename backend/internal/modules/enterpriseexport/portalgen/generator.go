@@ -75,6 +75,8 @@ type Options struct {
 	// set, the shared header and footer link back to landing pages with
 	// absolute URLs; when empty the artifact stays fully self-contained.
 	LandingURL string
+	// MarketRoutes is a verified same-origin landing index keyed by BR, UF or IBGE.
+	MarketRoutes map[string]string
 	// Context optionally ends the run between two files. The partial folder
 	// then stays on disk for the next run, since removing it takes minutes.
 	Context      context.Context
@@ -82,6 +84,7 @@ type Options struct {
 }
 
 type Result struct {
+	PriceRoutes   map[string]string
 	Pages         int
 	Files         int
 	Bytes         int64
@@ -95,15 +98,16 @@ type FileDigest struct {
 }
 
 type Manifest struct {
-	SchemaVersion      string       `json:"schema_version"`
-	InputContentSHA256 string       `json:"input_content_sha256"`
-	MetricsVersion     string       `json:"metrics_version"`
-	PublishedAt        string       `json:"published_at"`
-	Pages              int          `json:"pages"`
-	Files              []FileDigest `json:"files"`
-	OfficialRecords    *officialPin `json:"official_records,omitempty"`
-	OfficialOnly       bool         `json:"official_only"`
-	ContentSHA256      string       `json:"content_sha256"`
+	SchemaVersion      string            `json:"schema_version"`
+	InputContentSHA256 string            `json:"input_content_sha256"`
+	MetricsVersion     string            `json:"metrics_version"`
+	PublishedAt        string            `json:"published_at"`
+	Pages              int               `json:"pages"`
+	Files              []FileDigest      `json:"files"`
+	OfficialRecords    *officialPin      `json:"official_records,omitempty"`
+	OfficialOnly       bool              `json:"official_only"`
+	MarketRoutes       map[string]string `json:"market_routes,omitempty"`
+	ContentSHA256      string            `json:"content_sha256"`
 }
 
 type pageBase struct {
@@ -276,6 +280,7 @@ type consultarPage struct {
 }
 
 type precosPage struct {
+	MarketHref string
 	pageBase
 	FuelHubs      []fuelHubLink
 	National      []summaryRow
@@ -290,6 +295,7 @@ type precosPage struct {
 }
 
 type statePage struct {
+	MarketHref string
 	pageBase
 	NoDataCities   []municipalityLink
 	UF             string
@@ -302,7 +308,8 @@ type statePage struct {
 }
 
 type municipalityPage struct {
-	Detour *moduleLink
+	MarketHref string
+	Detour     *moduleLink
 	pageBase
 	NoData        bool
 	Stations      []cityStationLink
@@ -393,6 +400,8 @@ type observation struct {
 }
 
 type generator struct {
+	priceRoutes, marketRoutes map[string]string
+
 	opts             Options
 	outDir           string
 	tmpl             *template.Template
@@ -488,6 +497,14 @@ func Generate(opts Options) (Result, error) {
 	if opts.LandingURL != "" && !validOrigin(opts.LandingURL) {
 		return Result{}, fmt.Errorf("portalgen: invalid landing URL")
 	}
+	if len(opts.MarketRoutes) > 0 {
+		if opts.OfficialOnly || opts.LandingURL == "" || opts.LandingURL != siteURL {
+			return Result{}, fmt.Errorf("portalgen: Mercado requires a full same-origin landing build")
+		}
+		if _, err := marketDestinations(opts.MarketRoutes); err != nil {
+			return Result{}, err
+		}
+	}
 	if opts.Indexable && siteURL == "" {
 		return Result{}, fmt.Errorf("portalgen: indexable output requires a site URL")
 	}
@@ -519,6 +536,7 @@ func Generate(opts Options) (Result, error) {
 		opts: opts, outDir: tmp, files: map[string]FileDigest{}, indexable: opts.Indexable,
 		siteURL: siteURL, buildDate: isoDate(manifest.BuiltAt),
 		statePages: map[string]bool{}, cityPages: map[string]bool{},
+		priceRoutes: map[string]string{}, marketRoutes: map[string]string{},
 	}
 	if opts.LandingURL != "" && opts.LandingURL != siteURL {
 		g.landingPrefix = opts.LandingURL
@@ -757,6 +775,9 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateMunicipalities(latestSummaries, observations, municipalityStations); err != nil {
 		return Result{}, err
 	}
+	if err := g.publishPriceRoutes(); err != nil {
+		return Result{}, err
+	}
 	if err := g.generateFuelHubs(latestSummaries, municipalityName); err != nil {
 		return Result{}, err
 	}
@@ -814,7 +835,7 @@ func Generate(opts Options) (Result, error) {
 	success = true
 	return Result{
 		Pages: g.pages, Files: len(g.files) + 1, Bytes: g.bytes,
-		ContentSHA256: portalManifest.ContentSHA256,
+		ContentSHA256: portalManifest.ContentSHA256, PriceRoutes: g.priceRoutes,
 	}, nil
 }
 
@@ -1176,7 +1197,7 @@ func (g *generator) writeManifest(exportManifest enterpriseexport.Manifest, proj
 		MetricsVersion: projection.MetricsVersion,
 		PublishedAt:    exportManifest.BuiltAt,
 		Pages:          g.pages, Files: files,
-		OfficialOnly: g.opts.OfficialOnly,
+		OfficialOnly: g.opts.OfficialOnly, MarketRoutes: g.marketRoutes,
 	}
 	if official != nil {
 		pin := official.Manifest.pin()
@@ -1207,19 +1228,20 @@ func (g *generator) writeManifest(exportManifest enterpriseexport.Manifest, proj
 // when the page files are untouched.
 func manifestContentDigest(manifest Manifest) (string, error) {
 	descriptor, err := json.Marshal(struct {
-		SchemaVersion      string       `json:"schema_version"`
-		InputContentSHA256 string       `json:"input_content_sha256"`
-		MetricsVersion     string       `json:"metrics_version"`
-		PublishedAt        string       `json:"published_at"`
-		Pages              int          `json:"pages"`
-		Files              []FileDigest `json:"files"`
-		OfficialRecords    *officialPin `json:"official_records,omitempty"`
-		OfficialOnly       bool         `json:"official_only"`
+		SchemaVersion      string            `json:"schema_version"`
+		InputContentSHA256 string            `json:"input_content_sha256"`
+		MetricsVersion     string            `json:"metrics_version"`
+		PublishedAt        string            `json:"published_at"`
+		Pages              int               `json:"pages"`
+		Files              []FileDigest      `json:"files"`
+		OfficialRecords    *officialPin      `json:"official_records,omitempty"`
+		OfficialOnly       bool              `json:"official_only"`
+		MarketRoutes       map[string]string `json:"market_routes,omitempty"`
 	}{
 		SchemaVersion: manifest.SchemaVersion, InputContentSHA256: manifest.InputContentSHA256,
 		MetricsVersion: manifest.MetricsVersion, PublishedAt: manifest.PublishedAt,
 		Pages: manifest.Pages, Files: manifest.Files, OfficialRecords: manifest.OfficialRecords,
-		OfficialOnly: manifest.OfficialOnly,
+		OfficialOnly: manifest.OfficialOnly, MarketRoutes: manifest.MarketRoutes,
 	})
 	if err != nil {
 		return "", err

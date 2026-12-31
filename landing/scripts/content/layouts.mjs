@@ -1,3 +1,4 @@
+import { marketFeature } from './market-feature.mjs';
 // HTML layouts for generated landing pages (guides, hubs, tools, E-E-A-T
 // pages), the shared footer columns and the home integration sections.
 // Every interpolated value is escaped; JSON-LD is serialized with <, > and &
@@ -925,6 +926,7 @@ export function renderFooterColumns(site, locale) {
           <h2>${esc(chrome('tools'))}</h2>
           ${link('/ferramentas/', 'footerAllTools')}
           ${link('/revendas/', 'footerRevendas')}
+          ${site.market ? localizedNavigationLink(site, locale, '/mercado/', 'Abastevo Mercado') : ''}
           ${link('/ia/', 'footerAI')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           ${site.registry.has('/fiscal/') ? localizedNavigationLink(site, locale, '/fiscal/', 'Abastevo Fiscal (beta)') : ''}
@@ -1099,6 +1101,10 @@ export function renderHomeMain(template, site, locale, storeState) {
   let main = template
     .replace('{{HOME_SEARCH_ACTION}}', () => esc(localeRoute(locale, 'search')))
     .replace(/<!-- HOME_FISCAL -->([\s\S]*?)<!-- \/HOME_FISCAL -->/, (_, link) => site.registry.has('/fiscal/') ? link : '')
+    .replace('<!-- HOME_MARKET -->', () => {
+      if (!site.market || locale.prefix) return '';
+      return marketFeature(site.market, CARD_ARROW);
+    })
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))

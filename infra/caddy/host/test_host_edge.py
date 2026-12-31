@@ -196,6 +196,12 @@ def check_routes(edge: Edge):
     for host, path, expected in (
             (APEX, "/", "web GET /"),
             (APEX, "/precos/", "web GET /precos/"),
+            (APEX, "/precos/market-routes.json", "web GET /precos/market-routes.json"),
+            (APEX, "/mercado/", "web GET /mercado/"),
+            (APEX, "/mercado/mt/sorriso/", "web GET /mercado/mt/sorriso/"),
+            (APEX, "/mercado/pro/", "web GET /mercado/pro/"),
+            (APEX, "/v1/market/fleet/5107925", "api GET /v1/market/fleet/5107925"),
+            (APEX, "/v1/market/pro/catalog", "api GET /v1/market/pro/catalog"),
             (APEX, "/v1/stations?limit=1", "api GET /v1/stations?limit=1"),
             (API, "/v1/stations", "api GET /v1/stations"),
             (ADMIN, "/v1/admin/me", "api GET /v1/admin/me"),
@@ -207,6 +213,12 @@ def check_routes(edge: Edge):
                        (API, "/"), (DEVELOPERS, "/precos/")):
         assert edge.get(host, path)[0] == 404, (host, path)
     assert edge.get(APEX, "/", method="POST")[0] == 403, "the static tier accepts writes"
+    for op in ("compare", "opportunities", "checkout", "webhook"):
+        path = "/v1/market/pro/" + op
+        status, headers, body = edge.get(APEX, path, method="POST", body="probe")
+        assert (status, body) == (200, f"api POST {path} probe"), (path, status, body)
+        assert not headers.get("Cloudflare-CDN-Cache-Control")
+    assert edge.get(APEX, "/mercado/pro/", method="POST")[0] == 403
     print("PASS: host edge routes")
 
 

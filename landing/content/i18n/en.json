@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-28"
+    "reviewedAt": "2026-12-30"
   },
   "ai": {
     "status": "In testing",
@@ -318,6 +318,20 @@
       "description": "Understand the Brazilian ANP weekly survey and read fuel prices with their source, date and payment terms. See how official and community data differ.",
       "intro": "See where the numbers on abastevo come from and what those numbers can tell you."
     }
+  },
+  "marketPlan": {
+    "title": "Abastevo Mercado Pro · Plan and cancellation",
+    "free": "A free account includes 10 distinct analyses per month across maps and comparisons. Your allowance resets at midnight UTC on the first day of each month. Repeating a query in the same month is free. When you reach the limit, you can wait for the next month without entering a card or paying anything.",
+    "paid": "The subscription is optional. Completing the purchase with Stripe charges your card BRL 49.90 and authorizes monthly renewals at the same price until you cancel. Once payment is confirmed, the purchasing account can run analyses without a monthly cap. Rate limits still apply.",
+    "manage": "To stop the next charge, sign in to the account used for the purchase, choose Manage subscription (Gerenciar assinatura) and confirm cancellation in Stripe. Access continues through the paid period. Cancel renewal before deleting the account.",
+    "account": "Open my Mercado Pro account in Portuguese"
+  },
+  "marketPrivacy": {
+    "title": "Abastevo Mercado Pro · Account data",
+    "free": "Abastevo receives the selected cities or the region and vehicle type to calculate your results. To recognize repeats, we store up to 10 codes derived from free queries with your account. The count resets monthly. We replace the previous record when processing the first analysis of the new month and erase it on account deletion.",
+    "paid": "If you subscribe, Stripe receives contact and payment details at checkout. Abastevo receives purchase, customer and subscription identifiers and payment status to activate and manage the plan. Abastevo does not receive the full card number.",
+    "manage": "To limit abuse we count requests by account and by a temporary identifier derived from the IP address. The page holds your session in the tab’s memory. On a shared computer, select Sign out (Sair) when done.",
+    "account": "Check allowance and subscription in Portuguese"
   },
   "chatPrivacy": {
     "title": "Optional connection to an AI chat",

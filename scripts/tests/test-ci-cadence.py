@@ -213,13 +213,13 @@ class PanelBrowserTests(unittest.TestCase):
 
     def test_every_test_that_runs_elsewhere_has_its_leg(self):
         legs = re.findall(r'(?m)^          - \{ leg: (\w+), run: (.+?) \}$', self.panels)
-        for name, place in self.script.ELSEWHERE.items():
+        for name, place in self.script.COMPANY_ELSEWHERE.items():
             if found := re.search(r'the (\w+) leg of panels\.yml', place):
                 with self.subTest(test=name):
                     runs = dict(legs)[found.group(1)]
                     self.assertTrue(name in runs or f'panel-browser-tests.py {found.group(1)}' in runs, runs)
         self.assertEqual([path.name for path in self.script.selected('fiscal')],
-                         sorted(name for name, place in self.script.ELSEWHERE.items() if 'fiscal leg' in place))
+                         sorted(name for name, place in self.script.COMPANY_ELSEWHERE.items() if 'fiscal leg' in place))
         self.assertIn('        run: \'"$PANEL_PYTHON" -B ${{ matrix.run }}\'\n', self.panels)
 
     def test_the_fiscal_tests_get_the_database_and_no_other_service(self):

@@ -36,6 +36,9 @@ func ServingKey(opts Options) string {
 			assets = append(assets, path)
 		}
 	}
+	for _, route := range opts.MarketRoutes {
+		assets = append(assets, route)
+	}
 	slices.Sort(assets)
 	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %t %t %q",
 		opts.SiteURL, strings.TrimRight(opts.LandingURL, "/"), opts.Indexable, opts.OfficialOnly, assets))
