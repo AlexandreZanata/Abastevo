@@ -317,7 +317,7 @@ class Preview(unittest.TestCase):
                         )
                         self.assertEqual([at for at, c in clipped.items() if c], [])
 
-    def test_every_resting_column_names_its_city(self):
+    def test_every_resting_column_has_its_city_and_all_its_values(self):
         # A phone shows one half of a city at a time, so the name must follow it.
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 320)
@@ -338,7 +338,13 @@ class Preview(unittest.TestCase):
                     const whole = ([left, right]) => left > edge - 1 && right < frame.right + 1;
                     [...table.querySelectorAll('.units th')].forEach((unit, i) => {
                       const city = table.querySelectorAll('.cities .start')[i >> 1];
-                      if (whole(text(unit)) && !whole(text(city))) bad.push([Math.round(box.scrollLeft), city.textContent]); });
+                      if (!whole(text(unit))) return;
+                      if (!whole(text(city))) bad.push([Math.round(box.scrollLeft), city.textContent]);
+                      // A note such as "fora das 10" spans both halves and must not leave one blank.
+                      for (const row of table.tBodies[0].rows) {
+                        let at = -1; const cell = [...row.cells].find((c) => (at += c.colSpan) > i);
+                        if (!whole(text(cell))) bad.push([Math.round(box.scrollLeft), row.cells[0].textContent, city.textContent]);
+                      } });
                   }
                   box.scrollLeft = 0;
                   return bad; })""")

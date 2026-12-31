@@ -99,8 +99,8 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   @container (max-width:14.24rem) { .wide,.wide.n5:not(.series) { --names:max(4.5rem,100cqi - 5.75rem); } }
   .wide thead th { scroll-margin-left:var(--names); }
   .wide thead tr:first-child th + th { scroll-snap-align:start; }
-  /* The name of a city stays above whichever half of its columns is on screen. */
-  .cities .start > span { position:sticky; right:.5rem; display:inline-block; max-width:min(100%,100cqi - var(--names) - 1rem); }
+  /* The name of a city, or a note in place of its two numbers, stays in whichever half is on screen. */
+  .cities .start > span,.wide td[colspan] > .none { position:sticky; right:.5rem; display:inline-block; max-width:min(100%,100cqi - var(--names) - 1rem); }
   @container (max-width:20.49rem) {
     .n2:not(.series) { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
     .n4:not(.series) { --slides:block; width:calc(var(--names) + 8 * (100cqi - var(--names))); min-width:0; }
