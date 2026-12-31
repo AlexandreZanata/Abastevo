@@ -28,6 +28,8 @@ func TestNobodyElseReadsACoin(t *testing.T) {
 		"cmd/api/", "cmd/worker/", "db/queries/backoffice/coins.sql", "db/queries/coins/", "db/queries/subscription/coin_time.sql",
 		"internal/e2e/coins.go", "internal/modules/coins/", "internal/platform/backoffice/",
 		"internal/modules/privacy/adapters/account_export_sections.go",
+		// The watch counts the rows that break a rule of the program and tells the owner.
+		"internal/platform/modulehealth/contracts_revenue.go",
 	}
 	found := map[string]bool{}
 	for _, root := range []string{"cmd", "db/queries", "internal"} {
