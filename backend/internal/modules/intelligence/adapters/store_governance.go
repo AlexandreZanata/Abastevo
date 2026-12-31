@@ -248,6 +248,9 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 		policy = app.SettingsManagePolicy()
 		auditAction = "f6.governance.updated"
 	}
+	if in.Action == "LEGAL_HOLD" || in.Action == "DSR_ROUTE" {
+		policy = app.ProtectionPolicy()
+	}
 
 	var out map[string]any
 	var replayed bool

@@ -75,7 +75,7 @@ func (ManagementRecords) Check(_ context.Context, scope kernel.OrgScope, subject
 		app.FindingSettingsReadPolicy(),
 		app.AuditReadPolicy(),
 		app.ReportSchedulePolicy(false), app.ReportSchedulePolicy(true), app.ReportScheduleStopPolicy(),
-		app.GroupManagePolicy(false), app.GroupManagePolicy(true):
+		app.GroupManagePolicy(false), app.ConsolidationRoutePolicy():
 		if !own {
 			return nil
 		}
@@ -190,6 +190,10 @@ func mappedError(err error) error {
 		return orgapi.EntitlementRequired
 	case errors.Is(err, access.ErrSetupIncomplete):
 		return orgapi.OrgSetupIncomplete
+	case errors.Is(err, access.ErrOrgSuspended):
+		return orgapi.OrgSuspended
+	case errors.Is(err, access.ErrOrgArchived):
+		return orgapi.OrgArchived
 	case errors.Is(err, permissions.ErrPermissionDenied):
 		return orgapi.Forbidden
 	}
@@ -1038,7 +1042,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
-	return guarded.Register(owned, ConsolidationGrantsSavePath, gateway, writeRule(app.GroupManagePolicy(true), false), authorization, app.GroupManagePolicy(true), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in consolidationSaveRequest) (any, error) {
+	return guarded.Register(owned, ConsolidationGrantsSavePath, gateway, writeRule(app.ConsolidationRoutePolicy(), false), authorization, app.ConsolidationRoutePolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in consolidationSaveRequest) (any, error) {
 		actor, err := managementActor(ctx)
 		if err != nil {
 			return nil, mappedError(err)
