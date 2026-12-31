@@ -21,6 +21,8 @@ const PUBLISHER = 'Senatran / Ministério dos Transportes';
 const scroll = (title, table) => html`<div class="scroll" role="region" tabindex="0" aria-label="${title}">${table}</div>`;
 /** @param {string} title @param {string} [detail] */
 const caption = (title, detail) => html`<caption><span>${title}${detail ? html`<small>${detail}</small>` : ''}<small class="hint">Deslize a tabela para ver todas as cidades.</small></span></caption>`;
+/** A long name may continue on the next line after its slash. @param {string} name */
+const slashed = (name) => name.split('/').map((part, i) => html`${i ? raw('/<wbr>') : ''}${part}`);
 /** @param {string} text */
 const none = (text) => html`<span class="none">${text}</span>`;
 /** Bar for a share already printed beside it. @param {number} part @param {number} whole */
@@ -38,7 +40,7 @@ function leader(rows, whole, tiedWord, other = 0) {
   const best = Math.max(0, ...rows.map((row) => row.count));
   if (best === 0) return none('sem registros');
   const tied = rows.filter((row) => row.count === best).map((row) => row.name);
-  if (tied.length === 1) return html`${tied[0]}, ${share(best, whole)}`;
+  if (tied.length === 1) return html`${slashed(tied[0])}, ${share(best, whole)}`;
   const beyond = tied.length === rows.length && other > 0 ? 'Mais de ' : '';
   return html`${beyond}${tied.length} ${tiedWord}, ${share(best, whole)}`;
 }
@@ -137,7 +139,7 @@ function brands({ cities, month }) {
     <p class="note"><b>Não identificadas:</b> ${UNLISTED_BRAND}.${rows.some(({ name }) => name === 'GM' || name === 'Chevrolet') ? ' GM e Chevrolet permanecem separadas porque o código GM também aparece em outras marcas.' : ''}</p>
     ${scroll('Marcas na base do RENAVAM', html`<table class="wide long n${n}${rows.length > 20 ? ' dense' : ''}">${caption('Marcas na base do RENAVAM', `${capital(monthName(month))}. As barras usam a maior participação da tabela como referência.`)}
       ${paired(cities, 'Marca', 'Veículos', '% da base')}
-      <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${name}</th>${cells.map((cell, i) => (cell
+      <tbody>${rows.map(({ name, cells }) => html`<tr><th scope="row">${slashed(name)}</th>${cells.map((cell, i) => (cell
     ? html`<td class="start">${count(cell.count)}</td><td>${share(cell.count, cities[i].modelTotal)}${bar(cell.count, top * cities[i].modelTotal)}</td>`
     : html`<td class="start" colspan="2">${none('fora das 10')}</td>`))}</tr>`)}</tbody>
       <tfoot>${foot('Outras marcas', (city) => city.brands.other)}${foot('Não identificadas', (city) => city.brands.unknown)}${foot('Total no RENAVAM', (city) => city.modelTotal)}</tfoot></table>`)}
@@ -153,7 +155,7 @@ function models({ cities, month }) {
     const foot = (name, value) => html`<tr><th scope="row" colspan="2">${name}</th><td>${count(value)}</td><td>${share(value, modelTotal)}</td></tr>`;
     return html`<div><table>${caption(place(city))}
       <thead><tr><th class="pos" scope="col"><abbr title="Posição">Nº</abbr></th><th scope="col">Modelo</th><th scope="col">Veículos</th><th scope="col">% da base</th></tr></thead>
-      <tbody>${top.length ? top.map((row, i) => html`<tr><td class="pos">${position(top, i)}</td><th scope="row">${row.name}</th><td>${count(row.count)}</td><td>${share(row.count, modelTotal)}</td></tr>`)
+      <tbody>${top.length ? top.map((row, i) => html`<tr><td class="pos">${position(top, i)}</td><th scope="row">${slashed(row.name)}</th><td>${count(row.count)}</td><td>${share(row.count, modelTotal)}</td></tr>`)
     : html`<tr><td colspan="4">${none('Sem modelos identificados')}</td></tr>`}</tbody>
       <tfoot>${foot('Outros modelos', other)}${foot('Não identificados', unknown)}${foot('Total no RENAVAM', modelTotal)}</tfoot></table></div>`;
   })}</div>

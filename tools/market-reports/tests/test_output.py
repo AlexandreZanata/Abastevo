@@ -30,26 +30,35 @@ HARD = (
     "marcas-5-23",
     "marcas-5-28",
     "marcas-5-50",
+    "milhoes",
     "notas",
     "quedas",
     "vazio",
 )
 MM = 72 / 25.4
-# A zoom of 200% halves the CSS viewport: 1440 becomes 720 and 390 becomes 195.
+# A zoom of 200% halves the CSS viewport: 1440 becomes 720 and 320 becomes 160.
 # At 354 a table changes from whole cities to one half of a city at a time.
-WIDTHS = (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320, 195, 180)
+ZOOMED = (240, 215, 207, 206, 201, 195, 180, 160)
+WIDTHS = (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320, *ZOOMED)
 
 # Text outside a scrolling region must stay inside the viewport, no cell text
-# may leave its cell and no number may continue on a second line.
+# may leave its cell and no word or number may continue on a second line. Only
+# an address and a digest may break anywhere.
 OVERFLOW = """() => {
   const width = document.documentElement.clientWidth, bad = [];
   if (document.documentElement.scrollWidth > width) bad.push(['page', document.documentElement.scrollWidth]);
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node; (node = walk.nextNode());) {
     if (!node.data.trim() || node.parentElement.closest('.skip, svg title')) continue;
+    const head = node.parentElement.closest('thead');
+    if (head && getComputedStyle(head).position === 'absolute') continue; // Only for a screen reader.
     const range = document.createRange(); range.selectNodeContents(node);
     const lines = new Set([...range.getClientRects()].map((box) => Math.round(box.top)));
     if (/^[\\s+−<\\d.,%]+$/.test(node.data) && lines.size > 1) bad.push(['broken number', node.data.trim()]);
+    if (lines.size > 1 && !node.parentElement.closest('.url')) for (const word of node.data.matchAll(/[^\\s/-]+/g)) {
+      const part = document.createRange(); part.setStart(node, word.index); part.setEnd(node, word.index + word[0].length);
+      if (new Set([...part.getClientRects()].map((box) => Math.round(box.top))).size > 1) bad.push(['broken word', word[0]]);
+    }
     for (const box of range.getClientRects()) {
       if (!box.width || (box.width <= 1 && box.height <= 1)) continue;
       const scroll = node.parentElement.closest('.scroll');
@@ -180,10 +189,34 @@ class Preview(unittest.TestCase):
         self.assertEqual(page.evaluate(OVERFLOW)[0][0], "page")
         page.evaluate("""() => {
           document.querySelector('.lead').style.whiteSpace = '';
-          document.querySelector('#tipos tbody td').style.cssText = 'max-width:1ch;white-space:nowrap';
-          document.querySelector('#tipos table').style.cssText = 'table-layout:fixed;width:10rem;min-width:0';
+          document.querySelector('#tipos tbody td').textContent = '9.999.999.999.999.999.999';
         }""")
         self.assertEqual(page.evaluate(OVERFLOW)[0][0], "cell")
+        # A squeezed column that writes one letter on each line overflows nothing.
+        page.reload()
+        page.evaluate("""() => {
+          document.querySelector('#modelos tbody th').innerHTML = '<div style="width:1ch;overflow-wrap:anywhere">HONDA</div>';
+        }""")
+        self.assertEqual(page.evaluate(OVERFLOW), [["broken word", "HONDA"]])
+
+    def test_no_overflow_with_twice_the_default_letter_size(self):
+        # The same reader may raise the letter size of the browser instead.
+        browser = PLAYWRIGHT.chromium.launch(
+            executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome"),
+            args=(*QUIET, "--blink-settings=defaultFontSize=32"),
+        )
+        self.addCleanup(browser.close)
+        for name, file in previews():
+            page = browser.new_page()
+            page.goto(file.as_uri())
+            page.evaluate("document.fonts.ready")
+            root = "getComputedStyle(document.documentElement).fontSize"
+            self.assertEqual(page.evaluate(root), "32px")
+            for width in (430, 412, 360, 320):
+                with self.subTest(name=name, width=width):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    self.assertEqual(page.evaluate(OVERFLOW), [])
+            page.close()
 
     def test_asks_to_slide_only_a_table_with_hidden_columns(self):
         for name, file in previews():
@@ -283,7 +316,7 @@ class Preview(unittest.TestCase):
         # cut a number in half at any snap stop (130.845 as 0.845 or 13,78% as 78%).
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 360)
-            for width in (*WIDTHS, 240, 412, 600, 1009):
+            for width in (*WIDTHS, 412, 600, 1009):
                 page.set_viewport_size({"width": width, "height": 900})
                 rests = page.evaluate("""() => [...document.querySelectorAll('.scroll')].filter((box) => box.querySelector('.wide')).map((box) => {
                   const end = box.scrollWidth - box.clientWidth, leftStops = {}, rightStops = {}, clipped = {};
@@ -321,7 +354,7 @@ class Preview(unittest.TestCase):
         # A phone shows one half of a city at a time, so the name must follow it.
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 320)
-            for width in (180, 320, 354, 360, 768):
+            for width in (160, 180, 206, 320, 354, 360, 768):
                 page.set_viewport_size({"width": width, "height": 900})
                 nameless = page.evaluate("""() => [...document.querySelectorAll('.wide.long')].flatMap((table) => {
                   const box = table.closest('.scroll'), frame = box.getBoundingClientRect(), bad = [];

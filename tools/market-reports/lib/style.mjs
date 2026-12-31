@@ -81,13 +81,13 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 .bar i { display:block; height:100%; background:var(--mark); }
 /* Widths leave room for 9.999.999 in bold, so no number continues below. */
 .wide { table-layout:fixed; }
-.wide :is(th,td) { padding-inline:.5rem; }
+.wide :is(th,td) { padding-inline:var(--pad); }
 .wide td { white-space:nowrap; }
 .wide tr:not(.units) > th:first-child { width:var(--names); }
 @container (min-width:39rem) { .wide.series tr:not(.units) > th:first-child { width:9.25rem; } }
 .n2 { min-width:32.5rem; } .n3 { min-width:43rem; } .n4 { min-width:56.5rem; } .n5 { min-width:68rem; }
 /* The least width of a table is the names plus one step for each city. */
-.wide { --names:8.5rem; } .n5:not(.series) { --names:8rem; }
+.wide { --names:8.5rem; --pad:.5rem; } .n5:not(.series) { --names:8rem; }
 .series.n2 { min-width:20rem; } .series.n3 { min-width:26.5rem; } .series.n4 { min-width:32.5rem; } .series.n5 { min-width:38.5rem; }
 @container (min-width:43rem) { .wide:is(.n2,.n3) tr:not(.units) > th:first-child { width:20%; } }
 @media screen {
@@ -95,12 +95,10 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   /* A table that slides rests on a whole city (or subcolumn on narrow phones),
      so no number is half hidden under the names or sliced at the right edge. */
   .scroll { scroll-snap-type:x mandatory; }
-  /* A phone zoomed to 200% gives up room for the names before a number loses a digit. */
-  @container (max-width:14.24rem) { .wide,.wide.n5:not(.series) { --names:max(4.5rem,100cqi - 5.75rem); } }
   .wide thead th { scroll-margin-left:var(--names); }
   .wide thead tr:first-child th + th { scroll-snap-align:start; }
   /* The name of a city, or a note in place of its two numbers, stays in whichever half is on screen. */
-  .cities .start > span,.wide td[colspan] > .none { position:sticky; right:.5rem; display:inline-block; max-width:min(100%,100cqi - var(--names) - 1rem); }
+  .cities .start > span,.wide td[colspan] > .none { position:sticky; right:var(--pad); display:inline-block; max-width:min(100%,100cqi - var(--names) - 2*var(--pad)); white-space:normal; }
   @container (max-width:20.49rem) {
     .n2:not(.series) { --slides:block; width:calc(var(--names) + 4 * (100cqi - var(--names))); min-width:0; }
     .n4:not(.series) { --slides:block; width:calc(var(--names) + 8 * (100cqi - var(--names))); min-width:0; }
@@ -165,7 +163,11 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
 /* Fixed columns: a tie of two models must not squeeze the other cells. */
 .profile { table-layout:fixed; }
 .profile th:nth-child(1) { width:31.5%; } .profile th:nth-child(2) { width:17.5%; } .profile th:nth-child(3) { width:20%; }
-@media screen and (max-width:60rem) { .profile th:nth-child(1) { width:28%; } .profile th:nth-child(2) { width:20%; } .profile th:nth-child(3) { width:22%; } }
+@media screen and (max-width:60rem) {
+  .profile th:nth-child(1) { width:28%; } .profile th:nth-child(2) { width:20%; } .profile th:nth-child(3) { width:22%; }
+  /* Room for a long word such as Rondonópolis above one column of numbers. */
+  .series thead th { font-size:.8125em; letter-spacing:-.02em; } .series thead small { font-size:1em; }
+}
 .profile :is(th,td) { padding-inline:.375rem; } .profile :is(th,td):last-child { padding-right:0; }
 .profile td { text-align:left; }
 .profile thead th { text-align:left; }
@@ -177,10 +179,6 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   .cards > div { padding:0; border:0; }
   .cards > div + div { padding-top:1.25rem; border-top:1px solid var(--line); }
   .wide tr:not(.units) > th:first-child { border-right:1px solid var(--line); }
-}
-@media screen and (max-width:12.5rem) {
-  .wrap { padding-inline:.5rem; } .cards .value { font-size:1.875rem; }
-  .ranks table { font-size:.8125rem; } .ranks :is(th,td) { padding-inline:.25rem; }
 }
 @media (forced-colors:active) {
   .band { forced-color-adjust:none; }
@@ -204,6 +202,27 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   .cities-list td { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:0 .75rem; padding-block:.1875rem !important; text-align:right !important; }
   .cities-list td::before { content:attr(data-label); text-align:left; color:var(--muted); }
   .cities-list .bar { grid-column:2; }
+}
+@media screen and (max-width:19.99rem) {
+  /* A phone zoomed to 200% has 160 to 215 pixels. The letters shrink a little
+     before a word or a number is cut, and a model gets a line for its name. */
+  .wrap { padding-inline:.5rem; }
+  h1 { font-size:min(1.875rem,14.5vw); }
+  .cards .value { font-size:min(2.25rem,17vw); }
+  .cities-list td { font-size:min(1rem,9vw); }
+  .cities-list.profile td { grid-template-columns:minmax(0,1fr); text-align:left !important; }
+  .wide,.wide.n5:not(.series) { --names:54cqi; --pad:.25rem; font-size:min(1rem,8cqi); }
+  .wide tfoot tr > th:first-child { padding-left:.125rem !important; }
+  .cities .start { font-size:.8125em; letter-spacing:-.02em; } .cities small { font-size:1em; }
+  .ranks table { font-size:min(.9375rem,8.5vw); }
+  .ranks :is(table,caption,thead,tbody,tfoot) { display:block; }
+  .ranks tr { display:grid; grid-template-columns:1.25rem minmax(0,1fr) 4.6em; column-gap:.5rem; padding-block:.3125rem; border-bottom:1px solid var(--line); }
+  .ranks :is(th,td) { padding:0; border:0 !important; }
+  .ranks :is(thead,tbody) th:nth-child(2) { grid-column:2 / -1; }
+  .ranks :is(:is(thead,tbody) :nth-child(3),tfoot :nth-child(2)) { grid-column:1 / 3; }
+  .ranks :is(tfoot th,[colspan='4']) { grid-column:1 / -1; }
+  .ranks thead tr,.ranks tfoot tr:last-child { border-bottom:1.5px solid var(--ink); }
+  .ranks tfoot tr { background:var(--soft); } .ranks tfoot :is(th,td) { background:none; }
 }
 @page { size:A4; margin:19mm 14mm 17mm;
   @top-left { content:"${header}"; font:600 8pt 'Source Sans 3',sans-serif; color:#47514d; }

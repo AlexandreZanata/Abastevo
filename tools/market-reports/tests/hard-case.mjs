@@ -40,6 +40,12 @@ const cases = {
     id, uf, name: `São Sebastião do Teste ${i + 1}`, total: 1010 + i, base: 1000,
     brands: ranking(1000 + i, Array.from({ length: 10 }, (_, j) => [`Marca ${String(Math.round((i * (names - 10)) / (n - 1)) + j).padStart(2, '0')}`, 60 - j])),
   }))])),
+  // Eight digits, which one real city has, beside the longest seven and a
+  // name wider than 99% of the real ones.
+  milhoes: places.map(([id, uf], i) => {
+    const total = i ? 9999999 : 12345678;
+    return city({ id, uf, name: i ? 'Rondonópolis' : 'São Paulo', total, base: total - 1234567, brands: wide(total), models: wide(total) });
+  }),
   // The smallest valid report, without any vehicle.
   vazio: places.slice(0, 2).map(([id, uf]) => city({ id, uf, name: 'Alfa', total: 0, base: 0 })),
 };

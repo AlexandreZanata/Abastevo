@@ -64,6 +64,8 @@ class Tables(HTMLParser):
             self.section[-1].append([])
         elif tag in ("td", "th"):
             self.cell = []
+        elif self.cell is not None and tag != "wbr":
+            self.cell.append(" ")
 
     def handle_endtag(self, tag):
         if tag in ("td", "th"):
@@ -72,7 +74,7 @@ class Tables(HTMLParser):
 
     def handle_data(self, data):
         if self.cell is not None:
-            self.cell.append(" " + data)
+            self.cell.append(data)
 
 
 class Check:

@@ -91,13 +91,19 @@ viable, and says so on the first page.
 The HTML preview and the A4 PDF come from the same markup. The first page
 stands alone. Every value drawn in a chart is also text in a table. Meaning
 never depends on color. The preview needs no server, script or external
-resource and works with a keyboard from 320 CSS pixels up, and a phone zoomed
-to 200% still shows every number whole. A table wider than the screen slides,
-says so and sizes its columns to exact whole cities, or to one half of a city
-on narrow phones, so no number stops half hidden below the names or sliced at
-the right edge of the frame. The name of the city, and a note that stands in for
-its two numbers, stay visible in each half. The PDF has searchable text, page
-numbers, source and competence on every page.
+resource and works with a keyboard from 320 CSS pixels up. It also holds at a
+zoom of 200% or twice the default letter size on those phones, which leaves
+160 CSS pixels. Down to that width every number is whole, the page never slides
+sideways and no word is cut in the middle, except a few of the longest words of
+the edition. The preview guarantees nothing below 160 CSS pixels.
+
+A table wider than the screen slides, says so and sizes its columns to exact
+whole cities, or to one half of a city on narrow phones, so no number stops half
+hidden below the names or sliced at the right edge of the frame. The name of the
+city, and a note that stands in for its two numbers, stay visible in each half.
+Below 320 CSS pixels a model has one line for its name and another for its two
+numbers. The PDF has searchable text, page numbers, source and competence on
+every page.
 
 CSV files use UTF-8 with BOM, semicolon, CRLF and decimal comma, as Brazilian
 spreadsheets expect. Quote every text. Prefix a text that a spreadsheet could
