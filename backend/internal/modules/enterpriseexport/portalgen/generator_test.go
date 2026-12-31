@@ -184,8 +184,8 @@ func TestGenerateFixturePages(t *testing.T) {
 	}
 	// The full portal adds 18 translated search, station and unavailable
 	// enforcement pages. The 15 versioned search files remain shared.
-	if result.Pages != 68 || result.Files != 93 {
-		t.Fatalf("result = %+v, want 68 pages and 93 files", result)
+	if result.Pages != 68 || result.Files != 95 {
+		t.Fatalf("result = %+v, want 68 pages and 95 files", result)
 	}
 	for _, page := range []string{
 		"consultar/index.html", "precos/index.html", "precos/sp/index.html",
@@ -761,8 +761,8 @@ func TestOfficialRecordsPages(t *testing.T) {
 	}
 	// The localized station, search and enforcement routes add 24 pages.
 	// There are 16 shared search index files, including fiscalizacao.json.
-	if result.Pages != 77 || result.Files != 103 {
-		t.Fatalf("result = %+v, want 77 pages and 103 files", result)
+	if result.Pages != 77 || result.Files != 105 {
+		t.Fatalf("result = %+v, want 77 pages and 105 files", result)
 	}
 	index := readPortal(t, out, "fiscalizacao/index.html")
 	indexLower := strings.ToLower(index)
@@ -902,7 +902,7 @@ func TestRealOfficialSnapshotPages(t *testing.T) {
 	}
 	pages := (manifest.Rows + officialPageSize - 1) / officialPageSize
 	wantPages := 20 + (pages - 1) + manifest.Rows
-	wantFiles := 30 + (pages - 1) + manifest.Rows
+	wantFiles := 32 + (pages - 1) + manifest.Rows
 	if indexable {
 		// sitemap index plus the hubs, precos and postos children.
 		wantFiles += 4

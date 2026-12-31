@@ -9,6 +9,15 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { renderShell } from '../../scripts/portal.mjs';
 
+// The panel waits 25 minutes before it says that a session is about to end.
+// That wait alone must not keep a test file running.
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (run, delay, ...rest) => {
+  const timer = realTimeout(run, delay, ...rest);
+  if (delay > 60_000) timer.unref();
+  return timer;
+};
+
 // Selector subset: tag, [attr] or [attr="value"], e.g. 'input[name="override"]'.
 function matches(node, selector) {
   const match = /^([a-z]*)(?:\[([a-z-]+)(?:="([^"]*)")?\])?$/.exec(selector);
@@ -149,12 +158,14 @@ export function createDocument(shellHtml) {
     node.hidden = /\bhidden\b/.test(attrs);
     const type = /\btype="([^"]+)"/.exec(attrs);
     if (type !== null) node.type = type[1];
+    if (tag === 'h1') node.ownText = /^[^<]*/.exec(shellHtml.slice(match.index + match[0].length))[0];
     const value = /\bvalue="([^"]*)"/.exec(attrs);
     if (value !== null) node.value = value[1];
     byId.set(id[1], node);
   }
   return {
     readyState: 'complete',
+    title: /<title>([^<]*)/.exec(shellHtml)[1],
     getElementById: (id) => byId.get(id) ?? null,
     createElement: (tag) => new FakeElement(tag),
     get activeElement() { return FakeElement.focused ?? null; },
@@ -164,7 +175,8 @@ export function createDocument(shellHtml) {
 }
 
 export function createWindow(initialPath) {
-  const popstate = [];
+  const listeners = [];
+  const fire = (type) => { for (const [name, listener] of listeners) if (name === type) listener({ type }); };
   const location = { pathname: '', search: '' };
   const go = (url) => {
     const [pathname, query] = url.split('?');
@@ -178,12 +190,14 @@ export function createWindow(initialPath) {
       pushState: (_state, _title, url) => go(url),
       replaceState: (_state, _title, url) => go(url),
     },
-    addEventListener: (type, listener) => { if (type === 'popstate') popstate.push(listener); },
+    addEventListener: (type, listener) => { listeners.push([type, listener]); },
+    fire,
     confirm: () => true,
+    scrollTo() {},
     // Browser back/forward to an in-app path.
     popTo: (url) => {
       go(url);
-      for (const listener of popstate) listener({ type: 'popstate' });
+      fire('popstate');
     },
   };
 }
@@ -197,6 +211,7 @@ export function jsonResponse(status, body, extraHeaders = {}) {
 
 // What the first screen reads for the owner, with nothing in it.
 const HOME = {
+  '/v1/admin/module-health': { looked_at: null, modules: [], incidents: [] },
   '/v1/admin/overview': { items: [] },
   '/v1/admin/audit': { items: [], next_cursor: '' },
   '/v1/admin/usage': { time_zone: '', active_paid_accounts: 0, days: [] },

@@ -20,7 +20,7 @@ These guides address authentic public search queries and consumer education rega
 
 - **B-BR-L01 (Truthful Presentation):**
   - No claims of "menor preço garantido", "economia mágica de 30%", or "posto mais barato perto de você".
-  - Explicit distinction between official regulatory weekly survey data (ANP) and real-time community observations.
+  - Explicit distinction between the weekly ANP survey and dated community observations. Neither is called real time.
   - Transparent statement that abastevo is an independent open-source project and is **not affiliated with the ANP**.
 - **B-BR-L04 (Static Essential Content):**
   - All guides, formulas, tables, headings, and breadcrumbs are fully authored in static HTML5.
@@ -30,13 +30,19 @@ These guides address authentic public search queries and consumer education rega
   - Meta description lengths bounded strictly between 110 and 165 characters.
   - Factual JSON-LD structured data (`Article` / `TechArticle`, `BreadcrumbList`, and `WebSite`).
   - No synthetic author personas or fake user ratings/testimonials.
+- **Order of a guide (2026-12-30):** title, byline with the first publication
+  date and the last update, a "Resposta rápida" block, the text, then a
+  "Fontes" list. The dates and the sources in the JSON-LD are the visible ones,
+  and `dateModified` is the `lastmod` of the manifest. Each percentage or
+  energy figure comes from a source in that list. A figure without a source is
+  removed.
 - **B-BR-L06 (Minimal Data Surface):**
   - Zero cookies, zero third-party telemetry, zero remote font requests.
   - Pure local styling via existing CSS design tokens.
 - **Restrained Navigation:**
   - Clear breadcrumb trail on each guide: `Início > Guias > [Título do Guia]`.
   - Quiet footer and discreet contextual link to the main landing page (`/`) and GitHub repository (`https://github.com/AlexandreZanata/abastevo`).
-  - Prelaunch store notice preserved ("Em breve na Google Play") without phantom download links.
+  - The store state appears only through the shared layout and the home. A guide never says that the app is in development ([wording](content.md#store-state-wording)).
 
 ---
 
@@ -70,12 +76,12 @@ These guides address authentic public search queries and consumer education rega
 - **Descrição SEO:** `Aprenda o cálculo exato para escolher entre etanol e gasolina, a física da paridade de 70%, quando a regra varia e como medir o consumo do seu veículo flex.` (154 caracteres)
 - **Estrutura de Conteúdo:**
   - H1: "Etanol ou gasolina: a regra dos 70% e como calcular com precisão"
-  - **A Física da Paridade Energética:** Poder calorífico inferior do etanol hidratado (~70% do calor de combustão da gasolina tipo C com 27% de etanol anidro).
+  - **A Física da Paridade Energética:** fator da ANP, 0,7191 litro de gasolina C para cada litro de etanol hidratado (Boletim Trimestral de Preços e Volumes nº 23, p. 3), arredondado para a regra dos 70%. O texto diz o ano e a mistura da conta, 27% de etanol anidro em 2024, e que o percentual subiu depois. Não cita o percentual vigente, que muda por resolução do CNPE.
   - **A Fórmula Matemática Simples:** `Preço do Etanol / Preço da Gasolina`. Se o resultado for menor ou igual a `0,70`, o etanol tende a ser economicamente mais viável.
-  - **Tabela Ilustrativa de Paridade:** Matriz comparativa com faixas de preço reais (ex: gasolina a R$ 5,80 -> etanol viável até R$ 4,06).
+  - **Tabela Ilustrativa de Paridade:** preço-limite do etanol com relação de 68%, 70% e 73%, sempre com preços ilustrativos.
   - **Quando a Regra dos 70% Varia:**
-    - Motores flex modernos de alta taxa de compressão e injeção direta: paridade real pode atingir 72% a 75%.
-    - Veículos antigos ou uso severo urbano: paridade pode cair para 67% a 68%.
+    - A faixa vem da tabela do Inmetro usada em `/consumo-de-carros/`. O teste refaz a conta com o arquivo e falha quando uma nova edição muda os números do texto.
+    - A relação da semana por estado e cidade fica em `/precos/etanol-ou-gasolina/`. As versões em inglês e espanhol não a citam, porque a página existe só em português.
   - **Como Fazer o Teste de Tanque a Tanque:** Método prático de medição no hodômetro para descobrir a paridade exata do próprio veículo.
 
 ### Guia 4: Como Interpretar Preços (`/guias/como-ler-precos/index.html`)

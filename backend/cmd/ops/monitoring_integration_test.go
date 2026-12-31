@@ -51,6 +51,19 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	})
 	provision := strings.NewReplacer(`:'monitoring_role'`, "'"+role+"'", `:"monitoring_role"`, name).Replace(string(script))
+	// A login that may write what it judges is refused.
+	for _, table := range []string{"job_queue", "job_dead_acknowledgements", "org_platform_index", "coin_visits", "helpdesk_files",
+		"source_checks", "module_incidents", "module_signals"} {
+		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Admin.Exec(ctx, provision); err == nil || !strings.Contains(err.Error(), "dedicated read-only ordinary login") {
+			t.Errorf("a login that writes %s = %v, want a refusal", table, err)
+		}
+		if _, err := f.Admin.Exec(ctx, "REVOKE UPDATE ON "+table+" FROM "+name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
 		if _, err := f.Admin.Exec(ctx, provision); err != nil {
 			t.Fatal("provision:", err)
@@ -116,6 +129,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 
 	var mu sync.Mutex
 	var delivered []alerts.Alert
+	broken := true
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		var a alerts.Alert
@@ -123,8 +137,12 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 			t.Errorf("webhook body %q: %v", raw, err)
 		}
 		mu.Lock()
+		defer mu.Unlock()
+		if broken {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		delivered = append(delivered, a)
-		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer hook.Close()
@@ -153,6 +171,16 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		return len(delivered)
 	}
 
+	// A run that could tell nobody leaves no ledger, so its age tells the host.
+	if err := eval(); err == nil || !strings.Contains(err.Error(), `notify "jobs_dead"`) {
+		t.Fatalf("broken route = %v, want the undelivered rule", err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("a run that told nobody kept a ledger: %v", err)
+	}
+	mu.Lock()
+	broken = false
+	mu.Unlock()
 	if err := eval(); err == nil {
 		t.Fatal("dead job evaluated as quiet")
 	}

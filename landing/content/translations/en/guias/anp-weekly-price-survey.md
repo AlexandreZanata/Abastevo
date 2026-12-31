@@ -7,18 +7,25 @@ category: dados
 tags: [anp, price-survey, open-data, source-and-date]
 primaryQuery: "how the anp fuel price survey works"
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-30
 translationOf: /guias/pesquisa-anp/
-sourceRevision: 2026-11-22
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 related:
   - /en/guides/how-to-read-fuel-prices/
   - /en/guides/how-gasoline-prices-are-formed/
   - /en/guides/ethanol-or-gasoline/
   - /en/tools/ethanol-or-gasoline-calculator/
 ---
+
+::: resumo
+**Quick answer:** every week, a company hired by ANP collects prices at a sample
+of stations, in localities of every Brazilian state and the Federal District.
+The result is a reference for the surveyed week, not a live price. The survey
+does not visit every station, so a station may be missing.
+:::
 
 ANP, Brazil's oil and fuels regulator (Agência Nacional do Petróleo, Gás
 Natural e Biocombustíveis), tracks fuel prices in Brazil every week. This guide
@@ -68,9 +75,9 @@ its nature:
 - **Regulatory reference:** ANP data are shown with the exact date of the
   reference week they belong to, so the driver has a reliable official
   benchmark of the average in the region.
-- **Real-time reality:** to know the price that is at the pump today, the
-  project relies on collaborative observations sent by the community of
-  drivers in the app, with the exact date and time of each record.
+- **Community observation:** drivers use the app to send the price they saw at
+  the pump, with the date and time of each record. The price may have changed
+  since then.
 
 ## Access to open data and independence
 
@@ -85,7 +92,7 @@ compliance with open data legislation.
 
 ## In the app
 
-The abastevo Android app is in development. The captures that illustrate this
+The Android app captures that illustrate this
 section are on the Portuguese page: they are real, were taken on December 21 and December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 see the weekly survey inside the app:
 
@@ -101,8 +108,15 @@ see the weekly survey inside the app:
 The captures show the app in Portuguese: the ANP reference in São Paulo, SP,
 for the week of November 8 to 14, 2026; the "Survey week" panel on the home
 screen in Sorriso, MT; and the weeks available to download, with the week of
-November 8 to 14, 2026 marked as current and downloaded.
+December 13 to 19, 2026 marked as current and downloaded.
 
 The full walkthrough is in the tutorials
 [Check the ANP table](/en/how-to/check-anp-prices/) and
 [Switch or download a week](/en/how-to/switch-or-download-a-week/).
+
+## Sources
+
+- [ANP: information about the Fuel Price Survey (in Portuguese)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/informacoes-levantamento-de-precos-de-combustiveis)
+- [ANP: price collection methodology (PDF, in Portuguese)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/arquivos-metodologia/metodologia-coleta.pdf)
+- [ANP: spreadsheets of the latest surveyed weeks (in Portuguese)](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas)
+- [ANP: 2025 Management Report (PDF, in Portuguese)](https://www.gov.br/anp/pt-br/acesso-a-informacao/transparencia/rg/relatorio-gestao-2025.pdf)

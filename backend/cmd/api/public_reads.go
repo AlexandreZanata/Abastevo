@@ -77,7 +77,7 @@ func costlyPublicRead(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
+	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/public/fuel-prices", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
 		"/v1/community/drivers/monthly", "/v1/community/goal", "/v1/community/missions":
 		return true
 	}
@@ -244,7 +244,7 @@ func readRoom(r *http.Request) string {
 		return roomCommunity
 	case "/v1/revendas/catalog":
 		return roomRevendas
-	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog":
+	case "/v1/prices/ranking", "/v1/public/fuel-prices", "/v1/map/assertions", "/v1/pauta/catalog":
 		return roomReference
 	case "/v1/road-costs/trip", "/v1/road-costs/freight":
 		return roomRoutes

@@ -154,7 +154,7 @@ Pix, Brazil's instant payment system, is common.
 
 ## In the app
 
-The abastevo Android app is in development. The captures that illustrate this
+The Android app captures that illustrate this
 section are on the Portuguese page: they are real, were taken on December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 compare the cost of the two types in the same week, as this guide recommends:
 

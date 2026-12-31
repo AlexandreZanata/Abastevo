@@ -8,18 +8,25 @@ category: dados
 tags: [fuente-y-fecha, derechos-del-consumidor, precio-en-el-surtidor, anp]
 primaryQuery: "cómo leer los precios en el surtidor"
 datePublished: 2026-11-21
-dateModified: 2026-11-22
+dateModified: 2026-12-30
 translationOf: /guias/como-ler-precos/
-sourceRevision: 2026-11-22
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 related:
   - /es/guias/encuesta-semanal-anp/
   - /es/guias/como-se-forma-el-precio-de-la-gasolina/
   - /es/guias/etanol-o-gasolina/
   - /es/herramientas/calculadora-llenar-el-tanque/
 ---
+
+::: resumo
+**Respuesta rápida:** antes de comparar, verifica el producto, la forma de pago,
+la fecha y la fuente. En la estación, el cartel de la entrada muestra los
+precios al contado. En Abastevo, un sello indica si el precio vino de la
+encuesta de la ANP o de la comunidad, siempre con la fecha.
+:::
 
 Al parar en una estación de servicio, seguramente ya notaste valores distintos
 para el mismo producto o sorpresas en el momento de pagar. Entender cómo la
@@ -121,7 +128,7 @@ Pix o tarjeta.
 
 ## En la app
 
-La app Android de abastevo está en desarrollo. Las capturas de la guía en
+Las capturas de la app Android en la guía en
 portugués son reales, se tomaron el 21 de diciembre y el 22 de diciembre de 2026 y muestran la
 referencia de la ANP de la semana indicada, no el precio en el surtidor. Las capturas muestran la interfaz en portugués. Para
 verificar la fuente y la fecha de un precio dentro de la app:
@@ -134,13 +141,20 @@ verificar la fuente y la fecha de un precio dentro de la app:
    la comunidad avisa cuando no hay un envío reciente.
 
 La captura del paso 1 muestra la ficha de una estación en Sorriso, MT, con la
-fuente del precio en ANP, gasolina regular con valor por litro, la semana de
-encuesta del 8 al 14 de noviembre de 2026 y recolección del
+fuente del precio en ANP y la gasolina regular con valor por litro y fecha del
 10 de noviembre de 2026. La del paso 2 muestra la tarjeta de precios de la
 comunidad sin precio reciente y, separada, la del precio de referencia de la
 ANP. La del paso 3 muestra la referencia de la ANP con recolección del
-10 de noviembre de 2026.
+10 de noviembre de 2026 y la semana de encuesta del 8 al 14 de noviembre de
+2026.
 
 El paso a paso completo está en los tutoriales
 [Entender los precios de una estación](/es/como-usar/entender-los-precios-de-una-estacion/) y
 [Encontrar una estación y navegar hasta ella](/es/como-usar/encontrar-una-estacion-y-navegar/).
+
+## Fuentes
+
+- [Resolución ANP n.º 948/2023, sobre la venta de combustibles (en portugués)](https://www.in.gov.br/web/dou/-/resolucao-anp-n-948-de-5-de-outubro-de-2023-515293933)
+- [Decreto n.º 10.634/2021, sobre la divulgación de precios (en portugués)](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10634.htm)
+- [Ley n.º 13.455/2017, sobre precios por forma de pago (en portugués)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm)
+- [Ministerio de Desarrollo, Industria, Comercio y Servicios de Brasil: tolerancia de 100 ml en 20 litros, Portaria Inmetro n.º 227/2022 (en portugués)](https://www.gov.br/mdic/pt-br/assuntos/noticias/2026/fevereiro/inmetro-e-anp-fazem-operacao-nacional-contra-fraudes-em-postos-de-combustiveis)

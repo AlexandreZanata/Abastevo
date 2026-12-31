@@ -57,9 +57,10 @@ const localizedTemplates = `
     {{else if .Forum}}{{template "localizedForum" .}}
     {{else}}
     <h1>{{.Title}}</h1>
-    {{if .Lead}}<p class="lead">{{.Lead}}</p>{{end}}
+    {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
+    {{if .Lead}}<p class="{{if .Answer}}muted{{else}}lead{{end}}">{{.Lead}}</p>{{end}}
     {{if .ShowPeriod}}<p><strong>{{msg $locale "period.label"}}</strong> · {{.Period}}</p>{{end}}
-    {{if not (or .Enforcement .EnforcementRecord)}}<p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a></p>{{end}}
+    {{if not (or .Enforcement .EnforcementRecord .Survey.Start)}}<p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a></p>{{end}}
     {{if .Search}}{{template "localizedSearch" .}}{{end}}
     {{if .Enforcement}}{{template "localizedEnforcement" .}}{{end}}
     {{if .EnforcementRecord}}{{template "localizedEnforcementRecord" .}}{{end}}
@@ -81,6 +82,7 @@ const localizedTemplates = `
       {{with .Calculator}}<p><a class="sample-link" href="{{.Href}}">{{.Label}}</a></p>{{end}}
       {{if or .Detail .SourceHref $.Insights}}<p class="qa-meta">{{if .Detail}}{{.Detail}}{{else if $.Insights}}{{msg $locale "insights.caveat"}}{{end}}{{if .SourceHref}} <a href="{{.SourceHref}}">{{msg $locale "source.link"}}</a>{{end}}</p>{{end}}
     </section>{{end}}
+    {{if .Survey.Start}}{{template "localizedPriceSource" .}}{{end}}
     {{end}}{{template "modules" .}}
   </main>
   <footer class="footer">
@@ -100,11 +102,16 @@ const localizedTemplates = `
 </html>
 {{end}}
 
+{{define "localizedAddress"}}{{if .Canonical}} {{msg .Locale "citation.at"}} <span class="source-url">{{.Canonical}}</span>.{{end}}{{end}}
+
+{{define "localizedPriceSource"}}{{$locale := .Locale}}<div class="source"><p data-citation><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a>, {{msg $locale "citation.survey" "period" (localPeriod $locale .Survey.Start .Survey.End)}}{{if .Survey.Mean}} {{msg $locale "citation.mean"}}{{end}}{{template "localizedAddress" .}}</p>
+  {{with .Survey.Updated}}<p>{{msg $locale "source.updated"}} <time datetime="{{.}}">{{localDate $locale .}}</time>.</p>{{end}}</div>{{end}}
+
 {{define "localizedTable"}}<div class="table-wrap"{{if .ID}} id="{{.ID}}"{{end}}>
   {{if .Detail}}<p class="muted">{{.Detail}}</p>{{end}}
   <table><caption>{{.Title}}</caption>
   <thead><tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
-  <tbody>{{range .Rows}}<tr>{{range .}}<td>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{range .Details}}<small class="station-legal-name muted">{{.}}</small>{{end}}</td>{{end}}</tr>{{end}}</tbody>
+  <tbody>{{range .Rows}}<tr>{{range .}}<td>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{range .Details}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.}}</small>{{end}}</td>{{end}}</tr>{{end}}</tbody>
 </table></div>{{end}}
 
 {{define "localizedExplorer"}}{{$locale := .Locale}}{{with .Explorer}}

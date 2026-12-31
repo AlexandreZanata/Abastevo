@@ -48,7 +48,7 @@ interface Visit extends Omit<Waiting, 'station' | 'unpaid_without_decision'> {
   decided_at: string | null;
   photo_available: boolean;
   prices: Price[];
-  driver: { account_id: string | null; public_alias: string; joined_at: string; approved_visits: number; rejected_visits: number };
+  driver: { account_id: string | null; public_alias: string; joined_at: string; approved_visits: number; rejected_visits: number; fraud_visits?: number };
   allowed: string[];
 }
 interface Decided { closed_visits: number; reversed_coins: number; suspended_until: string | null }
@@ -196,6 +196,11 @@ export class CoinsView {
     for (const id of ['waiting', 'pending', 'credited', 'exchanged', 'enabled']) node(`coins-${id}`).textContent = '—';
   }
 
+  reset(): void {
+    this.decisions.reset();
+    this.suspensions.reset();
+  }
+
   private async loadTotals(): Promise<void> {
     node('coins-program-error').textContent = '';
     try {
@@ -274,11 +279,14 @@ export class CoinsView {
       ['Decidida em', visit.decided_at === null ? '' : when(visit.decided_at)],
     ]);
     const { driver } = visit;
+    // A server that does not say it yet is not a clean record.
+    const { fraud_visits: fraud } = driver;
     add(box, 'h3', 'Motorista');
     facts(box, [
       ['Apelido público', alias(driver.public_alias)], ['No programa desde', when(driver.joined_at)],
-      ['Análises anteriores', `${count(driver.approved_visits, 'aprovada', 'aprovadas')}, ${count(driver.rejected_visits, 'recusada', 'recusadas')}`],
+      ['Análises anteriores', `${count(driver.approved_visits, 'aprovada', 'aprovadas')}, ${count(driver.rejected_visits, 'recusada', 'recusadas')}${fraud === undefined ? '' : `, ${fraud === 0 ? 'nenhuma' : fraud.toLocaleString('pt-BR')} com fraude`}`],
     ]);
+    if (fraud) add(box, 'p', 'Já teve visita marcada como fraude.', { class: 'admin-badge' });
     const { account_id: account } = driver;
     if (account !== null) button(add(box, 'div', '', { class: 'admin-actions' }), 'Ver conta no programa', () => void this.openAccount(account));
     if (visit.allowed.length > 0) this.showDecision(box, visit);
@@ -417,7 +425,7 @@ export class CoinsView {
     const path = `${REVIEWS}/${visit.id}/decide`;
     const body = { decision, reason, ...(decision === 'fraud' ? { suspension_days: days } : {}) };
     const ticket = this.generation;
-    void this.decisions.run(path, body, async (operation) => {
+    void this.decisions.run(path, body, async (operation, waited) => {
       let done: Decided;
       try {
         done = await this.api.send<Decided>(path, body, operation);
@@ -426,7 +434,7 @@ export class CoinsView {
         if (ticket === this.generation && refused(failure, 'coins.closed', 'coins.review-not-ready')) await Promise.all([this.queue.load(), this.open(visit.id)]);
         throw failure;
       }
-      if (!this.active) return;
+      if (!this.active || !waited()) return;
       if (ticket === this.generation) this.close();
       if (this.account === visit.driver.account_id) this.closeAccount();
       void reach('coins-queue-title');

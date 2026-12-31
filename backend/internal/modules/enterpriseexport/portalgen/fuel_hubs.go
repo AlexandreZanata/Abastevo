@@ -186,13 +186,14 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 				Route: hub.Href, Facts: indexFacts{Family: familyFuel, HasCurrentData: len(national) == 1},
 				Title: "Preço " + words.Article + " " + words.Name + " no Brasil", HeadTitle: fuelHubTitle(hub.Code, g.surveyDate),
 				Description: composeDescription(parts...), Active: "precos",
-				Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Current: true}}, LastMod: g.dataDate,
+				Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Current: true}}, LastMod: g.dataDate, Survey: g.rowsSurvey(national),
 			}),
 			Code: hub.Code, Label: hub.Label, H1: "Preço " + words.Article + " " + words.Name + " no Brasil",
 			UnitLabel: unitLabel(hub.Unit), Synonym: words.Synonym, National: national, States: states, Cities: cities, Others: others,
 			Comparison: g.comparison(summaries, analytics.LevelNational, "BR", hub.Code),
 			Trend:      g.trend(g.locales[defaultPortalLocale], trendBrazil, "Brasil", hub.Code),
 		}
+		data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 		if len(national) == 1 {
 			facts := fuelFacts{Code: hub.Code, States: len(states), Row: national[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)

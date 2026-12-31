@@ -39,12 +39,60 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/regulamento-abastevo-coins/` | Terms of the coins program | Yes / Yes | Portuguese only; the app links it before joining and from its rules |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
 | `/ia/`, `/en/ai/`, `/es/ia/` | [Chat connection guide](../chat-connect.md), linked from the main menu and footer | Yes / Yes | Clearly label the offline example, local validation and provider limitations. No sign-in, credentials or live integration on the public site. |
+| `/pesquisa-com-ia/` | Guide for research with AI: which page answers each question, how to read the dates and how to cite | Yes / Yes | Portuguese only; rules in [B-BR-SEO-79](#guide-for-research-with-ai) |
 | `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
 | `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
 This contract does not cover a blog, dashboards, forms or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+
+### Guide for research with AI
+
+- **B-BR-SEO-79 / BUC-SEO-79.** `/pesquisa-com-ia/` helps a person or an
+  agent to find the page that answers a question about fuel in Brazil, read
+  its dates and cite it. No account is needed. `/ia/` is the other page: it
+  connects a chat to an account. Each one links to the other.
+- The guide owns the full citation text, in two forms: with the sentence
+  "Média calculada pelo Abastevo." for a mean, and without it for a single
+  price or a range. Other pages state the rule in one sentence and link here.
+- It names only addresses that answer: the public routes of the site, the
+  catalog and the stable CSV of `/dados/`, the open toll base, the short
+  answer `GET /v1/public/fuel-prices` and its OpenAPI file. A release that
+  lacks one of them removes its line from the guide and from `llms.txt`.
+- It says what a page shows below five stations. A summary row keeps the range
+  without a mean. A city below five stations has no summary, only the prices of
+  each station, so the text sends the reader to the station page, which names
+  the fuel.
+- It says that the weekly price is a reference for the surveyed week and not
+  a live price, that the means are calculations of Abastevo, and that ANP does
+  not endorse the site. It grants no licence: the note on `/dados/` rules the
+  reuse. It never promises that an assistant cites the site.
+- `llms.txt` opens with what the site is, how to cite and the data. Guides,
+  tools and feeds come after. Translated tutorials enter as one hub line per
+  language. The file stays below the limit in `scripts/check.mjs`.
+- English and Spanish readers see the footer link marked as Portuguese, until
+  a reviewed translation exists.
+
+### Sources on the about page
+
+- **B-BR-SEO-80 / BUC-SEO-80.** `/sobre/` lists the main sources of the whole
+  site in one table: source, data, rhythm of the source and the page that uses
+  it. Each source opens its original address, and a row with two data sets
+  opens both. The rows come from the source
+  registers ([general](../../architecture/sources/register.md) and
+  [road costs](../../architecture/sources/road-costs.md)); a new source of a
+  public page adds its row in the three languages.
+- The rhythm is written only when a register states it. The others say
+  "Conforme a publicação". No row promises a date.
+- OpenStreetMap and Sem Parar are named as not being public bodies, each with
+  its licence. A line says that other sources are named on the page that uses
+  them, so the table never reads as complete. No logo of an agency is shown and
+  the independence sentence stays.
+- The editorial policy gives the citation rule in short and links the
+  guide, which owns the text (B-BR-SEO-79).
+- The app has paid features. A page says so in the present and repeats that no
+  payment changes the trust of a price.
 
 ### Navigation and anonymous counts
 
@@ -99,7 +147,7 @@ Public wording follows the class of each capability. Classes are checked against
 | Class | Meaning | Allowed wording |
 |---|---|---|
 | **E1** | Exists in the preserved Android code and was released earlier under the previous name (APK on the upstream repository) | Present tense, framed as the project's foundation; no download link to the older release (B-BR-L03) |
-| **E2** | Integrated in this repository (backend and Android phases merged), not released, device validation owed | Future or “em desenvolvimento” wording |
+| **E2** | Integrated in this repository (backend and Android phases merged), not released, device validation owed | Future wording, or the real capture with its date. Never call the app itself “em desenvolvimento” ([store state](#store-state-wording)) |
 | **P** | Planned only | “Planejado” wording, never present tense |
 
 | Capability | Source | Class |
@@ -305,7 +353,8 @@ This supersedes the prior no-phone opening and illustrative comparison copy
 for this block only. B-BR-L01/L02 and BUC-L01/L02 remain: original app pixels,
 source/week context, explicit development status, no invented prices or live
 map claims. Generated cartography is decorative and labelled illustrative;
-ANP and community callouts remain semantic HTML. The existing source section
+ANP and community callouts remain semantic HTML. Since 2026-12-30 only a
+prelaunch build states the development status. The existing source section
 continues to explain the distinction. Theme preference stores only light/dark
 locally, with system default and graceful storage-failure handling.
 
@@ -432,9 +481,16 @@ calculator, and polish sections inside the LH08–LH10 style.
   listing.
 - **Guides and calculators.** Every guide has "Como fazer no aplicativo"
   (2–5 numbered steps, 2–4 captures, link to the chapter) and every calculator
-  "No aplicativo". Wording follows the claim classes above: development
-  status, dated ANP reference, community apart from ANP. Station ratings and
+  "No aplicativo". Wording follows the claim classes above: dated captures,
+  dated ANP reference, community apart from ANP. Station ratings and
   comments stay "em breve" while the app keeps them behind its feature flag.
+- <a id="store-state-wording"></a>**Store state wording (2026-12-30).** Guides,
+  calculators and tutorials ship with the same text in both store states, so
+  they never say that the app is in development. They say that the captures
+  are real, when they were taken and which data is fictitious. Only the home
+  names the store state, through its `prelaunch` and `published` messages. A
+  correction of this kind changes no fact, so it keeps `dateModified` and the
+  translations stay current.
 - **Home refinements (owner request, 2026-11-17).** The heads of "Preços por
   estado", "Guias populares", "Ferramentas" and the gallery are the title
   alone, with no intro line. A secondary action is an outline button (1 px
@@ -555,6 +611,20 @@ of LH08–LH11. The rules and the data contract are in
 - **B-BR-LH12-05:** the pages reuse the tokens and components of the learning
   pages: white page, hairlines, one green accent, no fills in cards and no new
   art. `roads.css` and the `road-*` scripts load only where they are used.
+- **B-BR-LH12-06:** a cell with a value and a detail line carries a separator
+  between them that only the plain text shows, because a reader without styles
+  joins the two ("4,1056460,59"). In the freight tables that text also names the
+  units; the note under each table stays for everybody else.
+- **B-BR-LH12-07:** a state page says before its tables when and where its data
+  was gathered: the date of the toll file and its sources. OpenStreetMap is
+  always one of them. ANTT is named only in a state where the file has a plaza
+  of its list, a price of its table or a toll of a concession that its table
+  covers: there the table also decides that a price does not exist
+  (B-BR-ROAD-02). In the other states the first sentence, the source block and
+  the JSON-LD citation name OpenStreetMap alone. No other body is named until
+  its table is in the file. The JSON-LD of a page built from the data cites the
+  sources of its parent page that apply to it, and the toll `Dataset` names its
+  three price fields in centavos. The downloadable file does not change.
 - **Acceptance:** the full lists are in the HTML and work without JavaScript;
   search, tables and forms work at 390 and 1440 CSS pixels and with the
   keyboard; `tests/roads.test.mjs`.

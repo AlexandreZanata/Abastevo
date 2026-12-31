@@ -204,7 +204,7 @@ func (g *generator) generateParity() error {
 	base := g.newBase(pageSpec{
 		Route: parityRoute, Facts: indexFacts{Family: familyParity, HasCurrentData: true},
 		Title: title, HeadTitle: fitTitle(title+" – ANP "+g.surveyDate, title), Description: description, Active: "precos",
-		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Etanol ou gasolina", Current: true}}, LastMod: g.dataDate,
+		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Etanol ou gasolina", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(true),
 	})
 	base.Modules = []linkModule{
 		g.fuelModule("Preço por combustível no Brasil", []string{parityEthanol, parityGasoline}),

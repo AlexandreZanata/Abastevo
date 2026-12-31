@@ -26,7 +26,8 @@
     "estimate": "Monthly estimate",
     "price": "Example price",
     "pending": "This example sends nothing to your chat.",
-    "disclosure": "Translated and reviewed with AI. The Portuguese original prevails."
+    "disclosure": "Translated and reviewed with AI. The Portuguese original prevails.",
+    "search": "This page connects your account to a chat. To research and cite without an account, use the"
   },
   "share": {
     "guide": "Share guide",
@@ -431,6 +432,7 @@
     "footerApi": "Abastevo API (Developers)",
     "ai": "AI",
     "footerAI": "AI assistants",
+    "footerAISearch": "AI search guide",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
     "footerPauta": "Pauta for newsrooms",
@@ -764,7 +766,7 @@
       "state": {
         "title": "Tolls {inState}, Brazil: prices by highway",
         "headline": "Tolls {inState}",
-        "summary": "Charging points: {count}. Highways: {roads}. Every price shows its source and date.",
+        "summary": "Charging points: {count}. Highways: {roads}. {origin} Every price shows its source and date.",
         "description": "Toll prices {inState} by highway: cars, motorcycles and trucks per axle. Charging points: {count}. Every value has its source and date."
       },
       "brand": {
@@ -938,6 +940,7 @@
       "calculate": "Calculate freight",
       "colCargo": "Cargo type",
       "axles": "{count} axles",
+      "cellBetween": " R$ per km; loading and unloading: R$ ",
       "cellNote": "In each cell: travel (CCD), in R$ per km, and below it loading and unloading (CC), in R$. A dash means ANTT publishes no value for that combination.",
       "tableA": "Table A: truck or full combination",
       "tableB": "Table B: tractor unit only",
@@ -963,6 +966,9 @@
       "open": "Open the source",
       "independent": "abastevo is independent and does not represent ANTT, ANP, ANEEL, Inmetro or any operator.",
       "tolls": "Data gathered on {date} from ANTT tables and OpenStreetMap. Rates change: check the sign at the plaza.",
+      "tollsMap": "Data gathered on {date} from OpenStreetMap. Rates change: check the sign at the plaza.",
+      "gathered": "Data from ANTT and OpenStreetMap, gathered on {date}.",
+      "gatheredMap": "Data from OpenStreetMap, gathered on {date}.",
       "operators": "Data gathered on {date} from operator websites, ANTT and OpenStreetMap.",
       "economy": "Brazilian Vehicle Labeling Program (Inmetro), {edition} table.",
       "energy": "Rates approved by ANEEL (TE + TUSD, residential B1), with each distributor's validity in the table.",

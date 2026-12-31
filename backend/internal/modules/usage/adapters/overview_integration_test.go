@@ -221,3 +221,28 @@ func TestOverviewPautaUsesTheLiveBoundContractAndLatestStartedTerm(t *testing.T)
 	e.exec(t, "UPDATE pauta_invoices SET ends_at=now()-interval '1 minute' WHERE invoice_digest='future'")
 	check("latest started term expired", 0)
 }
+
+// The panel, the alert and the metric agree on what a dead job is, and an
+// account that left is not an account.
+func TestOverviewLeavesOutReviewedDeathsAndDeletedAccounts(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	check := func(label string, failed, accounts int64) {
+		t.Helper()
+		got, _, err := e.store.Summary(ctx, "2026-12-17", "2026-12-19")
+		if err != nil || got.Health.Failed != failed || got.Accounts != accounts {
+			t.Fatalf("%s: failed=%d accounts=%d, want %d and %d (%v)", label, got.Health.Failed, got.Accounts, failed, accounts, err)
+		}
+	}
+	check("nothing", 0, 0)
+	const reviewed, open = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+	e.exec(t, `INSERT INTO job_queue(id,kind,status,lease_token) VALUES ($1,'synthetic-job','dead',1),($2,'synthetic-job','dead',1)`, reviewed, open)
+	e.exec(t, `INSERT INTO accounts(id,alias,status) SELECT gen_random_uuid(),'synthetic-'||state,state FROM unnest(ARRAY['active','suspended','deleted']) state`)
+	check("before the review", 2, 2)
+	e.exec(t, `INSERT INTO job_dead_acknowledgements(job_id,lease_token,kind,reason,operator_id) VALUES ($1,1,'synthetic-job','cannot succeed','synthetic-operator')`, reviewed)
+	check("one death reviewed", 1, 2)
+	e.exec(t, `UPDATE job_queue SET lease_token=2 WHERE id=$1`, reviewed)
+	check("the reviewed job died again", 2, 2)
+	e.exec(t, `INSERT INTO job_queue(id,kind,status) VALUES (gen_random_uuid(),'synthetic-job','failed')`)
+	check("a failed job counts beside the dead ones", 3, 2)
+}

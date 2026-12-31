@@ -137,6 +137,7 @@ def plan(stations, week):
     singles = ["/health/live", "/health/ready", "/v1/map/regions/br/manifest", "/v1/map/packages/none",
                "/v1/forum/categories", "/v1/privacy/training-terms", "/v1/premium/catalog", "/v1/revendas/catalog", "/v1/pauta/catalog", "/v1/market/pro/catalog",
                "/v1/quality/actions/coverage", "/v1/quality/enforcement/stations/coverage",
+               "/v1/public/openapi.json", ask("/v1/public/fuel-prices", fuel="gasolina"), "/v1/public/fuel-prices",
                ask("/v1/charging/coverage", profile="ocm-br-20261021-v1"), ask("/v1/charging/coverage", profile="pbe-2026-pdf-v1")]
     singles += ["/v1/market/fleet/" + area for area in ("BR", "MT", "5107925", "0000000")]
     # Weather alerts come live from INMET, so only their refusal is compared.
@@ -163,7 +164,8 @@ def plan(stations, week):
             listings.append(ask("/v1/prices/ranking", source="ANP_WEEKLY", survey_week_start=week, fuel=fuel, unit="L", geography="COUNTRY",
                                 metric=metric, group_by=group, sort="ASC", limit=20))
     for uf, city in dict.fromkeys((s["state"], s["municipality_code"]) for s in stations if s.get("state") and s.get("municipality_code")):
-        singles += [ask("/v1/community/summary", state=uf, municipality_code=city), ask("/v1/community/goal", state=uf, municipality_code=city)]
+        singles += [ask("/v1/community/summary", state=uf, municipality_code=city), ask("/v1/community/goal", state=uf, municipality_code=city),
+                    ask("/v1/public/fuel-prices", fuel="gasolina", state=uf), ask("/v1/public/fuel-prices", fuel="gasolina", city=city)]
         listings += [ask("/v1/stations", limit=20, state=uf, municipality_code=city), ask("/v1/stations", limit=20, state=uf, q="posto"),
                      ask("/v1/stations", limit=20, q="auto posto sao", state=uf), ask("/v1/quality/enforcement/stations", state=uf, limit=20),
                      ask("/v1/quality/actions", uf=uf, limit=20), ask("/v1/community/drivers/ranking", state=uf, limit=20),

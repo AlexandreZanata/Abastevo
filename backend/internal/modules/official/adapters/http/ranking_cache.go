@@ -52,6 +52,14 @@ func NewRankingCache(maxEntries, maxItems int, ttl time.Duration, now func() tim
 	}
 }
 
+// empty returns another cache with the limits of c and nothing in it.
+func (c *RankingCache) empty() *RankingCache {
+	if c == nil {
+		return nil
+	}
+	return NewRankingCache(c.maxEntries, c.maxItems, c.ttl, c.now)
+}
+
 func (c *RankingCache) Get(key string) (application.RankingResult, bool) {
 	if c == nil || c.maxEntries <= 0 {
 		return application.RankingResult{}, false

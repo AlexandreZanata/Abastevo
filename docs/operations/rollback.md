@@ -8,6 +8,28 @@ wait for it.
 Migrations stay in both cases. The release before serves on the newer schema: the
 API and worker accept every schema from `schema_min_supported` on.
 
+## Look after each release
+
+On the primary, as root, once the agent accepted the release and again fifteen
+minutes later: the answers of a module are those of the last ten to fifteen minutes,
+so at first they are still those of the release before. Both commands only read.
+
+```sh
+kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops modules check
+kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops modules probe --base http://127.0.0.1:8080
+```
+
+`go run ./cmd/ops modules probe --base https://api.abastevo.com.br` in `backend/`, on
+any computer, asks the same addresses through Cloudflare, without a database.
+
+- **A `BROKEN` contract that was healthy before is a reason to go back**, and so is a
+  `WRONG` address. *Saúde dos módulos* in the backoffice shows since when, and with
+  which release, a module is broken. One that was broken before is no reason.
+- `UNKNOWN` is a question that could not be asked. It does not end `check` with an
+  error, but it is not healthy: `code=sql_42501` is a missing runtime grant.
+
+The contracts: [health of the modules](module-health.md).
+
 ## Until when
 
 | Going back to | Possible until | Why it ends |

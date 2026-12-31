@@ -7,7 +7,7 @@ const localizedHubTemplates = `
 
 {{define "localizedSummary"}}{{$locale := .Locale}}{{if .Summary}}<div class="table-wrap data-table table-stack">
   <table>
-    <caption>{{msg $locale "section.summary"}}</caption>
+    <caption>{{msg $locale "section.summary"}} · {{.Period}}</caption>
     <thead><tr><th scope="col">{{msg $locale "col.fuel"}}</th><th scope="col" class="num">{{msg $locale "col.stations"}}</th><th scope="col" class="num">{{msg $locale "hub.col.min"}}</th><th scope="col" class="num">{{msg $locale "hub.col.mean"}}</th><th scope="col" class="num">{{msg $locale "hub.col.max"}}</th><th scope="col" class="go"><span class="search-label">{{msg $locale "hub.open"}}</span></th></tr></thead>
     <tbody>{{range .Summary}}<tr{{if .Href}} data-href="{{.Href}}"{{end}}>
       <td data-label="{{msg $locale "col.fuel"}}">{{if .Href}}<a class="row-title" href="{{.Href}}">{{.Fuel}}</a>{{else}}<span class="row-title">{{.Fuel}}</span>{{end}}{{if .Unit}} <span class="unit">{{.Unit}}</span>{{end}}{{if .Small}} <span class="tag tag-warn">{{msg $locale "sample.small"}}</span>{{end}}</td>
@@ -60,7 +60,7 @@ const localizedHubTemplates = `
 {{end}}
 
 {{define "localizedPrices"}}{{$locale := .Locale}}
-  <div class="page-head"><div><h1>{{msg $locale "hub.prices.title"}}</h1><p>{{msg $locale "hub.prices.lead"}}</p></div></div>
+  <div class="page-head"><div><h1>{{msg $locale "hub.prices.title"}}</h1>{{if .Answer}}<p class="lead" data-answer>{{.Answer}}</p>{{else}}<p>{{msg $locale "hub.prices.lead"}}</p>{{end}}</div></div>
   <div class="head-controls">
     <div class="head-filters">
       {{if .Regions}}<details class="picker" name="hub-picker"><summary><span class="ico ico-pin" aria-hidden="true"></span><span class="search-label">{{msg $locale "hub.region"}}: </span>{{msg $locale "data.country"}}</summary><ul><li><a href="{{.Route}}" aria-current="page">{{msg $locale "data.country"}}</a></li>{{range .Regions}}<li><a href="{{.Href}}">{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a></li>{{end}}</ul></details>{{end}}
@@ -81,7 +81,8 @@ const localizedHubTemplates = `
     <h2>{{msg $locale "section.rankings"}}</h2>
     {{if .NoRanking}}<p class="notice">{{.NoRanking}}</p>{{else}}<p>{{msg $locale "ranking.warning"}}</p>{{range .Rankings}}{{template "localizedTable" .}}{{end}}{{end}}
   </section>{{end}}
-  <div class="source"><p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a>. {{msg $locale "price.note"}}</p></div>
+  <p>{{msg $locale "price.note"}}</p>
+  {{template "localizedPriceSource" .}}
 {{end}}
 
 {{define "localizedFines"}}{{$locale := .Locale}}{{with .Enforcement}}
@@ -116,12 +117,12 @@ const localizedHubTemplates = `
     <h2>{{.DirectoryTitle}}</h2>
     {{if .Records.Rows}}<div class="table-wrap data-table table-stack"><table><caption>{{.Records.Title}}</caption>
       <thead><tr>{{range .Records.Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
-      <tbody>{{range .Cards}}<tr>{{range .}}<td data-label="{{.Label}}">{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{range .Details}}<small class="station-legal-name muted">{{.}}</small>{{end}}</td>{{end}}</tr>{{end}}</tbody>
+      <tbody>{{range .Cards}}<tr>{{range .}}<td data-label="{{.Label}}">{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{range .Details}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.}}</small>{{end}}</td>{{end}}</tr>{{end}}</tbody>
     </table></div>{{else}}<p class="notice">{{msg $locale "fiscal.directory.empty"}}</p>{{end}}
     <p class="arrow-row">{{if .PrevHref}}<a class="arrow-link" href="{{.PrevHref}}">{{msg $locale "fiscal.previous"}}</a>{{end}}{{if .NextHref}}<a class="arrow-link" href="{{.NextHref}}">{{msg $locale "fiscal.next"}} <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   </section>
   <div class="source">
-    <p>{{template "localizedFinesSource" $locale}}. {{.Edition}}.</p>
+    <p data-citation>{{template "localizedFinesSource" $locale}}. {{.Edition}}. {{msg $locale "citation.compiled"}}{{template "localizedAddress" $}}</p>
     <details><summary>{{msg $locale "section.publication"}}</summary><p class="muted source-url">{{.Publication}}</p></details>
   </div>
   {{else}}

@@ -523,6 +523,7 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		// The permission was withdrawn while the request ran.
 		writeError(w, r, http.StatusForbidden, "admin.forbidden")
 	default:
+		httpapi.NoteFailure(r.Context(), err)
 		writeError(w, r, http.StatusServiceUnavailable, "forum.unavailable")
 	}
 }

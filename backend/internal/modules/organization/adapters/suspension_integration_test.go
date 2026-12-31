@@ -155,8 +155,27 @@ func TestSuspensionFreshProofLateFailureAndForeignScopeLeaveNoPartialState(t *te
 	if _, e := fx.f.Admin.Exec(t.Context(), `UPDATE admin_sessions SET created_at=clock_timestamp()-interval '16 minutes' WHERE id=$1`, fx.session.ID); e != nil {
 		t.Fatal(e)
 	}
-	if _, e := fx.change(t, app.SuspendOrganization, 2, key); !errors.Is(e, admin.ErrUnauthorized) {
+	if _, e := fx.change(t, app.SuspendOrganization, 2, key); !errors.Is(e, admin.ErrSignInAge) {
 		t.Fatal("stale fresh replay", e)
+	}
+	if _, e := fx.change(t, app.ReactivateOrganization, 3, ""); !errors.Is(e, admin.ErrSignInAge) || fx.root(t).Revision != 3 {
+		t.Fatal("old sign-in reactivated", e)
+	}
+	// The proof is asked again with the company locked, and keeps its reason.
+	if e := database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error {
+		_, e := fx.store.ChangeSuspensionTx(t.Context(), tx, fx.scope, fx.session.ID, app.SuspensionCommand{Action: app.ReactivateOrganization, ExpectedRevision: 3, Category: d.Security})
+		return e
+	}); !errors.Is(e, admin.ErrSignInAge) {
+		t.Fatal("old sign-in inside the change", e)
+	}
+	if _, e := fx.f.Admin.Exec(t.Context(), `UPDATE admin_sessions SET revoked_at=clock_timestamp() WHERE id=$1`, fx.session.ID); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := fx.change(t, app.ReactivateOrganization, 3, ""); !errors.Is(e, admin.ErrUnauthorized) {
+		t.Fatal("ended session named an old sign-in", e)
+	}
+	if _, e := fx.f.Admin.Exec(t.Context(), `UPDATE admin_sessions SET revoked_at=NULL WHERE id=$1`, fx.session.ID); e != nil {
+		t.Fatal(e)
 	}
 	if _, e := fx.f.Admin.Exec(t.Context(), `UPDATE admin_sessions SET created_at=clock_timestamp()-interval '1 minute' WHERE id=$1`, fx.session.ID); e != nil {
 		t.Fatal(e)

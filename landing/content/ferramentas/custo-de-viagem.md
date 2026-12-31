@@ -54,7 +54,7 @@ Para gastar menos na estrada, veja as [formas comprovadas de economizar combust�
 
 ## No aplicativo
 
-O aplicativo Android do abastevo, em desenvolvimento, ajuda com o preço e com o trecho até o posto:
+O aplicativo Android do abastevo ajuda com o preço e com o trecho até o posto:
 
 1. Com um veículo cadastrado em "Veículos", o cartão "Custo para encher o tanque" da tela inicial mostra o preço de referência da semana aplicado ao seu tanque.
 2. Na ficha de um posto, "Rota e ir" traça a rota até o posto e mostra a distância e o tempo. Para a viagem inteira, use a distância do seu trajeto na calculadora desta página.

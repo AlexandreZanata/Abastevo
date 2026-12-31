@@ -104,7 +104,7 @@ test('the shipped content manifest and Markdown sources validate', () => {
   assert.equal(kinds.road, 7);
   // One toll page per state and, in Portuguese only, one page per car brand.
   assert.equal(kinds['road-area'], site.roads.states.length + site.roads.brands.length);
-  assert.equal(kinds.page, 3);
+  assert.equal(kinds.page, 4);
   assert.equal(kinds.category, 5);
   assert.equal(kinds['html-guide'], 3);
   assert.ok(kinds.guide >= 10);

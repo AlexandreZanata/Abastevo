@@ -65,6 +65,11 @@ export class DefenseView {
     node<HTMLInputElement>('defense-reason').value = '';
   }
 
+  reset(): void {
+    this.commands.reset();
+    this.stopping.reset();
+  }
+
   // Reads everything again. A late answer never paints over a newer page.
   private async refresh(): Promise<void> {
     void this.history.load();

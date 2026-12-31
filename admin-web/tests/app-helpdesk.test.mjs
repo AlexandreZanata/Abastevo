@@ -761,9 +761,204 @@ test('a failure that arrives under another report names its own', async () => {
     assert.match(page.error(), /^Chamado #12, envio não confirmado: \S/);
     assert.deepEqual(form(), ['', false], 'nothing of #12 is written under #13');
     await row(0);
-    assert.deepEqual(form(), ['', false]);
+    assert.deepEqual(form(), ['Atualize o aplicativo.', true], 'what was not sent waits under #12');
+    assert.equal(page.status(), KEPT);
     assert.equal(page.error(), '');
   }
+});
+
+// B-BR-BO-54.
+test('a report is not resolved or closed over an answer that was not sent', async () => {
+  const page = await openReport(await open());
+  page.window.confirm = () => assert.fail('nothing to confirm yet');
+  for (const action of ['Marcar como resolvido', 'Encerrar chamado']) {
+    input(page, 'helpdesk-reply').value = 'Quase pronta.';
+    await press(page.detail, action);
+    assert.equal(page.error(), 'Há uma resposta escrita e não enviada. Envie ou apague a resposta antes.');
+    assert.equal(input(page, 'helpdesk-reply').value, 'Quase pronta.');
+    assert.deepEqual(page.sent, []);
+  }
+  input(page, 'helpdesk-reply').value = '   ';
+  await press(page.detail, 'Marcar como resolvido');
+  assert.deepEqual(page.sent.map(([path]) => path), [`reports/${summary.id}/resolve`]);
+});
+
+test('a report whose answer is on its way says so, and one of another report is waited for', async () => {
+  const { page, row, accept } = await sending();
+  await press(page.detail, 'Encerrar chamado');
+  assert.equal(page.error(), 'A resposta está sendo enviada. Espere a confirmação.');
+  await row(1);
+  input(page, 'helpdesk-reply').value = 'Para o segundo.';
+  await press(page.detail, 'Enviar resposta');
+  assert.match(page.error(), /envio anterior ainda não terminou/);
+  assert.equal(input(page, 'helpdesk-reply').value, 'Para o segundo.');
+  assert.equal(page.sent.length, 1);
+  await accept();
+  await press(page.detail, 'Enviar resposta');
+  assert.deepEqual(page.sent.map(([path]) => path), [summary, second].map(({ id }) => `reports/${id}/reply`));
+});
+
+// B-BR-BO-115.
+const KEPT = 'Seu texto não enviado foi mantido.';
+const PERSON = { owner: false, key_fingerprint: 'fixture-ana', member_name: 'Ana', permissions: ['helpdesk.reply', 'helpdesk.read', 'accounts.read'] };
+async function writing(who = OWNER, answers = {}) {
+  const person = { ...who };
+  let ended = false;
+  const page = await open({
+    'GET reports': () => (ended ? refusal(401, 'admin.denied') : jsonResponse(200, { items: [summary, second], next_cursor: '' })),
+    [`GET reports/${second.id}`]: { ...report, ...second },
+    ...answers,
+  }, person);
+  const row = async (index) => {
+    page.list.querySelectorAll('button')[index].click();
+    await settle();
+  };
+  const form = () => [input(page, 'helpdesk-reply').value, input(page, 'helpdesk-reason').value, input(page, 'helpdesk-resolve').checked];
+  const write = (reply, reason = '', resolve = false) => {
+    input(page, 'helpdesk-reply').value = reply;
+    input(page, 'helpdesk-reason').value = reason;
+    input(page, 'helpdesk-resolve').checked = resolve;
+  };
+  const go = async (path) => {
+    page.window.popTo(path);
+    await settle();
+  };
+  const end = async () => {
+    ended = true;
+    page.byId('helpdesk-filter').dispatch('change');
+    await settle();
+    ended = false;
+    assert.equal(page.window.location.pathname, '/admin/login/');
+  };
+  await row(0);
+  return { page, row, form, write, go, end, person };
+}
+
+test('an answer being written waits while the person looks elsewhere', async () => {
+  const { page, row, form, write, go, end } = await writing();
+  const ways = {
+    'another report': async () => { await row(1); assert.deepEqual(form(), ['', '', false]); assert.equal(page.status(), ''); },
+    'back to the queue': () => press(page.detail, 'Voltar à fila'),
+    'the filter': async () => { page.byId('helpdesk-filter').dispatch('change'); await settle(); },
+    'another page': async () => { await go('/admin/accounts/'); await go('/admin/helpdesk/'); },
+    'an ended session': async () => { await end(); await signIn(page); assert.equal(page.window.location.pathname, '/admin/helpdesk/'); },
+    'a click before the report is there': async () => { page.list.querySelectorAll('button')[0].click(); page.list.querySelectorAll('button')[1].click(); await settle(); },
+  };
+  for (const [name, away] of Object.entries(ways)) {
+    write(`Texto: ${name}.`, 'Atendimento por telefone', true);
+    await away();
+    await row(0);
+    assert.deepEqual(form(), [`Texto: ${name}.`, 'Atendimento por telefone', true], name);
+    assert.equal(page.status(), KEPT, name);
+    assert.equal(byClass(page.detail, 'hd-state')[0].getAttribute('data-open'), 'true', 'the reason is in sight');
+  }
+  write('');
+  await row(1);
+  await row(0);
+  assert.deepEqual([form(), page.status()], [['', '', false], ''], 'an erased text is not a draft');
+});
+
+test('a sent answer is no draft, and what was typed after it is', async () => {
+  const { page, row, form, write } = await writing();
+  write('Atualize o aplicativo.');
+  await press(page.detail, 'Enviar resposta');
+  assert.deepEqual([form(), page.status()], [['', '', false], 'Resposta enviada.']);
+  write('Mais uma.');
+  await press(page.detail, 'Encerrar chamado');
+  assert.deepEqual([page.status(), page.error()], ['', 'Há uma resposta escrita e não enviada. Envie ou apague a resposta antes.'], 'the old confirmation is not beside it');
+  write('');
+  await row(1);
+  await row(0);
+  assert.deepEqual([form(), page.status()], [['', '', false], '']);
+  const { page: other, accept, form: left } = await sending();
+  input(other, 'helpdesk-reply').value = 'Mais uma coisa.';
+  await accept();
+  assert.equal(left()[0], 'Mais uma coisa.');
+  assert.equal(other.status(), `Resposta enviada e chamado marcado como resolvido. ${KEPT}`);
+});
+
+test('the draft leaves with the person', async () => {
+  for (const leave of ['Sair', 'another person', 'the same person']) {
+    const { page, row, form, write, end, person } = await writing(PERSON);
+    write('Texto da Ana.');
+    if (leave === 'Sair') {
+      page.byId('logout-button').click();
+      await settle();
+    } else {
+      await end();
+    }
+    if (leave === 'another person') Object.assign(person, { key_fingerprint: 'fixture-bia', member_name: 'Bia' });
+    await signIn(page);
+    page.window.popTo('/admin/helpdesk/');
+    await settle();
+    await row(0);
+    assert.equal(form()[0], leave === 'the same person' ? 'Texto da Ana.' : '', leave);
+  }
+});
+
+test('an answer whose sending ends the session comes back, and never for another person', async () => {
+  for (const next of ['Ana', 'Bia']) {
+    let settleReply;
+    const { page, row, form, write, person } = await writing(PERSON, { [REPLY]: () => new Promise((resolve) => { settleReply = resolve; }) });
+    write('Texto da Ana.', '', true);
+    await press(page.detail, 'Enviar resposta');
+    if (next === 'Bia') {
+      page.byId('logout-button').click();
+      await settle();
+      Object.assign(person, { key_fingerprint: 'fixture-bia', member_name: 'Bia' });
+      await signIn(page);
+    }
+    settleReply(next === 'Bia' ? refusal(503, 'helpdesk.unavailable') : refusal(401, 'admin.denied'));
+    await settle();
+    if (next === 'Ana') await signIn(page);
+    page.window.popTo('/admin/helpdesk/');
+    await settle();
+    await row(0);
+    assert.deepEqual(form(), next === 'Ana' ? ['Texto da Ana.', '', true] : ['', '', false], next);
+    assert.equal(page.byId('helpdesk-error').textContent, '');
+  }
+});
+
+test('a failure after the row was clicked again gives the text back, unless there is a newer one', async () => {
+  for (const [failure, reads] of [[refusal(503, 'helpdesk.unavailable'), 2], [refusal(409, 'helpdesk.conflict'), 3]]) {
+    const { page, row, answer, form } = await sending();
+    await row(0);
+    await answer(failure);
+    assert.deepEqual(form(), ['Atualize o aplicativo.', true]);
+    assert.notEqual(page.error(), '');
+    assert.equal(reportReads(page), reads);
+  }
+  // An opened picture keeps the report from being read again, not the text away.
+  const looked = await sending();
+  await looked.row(0);
+  await press(looked.page.detail, 'Abrir imagem');
+  await looked.answer(refusal(409, 'helpdesk.conflict'));
+  assert.deepEqual(looked.form(), ['Atualize o aplicativo.', true]);
+  for (const clicked of [true, false]) {
+    const { page, row, answer, form } = await sending();
+    if (clicked) await row(0);
+    input(page, 'helpdesk-reply').value = 'Outra linha.';
+    await answer(refusal(409, 'helpdesk.conflict'));
+    assert.equal(form()[0], 'Outra linha.');
+  }
+  // A newer text that waits for its report stays as well.
+  const waiting = await sending();
+  await waiting.row(0);
+  input(waiting.page, 'helpdesk-reply').value = 'Outra linha.';
+  await waiting.row(1);
+  await waiting.answer(refusal(503, 'helpdesk.unavailable'));
+  await waiting.row(0);
+  assert.equal(waiting.form()[0], 'Outra linha.');
+  // Written under another report meanwhile: each keeps its own.
+  const { page, row, answer, form } = await sending();
+  await row(1);
+  input(page, 'helpdesk-reply').value = 'Para o segundo.';
+  await answer(refusal(503, 'helpdesk.unavailable'));
+  assert.equal(form()[0], 'Para o segundo.');
+  await row(0);
+  assert.equal(form()[0], 'Atualize o aplicativo.');
+  await row(1);
+  assert.equal(form()[0], 'Para o segundo.');
 });
 
 test('a failure that arrives after going back is said on the queue', async () => {
@@ -783,4 +978,21 @@ test('the menu has the page and the audit names what was done there', async () =
   for (const action of ['reply', 'resolve', 'close', 'file']) {
     assert.notEqual(auditName(`admin.helpdesk.${action}`), `admin.helpdesk.${action}`);
   }
+});
+
+// BO-53: another message of the person moves the last message, not the wait.
+test('the queue says how long each person has been waiting', async () => {
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const waits = { ...summary, last_message_at: ago(2), waiting_since: ago(3 * 1440) };
+  const page = await open({ 'GET reports': { items: [waits, { ...summary, id: id(8), last_message_at: ago(5) }, { ...summary, id: id(9), status: 'WAITING_USER', last_message_at: ago(7), waiting_since: ago(2000) }, { ...summary, id: id(7), last_message_at: ago(0), waiting_since: ago(0) }], next_cursor: '' } });
+  const parts = page.byId('helpdesk-list').querySelectorAll('button').map((row) => row.querySelectorAll('span'));
+  const text = (row, name) => parts[row].find((part) => (part.getAttribute('class') ?? '').split(' ').includes(name))?.textContent;
+  assert.equal(text(0, 'hd-wait'), 'Esperando há 3 dias');
+  assert.match(text(0, 'hd-since'), /^espera há 3 dias\d\d\/\d\d/);
+  assert.equal(text(1, 'hd-wait'), undefined, 'an earlier server does not say it');
+  assert.match(text(1, 'hd-since'), /^há 5 min/);
+  assert.equal(text(2, 'hd-wait'), undefined, 'the person has the answer');
+  assert.match(text(2, 'hd-since'), /^há 7 min/);
+  assert.equal(text(3, 'hd-wait'), 'Esperando há menos de 1 min');
+  assert.match(text(3, 'hd-since'), /^espera há menos de 1 min/);
 });

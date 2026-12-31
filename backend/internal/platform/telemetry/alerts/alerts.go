@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -58,6 +59,17 @@ func (e *CheckError) Error() string { return fmt.Sprintf("alerts: check %q: %v",
 
 func (e *CheckError) Unwrap() error { return e.Err }
 
+// DeliveryError names the rule whose notice the route did not take. The rules
+// after it are still evaluated.
+type DeliveryError struct {
+	Rule string
+	Err  error
+}
+
+func (e *DeliveryError) Error() string { return fmt.Sprintf("alerts: notify %q: %v", e.Rule, e.Err) }
+
+func (e *DeliveryError) Unwrap() error { return e.Err }
+
 // Alert is the fired notification payload: fixed fields only, so no
 // caller context can leak identifiers into the route.
 type Alert struct {
@@ -94,9 +106,11 @@ func (e *Evaluator) now() time.Time {
 
 // Eval runs every rule: firing rules notify unless still cooling down;
 // check errors fail the evaluation loudly with a *CheckError (a blind rule
-// never counts as green). Returned alerts are the notices sent, also when
-// a later rule fails. A notice is recorded only after delivery, so a failed
-// route retries on the next run.
+// never counts as green). A notice that the route does not take is a
+// *DeliveryError and the rules after it still run; the returned error joins
+// all of them. Returned alerts are the notices sent, also when a rule fails.
+// A notice is recorded only after delivery, so a failed route retries on the
+// next run.
 func (e *Evaluator) Eval(ctx context.Context) ([]Alert, error) {
 	if len(e.Rules) == 0 {
 		return nil, fmt.Errorf("%w: no rules", ErrBadRule)
@@ -106,6 +120,7 @@ func (e *Evaluator) Eval(ctx context.Context) ([]Alert, error) {
 	}
 	now := e.now()
 	var fired []Alert
+	var undelivered error
 	for _, rule := range e.Rules {
 		if rule.Name == "" || rule.Check == nil {
 			return nil, fmt.Errorf("%w: %q", ErrBadRule, rule.Name)
@@ -115,7 +130,7 @@ func (e *Evaluator) Eval(ctx context.Context) ([]Alert, error) {
 		}
 		firing, detail, err := rule.Check(ctx)
 		if err != nil {
-			return fired, &CheckError{Rule: rule.Name, Err: err}
+			return fired, errors.Join(undelivered, &CheckError{Rule: rule.Name, Err: err})
 		}
 		cooldown := rule.Cooldown
 		if cooldown <= 0 {
@@ -127,7 +142,8 @@ func (e *Evaluator) Eval(ctx context.Context) ([]Alert, error) {
 				continue
 			}
 			if err := e.Notifier.Notify(ctx, alert); err != nil {
-				return fired, fmt.Errorf("alerts: notify %q: %w", rule.Name, err)
+				undelivered = errors.Join(undelivered, &DeliveryError{Rule: rule.Name, Err: err})
+				continue
 			}
 			e.Ledger.record(alert, now)
 			fired = append(fired, alert)
@@ -152,11 +168,12 @@ func (e *Evaluator) Eval(ctx context.Context) ([]Alert, error) {
 			Detail: detail, FiredAt: now.UTC().Format(time.RFC3339),
 		}
 		if err := e.Notifier.Notify(ctx, alert); err != nil {
-			return fired, fmt.Errorf("alerts: notify %q: %w", rule.Name, err)
+			undelivered = errors.Join(undelivered, &DeliveryError{Rule: rule.Name, Err: err})
+			continue
 		}
 		fired = append(fired, alert)
 	}
-	return fired, nil
+	return fired, undelivered
 }
 
 // LogNotifier writes alerts to the service log: the persistence-free
@@ -208,7 +225,7 @@ func (w WebhookNotifier) Notify(ctx context.Context, alert Alert) error {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.URL, bytes.NewReader(raw))
 	if err != nil {
-		return err
+		return withoutAddress(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	title, priority := noticeHeaders(alert)
@@ -216,11 +233,21 @@ func (w WebhookNotifier) Notify(ctx context.Context, alert Alert) error {
 	req.Header.Set("X-Priority", priority)
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return withoutAddress(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("alerts: webhook status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// withoutAddress keeps the cause of a failed request. net/http puts the whole
+// address before it, and the address of a private topic is its only secret.
+func withoutAddress(err error) error {
+	var failed *url.Error
+	if errors.As(err, &failed) {
+		return failed.Err
+	}
+	return err
 }

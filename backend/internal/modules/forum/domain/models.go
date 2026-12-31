@@ -530,12 +530,13 @@ type ChangeRecord struct {
 
 // PostAuditView is the privacy-safe, sanitized representation of a post for audit events.
 // CRITICAL PRIVACY RULE: BodyText and Excerpt are strictly excluded to avoid leaking
-// editorial draft text or PII into admin_audit logs.
+// editorial draft text or PII into admin_audit logs. A topic belongs to a person, so
+// its title and its author stay out too: the audit cannot be cleared later (B-BR-FOR-13).
 type PostAuditView struct {
 	ID                  string     `json:"id"`
 	Kind                string     `json:"kind"`
 	Category            string     `json:"category"`
-	Title               string     `json:"title"`
+	Title               string     `json:"title,omitempty"`
 	SourceID            string     `json:"source_id,omitempty"`
 	AuthorAccountID     string     `json:"author_account_id,omitempty"`
 	FirstPublicationSeq int64      `json:"first_publication_seq,omitempty"`
@@ -548,7 +549,7 @@ type PostAuditView struct {
 
 // AuditView returns the privacy-sanitized view of a post for administrative audit logs.
 func (p *Post) AuditView() PostAuditView {
-	return PostAuditView{
+	view := PostAuditView{
 		ID:                  p.ID,
 		Kind:                string(p.Kind),
 		Category:            string(p.Category),
@@ -562,6 +563,10 @@ func (p *Post) AuditView() PostAuditView {
 		FirstPublishedAt:    p.FirstPublishedAt,
 		LocalUpdatedAt:      p.LocalUpdatedAt,
 	}
+	if p.Kind == KindTopic {
+		view.Title, view.AuthorAccountID = "", ""
+	}
+	return view
 }
 
 // Comment represents a discussion comment or single-level reply on a post.

@@ -20,6 +20,7 @@ type pageSpec struct {
 	Active      string
 	Crumbs      []crumb
 	LastMod     string
+	Survey      surveyFacts
 }
 
 // newBase applies the single indexation decision, the global switch and the
@@ -41,7 +42,7 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 		OfficialOnly: g.opts.OfficialOnly, HasLanding: g.opts.LandingURL != "", Landing: g.landingPrefix,
 		Period: g.period, PublishedAt: g.published, InputHash: g.inputHash,
 		CSSURL: g.cssURL, ScriptURL: g.scriptURL,
-		Route: spec.Route, Family: spec.Facts.Family, LastMod: lastMod,
+		Route: spec.Route, Family: spec.Facts.Family, LastMod: lastMod, Survey: spec.Survey,
 		HasForum: g.hasForum(),
 	}
 	crumbs := spec.Crumbs
@@ -145,11 +146,13 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 		pageBase: g.newBase(pageSpec{
 			Route: "/precos/", Facts: indexFacts{Family: familyHub},
 			Title: "Preços por região", HeadTitle: head, Description: composeDescription(parts...),
-			Active: "precos", Crumbs: []crumb{{Label: "Preços", Current: true}}, LastMod: g.dataDate,
+			Active: "precos", Crumbs: []crumb{{Label: "Preços", Current: true}}, LastMod: g.dataDate, Survey: g.rowsSurvey(national),
 		}),
 		National: national, Rankings: views, States: stateLinks(summaries, states), FuelHubs: g.orderedFuelHubs(),
 		SearchRelease: g.searchRelease, SearchFuels: g.searchFuels,
 	}
+	pt := g.locales[defaultPortalLocale]
+	data.Answer = g.openingAnswer(pt, pt.text("answer.country"), national, 0, false)
 	if g.hasParityPage() {
 		data.ParityHref = parityRoute
 	}
@@ -240,6 +243,7 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 			Route: stateRoute(uf), Facts: indexFacts{Family: familyState, HasCurrentData: hasData},
 			Title: "Preços em " + ufName(uf), HeadTitle: head, Description: description,
 			Active: "precos", Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: ufName(uf), Current: true}}, LastMod: g.dataDate,
+			Survey: g.rowsSurvey(stateSummaries),
 		})
 		codes := make([]string, 0, len(stateSummaries))
 		for _, row := range stateSummaries {
@@ -259,6 +263,8 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 		}
 		data := statePage{pageBase: base, UF: uf, Name: ufName(uf), Summaries: stateSummaries, Rankings: views, Municipalities: links, NoDataCities: noData}
 		data.MarketHref = g.exchangeRoutes(uf, base.Route, hasData)
+		pt := g.locales[defaultPortalLocale]
+		data.Answer = g.openingAnswer(pt, pt.inState(uf), stateSummaries, 0, false)
 		data.Comparison = g.comparison(summaries, analytics.LevelState, uf, "")
 		data.Parity = g.parityLine(analytics.LevelState, uf)
 		items := make([]listItem, 0, len(links))
@@ -321,7 +327,7 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 			Route: city.Route, Facts: indexFacts{Family: familyCity, HasCurrentData: city.HasData && len(rows) > 0},
 			Title: "Preços em " + name, HeadTitle: head, Description: composeDescription(parts...),
 			Active: "precos", Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: ufName(uf), Href: stateRoute(uf)}, {Label: name, Current: true}},
-			LastMod: lastMod,
+			LastMod: lastMod, Survey: g.rowsSurvey(rows),
 		})
 		limit := cityStationListCap
 		if !city.HasData {
@@ -340,6 +346,8 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 			Summaries: rows, Insufficient: insufficient, Population: municipalityStations[code],
 		}
 		if city.HasData {
+			pt := g.locales[defaultPortalLocale]
+			data.Answer = g.openingAnswer(pt, pt.text("answer.in", "place", placeLabel(name, uf)), rows, municipalityStations[code], insufficient)
 			items := make([]observation, 0, len(byCity[code]))
 			for _, item := range byCity[code] {
 				if item.station.State == uf {
@@ -679,19 +687,24 @@ func (g *generator) generateCuriosidades(cards []insightCard) error {
 	return g.writeRoute("curiosidades", data)
 }
 
-func (g *generator) generateDownloads(files []downloadFile, manifest downloadFile, release string) error {
+func (g *generator) generateDownloads(summaries int, files []downloadFile, manifest downloadFile, release string) error {
+	text := g.locales[defaultPortalLocale].text
+	stable := []downloadFile{
+		{Label: text("data.stable.summary"), Href: "/" + stableSummaryPath, Rows: summaries},
+		{Label: text("data.stable.catalog"), Href: "/" + stableCatalogPath},
+	}
 	data := dadosPage{
 		pageBase: g.newBase(pageSpec{
 			Route: "/dados/", Facts: indexFacts{Family: familyHub},
 			Title: "Baixar dados públicos", HeadTitle: "Baixar dados públicos de preços de combustíveis (CSV) | abastevo",
 			Description: composeDescription("CSV com postos, preços e resumos da pesquisa ANP "+g.periodPhrase()+".", "Inclui manifesto com hashes, contagens e notas de uso dos dados."),
-			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate,
+			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(true),
 		}),
-		Release: release, Period: g.period, Files: files, Manifest: manifest, Notes: downloadNotes,
+		Release: release, Period: g.period, Stable: stable, Files: files, Manifest: manifest, Notes: downloadNotes,
 	}
 	data.Modules = []linkModule{g.hubModule("/dados/")}
 	var err error
-	if data.pageBase, err = g.withStructuredData(data.pageBase, g.datasetNode(data.pageBase, files, manifest, g.latest)); err != nil {
+	if data.pageBase, err = g.withStructuredData(data.pageBase, g.datasetNode(data)); err != nil {
 		return err
 	}
 	return g.writeRoute("dados", data)

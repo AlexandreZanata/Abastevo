@@ -186,13 +186,16 @@ RETURNING id, post_id, author_account_id, public_alias, parent_id, depth, sequen
 
 -- name: ListCommentsPendingReview :many
 -- Operator review queue: oldest unreviewed comments first with a stable
--- UUID tie-break, served by forum_comments_review_queue_idx.
-SELECT *
-FROM forum_comments
-WHERE publication_state = 'PENDING_REVIEW'
+-- UUID tie-break, served by forum_comments_review_queue_idx. The post and the
+-- answered comment are read by primary key, for the rows of one page.
+SELECT sqlc.embed(c), p.title AS post_title, parent.body_text AS parent_text
+FROM forum_comments c
+JOIN forum_posts p ON p.id = c.post_id
+LEFT JOIN forum_comments parent ON parent.id = c.parent_id
+WHERE c.publication_state = 'PENDING_REVIEW'
   AND (
     sqlc.narg('cursor_created_at')::timestamptz IS NULL OR
-    (created_at, id) > (sqlc.narg('cursor_created_at')::timestamptz, sqlc.narg('cursor_id')::uuid)
+    (c.created_at, c.id) > (sqlc.narg('cursor_created_at')::timestamptz, sqlc.narg('cursor_id')::uuid)
   )
-ORDER BY created_at ASC, id ASC
+ORDER BY c.created_at ASC, c.id ASC
 LIMIT @page_limit;

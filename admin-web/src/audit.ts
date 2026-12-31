@@ -7,6 +7,7 @@ const NAMES: Record<string, string> = {
   'admin.login': 'Entrada no painel',
   'admin.login.failed': 'Entrada recusada',
   'admin.logout': 'Saída do painel',
+  'admin.sessions.revoke-all': 'Todas as sessões do painel encerradas',
   'admin.station.reactivate': 'Posto recolocado nas listas',
   'admin.second_factor.begin': 'Verificação em duas etapas iniciada',
   'admin.second_factor.confirm': 'Verificação em duas etapas ativada',
@@ -62,8 +63,8 @@ const NAMES: Record<string, string> = {
   'admin.forum.post.schedule': 'Publicação do fórum agendada',
   'admin.forum.post.unschedule': 'Publicação do fórum retirada da agenda',
   'admin.forum.post.reject': 'Publicação do fórum rejeitada',
-  'admin.forum.post.hide': 'Publicação do fórum ocultada',
-  'admin.forum.post.unhide': 'Publicação do fórum exibida',
+  'admin.forum.post.visibility': 'Visibilidade de publicação do fórum alterada',
+  'admin.forum.post.supersede': 'Publicação do fórum substituída por outra',
   'admin.forum.comment.publish': 'Comentário do fórum aprovado',
   'admin.forum.comment.reject': 'Comentário do fórum rejeitado',
   'contributor.claim.approve': 'Vínculo de contribuidor aprovado',
@@ -73,11 +74,20 @@ const NAMES: Record<string, string> = {
   'contributor.profile.unhide': 'Perfil de contribuidor exibido',
 };
 
+export const AUDIT_ACTIONS = Object.entries(NAMES);
+
 export function auditName(action: string): string {
   return NAMES[action] ?? action;
 }
 
+// The code of a chosen name. Anything else may be a code without a name.
+export function auditCode(typed: string): string {
+  const name = typed.trim().toLowerCase();
+  return AUDIT_ACTIONS.find(([, known]) => known.toLowerCase() === name)?.[0] ?? typed.trim();
+}
+
 // Without a session nobody was recognised yet: a failed entry or a new key.
+// What runs on the server itself has no address either.
 export function auditActor(event: AuditEvent): string {
-  return event.member_name || (event.session_id ? 'Dono' : 'Sem sessão');
+  return event.member_name || (event.session_id ? 'Dono' : event.client_ip_hash ? 'Sem sessão' : 'Servidor');
 }

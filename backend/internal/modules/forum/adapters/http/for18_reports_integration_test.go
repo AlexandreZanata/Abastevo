@@ -816,3 +816,96 @@ func TestFOR18_PostgresIntegration_Gates(t *testing.T) {
 		}
 	})
 }
+
+// B-BR-FOR-19: the public website follows the feed revision, so a post taken
+// down by moderation raises it once, in the transaction of the decision.
+func TestFOR19_ModerationTakesThePostOffTheWebsite(t *testing.T) {
+	env := setupFOR18Env(t)
+	ctx := context.Background()
+	author := seedTestAuthorFOR18(t, env, "aaaa", time.Now().UTC())
+	revision := func() (n int64) {
+		t.Helper()
+		if err := env.pool.QueryRow(ctx, "SELECT revision FROM forum_feed_state WHERE id = 1").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	hide := func(ctx context.Context, tx pgx.Tx, kind, id string) error {
+		return env.store.InvalidateForumTargetTx(ctx, tx, kind, id, "00000000-0000-4000-8000-00000000c19e", "fora das regras", time.Now().UTC())
+	}
+	posts := make([]string, 4)
+	for i := range posts {
+		posts[i] = fmt.Sprintf("99999999-9999-4999-8999-0000000001%02d", i)
+		seedPublishedPostFOR18(t, env, posts[i])
+	}
+
+	// The decision of an operator, by the path the panel uses.
+	before := revision()
+	tx, err := env.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caseID, _, err := env.store.CaseOpener(ctx, tx, "FORUM_POST", posts[0], "SPAM", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := moderationapp.Act(ctx, moderationapp.ActPorts{
+		Clock: time.Now, NewID: platformjobs.NewUUIDv4, Store: env.moderationStore, InvalidateForumTarget: env.store.InvalidateForumTargetTx,
+		EnqueueJob: func(context.Context, pgx.Tx, string, []byte, string) error { return nil },
+	}, moderationapp.Caller{OperatorID: "operator-alice"}, moderationapp.ActDTO{CaseID: caseID, Action: moderationdomain.ActionInvalidate, Reason: "fora das regras"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := revision(); got != before+1 {
+		t.Fatalf("revision %d after the decision, want %d", got, before+1)
+	}
+
+	// Nothing of these is on the website, so nothing asks for a new check.
+	if _, err := env.pool.Exec(ctx, "UPDATE forum_posts SET publication_state = 'PENDING_REVIEW' WHERE id = $1", posts[1]); err != nil {
+		t.Fatal(err)
+	}
+	comment := "88888888-8888-4888-8888-000000000119"
+	seedCommentFOR18(t, env, comment, posts[2], author.AccountID, nil, 0, 1, "PUBLISHED", "VISIBLE", "Comentario publico.")
+	for _, item := range []struct{ name, kind, id string }{
+		{"already hidden", "FORUM_POST", posts[0]}, {"waiting for review", "FORUM_POST", posts[1]}, {"comment", "FORUM_COMMENT", comment},
+	} {
+		before := revision()
+		if err := hide(ctx, nil, item.kind, item.id); err != nil {
+			t.Fatalf("%s: %v", item.name, err)
+		}
+		if got := revision(); got != before {
+			t.Errorf("%s: revision %d, want %d", item.name, got, before)
+		}
+	}
+
+	// A decision that does not commit leaves the revision as it was.
+	before = revision()
+	if tx, err = env.pool.Begin(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := hide(ctx, tx, "FORUM_POST", posts[2]); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := revision(); got != before {
+		t.Errorf("after a rollback: revision %d, want %d", got, before)
+	}
+
+	// Decisions at the same time count one change of the website.
+	var wait sync.WaitGroup
+	for range 4 {
+		wait.Go(func() {
+			if err := hide(ctx, nil, "FORUM_POST", posts[3]); err != nil {
+				t.Errorf("concurrent: %v", err)
+			}
+		})
+	}
+	wait.Wait()
+	if got := revision(); got != before+1 {
+		t.Errorf("after decisions at the same time: revision %d, want %d", got, before+1)
+	}
+}

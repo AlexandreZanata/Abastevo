@@ -341,21 +341,25 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
-    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+    e.request_id, e.client_ip_hash, s.member_id, COALESCE(m.name, '')::text AS member_name
 FROM admin_audit_events e
 LEFT JOIN admin_sessions s ON s.id = e.session_id
 LEFT JOIN backoffice_members m ON m.id = s.member_id
 WHERE ($1::text IS NULL OR e.action = $1::text)
   AND ($2::text IS NULL OR e.target_id = $2::text)
-  AND ($3::timestamptz IS NULL OR
-       (e.at, e.id) < ($3::timestamptz, $4::bigint))
+  AND ($3::uuid IS NULL OR s.member_id = $3::uuid)
+  AND (NOT $4::boolean OR (s.id IS NOT NULL AND s.member_id IS NULL))
+  AND ($5::timestamptz IS NULL OR
+       (e.at, e.id) < ($5::timestamptz, $6::bigint))
 ORDER BY e.at DESC, e.id DESC
-LIMIT $5
+LIMIT $7
 `
 
 type ListAuditEventsParams struct {
 	Action   pgtype.Text        `json:"action"`
 	TargetID pgtype.Text        `json:"target_id"`
+	MemberID pgtype.UUID        `json:"member_id"`
+	ByOwner  bool               `json:"by_owner"`
 	BeforeAt pgtype.Timestamptz `json:"before_at"`
 	BeforeID pgtype.Int8        `json:"before_id"`
 	RowLimit int32              `json:"row_limit"`
@@ -373,6 +377,7 @@ type ListAuditEventsRow struct {
 	After        []byte             `json:"after"`
 	RequestID    string             `json:"request_id"`
 	ClientIpHash string             `json:"client_ip_hash"`
+	MemberID     pgtype.UUID        `json:"member_id"`
 	MemberName   string             `json:"member_name"`
 }
 
@@ -380,6 +385,8 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 	rows, err := q.db.Query(ctx, listAuditEvents,
 		arg.Action,
 		arg.TargetID,
+		arg.MemberID,
+		arg.ByOwner,
 		arg.BeforeAt,
 		arg.BeforeID,
 		arg.RowLimit,
@@ -403,6 +410,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.After,
 			&i.RequestID,
 			&i.ClientIpHash,
+			&i.MemberID,
 			&i.MemberName,
 		); err != nil {
 			return nil, err
@@ -523,6 +531,41 @@ func (q *Queries) LockMutation(ctx context.Context, arg LockMutationParams) (Adm
 	return i, err
 }
 
+const purgeCommandAnswers = `-- name: PurgeCommandAnswers :one
+WITH due AS (
+    SELECT i.session_id, i.key, s.expires_at
+    FROM admin_idempotency i JOIN admin_sessions s ON s.id = i.session_id
+    WHERE s.expires_at < $1
+    ORDER BY s.expires_at, i.created_at, i.key
+    LIMIT $2
+    FOR UPDATE OF i SKIP LOCKED
+), gone AS (
+    DELETE FROM admin_idempotency i USING due
+    WHERE i.session_id = due.session_id AND i.key = due.key
+    RETURNING i.key
+)
+SELECT (SELECT count(*) FROM gone) AS purged,
+       (SELECT min(due.expires_at) FROM due)::timestamptz AS oldest
+`
+
+type PurgeCommandAnswersParams struct {
+	ExpiredBefore pgtype.Timestamptz `json:"expired_before"`
+	Batch         int32              `json:"batch"`
+}
+
+type PurgeCommandAnswersRow struct {
+	Purged int64              `json:"purged"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+// Only its own session can ask for a stored answer again (B-BR-ADM-12).
+func (q *Queries) PurgeCommandAnswers(ctx context.Context, arg PurgeCommandAnswersParams) (PurgeCommandAnswersRow, error) {
+	row := q.db.QueryRow(ctx, purgeCommandAnswers, arg.ExpiredBefore, arg.Batch)
+	var i PurgeCommandAnswersRow
+	err := row.Scan(&i.Purged, &i.Oldest)
+	return i, err
+}
+
 const reserveMutation = `-- name: ReserveMutation :one
 INSERT INTO admin_idempotency (session_id, key, action, request_hash)
 VALUES ($1, $2, $3, $4)
@@ -569,6 +612,22 @@ func (q *Queries) RevokeAllSessions(ctx context.Context, now pgtype.Timestamptz)
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const revokeReplacedSession = `-- name: RevokeReplacedSession :exec
+UPDATE admin_sessions SET revoked_at = $1
+WHERE token_lookup = $2 AND revoked_at IS NULL
+`
+
+type RevokeReplacedSessionParams struct {
+	Now         pgtype.Timestamptz `json:"now"`
+	TokenLookup string             `json:"token_lookup"`
+}
+
+// A login ends the session that the same browser held (B-BR-ADM-05).
+func (q *Queries) RevokeReplacedSession(ctx context.Context, arg RevokeReplacedSessionParams) error {
+	_, err := q.db.Exec(ctx, revokeReplacedSession, arg.Now, arg.TokenLookup)
+	return err
 }
 
 const revokeSession = `-- name: RevokeSession :execrows

@@ -6,6 +6,7 @@ import (
 	db "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/usage"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 	"sort"
 	"strings"
@@ -22,6 +23,11 @@ func (s Store) Summary(ctx context.Context, start, end string) (app.Overview, ma
 	if err != nil {
 		return app.Overview{}, nil, err
 	}
+	// The alert and the metric count the dead jobs with this same question.
+	_, dead, _, err := jobs.NewQueue(s.Pool).Backlog(ctx)
+	if err != nil {
+		return app.Overview{}, nil, err
+	}
 	rows, err := q.PlayDays(ctx, db.PlayDaysParams{StartDay: a, EndDay: b})
 	if err != nil {
 		return app.Overview{}, nil, err
@@ -32,7 +38,7 @@ func (s Store) Summary(ctx context.Context, start, end string) (app.Overview, ma
 	}
 	stat := s.Pool.Stat()
 	return app.Overview{Accounts: data.AccountsTotal, Pauta: data.PautaActive, LastPlay: data.PlayLastDay,
-		Health: app.Health{Database: true, PoolBusy: stat.AcquiredConns(), PoolTotal: stat.TotalConns(), SurveyEnd: data.SurveyEnd, Pending: data.PendingJobs, Failed: data.FailedJobs}}, installs, nil
+		Health: app.Health{Database: true, PoolBusy: stat.AcquiredConns(), PoolTotal: stat.TotalConns(), SurveyEnd: data.SurveyEnd, Pending: data.PendingJobs, Failed: data.FailedJobs + dead}}, installs, nil
 }
 
 func (s Store) Import(ctx context.Context, rows map[string]int64, operator string, now time.Time) error {

@@ -184,7 +184,7 @@ func (s *Service) AdminListClaims(ctx context.Context, filter domain.ClaimFilter
 	var out []domain.Claim
 	err := s.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.Store.ExpireAllClaims(ctx, tx, s.now()); err != nil {
-			return domain.ErrUnavailable
+			return err
 		}
 		var err error
 		out, err = s.Store.ListAdminClaims(ctx, tx, filter)
@@ -199,7 +199,20 @@ type ApproveResult struct {
 	Login string              `json:"login"`
 }
 
-// ApproveClaim creates the CONTRIBUTOR grant (when absent) and the GitHub link
+// refuseOwn keeps a person from deciding for the app account linked to them
+// (B-BR-CTB-15).
+func (s *Service) refuseOwn(ctx context.Context, tx pgx.Tx, m adminapp.Mutation, accountID string) error {
+	own, err := s.Runner.LinkedAccount(ctx, tx, m.SessionID)
+	if err != nil {
+		return err
+	}
+	if own == accountID {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
+// ApproveClaim creates the CONTRIBUTOR grant and the GitHub link, when absent,
 // in the same transaction as the claim decision and audit rows.
 func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID string, override bool) (ApproveResult, error) {
 	if s == nil || s.Store == nil || s.Runner == nil || s.Grants == nil || s.NewID == nil {
@@ -220,6 +233,9 @@ func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID
 	out, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		claim, err := s.Store.LockClaim(ctx, tx, claimID)
 		if err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
+		if err := s.refuseOwn(ctx, tx, m, claim.AccountID); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		if claim.State != domain.ClaimPending || !domain.ClaimOpen(claim, now) {
@@ -282,14 +298,23 @@ func (s *Service) ApproveClaim(ctx context.Context, m adminapp.Mutation, claimID
 				Reason: m.Reason, After: mustJSON(adminapp.View(created)),
 			})
 		}
-		login, err := s.Store.InsertGitHubLink(ctx, tx, claim.AccountID, claim.GitHubLogin, now)
+		// The account is locked, so nobody else links it meanwhile (B-BR-CTB-05).
+		login, linked, err := s.Store.GetActiveLinkByAccount(ctx, tx, claim.AccountID)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		events = append(events, adminapp.AuditEvent{
-			Action: "contributor.github.link", TargetType: "account", TargetID: claim.AccountID,
-			Reason: m.Reason, After: mustJSON(map[string]string{"github_login": login}),
-		})
+		if linked && login != claim.GitHubLogin {
+			return adminapp.MutationResult{}, nil, domain.ErrConflict
+		}
+		if !linked {
+			if login, err = s.Store.InsertGitHubLink(ctx, tx, claim.AccountID, claim.GitHubLogin, now); err != nil {
+				return adminapp.MutationResult{}, nil, err
+			}
+			events = append(events, adminapp.AuditEvent{
+				Action: "contributor.github.link", TargetType: "account", TargetID: claim.AccountID,
+				Reason: m.Reason, After: mustJSON(map[string]string{"github_login": login}),
+			})
+		}
 		grantView := adminapp.View(*grant)
 		result = ApproveResult{Claim: decided, Grant: &grantView, Login: login}
 		body, err := json.Marshal(result)
@@ -321,6 +346,9 @@ func (s *Service) RejectClaim(ctx context.Context, m adminapp.Mutation, claimID 
 	out, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		claim, err := s.Store.LockClaim(ctx, tx, claimID)
 		if err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
+		if err := s.refuseOwn(ctx, tx, m, claim.AccountID); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		if claim.State != domain.ClaimPending || !domain.ClaimOpen(claim, now) {
@@ -373,6 +401,9 @@ func (s *Service) LinkGitHub(ctx context.Context, m adminapp.Mutation, accountID
 	var mutationErr error
 	var out adminapp.MutationResult
 	out, mutationErr = s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
+		if err := s.refuseOwn(ctx, tx, m, accountID); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		if _, err := s.Grants.LockEligibleAccount(ctx, tx, accountID); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
@@ -411,6 +442,16 @@ func (s *Service) LinkGitHub(ctx context.Context, m adminapp.Mutation, accountID
 	return linked, nil
 }
 
+// profileHidden is all that a command about the visibility of a profile stores
+// (B-BR-CTB-12). It has the field names of domain.Profile, which the release
+// before this one stored whole and still reads.
+type profileHidden struct {
+	AccountID     string
+	HiddenByAdmin bool
+}
+
+// HideProfile hides or shows a profile and answers it as it is now, with the
+// visibility that this command gave.
 func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountID string, hidden bool) (domain.Profile, error) {
 	if s == nil || s.Store == nil || s.Runner == nil {
 		return domain.Profile{}, domain.ErrUnavailable
@@ -418,39 +459,43 @@ func (s *Service) HideProfile(ctx context.Context, m adminapp.Mutation, accountI
 	if !domain.ValidUUID(accountID) {
 		return domain.Profile{}, domain.ErrInvalid
 	}
-	reason := ""
+	action, reason := "contributor.profile.unhide", ""
 	if hidden {
-		reason = m.Reason
+		action, reason = "contributor.profile.hide", m.Reason
 	}
-	var out domain.Profile
 	result, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
-		var err error
-		out, err = s.Store.SetProfileHidden(ctx, tx, accountID, hidden, reason)
+		if err := s.refuseOwn(ctx, tx, m, accountID); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
+		before, err := s.Store.SetProfileHidden(ctx, tx, accountID, hidden, reason)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		out.Links = []domain.Link{}
-		body, err := json.Marshal(out)
-		if err != nil {
-			return adminapp.MutationResult{}, nil, domain.ErrUnavailable
-		}
-		action := "contributor.profile.unhide"
-		if hidden {
-			action = "contributor.profile.hide"
-		}
-		return adminapp.MutationResult{Status: 200, Body: body}, []adminapp.AuditEvent{{
-			Action: action, TargetType: "contributor_profile", TargetID: accountID,
-			Reason: m.Reason, After: mustJSON(out),
+		return adminapp.MutationResult{Status: 200, Body: mustJSON(profileHidden{accountID, hidden})}, []adminapp.AuditEvent{{
+			Action: action, TargetType: "contributor_profile", TargetID: accountID, Reason: m.Reason,
+			Before: mustJSON(map[string]bool{"hidden_by_admin": before}), After: mustJSON(map[string]bool{"hidden_by_admin": hidden}),
 		}}, nil
 	})
 	if err != nil {
 		return domain.Profile{}, err
 	}
-	if len(result.Body) > 0 {
-		if json.Unmarshal(result.Body, &out) != nil {
-			return domain.Profile{}, domain.ErrUnavailable
-		}
+	var stored profileHidden
+	if json.Unmarshal(result.Body, &stored) != nil {
+		return domain.Profile{}, domain.ErrUnavailable
 	}
+	var out domain.Profile
+	err = s.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		profile, found, err := s.Store.GetProfile(ctx, tx, accountID)
+		if err == nil && !found {
+			err = domain.ErrNotFound
+		}
+		out = profile
+		return err
+	})
+	if err != nil {
+		return domain.Profile{}, err
+	}
+	out.Links, out.HiddenByAdmin = []domain.Link{}, stored.HiddenByAdmin
 	return out, nil
 }
 

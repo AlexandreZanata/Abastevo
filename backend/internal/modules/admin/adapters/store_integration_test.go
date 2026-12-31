@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -493,6 +495,164 @@ func TestRevokeAll_ADM07(t *testing.T) {
 		if _, err := store.Authenticate(context.Background(), token, now.Add(4*time.Minute)); !errors.Is(err, domain.ErrUnauthorized) {
 			t.Fatalf("session survived revoke-all err=%v", err)
 		}
+	}
+}
+
+// TestLogin_ADM05_EndsTheSessionItReplaces: each full load of the panel starts at
+// the login, so without this every reload left one more live session.
+func TestLogin_ADM05_EndsTheSessionItReplaces(t *testing.T) {
+	store := NewStore(freshDB(t))
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	login := func(in app.LoginInput, held string) (app.LoginResult, error) {
+		in.Replaces = held
+		return store.Login(context.Background(), in)
+	}
+	live := func(token string) error {
+		_, err := store.Authenticate(context.Background(), token, now.Add(time.Minute))
+		return err
+	}
+	key := syntheticKey('h')
+	first, err := login(acceptedStoreInput(key, now, "198.51.100.45"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := login(acceptedStoreInput(key, now, "198.51.100.46"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := domain.LookupDigest(first.Token)
+	if _, err := login(loginInput(syntheticKey('x'), now, "198.51.100.45"), held); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("wrong key err=%v", err)
+	}
+	if err := live(first.Token); err != nil {
+		t.Fatalf("a refused login ended the session: %v", err)
+	}
+	second, err := login(acceptedStoreInput(key, now, "198.51.100.45"), held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := live(first.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("replaced session still works: %v", err)
+	}
+	for name, token := range map[string]string{"new session": second.Token, "session of another browser": elsewhere.Token} {
+		if err := live(token); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Two logins of the same browser at once: the old cookie ends, both answers work.
+	var wait sync.WaitGroup
+	results := make(chan app.LoginResult, 2)
+	for range 2 {
+		wait.Go(func() {
+			out, err := login(acceptedStoreInput(key, now, "198.51.100.45"), domain.LookupDigest(second.Token))
+			if err != nil {
+				t.Error(err)
+			}
+			results <- out
+		})
+	}
+	wait.Wait()
+	close(results)
+	for out := range results {
+		if err := live(out.Token); err != nil {
+			t.Errorf("concurrent login: %v", err)
+		}
+	}
+	if err := live(second.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("session replaced twice still works: %v", err)
+	}
+}
+
+// TestPurgeCommandAnswers_ADM12: an answer leaves 24 hours after its session
+// expired. One that can still be asked for, and the audit of both, stay.
+func TestPurgeCommandAnswers_ADM12(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	run := func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+		return app.MutationResult{Status: 200, Body: []byte(`{"ok":true}`)}, nil, nil
+	}
+	// command answers one command of a session that expires at the given time.
+	command := func(expires time.Time, ip string) app.Mutation {
+		t.Helper()
+		result, err := store.Login(ctx, acceptedStoreInput(syntheticKey('p'), now, ip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := store.Authenticate(ctx, result.Token, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := newUUID()
+		m := app.Mutation{SessionID: session.ID, Action: "admin.test", TargetType: "synthetic", TargetID: ip, Reason: "synthetic mutation reason",
+			Key: id, RequestHash: strings.Repeat("c", 64), Now: now}
+		if _, err := store.mutate(ctx, m, run); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE admin_sessions SET created_at=$2::timestamptz-interval '8 hours', last_seen_at=$2::timestamptz-interval '1 hour', expires_at=$2 WHERE id=$1`, session.ID, expires); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	answers := func() (left []string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT a.target_id FROM admin_idempotency i JOIN admin_audit_events a ON a.session_id=i.session_id AND a.action='admin.test' ORDER BY a.target_id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if left, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			t.Fatal(err)
+		}
+		return left
+	}
+	second := now.Add(-25 * time.Hour)
+	oldest := now.Add(-30 * time.Hour)
+	command(second, "b-second")
+	command(oldest, "a-oldest")
+	command(now.Add(-24*time.Hour), "c-exactly")
+	alive := command(now.Add(time.Hour), "d-alive")
+	purge := func(batch int, purged int64, since time.Time, left ...string) {
+		t.Helper()
+		count, first, err := store.PurgeCommandAnswers(ctx, now, batch)
+		if err != nil || count != purged || !first.Equal(since) {
+			t.Fatalf("purged=%d oldest=%s err=%v", count, first, err)
+		}
+		if got := answers(); !slices.Equal(got, left) {
+			t.Fatalf("left=%v, want %v", got, left)
+		}
+	}
+	purge(1, 1, oldest, "b-second", "c-exactly", "d-alive")
+	purge(500, 1, second, "c-exactly", "d-alive")
+	purge(500, 0, time.Time{}, "c-exactly", "d-alive")
+	if replay, err := store.mutate(ctx, alive, run); err != nil || !replay.Replayed || string(replay.Body) != `{"ok":true}` {
+		t.Fatalf("live answer: %+v %v", replay, err)
+	}
+	var audits, sessions int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM admin_audit_events WHERE action='admin.test'),(SELECT count(*) FROM admin_sessions)`).Scan(&audits, &sessions); err != nil || audits != 4 || sessions != 4 {
+		t.Fatalf("audits=%d sessions=%d err=%v", audits, sessions, err)
+	}
+	for name, call := range map[string]func() error{
+		"no clock": func() error { _, _, err := store.PurgeCommandAnswers(ctx, time.Time{}, 1); return err },
+		"no batch": func() error { _, _, err := store.PurgeCommandAnswers(ctx, now, 0); return err },
+	} {
+		if err := call(); !errors.Is(err, domain.ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// TestStore_KeepsTheCauseOfAFailure: the class of the log comes from this chain.
+func TestStore_KeepsTheCauseOfAFailure(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	if _, err := pool.Exec(context.Background(), "ALTER TABLE admin_audit_events RENAME TO admin_audit_events_away"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := store.ListAudit(context.Background(), app.AuditFilter{Limit: 1})
+	var cause *pgconn.PgError
+	if !errors.Is(err, domain.ErrUnavailable) || !errors.As(err, &cause) || cause.Code != "42P01" {
+		t.Fatalf("err=%v", err)
 	}
 }
 

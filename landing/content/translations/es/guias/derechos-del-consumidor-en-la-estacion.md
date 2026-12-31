@@ -82,7 +82,7 @@ Los [precios regionales](/es/precios/) muestran una referencia de la muestra sem
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 21 de diciembre de 2026 y muestran pantallas reales de la aplicación; las de aportes usan estaciones ficticias. Tus aportes ayudan a otros conductores. Para reclamos, usa los canales oficiales.
+Las [capturas de la app Android en la guía en portugués](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 21 de diciembre de 2026 y muestran pantallas reales de la aplicación; las de aportes usan estaciones ficticias. Tus aportes ayudan a otros conductores. Para reclamos, usa los canales oficiales.
 
 1. En **Comunidad**, toca **Informar precio**, elige la estación y usa **Fotografiar precios** para registrar el cartel sin incluir personas ni placas de vehículos.
 2. En el perfil de la estación, **Sugerir una corrección** envía el nuevo nombre o dirección para revisión antes de modificar el mapa.

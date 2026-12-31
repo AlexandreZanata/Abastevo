@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, validateStoreState } from '../scripts/build.mjs';
+import { listHtmlPages } from '../scripts/check.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,6 +69,23 @@ test('store state: published with valid URL renders verified Play Store link', (
     const hubHtml = fs.readFileSync(path.join(tmpOut, 'como-usar', 'index.html'), 'utf8');
     assert.match(hubHtml, /href="\/#aplicativo">Aplicativo<\/a>/);
     assert.doesNotMatch(hubHtml, /Em breve no Google Play/);
+  } finally {
+    fs.rmSync(tmpOut, { recursive: true, force: true });
+  }
+});
+
+// The same text ships in both store states, so only the home may name one.
+test('store state: no guide, calculator or tutorial calls the published app unfinished', () => {
+  const tmpOut = path.join(root, '.test-dist-store-wording-' + Date.now());
+  try {
+    build({ projectRoot: root, outDir: tmpOut, storeState: 'published', storeUrl: 'https://play.google.com/store/apps/details?id=com.abastevo' });
+    const pages = listHtmlPages(tmpOut).map((rel) => [rel, fs.readFileSync(path.join(tmpOut, rel), 'utf8')]);
+    const unfinished = pages.filter(([, html]) => /em desenvolvimento|in development|under development|en desarrollo/i.test(html.replace(/\s+/g, ' ')));
+    assert.deepEqual(unfinished.map(([rel]) => rel), []);
+    // A wording fix must not make a translation look older than its source.
+    const translated = pages.filter(([rel]) => /^(en\/(guides|tools|how-to)|es\/(guias|herramientas|como-usar))\//.test(rel));
+    assert.ok(translated.length > 80, `expected the translated pages, got ${translated.length}`);
+    for (const [rel, html] of translated) assert.match(html, /<meta name="robots" content="index,follow/, rel);
   } finally {
     fs.rmSync(tmpOut, { recursive: true, force: true });
   }

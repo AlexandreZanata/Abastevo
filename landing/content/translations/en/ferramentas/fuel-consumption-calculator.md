@@ -69,7 +69,7 @@ plan your next trip.
 
 ## In the app
 
-The abastevo Android app, still in development, stores each vehicle's
+The abastevo Android app stores each vehicle's
 fill-ups so you have the numbers for this math at hand:
 
 1. In "Vehicles", tap the list icon next to the vehicle and choose "Refuel".

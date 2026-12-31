@@ -383,7 +383,8 @@ class Checker:
         self.cronjob_age(jobs, "abastevo-registry-sync", "registry_sync_stale", "warning",
                          self.s.registry_max_hours, "h")
         # The evaluator exits 1 while any alert fires, so its CronJob may never
-        # record a success; each completed evaluation rewrites its ledger.
+        # record a success; each completed evaluation rewrites its ledger, unless
+        # it could deliver none of its notices.
         try:
             evaluated = datetime.fromtimestamp(self.s.monitoring_ledger.stat().st_mtime, timezone.utc)
         except FileNotFoundError:

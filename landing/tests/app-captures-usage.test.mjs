@@ -112,8 +112,9 @@ test('every guide and calculator explains how to do it in the app, with real cap
     const figures = strip[0].match(/<figure class="article-figure app-capture">/g) || [];
     assert.ok(figures.length >= 2 && figures.length <= 4, `${rel} strip has ${figures.length} captures`);
     assert.equal((strip[0].match(/<figcaption>Passo \d/g) || []).length, figures.length, `${rel} captions name their step`);
-    // Honest framing: development status, capture date and no store promise.
-    assert.match(section, /em desenvolvimento/, `${rel} states the app is in development`);
+    // Honest framing: real captures with their date, true in both store states.
+    assert.match(section, /telas reais do aplicativo Android|O aplicativo Android do abastevo/, `${rel} names the app`);
+    assert.doesNotMatch(section, /em desenvolvimento/, `${rel} contradicts the Play listing`);
     const dates = [...new Set([...strip[0].matchAll(/src="\/assets\/app\/([a-z0-9-]+)-720w\.webp/g)].map((m) => CAPTURE_DATES.get(m[1])))].sort();
     assert.ok(dates.length > 0 && dates.every(Boolean), `${rel} has captures without a record: ${dates}`);
     assert.ok(section.includes(`${dates.map(dayMonth).join(', ').replace(/, ([^,]*)$/, ' e $1')} de 2026`), `${rel} dates its captures: ${dates}`);

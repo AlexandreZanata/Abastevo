@@ -64,3 +64,37 @@ func TestTheListOfSourcesOpensOnlyWithItsPermission(t *testing.T) {
 		t.Errorf("POST answers %d", w.Code)
 	}
 }
+
+// B-BR-BO-101: the first screen counts what the alert would tell, a held survey
+// included, for who may open the list.
+func TestOverviewCountsTheSourcesThatNeedAPerson(t *testing.T) {
+	p := newPanel(t, nil)
+	reader := p.employee("Administração", "", "sources.read")
+	auditor := p.employee("Auditoria", "", "audit.read")
+	count := func(who person) any {
+		for _, item := range p.call(who, http.MethodGet, "/v1/admin/overview", nil, 200)["items"].([]any) {
+			if item := item.(map[string]any); item["area"] == "sources" {
+				return item["count"]
+			}
+		}
+		return nil
+	}
+	if got := count(p.owner); got != 0.0 {
+		t.Fatalf("no check was made and the count is %v", got)
+	}
+	p.exec(`INSERT INTO source_checks (source, checked_on, state, reason, since, edition, edition_on, detail, answer, failure, failed_days, checked_at)
+		SELECT source, day::date, state, reason, day::date, '', NULL, '', 'ok', '', 0, day::timestamptz + interval '11 hours'
+		FROM (VALUES ('anp-survey', '2026-12-24', 'HEALTHY', ''), ('anp-survey', '2026-12-25', 'HELD', 'price-jump'),
+		             ('anp-registry', '2026-12-25', 'HEALTHY', ''), ('fuel-quality', '2026-12-25', 'HEALTHY', 'import-off'),
+		             ('road-tolls', '2026-12-25', 'LATE', 'older-than-limit'), ('anp-fines', '2026-12-25', 'LATE', 'import-off'),
+		             ('anp-enforcement', '2026-12-25', 'OFF', 'switched-off'),
+		             ('left-the-catalogue', '2026-12-25', 'LATE', 'older-than-limit')) v(source, day, state, reason)`)
+	for name, who := range map[string]person{"owner": p.owner, "administrator": reader} {
+		if got := count(who); got != 2.0 {
+			t.Errorf("%s sees %v, want the held survey and the late table", name, got)
+		}
+	}
+	if got := count(auditor); got != nil {
+		t.Errorf("a person who cannot open the list sees %v", got)
+	}
+}

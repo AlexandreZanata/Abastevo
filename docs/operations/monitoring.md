@@ -78,10 +78,20 @@ identifier or a position:
 | `http.request` | info | `method route status duration_ms` | Every request, also one whose connection was cut |
 | `http.slow` | warning | `method route status duration_ms` | A request took longer than 1 s after it got its place in a room; the wait before is not counted. Live streams and requests that carry a file are left out |
 | `http.panic` | error | `method route cause frames` | A handler crashed: the Go type of the cause and the first functions of this repository, with file and line. The value is never logged |
+| `admin.failed` | warning | `method route cause` | The backoffice answered 5xx, or a success that left a part out. `cause` is the SQLSTATE of the database (`42501` is a missing grant, `53300` too many connections), `timeout`, `connection` or `unknown`. The text of the error is never logged. A person who closed the page writes nothing |
 
 A crash after the first byte of the answer cuts the connection, so half an
 answer never looks complete. An aborted copy from the storage is a cut
 connection, not a crash.
+
+Three causes of `admin.failed` have a fixed name instead, because the answer is
+the same and what to do is not:
+
+| `cause` | Meaning | What to do |
+|---|---|---|
+| `storage` | The private storage gave no station document or photo: it is down, refuses the login or has no such file | Look at the storage; nothing says that a file was changed |
+| `mismatch` | The storage gave a document or photo whose SHA-256 is not the one recorded, or a document larger than any upload | The file was changed or damaged: decide nothing on it and look at who wrote to the storage |
+| `company-index-mismatch` | The list of companies has a company that its own scope does not show | The index and the companies disagree: the list stays unavailable until that is repaired |
 
 ## PromQL starters
 
@@ -125,8 +135,8 @@ jobs_dead
 | `source_health_stale` | warning | no source was checked for 30 hours (`age_hours=N`, `code=never_checked`) | Look for the `source-health` job in the worker log and whether its schedule is on |
 | `fiscal_attention` | warning | cases that wait for a person in the Fiscal journals or test billing (`nfe_review=N,…`) | [Look at each signal](../enterprise/fiscal/operations.md#health). Off until `ANPFUEL_FISCAL_ALERTS_ENABLED=true` in the CronJob. Reminds once a day |
 | `forum_agenda_problems` | warning | scheduled forum posts that need a person (`problems=N`): refused, changed after the approval, or more than 5 minutes late. The same count as the start screen of the backoffice (B-BR-FOR-20) | [Posts of the agenda](#posts-of-the-agenda). Reminds once a day |
-| `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | `ops modules check --module <module>` says which promise does not hold. Told at once when the list changes |
-| `modules_degraded` | warning | the same for *degraded* ones | The same, within the day. Reminds once a day |
+| `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | [A module that is broken](#a-module-that-is-broken). Told at once when the list changes |
+| `modules_degraded` | warning | the same for *degraded* ones | The same steps, within the day. Reminds once a day |
 | `modules_unwatched` | warning | nobody looked at the modules for 20 minutes (`age_minutes=N`, `code=never_looked`) | The two rules above say nothing new until this ends. See that the worker runs, then look for `modules.watch-unavailable` in its log |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
@@ -135,12 +145,14 @@ A check error stops the evaluation at that rule and raises `eval_failed`;
 when `db_down` fires, the database rules after it are skipped without
 `eval_failed`. The three rules of the sources are off until
 `ANPFUEL_SOURCE_ALERTS_ENABLED=true` in the CronJob
-([steps](source-health.md#turn-it-on)). A one-shot run with `--state` keeps a ledger file, so
-scheduled runs notify a rule when it starts firing, when the `jobs_dead`,
+([steps](source-health.md#turn-it-on)); those of the modules are always on. A
+one-shot run with `--state` keeps a ledger file, so scheduled runs notify a rule
+when it starts firing, when the `jobs_dead`,
 `pilots_waiting` or `forum_agenda_problems` count or the list of
-`sources_unhealthy` or `survey_held` changes, again every `--repeat` (default
-4 h, or the longer time in the table) while it keeps firing, and once with a resolved notice when it stops. Without `--state`, a
-15-minute cooldown lives in the process only.
+`sources_unhealthy`, `survey_held`, `modules_broken` or `modules_degraded`
+changes, again every `--repeat` (default 4 h, or the longer time in the table)
+while it keeps firing, and once with a resolved notice when it stops. Without
+`--state`, a 15-minute cooldown lives in the process only.
 
 ### Waiting coin visits
 
@@ -193,6 +205,32 @@ and replay them within 24 hours of the photo.
 4. A late post: the worker tries again every minute, so look at the worker first
    (`forum.schedule-unavailable`). It goes out by itself once the cause is gone.
 
+### A module that is broken
+
+1. See what broke: *Saúde dos módulos* in the backoffice, or
+   `ops modules check --module <module>` ([where](rollback.md#look-after-each-release)).
+   The signal says where to go on:
+   - `http`: the API answers `5xx` or slowly. Filter its log by the routes of the
+     module: `http.request` with a `5xx`, `http.panic`, `http.slow`.
+   - `jobs`: a kind of work gave up, keeps failing or waits. The detail names the
+     kind; go on with the [dead-job review](#dead-job-review).
+   - any other name is a check of the contract. The page shows its sentence and
+     its rule, and `rows=N` how many times the rule is broken.
+2. See the release that ran when the incident opened. If it opened with a release,
+   [go back](rollback.md) when a fix cannot come soon.
+3. Close nothing by hand: the incident ends after three clean looks, about fifteen
+   minutes after the repair and up to half an hour for `http`, which counts the
+   answers of the last fifteen minutes. The resolved notice follows.
+
+The evaluator tells what the first two of these log lines say, so nobody has to
+follow them. Nothing tells the third:
+
+| `code` | Where | Meaning | What to do |
+|---|---|---|---|
+| `modules.incident` | worker, warning; info when it closes | An incident opened, got worse or closed (`event module signal level detail`) | The steps above. It gives the minute, also while the evaluator is away |
+| `modules.watch-unavailable` | worker, warning | The looks cannot be read or kept, so no incident opens or closes. One line until it works again; each minute tries again | The database is away, or `error` names a table that the worker may not use: apply the runtime grants of the release. After 20 minutes `modules_unwatched` tells it |
+| `modules.samples-unavailable` | API, warning | The answers by module cannot be stored. They wait ten minutes and are then lost; no visitor notices. One line until it works again | The same causes; a follower stores them in the primary, so also [the link](two-servers.md#the-link). Meanwhile `http` sees no answers and calls the module healthy |
+
 ## Notification route
 
 ```sh
@@ -211,8 +249,18 @@ ANPFUEL_DATABASE_URL=... ANPFUEL_BACKUP_MANIFEST=/srv/anpfuel/backups/latest.sha
   (`name/severity/state/detail/fired_at`, `state` is `firing` or
   `resolved`) with `X-Title` (`critical: jobs_dead`) and `X-Priority`
   (`high`, `default` for warnings, `low` for resolved) headers that push
-  relays such as ntfy display. A non-2xx answer fails the run; the notice
-  is not recorded in the ledger, so the next run sends it again.
+  relays such as ntfy display. A send that fails or gets a non-2xx answer fails
+  the run and names its rule and the cause, never the address; the other rules are
+  still told. The notice is not recorded in the ledger, so the next run sends it
+  again. All sends of a run share 80 seconds, so a route that never answers does
+  not end the run early.
+- **A broken route.** When notices failed and none was delivered, the ledger file
+  stays as it was. Its age then raises `monitoring_stale` in the
+  [host check](#host-check-staging) after 20 minutes. That push takes the same
+  topic from the host, so it arrives when the fault is in the evaluator (its
+  network, its Secret), not when the relay itself is away. A route that breaks
+  while there is nothing to tell stays unnoticed until the next notice: test it
+  after each change of the Secret.
 - The ledger (mode 0600, atomic rename) holds rule names, severities,
   details and times only. A corrupt ledger fails the run instead of
   guessing.
@@ -235,7 +283,7 @@ daily copies, so the host check below watches them.
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000391 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000540 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -285,7 +333,7 @@ Operate:
   `kubectl -n abastevo-temp patch cronjob abastevo-monitoring -p '{"spec":{"suspend":true}}'`
   (`false` to resume).
 - Re-pin after a release that changes `backend/cmd/ops`, the alerts
-  package or the `job_queue` queries:
+  package, the `job_queue` queries or `internal/platform/modulehealth`:
   `kubectl -n abastevo-temp set image cronjob/abastevo-monitoring monitoring=<api image digest>`,
   then run it once by hand.
 - Rotate the topic: rebuild the Secret the same way with `kubectl replace -f -`
@@ -313,7 +361,8 @@ Operate:
 - `modules_broken`, `modules_degraded` and `modules_unwatched` came with migration
   000540. They are the last rules and have no switch: re-apply the role script,
   which now also grants the incidents and the time of the last look, and then
-  re-pin the image.
+  re-pin the image. In the other order `eval_failed` names `modules_broken`, and
+  only these three rules are lost.
 - `fiscal_attention` came with migration 000642 and stands right before
   `forum_agenda_problems`. It reads nothing while its switch is off: re-apply the
   role script, which now also grants `fiscal_health()`, before turning it on.
@@ -350,6 +399,12 @@ the schema is not the one it was built for.
   `worker.database-unreachable`, `jobs.queue-unavailable`,
   `jobs.schedule-unavailable`. Work continues by itself when the database
   answers again.
+- **One slow step holds nothing.** Each minute has a round: a maintenance step of
+  45 seconds at most (the forum agenda and the bounded cleanups), then 30 seconds
+  for each try to enqueue the schedules. `jobs.maintenance-slow` says that the
+  first limit was reached: what was left waits for the next round. A line in each
+  minute means that the cleanups at the end never run, so look for a blocked
+  query. A try that ends at its limit is a `jobs.schedule-unavailable`.
 - **Database is a standby.** A worker that starts beside a standby writes
   nothing. It logs `worker.database-standby` once, asks again every 10 seconds
   and starts to work after the promotion, without a restart. One whose primary

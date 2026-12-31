@@ -66,12 +66,16 @@ func periodLabel(start, end string) string {
 	return dateBR(start) + " a " + dateBR(end)
 }
 
+// publicationLayout names the zone, because a reader in Brazil would take a
+// bare time as local.
+const publicationLayout = "02/01/2006 15:04 UTC"
+
 func publicationLabel(value string) string {
 	at, err := time.Parse(time.RFC3339, value)
 	if err != nil {
 		return value
 	}
-	return at.UTC().Format("02/01/2006 15:04")
+	return at.UTC().Format(publicationLayout)
 }
 
 func cnpjBR(value string) string {

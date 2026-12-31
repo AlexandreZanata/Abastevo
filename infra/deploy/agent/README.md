@@ -221,7 +221,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `io_pressure` | warning | `/proc/pressure/io` full avg300 above 10% |
 | `disk_low` | warning | root has under 60 GiB free (the registry sync needs 50 GiB) |
 | `registry_sync_stale` | warning | CronJob `abastevo-registry-sync` missing, suspended or no success for 30 h |
-| `monitoring_stale` | critical | CronJob `abastevo-monitoring` missing, suspended or no completed evaluation for 20 min (age of its ledger: the evaluator exits 1 while an alert fires, so job success is no signal) |
+| `monitoring_stale` | critical | CronJob `abastevo-monitoring` missing, suspended or no completed evaluation for 20 min, or none of its notices could be delivered (age of its ledger: the evaluator exits 1 while an alert fires, so job success is no signal) |
 | `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h; a missing [backup key](../../../docs/operations/backup.md#encryption) ends the job in error |
 | `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
 | `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |

@@ -42,7 +42,7 @@ func suspensionError(ctx context.Context, e error) error {
 		}
 		return app.ErrUnavailable
 	}
-	for _, known := range []error{admin.ErrUnauthorized, admin.ErrUnavailable, d.ErrInvalid, d.ErrScope, d.ErrConflict, d.ErrClosed, d.ErrTransition, app.ErrNotFound, app.ErrUnavailable} {
+	for _, known := range []error{admin.ErrUnauthorized, admin.ErrSignInAge, admin.ErrUnavailable, d.ErrInvalid, d.ErrScope, d.ErrConflict, d.ErrClosed, d.ErrTransition, app.ErrNotFound, app.ErrUnavailable} {
 		if errors.Is(e, known) {
 			return known
 		}

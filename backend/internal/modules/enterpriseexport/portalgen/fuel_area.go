@@ -274,7 +274,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				Route: fuelStateRoute(hub.Code, uf), Facts: indexFacts{Family: familyFuelState, HasCurrentData: summary.StationCount > 0},
 				Title: h1, HeadTitle: fitTitle(head+" – ANP "+g.surveyDate, head+" – "+g.surveyDate, head), Description: composeDescription(parts...), Active: "precos",
 				Crumbs:  []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Href: hub.Href}, {Label: state, Current: true}},
-				LastMod: g.dataDate,
+				LastMod: g.dataDate, Survey: g.rowsSurvey(rows),
 			})
 			otherStates := []moduleLink{}
 			for _, other := range states {
@@ -312,6 +312,7 @@ func (g *generator) generateFuelStates(summaries []analytics.Summary, rankings [
 				CitiesTitle: "Cidades de " + state + " com preço na amostra", Cities: cities, Rankings: views,
 				Trend: g.trend(g.locales[defaultPortalLocale], uf, state, hub.Code),
 			}
+			data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 			facts := fuelFacts{Code: hub.Code, Place: state, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
 			items := make([]listItem, 0, len(cities))
@@ -411,7 +412,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				Route: fuelCityRoute(hub.Code, city), Facts: indexFacts{Family: familyFuelCity, HasCurrentData: total > 0},
 				Title: h1, HeadTitle: fitTitle(h1+" – ANP "+g.surveyDate, h1), Description: composeDescription(parts...), Active: "precos",
 				Crumbs:  []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Href: hub.Href}, stateCrumb, {Label: city.Name, Current: true}},
-				LastMod: g.dataDate,
+				LastMod: g.dataDate, Survey: g.rowsSurvey(rows),
 			})
 
 			context := []fuelContextLine{}
@@ -469,6 +470,7 @@ func (g *generator) generateFuelCities(summaries []analytics.Summary, observatio
 				data.CityHistory = g.historyYears(points)
 			}
 			data.Comparison.matchGasoline(current, prior)
+			data.Survey.Mean = data.Survey.Mean || data.Trend != nil
 			facts := fuelFacts{Code: hub.Code, Place: place, Row: rows[0], Comparison: data.Comparison}
 			data.WeekSummary, data.FAQ = g.weekSummary(facts), g.fuelFAQ(facts)
 			items := make([]listItem, 0, len(stationRows))

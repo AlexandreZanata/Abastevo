@@ -230,5 +230,15 @@ func TestAffiliateAdminAttributionAndCommissions(t *testing.T) {
 	exec("UPDATE accounts SET status='suspended' WHERE id=$1", partner)
 	send(enabled, post(3, 2000, 6, true), 409)
 	exec("UPDATE admin_sessions SET created_at=clock_timestamp()-interval '16 minutes'")
-	send(enabled, post(0, 1000, 1, true), 401)
+	exec("UPDATE accounts SET status='active' WHERE id=$1", partner)
+	for name, req := range map[string]*http.Request{"stored answer": post(0, 1000, 1, true), "new command": post(3, 2500, 7, true)} {
+		if w := send(enabled, req, 403); !strings.Contains(w.Body.String(), `"code":"admin.sign-in-required"`) {
+			t.Fatalf("%s of an old sign-in: %s", name, w.Body)
+		}
+	}
+	if a := summary(); a.BPS != 2000 || a.Active {
+		t.Fatalf("an old sign-in changed the partner %+v", a)
+	}
+	exec("UPDATE admin_sessions SET revoked_at=clock_timestamp()")
+	send(enabled, post(3, 2500, 7, true), 401)
 }

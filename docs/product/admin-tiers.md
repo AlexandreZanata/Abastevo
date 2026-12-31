@@ -50,7 +50,9 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   configured hash that matched), `created_at`, `last_seen_at`, `expires_at`,
   `revoked_at`. Idle timeout 30 min, absolute lifetime 8 h. A request refused
   because the person's end date has passed (`401`) does not count as activity.
-  Login always issues a new session (no fixation).
+  Login always issues a new session (no fixation) and, in the same transaction,
+  ends the one whose cookie the browser sent with it. A refused login, or one
+  that still needs a code, ends nothing.
 - **ADM-06** CSRF: login also returns `{"csrf_token": "..."}` (random, stored
   hashed per session). Every non-GET admin request must carry header
   `X-Admin-CSRF` matching it **and** an `Origin` header exactly equal to
@@ -72,11 +74,16 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
   action, target_type, target_id, reason, before (jsonb), after (jsonb),
   request_id, client_ip_hash. Failed logins are audited without any key material.
   Every successful mutation writes its audit row **in the same transaction**.
+  A row done inside a session of an employee carries `member_id`. The reading
+  accepts `member=<uuid>` for one person or `member=owner`: both show only what
+  was done inside a session, so a failed login or an accepted invitation is in
+  neither. A cursor serves only the person it was issued for.
 - **ADM-11** An account bearer/session token never authenticates an admin
   request, and an admin session never authenticates a user request.
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
-  result; same key + different body → `409`. The second factor commands of the
+  result; same key + different body → `409`. The stored result leaves 24 hours
+  after its session expired ([retention](../security/retention.md)). The second factor commands of the
   person logged in (start, confirm, disable) are the exception: they take no
   reason and never replay an answer, because it can hold a secret.
 
@@ -162,6 +169,8 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `CONTRIBUTOR` grant (no end date by default) and the GitHub link. Approving an
   `UNVERIFIED` claim or a login absent from the snapshot requires
   `"override": true` plus reason; the audit row records the override.
+  An account that already has an active link to that login keeps it, and no
+  second link is recorded.
 - **CTB-06** One GitHub login ↔ at most one account, and one account ↔ at most
   one login, among active links (unique partial indexes). Conflicts → `409`.
 - **CTB-07** Claim states: `PENDING → APPROVED | REJECTED | WITHDRAWN |
@@ -201,10 +210,19 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `ANPFUEL_PUBLIC_WEB_ORIGINS`; no credentials; no other route gains CORS.
 - **CTB-12** Profile edits: max 10 per account per 24 h. Admin can `hide`
   (reason) and `unhide`; hidden profiles keep the data but are not listed.
+  The audit keeps only whether the profile was hidden before and after, and the
+  stored command result only the account and that state: the public name is
+  personal data that CTB-13 deletes. The answer reads the profile again.
 - **CTB-13** Account erasure deletes the profile, links and claim codes and
   revokes the GitHub link; the public list stops showing it immediately.
 - **CTB-14** Contributor status never alters trust, moderation, ranking or
   feedback weight (same as ENT-12).
+- **CTB-15** Nobody decides for the app account linked to them: approving or
+  rejecting its claim, linking a GitHub login to it and hiding or showing its
+  profile answer `403 contributor.forbidden` and change nothing. The owner has
+  no linked account. Decided on 2026-12-30, equal to BO-35 and BO-42 of the
+  [backoffice](backoffice.md): an approval creates a grant, and a grant needs
+  `accounts.benefits`.
 
 ## 5. Staff roles (B-BR-STF)
 
@@ -233,6 +251,11 @@ Catalog `staff-roles-v2` (Go constant in `staff/domain`, golden JSON
   public role labels appear in the contributors list only when the account is
   a public contributor and `show_roles_publicly` is true (default false).
 - **STF-06** Account erasure revokes all active assignments.
+- **STF-07** The backoffice lists the assignments that an account has or had,
+  at most 100, for who has `accounts.read`. The state is the one of now:
+  `ACTIVE`, `EXPIRED` after `end_at`, or `REVOKED`, listed in this order with
+  the newest first in each. Only an `ACTIVE` one still counts and can usefully
+  be revoked. The reasons stay in the audit.
 
 ## 6. Use cases (BUC-ADM)
 
@@ -244,11 +267,11 @@ Catalog `staff-roles-v2` (Go constant in `staff/domain`, golden JSON
 | BUC-ADM-04 | Admin | Revokes a grant | already revoked 409 |
 | BUC-ADM-05 | Admin | Views GitHub contributors with link/claim state | GitHub down → cached snapshot + `stale=true` |
 | BUC-ADM-06 | User | Opens contributor claim, adds gist proof | invalid login 400, open claim 409, quota 429 |
-| BUC-ADM-07 | Admin | Approves/rejects claim, or links directly | unverified without override 409, link conflict 409 |
+| BUC-ADM-07 | Admin | Approves/rejects claim, or links directly | unverified without override 409, link conflict 409, own account 403 |
 | BUC-ADM-08 | Contributor | Edits display name + up to 2 links, publishes | no capability 403, invalid link 400, quota 429 |
 | BUC-ADM-09 | Anyone | Lists contributors in app / landing | none (empty list is valid) |
 | BUC-ADM-10 | Admin | Assigns/revokes staff role | unknown role 400, duplicate 409 |
-| BUC-ADM-11 | Admin | Hides/unhides a contributor profile | not found 404 |
+| BUC-ADM-11 | Admin | Hides/unhides a contributor profile | not found 404, own account 403 |
 | BUC-ADM-12 | Admin | Reads audit log with filters | — |
 
 ## 7. HTTP surface
@@ -273,9 +296,10 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `POST /v1/admin/accounts/{id}/github-link` | Direct link `{login, reason, override?}` |
 | `POST /v1/admin/contributor-profiles/{account_id}/hide` · `/unhide` | `{reason}` |
 | `GET /v1/admin/roles` | Role catalog |
+| `GET /v1/admin/accounts/{id}/roles` | Assignments of one account with their state of now (STF-07) |
 | `POST /v1/admin/accounts/{id}/roles` | `{role, end_at?, reason}` |
 | `POST /v1/admin/role-assignments/{id}/revoke` | `{reason}` |
-| `GET /v1/admin/audit?action=&target_id=&cursor=` | Audit read |
+| `GET /v1/admin/audit?action=&target_id=&member=&cursor=` | Audit read |
 | `GET /v1/admin/usage?days=` | Daily usage funnel ([B-BR-USAGE-04](usage-funnel.md)) |
 
 The account detail reports `paid.state = ACTIVE` when the account is active

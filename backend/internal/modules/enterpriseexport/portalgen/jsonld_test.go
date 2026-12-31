@@ -126,7 +126,7 @@ func TestStructuredDataDescribesVisibleFacts(t *testing.T) {
 	dataset := pageGraph(t, "dados", pages["dados/index.html"])["Dataset"]
 	distribution, _ := dataset["distribution"].([]any)
 	license, _ := dataset["license"].(map[string]any)
-	if dataset["temporalCoverage"] != "2026-10-11/2026-10-17" || len(distribution) != 4 || license == nil ||
+	if dataset["temporalCoverage"] != "2026-10-11/2026-10-17" || len(distribution) != 6 || license == nil ||
 		!strings.Contains(pages["dados/index.html"], license["name"].(string)) || dataset["spatialCoverage"] == nil {
 		t.Errorf("Dataset = %v", dataset)
 	}

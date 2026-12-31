@@ -86,6 +86,7 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/accounts/{id}/grants":                     AccountsBenefits,
 	"POST /v1/admin/grants/{id}/revoke":                       AccountsBenefits,
 	"GET /v1/admin/roles":                                     AccountsRead,
+	"GET /v1/admin/accounts/{id}/roles":                       AccountsRead,
 	"POST /v1/admin/accounts/{id}/roles":                      AccountsBadges,
 	"POST /v1/admin/role-assignments/{id}/revoke":             AccountsBadges,
 	"POST /v1/admin/accounts/{id}/public-name/reset":          AccountsNames,

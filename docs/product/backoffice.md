@@ -32,7 +32,8 @@ these permissions that the owner creates and edits.
 Team management and ending every session belong to the owner and are not
 permissions, so nobody can raise their own access or someone else's. The
 [owner indicators](../operations/owner-overview.md) (site, store, regions,
-subscriptions and service health) and the
+subscriptions and service health), the
+[health of the modules](../operations/module-health.md) and the
 [Pauta affiliates](pauta-affiliates.md) (commissions) are also the owner's
 only.
 
@@ -52,22 +53,87 @@ only.
 - **BO-05** The owner invites a person by name. The answer shows a single-use
   invitation (`abv_invite_` + 43 base64url characters, 32 random bytes) once.
   It expires after 72 hours; a new invitation cancels the earlier one. A retry
-  of the same command answers without the value.
+  of the same command answers without the value. A person whose end date has
+  passed cannot be invited again (`409 team.state`): the owner changes the date
+  first, because nobody could use that invitation.
 - **BO-06** The person exchanges the invitation for a personal key
   (`abv_staff_` + 43 characters) shown once to them only. The owner never sees
   it, so an audited action belongs to that person. The server stores SHA-256 of
-  both values; the entropy makes a slow hash unnecessary.
+  both values; the entropy makes a slow hash unnecessary. The login page empties
+  the key and the invitation at every sign-in and sign-out, and sends one
+  acceptance at a time, because the second would say that the invitation was used.
 - **BO-07** Login, limits, cookie, CSRF, idle and absolute times, network fence
   and refusals are those of ADM-03 to ADM-09, with the same answer for an
   unknown, suspended, expired or removed person.
+- **BO-110** When the server ends a session, the login page says "Sua sessão
+  terminou. Entre de novo para continuar." The panel remembers the page that was
+  open, in memory only and only if it is a page of the panel, and opens it after
+  the sign-in if the person may. An address typed or reloaded is asked for in
+  the same way. After 25 minutes without an answer of the session, five before
+  the idle limit, the panel says when the session ends, by the idle or by the
+  absolute limit, and offers `Continuar`; after that time, as when the computer
+  slept, it says that the session ended. It never keeps a session alive by
+  itself. A key that was accepted while the panel did not open says so.
+- **BO-111** `Sair` empties the pages at once and remembers nothing. If the server
+  does not confirm the end, the login page says that the session may still be open
+  in this browser and offers `Tentar sair de novo`, which repeats the same
+  operation. What proves the old session is kept in memory for that only, and
+  leaves with a confirmation, a new sign-in or the page.
+- **BO-112** A form of the panel sends one command at a time: a second click sends
+  nothing, and the page says `Enviando…` and then what was done. A command whose
+  answer was lost keeps its operation, so sending the same content again recovers
+  the first result (B-BR-ADM-14) and does not act twice. The server knows an
+  operation only within its session: after a new sign-in the person looks at the
+  record first. Changed content, or the same content after another command, is a
+  new operation. In Fórum, Contas, Contribuidores and the companies that wait for
+  their approval, the buttons rest meanwhile, also those of a row that is drawn
+  then. In Fórum, Contas, Chamados and the same companies, a failure that arrives
+  when its record is no longer on screen says which one it was. A decision that
+  empties a queue also updates its number in the menu.
+- **BO-113** Leaving a page, or the panel, empties its records, totals and pages
+  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. In Fórum,
+  Agenda, Chamados and Contribuidores what was typed, and the open forum post,
+  wait in memory for the same person, so an ended session loses no text there.
+  Elsewhere the typed text belongs to the open record and leaves with it. The
+  search and the filter of a list wait too, except in Contas. The option that
+  skips the GitHub check of a link does not wait: it is off after a link and when
+  its page is left. `Sair`, or another person at the sign-in, empties all that
+  waits, and a command on its way is then not repeated, waited for or spoken of.
+  A form whose record is no longer open says so.
+- **BO-116** An answer that does not come within 30 seconds, more than any limit
+  of the server, is given up: the page says so and its buttons work again. A
+  command adds that trying again never does it twice (BO-112). The panel tells
+  three failures apart: no connection, a refusal of the server, and a defect of
+  the panel itself, which it never calls a network failure. Every code of the
+  administrative routes has a text without internal words, and a test compares
+  both. A code that is not known yet is shown with the sentence that asks to
+  report it.
+  A plain `404` is the network fence (ADM-08) or an area that is switched off. At
+  the sign-in the page says that the network may have changed and that waiting
+  does not help; elsewhere it names both reasons.
+- **BO-117** Who may only read gets no form that the server would refuse. The text
+  of a forum post is shown as text, a contributor request without its decision,
+  and the panel does not ask for what the person may not read.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
-  the same transaction. A person can have an end date. Removal is final and
-  keeps the name for the audit.
+  the same transaction. A person can have an end date; past it they cannot
+  return from a suspension (`409 team.state`) until the owner changes the date.
+  A suspended person comes back in one of two ways: a return keeps the personal
+  key, and a new invitation cancels it for good, for a key that somebody else
+  may have. Removal is final and keeps the name for the audit.
+  `Encerrar todas as sessões` in Equipe signs out everybody, the owner included,
+  with a reason. It changes no key, and the page says that a leaked key is
+  replaced first.
 - **BO-09** Role names are unique; a role has 1 to 32 permissions of the
   catalog. Editing uses the revision that was read; a stale one is `409`. A role
   in use can be archived, and then opens nothing.
 - **BO-10** Every mutation and every opened document writes the append-only
-  audit in the same transaction, with the person who acted.
+  audit in the same transaction, with the person who acted. The audit page shows
+  the start of the keyed hash of the address (`endereço`), so two addresses can be
+  told apart without being shown. A row without a session is `Sem sessão` when it
+  came from an address and `Servidor` when it was done on the server. The action
+  is chosen by its name; an action that has none yet is found by its code.
+  The name of who acted shows only what that person, or the owner, did (ADM-10),
+  until `Todas as pessoas` is pressed.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
 - **BO-52** The panel offers ready roles that most teams need. The first is
   "Revisor de fotos", with `coins.review` only. A ready role is created at its
@@ -82,9 +148,15 @@ only.
 
 - **BO-20** The queue lists open cases, highest priority and oldest first, by
   type. The detail adds the reported content that is already public or was
-  public, its state and the earlier decisions. It never shows who reported. A
+  public, its state and the earlier decisions. The state of a forum item is what
+  a reader gets: removed and rejected first, then hidden, then draft, waiting
+  for review or published. It never shows who reported. A
   quality report is itself the case, so its private text is shown, and so is
-  the note of a charging observation that waits for its review.
+  the note of a charging observation that waits for its review. A forum case
+  says how many people reported the item and shows the five newest texts they
+  wrote, each with its reason and without the account. They are read live from
+  the reports, so an erased account takes its text with it. A text can still
+  identify its author by its own words.
 - **BO-21** Decisions are the operator actions of
   [the runbook](../operations/moderation-feedback.md) and run the same code:
   audit, visibility and jobs commit together. `BLOCK` needs `moderation.block`.
@@ -145,6 +217,12 @@ BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
 `companies.read`; the commands need `companies.manage`. A suspension sends no
 message: the company sees the notice in its own panel, so tell the owner.
 
+Approving, suspending and reactivating a company, asking for support access and
+changing a Pauta affiliate need a sign-in of at most 15 minutes ago. An older
+session that is still live gets `403 admin.sign-in-required`, changes nothing and
+stays signed in, so the text already typed is not lost. A session that ended gets
+`401`, as everywhere.
+
 ### Coin visits
 
 The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
@@ -153,8 +231,9 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 
 - **BO-40** The queue has only visits that can still be approved, the first
   photo to expire first. The detail shows the prices sent, the flags and what
-  the team decided before about the driver, under the public alias. The account
-  ID needs `coins.manage`.
+  the team decided before about the driver, under the public alias: how many
+  visits it approved, refused and marked as fraud. The account ID needs
+  `coins.manage`.
 - **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
   the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
   one key for one photo. It opens while the visit is pending and the photo has
@@ -200,7 +279,9 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
   [name rules](../security/free-account-access.md).
 - **BO-47** The removed name is personal data: the audit, the stored command
   result and the answer never repeat it. The audit keeps who acted, the account,
-  the reason and that a name existed.
+  the reason and that a name existed. A reason with the words of the name, in
+  any case and spacing, answers `400 account.reason-repeats-name` and changes
+  nothing. A name written in another way still passes: do not quote it.
 - **BO-48** The reset, its forum lines and the audit commit together. A repeated
   command returns the first answer; an account without a name, or a deleted one,
   answers `409 account.no-public-name` and records nothing.
@@ -211,6 +292,15 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 `POST /v1/admin/accounts/{id}/public-name/reset` takes `{"reason": "..."}` and
 answers `{"account_id": "...", "alias": "..."}`.
 
+### Forum page
+
+- **BO-114** `Publicar` publishes the text that the server has. While the form has
+  another one, it stops and asks to save or undo it. `Rejeitar`, `Ocultar` and
+  `Exibir` still run, because hiding is urgent, and leave the text as it is.
+  Opening another post, or the same one again, or creating a draft asks before it
+  discards a text. An answer never replaces a post that was opened later, nor what
+  was typed after it was asked for.
+
 ### Help reports
 
 The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
@@ -219,17 +309,25 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
 - **BO-53** The queue lists the reports of one state, by default those waiting
   for support, the longest wait first, under the public name of the account and
   its number (`#128`). Conversa also shows the start of the last message, after
-  `Suporte:` when support wrote it. The queue never shows an e-mail, a key or an
+  `Suporte:` when support wrote it. Each row says since when the report is in
+  its state (`waiting_since`): another message of the person changes the last
+  message, not the wait. The queue never shows an e-mail, a key or an
   account ID (B-BR-HELP-07). The first screen and the menu count the reports
   waiting for support.
 - **BO-54** `helpdesk.read` opens the queue, one report with its messages and
   diagnostics, and its attachments. `helpdesk.reply` adds answering, resolving
   and closing. The panel offers only the actions the server lists for that
   report and person. An answer can also mark the report resolved. Closing is
-  final and asks for a confirmation. When a command is refused because the
-  report changed, the written answer and reason stay while an answer is still
-  possible. A command that fails after its report left the screen says which
-  report it was.
+  final and asks for a confirmation. Neither resolving nor closing starts while
+  an answer is written and not sent, or still on its way. When a command is
+  refused because the report changed, the written answer and reason stay while
+  an answer is still possible. A command that fails after its report left the
+  screen says which report it was.
+- **BO-115** An answer that is being written, with its reason and its choice to
+  resolve, waits in memory when the report leaves the screen, and is back on its
+  form, with `Seu texto não enviado foi mantido.`, when the report opens again.
+  A text on its way is not one of these, unless its sending fails. `Sair` and
+  another person empty them (BO-113).
 - **BO-55** Answers, resolutions, closings and opened attachments are audited
   as `admin.helpdesk.reply`, `.resolve`, `.close` and `.file`. The panel states
   a fixed reason for an answer and for an opened attachment; for a resolution or
@@ -347,17 +445,42 @@ is in `B-BR-DEF-*`; these are the rules of the screen.
   spent against each ceiling. The switch of the AI never changes the mode, and the
   mode never changes the switch of the AI.
 
+### Work that waits
+
+- **BO-100** A forum topic waits for review while it is `PENDING_REVIEW` and
+  visible: a new one, or one that its author edited (B-BR-FOR-09). The first
+  screen and the menu count it for a person with `forum.publish`, who may publish
+  or reject it. News and drafts of the team are not in this count.
+- **BO-101** The first screen counts the [data sources](../operations/source-health.md)
+  that need somebody (B-BR-HEALTH-10), for a person with `sources.read`. Nothing
+  is decided about them in the panel: the page only reads.
+
+### Health of the modules
+
+**Saúde dos módulos** (`/admin/modules/`) shows the owner which parts of the
+product keep their [contract](../operations/module-health.md). It changes nothing.
+
+- **BO-118** The page says first whether everything works. Each open problem
+  follows, the worst first: the sentence of what failed, what it means, since
+  when, and the release that ran then. Then come all modules with their answers
+  of the last day and the sentence, the rule and the last look of each check, and
+  at the end the last 50 incidents. A level is a word: `Funciona`, `Com falhas` or
+  `Parado`. When nobody has looked for 20 minutes the page says that first and
+  never that everything works; a look without an answer is counted apart. The
+  first screen shows the owner how many modules have a problem, and `—` when it
+  cannot know.
+
 ## 3. Use cases
 
 | ID | Actor | Flow | Key failures |
 |---|---|---|---|
 | BUC-BO-01 | Owner | Creates a role, invites a person, gives roles | duplicate name 409, unknown permission 400 |
 | BUC-BO-02 | Employee | Exchanges the invitation, keeps the key, logs in | used or expired invitation 401, limits 429 |
-| BUC-BO-03 | Owner | Suspends, returns or removes a person | their next request is 401 |
+| BUC-BO-03 | Owner | Suspends, returns, invites again or removes a person | their next request is 401; a return or an invitation past the end date 409 |
 | BUC-BO-04 | Moderator | Opens a case, reads the content, decides | missing permission 403, closed case 409 |
 | BUC-BO-05 | Reviewer | Opens a station request, reads the documents, decides | document without permission 403, stale CNPJ 409 |
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
-| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent |
+| BUC-BO-07 | Anyone in the team | Sees the pending work they may handle, on the first screen and beside the area in the menu | counts of other areas are absent; an area that could not be counted comes with `unavailable: true` and does not hide the others; 503 only when none could be counted |
 | BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
 | BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |
 | BUC-BO-10 | Moderator | Opens an account, resets an offensive public name with a reason | missing permission 403, no name or deleted 409, unknown 404 |

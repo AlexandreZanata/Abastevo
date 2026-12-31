@@ -36,6 +36,7 @@ import (
 	accountoidc "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	adminadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	agreeadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters"
 	agreeweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters/http"
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
@@ -551,10 +552,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, 10_000,
 		time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second, time.Now,
 	)
-	officialhttp.RankingHandler{
+	ranking := officialhttp.RankingHandler{
 		Read: prices, Enabled: cfg.PriceRankingEnabled,
 		Secrets: cfg.CursorSecret, Cache: rankingCache,
-	}.RegisterRoutes(router)
+	}
+	ranking.RegisterRoutes(router)
+	officialhttp.NewFuelAnswerHandler(ranking, answerCity).RegisterRoutes(router)
 	officialhttp.Handler{
 		Prices:  prices,
 		Secrets: cfg.CursorSecret,
@@ -1350,6 +1353,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
 		adminSurface.Pending = append(screens.Pending(), defense.pending(pool.Underlying()))
+		adminSurface.Failed = adminFailed(logger)
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
@@ -1358,7 +1362,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		// Contributor admin mutations (approve/reject/link/hide) commit
 		// through the shared admin audit/idempotency helper.
-		contributorService.Runner = adminSurface.Service.Store
+		contributorService.Runner = adminadapters.NewStore(pool.Underlying())
 		contributorAdmin := contributorhttp.AdminHandler{Service: contributorService, Admin: adminSurface}
 		staffService := &staffapp.Service{Store: staffStore, Runner: adminSurface.Service.Store, Clock: time.Now, NewID: newUUID}
 		staffAdmin := staffhttp.AdminHandler{Service: staffService, Admin: adminSurface}

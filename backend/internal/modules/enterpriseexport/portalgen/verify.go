@@ -96,6 +96,7 @@ var LandingRoutes = map[string]bool{
 	"/en/how-to/": true, "/es/como-usar/": true, "/en/privacy/": true, "/es/privacidad/": true,
 	"/en/delete-account/": true, "/es/eliminar-cuenta/": true, "/en/terms/": true, "/es/terminos/": true,
 	"/revendas/": true, "/ia/": true, "/en/ai/": true, "/es/ia/": true, "/excluir-conta/": true, "/termos/": true, "/sobre/": true, "/politica-editorial/": true,
+	"/pesquisa-com-ia/": true,
 	"/guias/etanol-ou-gasolina/": true, "/guias/como-ler-precos/": true, "/guias/pesquisa-anp/": true,
 	"/guias/combustivel-adulterado/": true, "/guias/como-calcular-consumo-medio/": true,
 	"/guias/como-e-formado-o-preco-da-gasolina/": true, "/guias/como-economizar-combustivel/": true,
@@ -268,6 +269,9 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, []artifa
 		if err := scan.check(digest, body); err != nil {
 			return VerifyResult{}, Manifest{}, nil, err
 		}
+	}
+	if err := checkStableDownloads(dir, files, manifest, strings.TrimRight(opts.SiteURL, "/")); err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
 	}
 	if opts.OfficialOnly {
 		if err := checkOfficialOnlyScope(files); err != nil {

@@ -113,6 +113,8 @@ func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 	switch {
 	case errors.Is(e, admin.ErrUnauthorized), errors.Is(e, admin.ErrDenied):
 		status, code = 401, "admin.denied"
+	case errors.Is(e, admin.ErrSignInAge):
+		status, code = 403, "admin.sign-in-required"
 	case errors.Is(e, admin.ErrCSRF):
 		status, code = 403, "admin.csrf"
 	case errors.Is(e, admin.ErrForbidden):
@@ -127,6 +129,8 @@ func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 		status, code = 422, "organization.invalid"
 	case errors.Is(e, app.ErrNotFound), errors.Is(e, d.ErrClosed), errors.Is(e, app.ErrSurfaceDisabled):
 		status, code = 404, "organization.not-found"
+	default:
+		httpapi.NoteFailure(r.Context(), e)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Del("ETag")

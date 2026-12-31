@@ -7228,6 +7228,118 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/public/fuel-prices:
+    get:
+      summary: Price of one fuel in Brazil, a state or a city in the latest ANP survey (anonymous).
+      operationId: publicFuelPrice
+      tags: [official]
+      security: []
+      description: |
+        Mean, lowest and highest price of one fuel in one area in the latest
+        weekly survey of ANP, the Brazilian petroleum agency, with its dates, its
+        source and a citation in Portuguese. Send `fuel` and either `state` or
+        `city`; with neither, the area is Brazil. These are not live prices, and
+        the survey is a sample: a station outside it may be cheaper than the
+        lowest price here.
+      parameters:
+        - name: fuel
+          in: query
+          required: true
+          description: >-
+            Product code, or the word that names the product on the site. `gasolina`
+            is regular gasoline, `diesel` is diesel S10, `alcool` is ethanol and
+            `gas-de-cozinha` is LPG in a 13 kg cylinder. ANP does not survey
+            `gasolina-premium`, so its answer is `NO_DATA`.
+          schema:
+            type: string
+            enum: [GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, ETHANOL, DIESEL_S10, DIESEL_S500, CNG, LPG_P13, gasolina-comum, gasolina-aditivada, gasolina-premium, etanol, diesel-s10, diesel-s500, gnv, glp, gasolina, alcool, diesel, gas-de-cozinha]
+          example: gasolina-comum
+        - name: state
+          in: query
+          description: The two capital letters of a state. Do not send it together with `city`.
+          schema: {type: string, enum: [AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO]}
+        - name: city
+          in: query
+          description: Seven-digit IBGE code of a city, such as 5107925 for Sorriso (MT). Do not send it together with `state`.
+          schema: {type: string, pattern: '^[0-9]{7}$'}
+          example: '5107925'
+      responses:
+        '200':
+          description: The answer, or `NO_DATA` when the survey has no price there.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=0, must-revalidate'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFuelPrice'
+        '400':
+          description: A parameter is missing, unknown, repeated or contradicts another; `details` names it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '404':
+          description: The route is turned off, or no survey is published yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '429':
+          description: Too many requests from one address. Wait the seconds of Retry-After.
+          headers:
+            Retry-After:
+              schema: {type: integer, example: 1}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+        '503':
+          description: The answer cannot be read now. Try again later; no old figure is served.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+            Retry-After:
+              description: Present when too many readers ask at once.
+              schema: {type: integer, example: 2}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
+  /v1/public/openapi.json:
+    get:
+      summary: OpenAPI file of the simple price answer alone (anonymous).
+      operationId: publicOpenAPI
+      tags: [official]
+      security: []
+      description: For tools that import a contract. It describes `/v1/public/fuel-prices` with the same operation and schemas as here.
+      responses:
+        '200':
+          description: OpenAPI 3.1 document.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [openapi, info, servers, paths, components]
+                properties:
+                  openapi: {type: string, const: 3.1.0}
+                  info: {type: object}
+                  servers: {type: array, items: {type: object}}
+                  paths: {type: object}
+                  components: {type: object}
+        '404':
+          description: The simple answer is turned off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReadError'
   /v1/quality/reports/commands:
     post:
       tags:
@@ -13803,7 +13915,7 @@ paths:
       tags:
       - admin
       summary: Exchange a backoffice key for an administrative session
-      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie and returns the per-session CSRF token. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
+      description: JSON body only; keys in the query string are rejected. The raw key never persists. Successful login sets the __Host-abv_admin cookie, returns the per-session CSRF token and ends the session whose cookie the browser sent. Responses are no-store and never indexed. With a confirmed second factor and no code the answer is 403 admin.code-required; a refused code is 403 admin.code-refused and too many of them are 429 (B-BR-BO-60..65).
       operationId: adminLogin
       x-implementation-status: source-local-done
       requestBody:
@@ -14651,7 +14763,8 @@ paths:
       operationId: adminChangePautaAffiliate
       description: >
         B-BR-PAF-02. Requires the owner key and a session less than 15 minutes
-        old. A zero revision creates one immutable account/code pair. Send
+        old; an older one that is still live gets 403 admin.sign-in-required.
+        A zero revision creates one immutable account/code pair. Send
         the observed revision for changes. Cannot enable the program.
       security:
       - AdminSessionCookie: []
@@ -15451,6 +15564,32 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/accounts/{id}/roles:
+    get:
+      tags:
+      - admin
+      summary: List the staff roles that an account has or had
+      description: Needs `accounts.read`. Held ones first, then expired, then revoked, each newest first, at most 100. Reasons are only in the audit (B-BR-STF-07).
+      operationId: adminAccountStaffRoles
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Assignments; empty for an account without any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccountRoles'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       tags:
       - admin
@@ -15505,7 +15644,8 @@ paths:
         Public lines fall back to the account alias. Forum topics signed with the removed
         name take a generated alias, or no signature when the alias is a chosen
         username. No notice, block or sign-out. The removed name is never
-        answered or audited (B-BR-BO-45..49).
+        answered or audited: a reason that repeats it answers 400
+        `account.reason-repeats-name` (B-BR-BO-45..49).
       operationId: adminResetAccountPublicName
       parameters:
       - name: id
@@ -15615,6 +15755,10 @@ paths:
       - name: target_id
         in: query
         schema: {type: string, maxLength: 128}
+      - name: member
+        in: query
+        description: Only what this person did inside a session. The value is a person of the team or `owner`.
+        schema: {type: string, pattern: '^(owner|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'}
       - name: cursor
         in: query
         schema: {type: string, maxLength: 4096}
@@ -16091,7 +16235,8 @@ paths:
       - admin
       summary: Replace the key of a person with a new invitation (owner)
       description: >
-        Cancels the earlier invitation or key and ends their sessions.
+        Cancels the earlier invitation or key and ends their sessions, also for
+        a suspended person. 409 team.state when removed or past the end date.
       operationId: adminTeamReinvite
       parameters:
       - name: id
@@ -16180,6 +16325,7 @@ paths:
       tags:
       - admin
       summary: Return a suspended person (owner)
+      description: Keeps the personal key. 409 team.state when the person is not suspended or is past the end date.
       operationId: adminTeamReactivate
       parameters:
       - name: id
@@ -27920,7 +28066,7 @@ paths:
       - admin
       operationId: adminSupportRequest
       summary: Request a two-hour card import diagnosis
-      description: Requires a fresh administrative session explicitly bound to an active support agent and organization. Its operation identifier becomes the request reference. No company data is released.
+      description: Requires a fresh administrative session explicitly bound to an active support agent and organization; a sign-in older than 15 minutes that is still live gets 403 admin.sign-in-required. Its operation identifier becomes the request reference. No company data is released.
       security:
       - AdminSessionCookie: []
       x-abastevo-organization-operator:
@@ -28053,7 +28199,8 @@ paths:
       summary: Approve one waiting pilot company
       description: >-
         B-BR-EMP-648. ADR-023 platform operator only, with the dedicated __Host-abv_admin cookie, the exact
-        administrative Origin, X-Admin-CSRF, Idempotency-Key and a proof fresh within 15 minutes. Opens the
+        administrative Origin, X-Admin-CSRF, Idempotency-Key and a proof fresh within 15 minutes; an older
+        sign-in that is still live gets 403 admin.sign-in-required. Opens the
         organizations capability of one company in PENDING_SETUP that accepted the pilot terms. The revision is
         the one the queue returned. The company audit, the platform audit and the switch commit together. The
         owner still concludes the setup.
@@ -28189,7 +28336,8 @@ paths:
       summary: Suspend one organization
       description: ADR-023 platform operator only; dedicated __Host-abv_admin cookie, exact configured administrative
         Origin, X-Admin-CSRF and Idempotency-Key. Fresh proof within 15 minutes is rechecked transactionally on new
-        commands and stored retries. Company roles and staff badges confer no authority. Root revision, retained period,
+        commands and stored retries; an older sign-in that is still live gets 403 admin.sign-in-required.
+        Company roles and staff badges confer no authority. Root revision, retained period,
         pending owner notice, admin audit and original result commit together. Archived roots keep ARCHIVED while
         their cause changes. Reactivation resolves the matching category and never promotes held field facts. Both
         the enterprise flag and configured admin credential plane must be enabled. Subscription integration and notification
@@ -28331,7 +28479,8 @@ paths:
       summary: Reactivate one organization
       description: ADR-023 platform operator only; dedicated __Host-abv_admin cookie, exact configured administrative
         Origin, X-Admin-CSRF and Idempotency-Key. Fresh proof within 15 minutes is rechecked transactionally on new
-        commands and stored retries. Company roles and staff badges confer no authority. Root revision, retained period,
+        commands and stored retries; an older sign-in that is still live gets 403 admin.sign-in-required.
+        Company roles and staff badges confer no authority. Root revision, retained period,
         pending owner notice, admin audit and original result commit together. Archived roots keep ARCHIVED while
         their cause changes. Reactivation resolves the matching category and never promotes held field facts. Both
         the enterprise flag and configured admin credential plane must be enabled. Subscription integration and notification
@@ -64519,7 +64668,7 @@ components:
       required: [generated_at, accounts_total, pauta_active, play_last_day, health, days, pages, regions]
       properties:
         generated_at: {type: string, format: date-time}
-        accounts_total: {type: integer, minimum: 0}
+        accounts_total: {type: integer, minimum: 0, description: Accounts that were not deleted. A suspended one counts.}
         pauta_active: {type: integer, minimum: 0}
         play_last_day: {type: string}
         health:
@@ -64533,7 +64682,7 @@ components:
             pool_busy: {type: integer, minimum: 0}
             survey_end: {type: string}
             pending_jobs: {type: integer, minimum: 0}
-            failed_jobs: {type: integer, minimum: 0}
+            failed_jobs: {type: integer, minimum: 0, description: Failed jobs and the dead ones that nobody acknowledged.}
         days:
           type: array
           items:
@@ -64873,6 +65022,26 @@ components:
           type: [string, 'null']
           format: date-time
         revoke_reason: {type: string}
+    StaffAccountRoles:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, role, label, state, start_at, end_at, revoked_at]
+            properties:
+              id: {type: string, format: uuid}
+              role: {type: string, enum: [project_creator, community_moderator, station_reviewer, contributor_curator, support_agent]}
+              label: {type: string, description: Public name of the role in Portuguese.}
+              state: {type: string, enum: [ACTIVE, EXPIRED, REVOKED], description: State of now; EXPIRED is an assignment whose end has passed.}
+              start_at: {type: string, format: date-time}
+              end_at: {type: [string, 'null'], format: date-time}
+              revoked_at: {type: [string, 'null'], format: date-time}
     StaffAssignRequest:
       type: object
       additionalProperties: false
@@ -64891,6 +65060,7 @@ components:
         id: {type: integer, minimum: 1}
         at: {type: string, format: date-time}
         session_id: {type: string, format: uuid}
+        member_id: {type: string, format: uuid, description: Person who acted; absent for the owner and without a session.}
         member_name: {type: string, description: Person who acted; absent for the owner.}
         action: {type: string}
         target_type: {type: string}
@@ -64938,9 +65108,10 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-agenda, pilots, coin-reviews, helpdesk, defense]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, forum-topics, forum-agenda, pilots, coin-reviews, helpdesk, sources, defense]}
               count: {type: integer, minimum: 0}
               due: {type: integer, minimum: 0, description: 'How many of them can no longer be decided six hours from now. Only for an area with a time limit.'}
+              unavailable: {type: boolean, description: 'Present and true when this area could not be counted; its count is then 0 and says nothing.'}
     AdminTeamRole:
       type: object
       additionalProperties: false
@@ -65107,13 +65278,14 @@ components:
         driver:
           type: object
           additionalProperties: false
-          required: [account_id, public_alias, joined_at, approved_visits, rejected_visits]
+          required: [account_id, public_alias, joined_at, approved_visits, rejected_visits, fraud_visits]
           properties:
             account_id: {type: [string, 'null'], format: uuid, description: Null without the permission coins.manage.}
             public_alias: {type: string}
             joined_at: {type: string, format: date-time}
             approved_visits: {type: integer, minimum: 0}
             rejected_visits: {type: integer, minimum: 0}
+            fraud_visits: {type: integer, minimum: 0, description: Visits of the driver that the team marked as fraud.}
         allowed: {type: array, items: {type: string, enum: [approve, reject, fraud]}}
     AdminCoinDecision:
       type: object
@@ -68456,6 +68628,107 @@ components:
           items: {$ref: '#/components/schemas/PriceRankingArea'}
         next_cursor: {type: [string, 'null'], maxLength: 4096}
         generated_at: {type: string, format: date-time}
+    PublicFuelPrice:
+      description: One fuel in one area in the latest published ANP weekly survey (B-BR-AGENT-01).
+      type: object
+      additionalProperties: false
+      required: [status, fuel, unit, currency, area, survey, mean_brl, min_brl, max_brl, stations, method, source, page_url, citation, notice, generated_at]
+      example:
+        status: OK
+        fuel: {code: GASOLINE_REGULAR, name: Gasolina comum}
+        unit: L
+        currency: BRL
+        area: {level: MUNICIPALITY, name: Sorriso, uf: MT, ibge_code: '5107925'}
+        survey: {start: '2026-12-20', end: '2026-12-26'}
+        mean_brl: '6.641'
+        min_brl: '6.250'
+        max_brl: '6.890'
+        stations: 7
+        method: 'Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.'
+        source:
+          name: ANP, Levantamento de Preços de Combustíveis
+          url: https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx
+          checksum: sha256:b249d9afc40db4f5dfd7425d91aac21b987c75272f7be33d55f02b66f5f7040c
+        page_url: https://abastevo.com.br/precos/mt/sorriso/
+        citation: 'Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de 20/12/2026 a 26/12/2026. Média calculada pelo Abastevo. Disponível em: https://abastevo.com.br/precos/mt/sorriso/. Acesso em: 30/12/2026.'
+        notice: 'Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.'
+        generated_at: '2026-12-30T21:40:01Z'
+      properties:
+        status:
+          type: string
+          enum: [OK, SMALL_SAMPLE, NO_DATA]
+          description: SMALL_SAMPLE has one to four stations and no mean. NO_DATA has no station and null figures.
+        fuel:
+          type: object
+          additionalProperties: false
+          required: [code, name]
+          description: The product that the figures are about.
+          properties:
+            code: {type: string, enum: [GASOLINE_REGULAR, GASOLINE_ADDITIVED, GASOLINE_PREMIUM_GRADE, ETHANOL, DIESEL_S10, DIESEL_S500, CNG, LPG_P13]}
+            name: {type: string}
+        unit: {type: string, enum: [L, M3, KG_13], description: 'What one price buys: a litre, a cubic metre or a 13 kg cylinder.'}
+        currency: {type: string, const: BRL}
+        area:
+          type: object
+          additionalProperties: false
+          required: [level, name, uf, ibge_code]
+          properties:
+            level: {type: string, enum: [COUNTRY, STATE, MUNICIPALITY]}
+            name: {type: string}
+            uf: {type: [string, 'null'], description: State letters; null for Brazil.}
+            ibge_code: {type: [string, 'null'], description: IBGE code; null unless the area is a city.}
+        survey:
+          type: object
+          additionalProperties: false
+          required: [start, end]
+          description: First and last day of the survey.
+          properties:
+            start: {type: string, format: date}
+            end: {type: string, format: date}
+        mean_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: Mean in reais with three decimals. Null with fewer than five stations.}
+        min_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: 'Lowest price of the surveyed stations, in reais. A station outside the sample may be cheaper.'}
+        max_brl: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{3}$', description: 'Highest price of the surveyed stations, in reais. A station outside the sample may charge more.'}
+        stations: {type: integer, format: int64, minimum: 0, description: 'Number of surveyed stations behind the figures, each with its latest price in the survey. The survey does not cover every station.'}
+        method: {type: string, description: 'How the mean is made, in Portuguese.'}
+        source:
+          type: object
+          additionalProperties: false
+          required: [name, url, checksum]
+          description: The ANP file that the figures come from.
+          properties:
+            name: {type: string}
+            url: {type: string, format: uri}
+            checksum: {type: string}
+        page_url: {type: string, format: uri, description: 'Page of the site about the area. Without data for a city it is the page of its state. Just after a new survey it may still show the week before.'}
+        citation: {type: [string, 'null'], description: 'Citation in Portuguese with the day of the access. Null without data.'}
+        notice: {type: string, description: 'What the figures are not, in Portuguese.'}
+        generated_at: {type: string, format: date-time}
+    PublicReadError:
+      description: The ApiError envelope of an anonymous read, without the fields that only signed routes use.
+      type: object
+      required: [error]
+      example:
+        error:
+          code: prices.invalid-query
+          message: city must be the seven-digit IBGE code of a Brazilian city
+          trace_id: 3f0c1f2e9a7b4c5d
+          details: [{field: city, code: unknown}]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id, details]
+          properties:
+            code: {type: string, minLength: 1}
+            message: {type: string, description: Safe text in English.}
+            trace_id: {type: string}
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, code]
+                properties:
+                  field: {type: string}
+                  code: {type: string}
     AdminForumPublicationState: {type: string, enum: [DRAFT, PENDING_REVIEW, PUBLISHED, REJECTED, REMOVED]}
     AdminForumVisibility: {type: string, enum: [VISIBLE, HIDDEN]}
     AdminForumRightsStatus: {type: string, enum: [PENDING, APPROVED, DENIED]}
@@ -68625,6 +68898,8 @@ components:
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         published_at: {type: string, format: date-time}
+        post_title: {type: string, description: 'Only in the queue: title of the post.'}
+        parent_text: {type: string, description: 'Only in the queue, for a reply: the comment it answers; empty when that one was removed.'}
     AdminForumCommentPage:
       type: object
       additionalProperties: false
@@ -80040,11 +80315,11 @@ components:
         public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
     AdminHelpdeskSummary:
       type: object
-      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}
       description: One report in the support queue. No e-mail, key or account identifier.
       additionalProperties: false
       required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
-        last_message_author, last_message_preview]
+        last_message_author, last_message_preview, waiting_since]
       properties:
         id: {type: string, format: uuid}
         number: {type: integer, format: int64, minimum: 1}
@@ -80067,9 +80342,13 @@ components:
           description: >-
             Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
             of spaces collapsed. Empty when that message has no text to show.
+        waiting_since:
+          type: string
+          format: date-time
+          description: When the report entered its present state; it orders the queue. Another message of the person keeps it.
     AdminHelpdeskQueue:
       type: object
-      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": ""}
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}], "next_cursor": ""}
       description: Page of the support queue. next_cursor is empty on the last page.
       additionalProperties: false
       required: [items, next_cursor]

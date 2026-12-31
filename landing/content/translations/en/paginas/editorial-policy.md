@@ -6,12 +6,12 @@ slug: editorial-policy
 primaryQuery: "abastevo editorial policy"
 schemaType: WebPage
 datePublished: 2026-11-21
-dateModified: 2026-11-21
+dateModified: 2026-12-30
 translationOf: /politica-editorial/
-sourceRevision: 2026-11-21
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 ---
 
 ## What this policy is for
@@ -40,6 +40,9 @@ follows in every guide, tool and data page of this site.
   where the current value can be checked.
 - **Examples marked as examples.** Calculations with fictitious prices are
   identified as illustrative.
+- **How to cite abastevo.** Cite the original source with its date. If you use an
+  average, say that abastevo calculated it. The ready text is in the guide
+  [research with AI](/pesquisa-com-ia/#como-citar) (in Portuguese).
 
 ## How we show prices and dates
 

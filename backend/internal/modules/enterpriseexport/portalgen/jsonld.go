@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"html/template"
 	"strings"
-
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 )
 
 // maxItemListEntries bounds an ItemList to the first visible entries.
@@ -50,13 +48,15 @@ func (g *generator) collectionNode(base pageBase, items []listItem) ldNode {
 		}
 		elements = append(elements, ldNode{"@type": "ListItem", "position": i + 1, "name": item.Name, "url": g.absoluteURL(item.Href)})
 	}
-	return ldNode{
+	node := ldNode{
 		"@type": "CollectionPage", "@id": base.Canonical + "#webpage", "url": base.Canonical,
 		"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language,
 		"isPartOf":   ldNode{"@type": "WebSite", "name": "abastevo", "url": g.siteURL + "/"},
 		"breadcrumb": ldNode{"@id": base.Canonical + "#breadcrumb"},
 		"mainEntity": ldNode{"@type": "ItemList", "numberOfItems": len(elements), "itemListElement": elements},
 	}
+	g.addSurvey(node, base.Survey)
+	return node
 }
 
 // gasStationNode carries only the visible identity and address; no rating,
@@ -87,13 +87,11 @@ func (g *generator) gasStationNode(base pageBase, entry stationEntry) ldNode {
 
 // datasetNode describes the /dados/ downloads with the license text shown on
 // the page and the survey's temporal and spatial coverage.
-func (g *generator) datasetNode(base pageBase, files []downloadFile, manifest downloadFile, latest *enterpriseexport.Revision) ldNode {
-	distribution := make([]ldNode, 0, len(files)+1)
-	for _, file := range files {
-		distribution = append(distribution, ldNode{"@type": "DataDownload", "name": file.Label, "encodingFormat": "text/csv", "contentUrl": g.absoluteURL(file.Href)})
-	}
-	if manifest.Href != "" {
-		distribution = append(distribution, ldNode{"@type": "DataDownload", "name": manifest.Label, "encodingFormat": "application/json", "contentUrl": g.absoluteURL(manifest.Href)})
+func (g *generator) datasetNode(page dadosPage) ldNode {
+	base := page.pageBase
+	distribution := []ldNode{}
+	for _, file := range page.downloads() {
+		distribution = append(distribution, ldNode{"@type": "DataDownload", "name": file.Label, "encodingFormat": file.format(), "contentUrl": g.absoluteURL(file.Href)})
 	}
 	node := ldNode{
 		"@type": "Dataset", "@id": base.Canonical + "#dataset", "url": base.Canonical,
@@ -104,13 +102,25 @@ func (g *generator) datasetNode(base pageBase, files []downloadFile, manifest do
 		"spatialCoverage": ldNode{"@type": "Place", "name": "Brasil"},
 		"distribution":    distribution,
 	}
-	if latest != nil {
-		node["temporalCoverage"] = latest.SurveyStart + "/" + latest.SurveyEnd
-		if latest.SourceURL != "" {
-			node["isBasedOn"] = latest.SourceURL
-		}
-	}
+	g.describeDataset(node, g.locales[defaultPortalLocale])
 	return node
+}
+
+// describeDataset adds the facts that the three languages share: the survey,
+// the publisher, one identifier and what each summary measures.
+func (g *generator) describeDataset(node ldNode, l portalLocale) {
+	node["identifier"], node["publisher"] = g.siteURL+"/"+stableCatalogPath, g.publisherNode()
+	node["variableMeasured"] = []string{l.text("col.mean"), l.text("col.min"), l.text("col.max"), l.text("col.stations")}
+	if g.latest == nil {
+		return
+	}
+	node["temporalCoverage"] = g.latest.SurveyStart + "/" + g.latest.SurveyEnd
+	if updated := g.currentSurvey(false).Updated; updated != "" {
+		node["dateModified"] = updated
+	}
+	if g.latest.SourceURL != "" {
+		node["isBasedOn"] = g.latest.SourceURL
+	}
 }
 
 // withStructuredData renders the page's JSON-LD graph: the breadcrumb plus
@@ -122,8 +132,10 @@ func (g *generator) withStructuredData(base pageBase, nodes ...ldNode) (pageBase
 	}
 	graph := []ldNode{g.breadcrumbNode(base)}
 	if len(nodes) == 0 {
-		graph = append(graph, ldNode{"@type": "WebPage", "url": base.Canonical,
-			"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language})
+		page := ldNode{"@type": "WebPage", "url": base.Canonical,
+			"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language}
+		g.addSurvey(page, base.Survey)
+		graph = append(graph, page)
 	}
 	graph = append(graph, nodes...)
 	raw, err := json.Marshal(ldNode{"@context": "https://schema.org", "@graph": graph})

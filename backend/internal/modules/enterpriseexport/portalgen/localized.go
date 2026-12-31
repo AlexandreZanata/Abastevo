@@ -361,7 +361,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		Description: p.priceDescription("description."+key, fields...),
 		Indexable:   p.indexable && decision, Robots: robotsValue(p.indexable, decision),
 		Route: route, Family: original.Family, Language: p.Code, LastMod: original.LastMod, CSSURL: p.cssURL,
-		PublishedAt: p.publication(), InputHash: original.InputHash,
+		PublishedAt: p.publication(), InputHash: original.InputHash, Survey: original.Survey,
 		HasLanding: original.HasLanding, Landing: original.Landing, Hub: original.Hub,
 		TopNav: p.siteNavigation(p.Code, route),
 	}
@@ -428,6 +428,7 @@ func (p localizedPortal) write(source localizedSource) error {
 	case forumPostPage:
 		node = p.addForumPost(&data, page)
 	case precosPage:
+		data.Answer = p.openingAnswer(p.portalLocale, p.text("answer.country"), page.National, 0, false)
 		data.Lead = p.text("price.sampleWarning")
 		p.addRecentForumPosts(&data)
 		if len(page.SearchFuels) > 0 {
@@ -469,6 +470,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		}
 		p.addFamilyGuides(&data, []string{page.Code})
 	case statePage:
+		data.Answer = p.openingAnswer(p.portalLocale, p.inState(page.UF), page.Summaries, 0, false)
 		data.Lead = p.text("price.stateLead", "place", placeLabel(page.Name, page.UF))
 		data.addRankings(p, page.Rankings, "ranking.emptyState")
 		p.addRatio(&data, page.Parity)
@@ -632,19 +634,31 @@ func (p localizedPortal) downloads(data *localizedPage, page dadosPage) ldNode {
 		"estacoes.csv": "data.stations", "precos.csv": "data.prices",
 		"resumos.csv": "data.summaries", frequencyFile: "data.frequency", "manifest.json": "data.manifest",
 	}
+	stable := p.table("data.stable.title", "file", "rows")
+	stable.ID, stable.Detail = "stable-addresses", p.text("data.stable.note")
 	table := p.table("section.files", "file", "rows", "bytes")
 	distribution := []ldNode{}
-	for _, file := range append(append([]downloadFile(nil), page.Files...), page.Manifest) {
-		label := p.text(labels[path.Base(file.Href)])
-		format, rows := "text/csv", p.integer(file.Rows)
-		if file.Href == page.Manifest.Href {
-			format, rows = "application/json", p.text("missing")
+	for _, file := range page.downloads() {
+		label, rows := "", p.text("missing")
+		if file.format() == "text/csv" {
+			rows = p.integer(file.Rows)
 		}
-		table.Rows = append(table.Rows, []localizedCell{
-			{Text: label, Href: file.Href}, {Text: rows}, {Text: p.numbers.Sprintf("%d", file.Bytes)},
-		})
-		distribution = append(distribution, ldNode{"@type": "DataDownload", "name": label, "encodingFormat": format, "contentUrl": p.absoluteURL(file.Href)})
+		switch strings.TrimPrefix(file.Href, "/") {
+		case stableSummaryPath:
+			label = p.text("data.stable.summary")
+			stable.Rows = append(stable.Rows, []localizedCell{{Text: label, Href: file.Href}, {Text: rows}})
+		case stableCatalogPath:
+			label = p.text("data.stable.catalog")
+			stable.Rows = append(stable.Rows, []localizedCell{{Text: label, Href: file.Href}, {Text: rows}})
+		default:
+			label = p.text(labels[path.Base(file.Href)])
+			table.Rows = append(table.Rows, []localizedCell{
+				{Text: label, Href: file.Href}, {Text: rows}, {Text: p.numbers.Sprintf("%d", file.Bytes)},
+			})
+		}
+		distribution = append(distribution, ldNode{"@type": "DataDownload", "name": label, "encodingFormat": file.format(), "contentUrl": p.absoluteURL(file.Href)})
 	}
+	data.addTable(stable)
 	table.ID = "download-release"
 	table.Detail = p.text("data.release", "release", page.Release, "period", data.Period)
 	data.addTable(table)
@@ -661,12 +675,7 @@ func (p localizedPortal) downloads(data *localizedPage, page dadosPage) ldNode {
 		"spatialCoverage": ldNode{"@type": "Place", "name": p.text("data.country")},
 		"distribution":    distribution,
 	}
-	if p.latest != nil {
-		node["temporalCoverage"] = p.latest.SurveyStart + "/" + p.latest.SurveyEnd
-		if p.latest.SourceURL != "" {
-			node["isBasedOn"] = p.latest.SourceURL
-		}
-	}
+	p.describeDataset(node, p.portalLocale)
 	return node
 }
 

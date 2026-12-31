@@ -35,12 +35,13 @@ var rankingUnits = map[string]string{
 	"LPG_P13":                "KG_13",
 }
 
-var rankingStates = map[string]bool{
-	"AC": true, "AL": true, "AP": true, "AM": true, "BA": true, "CE": true,
-	"DF": true, "ES": true, "GO": true, "MA": true, "MT": true, "MS": true,
-	"MG": true, "PA": true, "PB": true, "PR": true, "PE": true, "PI": true,
-	"RJ": true, "RN": true, "RS": true, "RO": true, "RR": true, "SC": true,
-	"SP": true, "SE": true, "TO": true,
+// rankingStates holds the states by their letters, with the names that people read.
+var rankingStates = map[string]string{
+	"AC": "Acre", "AL": "Alagoas", "AP": "Amapá", "AM": "Amazonas", "BA": "Bahia", "CE": "Ceará",
+	"DF": "Distrito Federal", "ES": "Espírito Santo", "GO": "Goiás", "MA": "Maranhão", "MT": "Mato Grosso", "MS": "Mato Grosso do Sul",
+	"MG": "Minas Gerais", "PA": "Pará", "PB": "Paraíba", "PR": "Paraná", "PE": "Pernambuco", "PI": "Piauí",
+	"RJ": "Rio de Janeiro", "RN": "Rio Grande do Norte", "RS": "Rio Grande do Sul", "RO": "Rondônia", "RR": "Roraima", "SC": "Santa Catarina",
+	"SP": "São Paulo", "SE": "Sergipe", "TO": "Tocantins",
 }
 
 var ibgeMunicipality = regexp.MustCompile(`^[0-9]{7}$`)
@@ -238,11 +239,11 @@ func ValidateRanking(q RankingQuery) (RankingQuery, error) {
 			return RankingQuery{}, fmt.Errorf("%w: country geography", ErrInvalidFilter)
 		}
 	case "STATE":
-		if !rankingStates[q.Geography.UF] || q.Geography.IBGECode != "" {
+		if rankingStates[q.Geography.UF] == "" || q.Geography.IBGECode != "" {
 			return RankingQuery{}, fmt.Errorf("%w: state geography", ErrInvalidFilter)
 		}
 	case "MUNICIPALITY":
-		if !rankingStates[q.Geography.UF] || !ibgeMunicipality.MatchString(q.Geography.IBGECode) {
+		if rankingStates[q.Geography.UF] == "" || !ibgeMunicipality.MatchString(q.Geography.IBGECode) {
 			return RankingQuery{}, fmt.Errorf("%w: municipality geography", ErrInvalidFilter)
 		}
 	default:

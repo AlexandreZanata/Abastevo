@@ -9,6 +9,7 @@ does not pass the check in its last column.
 | One breadcrumb, first in the shell | `breadcrumbNav(crumbs, locale)`, with the page itself as the last item. | `npm run check` |
 | Standard distance to the title | Add no space above the first block. `styles.css` sets it for every page (B-BR-SEO-78). Open the page with one `<header>` inside the article. | `tests/page_contract_browser.py` |
 | Search metadata | One `<h1>`, title, description, canonical, structured data and a manifest entry. | `npm run check` |
+| Page counts | A new root folder or page kind changes the numbers and the folder list pinned in `content-manifest`, `i18n-build` and `navigation-a11y`. | `npm test` |
 | Phone and desktop | Open it at 390, 768 and 1280 px. | `tests/page_contract_browser.py` and the browser test of the page |
 
 **B-BR-SEO-78.** The distance between the breadcrumb and the first thing below

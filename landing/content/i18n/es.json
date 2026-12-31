@@ -26,7 +26,8 @@
     "estimate": "Estimación mensual",
     "price": "Precio de ejemplo",
     "pending": "Este ejemplo no envía nada al chat.",
-    "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués."
+    "disclosure": "Traducción y revisión con IA. Prevalece el original en portugués.",
+    "search": "Esta página conecta tu cuenta a un chat. Para investigar y citar sin cuenta, usa la"
   },
   "share": {
     "guide": "Compartir guía",
@@ -431,6 +432,7 @@
     "footerApi": "Abastevo API (Desarrolladores)",
     "ai": "IA",
     "footerAI": "Asistentes de IA",
+    "footerAISearch": "Guía para búsqueda con IA",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
     "footerPauta": "Pauta para redacciones",
@@ -764,7 +766,7 @@
       "state": {
         "title": "Peajes {inState}, Brasil: precios por ruta",
         "headline": "Peajes {inState}",
-        "summary": "Puntos de cobro: {count}. Rutas: {roads}. Cada precio muestra la fuente y la fecha.",
+        "summary": "Puntos de cobro: {count}. Rutas: {roads}. {origin} Cada precio muestra la fuente y la fecha.",
         "description": "Precios de peaje {inState} por ruta: auto, moto y camión por eje. Puntos de cobro: {count}. Cada valor con su fuente y su fecha."
       },
       "brand": {
@@ -938,6 +940,7 @@
       "calculate": "Calcular el flete",
       "colCargo": "Tipo de carga",
       "axles": "{count} ejes",
+      "cellBetween": " R$ por km; carga y descarga: R$ ",
       "cellNote": "En cada celda: desplazamiento (CCD), en R$ por km, y debajo carga y descarga (CC), en R$. Un guion indica que la ANTT no publica valor para esa combinación.",
       "tableA": "Tabla A: camión o combinación completa",
       "tableB": "Tabla B: solo el tractocamión",
@@ -963,6 +966,9 @@
       "open": "Abrir la fuente",
       "independent": "abastevo es independiente y no representa a la ANTT, la ANP, la ANEEL, el Inmetro ni a ninguna concesionaria.",
       "tolls": "Datos reunidos el {date}, de tablas de la ANTT y de OpenStreetMap. Las tarifas cambian: revisa el cartel de la plaza.",
+      "tollsMap": "Datos reunidos el {date}, de OpenStreetMap. Las tarifas cambian: revisa el cartel de la plaza.",
+      "gathered": "Datos de la ANTT y de OpenStreetMap, reunidos el {date}.",
+      "gatheredMap": "Datos de OpenStreetMap, reunidos el {date}.",
       "operators": "Datos reunidos el {date}, de los sitios de las concesionarias, de la ANTT y de OpenStreetMap.",
       "economy": "Programa Brasileño de Etiquetado Vehicular (Inmetro), tabla de {edition}.",
       "energy": "Tarifas homologadas por la ANEEL (TE + TUSD, residencial B1), con la vigencia de cada distribuidora en la tabla.",

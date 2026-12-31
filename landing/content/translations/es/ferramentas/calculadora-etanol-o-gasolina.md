@@ -87,7 +87,7 @@ Para entender de dónde vienen los 70 % y cuándo cambian, lee la guía
 
 ## En la app
 
-La app Android de abastevo, todavía en desarrollo, muestra los dos precios de
+La app Android de abastevo muestra los dos precios de
 referencia de la misma semana:
 
 1. En "Precios en tu ciudad", mira las tarjetas "Etanol" y "Gasolina regular"

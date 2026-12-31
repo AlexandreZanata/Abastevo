@@ -5,6 +5,7 @@ package application
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -22,6 +23,10 @@ var (
 	// ErrCollision marks a generated value that already exists.
 	ErrCollision = errors.New("helpdesk: generated value already in use")
 )
+
+// outage keeps the storage error behind ErrUnavailable, so that the log can
+// name its class. Its text may hold a signed address: never write it anywhere.
+func outage(cause error) error { return fmt.Errorf("%w: %w", ErrUnavailable, cause) }
 
 // Wait is a refusal that ends by itself after a while.
 type Wait struct {

@@ -1,7 +1,7 @@
 // The agenda of the forum (B-BR-FOR-20): write now, and the post goes out by
 // itself at its date. Every hour on this page is the one of Brasília.
 
-import { isUnauthorized, errorMessage, type AdminApi, type AgendaEntry, type ForumPostDetail, type ForumPostSummary } from './api.js';
+import { commandErrorMessage, isUnauthorized, errorMessage, type AdminApi, type AgendaEntry, type ForumPostDetail, type ForumPostSummary } from './api.js';
 import { add, button, clear, node, openPart, setAlert } from './dom.js';
 import { forumBodyError, forumExcerptError, forumTitleError, FORUM_BODY_MAX, FORUM_EXCERPT_MAX, FORUM_TITLE_MAX } from './validators.js';
 
@@ -60,7 +60,6 @@ export function blocks(body: string): Block[] {
 
 export class AgendaView {
   private generation = 0;
-  private person = '';
   private busy = false;
   // Changes when the person changes: an answer for the earlier one stops there.
   private session = 0;
@@ -84,12 +83,7 @@ export class AgendaView {
     for (const id of ['day', 'time']) input(id).addEventListener('input', () => this.date());
   }
 
-  /** The text on the form waits for the same person, never for another. */
-  enter(person: string): void {
-    if (person !== this.person) this.reset();
-    this.person = person;
-  }
-
+  /** For another person: the text on the form waits only for the same one. */
   reset(): void {
     this.session += 1;
     this.leave();
@@ -348,7 +342,7 @@ export class AgendaView {
       if (session !== this.session) return;
       setAlert('agenda-write-status', '');
       // What was already saved stays saved: trying again continues from there.
-      if (!isUnauthorized(failure)) setAlert('agenda-write-error', errorMessage(failure));
+      if (!isUnauthorized(failure)) setAlert('agenda-write-error', commandErrorMessage(failure));
     } finally {
       this.hold(false);
     }
@@ -388,7 +382,7 @@ export class AgendaView {
       this.operations.clear();
       await this.load(done);
     } catch (failure) {
-      if (session === this.session && !isUnauthorized(failure)) setAlert('agenda-error', errorMessage(failure));
+      if (session === this.session && !isUnauthorized(failure)) setAlert('agenda-error', commandErrorMessage(failure));
     } finally {
       this.hold(false);
     }

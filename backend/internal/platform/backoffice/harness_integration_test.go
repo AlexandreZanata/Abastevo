@@ -4,19 +4,24 @@ package backoffice
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	adminpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
@@ -161,6 +166,46 @@ func (p *panel) scan(sql string, args ...any) (out string) {
 		p.t.Fatal(err)
 	}
 	return out
+}
+
+// causes collects what the routes leave for the log.
+type causes struct {
+	t    *testing.T
+	kept []error
+}
+
+func (p *panel) causes() *causes {
+	p.t.Helper()
+	real, c := noteFailure, &causes{t: p.t}
+	noteFailure = func(_ context.Context, err error) { c.kept = append(c.kept, err) }
+	p.t.Cleanup(func() { noteFailure = real })
+	return c
+}
+
+// only checks the fixed causes left since the last check. Their text is all
+// that the log gets, so it is compared whole.
+func (c *causes) only(want ...string) {
+	c.t.Helper()
+	var got []string
+	for _, err := range c.kept {
+		if _, fixed := err.(httpapi.FailureClass); !fixed {
+			c.t.Fatalf("not a fixed cause: %v", err)
+		}
+		got = append(got, err.Error())
+	}
+	if !slices.Equal(got, want) {
+		c.t.Fatalf("causes %v, want %v", got, want)
+	}
+	c.kept = nil
+}
+
+func (c *causes) database(code string) {
+	c.t.Helper()
+	var refused *pgconn.PgError
+	if len(c.kept) != 1 || !errors.As(c.kept[0], &refused) || refused.Code != code {
+		c.t.Fatalf("causes %v, want one %s of the database", c.kept, code)
+	}
+	c.kept = nil
 }
 
 func query(path string, pairs ...string) string {
