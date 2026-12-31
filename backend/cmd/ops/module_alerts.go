@@ -13,9 +13,13 @@ import (
 // modulesUnwatched is four looks that did not happen.
 const modulesUnwatched = 20 * time.Minute
 
-// moduleRules tell the open incidents of the modules, and that nobody looks at
-// them any more (B-BR-MODULE-04, -07).
-func moduleRules(read func(context.Context) ([]modulehealth.Finding, time.Time, error), now func() time.Time) []alerts.Rule {
+// moduleRules tell the open incidents of the modules, when nobody looks at them
+// any more, and when a check itself is blind (B-BR-MODULE-04, -07, -10).
+func moduleRules(
+	read func(context.Context) ([]modulehealth.Finding, time.Time, error),
+	readBlind func(context.Context) ([]modulehealth.Finding, error),
+	now func() time.Time,
+) []alerts.Rule {
 	incidents := func(level modulehealth.Level) func(context.Context) (bool, string, error) {
 		return func(ctx context.Context) (bool, string, error) {
 			open, _, err := read(ctx)
@@ -31,7 +35,7 @@ func moduleRules(read func(context.Context) ([]modulehealth.Finding, time.Time, 
 			return len(list) > 0, strings.Join(list, ","), nil
 		}
 	}
-	return []alerts.Rule{
+	rules := []alerts.Rule{
 		{Name: "modules_broken", Severity: alerts.SeverityCritical, RenotifyOnChange: true, Check: incidents(modulehealth.Broken)},
 		{Name: "modules_degraded", Severity: alerts.SeverityWarning, Cooldown: 24 * time.Hour, RenotifyOnChange: true, Check: incidents(modulehealth.Degraded)},
 		{Name: "modules_unwatched", Severity: alerts.SeverityWarning, Check: func(ctx context.Context) (bool, string, error) {
@@ -45,5 +49,22 @@ func moduleRules(read func(context.Context) ([]modulehealth.Finding, time.Time, 
 			age := now().Sub(last)
 			return age > modulesUnwatched, fmt.Sprintf("age_minutes=%d", int64(age.Minutes())), nil
 		}},
+		// Last so an older monitoring login without module/signal/look grants on
+		// module_signals keeps the three rules above working.
+		{Name: "modules_blind", Severity: alerts.SeverityWarning, Cooldown: 24 * time.Hour, RenotifyOnChange: true, Check: func(ctx context.Context) (bool, string, error) {
+			if readBlind == nil {
+				return false, "", nil
+			}
+			blind, err := readBlind(ctx)
+			if err != nil {
+				return false, "", err
+			}
+			list := make([]string, 0, len(blind))
+			for _, one := range blind {
+				list = append(list, one.Module+"/"+one.Signal)
+			}
+			return len(list) > 0, strings.Join(list, ","), nil
+		}},
 	}
+	return rules
 }

@@ -42,6 +42,35 @@ func (q *Queries) AddSample(ctx context.Context, arg AddSampleParams) error {
 	return err
 }
 
+const blindSignals = `-- name: BlindSignals :many
+SELECT module, signal FROM module_signals WHERE look = 'UNKNOWN' ORDER BY module, signal
+`
+
+type BlindSignalsRow struct {
+	Module string
+	Signal string
+}
+
+func (q *Queries) BlindSignals(ctx context.Context) ([]BlindSignalsRow, error) {
+	rows, err := q.db.Query(ctx, blindSignals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlindSignalsRow
+	for rows.Next() {
+		var i BlindSignalsRow
+		if err := rows.Scan(&i.Module, &i.Signal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeForgotten = `-- name: CloseForgotten :execrows
 UPDATE module_incidents i SET closed_at = $1 WHERE i.closed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM module_signals s WHERE s.module = i.module AND s.signal = i.signal)

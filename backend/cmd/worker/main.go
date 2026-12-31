@@ -1351,7 +1351,13 @@ func run() error {
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
 	go defenseKeeper(cfg.Defense, raw, os.LookupEnv, logger).Run(ctx)
-	go moduleWatch(raw, logger)(ctx)
+	var disabledJobs []string
+	for _, kind := range []string{"org-document-safety", "org-export-build", "org-export-cleanup"} {
+		if handlers[kind] == nil {
+			disabledJobs = append(disabledJobs, kind)
+		}
+	}
+	go moduleWatch(raw, logger, disabledJobs...)(ctx)
 	go func() {
 		defer close(dispatchStopped)
 		if err := runDispatchers(ctx, dispatchers); err != nil && !errors.Is(err, context.Canceled) {

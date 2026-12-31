@@ -142,3 +142,16 @@ func Open(ctx context.Context, pool *pgxpool.Pool) ([]Finding, time.Time, error)
 	}
 	return open, last.Time, nil
 }
+
+// Blind lists checks whose last look failed with UNKNOWN (B-BR-MODULE-10).
+func Blind(ctx context.Context, pool *pgxpool.Pool) ([]Finding, error) {
+	rows, err := queries.New(pool).BlindSignals(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Finding, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Finding{Module: row.Module, Signal: row.Signal, Level: Unknown})
+	}
+	return out, nil
+}

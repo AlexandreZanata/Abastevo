@@ -25,6 +25,9 @@ const (
 	// questionTimeout bounds each question, so that a check never becomes the
 	// load that it looks for (B-BR-MODULE-05).
 	questionTimeout = 3 * time.Second
+	// eachCompanyBudget bounds one EachCompany check across all batched lookups.
+	eachCompanyBudget = 10 * time.Second
+	eachCompanyBatch  = 32
 	// roundBudget ends a round, so that the next minute never waits for this one.
 	roundBudget = 30 * time.Second
 
@@ -53,6 +56,12 @@ type Looker struct {
 	// Revision is the running release.
 	Revision string
 	Now      func() time.Time
+	// DisabledJobs names job kinds intentionally not dispatched in this process.
+	// Their queued rows do not raise a late warning, while dead and failing jobs
+	// are still reported (B-BR-MODULE-09).
+	DisabledJobs []string
+	// RoundBudget overrides the default 30-second budget of one Look round.
+	RoundBudget time.Duration
 	// Changed is told of every incident that opened, got worse or closed.
 	Changed func(context.Context, Finding, Event)
 }
@@ -106,13 +115,17 @@ func (l Looker) Look(ctx context.Context) error {
 		// comes in the next minute.
 		memory := func(s signal) queries.ModuleSignal { return before[s.module+"/"+s.name] }
 		slices.SortStableFunc(signals, func(a, b signal) int { return memory(a).LookedAt.Time.Compare(memory(b).LookedAt.Time) })
+		budget := l.RoundBudget
+		if budget <= 0 {
+			budget = roundBudget
+		}
 		started := time.Now()
 		for _, s := range signals {
 			row := memory(s)
 			if row.LookedAt.Valid && now.Sub(row.LookedAt.Time) < s.wait(row) {
 				continue
 			}
-			if time.Since(started) > roundBudget {
+			if time.Since(started) > budget {
 				break
 			}
 			if err := l.take(ctx, q, s, row, now); err != nil {
@@ -123,11 +136,12 @@ func (l Looker) Look(ctx context.Context) error {
 	})
 }
 
-// wait is shorter while something is wrong: to confirm it, or to see it end. Half
-// a minute is taken off so that the tick of the same minute is not lost.
+// wait is shorter while something is wrong or blind: to confirm it, see it end,
+// or retry a failing check promptly (B-BR-MODULE-10). Half a minute is taken off
+// so that the tick of the same minute is not lost.
 func (s signal) wait(row queries.ModuleSignal) time.Duration {
 	every := s.every
-	if row.Bad > 0 || row.Open {
+	if row.Bad > 0 || row.Open || row.Look == string(Unknown) {
 		every = min(every, Interval)
 	}
 	return every - 30*time.Second
@@ -204,9 +218,13 @@ func (l Looker) signals(ctx context.Context, now time.Time) ([]signal, error) {
 			return seeAnswers(module, row)
 		}})
 	}
+	disabled := make(map[string]bool, len(l.DisabledJobs))
+	for _, kind := range l.DisabledJobs {
+		disabled[kind] = true
+	}
 	for module, rows := range work {
 		list = append(list, signal{module: module, name: signalJobs, every: Interval, confirm: 2, see: func(context.Context) Finding {
-			return seeJobs(module, rows)
+			return seeJobs(module, rows, disabled)
 		}})
 	}
 	for _, contract := range l.Contracts {
@@ -229,12 +247,16 @@ func seeAnswers(module string, row queries.SamplesSinceRow) Finding {
 }
 
 // seeJobs: one job that gave up already needs a person; three say that the kind
-// itself does not work.
-func seeJobs(module string, rows []queries.JobsByKindRow) Finding {
+// itself does not work. Disabled optional kinds ignore late queued rows only.
+func seeJobs(module string, rows []queries.JobsByKindRow, disabled map[string]bool) Finding {
 	found := Finding{Module: module, Signal: signalJobs, Level: Healthy}
 	var parts []string
 	for _, row := range rows {
-		if row.Dead+row.Failing+row.Late == 0 {
+		late := row.Late
+		if disabled[row.Kind] {
+			late = 0
+		}
+		if row.Dead+row.Failing+late == 0 {
 			continue
 		}
 		if found.Level == Healthy {
@@ -243,7 +265,7 @@ func seeJobs(module string, rows []queries.JobsByKindRow) Finding {
 		if row.Dead >= 3 {
 			found.Level = Broken
 		}
-		parts = append(parts, fmt.Sprintf("%s:dead=%d,failing=%d,late=%d", row.Kind, row.Dead, row.Failing, row.Late))
+		parts = append(parts, fmt.Sprintf("%s:dead=%d,failing=%d,late=%d", row.Kind, row.Dead, row.Failing, late))
 	}
 	found.Detail = plain(strings.Join(parts, " "))
 	return found
@@ -252,7 +274,11 @@ func seeJobs(module string, rows []queries.JobsByKindRow) Finding {
 // ask runs one question alone, read-only and with a short time.
 func (l Looker) ask(ctx context.Context, module string, check Check, now time.Time) Finding {
 	found := Finding{Module: module, Signal: check.Name, Level: Unknown, Says: check.Says}
-	ctx, cancel := context.WithTimeout(ctx, questionTimeout+time.Second)
+	budget := questionTimeout + time.Second
+	if check.EachCompany {
+		budget = eachCompanyBudget + time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	err := pgx.BeginTxFunc(ctx, l.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('statement_timeout', $1, true)", fmt.Sprint(questionTimeout.Milliseconds())); err != nil {
@@ -296,7 +322,7 @@ func count(ctx context.Context, tx pgx.Tx, check Check) (total int64, err error)
 		err = tx.QueryRow(ctx, check.Count).Scan(&total)
 		return total, err
 	}
-	rows, err := tx.Query(ctx, "SELECT org_id::text FROM org_platform_index")
+	rows, err := tx.Query(ctx, "SELECT org_id::text FROM org_platform_index ORDER BY org_id")
 	if err != nil {
 		return 0, err
 	}
@@ -304,15 +330,32 @@ func count(ctx context.Context, tx pgx.Tx, check Check) (total int64, err error)
 	if err != nil {
 		return 0, err
 	}
-	for _, company := range companies {
-		if _, err := tx.Exec(ctx, "SELECT set_config('anpfuel.org_id', $1, true)", company); err != nil {
+	for start := 0; start < len(companies); start += eachCompanyBatch {
+		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		var one int64
-		if err := tx.QueryRow(ctx, check.Count).Scan(&one); err != nil {
+		chunk := companies[start:min(start+eachCompanyBatch, len(companies))]
+		batch := &pgx.Batch{}
+		for _, company := range chunk {
+			batch.Queue("SELECT set_config('anpfuel.org_id', $1, true)", company)
+			batch.Queue(check.Count)
+		}
+		br := tx.SendBatch(ctx, batch)
+		for range chunk {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return 0, err
+			}
+			var one int64
+			if err := br.QueryRow().Scan(&one); err != nil {
+				_ = br.Close()
+				return 0, err
+			}
+			total += one
+		}
+		if err := br.Close(); err != nil {
 			return 0, err
 		}
-		total += one
 	}
 	return total, nil
 }

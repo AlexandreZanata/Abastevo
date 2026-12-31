@@ -20,7 +20,7 @@ func TestModuleRulesTellEachChangeOnce(t *testing.T) {
 		t.Helper()
 		route.got = nil
 		at = at.Add(5 * time.Minute)
-		if _, _, err := runChecks(context.Background(), moduleRules(read, clock), route, ledger, defaultRepeat, clock); err != nil {
+		if _, _, err := runChecks(context.Background(), moduleRules(read, nil, clock), route, ledger, defaultRepeat, clock); err != nil {
 			t.Fatal(err)
 		}
 		return route.got
@@ -71,8 +71,8 @@ func TestModulesUnwatchedFiresAfterTwentyMinutes(t *testing.T) {
 		{time.Time{}, true, "code=never_looked"},
 	} {
 		rules := moduleRules(func(context.Context) ([]modulehealth.Finding, time.Time, error) { return nil, c.last, nil },
-			func() time.Time { return now })
-		unwatched := rules[len(rules)-1]
+			nil, func() time.Time { return now })
+		unwatched := rules[2]
 		fires, detail, err := unwatched.Check(context.Background())
 		if unwatched.Name != "modules_unwatched" || err != nil || fires != c.fires || detail != c.detail {
 			t.Errorf("last look %v: %s fires=%v detail=%q err=%v", c.last, unwatched.Name, fires, detail, err)
@@ -83,10 +83,52 @@ func TestModulesUnwatchedFiresAfterTwentyMinutes(t *testing.T) {
 // Without the tables or their grants nothing is known, so no rule is green.
 func TestModuleRulesAreBlindWithoutTheirTables(t *testing.T) {
 	refused := errors.New("permission denied for table module_incidents")
-	rules := moduleRules(func(context.Context) ([]modulehealth.Finding, time.Time, error) { return nil, time.Time{}, refused }, time.Now)
+	rules := moduleRules(func(context.Context) ([]modulehealth.Finding, time.Time, error) { return nil, time.Time{}, refused },
+		func(context.Context) ([]modulehealth.Finding, error) { return nil, refused }, time.Now)
 	for _, rule := range rules {
 		if fires, _, err := rule.Check(context.Background()); fires || !errors.Is(err, refused) {
 			t.Errorf("%s: fires=%v err=%v, want the error", rule.Name, fires, err)
 		}
+	}
+}
+
+// B-BR-MODULE-10: a blind check fires modules_blind, renotifies on list change,
+// and resolves once every check answers again.
+func TestModulesBlindFiresAndResolves(t *testing.T) {
+	at := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return at }
+	var blind []modulehealth.Finding
+	read := func(context.Context) ([]modulehealth.Finding, time.Time, error) { return nil, at, nil }
+	readBlind := func(context.Context) ([]modulehealth.Finding, error) { return blind, nil }
+	ledger, route := &alerts.Ledger{}, &noticeLog{}
+	eval := func() []alerts.Alert {
+		t.Helper()
+		route.got = nil
+		at = at.Add(5 * time.Minute)
+		if _, _, err := runChecks(context.Background(), moduleRules(read, readBlind, clock), route, ledger, defaultRepeat, clock); err != nil {
+			t.Fatal(err)
+		}
+		return route.got
+	}
+	if got := eval(); len(got) != 0 {
+		t.Fatalf("clean = %+v, want quiet", got)
+	}
+	blind = []modulehealth.Finding{{Module: "coins", Signal: "balance-differs", Level: modulehealth.Unknown}}
+	got := eval()
+	if len(got) != 1 || got[0].Name != "modules_blind" || got[0].Severity != alerts.SeverityWarning || got[0].State != alerts.StateFiring || got[0].Detail != "coins/balance-differs" {
+		t.Fatalf("one blind = %+v", got)
+	}
+	if got := eval(); len(got) != 0 {
+		t.Fatalf("same blind = %+v, want quiet", got)
+	}
+	blind = append(blind, modulehealth.Finding{Module: "forum", Signal: "agenda-late", Level: modulehealth.Unknown})
+	got = eval()
+	if len(got) != 1 || got[0].Name != "modules_blind" || got[0].Detail != "coins/balance-differs,forum/agenda-late" {
+		t.Fatalf("two blind = %+v", got)
+	}
+	blind = nil
+	got = eval()
+	if len(got) != 1 || got[0].Name != "modules_blind" || got[0].State != alerts.StateResolved {
+		t.Fatalf("resolved = %+v", got)
 	}
 }

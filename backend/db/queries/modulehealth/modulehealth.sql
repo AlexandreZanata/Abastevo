@@ -70,3 +70,6 @@ SELECT * FROM module_incidents ORDER BY opened_at DESC LIMIT $1;
 
 -- name: LastLook :one
 SELECT max(looked_at)::timestamptz AS looked_at FROM module_signals;
+
+-- name: BlindSignals :many
+SELECT module, signal FROM module_signals WHERE look = 'UNKNOWN' ORDER BY module, signal;
