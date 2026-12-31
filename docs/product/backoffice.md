@@ -101,7 +101,9 @@ only.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
   sandboxed and never a storage address. An expired document answers `404`, also
-  when it ends while the storage is read. A repeated idempotency key shows no
+  when it ends while the storage is read. A document opens only while its
+  request is under review: after the decision it shows as `CLOSED` and answers
+  `404` until it is erased (BR-CLAIM-012). A repeated idempotency key shows no
   document: one key opens one document once. The screen gives only a PDF to the
   browser's viewer and tells the reviewer not to follow links or fill in fields:
   the sender wrote the document.

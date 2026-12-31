@@ -182,6 +182,8 @@ func TestStationClaims_BO31_DocumentThatEndsWhileItIsRead(t *testing.T) {
 	for what, change := range map[string]struct{ end, restore string }{
 		"expired":  {`UPDATE claim_proofs SET expires_at=now()-interval '1 second' WHERE id=$1`, `UPDATE claim_proofs SET expires_at=now()+interval '1 hour' WHERE id=$1`},
 		"rejected": {`UPDATE claim_proofs SET status='rejected' WHERE id=$1`, `UPDATE claim_proofs SET status='received' WHERE id=$1`},
+		"decided": {`UPDATE profile_claims SET state='denied' WHERE id=(SELECT claim_id FROM claim_proofs WHERE id=$1)`,
+			`UPDATE profile_claims SET state='in_review' WHERE id=(SELECT claim_id FROM claim_proofs WHERE id=$1)`},
 	} {
 		reads := docs.reads
 		docs.during = func() { p.exec(change.end, proofID(1)) }
@@ -235,6 +237,24 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 		t.Fatalf("grant %q", got)
 	}
 	p.refused(who, "POST", path, decision("denied"), 409, "station-claim.closed")
+	// The evidence closes with the decision, also before the sweep erases it (BR-CLAIM-012).
+	reviewer := p.employee("Documentos", "", "claims.read", "claims.documents")
+	closed := func(n int) {
+		t.Helper()
+		request := "/v1/admin/station-claims/" + claimID(n)
+		if got := p.scan(`SELECT (count(*) FILTER (WHERE status='received' AND expires_at>now()))::text FROM claim_proofs WHERE claim_id=$1`, claimID(n)); got != "1" {
+			t.Fatalf("request %d keeps %s live documents", n, got)
+		}
+		if got := p.call(reviewer, "GET", request, nil, 200)["documents"].([]any)[0].(map[string]any)["state"]; got != "CLOSED" {
+			t.Fatalf("document of the decided request %d is %v", n, got)
+		}
+		reads := docs.reads
+		p.refused(reviewer, "POST", request+"/documents/"+proofID(n), map[string]any{"reason": "análise do pedido"}, 404, "admin.not-found")
+		if docs.reads != reads {
+			t.Fatalf("the evidence of the decided request %d was read", n)
+		}
+	}
+	closed(1)
 
 	state := func(action string, want int, code string) {
 		t.Helper()
@@ -288,6 +308,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 		(SELECT expires_at < now()+interval '25 hours' FROM claim_proofs WHERE claim_id=$1))`, claimID(2)); got != "needs_information,denied t" {
 		t.Fatalf("denial %q", got)
 	}
+	closed(2)
 	if closed := p.call(who, "GET", query("/v1/admin/station-claims", "view", "closed"), nil, 200)["items"].([]any); len(closed) != 2 {
 		t.Fatalf("closed %v", closed)
 	}

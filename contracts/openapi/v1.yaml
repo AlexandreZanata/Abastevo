@@ -65321,7 +65321,10 @@ components:
       properties:
         id: {type: string, format: uuid}
         kind: {type: string, enum: [authorization, mandate, scan]}
-        state: {type: string, enum: [AVAILABLE, REJECTED, EXPIRED]}
+        state:
+          type: string
+          enum: [AVAILABLE, REJECTED, EXPIRED, CLOSED]
+          description: CLOSED is a document of a decided request. It no longer opens and is erased by its expiry.
         bytes: {type: integer, minimum: 0}
         created_at: {type: string, format: date-time}
         expires_at: {type: string, format: date-time}
