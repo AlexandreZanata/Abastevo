@@ -1,6 +1,7 @@
 // Builds the three public examples from the embedded edition, without network.
 //   node tools/market-reports/demo.mjs --output build/market-reports/exemplos
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadBrand } from './dev/brand.mjs';
@@ -74,7 +75,8 @@ export async function buildExamples(output, directory = EDITION) {
   }, [directory]);
 }
 
-if (process.argv[1] === import.meta.filename) {
+// A link in the path must not turn the command into a silent success.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === import.meta.filename) {
   try {
     const { values } = parseArgs({ options: { output: { type: 'string' }, edition: { type: 'string' } } });
     if (!values.output) throw new Error('Use --output with a new directory, such as build/market-reports/exemplos.');

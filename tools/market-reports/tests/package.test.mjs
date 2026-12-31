@@ -98,6 +98,13 @@ test('the command fails cleanly when printing fails', (t) => {
   assert.equal(spawnSync(process.execPath, [DEMO]).status, 1);
 });
 
+test('the command also runs through a link to the repository', (t) => {
+  const link = path.join(folder(t), 'atalho');
+  fs.symlinkSync(ROOT, link);
+  const run = spawnSync(process.execPath, [path.join(link, 'tools/market-reports/demo.mjs')], { encoding: 'utf8' });
+  assert.deepEqual([run.status, /--output/.test(run.stderr)], [1, true]);
+});
+
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   test(`${signal} waits for the printer to stop and removes the partial package`, async (t) => {
     const directory = folder(t);
