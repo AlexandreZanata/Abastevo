@@ -45,9 +45,9 @@ function brief(raw: string): string {
   return new Date(raw).getFullYear() === today.getFullYear() ? date(raw) : new Date(raw).toLocaleDateString('pt-BR');
 }
 
-function age(raw: string): string {
+function age(raw: string, fresh = 'agora'): string {
   const minutes = Math.floor((Date.now() - Date.parse(raw)) / 60_000);
-  if (!(minutes >= 1)) return 'agora';
+  if (!(minutes >= 1)) return fresh;
   if (minutes < 60) return `há ${minutes} min`;
   return minutes < 2880 ? `há ${Math.floor(minutes / 60)} h` : `há ${Math.floor(minutes / 1440)} dias`;
 }
@@ -79,10 +79,11 @@ export function drawRow(row: HTMLElement, item: Summary): void {
   add(row, 'span', person(item.public_name), { class: 'hd-protocolo hd-person' });
   // Another message of the person moves the last message, not the wait.
   const waits = item.status === 'WAITING_SUPPORT' ? item.waiting_since : undefined;
-  if (waits !== undefined) add(row, 'span', `Esperando ${age(waits)}`, { class: 'hd-conversa hd-wait' });
+  const wait = waits === undefined ? '' : age(waits, 'há menos de 1 min');
+  if (wait !== '') add(row, 'span', `Esperando ${wait}`, { class: 'hd-conversa hd-wait' });
   const from = waits ?? item.last_message_at;
   const since = add(row, 'span', '', { class: 'hd-protocolo hd-since' });
-  add(since, 'b', waits === undefined ? age(from) : `espera ${age(from)}`);
+  add(since, 'b', wait === '' ? age(from) : `espera ${wait}`);
   add(since, 'span', `${date(from)} ${hour(from)}`);
   const state = add(row, 'span', '', { class: 'hd-protocolo hd-status' });
   const meter = add(state, 'span', '', { class: 'hd-meter', 'aria-hidden': 'true' });
