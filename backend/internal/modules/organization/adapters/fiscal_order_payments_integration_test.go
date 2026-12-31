@@ -36,6 +36,14 @@ func TestFiscalOrderPayments(t *testing.T) {
 		wantFields(t, x.call(t, x.owner, fiscalPost, cmd, 200, "", ""), fiscalBody{"operation_id": id, "replayed": replay})
 	}
 	month, _ := x.fiscalMonth(t)
+	// B-BR-FIS-278. The month has one sale to a customer, not one per product.
+	report := func(drafts float64) {
+		t.Helper()
+		for _, service := range []fiscalBody{{"month": month}, {"month": month, "include_expenses": true}} {
+			wantFields(t, x.call(t, x.owner, "/fiscal/report/read", service, 200, "", ""), fiscalBody{"sales": 1.0, "open_drafts": drafts})
+		}
+	}
+	report(1)
 	history := x.call(t, x.finance, fiscalCashHistory, fiscalBody{"entry_id": id}, 200, "", "")
 	item := history["item"].(fiscalBody)
 	wantFields(t, item, fiscalBody{"face_centavos": 295.0, "due_centavos": 295.0, "paid_centavos": 295.0, "state": "SETTLED", "revision": 5.0, "unmatched": 4.0})
@@ -97,6 +105,7 @@ func TestFiscalOrderPayments(t *testing.T) {
 	x.call(t, x.owner, fiscalPost, quantityReturn(t, "CUSTOMER_RETURN", child, 1000, 2), 200, "", "")
 	wantFields(t, x.fiscalAccount(t, id), fiscalBody{"revision": 6.0, "face_centavos": 295.0, "due_centavos": 197.0, "returned": true, "direction": "OUT"})
 	check("UNDATED", "0", "98", 1)
+	report(0)
 	x.call(t, x.finance, fiscalCashRecord, fiscalCommand(t, fiscalBody{"kind": "REVERSE", "entry_id": id, "revision": 6, "original_id": events[3].(fiscalBody)["operation_id"]}), 200, "", "")
 	x.call(t, x.finance, fiscalSchedule, fiscalCommand(t, fiscalBody{"entry_id": id, "revision": 7, "schedule_revision": 0, "installments": []fiscalBody{{"due_date": "2099-12-31", "amount_centavos": 197}}}), 200, "", "")
 	check("2099-12", "2", "0", 0)

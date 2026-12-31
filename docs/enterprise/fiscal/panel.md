@@ -240,7 +240,8 @@ substitute for the documents in the
 2. Open the monthly report, choose the month and request it separately.
    The server supplies the whole month even when an overview page is
    partial. Sales count the original sales of goods and services recorded
-   in the month. Open drafts count drafts prepared in that month which
+   in the month. A [commercial sale](commercial.md) counts once, whatever its
+   number of products. Open drafts count drafts prepared in that month which
    remain open. They may relate to sales from other months.
 3. The report uses signed decimal integer strings and exact integer
    arithmetic. The browser displays BRL without converting centavo amounts

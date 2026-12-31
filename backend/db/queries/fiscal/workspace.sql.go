@@ -662,7 +662,12 @@ WITH bounds AS (
    AND e.kind IN ('EXPENSE','WITHDRAWAL','REVERSAL') AND COALESCE(src.kind,e.kind) IN ('EXPENSE','WITHDRAWAL')
  GROUP BY 1
 )
-SELECT t.entries,t.sales,t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
+SELECT t.entries,
+ -- A document counts once, however many products it has (B-BR-FIS-278).
+ (t.sales-(SELECT COALESCE(sum(o.line_count-1),0) FROM org_fiscal_orders o JOIN org_fiscal_entries f ON f.org_id=o.org_id AND f.operation_id=o.order_id
+  WHERE o.org_id=b.org_id AND f.reporting_day>=b.since AND f.reporting_day<b.until_at
+  AND ($1::boolean OR o.establishment_id=$2::text::uuid)))::bigint AS sales,
+ t.revenue::text AS revenue,t.cost::text AS cost,t.expense::text AS expense,t.adjustment::text AS adjustment,
  (t.revenue-t.cost-t.expense+t.adjustment)::text AS result,
  (SELECT count(*) FROM org_fiscal_drafts d WHERE d.org_id=b.org_id AND d.reporting_day>=b.since AND d.reporting_day<b.until_at
   AND ($1::boolean OR EXISTS (SELECT 1 FROM org_fiscal_entries s WHERE s.org_id=d.org_id AND s.operation_id=d.sale_id
