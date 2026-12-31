@@ -7,10 +7,7 @@ namespace Abastevo.PricesRelease
 
 open Lean (Json toJson)
 
-/-! ### Releases on the disk (B-BR-ESP-REL-01)
-
-No theorem carries the rule: it removes the folders of withdrawn releases, and the code keeps one while it is the
-previous release. The theorems say what the code does. -/
+/-! ### Releases on the disk (B-BR-ESP-REL-01) -/
 
 /-- One entry of `state.json`, oldest first. `pin` is its official identity, 0 without one. -/
 structure Release where
@@ -32,10 +29,15 @@ def eligible (current : Nat) (r : Release) : Bool := decide (r.id ≠ current) &
 /-- `WithdrawalFallback`. -/
 def fallback (s : State) : Option Nat := (s.releases.reverse.find? (eligible s.current)).map Release.id
 
-/-- `releasesToKeep`. -/
-def kept (s : State) : List Nat := s.current :: (s.previous.toList ++ (fallback s).toList)
-
+/-- A release that nothing may serve again: `Promote` and `Rollback` refuse it. -/
 def tombstone (s : State) (r : Release) : Bool := r.withdrawn || (decide (r.pin ≠ 0) && decide (r.pin ∈ s.revoked))
+
+/-- The previous release, while a rollback to it is not refused. -/
+def target (s : State) : Option Nat :=
+  s.previous.filter fun p => !(s.releases.find? fun r => decide (r.id = p)).any (tombstone s)
+
+/-- `releasesToKeep`. -/
+def kept (s : State) : List Nat := s.current :: ((target s).toList ++ (fallback s).toList)
 
 /-- The folders that `planPrune` removes. -/
 def removed (s : State) (folders : List Nat) : List Nat := folders.filter fun f => !decide (f ∈ kept s)
@@ -44,13 +46,15 @@ def removed (s : State) (folders : List Nat) : List Nat := folders.filter fun f 
 def after (s : State) : State :=
     { s with releases := s.releases.filter fun r => decide (r.id ∈ kept s) || tombstone s r }
 
-/-- A folder stays as the current release, the previous one or the fallback, and for no other reason. -/
+/-- A folder stays as the current release, as the target of a rollback or as the fallback, and for no other reason. -/
+@[rule "B-BR-ESP-REL-01"]
 theorem a_folder_stays_for_one_of_three_reasons (s : State) (folders : List Nat) (f : Nat) (m : f ∈ folders) :
-    f ∉ removed s folders ↔ f = s.current ∨ s.previous = some f ∨ fallback s = some f := by
+    f ∉ removed s folders ↔ f = s.current ∨ target s = some f ∨ fallback s = some f := by
   simp only [removed, List.mem_filter, m, true_and, Bool.not_eq_true', decide_eq_false_iff_not, Decidable.not_not,
     kept, List.mem_cons, List.mem_append, Option.mem_toList]
 
 /-- The fallback is never withdrawn nor official, and every newer release is one of those or the current one. -/
+@[rule "B-BR-ESP-REL-01"]
 theorem the_fallback_is_the_newest_plain_release (s : State) (f : Nat) (h : fallback s = some f) :
     ∃ old r new, s.releases = old ++ r :: new ∧ r.id = f ∧ f ≠ s.current ∧ r.withdrawn = false ∧ r.pin = 0 ∧
       ∀ x ∈ new, x.id = s.current ∨ x.withdrawn = true ∨ x.pin ≠ 0 := by
@@ -67,7 +71,53 @@ theorem the_fallback_is_the_newest_plain_release (s : State) (f : Nat) (h : fall
     · exact .inr (.inl c)
     · exact .inr (.inr c)
 
+theorem same_release {l : List Release} (one : (l.map Release.id).Nodup) {a b : Release} (ma : a ∈ l) (mb : b ∈ l)
+    (e : a.id = b.id) : a = b := by
+  induction l with
+  | nil => cases ma
+  | cons c l ih =>
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at one
+    rcases List.mem_cons.1 ma with rfl | ta <;> rcases List.mem_cons.1 mb with rfl | tb
+    · rfl
+    · exact absurd e.symm (one.1 b tb)
+    · exact absurd e (one.1 a ta)
+    · exact ih one.2 ta tb
+
+/-- The folder of a withdrawn release or of a revoked official identity goes, also while the state still calls that
+release the previous one: only the release that is being served keeps its folder whatever its marks say. -/
+@[rule "B-BR-ESP-REL-01"]
+theorem a_release_that_is_refused_loses_its_folder (s : State) (one : (s.releases.map Release.id).Nodup)
+    (folders : List Nat) (r : Release) (m : r ∈ s.releases) (there : r.id ∈ folders) (other : r.id ≠ s.current)
+    (h : r.withdrawn = true ∨ r.pin ≠ 0 ∧ r.pin ∈ s.revoked) : r.id ∈ removed s folders := by
+  have refused : tombstone s r = true := by rcases h with h | h <;> simp [tombstone, h]
+  refine Decidable.byContradiction fun stays => ?_
+  rcases (a_folder_stays_for_one_of_three_reasons s folders r.id there).1 stays with c | t | f
+  · exact other c
+  · have free := (Option.filter_eq_some_iff.1 t).2
+    cases e : s.releases.find? fun x => decide (x.id = r.id) with
+    | none => exact absurd (List.find?_eq_none.1 e r m) (by simp)
+    | some x =>
+      have same : x = r := same_release one (List.mem_of_find?_eq_some e) m (by simpa using List.find?_some e)
+      simp [e, same, refused] at free
+  · obtain ⟨old, x, new, all, id, _, a, b, _⟩ := the_fallback_is_the_newest_plain_release s r.id f
+    have same : x = r := same_release one (by rw [all]; simp) m id
+    subst same
+    rcases h with h | h
+    · rw [a] at h; cases h
+    · exact h.1 b
+
+/-- The previous release of a state that did not withdraw it keeps its folder, so a rollback finds it. -/
+@[rule "B-BR-ESP-REL-01"]
+theorem a_rollback_finds_its_folder (s : State) (folders : List Nat) (r : Release) (p : s.previous = some r.id)
+    (found : s.releases.find? (fun x => decide (x.id = r.id)) = some r)
+    (h : r.withdrawn = false ∧ (r.pin = 0 ∨ r.pin ∉ s.revoked)) : r.id ∉ removed s folders := by
+  have free : tombstone s r = false := by
+    rcases h with ⟨a, b | b⟩ <;> simp [tombstone, a, b]
+  have t : target s = some r.id := by simp [target, p, found, free]
+  simp [removed, kept, t]
+
 /-- A withdrawn release and a revoked official identity stay in the state, so they are refused for ever. -/
+@[rule "B-BR-ESP-REL-01"]
 theorem a_withdrawal_is_never_forgotten (s : State) (r : Release) (m : r ∈ s.releases)
     (h : r.withdrawn = true ∨ r.pin ≠ 0 ∧ r.pin ∈ s.revoked) :
     r ∈ (after s).releases ∧ (after s).revoked = s.revoked := by
@@ -88,6 +138,7 @@ theorem find_filter {α} (p q : α → Bool) (l : List α) (h : ∀ a, l.find? q
       cases d : p a <;> simp [c, d, this]
 
 /-- A second cleanup finds nothing to do. -/
+@[rule "B-BR-ESP-REL-01"]
 theorem a_second_cleanup_removes_nothing (s : State) (folders : List Nat) :
     removed (after s) (folders.filter fun f => decide (f ∈ kept s)) = [] := by
   have e : fallback (after s) = fallback s := by
@@ -96,7 +147,21 @@ theorem a_second_cleanup_removes_nothing (s : State) (folders : List Nat) :
     intro r m
     have : fallback s = some r.id := by simp only [fallback, m, Option.map_some]
     simp [kept, this]
-  have k : kept (after s) = kept s := by simp only [kept, e]; rfl
+  have t : target (after s) = target s := by
+    cases p : s.previous with
+    | none => simp [target, after, p]
+    | some i =>
+      have same : (after s).releases.find? (fun r => decide (r.id = i)) =
+        s.releases.find? fun r => decide (r.id = i) := by
+        refine find_filter _ _ _ fun r m => ?_
+        have is : r.id = i := by simpa using List.find?_some m
+        cases refused : tombstone s r with
+        | true => simp
+        | false => simp [kept, target, p, m, refused, is]
+      have still : (after s).previous = some i := p
+      have marks : tombstone (after s) = tombstone s := rfl
+      simp only [target, still, p, Option.filter_some, same, marks]
+  have k : kept (after s) = kept s := by simp only [kept, e, t]; rfl
   refine List.filter_eq_nil_iff.2 fun f m => ?_
   have := (List.mem_filter.1 m).2
   rw [k]; simpa using this
@@ -380,7 +445,16 @@ def keepCases : Array Json :=
   (sets.flatMap fun (l : List Release) =>
     let current := (l.getLast?.map (·.id)).getD 0
     [none, some 1, some 3].flatMap fun (p : Option Nat) => [[], [7]].map fun (revoked : List Nat) =>
-      keepCase ⟨current, if p = some current then none else p, l, revoked⟩ [1, 2, 3, 4, 9]).toArray
+      keepCase ⟨current, if p = some current then none else p, l, revoked⟩ [1, 2, 3, 4, 9]).toArray ++
+  -- A withdrawal went back to an older release: the state calls the withdrawn one the previous release.
+  #[keepCase ⟨1, some 2, [r 1, w 2], []⟩ [1, 2], keepCase ⟨1, some 2, [r 1, r 2], []⟩ [1, 2],
+    keepCase ⟨1, some 3, [r 1, r 2, w 3], []⟩ [1, 2, 3], keepCase ⟨3, some 2, [r 1, w 2, r 3], []⟩ [1, 2, 3],
+    -- The same for an official identity: revoked with the mark, revoked without it, another one revoked, only paused.
+    keepCase ⟨1, some 2, [r 1, { id := 2, withdrawn := true, pin := 7 }], [7]⟩ [1, 2],
+    keepCase ⟨1, some 2, [r 1, o 2 7], [7]⟩ [1, 2], keepCase ⟨1, some 2, [r 1, o 2 7], [8]⟩ [1, 2],
+    keepCase ⟨1, some 2, [r 1, { id := 2, withdrawn := true, pin := 7 }], []⟩ [1, 2],
+    -- The release that is served stays, and one that the state does not list is not a withdrawn one.
+    keepCase ⟨2, some 1, [w 1, o 2 7], [7]⟩ [1, 2], keepCase ⟨2, some 5, [r 1, r 2], []⟩ [1, 2, 5]]
 
 def weeksCase (weeks : Nat) (points : List Nat) : Json :=
   vector (Json.mkObj [("weeks", weeks), ("points", toJson points)])
