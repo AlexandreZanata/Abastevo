@@ -127,7 +127,7 @@ export class ContributorsView {
         override = add<HTMLInputElement>(label, 'input', '', { type: 'checkbox', name: 'override' });
         add(label, 'span', 'Aceitar sem prova ou fora da lista');
       }
-      add(form, 'button', action === 'approve' ? 'Aprovar' : 'Rejeitar', { type: 'submit' });
+      add<HTMLButtonElement>(form, 'button', action === 'approve' ? 'Aprovar' : 'Rejeitar', { type: 'submit' }).disabled = this.decisions.busy;
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         this.decide(claim, action, reason.value, override?.checked === true);

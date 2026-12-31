@@ -137,8 +137,11 @@ test('a refresh in the middle does not swallow the answer of an approval', async
     page.byId('pilots-refresh').click();
     await settle();
     assert.equal(reasonInput(page).value, 'Conferida por telefone');
+    const rests = () => page.byId('pilots-list').querySelector('button').disabled;
+    assert.equal(rests(), true, 'the row that was read again waits too');
     release();
     await settle();
+    assert.equal(rests(), false);
     assert.equal(page.byId('pilots-status').textContent, said[0]);
     if (said[1] === '') assert.equal(page.byId('pilots-error').textContent, '');
     else assert.match(page.byId('pilots-error').textContent, said[1]);

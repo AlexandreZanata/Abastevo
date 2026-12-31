@@ -91,7 +91,7 @@ export class PilotsView {
       const reason = add<HTMLInputElement>(label, 'input', '', { id, maxlength: '500', autocomplete: 'off' });
       reason.value = typed.get(pilot.organization_id)?.value ?? '';
       this.reasons.set(pilot.organization_id, reason);
-      add(form, 'button', 'Liberar empresa', { class: 'btn-dark' });
+      add<HTMLButtonElement>(form, 'button', 'Liberar empresa', { class: 'btn-dark' }).disabled = this.commands.busy;
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         this.approve(pilot, reason.value);

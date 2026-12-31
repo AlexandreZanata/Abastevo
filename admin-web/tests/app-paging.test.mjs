@@ -248,7 +248,11 @@ test('contributors: a decision goes once, says what was done and the menu number
   await settle();
   assert.equal(sent.length, 1);
   assert.equal(text('claims-status'), 'Enviando…');
-  assert.ok(page.byId('claims-list').querySelectorAll('button').every((press) => press.disabled));
+  const rest = () => page.byId('claims-list').querySelectorAll('button').map((press) => press.disabled);
+  assert.deepEqual(rest(), [true, true, true, true]);
+  page.byId('claims-filter-form').dispatch('submit');
+  await settle();
+  assert.deepEqual(rest(), [true, true, true, true], 'the rows that were read again wait too');
   held.release();
   await settle();
   assert.equal(text('claims-status'), 'Vínculo de login-c1 aprovado.');

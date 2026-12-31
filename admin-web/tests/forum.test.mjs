@@ -593,6 +593,21 @@ test('each command of the forum repeats its operation after a lost answer, and c
   assert.equal(text('comments-status'), 'Comentário aprovado.');
 });
 
+test('a comment read again while another decision is on its way rests too', async (t) => {
+  let release;
+  const { field, go } = await forumPage(t, { answer: (call) => (call.startsWith('POST comments/') ? new Promise((resolve) => { release = () => resolve(jsonResponse(200, comment)); }) : undefined) });
+  const presses = () => field('comments').querySelectorAll('button').map((press) => press.disabled);
+  const approve = field('comments').querySelector('form');
+  approve.querySelector('input').value = REASON;
+  approve.dispatch('submit');
+  await go('/admin/accounts/');
+  await go('/admin/forum/');
+  assert.deepEqual(presses(), [true, true]);
+  release();
+  await settle();
+  assert.deepEqual(presses(), [false, false]);
+});
+
 // BO-113.
 const denied = () => refusal(401, 'admin.denied');
 test('the open post and its typed text wait for the same person after an ended session', async (t) => {

@@ -20,11 +20,9 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
   // Whether a badge in the list was given on this page.
   let done = false;
 
-  let giving = false;
   // Giving and revoking share one `Commands`: after a revocation the same
   // benefit with the same words is a new one.
   const benefits = new Commands('grant-success', 'grant-error', (busy) => {
-    giving = busy;
     restButtons('grant-save')(busy);
     restInside('grants')(busy);
   });
@@ -198,7 +196,7 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
       const revokeButton = document.createElement('button');
       revokeButton.type = 'submit';
       revokeButton.textContent = 'Revogar';
-      revokeButton.disabled = giving;
+      revokeButton.disabled = benefits.busy;
       revokeForm.appendChild(reasonInput);
       revokeForm.appendChild(revokeButton);
       revokeForm.addEventListener('submit', (event) => {
@@ -374,6 +372,7 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
       const revokeButton = document.createElement('button');
       revokeButton.type = 'submit';
       revokeButton.textContent = 'Revogar papel';
+      revokeButton.disabled = roles.busy;
       revokeForm.appendChild(reasonInput);
       revokeForm.appendChild(revokeButton);
       revokeForm.addEventListener('submit', (submitEvent) => {

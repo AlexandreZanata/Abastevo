@@ -147,6 +147,11 @@ export class Commands {
     return true;
   }
 
+  // For a row that is drawn while a command is on its way: its button rests too.
+  get busy(): boolean {
+    return this.sending !== null;
+  }
+
   // For another person: the command on its way is not waited for, repeated or
   // spoken of.
   reset(): void {

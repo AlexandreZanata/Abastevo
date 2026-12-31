@@ -180,7 +180,7 @@ export class ForumView {
       const reason = add<HTMLInputElement>(form, 'input', '', {
         type: 'text', name: approve ? 'approve-reason' : 'reject-reason', placeholder: 'Motivo da decisão (10+ caracteres)', 'aria-label': 'Motivo da decisão',
       });
-      add(form, 'button', approve ? 'Aprovar' : 'Rejeitar', { type: 'submit', class: approve ? 'btn-dark' : 'admin-secondary' });
+      add<HTMLButtonElement>(form, 'button', approve ? 'Aprovar' : 'Rejeitar', { type: 'submit', class: approve ? 'btn-dark' : 'admin-secondary' }).disabled = this.reviews.busy;
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         this.review(comment, approve, reason.value);

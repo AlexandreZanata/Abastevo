@@ -276,6 +276,21 @@ test('accounts: while a benefit is on its way no other is sent, also under anoth
   assert.equal(text('detail-error'), 'Conta alpha, envio não confirmado: Serviço indisponível. Tente mais tarde.');
 });
 
+// BO-112: a click on it would do nothing, and say nothing.
+test('roles: a badge drawn while another one is on its way rests too', async () => {
+  let release;
+  const badge = { id: 'badge-1', role: 'support_agent', label: 'Suporte A', state: 'ACTIVE', start_at: '2026-10-27T12:00:00Z', end_at: null, revoked_at: null };
+  const { page, pick } = await commands(() => new Promise((resolve) => { release = () => resolve(undefined); }), [badge]);
+  const presses = () => page.byId('role-events').querySelectorAll('button').map((press) => press.disabled);
+  assert.deepEqual(presses(), [false]);
+  await assignRoleTo(page);
+  await pick('bravo');
+  assert.deepEqual(presses(), [true]);
+  release();
+  await settle();
+  assert.deepEqual(presses(), [false]);
+});
+
 // B-BR-BO-113.
 test('accounts: an answer to the earlier person says and empties nothing for the next one', async () => {
   const revoke = (page, list) => {
