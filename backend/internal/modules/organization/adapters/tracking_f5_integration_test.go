@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	trackingpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/adapters"
 	trackingapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -191,6 +193,63 @@ func TestF5GeofencesPolygonCircleCoarseAndLateVAL30(t *testing.T) {
 	listed := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/list", map[string]any{}, 200, "", "", nil)
 	if len(listed["events"].([]any)) != 0 {
 		t.Fatal("coarse fixes must not certify geofence crossings", listed["events"])
+	}
+}
+
+// B-BR-EMP-567: positions that arrive long after they were taken tell the
+// history of the fence, and nobody is told as if it happened now. The limits of
+// the geometry are those of the domain and of the table.
+func TestF5LateCrossingIsHistoryWithoutAnAlert(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	org := x.scope.OrgID().String()
+	session := x.recordedTrack(t)
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	create := func(corners, want int, code string) {
+		t.Helper()
+		ring := make([]map[string]any, corners)
+		for i := range ring {
+			turn := 2 * math.Pi * float64(i) / float64(corners)
+			ring[i] = map[string]any{"lat_e7": -100000000 + int(1e5*math.Sin(turn)), "lon_e7": -500000000 + int(1e5*math.Cos(turn))}
+		}
+		matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/create", map[string]any{
+			"schema_version": 1, "operation_id": onboardingID(t), "name": "Synthetic ring", "kind": "POLYGON", "vertices": ring,
+			"on_enter": true, "on_exit": true, "dwell_seconds": 0, "enabled": true,
+		}, want, code, "", nil)
+	}
+	create(101, 422, "GEOFENCE_INVALID_GEOMETRY")
+	create(100, 200, "")
+	record := func(seconds int, lat int32) {
+		t.Helper()
+		if err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			if err := x.tracking.LockTripTx(t.Context(), tx, x.scope, x.trip); err != nil {
+				return err
+			}
+			return x.tracking.ProjectVehicleGPSTx(t.Context(), tx, x.scope, x.trip, session, onboardingID(t),
+				[]trackingapp.StoredFix{{At: x.at(seconds), Lat: lat, Lon: -500000000, Accuracy: 8}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const inside, outside = -100000000, -101000000
+	record(-2700, inside)
+	record(-2400, outside) // Left 40 minutes ago and is known only now.
+	record(50, inside)
+	listed := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/list", map[string]any{}, 200, "", "", nil)
+	late := map[string]any{}
+	for _, item := range listed["events"].([]any) {
+		event := item.(map[string]any)
+		late[event["event_kind"].(string)] = event["late_suppressed"]
+	}
+	if len(late) != 2 || late["EXIT"] != true || late["ENTER"] != false {
+		t.Fatal("history of the fence", listed["events"])
+	}
+	var alerts, exits int
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE event_kind='EXIT') FROM org_tracking_alerts
+ WHERE org_id=$1 AND kind='GEOFENCE'`, org).Scan(&alerts, &exits); err != nil || alerts != 1 || exits != 0 {
+		t.Fatal("alerts of the fence", alerts, exits, err)
 	}
 }
 
