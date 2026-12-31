@@ -124,9 +124,9 @@ existing subscriptions.
   the renewals that a person or an account deletion asked to end
   (`payment_billing_exit_sources`). A source waits fifteen minutes after its
   first failure and twice as long after each other one, up to twelve hours;
-  twenty attempts take a week. An outage or a refused key is tried again; an
-  answer that names another subscription, and the twentieth failure, become
-  `REVIEW`. The watch of the modules tells a request that is open for a day
+  twenty attempts take a week. An outage, a refused key and a provider that is
+  busy with another call (409) are tried again; an answer that names another
+  subscription, and the twentieth failure, become `REVIEW`. The watch of the modules tells a request that is open for a day
   or in `REVIEW` while the subscription still renews (`payments/leaving-stuck`):
   end the subscription in the page of the provider, and the notice of the
   provider closes the incident.
