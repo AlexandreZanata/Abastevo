@@ -3,12 +3,20 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
 )
 
-const billingExitLeaseTTL = 30 * time.Second
+const (
+	billingExitLeaseTTL = 30 * time.Second
+	// billingExitAttempts is the limit of payment_billing_exit_sources.attempts.
+	billingExitAttempts = 20
+	// One pass of the worker shares its slot with other jobs.
+	billingExitPass       = 20
+	billingExitPassBudget = 2 * time.Minute
+)
 
 type BillingExitService struct {
 	Store    BillingExitStore
@@ -46,8 +54,8 @@ func (s *BillingExitService) Cancel(ctx context.Context, principal Principal, op
 }
 
 // RequestAccountExit records the durable intent used by account deletion. It
-// never refunds and returns nil once the intent is stored even if provider
-// cancellation is pending or unavailable.
+// never refunds and returns nil once the intent is stored: the deletion does not
+// wait for a provider, and Drain tries again what failed here.
 func (s *BillingExitService) RequestAccountExit(ctx context.Context, accountID string) error {
 	if s == nil || s.Store == nil || !domain.ValidID(accountID) {
 		return domain.ErrInvalid
@@ -113,6 +121,7 @@ func (s *BillingExitService) Export(ctx context.Context, principal Principal, pr
 	return s.Store.BillingHistory(ctx, principal.AccountID, limit)
 }
 
+// process tries every open source of one request now, whoever asked.
 func (s *BillingExitService) process(ctx context.Context, exit BillingExit) (BillingExit, error) {
 	if exit.State == "DONE" {
 		return exit, nil
@@ -121,68 +130,82 @@ func (s *BillingExitService) process(ctx context.Context, exit BillingExit) (Bil
 	if err != nil {
 		return exit, err
 	}
-	for i := range sources {
-		if sources[i].State == "DONE" {
+	for _, source := range sources {
+		if source.State == "DONE" || source.State == "REVIEW" {
 			continue
 		}
-		claimed, err := s.Store.ClaimBillingExitSource(ctx, sources[i].ID, s.now().Add(s.leaseTTL()))
+		if _, _, err := s.attempt(ctx, source); err != nil {
+			return exit, err
+		}
+	}
+	return s.Store.BillingExit(ctx, exit.ID)
+}
+
+// Drain tries again what one account of a provider did not confirm (B-BR-PAY-19).
+// A provider that does not answer ends the pass: the others would only spend
+// their attempts. What failed waits longer, so it never holds the rest.
+func (s *BillingExitService) Drain(ctx context.Context, channel BillingExitChannel) (int, error) {
+	if s == nil || s.Store == nil {
+		return 0, domain.ErrUnavailable
+	}
+	if err := s.Store.GiveUpBillingExitSources(ctx, channel, s.now(), billingExitPass); err != nil {
+		return 0, err
+	}
+	due, err := s.Store.DueBillingExitSources(ctx, channel, billingExitPass)
+	if err != nil {
+		return 0, err
+	}
+	ended, started := 0, time.Now()
+	for _, source := range due {
+		if time.Since(started) > billingExitPassBudget {
+			break
+		}
+		state, tried, err := s.attempt(ctx, source)
 		if err != nil {
-			return exit, err
+			return ended, err
 		}
-		if !claimed {
-			continue
-		}
-		source := sources[i]
-		done, lastErr := s.cancelSource(ctx, source)
-		source.LastEventAt = s.now()
-		if done {
-			source.State = "DONE"
-			source.LastError = ""
-		} else if lastErr != nil && (errors.Is(lastErr, domain.ErrUnavailable) || errors.Is(lastErr, ErrAmbiguous)) {
-			source.State = "PENDING"
-			source.LastError = boundedError(lastErr)
-		} else {
-			source.State = "REVIEW"
-			source.LastError = boundedError(lastErr)
-		}
-		if err := s.Store.ResolveBillingExitSource(ctx, source); err != nil {
-			return exit, err
-		}
-		sources[i] = source
-	}
-	state := "PENDING"
-	lastError := ""
-	for _, source := range sources {
-		if source.State == "REVIEW" {
-			state = "REVIEW"
-			lastError = source.LastError
+		if state == "PENDING" && tried {
 			break
 		}
-		if source.State != "DONE" {
-			state = "PENDING"
-			if source.LastError != "" {
-				lastError = source.LastError
-			}
+		if state == "DONE" {
+			ended++
 		}
 	}
-	allDone := true
-	for _, source := range sources {
-		if source.State != "DONE" {
-			allDone = false
-			break
-		}
+	return ended, nil
+}
+
+// attempt asks the provider once. The claim is a lease: a process that stops in
+// the middle leaves the source to the next one when it runs out, and an answer
+// that comes after that is not written.
+func (s *BillingExitService) attempt(ctx context.Context, source BillingExitSource) (state string, tried bool, err error) {
+	claimed, err := s.Store.ClaimBillingExitSource(ctx, source, s.now().Add(s.leaseTTL()))
+	if err != nil || !claimed {
+		return source.State, false, err
 	}
-	if allDone {
-		state = "DONE"
-		lastError = ""
+	source.Attempts++
+	call, cancel := context.WithTimeout(ctx, s.leaseTTL())
+	done, failure := s.cancelSource(call, source)
+	cancel()
+	source.State, source.LastEventAt = "PENDING", s.now()
+	source.LastError = boundedError(failure)
+	switch {
+	case done:
+		source.State, source.LastError = "DONE", ""
+	case source.Attempts >= billingExitAttempts || !billingExitPasses(failure):
+		source.State = "REVIEW"
 	}
-	exit.State = state
-	exit.LastError = lastError
-	exit.LastEventAt = s.now()
-	if err := s.Store.UpdateBillingExit(ctx, exit); err != nil {
-		return exit, err
+	err = s.Store.ResolveBillingExitSource(ctx, source)
+	if errors.Is(err, domain.ErrStale) {
+		return "PENDING", true, nil
 	}
-	return exit, nil
+	return source.State, true, err
+}
+
+// billingExitPasses tells a failure that ends by itself, or by a new key of ours,
+// from one that needs a person.
+func billingExitPasses(failure error) bool {
+	return errors.Is(failure, domain.ErrUnavailable) || errors.Is(failure, ErrAmbiguous) || errors.Is(failure, ErrProviderUnauthorized) ||
+		errors.Is(failure, context.DeadlineExceeded) || errors.Is(failure, context.Canceled)
 }
 
 func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExitSource) (bool, error) {
@@ -203,7 +226,9 @@ func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExi
 		if stripeRenewalFenced(fact) {
 			return true, s.persistBillingCard(ctx, source, fact)
 		}
-		if err := s.Stripe.CancelRenewal(ctx, source.RemoteID, "pay:exit:"+source.ID+":cancel"); err != nil {
+		// Stripe repeats the first answer of a key for a day, also a failure, so
+		// each attempt has its own. To end a subscription twice changes nothing.
+		if err := s.Stripe.CancelRenewal(ctx, source.RemoteID, fmt.Sprintf("pay:exit:%s:cancel:%d", source.ID, source.Attempts)); err != nil {
 			return false, err
 		}
 		fact, err = s.Stripe.RetrieveLifecycle(ctx, source.RemoteID)
@@ -213,7 +238,10 @@ func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExi
 		if err := s.persistBillingCard(ctx, source, fact); err != nil {
 			return false, err
 		}
-		return stripeRenewalFenced(fact), nil
+		if !stripeRenewalFenced(fact) {
+			return false, ErrAmbiguous
+		}
+		return true, nil
 	case domain.ChannelPixAutomatic:
 		if s.PixAuto == nil || s.PixAuto.Provider == nil {
 			return false, domain.ErrUnavailable
@@ -228,8 +256,11 @@ func (s *BillingExitService) cancelSource(ctx context.Context, source BillingExi
 		if authorization.ID != source.RemoteID {
 			return false, domain.ErrBinding
 		}
+		// The newest mandate of the account can be another one, made after this request.
 		mandate, err := s.Store.MandateForAccount(ctx, source.AccountID, source.OfferID)
-		if err == nil {
+		if err == nil && mandate.RemoteAuthorizationID != source.RemoteID {
+			mandate = MandateRecord{}
+		} else if err == nil {
 			if authorization.CustomerID != mandate.RemoteCustomerID ||
 				authorization.ContractID != mandate.ContractID {
 				return false, domain.ErrBinding

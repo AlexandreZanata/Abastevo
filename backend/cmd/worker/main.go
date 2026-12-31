@@ -658,6 +658,7 @@ func run() error {
 		}
 		return nil
 	}
+	billingExits := composeBillingExits(cfg, raw, time.Now)
 	handlers := map[string]jobs.Handler{
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
@@ -665,6 +666,7 @@ func run() error {
 		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw, logger),
 		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
+		payjobs.KindBillingExit:       billingExits,
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
 			ListingURL:  source.ANPListingURL,
@@ -1277,6 +1279,12 @@ func run() error {
 			Build: func(period string) map[string]any {
 				return map[string]any{"version": 1, "snapshot": "api:daily:" + period}
 			},
+		},
+		{
+			Name: "payment-billing-exit-retry", Kind: payjobs.KindBillingExit, Version: 1,
+			Interval: 15 * time.Minute, Enabled: len(billingExits.Channels) > 0, Reason: "no payment provider is configured",
+			Coalesce: true,
+			Build:    func(string) map[string]any { return map[string]any{"version": 1} },
 		},
 		{
 			Name: "suggestion-verify-hourly", Kind: "suggestion-verify", Version: 1,

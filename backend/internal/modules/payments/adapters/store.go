@@ -1932,42 +1932,20 @@ func (s *Store) BillingExitSources(ctx context.Context, exitID string) ([]app.Bi
 	return billingExitSourceRecords(rows), nil
 }
 
-func (s *Store) UpdateBillingExit(ctx context.Context, exit app.BillingExit) error {
-	if s == nil || s.Pool == nil {
-		return domain.ErrUnavailable
-	}
-	uid, err := toUUID(exit.ID)
-	if err != nil || (exit.State != "PENDING" && exit.State != "DONE" && exit.State != "REVIEW") ||
-		exit.LastEventAt.IsZero() || len(exit.LastError) > 500 {
-		return domain.ErrInvalid
-	}
-	ctx, cancel := context.WithTimeout(ctx, opTimeout)
-	defer cancel()
-	rows, err := qpay.New(s.Pool).UpdatePaymentBillingExit(ctx, qpay.UpdatePaymentBillingExitParams{
-		State: exit.State, LastEventAt: stamp(exit.LastEventAt),
-		LastError: exit.LastError, ID: uid,
-	})
-	if err != nil {
-		return dbError(err)
-	}
-	if rows != 1 {
-		return domain.ErrStale
-	}
-	return nil
-}
-
-func (s *Store) ClaimBillingExitSource(ctx context.Context, id string, leaseUntil time.Time) (bool, error) {
+// ClaimBillingExitSource takes one attempt. It refuses a source that somebody
+// else tried since it was read, so that two workers do not ask twice.
+func (s *Store) ClaimBillingExitSource(ctx context.Context, source app.BillingExitSource, leaseUntil time.Time) (bool, error) {
 	if s == nil || s.Pool == nil {
 		return false, domain.ErrUnavailable
 	}
-	uid, err := toUUID(id)
+	uid, err := toUUID(source.ID)
 	if err != nil || leaseUntil.IsZero() {
 		return false, domain.ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	rows, err := qpay.New(s.Pool).ClaimPaymentBillingExitSource(ctx, qpay.ClaimPaymentBillingExitSourceParams{
-		LeaseUntil: stamp(leaseUntil), ID: uid,
+		LeaseUntil: stamp(leaseUntil), ID: uid, Attempts: int32(source.Attempts),
 	})
 	if err != nil {
 		return false, dbError(err)
@@ -1975,6 +1953,8 @@ func (s *Store) ClaimBillingExitSource(ctx context.Context, id string, leaseUnti
 	return rows == 1, nil
 }
 
+// ResolveBillingExitSource ends the attempt that source.Attempts counts and tells
+// the request. It is stale when the lease ran out and somebody else took over.
 func (s *Store) ResolveBillingExitSource(ctx context.Context, source app.BillingExitSource) error {
 	if s == nil || s.Pool == nil {
 		return domain.ErrUnavailable
@@ -1984,19 +1964,86 @@ func (s *Store) ResolveBillingExitSource(ctx context.Context, source app.Billing
 		source.LastEventAt.IsZero() || len(source.LastError) > 500 {
 		return domain.ErrInvalid
 	}
+	return s.settleBillingExit(ctx, source.ExitID, source.LastEventAt, func(ctx context.Context, q *qpay.Queries) (int64, error) {
+		return q.ResolvePaymentBillingExitSource(ctx, qpay.ResolvePaymentBillingExitSourceParams{
+			State: source.State, LastError: source.LastError, LastEventAt: stamp(source.LastEventAt),
+			ID: uid, Attempts: int32(source.Attempts),
+		})
+	})
+}
+
+// settleBillingExit changes one source and, in the same transaction, the state of
+// its request. The lock comes first, so that the last of two sources sees both.
+func (s *Store) settleBillingExit(ctx context.Context, exitID string, at time.Time, change func(context.Context, *qpay.Queries) (int64, error)) error {
+	uid, err := toUUID(exitID)
+	if err != nil {
+		return domain.ErrInvalid
+	}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
-	rows, err := qpay.New(s.Pool).ResolvePaymentBillingExitSource(ctx, qpay.ResolvePaymentBillingExitSourceParams{
-		State: source.State, LastError: source.LastError,
-		LastEventAt: stamp(source.LastEventAt), ID: uid,
-	})
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	defer rollback(tx)
+	q := qpay.New(tx)
+	if _, err := q.LockPaymentBillingExit(ctx, uid); err != nil {
+		return dbError(err)
+	}
+	rows, err := change(ctx, q)
 	if err != nil {
 		return dbError(err)
 	}
 	if rows != 1 {
 		return domain.ErrStale
 	}
+	if _, err := q.SettlePaymentBillingExit(ctx, qpay.SettlePaymentBillingExitParams{LastEventAt: stamp(at), ID: uid}); err != nil {
+		return dbError(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.ErrUnavailable
+	}
 	return nil
+}
+
+// GiveUpBillingExitSources leaves to a person what used its last attempt without
+// an answer.
+func (s *Store) GiveUpBillingExitSources(ctx context.Context, channel app.BillingExitChannel, at time.Time, limit int) error {
+	if s == nil || s.Pool == nil {
+		return domain.ErrUnavailable
+	}
+	list, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	rows, err := qpay.New(s.Pool).ListSpentPaymentBillingExitSources(list, qpay.ListSpentPaymentBillingExitSourcesParams{
+		Provider: string(channel.Provider), Environment: string(channel.Environment), Merchant: channel.Merchant, LimitCount: int32(limit),
+	})
+	if err != nil {
+		return dbError(err)
+	}
+	for _, row := range rows {
+		if err := s.settleBillingExit(ctx, uuidText(row.ExitID), at, func(ctx context.Context, q *qpay.Queries) (int64, error) {
+			return q.GiveUpPaymentBillingExitSource(ctx, row.ID)
+		}); err != nil && !errors.Is(err, domain.ErrStale) {
+			return err
+		}
+	}
+	return nil
+}
+
+// DueBillingExitSources lists what a worker tries now, the longest wait first.
+func (s *Store) DueBillingExitSources(ctx context.Context, channel app.BillingExitChannel, limit int) ([]app.BillingExitSource, error) {
+	if s == nil || s.Pool == nil {
+		return nil, domain.ErrUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	rows, err := qpay.New(s.Pool).ListDuePaymentBillingExitSources(ctx, qpay.ListDuePaymentBillingExitSourcesParams{
+		Provider: string(channel.Provider), Environment: string(channel.Environment), Merchant: channel.Merchant, LimitCount: int32(limit),
+	})
+	if err != nil {
+		return nil, dbError(err)
+	}
+	return billingExitSourceRecords(rows), nil
 }
 
 func (s *Store) BillingSources(ctx context.Context, accountID string) ([]app.BillingSource, error) {

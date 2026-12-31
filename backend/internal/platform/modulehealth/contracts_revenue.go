@@ -64,7 +64,7 @@ func paymentsContract() Contract {
 	return Contract{
 		Module: "payments", Label: "Pagamentos por cartão e Pix",
 		Paths: []string{"/v1/payments"},
-		Jobs:  []string{"payment-inbox", "payment-settlement"},
+		Jobs:  []string{"payment-inbox", "payment-settlement", "payment-billing-exit"},
 		Checks: []Check{{
 			// A notice about a later month waits for its day on purpose, and a new try is
 			// never more than two minutes away; payment_inbox_pending_idx.
@@ -116,6 +116,18 @@ WHERE environment = 'production' AND state IN ('REQUESTED', 'PENDING') AND reque
       AND x.state <> 'DONE' AND x.provider = s.provider AND x.merchant = s.merchant AND x.remote_id = s.remote_id
       AND NOT EXISTS (SELECT 1 FROM payment_billing_exit_sources y WHERE y.account_id = s.account_id AND y.remote_id = s.remote_id
         AND y.provider = s.provider AND y.merchant = s.merchant AND y.state = 'DONE' AND y.created_at > x.created_at)))`,
+		}, {
+			// Seven tries fit in the first day, so an open request that is older says that
+			// nobody tries or that the bank refuses; payment_billing_exit_sources_pending_idx.
+			Name: "leaving-stuck", Rule: "B-BR-PAY-19", Level: Degraded, Every: time.Hour,
+			Says: "Pessoas pediram para parar a cobrança e o sistema não conseguiu em um dia, ou desistiu. Cancele a assinatura na página do provedor de pagamento.",
+			Count: `SELECT count(*) FROM payment_billing_exit_sources x
+WHERE x.environment = 'production' AND x.state IN ('PENDING', 'CANCELING', 'REVIEW')
+  AND (x.state = 'REVIEW' OR x.created_at < now() - interval '1 day')
+  AND (EXISTS (SELECT 1 FROM payment_contracts c WHERE c.provider = x.provider AND c.environment = x.environment AND c.merchant = x.merchant
+      AND c.remote_subscription_id = x.remote_id AND c.provider_status IN ('active', 'trialing', 'past_due') AND NOT c.cancel_at_period_end)
+    OR EXISTS (SELECT 1 FROM payment_mandates m WHERE m.provider = x.provider AND m.environment = x.environment AND m.merchant = x.merchant
+      AND m.remote_authorization_id = x.remote_id AND m.status = 'ACTIVE'))`,
 		}, {
 			// Only a dispute about an unknown payment makes a hold, and no page closes one
 			// yet: the notice ends with the dispute or after a month; payment_provider_holds_open_idx.

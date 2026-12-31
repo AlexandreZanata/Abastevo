@@ -452,14 +452,58 @@ SET state='CANCELING',lease_until=sqlc.arg(lease_until)::timestamptz,
     attempts=attempts+1,updated_at=clock_timestamp()
 WHERE id=sqlc.arg(id)::uuid AND state IN ('PENDING','CANCELING')
   AND (lease_until IS NULL OR lease_until<=clock_timestamp())
-  AND attempts<20;
+  AND attempts=sqlc.arg(attempts)::int AND attempts<20;
 
 -- name: ResolvePaymentBillingExitSource :execrows
 UPDATE payment_billing_exit_sources
 SET state=sqlc.arg(state),last_error=sqlc.arg(last_error),
     last_event_at=sqlc.arg(last_event_at)::timestamptz,lease_until=NULL,
     updated_at=clock_timestamp()
-WHERE id=sqlc.arg(id)::uuid AND state='CANCELING';
+WHERE id=sqlc.arg(id)::uuid AND state='CANCELING' AND attempts=sqlc.arg(attempts)::int;
+
+-- name: ListDuePaymentBillingExitSources :many
+-- What the worker tries now. Each failure doubles the wait, from fifteen minutes
+-- to twelve hours: twenty attempts take a week.
+SELECT * FROM payment_billing_exit_sources
+WHERE state IN ('PENDING','CANCELING') AND attempts<20
+  AND provider=sqlc.arg(provider) AND environment=sqlc.arg(environment) AND merchant=sqlc.arg(merchant)
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+  AND (attempts=0 OR updated_at<=clock_timestamp()-make_interval(mins=>LEAST(15*power(2,attempts-1),720)::int))
+ORDER BY updated_at,id
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: ListSpentPaymentBillingExitSources :many
+-- The last attempt ended without an answer: the process stopped in the middle.
+SELECT id,exit_id FROM payment_billing_exit_sources
+WHERE state IN ('PENDING','CANCELING') AND attempts>=20
+  AND provider=sqlc.arg(provider) AND environment=sqlc.arg(environment) AND merchant=sqlc.arg(merchant)
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+ORDER BY updated_at,id
+LIMIT sqlc.arg(limit_count)::int;
+
+-- name: GiveUpPaymentBillingExitSource :execrows
+UPDATE payment_billing_exit_sources
+SET state='REVIEW',lease_until=NULL,updated_at=clock_timestamp(),
+    last_error=CASE WHEN last_error='' THEN 'attempts-spent' ELSE last_error END
+WHERE id=sqlc.arg(id)::uuid AND state IN ('PENDING','CANCELING') AND attempts>=20
+  AND (lease_until IS NULL OR lease_until<=clock_timestamp());
+
+-- name: LockPaymentBillingExit :one
+SELECT id FROM payment_billing_exits WHERE id=sqlc.arg(id)::uuid FOR UPDATE;
+
+-- name: SettlePaymentBillingExit :execrows
+-- The request says what its sources say; the caller holds LockPaymentBillingExit.
+UPDATE payment_billing_exits e
+SET state=s.state,last_error=s.last_error,updated_at=clock_timestamp(),
+    last_event_at=GREATEST(e.last_event_at,sqlc.arg(last_event_at)::timestamptz)
+FROM (
+  SELECT CASE WHEN bool_or(x.state='REVIEW') THEN 'REVIEW'
+              WHEN bool_or(x.state<>'DONE') THEN 'PENDING' ELSE 'DONE' END AS state,
+         COALESCE((array_agg(x.last_error ORDER BY (x.state='REVIEW') DESC,x.updated_at DESC)
+                   FILTER (WHERE x.state<>'DONE' AND x.last_error<>''))[1],'') AS last_error
+  FROM payment_billing_exit_sources x WHERE x.exit_id=sqlc.arg(id)::uuid
+) s
+WHERE e.id=sqlc.arg(id)::uuid;
 
 -- name: ListPaymentBillingCardsForAccount :many
 SELECT * FROM payment_contracts
