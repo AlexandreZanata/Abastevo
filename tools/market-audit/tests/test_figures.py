@@ -111,6 +111,37 @@ class National(unittest.TestCase):
         self.assertEqual(row["expected"], -5 * cities)
         self.assertEqual(row["observed"], 100_000 - 5 * cities)
 
+    def test_the_distance_may_move_by_one_thousandth_of_the_fleet(self):
+        def moved(share):
+            def change(a, b):
+                b["MT"]["modelTotal"] += round(b["MT"]["total"] * share)
+
+            return rows(self.compared(change), "bases-relation-changed")
+
+        self.assertEqual(moved(0.0008), [])
+        self.assertEqual([r["code"] for r in moved(0.0013)], ["MT"])
+
+    def test_the_tables_of_movement(self):
+        def change(a, b):
+            for item, count in zip(a[CITY]["types"], (0, 1)):
+                item["count"] = count
+            for item in b[CITY]["types"][:2]:
+                item["count"] = 9
+            b[CITY]["total"] = a[CITY]["total"]
+            b[OTHER]["total"] = a[OTHER]["total"] - 1
+
+        report = self.compared(change)
+        tables = {t["title"]: t for t in report.tables}
+        zero = tables["Movement by type from a base of zero"]["rows"]
+        self.assertEqual([(r[1], r[5], r[6]) for r in zero], [(CITY, 0, 9)])
+        self.assertEqual(report.figures["placesWithSmallerFleet"], 1)
+        national = tables["Brazil and UFs"]
+        self.assertEqual(
+            [c.lower() for c in national["columns"]],
+            ["code", "uf", "place", "before", "after", "movement", "%"],
+        )
+        self.assertEqual({len(r) for r in national["rows"]}, {7})
+
     def test_a_renavam_month_is_repeated_only_when_every_place_is_equal(self):
         def keep(chosen):
             def change(a, b):
@@ -198,6 +229,16 @@ class Lists(unittest.TestCase):
 
 
 class Runs(Tools):
+    def test_the_effort_of_a_command_without_options(self):
+        """A report of speed or of formats says nothing about a default."""
+        reader = ["--reader", "r", "--output", "o"]
+        args = cli.parser().parse_args(
+            ["replay", *reader, "--edition", "e", "--sources", "s"]
+        )
+        self.assertEqual((args.warmup, args.runs, args.timeout), (1, 3, 900))
+        self.assertIsNone(args.cpu)
+        self.assertEqual(cli.parser().parse_args(["matrix", *reader]).timeout, 60)
+
     def test_the_cost_of_the_auditor(self):
         """User and system time together, and the time between two readings."""
         used = SimpleNamespace(ru_utime=2.5, ru_stime=0.25, ru_maxrss=7)
