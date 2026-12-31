@@ -206,7 +206,7 @@ struct CargoGameView: View {
         } else if phase == .paused {
             GamePanel(title: GameText.plain("android.game_cargo_paused"), text: GameText.plain("android.game_cargo_paused_text"), spoken: game.fieldWords) {
                 GamePanelButton(text: GameText.plain("android.games_continue"), tag: "cargo_play") { phase = .playing }
-                HStack(spacing: 8) {
+                PanelPair {
                     choice(GameText.plain("android.games_new"), tag: "game_new") {
                         if game.isStarted { asksNew = true } else { startNew() }
                     }

@@ -223,6 +223,33 @@ struct GamePanelButton: View {
     }
 }
 
+/// Two buttons of a panel side by side, or one under the other where their words need more than half of it.
+struct PanelPair: Layout {
+    private let gap: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        return CGSize(width: width, height: places(width, subviews).last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, place) in zip(subviews, places(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), anchor: .topLeading, proposal: ProposedViewSize(place.size))
+        }
+    }
+
+    private func places(_ width: CGFloat, _ views: Subviews) -> [CGRect] {
+        let half = (width - gap) / 2
+        let isBeside = views.allSatisfy { $0.sizeThatFits(.unspecified).width <= half }
+        let each = isBeside ? half : width
+        let height = views.map { $0.sizeThatFits(ProposedViewSize(width: each, height: nil)).height }.max() ?? 0
+        return views.indices.map { index in
+            let step = CGFloat(index)
+            return CGRect(x: isBeside ? (each + gap) * step : 0, y: isBeside ? 0 : (height + gap) * step, width: each, height: height)
+        }
+    }
+}
+
 /// The end of a game or of a round, with the button `again` that goes on. B-BR-GAME-04: it can come under the finger that
 /// still taps the table, so its buttons wait too.
 struct GameResult: View {

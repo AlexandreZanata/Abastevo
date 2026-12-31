@@ -47,7 +47,8 @@ and won matches (Dominó). Zero means none yet. An undo never lowers a record.
 **B-BR-GAME-06 · Made for tired eyes.** Every touch place is 48 dp or more where the
 board allows it, every action has a word under its icon and nothing depends on colour
 alone. The text on the table keeps the size of the drawing; the text around it
-follows the font size of the phone. No clock presses the player except in Carga
+follows the font size of the phone. No word of a button breaks: two buttons of a
+panel stand one under the other where they need it. No clock presses the player except in Carga
 Certa, whose pace is calm until the player changes it. A resting finger on
 the table cannot block another finger. Once another finger has played on the
 table or used a button of the page, the resting finger adds no move when it

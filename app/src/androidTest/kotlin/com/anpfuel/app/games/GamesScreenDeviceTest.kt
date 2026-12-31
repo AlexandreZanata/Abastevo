@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -220,6 +222,21 @@ class GamesScreenDeviceTest {
         for (tag in listOf("cargo_play", "cargo_left", "cargo_turn", "cargo_right", "cargo_drop")) {
             val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
             assertTrue("$tag shows ${node.boundsInRoot} of ${node.size}", node.boundsInRoot.height >= node.size.height - 1)
+        }
+    }
+
+    @Test
+    fun noWordBreaksInThePauseOfASmallLyingPhone() {
+        isSmallAndLying = true
+        store.save(GameId.CARGO, CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!)
+        open(GameId.CARGO)
+        for (tag in listOf("game_new", "game_options")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            val layout = layouts.single()
+            val text = layout.layoutInput.text.text
+            val ends = (0 until layout.lineCount - 1).map { layout.getLineEnd(it) }
+            assertTrue("$text breaks at $ends", ends.none { text[it - 1].isLetter() && text[it].isLetter() })
         }
     }
 

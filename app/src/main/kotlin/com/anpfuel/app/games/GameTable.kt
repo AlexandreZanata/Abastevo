@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -228,6 +229,20 @@ internal fun GamePanel(title: String, text: String, record: Boolean = false, spo
 internal fun PanelButton(text: Int, tag: String, onClick: () -> Unit) {
     val hands = LocalGameHands.current
     Button({ hands.rest(); onClick() }, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
+}
+
+/** Two buttons of a panel side by side, or one under the other where a word of them would break. */
+@Composable
+internal fun PanelPair(buttons: @Composable () -> Unit) = Layout(buttons, Modifier.fillMaxWidth()) { parts, room ->
+    val gap = 8.dp.roundToPx()
+    val half = (room.maxWidth - gap) / 2
+    val isBeside = parts.all { it.minIntrinsicWidth(Constraints.Infinity) <= half }
+    val width = if (isBeside) half else room.maxWidth
+    val height = parts.maxOf { it.maxIntrinsicHeight(width) }
+    val placed = parts.map { it.measure(Constraints.fixed(width, height)) }
+    layout(room.maxWidth, if (isBeside) height else (height + gap) * placed.size - gap) {
+        placed.forEachIndexed { i, part -> if (isBeside) part.placeRelative((width + gap) * i, 0) else part.placeRelative(0, (height + gap) * i) }
+    }
 }
 
 /**

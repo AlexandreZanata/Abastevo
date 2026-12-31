@@ -220,11 +220,11 @@ internal fun CargoScreen(
                 }
                 else -> GamePanel(stringResource(R.string.game_cargo_paused), stringResource(R.string.game_cargo_paused_text), spoken = game.fieldWords()) {
                     PanelButton(R.string.games_continue, "cargo_play") { phase = CargoPhase.PLAYING }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton({ if (game.isStarted) asksNew = true else startNew() }, Modifier.weight(1f).testTag("game_new")) {
+                    PanelPair {
+                        OutlinedButton({ if (game.isStarted) asksNew = true else startNew() }, Modifier.testTag("game_new")) {
                             Text(stringResource(R.string.games_new), textAlign = TextAlign.Center)
                         }
-                        OutlinedButton({ optionsOpen.value = true }, Modifier.weight(1f).testTag("game_options")) {
+                        OutlinedButton({ optionsOpen.value = true }, Modifier.testTag("game_options")) {
                             Text(stringResource(R.string.games_options), textAlign = TextAlign.Center)
                         }
                     }
