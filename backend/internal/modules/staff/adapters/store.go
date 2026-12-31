@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	qstaff "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/staff"
@@ -19,6 +20,10 @@ import (
 type Store struct{ Pool *pgxpool.Pool }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
+
+// unavailable keeps the cause behind ErrUnavailable, so the log can name its
+// class. The text of the cause may hold a value: never write it anywhere.
+func unavailable(cause error) error { return fmt.Errorf("%w: %w", domain.ErrUnavailable, cause) }
 
 func uid(raw string) pgtype.UUID {
 	var id pgtype.UUID
@@ -71,7 +76,7 @@ func (s *Store) LockEligibleAccount(ctx context.Context, tx pgx.Tx, accountID st
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrIneligible
 		}
-		return domain.ErrUnavailable
+		return unavailable(err)
 	}
 	if row.Status != "active" {
 		return domain.ErrIneligible
@@ -87,7 +92,7 @@ func (s *Store) GetActiveAssignment(ctx context.Context, tx pgx.Tx, accountID, r
 		return domain.Assignment{}, false, nil
 	}
 	if err != nil {
-		return domain.Assignment{}, false, domain.ErrUnavailable
+		return domain.Assignment{}, false, unavailable(err)
 	}
 	return convert(row), true, nil
 }
@@ -108,7 +113,7 @@ func (s *Store) Insert(ctx context.Context, tx pgx.Tx, in domain.Assignment) (do
 				return domain.Assignment{}, domain.ErrIneligible
 			}
 		}
-		return domain.Assignment{}, domain.ErrUnavailable
+		return domain.Assignment{}, unavailable(err)
 	}
 	return convert(row), nil
 }
@@ -119,7 +124,7 @@ func (s *Store) Get(ctx context.Context, tx pgx.Tx, id string) (domain.Assignmen
 		return domain.Assignment{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return domain.Assignment{}, domain.ErrUnavailable
+		return domain.Assignment{}, unavailable(err)
 	}
 	return convert(row), nil
 }
@@ -132,14 +137,14 @@ func (s *Store) Revoke(ctx context.Context, tx pgx.Tx, id string, now time.Time,
 		return convert(row), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return domain.Assignment{}, domain.ErrUnavailable
+		return domain.Assignment{}, unavailable(err)
 	}
 	existing, getErr := qstaff.New(tx).GetAssignment(ctx, uid(id))
 	if errors.Is(getErr, pgx.ErrNoRows) {
 		return domain.Assignment{}, domain.ErrNotFound
 	}
 	if getErr != nil {
-		return domain.Assignment{}, domain.ErrUnavailable
+		return domain.Assignment{}, unavailable(getErr)
 	}
 	if existing.State == string(domain.StateRevoked) {
 		return domain.Assignment{}, domain.ErrAlreadyRevoked
@@ -152,7 +157,19 @@ func (s *Store) Active(ctx context.Context, tx pgx.Tx, accountID string, now tim
 		AccountID: uid(accountID), Now: stamp(now),
 	})
 	if err != nil {
-		return nil, domain.ErrUnavailable
+		return nil, unavailable(err)
+	}
+	out := make([]domain.Assignment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, convert(row))
+	}
+	return out, nil
+}
+
+func (s *Store) ListByAccount(ctx context.Context, accountID string) ([]domain.Assignment, error) {
+	rows, err := qstaff.New(s.Pool).ListAssignmentsByAccount(ctx, uid(accountID))
+	if err != nil {
+		return nil, unavailable(err)
 	}
 	out := make([]domain.Assignment, 0, len(rows))
 	for _, row := range rows {

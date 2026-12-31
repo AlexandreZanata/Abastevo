@@ -380,14 +380,16 @@ func (q *Queries) ListCommentsByPost(ctx context.Context, arg ListCommentsByPost
 }
 
 const listCommentsPendingReview = `-- name: ListCommentsPendingReview :many
-SELECT id, post_id, author_account_id, public_alias, parent_id, depth, sequence, body_text, revision, publication_state, visibility, created_at, updated_at, published_at, create_operation_id, body_sha256, like_count, dislike_count
-FROM forum_comments
-WHERE publication_state = 'PENDING_REVIEW'
+SELECT c.id, c.post_id, c.author_account_id, c.public_alias, c.parent_id, c.depth, c.sequence, c.body_text, c.revision, c.publication_state, c.visibility, c.created_at, c.updated_at, c.published_at, c.create_operation_id, c.body_sha256, c.like_count, c.dislike_count, p.title AS post_title, parent.body_text AS parent_text
+FROM forum_comments c
+JOIN forum_posts p ON p.id = c.post_id
+LEFT JOIN forum_comments parent ON parent.id = c.parent_id
+WHERE c.publication_state = 'PENDING_REVIEW'
   AND (
     $1::timestamptz IS NULL OR
-    (created_at, id) > ($1::timestamptz, $2::uuid)
+    (c.created_at, c.id) > ($1::timestamptz, $2::uuid)
   )
-ORDER BY created_at ASC, id ASC
+ORDER BY c.created_at ASC, c.id ASC
 LIMIT $3
 `
 
@@ -397,36 +399,45 @@ type ListCommentsPendingReviewParams struct {
 	PageLimit       int32              `json:"page_limit"`
 }
 
+type ListCommentsPendingReviewRow struct {
+	ForumComment ForumComment `json:"forum_comment"`
+	PostTitle    string       `json:"post_title"`
+	ParentText   pgtype.Text  `json:"parent_text"`
+}
+
 // Operator review queue: oldest unreviewed comments first with a stable
-// UUID tie-break, served by forum_comments_review_queue_idx.
-func (q *Queries) ListCommentsPendingReview(ctx context.Context, arg ListCommentsPendingReviewParams) ([]ForumComment, error) {
+// UUID tie-break, served by forum_comments_review_queue_idx. The post and the
+// answered comment are read by primary key, for the rows of one page.
+func (q *Queries) ListCommentsPendingReview(ctx context.Context, arg ListCommentsPendingReviewParams) ([]ListCommentsPendingReviewRow, error) {
 	rows, err := q.db.Query(ctx, listCommentsPendingReview, arg.CursorCreatedAt, arg.CursorID, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ForumComment
+	var items []ListCommentsPendingReviewRow
 	for rows.Next() {
-		var i ForumComment
+		var i ListCommentsPendingReviewRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.PostID,
-			&i.AuthorAccountID,
-			&i.PublicAlias,
-			&i.ParentID,
-			&i.Depth,
-			&i.Sequence,
-			&i.BodyText,
-			&i.Revision,
-			&i.PublicationState,
-			&i.Visibility,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.PublishedAt,
-			&i.CreateOperationID,
-			&i.BodySha256,
-			&i.LikeCount,
-			&i.DislikeCount,
+			&i.ForumComment.ID,
+			&i.ForumComment.PostID,
+			&i.ForumComment.AuthorAccountID,
+			&i.ForumComment.PublicAlias,
+			&i.ForumComment.ParentID,
+			&i.ForumComment.Depth,
+			&i.ForumComment.Sequence,
+			&i.ForumComment.BodyText,
+			&i.ForumComment.Revision,
+			&i.ForumComment.PublicationState,
+			&i.ForumComment.Visibility,
+			&i.ForumComment.CreatedAt,
+			&i.ForumComment.UpdatedAt,
+			&i.ForumComment.PublishedAt,
+			&i.ForumComment.CreateOperationID,
+			&i.ForumComment.BodySha256,
+			&i.ForumComment.LikeCount,
+			&i.ForumComment.DislikeCount,
+			&i.PostTitle,
+			&i.ParentText,
 		); err != nil {
 			return nil, err
 		}

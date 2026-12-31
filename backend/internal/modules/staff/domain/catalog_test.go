@@ -62,3 +62,22 @@ func TestEndAt_STF02(t *testing.T) {
 		t.Fatal("out-of-bounds end_at accepted")
 	}
 }
+
+// TestStateAt_STF07 computes the state of now, which the table does not keep.
+func TestStateAt_STF07(t *testing.T) {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	before, after := now.Add(-time.Nanosecond), now.Add(time.Nanosecond)
+	for _, tc := range []struct {
+		stored State
+		end    *time.Time
+		want   State
+	}{
+		{StateActive, nil, StateActive}, {StateActive, &after, StateActive},
+		{StateActive, &now, StateExpired}, {StateActive, &before, StateExpired},
+		{StateRevoked, &before, StateRevoked}, {StateRevoked, nil, StateRevoked},
+	} {
+		if got := (Assignment{State: string(tc.stored), EndAt: tc.end}).StateAt(now); got != tc.want {
+			t.Errorf("%s until %v: %s, want %s", tc.stored, tc.end, got, tc.want)
+		}
+	}
+}

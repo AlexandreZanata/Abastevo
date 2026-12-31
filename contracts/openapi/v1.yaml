@@ -15507,6 +15507,32 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/admin/accounts/{id}/roles:
+    get:
+      tags:
+      - admin
+      summary: List the staff roles that an account has or had
+      description: Needs `accounts.read`. Held ones first, then expired, then revoked, each newest first, at most 100. Reasons are only in the audit (B-BR-STF-07).
+      operationId: adminAccountStaffRoles
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Assignments; empty for an account without any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccountRoles'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       tags:
       - admin
@@ -15561,7 +15587,8 @@ paths:
         Public lines fall back to the account alias. Forum topics signed with the removed
         name take a generated alias, or no signature when the alias is a chosen
         username. No notice, block or sign-out. The removed name is never
-        answered or audited (B-BR-BO-45..49).
+        answered or audited: a reason that repeats it answers 400
+        `account.reason-repeats-name` (B-BR-BO-45..49).
       operationId: adminResetAccountPublicName
       parameters:
       - name: id
@@ -60795,6 +60822,26 @@ components:
           type: [string, 'null']
           format: date-time
         revoke_reason: {type: string}
+    StaffAccountRoles:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, role, label, state, start_at, end_at, revoked_at]
+            properties:
+              id: {type: string, format: uuid}
+              role: {type: string, enum: [project_creator, community_moderator, station_reviewer, contributor_curator, support_agent]}
+              label: {type: string, description: Public name of the role in Portuguese.}
+              state: {type: string, enum: [ACTIVE, EXPIRED, REVOKED], description: State of now; EXPIRED is an assignment whose end has passed.}
+              start_at: {type: string, format: date-time}
+              end_at: {type: [string, 'null'], format: date-time}
+              revoked_at: {type: [string, 'null'], format: date-time}
     StaffAssignRequest:
       type: object
       additionalProperties: false
@@ -64636,6 +64683,8 @@ components:
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         published_at: {type: string, format: date-time}
+        post_title: {type: string, description: 'Only in the queue: title of the post.'}
+        parent_text: {type: string, description: 'Only in the queue, for a reply: the comment it answers; empty when that one was removed.'}
     AdminForumCommentPage:
       type: object
       additionalProperties: false
@@ -73456,11 +73505,11 @@ components:
         public_name: {type: [string, 'null'], description: 'Public name of the account, when it has one.'}
     AdminHelpdeskSummary:
       type: object
-      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}
+      example: {"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}
       description: One report in the support queue. No e-mail, key or account identifier.
       additionalProperties: false
       required: [id, number, category, subject, status, public_name, message_count, created_at, last_message_at,
-        last_message_author, last_message_preview]
+        last_message_author, last_message_preview, waiting_since]
       properties:
         id: {type: string, format: uuid}
         number: {type: integer, format: int64, minimum: 1}
@@ -73483,9 +73532,13 @@ components:
           description: >-
             Start of the last message as one line of plain text, at most 120 code points, with line breaks and runs
             of spaces collapsed. Empty when that message has no text to show.
+        waiting_since:
+          type: string
+          format: date-time
+          description: When the report entered its present state; it orders the queue. Another message of the person keeps it.
     AdminHelpdeskQueue:
       type: object
-      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it."}], "next_cursor": ""}
+      example: {"items": [{"id": "f0000000-0000-4000-8000-000000000001", "number": 12, "category": "MAP", "subject": "The map stays blank", "status": "WAITING_SUPPORT", "public_name": "Ana Example", "message_count": 1, "created_at": "2026-12-24T12:00:00Z", "last_message_at": "2026-12-24T12:00:00Z", "last_message_author": "OWNER", "last_message_preview": "It stays blank after I open it.", "waiting_since": "2026-12-24T12:00:00Z"}], "next_cursor": ""}
       description: Page of the support queue. next_cursor is empty on the last page.
       additionalProperties: false
       required: [items, next_cursor]

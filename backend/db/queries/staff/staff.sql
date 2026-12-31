@@ -31,7 +31,8 @@ WHERE account_id = @account_id AND state = 'ACTIVE'
 ORDER BY role;
 
 -- name: ListAssignmentsByAccount :many
+-- 'ACTIVE' sorts first, so a long history never hides a role that is held.
 SELECT * FROM staff_assignments
 WHERE account_id = @account_id
-ORDER BY created_at DESC, id DESC
+ORDER BY state, created_at DESC, id DESC
 LIMIT 100;

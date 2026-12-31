@@ -70,6 +70,9 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   or joins an existing case, leaving a legitimate post visible until a reviewed
   decision. Hide/restore is audited; removal and account erasure cannot be undone
   by restore. Report text is not copied into public responses or logs.
+  The review queue of comments shows the title of the post and, for a reply,
+  the text it answers, empty when that comment was removed. The answer of a
+  review has neither, and neither names an account.
 - **B-BR-FOR-09 — Owner controls.** Owners can edit/remove their live topics and
   comments. Expected revision is mandatory for edits. An edited published topic
   or comment returns to review and is temporarily absent from public reads;
@@ -109,7 +112,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   batches through existing account recovery. Privacy export includes owned
   Forum records. Restore replay must reapply erasure before public traffic.
   Backups, legal holds and abuse evidence follow the reviewed existing policy;
-  no arbitrary new legal retention period is asserted by this plan.
+  no arbitrary new legal retention period is asserted by this plan. The stored
+  result of a backoffice command on a comment or a topic keeps only its ID,
+  revision, state and visibility, and a repeated command reads the rest live.
+  The audit of a topic has neither its title nor its author, because nothing
+  can clear the audit later.
 - **B-BR-FOR-14 — Offline and freshness.** Only bounded public editorial/news/
   bulletin text is cached; never owner drafts, session credentials or report
   details. Show cache age and offline status. Expire local text after 24h;
@@ -162,7 +169,8 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   text. Hidden, removed and rejected posts leave the next export and release.
   News, bulletins, topics and comments are not projected until SEO-13.
   A change of the feed revision asks for the export check within one minute,
-  when no export or portal build is already waiting or running. Edits made
+  when no export or portal build is already waiting or running. Hiding a public
+  post always changes that revision, from the editor or from a moderation case. Edits made
   during a build join the next one. The scheduled check every six hours stays
   as the recovery path.
 - **B-BR-FOR-20 — Scheduled publication.** An administrator who may publish can

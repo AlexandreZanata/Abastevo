@@ -1,7 +1,9 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +14,9 @@ import (
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // TestCatalog_STF01_NoMutationRoutes proves no endpoint can modify the role
@@ -112,6 +116,38 @@ func TestServiceError_STF(t *testing.T) {
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil || payload.Error.Code != tc.body {
 			t.Fatalf("err=%v body=%s", tc.err, w.Body.String())
+		}
+	}
+}
+
+// failingStore stands for a database that cannot answer.
+type failingStore struct {
+	application.Store
+	err error
+}
+
+func (s failingStore) ListByAccount(context.Context, string) ([]domain.Assignment, error) {
+	return nil, s.err
+}
+
+// TestAccountRoles_STF07_FailureLeavesItsCause keeps the answer of an outage and
+// leaves the class of its cause for the log, never a text.
+func TestAccountRoles_STF07_FailureLeavesItsCause(t *testing.T) {
+	const path = "/v1/admin/accounts/5b000000-0000-4000-8000-000000000001/roles"
+	for _, tc := range []struct {
+		path, class string
+		status      int
+	}{
+		{path, "42501", http.StatusServiceUnavailable},
+		{"/v1/admin/accounts/other/roles", "", http.StatusBadRequest},
+	} {
+		router := chi.NewRouter()
+		cause := fmt.Errorf("%w: %w", domain.ErrUnavailable, &pgconn.PgError{Code: "42501", Message: "private text"})
+		AdminHandler{Service: &application.Service{Store: failingStore{err: cause}}}.RegisterRoutes(router)
+		ctx, w := httpapi.WithFailureNote(t.Context()), httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, tc.path, nil))
+		if w.Code != tc.status || httpapi.NotedFailure(ctx) != tc.class || strings.Contains(w.Body.String(), "private text") {
+			t.Errorf("%s: %d with cause %q: %s", tc.path, w.Code, httpapi.NotedFailure(ctx), w.Body)
 		}
 	}
 }

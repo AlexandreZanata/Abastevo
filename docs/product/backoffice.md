@@ -87,9 +87,15 @@ only.
 
 - **BO-20** The queue lists open cases, highest priority and oldest first, by
   type. The detail adds the reported content that is already public or was
-  public, its state and the earlier decisions. It never shows who reported. A
+  public, its state and the earlier decisions. The state of a forum item is what
+  a reader gets: removed and rejected first, then hidden, then draft, waiting
+  for review or published. It never shows who reported. A
   quality report is itself the case, so its private text is shown, and so is
-  the note of a charging observation that waits for its review.
+  the note of a charging observation that waits for its review. A forum case
+  says how many people reported the item and shows the five newest texts they
+  wrote, each with its reason and without the account. They are read live from
+  the reports, so an erased account takes its text with it. A text can still
+  identify its author by its own words.
 - **BO-21** Decisions are the operator actions of
   [the runbook](../operations/moderation-feedback.md) and run the same code:
   audit, visibility and jobs commit together. `BLOCK` needs `moderation.block`.
@@ -211,7 +217,9 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
   [name rules](../security/free-account-access.md).
 - **BO-47** The removed name is personal data: the audit, the stored command
   result and the answer never repeat it. The audit keeps who acted, the account,
-  the reason and that a name existed.
+  the reason and that a name existed. A reason with the words of the name, in
+  any case and spacing, answers `400 account.reason-repeats-name` and changes
+  nothing. A name written in another way still passes: do not quote it.
 - **BO-48** The reset, its forum lines and the audit commit together. A repeated
   command returns the first answer; an account without a name, or a deleted one,
   answers `409 account.no-public-name` and records nothing.
@@ -230,7 +238,9 @@ The rules of a report are [Help reports](helpdesk.md) (B-BR-HELP). The page is
 - **BO-53** The queue lists the reports of one state, by default those waiting
   for support, the longest wait first, under the public name of the account and
   its number (`#128`). Conversa also shows the start of the last message, after
-  `Suporte:` when support wrote it. The queue never shows an e-mail, a key or an
+  `Suporte:` when support wrote it. Each row says since when the report is in
+  its state (`waiting_since`): another message of the person changes the last
+  message, not the wait. The queue never shows an e-mail, a key or an
   account ID (B-BR-HELP-07). The first screen and the menu count the reports
   waiting for support.
 - **BO-54** `helpdesk.read` opens the queue, one report with its messages and
