@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import psycopg
-from browser import EXPORT_STORAGE, disposable_database, run, synthetic_client
+from browser import EXPORT_STORAGE, disposable_database, let_through, run, synthetic_client
 from fiscal_api import ZONE, setup
 from panels import open_section
 from playwright.sync_api import expect, sync_playwright
@@ -574,7 +574,7 @@ def checks(origin, dsn, channel, scenario=exercise):
 
             def restrict(route):
                 if route.request.url.startswith(origin + "/") and "TEST-" not in route.request.url:
-                    route.continue_()
+                    let_through(route)
                 else:
                     errors.append("external request or reference in URL")
                     route.abort()
