@@ -424,6 +424,10 @@ class Measure(Case):
         code = HOME / "market_audit/measure.py"
         ends = (self.root / "out", self.root / "err")
         first = ("-c", before) if before else ()
+        # A job in the background starts with this signal ignored, and a new
+        # process inherits that. With a handler here, the helper has the default.
+        old = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
         return subprocess.Popen(
             [sys.executable, *first, code, "60", *ends, *command],
             stdin=subprocess.PIPE,
