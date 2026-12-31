@@ -62,9 +62,10 @@ only after role and proof checks. An explicit disabled operator flag can
 still block ordinary writes. The transaction that applies a new write
 rechecks the capability under the same organization lock used for subscription
 changes and operator flags. An authorized retained export can be requested
-after the subscription stops allowing new work. Existing export proof,
-permissions, current organization state and operator denial still apply.
-The switch defaults off.
+after the subscription stops allowing new work, while the company is
+suspended or archived, and while the operator flag is off (B-BR-EMP-13).
+Existing export proof and permissions still apply. A scheduled report is new
+work: a flag that is off stops it (B-BR-EMP-859). The switch defaults off.
 
 Plan read and management require the current organization's named permissions. Fresh authentication applies where required. Billing authority does not authorize staff actions or private read scopes. Separate sensitive permissions still govern exports, documents and location.
 The company plan and billing panel uses `subs.plan.read` to show exact

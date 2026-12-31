@@ -56,6 +56,28 @@ class AnpFuelDatabaseTest {
         assertEquals(1, averagePriceDao.count())
     }
 
+    /** BR-003: the corrected file of a week wins. The row keeps its place, so nothing is left behind or repeated. */
+    @Test
+    fun aCorrectedFileOfTheSameWeekReplacesTheStoredValues() = runBlocking {
+        val surveyWeek = surveyWeekEntity()
+        surveyWeekDao.insert(surveyWeek)
+        val average = averagePriceEntity(surveyWeekId = surveyWeek.id)
+        val other = average.copy(id = "avg-2", municipality = "CAMPINAS")
+        val station = stationPriceEntity(surveyWeekId = surveyWeek.id)
+        averagePriceDao.insertAll(listOf(average, other))
+        stationPriceDao.insertAll(listOf(station))
+
+        val corrected = average.copy(avgPrice = 6.09, maxPrice = null, stationCount = 121)
+        val added = average.copy(id = "avg-3", municipality = "SANTOS")
+        averagePriceDao.insertAll(listOf(corrected, added))
+        val renamed = station.copy(price = 6.19, tradeName = "Example New Name", tradeNameSearch = "example new name")
+        stationPriceDao.insertAll(listOf(renamed))
+
+        val cities = listOf("SAO PAULO", "CAMPINAS", "SANTOS")
+        assertEquals(setOf(corrected, other, added), averagePriceDao.findByLocation(surveyWeek.id, "SP", cities).toSet())
+        assertEquals(listOf(renamed), stationPriceDao.findByLocationOrderedByPrice(surveyWeek.id, "SP", "SAO PAULO"))
+    }
+
     @Test
     fun insertsSurveyWeekAverageStationAndAuditRows() = runBlocking {
         val surveyWeek = surveyWeekEntity()

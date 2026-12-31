@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Mein Konto löschen</string>
     <string name="auth_delete_title">Konto löschen?</string>
     <string name="auth_delete_copy">Ihr Konto wird gelöscht und dieses Gerät abgemeldet. Ihre gemeldeten Preise bleiben anonym.</string>
+    <string name="auth_delete_subscription_note">Das Löschen des Kontos beendet die Abo-Zahlungen nicht. Wenn Sie Premium über Google Play abonniert haben, kündigen Sie dort, bevor Sie das Konto löschen.</string>
     <string name="auth_delete_confirm">Ja, löschen</string>
     <string name="auth_pending_provider">Warten auf %1$s…</string>
     <string name="auth_logged_in">Angemeldet</string>
@@ -821,6 +822,7 @@
     <string name="station_claim_file_ready">Original-PDF geladen. Für unabhängige Prüfung Versand bestätigen.</string>
     <string name="station_claim_received">Server hat den Nachweis empfangen. Vertretung ist damit nicht genehmigt.</string>
     <string name="station_claim_refused">Zugriff verweigert. Konto oder Befugnis können geändert sein. Aktualisieren und erneut anmelden.</string>
+    <string name="station_claim_duplicate">Sie haben bereits einen offenen Antrag für diese Tankstelle. Tippen Sie auf „Meine Anträge aktualisieren“ und machen Sie dort weiter.</string>
     <string name="station_management_title">Geschäftsverwaltung</string>
     <string name="station_management_server">Ein genehmigter Antrag garantiert keinen aktuellen Zugriff. Der Server prüft Konto, Berechtigung und Betreiber bei jeder Aktion.</string>
     <string name="station_management_canonical">Name, Adresse, Standort, Betreiber, Preise und Gemeinschaftsbewertungen liegen außerhalb dieser Befugnis.</string>

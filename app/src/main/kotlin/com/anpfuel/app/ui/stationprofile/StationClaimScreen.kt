@@ -148,6 +148,7 @@ internal fun claimStateLabel(state: String): Int = when (state) {
 internal fun noticeLabel(notice: ClaimNotice): Int = when (notice) {
     ClaimNotice.SignIn -> R.string.station_claim_sign_in
     ClaimNotice.Invalid, ClaimNotice.Changed -> R.string.station_claim_invalid
+    ClaimNotice.Duplicate -> R.string.station_claim_duplicate
     ClaimNotice.FileUnavailable -> R.string.station_claim_file_unavailable
     ClaimNotice.FileSaved -> R.string.station_claim_file_saved
     ClaimNotice.FileReady -> R.string.station_claim_file_ready

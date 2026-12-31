@@ -411,6 +411,7 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 		}
 
 		beforeAudit := current.AuditView()
+		priorTitle, priorExcerpt := current.Title, current.Excerpt
 
 		// Apply edits
 		current.Title = strings.TrimSpace(in.Title)
@@ -435,6 +436,11 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 
 		if err := current.Validate(); err != nil {
 			return adminapp.MutationResult{}, nil, err
+		}
+		if current.PublicationState == domain.StatePublished {
+			if err := checkPublishedEdit(ctx, tx, s.Store, current, priorTitle, priorExcerpt); err != nil {
+				return adminapp.MutationResult{}, nil, err
+			}
 		}
 
 		if err := s.Store.UpdateEditorialTx(ctx, tx, current, in.ExpectedRevision); err != nil {
@@ -502,6 +508,27 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 	return s.postAnswer(ctx, done, res)
 }
 
+// checkPublishedEdit keeps the rules of publication for words that reach readers
+// at once. Only what the edit brings in is checked, so a correction still works
+// after the decision about the source changed.
+func checkPublishedEdit(ctx context.Context, tx pgx.Tx, store sourceReader, post *domain.Post, priorTitle, priorExcerpt string) error {
+	if err := post.CheckText(); err != nil {
+		return err
+	}
+	newTitle, newExcerpt := post.Title != priorTitle, post.Excerpt != "" && post.Excerpt != priorExcerpt
+	if post.Kind != domain.KindNews || !newTitle && !newExcerpt {
+		return nil
+	}
+	src, err := store.GetSourceTx(ctx, tx, post.SourceID)
+	if err != nil {
+		return err
+	}
+	if newTitle && !src.TitleAllowed || newExcerpt && !src.ExcerptAllowed {
+		return domain.ErrMissingRights
+	}
+	return nil
+}
+
 // PublishPost transitions an editorial post to PUBLISHED state with monotonic
 // sequence. expectedRevision must equal the reviewed revision, so content an
 // author edited after review is never published unseen.
@@ -522,6 +549,9 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 			return adminapp.MutationResult{}, nil, err
 		}
 
+		if err := current.CheckText(); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		beforeAudit := current.AuditView()
 		if err := publishTx(ctx, tx, s.Store, current, publication{
 			revision: expectedRevision, actor: "ADMIN", auditRef: m.Key, reason: "editorial_publish", at: now,

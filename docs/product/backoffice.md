@@ -173,7 +173,9 @@ only.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
   sandboxed and never a storage address. An expired document answers `404`, also
-  when it ends while the storage is read. A repeated idempotency key shows no
+  when it ends while the storage is read. A document opens only while its
+  request is under review: after the decision it shows as `CLOSED` and answers
+  `404` until it is erased (BR-CLAIM-012). A repeated idempotency key shows no
   document: one key opens one document once. The screen gives only a PDF to the
   browser's viewer and tells the reviewer not to follow links or fill in fields:
   the sender wrote the document.
@@ -195,7 +197,10 @@ only.
 - **BO-37** Receiving requests from the public stays behind
   `ANPFUEL_STATION_CLAIMS_ENABLED` (default off), because it starts the
   collection of personal documents. It needs private storage, a device
-  signature over the whole body and a session of the same account. Editing the
+  signature over the whole body and a session of the same account. An account
+  has one open request for each station: a second one answers `409`
+  `claim.duplicate-open`, and repeating the first one with its key returns it
+  (BR-CLAIM-007). Editing the
   profile, official replies, prices and agreements stay closed either way.
 - **BO-38** Deleting an account ends its open requests and representations and
   makes its documents due at once. The private storage sweep runs every
@@ -382,7 +387,9 @@ its sealing key.
 - **BO-65** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
   of them leaves the window, except an unused recovery code, which cannot be
-  guessed. Starting again does not clear the count. Disabling has its own count
+  guessed. Starting again does not clear the count; an accepted code does,
+  because only the person has one, so the count is of the codes refused since
+  the last accepted one. Disabling has its own count
   of 5, so a session alone cannot lock the person out of login. A missing code
   is not a refused one and counts nothing, and neither is a right code whose
   time step was already used: it is refused and counts nothing. Refused codes

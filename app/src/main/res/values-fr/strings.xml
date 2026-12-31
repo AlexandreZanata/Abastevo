@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Supprimer mon compte</string>
     <string name="auth_delete_title">Supprimer le compte ?</string>
     <string name="auth_delete_copy">Votre compte sera supprimé et cet appareil déconnecté. Les prix signalés restent anonymes.</string>
+    <string name="auth_delete_subscription_note">Supprimer le compte ne met pas fin à la facturation de l’abonnement. Si vous êtes abonné à Premium via Google Play, résiliez-le là-bas avant de supprimer le compte.</string>
     <string name="auth_delete_confirm">Oui, supprimer</string>
     <string name="auth_pending_provider">En attente de %1$s…</string>
     <string name="auth_logged_in">Connecté</string>
@@ -821,6 +822,7 @@
     <string name="station_claim_file_ready">PDF original chargé. Confirmez l’envoi pour examen indépendant.</string>
     <string name="station_claim_received">Le serveur a reçu la preuve. Cela n’approuve pas la représentation.</string>
     <string name="station_claim_refused">Accès refusé. Le compte ou les pouvoirs ont pu changer. Actualisez et reconnectez-vous.</string>
+    <string name="station_claim_duplicate">Vous avez déjà une demande ouverte pour cette station. Touchez « Actualiser mes demandes » et continuez avec elle.</string>
     <string name="station_management_title">Gestion commerciale</string>
     <string name="station_management_server">Une demande approuvée ne garantit pas l’accès actuel. Le serveur vérifie compte, autorisation et exploitant à chaque action.</string>
     <string name="station_management_canonical">Nom, adresse, emplacement, exploitant, prix et avis communautaires sont hors de cette portée.</string>

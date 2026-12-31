@@ -39,6 +39,9 @@ func TestPilotCapabilitiesStayIndependentFromRolesAndPreserveReads(t *testing.T)
 		{"retained read", true, cap.State{Revision: 2}, a.Read, nil},
 		{"reduce access", true, cap.State{}, a.ReduceAccess, nil},
 		{"regularize", true, cap.State{}, a.RegularizePlan, nil},
+		{"retained export", true, cap.State{Revision: 2}, a.RetainedExport, nil},
+		{"retained export without a row", true, cap.State{}, a.RetainedExport, nil},
+		{"retained export, surface off", false, cap.State{Enabled: true, Revision: 1}, a.RetainedExport, a.ErrEntitlementRequired},
 		{"restore", true, cap.State{}, a.RestoreOrganization, nil},
 		{"corrupt enabled", true, cap.State{Enabled: true}, a.ConfigurationWrite, a.ErrUnavailable},
 	} {
@@ -51,6 +54,9 @@ func TestPilotCapabilitiesStayIndependentFromRolesAndPreserveReads(t *testing.T)
 			state := &states{state: tc.state}
 			f.service.Capabilities = adapters.PilotEntitlements{Enabled: tc.global, Catalog: catalog, States: state}
 			f.policy.Effect = tc.effect
+			if tc.effect == a.RetainedExport {
+				f.policy.Permission, f.policy.Fresh = "rpt.export.run", true
+			}
 			ctx, finish := a.BeginRequest(t.Context())
 			defer finish()
 			pending, err := f.service.Prepare(ctx, f.scope, a.Actor{AccountID: account, Channel: "android", ContributorID: member, DeviceKeyID: employee}, f.policy, f.resource)
@@ -175,6 +181,8 @@ func TestPlanCapabilitiesSupplementTheOrganizationRoleGate(t *testing.T) {
 			role: true, effect: a.OperationalWrite, want: a.ErrEntitlementRequired, wantCalls: 1},
 		{name: "permitted reads do not depend on billing", governed: true, failure: errors.New("synthetic unavailable"),
 			role: true, effect: a.Read},
+		{name: "an ended plan with the pilot flag off keeps the export", pilot: cap.State{Revision: 2}, governed: true,
+			role: true, effect: a.RetainedExport},
 		{name: "unavailable plan facts block a write", pilot: cap.State{Enabled: true, Revision: 1}, role: true,
 			failure: errors.New("synthetic unavailable"), effect: a.OperationalWrite, want: a.ErrUnavailable, wantCalls: 1},
 		{name: "payment never creates a role", governed: true, allowed: true, effect: a.OperationalWrite},
@@ -182,6 +190,9 @@ func TestPlanCapabilitiesSupplementTheOrganizationRoleGate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setup(t)
 			f.policy.Effect = tc.effect
+			if tc.effect == a.RetainedExport {
+				f.policy.Permission, f.policy.Fresh = "rpt.export.run", true
+			}
 			if !tc.role {
 				f.source.value.Assignments = nil
 			}

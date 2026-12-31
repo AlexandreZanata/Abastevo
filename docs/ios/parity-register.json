@@ -868,7 +868,12 @@
         "PortableAuthFlow",
         "AccountAccess"
       ],
-      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação."
+      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação.",
+      "reviewed": {
+        "change": "8f156c84e24a",
+        "as": "equivalent",
+        "why": "The iPhone already says it before the deletion: ending the account does not cancel the App Store subscription (premium.delete_warning in ProfileTabViews.deletionNotes, B-BR-STORE-09)."
+      }
     },
     "premium": {
       "android": [
@@ -1340,7 +1345,12 @@
         "FirstSurveyDownload",
         "AmountHeadline",
         "StationComparison"
-      ]
+      ],
+      "reviewed": {
+        "change": "1276627d1e0c",
+        "as": "equivalent",
+        "why": "The iPhone keeps the last file of a week whole, so a corrected ANP file already replaces the values (AnpDownloadStore.save, BR-003, ADR-040). Android also keeps a row that the new file no longer has."
+      }
     },
     "rules-savings": {
       "android": [
@@ -1357,7 +1367,12 @@
       "suites": [
         "CitySavingsRule",
         "DetourSavings"
-      ]
+      ],
+      "reviewed": {
+        "change": "b2735ea6bd34",
+        "as": "not for iOS",
+        "why": "The iPhone has no button for the nearest best price (BR-028), so its 2 % limit has no place there."
+      }
     },
     "rules-engagement": {
       "android": [
@@ -1508,7 +1523,12 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ]
+      ],
+      "reviewed": {
+        "change": "c2196869ba91",
+        "as": "equivalent",
+        "why": "The iPhone reads the status and the code of a refusal in one place and already told them apart (PublicReadError.refused), so only the screen of station-profile changed."
+      }
     },
     "rules-contribution": {
       "android": [

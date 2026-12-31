@@ -51,7 +51,7 @@ class PriceTableBatchImporter(
             database.withTransaction {
                 ensureWeek(surveyWeek)
                 surveyWeekDao.markSummaryImported(weekId, System.currentTimeMillis())
-                insertBatches(rows, averagePriceDao::insertAll)
+                insertBatches(rows.distinctBy { it.id }, averagePriceDao::insertAll)
                 aliasMerger.mergeAliasesFromSurveyWeek(weekId)
                 complete("WEEKLY_SUMMARY", weekId, rows.size)
             }
@@ -68,7 +68,7 @@ class PriceTableBatchImporter(
             context.ensureActive()
             database.withTransaction {
                 ensureWeek(surveyWeek)
-                insertBatches(rows, stationPriceDao::insertAll)
+                insertBatches(rows.distinctBy { it.id }, stationPriceDao::insertAll)
                 surveyWeekDao.updateStationImportedAt(weekId, System.currentTimeMillis())
                 complete("STATION_DETAIL", weekId, rows.size)
             }
@@ -80,6 +80,7 @@ class PriceTableBatchImporter(
         EntityDomainMapper.toSurveyWeekEntity(surveyWeek = surveyWeek, summaryImportedAt = SurveyWeekEntity.NO_SUMMARY),
     )
 
+    /** [rows] has each key once, the first of the file: a repeated one would pass for a correction. */
     private suspend fun <T> insertBatches(rows: List<T>, insert: suspend (List<T>) -> Unit) {
         for (start in rows.indices step BATCH_SIZE) {
             currentCoroutineContext().ensureActive()

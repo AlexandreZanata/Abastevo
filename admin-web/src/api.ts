@@ -1102,6 +1102,7 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.not-scheduled': 'Este post não está mais na agenda. Atualize a página.',
   'forum.agenda-full': 'A agenda está cheia: já há 200 posts esperando. Publique ou retire algum.',
   'forum.bulletin-immutable': 'O texto deste boletim é feito pelos números da pesquisa e não pode ser editado.',
+  'forum.body-empty': 'Escreva o texto da publicação antes de agendar ou publicar.',
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O fórum está desligado neste servidor.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',

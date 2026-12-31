@@ -33,6 +33,11 @@ SELECT pg_advisory_xact_lock(hashtextextended(@key::text, 0));
 SELECT count(*) FROM profile_claims
 WHERE account_id = @account_id AND state NOT IN ('approved', 'denied', 'cancelled', 'expired');
 
+-- One open request for each account and station (BR-CLAIM-007).
+-- name: HasOpenClaim :one
+SELECT EXISTS (SELECT 1 FROM profile_claims
+WHERE account_id = @account_id AND station_id = @station_id AND state NOT IN ('approved', 'denied', 'cancelled', 'expired'));
+
 -- name: SetClaimState :execrows
 UPDATE profile_claims
 SET state = @state, updated_at = now()

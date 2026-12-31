@@ -8987,7 +8987,9 @@ paths:
         active free accounts open a private request bound to the
         station UUID with a server-generated one-use declaration for
         export. Same key plus same request replays (200); same key
-        plus changed request conflicts (409). No grant, CNPJ insight
+        plus changed request conflicts (409). An account has one open
+        claim for each station: another key for that station answers
+        409/claim.duplicate-open (BR-CLAIM-007). No grant, CNPJ insight
         or client flag creates authority; competing claims stay
         private.
       parameters:
@@ -40080,7 +40082,7 @@ paths:
       operationId: enterpriseReportExportRequest
       summary: Request an asynchronous export of an admitted kind
       description: Current company cookie and exact Origin/CSRF. Fixed rpt.export.run permission on the whole organization
-        (ORG-scope grant only) with fresh proof, as the catalog requires for exports. Write admission, enabled capability and ACTIVE organization. The kind must have an admitted format (else EXPORT_FORMAT_UNAVAILABLE 422), and the same membership must also hold, for the whole organization, the read permission declared by the kind; neither permission implies the other, and a missing data permission is FORBIDDEN with that key before anything is written. Every worker attempt re-checks both, and losing either ends the job FAILED with EXPORT_RIGHTS_LOST; parameters are a canonical JSON object of at most 4096 bytes. One QUEUED job, one audit event and one reference-only worker job commit together; the operation ID replays the stored job. A requester with three QUEUED or RUNNING jobs gets EXPORT_QUEUE_FULL (429). Admitted kinds (EMP-RPT-002) are fleet.asset_list.csv and fleet.meter_reading_list.csv (data permission fleet.asset.read) and idn.employee_list.csv (idn.employee.read); their parameters are the closed filter objects EnterpriseAssetListExportParameters, EnterpriseMeterReadingListExportParameters and EnterpriseEmployeeListExportParameters, and an unknown key, an empty or non-canonical value or a reversed period is VALIDATION_FAILED (422) before anything is written. Spreadsheet kinds (*.xlsx) are not admitted and stay EXPORT_FORMAT_UNAVAILABLE. The worker re-checks the requester inside its read-only reading transaction, reads only this organization and writes an application/zip package holding the CSV and manifest.json (exact base-unit integers, inert text, deterministic order, omitted sensitive columns reported without values). Synthetic construction does not authorize real data or release.
+        (ORG-scope grant only) with fresh proof, as the catalog requires for exports. Asking for retained history also works in a SUSPENDED or ARCHIVED organization and with the organizations capability off. The kind must have an admitted format (else EXPORT_FORMAT_UNAVAILABLE 422), and the same membership must also hold, for the whole organization, the read permission declared by the kind; neither permission implies the other, and a missing data permission is FORBIDDEN with that key before anything is written. Every worker attempt re-checks both, and losing either ends the job FAILED with EXPORT_RIGHTS_LOST; parameters are a canonical JSON object of at most 4096 bytes. One QUEUED job, one audit event and one reference-only worker job commit together; the operation ID replays the stored job. A requester with three QUEUED or RUNNING jobs gets EXPORT_QUEUE_FULL (429). Admitted kinds (EMP-RPT-002) are fleet.asset_list.csv and fleet.meter_reading_list.csv (data permission fleet.asset.read) and idn.employee_list.csv (idn.employee.read); their parameters are the closed filter objects EnterpriseAssetListExportParameters, EnterpriseMeterReadingListExportParameters and EnterpriseEmployeeListExportParameters, and an unknown key, an empty or non-canonical value or a reversed period is VALIDATION_FAILED (422) before anything is written. Spreadsheet kinds (*.xlsx) are not admitted and stay EXPORT_FORMAT_UNAVAILABLE. The worker re-checks the requester inside its read-only reading transaction, reads only this organization and writes an application/zip package holding the CSV and manifest.json (exact base-unit integers, inert text, deterministic order, omitted sensitive columns reported without values). Synthetic construction does not authorize real data or release.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -65494,7 +65496,10 @@ components:
       properties:
         id: {type: string, format: uuid}
         kind: {type: string, enum: [authorization, mandate, scan]}
-        state: {type: string, enum: [AVAILABLE, REJECTED, EXPIRED]}
+        state:
+          type: string
+          enum: [AVAILABLE, REJECTED, EXPIRED, CLOSED]
+          description: CLOSED is a document of a decided request. It no longer opens and is erased by its expiry.
         bytes: {type: integer, minimum: 0}
         created_at: {type: string, format: date-time}
         expires_at: {type: string, format: date-time}

@@ -710,6 +710,7 @@
     <string name="auth_delete_account">Eliminar mi cuenta</string>
     <string name="auth_delete_title">¿Eliminar la cuenta?</string>
     <string name="auth_delete_copy">Esto elimina tu cuenta y cierra la sesión en este dispositivo. Los precios que reportaste permanecen anónimos.</string>
+    <string name="auth_delete_subscription_note">Eliminar la cuenta no detiene el cobro de la suscripción. Si te suscribiste a Premium en Google Play, cancélala allí antes de eliminar la cuenta.</string>
     <string name="auth_delete_confirm">Sí, eliminar</string>
     <string name="auth_pending_provider">Esperando a %1$s…</string>
     <string name="auth_logged_in">Sesión iniciada</string>
@@ -821,6 +822,7 @@
     <string name="station_claim_file_ready">PDF original cargado. Confirma el envío para revisión independiente.</string>
     <string name="station_claim_received">El servidor recibió la prueba. Esto no aprueba la representación.</string>
     <string name="station_claim_refused">Acceso rechazado. La cuenta o los poderes pueden haber cambiado. Actualiza y autentícate de nuevo.</string>
+    <string name="station_claim_duplicate">Ya tienes una solicitud abierta para esta estación. Toca “Actualizar mis solicitudes” y continúa con ella.</string>
     <string name="station_management_title">Gestión comercial</string>
     <string name="station_management_server">La solicitud aprobada no garantiza acceso actual. El servidor verifica cuenta, permiso y operador en cada acción.</string>
     <string name="station_management_canonical">Nombre, dirección, ubicación, operador, precios y valoraciones comunitarias quedan fuera de estos permisos.</string>

@@ -333,6 +333,17 @@ class CoinsScreensTest {
         compose.onNodeWithText(note, substring = true).assertExists()
     }
 
+    /** B-BR-STORE-09: the store goes on charging after the deletion, so everybody reads where to cancel first. */
+    @Test fun theDeletionSaysToCancelTheStoreSubscriptionFirst() {
+        val coins = mutableStateOf(false)
+        show { com.anpfuel.app.ui.auth.ConfirmAccountDeletion(coins.value, {}, {}) }
+        val note = context.getString(R.string.auth_delete_subscription_note)
+        assertTrue(note.contains("Google Play"))
+        compose.onNodeWithText(note, substring = true).assertIsDisplayed()
+        compose.runOnIdle { coins.value = true }
+        compose.onNodeWithText(note, substring = true).assertExists()
+    }
+
     @Test fun joiningExplainsTheRulesAndARefusal() {
         var joins = 0
         show(font = 2f) { CoinsJoinContent(CoinsJoinUiState(error = CoinsFailure.DEVICE_IN_USE), {}, { joins++ }) }

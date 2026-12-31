@@ -151,7 +151,7 @@ Produced: `priv.item.purged`, `priv.hold.created`, `priv.hold.released`, `priv.r
 | Report receipts | Public check that a PDF is the one that was issued. A receipt holds a hash of the serial, the file and page digests, the issue date and the page count, and no company, person or content (BR-RPT-016, BR-RPT-017) | While the service exists, also after the file, the organization or the account of the requester is gone; the exception to BR-PRIV-010 | fixed | Nothing is deleted; a receipt cannot be changed or withdrawn |
 | Support session records | Accountability of platform access | 5 years | fixed | Deleted |
 | Agreement transactions | Commercial settlement between two organizations | 5 years after the end of the calendar year | fixed | Deleted for both parties |
-| Station claim evidence | Representation review | Existing rule: while the grant is active plus 2 years; denied or withdrawn 90 days; scans 24 hours | fixed (STATION_PROFILE_CONTRACT_FREEZE) | Deleted |
+| Station claim evidence | Representation review | Existing rule: 24 hours for every document, whatever the result of the claim ([BO-38](../product/backoffice.md)) | fixed (STATION_PROFILE_CONTRACT_FREEZE) | Deleted |
 | Data API usage records | Billing and abuse control | 13 months | fixed | Aggregated |
 
 ### 10.2 Proposed roles under the LGPD (to be validated)

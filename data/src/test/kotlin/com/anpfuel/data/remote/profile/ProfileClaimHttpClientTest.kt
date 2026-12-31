@@ -71,7 +71,14 @@ class ProfileClaimHttpClientTest {
             server.enqueue(MockResponse().setResponseCode(403).setBody("private document"))
             val error = assertThrows(ProfileHttpFailure::class.java) { kotlinx.coroutines.runBlocking { api.cancel(session, id) } }
             assertEquals(403, error.status)
+            assertEquals(null, error.code)
             assertFalse(error.message.orEmpty().contains("private"))
+            server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":{"code":"claim.duplicate-open","message":"private","details":[]}}"""))
+            val second = assertThrows(ProfileHttpFailure::class.java) {
+                kotlinx.coroutines.runBlocking { api.open(session, id, "manager", setOf("profile.edit"), "key") }
+            }
+            assertEquals(409 to "claim.duplicate-open", second.status to second.code)
+            assertFalse(second.message.orEmpty().contains("private"))
         }
     }
 }

@@ -248,8 +248,22 @@ func CanTransition(from, to PublicationState) bool {
 	}
 }
 
+// CheckText refuses an editorial without text (B-BR-FOR-06). A draft may still
+// be empty: the check is for a post that is public or about to be approved.
+func (p *Post) CheckText() error {
+	if p.Kind == KindEditorial && strings.TrimSpace(p.BodyText) == "" {
+		return ErrBodyEmpty
+	}
+	return nil
+}
+
 // Validate checks post business rules, UTF-8 scalars, and kind-specific constraints.
 func (p *Post) Validate() error {
+	for _, text := range []string{p.Title, p.Excerpt, p.BodyText} {
+		if strings.IndexByte(text, 0) >= 0 {
+			return ErrInvalidUTF8
+		}
+	}
 	trimmedTitle := strings.TrimSpace(p.Title)
 	if trimmedTitle == "" {
 		return ErrTitleEmpty

@@ -74,6 +74,20 @@ class NearestBestPriceStationRuleTest {
         assertTrue(recommendation != null && recommendation.distanceMeters in 100.0..120.0)
     }
 
+    /** BR-028: 2% is the limit itself. R$ 6.01 is 2.04% above R$ 5.89, R$ 5.10 is exactly 2% above R$ 5.00. */
+    @Test
+    fun selectNeverRoundsTheTwoPercentLimit() {
+        fun chosen(cheapest: String, near: String): String? = NearestBestPriceStationRule.select(
+            candidates = listOf(candidate(cheapest, midCoordinates, "00000000000001"), candidate(near, nearCoordinates, "00000000000002")),
+            deviceLocation = deviceLocation,
+        )?.price?.value?.toPlainString()
+
+        assertEquals("5.89", chosen("5.89", "6.01"))
+        assertEquals("6.00", chosen("5.89", "6.00"))
+        assertEquals("5.10", chosen("5.00", "5.10"))
+        assertEquals("5.00", chosen("5.00", "5.11"))
+    }
+
     @Test
     fun selectKeepsTheCheapestStationWhenOthersAreOutsideTheToleranceBand() {
         val cheapestButFar = candidate("5.89", midCoordinates, cnpj = "00000000000001")

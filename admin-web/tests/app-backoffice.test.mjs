@@ -332,6 +332,16 @@ test('a station request opens its document and is approved only with the three c
   assert.equal(page.byId('claims-case').children.length, 0);
 });
 
+test('a decided request keeps its documents closed and says so', async () => {
+  const closed = { ...requestDetail, claim: { ...requestDetail.claim, state: 'approved' }, allowed: [], documents: [{ ...requestDetail.documents[0], state: 'CLOSED' }, requestDetail.documents[1]] };
+  const page = await open('/admin/stations/', (input) => jsonResponse(200, input.startsWith('/v1/admin/station-claims?') ? { items: [request], next_cursor: '' } : closed), { background: ['/v1/admin/station-representations'] });
+  await press(page.byId('claims-queue-list'), 'Posto Modelo');
+  const detail = page.byId('claims-case');
+  assert.equal(buttons(detail).filter((b) => b.textContent.startsWith('Abrir')).length, 0);
+  assert.match(detail.textContent, /Fechado porque o pedido já foi decidido\. Será apagado até/);
+  assert.equal(detail.textContent.match(/Documento apagado/g).length, 1);
+});
+
 test('only a PDF opens as a document, and the reviewer reads the warning first', async () => {
   let answer = ['<h1>Entrar</h1>', 'text/html'];
   const page = await open('/admin/stations/', (input, init) => {

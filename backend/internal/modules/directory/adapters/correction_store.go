@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -194,27 +195,44 @@ func (s CorrectionStore) Decide(ctx context.Context, id string, status string, r
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := directory.New(tx)
+	if err := q.LockCorrectionTarget(ctx, correctionUID); err != nil {
+		return 0, err
+	}
 	n, err := q.DecideCorrection(ctx, directory.DecideCorrectionParams{
 		ID: correctionUID, Status: status, ReasonCodes: reasonCodes,
 	})
 	if err != nil || n == 0 {
 		return 0, err
 	}
-	decisionID, err := NewUUIDv4()
-	if err != nil {
+	audit := func(correction pgtype.UUID, decision, reason, kind, decider string, evidence []byte) error {
+		decisionID, err := NewUUIDv4()
+		if err != nil {
+			return err
+		}
+		decisionUID, err := mustUUID(decisionID)
+		if err != nil {
+			return err
+		}
+		_, err = q.CreateCorrectionDecision(ctx, directory.CreateCorrectionDecisionParams{
+			ID: decisionUID, CorrectionID: correction, Decision: decision,
+			Reason: reason, DeciderKind: kind, DeciderID: decider, Evidence: evidence,
+		})
+		return err
+	}
+	if err := audit(correctionUID, decision, reason, deciderKind, deciderID, evidence); err != nil {
 		return 0, err
 	}
-	decisionUID, err := mustUUID(decisionID)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := q.CreateCorrectionDecision(ctx, directory.CreateCorrectionDecisionParams{
-		ID: decisionUID, CorrectionID: correctionUID, Decision: decision,
-		Reason: reason, DeciderKind: deciderKind, DeciderID: deciderID, Evidence: evidence,
-	}); err != nil {
-		return 0, err
-	}
-	if status == "accepted" {
+	if status == application.CorrectionAccepted {
+		older, err := q.SupersedeOlderCorrections(ctx, correctionUID)
+		if err != nil {
+			return 0, err
+		}
+		link := []byte(`{"accepted_correction_id":"` + uuidString(correctionUID) + `"}`)
+		for _, id := range older {
+			if err := audit(id, application.CorrectionSuperseded, "a newer correction of the same station and field was accepted", "system", "", link); err != nil {
+				return 0, err
+			}
+		}
 		correction, err := q.GetCorrection(ctx, correctionUID)
 		if err != nil {
 			return 0, err

@@ -1298,6 +1298,18 @@ func (q *Queries) LockAccountWrites(ctx context.Context, key string) error {
 	return err
 }
 
+const lockCorrectionTarget = `-- name: LockCorrectionTarget :exec
+SELECT pg_advisory_xact_lock(hashtextextended('station-correction-target:' || station_id::text || ':' || field, 0))
+FROM station_corrections WHERE id = $1
+`
+
+// Decisions about one station and field wait for each other, so two accepted
+// corrections never supersede each other's rows in opposite order (COR-06).
+func (q *Queries) LockCorrectionTarget(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockCorrectionTarget, id)
+	return err
+}
+
 const officialAnchors = `-- name: OfficialAnchors :many
 SELECT DISTINCT ON (a.source_key) a.source_key, a.source,
     COALESCE(a.source_display_name,a.display_name)::text AS display_name, a.municipality_code, a.state,
@@ -1650,6 +1662,38 @@ func (q *Queries) StageRegistryAssertion(ctx context.Context, arg StageRegistryA
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const supersedeOlderCorrections = `-- name: SupersedeOlderCorrections :many
+UPDATE station_corrections older
+SET status = 'superseded', reason_codes = ARRAY['superseded'], updated_at = now(), decided_at = now()
+FROM station_corrections accepted
+WHERE accepted.id = $1 AND accepted.status = 'accepted'
+  AND older.station_id = accepted.station_id AND older.field = accepted.field
+  AND older.status IN ('pending', 'auto_verified')
+  AND (older.created_at, older.id) < (accepted.created_at, accepted.id)
+RETURNING older.id
+`
+
+// The open corrections sent before the accepted one, for its station and field.
+func (q *Queries) SupersedeOlderCorrections(ctx context.Context, id pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, supersedeOlderCorrections, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const takePendingSuggestions = `-- name: TakePendingSuggestions :many

@@ -299,6 +299,34 @@ func TestPruneKeepsWithdrawnTombstones(t *testing.T) {
 	}
 }
 
+// B-BR-ESP-REL-01: the release a withdrawal retired stays recorded as the
+// previous one, but nothing can serve it, so its folder leaves with the next
+// promotion, also when that promotion brings the same content again.
+func TestPromotingTheFallbackAgainRemovesTheWithdrawnFolder(t *testing.T) {
+	t.Parallel()
+	root := releaseRoot(t)
+	artifact := releaseCandidate(t, "Posto Alternativa")
+	fallback := promoteFixture(t, artifact, root).Current
+	withdrawn := promoteFixture(t, releaseCandidate(t, "Posto Retirado"), root).Current
+	if _, err := Withdraw(WithdrawOptions{RootDir: root, Fallback: fallback, SiteURL: pruneSite}); err != nil {
+		t.Fatal(err)
+	}
+	again := promoteFixture(t, artifact, root)
+	if got := releaseDirs(t, root); again.Current != fallback || strings.Join(got, ",") != releaseName(fallback) {
+		t.Fatalf("folders = %v after %s, want only the fallback", got, again.Current)
+	}
+	if release, ok := findRelease(again, withdrawn); !ok || !release.Withdrawn {
+		t.Fatalf("the withdrawn entry was dropped: %+v", again.Releases)
+	}
+	if _, err := Rollback(RollbackOptions{RootDir: root, Target: withdrawn, SiteURL: pruneSite}); !errors.Is(err, ErrReleaseWithdrawn) {
+		t.Fatalf("rollback to a withdrawn release: %v", err)
+	}
+	report, err := PruneReleases(PruneOptions{RootDir: root})
+	if err != nil || len(report.Removed) != 0 || len(report.Kept) != 1 || report.Kept[0].Reason != KeepCurrent {
+		t.Fatalf("a second prune = %+v %v", report, err)
+	}
+}
+
 func TestPruneRefusesWithoutAConsistentCurrent(t *testing.T) {
 	t.Parallel()
 	root, a, _, _ := legacyBacklog(t)

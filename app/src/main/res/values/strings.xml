@@ -687,6 +687,7 @@
     <string name="auth_delete_account">Delete my account</string>
     <string name="auth_delete_title">Delete account?</string>
     <string name="auth_delete_copy">This removes your account and signs you out on this device. Prices you reported stay anonymous.</string>
+    <string name="auth_delete_subscription_note">Deleting the account does not stop subscription billing. If you subscribed to Premium on Google Play, cancel it there before deleting.</string>
     <string name="auth_delete_confirm">Yes, delete</string>
     <string name="auth_pending_provider">Waiting for %1$s…</string>
     <string name="auth_logged_in">Signed in</string>
@@ -935,6 +936,7 @@
     <string name="station_claim_file_ready">Original PDF loaded. Confirm to send it for independent review.</string>
     <string name="station_claim_received">Server received the proof. This does not approve representation.</string>
     <string name="station_claim_refused">Access refused. The account or its authority may have changed. Refresh and authenticate again.</string>
+    <string name="station_claim_duplicate">You already have an open request for this station. Tap “Refresh my requests” and continue with it.</string>
     <string name="station_management_title">Business management</string>
     <string name="station_management_server">Your approved request does not guarantee current access. The server checks the current account, grant and operator on every action.</string>
     <string name="station_management_canonical">Name, address, location, operator, prices and community ratings are outside this management scope.</string>

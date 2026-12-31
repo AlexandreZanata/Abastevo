@@ -54,6 +54,11 @@ const address = (parts: Record<string, unknown>): string => {
 };
 const size = (bytes: number): string => (bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
 const documentCount = (total: number): string => (total === 1 ? '1 documento' : `${total} documentos`);
+const documentNote = (item: ClaimDocument): string => {
+  if (item.state === 'AVAILABLE') return ` Enviado em ${when(item.created_at)}. Some em ${when(item.expires_at)}.`;
+  if (item.state === 'CLOSED') return ` Fechado porque o pedido já foi decidido. Será apagado até ${when(item.expires_at)}.`;
+  return ' Documento apagado.';
+};
 const cnpj = (raw: string): string => raw.replace(/^(..)(...)(...)(....)(..)$/, '$1.$2.$3/$4-$5');
 
 export class ClaimsView {
@@ -173,7 +178,7 @@ export class ClaimsView {
       } else {
         add(row, 'strong', label(DOCUMENTS, item.kind));
       }
-      add(row, 'span', item.state === 'AVAILABLE' ? ` Enviado em ${when(item.created_at)}. Some em ${when(item.expires_at)}.` : ' Documento apagado.');
+      add(row, 'span', documentNote(item));
     }
   }
 

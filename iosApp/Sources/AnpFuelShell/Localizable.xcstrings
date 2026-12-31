@@ -112192,6 +112192,59 @@
       },
       "comment": "Android resource: station_claim_draft"
     },
+    "android.station_claim_duplicate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have an open request for this station. Tap “Refresh my requests” and continue with it."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já tem uma solicitação aberta para este posto. Toque em “Atualizar minhas solicitações” e continue por ela."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes una solicitud abierta para esta estación. Toca “Actualizar mis solicitudes” y continúa con ella."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie haben bereits einen offenen Antrag für diese Tankstelle. Tippen Sie auf „Meine Anträge aktualisieren“ und machen Sie dort weiter."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez déjà une demande ouverte pour cette station. Touchez « Actualiser mes demandes » et continuez avec elle."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスタンドには、すでに受付中の申請があります。「自分の申請を更新」をタップして、その申請を続けてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас уже есть открытая заявка на эту станцию. Нажмите «Обновить мои заявки» и продолжите её."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您已有一份针对该加油站的未结申请。请点按“更新我的申请”并继续处理该申请。"
+          }
+        }
+      }
+    },
     "android.station_claim_expired": {
       "extractionState": "manual",
       "localizations": {

@@ -139,6 +139,18 @@ func GroupManagePolicy(write bool) access.Policy {
 	return access.Policy{Permission: permissions.Permission("org.group.manage"), Capability: "organizations", Effect: effect, Fresh: true}
 }
 
+// ProtectionPolicy guards legal holds and data-subject requests, which stay
+// open in a suspended or archived company (BR-ORG-032).
+func ProtectionPolicy() access.Policy {
+	return access.Policy{Permission: permissions.Permission("org.settings.manage"), Capability: "organizations", Effect: access.ReduceAccess, Fresh: true}
+}
+
+// ConsolidationRoutePolicy guards the shared save route. The store checks the
+// policy of the action again, so other actions keep their own gates.
+func ConsolidationRoutePolicy() access.Policy {
+	return access.Policy{Permission: permissions.Permission("org.group.manage"), Capability: "organizations", Effect: access.ReduceAccess, Fresh: true}
+}
+
 func HashRequest(v any) (string, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {

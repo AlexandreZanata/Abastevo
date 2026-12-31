@@ -540,6 +540,8 @@ private final class StationRepresentationModel: ObservableObject {
             case .refused(status: 409, code: "profile.stale", retryAfterSeconds: _):
                 managementScopes = []
                 notice = String(localized: "android.station_management_changed")
+            case .refused(status: 409, code: "claim.duplicate-open", retryAfterSeconds: _):
+                notice = String(localized: "android.station_claim_duplicate")
             case .refused(status: 409, code: "claim.busy-retry", retryAfterSeconds: _):
                 notice = String(localized: "station.owner.claim_busy")
             case .refused(status: 429, code: _, retryAfterSeconds: _):

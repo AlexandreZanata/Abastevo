@@ -52,8 +52,12 @@ var (
 var (
 	correctionEmail      = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}`)
 	correctionURL        = regexp.MustCompile(`(?i)https?://|www\.`)
-	correctionCPF        = regexp.MustCompile(`\b\d{3}\.\d{3}\.\d{3}-\d{2}\b`)
-	correctionLongDigits = regexp.MustCompile(`\d{10,}`)
+	correctionCPF        = regexp.MustCompile(`\b\d{3}[. ]?\d{3}[. ]?\d{3}[-/. ]?\d{2}\b`)
+	correctionCNPJ       = regexp.MustCompile(`(?i)\b(\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}|[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}/[0-9A-Z]{4}-\d{2})\b`)
+	correctionLongDigits = regexp.MustCompile(`\d{9,}`)
+	// The groups are the area code and the two halves of the number.
+	correctionPhone = regexp.MustCompile(`(?:^|[^0-9A-Za-z])(?:\+?55[ .-]*)?(\(\d{2}\)[ .-]*|\d{2}[ .-]+)?(9?[ .-]?[2-9]\d{3})[ .-]?(\d{4})(?:[^0-9A-Za-z]|$)`)
+	correctionYear  = regexp.MustCompile(`^(19|20)\d{2}$`)
 )
 
 // ProposedCorrection is the validated, canonical payload stored as JSONB.
@@ -453,13 +457,27 @@ func normalizeNote(value string) (string, error) {
 		return "", ErrCorrectionInvalid
 	}
 	if correctionEmail.MatchString(value) || correctionURL.MatchString(value) ||
-		correctionCPF.MatchString(value) || correctionLongDigits.MatchString(value) {
+		correctionCPF.MatchString(value) || correctionCNPJ.MatchString(value) ||
+		correctionLongDigits.MatchString(value) || hasPhone(value) {
 		return "", ErrCorrectionInvalid
 	}
 	if _, err := normalizeText(value, 1, MaxCorrectionNote); err != nil {
 		return "", err
 	}
 	return value, nil
+}
+
+// hasPhone finds a Brazilian phone number. Eight digits together without an
+// area code are a postal code or a plain number, and two years are a period.
+func hasPhone(value string) bool {
+	for _, found := range correctionPhone.FindAllStringSubmatch(value, -1) {
+		area, first, last := found[1], found[2], found[3]
+		if area == "" && (len(first) == 4 && strings.Contains(value, first+last) || correctionYear.MatchString(first) && correctionYear.MatchString(last)) {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 func normalizeDigits(value string, length int) (string, error) {

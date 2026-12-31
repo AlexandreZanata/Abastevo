@@ -217,9 +217,21 @@ func (store *Store) GuardWriteDBTX(ctx context.Context, tx database.OrgDBTX, sco
 	return store.guardWriteDBTX(ctx, tx, scope, code, false)
 }
 
-// GuardRetainedExport permits an authorized history export when the
-// organization is subscription-governed, even if its paid term has ended.
+// GuardRetainedExport keeps an authorized history export open when the
+// capability is off or absent, or the paid term has ended (B-BR-EMP-13). It
+// takes the same locks as GuardWrite, before the organization root.
 func (store *Store) GuardRetainedExport(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, code string) error {
+	err := store.GuardScheduledExport(ctx, tx, scope, code)
+	if errors.Is(err, domain.ErrEntitlementRequired) {
+		return nil
+	}
+	return err
+}
+
+// GuardScheduledExport is for a file that nobody asks for at this moment: an
+// ended paid term keeps it, a capability that is off or absent stops it
+// (B-BR-EMP-859).
+func (store *Store) GuardScheduledExport(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, code string) error {
 	return store.guardWriteDBTX(ctx, tx, scope, code, true)
 }
 

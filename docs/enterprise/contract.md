@@ -359,9 +359,11 @@ boundaries.
   reads never create replacement keys. Access requires the same current
   identity/session, authenticated ciphertext and an unexpired same-boot
   monotonic lease. Reboot, decreasing monotonic time or wall-clock rollback
-  requires fresh contact, preserving encrypted pending work. Monotonic
-  expiry, or trusted contact proving expiry, discards the partition key.
-  Device time cannot extend validity. Managed keys require device
+  requires fresh contact, preserving encrypted pending work inside the
+  validity. Monotonic expiry, or trusted contact proving expiry, discards the
+  partition key. After a reboot no monotonic time can be compared, so a wall
+  clock past the validity discards it too, with the work that was not sent
+  (BR-PRIV-018). Device time can only shorten validity, never extend it. Managed keys require device
   credential/strong biometric authorization for the explicitly configured
   duration; local unlock is never a server credential. A changed key policy
   requires an explicit migration rather than a silent downgrade.
@@ -4096,8 +4098,8 @@ Evidence.
 - **B-BR-EMP-249 — The data permission is re-checked at every later step.**
   Each worker attempt re-evaluates the recorded requester's `rpt.export.run`
   and the kind's declared read permission; losing either (role ended or
-  changed, membership suspended or ended, organization not ACTIVE) ends the
-  job `FAILED` with `EXPORT_RIGHTS_LOST` and no file. Issuing a download
+  changed, membership suspended or ended, organization closed or past its
+  closure date) ends the job `FAILED` with `EXPORT_RIGHTS_LOST` and no file. Issuing a download
   capability and serving the file re-check both in the delivery transaction
   (BR-AUTH-014): a requester who lost the data permission is `FORBIDDEN` with
   that key and no `EXPORT_FILE` record is written; a ready job whose kind is
@@ -9603,7 +9605,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-564 — Live supervision and route permissions (`org-permissions-v6`).** `gps.location.read_live` grants `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`) and `DRIVER` (`S`, own trips only), while `AUDITOR` is explicitly refused (`FORBIDDEN` naming `gps.location.read_live`). `gps.geofence.manage` and `route.plan.manage` grant `OWNER`, `ADMIN`, `FLEET_MANAGER`, `SUPERVISOR` (`O`).
 - **B-BR-EMP-565 — Monotonic live positions, read-time freshness and 24-hour expiry (`EMP-GPS-007/008`).** Each tracked trip projects one monotonic row in `org_tracking_live_positions`; older gap fixes in later batches never rewind `lat_e7`, `lon_e7`, or `collected_at`, while `last_communication_at` advances monotonically. Freshness (`CURRENT` / `STALE` / `NO_SIGNAL`) and 24-hour post-trip expiry (`NOT_FOUND` on single read, hidden on list) are computed at read time, and every served live/replay read writes a coordinate-free audit event (`LOCATION_LIVE`, `LOCATION_TRACK`).
 - **B-BR-EMP-566 — Raw segment retention, purge receipts and end-trimming (`EMP-GPS-009/011`).** Expired raw segments and live rows are removed by `org-tracking-retention` using insert-only `org_tracking_purge_receipts` (`RETENTION_EXPIRED` / `TRIMMED_AFTER_END`) while preserving `org_tracking_summaries`; expired raw tracks answer `raw_expired = true` and `404`/`INSUFFICIENT` geometry without reconstructing deleted points. A replay answer holds at most 12,000 points. A longer trip is thinned as [gps-navigation](modules/gps-navigation.md) UC-GPS-07 says, `omitted_count` says how many points were left out, and no stored fix changes.
-- **B-BR-EMP-567 — Server-side geofences and operational alerts (`EMP-GPS-013/014`).** Circle (`50..50 000 m`) and non-self-intersecting polygon (`3..32` vertices; self-intersections rejected `422 GEOFENCE_INVALID_GEOMETRY`) geofences plus stale-tracker and long-stop alerts are evaluated server-side only on non-coarse precise fixes (`accuracy <= 50 m`); late offline batches record historical events with `late_suppressed = true` without triggering false live notifications. A recipient is an active member of the company (`422 VALIDATION_FAILED`); one that the geofence already had stays when the member leaves.
+- **B-BR-EMP-567 — Server-side geofences and operational alerts (`EMP-GPS-013/014`).** Circle (`50..50 000 m`) and non-self-intersecting polygon (`3..100` vertices; self-intersections rejected `422 GEOFENCE_INVALID_GEOMETRY`) geofences plus stale-tracker and long-stop alerts are evaluated server-side only on non-coarse precise fixes (`accuracy <= 50 m`); late offline batches record historical events with `late_suppressed = true` without triggering false live notifications. A recipient is an active member of the company (`422 VALIDATION_FAILED`); one that the geofence already had stays when the member leaves.
 - **B-BR-EMP-568 — Versioned route plans, driving safety and trip-aware leases (`EMP-GPS-006`, `EMP-ROUTE-003..009`).** Route plans enforce `<= 102` waypoints (`422 ROUTE_POINT_LIMIT`), handle `TEXT_ONLY` unlocated stops explicitly, keep `CAR` heavy-vehicle disclaimers prominent, queue sync plan updates while `IN_PROGRESS` until stopped, propose `"Cheguei"` arrival confirmation manually without auto-finishing, enforce `>= 1.5 m/s` driving-mode restrictions (`<= 4` quick actions), and share one hardware location lease between `TRACKING` and `GUIDANCE`.
 - **B-BR-EMP-569 — Neutral detour fuel-station evaluation (`EMP-ROUTE-008`, §10.7).** Candidate fuel stations compute detour fuel, detour cost, and net savings via exact `BigInteger`/integer half-up arithmetic, refuse incomparable price sources/products/units/payment conditions/stale prices/missing consumption, and rank solely on comparable economic metrics without `has_paid_plan` or `has_active_agreement` weighting.
 - **B-BR-EMP-570 — M5 gate state (`EMP-REL-006`).** Local `VAL-16`, `VAL-21` (`org-permissions-v6`), `VAL-29`, `VAL-30`, and `EMP-ROUTE-010` replacement drills pass on F5 backend, `business-web`, and Android codebases; physical multi-manufacturer M4 device testing and VPS activation remain explicit pre-release obligations.
@@ -9633,7 +9635,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. The manifest states the `content_basis` of each table, and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
 - **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates. Each entry says who acted (B-BR-EMP-868, 869).
 - **B-BR-EMP-587 — Voluntary fueling price publication (`EMP-PUB-002`).** Opt-in publication writes strictly an allowlisted station/product/unit/price/condition record into `org_voluntary_price_publications` with zero leakage of internal contracts or documents. The fueling it names belongs to the company (`404 NOT_FOUND`).
-- **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history. `DRIVER_LICENCE_CONTROL` is not a retention category (`422 VALIDATION_FAILED`): only `COMPLIANCE_TOGGLE_LICENCE` changes that switch.
+- **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history. `DRIVER_LICENCE_CONTROL` is not a retention category (`422 VALIDATION_FAILED`): only `COMPLIANCE_TOGGLE_LICENCE` changes that switch. A legal hold, its release and a data-subject request work in a suspended or archived company and with the capability off (BR-ORG-032); the other actions of the route do not.
 - **B-BR-EMP-589 — Bilateral organization group consolidation (`EMP-ORG-012`).** Requires the proposal of one organization and the acceptance of the other before granting strictly read-only dataset visibility. The other organization has no command to accept yet, so nobody opens a grant: `PROPOSE` and `ACCEPT` answer `409 CONTROL_DISABLED` alike for every counterpart and grant, existing or not. A stored grant can be declined or ended by its organization and opens no record of the other one.
 - **B-BR-EMP-590 — Allowlisted custom roles (`EMP-AUTH-010`).** Custom role bundles validate every permission against the fixed catalog and forbid delegating `org.group.manage` or `org.lifecycle.manage`.
 - **B-BR-EMP-591 — Trigger-guarded F6 schema & runtime role grants (`000259`, `infra/db/runtime-role.sql`).** All 26 F6 tables enforce `FORCE ROW LEVEL SECURITY`, validate cross-module references (`org_assets`, `org_units`, `org_cost_centres`) inside BEFORE triggers without structural FKs, avoid mixed `TIMESTAMPTZ`/`DATE` parameter types (`SQLSTATE 42P08`), and match `TestRuntimeScriptMatchesHead`.
@@ -11416,10 +11418,11 @@ operator path; it does not enable anything by itself.
   skipped; a stop of more than 24 hours starts the wait again. A schedule that
   waits goes behind the other due ones. One pass takes at most 5 schedules of a
   company and requests at most 100 files. A company that is not `ACTIVE` runs
-  nothing. A run asks for no file while an interactive export request would be
-  refused for the `organizations` capability: the schedule stays due, nothing
-  is caught up, and it runs again when the capability returns. A company whose
-  paid plan ended keeps the export of its history, scheduled or not.
+  nothing. A run asks for no file while the `organizations` capability is off
+  or absent, although a member may still ask for one (B-BR-EMP-13): the
+  schedule stays due, nothing is caught up, and it runs again when the
+  capability returns. A company whose paid plan ended keeps the export of its
+  history, scheduled or not.
 - **B-BR-EMP-860 — The notice waits for the file.** The recipient is told only
   when the export is `READY`, after their rights are checked once more. A failed
   or expired export tells nobody that it is ready: the owner is told that a

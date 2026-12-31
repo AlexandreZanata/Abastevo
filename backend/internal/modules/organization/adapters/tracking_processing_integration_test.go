@@ -387,6 +387,60 @@ func TestScheduledRetentionReachesCompaniesAndHonoursHolds(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-649: the first company of the hourly run fails every time. The
+// expired positions of the next one still go, the run reports the failure,
+// and nothing of the failed company is counted or lost.
+func TestScheduledRetentionGoesOnAfterACompanyThatFails(t *testing.T) {
+	x := trackingFixture(t)
+	processingGrants(t, x)
+	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
+	failing, org := "00000000-0000-4000-8000-000000000001", x.scope.OrgID().String()
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_tracking_settings TO "+role+";GRANT SELECT,DELETE ON org_tracking_segments,org_tracking_live_positions TO "+role+`;
+CREATE FUNCTION refuse_first_company() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN IF current_setting('anpfuel.org_id',true)='`+failing+`' THEN RAISE EXCEPTION 'synthetic failure of one company'; END IF; RETURN NULL; END $$;
+CREATE TRIGGER refuse_first_company BEFORE DELETE ON org_tracking_live_positions FOR EACH STATEMENT EXECUTE FUNCTION refuse_first_company()`); err != nil {
+		t.Fatal(err)
+	}
+	first, err := kernel.ParseOrgID(failing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.f.Admin.Exec(t.Context(), `INSERT INTO organizations(org_id) VALUES($1)`, failing); err != nil {
+		t.Fatal(err)
+	}
+	d := x.syncFixtureState
+	x.inForce(t)
+	session := onboardingID(t)
+	x.startTracking(t, d, session, 1, "PRECISE", 2)
+	x.trackBatch(t, d, session, 1, westward(1, 601, 20, -500000000, 25340))
+	end := x.finishOp(t, d, x.trip, x.at(700), nil)
+	endAck, err := x.tripState.process(t, d, end)
+	x.tripState.accepted(t, end, endAck, err, 2, 1)
+	ended := x.eventOp(t, d, trackingapp.EndOperationType, session, x.at(700), "TRIP_COMPLETED")
+	ack, err := x.process(t, d, ended)
+	x.accepted(t, ended, ack, err, 3, trackingCounts{transitions: 1})
+	if found, err := x.dispatcher().RunOnce(t.Context()); !found || err != nil {
+		t.Fatal("processing job not run", found, err)
+	}
+	store, later := &trackingpg.RetentionPGStore{Pool: x.f.Runtime}, time.Now().AddDate(0, 0, 400)
+	if done, err := store.PurgeExpired(t.Context(), &first, later); !errors.Is(err, trackingapp.ErrUnavailable) || done != (trackingapp.RetentionResult{}) {
+		t.Fatal("the run of the failing company alone", done, err)
+	}
+	done, err := store.PurgeExpired(t.Context(), nil, later)
+	if !errors.Is(err, trackingapp.ErrUnavailable) || done.PurgedSessions != 1 || done.DeletedSegments != 1 {
+		t.Fatalf("the company after the failing one: %+v %v", done, err)
+	}
+	var segments int
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_tracking_segments WHERE org_id=$1`, org).Scan(&segments); err != nil || segments != 0 {
+		t.Fatal("expired positions remain", segments, err)
+	}
+	stopped, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := store.PurgeExpired(stopped, nil, later); !errors.Is(err, context.Canceled) {
+		t.Fatal("a stopped worker did not say so", err)
+	}
+}
+
 func TestTrackProcessingRefusesStaleForeignAndOpenInputs(t *testing.T) {
 	x := trackingFixture(t)
 	processingGrants(t, x)

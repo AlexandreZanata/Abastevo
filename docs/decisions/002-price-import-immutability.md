@@ -1,5 +1,8 @@
 # ADR-002: Price import immutability strategy (BR-003)
 
+> [ADR-040](040-corrected-price-file-replaces-the-week.md) replaces the part about
+> updates and corrections: a corrected file now updates the prices of its week.
+
 ## Context
 
 ANP weekly files may be downloaded and imported more than once (manual sync, retries, or corrected files for the same `SurveyWeek`). The domain rule **BR-003** requires that previously imported price rows are **never deleted or overwritten**. The import audit log is also append-only (agent core §6).

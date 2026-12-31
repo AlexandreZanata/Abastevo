@@ -16,7 +16,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ProfileHttpFailure(val status: Int) : IOException("Profile request refused ($status)")
+/** [code] is the refusal the server named, or null. The message never carries the answer. */
+class ProfileHttpFailure(val status: Int, val code: String? = null) : IOException("Profile request refused ($status)")
 
 /**
  * No automatic mutation retries/cache/logging. Server checks every account/grant.
@@ -43,7 +44,9 @@ class ProfileClaimHttpClient(
             .post(bytes.toRequestBody("application/json".toMediaType()))
         proofHeaders(path, bytes).forEach { (name, value) -> request.header(name, value) }
         client.newCall(request.build()).execute().use { response ->
-            if (!response.isSuccessful) throw ProfileHttpFailure(response.code)
+            if (!response.isSuccessful) throw ProfileHttpFailure(response.code, runCatching {
+                JSONObject(response.peekBody(4L * 1024L).string()).getJSONObject("error").getString("code")
+            }.getOrNull())
             val source = response.body?.source() ?: throw IOException("Empty profile response")
             if (source.request(64L * 1024L + 1L)) throw IOException("Profile response exceeds limit")
             try { JSONObject(source.readUtf8()) } catch (_: Exception) { throw IOException("Invalid profile response") }

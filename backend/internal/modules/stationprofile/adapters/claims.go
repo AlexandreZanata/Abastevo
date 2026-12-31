@@ -139,6 +139,18 @@ func (s ClaimStore) CountOpenClaims(ctx context.Context, accountID string) (int6
 	return s.Q.CountOpenClaims(ctx, ownerID)
 }
 
+func (s ClaimStore) HasOpenClaim(ctx context.Context, accountID, stationID string) (bool, error) {
+	owner, err := mustUUID(accountID)
+	if err != nil {
+		return false, err
+	}
+	station, err := mustUUID(stationID)
+	if err != nil {
+		return false, err
+	}
+	return s.Q.HasOpenClaim(ctx, stationprofile.HasOpenClaimParams{AccountID: owner, StationID: station})
+}
+
 func (s ClaimStore) SetClaimState(ctx context.Context, id, expected, state string) (int64, error) {
 	uid, err := mustUUID(id)
 	if err != nil {
