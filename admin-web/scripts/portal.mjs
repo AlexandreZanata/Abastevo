@@ -33,6 +33,7 @@ const GROUPS = [
     link('usage', 'Uso do app', 'pulse', { find: 'funil' }),
     link('sources', 'Fontes de dados', 'list', { find: 'anp preço atraso atualização importação tabela pedágio frete bandeira' }),
     link('crashes', 'Travamentos', 'pulse', { find: 'Android falhas' }),
+    link('modules', 'Saúde dos módulos', 'gear', { find: 'sistema quebrado erro incidente vigilância contrato parado' }),
   ] },
   { label: 'Administração', links: [
     link('team', 'Equipe', 'team', { find: 'funcionário acesso cargo convite chave convidar pessoa' }),

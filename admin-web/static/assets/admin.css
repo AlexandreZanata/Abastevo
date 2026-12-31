@@ -439,6 +439,10 @@
   min-width: 16rem;
 }
 
+.modules-table td {
+  white-space: normal;
+}
+
 /* Home: numbers to act on first, then what was done and the month. */
 .admin-title {
   display: flex;

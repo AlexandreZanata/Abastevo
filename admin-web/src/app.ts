@@ -20,6 +20,7 @@ import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
 import { SOURCES_PATH, SourcesView } from './sources.js';
 import { CRASHES_PATH, CrashView } from './crashes.js';
+import { MODULES_PATH, ModulesView } from './modules.js';
 import { AGENDA_PATH, AgendaView } from './agenda.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
@@ -68,6 +69,7 @@ const supportView = new SupportView(api);
 const usageView = new UsageView(api);
 const sourcesView = new SourcesView(api);
 const crashView = new CrashView(api);
+const modulesView = new ModulesView(api);
 const stationLookup = new StationLookup(api);
 const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
@@ -100,6 +102,7 @@ const ROUTE_NEEDS: Record<string, string | string[]> = {
   [USAGE_PATH]: 'usage.read',
   [SOURCES_PATH]: 'sources.read',
   [CRASHES_PATH]: 'crashes.read',
+  [MODULES_PATH]: 'owner',
   [TEAM_PATH]: 'owner',
   [INDICATORS_PATH]: 'owner',
   [DEFENSE_PATH]: 'owner',
@@ -145,6 +148,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
   [SOURCES_PATH]: ['view-sources', () => void sourcesView.load()],
   [CRASHES_PATH]: ['view-crashes', () => void crashView.load()],
+  [MODULES_PATH]: ['view-modules', () => void modulesView.load()],
   [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
   [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
   [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
@@ -193,7 +197,7 @@ function wireNav(): void {
 
 function hideAllViews(): void {
   crashView.clear();
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-sources', 'view-crashes', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-defense', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk', 'view-security']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-sources', 'view-crashes', 'view-modules', 'view-pilots', 'view-overview', 'view-moderation', 'view-coins', 'view-defense', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda', 'view-helpdesk', 'view-security']) {
     el<HTMLElement>(id).hidden = true;
   }
 }

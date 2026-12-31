@@ -87,6 +87,7 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       ['overview/index.html', 'view-overview'],
       ['usage/index.html', 'view-usage'],
       ['sources/index.html', 'view-sources'],
+      ['modules/index.html', 'view-modules'],
       ['indicators/index.html', 'view-indicators'],
       ['defense/index.html', 'view-defense'],
       ['affiliates/index.html', 'view-affiliates'],

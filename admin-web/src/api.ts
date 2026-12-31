@@ -433,6 +433,10 @@ export class AdminApi {
     return (await this.request<{ items: DataSource[] }>('GET', '/v1/admin/sources')).items;
   }
 
+  async moduleHealth(): Promise<ModuleHealth> {
+    return this.request<ModuleHealth>('GET', '/v1/admin/module-health');
+  }
+
   async stationFacts(id: string): Promise<StationFacts> {
     return this.request<StationFacts>('GET', `/v1/stations/${encodeURIComponent(id)}`);
   }
@@ -782,6 +786,32 @@ export interface DataSource {
   failed_days: number;
   hand_made: boolean;
   checked_at: string | null;
+}
+
+export interface ModuleIncident {
+  module: string;
+  label: string;
+  signal: string;
+  says?: string;
+  level: string;
+  detail: string;
+  revision: string;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export interface ModuleHealth {
+  looked_at: string | null;
+  modules: {
+    module: string;
+    label: string;
+    level: string;
+    answered: number;
+    failed: number;
+    slow: number;
+    signals: { signal: string; look: string }[];
+  }[];
+  incidents: ModuleIncident[];
 }
 
 export interface AuditPage {
