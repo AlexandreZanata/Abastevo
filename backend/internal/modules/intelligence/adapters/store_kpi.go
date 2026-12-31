@@ -112,23 +112,6 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		var windows []plan.HoldWindow
-		for wRows.Next() {
-			var st, en time.Time
-			if err := wRows.Scan(&st, &en); err != nil {
-				wRows.Close()
-				return app.KPIOverviewView{}, err
-			}
-			windows = append(windows, plan.HoldWindow{Start: st, End: en})
-		}
-		if err := wRows.Err(); err != nil {
-			wRows.Close()
-			return app.KPIOverviewView{}, err
-		}
-		wRows.Close()
-		now := time.Now().UTC()
-		unavailSec = plan.UnavailableSeconds(windows, now.Add(-30*24*time.Hour), now)
-		avail := intel.ComputeAvailability(activeSec, unavailSec)
 
 		// Stored price comparisons
 		cmpRows, err := tx.Query(ctx, `
@@ -261,6 +244,8 @@ func completeOverview(q app.KPIOverviewQuery, values []app.KPIValueView, cmps []
 	}
 }
 
+// ListFindings starts with what waits for a decision, the most severe first
+// (BR-FIND-009).
 func (s *Store) ListFindings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, forReview bool) ([]app.FindingView, error) {
 	org := scope.OrgID().String()
 	policy := app.FindingReadPolicy()
@@ -273,7 +258,8 @@ func (s *Store) ListFindings(ctx context.Context, scope kernel.OrgScope, actor a
 			       severity,state,method_version,title,non_proof_note,evidence_json,
 			       COALESCE(assigned_membership_id::text,''),COALESCE(decided_by_membership_id::text,''),
 			       decision_reason,followup_action,COALESCE(run_id::text,''),COALESCE(superseded_by_run_id::text,''),revision,created_at
-			FROM org_findings WHERE org_id=$1::uuid ORDER BY created_at DESC, id LIMIT 200`, org)
+			FROM org_findings WHERE org_id=$1::uuid
+			ORDER BY state IN('OPEN','IN_REVIEW') DESC, CASE WHEN state IN('OPEN','IN_REVIEW') THEN array_position(ARRAY['HIGH','MEDIUM','LOW'],severity) END, created_at DESC, id LIMIT 200`, org)
 		if err != nil {
 			return nil, err
 		}
@@ -407,11 +393,21 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 			if in.Action != "RELEASE" {
 				// B-BR-EMP-725: nor a finding of the person behind a delegation.
-				free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.FindingID)
+				queries := intelligence.New(tx)
+				employees, err := queries.FindingEmployees(ctx, intelligence.FindingEmployeesParams{OrgID: org, FindingID: in.FindingID})
 				if err != nil {
 					return err
 				}
-				if !free {
+				free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.FindingID, employees...)
+				if err != nil {
+					return err
+				}
+				// BR-FIND-007: nor one's own record, by whatever membership.
+				own, err := queries.MemberIsOneOf(ctx, intelligence.MemberIsOneOfParams{OrgID: org, MemberID: member, AuthorID: authorID.String, Employees: employees})
+				if err != nil {
+					return err
+				}
+				if own || !free {
 					return app.ErrFindingSelfResolve
 				}
 			}
@@ -419,9 +415,6 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			case "TAKE":
 				if curState != "OPEN" && curState != "IN_REVIEW" {
 					return app.ErrFindingClosed
-				}
-				if authorID.String != "" && authorID.String == member {
-					return app.ErrFindingSelfResolve
 				}
 				_, err = tx.Exec(ctx, `UPDATE org_findings SET state='IN_REVIEW', assigned_membership_id=$3::uuid, revision=revision+1, updated_at=clock_timestamp() WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.FindingID, member)

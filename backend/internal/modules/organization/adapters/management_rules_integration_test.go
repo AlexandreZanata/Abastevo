@@ -371,3 +371,68 @@ func TestSkippedServiceCountsFromTheSkip(t *testing.T) {
 		}
 	}
 }
+
+// BR-FIND-007: neither the author of the record nor the employee it concerns
+// takes or decides its finding, whatever the roles.
+func TestFindingIsNotDecidedByTheEmployeeItConcerns(t *testing.T) {
+	x := payableHTTP(t)
+	fueling, _ := x.fuel(t, "81240", "184190000", "PIX")
+	reading := x.value(t, `SELECT reading_id::text FROM org_fuelings WHERE org_id=$1 AND id=$2`, fueling)
+	plantRow(t, x.f, `UPDATE org_fuelings SET responsible_employee_id=$3 WHERE org_id=$1 AND id=$2`, x.org, fueling, x.owner.employee)
+	raise := func(kind, evidence, author string) string {
+		id := onboardingID(t)
+		plantRow(t, x.f, `INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,author_membership_id,severity,state,method_version,title,non_proof_note,evidence_json)
+ VALUES($1,$2::uuid,$3,$2::uuid::text,$4,$5,'HIGH','OPEN','findings-v1','Synthetic difference','Synthetic note',$6::jsonb)`, x.org, id, kind, x.vehicle.AssetID, author, evidence)
+		return id
+	}
+	decide := func(t *testing.T, who matrixPerson, finding, action string, revision, status int, code string) {
+		t.Helper()
+		x.ask(t, who, "/intelligence/findings/decide", advanceCommand(t, revision, map[string]any{"action": action, "finding_id": finding, "reason": "Synthetic review"}), status, code)
+	}
+	author := x.value(t, `SELECT author_membership_id::text FROM org_fuelings WHERE org_id=$1 AND id=$2`, fueling)
+	for name, evidence := range map[string]string{
+		"fueling": `{"source":"detector","fueling_ids":["` + onboardingID(t) + `","` + fueling + `"]}`,
+		"reading": `{"source":"detector","reading_id":"` + reading + `"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			finding := raise(map[string]string{"fueling": "FT-001", "reading": "FT-002"}[name], evidence, author)
+			for _, action := range []string{"TAKE", "CONFIRM", "EXPLAIN", "FALSE_POSITIVE"} {
+				decide(t, x.owner, finding, action, 1, 409, "SELF_APPROVAL")
+			}
+			decide(t, x.finance, finding, "TAKE", 1, 200, "")
+			decide(t, x.owner, finding, "CONFIRM", 2, 409, "SELF_APPROVAL")
+			decide(t, x.finance, finding, "CONFIRM", 2, 200, "")
+		})
+	}
+	t.Run("author", func(t *testing.T) {
+		decide(t, x.owner, raise("FT-001", `{"source":"detector"}`, x.owner.member), "TAKE", 1, 409, "SELF_APPROVAL")
+	})
+	t.Run("finding of somebody else", func(t *testing.T) {
+		decide(t, x.owner, raise("FT-001", `{"source":"detector"}`, author), "CONFIRM", 1, 200, "")
+	})
+}
+
+// BR-FIND-009: the queue starts with what waits for a decision and, in it, with
+// the most severe, however old it is.
+func TestFindingQueueStartsWithTheMostSevere(t *testing.T) {
+	x := payableHTTP(t)
+	plant := func(severity, state string, count int, age string) {
+		plantRow(t, x.f, `INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,severity,state,method_version,title,non_proof_note,evidence_json,decision_reason,created_at)
+ SELECT $1,gen_random_uuid(),'FT-001',concat_ws(':',$3::text,$4::text,$6::text,n),$2,$3,$4,'findings-v1','Synthetic difference','Synthetic note','{}','Synthetic review',clock_timestamp()-$6::text::interval FROM generate_series(1,$5::int) n`,
+			x.org, x.vehicle.AssetID, severity, state, count, age)
+	}
+	plant("HIGH", "OPEN", 1, "20 days")
+	plant("MEDIUM", "IN_REVIEW", 1, "10 days")
+	plant("HIGH", "CONFIRMED", 3, "1 hour")
+	plant("LOW", "OPEN", 1, "1 day")
+	plant("LOW", "OPEN", 200, "1 minute")
+	list := x.ask(t, x.owner, "/intelligence/findings/list", map[string]any{}, 200, "")["findings"].([]any)
+	order := ""
+	for _, raw := range list[:3] {
+		item := raw.(map[string]any)
+		order += fmt.Sprint(item["severity"], " ", item["state"], ",")
+	}
+	if len(list) != 200 || order != "HIGH OPEN,MEDIUM IN_REVIEW,LOW OPEN," {
+		t.Fatal("queue of findings", len(list), order)
+	}
+}

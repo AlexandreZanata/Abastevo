@@ -41378,7 +41378,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsList
       summary: List operational intelligence findings
-      description: Lists operational anomaly findings with non-proof notice under find.finding.read.
+      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41484,7 +41484,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsDecide
       summary: Claim, resolve, raise, reprocess, or benchmark findings
-      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve.
+      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
