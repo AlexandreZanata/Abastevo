@@ -130,9 +130,14 @@ func TestReviewedFiscalSourceRecordsOneScopedObservation(t *testing.T) {
 			t.Fatalf("%s accepted: %v", candidate.label, err)
 		}
 	}
+	outside := fiscalFacts(t, fx.f.Admin, false)
 	if rows, err := record(serving, op, doc, connection, 2, 2, "AUTHORIZED_AS_OF", "TEST_AUTHORIZED", observed); err != nil || rows != 1 {
 		t.Fatalf("exact confirmed fiscal result rejected: %d / %v", rows, err)
 	}
+	// BR-FIS-011. The observation moves the document and nothing else.
+	delete(outside, "org_documents")
+	delete(outside, "org_document_fiscal_consultations")
+	sameFacts(t, "a consultation", outside, fiscalFacts(t, fx.f.Admin, false))
 	if err := database.WithOrgTx(ctx, serving, foreignScope, func(tx pgx.Tx) error {
 		var visible int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_document_fiscal_consultations`).Scan(&visible); err != nil {
