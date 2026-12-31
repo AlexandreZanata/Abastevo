@@ -80,8 +80,9 @@ schedules or edits anything. The importer is described in
   dependencies and a private target folder, from the root of the repository.
 * `unshare` with user namespaces, so that the reader runs without a network.
   Without it, `replay` and `matrix` stop unless `--no-isolation` is given, and
-  the report then says so. `matrix` also uses `prlimit` and `mount`. The three
-  are programs of util-linux (GPL-2.0-or-later). They are called, not linked or
+  the report then says so. `matrix` also uses `prlimit`, `mount` and `setpriv`,
+  which ends a reader together with the audit that started it. The four are
+  programs of util-linux (GPL-2.0-or-later). They are called, not linked or
   distributed.
 * `ruff` (MIT) only to develop the tool.
 

@@ -14,11 +14,13 @@ from market_audit import admission, synthetic
 from market_audit.cases import DEFECTS, GROUPS, Case, corpus
 from market_audit.edition import Edition, Sources, digest
 from market_audit.places import Geography
-from market_audit.replay import ENVIRONMENT, OUTPUTS, Battery, Inputs
+from market_audit.replay import ENVIRONMENT, OUTPUTS, SIGNALS, Battery, Inputs
 from market_audit.report import Report
 from market_audit.verify import verify
 
 NAMES = (*GROUPS, "admission", "process", "defects")
+# The system stops a reader when the process that started it ends, however it ends.
+FOLLOW = ["setpriv", "--pdeathsig", "KILL", "--"]
 
 
 class Bench:
@@ -283,7 +285,7 @@ def full_disk(bench, folder):
     small.mkdir()
     script = (
         'mount -t tmpfs -o size=16k none "$1" || exit 90; '
-        '"$2" --inputs "$3" --output "$1/output"; code=$?; '
+        'setpriv --pdeathsig KILL -- "$2" --inputs "$3" --output "$1/output"; code=$?; '
         'ls -A "$1/output" 2>/dev/null | sed "s/^/left:/" >&2; exit $code'
     )
     if not bench.reader.prefix:
@@ -361,8 +363,11 @@ def concurrent(bench, folder):
     for number in range(5):
         output = folder / f"shared-{number}"
         command = [*reading(bench, manifest), str(output)]
-        children = [started(bench, command) for _ in range(4)]
+        children = []
         try:
+            for _ in range(4):
+                children.append(started(bench, command))
+                children[-1].listen()
             codes = [ended(bench, child) for child in children]
         finally:
             for child in children:
@@ -378,17 +383,38 @@ def reading(bench, manifest):
 
 
 class started(subprocess.Popen):
-    """The reader as `replay` starts it, and stopped when the block ends."""
+    """The reader as `replay` starts it, and stopped when the block ends.
+
+    A signal waits until somebody can stop the reader. Before that, the reader
+    would write again into a folder that the interruption already removed.
+    """
 
     def __init__(self, bench, command, **options):
         options.setdefault("stderr", subprocess.DEVNULL)
-        super().__init__(
-            [*bench.reader.prefix, *command],
-            env=ENVIRONMENT,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            **options,
-        )
+        self.mask = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+        try:
+            super().__init__(
+                [*bench.reader.prefix, *FOLLOW, *command],
+                env=ENVIRONMENT,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                preexec_fn=self.listen,
+                **options,
+            )
+        except BaseException:
+            self.listen()
+            raise
+
+    def listen(self):
+        signal.pthread_sigmask(signal.SIG_SETMASK, self.mask)
+
+    def __enter__(self):
+        try:
+            self.listen()
+            return self
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
 
     def __exit__(self, *details):
         self.kill()
