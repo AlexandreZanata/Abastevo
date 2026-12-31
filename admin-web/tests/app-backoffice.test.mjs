@@ -355,6 +355,18 @@ test('one click creates the ready role for photo reviewers, and only when it is 
   assert.match(page.byId('team-status').textContent, /^Cargo criado\./);
 });
 
+// B-BR-BO-116: a defect of the panel is said as one.
+test('a row that the panel cannot draw is not called a network failure', async () => {
+  const page = await open('/admin/moderation/', () => jsonResponse(200, { items: [null], counts: [], next_cursor: '' }));
+  assert.equal(page.byId('moderation-error').textContent, 'Esta parte do painel falhou. Avise a pessoa responsável pelo painel.');
+});
+
+test('a panel that cannot start says so instead of staying blank', async (t) => {
+  t.mock.method(globalThis, 'Event', function Broken() { throw new TypeError('no events here'); });
+  await assert.rejects(app.mount({ fetchHandler: () => assert.fail('no request expected') }), /no events here/);
+  assert.equal(document.getElementById('main').textContent, 'O painel não abriu. Recarregue a página. Se acontecer de novo, avise a pessoa responsável pelo painel.');
+});
+
 // B-BR-BO-116: the connection died, and the page is not left waiting for it.
 test('a decision without an answer frees the page, and the next click repeats it', async (t) => {
   const report = { id: id(3), target_type: 'FORUM_COMMENT', target_id: id(4), status: 'OPEN', priority: 'P2', reason: 'SPAM', detail: '', opened_at: '2026-12-22T10:00:00Z' };

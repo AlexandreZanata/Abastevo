@@ -157,7 +157,23 @@ test('error mapping: contract codes to pt-BR messages', async () => {
     assert.equal(errorMessage(new ApiError(400, code, 'x')), message, code);
   }
   assert.match(errorMessage(new ApiError(500, 'mystery.code', 'x')), /mystery\.code/);
-  assert.match(errorMessage(new TypeError('boom')), /rede/);
+  assert.equal(errorMessage(new ApiError(500, 'mystery.code', 'x')),
+    'O servidor não atendeu o pedido, por um motivo que esta tela não conhece. Avise a pessoa responsável e informe o código mystery.code.');
+});
+
+// B-BR-BO-116: who failed is never guessed.
+test('only what fetch or the reading of an answer throws is a network failure', async () => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const said = async (answer) => {
+    const api = new AdminApi(async () => answer(), () => {});
+    return errorMessage(await api.read('/v1/admin/overview').then(() => 'answered', (error) => error));
+  };
+  const network = 'Falha de rede. Verifique a conexão e tente de novo.';
+  assert.equal(await said(() => { throw new TypeError('Failed to fetch'); }), network);
+  assert.equal(await said(() => new Response(new ReadableStream({ start: (stream) => stream.error(new TypeError('network error')) }))), network);
+  const defect = 'Esta parte do painel falhou. Avise a pessoa responsável pelo painel.';
+  for (const body of ['<html>', '{"items":', '']) assert.equal(await said(() => new Response(body, { status: 200 })), defect, body);
+  assert.equal(errorMessage(new TypeError("Cannot read properties of null (reading 'id')")), defect);
 });
 
 test('grant paths and bodies match the admin contract', async () => {

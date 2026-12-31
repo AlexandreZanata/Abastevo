@@ -104,8 +104,10 @@ export class ApiError extends Error {
   }
 }
 
+// The answer did not arrive: only what fetch or the reading of a body throws.
+class NetworkError extends Error {}
 // The server did not answer within the limit (B-BR-BO-116).
-export class LateError extends Error {}
+class LateError extends NetworkError {}
 // Above its own limits, of 12 seconds for an answer and 15 to write it.
 const ANSWER_MS = 30_000;
 
@@ -138,6 +140,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   'entitlement.already-revoked': 'Grant já revogado.',
   'entitlement.not-found': 'Grant não encontrado.',
   'entitlement.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'request.timeout': 'O servidor demorou demais e desistiu do pedido. Tente de novo em instantes.',
+  'request.overloaded': 'O servidor tem gente demais agora. Tente de novo em instantes.',
+  'usage.invalid': 'Período inválido. Escolha outro.',
+  'usage.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'station.bad-id': 'O ID do posto não é válido.',
+  'station.unavailable': 'Serviço indisponível. Tente mais tarde.',
 };
 
 export function errorMessage(error: unknown): string {
@@ -150,10 +158,11 @@ export function errorMessage(error: unknown): string {
     if (mapped !== undefined && mapped !== null) {
       return mapped;
     }
-    return `Erro inesperado (${error.code}).`;
+    return `O servidor não atendeu o pedido, por um motivo que esta tela não conhece. Avise a pessoa responsável e informe o código ${error.code}.`;
   }
   if (error instanceof LateError) return 'O servidor não respondeu a tempo. Tente de novo.';
-  return 'Falha de rede. Verifique a conexão e tente de novo.';
+  if (error instanceof NetworkError) return 'Falha de rede. Verifique a conexão e tente de novo.';
+  return 'Esta parte do painel falhou. Avise a pessoa responsável pelo painel.';
 }
 
 // For a command that keeps its operation until it is answered (B-BR-BO-112).
@@ -680,7 +689,7 @@ export class AdminApi {
         return await step();
       } catch (failure) {
         if (signal.aborted) throw new LateError('admin request got no answer in time');
-        throw failure;
+        throw new NetworkError(`admin request failed: ${failure instanceof Error ? failure.message : 'network error'}`);
       }
     };
     // Call without a receiver: some fetch implementations (DOM) throw on
@@ -1078,6 +1087,7 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.schedule-invalid': 'Escolha uma data entre agora e um ano à frente.',
   'forum.not-scheduled': 'Este post não está mais na agenda. Atualize a página.',
   'forum.agenda-full': 'A agenda está cheia: já há 200 posts esperando. Publique ou retire algum.',
+  'forum.bulletin-immutable': 'O texto deste boletim é feito pelos números da pesquisa e não pode ser editado.',
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',

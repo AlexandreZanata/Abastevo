@@ -23,7 +23,7 @@ import { SECURITY_PATH, SecurityView } from './security.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
 import { LOGIN_PATH, Session } from './session.js';
-import { node as el } from './dom.js';
+import { add, node as el } from './dom.js';
 
 // Arrow wrapper: the DOM fetch requires the window receiver.
 const sameOriginFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
@@ -253,7 +253,15 @@ function boot(): void {
 }
 
 function start(): void {
-  boot();
+  try {
+    boot();
+  } catch (failure) {
+    // The person must not see a blank page; the browser keeps the cause.
+    const main = el('main');
+    main.textContent = '';
+    add(main, 'p', 'O painel não abriu. Recarregue a página. Se acontecer de novo, avise a pessoa responsável pelo painel.', { class: 'shell admin-noscript', role: 'alert' });
+    throw failure;
+  }
 }
 
 if (typeof document !== 'undefined') {
