@@ -2437,6 +2437,9 @@
     ],
     "Old records of the Android app.": [
       "compat/legacy-deltas.json"
+    ],
+    "The iPhone has its own tests for these rules but does not replay the cases proved in Lean yet; the ROADMAP names the work.": [
+      "lean/*/*.json"
     ]
   },
   "look": {
