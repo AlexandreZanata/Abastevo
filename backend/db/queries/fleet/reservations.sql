@@ -132,8 +132,16 @@ WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND mission_id=CAST(sqlc.arg(m
  AND starts_at-make_interval(secs=>sqlc.arg(early_seconds)::int)<=sqlc.arg(declared)::timestamptz AND sqlc.arg(declared)::timestamptz<ends_at
 ORDER BY starts_at,id LIMIT 1 FOR UPDATE;
 
+-- name: FulfillableEmployeeReservation :one
+-- B-BR-EMP-414: the same choice among the reservations that name the driver.
+SELECT id::text AS id,revision FROM org_asset_reservations
+WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND employee_id=CAST(sqlc.arg(employee_id)::text AS uuid) AND asset_id=CAST(sqlc.arg(asset_id)::text AS uuid)
+ AND state='CONFIRMED' AND transaction_timestamp()<org_asset_reservation_deadline(starts_at,ends_at,no_show_tolerance)
+ AND starts_at-make_interval(secs=>sqlc.arg(early_seconds)::int)<=sqlc.arg(declared)::timestamptz AND sqlc.arg(declared)::timestamptz<ends_at
+ORDER BY starts_at,id LIMIT 1 FOR UPDATE;
+
 -- name: FulfilReservationRow :execrows
--- Compare-and-set of CONFIRMED -> FULFILLED with the linked trip.
+-- Compare-and-set of CONFIRMED -> FULFILLED with its trip.
 UPDATE org_asset_reservations SET state='FULFILLED',revision=revision+1,trip_id=CAST(sqlc.arg(trip_id)::text AS uuid)
 WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND id=CAST(sqlc.arg(id)::text AS uuid) AND state='CONFIRMED' AND revision=sqlc.arg(revision)::bigint;
 

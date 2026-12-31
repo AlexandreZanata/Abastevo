@@ -38049,7 +38049,8 @@ paths:
         IN_PROGRESS or terminal mission is CONFLICT; an overlap with a confirmed reservation or a block is
         RESERVATION_CONFLICT carrying only that window; an unknown or another organization's mission is NOT_FOUND.
         Confirmation and cancellation stay on the fleet reservation routes under fleet.reservation.manage. The mission's
-        linked trip start consumes the confirmed reservation once (FULFILLED); a no-show is released once by the outcome
+        linked trip start consumes the confirmed reservation once (FULFILLED), and the start of a reserved employee does
+        the same with the employee's own reservation of that vehicle; a no-show is released once by the outcome
         job. Same operation and digest returns the first result with replayed=true and no second audit event; another
         digest is OPERATION_ID_REUSED (EMP-TRIP-023, B-BR-EMP-414).
       security:

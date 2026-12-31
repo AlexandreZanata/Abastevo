@@ -383,12 +383,13 @@ type MissionReservationPort interface {
 	MissionReservationOfTx(context.Context, pgx.Tx, kernel.OrgScope, string) (string, error)
 }
 
-// MissionReservationFulfilment consumes, in the start intake's transaction,
-// the CONFIRMED reservation of the mission on the trip's asset that is not
-// yet due and whose window extended by the early tolerance contains the
-// declared start; it answers the fulfilled reservation or "" (B-BR-EMP-414).
-type MissionReservationFulfilment interface {
+// ReservationFulfilment consumes, in the start intake's transaction, the
+// CONFIRMED reservation of the mission, or of the driver, on the trip's asset
+// that is not yet due and whose window extended by the early tolerance contains
+// the declared start; it answers the fulfilled reservation or "" (B-BR-EMP-414).
+type ReservationFulfilment interface {
 	FulfilMissionReservationDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, mission, trip, asset string, declared time.Time) (string, error)
+	FulfilEmployeeReservationDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, employee, trip, asset string, declared time.Time) (string, error)
 }
 
 // EarlyStartTolerance is the fleet.md §6.4 default early tolerance of a

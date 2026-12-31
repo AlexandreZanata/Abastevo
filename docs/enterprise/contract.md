@@ -4810,8 +4810,8 @@ Evidence.
   characters and, when known, one `ACTIVE` employee record of the organization
   as the reserved employee. Its state is one of `REQUESTED`, `CONFIRMED`,
   `FULFILLED`, `CANCELLED`, `NO_SHOW`, `EXPIRED`; it is created `REQUESTED`,
-  or `CONFIRMED` when the request says so. `FULFILLED` has no source until a
-  trip intake exists (EMP-TRIP-023): no command or job reaches it. The no-show
+  or `CONFIRMED` when the request says so. `FULFILLED` comes only from the
+  start of a trip (B-BR-EMP-414): no command or job reaches it. The no-show
   tolerance is the 60-minute default of fleet.md §6.4, stored with the
   reservation. An asset in another state is refused with `VALIDATION_FAILED`;
   an asset or employee of another organization (or unknown) is not found.
@@ -4831,8 +4831,8 @@ Evidence.
 - **B-BR-EMP-296 — Time-driven outcomes are derived at read time, settled by a
   job and before any reservation command.** A `REQUESTED` reservation is
   `EXPIRED` from its start; a `CONFIRMED` one is `NO_SHOW` from its no-show
-  deadline, the earlier of start plus tolerance and its end, because no
-  qualifying trip can start in this cut. Every read reports the effective state
+  deadline, the earlier of start plus tolerance and its end, unless a
+  trip used it before (B-BR-EMP-414). Every read reports the effective state
   at its own server instant, with the instant at which the outcome happened,
   even when nothing was stored yet. A per-reservation job queued in the
   command transaction for the due instant stores the outcome once
@@ -7888,16 +7888,20 @@ Evidence.
   asset that is stored `CONFIRMED`, not yet due at the receipt instant
   (before its no-show deadline) and whose window extended by the 30-minute
   early tolerance (`start − 30 min, end)`) contains the declared start
-  becomes `FULFILLED` with that trip (the earliest such window); it is an
+  becomes `FULFILLED` with that trip (the earliest such window). When the start
+  used no reservation of a mission, the reservation of the driver on that
+  vehicle does the same under the same window and deadline; the reservation
+  of another employee stays as it is, and one trip uses at most one. It is an
   effect of the start operation, covered by that operation's receipt and
   audit event, with no event of its own. The FLEET-007 outcome job,
   which now takes the organization root lock before the reservation, records
   `NO_SHOW` once at the deadline; a `FULFILLED` reservation is never missed
   and a `NO_SHOW`, `EXPIRED` or `CANCELLED` one is never consumed (the start
   is decided without it). The database refuses `FULFILLED` from any state
-  but `CONFIRMED`, at or after the deadline, without the linked trip of the
-  reservation's mission on its asset with a declared start inside the
-  extended window, or for a second trip.
+  but `CONFIRMED`, at or after the deadline, without a trip in progress on
+  its asset whose declared start is inside the extended window and that is
+  linked to the mission of the reservation or driven by its reserved
+  employee, or for a second trip.
 - **BUC-EMP-209 — Execute an accepted mission offline.** A planner creates
   a mission for the synthetic vehicle tomorrow 08:00–12:00, assigns the
   driver, who accepts on the phone, and reserves the vehicle; a fleet
