@@ -5,6 +5,9 @@ check an existing package instead. Needs the browser test requirements in
 business-web/tests/requirements.txt and poppler-utils.
 """
 
+import contextlib
+import hashlib
+import io
 import json
 import os
 import re
@@ -20,6 +23,7 @@ from playwright.sync_api import sync_playwright
 TOOL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOL / "dev"))
 from print import QUIET, reproducible
+from verify import verify
 
 EXAMPLES = ("norte-de-mt", "manaus-cuiaba", "cinco-ufs")
 HARD = (
@@ -35,6 +39,18 @@ HARD = (
     "quedas",
     "vazio",
 )
+# The group is the one character that changes in a sound report.
+PLANTED = {
+    "highlight": r'class="value">[^<]*(\d)',
+    "note of a highlight": r'class="why">Queda[^<]*(\d)',
+    "summary cell": r'data-label="Base[^<]*?(\d)</td>',
+    "chart city": r"<figcaption>([A-Z])",
+    "chart label": r'class="end"[^>]*>[^<]*(\d)',
+    "city above a column": r'colspan="2"><span>([A-Z])',
+    "city above the models": r"<div><table><caption><span>([A-Z])",
+    "month of the source": r"competência de (\w)",
+    "digest of the edition": r'<span class="url">(\w)',
+}
 MM = 72 / 25.4
 # A zoom of 200% halves the CSS viewport: 1440 becomes 720 and 320 becomes 160.
 # At 354 a table changes from whole cities to one half of a city at a time.
@@ -639,6 +655,59 @@ class Printed(unittest.TestCase):
                 for secret in (b"file:", b"/home/", b"/tmp/", b"market-report-"):
                     self.assertNotIn(secret, raw)
                 self.assertEqual(raw.count(b"(D:20261230000000+00'00')"), 2)
+
+
+class Verification(unittest.TestCase):
+    def refusal(self, root):
+        """What verify.py says about a package with an up to date manifest."""
+        for place in (root / "cinco-ufs", root):
+            record = json.loads((place / "manifesto.json").read_text("utf-8"))
+            files = [f for f in record["arquivos"] if (place / f["caminho"]).exists()]
+            for file in files:
+                content = (place / file["caminho"]).read_bytes()
+                file["bytes"] = len(content)
+                file["sha256"] = hashlib.sha256(content).hexdigest()
+            record["arquivos"] = files
+            (place / "manifesto.json").write_text(json.dumps(record), "utf-8")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                verify(root)
+        except SystemExit as error:
+            return str(error)
+        return "not noticed"
+
+    def test_notices_one_wrong_character_wherever_it_is(self):
+        with tempfile.TemporaryDirectory(prefix="market-report-") as directory:
+            work, root = Path(directory), Path(directory) / "package"
+            shutil.copytree(PACKAGE / "cinco-ufs", root / "cinco-ufs")
+            for name in ("index.html", "manifesto.json"):
+                shutil.copy(PACKAGE / name, root)
+            self.assertEqual(self.refusal(root), "not noticed")
+            page, sheet = (root / f"cinco-ufs/relatorio.{e}" for e in ("html", "pdf"))
+            right, jobs = page.read_text("utf-8"), []
+            for i, (name, pattern) in enumerate(PLANTED.items()):
+                spot = re.search(pattern, right)
+                self.assertTrue(spot, name)
+                wrong = str(9 - int(spot[1])) if spot[1].isdigit() else "X"
+                html = work / f"{i}.html"
+                html.write_text(
+                    right[: spot.start(1)] + wrong + right[spot.end(1) :], "utf-8"
+                )
+                jobs.append({"html": str(html), "pdf": str(work / f"{i}.pdf")})
+            run(
+                sys.executable,
+                "-B",
+                TOOL / "dev/print.py",
+                input=json.dumps({"date": "2026-12-30", "jobs": jobs}).encode(),
+            )
+            for name, job in zip(PLANTED, jobs, strict=True):
+                with self.subTest(planted=name, form="PDF"):
+                    page.write_text(right, "utf-8")
+                    shutil.copy(job["pdf"], sheet)
+                    self.assertRegex(self.refusal(root), "^PDF ")
+                with self.subTest(planted=name, form="both"):
+                    shutil.copy(job["html"], page)
+                    self.assertRegex(self.refusal(root), "^(?!PDF |not noticed)")
 
 
 class Generation(unittest.TestCase):

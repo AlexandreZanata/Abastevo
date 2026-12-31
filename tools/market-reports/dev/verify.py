@@ -47,34 +47,57 @@ SECTIONS = {
 }
 
 
-class Tables(HTMLParser):
-    """Rows of visible cell text for each table, grouped by section id."""
+class Page(HTMLParser):
+    """Cells of each table and the whole printed text, by section id."""
 
-    def __init__(self):
+    VOID = frozenset(("br", "col", "img", "link", "meta", "wbr"))
+    # Tags and classes that never reach the sheet.
+    HIDDEN = frozenset(("head", "title", "skip", "jump", "files", "hint"))
+
+    def __init__(self, source):
         super().__init__()
         self.sections, self.section, self.cell = {}, None, None
+        self.open, self.flow = [], []
+        self.feed(source)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag not in self.VOID:
+            self.open.append({tag, *(attrs.get("class") or "").split()})
         if tag == "section":
-            self.section = self.sections.setdefault(attrs["id"], [])
+            self.section = attrs["id"]
+            self.sections[self.section] = []
         elif tag == "table":
-            self.section.append([])
+            self.sections[self.section].append([])
         elif tag == "tr":
-            self.section[-1].append([])
+            self.sections[self.section][-1].append([])
         elif tag in ("td", "th"):
             self.cell = []
         elif self.cell is not None and tag != "wbr":
             self.cell.append(" ")
 
     def handle_endtag(self, tag):
+        self.open.pop()
         if tag in ("td", "th"):
-            self.section[-1][-1].append(" ".join("".join(self.cell).split()))
+            row = self.sections[self.section][-1][-1]
+            row.append(" ".join("".join(self.cell).split()))
             self.cell = None
 
     def handle_data(self, data):
         if self.cell is not None:
             self.cell.append(data)
+        names = set().union(*self.open)
+        if data.strip() and not names & self.HIDDEN:
+            # The white halo of a count in a chart is a first copy of its text.
+            text = squeezed(data) * (2 if "end" in names else 1)
+            self.flow.append((self.section, "caption" in names, text))
+
+    def text(self, section, captions=False):
+        return "".join(
+            text
+            for at, caption, text in self.flow
+            if at == section and caption >= captions
+        )
 
 
 class Check:
@@ -85,6 +108,14 @@ class Check:
         self.count += 1
         if actual != expected:
             raise SystemExit(f"{where}: found {actual!r}, expected {expected!r}")
+
+
+def squeezed(text):
+    return "".join(text.split())
+
+
+def month_name(month):
+    return f"{MONTHS[int(month[5:]) - 1].lower()} de {month[:4]}"
 
 
 def rounded(value, digits):
@@ -298,8 +329,9 @@ def expected_tables(cities, month):
             ),
         ]
     for key in sorted(cities[0]["history"]):
-        label = f"{MONTHS[int(key[5:]) - 1]} de {key[:4]}"
-        tables["evolucao"][label] = [number(c["history"][key]) for c in cities]
+        tables["evolucao"][month_name(key).capitalize()] = [
+            number(c["history"][key]) for c in cities
+        ]
     kinds = [{t["name"]: t for t in c["types"]} for c in cities]
     for name in kinds[0]:
         now, change = [], []
@@ -384,12 +416,11 @@ def reasons(cities, month):
         change.append(
             f"A maior mudança em número de veículos foi a queda de {place(worst)}."
         )
-    year, name = base_month[:4], MONTHS[int(base_month[5:]) - 1].lower()
     return [
         [f"{number(first['total'] - second['total'])} a mais que {place(second)}."],
         change,
         [
-            f"Base de {number(fastest['history'][base_month])} veículos em {name} de {year}.",
+            f"Base de {number(fastest['history'][base_month])} veículos em {month_name(base_month)}.",
             *falls(
                 ratio, lambda c: rate(delta(c), c["history"][base_month], sign=True)
             ),
@@ -441,10 +472,53 @@ def charts(page, cities, check):
         )
 
 
-def document(package, cities, month, check):
+def labels(page, source, parser, cities, check):
+    """Whose numbers these are: the cities, the months and the sources."""
+    month = source["month"]
+    now, before = month_name(month), month_name(year_before(month))
+    places = [f"{c['name']} ({c['uf']})" for c in cities]
+    for section, first in (
+        ("evolucao", "Mês"),
+        ("tipos", "Tipo"),
+        ("variacao-tipos", "Tipo"),
+        ("marcas", "Marca"),
+    ):
+        check.same(
+            parser.sections[section][0][0],
+            [first, *(f"{c['name']} {c['uf']}" for c in cities)],
+            f"cities of {section}",
+        )
+    check.same(re.findall("<figcaption>(.*?)<", page), places, "cities of the charts")
+    check.same(
+        parser.text("modelos", captions=True),
+        squeezed("".join(places)),
+        "cities of modelos",
+    )
+    year, number_of_month, day = source["reviewed"].split("-")
+    for section, wanted in (
+        ("resumo", f"{', '.join(places[:-1])} e {places[-1]}"),
+        ("resumo", f"Veículos registrados com placa em {now}"),
+        ("resumo", f"A variação compara {now} com {before}."),
+        ("evolucao", f"Quantidade de veículos de {before} a {now}"),
+        ("tipos", f"{now.capitalize()}. As barras"),
+        ("variacao-tipos", f"Compara {now} com {before},"),
+        ("marcas", f"{now.capitalize()}. As barras"),
+        ("modelos", f"de cada cidade em {now},"),
+        ("metodo", f"competência de {now}."),
+        ("metodo", f"subtrai a contagem de {before} da contagem de {now}."),
+        ("metodo", f"revisada em {day}/{number_of_month}/{year}."),
+        ("metodo", f"Identificação da edição: {source['sha256']}"),
+        *(("metodo", c[key]) for c in cities for key in ("source", "modelSource")),
+    ):
+        found = squeezed(wanted) in parser.text(section)
+        check.same(found, True, f"text of {section}: {wanted}")
+
+
+def document(package, cities, source, check):
+    month = source["month"]
     page = (package / "relatorio.html").read_text(encoding="utf-8")
-    parser = Tables()
-    parser.feed(page)
+    parser = Page(page)
+    labels(page, source, parser, cities, check)
     for section, wanted in expected_tables(cities, month).items():
         if section == "modelos":
             continue
@@ -505,25 +579,42 @@ def document(package, cities, month, check):
     return parser
 
 
-def printed(package, parser, check):
-    """Every table cell of the preview must be searchable text in the PDF."""
-    text = subprocess.run(
-        ["pdftotext", "-layout", package / "relatorio.pdf", "-"],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    ).stdout
-    words = " ".join(text.split())
-    for section, tables in parser.sections.items():
-        for row in (row for table in tables for row in table):
-            for cell in row:
-                if not cell:
-                    continue
-                missing = [w for w in cell.split() if w not in words]
-                check.same(missing, [], f"PDF {section} {cell}")
+def printed(package, parser, month, check):
+    """The PDF holds every text of the preview, in its order, and nothing else."""
+
+    def read(mode):
+        return subprocess.run(
+            ["pdftotext", mode, package / "relatorio.pdf", "-"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout
+
+    sheets = [squeezed(sheet) for sheet in read("-raw").split("\f")[:-1]]
+    header = f"Abastevo Mercado · Comparação de frotas · {month_name(month)}"
+    footer = (
+        f"Fonte: Senatran / Ministério dos Transportes. Dados de {month_name(month)}."
+    )
+    for i, sheet in enumerate(sheets):
+        number_of_page = f"Página {i + 1} de {len(sheets)}"
+        around = squeezed((header if i else "") + number_of_page + footer)
+        check.same(sheet[: len(around)], around, f"PDF page {i + 1} margins")
+        sheets[i] = sheet[len(around) :]
+    # Chromium writes the captions of a page after all of its other text.
+    at, captions = 0, ""
+    for section, caption, text in parser.flow:
+        if caption:
+            captions += text
+            continue
+        if captions.startswith(sheets[at]) and at + 1 < len(sheets):
+            captions = captions[len(sheets[at]) :]
+            at += 1
+        check.same(sheets[at][: len(text)], text, f"PDF page {at + 1}, {section}")
+        sheets[at] = sheets[at][len(text) :]
+    check.same(sheets[at:], [captions], "PDF captions and end")
     # Every row keeps its label, order and values on one printed line.
-    lines = {" ".join(line.split()) for line in text.splitlines()}
+    lines = {" ".join(line.split()) for line in read("-layout").splitlines()}
     for section, tables in parser.sections.items():
         for row in (row for table in tables for row in table):
             if not re.search(r"\d", row[-1]):
@@ -575,8 +666,8 @@ def verify(root):
         check.same(record["competencia"], source["month"], "competence")
         check.same(record["edicao"]["sha256"], source["sha256"], "edition")
         spreadsheets(package, cities, source["month"], check)
-        parser = document(package, cities, source["month"], check)
-        printed(package, parser, check)
+        parser = document(package, cities, source, check)
+        printed(package, parser, source["month"], check)
         print(f"{package.name}: {check.count - before} comparisons, no difference")
     return check.count
 
