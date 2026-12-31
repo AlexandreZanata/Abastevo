@@ -1,0 +1,15 @@
+[
+{"rule": "B-BR-SOURCE-01", "title": "The week that crosses the year may be in the folder of either year", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-02", "title": "The station file of a week is the XLSX that the page links under the header of that week, whatever its name, inside the survey folder of the", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-03", "title": "When the page cannot be read, or links no usable file for a week, the two usual names are tried and nothing else", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-04", "title": "Each run looks at the current and the previous week, for corrections, and at every other of the last five weeks that is not published yet", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-05", "title": "What is not certain is held", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-06", "title": "A sheet that the review holds publishes nothing, and its", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-07", "title": "(form)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-08", "title": "(week)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-09", "title": "(values)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-10", "title": "(content)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-11", "title": "(reading again)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-12", "title": "(acceptance)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SOURCE-13", "title": "When the page answers 404 or 410, and only then, discovery reads the same page below the second root of the contract, where ANP put the surv", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

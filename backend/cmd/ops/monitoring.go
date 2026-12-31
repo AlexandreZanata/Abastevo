@@ -15,6 +15,7 @@ import (
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/modulehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/sourcehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -231,6 +232,14 @@ func monitoringEval(m monitoringArgs) error {
 	agenda := forumAgendaRule(qviews.New(pool.Underlying()).CountForumAgendaProblems)
 	agenda.Check = dbCheck(agenda.Check)
 	rules = append(rules, agenda)
+
+	// These need the grants of migration 000540.
+	for _, rule := range moduleRules(func(ctx context.Context) ([]modulehealth.Finding, time.Time, error) {
+		return modulehealth.Open(ctx, pool.Underlying())
+	}, time.Now) {
+		rule.Check = dbCheck(rule.Check)
+		rules = append(rules, rule)
+	}
 
 	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
 	for _, a := range notices {

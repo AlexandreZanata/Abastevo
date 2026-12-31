@@ -1,0 +1,4 @@
+[
+{"rule": "BR-EXP-001", "title": "One origin, one cost", "doc": "docs/enterprise/modules/expenses-finance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-EXP-002", "title": "Review basis", "doc": "docs/enterprise/modules/expenses-finance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

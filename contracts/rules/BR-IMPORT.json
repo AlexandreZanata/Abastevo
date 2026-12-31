@@ -1,0 +1,3 @@
+[
+{"rule": "BR-IMPORT-001", "title": "Preview precedes apply", "doc": "docs/enterprise/modules/imports-notifications-integrations.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

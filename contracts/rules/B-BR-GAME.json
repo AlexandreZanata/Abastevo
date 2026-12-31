@@ -1,0 +1,22 @@
+[
+{"rule": "B-BR-GAME-01", "title": "Offline and free", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-02", "title": "One result for one start", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-03", "title": "A game waits for the player", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-04", "title": "New game asks first", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-05", "title": "Records", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-06", "title": "Made for tired eyes", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-07", "title": "Table", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-10", "title": "4 × 4 plates", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-11", "title": "The game ends when no move changes anything", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-20", "title": "Falling crates on a truck", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-21", "title": "60 ticks a second", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-22", "title": "Left, right and turn act at once when there is room; a turn that", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-30", "title": "Klondike, one card at a time, any number of turns through the pile", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-31", "title": "Points", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-32", "title": "A touch sends a card to its best place", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-40", "title": "Brazilian rules on 8 × 8", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-41", "title": "A side without a move loses", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-42", "title": "The player has the red caps, on the near side, and opens the first", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-50", "title": "Double six, two players, seven tiles each and fourteen in the pile", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-GAME-51", "title": "The round ends when a hand is empty", "doc": "docs/android/games.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

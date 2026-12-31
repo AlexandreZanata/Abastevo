@@ -1,0 +1,23 @@
+[
+{"rule": "B-BR-DRV-01", "title": "Premium and retained data", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-02", "title": "Exact units", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-03", "title": "Historical safety", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-04", "title": "Earnings recognition", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-05", "title": "Coverage and duplication", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-06", "title": "Work session", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-07", "title": "Time truth", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-08", "title": "Distance basis", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-09", "title": "Voluntary location", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-10", "title": "Quality and lifecycle", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-11", "title": "Consumption", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-12", "title": "Views of money", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-13", "title": "Cost attribution", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-14", "title": "Estimated costs", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-15", "title": "Ratios", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-16", "title": "Maintenance and goals", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-17", "title": "Offline and authority", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-18", "title": "Restore/erasure", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-19", "title": "Inputs and reports", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-20", "title": "Driving safety and UX:", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-DRV-21", "title": "Evidence", "doc": "docs/product/driver-suite/README.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

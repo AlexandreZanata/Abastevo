@@ -85,6 +85,12 @@ python3 "$ROOT/scripts/tests/test-release-gate.py"
 echo "== public OCR evaluation data and scoring contracts =="
 python3 -B -m unittest scripts.tests.test_public_ocr_corpus scripts.tests.test_score_ocr
 
+# What each business rule rests on. The proofs themselves are built by
+# rule-contracts.yml, which starts only for their files.
+echo "== business rules and forum agenda =="
+python3 "$ROOT/scripts/rule_contracts.py" check
+python3 -m unittest scripts.tests.test_rule_contracts scripts.tests.test_forum_agenda
+
 echo "== Android release guards =="
 python3 -m unittest discover -s "$ROOT/scripts/android" -p 'test_*.py'
 

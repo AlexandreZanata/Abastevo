@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-PC02-INIT-01", "title": "Starting the application does not initialize ML Kit", "doc": "docs/android/ocr-image.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

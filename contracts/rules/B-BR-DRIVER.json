@@ -1,0 +1,9 @@
+[
+{"rule": "B-BR-DRIVER-PHOTO-01", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PHOTO-02", "title": "", "doc": "docs/operations/moderation-feedback.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PHOTO-03", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PHOTO-04", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PHOTO-05", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PHOTO-06", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-DRIVER-PROFILE-01", "title": "", "doc": "docs/product/community/public-drivers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

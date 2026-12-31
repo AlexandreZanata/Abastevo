@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000698. Relations: 602 granted, 18 without access.
+-- Schema version: 000698. Relations: 605 granted, 18 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -297,6 +297,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.market_pro_orders TO :"runtime_role
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.market_pro_usage TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.moderation_actions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moderation_cases TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.module_incidents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.module_samples TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.module_signals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_city_week_sources TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_city_week_stations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_city_weeks TO :"runtime_role";

@@ -69,6 +69,7 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/second-factor/confirm":                    OwnSession,
 	"POST /v1/admin/second-factor/disable":                    OwnSession,
 	"POST /v1/admin/sessions/revoke-all":                      OwnerOnly,
+	"GET /v1/admin/module-health":                             OwnerOnly,
 	"GET /v1/admin/team":                                      OwnerOnly,
 	"POST /v1/admin/team/roles":                               OwnerOnly,
 	"POST /v1/admin/team/roles/{id}/edit":                     OwnerOnly,

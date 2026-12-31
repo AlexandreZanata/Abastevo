@@ -1,0 +1,4 @@
+[
+{"rule": "B-BR-PREF-START-01", "title": "Before creating the first activity, use the selected locale with the", "doc": "docs/architecture/android-stack.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PREF-SYNC-01", "title": "/ BUC-PREF-SYNC-01 (BR-018, BR-020)", "doc": "docs/architecture/android-stack.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

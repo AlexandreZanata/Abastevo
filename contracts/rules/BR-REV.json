@@ -1,0 +1,11 @@
+[
+{"rule": "BR-REV-001", "title": "Three independent states", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-002", "title": "Submission exists on the server", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-003", "title": "No self-approval", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-004", "title": "Permission is checked at decision time", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-005", "title": "A return says what to fix", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-006", "title": "A rejection is final", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-007", "title": "Decisions target a revision", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-008", "title": "All required levels", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-REV-009", "title": "What counts", "doc": "docs/enterprise/business-rules.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

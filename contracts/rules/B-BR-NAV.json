@@ -1,0 +1,9 @@
+[
+{"rule": "B-BR-NAV-01", "title": "Every bottom-bar tap opens the selected tab's base destination", "doc": "docs/android/navigation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NAV-02", "title": "Repeated taps at a base destination do not add duplicate entries", "doc": "docs/android/navigation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NAV-03", "title": "When the selected base already exists in the back stack, pop to that entry instead of creating a replacement", "doc": "docs/android/navigation.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NAV-04", "title": "", "doc": "docs/product/map/reports-routing-guidance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-NAV-07", "title": "Require proof of each named offline journey", "doc": "docs/android/build.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NAV-08", "title": "Distinguish places that share a name", "doc": "docs/product/map/reports-routing-guidance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NAV-09", "title": "Recover a slow offline lookup", "doc": "docs/product/map/reports-routing-guidance.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

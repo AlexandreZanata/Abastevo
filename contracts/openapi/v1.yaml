@@ -14752,6 +14752,75 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: Disabled.}
         '503': {description: Unavailable.}
+  /v1/admin/module-health:
+    get:
+      tags: [admin]
+      operationId: adminModuleHealth
+      summary: Which modules keep their contract, for the owner
+      description: B-BR-MODULE-01 to 08. Names of the code, codes, times and counts only.
+      responses:
+        '200':
+          description: The state now, the answers of the last day and the last 50 incidents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [looked_at, modules, incidents]
+                additionalProperties: false
+                properties:
+                  looked_at:
+                    type: [string, 'null']
+                    format: date-time
+                    description: The newest look; null while nobody has looked.
+                  modules:
+                    type: array
+                    items:
+                      type: object
+                      required: [module, label, level, declared, answered, failed, refused, slow, signals]
+                      additionalProperties: false
+                      properties:
+                        module: {$ref: '#/components/schemas/ModuleKey'}
+                        label: {type: string}
+                        level: {$ref: '#/components/schemas/ModuleLevel'}
+                        declared: {type: boolean, description: False for a module without a contract of its own.}
+                        answered: {type: integer, format: int64, minimum: 0}
+                        failed: {type: integer, format: int64, minimum: 0}
+                        refused: {type: integer, format: int64, minimum: 0}
+                        slow: {type: integer, format: int64, minimum: 0}
+                        signals:
+                          type: array
+                          items:
+                            type: object
+                            required: [signal, level, look, detail, looked_at]
+                            additionalProperties: false
+                            properties:
+                              signal: {$ref: '#/components/schemas/ModuleKey'}
+                              says: {type: string, description: What a person reads when the check does not hold.}
+                              rule: {type: string}
+                              level: {$ref: '#/components/schemas/ModuleLevel'}
+                              look: {type: string, enum: [HEALTHY, DEGRADED, BROKEN, UNKNOWN]}
+                              detail: {type: string, maxLength: 200}
+                              looked_at: {type: string, format: date-time}
+                  incidents:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [module, label, signal, level, detail, revision, opened_at, closed_at]
+                      additionalProperties: false
+                      properties:
+                        module: {$ref: '#/components/schemas/ModuleKey'}
+                        label: {type: string}
+                        signal: {$ref: '#/components/schemas/ModuleKey'}
+                        says: {type: string}
+                        level: {type: string, enum: [DEGRADED, BROKEN]}
+                        detail: {type: string, maxLength: 200}
+                        revision: {type: string, maxLength: 64}
+                        opened_at: {type: string, format: date-time}
+                        closed_at: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {description: Unavailable.}
   /v1/usage/web:
     post:
       tags: [usage]
@@ -64841,6 +64910,8 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
+    ModuleKey: {type: string, pattern: '^[a-z][a-z0-9-]{1,39}$'}
+    ModuleLevel: {type: string, enum: [HEALTHY, DEGRADED, BROKEN]}
     AndroidCrash:
       type: object
       required: [version, android, model, screen, frames]

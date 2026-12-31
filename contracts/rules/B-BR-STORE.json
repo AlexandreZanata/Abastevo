@@ -1,0 +1,18 @@
+[
+{"rule": "B-BR-STORE-01", "title": "Channel per surface", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-02", "title": "One entitlement", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-03", "title": "Server authority", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-04", "title": "Account binding", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-05", "title": "Stable purchase key", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-06", "title": "Lifecycle mapping", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-07", "title": "Notifications trigger a refresh", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-08", "title": "Completion", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-09", "title": "Management and exit", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-10", "title": "Fail closed", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-11", "title": "Play license test access", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-12", "title": "Play free trial", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-13", "title": "Benefits shown", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-14", "title": "Plan before the account step", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-15", "title": "Offer where the benefit matters", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-STORE-16", "title": "App Review access", "doc": "docs/product/payments/store-billing.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

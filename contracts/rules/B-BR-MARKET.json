@@ -1,0 +1,8 @@
+[
+{"rule": "B-BR-MARKET-01", "title": "", "doc": "docs/product/market.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-MARKET-02", "title": "", "doc": "docs/product/market.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-MARKET-03", "title": "", "doc": "docs/product/market.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "B-BR-MARKET-PORTAL-01", "title": "The landing owns the Portuguese fleet pages", "doc": "docs/product/market-portal.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MARKET-PORTAL-03", "title": "daily refresh and route discovery", "doc": "docs/product/market-portal.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MARKET-PORTAL-04", "title": "post-release smoke check", "doc": "docs/product/market-portal.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

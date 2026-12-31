@@ -1,0 +1,18 @@
+[
+{"rule": "BR-KPI-001", "title": "Figures come from the registry", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-002", "title": "Approved by default", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-003", "title": "Insufficient data is a result", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-004", "title": "Ratios divide sums", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-005", "title": "Numerator and denominator match", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-006", "title": "Incompatible units stay apart", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-007", "title": "The basis is shown", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-008", "title": "A recalculation is a new revision", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-009", "title": "Period attribution", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-010", "title": "Dimensions use the record's own values", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-011", "title": "Scope filters the data", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-012", "title": "A price comparison needs a comparable reference", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-013", "title": "The reference and the method are preserved", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-014", "title": "A difference is not a loss", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-015", "title": "Rounding only at display", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-KPI-016", "title": "Sample size is visible", "doc": "docs/enterprise/modules/intelligence.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

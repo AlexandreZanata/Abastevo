@@ -1,0 +1,5 @@
+[
+{"rule": "BR-SUBS-001", "title": "Plan grants no role", "doc": "docs/enterprise/modules/subscriptions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-SUBS-002", "title": "Confirmed source", "doc": "docs/enterprise/modules/subscriptions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-SUBS-003", "title": "Retained history", "doc": "docs/enterprise/modules/subscriptions.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,16 @@
+[
+{"rule": "CTB-01", "title": "\"Validated repository contributor\" = login present in the", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-02", "title": "Two ways to make a contributor", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-03", "title": "Claim", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-04", "title": "Optional ownership proof", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-05", "title": "Admin approval of a claim creates, in one transaction, the", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-06", "title": "One GitHub login ↔ at most one account, and one account ↔ at most", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-07", "title": "Claim states", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-08", "title": "Public profile, editable only while the account holds", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-09", "title": "A profile appears in", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-10", "title": "Public item fields only", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-11", "title": "CORS: only", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-12", "title": "Profile edits", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-13", "title": "Account erasure deletes the profile, links and claim codes and", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-14", "title": "Contributor status never alters trust, moderation, ranking or", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

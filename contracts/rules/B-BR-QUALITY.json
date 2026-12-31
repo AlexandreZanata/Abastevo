@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-QUALITY-01", "title": "(reading again)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,11 @@
+[
+{"rule": "B-BR-SAFE-01", "title": "Scope", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-02", "title": "Content-referenced user", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-03", "title": "Authority", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-04", "title": "Report a user", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-05", "title": "Block a user", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-06", "title": "Hidden content", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-07", "title": "Block list", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-08", "title": "Privacy and retention", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-SAFE-09", "title": "Terms", "doc": "docs/product/community/safety.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

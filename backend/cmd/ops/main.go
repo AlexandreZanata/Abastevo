@@ -48,6 +48,8 @@ func run(args []string, getenv func(string) string) error {
 		return runModeration(args[1:], getenv)
 	case "privacy":
 		return runPrivacy(args[1:], getenv)
+	case "modules":
+		return runModules(args[1:])
 	case "monitoring":
 		return runMonitoring(args[1:], getenv)
 	case "prices":

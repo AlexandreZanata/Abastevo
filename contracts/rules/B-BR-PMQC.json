@@ -1,0 +1,6 @@
+[
+{"rule": "B-BR-PMQC-01", "title": "(form)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PMQC-02", "title": "(documents)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PMQC-03", "title": "(bad archive)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-PMQC-04", "title": "(one preference)", "doc": "docs/backend/anp-ingestion.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

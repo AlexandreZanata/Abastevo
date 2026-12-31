@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-REVIEW-01", "title": "Google Play rating request", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

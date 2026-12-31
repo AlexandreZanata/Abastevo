@@ -1,0 +1,9 @@
+[
+{"rule": "B-BR-APP-SURVEY-01", "title": "A column is found by its exact name, from the", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-02", "title": "A row is left out when something of it is not certain", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-03", "title": "A few such rows are mistakes of the file", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-04", "title": "A week needs only one of its two files", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-05", "title": "The last good week stays on the screen with its dates,", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-06", "title": "The file of a week is the one that the ANP page links", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-APP-SURVEY-07", "title": "When the averages of the newest week cannot be used and", "doc": "docs/product/official-prices.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

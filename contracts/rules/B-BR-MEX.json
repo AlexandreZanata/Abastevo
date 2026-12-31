@@ -1,0 +1,22 @@
+[
+{"rule": "B-BR-MEX-01", "title": "Slot authority", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-02", "title": "Retained data", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-03", "title": "Financial meaning", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-04", "title": "Comparable windows", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-05", "title": "Private offline work", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-06", "title": "Allowed synchronization", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-07", "title": "Local place search", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-08", "title": "Typed public exploration", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-09", "title": "Honest price rankings", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-10", "title": "Official vocabulary", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-11", "title": "Attribution", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-12", "title": "Clocks and case identity", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-13", "title": "Occurrence filters", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-14", "title": "Negative evidence", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-15", "title": "Two public journeys", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-16", "title": "Bounded public reads", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-17", "title": "Snapshot/cache scope", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-18", "title": "Coherent Android", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-19", "title": "Performance evidence", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-MEX-20", "title": "Scope holds", "doc": "docs/product/vehicles-and-occurrences.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,16 @@
+[
+{"rule": "ADM-01", "title": "Configuration", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-02", "title": "The raw key never exists on the server", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-03", "title": "Login is", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-04", "title": "Brute-force limits", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-05", "title": "Session", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-06", "title": "CSRF: login also returns", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-07", "title": "Rotation", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-08", "title": "Network fence", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-09", "title": "Every admin response", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-10", "title": "Audit", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-11", "title": "An account bearer/session token never authenticates an admin", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-12", "title": "Every mutation needs", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "ADM-13", "title": "", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"},
+{"rule": "ADM-15", "title": "", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": "named, but no document defines it"}
+]

@@ -1,0 +1,23 @@
+[
+{"rule": "BR-PRIV-001", "title": "Isolation is layered", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-002", "title": "Every surface is tested with two organizations", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-003", "title": "Caches and jobs carry the organization", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-004", "title": "Files are private and links are short", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-005", "title": "Collect for a stated purpose", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-006", "title": "No personal trips", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-007", "title": "Free text is bounded and guided", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-008", "title": "Logs carry identifiers, not content", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-009", "title": "Every category has a period", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-010", "title": "Retention never becomes \"keep forever\".", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-011", "title": "Restores respect deletion", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-012", "title": "Closing an organization", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-013", "title": "The organization answers for its employees' data", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-014", "title": "Personal account deletion does not erase organization records", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-015", "title": "Employees can see what is collected", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-016", "title": "Local data is protected and partitioned", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-017", "title": "Logout and shared devices", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-018", "title": "Lost devices", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-019", "title": "App lock for corporate access", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-020", "title": "Uploads are bounded and inspected", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-PRIV-021", "title": "Support access is exceptional", "doc": "docs/enterprise/privacy-security.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

@@ -1,0 +1,13 @@
+[
+{"rule": "B-BR-NOTIF-01", "title": "Notifications screen", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-02", "title": "Account notification inbox (backend)", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-03", "title": "Account notification API", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-04", "title": "Account notifications on the device", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-05", "title": "Local alerts", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-06", "title": "Alert offer on Explorar", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-07", "title": "/ BUC-NOTIF-PREF-01", "doc": "docs/android/anp-week-push.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-08", "title": "/ BUC-NOTIF-08 — Device price targets for favourites", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-09", "title": "/ BUC-NOTIF-09 — Optional driver reminders", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-10", "title": "/ BUC-NOTIF-10 — Weather alerts of the chosen city", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "B-BR-NOTIF-11", "title": "/ BUC-NOTIF-11 — City price radar", "doc": "docs/product/notifications.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]

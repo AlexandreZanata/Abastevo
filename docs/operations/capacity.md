@@ -367,10 +367,15 @@ release and the serving pod stays.
 
 ## Technology choices
 
-- **PostgreSQL 18, not 19.** With the same data and queries, 19 gave no gain and
-  was slower in search and nearby. Going back from 19 to 18 needs a dump and a
-  restore. Compare again when a feature is needed or 18 nears its end of
-  support.
+- **PostgreSQL 18, not 19.** Measured on 2026-12-30 with the same data, 20 read
+  queries and the three heavy writes on 18.6, 18.7 and 19.0: equal answers, and no
+  difference in time that stands out from the noise. In processor instructions,
+  which the load of the machine does not change, 19.0 with PostGIS 3.7 takes 2.5 %
+  less in the reads, 6 % more in nearby and 27 % less in the weekly import. Going
+  back needs a dump and a restore. Compare again when a feature is needed, when
+  19 has had some corrections (19.2 or later), or when 18 nears its end of support
+  (November 2030). Compare by instructions on one pinned core: by time, the same
+  version differed from itself by up to a factor of two.
 - **No Redis.** Each API process keeps its cache in memory with no network hop.
   Two servers do not need a shared one: an entry lives 15 seconds at most, and a
   signed or signed-in request always goes to the primary. Limits per client are

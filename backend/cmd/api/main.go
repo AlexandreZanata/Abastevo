@@ -135,6 +135,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/modulehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
@@ -264,6 +265,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
+	moduleAnswers := modulehealth.NewSampler(modulehealth.Contracts())
+	moduleAnswers.Patient = func(r *http.Request) bool { return isConversationStream(r) || transferDeadline(cfg)(r) > 0 }
+	router.Use(moduleAnswers.Middleware)
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
 	if err != nil {
 		return err
@@ -2064,9 +2068,17 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		go startup.run(ctx, after)
 	}
 	go readPressure.Run(ctx, primaryPool)
+	answersDone := make(chan struct{})
+	go func() {
+		defer close(answersDone)
+		moduleAnswers.Run(usageCtx, primaryPool, time.Minute, func(ctx context.Context, err error) {
+			logger.Warn(ctx, "modules.samples-unavailable", "the answers by module will be stored later", slog.String("error", platformjobs.SafeError(err)))
+		})
+	}()
 	go defense.run(ctx, primaryPool, rawPool)
 	err = server.Run(ctx)
 	stopUsage()
 	<-usageDone
+	<-answersDone
 	return err
 }

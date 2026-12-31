@@ -1,0 +1,4 @@
+[
+{"rule": "BR-STN-001", "title": "Separate commercial source", "doc": "docs/enterprise/modules/station-commerce.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-STN-002", "title": "Neutrality", "doc": "docs/enterprise/modules/station-commerce.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+]
