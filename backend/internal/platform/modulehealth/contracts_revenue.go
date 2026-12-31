@@ -74,6 +74,16 @@ func paymentsContract() Contract {
 WHERE state = 'PENDING' AND environment = 'production' AND received_at < now() - interval '6 hours'
   AND (deferred_until IS NULL OR deferred_until < now() + interval '3 minutes')`,
 		}, {
+			// Nothing asks about a refused notice again, so it is told until the payment is
+			// accepted or for a month; payment_inbox_conflict_idx.
+			Name: "notice-refused", Rule: "B-BR-PAY-14", Level: Degraded, Every: time.Hour,
+			Says: "O provedor recebeu um pagamento e o sistema recusou o aviso. Quem pagou pode estar sem acesso: confira o pagamento na página do provedor.",
+			Count: `SELECT count(DISTINCT (i.provider, i.merchant, i.resource_id)) FROM payment_inbox i
+WHERE i.state = 'CONFLICT' AND i.environment = 'production' AND i.event_type IN ('invoice.paid', 'PAYMENT_RECEIVED')
+  AND i.received_at > now() - interval '30 days'
+  AND NOT EXISTS (SELECT 1 FROM payment_settlements s WHERE s.provider = i.provider AND s.environment = i.environment
+    AND s.merchant = i.merchant AND s.remote_payment_id = i.resource_id)`,
+		}, {
 			// One row for each payment, here and below; payment_grants_settlement_id_key.
 			Name: "paid-without-access", Rule: "B-BR-PAY-14", Level: Broken, Every: time.Hour,
 			Says: "Um pagamento foi aceito e a pessoa não recebeu o que comprou.",
