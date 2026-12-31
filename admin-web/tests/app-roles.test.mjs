@@ -50,14 +50,19 @@ function handler(input, init) {
   return jsonResponse(404, { error: { code: 'admin.not-found', message: 'x' } });
 }
 
-async function openAccounts(fetchHandler = handler) {
-  const page = await app.mount({ fetchHandler });
+async function enter(page) {
   page.byId('admin-key').value = 'right-key';
   page.byId('login-form').dispatch('submit');
   await settle();
+  page.window.popTo('/admin/accounts/');
   page.byId('search-q').value = 'alp';
   page.byId('search-form').dispatch('submit');
   await settle();
+}
+
+async function openAccounts(fetchHandler = handler) {
+  const page = await app.mount({ fetchHandler });
+  await enter(page);
   const pick = async (alias) => {
     const button = page.byId('results').querySelectorAll('button').find((b) => b.textContent.startsWith(alias));
     button.click();
@@ -176,11 +181,12 @@ const REASON = 'Motivo escrito para a auditoria';
 const grant = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', account_id: ACCOUNT_A, tier: 'CONTRIBUTOR', state: 'ACTIVE', start_at: '2026-10-27T12:00:00Z', end_at: null, reason: REASON, revoked_at: null };
 
 // The account page with a server that keeps the grants and may lose or hold answers.
-async function commands(answer = () => undefined) {
+async function commands(answer = () => undefined, badges = null) {
   const sent = [];
   let lost = false;
   const account = { ...detail(ACCOUNT_A, 'alpha'), display_name: 'Alpha Example', grants: [grant] };
   const { page, pick } = await openAccounts(async (input, init) => {
+    if (badges !== null && init.method !== 'POST' && input.endsWith('/roles')) return jsonResponse(200, { items: badges });
     if (init.method !== 'POST' || input === '/v1/admin/session') return input === `/v1/admin/accounts/${ACCOUNT_A}` ? jsonResponse(200, account) : handler(input, init);
     sent.push({ path: input, body: JSON.parse(init.body), key: init.headers['Idempotency-Key'] });
     if (lost) throw new TypeError('network');
@@ -268,6 +274,44 @@ test('accounts: while a benefit is on its way no other is sent, also under anoth
   assert.equal(page.byId('grant-save').disabled, false);
   assert.equal(text('grant-error'), '', 'the failure of alpha is not said on the form of bravo');
   assert.equal(text('detail-error'), 'Conta alpha, envio não confirmado: Serviço indisponível. Tente mais tarde.');
+});
+
+// B-BR-BO-113.
+test('accounts: an answer to the earlier person says and empties nothing for the next one', async () => {
+  const revoke = (page, list) => {
+    page.byId(list).querySelector('input').value = REASON;
+    page.byId(list).querySelector('form').dispatch('submit');
+  };
+  const badge = { id: 'badge-1', role: 'support_agent', label: 'Suporte A', state: 'ACTIVE', start_at: '2026-10-27T12:00:00Z', end_at: null, revoked_at: null };
+  const send = {
+    grant: giveDays,
+    'grant revocation': (page) => revoke(page, 'grants'),
+    name: (page) => {
+      page.byId('name-reason').value = REASON;
+      page.byId('name-form').dispatch('submit');
+    },
+    badge: (page) => void assignRoleTo(page),
+    'badge revocation': (page) => revoke(page, 'role-events'),
+  };
+  for (const [name, run] of Object.entries(send)) {
+    let release;
+    const { page, pick, sent, text } = await commands(() => new Promise((resolve) => { release = () => resolve(undefined); }), [badge]);
+    run(page);
+    await settle();
+    assert.equal(sent.length, 1, name);
+    page.byId('logout-button').click();
+    await settle();
+    await enter(page);
+    await pick('alpha');
+    const reasons = ['grant-reason', 'name-reason', 'role-reason'];
+    for (const id of reasons) page.byId(id).value = 'Texto da outra pessoa';
+    const reads = page.calls.length;
+    release();
+    await settle();
+    assert.deepEqual(reasons.map((id) => page.byId(id).value), reasons.map(() => 'Texto da outra pessoa'), name);
+    assert.deepEqual(['grant-success', 'name-success', 'role-status', 'detail-error'].map(text), ['', '', '', ''], name);
+    assert.equal(page.calls.length, reads, `${name}: nothing is read again`);
+  }
 });
 
 // STF-07: what the account has or had, from the server.

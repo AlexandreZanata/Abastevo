@@ -213,9 +213,9 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
         if (!window.confirm(`Revogar ${grant.tier === 'PRO' ? 'Premium' : grant.tier} de ${detail.alias}?`)) {
           return;
         }
-        void benefits.run(`${grant.id}/revoke`, { reason }, async (operation) => {
+        void benefits.run(`${grant.id}/revoke`, { reason }, async (operation, waited) => {
           await api.revokeGrant(grant.id, reason, operation);
-          if (shows(detail.account_id)) await loadDetail(detail.account_id, 'Benefício revogado.');
+          if (waited() && shows(detail.account_id)) await loadDetail(detail.account_id, 'Benefício revogado.');
         }, under(detail.account_id, detail.alias, 'revoke-grant-error'));
       });
       row.appendChild(revokeForm);
@@ -331,9 +331,9 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
         tier, reason, replace: !!existing, replaceId: existing?.id,
         ...(byDays ? { days } : { endAt: endRaw === '' ? null : toEndOfDayIso(endRaw) }),
       };
-      void benefits.run(`${owner.account_id}/grants`, grant, async (operation) => {
+      void benefits.run(`${owner.account_id}/grants`, grant, async (operation, waited) => {
         await api.createGrant(owner.account_id, grant, operation);
-        if (!shows(owner.account_id)) return;
+        if (!waited() || !shows(owner.account_id)) return;
         reasonInput.value = '';
         await loadDetail(owner.account_id, 'Benefício concedido ' + duration + '.');
       }, under(owner.account_id, owner.alias, 'grant-error'));
@@ -349,9 +349,9 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
       const invalid = reasonError(reason) ?? (repeatsName(reason, account.display_name) ? errorMessage(new ApiError(400, 'account.reason-repeats-name', '')) : null);
       if (invalid !== null) return setAlert('name-error', invalid);
       if (!window.confirm(`Remover o nome público "${account.display_name}" de ${account.alias}?`)) return;
-      void names.run(`${account.account_id}/public-name/reset`, { reason }, async (operation) => {
+      void names.run(`${account.account_id}/public-name/reset`, { reason }, async (operation, waited) => {
         await api.resetPublicName(account.account_id, reason, operation);
-        if (!shows(account.account_id)) return;
+        if (!waited() || !shows(account.account_id)) return;
         el<HTMLTextAreaElement>('name-reason').value = '';
         await loadDetail(account.account_id, 'Nome removido. A conta aparece pelo apelido.', 'name-success');
       }, under(account.account_id, account.alias, 'name-error'));
@@ -387,13 +387,13 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
         if (!window.confirm(`Revogar papel ${assignment.label}?`)) {
           return;
         }
-        void roles.run(`${assignment.id}/revoke`, { reason: reason.trim() }, async (operation) => {
+        void roles.run(`${assignment.id}/revoke`, { reason: reason.trim() }, async (operation, waited) => {
           const revoked = await api.revokeRole(assignment.id, reason.trim(), operation);
           clearChildren(row);
           rowTitle(row, revoked.label, revoked.state);
-          if (!shows(account.account_id)) return;
+          if (!waited() || !shows(account.account_id)) return;
           await loadBadges(account);
-          if (shows(account.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
+          if (waited() && shows(account.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
         }, under(account.account_id, account.alias, 'role-error'));
       });
       row.appendChild(revokeForm);
@@ -462,17 +462,17 @@ export function bindAccounts(api: AdminApi, allows: (permission: string) => bool
       const account = selected;
       const { account_id: accountId, alias } = account;
       const role = { code: roleSelect.value, endAt: endRaw === '' ? null : toEndOfDayIso(endRaw), reason: reasonInput.value.trim() };
-      void roles.run(`${accountId}/roles`, role, async (operation) => {
+      void roles.run(`${accountId}/roles`, role, async (operation, waited) => {
         const assignment = await api.assignRole(accountId, role.code, role.endAt, role.reason, operation);
         // Under another account the row would show, and revoke, the wrong role.
-        if (!shows(accountId)) return;
+        if (!waited() || !shows(accountId)) return;
         reasonInput.value = '';
         const list = el<HTMLUListElement>('role-events');
         clearChildren(list);
         list.appendChild(renderBadge(assignment, account));
         done = true;
         await loadBadges(account);
-        if (shows(accountId)) el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
+        if (waited() && shows(accountId)) el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
       }, under(accountId, alias, 'role-error'));
     });
   }
