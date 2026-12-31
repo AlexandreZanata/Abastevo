@@ -89,8 +89,8 @@ def stateCode (s : List Char) : Option (List Char) :=
   let t := (trim s).map capital
   if t = [] then some [] else if states.contains (String.ofList t) then some t else none
 
-/-- A stored postal or city code has only digits, in its exact length: no sign and no letter takes a place. -/
-@[rule "COR-04"]
+/-- A stored postal or city code has only digits, in its exact length: no sign and no letter takes a place. It carries
+no rule, nor does the next one: COR-04 also asks for the polygon of the municipality, which was never built. -/
 theorem a_stored_code_has_only_digits (length : Nat) (s t : List Char) (h : digits length s = some t) (k : t ≠ []) :
     t.length = length ∧ ∀ c ∈ t, c.isDigit = true := by
   unfold digits at h; simp only at h
@@ -105,7 +105,6 @@ theorem a_stored_code_has_only_digits (length : Nat) (s t : List Char) (h : digi
       · cases h
 
 /-- A stored state is one that exists. -/
-@[rule "COR-04"]
 theorem a_stored_state_exists (s t : List Char) (h : stateCode s = some t) (k : t ≠ []) :
     String.ofList t ∈ states := by
   unfold stateCode at h; simp only at h
