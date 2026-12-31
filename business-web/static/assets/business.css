@@ -621,6 +621,7 @@ input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #fiscal-commercial fieldset { min-width:0; margin-block:1rem; }
 #fiscal-commercial legend { font-weight:700; }
 #fiscal-commercial fieldset .field-grid { margin-bottom:.5rem; }
+#fiscal-commercial button + .field-grid { margin-top:1rem; }
 #fiscal-commercial-shares { overflow-wrap:anywhere; }
 @media print { #fiscal-commercial { display:none; } }
 #fiscal-correction, #fiscal-return { margin-block:1rem 1.5rem; padding-block:1.25rem; border-block:1px solid var(--portal-black); overflow-wrap:anywhere; }

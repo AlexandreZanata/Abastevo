@@ -80,6 +80,9 @@ def exercise(page, origin, dsn, shots):
         page.emulate_media(media="screen")
         for width in (390, 1440):
             page.set_viewport_size({"width": width, "height": 900})
+            added = field("commercial-add-item").bounding_box()
+            label = box.get_by_text("Desconto total (R$)", exact=True).bounding_box()
+            assert label["y"] - added["y"] - added["height"] >= 12, "The next field starts away from the button"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if shots and model == "55":
             capture(page, shots, "commercial", "venda-comercial")
