@@ -10,6 +10,7 @@
   align-items: center;
   padding-bottom: var(--fi-space);
 }
+.fi-intro > header { margin-top: -.4rem; } /* the distance to the breadcrumb of every page (B-BR-SEO-78) */
 .fiscal .lp-title { font-family: var(--display); letter-spacing: -.06em; }
 .fiscal .fi-disclaimer { margin-top: 1.25rem; font-size: 1rem; color: var(--muted); }
 .fiscal :is(h2, h3) { color: inherit; font: 800 clamp(1.875rem, 3.5vw, 2.75rem)/1.1 var(--display); letter-spacing: -.045em; }
