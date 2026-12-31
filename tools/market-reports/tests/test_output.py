@@ -165,7 +165,20 @@ class Preview(unittest.TestCase):
         # A zoom of 200% halves the CSS viewport: 1440 becomes 720, 768 becomes 384.
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320):
+            for width in (
+                1920,
+                1440,
+                1024,
+                960,
+                768,
+                720,
+                512,
+                390,
+                384,
+                360,
+                354,
+                320,
+            ):
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.evaluate("innerWidth"), width)
@@ -186,7 +199,20 @@ class Preview(unittest.TestCase):
     def test_asks_to_slide_only_a_table_with_hidden_columns(self):
         for name, file in previews():
             page = self.open(file, 1440)
-            for width in (1920, 1440, 1024, 960, 768, 720, 512, 390, 384, 360, 354, 320):
+            for width in (
+                1920,
+                1440,
+                1024,
+                960,
+                768,
+                720,
+                512,
+                390,
+                384,
+                360,
+                354,
+                320,
+            ):
                 with self.subTest(name=name, width=width):
                     page.set_viewport_size({"width": width, "height": 900})
                     tables = page.evaluate("""() => [...document.querySelectorAll('.scroll')]
@@ -214,7 +240,9 @@ class Preview(unittest.TestCase):
                     page.evaluate(
                         "document.querySelectorAll('.scroll').forEach((box) => { box.style.background = 'none'; })"
                     )
-                    self.assertTrue(drawn == page.screenshot(full_page=True), "it shows")
+                    self.assertTrue(
+                        drawn == page.screenshot(full_page=True), "it shows"
+                    )
 
     def test_loads_nothing_but_itself(self):
         for name, file in previews():
@@ -279,7 +307,21 @@ class Preview(unittest.TestCase):
         # cut a number in half at any snap stop (130.845 as 0.845 or 13,78% as 78%).
         for name in ("norte-de-mt", "manaus-cuiaba", "cinco-ufs"):
             page = self.open(PACKAGE / name / "relatorio.html", 360)
-            for width in (320, 354, 360, 384, 390, 412, 512, 600, 720, 768, 960, 1009, 1024):
+            for width in (
+                320,
+                354,
+                360,
+                384,
+                390,
+                412,
+                512,
+                600,
+                720,
+                768,
+                960,
+                1009,
+                1024,
+            ):
                 page.set_viewport_size({"width": width, "height": 900})
                 rests = page.evaluate("""() => [...document.querySelectorAll('.scroll')].filter((box) => box.querySelector('.wide')).map((box) => {
                   const end = box.scrollWidth - box.clientWidth, leftStops = {}, rightStops = {}, clipped = {};
@@ -305,8 +347,12 @@ class Preview(unittest.TestCase):
                 for i, (end, left_stops, right_stops, clipped) in enumerate(rests):
                     with self.subTest(name=name, width=width, table=i):
                         self.assertAlmostEqual(max(map(int, left_stops)), end, delta=1)
-                        self.assertEqual({at: c for at, c in left_stops.items() if c}, {})
-                        self.assertEqual({at: c for at, c in right_stops.items() if c}, {})
+                        self.assertEqual(
+                            {at: c for at, c in left_stops.items() if c}, {}
+                        )
+                        self.assertEqual(
+                            {at: c for at, c in right_stops.items() if c}, {}
+                        )
                         self.assertEqual([at for at, c in clipped.items() if c], [])
 
     def test_key_numbers_need_no_scroll_on_a_phone(self):
