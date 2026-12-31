@@ -35,8 +35,9 @@ or of another version is dropped and a new game starts. A finished game is not k
 
 **B-BR-GAME-04 · New game asks first.** "Novo jogo" asks before it drops a game that
 has at least one action. Ignore both answers for the first 700 milliseconds
-after opening the question. A second tap on the same spot must never start
-a new game. Leaving the page never asks because nothing is lost.
+after opening the question, and both buttons of a result for as long. A second
+tap on the same spot must never start a new game or hide a result that nobody
+read. Leaving the page never asks because nothing is lost.
 
 **B-BR-GAME-05 · Records.** One number for each game: best score (2048), most rows
 (Carga Certa), best time in seconds (Paciência, lower is better), won games (Damas)

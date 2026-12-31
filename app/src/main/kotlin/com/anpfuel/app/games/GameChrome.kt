@@ -431,7 +431,7 @@ internal fun <T> OptionChoice(title: String, values: List<T>, selected: T, label
 internal fun NewGameSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     // The sheet can put a button under the finger that just asked for it.
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(700); ready = true }
+    LaunchedEffect(Unit) { delay(QUIET_MILLIS); ready = true }
     FormSheet(
         title = stringResource(R.string.games_new_title),
         onDismiss = onDismiss,

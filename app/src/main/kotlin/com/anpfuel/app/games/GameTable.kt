@@ -23,6 +23,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -59,6 +64,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.SourceSans3FontFamily
 import com.anpfuel.domain.games.GameTableFit
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Lettering of the games, like the hand-painted signs of trucks. Titles, plates and cards only, never running text. */
 internal val SignFontFamily = FontFamily(
@@ -221,9 +227,16 @@ internal fun PanelButton(text: Int, tag: String, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
 }
 
-/** The end of a game. */
+/** The end of a game. B-BR-GAME-04: it can come under the finger that still taps the table, so its buttons wait too. */
 @Composable
-internal fun GameResult(title: String, text: String, record: Boolean = false, onAgain: () -> Unit, onBack: () -> Unit) = GamePanel(title, text, record) {
-    PanelButton(R.string.games_play_again, "game_result_main", onAgain)
-    OutlinedButton(onBack, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
+internal fun GameResult(title: String, text: String, record: Boolean = false, onAgain: () -> Unit, onBack: () -> Unit) {
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(QUIET_MILLIS); ready = true }
+    GamePanel(title, text, record) {
+        PanelButton(R.string.games_play_again, "game_result_main") { if (ready) onAgain() }
+        OutlinedButton({ if (ready) onBack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
+    }
 }
+
+/** A question or a result ignores its buttons for this long: a second quick tap was not meant for them. */
+internal const val QUIET_MILLIS = 700L

@@ -13,8 +13,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
@@ -22,6 +24,8 @@ import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.games.DominoGame
 import com.anpfuel.domain.games.DominoSide
 import com.anpfuel.domain.games.GameId
+import com.anpfuel.domain.games.TilesGame
+import com.anpfuel.domain.games.TilesMove
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -85,6 +89,28 @@ class GamesScreenDeviceTest {
         compose.mainClock.advanceTimeBy(800)
         compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("game_new_confirm").performClick().assertDoesNotExist()
+        compose.onNodeWithTag("game_undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theResultIgnoresASecondTap() {
+        var game = TilesGame.start(11)
+        fun next() = TilesMove.entries.first(game::canMove)
+        while (!game.play(next())!!.isOver) game = game.play(next())!!
+        store.save(GameId.TILES, game)
+        open(GameId.TILES)
+        val move = next()
+        compose.onNodeWithTag("game_table").performTouchInput {
+            when (move) {
+                TilesMove.LEFT -> swipeLeft()
+                TilesMove.RIGHT -> swipeRight()
+                TilesMove.UP -> swipeUp()
+                TilesMove.DOWN -> swipeDown()
+            }
+        }
+        compose.onNodeWithTag("game_result_main").performClick().assertExists()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("game_result_main").performClick().assertDoesNotExist()
         compose.onNodeWithTag("game_undo").assertIsNotEnabled()
     }
 

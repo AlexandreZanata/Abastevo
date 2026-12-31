@@ -214,18 +214,23 @@ struct GamePanelButton: View {
     var body: some View { Button(text, action: action).buttonStyle(.abastevoWideFilled).accessibilityIdentifier(tag) }
 }
 
-/// The end of a game.
+/// The end of a game. B-BR-GAME-04: it can come under the finger that still taps the table, so its buttons wait too.
 struct GameResult: View {
     let title: String
     let text: String
+    @State private var ready = false
     var record = false
     let onAgain: () -> Void
     let onBack: () -> Void
 
     var body: some View {
         GamePanel(title: title, text: text, record: record) {
-            GamePanelButton(text: GameText.plain("android.games_play_again"), tag: "game_result_main", action: onAgain)
-            Button(GameText.plain("android.games_all"), action: onBack).buttonStyle(.abastevoWideOutlined)
+            GamePanelButton(text: GameText.plain("android.games_play_again"), tag: "game_result_main") { if ready { onAgain() } }
+            Button(GameText.plain("android.games_all")) { if ready { onBack() } }.buttonStyle(.abastevoWideOutlined)
+        }
+        .task {
+            guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+            ready = true
         }
     }
 }
