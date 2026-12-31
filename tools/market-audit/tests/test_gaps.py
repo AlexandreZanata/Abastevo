@@ -214,6 +214,21 @@ class Compared(Case):
             [(r["month"], r["note"]) for r in found], [("2026-05", "source-missing")]
         )
 
+    def test_a_lost_month_counts_as_one_question(self):
+        """The other months have one for each place. This one has only Brazil."""
+
+        def lost(places, _):
+            for place in places.values():
+                place["history"]["2026-05"] = None
+
+        whole = self.compared(lambda p, m: None).report.checks["history"]
+        view = self.compared(lost)
+        self.assertEqual([r["code"] for r in rows(view.report, "month-lost")], ["BR"])
+        self.assertEqual(
+            view.report.checks["history"]["examined"],
+            whole["examined"] - len(view.shared) + 1,
+        )
+
     def test_types_of_the_earlier_edition_need_the_same_total(self):
         """Equal files, no copy of them, and one total that is not the same."""
 
@@ -246,6 +261,7 @@ class Measure(Case):
             found = json.loads(run.stdout.read())  # Its input stays open until here.
         self.assertEqual((run.returncode, found["exit"]), (0, 0))
         self.assertEqual((self.root / "file").stat().st_size, 70_000)
+        self.assertGreaterEqual(found["bytesFromDisk"], 0)
         self.assertGreaterEqual(found["bytesWritten"], 70_000)
         self.assertLess(found["bytesWritten"], 80_000)
 
