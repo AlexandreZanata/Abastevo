@@ -1,14 +1,18 @@
 """The arithmetic that the reports quote, and the status that a class may have."""
 
 import copy
+import json
+import time
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from support import DOCUMENTED, HOME, judge, september, shared
 from test_battery import Tools
 from test_checks import CITY, MONTH
 from test_gaps import OTHER, rows
 
-from market_audit import verify
+from market_audit import cli, verify
 from market_audit.compare import Comparison
 from market_audit.edition import Edition
 from market_audit.places import Geography
@@ -51,6 +55,37 @@ class National(unittest.TestCase):
         self.assertEqual(found["renavamMovement"], assigned + 7)
         areas = len(world.codes) + 27 + 1
         self.assertEqual(found["placesWithTwoCounts"], [areas, areas - 1])
+
+    def test_a_new_place_is_not_a_renavam_movement(self):
+        def later(a, b):
+            new = a.pop(CITY)
+            for code in ("MT", "BR"):
+                a[code]["modelTotal"] -= new["modelTotal"]
+
+        world = World()
+        grown = sum(
+            sum(n for *_, n in world.renavam(MONTH, code))
+            - sum(n for *_, n in world.renavam(BEFORE, code))
+            for code in world.codes
+            if code != CITY
+        )
+        found = self.compared(later).figures["national"]
+        self.assertEqual(found["renavamAssignedMovement"], grown)
+
+    def test_a_place_with_part_of_the_same_history_is_not_the_same_place(self):
+        def renamed(a, b, months):
+            new = b["5199999"] = {**b.pop(CITY), "id": "5199999"}
+            for month in months:
+                new["history"][month] += 1
+
+        for months, note in (
+            ((), f"same history as {CITY}"),
+            (("2025-11",), ""),
+        ):
+            with self.subTest(months):
+                report = self.compared(lambda a, b, m=months: renamed(a, b, m))
+                (row,) = rows(report, "code-added")
+                self.assertEqual(row["note"], note)
 
     def test_a_fleet_that_falls_while_the_other_base_grows(self):
         def fall(a, b):
@@ -99,6 +134,40 @@ def add(place, count):
 
 
 class Lists(unittest.TestCase):
+    def test_the_others_are_a_part_of_the_sum(self):
+        """No synthetic place has more descriptions than its list can show."""
+
+        def shorter(places, _):
+            ranks = places[CITY]["models"]
+            ranks["other"] += ranks["top"].pop()["count"]
+
+        def wrong(places, _):
+            shorter(places, _)
+            places[CITY]["models"]["other"] += 1
+
+        self.assertEqual(rows(judge(shorter), "parts-differ-from-renavam"), [])
+        (row,) = rows(judge(wrong), "parts-differ-from-renavam")
+        self.assertEqual(row["observed"] - row["expected"], 1)
+
+    def test_a_month_without_files_is_named_although_a_place_has_no_count(self):
+        def change(places, manifest):
+            places[CITY]["history"]["2026-05"] = None
+            manifest["sources"] = [
+                s for s in manifest["sources"] if s["month"] != "2026-05"
+            ]
+
+        found = rows(judge(change), "published-without-source")
+        self.assertEqual([r["month"] for r in found], ["2026-05"])
+
+    def test_the_variation_that_should_be_there(self):
+        def wrong(places, _):
+            places[CITY]["monthly"]["delta"] += 1
+
+        world = World()
+        old, new = (sum(world.counts(month, CITY)) for month in (BEFORE, MONTH))
+        (row,) = rows(judge(wrong), "variation-differs")
+        self.assertEqual((row["expected"], row["observed"]), (new - old, new - old + 1))
+
     def test_a_name_outside_a_full_list_has_at_most_the_last_count(self):
         """The counts of the list go from 100 to 91, so 92 vehicles belong in it."""
 
@@ -129,6 +198,24 @@ class Lists(unittest.TestCase):
 
 
 class Runs(Tools):
+    def test_the_cost_of_the_auditor(self):
+        """User and system time together, and the time between two readings."""
+        used = SimpleNamespace(ru_utime=2.5, ru_stime=0.25, ru_maxrss=7)
+        clock = SimpleNamespace(
+            time=time.time,
+            monotonic=iter((100.0, 107.5)).__next__,
+            strftime=time.strftime,
+            gmtime=time.gmtime,
+        )
+        with (
+            patch.object(cli.resource, "getrusage", return_value=used),
+            patch.object(cli, "time", clock),
+        ):
+            self.assertEqual(self.verify(shared(), sources=False), 0, self.stderr)
+        found = json.loads((self.out / "latest/run.json").read_bytes())
+        self.assertEqual(found["auditor"], {"cpuSeconds": 2.75, "peakRssKiB": 7})
+        self.assertEqual(found["wallSeconds"], 7.5)
+
     def test_one_other_output_among_four_runs(self):
         """Two outputs are already one too many, whichever run wrote the other."""
         for other in range(4):
@@ -154,6 +241,18 @@ class Runs(Tools):
 
 class Statuses(unittest.TestCase):
     """`support` compares every row of every test with the tables of README.md."""
+
+    def test_the_text_counts_each_status_in_its_own_column(self):
+        report = Report("verify", {})
+        report.check("places", 9)
+        for status, count in (("divergence", 1), ("review", 2), ("unverified", 3)):
+            for number in range(count):
+                report.row("places", "synthetic", status, code=str(number))
+        files = report.finish()[0]
+        text = files["report.md"].decode()
+        self.assertIn("\n| places | divergence | 9 | 1 | 2 | 3 | — |\n", text)
+        classes = json.loads(files["report.json"])["classes"]
+        self.assertEqual(classes, {"synthetic": 6})
 
     def test_the_tables_name_classes_that_exist(self):
         code = "".join(

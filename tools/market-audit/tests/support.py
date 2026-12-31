@@ -42,7 +42,7 @@ def documented():
                     found[label] = {status}
     # The text of these rows gives them another status.
     found["name-style"] = {"review", "info"}
-    found["address-moved"] = {"info"}
+    found["address-moved"] = found["spelling-only"] = {"info"}
     found["not-comparable"] = found["types-not-comparable"] = {"unverified"}
     return found
 
@@ -58,11 +58,11 @@ def checked(row):
     """
 
     @wraps(row)
-    def same(report, check, label, status="divergence", **fields):
-        allowed = DOCUMENTED.get(label, {status})
-        if status not in allowed:
-            raise AssertionError(f"{label} is {status} and not {sorted(allowed)}")
-        return row(report, check, label, status, **fields)
+    def same(report, *given, **fields):
+        row(report, *given, **fields)
+        label, status = (report.rows[-1][name] for name in ("class", "status"))
+        if status not in DOCUMENTED.get(label, {status}):
+            raise AssertionError(f"{label} is {status} in a report")
 
     return same
 

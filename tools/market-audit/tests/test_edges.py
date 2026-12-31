@@ -58,6 +58,15 @@ class Verified(Case):
             self.assertEqual(
                 len(rows(view.report, "looks-like-another-place")), found, other[:2]
             )
+
+    def test_the_nearest_of_two_other_places_is_named(self):
+        view = self.view()
+        moved = 4000, fill(3000, 1000)
+        before = {CITY: (2000, fill(1000, 1000)), OTHER: moved}
+        view.exchanged("2026-09", before | {"5100102": (4000, fill(0, 0, 4000))})
+        view.exchanged(MONTH, {CITY: moved})
+        (row,) = rows(view.report, "looks-like-another-place")
+        self.assertEqual(row["note"], f"closer to {OTHER}")
         for count, noted in ((3000, False), (3001, True)):
             view = self.view()
             view.type_series("2026-09", fill(1000, 4000))

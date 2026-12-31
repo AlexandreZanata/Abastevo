@@ -224,6 +224,7 @@ has no movement when one of its municipalities has no count in the earlier month
 | `code-added` | A municipality that the earlier edition does not have. The note names a removed code with the same history. |
 | `silent-replacement`, `republished` | Other bytes for a past month, under the same address or under a new one. |
 | `address-moved` | The same bytes under a new address. Only a note. |
+| `spelling-only` | Another spelling of the same place, in the edition or in its official file. Only a note. |
 | `rules-changed`, `denominator-changed` | The rules of the edition, or of its RENAVAM source, are not the same. |
 | `not-comparable`, `types-not-comparable` | The two editions share no month, or the original files needed for the types are missing. Always `unverified`. |
 

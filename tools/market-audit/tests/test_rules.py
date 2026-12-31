@@ -9,7 +9,7 @@ from test_checks import CITY, MONTH, World, move, top, workbook
 from market_audit import renavam, synthetic
 from market_audit import verify as verify_module
 from market_audit.edition import Edition
-from market_audit.places import Geography, match
+from market_audit.places import COUNTS, LAST, Geography, match
 from market_audit.synthetic import Corpus, Raw
 from market_audit.verify import Verifier
 
@@ -175,6 +175,7 @@ class Limits(unittest.TestCase):
         self.assertEqual(styled("D'Oeste'", "D'OESTE'"), "")
         self.assertEqual(styled("Vila Do Sul", "VILA DO SUL"), "small")
         self.assertEqual(styled("vila do sul", "VILA DO SUL"), "capitals")
+        self.assertEqual(styled("Sant'ana", "SANT'ANA"), "capitals")
 
         # Two equal-valued unusual spellings resolve by likeness without known map.
         geography = Geography(shared() / "ibge.json")
@@ -352,6 +353,15 @@ class Limits(unittest.TestCase):
         found = {(r["class"], r["status"]) for r in v.report.rows}
         self.assertIn(("labels-crossed", "review"), found)
 
+        # A label of two tables keeps the evidence of the counts, in any order.
+        for order in ((LAST, COUNTS), (COUNTS, LAST)):
+            v.spellings = {}
+            for evidence in order:
+                fake_found.spellings = {CITY: item | {"evidence": evidence}}
+                v.labels(fake_found, MONTH, "city")
+            (entry,) = v.spellings.values()
+            self.assertEqual((entry["evidence"], entry["tables"]), (COUNTS, 2))
+
         v.residuals[MONTH] = {}
         sheet = SimpleNamespace(lines=[], control=0)
         with patch.object(verify_module, "match", return_value=fake_found):
@@ -368,6 +378,12 @@ class Labels(unittest.TestCase):
         lines = [("MT", label, value) for label, value in labels]
         geography = Geography(shared() / "ibge.json")
         return match(lines, geography, candidates, lambda v: v[0], **known)
+
+    def test_the_first_of_two_equal_labels_is_kept(self):
+        labels = [("SORRISO", (5, "a")), ("SORRISO", (6, "b"))]
+        found = self.match(labels, {CITY: 5})
+        self.assertEqual(found.repeated, [("MT", "SORRISO")])
+        self.assertEqual(found.rows, {CITY: (5, "a")})
 
     def test_two_places_with_one_count(self):
         labels, counts = (("A", (5, 1)), ("B", (5, 2))), {CITY: 5, OTHER: 5}
