@@ -290,6 +290,9 @@ test('roles: the badges of an account come with it, also when it is suspended, a
   await pick('alpha');
   assert.equal(page.byId('role-panel').hidden, false);
   assert.equal(page.byId('role-form').hidden, true, 'nothing new for a suspended account');
+  // What a revocation says must not hide with that form.
+  const form = /<form[^>]*id="role-form"[\s\S]*?<\/form>/.exec(readFileSync(path.join(root, 'static/app/index.html'), 'utf8'))[0];
+  assert.doesNotMatch(form, /id="role-(?:status|error)"/);
   const day = (iso) => new Date(iso).toLocaleString('pt-BR');
   assert.deepEqual(list.children.map((row) => row.querySelectorAll('p').map((line) => line.textContent)), [
     [`Desde ${day('2026-10-27T12:00:00Z')} · sem data final`], [`Desde ${day('2026-10-27T12:00:00Z')} · até ${day('2026-11-01T02:59:59Z')}`],
