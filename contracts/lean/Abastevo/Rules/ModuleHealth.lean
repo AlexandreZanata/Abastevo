@@ -133,7 +133,7 @@ theorem an_answer_ends_it (b : Nat) (l : Level) : told (nextBlind b (some l)) = 
 
 /-- Minutes between two looks while something is wrong. -/
 def interval : Nat := 5
-/-- Minutes between two looks of a check that does not answer and that a person knows about. -/
+/-- The most minutes between two looks of a check that does not answer and that a person knows about. -/
 def blindPace : Nat := 60
 
 /-- `modulehealth.pace`, in minutes. -/
@@ -156,7 +156,8 @@ theorem a_failed_look_is_repeated_soon (e b : Nat) (o : Bool) (n : Nat) (h : 0 <
   simp only [pace, t, h, true_or, ↓reduceIte]
   omega
 
-/-- A question that always runs out of time is asked once an hour at most: the watch is not a load. -/
+/-- A question that always runs out of time goes back to its own interval, or to one hour when
+that is longer: the watch is not a load. -/
 @[rule "B-BR-MODULE-05"]
 theorem a_told_check_is_not_a_load (e b : Nat) (o : Bool) (n : Nat) (h : told n = true) :
     pace e b o n = min e blindPace := by

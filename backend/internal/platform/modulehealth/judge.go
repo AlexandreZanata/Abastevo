@@ -64,8 +64,10 @@ const (
 	streakCap    = 1000
 	// blindToTell is how many looks in a row must fail before a person hears of it.
 	blindToTell = 3
-	// blindPace is for a check that a person already knows about: a question that
-	// always runs out of time must not run all day (B-BR-MODULE-05).
+	// blindPace is the longest wait of a check that a person knows is blind. Its own
+	// interval counts when that is shorter: the urgent ones stay urgent. A daily
+	// question that always runs out of time must not run every five minutes
+	// (B-BR-MODULE-05).
 	blindPace = time.Hour
 )
 
@@ -78,8 +80,8 @@ func nextBlind(blind int32, look Level) int32 {
 }
 
 // pace is the time until the next look: short while something is wrong or was
-// not answered, to confirm it or to see it end, and long again once the blind
-// check was told.
+// not answered, to confirm it or to see it end, and up to an hour again once the
+// blind check was told.
 func pace(every time.Duration, bad int32, open bool, blind int32) time.Duration {
 	switch {
 	case blind >= blindToTell:
