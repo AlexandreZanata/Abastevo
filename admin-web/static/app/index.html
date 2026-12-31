@@ -1131,7 +1131,7 @@
         <p class="lp-lead">Consulte o histórico de ações administrativas.</p>
       </div>
       <section class="admin-card" aria-labelledby="audit-title">
-        <h2 id="audit-title">Trilha de auditoria</h2>
+        <h2 id="audit-title" tabindex="-1">Trilha de auditoria</h2>
         <form class="admin-form admin-filter" id="audit-filter-form" method="get" action="#">
           <label class="admin-control" for="audit-action">
             Ação
@@ -1144,6 +1144,10 @@
           </label>
           <button class="btn-dark" type="submit">Filtrar</button>
         </form>
+        <div class="admin-actions" id="audit-person" hidden>
+          <p id="audit-person-name"></p>
+          <button class="admin-secondary" id="audit-everybody" type="button">Todas as pessoas</button>
+        </div>
         <p id="audit-status" role="status"></p>
         <p id="audit-error" class="error" role="alert"></p>
         <ul class="admin-list" id="audit-list"></ul>

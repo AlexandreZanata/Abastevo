@@ -334,6 +334,21 @@
   color: var(--muted);
 }
 
+/* A name in a line of text that is also a button. */
+.admin-name {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 .admin-row {
   display: flex;
   flex-wrap: wrap;

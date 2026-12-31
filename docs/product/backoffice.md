@@ -115,6 +115,8 @@ only.
   told apart without being shown. A row without a session is `Sem sessão` when it
   came from an address and `Servidor` when it was done on the server. The action
   is chosen by its name; an action that has none yet is found by its code.
+  The name of who acted shows only what that person, or the owner, did (ADM-10),
+  until `Todas as pessoas` is pressed.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
 - **BO-52** The panel offers ready roles that most teams need. The first is
   "Revisor de fotos", with `coins.review` only. A ready role is created at its

@@ -364,3 +364,49 @@ test('contributors: the option that skips the GitHub check is off after a link a
   assert.equal(page.byId('link-override').checked, false);
   assert.equal(page.byId('link-login').value, 'octocat', 'what was typed waits for the same person');
 });
+
+// ADM-10: what one person did.
+test('audit: the name of who acted shows only that person, until everybody is asked for again', async () => {
+  const member = '7b0e2a54-0000-4000-8000-000000000402';
+  const rows = [
+    { ...auditEvent(1), session_id: 's1', member_name: 'Ana', member_id: member }, { ...auditEvent(2), session_id: 's2' },
+    { ...auditEvent(3), action: 'admin.login.failed' }, { ...auditEvent(4), session_id: 's3', member_name: 'Rui' },
+  ];
+  const asked = [];
+  const page = await loggedIn((input, init) => {
+    if (input.startsWith(AUDIT)) {
+      asked.push(input.replace(AUDIT, ''));
+      return jsonResponse(200, { items: rows, next_cursor: 'a-2' });
+    }
+    return pagedServer({ pages: {} })(input, init);
+  }, '/admin/audit/');
+  const list = page.byId('audit-list');
+  const people = () => list.querySelectorAll('button').map((name) => [name.textContent, name.getAttribute('aria-label')]);
+  assert.deepEqual(people(), [['Ana', 'Mostrar só o que Ana fez'], ['Dono', 'Mostrar só o que Dono fez']], 'an earlier server gives no ID, and nobody acted without a session');
+  assert.match(list.children[3].textContent, /Rui · /);
+  assert.equal(page.byId('audit-person').hidden, true);
+  page.byId('audit-more').click();
+  await settle();
+  page.byId('audit-target').value = 'x';
+  list.querySelectorAll('button')[0].click();
+  await settle();
+  assert.equal(page.byId('audit-person').hidden, false);
+  assert.equal(page.byId('audit-person-name').textContent, 'Só o que Ana fez depois de entrar no painel. Entradas recusadas e convites aceitos não aparecem.');
+  assert.equal(page.document.activeElement, page.byId('audit-everybody'));
+  page.byId('audit-more').click();
+  await settle();
+  list.querySelectorAll('button')[1].click();
+  await settle();
+  assert.equal(page.byId('audit-person-name').textContent, 'Só o que o dono fez depois de entrar no painel. Entradas recusadas e convites aceitos não aparecem.');
+  assert.equal(list.children.length, 1, 'an earlier server answers everybody');
+  page.byId('audit-everybody').click();
+  await settle();
+  assert.equal(page.byId('audit-person').hidden, true);
+  assert.deepEqual(asked, ['', '?cursor=a-2', `?target_id=x&member=${member}`, `?target_id=x&member=${member}&cursor=a-2`, '?target_id=x&member=owner', '?target_id=x']);
+  list.querySelectorAll('button')[0].click();
+  await settle();
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(page.byId('audit-person').hidden, true);
+  assert.equal(page.byId('audit-person-name').textContent, '');
+});

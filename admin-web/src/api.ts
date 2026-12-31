@@ -448,13 +448,16 @@ export class AdminApi {
     );
   }
 
-  async listAudit(action: string, targetId: string, cursor: string): Promise<AuditPage> {
+  async listAudit(action: string, targetId: string, cursor: string, member = ''): Promise<AuditPage> {
     const params = new URLSearchParams();
     if (action !== '') {
       params.set('action', action);
     }
     if (targetId !== '') {
       params.set('target_id', targetId);
+    }
+    if (member !== '') {
+      params.set('member', member);
     }
     if (cursor !== '') {
       params.set('cursor', cursor);
@@ -798,6 +801,7 @@ export interface StaffAssignment {
 
 export interface AuditEvent {
   member_name?: string;
+  member_id?: string;
   id: number;
   at: string;
   session_id?: string;
