@@ -13,6 +13,12 @@ const (
 	Unknown Level = "UNKNOWN"
 )
 
+// IsBlind reports whether a look itself failed and left the check blind
+// (B-BR-MODULE-10).
+func IsBlind(look Level) bool {
+	return look == Unknown
+}
+
 func (l Level) rank() int {
 	switch l {
 	case Broken:

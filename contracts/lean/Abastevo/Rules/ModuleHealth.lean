@@ -94,6 +94,27 @@ def next (confirm : Nat) (w : Watch) : Look → Watch × Event
 @[rule "B-BR-MODULE-04"]
 theorem unknown_changes_nothing (c : Nat) (w : Watch) : next c w none = (w, .none) := rfl
 
+/-- Whether a look itself failed and left the check blind (`B-BR-MODULE-10`). -/
+def isBlind : Look → Bool
+  | none => true
+  | some _ => false
+
+/-- An `UNKNOWN` look is blind. -/
+@[rule "B-BR-MODULE-10"]
+theorem unknown_is_blind : isBlind none = true := rfl
+
+/-- Any known look (`HEALTHY`, `DEGRADED`, `BROKEN`) is not blind. -/
+@[rule "B-BR-MODULE-10"]
+theorem known_is_not_blind (l : Level) : isBlind (some l) = false := rfl
+
+/-- A blind look preserves the module's watch state and emits no incident event. -/
+@[rule "B-BR-MODULE-10"]
+theorem blind_look_preserves_watch (c : Nat) (w : Watch) (l : Look) (h : isBlind l = true) :
+    next c w l = (w, .none) := by
+  cases l with
+  | none => rfl
+  | some _ => cases h
+
 /-- An incident is told once: it cannot open while it is open. -/
 @[rule "B-BR-MODULE-04"]
 theorem an_open_incident_never_opens_again (c : Nat) (w : Watch) (l : Look) (h : w.opened = true) :
@@ -178,8 +199,13 @@ def watchCases : Array Json :=
     vector (Json.mkObj [("watch", w.json), ("look", (l.map Level.code).getD "UNKNOWN"), ("confirm", c)])
       (Json.mkObj [("watch", after.1.json), ("event", after.2.code)])).toArray
 
+def blindCases : Array Json :=
+  ([none, some .healthy, some .degraded, some .broken] : List Look).toArray.map fun l =>
+    vector ((l.map Level.code).getD "UNKNOWN") (isBlind l)
+
 def vectors : List Vectors :=
   [ ⟨"module-health/answers", ["B-BR-MODULE-03"], answerCases⟩,
-    ⟨"module-health/watch", ["B-BR-MODULE-04"], watchCases⟩ ]
+    ⟨"module-health/watch", ["B-BR-MODULE-04"], watchCases⟩,
+    ⟨"module-health/blind", ["B-BR-MODULE-10"], blindCases⟩ ]
 
 end Abastevo.ModuleHealth

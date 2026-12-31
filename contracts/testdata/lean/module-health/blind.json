@@ -1,0 +1,6 @@
+{"model":"module-health/blind","rules":["B-BR-MODULE-10"],"cases":[
+{"in":"UNKNOWN","out":true},
+{"in":"HEALTHY","out":false},
+{"in":"DEGRADED","out":false},
+{"in":"BROKEN","out":false}
+]}

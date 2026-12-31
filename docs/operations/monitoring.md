@@ -113,6 +113,7 @@ jobs_dead
 | `modules_broken` | critical | open *broken* incidents of the [modules](module-health.md) (`module/signal,…`) | [A module that is broken](#a-module-that-is-broken). Told at once when the list changes |
 | `modules_degraded` | warning | the same for *degraded* ones | The same steps, within the day. Reminds once a day |
 | `modules_unwatched` | warning | nobody looked at the modules for 20 minutes (`age_minutes=N`, `code=never_looked`) | The two rules above say nothing new until this ends. See that the worker runs, then look for `modules.watch-unavailable` in its log |
+| `modules_blind` | warning | one or more contract checks returned `UNKNOWN` (`module/signal,…`) | The check itself failed (missing grant, schema drift or timeout) and neither opens nor closes its module incident (B-BR-MODULE-10). Inspect the worker log and `ops modules check --module NAME`; reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -123,8 +124,9 @@ when `db_down` fires, the database rules after it are skipped without
 ([steps](source-health.md#turn-it-on)); those of the modules are always on. A
 one-shot run with `--state` keeps a ledger file, so scheduled runs notify a rule
 when it starts firing, when the `jobs_dead` or `pilots_waiting` count or the list
-of `sources_unhealthy`, `survey_held`, `modules_broken` or `modules_degraded`
-changes, again every `--repeat` (default 4 h, or the longer time in the table)
+of `sources_unhealthy`, `survey_held`, `modules_broken`, `modules_degraded` or
+`modules_blind` changes, again every `--repeat` (default 4 h, or the longer time
+in the table)
 while it keeps firing, and once with a resolved notice when it stops. Without
 `--state`, a 15-minute cooldown lives in the process only.
 
@@ -294,11 +296,12 @@ Operate:
 - `sources_unhealthy`, `survey_held` and `source_health_stale` came with migration
   000501. They read nothing while their switch is off, so re-pin the image at any
   time, but re-apply the role script before [turning them on](source-health.md#turn-it-on).
-- `modules_broken`, `modules_degraded` and `modules_unwatched` came with migration
-  000540. They are the last rules and have no switch: re-apply the role script, which
-  now also grants the incidents and the time of the last look, and then re-pin the
-  image. In the other order `eval_failed` names `modules_broken`, and only these
-  three rules are lost.
+- `modules_broken`, `modules_degraded`, `modules_unwatched` and `modules_blind`
+  came with migration 000540. They are the last rules and have no switch:
+  re-apply the role script, which now also grants the incidents and the
+  `module`, `signal`, `look` and `looked_at` columns of `module_signals`, and
+  then re-pin the image. In the other order `eval_failed` names `modules_broken`
+  (or `modules_blind` for an older 000540 login), and only these rules are lost.
 - After a schema change to `job_queue`, `job_dead_acknowledgements`,
   `org_platform_index`, `coin_visits`, `helpdesk_files`, `source_checks`,
   `module_incidents` or `module_signals`, re-apply the role script before

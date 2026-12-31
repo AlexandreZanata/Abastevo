@@ -25,3 +25,7 @@ func TestLeanContractWatch(t *testing.T) {
 		return out{watch, event}
 	})
 }
+
+func TestLeanContractBlind(t *testing.T) {
+	leancontract.Replay(t, "module-health/blind", IsBlind)
+}
