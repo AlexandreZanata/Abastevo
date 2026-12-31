@@ -103,7 +103,8 @@ func (r *PageReuse) record(key [32]byte, body, offsets []byte) {
 // its global hash. Other templates, including downloads and the hubs, render
 // normally. Offsets come from rendering the model with a unique marker. Never
 // replace a date found in station input or survey provenance.
-const publicationMarker = "__ABV_DATE_KEY__"
+// It is as long as a date of publicationLayout.
+const publicationMarker = "__ABV_DATE_KEY_UTC__"
 
 func regionalModel(data any) (routedPage, int) {
 	switch v := data.(type) {
@@ -139,7 +140,8 @@ func (g *generator) renderPage(rel, name string, data any) error {
 	}
 	base := data.(routedPage).page()
 	stamp := base.PublishedAt
-	if len(stamp) != len(publicationMarker) || strings.Trim(stamp, "0123456789/-. :") != "" {
+	at, utc := strings.CutSuffix(stamp, " UTC")
+	if len(stamp) != len(publicationMarker) || !utc || strings.Trim(at, "0123456789/-. :") != "" {
 		return normal()
 	}
 	survey := ""
