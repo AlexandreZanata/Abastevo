@@ -5,7 +5,7 @@ description: O abastevo é um projeto independente de transparência de preços 
 slug: sobre
 schemaType: AboutPage
 datePublished: 2026-11-14
-dateModified: 2026-12-14
+dateModified: 2026-12-30
 ---
 
 ## O que é o abastevo
@@ -20,7 +20,7 @@ O abastevo é um projeto para dar visibilidade aos preços de combustíveis no B
 
 O abastevo **não é afiliado à ANP, à Petrobras, a nenhum governo, distribuidora ou rede de postos**. Usamos dados públicos que a ANP disponibiliza a qualquer cidadão e citamos a origem de cada número.
 
-Nenhum posto, marca ou anunciante paga para aparecer, subir de posição ou ganhar um selo de confiança. Contas e participação na comunidade são gratuitas, e eventuais recursos pagos no futuro nunca vão alterar a confiança atribuída a um preço.
+Nenhum posto, marca ou anunciante paga para aparecer, subir de posição ou ganhar um selo de confiança. Contas e participação na comunidade são gratuitas. O aplicativo tem recursos pagos, e nenhum pagamento altera a confiança atribuída a um preço.
 
 ## De onde vêm os dados
 
@@ -28,7 +28,29 @@ Nenhum posto, marca ou anunciante paga para aparecer, subir de posição ou ganh
 - **Fiscalização publicada pela ANP:** registros oficiais de autuações e multas divulgados pela agência, apresentados com a fonte e os limites do que eles comprovam.
 - **Comunidade (no aplicativo):** observações enviadas por motoristas, com data, hora e condição de pagamento. Elas ficam sempre separadas da referência oficial e nunca são somadas a ela.
 
-Os dados oficiais podem ser conferidos diretamente no site da [ANP](https://www.gov.br/anp/).
+O site também usa dados de outros órgãos públicos, de um mapa aberto e de uma empresa. O nome de cada fonte abre o endereço original.
+
+| Fonte | Dado | Ritmo da fonte | Página no abastevo |
+| --- | --- | --- | --- |
+| [ANP](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas) | Preços de combustíveis | Semanal | [Preços](/precos/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Multas aplicadas | Anual | [Fiscalização](/fiscalizacao/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos) | Cadastro de postos | Diário | [Consultar postos](/consultar/) |
+| [ANP](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/o-programa-de-monitoramento-dos-lubrificantes-pml) | Monitoramento de óleo de motor | Conforme a publicação | [Óleo de motor](/oleo-de-motor/) |
+| [Inmetro](https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular) | Consumo dos carros | Conforme a publicação | [Consumo de carros](/consumo-de-carros/) |
+| [ANEEL](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | Tarifa de energia por distribuidora | Conforme a publicação | [Tarifa de energia](/tarifa-de-energia/) |
+| [ANTT](https://anttlegis.antt.gov.br/) | Piso mínimo de frete | Conforme a publicação | [Piso mínimo de frete](/piso-minimo-de-frete/) |
+| ANTT: [praças](https://dados.antt.gov.br/dataset/praca-de-pedagio) e [tarifas](https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes) | Praças e tarifas de pedágios federais | Conforme a publicação | [Pedágios](/pedagios/) |
+| [Senatran](https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-Senatran/frota-de-veiculos-2026) | Frota de veículos por município | Mensal | Abastevo Mercado, em `/mercado/` |
+| [IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf) | Limites dos municípios | Conforme a publicação | Mapa do Abastevo Mercado, em `/mercado/` |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Rodovias, pontos e preços de pedágio | Mapa aberto: a página mostra a data da cópia | [Pedágios](/pedagios/) |
+| Sem Parar: [free flow](https://github.com/Sem-Parar/SEM-PARAR-FREE-FLOW) e [ajuda nas rodovias](https://github.com/Sem-Parar/SEM-PARAR-GUINCHO) | Concessionárias e telefones de ajuda | Conforme a publicação | [Free flow](/free-flow/) e [telefones das rodovias](/telefones-das-rodovias/) |
+: Principais fontes, o ritmo em que cada uma publica e a página que usa o dado
+
+ANP, ANEEL e ANTT são as agências nacionais que regulam petróleo e combustíveis, energia elétrica e transportes terrestres. O Inmetro é o instituto de metrologia, a Senatran é a secretaria de trânsito e o IBGE é o instituto de geografia e estatística.
+
+OpenStreetMap e Sem Parar não são órgãos públicos. O OpenStreetMap é um mapa feito por voluntários, com a licença ODbL. A Sem Parar é uma empresa e publica esses dados com a licença CC BY 4.0, que pede o crédito.
+
+Outras fontes são citadas na página que as usa.
 
 ## Equipe abastevo
 

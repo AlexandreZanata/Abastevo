@@ -140,6 +140,104 @@ test('every data page names its source and date, and makes no promise', () => {
   }
 });
 
+test('B-BR-LH12-06 values and details stay apart when the tags are removed, in every language', () => {
+  const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const cells = (route) => [...page(route).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((match) => plain(match[1]));
+  for (const [route, freight, weekend] of [
+    ['', '6,8284 R$ por km; carga e descarga: R$ 657,56', 'Fim de semana'],
+    ['en/', '6.8284 R$ per km; loading and unloading: R$ 657.56', 'Weekend'],
+    ['es/', '6,8284 R$ por km; carga y descarga: R$ 657,56', 'Fin de semana'],
+  ]) {
+    const routes = { '': ['piso-minimo-de-frete', 'pedagios'], 'en/': ['en/minimum-freight-rates', 'en/tolls'], 'es/': ['es/piso-minimo-de-flete', 'es/peajes'] }[route];
+    assert.ok(cells(routes[0]).includes(freight), `${routes[0]} names both values of a cell`);
+    const tolls = cells(`${routes[1]}/sp`);
+    assert.ok(tolls.includes('Praça Norte · Exemplo Rodovias'), `${routes[1]} splits plaza and operator`);
+    assert.ok(tolls.some((cell) => cell.includes(` · ${weekend}: R$ `)), `${routes[1]} splits the weekend price`);
+    assert.ok(tolls.some((cell) => /\(ANTT\) · [\d/-]{10}$/.test(cell)), `${routes[1]} splits status and date`);
+  }
+  // Every detail line of every road page, so a new one cannot come back joined.
+  let details = 0;
+  for (const file of fs.readdirSync(outDir, { recursive: true }).filter((name) => name.endsWith('index.html'))) {
+    const html = read(file).match(/<article class="road-doc"[\s\S]*?<\/article>/)?.[0];
+    if (!html) continue;
+    for (const match of html.matchAll(/([\s\S]{0,240})<small>([\s\S]*?)<\/small>/g)) {
+      details += 1;
+      assert.match(match[1].replace(/<[^>]+>/g, ''), /(?: ·|R\$) $/, `${file}: ${plain(match[0]).slice(-80)}`);
+      assert.notEqual(plain(match[2]), '', `${file}: an empty detail leaves no separator behind`);
+    }
+  }
+  assert.ok(details > 40);
+  assert.match(fs.readFileSync(path.join(root, 'static/assets/roads.css'), 'utf8'), /\.road-scroll \{[^}]*position: relative/, 'the hidden text of a wide table never widens the page');
+});
+
+test('B-BR-LH12-07 a state page opens with the date and origin of its data and cites the sources of its parent', () => {
+  const graph = (route) => JSON.parse(page(route).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+  for (const [hub, first] of [
+    ['pedagios', 'Dados da ANTT e do OpenStreetMap, reunidos em 21 de dezembro de 2026.'],
+    ['en/tolls', 'Data from ANTT and OpenStreetMap, gathered on December 21, 2026.'],
+    ['es/peajes', 'Datos de la ANTT y de OpenStreetMap, reunidos el 21 de diciembre de 2026.'],
+  ]) {
+    const route = `${hub}/sp`;
+    const html = page(route);
+    assert.ok(html.match(/<header class="road-head">[\s\S]*?<\/header>/)[0].includes(first), `${route} dates its data before the tables`);
+    assert.equal(html.match(/<section class="road-source">/g).length, 1, `${route} keeps one visible source block`);
+    const own = graph(route).find((node) => node['@id'].endsWith('#webpage'));
+    const parent = graph(hub).find((node) => node['@id'].endsWith('#webpage'));
+    assert.equal(own.url, `${ORIGIN}/${route}/`);
+    assert.deepEqual(own.citation.map((source) => source.url), ['https://dados.antt.gov.br/dataset/praca-de-pedagio', 'https://www.openstreetmap.org/copyright']);
+    assert.deepEqual(own.citation, parent.citation);
+    const dataset = graph(hub).find((node) => node['@type'] === 'Dataset');
+    assert.deepEqual(dataset.variableMeasured.map(({ '@type': type, name, unitText }) => [type, name, unitText]), [
+      ['PropertyValue', 'car', 'centavos de real'], ['PropertyValue', 'moto', 'centavos de real'], ['PropertyValue', 'axle', 'centavos de real'],
+    ]);
+    assert.match(dataset.license, /opendatacommons\.org\/licenses\/odbl/);
+  }
+});
+
+test('B-BR-LH12-07 a state without data of ANTT credits only OpenStreetMap, in every language', (t) => {
+  const dir = changed(t, 'tolls.json', (data) => {
+    const [, , , mapped, , unpriced] = data.tolls;
+    data.tolls.push(
+      { ...mapped, id: 'osm-90', uf: 'BA', operator: 'Estadual Exemplo', operator_id: 'estadual-exemplo', price_status: 'UNCONFIRMED' },
+      // No price, but the table of ANTT covers the concession: it is a source here.
+      { ...unpriced, id: 'osm-91', uf: 'PA', car: null, moto: null, axle: null, price_source: null, price_date: null, price_status: 'UNKNOWN' },
+      { ...unpriced, id: 'antt-exemplo-norte', uf: 'TO', operator: null, operator_id: null, price_source: null, price_date: null, price_status: 'UNKNOWN' },
+      { ...mapped, id: 'osm-92', uf: 'PE', operator: null, operator_id: null },
+    );
+  });
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-sources-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  build({ projectRoot: root, outDir: out, origin: ORIGIN, roadsDir: dir });
+  for (const [hub, both, mapOnly] of [
+    ['pedagios', 'Dados da ANTT e do OpenStreetMap, reunidos em 21 de dezembro de 2026.', 'Dados do OpenStreetMap, reunidos em 21 de dezembro de 2026.'],
+    ['en/tolls', 'Data from ANTT and OpenStreetMap, gathered on December 21, 2026.', 'Data from OpenStreetMap, gathered on December 21, 2026.'],
+    ['es/peajes', 'Datos de la ANTT y de OpenStreetMap, reunidos el 21 de diciembre de 2026.', 'Datos de OpenStreetMap, reunidos el 21 de diciembre de 2026.'],
+  ]) {
+    for (const [uf, antt] of [['sp', true], ['pa', true], ['to', true], ['ba', false], ['pe', false]]) {
+      const route = `${hub}/${uf}`;
+      const html = fs.readFileSync(path.join(out, route, 'index.html'), 'utf8');
+      const head = html.match(/<header class="road-head">[\s\S]*?<\/header>/)[0];
+      assert.ok(head.includes(antt ? both : mapOnly), `${route} opens with its own sources`);
+      const [credit] = html.match(/<section class="road-source">[\s\S]*?<\/section>/)[0].match(/<p>[\s\S]*?<\/p>/);
+      assert.equal(credit.includes('ANTT'), antt, `${route} source block`);
+      assert.match(credit, /OpenStreetMap[\s\S]*2026|2026[\s\S]*OpenStreetMap/);
+      const node = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'].find((entry) => entry['@id'].endsWith('#webpage'));
+      assert.equal(node.citation.some(({ url }) => url.includes('antt.gov.br')), antt, `${route} citation`);
+      assert.ok(node.citation.some(({ url }) => url === 'https://www.openstreetmap.org/copyright'), `${route} cites the map`);
+    }
+  }
+});
+
+test('B-BR-LH12-07 the date of a state page is the date of the tolls, not of the operators', (t) => {
+  const dir = changed(t, 'operators.json', (data) => { data.generated_on = '2026-12-28'; });
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-dates-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  build({ projectRoot: root, outDir: out, origin: ORIGIN, roadsDir: dir });
+  const html = fs.readFileSync(path.join(out, 'pedagios/sp/index.html'), 'utf8');
+  assert.match(html, /reunidos em 21 de dezembro de 2026/);
+  assert.doesNotMatch(html, /28 de dezembro de 2026/);
+});
+
 test('free flow keeps the due date, the official channel and no payment form', () => {
   const html = page('free-flow');
   assert.match(html, /30 dias/);

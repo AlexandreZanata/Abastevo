@@ -1395,7 +1395,10 @@ a.store-pill {
   --brand-blue: var(--accent);
 }
 :is(.learning-page, .legal-document) .legal-page { flex: 1; padding-block: clamp(2rem, 5vw, 4rem) clamp(3.5rem, 7vw, 6rem); }
-:is(.learning-page, .legal-document) .breadcrumb-nav { margin-bottom: 2rem; }
+/* B-BR-SEO-78: one distance from the breadcrumb to the page. What follows the
+   breadcrumb brings no space of its own above it. */
+:is(.learning-page, .legal-document) .breadcrumb-nav { margin-bottom: 1rem; }
+.legal-page > .shell > nav:first-child + *, .legal-page > .shell > nav:first-child + * > header:first-child { margin-top: 0; padding-top: 0; }
 :is(.learning-page, .legal-document) .breadcrumb-list a { display: inline-flex; align-items: center; min-height: 44px; }
 :is(.learning-page, .legal-document) .legal-article { max-width: 52rem; }
 .learning-hub .legal-article { max-width: none; }
@@ -1443,6 +1446,7 @@ a.store-pill {
 .article-toc li { break-inside: avoid; }
 .article-toc a { display: inline-block; padding-block: .3rem; }
 .article-code { max-width: 48rem; margin-block: .5rem 1.5rem; padding: 1rem 1.25rem; overflow-x: auto; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: .9375rem; line-height: 1.6; white-space: pre-wrap; }
+.legal-article code { overflow-wrap: anywhere; }
 .legal-article blockquote { max-width: 48rem; margin-block: 1.5rem; padding-left: 1.25rem; border-left: 4px solid var(--line); }
 .learning-page .guide-callout, .legal-document .guide-callout { max-width: 48rem; padding: 1.25rem 1.5rem; border-radius: 0 16px 16px 0; font-size: 1.0625rem; }
 .guide-callout p + p, .guide-callout :is(ul, ol) { margin-top: .75rem; }
@@ -1476,7 +1480,6 @@ a.store-pill {
 
 /* Guide and calculator pages: a side list of subjects, then the content. */
 .learning-page .legal-page:has(.browse) { padding-top: 1.5rem; }
-.learning-page .legal-page:has(.browse) .breadcrumb-nav { margin-bottom: .75rem; }
 .learning-page .legal-article.browse { max-width: none; }
 .learning-page .browse :is(.side-list, .guide-list, .sheet-list) { max-width: none; margin: 0; padding: 0; list-style: none; }
 .learning-page .browse :is(.side-list, .guide-list, .sheet-list) li { margin: 0; }
@@ -1940,7 +1943,6 @@ p.product-link { text-decoration: none; }
    into a picker on narrow screens; without it everything is listed. */
 .learning-page .lesson-reader { max-width: none; }
 .learning-page:has(.lesson-reader) .legal-page { padding-top: 1.25rem; }
-.learning-page:has(.lesson-reader) .breadcrumb-nav { margin-bottom: 1rem; }
 .learning-page .lesson-reader .lesson-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 .learning-page .lesson-reader .lesson-head h1 { margin: 0 0 0.5rem; font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem); line-height: 1.1; }
 .learning-page .lesson-reader .lesson-lead { max-width: 44rem; margin: 0; font-size: 1.1875rem; line-height: 1.5; color: var(--muted); }
@@ -2096,7 +2098,7 @@ html.capture-zoom-open { overflow: hidden; }
 
 /* Chat guide. The example works without client scripts or a live connection. */
 .ai-intro, .ai-body { display: grid; gap: clamp(2rem, 6vw, 5rem); overflow-wrap: anywhere; }
-.ai-intro { align-items: center; padding-block: 1rem clamp(3rem, 6vw, 5rem); }
+.ai-intro { align-items: center; padding-bottom: clamp(3rem, 6vw, 5rem); }
 .ai-status { display: inline-flex; align-items: center; gap: .5rem; padding: .375rem .875rem; border-radius: 2rem; background: #e0f6ec; color: #025a3e; font-weight: 700; }
 .ai-status::before { content: ''; width: .5rem; height: .5rem; background: currentColor; border-radius: 50%; }
 .ai-intro h1 { margin: 1.25rem 0; font: 800 clamp(2.375rem, 5vw, 4.5rem)/1.04 var(--display); letter-spacing: -.055em; text-wrap: balance; }

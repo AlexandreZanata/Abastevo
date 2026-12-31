@@ -5,12 +5,12 @@ description: "Cómo abastevo elige y cita fuentes, muestra precios y fechas, cor
 slug: politica-editorial
 schemaType: WebPage
 datePublished: 2026-11-21
-dateModified: 2026-11-21
+dateModified: 2026-12-30
 translationOf: /politica-editorial/
-sourceRevision: 2026-11-21
+sourceRevision: 2026-12-30
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-30
 ---
 
 ## Para qué sirve esta política
@@ -40,6 +40,9 @@ de datos de este sitio.
   concepto e indicamos dónde consultar el valor vigente.
 - **Ejemplos marcados como ejemplos.** Las cuentas con precios ficticios
   aparecen identificadas como ilustrativas.
+- **Cómo citar a abastevo.** Cita la fuente original con su fecha. Si usas un
+  promedio, indica que lo calculó abastevo. El texto listo está en la guía
+  [investigación con IA](/pesquisa-com-ia/#como-citar) (en portugués).
 
 ## Cómo mostramos precios y fechas
 

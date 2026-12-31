@@ -18,7 +18,7 @@
   "hub": {
     "heading": "Como usar o Abastevo",
     "lead": "Aprenda a usar o app com tutoriais passo a passo.",
-    "intro": "Os tutoriais usam capturas reais do aplicativo Android em desenvolvimento, feitas em novembro e dezembro de 2026. Cada um mostra o controle exato, o resultado esperado e o que fazer se algo não funcionar.",
+    "intro": "Os tutoriais usam capturas reais do aplicativo Android, feitas em novembro e dezembro de 2026. Cada um mostra o controle exato, o resultado esperado e o que fazer se algo não funcionar.",
     "sourcesTitle": "Fontes e honestidade",
     "sources": "Valores nas capturas são referência ANP datada (semana de 8 a 14 de nov. de 2026, salvo indicação no passo) ou estados vazios declarados, nunca preço vivo na bomba. As capturas vêm de um emulador, com localização sintética e dados públicos da ANP. Telas protegidas contra captura e telas com defeito conhecido são descritas em texto, sem imagens inventadas.",
     "subjects": "Assuntos",

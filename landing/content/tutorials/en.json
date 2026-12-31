@@ -44,7 +44,7 @@
     "description": "Step-by-step Abastevo Android tutorials on choosing a city, checking weekly ANP prices, browsing the community and using the app offline.",
     "heading": "How to use Abastevo",
     "lead": "Learn the app with step-by-step tutorials.",
-    "intro": "Follow the step-by-step tutorials for the Abastevo Android app in development. Each chapter explains the controls, expected results and what to do if a step fails. Original screenshots are linked in Portuguese.",
+    "intro": "Follow the step-by-step tutorials for the Abastevo Android app. Each chapter explains the controls, expected results and what to do if a step fails. Original screenshots are linked in Portuguese.",
     "sourcesTitle": "Sources and screenshot context",
     "sources": "Original screenshots in Portuguese were taken in November and December 2026 in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions.",
     "subjects": "Subjects",

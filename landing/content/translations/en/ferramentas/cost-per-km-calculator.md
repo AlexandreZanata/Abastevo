@@ -76,7 +76,7 @@ To understand why a liter costs what it costs, read
 
 ## In the app
 
-The abastevo Android app, still in development, provides two numbers that are
+The abastevo Android app provides two numbers that are
 useful for this math:
 
 1. With a vehicle registered in "Vehicles", the "Tank fill cost" card on the

@@ -82,7 +82,7 @@ The [regional fuel prices](/en/fuel-prices/) show the ANP weekly sample and coll
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) were taken on November 17 and December 21, 2026, and show real app screens; the contribution ones use fictitious stations. Contributions help other drivers. Use the official channels above for complaints.
+The [Android app screenshots in the Portuguese guide](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) were taken on November 17 and December 21, 2026, and show real app screens; the contribution ones use fictitious stations. Contributions help other drivers. Use the official channels above for complaints.
 
 1. In **Community**, tap **Report price**, pick the station and use **Take price photo** to capture the sign. Keep people and vehicle plates out of the photo.
 2. In the station profile, **Suggest a correction** sends a name or address correction for review before the map changes.

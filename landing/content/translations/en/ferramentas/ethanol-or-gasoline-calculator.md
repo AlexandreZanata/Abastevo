@@ -85,7 +85,7 @@ To understand where the 70% comes from and when it changes, read the guide
 
 ## In the app
 
-The abastevo Android app, still in development, shows the two reference
+The abastevo Android app shows the two reference
 prices from the same week:
 
 1. Under "Prices in your city", look at the "Ethanol" and "Regular gasoline"

@@ -84,7 +84,7 @@ Portuguese).
 
 ## In the app
 
-The abastevo Android app, still in development, helps with the price and with
+The abastevo Android app helps with the price and with
 the stretch to the station:
 
 1. With a vehicle registered in "Vehicles", the "Tank fill cost" card on the
