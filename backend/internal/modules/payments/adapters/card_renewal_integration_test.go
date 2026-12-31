@@ -266,3 +266,48 @@ func TestCardRenewalCoversTheMonthsThatStripeCharged(t *testing.T) {
 		})
 	}
 }
+
+// B-BR-PAY-14: Stripe keeps the price of the purchase, so a renewal is judged by what
+// was sold and not by what is for sale now. A first purchase follows the catalog.
+func TestCardRenewalKeepsWhatWasSold(t *testing.T) {
+	dearer, smaller, other := testOffer(), testOffer(), testOffer()
+	dearer.Price = domain.BRL(testOffer().Price.Centavos + 500)
+	smaller.Capabilities = smaller.Capabilities[1:]
+	other.ID = "premium.other"
+	for name, c := range map[string]struct {
+		version string
+		offer   domain.Offer
+	}{
+		"a new price":               {"pay-catalog-v1", dearer},
+		"a new version":             {"pay-catalog-v2", testOffer()},
+		"another set of features":   {"pay-catalog-v2", smaller},
+		"the offer is sold no more": {"pay-catalog-v2", other},
+	} {
+		t.Run(name, func(t *testing.T) {
+			now := time.Now().UTC().Truncate(time.Second)
+			bought := now.AddDate(0, 0, -longMonth)
+			s := newCardSubscription(t, bought)
+			first := s.paid("in_first", "subscription_create", bought, nil)
+			sold := s.service.Catalog
+			catalog, err := domain.NewCatalog(c.version, c.offer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.service.Catalog = catalog
+			if err := s.service.Process(t.Context(), first); !errors.Is(err, domain.ErrConflict) {
+				t.Fatalf("a purchase that the catalog does not know: %v", err)
+			}
+			s.expect("a purchase that the catalog does not know", 0, 0)
+
+			s.service.Catalog = sold
+			s.process(s.notice("evt_first_again", "in_first"))
+			s.service.Catalog = catalog
+			s.process(s.paid("in_second", "subscription_cycle", now.Add(-time.Hour), nil))
+			s.expect("the month after the change", 2, 0)
+			if n := count(t, s.pool, `SELECT count(*) FROM payment_grants WHERE paid_centavos = $1 AND capabilities = $2`,
+				testOffer().Price.Centavos, testOffer().Capabilities); n != 2 {
+				t.Fatalf("%d months with the price and the features of the purchase, want 2", n)
+			}
+		})
+	}
+}

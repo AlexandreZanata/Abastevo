@@ -78,15 +78,17 @@ cross-account capability. Premium and Enterprise remain independent.
   fund two periods and a period may not be funded twice. A repeated settlement
   for the same order is excess even when a future-period slot exists.
   Each month that a provider charges by itself, by card or automatic Pix, is an
-  order of its own with the offer and the price of the first one.
+  order of its own with the offer, the features and the price of the first one,
+  whatever the catalog sells by then.
 - At most one future period may be held beyond the current paid-through period.
   A second early payment is `EXCESS_UNAPPLIED` and does not extend access.
 - No trial, coupon, zero-price grant, installment, wallet credit or automatic
   proration is supported in v1. Requests for them are refused.
 - Only the monthly term is supported. Annual or multi-month terms require a new
   policy version.
-- A price/catalog change applies at the next term boundary; already earned
-  paid-through is preserved. A quote carries the catalog version and expires.
+- A price/catalog change applies at the next purchase; already earned
+  paid-through is preserved. A quote carries the catalog version and expires, and
+  a first payment that arrives under another catalog is refused.
 - Underpayment, overpayment, wrong currency or a client-supplied amount is
   refused; it never creates a partial period or a wallet balance.
 - Provider prices/plans are mapped by explicit IDs at PAY-02/05. Startup must not

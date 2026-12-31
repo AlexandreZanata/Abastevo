@@ -282,3 +282,32 @@ func TestPixAutoNoSecondActiveMandate(t *testing.T) {
 		t.Fatalf("second remote authorization created: %d", provider.createCount)
 	}
 }
+
+// B-BR-PAY-14: the mandate keeps the value that the payer authorized, so a new price
+// or version of the catalog does not refuse its next payments.
+func TestPixAutoRenewalKeepsWhatWasSold(t *testing.T) {
+	pool := freshCheckoutDB(t)
+	store := payadapters.NewStore(pool)
+	owner := seedCheckoutOwner(t, pool)
+	provider := newFakePixAutoProvider()
+	auth := activePixAuto(t, newPixAutoService(t, store, provider), provider, owner)
+	offer := pixAutoCatalog(t).Offers[testOffer]
+	offer.Price = paydomain.BRL(offer.Price.Centavos + 500)
+	catalog, err := paydomain.NewCatalog("pay-catalog-v2", offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mandate, err := store.MandateForAccount(t.Context(), owner, testOffer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cycle := newPixAutoCycleService(t, store, provider)
+	cycle.Settlements.Catalog = catalog
+	provider.addPayment(auth.RemoteSubscriptionID, pixAutoPayment(owner, auth.RemoteSubscriptionID, "pay_after_new_price", time.Now().Add(-time.Minute)))
+	if _, _, err := cycle.Reconcile(t.Context(), mandate); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, pool, "SELECT count(*) FROM payment_grants WHERE state='ACTIVE' AND paid_centavos=1234"); n != 1 {
+		t.Fatalf("%d paid months, want one with the value of the mandate", n)
+	}
+}

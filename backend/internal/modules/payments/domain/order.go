@@ -68,6 +68,14 @@ type Order struct {
 	SettlementID string
 }
 
+// Sold is the offer as the order froze it. What a provider charges again by itself
+// is judged by it and not by the catalog of today: a new price or version starts
+// with the next purchase.
+func (o Order) Sold() Offer {
+	return Offer{ID: o.OfferID, Family: o.Family, Term: o.Term, Price: o.Amount,
+		Capabilities: copyStrings(o.Capabilities), Channels: map[Channel]bool{o.Channel: true}}
+}
+
 func NewOrder(id, accountID string, quote Quote, now time.Time) (Order, error) {
 	if !validText(id, MaxText) || !validText(accountID, MaxText) {
 		return Order{}, fmt.Errorf("%w: order identity", ErrInvalid)
