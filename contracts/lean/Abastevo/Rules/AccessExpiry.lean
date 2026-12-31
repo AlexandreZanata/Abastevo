@@ -247,7 +247,7 @@ theorem a_closed_session_never_opens_again (moves : List Move) (s : Session)
       exact ih s h
   rcases stays moves s closed with h | h <;> simp [Session.permits, Session.at, h]
 
-/-! ### A lost device (BR-PRIV-018) -/
+/-! ### A lost device (BR-PRIV-018, B-BR-EMP-34) -/
 
 /-- What a device can observe by itself. `boot` is one start of the device; both clocks are milliseconds. -/
 structure Clock where
@@ -270,7 +270,7 @@ def lease (contact now : Clock) (validity : Nat) : Lease :=
   else .allow
 
 /-- A device that stays on erases at the end of the validity, whatever its wall clock says. -/
-@[rule "BR-PRIV-018"]
+@[rule "BR-PRIV-018" "B-BR-EMP-34"]
 theorem the_validity_ends_whatever_the_wall_clock_says (contact now : Clock) (validity : Nat)
     (sameBoot : now.boot = contact.boot) (late : contact.elapsed + validity ≤ now.elapsed) :
     lease contact now validity = .erase := by
@@ -279,7 +279,7 @@ theorem the_validity_ends_whatever_the_wall_clock_says (contact now : Clock) (va
   simp [lease, sameBoot, a, b]
 
 /-- Data opens without contact only in the same start of the device and inside the validity. -/
-@[rule "BR-PRIV-018"]
+@[rule "BR-PRIV-018" "B-BR-EMP-34"]
 theorem data_opens_only_inside_the_validity (contact now : Clock) (validity : Nat)
     (h : lease contact now validity = .allow) :
     now.boot = contact.boot ∧ contact.elapsed ≤ now.elapsed ∧ now.elapsed < contact.elapsed + validity := by
@@ -294,8 +294,22 @@ theorem data_opens_only_inside_the_validity (contact now : Clock) (validity : Na
     have : ¬ validity ≤ now.elapsed - contact.elapsed := fun late => first ⟨third.1, late⟩
     omega
 
+/-- Work that was not sent goes only past the validity, by the clock that never stops or, after a restart, by the
+clock of the wall. Inside the validity a restart or a clock set back only asks for a contact. -/
+@[rule "B-BR-EMP-34"]
+theorem nothing_goes_inside_the_validity (contact now : Clock) (validity : Nat)
+    (h : lease contact now validity = .erase) :
+    (now.boot = contact.boot ∧ contact.elapsed + validity ≤ now.elapsed) ∨ contact.wall + validity ≤ now.wall := by
+  unfold lease at h
+  simp only at h
+  split at h
+  · next past => exact .inl ⟨past.1.1, by omega⟩
+  · split at h
+    · next past => exact .inr past.2
+    · split at h <;> simp at h
+
 /-- After a restart nothing opens before a contact, and past the validity the data goes. -/
-@[rule "BR-PRIV-018"]
+@[rule "BR-PRIV-018" "B-BR-EMP-34"]
 theorem a_restart_never_opens_the_data (contact now : Clock) (validity : Nat) (restarted : now.boot ≠ contact.boot) :
     lease contact now validity ≠ .allow
       ∧ (contact.wall + validity ≤ now.wall → lease contact now validity = .erase) := by
@@ -379,6 +393,6 @@ def vectors : List Vectors := [
   ⟨"access/closure", ["BR-PRIV-012"], closureCases⟩,
   ⟨"access/support-decision", ["BR-TEN-008", "BR-PRIV-021", "BR-BACK-002"], decideCases⟩,
   ⟨"access/support-read", ["BR-TEN-008", "BR-PRIV-021", "BR-BACK-002"], permitCases⟩,
-  ⟨"access/device-lease", ["BR-PRIV-018"], leaseCases⟩]
+  ⟨"access/device-lease", ["BR-PRIV-018", "B-BR-EMP-34"], leaseCases⟩]
 
 end Abastevo.AccessExpiry

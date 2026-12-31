@@ -205,7 +205,7 @@ def silence (progress recording : Bool) (opened latest : Option Nat) (now limit 
 /-- An alert of silence states only what happened: the trip was running, its session recorded, nothing arrived since
 the instant that it names, and that lasted longer than the limit of the company. A phone that sends inside the limit
 raises none, and neither does a trip that is paused or a session that does not record. -/
-@[rule "BR-GPS-038"]
+@[rule "BR-GPS-038" "B-BR-EMP-567"]
 theorem an_alert_of_silence_states_what_happened (progress recording : Bool) (opened latest : Option Nat)
     (now limit anchor duration : Nat) :
     silence progress recording opened latest now limit = .raised anchor duration ↔
@@ -299,7 +299,7 @@ theorem settled (first : Stop) (rest : List Stop) :
 /-- An alert of a long stop states only what the phone recorded: a run of consecutive precise fixes that begins at the
 instant that the alert names, all within 200 metres of that first place, of at least the time that the company chose,
 and whose last fix is not older than half an hour. A coarse fix proves no stop. -/
-@[rule "BR-GPS-038"]
+@[rule "BR-GPS-038" "B-BR-EMP-567"]
 theorem an_alert_of_a_stop_states_what_was_recorded (fixes : List Stop) (now limit anchor duration : Nat)
     (is : longStop fixes now limit = .raised anchor duration) :
     (3600 ≤ limit ∧ limit ≤ 43200) ∧ limit ≤ duration ∧
