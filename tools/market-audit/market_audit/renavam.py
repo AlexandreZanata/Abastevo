@@ -57,45 +57,72 @@ def _header(line):
     return delimiter, [names.index(name) for name in HEADER]
 
 
+CHUNK = 262144
+
+
 def _groups(stream):
     """Yield state, municipality, rows and a {description: count} of each block."""
     delimiter, order = _header(stream.readline(1025))
     state, city, model, _, quantity = order
     mark, plain = delimiter.encode(), order == [0, 1, 2, 3, 4]
     labels, amounts = {}, {}
-    current, counts, size = None, defaultdict(int), 0
-    while line := stream.readline(LINE + 1):
-        if len(line) > LINE:
-            raise Unreadable("line")
-        if b'"' in line:
-            row = next(
-                csv.reader([line.decode("utf-8")], delimiter=delimiter, strict=True)
-            )
-            fields = [v.encode() for v in row]
+    cur_uf, cur_name, counts, size = None, None, {}, 0
+    carry = b""
+    while True:
+        chunk = stream.read(CHUNK)
+        if not chunk:
+            if not carry:
+                break
+            if len(carry) > LINE:
+                raise Unreadable("line")
+            parts = [carry]
+            has_quote = b'"' in carry
+            carry = b""
+        elif b"\n" not in chunk:
+            carry += chunk
+            if len(carry) > LINE:
+                raise Unreadable("line")
+            continue
         else:
-            fields = line.rstrip(b"\r\n").split(mark)
-        if len(fields) != 5:
-            raise Unreadable("columns")
-        if plain:
-            uf, name, text, _, n = fields
-        else:
-            uf, name, text, n = (fields[i] for i in (state, city, model, quantity))
-        if (uf, name) != current:
-            if current:
-                yield *(v.decode("utf-8") for v in current), size, counts
-            current, counts, size = (uf, name), defaultdict(int), 0
-        try:
-            amount = amounts[n]
-        except KeyError:
-            amount = amounts[n] = _amount(n)
-        try:
-            label = labels[text]
-        except KeyError:
-            label = labels[text] = _label(text)
-        counts[label] += amount
-        size += 1
-    if current:
-        yield *(v.decode("utf-8") for v in current), size, counts
+            has_quote = b'"' in chunk or b'"' in carry
+            parts = (carry + chunk).split(b"\n")
+            carry = parts.pop()
+        for part in parts:
+            if len(part) >= LINE:
+                raise Unreadable("line")
+            if has_quote and b'"' in part:
+                row = next(
+                    csv.reader(
+                        [(part + b"\n").decode("utf-8")],
+                        delimiter=delimiter,
+                        strict=True,
+                    )
+                )
+                fields = [v.encode() for v in row]
+            else:
+                fields = part.rstrip(b"\r").split(mark)
+            if len(fields) != 5:
+                raise Unreadable("columns")
+            if plain:
+                uf, name, text, _, n = fields
+            else:
+                uf, name, text, n = (fields[i] for i in (state, city, model, quantity))
+            if uf != cur_uf or name != cur_name:
+                if cur_uf is not None:
+                    yield cur_uf.decode("utf-8"), cur_name.decode("utf-8"), size, counts
+                cur_uf, cur_name, counts, size = uf, name, {}, 0
+            try:
+                amount = amounts[n]
+            except KeyError:
+                amount = amounts[n] = _amount(n)
+            try:
+                label = labels[text]
+            except KeyError:
+                label = labels[text] = _label(text)
+            counts[label] = counts.get(label, 0) + amount
+            size += 1
+    if cur_uf is not None:
+        yield cur_uf.decode("utf-8"), cur_name.decode("utf-8"), size, counts
 
 
 def _judge(place, counts):
@@ -103,11 +130,15 @@ def _judge(place, counts):
     top = [t["name"] for t in place["models"]["top"]]
     listed = {name: counts.get(name, 0) for name in top}
     missing = counts.get(None, 0)
-    bare = sum(n for k, n in counts.items() if k and "/" not in k and k not in listed)
+    bare = 0
+    omitted = 0
+    for k, n in counts.items():
+        if k and k not in listed:
+            if "/" in k:
+                omitted = max(omitted, n)
+            else:
+                bare += n
     last = min(listed.values(), default=0) if len(top) == 10 else 0
-    omitted = max(
-        (n for k, n in counts.items() if k and "/" in k and k not in listed), default=0
-    )
     return listed, (missing, missing + bare), omitted if omitted > last else 0
 
 

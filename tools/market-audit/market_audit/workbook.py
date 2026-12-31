@@ -72,6 +72,8 @@ EXPANDED = 16 << 20
 REFERENCE = re.compile("([A-Z]{1,3})[0-9]{0,7}")
 INDEX = re.compile("[0-9]{1,8}")
 INTEGER = re.compile(r"[0-9]{1,12}")
+_NON_ALNUM = re.compile(r"[^0-9A-Z]")
+_COL_CACHE = {}
 
 
 class Unreadable(ValueError):
@@ -81,7 +83,7 @@ class Unreadable(ValueError):
 def fold(text):
     """Letters and digits only, without accents, in capitals."""
     text = unicodedata.normalize("NFKD", text).upper()
-    return re.sub(r"[^0-9A-Z]", "", text)
+    return _NON_ALNUM.sub("", text)
 
 
 # Every official table may name a UF or give its code, in any case.
@@ -96,19 +98,31 @@ def state(text):
 
 
 def number(text):
-    if text is None or not INTEGER.fullmatch(text):
+    if text is None or not (text.isascii() and text.isdigit() and 1 <= len(text) <= 12):
         raise Unreadable("count")
     return int(text)
 
 
 def _letters(reference):
-    found = REFERENCE.fullmatch(reference)
-    if not found:
+    n = len(reference)
+    i = 0
+    while i < n and i < 4 and "A" <= reference[i] <= "Z":
+        i += 1
+    if not (1 <= i <= 3) or n - i > 7:
         raise Unreadable("cell")
-    index = 0
-    for char in found[1]:
-        index = index * 26 + ord(char) - 64
-    return index - 1
+    if i < n:
+        tail = reference[i:]
+        if not (tail.isascii() and tail.isdigit()):
+            raise Unreadable("cell")
+    letters = reference[:i]
+    index = _COL_CACHE.get(letters)
+    if index is None:
+        index = 0
+        for char in letters:
+            index = index * 26 + ord(char) - 64
+        index -= 1
+        _COL_CACHE[letters] = index
+    return index
 
 
 def member(book, info, limit):
@@ -164,17 +178,28 @@ def rows(raw):
             if "xl/sharedStrings.xml" in names:
                 root = ET.fromstring(_part(book, "xl/sharedStrings.xml"))
                 shared = ["".join(item.itertext()) for item in root]
+            row_tag = None
+            value_tag = None
             for _, node in ET.iterparse(BytesIO(_part(book, sheets[0]))):
-                if node.tag.rpartition("}")[2] != "row":
-                    continue
-                value_tag = node.tag[:-3] + "v"
+                tag = node.tag
+                if tag != row_tag:
+                    if row_tag is None and (tag == "row" or tag.endswith("}row")):
+                        row_tag = tag
+                        value_tag = tag[:-3] + "v"
+                    else:
+                        continue
                 line = {}
                 for item in node:
-                    text = item.findtext(value_tag)
+                    if len(item) == 1 and item[0].tag == value_tag:
+                        text = item[0].text or ""
+                    else:
+                        text = item.findtext(value_tag)
                     if text is None:
                         continue
                     if item.get("t") == "s":
-                        if not INDEX.fullmatch(text):
+                        if not (
+                            text.isascii() and text.isdigit() and 1 <= len(text) <= 8
+                        ):
                             raise Unreadable("layout")
                         text = shared[int(text)]
                     text = text.strip()
@@ -261,8 +286,8 @@ def city_sheet(raw, types):
     title = " ".join(next(lines, {}).values())
     control, columns, header, result = None, None, None, None
     for line in lines:
-        labels = {fold(v) for v in line.values()}
         if columns is None:
+            labels = {fold(v) for v in line.values()}
             if "TOTAL" in labels:
                 columns = Columns(line, types, ("UF", "MUNICIPIO"))
                 header, result = line, CitySheet(title, control)
