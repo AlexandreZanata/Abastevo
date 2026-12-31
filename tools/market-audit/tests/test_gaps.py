@@ -1,6 +1,7 @@
 """What a gap, a lost place or a small detail of a row must say, and nothing more."""
 
 import copy
+import errno
 import hashlib
 import io
 import json
@@ -10,15 +11,26 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from support import HOME, READER, Case, judge, needs_reader, pointed, september, shared
+from support import (
+    HOME,
+    READER,
+    Case,
+    changed,
+    judge,
+    needs_reader,
+    pointed,
+    september,
+    shared,
+)
 from test_checks import CITY, MONTH, World, source, workbook
 from test_replay import Replay
 
-from market_audit import bundle, renavam, replay, synthetic
+from market_audit import bundle, cli, renavam, replay, synthetic
 from market_audit import verify as verify_module
 from market_audit import workbook as reading
 from market_audit.compare import Comparison
@@ -124,6 +136,27 @@ class Usual(Case):
 
         self.assertEqual(rows(judge(more), "larger-than-parent"), [])
 
+    def test_a_gap_of_a_neighbour_does_not_hide_a_jump(self):
+        """Only the total of a UF depends on which places it has."""
+
+        def change(places, _):
+            places[OTHER]["history"]["2026-05"] = None
+            places[CITY]["history"]["2026-05"] *= 9
+
+        found = rows(judge(change), "total-break")
+        self.assertIn((CITY, "2026-05"), {(r["code"], r["month"]) for r in found})
+
+    def test_a_spelling_of_a_place_in_the_original_rows(self):
+        world = World()
+        world.names[CITY] = "SORISO"
+        folder = pointed(self.root / "spelling", Corpus(world=world), Corpus())
+        self.assertEqual(self.verify(folder, "--deep"), 0, self.stdout)
+        titles = {t["title"] for t in self.report()["tables"]}
+        self.assertIn("Labels that are not the IBGE name", titles)
+        self.assertEqual(self.verify(shared()), 0)
+        titles = {t["title"] for t in self.report()["tables"]}
+        self.assertNotIn("Labels that are not the IBGE name", titles)
+
     def test_two_unusual_spellings_of_two_ufs_are_not_exchanged(self):
         """The UF of the row already tells them apart."""
         geography = Geography(shared() / "ibge.json")
@@ -155,6 +188,13 @@ class Details(Case):
             (row["type"], row["expected"], row["observed"]), ("monthly", right, 12345)
         )
 
+    def test_a_base_without_one_type_has_no_sum(self):
+        report = judge(lambda p, m: p[CITY]["types"][0].pop("previous"))
+        row = next(
+            r for r in rows(report, "base-types-differ-from-total") if r["code"] == CITY
+        )
+        self.assertIsNone(row["observed"])
+
     def test_the_unknown_part_has_two_limits(self):
         """A name without a slash can be a bare brand, so the range is not a point."""
         folder = shared()
@@ -185,6 +225,14 @@ class Details(Case):
             "city": world.city_rows(MONTH, title="Frota por Município - SETEMBRO/2026"),
             "state": world.state_rows(MONTH, title="Frota por UF - SET/2026"),
         }
+        second = world.state_rows(MONTH)
+        at = next(i for i, r in enumerate(second) if str(r[0]).startswith("Tabela 2"))
+        second[at] = ["Tabela 2 - Outras palavras - OUT/2026"]
+        corpus = Corpus()
+        corpus.files[MONTH, "state"] = workbook(second)
+        self.verify(pointed(self.root / "second", corpus, Corpus()))
+        found = {r["source"] for r in self.rows() if r["class"] == "title-changed"}
+        self.assertEqual(found, {"state"})
         for kind, lines in titles.items():
             with self.subTest(kind):
                 self.setUp()
@@ -278,6 +326,31 @@ class Compared(Case):
             whole["examined"] - len(view.shared) + 1,
         )
 
+    def test_a_published_month_without_a_source_does_not_stop_it(self):
+        def gone(_, manifest):
+            manifest["sources"].remove(source(manifest, "city", "2026-05"))
+
+        view = self.compared(gone, september() / "sources", shared() / "sources")
+        found = [r for r in rows(view.report, "types-not-comparable")]
+        self.assertIn(
+            ("2026-05", "no-source"), {(r["month"], r["note"]) for r in found}
+        )
+        self.assertEqual(view.report.scope["sources"], "available")
+        scope = self.compared(lambda p, m: None).report.scope
+        self.assertEqual(scope["sources"], "not given")
+
+    def test_only_a_movement_is_a_line_of_the_types(self):
+        report = self.compared(lambda p, m: None).report
+        lines = [r for r in report.lists["movement.csv"][1] if r["type"]]
+        self.assertTrue(lines)
+        self.assertEqual([r for r in lines if r["movement"] == 0], [])
+        table = next(
+            t for t in report.tables if t["title"] == "National RENAVAM rankings"
+        )
+        for row in table["rows"]:
+            if None not in row[2:4]:
+                self.assertEqual(row[4], row[3] - row[2])
+
     def test_the_table_of_months_says_what_each_one_is(self):
         table = self.compared(lambda p, m: None).report.tables[0]
         self.assertEqual(table["title"], "Periods")
@@ -356,6 +429,12 @@ class Books(unittest.TestCase):
             reading.Columns(header | {2: "Caminhoneta"}, types, ())
         self.assertEqual(str(seen.exception), "header")
 
+    def test_a_workbook_without_a_table_of_texts(self):
+        with zipfile.ZipFile(io.BytesIO(workbook([[7]]))) as book:
+            parts = [(n, book.read(n)) for n in book.namelist()]
+        parts = [(n, b) for n, b in parts if n != "xl/sharedStrings.xml"]
+        self.assertEqual(list(reading.rows(synthetic.archive(parts))), [{0: "7"}])
+
     def test_a_cell_with_only_spaces_is_an_empty_cell(self):
         self.assertEqual(
             list(reading.rows(workbook([["a", " "], [" "], [7]]))), [{0: "a"}, {0: "7"}]
@@ -363,11 +442,20 @@ class Books(unittest.TestCase):
 
 
 class Rows(unittest.TestCase):
+    HEAD = b"UF;MUNICIPIO;MARCAMODELO;ANOFABRICACAOVEICULOCRV;QTDVEICULOS\n"
+
+    def test_a_file_with_only_a_header_has_no_group(self):
+        self.assertEqual(list(renavam._groups(io.BytesIO(self.HEAD))), [])
+
+    def test_a_header_without_a_delimiter(self):
+        with self.assertRaises(Unreadable) as seen:
+            renavam._header(self.HEAD.replace(b";", b" "))
+        self.assertEqual(str(seen.exception), "header")
+
     def test_a_line_without_an_end_is_refused_early(self):
         """The rest of the file must not be kept in memory first."""
-        head = b"UF;MUNICIPIO;MARCAMODELO;ANOFABRICACAOVEICULOCRV;QTDVEICULOS\n"
         with patch.object(renavam, "CHUNK", 5000):
-            stream = io.BytesIO(head + b"A" * 1_000_000)
+            stream = io.BytesIO(self.HEAD + b"A" * 1_000_000)
             with self.assertRaises(Unreadable) as seen:
                 list(renavam._groups(stream))
         self.assertEqual(str(seen.exception), "line")
@@ -389,6 +477,47 @@ class Kept(unittest.TestCase):
                     bundle.publish(folder, {"report.json": b"{}"}, {})
                 self.assertEqual(seen.exception.data["class"], "no-space")
                 self.assertEqual(folder.exists(), exists)
+            with (
+                patch.object(bundle, "write", side_effect=KeyboardInterrupt),
+                self.assertRaises(KeyboardInterrupt),
+            ):
+                bundle.publish(folder, {"report.json": b"{}"}, {})
+            self.assertTrue(folder.exists())
+
+
+class Words(Case):
+    """What a person reads when little or nothing is wrong."""
+
+    def test_an_error_of_the_disk_is_not_always_a_full_disk(self):
+        args = ("verify", "--edition", shared() / "edition", "--edition-only")
+        for number, name in (
+            (errno.EACCES, "system"),
+            (errno.ENOSPC, "no-space"),
+            (errno.EDQUOT, "no-space"),
+        ):
+            with patch.object(cli, "execute", side_effect=OSError(number, "x")):
+                self.assertEqual(self.call(*args, "--output", self.out), 2)
+            self.assertEqual(json.loads(self.stderr)["class"], name)
+
+    def test_a_wrong_command_line_without_a_known_option(self):
+        args = ("--edition", self.root, "--edition-only", "--output", self.out)
+        self.assertEqual(self.call("verify", *args, "surplus"), 2)
+        self.assertNotIn("option", json.loads(self.stderr))
+
+    def test_a_short_report_leaves_nothing_out(self):
+        folder = changed(self.root / "wrong", lambda p, m: p[CITY].update(uf="SP"))
+        args = ("verify", "--edition", folder / "edition", "--edition-only")
+        args += ("--geography", folder / "ibge.json", "--output", self.out)
+        self.assertEqual(self.call(*args), 1, self.stderr)
+        self.assertEqual(len(self.rows()), 1)
+        text = (self.out / "latest/report.md").read_text()
+        self.assertNotIn(" of 1 rows", text)
+        self.assertNotIn("the worst status first", text)
+        self.assertEqual(self.verify(shared()), 0)
+        text = (self.out / "latest/report.md").read_text()
+        self.assertTrue(text.endswith("## Differences\n\nNone.\n"), text[-200:])
+        checks = self.report()["checks"]
+        self.assertEqual([c["id"] for c in checks if c.get("note") == ""], [])
 
 
 class Reader(Replay):
@@ -404,6 +533,17 @@ class Reader(Replay):
         ):
             reader.run(self.root / "inputs.json", self.root / "output", self.root)
         self.assertEqual(seen.exception.data["class"], "reader-not-started")
+
+    def test_a_reader_that_dies_and_one_that_fails(self):
+        for body, label, ended in (
+            ("os.kill(os.getpid(), 9)\n", "reader-killed", "stopped"),
+            ("sys.exit(7)\n", "reader-failed", "failed"),
+        ):
+            with self.subTest(label):
+                self.setUp()
+                self.assertEqual(self.replay(shared(), reader=self.stub(body)), 3)
+                self.assertEqual(self.classes(), {label})
+                self.assertEqual(self.report()["tables"][0]["rows"][0][1], ended)
 
     def test_what_could_not_be_compared_is_still_counted(self):
         """A check with a row and no item would look as if nobody had asked."""
