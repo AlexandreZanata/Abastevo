@@ -516,7 +516,7 @@ const templates = `
 <main id="conteudo" class="wrap">
   <h1>Baixar dados públicos</h1>
   <p class="lead">CSV e manifesto derivados da pesquisa ANP mais recente. Amostra datada, sem preço ao vivo.</p>
-  <p class="synthetic" role="note">Publicação candidata. A redistribuição de preços/cadastro depende de direitos compatíveis e da política de precisão monetária; os arquivos não são publicados por esta geração.</p>
+  <p>As condições e os direitos de uso dos dados estão nas <a href="#notas">notas</a>.</p>
   <h2>Arquivos desta versão</h2>
   <p class="muted">Versão: {{.Release}} · Pesquisa: {{if .Period}}{{.Period}}{{else}}sem pesquisa publicada{{end}}</p>
   <ul class="station-list">

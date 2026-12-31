@@ -298,7 +298,8 @@ const hubTemplates = `
           <li>Rankings são “menores preços encontrados nesta amostra e período”, com contagem de postos, empates e exclusões.</li>
           <li>Um município só recebe ranking com pelo menos 5 postos com observação; abaixo disso, mostramos amostra insuficiente.</li>
           <li>Semana ausente é lacuna, nunca preço zero. Um mínimo histórico não é uma oferta atual.</li>
-          <li>A publicação pública de preços reais depende de direitos compatíveis e de uma política registrada de precisão monetária para preços com mais de três casas decimais.</li>
+          <li>A precisão dos preços é de até três casas decimais. Um valor da planilha com mais casas só entra quando a diferença vem do formato do arquivo.</li>
+          {{if not .OfficialOnly}}<li>As condições e os direitos de uso dos dados estão nas <a href="/dados/#notas">notas da página de dados</a>.</li>{{end}}
         </ul>
       </section>
       <section id="media-da-amostra">

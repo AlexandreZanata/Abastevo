@@ -106,8 +106,11 @@ regular gasoline histories add a current count under B-BR-SEO-75. CSVs are
 UTF-8, carry source
 and period columns, omit private fields and prefix dangerous leading spreadsheet
 characters (`=`, `+`, `-`, `@`, tab) with an apostrophe. Downloads do not include
-individual historical prices, user media, CPF, contributor GPS or internal documents, and the page
-states the pending rights and precision gates.
+individual historical prices, user media, CPF, contributor GPS or internal documents.
+The page never calls the files a candidate or unpublished: the prices are
+published under [EDR-394](decisions.md). It states what is still open, the
+redistribution by third parties, and the methodology states the precision rule
+of the prices ([B-BR-002a](../backend/domain-model.md)).
 
 ### Search implementation
 
@@ -122,8 +125,8 @@ counts/prices. A missing or release-mismatched shard falls back to the HTML
 directory; obsolete requests are aborted. No API, ANP call or database is used.
 A synthetic 6,000-station scale test measured a 2,000-station SP shard at
 346,084 bytes / 23,639 gzip versus a synthetic national locator at 1,020,084 /
-70,029; the regional design is selected. Real-scale measurement remains OWED
-while the real edition is blocked by ESP-07.
+70,029; the regional design is selected. The first real national build is under
+[Performance budgets](#performance-budgets-provisional-esp-10-final).
 
 **B-BR-SEO-73 / BUC-SEO-73 Search within a city by address.** On the
 Portuguese, English and Spanish station finders, a visitor selects a city
@@ -697,12 +700,13 @@ continue the weekly price history rules of
 
 - Prices/registry: attributed reuse is admitted by the owner decision EDR-394
   (ESP-01), with the ANP attribution, source link and survey period on every
-  page. The real weekly edition is `BLOCKED_OVER_PRECISION` (ESP-07). Real
-  price pages cannot be published until a recorded monetary-precision policy
-  exists.
+  page. Redistribution by third parties is not decided, and `/dados/` says so.
+- Monetary precision: a workbook price with more than three decimal places
+  enters only as float noise, and any other is quarantined
+  ([B-BR-002a](../backend/domain-model.md)).
 - `/fiscalizacao/` stays gated until FQ-06/07 live runtime, safe station links
   and the selected official-record acceptance exist.
-- PMQC/curiosidades/downloads are optional later slices (ESP-11/12).
+- PMQC is an optional later slice (ESP-11).
 - The prototype uses labelled synthetic data; no real source row is published.
 
 ## Rollback
