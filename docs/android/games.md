@@ -59,9 +59,11 @@ screen reader can read the falling piece and all nine column heights.
 **B-BR-GAME-07 · Table.** The table is drawn on a page 412 units wide and scaled to
 the room it gets, at most 1.6 times. To keep the title it may shrink to 90 percent of
 the full width; below that the title leaves and the line of instruction stays. When
-the board alone still does not fit, everything gets smaller. On a phone that lies
-down, from a width of 520 dp on, all four controls of Carga Certa and the main
-button of its pause stay in view without scrolling.
+the board alone still does not fit, everything gets smaller. The numbers and the
+buttons follow the font size of the phone up to 1.3 times. On a phone that lies
+down, from 520 dp of width and 296 dp of height on, all four controls of Carga
+Certa and the main button of its pause stay in view without scrolling, also with
+those largest letters.
 
 ## 2048
 

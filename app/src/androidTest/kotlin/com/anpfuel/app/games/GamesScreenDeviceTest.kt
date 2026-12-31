@@ -1,7 +1,18 @@
 package com.anpfuel.app.games
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,6 +30,9 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
@@ -34,6 +48,7 @@ import com.anpfuel.domain.games.GameId
 import com.anpfuel.domain.games.TilesGame
 import com.anpfuel.domain.games.TilesMove
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,13 +61,22 @@ class GamesScreenDeviceTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var store: GamesStore
 
+    /** The smallest phone of B-BR-GAME-07 lying down, with the largest letters that the page takes. */
+    private var isSmallAndLying by mutableStateOf(false)
+
     @Before
     fun showThePageWithoutAnyGame() {
         val preferences = context.getSharedPreferences("games_device_test", Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
         store = GamesStore(preferences)
         compose.setContent {
-            AnpFuelTheme(darkTheme = false, dynamicColor = false) { GamesScreen(onNavigateBack = {}, store = store) }
+            AnpFuelTheme(darkTheme = false, dynamicColor = false) {
+                if (isSmallAndLying) DeviceConfigurationOverride(
+                    DeviceConfigurationOverride.ForcedSize(DpSize(568.dp, 296.dp)) then DeviceConfigurationOverride.FontScale(1.3f),
+                ) {
+                    Box(Modifier.consumeWindowInsets(WindowInsets.safeDrawing)) { GamesScreen(onNavigateBack = {}, store = store) }
+                } else GamesScreen(onNavigateBack = {}, store = store)
+            }
         }
     }
 
@@ -185,6 +209,18 @@ class GamesScreenDeviceTest {
         repeat(2) { compose.mainClock.advanceTimeByFrame() }
         val paused = CargoGame.decode(store.saved(GameId.CARGO)!!)!!
         assertEquals(game.column - 1 to game.turn, paused.column to paused.turn)
+    }
+
+    /** B-BR-GAME-07. */
+    @Test
+    fun largeLettersLeaveTheControlsOfASmallLyingPhoneInView() {
+        isSmallAndLying = true
+        store.save(GameId.CARGO, CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!)
+        open(GameId.CARGO)
+        for (tag in listOf("cargo_play", "cargo_left", "cargo_turn", "cargo_right", "cargo_drop")) {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            assertTrue("$tag shows ${node.boundsInRoot} of ${node.size}", node.boundsInRoot.height >= node.size.height - 1)
+        }
     }
 
     /** A thumb rests at [place]; the other hand uses the button [tag]; then the thumb leaves. */

@@ -93,6 +93,8 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
     @ViewBuilder let table: () -> Table
     @ViewBuilder let panel: () -> Panel
     @State private var hands = GameHands()
+    /// How much larger the letters of the phone are.
+    @ScaledMetric(relativeTo: .body) private var letters: CGFloat = 1
     @State private var showsHelp = false
     @State private var showsOptions = false
     /// VoiceOver stays away from the page under a panel. The bar with "back" stays.
@@ -101,7 +103,7 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
     var body: some View {
         GeometryReader { room in
             // On short phones leave both rows of large controls in view, and 240 points of the width to the table and its panel.
-            let wideScores = largeActions && room.size.height < 330 && room.size.width >= 520
+            let wideScores = largeActions && room.size.height < 330 * min(max(letters, 1), 1.3) && room.size.width >= 520
             if room.size.width > room.size.height * 1.15 {
                 HStack(spacing: 0) {
                     middle

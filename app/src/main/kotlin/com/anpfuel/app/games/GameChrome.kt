@@ -217,7 +217,8 @@ internal fun GamePage(
         ) {
             val lying = maxWidth > maxHeight * 1.15f
             // On short phones leave both rows of large controls in view, and 240 dp of the width to the table and its panel.
-            val wideScores = largeActions && maxHeight < 330.dp && maxWidth >= 520.dp
+            val letters = LocalDensity.current.fontScale.coerceIn(1f, LARGEST_FONT)
+            val wideScores = largeActions && maxHeight < 330.dp * letters && maxWidth >= 520.dp
             val sideWidth = if (wideScores) minOf(330.dp, maxWidth - 240.dp) else 232.dp
             CappedFont {
                 if (lying) {
@@ -229,8 +230,8 @@ internal fun GamePage(
                                 .padding(horizontal = 12.dp, vertical = if (wideScores) 2.dp else 4.dp),
                             verticalArrangement = Arrangement.spacedBy(if (wideScores) 6.dp else 8.dp),
                         ) {
-                            score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth()) }
-                            actions.chunked(2).forEach { ActionRow(it, largeActions, hands) }
+                            score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth(), isTight = wideScores) }
+                            actions.chunked(2).forEach { ActionRow(it, largeActions, hands, isTight = wideScores) }
                         }
                     }
                 } else {
@@ -252,10 +253,12 @@ internal fun GamePage(
 }
 
 /** The numbers and words of the bars are large already; more than this would push the table off the screen. */
+private const val LARGEST_FONT = 1.3f
+
 @Composable
 private fun CappedFont(content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(LARGEST_FONT)), content = content)
 }
 
 @Composable
@@ -268,14 +271,14 @@ internal fun BarButton(icon: ImageVector, label: String, tag: String, onClick: (
 }
 
 @Composable
-private fun ScoreRow(cells: List<ScoreCell>, modifier: Modifier) {
+private fun ScoreRow(cells: List<ScoreCell>, modifier: Modifier, isTight: Boolean = false) {
     val chrome = LocalAbastevoChromeColors.current
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cells.forEach { cell ->
             Row(
                 Modifier.weight(cell.weight).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(chrome.control)
                     .then(if (cell.active) Modifier.border(2.dp, chrome.accent, RoundedCornerShape(14.dp)) else Modifier)
-                    .padding(horizontal = if (cell.picture == null) 12.dp else 6.dp, vertical = 8.dp)
+                    .padding(horizontal = if (cell.picture == null) 12.dp else 6.dp, vertical = if (isTight) 4.dp else 8.dp)
                     // The unit is spoken also when it has no room.
                     .semantics(mergeDescendants = true) { cell.unit?.let { contentDescription = "${cell.label} ${cell.value()} $it" } },
                 verticalAlignment = Alignment.CenterVertically,
@@ -306,9 +309,12 @@ private val LabelStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = 
 private val ValueStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, lineHeight = 28.sp, letterSpacing = (-0.4).sp)
 private val ActionStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
 
-/** A button with a note is closer inside, so that its row is not higher than the others. [large] is for buttons that steer. */
+/**
+ * A button with a note is closer inside, so that its row is not higher than the others. [large] is for buttons that steer,
+ * and [isTight] for little height.
+ */
 @Composable
-private fun ActionRow(actions: List<GameActionItem>, large: Boolean, hands: GameHands) {
+private fun ActionRow(actions: List<GameActionItem>, large: Boolean, hands: GameHands, isTight: Boolean = false) {
     val chrome = LocalAbastevoChromeColors.current
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,7 +333,7 @@ private fun ActionRow(actions: List<GameActionItem>, large: Boolean, hands: Game
                     .background(if (!action.enabled) Color(0xFF121212) else if (action.main) chrome.selected else chrome.control)
                     .then(if (action.enabled) Modifier else Modifier.border(1.5.dp, Color(0xFF2C2C2C), shape))
                     .clickable(press, ripple(), enabled = action.enabled, role = Role.Button, onClick = onClick)
-                    .padding(horizontal = if (hasNote) 1.dp else 4.dp, vertical = if (hasNote) 3.dp else 8.dp).testTag(action.tag),
+                    .padding(horizontal = if (hasNote) 1.dp else 4.dp, vertical = if (hasNote) 3.dp else if (isTight) 4.dp else 8.dp).testTag(action.tag),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (hasNote) 0.dp else 3.dp, Alignment.CenterVertically),
             ) {
