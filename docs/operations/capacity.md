@@ -206,14 +206,68 @@ new pod. A database restored from a dump starts without them.
 | `shared_buffers` | `256MB` | The hot tables fit; the pod limit is 1 GiB. Needs a restart |
 | `random_page_cost` | `1.1` | The disk is an SSD; the default avoids useful indexes |
 | `jit` | `off` | Requests are short; compiling a plan costs more than running it |
+| `wal_compression` | `lz4` | 42 % less write-ahead log for small writes, 12 % less for the weekly import, about 545 MB a day without it. The backup copy and the follower carry that log. Set it with the steps below |
+| `log_min_duration_statement` | `500ms` | Nothing else tells which query is heavy in production. Set it with the steps below |
+| `log_parameter_max_length` | `0` | Keeps the values of a query out of that log |
 
 ```sql
 ALTER SYSTEM SET shared_buffers = '256MB';
 ALTER SYSTEM SET random_page_cost = 1.1;
 ALTER SYSTEM SET jit = off;
+ALTER SYSTEM SET wal_compression = 'lz4';
+ALTER SYSTEM SET log_parameter_max_length = 0;
+ALTER SYSTEM SET log_parameter_max_length_on_error = 0;
+ALTER SYSTEM SET log_min_duration_statement = '500ms';
 ```
 
 `ALTER SYSTEM RESET <name>` returns to the default.
+
+### Compress the log of writes and record slow queries
+
+On each server, the follower first: `ALTER SYSTEM` writes a file and is allowed
+on a read-only copy. Variables as in the
+[session](enterprise-activation.md#0-session-root-on-the-vps-host) and the
+[pre-flight](enterprise-activation.md#1-pre-flight-read-only) of the activation.
+
+```sh
+db() { kubectl -n "$NS" exec -i "$DBPOD" -- psql -U "$OWNER_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 "$@"; }
+db -c "ALTER SYSTEM SET wal_compression = 'lz4'" \
+   -c "ALTER SYSTEM SET log_parameter_max_length = 0" \
+   -c "ALTER SYSTEM SET log_parameter_max_length_on_error = 0" \
+   -c "ALTER SYSTEM SET log_min_duration_statement = '500ms'" \
+   -c "SELECT pg_reload_conf()"
+```
+
+- **Risk.** Low: a reload, no restart and no lock. Compressing costs a little
+  processor on each write. The log keeps the text of a query, so a value typed
+  into the text of a query by hand is recorded when it takes longer than 500 ms.
+  The programs send values apart from the text.
+- **Check.** `db -c "SELECT name, setting, pending_restart FROM pg_settings WHERE
+  name IN ('wal_compression', 'log_min_duration_statement', 'log_parameter_max_length')"`
+  answers `lz4`, `500`, `0` and `f`. After `db -c "SELECT pg_sleep(0.6)"`,
+  `kubectl -n "$NS" logs "$DBPOD" --since=1m | grep duration` shows that line.
+  A line with `Parameters:` below a `duration` line means a wrong setting.
+- **Way back.** `ALTER SYSTEM RESET` of the four names and `SELECT pg_reload_conf()`.
+
+### Rebuild the indexes of the job queue
+
+An index does not shrink when its rows leave. On 2026-12-30 those of `job_queue`
+took 131 MB for 87 000 rows. A synthetic queue of that size went from 124 to 15 MB
+in 0.4 s, while a worker went on with 394 jobs, the longest in 2 ms. It frees
+disk; no query got faster. Once is enough: finished schedules are removed in small steps.
+On the primary only, and not while a release or the daily backup runs:
+
+```sh
+db -c "SET lock_timeout = '5s'" -c "SET statement_timeout = 0" -c "REINDEX TABLE CONCURRENTLY job_queue"
+```
+
+- **Risk.** Low: reads and writes of the queue go on. It needs free disk for the
+  second copy and holds back a migration of the same table.
+- **Check.** `db -c "SELECT pg_size_pretty(pg_indexes_size('job_queue'))"`, and
+  no row from `db -c "SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid"`.
+- **Way back.** None is needed. After an interruption drop each invalid index
+  whose name ends in `_ccnew` or `_ccold` with `DROP INDEX CONCURRENTLY`; the old
+  ones served all the time.
 
 ## Worker memory
 

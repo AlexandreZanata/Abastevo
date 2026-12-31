@@ -1,8 +1,11 @@
--- Two more tables that wait for a share of their rows (000367). The planner
--- still sees a quiet queue when some thousand jobs arrive at once, and keeps a
--- plan that reads and sorts all of them for each claim: with 2,000 jobs waiting,
--- 2,002 blocks a claim before ANALYZE and 34 after it. A tenth of the queue is
--- more than 8,000 changes, so a burst was often over before the statistics came.
+-- Two more tables that wait for a share of their rows (000367). During a burst
+-- the planner still sees a quiet queue and may read and sort all waiting jobs
+-- for each claim. Five runs each, 86,000 finished jobs beside them: with 1,500
+-- waiting a claim read about 780 blocks, and 120 to 263 when the statistics were
+-- taken again every 500 jobs; with 3,000 waiting 1,600 to 4,600, and 156 to 313.
+-- A tenth of the queue is more than 8,000 changes, so such a burst was over
+-- before the statistics came. The vacuum number keeps up with it; it made the
+-- table no smaller in the same runs.
 -- fillfactor stays: every change of a job changes an indexed column, so no
 -- update could stay in its page (0 of 679,726 in production).
 ALTER TABLE job_queue SET (

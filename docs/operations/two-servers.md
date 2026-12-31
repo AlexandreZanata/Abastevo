@@ -174,6 +174,51 @@ The way back is the same command with the names exchanged.
 Each change of an edge file closes connections that are being opened at that
 instant, a window of about 40 ms.
 
+## New image of the database
+
+Within one major version the files stay as they are: change the image and restart.
+Another major version needs [another way](capacity.md#technology-choices). The
+follower goes first, because a copy may be newer than its primary and not the other
+way round.
+
+Next: PostgreSQL 18.7 with PostGIS 3.7.0, about 50 security corrections. Measured
+with the production data: 0.9 % more processor in the reads, 3 to 4 % in nearby. Its
+C library and ICU have the versions of the present image, so no text index needs to
+be built again. It lacks the geocoder extension, so migration 000541 must be live
+on both servers first.
+
+```sh
+NS=abastevo-temp
+NEW='postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a'
+kubectl -n "$NS" get statefulset abastevo-temp-db -o jsonpath='{.spec.template.spec.containers[0].image}'; echo   # keep it: the way back
+kubectl -n "$NS" exec -i abastevo-temp-db-0 -- sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT extname, extversion FROM pg_extension"'               # plpgsql and postgis only
+k3s crictl pull "$NEW"
+kubectl -n "$NS" set image statefulset/abastevo-temp-db postgres="$NEW"
+kubectl -n "$NS" rollout status statefulset/abastevo-temp-db --timeout=300s
+```
+
+1. The day before: a verified daily backup outside both servers, as in the
+   planned change.
+2. The follower: the commands above, then `abastevo-replica status` until the
+   delay is back to seconds. Leave it like that for a day.
+3. The primary, with the release agent held. Public reads come from memory and
+   from the follower meanwhile; writes fail for the time of a restart, 24 seconds
+   when the database was killed in the [drill](capacity.md#when-something-fails).
+4. In the repository, the next release names the same image in every file that
+   `git grep -l 60f6ad1d21ea` finds. The backup and the registry jobs may run the
+   tools of 18.6 until then. The registry job never downloads its image: keep the
+   old one on the host, and pull the new one on both before that release.
+
+- **Risk.** Low, except for one command: do not run `ALTER EXTENSION postgis
+  UPDATE` yet. The 3.7 library serves the installed 3.6 functions.
+- **Check.** `SELECT version()` answers 18.7 on both, `abastevo-replica status`
+  shows a streaming follower, and one nearby search, one name search and one
+  contribution work.
+- **Way back.** The same `set image` with the image kept in the first command. It
+  works until `ALTER EXTENSION postgis UPDATE` runs; run that after a week, on the
+  primary only.
+
 ## The primary died
 
 If the primary has been isolated and its final portal state is independently

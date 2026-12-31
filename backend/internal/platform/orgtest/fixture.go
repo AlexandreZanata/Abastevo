@@ -149,6 +149,11 @@ END $$`); err != nil {
 		// RuntimeRole land on the unused fixture login, so a passing test
 		// proves the reviewed inventory alone serves the composition.
 		role, secret := f.ProvisionScriptRole(t)
+		// The release gives a new table no privilege at all. The tables of the
+		// product exist by now; what comes later is an example of the test.
+		if _, err := f.Admin.Exec(ctx, "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO "+pgx.Identifier{role}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
 		f.runtimeConfig.ConnConfig.User, f.runtimeConfig.ConnConfig.Password = role, secret
 		t.Logf("orgtest runtime pools use the script-provisioned role")
 	}
