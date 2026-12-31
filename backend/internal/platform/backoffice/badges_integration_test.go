@@ -3,7 +3,6 @@
 package backoffice
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -39,8 +38,9 @@ func TestBadges_STF07_AccountListsWhatItHolds(t *testing.T) {
 	revoked := p.call(p.owner, "POST", path(holder), map[string]any{"role": "station_reviewer", "reason": reason}, 201)["id"].(string)
 	p.call(p.owner, "POST", "/v1/admin/role-assignments/"+revoked+"/revoke", map[string]any{"reason": reason}, 200)
 	lapsed := "5b000000-0000-4000-8000-000000000003"
+	// Newer than the one still held, and ACTIVE in the table too.
 	p.exec(`INSERT INTO staff_assignments(id,account_id,role,state,start_at,end_at,reason,created_at)
-		VALUES($1,$2,'project_creator','ACTIVE',now()-interval '3 hours',now()-interval '1 minute',$3,now()-interval '3 hours')`, lapsed, holder, reason)
+		VALUES($1,$2,'project_creator','ACTIVE',now()-interval '3 hours',now()-interval '1 minute',$3,now()+interval '1 minute')`, lapsed, holder, reason)
 
 	reader := p.employee("Leitura", "", "accounts.read")
 	list := func(account string) (out []map[string]any) {
@@ -87,6 +87,6 @@ func TestBadges_STF07_AccountListsWhatItHolds(t *testing.T) {
 	stranger := p.employee("Indicadores", "", "usage.read", "accounts.badges")
 	p.refused(stranger, "GET", path(holder), nil, 403, "admin.forbidden")
 	p.refused(person{}, "GET", path(holder), nil, 401, "admin.denied")
-	p.refused(reader, "GET", path(strings.ToUpper("not-a-uuid")), nil, 400, "staff.invalid")
+	p.refused(reader, "GET", path("not-a-uuid"), nil, 400, "staff.invalid")
 	p.refused(reader, "POST", path(holder), map[string]any{"role": "support_agent", "reason": reason}, 403, "admin.forbidden")
 }

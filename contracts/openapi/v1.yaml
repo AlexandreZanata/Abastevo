@@ -15329,7 +15329,7 @@ paths:
       tags:
       - admin
       summary: List the staff roles that an account has or had
-      description: Needs `accounts.read`. Held ones first, then the newest, at most 100. Reasons are only in the audit (B-BR-STF-07).
+      description: Needs `accounts.read`. Held ones first, then expired, then revoked, each newest first, at most 100. Reasons are only in the audit (B-BR-STF-07).
       operationId: adminAccountStaffRoles
       parameters:
       - name: id

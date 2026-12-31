@@ -234,10 +234,10 @@ Catalog `staff-roles-v2` (Go constant in `staff/domain`, golden JSON
   a public contributor and `show_roles_publicly` is true (default false).
 - **STF-06** Account erasure revokes all active assignments.
 - **STF-07** The backoffice lists the assignments that an account has or had,
-  held ones first, at most 100, for who has `accounts.read`. The state is the
-  one of now: `ACTIVE`, `EXPIRED` after `end_at`, or `REVOKED`. Only an
-  `ACTIVE` one still counts and can usefully be revoked. The reasons stay in
-  the audit.
+  at most 100, for who has `accounts.read`. The state is the one of now:
+  `ACTIVE`, `EXPIRED` after `end_at`, or `REVOKED`, listed in this order with
+  the newest first in each. Only an `ACTIVE` one still counts and can usefully
+  be revoked. The reasons stay in the audit.
 
 ## 6. Use cases (BUC-ADM)
 

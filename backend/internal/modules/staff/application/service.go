@@ -5,6 +5,8 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
@@ -59,6 +61,9 @@ func (s *Service) AccountRoles(ctx context.Context, accountID string) ([]domain.
 	for i := range items {
 		items[i].State = string(items[i].StateAt(now))
 	}
+	// The table orders by the stored state, where an expired one still counts as
+	// held. By name the order is ACTIVE, EXPIRED, REVOKED.
+	slices.SortStableFunc(items, func(a, b domain.Assignment) int { return strings.Compare(a.State, b.State) })
 	return items, nil
 }
 
