@@ -148,13 +148,17 @@ theorem a_count_or_a_balance_locks_the_unit {i : Item} {k : Kind} (h : k = .coun
   · simp [unitOpen, Nat.ne_of_gt h]
   · simp [unitOpen, Nat.ne_of_gt h]
 
-/-- B-BR-FIS-WEB-007, without its last sentence: a transfer carries the revision too (B-BR-FIS-205). -/
+/-- A count carries exactly the revision that was seen, and zero only when the person declares the first count. -/
+@[rule "B-BR-FIS-WEB-007"]
 theorem a_count_carries_the_revision_seen_or_zero_for_a_declared_first_count {seen : Option Item} {unit : String}
     {quantity : Nat} {amount first : Bool} {sent : Option Nat}
     (h : entry .count seen unit quantity amount first = .ok sent) :
     (∃ i, seen = some i ∧ first = false ∧ sent = some i.revision) ∨ (seen = none ∧ first = true ∧ sent = some 0) := by
   cases seen <;> simp [entry] at h ⊢ <;> grind
 
+/-- In the form of an entry only a count and a transfer (B-BR-FIS-205) carry it. A purchase correction and a return by
+quantity have their own forms, which carry it too. -/
+@[rule "B-BR-FIS-WEB-007"]
 theorem only_a_count_and_a_transfer_carry_a_revision {k : Kind} {seen : Option Item} {unit : String}
     {quantity revision : Nat} {amount first : Bool}
     (h : entry k seen unit quantity amount first = .ok (some revision)) : k = .count ∨ k = .transfer := by
@@ -327,7 +331,7 @@ def offerCases : Array Json := Id.run do
 def vectors : List Vectors := [
   ⟨"fis4/purchase-correction", ["B-BR-FIS-132"], correctionCases⟩,
   ⟨"fis4/draft-model", ["B-BR-FIS-134"], modelCases⟩,
-  ⟨"fis4/entry-item", ["B-BR-FIS-136"], entryCases⟩,
+  ⟨"fis4/entry-item", ["B-BR-FIS-136", "B-BR-FIS-WEB-007"], entryCases⟩,
   ⟨"fis4/divided-payment", ["B-BR-FIS-140"], partCases⟩,
   ⟨"fis4/divided-statement", ["B-BR-FIS-140"], statementCases⟩,
   ⟨"fis4/checkout-offer", ["B-BR-FIS-WEB-004"], offerCases⟩]

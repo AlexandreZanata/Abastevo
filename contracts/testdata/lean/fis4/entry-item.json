@@ -1,4 +1,4 @@
-{"model":"fis4/entry-item","rules":["B-BR-FIS-136"],"cases":[
+{"model":"fis4/entry-item","rules":["B-BR-FIS-136","B-BR-FIS-WEB-007"],"cases":[
 {"in":{"amount":true,"first":false,"item":null,"kind":"PURCHASE","quantity":0,"unit":"L"},"out":"invalid"},
 {"in":{"amount":false,"first":false,"item":null,"kind":"PURCHASE","quantity":0,"unit":"L"},"out":"invalid"},
 {"in":{"amount":true,"first":false,"item":null,"kind":"PURCHASE","quantity":1,"unit":"L"},"out":{"revision":null}},

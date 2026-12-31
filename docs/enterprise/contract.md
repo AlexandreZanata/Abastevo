@@ -11496,12 +11496,15 @@ next one.
   reads no trail, and the first screen of the panel tells the person to ask an
   administrator to check the access.
 - **B-BR-EMP-867 — The complete export needs two permissions and tells the
-  owners.** A format may declare a second required permission; the closed list
-  has only `org.settings.manage`, declared by `org.full_export.zip`. The second
-  one is checked wherever the first is: at the request, before the worker
+  owners.** A format may declare a second required permission. The closed list
+  has three: `org.settings.manage`, declared by `org.full_export.zip`,
+  `fiscal.document.export`, by the monthly Fiscal package
+  ([B-BR-FIS-254](fiscal/archive.md)), and `fin.payment.record`, by the
+  accountant files that show cash ([B-BR-FIS-256](fiscal/accountant.md)). The
+  second one is checked wherever the first is: at the request, before the worker
   writes the file and at each step of the delivery, and a missing one is
-  `FORBIDDEN` with its key. With `audit.event.read` it leaves the file to
-  `OWNER` and `ADMIN`. The transaction that creates the job also writes the
+  `FORBIDDEN` with its key. `audit.event.read` with `org.settings.manage` leaves
+  the complete export to `OWNER` and `ADMIN`. The transaction that creates the job also writes the
   mandatory notice `rpt.full_export.requested`, without values, to every
   current owner, the requester included; a request whose notice cannot be
   written creates no job. The trail keeps who asked.
