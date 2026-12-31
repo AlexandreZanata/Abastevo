@@ -56,7 +56,8 @@ type Overview struct {
 }
 
 const (
-	pageWindow    = 24 * time.Hour
+	pageWindow = 24 * time.Hour
+	// pageIncidents are the closed ones; an open one is always there.
 	pageIncidents = 50
 )
 

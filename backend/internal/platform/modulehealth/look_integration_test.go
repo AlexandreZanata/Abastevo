@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,6 +112,40 @@ func TestAnswersOpenAndCloseOneIncident(t *testing.T) {
 	}
 	if len(view.Incidents) != 1 || view.Incidents[0].Label != "Laboratório" || view.LookedAt == nil || !view.LookedAt.Equal(l.now) {
 		t.Fatalf("the page shows %+v", view)
+	}
+}
+
+// B-BR-MODULE-04: a problem is on the page while it is open, however many others
+// began and ended after it, and so is one that began long ago and ended just now.
+func TestThePageShowsEveryOpenIncident(t *testing.T) {
+	l := newLab(t)
+	l.exec(`INSERT INTO module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at)
+		SELECT gen_random_uuid(), 'lab', 'old-' || n, 'BROKEN', '', '', $1::timestamptz - n * interval '20 days', NULL FROM generate_series(1, 2) n
+		UNION ALL SELECT gen_random_uuid(), 'lab', 'ended-now', 'BROKEN', '', '', $1::timestamptz - interval '30 days', $1
+		UNION ALL SELECT gen_random_uuid(), 'lab', 'http', 'DEGRADED', '', '', $1::timestamptz - n * interval '1 hour', $1::timestamptz - n * interval '1 minute' FROM generate_series(1, 60) n`, l.now)
+	view, err := ReadOverview(t.Context(), l.pool, l.looker.Contracts, l.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var open []string
+	endedNow := false
+	for i, incident := range view.Incidents {
+		if incident.ClosedAt == nil {
+			open = append(open, incident.Signal)
+		}
+		endedNow = endedNow || incident.Signal == "ended-now"
+		if i > 0 && incident.OpenedAt.After(view.Incidents[i-1].OpenedAt) {
+			t.Fatalf("incident %d began after the one above it", i)
+		}
+	}
+	if want := []string{"old-1", "old-2"}; !slices.Equal(open, want) {
+		t.Errorf("open on the page: %v, want %v", open, want)
+	}
+	if !endedNow {
+		t.Error("the incident that ended last is not on the page")
+	}
+	if closed := len(view.Incidents) - len(open); closed != pageIncidents {
+		t.Errorf("%d closed incidents, want the last %d", closed, pageIncidents)
 	}
 }
 

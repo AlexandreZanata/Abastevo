@@ -67,7 +67,10 @@ DELETE FROM module_incidents WHERE closed_at < $1;
 SELECT * FROM module_incidents WHERE closed_at IS NULL ORDER BY level, module, signal;
 
 -- name: RecentIncidents :many
-SELECT * FROM module_incidents ORDER BY opened_at DESC LIMIT $1;
+-- Every open one, however old, with the last ones that closed.
+SELECT * FROM module_incidents
+WHERE closed_at IS NULL OR id IN (SELECT c.id FROM module_incidents c WHERE c.closed_at IS NOT NULL ORDER BY c.closed_at DESC LIMIT $1)
+ORDER BY opened_at DESC;
 
 -- name: LastLook :one
 SELECT max(looked_at)::timestamptz AS looked_at FROM module_signals;

@@ -268,9 +268,12 @@ func (q *Queries) OpenIncidents(ctx context.Context) ([]ModuleIncident, error) {
 }
 
 const recentIncidents = `-- name: RecentIncidents :many
-SELECT id, module, signal, level, detail, revision, opened_at, closed_at FROM module_incidents ORDER BY opened_at DESC LIMIT $1
+SELECT id, module, signal, level, detail, revision, opened_at, closed_at FROM module_incidents
+WHERE closed_at IS NULL OR id IN (SELECT c.id FROM module_incidents c WHERE c.closed_at IS NOT NULL ORDER BY c.closed_at DESC LIMIT $1)
+ORDER BY opened_at DESC
 `
 
+// Every open one, however old, with the last ones that closed.
 func (q *Queries) RecentIncidents(ctx context.Context, limit int32) ([]ModuleIncident, error) {
 	rows, err := q.db.Query(ctx, recentIncidents, limit)
 	if err != nil {
