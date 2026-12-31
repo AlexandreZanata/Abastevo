@@ -36,7 +36,8 @@ enum GameText {
 
     /// iOS counts zero like one in Portuguese, but people say "0 pontos", so zero takes the words of a hundred.
     static func counted(_ count: Int, _ words: (Int) -> String) -> String {
-        count == 0 ? words(100).replacingOccurrences(of: "100", with: "0") : words(count)
+        let isPortuguese = Bundle.main.preferredLocalizations.first?.hasPrefix("pt") == true
+        return count == 0 && isPortuguese ? words(100).replacingOccurrences(of: "100", with: "0") : words(count)
     }
 
     static func number(_ value: Int) -> String { value.formatted(.number) }

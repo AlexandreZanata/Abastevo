@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -122,7 +123,10 @@ internal class GameActionItem(
 
 /** Android counts zero like one in Portuguese, but people say "0 pontos". */
 @Composable
-internal fun counted(id: Int, count: Int): String = pluralStringResource(id, if (count == 0) 100 else count, count)
+internal fun counted(id: Int, count: Int): String {
+    val isPortuguese = LocalConfiguration.current.locales[0].language == "pt"
+    return pluralStringResource(id, if (count == 0 && isPortuguese) 100 else count, count)
+}
 
 internal fun formatNumber(value: Int): String = NumberFormat.getIntegerInstance().format(value)
 
