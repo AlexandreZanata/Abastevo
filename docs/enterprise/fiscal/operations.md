@@ -185,31 +185,10 @@ runs. The TLS proxy forwards only to a local test server. It preserves
 the signed host. This targets the handler, database and journal limits.
 It excludes edge controls and the deployed proxy configuration.
 
-### Local reference run
-
-On 2026-12-30 this computer used 2,000 synthetic stations, 20,000
-accounts with one payment each and one shared pool of 18 connections.
-The account query plan visited all 20,000 accounts, wrote 457 temporary
-blocks and took 430 ms before the trial. The public stream sent 15 reads
-per second for 10 seconds alone, then for 60 seconds alongside 10 fresh
-signed reads per second. Times in milliseconds include scheduling delay.
-
-| Stream | Count | p50 | p95 | p99 | Unexpected errors | Database queries per request |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Public alone | 150 | 3.2 | 14.9 | 48.0 | 0 | 1.67 |
-| Public under load | 900 | 5.7 | 36.5 | 132.1 | 0 | 1.67 |
-| Search under load | 300 | 6.3 | 48.0 | 132.1 | 0 | 2 |
-| Detail under load | 300 | 3.9 | 27.2 | 65.3 | 0 | 1 |
-| Nearby under load | 300 | 6.2 | 40.5 | 114.1 | 0 | 2 |
-| Signed, accepted | 164 | 937.6 | 1633.2 | 1897.8 | 0 | 37 |
-| Signed, refused with 429 | 436 | 529.5 | 657.2 | 932.0 | 0 | 29 |
-
-The pool recorded zero waits in the baseline and 11 waits totalling
-523.4 ms in the mixed window. Neither window dropped an arrival or
-cancelled a pool acquisition. All 164 receipts counted once. The 436
-refusals left no unpaired proof or charge. Refusals still paid for the
-authorization queries. Public reads stayed inside budget, so the run
-does not justify another persisted projection.
+A refused call still pays for its authorization queries, so keep refusals in
+capacity planning. The balance read visits every account of the company. While
+the public budget holds in this exercise, that cost does not justify another
+persisted projection. Review it first when the budget fails.
 
 ## Health
 
