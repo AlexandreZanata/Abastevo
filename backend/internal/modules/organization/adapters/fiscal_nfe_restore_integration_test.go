@@ -365,7 +365,7 @@ func nfeRestoreOperator(t *testing.T, ctx context.Context, admin *pgxpool.Pool, 
 			t.Error("remove restore operator")
 		}
 	})
-	if ok, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, login); err != nil || !ok {
+	if change, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, login); err != nil || !change.Applied {
 		t.Fatal("restore runtime grants")
 	}
 	var excluded bool

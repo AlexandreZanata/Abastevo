@@ -129,7 +129,7 @@ func eventRestoreOperator(t *testing.T, ctx context.Context, admin *pgxpool.Pool
 			t.Error("remove restore operator")
 		}
 	})
-	if ok, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, login); err != nil || !ok {
+	if change, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, login); err != nil || !change.Applied {
 		t.Fatal("restore runtime grants", err)
 	}
 	if _, err = admin.Exec(ctx, "GRANT SELECT ON public.org_fiscal_event_jobs,public.org_fiscal_event_steps,public.fiscal_journal_permits TO "+role+

@@ -61,7 +61,7 @@ func openDrillTarget(t *testing.T, ctx context.Context) drillTarget {
 		ALTER ROLE fiscal_drill_api PASSWORD '`+secret+`'`); err != nil {
 		t.Fatal("create the restored login")
 	}
-	if ok, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, login); err != nil || !ok {
+	if change, err := migrate.GrantRuntime(ctx, dsn, roles.RuntimeGrants, roles.ServedGrants, login); err != nil || !change.Applied {
 		t.Fatal("grant the restored login", err)
 	}
 	cfg := admin.Config()
