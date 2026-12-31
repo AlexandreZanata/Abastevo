@@ -61,6 +61,9 @@ class Battery(Tools):
         self.assertEqual(self.with_inputs(self.stub(WRITE), change=other), 3)
         self.assertLessEqual({"reader-not-run"}, self.classes())
         self.assertEqual(self.report()["tables"][0]["rows"][0][1], "not run")
+        checks = {c["id"]: c for c in self.report()["checks"]}
+        self.assertEqual(checks["source-files"]["status"], "unverified")
+        self.assertEqual(checks["source-files"]["unverified"], 1)
 
     def test_wrong_inputs_have_a_class(self):
         for title, change in {
@@ -83,6 +86,8 @@ class Battery(Tools):
 
     # Expected digests
     def test_an_expectation_that_nothing_answers(self):
+        import hashlib
+
         reader = self.stub(WRITE.format(text="{}"))
         for place in ("2026-11/fleet.json", "2025-10/models.json"):
             self.setUp()
@@ -90,6 +95,16 @@ class Battery(Tools):
             code = self.with_inputs(reader, "--expect-output", f"{place}={'0' * 64}")
             self.assertEqual(code, 3)
             self.assertEqual(self.classes(), {"not-compared"})
+        self.setUp()
+        reader = self.stub(WRITE.format(text="{}"))
+        digest = hashlib.sha256(b"{}").hexdigest()
+        code = self.with_inputs(
+            reader, "--expect-output", f"2026-10/fleet.json={digest}"
+        )
+        self.assertEqual(code, 0, self.stderr)
+        checks = {c["id"]: c for c in self.report()["checks"]}
+        self.assertEqual(checks["expected-output"]["status"], "pass")
+        self.assertEqual(checks["expected-output"]["examined"], 1)
 
     def test_two_expectations_for_one_file(self):
         reader = self.stub(WRITE.format(text="{}"))

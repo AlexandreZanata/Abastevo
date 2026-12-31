@@ -137,19 +137,55 @@ except workbook.Unreadable:
             workbook.member(fake_book, fake_info, 100)
         self.assertEqual(str(caught.exception), "size")
 
+        # Declared member size above limit raises "size" before opening.
+        over_info = type(
+            "I",
+            (),
+            {"compress_type": zipfile.ZIP_DEFLATED, "file_size": 101},
+        )()
+        never_open = type(
+            "B",
+            (),
+            {
+                "open": lambda self, i: (_ for _ in ()).throw(
+                    AssertionError("must not open member over limit")
+                )
+            },
+        )()
+        with self.assertRaises(Unreadable) as caught:
+            workbook.member(never_open, over_info, 100)
+        self.assertEqual(str(caught.exception), "size")
+
         name = "xl/worksheets/sheet1.xml"
 
         # Packed archive > PACKED raises "size".
         with patch.object(workbook, "PACKED", 10):
             self.assertEqual(self.rows(Corpus().files[MONTH, "city"]), "size")
 
-        # Declared expanded sum > EXPANDED raises "size".
-        with patch.object(workbook, "EXPANDED", 10):
-            self.assertEqual(self.rows(Corpus().files[MONTH, "city"]), "size")
+        # Sum of declared sizes > EXPANDED while every single member <= EXPANDED.
+        padded = dict(parts(Corpus().files[MONTH, "city"]))
+        padded["xl/media/pad.bin"] = b"0" * 50_000
+        raw_padded = archive(padded.items())
+        with zipfile.ZipFile(io.BytesIO(raw_padded)) as zf:
+            max_single = max(i.file_size for i in zf.infolist())
+            total_size = sum(i.file_size for i in zf.infolist())
+        self.assertGreater(total_size, max_single + 1)
+        with patch.object(workbook, "EXPANDED", max_single + 1):
+            self.assertEqual(self.rows(raw_padded), "size")
 
-        # Two worksheets raise "worksheets".
+        # Two worksheets both listed in workbook.xml still raise "worksheets".
         two = dict(parts(Corpus().files[MONTH, "city"]))
         two["xl/worksheets/sheet2.xml"] = two[name]
+        two["xl/workbook.xml"] = two["xl/workbook.xml"].replace(
+            b"</sheets>",
+            b'<sheet name="S2" sheetId="2" r:id="rId99"/></sheets>',
+            1,
+        )
+        two["xl/_rels/workbook.xml.rels"] = two["xl/_rels/workbook.xml.rels"].replace(
+            b"</Relationships>",
+            b'<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+            1,
+        )
         self.assertEqual(self.rows(archive(two.items())), "worksheets")
 
         # Empty <c> cell without <v> is skipped cleanly.
@@ -176,7 +212,9 @@ except workbook.Unreadable:
         self.assertEqual(str(caught.exception), "header")
         with self.assertRaises(Unreadable) as caught:
             workbook.Columns(
-                {0: "UF", 1: "MUNICIPIO", 2: "A", 3: "A"}, ("A",), ("UF", "MUNICIPIO")
+                {0: "UF", 1: "MUNICIPIO", 2: "TOTAL", 3: "A", 4: "A"},
+                ("A",),
+                ("UF", "MUNICIPIO"),
             )
         self.assertEqual(str(caught.exception), "header")
         with self.assertRaises(Unreadable) as caught:

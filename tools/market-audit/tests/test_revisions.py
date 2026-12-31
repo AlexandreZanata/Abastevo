@@ -474,10 +474,18 @@ class Revised(Case):
             self.assertEqual(tbl_b._read("2026-05"), "source-changed")
 
         # Compare with no common month vs changed types.
+        from market_audit.compare import Comparison
+
         far = copy.deepcopy(Edition(self.corpus("far", Corpus("2025-07")) / "edition"))
         r_far = compare(far, b, None, geo)
         row_far = next(r for r in r_far.rows if r["class"] == "not-comparable")
         self.assertEqual(row_far["note"], "no common month")
+        cmp_far = Comparison(far, b, None, geo)
+        cmp_far.movement()
+        self.assertIn(
+            ("movement", "not-comparable", "unverified"),
+            {(r["check"], r["class"], r["status"]) for r in cmp_far.report.rows},
+        )
 
         b_type = copy.deepcopy(b)
         b_type.places["BR"]["types"][0]["name"] = "OutroTipo"
@@ -485,15 +493,15 @@ class Revised(Case):
         row_type = next(r for r in r_type.rows if r["class"] == "not-comparable")
         self.assertEqual(row_type["note"], "types changed")
 
-        # Leader notes for stated=None and now=None.
+        # Leader notes for stated=None, now=None, and both present.
         a_lead, b_lead = copy.deepcopy(a), copy.deepcopy(b)
         a_lead.places["BR"]["brands"]["top"] = [
-            {"name": "A", "count": 5000, "percent": 10.0},
+            {"name": "BOTH", "count": 1000, "percent": 2.0},
             {"name": "ONLY_OLD", "count": 1000, "percent": 2.0},
         ]
         a_lead.places["BR"]["brands"]["other"] = 0
         b_lead.places["BR"]["brands"]["top"] = [
-            {"name": "A", "count": 5000, "percent": 10.0},
+            {"name": "BOTH", "count": 5000, "percent": 10.0},
             {"name": "ONLY_NEW", "count": 1000, "percent": 2.0},
         ]
         b_lead.places["BR"]["brands"]["other"] = 0
@@ -501,8 +509,9 @@ class Revised(Case):
         notes = {
             r["type"]: r["note"] for r in r_lead.rows if r["class"] == "national-break"
         }
-        self.assertIn("outside the list, at most", notes["ONLY_OLD"])
-        self.assertIn("outside the list, at most", notes["ONLY_NEW"])
+        self.assertEqual(notes["BOTH"], "")
+        self.assertEqual(notes["ONLY_OLD"], "outside the list, at most 0")
+        self.assertEqual(notes["ONLY_NEW"], "outside the list, at most 0")
 
         # Periods table distinguishes left window vs new month.
         r_ok = compare(a, b, None, geo)
@@ -564,13 +573,39 @@ class Revised(Case):
             )
         )
 
-        # Equal-file changed bytes in intermediate month still checks source-labels on unread=ok.
+        # Equal-file month skips source-labels; changed-digest month checks it.
         from market_audit.edition import Sources
 
         srcs = Sources([september() / "sources", shared() / "sources"])
         b_lbl = copy.deepcopy(Edition(shared() / "edition"))
         r_lbl = compare(a, b_lbl, srcs, geo)
         self.assertNotIn("source-labels", r_lbl.checks)
+
+        import hashlib
+
+        b_diff = copy.deepcopy(Edition(shared() / "edition"))
+        city_src = source(b_diff.manifest, "city", "2026-05")
+        city_path, reason = srcs.path(city_src)
+        self.assertEqual(reason, "")
+        raw_city = srcs.read(city_src, city_path)
+        self.assertIsNotNone(raw_city)
+        # Use a harmless extra ZIP comment so the workbook stays valid with a new digest.
+        alt_city = raw_city[:-2] + b"\x01\x00x"
+        alt_sha = hashlib.sha256(alt_city).hexdigest()
+        city_src["sha256"] = alt_sha
+        b_diff.metadata = {k: v for k, v in b_diff.manifest.items() if k != "sha256"}
+        b_diff.sources = b_diff.manifest["sources"]
+        alt_dir = self.root / "alt-sources"
+        alt_dir.mkdir(exist_ok=True)
+        (alt_dir / f"{alt_sha}.xlsx").write_bytes(alt_city)
+        r_diff = compare(
+            a,
+            b_diff,
+            Sources([september() / "sources", shared() / "sources", alt_dir]),
+            geo,
+        )
+        self.assertIn("source-labels", r_diff.checks)
+        self.assertGreater(r_diff.checks["source-labels"]["examined"], 0)
 
 
 if __name__ == "__main__":

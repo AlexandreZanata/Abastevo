@@ -374,6 +374,32 @@ class Text(Case):
         self.assertEqual(opened, [99])
         self.assertEqual(closed, [99])
 
+    def test_markdown_renders_non_empty_and_empty_tables(self):
+        from market_audit.report import markdown
+
+        data = {
+            "command": "verify",
+            "verdict": "pass",
+            "exit": 0,
+            "subject": {"month": "2026-10"},
+            "scope": {"sources": "read again"},
+            "checks": [],
+            "tables": [
+                {
+                    "title": "Filled",
+                    "note": "Has rows.",
+                    "columns": ["A", "B"],
+                    "rows": [["x", 1234]],
+                },
+                {"title": "Empty", "columns": ["A"], "rows": []},
+            ],
+        }
+        rendered = markdown(data, []).decode()
+        self.assertIn(
+            "## Filled\n\nHas rows.\n\n| A | B |\n|---|---|\n| x | 1,234 |", rendered
+        )
+        self.assertIn("## Empty\n\nNone.", rendered)
+
     def test_diagnostics_have_no_private_path(self):
         secret = self.root / "private-name"
         self.assertEqual(self.verify(shared(), edition=secret), 2)
