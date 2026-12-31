@@ -270,6 +270,9 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, []artifa
 			return VerifyResult{}, Manifest{}, nil, err
 		}
 	}
+	if err := checkStableDownloads(dir, files, manifest, strings.TrimRight(opts.SiteURL, "/")); err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
+	}
 	if opts.OfficialOnly {
 		if err := checkOfficialOnlyScope(files); err != nil {
 			return VerifyResult{}, Manifest{}, nil, err

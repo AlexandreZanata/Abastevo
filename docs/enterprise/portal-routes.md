@@ -566,8 +566,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   and `Dataset` stays only there. The publication time of a build says UTC.
 - **B-BR-SEO-83 / BUC-SEO-83 The source line is the citation.** A reader who
   wants to cite a page copies its source line. It gives the source, the period of
-  B-BR-SEO-82, “Média calculada pelo Abastevo.” only when the page shows a mean,
-  and the address of the page itself:
+  B-BR-SEO-82, “Média calculada pelo Abastevo.” only when the page, or a file it
+  offers, has a mean, and the address of the page itself:
   “Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de [início] a
   [fim]. Média calculada pelo Abastevo. Disponível em: [endereço].”
   - A history page says “pesquisas semanais de”. A page of fines says “Fonte:
@@ -580,6 +580,32 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     knows that route, so the guide is published before or with these pages.
   - A legal name shown under a trade name has a visually hidden “ · ” before it.
     Text taken from the page then keeps the two names apart.
+- **B-BR-SEO-84 / BUC-SEO-84 One summary file with a stable address.** A
+  reader or an agent that saved `/dados/ultima-pesquisa/resumos.csv` always gets
+  the latest survey. The file is UTF-8 with a decimal point and has one row for
+  each place and fuel of the survey: period, level, UF, IBGE code, place name,
+  fuel, unit, station count, minimum, maximum and mean in BRL with three
+  decimals, page address, source address and source checksum.
+  - The mean is the one of the page, and it is empty below 5 stations
+    (B-BR-SEO-10).
+  - `page_url` is the most specific page of the same build with that summary,
+    empty when no page has it.
+  - The name says “última pesquisa”, because the file has no current price. The
+    files with the release in the address keep their names and content.
+- **B-BR-SEO-85 / BUC-SEO-85 Data catalog.** `/dados/catalogo.json`
+  (`abastevo.data-catalog-v1`) says what each data file is: survey, date of the
+  data, publisher, citation model, the reuse note of `/dados/`, the meaning and
+  unit of each column, and the address, size, rows and SHA-256 of each file.
+  - The stable summary has no hash in it, because a cache may serve the two
+    files of different surveys for some minutes.
+  - The toll data belongs to the landing. The catalog gives only its page and its
+    licence, the ODbL 1.0. The catalog names no API.
+  - `/dados/` lists both addresses first, in the three languages, and its
+    `Dataset` includes them.
+  - The release manifest declares both files in `stable_downloads`. The verifier
+    then checks header, rows, minimum sample, page addresses and hashes. A
+    release without the field has neither file and still verifies, so it can be
+    restored.
 
 ## Price history series
 

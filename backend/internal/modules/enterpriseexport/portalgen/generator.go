@@ -107,7 +107,9 @@ type Manifest struct {
 	OfficialRecords    *officialPin      `json:"official_records,omitempty"`
 	OfficialOnly       bool              `json:"official_only"`
 	MarketRoutes       map[string]string `json:"market_routes,omitempty"`
-	ContentSHA256      string            `json:"content_sha256"`
+	// StableDownloads is absent in a release built before B-BR-SEO-84.
+	StableDownloads bool   `json:"stable_downloads,omitempty"`
+	ContentSHA256   string `json:"content_sha256"`
 }
 
 type pageBase struct {
@@ -451,7 +453,9 @@ type generator struct {
 	trends    trendData
 	cityState map[string]string
 	fuelHubs  map[string]fuelHubLink
-	latest    *enterpriseexport.Revision
+	// stableDownloads is set once both files of B-BR-SEO-84 are written.
+	stableDownloads bool
+	latest          *enterpriseexport.Revision
 	// previous is the survey before the latest, with its summaries indexed
 	// for the comparison block; nil when the snapshot has one survey.
 	previous          *enterpriseexport.Revision
@@ -759,7 +763,7 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateCuriosidades(cards); err != nil {
 		return Result{}, err
 	}
-	if err := g.generateDownloads(downloadFiles, manifestLink, release); err != nil {
+	if err := g.generateDownloads(len(latestSummaries), downloadFiles, manifestLink, release); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
@@ -788,6 +792,9 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateFuelCities(latestSummaries, observations, prior); err != nil {
+		return Result{}, err
+	}
+	if err := g.writeStableDownloads(latestSummaries, latest, release, downloadFiles); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateParity(); err != nil {
@@ -1196,7 +1203,7 @@ func (g *generator) writeManifest(exportManifest enterpriseexport.Manifest, proj
 		MetricsVersion: projection.MetricsVersion,
 		PublishedAt:    exportManifest.BuiltAt,
 		Pages:          g.pages, Files: files,
-		OfficialOnly: g.opts.OfficialOnly, MarketRoutes: g.marketRoutes,
+		OfficialOnly: g.opts.OfficialOnly, MarketRoutes: g.marketRoutes, StableDownloads: g.stableDownloads,
 	}
 	if official != nil {
 		pin := official.Manifest.pin()
@@ -1236,11 +1243,12 @@ func manifestContentDigest(manifest Manifest) (string, error) {
 		OfficialRecords    *officialPin      `json:"official_records,omitempty"`
 		OfficialOnly       bool              `json:"official_only"`
 		MarketRoutes       map[string]string `json:"market_routes,omitempty"`
+		StableDownloads    bool              `json:"stable_downloads,omitempty"`
 	}{
 		SchemaVersion: manifest.SchemaVersion, InputContentSHA256: manifest.InputContentSHA256,
 		MetricsVersion: manifest.MetricsVersion, PublishedAt: manifest.PublishedAt,
 		Pages: manifest.Pages, Files: manifest.Files, OfficialRecords: manifest.OfficialRecords,
-		OfficialOnly: manifest.OfficialOnly, MarketRoutes: manifest.MarketRoutes,
+		OfficialOnly: manifest.OfficialOnly, MarketRoutes: manifest.MarketRoutes, StableDownloads: manifest.StableDownloads,
 	})
 	if err != nil {
 		return "", err

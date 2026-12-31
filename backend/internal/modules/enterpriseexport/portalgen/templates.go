@@ -521,6 +521,11 @@ const templates = `
   <h1>Baixar dados públicos</h1>
   <p class="lead">CSV e manifesto derivados da pesquisa ANP mais recente. Amostra datada, sem preço ao vivo.</p>
   <p>As condições e os direitos de uso dos dados estão nas <a href="#notas">notas</a>.</p>
+  <h2 id="enderecos-estaveis">Endereços estáveis</h2>
+  <p>O endereço não muda. O conteúdo muda a cada pesquisa.</p>
+  <ul class="station-list">
+    {{range .Stable}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Rows}}, {{.Rows}} linhas{{end}}</li>{{end}}
+  </ul>
   <h2>Arquivos desta versão</h2>
   <p class="muted">Versão: {{.Release}} · Pesquisa: {{if .Period}}{{.Period}}{{else}}sem pesquisa publicada{{end}}</p>
   <ul class="station-list">

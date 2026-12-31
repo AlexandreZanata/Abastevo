@@ -683,19 +683,24 @@ func (g *generator) generateCuriosidades(cards []insightCard) error {
 	return g.writeRoute("curiosidades", data)
 }
 
-func (g *generator) generateDownloads(files []downloadFile, manifest downloadFile, release string) error {
+func (g *generator) generateDownloads(summaries int, files []downloadFile, manifest downloadFile, release string) error {
+	text := g.locales[defaultPortalLocale].text
+	stable := []downloadFile{
+		{Label: text("data.stable.summary"), Href: "/" + stableSummaryPath, Rows: summaries},
+		{Label: text("data.stable.catalog"), Href: "/" + stableCatalogPath},
+	}
 	data := dadosPage{
 		pageBase: g.newBase(pageSpec{
 			Route: "/dados/", Facts: indexFacts{Family: familyHub},
 			Title: "Baixar dados públicos", HeadTitle: "Baixar dados públicos de preços de combustíveis (CSV) | abastevo",
 			Description: composeDescription("CSV com postos, preços e resumos da pesquisa ANP "+g.periodPhrase()+".", "Inclui manifesto com hashes, contagens e notas de uso dos dados."),
-			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(false),
+			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(true),
 		}),
-		Release: release, Period: g.period, Files: files, Manifest: manifest, Notes: downloadNotes,
+		Release: release, Period: g.period, Stable: stable, Files: files, Manifest: manifest, Notes: downloadNotes,
 	}
 	data.Modules = []linkModule{g.hubModule("/dados/")}
 	var err error
-	if data.pageBase, err = g.withStructuredData(data.pageBase, g.datasetNode(data.pageBase, files, manifest, g.latest)); err != nil {
+	if data.pageBase, err = g.withStructuredData(data.pageBase, g.datasetNode(data)); err != nil {
 		return err
 	}
 	return g.writeRoute("dados", data)

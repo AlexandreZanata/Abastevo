@@ -39,9 +39,9 @@ func TestSourceLineIsTheCitationOfThePage(t *testing.T) {
 		"/precos/gasolina-comum/": pt + " Média calculada pelo Abastevo. Disponível em: ", "/precos/gasolina-comum/mt/": pt + " Média calculada pelo Abastevo. Disponível em: ",
 		"/precos/gasolina-comum/mt/cuiaba/": pt + " Média calculada pelo Abastevo. Disponível em: ", "/precos/etanol-ou-gasolina/": pt + " Média calculada pelo Abastevo. Disponível em: ",
 		// No mean on the page: a small city and a fuel with 2 stations.
-		"/precos/mt/varzea-grande/": pt + " Disponível em: ", "/precos/gnv/": pt + " Disponível em: ", "/dados/": pt + " Disponível em: ",
+		"/precos/mt/varzea-grande/": pt + " Disponível em: ", "/precos/gnv/": pt + " Disponível em: ", "/dados/": pt + " Média calculada pelo Abastevo. Disponível em: ",
 		"/en/fuel-prices/": en + " Mean calculated by Abastevo. Available at: ", "/en/fuel-prices/mt/cuiaba/": en + " Mean calculated by Abastevo. Available at: ",
-		"/en/fuel-prices/mt/varzea-grande/": en + " Available at: ", "/en/data/": en + " Available at: ",
+		"/en/fuel-prices/mt/varzea-grande/": en + " Available at: ", "/en/data/": en + " Mean calculated by Abastevo. Available at: ",
 		"/es/precios/": es + " Promedio calculado por Abastevo. Disponible en: ", "/es/precios/gasolina-comun/mt/": es + " Promedio calculado por Abastevo. Disponible en: ",
 	} {
 		path := strings.TrimPrefix(route, "/") + "index.html"
