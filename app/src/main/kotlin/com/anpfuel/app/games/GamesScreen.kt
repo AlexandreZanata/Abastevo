@@ -141,7 +141,7 @@ private fun GamesPage(
     modifier: Modifier,
 ) {
     var showsOptions by rememberSaveable { mutableStateOf(false) }
-    val last = remember(store) { store.last() }
+    val last = remember(store) { store.resumable() }
     val records = remember(store) { GameId.entries.associateWith(store::record) }
     AnpScaffold(
         modifier = modifier.fillMaxSize(),

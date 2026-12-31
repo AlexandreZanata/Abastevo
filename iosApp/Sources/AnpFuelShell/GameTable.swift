@@ -174,8 +174,10 @@ struct GamePanel<Buttons: View>: View {
             // The table under it gets no touches.
             Color.black.opacity(0.6).contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
-                card
-                ScrollView { card }
+                card(isSmall: false)
+                // On a small phone lying down the first button stays in view.
+                card(isSmall: true)
+                ScrollView { card(isSmall: true) }
             }
             .frame(maxWidth: 380)
             .padding(16)
@@ -186,10 +188,10 @@ struct GamePanel<Buttons: View>: View {
         .onAppear { AccessibilityNotification.Announcement(title).post() }
     }
 
-    private var card: some View {
+    private func card(isSmall: Bool) -> some View {
         VStack(spacing: 8) {
             // Tracking takes away the ligature of "fi", which would hide the dot of the i.
-            Text(title).font(.sign(30)).tracking(-0.1).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(title).font(.sign(isSmall ? 24 : 30)).tracking(-0.1).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             if record {
                 Text(GameText.plain("android.games_new_record")).font(.titleMedium)
                     .foregroundStyle(AbastevoTheme.accent(scheme)).multilineTextAlignment(.center)
@@ -199,7 +201,7 @@ struct GamePanel<Buttons: View>: View {
             VStack(spacing: 8, content: buttons).padding(.top, 4)
         }
         .foregroundStyle(AbastevoTheme.primary(scheme), AbastevoTheme.muted(scheme))
-        .padding(20)
+        .padding(isSmall ? 12 : 20)
         .frame(maxWidth: .infinity)
         .background(AbastevoTheme.cardBackground(scheme), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -207,25 +209,68 @@ struct GamePanel<Buttons: View>: View {
 
 /// The filled button of a panel.
 struct GamePanelButton: View {
+    @Environment(\.gameHands) private var hands
     let text: String
     let tag: String
     let action: () -> Void
 
-    var body: some View { Button(text, action: action).buttonStyle(.abastevoWideFilled).accessibilityIdentifier(tag) }
+    var body: some View {
+        Button(text) {
+            hands.rest()
+            action()
+        }
+        .buttonStyle(.abastevoWideFilled).accessibilityIdentifier(tag)
+    }
 }
 
-/// The end of a game.
+/// Two buttons of a panel side by side, or one under the other where their words need more than half of it.
+struct PanelPair: Layout {
+    private let gap: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        return CGSize(width: width, height: places(width, subviews).last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, place) in zip(subviews, places(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), anchor: .topLeading, proposal: ProposedViewSize(place.size))
+        }
+    }
+
+    private func places(_ width: CGFloat, _ views: Subviews) -> [CGRect] {
+        let half = (width - gap) / 2
+        let isBeside = views.allSatisfy { $0.sizeThatFits(.unspecified).width <= half }
+        let each = isBeside ? half : width
+        let height = views.map { $0.sizeThatFits(ProposedViewSize(width: each, height: nil)).height }.max() ?? 0
+        return views.indices.map { index in
+            let step = CGFloat(index)
+            return CGRect(x: isBeside ? (each + gap) * step : 0, y: isBeside ? 0 : (height + gap) * step, width: each, height: height)
+        }
+    }
+}
+
+/// The end of a game or of a round, with the button `again` that goes on. B-BR-GAME-04: it can come under the finger that
+/// still taps the table, so its buttons wait too.
 struct GameResult: View {
+    @State private var ready = false
     let title: String
     let text: String
     var record = false
+    var again = GameText.plain("android.games_play_again")
     let onAgain: () -> Void
-    let onBack: () -> Void
+    var onBack: (() -> Void)?
 
     var body: some View {
         GamePanel(title: title, text: text, record: record) {
-            GamePanelButton(text: GameText.plain("android.games_play_again"), tag: "game_result_main", action: onAgain)
-            Button(GameText.plain("android.games_all"), action: onBack).buttonStyle(.abastevoWideOutlined)
+            GamePanelButton(text: again, tag: "game_result_main") { if ready { onAgain() } }
+            if let onBack {
+                Button(GameText.plain("android.games_all")) { if ready { onBack() } }.buttonStyle(.abastevoWideOutlined)
+            }
+        }
+        .task {
+            guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+            ready = true
         }
     }
 }

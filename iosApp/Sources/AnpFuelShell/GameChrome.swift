@@ -34,9 +34,11 @@ enum GameText {
         String(format: String(localized: key), locale: Locale.current, arguments: values)
     }
 
-    /// iOS counts zero like one in Portuguese, but people say "0 pontos", so zero takes the words of a hundred.
+    /// iOS counts zero like one in Portuguese and in French. French says "0 point", but in Portuguese people say "0 pontos",
+    /// so zero takes the words of a hundred there.
     static func counted(_ count: Int, _ words: (Int) -> String) -> String {
-        count == 0 ? words(100).replacingOccurrences(of: "100", with: "0") : words(count)
+        let isPortuguese = Bundle.main.preferredLocalizations.first?.hasPrefix("pt") == true
+        return count == 0 && isPortuguese ? words(100).replacingOccurrences(of: "100", with: "0") : words(count)
     }
 
     static func number(_ value: Int) -> String { value.formatted(.number) }
@@ -52,6 +54,23 @@ enum GameBuzz {
     static func play(_ options: GameOptions, strong: Bool = false) {
         guard options.vibration else { return }
         if strong { IosHaptics.success() } else { IosHaptics.lightTap() }
+    }
+}
+
+/// The hands on the page. A button that acts calls `rest`, and the fingers that rest on the table then add no move when
+/// they lift.
+final class GameHands {
+    var rest: () -> Void = {}
+}
+
+private struct GameHandsKey: EnvironmentKey {
+    static let defaultValue = GameHands()
+}
+
+extension EnvironmentValues {
+    var gameHands: GameHands {
+        get { self[GameHandsKey.self] }
+        set { self[GameHandsKey.self] = newValue }
     }
 }
 
@@ -73,6 +92,9 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
     @ViewBuilder let choices: () -> Choices
     @ViewBuilder let table: () -> Table
     @ViewBuilder let panel: () -> Panel
+    @State private var hands = GameHands()
+    /// How much larger the letters of the phone are.
+    @ScaledMetric(relativeTo: .body) private var letters: CGFloat = 1
     @State private var showsHelp = false
     @State private var showsOptions = false
     /// VoiceOver stays away from the page under a panel. The bar with "back" stays.
@@ -80,18 +102,19 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
 
     var body: some View {
         GeometryReader { room in
-            let wideScores = largeActions && room.size.height < 330 && room.size.width >= 580
+            // On short phones leave both rows of large controls in view, and 240 points of the width to the table and its panel.
+            let wideScores = largeActions && room.size.height < 330 * min(max(letters, 1), 1.3) && room.size.width >= 520
             if room.size.width > room.size.height * 1.15 {
                 HStack(spacing: 0) {
                     middle
                     ScrollView {
-                        VStack(spacing: 8) {
+                        VStack(spacing: wideScores ? 6 : 8) {
                             ForEach(rows(score.count, size: wideScores ? 3 : 2), id: \.lowerBound) { scoreRow(Array(score[$0])) }
                             ForEach(rows(actions.count, size: 2), id: \.lowerBound) { actionRow(Array(actions[$0])) }
                         }
-                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .padding(.horizontal, 12).padding(.vertical, wideScores ? 2 : 4)
                     }
-                    .frame(width: wideScores ? 330 : 232)
+                    .frame(width: wideScores ? min(330, room.size.width - 240) : 232)
                     .accessibilityHidden(isCovered)
                 }
             } else {
@@ -105,15 +128,22 @@ struct GamePage<Table: View, Panel: View, BarAction: View, Choices: View>: View 
         .onPreferenceChange(CoversGamePage.self) { [$isCovered] in $isCovered.wrappedValue = $0 }
         // The numbers and words of the bars are large already; more than this would push the table off the screen.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .environment(\.gameHands, hands)
         .background(Color.black.ignoresSafeArea())
         .rootPageTitle(title)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { PageBackButton(action: onBack) }
             ToolbarItemGroup(placement: .primaryAction) {
                 barAction()
-                GameBarButton(icon: "help_outline", label: GameText.plain("android.games_how_to"), tag: "game_help") { showsHelp = true }
+                GameBarButton(icon: "help_outline", label: GameText.plain("android.games_how_to"), tag: "game_help") {
+                    hands.rest()
+                    showsHelp = true
+                }
                 if optionsOpen == nil {
-                    GameBarButton(icon: "tune", label: GameText.plain("android.games_options"), tag: "game_options") { showsOptions = true }
+                    GameBarButton(icon: "tune", label: GameText.plain("android.games_options"), tag: "game_options") {
+                        hands.rest()
+                        showsOptions = true
+                    }
                 }
             }
         }
@@ -188,6 +218,7 @@ private struct GameScoreCell: View {
 }
 
 private struct GameActionButton: View {
+    @Environment(\.gameHands) private var hands
     let item: GameActionItem
     let isLarge: Bool
 
@@ -196,12 +227,15 @@ private struct GameActionButton: View {
         let ink = item.enabled ? (item.main ? Color.black : .white) : Color(hex: 0xA3A4A6)
         // Closer together with a note, so that the row does not get higher.
         let isClose = item.note != nil
-        Button(action: item.action) {
+        Button {
+            hands.rest()
+            item.action()
+        } label: {
             VStack(spacing: isClose ? 0 : 3) {
                 AbIcon(item.icon, size: isLarge ? 34 : isClose ? 24 : 26)
                 label
                 if let note = item.note {
-                    Text(note).font(.display(13, .semiBold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(note).font(.display(13, .semiBold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
                 }
             }
             .foregroundStyle(ink)

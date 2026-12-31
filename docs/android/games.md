@@ -31,12 +31,14 @@ changes nothing.
 on the device after every action, so closing the app, a call or an empty battery
 costs nothing; Carga Certa keeps it after every piece and when it pauses. The games
 page offers the last unfinished game first. A saved text that is damaged, impossible
-or of another version is dropped and a new game starts. A finished game is not kept.
+or of another version is dropped before the page can offer it, and a new game starts.
+A finished game is not kept.
 
 **B-BR-GAME-04 · New game asks first.** "Novo jogo" asks before it drops a game that
 has at least one action. Ignore both answers for the first 700 milliseconds
-after opening the question. A second tap on the same spot must never start
-a new game. Leaving the page never asks because nothing is lost.
+after opening the question. The buttons of a result wait for as long, also at the
+end of a Dominó round. A second tap on the same spot must never start a new game or
+hide a result that nobody read. Leaving the page never asks because nothing is lost.
 
 **B-BR-GAME-05 · Records.** One number for each game: best score (2048), most rows
 (Carga Certa), best time in seconds (Paciência, lower is better), won games (Damas)
@@ -44,17 +46,25 @@ and won matches (Dominó). Zero means none yet. An undo never lowers a record.
 
 **B-BR-GAME-06 · Made for tired eyes.** Every touch place is 48 dp or more where the
 board allows it, every action has a word under its icon and nothing depends on colour
-alone. The text on the table keeps the size of the drawing; the text around it
-follows the font size of the phone. No clock presses the player except in Carga
-Certa, whose pace is calm until the player changes it. A resting finger on
-the table cannot block another finger or add a move when it lifts. At the
-end of 2048, the result includes the score. At a Carga Certa pause, the
-screen reader can read the falling piece and all nine column heights.
+alone. The text on the table keeps the size of the drawing; the text around it follows
+the font size of the phone. No word of a button breaks: two buttons of a panel stand one
+under the other where they need it. No clock presses the player except in Carga Certa,
+whose pace is calm until the player changes it. A resting finger on the table cannot
+block another finger. Once another finger has played on the table or used a button of
+the page, the resting finger adds no move when it lifts. In Carga Certa both hands may
+play at the same time, so a tap of up to 400 milliseconds on the truck still turns the
+piece while a button is used. At the end of 2048, the result includes the score. At a
+Carga Certa pause, the screen reader can read the falling piece and all nine column
+heights.
 
 **B-BR-GAME-07 · Table.** The table is drawn on a page 412 units wide and scaled to
 the room it gets, at most 1.6 times. To keep the title it may shrink to 90 percent of
 the full width; below that the title leaves and the line of instruction stays. When
-the board alone still does not fit, everything gets smaller.
+the board alone still does not fit, everything gets smaller. The numbers and the
+buttons follow the font size of the phone up to 1.3 times. On a phone that lies
+down, from 520 dp of width and 296 dp of height on, all four controls of Carga
+Certa and the main button of its pause stay in view without scrolling, also with
+those largest letters.
 
 ## 2048
 

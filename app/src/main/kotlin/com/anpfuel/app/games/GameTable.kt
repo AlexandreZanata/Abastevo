@@ -23,6 +23,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -33,6 +38,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -59,6 +65,7 @@ import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.SourceSans3FontFamily
 import com.anpfuel.domain.games.GameTableFit
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Lettering of the games, like the hand-painted signs of trucks. Titles, plates and cards only, never running text. */
 internal val SignFontFamily = FontFamily(
@@ -191,22 +198,24 @@ internal fun Modifier.shrinksToFit(least: Float, byWords: Boolean = false): Modi
 /** What stands over the table at the end of a game or in a pause. TalkBack speaks its [title] when it comes. */
 @Composable
 internal fun GamePanel(title: String, text: String, record: Boolean = false, spoken: String? = null, buttons: @Composable ColumnScope.() -> Unit) {
-    Box(
+    BoxWithConstraints(
         // The table under it gets no touches.
         Modifier.fillMaxSize().background(Color(0x99000000)).pointerInput(Unit) {},
         contentAlignment = Alignment.Center,
     ) {
+        // On a small phone lying down the first button stays in view.
+        val isSmall = maxHeight < 290.dp && maxWidth < 320.dp
         Surface(
-            Modifier.padding(16.dp).widthIn(max = 380.dp).testTag("game_panel").semantics { paneTitle = title },
+            Modifier.padding(if (isSmall) 8.dp else 16.dp).widthIn(max = 380.dp).testTag("game_panel").semantics { paneTitle = title },
             shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             val speech = if (spoken == null) Modifier else Modifier.semantics { contentDescription = "$text $spoken" }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(speech).padding(20.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(speech).padding(if (isSmall) 12.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(title, Modifier.semantics { heading() }, style = SignStyle.copy(fontSize = 30.sp, lineHeight = 36.sp))
+                Text(title, Modifier.semantics { heading() }, style = SignStyle.copy(fontSize = if (isSmall) 24.sp else 30.sp, lineHeight = if (isSmall) 29.sp else 36.sp))
                 if (record) Text(stringResource(R.string.games_new_record), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
                 val detail = if (spoken == null) Modifier else Modifier.clearAndSetSemantics {}
                 Text(text, Modifier.padding(bottom = 4.dp).then(detail), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
@@ -218,12 +227,39 @@ internal fun GamePanel(title: String, text: String, record: Boolean = false, spo
 
 @Composable
 internal fun PanelButton(text: Int, tag: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
+    val hands = LocalGameHands.current
+    Button({ hands.rest(); onClick() }, Modifier.fillMaxWidth().testTag(tag)) { Text(stringResource(text), textAlign = TextAlign.Center) }
 }
 
-/** The end of a game. */
+/** Two buttons of a panel side by side, or one under the other where a word of them would break. */
 @Composable
-internal fun GameResult(title: String, text: String, record: Boolean = false, onAgain: () -> Unit, onBack: () -> Unit) = GamePanel(title, text, record) {
-    PanelButton(R.string.games_play_again, "game_result_main", onAgain)
-    OutlinedButton(onBack, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
+internal fun PanelPair(buttons: @Composable () -> Unit) = Layout(buttons, Modifier.fillMaxWidth()) { parts, room ->
+    val gap = 8.dp.roundToPx()
+    val half = (room.maxWidth - gap) / 2
+    val isBeside = parts.all { it.minIntrinsicWidth(Constraints.Infinity) <= half }
+    val width = if (isBeside) half else room.maxWidth
+    val height = parts.maxOf { it.maxIntrinsicHeight(width) }
+    val placed = parts.map { it.measure(Constraints.fixed(width, height)) }
+    layout(room.maxWidth, if (isBeside) height else (height + gap) * placed.size - gap) {
+        placed.forEachIndexed { i, part -> if (isBeside) part.placeRelative((width + gap) * i, 0) else part.placeRelative(0, (height + gap) * i) }
+    }
 }
+
+/**
+ * The end of a game or of a round, with the button [again] that goes on. B-BR-GAME-04: it can come under the finger that
+ * still taps the table, so its buttons wait too.
+ */
+@Composable
+internal fun GameResult(
+    title: String, text: String, record: Boolean = false, again: Int = R.string.games_play_again, onAgain: () -> Unit, onBack: (() -> Unit)? = null,
+) {
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(QUIET_MILLIS); ready = true }
+    GamePanel(title, text, record) {
+        PanelButton(again, "game_result_main") { if (ready) onAgain() }
+        if (onBack != null) OutlinedButton({ if (ready) onBack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.games_all), textAlign = TextAlign.Center) }
+    }
+}
+
+/** A question or a result ignores its buttons for this long: a second quick tap was not meant for them. */
+internal const val QUIET_MILLIS = 700L

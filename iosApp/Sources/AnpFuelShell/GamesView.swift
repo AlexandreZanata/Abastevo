@@ -38,18 +38,21 @@ extension GameId {
 public struct GamesSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var open: GameId?
+    /// The unfinished game that the page offers.
+    @State private var last: GameId?
     @State private var options: GameOptions
     private let store: GameStore
 
     public init(store: GameStore = GameStore()) {
         self.store = store
         _options = State(initialValue: store.options)
+        _last = State(initialValue: store.resumable())
     }
 
     public var body: some View {
         NavigationStack {
             switch open {
-            case nil: GamesList(store: store, options: $options, onOpen: { open = $0 }, onBack: { dismiss() })
+            case nil: GamesList(store: store, last: last, options: $options, onOpen: { open = $0 }, onBack: { dismiss() })
             case .tiles: TilesGameView(store: store, options: $options, onBack: close)
             case .cargo: CargoGameView(store: store, options: $options, onBack: close)
             case .solitaire: SolitaireGameView(store: store, options: $options, onBack: close)
@@ -62,7 +65,10 @@ public struct GamesSheetView: View {
         .preference(key: HidesTabBar.self, value: open != nil)
     }
 
-    private func close() { open = nil }
+    private func close() {
+        last = store.resumable()
+        open = nil
+    }
 }
 
 private struct GamesList: View {
@@ -70,6 +76,7 @@ private struct GamesList: View {
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var typeSize
     let store: GameStore
+    let last: GameId?
     @Binding var options: GameOptions
     let onOpen: (GameId) -> Void
     let onBack: () -> Void
@@ -83,7 +90,6 @@ private struct GamesList: View {
     }
 
     var body: some View {
-        let last = store.last()
         CardPage {
             hero(last ?? .tiles, waiting: last != nil)
             ViewThatFits(in: .horizontal) {

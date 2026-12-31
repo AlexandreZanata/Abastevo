@@ -70,12 +70,15 @@ private const val TAP = CargoTable.CELL / 2
 
 /** Down this far in this time is a drop. A slower finger does nothing. */
 private const val SWIPE = CargoTable.CELL * 2
-private const val SWIPE_MILLIS = 400
+
+/** A finger is quick up to this time. */
+private const val QUICK_MILLIS = 400
 
 /** The whole table of Carga Certa. The truck is one picture, the load is one drawing and the sign opens the options. */
 @Composable
 internal fun CargoTruck(game: CargoGame, motion: CargoMotion, crates: Map<CargoPiece, ImageBitmap>, playing: Boolean, onAction: (CargoAction) -> Unit, onPace: () -> Unit) {
     val act by rememberUpdatedState(onAction)
+    val hands = LocalGameHands.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(playing) { if (playing) focus.requestFocus() }
     val piece = game.pieceWords()
@@ -87,7 +90,7 @@ internal fun CargoTruck(game: CargoGame, motion: CargoMotion, crates: Map<CargoP
             Modifier.fillMaxSize().testTag("cargo_field").focusRequester(focus).focusable().semantics { contentDescription = field },
         )
         // Only the truck: a thumb that holds the phone at its edge is not the finger that plays.
-        Box(Modifier.at(CargoTable.TAIL.x, 0f, CargoTable.TAIL.width, CargoTable.BOARD).pointerInput(playing) { if (playing) cargoTouches { act(it) } })
+        Box(Modifier.at(CargoTable.TAIL.x, 0f, CargoTable.TAIL.width, CargoTable.BOARD).pointerInput(playing) { if (playing) cargoTouches(hands) { act(it) } })
         // Says the piece when it enters, moves or turns, and not at each fall: the words stay the same. The end is told by its panel.
         if (!game.isOver) {
             val corner = CargoTable.place(game.cells.first())
@@ -111,11 +114,18 @@ internal fun CargoGame.fieldWords(pieceText: String = pieceWords()): String =
 private class CargoTouch(val start: Offset, val time: Long) {
     var across = 0f
     var taps = true
+
+    /** A button was used since it came. */
+    var rests = false
 }
 
-/** The first tap, step or drop wins. A thumb resting on the truck cannot block it or turn the piece when lifted. */
-private suspend fun PointerInputScope.cargoTouches(act: (CargoAction) -> Unit) = awaitPointerEventScope {
+/**
+ * The first tap, step or drop wins. A thumb resting on the truck cannot block it or turn the piece when lifted. After a
+ * button only a quick tap still turns the piece, because both hands may play at the same time.
+ */
+private suspend fun PointerInputScope.cargoTouches(hands: GameHands, act: (CargoAction) -> Unit) = awaitPointerEventScope {
     val touches = mutableMapOf<PointerId, CargoTouch>()
+    hands.rest = { touches.values.forEach { it.rests = true } }
     var dragging: PointerId? = null
     while (true) for (finger in awaitPointerEvent().changes) {
         if (dragging != null && dragging != finger.id) continue
@@ -137,12 +147,12 @@ private suspend fun PointerInputScope.cargoTouches(act: (CargoAction) -> Unit) =
             act(if (side < 0) CargoAction.LEFT else CargoAction.RIGHT)
             touch.across += side * CargoTable.CELL
         }
-        val quick = finger.uptimeMillis - touch.time <= SWIPE_MILLIS
+        val quick = finger.uptimeMillis - touch.time <= QUICK_MILLIS
         val drop = quick && touch.across == 0f && way.y >= SWIPE && way.y > 2 * abs(way.x)
         if (drop || !finger.pressed) {
             touches.clear()
             dragging = null
-            if (drop) act(CargoAction.DROP) else if (touch.taps) act(CargoAction.TURN)
+            if (drop) act(CargoAction.DROP) else if (touch.taps && (quick || !touch.rests)) act(CargoAction.TURN)
         }
         finger.consume()
     }

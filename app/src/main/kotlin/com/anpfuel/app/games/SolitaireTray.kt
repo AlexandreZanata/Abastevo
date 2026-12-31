@@ -91,9 +91,10 @@ internal fun SolitaireTray(
     val now by rememberUpdatedState(game)
     val touch by rememberUpdatedState(onTouch)
     val move by rememberUpdatedState(onMove)
+    val hands = LocalGameHands.current
     Canvas(
         Modifier.fillMaxSize().testTag("game_table").systemGestureExclusion { backExclusion(it, table) }
-            .pointerInput(motion, table, still) { solitaireTouches(motion, table, still, { now }, { touch(it) }, { move(it) }) },
+            .pointerInput(motion, table, still) { solitaireTouches(motion, table, still, hands, { now }, { touch(it) }, { move(it) }) },
     ) {
         motion.frame
         val unit = density
@@ -147,12 +148,15 @@ private class RestingFinger(val start: Offset, val spot: SolitaireSpot)
 
 /**
  * A tap at any speed is a touch; a finger that goes on takes the card and all that lie on it. The first finger that does one
- * of these plays. The others on the table then, like the thumb of the hand that holds the phone, do nothing any more.
+ * of these plays. The others on the table then, like the thumb of the hand that holds the phone, do nothing any more. A button
+ * does the same to them.
  */
 private suspend fun PointerInputScope.solitaireTouches(
-    motion: SolitaireMotion, top: Float, still: Boolean, game: () -> SolitaireGame, onTouch: (SolitaireSpot) -> Boolean, onMove: (SolitaireAction) -> Unit,
+    motion: SolitaireMotion, top: Float, still: Boolean, hands: GameHands,
+    game: () -> SolitaireGame, onTouch: (SolitaireSpot) -> Boolean, onMove: (SolitaireAction) -> Unit,
 ) = awaitPointerEventScope {
     val resting = mutableMapOf<PointerId, RestingFinger>()
+    hands.rest = resting::clear
     // The second tap of a double touch would play the card that comes to light under the first one.
     var left: SolitairePlace? = null
     var again = 0L

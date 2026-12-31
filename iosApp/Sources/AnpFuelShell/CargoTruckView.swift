@@ -38,7 +38,11 @@ struct CargoTruck: View {
                 if playing {
                     GameTouches<CargoTouch>(
                         unit: space.u, begin: { _, time in CargoTouch(time: time) }, move: follow,
-                        lift: { finger, _ in if finger.isTap { onAction(.turn) } }
+                        lift: { finger, step in if finger.isTap, !finger.rests || finger.isQuick(at: step.time) { onAction(.turn) } },
+                        stays: { finger in
+                            finger.rests = true
+                            return true
+                        }
                     )
                     .at(space, CGFloat(CargoTable.tail.x), 0, CGFloat(CargoTable.tail.width), CGFloat(CargoTable.board))
                     .accessibilityHidden(true)
@@ -73,8 +77,7 @@ struct CargoTruck: View {
             onAction(left ? .left : .right)
             finger.way += left ? -CargoTouch.column : CargoTouch.column
         }
-        let isQuick = step.time - finger.time <= CargoTouch.swipeTime
-        if isQuick, finger.way == 0, down >= CargoTouch.swipe, down > 2 * abs(across) {
+        if finger.isQuick(at: step.time), finger.way == 0, down >= CargoTouch.swipe, down > 2 * abs(across) {
             onAction(.drop)
             return .played
         }
@@ -101,12 +104,18 @@ private struct CargoTouch {
     static let tap = column / 2
     /// Down this far in this time is a drop. A slower finger does nothing.
     static let swipe = column * 2
-    static let swipeTime = 0.4
+    /// A finger is quick up to this time.
+    static let quick = 0.4
 
     let time: TimeInterval
     /// The way that already became steps of the piece.
     var way: CGFloat = 0
     var isTap = true
+    /// A button was used since it came. Then only a quick tap still turns the piece, because both hands may play at the
+    /// same time.
+    var rests = false
+
+    func isQuick(at now: TimeInterval) -> Bool { now - time <= Self.quick }
 }
 
 /// It stays on a short screen too, because the whole truck does.

@@ -15,12 +15,14 @@ enum GameTouchMove {
 }
 
 /// A thumb may rest on the table while another finger plays. Only a drag or a tap commits a finger.
-/// The other fingers then do nothing, even when they leave the table.
+/// The other fingers then do nothing, even when they leave the table. A button of the page does the same to them.
 struct GameTouches<Finger>: UIViewRepresentable {
     let unit: CGFloat
     let begin: (CGPoint, TimeInterval) -> Finger?
     let move: (inout Finger, GameTouch) -> GameTouchMove
     let lift: (Finger, GameTouch) -> Void
+    /// A button was used while this finger was on the table. True when the finger may still do something.
+    var stays: (inout Finger) -> Bool = { _ in false }
     var cancel: () -> Void = {}
 
     func makeUIView(context: Context) -> Pad {
@@ -29,7 +31,10 @@ struct GameTouches<Finger>: UIViewRepresentable {
         return pad
     }
 
-    func updateUIView(_ pad: Pad, context: Context) { pad.reader = self }
+    func updateUIView(_ pad: Pad, context: Context) {
+        pad.reader = self
+        context.environment.gameHands.rest = { [weak pad] in pad?.rest() }
+    }
 
     static func dismantleUIView(_ pad: Pad, coordinator: Void) { pad.clear() }
 
@@ -88,6 +93,13 @@ struct GameTouches<Finger>: UIViewRepresentable {
             for touch in touches {
                 let id = ObjectIdentifier(touch)
                 if id == active { clear() } else { fingers[id] = nil }
+            }
+        }
+
+        /// A drag goes on.
+        func rest() {
+            for (id, var contact) in fingers where id != active {
+                fingers[id] = reader?.stays(&contact.finger) == true ? contact : nil
             }
         }
 

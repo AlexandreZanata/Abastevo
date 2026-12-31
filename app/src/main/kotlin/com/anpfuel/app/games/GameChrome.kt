@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -120,9 +122,12 @@ internal class GameActionItem(
     val onClick: () -> Unit,
 )
 
-/** Android counts zero like one in Portuguese, but people say "0 pontos". */
+/** Android counts zero like one in Portuguese and in French. French says "0 point", but in Portuguese people say "0 pontos". */
 @Composable
-internal fun counted(id: Int, count: Int): String = pluralStringResource(id, if (count == 0) 100 else count, count)
+internal fun counted(id: Int, count: Int): String {
+    val isPortuguese = LocalConfiguration.current.locales[0].language == "pt"
+    return pluralStringResource(id, if (count == 0 && isPortuguese) 100 else count, count)
+}
 
 internal fun formatNumber(value: Int): String = NumberFormat.getIntegerInstance().format(value)
 
@@ -140,6 +145,13 @@ internal fun <T : SavedGame> rememberGame(store: GamesStore, game: GameId, decod
     }
 
 internal fun newSeed(): Int = Random.nextInt()
+
+/** The hands on the page. A button that acts calls [rest], and the fingers that rest on the table then add no move when they lift. */
+internal class GameHands {
+    var rest: () -> Unit = {}
+}
+
+internal val LocalGameHands = staticCompositionLocalOf { GameHands() }
 
 /** A short buzz for a move that counts, unless the player turned it off. */
 internal fun View.gameBuzz(options: GameOptions, strong: Boolean = false) {
@@ -181,40 +193,45 @@ internal fun GamePage(
     val tellSheet by rememberUpdatedState(onSheet)
     LaunchedEffect(hasSheet) { tellSheet(hasSheet) }
     val covered = if (panel == null) Modifier else Modifier.clearAndSetSemantics {}
+    val hands = remember { GameHands() }
 
     @Composable
-    fun Stage(place: Modifier) = Box(place) {
-        Box(covered) { table() }
-        panel?.invoke()
+    fun Stage(place: Modifier) = CompositionLocalProvider(LocalGameHands provides hands) {
+        Box(place) {
+            Box(covered) { table() }
+            panel?.invoke()
+        }
     }
     Column(modifier.fillMaxSize().background(chrome.container)) {
         AnpTopAppBar(
-            title = { Text(title, Modifier.shrinksToFit(0.6f), maxLines = 1, softWrap = false) },
+            title = { Text(title, Modifier.shrinksToFit(0.5f), maxLines = 1, softWrap = false) },
             onNavigateUp = onBack,
             actions = {
                 barAction?.let { CappedFont(it) }
-                BarButton(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.games_how_to), "game_help") { showsHelp = true }
-                if (optionsOpen == null) BarButton(Icons.Filled.Tune, stringResource(R.string.games_options), "game_options") { showsOptions = true }
+                BarButton(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.games_how_to), "game_help") { hands.rest(); showsHelp = true }
+                if (optionsOpen == null) BarButton(Icons.Filled.Tune, stringResource(R.string.games_options), "game_options") { hands.rest(); showsOptions = true }
             },
         )
         BoxWithConstraints(
             Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
             val lying = maxWidth > maxHeight * 1.15f
-            // On short phones leave both rows of large controls in view.
-            val wideScores = largeActions && maxHeight < 330.dp && maxWidth >= 580.dp
+            // On short phones leave both rows of large controls in view, and 240 dp of the width to the table and its panel.
+            val letters = LocalDensity.current.fontScale.coerceIn(1f, LARGEST_FONT)
+            val wideScores = largeActions && maxHeight < 330.dp * letters && maxWidth >= 520.dp
+            val sideWidth = if (wideScores) minOf(330.dp, maxWidth - 240.dp) else 232.dp
             CappedFont {
                 if (lying) {
                     Row(Modifier.fillMaxSize()) {
                         Stage(Modifier.weight(1f).fillMaxHeight())
                         Column(
-                            covered.width(if (wideScores) 330.dp else 232.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                            covered.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState())
                                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(horizontal = 12.dp, vertical = if (wideScores) 2.dp else 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (wideScores) 6.dp else 8.dp),
                         ) {
-                            score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth()) }
-                            actions.chunked(2).forEach { ActionRow(it, largeActions) }
+                            score.chunked(if (wideScores) 3 else 2).forEach { ScoreRow(it, Modifier.fillMaxWidth(), isTight = wideScores) }
+                            actions.chunked(2).forEach { ActionRow(it, largeActions, hands, isTight = wideScores) }
                         }
                     }
                 } else {
@@ -225,7 +242,7 @@ internal fun GamePage(
                             covered.fillMaxWidth()
                                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                                 .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-                        ) { ActionRow(actions, largeActions) }
+                        ) { ActionRow(actions, largeActions, hands) }
                     }
                 }
             }
@@ -236,10 +253,12 @@ internal fun GamePage(
 }
 
 /** The numbers and words of the bars are large already; more than this would push the table off the screen. */
+private const val LARGEST_FONT = 1.3f
+
 @Composable
 private fun CappedFont(content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(LARGEST_FONT)), content = content)
 }
 
 @Composable
@@ -252,14 +271,14 @@ internal fun BarButton(icon: ImageVector, label: String, tag: String, onClick: (
 }
 
 @Composable
-private fun ScoreRow(cells: List<ScoreCell>, modifier: Modifier) {
+private fun ScoreRow(cells: List<ScoreCell>, modifier: Modifier, isTight: Boolean = false) {
     val chrome = LocalAbastevoChromeColors.current
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cells.forEach { cell ->
             Row(
                 Modifier.weight(cell.weight).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(chrome.control)
                     .then(if (cell.active) Modifier.border(2.dp, chrome.accent, RoundedCornerShape(14.dp)) else Modifier)
-                    .padding(horizontal = if (cell.picture == null) 12.dp else 6.dp, vertical = 8.dp)
+                    .padding(horizontal = if (cell.picture == null) 12.dp else 6.dp, vertical = if (isTight) 4.dp else 8.dp)
                     // The unit is spoken also when it has no room.
                     .semantics(mergeDescendants = true) { cell.unit?.let { contentDescription = "${cell.label} ${cell.value()} $it" } },
                 verticalAlignment = Alignment.CenterVertically,
@@ -290,9 +309,12 @@ private val LabelStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = 
 private val ValueStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, lineHeight = 28.sp, letterSpacing = (-0.4).sp)
 private val ActionStyle = TextStyle(fontFamily = ManropeFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
 
-/** A button with a note is closer inside, so that its row is not higher than the others. [large] is for buttons that steer. */
+/**
+ * A button with a note is closer inside, so that its row is not higher than the others. [large] is for buttons that steer,
+ * and [isTight] for little height.
+ */
 @Composable
-private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
+private fun ActionRow(actions: List<GameActionItem>, large: Boolean, hands: GameHands, isTight: Boolean = false) {
     val chrome = LocalAbastevoChromeColors.current
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -304,13 +326,14 @@ private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
             }
             val hasNote = action.note != null
             val press = remember { MutableInteractionSource() }
-            val onClick = if (action.repeats) repeating(press, action.onClick) else action.onClick
+            val act = { hands.rest(); action.onClick() }
+            val onClick = if (action.repeats) repeating(press, act) else act
             Column(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = if (large) 72.dp else 68.dp).clip(shape)
                     .background(if (!action.enabled) Color(0xFF121212) else if (action.main) chrome.selected else chrome.control)
                     .then(if (action.enabled) Modifier else Modifier.border(1.5.dp, Color(0xFF2C2C2C), shape))
                     .clickable(press, ripple(), enabled = action.enabled, role = Role.Button, onClick = onClick)
-                    .padding(horizontal = if (hasNote) 1.dp else 4.dp, vertical = if (hasNote) 3.dp else 8.dp).testTag(action.tag),
+                    .padding(horizontal = if (hasNote) 1.dp else 4.dp, vertical = if (hasNote) 3.dp else if (isTight) 4.dp else 8.dp).testTag(action.tag),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (hasNote) 0.dp else 3.dp, Alignment.CenterVertically),
             ) {
@@ -319,7 +342,7 @@ private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
                     action.label, Modifier.shrinksToFit(0.7f, byWords = ' ' in action.label), color = ink, maxLines = 2,
                     style = if (large) ActionStyle.copy(fontSize = 16.sp) else ActionStyle,
                 )
-                action.note?.let { Text(it, Modifier.shrinksToFit(0.7f), color = ink, style = LabelStyle, maxLines = 1, softWrap = false) }
+                action.note?.let { Text(it, Modifier.padding(horizontal = 4.dp).shrinksToFit(0.6f), color = ink, style = LabelStyle, maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -431,7 +454,7 @@ internal fun <T> OptionChoice(title: String, values: List<T>, selected: T, label
 internal fun NewGameSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     // The sheet can put a button under the finger that just asked for it.
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(700); ready = true }
+    LaunchedEffect(Unit) { delay(QUIET_MILLIS); ready = true }
     FormSheet(
         title = stringResource(R.string.games_new_title),
         onDismiss = onDismiss,

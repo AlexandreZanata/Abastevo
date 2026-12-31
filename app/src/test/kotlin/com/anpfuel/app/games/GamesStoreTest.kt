@@ -5,6 +5,7 @@ import com.anpfuel.domain.games.CargoPace
 import com.anpfuel.domain.games.CheckersLevel
 import com.anpfuel.domain.games.GameId
 import com.anpfuel.domain.games.SavedGame
+import com.anpfuel.domain.games.TilesGame
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -57,6 +58,17 @@ class GamesStoreTest {
         store.save(GameId.TILES, Game("1;b"))
         store.save(GameId.TILES, Game("1;b", isOver = true))
         assertEquals(GameId.CHECKERS, store.last())
+    }
+
+    @Test fun `the page of the games offers only a game that still opens`() {
+        val waits = TilesGame.start(3).run { play(hint()!!)!! }
+        store.save(GameId.TILES, waits)
+        val damaged = mapOf(GameId.CARGO to "1;3;2", GameId.SOLITAIRE to "1;3;0;zz", GameId.CHECKERS to "1;0;3;a1b2", GameId.DOMINOES to "2;3;66R")
+        damaged.forEach { (game, text) -> store.save(game, Game(text)) }
+        assertEquals(GameId.DOMINOES, store.last())
+        assertEquals(GameId.TILES, store.resumable())
+        damaged.keys.forEach { assertNull(store.saved(it)) }
+        assertEquals(waits.encode(), store.saved(GameId.TILES))
     }
 
     @Test fun `the best score stays, the shortest time stays, wins are counted`() {
