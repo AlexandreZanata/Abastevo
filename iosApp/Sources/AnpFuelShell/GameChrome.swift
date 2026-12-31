@@ -34,7 +34,8 @@ enum GameText {
         String(format: String(localized: key), locale: Locale.current, arguments: values)
     }
 
-    /// iOS counts zero like one in Portuguese, but people say "0 pontos", so zero takes the words of a hundred.
+    /// iOS counts zero like one in Portuguese and in French. French says "0 point", but in Portuguese people say "0 pontos",
+    /// so zero takes the words of a hundred there.
     static func counted(_ count: Int, _ words: (Int) -> String) -> String {
         let isPortuguese = Bundle.main.preferredLocalizations.first?.hasPrefix("pt") == true
         return count == 0 && isPortuguese ? words(100).replacingOccurrences(of: "100", with: "0") : words(count)
@@ -203,7 +204,7 @@ private struct GameActionButton: View {
                 AbIcon(item.icon, size: isLarge ? 34 : isClose ? 24 : 26)
                 label
                 if let note = item.note {
-                    Text(note).font(.display(13, .semiBold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(note).font(.display(13, .semiBold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 4)
                 }
             }
             .foregroundStyle(ink)

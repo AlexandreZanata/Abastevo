@@ -121,7 +121,7 @@ internal class GameActionItem(
     val onClick: () -> Unit,
 )
 
-/** Android counts zero like one in Portuguese, but people say "0 pontos". */
+/** Android counts zero like one in Portuguese and in French. French says "0 point", but in Portuguese people say "0 pontos". */
 @Composable
 internal fun counted(id: Int, count: Int): String {
     val isPortuguese = LocalConfiguration.current.locales[0].language == "pt"
@@ -193,7 +193,7 @@ internal fun GamePage(
     }
     Column(modifier.fillMaxSize().background(chrome.container)) {
         AnpTopAppBar(
-            title = { Text(title, Modifier.shrinksToFit(0.6f), maxLines = 1, softWrap = false) },
+            title = { Text(title, Modifier.shrinksToFit(0.5f), maxLines = 1, softWrap = false) },
             onNavigateUp = onBack,
             actions = {
                 barAction?.let { CappedFont(it) }
@@ -324,7 +324,7 @@ private fun ActionRow(actions: List<GameActionItem>, large: Boolean) {
                     action.label, Modifier.shrinksToFit(0.7f, byWords = ' ' in action.label), color = ink, maxLines = 2,
                     style = if (large) ActionStyle.copy(fontSize = 16.sp) else ActionStyle,
                 )
-                action.note?.let { Text(it, Modifier.shrinksToFit(0.7f), color = ink, style = LabelStyle, maxLines = 1, softWrap = false) }
+                action.note?.let { Text(it, Modifier.padding(horizontal = 4.dp).shrinksToFit(0.6f), color = ink, style = LabelStyle, maxLines = 1, softWrap = false) }
             }
         }
     }
