@@ -14049,3 +14049,4 @@ AV-013861	add	ios	token	GameColors.mark	iosApp/Sources/AnpFuelShell/GameTable.sw
 AV-013862	add	ios	token	GameColors.markEdge	iosApp/Sources/AnpFuelShell/GameTable.swift
 AV-013863	add	ios	token	GameColors.text	iosApp/Sources/AnpFuelShell/GameTable.swift
 AV-013864	add	ios	token	GameColors.yellow	iosApp/Sources/AnpFuelShell/GameTable.swift
+AV-013865	add	business-web	css	#fiscal-commercial button + .field-grid	business-web/static/assets/business.css
