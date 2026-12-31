@@ -49,9 +49,10 @@ No command prints a secret.
    ```
 
 3. On the primary, only if the complete `infra/db/runtime-role.sql` was applied
-   after the installation. It took away what the present release does not use. Give
-   it back with the list of the release before, which only grants. Its complete
-   script refuses the newer schema. `CHECKOUT`, `OWNER_USER` and `DB_NAME` are those
+   after the installation, or if the release to go back to was installed more than
+   30 days ago and is not one of the last ten: the login may lack a privilege that
+   only that release uses. Give it back with the list of that release, which only
+   grants. Its complete script refuses the newer schema. `CHECKOUT`, `OWNER_USER` and `DB_NAME` are those
    of the [activation runbook](enterprise-activation.md#1-pre-flight-read-only):
 
    ```sh

@@ -1,5 +1,5 @@
 // Package roles embeds the runtime grants of this release, so that the
-// migration job can add them without a manual step (EDR-411).
+// migration job can apply them without a manual step (B-BR-EMP-671).
 package roles
 
 import _ "embed"
@@ -9,3 +9,9 @@ import _ "embed"
 //
 //go:embed runtime-grants.sql
 var RuntimeGrants string
+
+// ServedGrants holds, in the same form, what the releases published before
+// runtime_grant_lists existed ask for.
+//
+//go:embed runtime-grants-served.sql
+var ServedGrants string

@@ -9504,11 +9504,9 @@ and the VAL-24 rehearsal stay owed.
   `ANPFUEL_RUNTIME_DATABASE_URL`; the secret's `ANPFUEL_DATABASE_URL` stays the
   owner DSN that the deploy agent's backup, schema and migration Jobs and the
   registry job read, and is never removed. `ANPFUEL_ENTERPRISE_ENABLED=true` is
-  set on both containers together. Objects that a later migration creates get
-  ordinary DML for the runtime role by default until the script of the
-  deployed release is applied again, which converges them to the derived
-  inventory; the script is applied again after every release whose script
-  differs from the previous one.
+  set on both containers together. An object that a later migration creates
+  gives the runtime role nothing by default: the migration job of the same
+  release grants what the derived inventory says (B-BR-EMP-671).
 - **B-BR-EMP-559 — Activation is scoped, reversible and preserves data.** The
   VPS activation happens only after the automatic deploy of the release that
   carries the script, a verified backup and the owner's final confirmation,
@@ -10204,14 +10202,20 @@ operator path; it does not enable anything by itself.
   offers only what a detector uses today (FT-001..FT-004) and keeps the other
   stored values as they are. Who also holds `find.finding.resolve` checks a
   period from the same screen (B-BR-EMP-664).
-- **B-BR-EMP-671 — The migration job adds the privileges of its release.** After
-  the chain, the job runs only the `GRANT` statements of the same generated
-  inventory (`backend/db/roles/runtime-grants.sql`) for `abastevo_runtime`, in
-  one transaction and only at the schema version they were generated for. It
-  never creates or changes the login and never revokes: the release that still
-  serves during the rollout, or after a rollback, keeps every privilege it had.
-  A database without that login is left alone. The complete script stays the
-  way to create the login and to take a privilege away.
+- **B-BR-EMP-671 — The migration job leaves the login with the list of its
+  release.** After the chain, the job applies the generated inventory
+  (`backend/db/roles/runtime-grants.sql`) to `abastevo_runtime`, in one
+  transaction and only at the schema version it was generated for. It adds what
+  the release asks for and takes away every other privilege on a table, view,
+  sequence or function of `public`, except what a release that may still serve
+  asks for: every list installed in the last 30 days and always the last ten,
+  kept in `runtime_grant_lists`. The release that still serves during the
+  rollout, or that a rollback brings back, therefore loses nothing. While that
+  table is empty, `runtime-grants-served.sql` stands for the releases published
+  before it existed. The job never creates or changes the login, and a database
+  without that login is left alone. The complete script stays the way to create
+  the login and to take away what an earlier release asked for before its 30
+  days end.
 - **B-BR-EMP-672 — The panel registers the three kinds.** Who holds
   `fleet.asset.manage` registers a vehicle, a machine or an implement
   (BR-FLEET-002). A machine starts in hours and asks for the hour meter before

@@ -97,18 +97,29 @@ func Closure(ctx build.Context, moduleRoot, modulePath string, mains ...string) 
 	return out, nil
 }
 
-// ScanPackage adds every string constant expression of the package's files
-// to u: literals, constant concatenations and same-package string constants.
+// ScanPackage adds every text of the package's files to u.
 func ScanPackage(u *Usage, pkg Package) error {
-	if len(pkg.EmbeddedSQL) > 0 && !strings.HasSuffix(pkg.ImportPath, MigrationChain) {
-		return fmt.Errorf("runtimegrants: %s embeds SQL files that the inventory does not analyse", pkg.ImportPath)
+	texts, err := Texts(pkg)
+	for _, text := range texts {
+		u.AddSQL(text)
 	}
+	return err
+}
+
+// Texts returns every string constant expression of the package's files:
+// literals, constant concatenations and same-package string constants. Of a
+// partly dynamic concatenation it returns the constant pieces as one text.
+func Texts(pkg Package) ([]string, error) {
+	if len(pkg.EmbeddedSQL) > 0 && !strings.HasSuffix(pkg.ImportPath, MigrationChain) {
+		return nil, fmt.Errorf("runtimegrants: %s embeds SQL files that the inventory does not analyse", pkg.ImportPath)
+	}
+	var texts []string
 	fset := token.NewFileSet()
 	files := make([]*ast.File, 0, len(pkg.Files))
 	for _, name := range pkg.Files {
 		file, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
 		if err != nil {
-			return fmt.Errorf("runtimegrants: parse %s: %w", name, err)
+			return nil, fmt.Errorf("runtimegrants: parse %s: %w", name, err)
 		}
 		files = append(files, file)
 	}
@@ -139,31 +150,31 @@ func ScanPackage(u *Usage, pkg Package) error {
 			switch e := expr.(type) {
 			case *ast.BasicLit:
 				if text, ok := folder.fold(e); ok {
-					u.AddSQL(text)
+					texts = append(texts, text)
 				}
 			case *ast.BinaryExpr:
 				if e.Op != token.ADD {
 					return true
 				}
 				if text, ok := folder.fold(e); ok {
-					u.AddSQL(text)
+					texts = append(texts, text)
 					return false
 				}
 				// A partly dynamic concatenation keeps its constant pieces
 				// together so a statement split around a variable is still
 				// analysed as one statement.
 				if pieces := folder.pieces(e); len(pieces) > 1 {
-					u.AddSQL(strings.Join(pieces, " "))
+					texts = append(texts, strings.Join(pieces, " "))
 				}
 			case *ast.Ident:
 				if text, ok := folder.fold(e); ok {
-					u.AddSQL(text)
+					texts = append(texts, text)
 				}
 			}
 			return true
 		})
 	}
-	return nil
+	return texts, nil
 }
 
 type folder struct {

@@ -257,15 +257,24 @@ Restoring the activation backup is a separate, explicitly approved recovery
 
 ## After every later release
 
-Nothing by hand. The migration job adds the privileges of its release to
-`abastevo_runtime` before the rollout and prints `runtime grants added`
-(B-BR-EMP-671, EDR-411). It never revokes, so a privilege that a release no
-longer needs stays until the complete script runs again. To converge it, follow
-steps 0, 1 and 3 under the agent lock whenever `git diff <SHA> <new SHA> --
-infra/db/runtime-role.sql` removes a grant, then repeat the `permission denied`
-check. Do it only when no server runs the earlier release any more; going back to it
-then needs [its privileges again](rollback.md#by-hand). The password and the secret
-do not change.
+Nothing by hand. Before the rollout the migration job leaves `abastevo_runtime`
+with the list of its release and prints `runtime grants: N added, N removed`
+(B-BR-EMP-671, EDR-458). What a release of the last 30 days, or one of the last
+ten lists, asks for stays, so the release that still serves and the one of a
+rollback keep working. New tables start closed.
+
+After a release that removed something, repeat the `permission denied` check. To see
+what is kept only for earlier releases, as the owner:
+
+```sql
+SELECT DISTINCT p FROM runtime_grant_lists, unnest(privileges) p
+EXCEPT SELECT unnest(privileges) FROM (SELECT privileges FROM runtime_grant_lists ORDER BY installed_at DESC LIMIT 1) l;
+```
+
+Take that away at once only for a security reason and only when no server runs
+an earlier release: steps 0, 1 and 3 under the agent lock. Going back then needs
+[its privileges again](rollback.md#by-hand). The password and the secret do not
+change.
 
 ## Unattended company work (off by default)
 

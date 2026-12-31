@@ -313,7 +313,8 @@ unsafe combinations; staging and production require an explicit DSN.
   inventory: `ANPFUEL_RUNTIME_GRANTS_WRITE=1 go test -tags=integration -count=1
   -run TestRuntimeScriptMatchesHead ./internal/platform/runtimegrants` (without
   the variable the test fails on a stale `infra/db/runtime-role.sql`). Never
-  hand-edit that script or grant TRUNCATE, DDL, ownership or SECURITY DEFINER.
+  hand-edit that script or grant TRUNCATE, DDL, ownership or SECURITY DEFINER. A
+  new table gives the API nothing until the inventory names it (B-BR-EMP-671).
 - API and worker connect as an ordinary login (NOSUPERUSER, NOBYPASSRLS, owns
   no table). Organization tables use forced RLS; never weaken it to make a
   query work.
