@@ -2,7 +2,7 @@
 // (B-BR-EMP-686..689). The approval of a pilot stays in pilots.ts.
 
 import { ApiError, type AdminApi } from './api.js';
-import { add, button, clear, Commands, field, node, PagedList, type Page } from './dom.js';
+import { add, button, clear, Commands, field, node, openTab, PagedList, type Page } from './dom.js';
 import { PilotsView } from './pilots.js';
 import { reasonError } from './validators.js';
 
@@ -102,7 +102,10 @@ export class CompaniesView {
     if (company.awaiting_approval) {
       const waiting = add(row, 'div', '', { class: 'admin-actions' });
       add(waiting, 'span', 'Aguardando liberação.');
-      button(waiting, 'Ir para os pedidos', () => node('pilots-title').focus());
+      button(waiting, 'Ir para os pedidos', () => {
+        openTab('view-pilots', 'pilots-section');
+        node('pilots-title').focus();
+      });
     }
     const change = CHANGES[company.state];
     if (change === undefined || !this.allows('companies.manage')) return null;

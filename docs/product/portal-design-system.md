@@ -105,7 +105,9 @@ child, next to the strip and the menu.
 | `aria-current="page"` | Menu link | The open page. The portal sets it; the frame follows it |
 
 The tab of a detail opens when its `hidden` goes away. A page that shows another
-record in a detail already open hides it first (`openPart` in `admin-web`).
+record in a detail already open hides it first (`openPart` in `admin-web`). A
+link to a part in another tab of the same page presses that tab before it moves
+the focus (`openTab`).
 
 The answer to a command stays outside the tabs, or in the tab of its button. A
 failure of an open form shows beside the button of that form.

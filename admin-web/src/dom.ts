@@ -20,6 +20,12 @@ export function openPart(id: string): void {
   part.hidden = false;
 }
 
+// Opens the tab of a section of the page before the focus goes there: a part of
+// another tab takes none. The frame points each tab at its section.
+export function openTab(page: string, section: string): void {
+  node(page).querySelector<HTMLElement>(`[aria-controls="${section}"]`)?.click();
+}
+
 export function setAlert(id: string, message: string): void {
   node(id).textContent = message;
 }

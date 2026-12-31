@@ -64,7 +64,14 @@ test('the list states the situation in words and offers only what the state acce
   assert.match(v.rows()[3].textContent, /Encerrada · Demonstração/);
   const labels = (row) => v.rows()[row].querySelectorAll('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
   assert.deepEqual([0, 1, 2, 3].map(labels), [['Suspender <b>Açaí</b>'], ['Reativar Transportes 2'], ['Ir para os pedidos'], []]);
+  // The frame makes the tabs; this one is of the approvals.
+  const tab = v.page.byId('view-pilots').appendChild(new FakeElement('button'));
+  tab.setAttribute('aria-controls', 'pilots-section');
+  const order = [];
+  tab.addEventListener('click', () => order.push(FakeElement.focused));
   v.button(2, 'Ir para os pedidos').click();
+  assert.equal(order.length, 1);
+  assert.notEqual(order[0], v.page.byId('pilots-title'), 'a part that is still closed takes no focus');
   assert.equal(FakeElement.focused, v.page.byId('pilots-title'));
 });
 
