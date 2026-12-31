@@ -156,3 +156,20 @@ WHERE org_findings.org_id=sqlc.arg(org_id)::text::uuid AND id IN (
  SELECT o.id FROM org_findings o WHERE o.org_id=sqlc.arg(org_id)::text::uuid AND o.state='OPEN' AND o.assigned_membership_id IS NULL
   AND o.escalated_at IS NULL AND o.created_at<=sqlc.arg(raised_before) ORDER BY o.created_at,o.id LIMIT sqlc.arg(row_limit))
  AND state='OPEN' AND assigned_membership_id IS NULL AND escalated_at IS NULL;
+
+-- name: FindingEmployees :many
+-- BR-FIND-007: the employees that the record under a finding concerns, by the
+-- fuelings and the reading of its evidence.
+SELECT DISTINCT u.responsible_employee_id::text AS employee_id
+FROM org_findings f JOIN org_fuelings u ON u.org_id=f.org_id
+ AND (u.id=ANY(ARRAY(SELECT jsonb_array_elements_text(f.evidence_json->'fueling_ids')::uuid)) OR u.reading_id=(f.evidence_json->>'reading_id')::uuid)
+WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND f.id=sqlc.arg(finding_id)::text::uuid;
+
+-- name: MemberIsOneOf :one
+-- Whether a member is the author or one of the employees, compared by
+-- membership, account and current employee record.
+SELECT EXISTS(SELECT 1 FROM org_memberships r WHERE r.org_id=sqlc.arg(org_id)::text::uuid AND r.id=sqlc.arg(member_id)::text::uuid AND (
+ EXISTS(SELECT 1 FROM org_memberships a WHERE a.org_id=r.org_id AND a.id=NULLIF(sqlc.arg(author_id)::text,'')::uuid AND (a.id=r.id OR a.account_id=r.account_id
+  OR org_sync_review_employee_canonical(a.org_id,a.employee_id)=org_sync_review_employee_canonical(r.org_id,r.employee_id)))
+ OR EXISTS(SELECT 1 FROM unnest(sqlc.arg(employees)::text[]) AS e(id) WHERE org_sync_review_employee_canonical(r.org_id,e.id::uuid)=org_sync_review_employee_canonical(r.org_id,r.employee_id))
+))::boolean AS party;

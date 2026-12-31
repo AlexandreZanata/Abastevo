@@ -562,6 +562,15 @@ func (f *Fixture) GrantFleetUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// They count open trips too.
+	if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000581')`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,unit_id,cost_centre_id,state) ON org_trips TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // GrantAssignmentReductions provisions only the columns the installed
@@ -642,6 +651,15 @@ func (f *Fixture) GrantMeterUsage(t *testing.T) {
 		role := pgx.Identifier{f.RuntimeRole}.Sanitize()
 		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,id,asset_id,state,occurred_at,occurred_submicro) ON org_trips TO "+role+
 			";GRANT SELECT(org_id,trip_id,occurred_at,occurred_submicro) ON org_trip_finishes TO "+role+";GRANT SELECT(org_id,asset_id) ON org_trip_held_starts TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_work_orders') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		// BR-FLEET-010: open work reads the state of the work orders too.
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,asset_id,state) ON org_work_orders TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
 			t.Fatal(err)
 		}
 	}

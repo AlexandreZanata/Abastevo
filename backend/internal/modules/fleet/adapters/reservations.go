@@ -22,7 +22,7 @@ var _ app.ReservationRepository = (*AssetStore)(nil)
 var _ app.ReservationOutcomes = (*AssetStore)(nil)
 var _ app.StartAvailabilityPort = (*AssetStore)(nil)
 var _ app.MissionReservationPort = (*AssetStore)(nil)
-var _ app.MissionReservationFulfilment = (*AssetStore)(nil)
+var _ app.ReservationFulfilment = (*AssetStore)(nil)
 
 // The fleet.md §9 reservation and block facts are the exact audit actions;
 // expired and missed are the time-driven outcomes (EDR-193).
@@ -947,26 +947,42 @@ func (s *AssetStore) MissionReservationOfTx(ctx context.Context, tx pgx.Tx, scop
 // extended by the early tolerance containing the declared start; "" when
 // none. A NO_SHOW, EXPIRED or CANCELLED reservation is never consumed.
 func (s *AssetStore) FulfilMissionReservationDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, mission, trip, asset string, declared time.Time) (string, error) {
+	return s.fulfilReservation(ctx, db, scope, mission, trip, asset, declared, func(queries *q.Queries, org string, early int32, at pgtype.Timestamptz) (string, int64, error) {
+		row, err := queries.FulfillableMissionReservation(ctx, q.FulfillableMissionReservationParams{OrgID: org, MissionID: mission, AssetID: asset, EarlySeconds: early, Declared: at})
+		return row.ID, row.Revision, err
+	})
+}
+
+// FulfilEmployeeReservationDBTX does the same for a reservation that names the
+// driver of the trip as its employee.
+func (s *AssetStore) FulfilEmployeeReservationDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, employee, trip, asset string, declared time.Time) (string, error) {
+	return s.fulfilReservation(ctx, db, scope, employee, trip, asset, declared, func(queries *q.Queries, org string, early int32, at pgtype.Timestamptz) (string, int64, error) {
+		row, err := queries.FulfillableEmployeeReservation(ctx, q.FulfillableEmployeeReservationParams{OrgID: org, EmployeeID: employee, AssetID: asset, EarlySeconds: early, Declared: at})
+		return row.ID, row.Revision, err
+	})
+}
+
+func (s *AssetStore) fulfilReservation(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, holder, trip, asset string, declared time.Time,
+	choose func(*q.Queries, string, int32, pgtype.Timestamptz) (string, int64, error)) (string, error) {
 	db = syncapp.Borrow(db)
-	if s == nil || db == nil || database.ValidateOrgDBTX(ctx, db, scope) != nil || !validID(mission) || !validID(trip) || !validID(asset) || declared.IsZero() {
+	if s == nil || db == nil || database.ValidateOrgDBTX(ctx, db, scope) != nil || !validID(holder) || !validID(trip) || !validID(asset) || declared.IsZero() {
 		return "", app.ErrUnavailable
 	}
 	queries := q.New(db)
 	org := scope.OrgID().String()
-	row, err := queries.FulfillableMissionReservation(ctx, q.FulfillableMissionReservationParams{OrgID: org, MissionID: mission, AssetID: asset,
-		EarlySeconds: int32(app.EarlyStartTolerance / time.Second), Declared: timestamp(declared.Truncate(time.Microsecond))})
+	id, revision, err := choose(queries, org, int32(app.EarlyStartTolerance/time.Second), timestamp(declared.Truncate(time.Microsecond)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
 	if err != nil {
 		return "", storeError(ctx, err)
 	}
-	n, err := queries.FulfilReservationRow(ctx, q.FulfilReservationRowParams{TripID: trip, OrgID: org, ID: row.ID, Revision: row.Revision})
+	n, err := queries.FulfilReservationRow(ctx, q.FulfilReservationRowParams{TripID: trip, OrgID: org, ID: id, Revision: revision})
 	if err != nil {
 		return "", storeError(ctx, err)
 	}
 	if n != 1 {
 		return "", app.ErrUnavailable
 	}
-	return row.ID, nil
+	return id, nil
 }

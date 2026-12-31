@@ -425,7 +425,7 @@ func grantTripFieldFixture(t *testing.T, f *orgtest.Fixture) {
 	t.Helper()
 	// In script-grants mode this fixture role stays unused. The runtime then uses the reviewed production SQL.
 	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
-	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_compliance_items,org_work_orders,org_station_agreements,org_fuel_authorizations,org_route_plans,org_trip_mission_links TO "+role+";GRANT SELECT ON org_trips TO "+role+";GRANT UPDATE(state) ON org_trips TO "+role); err != nil {
+	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_compliance_items,org_work_orders,org_station_agreements,org_fuel_authorizations,org_route_plans,org_trip_mission_links,org_assets,org_asset_categories,org_f6_commands TO "+role+";GRANT SELECT ON org_trips TO "+role+";GRANT UPDATE(state) ON org_trips TO "+role); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -538,4 +538,73 @@ func TestVisitMissionFallbackPreservesTripRevision(t *testing.T) {
 	if r := read(); r["linked_mission_id"] != nil || r["plan"].(map[string]any)["revision"] != float64(1) {
 		t.Fatal("own first revision should supersede mission")
 	}
+}
+
+// BR-ROUTE-010: the company does not have to remember that the vehicle is
+// heavy. Its record, or the licence it asks for, tells the driver that the
+// route is for a car.
+func TestTripFieldSaysTheRouteOfAHeavyVehicleIsForACar(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	org := x.scope.OrgID().String()
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	grantTripFieldFixture(t, x.f)
+	revision := 0
+	save := func(heavy bool) {
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": "TRIP", "owner_id": x.trip, "heavy_asset_notice": heavy,
+			"waypoints": []map[string]any{{"sequence": 1, "label": "Origin", "source": "COORDINATES", "lat_e7": -100000000, "lon_e7": -500000000}, {"sequence": 2, "label": "Dest", "source": "COORDINATES", "lat_e7": -101000000, "lon_e7": -501000000}},
+			"options":   map[string]any{"avoid_toll": false, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+		if revision > 0 {
+			body["revision"] = revision
+		}
+		matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/routes/plans/save", body, 200, "", "", nil)
+		revision++
+	}
+	asset := ""
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT asset_id::text FROM org_trips WHERE org_id=$1 AND id=$2`, org, x.trip).Scan(&asset); err != nil {
+		t.Fatal(err)
+	}
+	describe := func(kind, label string) {
+		plantRow(t, x.f, `UPDATE org_assets SET kind=$3 WHERE org_id=$1 AND id=$2`, org, asset, kind)
+		plantRow(t, x.f, `UPDATE org_asset_categories SET label=$3 WHERE org_id=$1 AND id=(SELECT category_id FROM org_assets WHERE org_id=$1 AND id=$2)`, org, asset, label)
+	}
+	warned := func(t *testing.T, want bool) {
+		t.Helper()
+		field, err := referenceStore(x.selfIntakeState).PullTripField(t.Context(), x.source, x.trip)
+		var plan struct {
+			Heavy bool `json:"heavy_asset_notice"`
+		}
+		if err != nil || json.Unmarshal(field.Plan, &plan) != nil || plan.Heavy != want {
+			t.Fatal("notice of a heavy vehicle", plan.Heavy, "want", want, err)
+		}
+	}
+	save(false)
+	for _, c := range []struct {
+		kind, label string
+		heavy       bool
+	}{
+		{"VEHICLE", "Caminhonete", false}, {"VEHICLE", "Carro de passeio", false}, {"VEHICLE", "Caminhão toco", true}, {"VEHICLE", "CAMINHAO 3/4", true},
+		{"VEHICLE", "Cavalo mecânico", true}, {"VEHICLE", "Carreta", true}, {"VEHICLE", "Ônibus rodoviário", true}, {"MACHINE", "Colheitadeira", true},
+	} {
+		t.Run(c.kind+" "+c.label, func(t *testing.T) { describe(c.kind, c.label); warned(t, c.heavy) })
+	}
+	t.Run("licence of the vehicle", func(t *testing.T) {
+		describe("VEHICLE", "Frota norte")
+		warned(t, false)
+		for n, licence := range []string{"B", "D", "ACC", "E"} {
+			id := onboardingID(t)
+			plantRow(t, x.f, `INSERT INTO org_f6_commands(org_id,operation_id,scope_kind,entity_id,request_hash,result_json)
+ VALUES($1,$2,'maint.plan.save',$3,repeat('a',64),jsonb_build_object('qualification',jsonb_build_object('revision',$4::int,'load_kind','CARGO','category',$5::text)))`, org, id, asset, n+1, licence)
+			warned(t, licence == "D" || licence == "E")
+		}
+	})
+	t.Run("choice of the company", func(t *testing.T) {
+		describe("VEHICLE", "Carro de passeio")
+		plantRow(t, x.f, `DELETE FROM org_f6_commands WHERE org_id=$1 AND scope_kind='maint.plan.save'`, org)
+		warned(t, false)
+		save(true)
+		warned(t, true)
+	})
 }

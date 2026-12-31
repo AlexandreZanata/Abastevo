@@ -1003,6 +1003,7 @@ sql:
       - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000242_organization_checklist_runs.sql
       - db/migrations/000255_organization_trip_checklist_gate.sql
+      - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000557_checklist_evidence.sql
     gen:
       go:
@@ -1168,6 +1169,7 @@ sql:
       - db/migrations/000209_org_document_links.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000216_organization_meter_reading_states.sql
+      - db/migrations/000217_organization_asset_reservations.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000227_organization_trip_missions.sql

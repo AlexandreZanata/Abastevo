@@ -88,6 +88,9 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			return out{}, err
 		}
 		for _, c := range items {
+			if c.State, err = expiryState(c); err != nil {
+				return out{}, err
+			}
 			res.comp = append(res.comp, app.ComplianceView{
 				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
 				ExpiryDay: c.ExpiryDay, LeadDays: int(c.LeadDays), State: c.State, DocumentID: c.DocumentID,
@@ -97,6 +100,27 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 		return res, nil
 	})
 	return v.plans, v.comp, err
+}
+
+// expiryState is the state of an expiry on the day of its place. The stored one
+// is the state on the day of the record (BR-MAINT-038).
+func expiryState(c qintel.VisibleComplianceRow) (string, error) {
+	if c.State == string(plan.StateSkipped) || c.State == string(plan.StateDone) {
+		return c.State, nil
+	}
+	if c.Renewed {
+		return string(plan.StateDone), nil
+	}
+	expiry, err := parseDay(c.ExpiryDay)
+	if err != nil {
+		return "", err
+	}
+	today, err := parseDay(c.Today)
+	if err != nil {
+		return "", err
+	}
+	state, _ := plan.EvaluateCompliance(expiry, today, int(c.LeadDays))
+	return string(state), nil
 }
 
 func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.SavePlanInput) (map[string]any, bool, error) {
@@ -222,27 +246,18 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			if !validUUID(in.PlanID) {
 				return app.ErrInvalid
 			}
-			var pSpec plan.PlanSpec
-			var assetID, rebaseRule, occID, occState string
-			var occurrenceRevision int64
-			var occurrenceDay *time.Time
-			var seq int
-			var dueOdo, dueHour *int64
-			err := tx.QueryRow(ctx, qintel.LockServiceOccurrence, org, in.PlanID).
-				Scan(&assetID, &pSpec.DistanceIntervalM, &pSpec.DistanceLeadM, &pSpec.HourIntervalS, &pSpec.HourLeadS,
-					&pSpec.TimeIntervalDays, &pSpec.TimeIntervalMonths, &pSpec.TimeLeadDays, &pSpec.BaselineDay, &pSpec.BaselineOdometerM, &pSpec.BaselineHourS, &rebaseRule,
-					&occID, &seq, &occState, &dueOdo, &dueHour, &occurrenceRevision, &occurrenceDay)
+			open, err := lockService(ctx, tx, org, in.PlanID)
 			if err != nil {
 				return mapPGErr(err)
 			}
-			if in.OccurrenceID != "" && (occID != in.OccurrenceID || occurrenceRevision != in.OccurrenceRevision) {
+			if in.OccurrenceID != "" && (open.id != in.OccurrenceID || open.revision != in.OccurrenceRevision) {
 				return app.ErrConflict
 			}
 			if in.ServiceMeterID != "" {
 				if s.ServiceMeter == nil {
 					return app.ErrUnavailable
 				}
-				window, err := s.ServiceMeter.ServiceWindowTx(ctx, tx, scope, fleet.FleetActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, assetID, in.ServiceMeterID)
+				window, err := s.ServiceMeter.ServiceWindowTx(ctx, tx, scope, fleet.FleetActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, open.asset, in.ServiceMeterID)
 				if errors.Is(err, fleet.ErrNotFound) {
 					return app.ErrNotFound
 				}
@@ -270,7 +285,7 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 					winDay = &wd
 				}
 				evalRes, err := plan.Evaluate(plan.PlanEvalInput{
-					Plan: pSpec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS, OccurrenceDueDay: occurrenceDay,
+					Plan: open.spec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS, OccurrenceDueDay: open.dueDay,
 					WindowStartDay: winDay, WindowStartOdoM: in.WindowStartOdoM,
 				})
 				if err != nil {
@@ -280,69 +295,25 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 					UPDATE org_maintenance_occurrences
 					SET state=$3, remaining_m=$4, remaining_s=$5, days_to_due=$6, projected_due_day=$7, deciding_trigger=$8, reading_revision=$9, revision=revision+1, updated_at=clock_timestamp()
 					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, occID, string(evalRes.State), evalRes.RemainingM, evalRes.RemainingS, evalRes.DaysToDue, evalRes.ProjectedDueDay, string(evalRes.DecidingTrigger), in.ReadingRevision); err != nil {
+					org, open.id, string(evalRes.State), evalRes.RemainingM, evalRes.RemainingS, evalRes.DaysToDue, evalRes.ProjectedDueDay, string(evalRes.DecidingTrigger), in.ReadingRevision); err != nil {
 					return mapPGErr(err)
 				}
 				proj := ""
 				if evalRes.ProjectedDueDay != nil {
 					proj = evalRes.ProjectedDueDay.Format("2006-01-02")
 				}
-				out = map[string]any{"occurrence_id": occID, "state": string(evalRes.State), "projected_due_day": proj, "deciding_trigger": string(evalRes.DecidingTrigger)}
+				out = map[string]any{"occurrence_id": open.id, "state": string(evalRes.State), "projected_due_day": proj, "deciding_trigger": string(evalRes.DecidingTrigger)}
 			} else {
-				targetState := "DONE"
+				end := serviceEnd{state: plan.StateDone, day: evalDay, odometerM: in.CurrentOdometerM, hourS: in.CurrentHourS, reason: in.Reason}
 				if in.Action == "SKIP_OCCURRENCE" {
 					if strings.TrimSpace(in.Reason) == "" {
 						return app.ErrInvalid
 					}
-					targetState = "SKIPPED"
+					end.state = plan.StateSkipped
 				}
-				if _, err := tx.Exec(ctx, `
-					UPDATE org_maintenance_occurrences
-					SET state=$3, completed_day=$4, completed_odometer_m=$5, completed_hour_s=$6, skip_reason=$7, revision=revision+1, updated_at=clock_timestamp()
-					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, occID, targetState, evalDay, in.CurrentOdometerM, in.CurrentHourS, in.Reason); err != nil {
-					return mapPGErr(err)
+				if out, err = s.endService(ctx, tx, org, open, end); err != nil {
+					return err
 				}
-				nextID, _ := s.NewID()
-				nextBaseDay := evalDay
-				if targetState == "SKIPPED" {
-					rebaseRule = string(plan.RebaseActual)
-				} else if rebaseRule == string(plan.RebaseScheduled) && occurrenceDay != nil {
-					nextBaseDay = *occurrenceDay
-				}
-				var nextOdo, nextHour, nextDueOdo, nextDueHour *int64
-				if pSpec.DistanceIntervalM != nil && dueOdo != nil {
-					comp := *dueOdo
-					if in.CurrentOdometerM != nil {
-						comp = *in.CurrentOdometerM
-					}
-					nextDue := plan.RebaseNextMeter(*dueOdo, comp, *pSpec.DistanceIntervalM, plan.RebaseRule(rebaseRule))
-					nextOdo = &comp
-					nextDueOdo = &nextDue
-				}
-				if pSpec.HourIntervalS != nil && dueHour != nil {
-					comp := *dueHour
-					if in.CurrentHourS != nil {
-						comp = *in.CurrentHourS
-					}
-					nextDue := plan.RebaseNextMeter(*dueHour, comp, *pSpec.HourIntervalS, plan.RebaseRule(rebaseRule))
-					nextHour = &comp
-					nextDueHour = &nextDue
-				}
-				_ = nextOdo
-				_ = nextHour
-				var nextDueDay *time.Time
-				if pSpec.TimeIntervalDays != nil || pSpec.TimeIntervalMonths != nil {
-					d := plan.AddIntervalDay(nextBaseDay, pSpec.TimeIntervalMonths, pSpec.TimeIntervalDays)
-					nextDueDay = &d
-				}
-				if _, err := tx.Exec(ctx, `
-					INSERT INTO org_maintenance_occurrences(org_id,id,plan_id,asset_id,sequence,state,due_odometer_m,due_hour_s,due_day)
-					VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,'UPCOMING',$6,$7,$8)`,
-					org, nextID, in.PlanID, assetID, seq+1, nextDueOdo, nextDueHour, nextDueDay); err != nil {
-					return mapPGErr(err)
-				}
-				out = map[string]any{"closed_occurrence_id": occID, "closed_state": targetState, "next_occurrence_id": nextID, "next_due_odometer_m": nextDueOdo, "next_due_hour_s": nextDueHour}
 			}
 		case "QUALIFICATION_POLICY":
 			if err := requireRecords(ctx, tx, org, assetRecords, in.AssetID); err != nil {
@@ -909,6 +880,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					SET state='COMPLETED', lines_json=$3::jsonb, parts_cents=$4, service_cents=$5, discount_cents=$6, paid_cents=$7, arithmetic_mismatch=$8, invoice_document_id=COALESCE($9::uuid,invoice_document_id), completed_at=clock_timestamp(), revision=revision+1
 					WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.WorkOrderID, linesRaw, rec.PartsCentavos, rec.ServiceCentavos, in.DiscountCents, paid, rec.ArithmeticMismatch, optText(in.InvoiceDocumentID))
+				if err == nil && originKind == "PREVENTIVE_OCCURRENCE" {
+					err = s.endServiceOfOrder(ctx, tx, org, assetID, originID.String)
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "COMPLETED", "parts_cents": rec.PartsCentavos, "service_cents": rec.ServiceCentavos, "arithmetic_mismatch": rec.ArithmeticMismatch, "revision": rev + 1}
 			case "RELEASE_HOLD":
 				if !holdOpen {

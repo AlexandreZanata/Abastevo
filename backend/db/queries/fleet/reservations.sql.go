@@ -353,7 +353,7 @@ type FulfilReservationRowParams struct {
 	Revision int64  `json:"revision"`
 }
 
-// Compare-and-set of CONFIRMED -> FULFILLED with the linked trip.
+// Compare-and-set of CONFIRMED -> FULFILLED with its trip.
 func (q *Queries) FulfilReservationRow(ctx context.Context, arg FulfilReservationRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, fulfilReservationRow,
 		arg.TripID,
@@ -365,6 +365,41 @@ func (q *Queries) FulfilReservationRow(ctx context.Context, arg FulfilReservatio
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const fulfillableEmployeeReservation = `-- name: FulfillableEmployeeReservation :one
+SELECT id::text AS id,revision FROM org_asset_reservations
+WHERE org_id=CAST($1::text AS uuid) AND employee_id=CAST($2::text AS uuid) AND asset_id=CAST($3::text AS uuid)
+ AND state='CONFIRMED' AND transaction_timestamp()<org_asset_reservation_deadline(starts_at,ends_at,no_show_tolerance)
+ AND starts_at-make_interval(secs=>$4::int)<=$5::timestamptz AND $5::timestamptz<ends_at
+ORDER BY starts_at,id LIMIT 1 FOR UPDATE
+`
+
+type FulfillableEmployeeReservationParams struct {
+	OrgID        string             `json:"org_id"`
+	EmployeeID   string             `json:"employee_id"`
+	AssetID      string             `json:"asset_id"`
+	EarlySeconds int32              `json:"early_seconds"`
+	Declared     pgtype.Timestamptz `json:"declared"`
+}
+
+type FulfillableEmployeeReservationRow struct {
+	ID       string `json:"id"`
+	Revision int64  `json:"revision"`
+}
+
+// B-BR-EMP-414: the same choice among the reservations that name the driver.
+func (q *Queries) FulfillableEmployeeReservation(ctx context.Context, arg FulfillableEmployeeReservationParams) (FulfillableEmployeeReservationRow, error) {
+	row := q.db.QueryRow(ctx, fulfillableEmployeeReservation,
+		arg.OrgID,
+		arg.EmployeeID,
+		arg.AssetID,
+		arg.EarlySeconds,
+		arg.Declared,
+	)
+	var i FulfillableEmployeeReservationRow
+	err := row.Scan(&i.ID, &i.Revision)
+	return i, err
 }
 
 const fulfillableMissionReservation = `-- name: FulfillableMissionReservation :one

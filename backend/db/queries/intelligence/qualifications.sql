@@ -24,11 +24,21 @@ FROM org_employee_identities e LEFT JOIN org_driver_profiles p ON p.org_id=e.org
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.id=ANY(sqlc.arg(candidates)::text[]::uuid[]);
 
 -- name: VisibleCompliance :many
+-- BR-MAINT-038: the day of the unit where the vehicle or the employee is, and
+-- whether an item of the same subject and kind expires later.
 SELECT c.id::text AS id, c.subject_kind, c.subject_id::text AS subject_id, c.item_kind,
        c.expiry_day::text AS expiry_day, c.lead_days, c.state, COALESCE(c.document_id::text,'')::text AS document_id,
-       c.licence_category, c.revision
+       c.licence_category, c.revision,
+       (statement_timestamp() AT TIME ZONE COALESCE(u.time_zone,o.time_zone))::date::text AS today,
+       EXISTS(SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
+         AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')::boolean AS renewed
 FROM org_compliance_items c
+JOIN organizations o ON o.org_id=c.org_id
+LEFT JOIN org_asset_unit_periods a ON c.subject_kind='ASSET' AND a.org_id=c.org_id AND a.asset_id=c.subject_id
+  AND a.valid_from<=statement_timestamp() AND (a.valid_to IS NULL OR a.valid_to>statement_timestamp())
+LEFT JOIN org_employee_profiles e ON c.subject_kind='EMPLOYEE' AND e.org_id=c.org_id AND e.employee_id=c.subject_id
+LEFT JOIN org_units u ON u.org_id=c.org_id AND u.id=COALESCE(a.unit_id,e.home_unit_id)
 WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND
   (c.subject_kind='ASSET' OR (org_driver_licence_control(sqlc.arg(org_id)::text::uuid)
-    AND NOT EXISTS (SELECT 1 FROM org_onboarding_commands o WHERE o.org_id=sqlc.arg(org_id)::text::uuid AND o.kind='CREATED' AND o.terms_kind='PILOT')))
+    AND NOT EXISTS (SELECT 1 FROM org_onboarding_commands t WHERE t.org_id=sqlc.arg(org_id)::text::uuid AND t.kind='CREATED' AND t.terms_kind='PILOT')))
 ORDER BY c.expiry_day,c.id;

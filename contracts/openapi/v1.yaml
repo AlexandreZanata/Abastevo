@@ -30377,7 +30377,7 @@ paths:
         source state outside the fleet lifecycle table is CONFLICT with no effect. Exactly one audit event, revision
         snapshot, receipt and (for a state change) immutable lifecycle history row commit together; an identical
         retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses are private no-store.
-        Source-pinned synthetic construction does not authorize production or legal disposal records. ACTIVE to INACTIVE with a required reason. Open trips or work orders refuse with ASSET_HAS_OPEN_OPERATIONS naming only the open kinds (until those modules exist the runtime source answers none). Assignments and allocation periods are unchanged.
+        Source-pinned synthetic construction does not authorize production or legal disposal records. ACTIVE to INACTIVE with a required reason. Open work refuses with ASSET_HAS_OPEN_OPERATIONS naming only the open kinds, TRIP for a trip in progress or paused and WORK_ORDER for a work order outside CLOSED, REJECTED and CANCELLED. Assignments and allocation periods are unchanged.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -38198,7 +38198,8 @@ paths:
         IN_PROGRESS or terminal mission is CONFLICT; an overlap with a confirmed reservation or a block is
         RESERVATION_CONFLICT carrying only that window; an unknown or another organization's mission is NOT_FOUND.
         Confirmation and cancellation stay on the fleet reservation routes under fleet.reservation.manage. The mission's
-        linked trip start consumes the confirmed reservation once (FULFILLED); a no-show is released once by the outcome
+        linked trip start consumes the confirmed reservation once (FULFILLED), and the start of a reserved employee does
+        the same with the employee's own reservation of that vehicle; a no-show is released once by the outcome
         job. Same operation and digest returns the first result with replayed=true and no second audit event; another
         digest is OPERATION_ID_REUSED (EMP-TRIP-023, B-BR-EMP-414).
       security:
@@ -40820,7 +40821,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansList
       summary: List preventive maintenance plans and compliance expiry items
-      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage.
+      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41526,7 +41527,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsList
       summary: List operational intelligence findings
-      description: Lists operational anomaly findings with non-proof notice under find.finding.read.
+      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41632,7 +41633,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsDecide
       summary: Claim, resolve, raise, reprocess, or benchmark findings
-      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve.
+      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -52876,7 +52877,7 @@ components:
                   avoid_motorway: {type: boolean}
                   avoid_ferry: {type: boolean}
                   avoid_unpaved: {type: boolean}
-                  heavy_asset_notice: {type: boolean}
+                  heavy_asset_notice: {type: boolean, description: "True when the plan says so or the record of the vehicle shows that it is heavy (BR-ROUTE-010)."}
                   planned_distance_metres: {type: [integer, 'null'], minimum: 1}
                   planned_distance_source: {type: [string, 'null'], enum: [MANUAL, ENGINE, null]}
                   updated_at: {type: string, format: date-time}
@@ -79417,8 +79418,8 @@ components:
         unit: {type: string}
         quantity_milli: {type: integer}
         delta_milli: {type: integer}
-        amount_centavos: {type: integer}
-        measured_milli: {type: integer}
+        amount_centavos: {type: integer, description: Required for a RECEIPT. Send 0 only for fuel received free of charge.}
+        measured_milli: {type: integer, description: Required for a RECONCILE. Send 0 only for a tank measured empty.}
         asset_id: {type: string}
         counterpart_tank_id: {type: string}
         supplier_id: {type: string}

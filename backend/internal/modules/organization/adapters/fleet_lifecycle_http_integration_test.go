@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The actual composed company-cookie entry with production NoOpenWork wiring.
+// The actual composed company-cookie entry with the production sources of open work.
 func TestFleetLifecycleThroughComposedCompanyHTTP(t *testing.T) {
 	fx := legalFixture(t)
 	_ = lifecycleStore(t, fx)

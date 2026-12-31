@@ -85,6 +85,9 @@ data class WorkOrderReconciliation(
 )
 
 object EnterpriseMaintenanceCalculator {
+    // Valid readings at least 7 days apart in the 30 days before the last one (BR-MAINT-012).
+    private val PROJECTION_WINDOW_DAYS = 7L..30L
+
     fun addIntervalDay(base: LocalDate, months: Int?, days: Int?): LocalDate {
         var d = base
         if (months != null && months > 0) d = d.plusMonths(months.toLong())
@@ -127,7 +130,7 @@ object EnterpriseMaintenanceCalculator {
             if (rem > 0L && windowStartDay != null && windowStartOdoM != null) {
                 val elapsedDays = ChronoUnit.DAYS.between(windowStartDay, evalDay)
                 val winUsage = currentOdoM - windowStartOdoM
-                if (elapsedDays > 0L && winUsage > 0L) {
+                if (elapsedDays in PROJECTION_WINDOW_DAYS && winUsage > 0L) {
                     val num = BigInteger.valueOf(rem).multiply(BigInteger.valueOf(elapsedDays))
                     val den = BigInteger.valueOf(winUsage)
                     val ceilDays = num.add(den.subtract(BigInteger.ONE)).divide(den).longValueExact()

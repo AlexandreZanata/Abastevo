@@ -81,6 +81,11 @@ any actual or scheduled rebasing. Calendar intervals start on completion
 for actual schedules and on the previous deadline for fixed schedules.
 A dismissal starts a new interval on that day. Recomputing preserves
 the current deadline, including dates published by earlier clients.
+Completing the work order of an occurrence closes it on the day of the
+vehicle, and an order that returns for rework opens no other service. When
+the command brings no reading, the last valid one of the vehicle in use
+starts the next interval; the previous deadline does so only for a vehicle
+without readings.
 
 Individual tyres require explicit activation by a workshop manager outside
 the pilot. Commands identify the serial, work order, vehicle, position and
