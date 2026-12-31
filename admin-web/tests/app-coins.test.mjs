@@ -428,3 +428,18 @@ test('each permission opens only its part, and nobody else reaches the page', as
   assert.equal(manager.byId('coins-account-section').hidden, false);
   assert.deepEqual(manager.reads, [], 'the queue is not asked for without its permission');
 });
+
+// BO-40: absent is unknown, not zero.
+test('a visit says how many earlier ones of the driver were fraud', async () => {
+  let driver = visit.driver;
+  const page = await open({ [`GET reviews/${visit.id}`]: () => ({ ...visit, driver }) });
+  for (const [fraud, line, badge] of [
+    [undefined, '2 aprovadas, 1 recusada', false], [0, '2 aprovadas, 1 recusada, nenhuma com fraude', false], [1, '2 aprovadas, 1 recusada, 1 com fraude', true],
+  ]) {
+    driver = { ...visit.driver, ...(fraud === undefined ? {} : { fraud_visits: fraud }) };
+    await press(page.byId('coins-queue-list'), 'Posto Modelo');
+    const earlier = page.detail.querySelectorAll('div').find((row) => row.children[0]?.textContent === 'Análises anteriores');
+    assert.equal(earlier.children[1].textContent, line);
+    assert.equal(page.detail.textContent.includes('Já teve visita marcada como fraude.'), badge);
+  }
+});
