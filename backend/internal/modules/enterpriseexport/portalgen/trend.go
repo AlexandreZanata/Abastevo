@@ -57,6 +57,8 @@ type trendData struct {
 	// weeks is the calendar that the points of years index, and years keeps
 	// every shown week for monthly tables (B-BR-HIST-19/20).
 	weeks []time.Time
+	// ends holds the last day of each of these weeks.
+	ends  []string
 	years map[trendKey][]enterpriseexport.PriceHistoryPoint
 }
 
@@ -99,6 +101,7 @@ func (g *generator) loadTrends(manifest enterpriseexport.Manifest) (trendData, e
 				return data, enterpriseexport.ErrUnverifiedSnapshot
 			}
 			data.weeks = append(data.weeks, start)
+			data.ends = append(data.ends, week.SurveyEnd)
 			if start.After(data.newest) {
 				data.newest = start
 			}

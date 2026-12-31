@@ -4,11 +4,11 @@ package portalgen
 // Preços, Fiscalização, Curiosidades, Fórum and Metodologia. They share the
 // page opening, fields, divider lists and tables styled under body.hub.
 const hubTemplates = `
-{{define "priceSummary"}}{{if .}}<div class="table-wrap data-table table-stack">
+{{define "priceSummary"}}{{if .Rows}}<div class="table-wrap data-table table-stack">
   <table>
-    <caption>Resumo por combustível: postos na amostra, menor preço, média e maior preço; cálculo abastevo</caption>
+    <caption>Resumo por combustível{{if .Period}} na pesquisa da ANP de {{.Period}}{{end}}: postos na amostra, menor preço, média e maior preço; cálculo abastevo</caption>
     <thead><tr><th scope="col">Combustível</th><th scope="col" class="num">Postos na amostra</th><th scope="col" class="num">Menor preço</th><th scope="col" class="num">Média</th><th scope="col" class="num">Maior preço</th><th scope="col" class="go"><span class="search-label">Abrir</span></th></tr></thead>
-    <tbody>{{range .}}<tr{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
+    <tbody>{{range .Rows}}<tr{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
       <td data-label="Combustível">{{if .FuelHref}}<a class="row-title" href="{{.FuelHref}}">{{.Fuel}}</a>{{else}}<span class="row-title">{{.Fuel}}</span>{{end}}{{if ne .Unit "L"}} <span class="unit">por {{unitShort .Unit}}</span>{{end}}{{if .Insufficient}} <span class="tag tag-warn">amostra pequena</span>{{end}}</td>
       <td class="num" data-label="Postos na amostra">{{group .Stations}}</td>
       <td class="num" data-label="Menor preço">{{brl .Min}}</td>
@@ -63,7 +63,7 @@ const hubTemplates = `
   <h2>Estados com resumo</h2>
   {{if .States}}{{template "stateRows" .States}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem preços nesta publicação.</strong><p>A pesquisa mais recente não tem observações publicadas.</p></div></div>{{end}}
   <h2>Resumo nacional</h2>
-  {{template "priceSummary" .National}}
+  {{template "priceSummary" (summaryTable .National .Period)}}
   {{template "modules" .}}
   <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p></div>
 </main>
@@ -74,7 +74,7 @@ const hubTemplates = `
   <div class="page-head">
     <div>
       <h1>Preços por combustível</h1>
-      <p>Compare os preços encontrados nos postos pesquisados pela ANP.</p>
+      {{if .Answer}}<p class="lead" data-answer>{{.Answer}}</p>{{else}}<p>Compare os preços encontrados nos postos pesquisados pela ANP.</p>{{end}}
     </div>
   </div>
   <div class="head-controls">
@@ -85,7 +85,7 @@ const hubTemplates = `
     <a class="quiet-link" href="/metodologia/#media-da-amostra">Como calculamos a média</a>
   </div>
   <h2>Resumo nacional</h2>
-  {{template "priceSummary" .National}}
+  {{template "priceSummary" (summaryTable .National .Period)}}
   <p class="note-inline"><span class="ico ico-info" aria-hidden="true"></span><span>Cálculo do Abastevo com dados da ANP, em R$ por litro salvo indicação. Os preços podem ter mudado desde a coleta, e a amostra não cobre todos os postos.</span></p>
   <p class="arrow-row">{{if .MarketHref}}<a class="arrow-link" href="{{.MarketHref}}">Ver a frota do Brasil no Abastevo Mercado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .SearchFuels}}<a class="arrow-link" href="#explorar-precos">Ver preços posto a posto <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .States}}<a class="arrow-link" href="#estados">Comparar por estado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
@@ -106,7 +106,8 @@ const hubTemplates = `
   <h2>Menores preços encontrados na amostra</h2>
   {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div></div>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p></div>
+  <p>Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p>
+  {{template "priceSource" .}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -158,14 +159,14 @@ const hubTemplates = `
         <td class="num" data-label="Valor">{{if .Amount}}{{.Amount}}{{else}}—{{end}}</td>
         <td data-label="Vencimento">{{if .DueOn}}{{.DueOn}}{{else}}—{{end}}</td>
         <td data-label="Decisão">{{if .DecidedOn}}{{.DecidedOn}}{{else}}{{if .AsOf}}{{.AsOf}}{{else}}—{{end}}{{end}}</td>
-        <td data-label="Vínculo">{{if .StationHref}}<span><a href="{{.StationHref}}">{{.StationName}}</a>{{if .StationLegalName}}<small class="station-legal-name muted">{{.StationLegalName}}</small>{{end}}</span>{{else}}{{.AssociationLabel}}{{end}}</td>
+        <td data-label="Vínculo">{{if .StationHref}}<span><a href="{{.StationHref}}">{{.StationName}}</a>{{if .StationLegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.StationLegalName}}</small>{{end}}</span>{{else}}{{.AssociationLabel}}{{end}}</td>
         <td data-label="Detalhe"><a href="/fiscalizacao/registro/{{.RecordID}}/">Abrir</a></td>
       </tr>{{end}}</tbody>
     </table></div>{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem registros oficiais nesta edição.</strong></div></div>{{end}}
     <p class="arrow-row">{{if .PrevHref}}<a class="arrow-link" href="{{.PrevHref}}">Página anterior</a>{{end}}{{if .NextHref}}<a class="arrow-link" href="{{.NextHref}}">Próxima página <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   </section>
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpFinesSource"}}. Edição {{.Manifest.Edition}} · período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
+  <div class="source"><p data-citation>{{template "anpFinesSource"}}, edição {{.Manifest.Edition}}. Organização: Abastevo.{{template "citationAddress" .}}</p><p class="muted">Período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
   <div class="links"><a href="/metodologia/">Metodologia e fontes</a>{{if .OfficialOnly}}{{else}}<a href="/consultar/">Consultar preços</a>{{end}}</div>
   {{else}}
   <div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Fiscalização ainda não disponível</strong><p>Este recorte depende da aceitação do fluxo oficial de fiscalização e da associação segura ao posto. Até lá, nenhum registro é exibido.</p><p>O adaptador oficial existe como contrato local, mas o fluxo ao vivo, a cobertura completa e a associação segura ao posto ainda não foram aceitos. Publicar uma lista parcial ou inventar registros seria pior do que dizer “ainda não disponível”.</p></div></div>
@@ -298,7 +299,8 @@ const hubTemplates = `
           <li>Rankings são “menores preços encontrados nesta amostra e período”, com contagem de postos, empates e exclusões.</li>
           <li>Um município só recebe ranking com pelo menos 5 postos com observação; abaixo disso, mostramos amostra insuficiente.</li>
           <li>Semana ausente é lacuna, nunca preço zero. Um mínimo histórico não é uma oferta atual.</li>
-          <li>A publicação pública de preços reais depende de direitos compatíveis e de uma política registrada de precisão monetária para preços com mais de três casas decimais.</li>
+          <li>A precisão dos preços é de até três casas decimais. Um valor da planilha com mais casas só entra quando a diferença vem do formato do arquivo.</li>
+          {{if not .OfficialOnly}}<li>As condições e os direitos de uso dos dados estão nas <a href="/dados/#notas">notas da página de dados</a>.</li>{{end}}
         </ul>
       </section>
       <section id="media-da-amostra">

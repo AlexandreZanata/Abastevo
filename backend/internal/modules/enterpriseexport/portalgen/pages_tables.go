@@ -187,14 +187,17 @@ func isIBGE(value string) bool {
 	return true
 }
 
+// stationPlace names the city of a station in a table. A reader does not know
+// the IBGE code, so without a name the state stands alone.
 func stationPlace(station enterpriseexport.Station) string {
-	if station.MunicipalityCode != "" && station.State != "" {
-		return station.MunicipalityCode + "/" + station.State
+	city := stationMunicipalityName(station)
+	switch {
+	case city != "" && station.State != "":
+		return placeLabel(city, station.State)
+	case station.State != "":
+		return ufName(station.State)
 	}
-	if station.State != "" {
-		return station.State
-	}
-	return "localização não informada"
+	return city
 }
 
 // City comparisons use only the current survey, in litres, on the same host.

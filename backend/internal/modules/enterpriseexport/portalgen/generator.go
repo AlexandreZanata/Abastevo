@@ -107,7 +107,9 @@ type Manifest struct {
 	OfficialRecords    *officialPin      `json:"official_records,omitempty"`
 	OfficialOnly       bool              `json:"official_only"`
 	MarketRoutes       map[string]string `json:"market_routes,omitempty"`
-	ContentSHA256      string            `json:"content_sha256"`
+	// StableDownloads is absent in a release built before B-BR-SEO-84.
+	StableDownloads bool   `json:"stable_downloads,omitempty"`
+	ContentSHA256   string `json:"content_sha256"`
 }
 
 type pageBase struct {
@@ -123,6 +125,7 @@ type pageBase struct {
 	// Robots renders it and only indexable pages enter a sitemap.
 	Indexable    bool
 	IndexFacts   indexFacts
+	Survey       surveyFacts
 	Language     string
 	Robots       string
 	Canonical    string
@@ -145,6 +148,8 @@ type pageBase struct {
 	LastMod string
 	// JSONLD is the inline structured data graph (B-BR-SEO-06).
 	JSONLD template.JS
+	// Answer is the dated first paragraph of the area pages (B-BR-SEO-81).
+	Answer string
 	// HasForum adds the /forum/ navigation links (B-BR-SEO-08).
 	HasForum bool
 	// FeedHref is the Atom feed advertised in the head of the forum pages.
@@ -217,6 +222,12 @@ type summaryRow struct {
 	// minimum sample.
 	Mean    int64
 	HasMean bool
+}
+
+// summaryTable is the summary by fuel with the survey that its caption names.
+type summaryTable struct {
+	Rows   []summaryRow
+	Period string
 }
 
 type rankingRow struct {
@@ -442,7 +453,9 @@ type generator struct {
 	trends    trendData
 	cityState map[string]string
 	fuelHubs  map[string]fuelHubLink
-	latest    *enterpriseexport.Revision
+	// stableDownloads is set once both files of B-BR-SEO-84 are written.
+	stableDownloads bool
+	latest          *enterpriseexport.Revision
 	// previous is the survey before the latest, with its summaries indexed
 	// for the comparison block; nil when the snapshot has one survey.
 	previous          *enterpriseexport.Revision
@@ -525,7 +538,7 @@ func Generate(opts Options) (Result, error) {
 	}
 	g := &generator{
 		opts: opts, outDir: tmp, files: map[string]FileDigest{}, indexable: opts.Indexable,
-		siteURL: siteURL, buildDate: isoDate(manifest.BuiltAt),
+		siteURL: siteURL, buildDate: dayInBrazil(manifest.BuiltAt),
 		statePages: map[string]bool{}, cityPages: map[string]bool{},
 		priceRoutes: map[string]string{}, marketRoutes: map[string]string{},
 	}
@@ -559,6 +572,9 @@ func Generate(opts Options) (Result, error) {
 		},
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,
+		"localDate":      portalLocale.date,
+		"localPeriod":    portalLocale.period,
+		"summaryTable":   func(rows []summaryRow, period string) summaryTable { return summaryTable{rows, period} },
 		"periodLabel":    periodLabel, "fuelLabel": fuelLabel, "plural": plural, "unitShort": unitShort,
 	}).Parse(allTemplates())
 	if err != nil {
@@ -747,7 +763,7 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateCuriosidades(cards); err != nil {
 		return Result{}, err
 	}
-	if err := g.generateDownloads(downloadFiles, manifestLink, release); err != nil {
+	if err := g.generateDownloads(len(latestSummaries), downloadFiles, manifestLink, release); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
@@ -776,6 +792,9 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateFuelCities(latestSummaries, observations, prior); err != nil {
+		return Result{}, err
+	}
+	if err := g.writeStableDownloads(latestSummaries, latest, release, downloadFiles); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateParity(); err != nil {
@@ -1184,7 +1203,7 @@ func (g *generator) writeManifest(exportManifest enterpriseexport.Manifest, proj
 		MetricsVersion: projection.MetricsVersion,
 		PublishedAt:    exportManifest.BuiltAt,
 		Pages:          g.pages, Files: files,
-		OfficialOnly: g.opts.OfficialOnly, MarketRoutes: g.marketRoutes,
+		OfficialOnly: g.opts.OfficialOnly, MarketRoutes: g.marketRoutes, StableDownloads: g.stableDownloads,
 	}
 	if official != nil {
 		pin := official.Manifest.pin()
@@ -1224,11 +1243,12 @@ func manifestContentDigest(manifest Manifest) (string, error) {
 		OfficialRecords    *officialPin      `json:"official_records,omitempty"`
 		OfficialOnly       bool              `json:"official_only"`
 		MarketRoutes       map[string]string `json:"market_routes,omitempty"`
+		StableDownloads    bool              `json:"stable_downloads,omitempty"`
 	}{
 		SchemaVersion: manifest.SchemaVersion, InputContentSHA256: manifest.InputContentSHA256,
 		MetricsVersion: manifest.MetricsVersion, PublishedAt: manifest.PublishedAt,
 		Pages: manifest.Pages, Files: manifest.Files, OfficialRecords: manifest.OfficialRecords,
-		OfficialOnly: manifest.OfficialOnly, MarketRoutes: manifest.MarketRoutes,
+		OfficialOnly: manifest.OfficialOnly, MarketRoutes: manifest.MarketRoutes, StableDownloads: manifest.StableDownloads,
 	})
 	if err != nil {
 		return "", err
@@ -1250,19 +1270,21 @@ func digestBytes(data []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// isoDate is the UTC calendar day of an RFC 3339 instant, or "".
-func isoDate(value string) string {
+// dayInBrazil is the calendar day in Brasília of an RFC 3339 instant, or "".
+// The survey import runs at 00:00 UTC, so its UTC day is still the next day for
+// a reader in Brazil.
+func dayInBrazil(value string) string {
 	at, err := time.Parse(time.RFC3339, value)
 	if err != nil {
 		return ""
 	}
-	return at.UTC().Format("2006-01-02")
+	return at.In(forumZone()).Format("2006-01-02")
 }
 
-// revisionDataDate is the day the revision's data changed: its publication
-// day, else its survey end, else fallback.
+// revisionDataDate is the day the revision's data changed on the site: the day
+// its import was published, else its survey end, else fallback.
 func revisionDataDate(revision enterpriseexport.Revision, fallback string) string {
-	if day := isoDate(revision.PublishedAt); day != "" {
+	if day := dayInBrazil(revision.PublishedAt); day != "" {
 		return day
 	}
 	if _, err := parseDay(revision.SurveyEnd); err == nil {

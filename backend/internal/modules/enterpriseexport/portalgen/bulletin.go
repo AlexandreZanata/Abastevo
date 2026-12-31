@@ -170,7 +170,7 @@ func (g *generator) generateBulletin() error {
 	base := g.newBase(pageSpec{
 		Route: bulletinRoute, Facts: indexFacts{Family: familyBulletin, HasCurrentData: true},
 		Title: title, HeadTitle: fitTitle(title+" – ANP "+g.surveyDate, title), Description: description, Active: "precos",
-		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Current: true}}, LastMod: g.dataDate,
+		Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(true),
 	})
 	base.Modules = g.bulletinModules()
 	data := g.bulletinContent(plan, base, g.period)
