@@ -130,7 +130,7 @@ func (p *adminPanel) claim(account, github string) (owner, id string) {
 
 // TestAdminDecisions_CTB05_CTB12_AnswerAsDocumented: the decisions of the panel
 // answer the views of the contract, also when a stored answer is repeated. The
-// stored answer keeps its form, so the release before this one reads it too.
+// stored claim keeps its form, so the release before this one reads it too.
 func TestAdminDecisions_CTB05_CTB12_AnswerAsDocumented(t *testing.T) {
 	p, ctx := newAdminPanel(t), context.Background()
 	_, file, _, _ := runtime.Caller(0)

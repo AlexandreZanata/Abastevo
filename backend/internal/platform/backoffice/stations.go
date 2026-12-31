@@ -301,7 +301,7 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 		if err != nil && !errors.Is(err, storage.ErrTooLarge) {
 			cause = causeStorage
 		}
-		note(r, cause)
+		noteFailure(r.Context(), cause)
 		adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "station-claim.document-unavailable")
 		return
 	}

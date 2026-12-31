@@ -1,7 +1,6 @@
 package backoffice
 
 import (
-	"context"
 	"errors"
 	"net/http"
 
@@ -22,16 +21,10 @@ const (
 // noteFailure is a variable for the tests.
 var noteFailure = httpapi.NoteFailure
 
-// note keeps the cause of a 503 for the log. A fixed cause hides that the client
-// left, which is not a failure, so that is asked here.
-func note(r *http.Request, err error) {
-	if !errors.Is(r.Context().Err(), context.Canceled) {
-		noteFailure(r.Context(), err)
-	}
-}
-
+// failed keeps the cause of a 503 for the log. The log leaves out a request
+// whose client is gone.
 func failed(w http.ResponseWriter, r *http.Request, err error) {
-	note(r, err)
+	noteFailure(r.Context(), err)
 	unavailable(w, r)
 }
 

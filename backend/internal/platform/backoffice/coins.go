@@ -260,7 +260,7 @@ func (s Suite) openCoinPhoto(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 		return
 	case err != nil:
-		note(r, photoCause(err))
+		noteFailure(r.Context(), photoCause(err))
 		adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "coins.photo-unavailable")
 		return
 	}
