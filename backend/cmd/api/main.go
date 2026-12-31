@@ -36,6 +36,7 @@ import (
 	accountoidc "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	adminadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	agreeadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters"
 	agreeweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters/http"
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
@@ -1336,7 +1337,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		// Contributor admin mutations (approve/reject/link/hide) commit
 		// through the shared admin audit/idempotency helper.
-		contributorService.Runner = adminSurface.Service.Store
+		contributorService.Runner = adminadapters.NewStore(pool.Underlying())
 		contributorAdmin := contributorhttp.AdminHandler{Service: contributorService, Admin: adminSurface}
 		staffService := &staffapp.Service{Store: staffStore, Runner: adminSurface.Service.Store, Clock: time.Now, NewID: newUUID}
 		staffAdmin := staffhttp.AdminHandler{Service: staffService, Admin: adminSurface}

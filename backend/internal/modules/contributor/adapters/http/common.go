@@ -15,6 +15,9 @@ import (
 
 const maxUserBody = 8 << 10
 
+// noteFailure is a variable for the tests.
+var noteFailure = httpapi.NoteFailure
+
 func readJSON(r *http.Request, dst any) error {
 	typ, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || typ != "application/json" {
@@ -75,6 +78,7 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, entdomain.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, "entitlement.not-found")
 	default:
+		noteFailure(r.Context(), err)
 		writeError(w, r, http.StatusServiceUnavailable, "contributor.unavailable")
 	}
 }

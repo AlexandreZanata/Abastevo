@@ -33,6 +33,7 @@ SELECT v.id, v.account_id, v.capture_id, v.station_id, COALESCE(s.display_name, 
     v.review_state, v.decided_at, COALESCE(d.alias, '')::text AS public_alias, m.joined_at,
     (SELECT count(*) FROM coin_visits o WHERE o.account_id = v.account_id AND o.review_state = 'APPROVED')::int AS approved_visits,
     (SELECT count(*) FROM coin_visits o WHERE o.account_id = v.account_id AND o.review_state = 'REJECTED')::int AS rejected_visits,
+    (SELECT count(*) FROM coin_visits o WHERE o.account_id = v.account_id AND o.review_state = 'FRAUD')::int AS fraud_visits,
     EXISTS (SELECT 1 FROM evidence_objects p JOIN evidence_final_outputs f ON f.final_key = p.final_key AND f.state = 'READY'
             WHERE p.bound_capture_id = v.capture_id AND p.final_deleted_at IS NULL AND f.deadline_at > now()) AS photo_stored
 FROM coin_visits v JOIN coin_accounts m ON m.account_id = v.account_id

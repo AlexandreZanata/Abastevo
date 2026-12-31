@@ -12,6 +12,7 @@ import (
 	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -28,6 +29,7 @@ import (
 	staffadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -319,6 +321,67 @@ func TestApproval_CTB05_CTB06_AtomicGrantAndLink(t *testing.T) {
 	service.Runner = adminStore2
 	if _, err := service.ApproveClaim(context.Background(), m2, secondClaim, true); err != nil {
 		t.Fatalf("override approval err=%v", err)
+	}
+}
+
+// TestApproval_CTB05_CTB06_KeepsTheSameLink: an account linked before to the
+// login of its claim is approved with that link; another login of the account,
+// or the login of another account, is still a conflict.
+func TestApproval_CTB05_CTB06_KeepsTheSameLink(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	session, adminStore := adminSession(t, pool, now)
+	service := testService(t, pool, fakeGitHub{logins: []string{"octocat", "hubot"}}, now)
+	service.Runner = adminStore
+	link := func(accountID, login string) error {
+		m := mutation(session.ID)
+		m.Action, m.TargetType, m.TargetID = "contributor.github.link", "account", accountID
+		_, err := service.LinkGitHub(ctx, m, accountID, login, false)
+		return err
+	}
+	approve := func(accountID, login string) (application.ApproveResult, string, error) {
+		claimID := seedClaim(t, pool, accountID, login, "PENDING", "VERIFIED", now.Add(-time.Minute), now.Add(time.Hour))
+		m := mutation(session.ID)
+		m.TargetID = claimID
+		result, err := service.ApproveClaim(ctx, m, claimID, false)
+		return result, claimID, err
+	}
+	facts := func(accountID, claimID string) (got string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT concat_ws(' ',(SELECT state FROM contributor_claims WHERE id=$2),
+			(SELECT count(*) FROM entitlement_grants WHERE account_id=$1 AND tier='CONTRIBUTOR' AND state='ACTIVE'),
+			(SELECT COALESCE(string_agg(github_login||CASE WHEN revoked_at IS NULL THEN '' ELSE ' revoked' END,','),'-') FROM contributor_github_links WHERE account_id=$1),
+			(SELECT count(*) FROM admin_audit_events WHERE action='contributor.github.link' AND target_id=$1::text))`, accountID, claimID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	linked, other := seedAccount(t, pool, "active"), seedAccount(t, pool, "active")
+	if err := link(linked, "octocat"); err != nil {
+		t.Fatal(err)
+	}
+	result, claimID, err := approve(linked, "octocat")
+	if err != nil || result.Login != "octocat" || result.Grant == nil || result.Claim.State != domain.ClaimApproved {
+		t.Fatalf("approve=%+v err=%v", result, err)
+	}
+	if got := facts(linked, claimID); got != "APPROVED 1 octocat 1" {
+		t.Fatalf("same login: %q", got)
+	}
+	for name, accountID := range map[string]string{"another login of the account": linked, "the login of another account": other} {
+		login := "octocat"
+		if accountID == linked {
+			login = "hubot"
+		}
+		before := facts(accountID, claimID)
+		if _, refused, err := approve(accountID, login); !errors.Is(err, domain.ErrConflict) {
+			t.Errorf("%s: err=%v", name, err)
+		} else if got, want := facts(accountID, refused), strings.Replace(before, "APPROVED", "PENDING", 1); got != want {
+			t.Errorf("%s left %q, want %q", name, got, want)
+		}
+	}
+	// A direct link does not change: it is never repeated.
+	if err := link(linked, "octocat"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("second direct link err=%v", err)
 	}
 }
 
@@ -667,5 +730,82 @@ func TestHide_CTB12(t *testing.T) {
 	m.Key = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	if _, err := service.HideProfile(context.Background(), m, newID(t), true); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("missing profile err=%v", err)
+	}
+}
+
+// TestHide_CTB12_StoresNoPublicName: the name of a hidden profile is in neither
+// the audit nor the stored result, so an erased account leaves none behind. The
+// answer still shows the profile, also when the command is repeated.
+func TestHide_CTB12_StoresNoPublicName(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	const name = "Ana Sintetica"
+	accountID := seedAccount(t, pool, "active")
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	session, adminStore := adminSession(t, pool, now)
+	service := testService(t, pool, fakeGitHub{}, now)
+	service.Runner = adminStore
+	if err := service.Store.RunInTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := service.Store.UpsertProfile(ctx, tx, accountID, name, domain.VisibilityPublic, true, true)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	command := func(action string) adminapp.Mutation {
+		m := mutation(session.ID)
+		m.Action, m.TargetType, m.TargetID = action, "contributor_profile", accountID
+		return m
+	}
+	hide, unhide := command("contributor.profile.hide"), command("contributor.profile.unhide")
+	first, err := service.HideProfile(ctx, hide, accountID, true)
+	if err != nil || first.DisplayName != name || !first.HiddenByAdmin || first.Visibility != domain.VisibilityPublic || first.Links == nil || first.CreatedAt.IsZero() {
+		t.Fatalf("hide=%+v err=%v", first, err)
+	}
+	if again, err := service.HideProfile(ctx, hide, accountID, true); err != nil || !reflect.DeepEqual(again, first) {
+		t.Fatalf("repeated hide=%+v, first %+v, err=%v", again, first, err)
+	}
+	if shown, err := service.HideProfile(ctx, unhide, accountID, false); err != nil || shown.DisplayName != name || shown.HiddenByAdmin {
+		t.Fatalf("unhide=%+v err=%v", shown, err)
+	}
+	// The repeated command answers what it did, not what somebody did later.
+	if again, err := service.HideProfile(ctx, hide, accountID, true); err != nil || !again.HiddenByAdmin {
+		t.Fatalf("hide repeated after the unhide=%+v err=%v", again, err)
+	}
+	var names int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM admin_audit_events e WHERE e::text LIKE '%'||$1||'%') +
+		(SELECT count(*) FROM admin_idempotency WHERE convert_from(response_body,'UTF8') LIKE '%'||$1||'%')`, name).Scan(&names); err != nil || names != 0 {
+		t.Fatalf("%d stored rows have the name, err=%v", names, err)
+	}
+	var trail string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(concat_ws(' ',action,before::text,after::text),'; ' ORDER BY id) FROM admin_audit_events WHERE target_id=$1`, accountID).Scan(&trail); err != nil {
+		t.Fatal(err)
+	}
+	if want := `contributor.profile.hide {"hidden_by_admin": false} {"hidden_by_admin": true}; contributor.profile.unhide {"hidden_by_admin": true} {"hidden_by_admin": false}`; trail != want {
+		t.Fatalf("audit %s", trail)
+	}
+	// An erased account has no profile to answer with.
+	if _, err := pool.Exec(ctx, "UPDATE accounts SET status='deleted' WHERE id=$1", accountID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.HideProfile(ctx, hide, accountID, true); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("repeated after the erasure err=%v", err)
+	}
+}
+
+// The error of the database reaches the log of an admin read as a class, so the
+// store keeps it beside "unavailable".
+func TestAdminReads_KeepTheDatabaseError(t *testing.T) {
+	pool, ctx := freshDB(t), context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	service := testService(t, pool, fakeGitHub{logins: []string{"octocat"}}, now)
+	if _, err := pool.Exec(ctx, "ALTER TABLE contributor_claims RENAME TO synthetic_claims"); err != nil {
+		t.Fatal(err)
+	}
+	_, claims := service.AdminListClaims(ctx, domain.ClaimFilter{Limit: 20})
+	_, github := service.AdminGitHubContributors(ctx, false)
+	for name, err := range map[string]error{"claims": claims, "GitHub list": github} {
+		var database *pgconn.PgError
+		if !errors.Is(err, domain.ErrUnavailable) || !errors.As(err, &database) || database.Code != "42P01" {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

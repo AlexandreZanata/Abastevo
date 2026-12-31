@@ -61078,13 +61078,14 @@ components:
         driver:
           type: object
           additionalProperties: false
-          required: [account_id, public_alias, joined_at, approved_visits, rejected_visits]
+          required: [account_id, public_alias, joined_at, approved_visits, rejected_visits, fraud_visits]
           properties:
             account_id: {type: [string, 'null'], format: uuid, description: Null without the permission coins.manage.}
             public_alias: {type: string}
             joined_at: {type: string, format: date-time}
             approved_visits: {type: integer, minimum: 0}
             rejected_visits: {type: integer, minimum: 0}
+            fraud_visits: {type: integer, minimum: 0, description: Visits of the driver that the team marked as fraud.}
         allowed: {type: array, items: {type: string, enum: [approve, reject, fraud]}}
     AdminCoinDecision:
       type: object

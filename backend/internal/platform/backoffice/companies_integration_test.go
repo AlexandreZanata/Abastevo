@@ -508,6 +508,29 @@ func TestCompanySuspensionRaces(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-689: a company of the index that its own scope does not show has its
+// own cause in the log, apart from a database that refuses.
+func TestCompanyListTellsItsCause(t *testing.T) {
+	p := newCompanyPanel(t)
+	p.company(1, seededCompany{name: "Frota Sintética", state: "ACTIVE"})
+	seedStored(t, p.f.Admin, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO org_platform_index(org_id,state,requested_at) VALUES($1,'ACTIVE',now())`, companyID(2))
+		return err
+	})
+	causes := p.causes()
+	p.refused(p.owner, http.MethodGet, companiesPath, nil, http.StatusServiceUnavailable, "admin.unavailable")
+	causes.only("company-index-mismatch")
+	seedStored(t, p.f.Admin, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `DELETE FROM org_platform_index WHERE org_id=$1`, companyID(2))
+		return err
+	})
+	p.call(p.owner, http.MethodGet, companiesPath, nil, http.StatusOK)
+	causes.only()
+	p.exec(`ALTER TABLE org_platform_index RENAME TO synthetic_index`)
+	p.refused(p.owner, http.MethodGet, companiesPath, nil, http.StatusServiceUnavailable, "admin.unavailable")
+	causes.database("42P01")
+}
+
 // Without Abastevo Empresas there is no list.
 func TestCompanyListNeedsTheEnterpriseSwitch(t *testing.T) {
 	p := newPanel(t, nil)

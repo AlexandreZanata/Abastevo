@@ -170,8 +170,9 @@ already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 
 - **BO-40** The queue has only visits that can still be approved, the first
   photo to expire first. The detail shows the prices sent, the flags and what
-  the team decided before about the driver, under the public alias. The account
-  ID needs `coins.manage`.
+  the team decided before about the driver, under the public alias: how many
+  visits it approved, refused and marked as fraud. The account ID needs
+  `coins.manage`.
 - **BO-41** A photo opens like a station document (BO-31, BO-32): audited before
   the first byte, checked against the stored SHA-256, `no-store`, sandboxed,
   one key for one photo. It opens while the visit is pending and the photo has

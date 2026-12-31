@@ -221,6 +221,33 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 	}
 }
 
+// B-BR-BO-41: like a station document, a changed photo and a storage that gives
+// none have one answer and two causes in the log.
+func TestCoinReviews_BO41_TheLogTellsTheCause(t *testing.T) {
+	p, photos := newCoins(t)
+	driver := p.collector(1, 0)
+	p.waiting(photos, 1, driver, 300, "sample")
+	who := p.employee("Moedas", "", "coins.review", "coins.manage")
+	review := coinReviews + "/" + visitID(1)
+	causes := p.causes()
+	photos.stored["f/photo-1"] = []byte("another jpeg")
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "coins.photo-unavailable")
+	causes.only("mismatch")
+	delete(photos.stored, "f/photo-1")
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "coins.photo-unavailable")
+	causes.only("storage")
+	p.exec(`UPDATE evidence_objects SET final_deleted_at=now() WHERE id=$1`, captureID(1))
+	p.refused(who, "POST", review+"/photo", because(nil), 404, "admin.not-found")
+	causes.only()
+	p.exec(`ALTER TABLE coin_visits RENAME TO synthetic_visits`)
+	for _, path := range []string{"/v1/admin/coins/overview", coinReviews, review, "/v1/admin/coins/accounts/" + driver} {
+		p.refused(who, "GET", path, nil, 503, "admin.unavailable")
+		causes.database("42P01")
+	}
+	p.refused(who, "POST", review+"/photo", because(nil), 503, "admin.unavailable")
+	causes.database("42P01")
+}
+
 // B-BR-BO-50: the team sees how long the photos still last, before a visit
 // closes with zero coins because nobody looked.
 func TestCoinReviews_BO50_TimeLeft(t *testing.T) {
@@ -362,6 +389,43 @@ func TestCoinReviews_COIN13_Decisions(t *testing.T) {
 	contract(t, "AdminCoinReview", forgotten)
 	if got := forgotten; got["station"] != nil || len(got["prices"].([]any)) != 0 || got["reason"] != "rejected" {
 		t.Fatalf("forgotten %v", got)
+	}
+}
+
+// B-BR-BO-40: whoever compares a photo sees that the team already found fraud,
+// without learning whose account it is.
+func TestCoinReviews_BO40_EarlierFraudOfTheDriver(t *testing.T) {
+	p, photos := newCoins(t)
+	driver, other := p.collector(1, 20), p.collector(2, 0)
+	for n := 1; n <= 3; n++ {
+		p.waiting(photos, n, driver, 300, "new-member")
+	}
+	p.waiting(photos, 4, other, 300, "new-member")
+	reviewer := p.employee("Moedas", "", "coins.review")
+	facts := func(n int) string {
+		detail := p.call(reviewer, "GET", coinReviews+"/"+visitID(n), nil, 200)
+		contract(t, "AdminCoinReview", detail)
+		who := detail["driver"].(map[string]any)
+		return fmt.Sprint(who["account_id"], " ", who["approved_visits"], " ", who["rejected_visits"], " ", who["fraud_visits"])
+	}
+	decide := func(n int, body map[string]any) {
+		p.call(reviewer, "POST", coinReviews+"/"+visitID(n)+"/decide", because(body), 200)
+	}
+	decide(1, map[string]any{"decision": "reject"})
+	if got := facts(3); got != "<nil> 1 1 0" {
+		t.Fatalf("before the fraud %q", got)
+	}
+	// Fraud also closes the other visits, but only one was decided as such.
+	decide(2, map[string]any{"decision": "fraud", "suspension_days": 1})
+	if got := facts(3); got != "<nil> 1 1 1" {
+		t.Fatalf("after the fraud %q", got)
+	}
+	p.waiting(photos, 5, driver, 300, "sample")
+	if got := facts(5); got != "<nil> 1 1 1" {
+		t.Fatalf("a later visit %q", got)
+	}
+	if got := facts(4); got != "<nil> 0 0 0" {
+		t.Fatalf("another driver %q", got)
 	}
 }
 

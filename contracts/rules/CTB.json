@@ -12,5 +12,6 @@
 {"rule": "CTB-11", "title": "CORS: only", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "CTB-12", "title": "Profile edits", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "CTB-13", "title": "Account erasure deletes the profile, links and claim codes and", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
-{"rule": "CTB-14", "title": "Contributor status never alters trust, moderation, ranking or", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""}
+{"rule": "CTB-14", "title": "Contributor status never alters trust, moderation, ranking or", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "CTB-15", "title": "Nobody decides for the app account linked to them", "doc": "docs/product/admin-tiers.md", "kind": "logic", "state": "tested", "code": ["backend/internal/modules/contributor/application/claims.go#refuseOwn"], "tests": ["backend/internal/modules/contributor/adapters/http/admin_integration_test.go#TestAdminDecisions_CTB15_NotForTheOwnAccount"], "models": [], "note": ""}
 ]

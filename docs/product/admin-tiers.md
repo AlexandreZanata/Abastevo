@@ -169,6 +169,8 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `CONTRIBUTOR` grant (no end date by default) and the GitHub link. Approving an
   `UNVERIFIED` claim or a login absent from the snapshot requires
   `"override": true` plus reason; the audit row records the override.
+  An account that already has an active link to that login keeps it, and no
+  second link is recorded.
 - **CTB-06** One GitHub login ↔ at most one account, and one account ↔ at most
   one login, among active links (unique partial indexes). Conflicts → `409`.
 - **CTB-07** Claim states: `PENDING → APPROVED | REJECTED | WITHDRAWN |
@@ -208,10 +210,19 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   `ANPFUEL_PUBLIC_WEB_ORIGINS`; no credentials; no other route gains CORS.
 - **CTB-12** Profile edits: max 10 per account per 24 h. Admin can `hide`
   (reason) and `unhide`; hidden profiles keep the data but are not listed.
+  The audit keeps only whether the profile was hidden before and after, and the
+  stored command result only the account and that state: the public name is
+  personal data that CTB-13 deletes. The answer reads the profile again.
 - **CTB-13** Account erasure deletes the profile, links and claim codes and
   revokes the GitHub link; the public list stops showing it immediately.
 - **CTB-14** Contributor status never alters trust, moderation, ranking or
   feedback weight (same as ENT-12).
+- **CTB-15** Nobody decides for the app account linked to them: approving or
+  rejecting its claim, linking a GitHub login to it and hiding or showing its
+  profile answer `403 contributor.forbidden` and change nothing. The owner has
+  no linked account. Decided on 2026-12-30, equal to BO-35 and BO-42 of the
+  [backoffice](backoffice.md): an approval creates a grant, and a grant needs
+  `accounts.benefits`.
 
 ## 5. Staff roles (B-BR-STF)
 
@@ -256,11 +267,11 @@ Catalog `staff-roles-v2` (Go constant in `staff/domain`, golden JSON
 | BUC-ADM-04 | Admin | Revokes a grant | already revoked 409 |
 | BUC-ADM-05 | Admin | Views GitHub contributors with link/claim state | GitHub down → cached snapshot + `stale=true` |
 | BUC-ADM-06 | User | Opens contributor claim, adds gist proof | invalid login 400, open claim 409, quota 429 |
-| BUC-ADM-07 | Admin | Approves/rejects claim, or links directly | unverified without override 409, link conflict 409 |
+| BUC-ADM-07 | Admin | Approves/rejects claim, or links directly | unverified without override 409, link conflict 409, own account 403 |
 | BUC-ADM-08 | Contributor | Edits display name + up to 2 links, publishes | no capability 403, invalid link 400, quota 429 |
 | BUC-ADM-09 | Anyone | Lists contributors in app / landing | none (empty list is valid) |
 | BUC-ADM-10 | Admin | Assigns/revokes staff role | unknown role 400, duplicate 409 |
-| BUC-ADM-11 | Admin | Hides/unhides a contributor profile | not found 404 |
+| BUC-ADM-11 | Admin | Hides/unhides a contributor profile | not found 404, own account 403 |
 | BUC-ADM-12 | Admin | Reads audit log with filters | — |
 
 ## 7. HTTP surface
