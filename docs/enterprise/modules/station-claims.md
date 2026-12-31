@@ -124,7 +124,7 @@ Public meaning, catalog and governance:
 
 - **BR-CLAIM-034 — Badge meaning.** The badge text is "Representante da empresa verificado"; it is shown only while an authority is `ACTIVE` and applicable, means that representation was reviewed and nothing else, is identical for every plan, and never states or suggests fuel quality, a price guarantee, ANP endorsement or property title.
 - **BR-CLAIM-035 — Catalog corrections go through catalog governance.** A representative asks for name, address, location, operator or duplicate corrections through the directory suggestion and correction intake; an authority gives no power to overwrite official sources, edit other people's contributions or remove criticism (BR-SRC-002).
-- **BR-CLAIM-036 — Retention follows the freeze.** Claim evidence keeps the periods of the contract freeze listed in §10.5, with the holder mapped to the organization; a member's departure neither shortens nor extends them (LV-12).
+- **BR-CLAIM-036 — Retention follows the freeze.** Claim evidence keeps the periods of the [contract freeze](../../product/stations/profile-contract.md#retention-backup-and-privacy) listed in §10.5, with the holder mapped to the organization; a member's departure neither shortens nor extends them (LV-12).
 - **BR-CLAIM-037 — Contained until the override.** No claim, proof, management or review route is enabled and no migration of this module is applied before the scoped Stage D override is recorded (EMP-GOV-015) and EMP-CLAIM-001 is accepted; the hard-wired containment is removed by a reviewed change to the API composition, never by a flag (CX-05).
 - **BR-CLAIM-038 — Every transition is audited.** Each claim, decision, authority, contest and team change writes an audit event with actor, target and reason category; claim submission, proof upload, relinquishment and team changes need fresh authentication (BR-AUD-001, BR-AUTH-010).
 
@@ -358,13 +358,12 @@ Worked dates. An authority granted on 2026-11-10 for 12 months ends on 2027-11-1
 
 | Item | Period | Example |
 |---|---|---|
-| Signed authorization of a granted claim | While the authority is active, plus 2 years | Authority revoked on 2027-03-01: deleted by 2029-03-01 |
-| Evidence of denied, withdrawn or appeal-superseded claims | 90 days | Denied on 2026-12-01: deleted by 2027-03-01 |
+| Every document sent as evidence, a signed authorization included, whatever the result of the claim | 24 hours, every copy | Sent on 2026-12-01 at 10:00: deleted by the first sweep after 2026-12-02 at 10:00 |
 | Expired unused challenges | 24 hours | — |
-| Photos and scans embedded as proof | 24 hours, every copy | Packaging as PDF does not extend it |
+| Photos and scans embedded as proof | The same 24 hours | Packaging as PDF does not extend it |
 | Decisions and audit events | Bounded audit, without document content | — |
 
-The periods are unchanged. For an organization holder the "owner" of the evidence is the organization, and the requesting member's departure does not start any clock. This mapping and the 2-year audit period are legal validation points (LV-12; the freeze marks the period `[CALIBRATE: legal review]`).
+The decision keeps who decided, when and why, never the document. For an organization holder the "owner" of the evidence is the organization, and the requesting member's departure does not start any clock. This mapping and the audit period are legal validation points (LV-12).
 
 ### 10.6 Visibility
 

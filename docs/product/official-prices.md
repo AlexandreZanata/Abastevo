@@ -414,7 +414,7 @@ Rules referenced by use cases. Full list maintained in [glossary.md](glossary.md
 | BR-002 | Normalize ANP product labels to `FuelProduct` |
 | BR-003 | Price history records are immutable |
 | BR-004 | Offline read always serves cache + status indicator |
-| BR-005 | Search requires ≥ 1 imported `SurveyWeek` |
+| BR-005 | Prices require ≥ 1 imported `SurveyWeek`; the search for a place does not |
 | BR-006 | Default displayed week = most recent successfully imported |
 | BR-007 | City search requires ≥ 2 characters |
 | BR-008 | Station detail syncs by default; opt-out or on-demand when disabled |

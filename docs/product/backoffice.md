@@ -286,7 +286,9 @@ its sealing key.
 - **BO-65** At most 5 refused codes per person in any 15 minutes, from any
   address. Then every code, a right one included, is refused until the oldest
   of them leaves the window, except an unused recovery code, which cannot be
-  guessed. Starting again does not clear the count. Disabling has its own count
+  guessed. Starting again does not clear the count; an accepted code does,
+  because only the person has one, so the count is of the codes refused since
+  the last accepted one. Disabling has its own count
   of 5, so a session alone cannot lock the person out of login. A missing code
   is not a refused one and counts nothing, and neither is a right code whose
   time step was already used: it is refused and counts nothing. Refused codes

@@ -120,8 +120,9 @@ Shared enum values:
 
 ### BR-005 — Search Requires Imported Data
 **GIVEN** the local database has zero imported `SurveyWeek` records  
-**WHEN** user attempts search or location browse  
-**THEN** the app must redirect to sync/onboarding  
+**WHEN** the user opens the prices of a place\
+**THEN** the app must say that no week was downloaded and offer to download one\
+**AND** the search for a state or a city still answers from the catalog on the phone, with no price ([B-BR-MEX-07](vehicles-and-occurrences.md))\
 **AND** must not execute an empty FTS query
 
 ### BR-006 — Default Survey Week
@@ -206,7 +207,8 @@ Shared enum values:
 **GIVEN** query ≥ 2 characters  
 **WHEN** FTS runs  
 **THEN** rank matches as: exact prefix > accent-normalized prefix > typo-tolerant token prefix > substring  
-**AND** always tie-break by state abbreviation (alphabetical)
+**AND** inside a tier, order by the closest number of words to the query, then by fewer words\
+**AND** always tie-break what is left by state abbreviation (alphabetical), then by name
 
 ### BR-018 — Week Selection Before Sync
 **GIVEN** `autoDownloadLatestWeek` is disabled (BR-020)  

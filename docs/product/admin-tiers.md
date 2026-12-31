@@ -149,7 +149,9 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
 - **CTB-03** Claim: signed-in user submits `github_login` (GitHub rules:
   1–39 chars, `[A-Za-z0-9-]`, no leading/trailing/double `-`). Server returns a
   one-time code `abastevo-contributor-` + 16 base32 chars. Max 1 open claim per
-  account, max 3 claims per account per 24 h. Claims expire after 30 days.
+  account, max 3 claims per account per 24 h. Claims expire after 30 days. The
+  app only checks early for an obvious mistake, here and in CTB-04; the server
+  decides.
 - **CTB-04** Optional ownership proof: the user creates a **public gist** on
   that GitHub account containing the code and submits the gist ID. The server
   fetches `GET https://api.github.com/gists/{id}` and marks the proof `VERIFIED`
@@ -197,8 +199,9 @@ Catalog `tier-catalog-v1` (Go constant in `entitlement/domain`, golden JSON in
   labels, §5). Never `account_id`, alias, email, grant ids or reasons.
   Order: `contributor_since` ascending, then an opaque stable id; cursor
   pagination, max 50 per page. `Cache-Control: public, max-age=300`.
-- **CTB-11** CORS: only `GET /v1/contributors`, only for origins listed in
-  `ANPFUEL_PUBLIC_WEB_ORIGINS`; no credentials; no other route gains CORS.
+- **CTB-11** CORS: only `GET /v1/contributors` and `GET /v1/contributors/stats`,
+  only for origins listed in `ANPFUEL_PUBLIC_WEB_ORIGINS`; no credentials; no
+  other contributor route gains CORS.
 - **CTB-12** Profile edits: max 10 per account per 24 h. Admin can `hide`
   (reason) and `unhide`; hidden profiles keep the data but are not listed.
 - **CTB-13** Account erasure deletes the profile, links and claim codes and
