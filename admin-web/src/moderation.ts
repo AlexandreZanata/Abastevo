@@ -2,6 +2,7 @@
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, clear, Commands, facts, field, node, PagedList, when, type Page } from './dom.js';
+import { recount } from './overview.js';
 
 export const MODERATION_PATH = '/admin/moderation/';
 const CASES = '/v1/admin/moderation/cases';
@@ -228,6 +229,7 @@ export class ModerationView {
     const ticket = this.generation;
     void this.commands.run(path, body, async (operation) => {
       await this.api.send(path, body, operation);
+      void recount(this.api, 'moderation');
       if (ticket !== this.generation) return;
       this.close();
       await this.queue.load(`${actionLabels(item, action)[1]}.`);

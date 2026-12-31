@@ -77,13 +77,16 @@ only.
   in this browser and offers `Tentar sair de novo`, which repeats the same
   operation. What proves the old session is kept in memory for that only, and
   leaves with a confirmation, a new sign-in or the page.
-- **BO-112** A form of the panel sends one command at a time: its buttons rest,
-  and the page says `Enviando…` and then what was done. A command whose answer was
-  lost keeps its operation, so sending the same content again recovers the first
-  result (B-BR-ADM-14) and never acts twice. Changed content, or the same content
-  after another command, is a new operation. A failure that arrives when its
-  record is no longer on screen says which one it was. A decision that empties a
-  queue also updates its number in the menu.
+- **BO-112** A form of the panel sends one command at a time: a second click sends
+  nothing, and the page says `Enviando…` and then what was done. A command whose
+  answer was lost keeps its operation, so sending the same content again recovers
+  the first result (B-BR-ADM-14) and never acts twice. Changed content, or the same
+  content after another command, is a new operation. In Fórum, Contas,
+  Contribuidores and the companies that wait for their approval, the buttons rest
+  meanwhile, also those of a row that is drawn then. In Fórum, Contas, Chamados and
+  the same companies, a failure that arrives when its record is no longer on screen
+  says which one it was. A decision that empties a queue also updates its number in
+  the menu.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
   (B-BR-PORTAL-06), and an answer that arrives later writes nothing. What was
   typed or chosen on it, and the open forum post, wait in memory for the same

@@ -214,9 +214,12 @@ test('moderation shows the content as text, and a lost answer repeats the same d
   assert.equal(sent.length, 0);
   assert.match(page.byId('moderation-detail-error').textContent, /10 a 200/);
   typeReason(detail, 'Ofensa clara a outra pessoa');
+  page.byId('count-moderation').hidden = false;
   await press(detail, 'Retirar conteúdo');
+  assert.equal(page.byId('count-moderation').hidden, false);
   assert.match(page.byId('moderation-detail-error').textContent, /Falha de rede/);
   await press(detail, 'Retirar conteúdo');
+  assert.equal(page.byId('count-moderation').hidden, true, 'the menu number follows (BO-112)');
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[0], sent[1]);
   assert.deepEqual(sent[0].slice(0, 2), [`/v1/admin/moderation/cases/${report.id}/decide`, { action: 'INVALIDATE', reason: 'Ofensa clara a outra pessoa' }]);
@@ -312,7 +315,9 @@ test('a station request opens its document and is approved only with the three c
   assert.equal(sent.length, 1);
   assert.match(page.byId('claims-detail-error').textContent, /três conferências/);
   for (const box of detail.querySelectorAll('input[type="checkbox"]')) box.checked = true;
+  page.byId('count-station-claims').hidden = false;
   await press(detail, 'Aprovar');
+  assert.equal(page.byId('count-station-claims').hidden, true, 'the menu number follows (BO-112)');
   assert.deepEqual(sent[1], [`/v1/admin/station-claims/${id(4)}/decide`, { decision: 'approved', checks: { identity: true, authority: true, registry: true }, reason: 'Conferido com o contrato social' }]);
   assert.deepEqual(revoked, ['blob:fixture'], 'the document leaves the page with the request');
   assert.equal(page.byId('claims-case').children.length, 0);

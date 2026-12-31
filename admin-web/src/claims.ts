@@ -3,6 +3,7 @@
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, facts, field, node, PagedList, when, type Page } from './dom.js';
+import { recount } from './overview.js';
 import { reasonError } from './validators.js';
 
 const CLAIMS = '/v1/admin/station-claims';
@@ -226,6 +227,7 @@ export class ClaimsView {
     const ticket = this.generation;
     void this.commands.run(path, body, async (operation) => {
       await this.api.send(path, body, operation);
+      void recount(this.api, 'station-claims');
       if (ticket !== this.generation) return;
       this.close();
       await Promise.all([this.queue.load(DECISIONS[decision]?.[1] ?? ''), this.people.load()]);
