@@ -206,7 +206,7 @@ new pod. A database restored from a dump starts without them.
 | `shared_buffers` | `256MB` | The hot tables fit; the pod limit is 1 GiB. Needs a restart |
 | `random_page_cost` | `1.1` | The disk is an SSD; the default avoids useful indexes |
 | `jit` | `off` | Requests are short; compiling a plan costs more than running it |
-| `wal_compression` | `lz4` | 42 % less write-ahead log for small writes, 12 % less for the weekly import, about 545 MB a day without it. The backup copy and the follower carry that log. Set it with the steps below |
+| `wal_compression` | `lz4` | 42 % less write-ahead log for small writes, 12 % less for the weekly import, about 545 MB a day without it. The link to the [follower](two-servers.md) carries that log, and its slot may hold 8 GB of it. Set it with the steps below |
 | `log_min_duration_statement` | `500ms` | Nothing else tells which query is heavy in production. Set it with the steps below |
 | `log_parameter_max_length` | `0` | Keeps the values of a query out of that log |
 
