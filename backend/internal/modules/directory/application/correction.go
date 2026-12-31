@@ -9,6 +9,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -367,6 +368,9 @@ func NormalizeCorrection(field string, raw json.RawMessage, note string) (Propos
 	if err != nil {
 		return ProposedCorrection{}, "", err
 	}
+	if !onlyMembersOf(field, raw) {
+		return ProposedCorrection{}, "", ErrCorrectionInvalid
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	var value ProposedCorrection
@@ -433,6 +437,29 @@ func NormalizeCorrection(field string, raw json.RawMessage, note string) (Propos
 	default:
 		return ProposedCorrection{}, "", ErrCorrectionInvalid
 	}
+}
+
+// correctionMembers names the members that each field is made of (COR-01).
+var correctionMembers = map[string][]string{
+	CorrectionFieldLocation:        {"latitude", "longitude"},
+	CorrectionFieldDisplayName:     {"value"},
+	CorrectionFieldBrand:           {"value"},
+	CorrectionFieldAddress:         {"street", "number", "district", "postal_code", "municipality_code", "state"},
+	CorrectionFieldOperatingStatus: {"status"},
+}
+
+// onlyMembersOf refuses a payload that speaks about more than its own field.
+func onlyMembersOf(field string, raw json.RawMessage) bool {
+	var sent map[string]json.RawMessage
+	if json.Unmarshal(raw, &sent) != nil {
+		return false
+	}
+	for name := range sent {
+		if !slices.Contains(correctionMembers[field], name) {
+			return false
+		}
+	}
+	return true
 }
 
 func normalizeText(value string, min, max int) (string, error) {

@@ -67573,7 +67573,8 @@ components:
     StationCorrectionValue:
       description: >
         Structured correction payload. Only the members for the selected
-        field are accepted; unknown members are rejected by the server.
+        field are accepted; a member of another field and an unknown
+        member are rejected by the server.
       type: object
       additionalProperties: false
       properties:
