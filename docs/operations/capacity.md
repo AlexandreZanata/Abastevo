@@ -222,6 +222,30 @@ ALTER SYSTEM SET log_min_duration_statement = '500ms';
 
 `ALTER SYSTEM RESET <name>` returns to the default.
 
+### Count the rows that the new checks refuse
+
+Before the merge of the release that brings migrations 000542 and 000571 to 000576.
+A merge installs itself, and one stored row in another form stops it at 000542 or
+at 000574. The version that serves stays, but from 000571 on it cannot change such
+a row either. On the follower, or on the primary when that one is away (`NS`,
+`DBPOD`, `OWNER_USER` and `DB_NAME` as in [monitoring](monitoring.md)):
+
+```sh
+kubectl -n "$NS" exec -i "$DBPOD" -- env \
+  PGOPTIONS='-c default_transaction_read_only=on -c row_security=off -c statement_timeout=300000' \
+  psql -X -U "$OWNER_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 \
+  < infra/db/vocabulary-count.sql
+```
+
+- **Risk.** Low: one statement that only reads, once through the 0.6 GB of
+  `registry_assertions`. It shows counts, never a row.
+- **Check.** Twelve lines, each with 0. No program writes another form, so a zero
+  stays a zero until the release.
+- **If a count is not 0,** do not merge. The line names the check, and so the
+  table. A migration that corrects those rows goes into the same release, with a
+  free number before 000542 for `directory_stations` and before 000571 for the others.
+- **Way back.** None is needed: nothing changes.
+
 ### Compress the log of writes and record slow queries
 
 On each server, the follower first: `ALTER SYSTEM` writes a file and is allowed
