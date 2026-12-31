@@ -11,6 +11,7 @@ any reason, the pipe closes and the command is stopped with it.
 import json
 import os
 import select
+import signal
 import sys
 import time
 
@@ -34,10 +35,15 @@ def main():
     ]
     started = time.monotonic()
     environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
-    pid = os.posix_spawnp(command[0], command, environment, file_actions=actions)
+    # An interruption waits until the command has somebody who stops it.
+    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    pid = os.posix_spawnp(
+        command[0], command, environment, file_actions=actions, setsigmask=()
+    )
     fd, expired = os.pidfd_open(pid), False
     try:
         try:
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
             ready = select.select([fd, 0], [], [], limit)[0]
         except BaseException:
             os.kill(pid, 9)

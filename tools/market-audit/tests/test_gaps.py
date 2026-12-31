@@ -378,11 +378,23 @@ class Compared(Case):
 class Measure(Case):
     """The small process that runs a reader and measures it."""
 
-    def start(self, *command):
+    # A busy computer can stop the helper right after it started the command.
+    SLOW = (
+        "import os, runpy, sys, time; real = os.posix_spawnp\n"
+        "def slow(*args, **options):\n"
+        "    pid = real(*args, **options); end = time.monotonic() + 1\n"
+        "    while time.monotonic() < end: time.sleep(0.05)\n"
+        "    return pid\n"
+        "os.posix_spawnp = slow; del sys.argv[0]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+
+    def start(self, *command, slow=False):
         code = HOME / "market_audit/measure.py"
         ends = (self.root / "out", self.root / "err")
+        first = ("-c", self.SLOW) if slow else ()
         return subprocess.Popen(
-            [sys.executable, code, "60", *ends, *command],
+            [sys.executable, *first, code, "60", *ends, *command],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -398,19 +410,33 @@ class Measure(Case):
         self.assertGreaterEqual(found["bytesWritten"], 70_000)
         self.assertLess(found["bytesWritten"], 80_000)
 
-    def test_an_interrupted_measurement_gives_no_result(self):
-        with self.start("/bin/sh", "-c", "echo $$; exec sleep 60") as run:
-            limit = time.monotonic() + 30
-            while not (seen := self.root / "out").exists() or not seen.read_text():
-                self.assertLess(time.monotonic(), limit)
+    def test_an_interrupted_measurement_stops_the_command(self):
+        for slow in (False, True):
+            with self.subTest(slow=slow):
+                self.setUp()
+                self.interrupt(slow)
+
+    def interrupt(self, slow):
+        seen = self.root / "out"
+        script = "echo $$; exec sleep 60"
+        with self.start("/bin/sh", "-c", script, slow=slow) as run:
+            while not seen.exists() or not seen.read_text():
+                self.assertIsNone(run.poll())
                 time.sleep(0.02)
             run.send_signal(signal.SIGINT)
             self.assertEqual(run.stdout.read(), "")
         self.assertNotEqual(run.returncode, 0)
         command = Path(f"/proc/{int(seen.read_text())}/cmdline")
+        limit = time.monotonic() + 20
         while command.exists() and command.read_bytes():
             self.assertLess(time.monotonic(), limit, "the command is still running")
             time.sleep(0.02)
+
+    def test_the_command_can_be_interrupted_too(self):
+        """A blocked signal would pass from the helper to the command."""
+        text = "SigBlk:\\t0000000000000000"
+        with self.start("/bin/grep", "-c", "-P", text, "/proc/self/status") as run:
+            self.assertEqual(json.loads(run.stdout.read())["exit"], 0)
 
 
 class Books(unittest.TestCase):
