@@ -29,6 +29,7 @@ EXAMPLES = ("norte-de-mt", "manaus-cuiaba", "cinco-ufs")
 HARD = (
     "empate",
     "lacunas",
+    "longos",
     "marcas-3-24",
     "marcas-4-25",
     "marcas-5-23",
@@ -384,30 +385,30 @@ class Preview(unittest.TestCase):
 
     def test_long_model_code_stays_whole_at_320px_and_zoom(self):
         # ACTROS4844K8X4 wrapped its trailing "4" onto a third line between
-        # 320 and 324px (and 640px with 32px root font).
-        sample = PACKAGE / "cinco-ufs/relatorio.html"
-        page = self.open(sample, 320)
-        page.evaluate("""() => {
-          const cell = document.querySelector('#modelos tbody th');
-          cell.innerHTML = 'I/M.BENZ ACTROS4844K8X4';
-        }""")
-        for width in (320, 324):
-            page.set_viewport_size({"width": width, "height": 900})
-            lines = page.evaluate("""() => {
-              const cell = document.querySelector('#modelos tbody th');
-              const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-              const tops = new Set();
-              for (let n; (n = walk.nextNode());) {
-                const i = n.data.indexOf('ACTROS4844K8X4');
-                if (i < 0) continue;
-                const r = document.createRange();
-                r.setStart(n, i); r.setEnd(n, i + 'ACTROS4844K8X4'.length);
-                for (const b of r.getClientRects()) if (b.width > 0) tops.add(Math.round(b.top));
-              }
-              return tops.size;
+        # 320 and 324px, and at 640px with twice the default letter size.
+        large = PLAYWRIGHT.chromium.launch(
+            executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome"),
+            args=(*QUIET, "--blink-settings=defaultFontSize=32"),
+        )
+        self.addCleanup(large.close)
+        for browser, widths in ((BROWSER, (320, 324, 337)), (large, (640, 648, 674))):
+            page = browser.new_page()
+            self.addCleanup(page.close)
+            page.goto((PACKAGE / "cinco-ufs/relatorio.html").as_uri())
+            page.evaluate("document.fonts.ready")
+            page.evaluate("""() => {
+              document.querySelector('#modelos tbody th').textContent = 'I/M.BENZ ACTROS4844K8X4';
             }""")
+            for width in widths:
+                with self.subTest(width=width):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    self.assertEqual(page.evaluate(OVERFLOW), [])
+
+    def test_long_city_name_never_leaves_a_letter_alone(self):
+        for width in (320, 360, 390):
+            page = self.open(HARD_CASES / "longos.html", width)
             with self.subTest(width=width):
-                self.assertEqual(lines, 1)
+                self.assertEqual(page.evaluate(OVERFLOW), [])
 
     def test_every_resting_column_has_its_city_and_all_its_values(self):
         # A phone shows one half of a city at a time, so the name must follow it.

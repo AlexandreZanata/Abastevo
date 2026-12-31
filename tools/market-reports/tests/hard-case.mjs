@@ -40,6 +40,8 @@ const cases = {
     id, uf, name: `São Sebastião do Teste ${i + 1}`, total: 1010 + i, base: 1000,
     brands: ranking(1000 + i, Array.from({ length: 10 }, (_, j) => [`Marca ${String(Math.round((i * (names - 10)) / (n - 1)) + j).padStart(2, '0')}`, 60 - j])),
   }))])),
+  // The names of the edition with the widest single words.
+  longos: places.map(([id, uf], i) => city({ id, uf, name: ['Pindamonhangaba', 'Independência', 'Itaquaquecetuba', 'Florianópolis', 'Quissamã'][i], total: 187654 + i, base: 180000 })),
   // Eight digits, which one real city has, beside the longest seven and a
   // name wider than 99% of the real ones.
   milhoes: places.map(([id, uf], i) => {

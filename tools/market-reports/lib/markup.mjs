@@ -23,3 +23,17 @@ function render(value) {
 /** @param {TemplateStringsArray} strings @param {...unknown} values */
 export const html = (strings, ...values) =>
   raw(strings.reduce((out, part, i) => out + part + (i < values.length ? render(values[i]) : ''), ''));
+
+/**
+ * A very long word of a city name may continue on the next line between two
+ * syllables, the ones nearest its middle: a phone would otherwise leave the
+ * last letter alone. @param {string} name
+ */
+export const syllables = (name) => name.split(/(\p{L}{12,})/u).map((part, i) => {
+  if (i % 2 === 0) return part;
+  const letters = [...part];
+  const vowel = (/** @type {number} */ at) => /[aeiou]/i.test((letters[at] ?? '').normalize('NFD'));
+  const cuts = letters.flatMap((_, at) => (at > 2 && at < letters.length - 2 && vowel(at - 1) && !vowel(at) && vowel(at + 1) ? [at] : []));
+  const cut = cuts.sort((a, b) => Math.abs(a - letters.length / 2) - Math.abs(b - letters.length / 2))[0];
+  return cut === undefined ? part : html`${letters.slice(0, cut).join('')}${raw('<wbr>')}${letters.slice(cut).join('')}`;
+});

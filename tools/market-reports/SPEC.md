@@ -101,6 +101,8 @@ A table wider than the screen slides, says so and sizes its columns to exact
 whole cities, or to one half of a city on narrow phones, so no number stops half
 hidden below the names or sliced at the right edge of the frame. The name of the
 city, and a note that stands in for its two numbers, stay visible in each half.
+A single word of 12 letters or more in a city name, such as Pindamonhangaba, may
+continue on the next line between two syllables, never with one letter alone.
 Below 320 CSS pixels a model has one line for its name and another for its two
 numbers. The PDF has searchable text, page numbers, source and competence on
 every page.

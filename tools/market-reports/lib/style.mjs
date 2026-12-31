@@ -18,7 +18,7 @@ export const stylesheet = ({ fonts, header, footer }) => `${faces(fonts)}
 *,*::before,*::after { box-sizing:border-box; }
 html { font-size:100%; -webkit-text-size-adjust:100%; }
 body { margin:0; background:#fff; color:var(--ink); font:400 1rem/1.5 var(--sans); overflow-wrap:break-word; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.wrap { max-width:72rem; margin-inline:auto; padding-inline:round(nearest, clamp(1rem,4vw,2rem), 1px); }
+.wrap { max-width:72rem; margin-inline:auto; padding-inline:clamp(1rem,4vw,2rem); padding-inline:round(nearest, clamp(1rem,4vw,2rem), 1px); }
 h1,h2,h3,figcaption { font-family:var(--display); line-height:1.15; letter-spacing:-.025em; margin:0; text-wrap:balance; }
 h1 { font-size:clamp(1.875rem,1.3rem + 2.4vw,2.75rem); font-weight:800; }
 h2 { font-size:clamp(1.375rem,1.1rem + 1vw,1.75rem); font-weight:800; }

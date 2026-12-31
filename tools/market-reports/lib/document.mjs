@@ -1,7 +1,7 @@
 // The report markup, shared by the preview and the PDF (B-BR-MREP-05 to 08).
 import { align, changeFrom, position } from './analysis.mjs';
 import { panels } from './charts.mjs';
-import { html, raw } from './markup.mjs';
+import { html, raw, syllables } from './markup.mjs';
 import { capital, count, dayText, list, monthName, monthShort, percent, signedCount } from './numbers.mjs';
 import { stylesheet } from './style.mjs';
 import { cards, place, UNLISTED_BRAND } from './wording.mjs';
@@ -19,7 +19,7 @@ const PUBLISHER = 'Senatran / Ministério dos Transportes';
 
 /** @param {string} title @param {unknown} table */
 const scroll = (title, table) => html`<div class="scroll" role="region" tabindex="0" aria-label="${title}">${table}</div>`;
-/** @param {string} title @param {string} [detail] */
+/** @param {unknown} title @param {string} [detail] */
 const caption = (title, detail) => html`<caption><span>${title}${detail ? html`<small>${detail}</small>` : ''}<small class="hint">Deslize a tabela para ver todas as cidades.</small></span></caption>`;
 /** A long name may continue on the next line after its slash. @param {string} name */
 const slashed = (name) => name.split('/').map((part, i) => html`${i ? raw('/<wbr>') : ''}${part}`);
@@ -52,7 +52,7 @@ function summary(analysis, jump) {
   const { digits } = highlights.growth;
   const rows = cities.map((city) => {
     const { base, delta, rate, status } = city.annual;
-    return html`<tr><th scope="row">${city.name}<small>${city.uf} · IBGE ${city.id}</small></th>
+    return html`<tr><th scope="row">${syllables(city.name)}<small>${city.uf} · IBGE ${city.id}</small></th>
       <td data-label="Frota em ${monthShort(month)}">${count(city.total)}${bar(city.total, largest)}</td>
       <td data-label="Base em ${monthShort(baseMonth)}">${base === null ? none('sem dado') : count(base)}</td>
       <td data-label="Variação em veículos">${delta === null ? none('sem base') : signedCount(delta)}</td>
@@ -60,11 +60,11 @@ function summary(analysis, jump) {
   });
   return html`<section id="resumo">
     <h1>Comparação de frotas de veículos</h1>
-    <p class="lead">${list(cities.map(place))}</p>
+    <p class="lead">${syllables(list(cities.map(place)))}</p>
     <p class="when">Veículos registrados com placa em ${monthName(month)}</p>
     ${jump}
     <div class="cards">${cards(analysis).map((card) => html`<div><p class="label">${card.label}</p>
-      <p class="city">${card.cities}</p>
+      <p class="city">${syllables(card.cities)}</p>
       <p class="value">${card.value}${card.unit ? html`<small>${card.unit}</small>` : ''}</p>
       ${card.notes.map((note) => html`<p class="why">${note}</p>`)}</div>`)}</div>
     ${scroll('Frota e variação por município', html`<table class="cities-list summary">${caption('Frota e variação por município', `A variação compara ${monthName(month)} com ${monthName(baseMonth)}. As barras usam a maior frota como referência.`)}
@@ -72,7 +72,7 @@ function summary(analysis, jump) {
       <tbody>${rows}</tbody></table>`)}
     ${scroll('Perfil de cada cidade', html`<table class="cities-list profile">${caption('Perfil de cada cidade')}
       <thead><tr><th scope="col">Município</th><th scope="col">Tipo mais comum<small>% da frota com placa</small></th><th scope="col">Marca mais registrada<small>% da base do RENAVAM</small></th><th scope="col">Modelo mais registrado<small>% da base do RENAVAM</small></th></tr></thead>
-      <tbody>${cities.map((city) => html`<tr><th scope="row">${place(city)}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total, 'empatados')}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal, 'empatadas', city.brands.other)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal, 'empatados', city.models.other)}</td></tr>`)}</tbody></table>`)}
+      <tbody>${cities.map((city) => html`<tr><th scope="row">${syllables(place(city))}</th><td data-label="Tipo, % da frota">${leader(city.types, city.total, 'empatados')}</td><td data-label="Marca, % do RENAVAM">${leader(city.brands.top, city.modelTotal, 'empatadas', city.brands.other)}</td><td data-label="Modelo, % do RENAVAM">${leader(city.models.top, city.modelTotal, 'empatados', city.models.other)}</td></tr>`)}</tbody></table>`)}
     <div class="limits"><p><strong>Como ler estes números.</strong> A frota registrada muda com entradas, transferências e baixas. O estoque de veículos não permite estimar faturamento, vendas, demanda, circulação nem a viabilidade de uma filial.</p>
       <p>Marcas e modelos vêm do RENAVAM, contado à parte da frota com placa. A marca mais registrada considera as que o Abastevo identifica. Fonte: ${PUBLISHER}. Cálculos do Abastevo.</p></div>
   </section>`;
@@ -85,14 +85,14 @@ function evolution({ cities, months, baseMonth, month }) {
     <p>Cada painel mostra a variação em relação ao primeiro mês com dado da cidade. Todos usam a mesma escala em %, que não parte da frota zero. Os números nas pontas são veículos com placa.</p>
     <div class="panels">${panels(cities, months)}</div>
     ${scroll('Frota com placa mês a mês', html`<table class="wide series n${n}">${caption('Frota com placa mês a mês', `Quantidade de veículos de ${monthName(baseMonth)} a ${monthName(month)}`)}
-      <thead><tr><th scope="col">Mês</th>${cities.map((city) => html`<th scope="col">${city.name}<small>${city.uf}</small></th>`)}</tr></thead>
+      <thead><tr><th scope="col">Mês</th>${cities.map((city) => html`<th scope="col">${syllables(city.name)}<small>${city.uf}</small></th>`)}</tr></thead>
       <tbody>${months.map((key, i) => html`<tr><th scope="row">${capital(monthName(key))}</th>${cities.map(({ series }) => html`<td>${series[i] === null ? none('sem dado') : count(series[i] ?? 0)}</td>`)}</tr>`)}</tbody></table>`)}
   </section>`;
 }
 
 /** Two columns for each city. @param {Studied[]} cities @param {string} first @param {string} units @param {string} rates */
 const paired = (cities, first, units, rates) => html`<colgroup><col></colgroup>${cities.map(() => html`<colgroup span="2"></colgroup>`)}<thead>
-  <tr class="cities"><th scope="col" rowspan="2">${first}</th>${cities.map((city) => html`<th class="start" scope="colgroup" colspan="2"><span>${city.name}<small>${city.uf}</small></span></th>`)}</tr>
+  <tr class="cities"><th scope="col" rowspan="2">${first}</th>${cities.map((city) => html`<th class="start" scope="colgroup" colspan="2"><span>${syllables(city.name)}<small>${city.uf}</small></span></th>`)}</tr>
   <tr class="units">${cities.map(() => html`<th class="start" scope="col">${units}</th><th scope="col">${rates}</th>`)}</tr></thead>`;
 
 /** @param {Analysis} analysis */
@@ -153,7 +153,7 @@ function models({ cities, month }) {
     <div class="ranks">${cities.map(({ models: { top, other, unknown }, modelTotal, ...city }) => {
     /** @param {string} name @param {number} value */
     const foot = (name, value) => html`<tr><th scope="row" colspan="2">${name}</th><td>${count(value)}</td><td>${share(value, modelTotal)}</td></tr>`;
-    return html`<div><table>${caption(place(city))}
+    return html`<div><table>${caption(syllables(place(city)))}
       <thead><tr><th class="pos" scope="col"><abbr title="Posição">Nº</abbr></th><th scope="col">Modelo</th><th scope="col">Veículos</th><th scope="col">% da base</th></tr></thead>
       <tbody>${top.length ? top.map((row, i) => html`<tr><td class="pos">${position(top, i)}</td><th scope="row">${slashed(row.name)}</th><td>${count(row.count)}</td><td>${share(row.count, modelTotal)}</td></tr>`)
     : html`<tr><td colspan="4">${none('Sem modelos identificados')}</td></tr>`}</tbody>

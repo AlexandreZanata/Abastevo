@@ -188,3 +188,18 @@ test('refuses unsafe presentation options and inconsistent replies', () => {
   assert.throws(() => createReport(pair(), { brand: { ...brand, fonts: [{ family: 'A', weight: '400 700', data: 'https://x.test/a.woff2' }] } }), TypeError);
   assert.throws(() => createReport({ ...pair(), rows: [] }, options), ReportError);
 });
+
+test('lets a very long city name continue between two syllables', () => {
+  const html = page(city({ name: 'Pindamonhangaba' }), beta({ name: 'Independência' }));
+  const heads = [...html.matchAll(/<th[^>]*scope="col(?:group)?"[^>]*>(?:<span>)?([^<]*(?:<wbr>[^<]*)+)<small>/g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(heads)], ['Pinda<wbr>monhangaba', 'Inde<wbr>pendência']);
+  // The name itself is unchanged, and shorter words have no such place.
+  assert.ok(html.replace(/<wbr>/g, '').includes('Pindamonhangaba<small>'));
+  assert.ok(page(city({ name: 'Cuiabá' }), beta()).includes('>Cuiabá<small>'));
+});
+
+test('keeps the side margins in a browser that does not know round()', () => {
+  const { html } = createReport(pair(), options);
+  const wrap = html.match(/\.wrap\s*\{([^}]*)\}/)[1];
+  assert.match(wrap, /padding-inline:clamp\([^;]*;\s*padding-inline:round\(/);
+});

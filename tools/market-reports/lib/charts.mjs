@@ -1,6 +1,6 @@
 // Vector panels of the monthly fleet (B-BR-MREP-06). One relative scale for
 // all cities. The exact counts are also in the table after the panels.
-import { html } from './markup.mjs';
+import { html, syllables } from './markup.mjs';
 import { count, monthShort, vehicles } from './numbers.mjs';
 import { place } from './wording.mjs';
 
@@ -53,7 +53,7 @@ export function panels(cities, months) {
     const points = relative[c];
     if (!points) {
       const reason = series[firstKnown(series)] === 0 ? 'O primeiro mês com dado tem frota zero e não permite escala percentual.' : 'Há menos de dois meses com dado.';
-      return html`<figure class="panel"><figcaption>${place(city)}</figcaption><p class="gap">${reason} Veja as contagens na tabela.</p>${gap}</figure>`;
+      return html`<figure class="panel"><figcaption>${syllables(place(city))}</figcaption><p class="gap">${reason} Veja as contagens na tabela.</p>${gap}</figure>`;
     }
     const first = firstKnown(series);
     const last = series.length - 1;
@@ -65,7 +65,7 @@ export function panels(cities, months) {
     const firstAnchor = first >= 8 ? 'end' : 'start';
     /** @param {number} i @param {boolean} above @param {string} anchor */
     const label = (i, above, anchor) => html`<text class="end" x="${at(x(i) + (anchor === 'start' ? -4 : 4))}" y="${at(y(points[i] ?? 0) + (above ? -8 : 16))}" text-anchor="${anchor}">${count(series[i] ?? 0)}</text>`;
-    return html`<figure class="panel"><figcaption>${place(city)}</figcaption>
+    return html`<figure class="panel"><figcaption>${syllables(place(city))}</figcaption>
       <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${`Frota de ${place(city)}: ${count(series[first] ?? 0)} ${vehicles(series[first] ?? 0)} em ${monthShort(months[first])} e ${count(series[last] ?? 0)} em ${monthShort(months[last])}. Contagens mensais na tabela.`}">
         ${ticks.map((n) => html`<path class="${n === 0 ? 'zero' : 'grid'}" d="M${LEFT} ${at(y(n))}H${RIGHT}"/><text x="${LEFT - 5}" y="${at(y(n) + 3.5)}" text-anchor="end">${tick(n)}</text>`)}
         ${[0, 3, 6, 9, 12].map((i) => html`<text x="${at(x(i))}" y="${HEIGHT - 4}" text-anchor="middle">${monthShort(months[i])}</text>`)}
