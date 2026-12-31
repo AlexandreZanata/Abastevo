@@ -223,8 +223,9 @@ write transaction. Only a file that passes the
 can publish its week, and either of the two files may be the first one of the
 week. Stop at the next row or batch when the import is cancelled. Commit the
 week, the batches, the summary or station availability marker, any municipality
-alias changes and the successful audit event together. Preserve the first
-price for every existing business key under [ADR-002](../decisions/002-price-import-immutability.md).
+alias changes and the successful audit event together. A corrected file of the
+week updates the prices that exist and adds the ones that are missing, under
+[ADR-040](../decisions/040-corrected-price-file-replaces-the-week.md).
 The independent IBGE catalog seed commits its index in the same transaction
 as the catalog. A failed attempt may leave discovery, download and failure
 events. It must never record success or mask a write error if the audit
@@ -233,7 +234,7 @@ itself runs out of space.
 **BUC-ANP-LOCAL-01.** A phone runs out of storage during the second batch.
 After reopening, readers still see the previous complete import. Retrying
 after freeing space adds the missing prices once. A concurrent retry cannot
-overwrite a previously imported row or expose a partial week.
+repeat a row or expose a partial week.
 
 ## Alternative: CSV historical series
 

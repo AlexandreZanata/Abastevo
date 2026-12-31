@@ -36,5 +36,6 @@ supersedes it, never by editing history.
 | [035](035-untrusted-helpdesk-attachments.md) | Help report attachments are untrusted bytes |
 | [036](036-active-defense.md) | Active defence: rules contain, AI only explains, the owner chooses the mode |
 | [037](037-external-photo-storage.md) | One private storage, ours or an external S3-compatible one, off by default |
+| [040](040-corrected-price-file-replaces-the-week.md) | A corrected ANP file replaces the stored prices of its week on the phone |
 
 Enterprise-suite decisions are recorded in [enterprise/decisions.md](../enterprise/decisions.md).

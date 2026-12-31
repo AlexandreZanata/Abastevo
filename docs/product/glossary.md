@@ -106,11 +106,11 @@ Shared enum values:
 **THEN** it must map to exactly one `FuelProduct` enum value  
 **AND** unmapped labels must be logged and skipped (not crash)
 
-### BR-003 — Immutable Price History
-**GIVEN** an imported StationPrice or AveragePrice  
-**WHEN** the same ANP file is re-imported with corrections  
-**THEN** a new record is created referencing the SurveyWeek  
-**AND** the previous record is never deleted or overwritten
+### BR-003 — One Price for Each Week
+**GIVEN** an imported StationPrice or AveragePrice\
+**WHEN** ANP publishes the file of the same week again with corrections and it is imported\
+**THEN** the corrected value replaces the stored one of the same week, place or station, and fuel\
+**AND** no import deletes a price, no other week changes, and the import log gets one more entry ([ADR-040](../decisions/040-corrected-price-file-replaces-the-week.md))
 
 ### BR-004 — Offline Read
 **GIVEN** no network connectivity  

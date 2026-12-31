@@ -4,14 +4,27 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import com.anpfuel.data.local.entity.StationPriceEntity
 import com.anpfuel.data.local.model.FuelRowCount
 
 @Dao
 interface StationPriceDao {
 
+    /** The row id of each new price, or -1 for one that the week already has. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertAll(entities: List<StationPriceEntity>)
+    suspend fun insertMissing(entities: List<StationPriceEntity>): List<Long>
+
+    @Update
+    suspend fun updateAll(entities: List<StationPriceEntity>)
+
+    /** BR-003: adds the prices that the week lacks and corrects the ones it has. */
+    @Transaction
+    suspend fun insertAll(entities: List<StationPriceEntity>) {
+        val added = insertMissing(entities)
+        updateAll(entities.filterIndexed { at, _ -> added[at] == -1L })
+    }
 
     @Query(
         """

@@ -1,7 +1,7 @@
 [
 {"rule": "BR-001", "title": "Valid Survey Week", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "BR-002", "title": "Fuel Product Normalization", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
-{"rule": "BR-003", "title": "Immutable Price History", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
+{"rule": "BR-003", "title": "One Price for Each Week", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "BR-004", "title": "Offline Read", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "BR-005", "title": "Search Requires Imported Data", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
 {"rule": "BR-006", "title": "Default Survey Week", "doc": "docs/product/glossary.md", "kind": "logic", "state": "open", "code": [], "tests": [], "models": [], "note": ""},
