@@ -267,8 +267,8 @@ theorem an_incomplete_offer_is_never_the_cheapest (offers : List Offer) :
 
 /-! ### The live status of a charger (B-BR-EV-15)
 
-The rule also wants a fresh reading. The client looks only at whether the reading has a time: one from years ago, or
-from tomorrow, is shown as available too. The cases keep that answer, so no theorem here carries the rule. -/
+A reading counts from its own second until the age that the contract with the operator accepts. Before and after that
+the charger is unknown, not free or busy. -/
 
 inductive Status | available | unavailable | unknown | other
   deriving DecidableEq, Repr
@@ -276,7 +276,8 @@ inductive Status | available | unavailable | unknown | other
 def Status.code : Status → String
   | available => "AVAILABLE" | unavailable => "UNAVAILABLE" | unknown => "UNKNOWN" | other => "CHARGING"
 
-/-- The answer of the operator: a fault or a status, and the second of the reading when it says one. -/
+/-- The answer of the operator: a fault or a status, the second of the reading when it says one, and the seconds that
+the contract accepts for a reading. -/
 structure Operator where
   /-- The contract with the operator: a credential, its last moment and a reviewed route. -/
   credential : Bool
@@ -285,6 +286,7 @@ structure Operator where
   fault : Option String
   status : Status
   read : Option Nat
+  fresh : Nat
   deriving Repr
 
 inductive Live | shown (s : Status) | refused (reason : String)
@@ -292,6 +294,12 @@ inductive Live | shown (s : Status) | refused (reason : String)
 
 def knownFaults : List String :=
   ["wrong-scope", "replay-refused", "stale-timestamp", "provider-outage", "quota-exceeded", "revoked"]
+
+/-- A dated status, as it counts now. -/
+def dated (now fresh : Nat) (read : Option Nat) (s : Status) : Live :=
+  match read with
+  | none => .refused "invalid-state"
+  | some t => if now < t then .shown .unknown else if t + fresh ≤ now then .shown .unknown else .shown s
 
 /-- `licensed.Client.Status`. -/
 def live (now : Nat) (o : Operator) : Live :=
@@ -301,37 +309,44 @@ def live (now : Nat) (o : Operator) : Live :=
   else match o.fault with
     | some f => .refused (if f ∈ knownFaults then f else "invalid-state")
     | none => match o.status with
-      | .available => if o.read.isSome then .shown .available else .refused "invalid-state"
-      | .unavailable => if o.read.isSome then .shown .unavailable else .refused "invalid-state"
+      | .available => dated now o.fresh o.read .available
+      | .unavailable => dated now o.fresh o.read .unavailable
       | .unknown => .shown .unknown
       | .other => .refused "invalid-state"
 
 /-- A charger is shown as available only when an operator with a credential, a current grant and a reviewed route said
-so, without a fault and with a time of the reading, whatever that time is. -/
-theorem available_needs_an_authorised_dated_answer (now : Nat) (o : Operator) (h : live now o = .shown .available) :
+so, without a fault, in a reading that is not of the future and has not passed the accepted age. -/
+@[rule "B-BR-EV-15"]
+theorem available_needs_an_authorised_current_reading (now : Nat) (o : Operator) (h : live now o = .shown .available) :
     o.credential = true ∧ now < o.expires ∧ o.route = true ∧ o.fault = none ∧ o.status = .available ∧
-      o.read.isSome = true := by
-  obtain ⟨c, e, r, f, s, d⟩ := o
+      ∃ t, o.read = some t ∧ t ≤ now ∧ now < t + o.fresh := by
+  obtain ⟨c, e, r, f, s, d, a⟩ := o
   unfold live at h; simp only at h
   split at h; · contradiction
   split at h; · contradiction
   split at h; · contradiction
   cases f with
   | some f => simp at h
-  | none => cases s <;> cases d <;> simp_all
+  | none =>
+    cases s <;> cases d <;> simp only [dated] at h <;> (try contradiction) <;>
+      (split at h; · simp at h) <;> (split at h; · simp at h) <;> simp_all <;> omega
 
-/-- An outage, an expired grant or a status that nobody knows never becomes one that is shown as live. -/
+/-- An outage, an expired grant, a status that nobody knows, an old reading or one of the future never becomes a status
+that is shown as live. -/
+@[rule "B-BR-EV-15"]
 theorem trouble_is_never_a_live_status (now : Nat) (o : Operator) (s : Status)
-    (h : o.fault ≠ none ∨ o.expires ≤ now ∨ o.status = .unknown ∨ o.status = .other) (k : live now o = .shown s) :
+    (h : o.fault ≠ none ∨ o.expires ≤ now ∨ o.status = .unknown ∨ o.status = .other ∨
+      ∃ t, o.read = some t ∧ (now < t ∨ t + o.fresh ≤ now)) (k : live now o = .shown s) :
     s = .unknown := by
-  obtain ⟨c, e, r, f, w, d⟩ := o
+  obtain ⟨c, e, r, f, w, d, a⟩ := o
   unfold live at k; simp only at k h
   split at k; · contradiction
   split at k; · contradiction
   split at k; · contradiction
   cases f with
   | some f => simp at k
-  | none => cases w <;> cases d <;> simp_all <;> omega
+  | none =>
+    cases w <;> cases d <;> simp only [dated] at k <;> (try split at k) <;> (try split at k) <;> simp_all <;> omega
 
 /-! ### What a new catalogue may lose (B-BR-EV-06) -/
 
@@ -442,7 +457,7 @@ def liveCases : Array Json :=
     (Json.mkObj [("now", now), ("credential", o.credential), ("expires", o.expires), ("route", o.route),
       ("fault", optText o.fault), ("status", o.status.code), ("read", match o.read with
         | none => Json.null
-        | some second => second)])
+        | some second => second), ("fresh", o.fresh)])
     (match live now o with
       | .shown s => Json.mkObj [("shown", s.code), ("refused", "")]
       | .refused r => Json.mkObj [("shown", ""), ("refused", r)])
@@ -451,14 +466,14 @@ def liveCases : Array Json :=
     [(none, .available), (none, .unavailable), (none, .unknown), (none, .other), (some "strange", .available)] ++
       knownFaults.map fun f => (some f, .available)
   let moments : List Nat := [99, 100, 101]
-  -- A reading of 31 years ago, one of the next second and one of 31 years from now.
+  -- Readings around the two limits, one of 31 years ago and one of 31 years from now.
   let today := 1000000000
-  let odd : List Nat := [0, today + 1, 2 * today]
-  ((answers.flatMap fun (f, s) => [some 99, none].map fun t => one 99 ⟨true, 100, true, f, s, t⟩) ++
+  let ages : List Nat := [0, today - 61, today - 60, today - 59, today, today + 1, 2 * today]
+  ((answers.flatMap fun (f, s) => [some 99, none].map fun t => one 99 ⟨true, 100, true, f, s, t, 60⟩) ++
     (moments.flatMap fun n => bools.flatMap fun (c : Bool) => bools.map fun (r : Bool) =>
-      one n ⟨c, 100, r, none, .available, some n⟩) ++
-    ([Status.available, .unavailable, .unknown].flatMap fun s => odd.map fun t =>
-      one today ⟨true, today + 60, true, none, s, some t⟩)).toArray
+      one n ⟨c, 100, r, none, .available, some n, 60⟩) ++
+    ([Status.available, .unavailable, .unknown].flatMap fun s => ages.map fun t =>
+      one today ⟨true, today + 60, true, none, s, some t, 60⟩)).toArray
 
 def dropCases : Array Json :=
   let one (old next : Nat) := vector (Json.mkObj [("before", old), ("after", next)]) (drops old next)

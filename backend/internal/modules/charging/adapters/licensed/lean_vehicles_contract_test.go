@@ -16,6 +16,7 @@ func (o leanOperator) RoundTrip(context.Context, Request) (Response, error) { re
 func TestLeanVehiclesChargeLive(t *testing.T) {
 	type in struct {
 		Now, Expires      int64
+		Fresh             int64
 		Credential, Route bool
 		Fault             *string
 		Status            string
@@ -25,6 +26,7 @@ func TestLeanVehiclesChargeLive(t *testing.T) {
 	leancontract.Replay(t, "vehicles/charge-live", func(c in) out {
 		config := validConfig()
 		config.GrantExpiresAt = time.Unix(c.Expires, 0)
+		config.StatusFreshFor = time.Duration(c.Fresh) * time.Second
 		answer := Response{Status: c.Status}
 		if c.Read != nil {
 			answer.ObservedAt = time.Unix(*c.Read, 0)
