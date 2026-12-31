@@ -18,7 +18,7 @@ export const stylesheet = ({ fonts, header, footer }) => `${faces(fonts)}
 *,*::before,*::after { box-sizing:border-box; }
 html { font-size:100%; -webkit-text-size-adjust:100%; }
 body { margin:0; background:#fff; color:var(--ink); font:400 1rem/1.5 var(--sans); overflow-wrap:break-word; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.wrap { max-width:72rem; margin-inline:auto; padding-inline:clamp(1rem,4vw,2rem); }
+.wrap { max-width:72rem; margin-inline:auto; padding-inline:round(nearest, clamp(1rem,4vw,2rem), 1px); }
 h1,h2,h3,figcaption { font-family:var(--display); line-height:1.15; letter-spacing:-.025em; margin:0; text-wrap:balance; }
 h1 { font-size:clamp(1.875rem,1.3rem + 2.4vw,2.75rem); font-weight:800; }
 h2 { font-size:clamp(1.375rem,1.1rem + 1vw,1.75rem); font-weight:800; }
@@ -202,6 +202,12 @@ tfoot tr > th:first-child { padding-left:.375rem !important; }
   .cities-list td { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:0 .75rem; padding-block:.1875rem !important; text-align:right !important; }
   .cities-list td::before { content:attr(data-label); text-align:left; color:var(--muted); }
   .cities-list .bar { grid-column:2; }
+}
+@media screen and (max-width:21rem) {
+  /* Give long model codes such as ACTROS4844K8X4 room to stay on one line at
+     320 to 324 pixels (and 640 pixels with twice the default letter size). */
+  .ranks :is(th,td) { padding-inline:.25rem; }
+  .ranks .pos { width:1.25rem; }
 }
 @media screen and (max-width:19.99rem) {
   /* A phone zoomed to 200% has 160 to 215 pixels. The letters shrink a little
