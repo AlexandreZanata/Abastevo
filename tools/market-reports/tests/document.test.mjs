@@ -137,6 +137,18 @@ test('does not draw a trend without a usable scale', () => {
   assert.ok(!/NaN|Infinity/.test(page(city({ total: 0, base: 0 }), beta({ total: 0, base: 0 }))));
 });
 
+test('anchors a late-entry start label to the left so it stays inside the chart', () => {
+  const late = city({ total: 9999999, base: null });
+  for (const month of Object.keys(late.history)) if (month < '2026-09') late.history[month] = null;
+  late.history['2026-09'] = 9000000;
+  const html = page(late, beta());
+  const firstSvg = html.match(/<svg viewBox[\s\S]*?<\/svg>/)[0];
+  const startLabel = firstSvg.match(/class="end" x="([\d.]+)" y="[\d.]+" text-anchor="([^"]+)">9\.000\.000/);
+  assert.ok(startLabel, 'start label present');
+  assert.equal(startLabel[2], 'end');
+  assert.ok(Number(startLabel[1]) <= 312);
+});
+
 test('uses clean ticks that contain the data and zero', () => {
   for (const [low, high] of [[0, 5.9], [-1.5, 12.4], [-0.02, 0], [0, 0], [-60, -3], [0, 4000], [0.001, 0.004]]) {
     const ticks = scale(Math.min(0, low), Math.max(0, high));

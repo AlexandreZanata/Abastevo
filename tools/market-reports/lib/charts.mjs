@@ -62,6 +62,7 @@ export function panels(cities, months) {
       if (n !== null) path += `${i > 0 && points[i - 1] !== null ? 'L' : 'M'}${at(x(i))} ${at(y(n))}`;
     }
     const rising = (points[last] ?? 0) >= 0;
+    const firstAnchor = first >= 8 ? 'end' : 'start';
     /** @param {number} i @param {boolean} above @param {string} anchor */
     const label = (i, above, anchor) => html`<text class="end" x="${at(x(i) + (anchor === 'start' ? -4 : 4))}" y="${at(y(points[i] ?? 0) + (above ? -8 : 16))}" text-anchor="${anchor}">${count(series[i] ?? 0)}</text>`;
     return html`<figure class="panel"><figcaption>${place(city)}</figcaption>
@@ -70,7 +71,7 @@ export function panels(cities, months) {
         ${[0, 3, 6, 9, 12].map((i) => html`<text x="${at(x(i))}" y="${HEIGHT - 4}" text-anchor="middle">${monthShort(months[i])}</text>`)}
         <path class="line" d="${path}"/>
         ${points.map((n, i) => (n === null ? '' : html`<circle class="${i === first || i === last ? 'tip' : 'dot'}" cx="${at(x(i))}" cy="${at(y(n))}" r="${i === first || i === last ? 4 : 2}"><title>${monthShort(months[i])}: ${count(series[i] ?? 0)} ${vehicles(series[i] ?? 0)}</title></circle>`))}
-        ${label(first, !rising, 'start')}${label(last, rising, 'end')}
+        ${label(first, !rising, firstAnchor)}${label(last, rising, 'end')}
       </svg>${gap}</figure>`;
   });
 }

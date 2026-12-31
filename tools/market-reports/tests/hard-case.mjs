@@ -19,6 +19,7 @@ const cases = {
     row.modelTotal = 10990;
     row.brands = ranking(10990, Array.from({ length: 10 }, (_, j) => [`Marca ${uf} ${j}`, 1000 - j]));
     if (i === 0) for (const month of ['2026-01', '2026-02', '2026-07']) row.history[month] = null;
+    if (i === 3) for (const month of Object.keys(row.history)) if (month < '2026-09') row.history[month] = null;
     return row;
   }),
   // The fullest first page: four falls, the largest one above the increase,
