@@ -47,8 +47,8 @@ const affiliateView = new AffiliateView(api);
 const agendaView = new AgendaView(api, allows);
 const helpdeskView = new HelpdeskView(api);
 const securityView = new SecurityView(api);
-const contributorsView = new ContributorsView(api);
-const forumView = new ForumView(api);
+const contributorsView = new ContributorsView(api, allows);
+const forumView = new ForumView(api, allows);
 const auditView = new AuditView(api);
 const accounts = bindAccounts(api, () => access.owner);
 
@@ -94,6 +94,8 @@ const SECTION_NEEDS: Record<string, string> = {
   'link-section': 'contributors.manage',
   'visibility-section': 'contributors.manage',
   'forum-create-section': 'forum.publish',
+  'forum-detail-actions': 'forum.publish',
+  'forum-edit-section': 'forum.publish',
   'forum-comments-card': 'forum.comments',
   'claims-section': 'claims.read',
   'representations-section': 'claims.read',

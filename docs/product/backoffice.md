@@ -97,6 +97,9 @@ only.
   A plain `404` is the network fence (ADM-08) or an area that is switched off. At
   the sign-in the page says that the network may have changed and that waiting
   does not help; elsewhere it names both reasons.
+- **BO-117** Who may only read gets no form that the server would refuse. The text
+  of a forum post is shown as text, a contributor request without its decision,
+  and the panel does not ask for what the person may not read.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out

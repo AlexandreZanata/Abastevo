@@ -640,6 +640,10 @@
   white-space: pre-wrap;
 }
 
+#forum-detail-read .admin-quote {
+  max-height: none;
+}
+
 .admin-photo {
   width: min(100%, 16rem);
   border-radius: 12px;

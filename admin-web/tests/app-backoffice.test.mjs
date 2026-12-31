@@ -754,3 +754,53 @@ test('without accounts.names the reset is not offered', async () => {
   assert.equal(page.byId('name-section').hidden, true);
   assert.deepEqual(sent, []);
 });
+
+// BO-117: no form that the server would refuse.
+test('who only reads the forum and the contributors sees texts, not forms', async (t) => {
+  const post = {
+    ID: id(1), Kind: 'EDITORIAL', Category: 'FUELS', Title: 'Etanol em janeiro', Excerpt: 'Um resumo.', BodyText: 'Primeira linha.\n\nSegunda <b>linha</b>.', Source: null, SourceAttribution: { Name: 'Equipe Abastevo' },
+    FirstPublishedAt: null, LocalCreatedAt: '2026-12-23T12:00:00Z', LocalUpdatedAt: '2026-12-23T12:00:00Z', PublicationState: 'DRAFT', Visibility: 'VISIBLE', Revision: 1, CommentsEnabled: true,
+    Correction: null, Region: null, FuelProduct: null, StationID: null, landing_route: '',
+  };
+  const other = { ...post, ID: id(2), Title: 'Outro' };
+  const pending = { claim_id: id(3), github_login: 'octocat', state: 'PENDING', proof_status: 'VERIFIED', override: false, created_at: '2026-12-20T12:00:00Z', expires_at: '2026-12-27T12:00:00Z' };
+  const asked = [];
+  const answer = (input) => {
+    asked.push(input.split('?')[0]);
+    if (input.startsWith('/v1/admin/contributor-claims')) return jsonResponse(200, { items: [pending], next_cursor: '' });
+    if (input.startsWith('/v1/admin/github/contributors')) return jsonResponse(200, { repo: 'o/r', fetched_at: '2026-12-23T12:00:00Z', stale: false, contributors: [] });
+    const one = [post, other].find(({ ID }) => input.endsWith(ID));
+    return jsonResponse(200, one ?? { items: input.includes('/forum/posts') ? [post, other] : [], next_cursor: '' });
+  };
+  const reader = await open('/admin/forum/', answer, { who: { owner: false, member_name: 'Ana', permissions: ['forum.read', 'contributors.read'] } });
+  assert.ok(!asked.includes('/v1/admin/forum/comments'));
+  assert.equal(reader.byId('forum-comments-card').hidden, true);
+  assert.deepEqual(buttons(reader.byId('forum-posts')).map((b) => b.textContent), ['Ver', 'Ver']);
+  await press(reader.byId('forum-posts'), 'Ver');
+  assert.equal(reader.byId('forum-detail-card').hidden, false);
+  assert.equal(reader.byId('forum-detail-read').hidden, false);
+  assert.deepEqual(reader.byId('forum-detail-read').children.map((part) => part.textContent), ['Etanol em janeiro', 'Um resumo.', 'Primeira linha.\n\nSegunda <b>linha</b>.']);
+  assert.equal(reader.byId('forum-detail-actions').hidden, true);
+  assert.equal(reader.byId('forum-edit-section').hidden, true);
+  // Nothing was typed by this person, so nothing is asked.
+  reader.byId('forum-edit-body-input').value = 'changed by the browser';
+  t.mock.method(reader.window, 'confirm', () => assert.fail('no question expected'));
+  buttons(reader.byId('forum-posts'))[1].click();
+  await settle();
+  assert.equal(reader.byId('forum-detail-id').textContent, id(2));
+  reader.window.popTo('/admin/contributors/');
+  await settle();
+  assert.match(reader.byId('claims-list').textContent, /octocat/);
+  assert.equal(reader.byId('claims-list').querySelector('form'), null);
+
+  asked.length = 0;
+  const editor = await open('/admin/forum/', answer);
+  assert.ok(asked.includes('/v1/admin/forum/comments'));
+  await press(editor.byId('forum-posts'), 'Ver / Editar');
+  assert.equal(editor.byId('forum-detail-read').hidden, true);
+  assert.equal(editor.byId('forum-edit-section').hidden, false);
+  assert.equal(editor.byId('forum-detail-actions').hidden, false);
+  editor.window.popTo('/admin/contributors/');
+  await settle();
+  assert.equal(buttons(editor.byId('claims-list')).map((b) => b.textContent).join(), 'Aprovar,Rejeitar');
+});

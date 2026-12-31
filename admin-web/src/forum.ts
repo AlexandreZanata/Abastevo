@@ -84,7 +84,7 @@ export class ForumView {
   private changing = false;
   private readonly reviews = new Commands('forum-comments-status', 'forum-comments-error', restInside('forum-comments'));
 
-  constructor(private readonly api: AdminApi) {
+  constructor(private readonly api: AdminApi, private readonly allows: (permission: string) => boolean) {
     this.posts = new PagedList<ForumPostSummary>(
       'forum',
       (cursor) => api.listForumPosts(this.filter.status, this.filter.category, cursor, PAGE),
@@ -113,8 +113,9 @@ export class ForumView {
   load(): void {
     this.active = true;
     ++this.visit;
+    node('forum-detail-read').hidden = this.writes();
     void this.posts.load();
-    void this.comments.load();
+    if (this.allows('forum.comments')) void this.comments.load();
     void this.loadSources();
   }
 
@@ -135,6 +136,7 @@ export class ForumView {
     for (const commands of [this.creating, this.edits, this.decisions, this.reviews]) commands.reset();
     node('forum-detail-card').hidden = true;
     for (const fact of FACTS) node(`forum-detail-${fact}`).textContent = '—';
+    clear(node('forum-detail-read'));
     for (const form of ['create', 'edit'] as const) for (const part of [...Object.values(fields(form)), input(`${form}-reason`)]) part.value = '';
     for (const form of ['create', 'edit'] as const) fields(form).category.value = 'FUELS';
     for (const name of DECISIONS) input(`${name}-reason`).value = '';
@@ -159,7 +161,7 @@ export class ForumView {
     add(header, 'strong', post.title);
     add(header, 'span', ` · ${stateName(post.publication_state)} · ${stateName(post.visibility)} · ${categoryName(post.category)} · revisão ${post.revision} · ${when(post.created_at)}`, { class: 'forum-post-meta' });
     if (post.excerpt !== '') add(row, 'p', post.excerpt, { class: 'forum-post-excerpt' });
-    button(add(row, 'div', '', { class: 'forum-post-actions' }), 'Ver / Editar', () => void this.select(post.id));
+    button(add(row, 'div', '', { class: 'forum-post-actions' }), this.writes() ? 'Ver / Editar' : 'Ver', () => void this.select(post.id));
   }
 
   // The text renders only through textContent, and each decision carries the
@@ -200,8 +202,13 @@ export class ForumView {
     });
   }
 
+  // The others see the text as text (B-BR-BO-117), so they lose nothing.
+  private writes(): boolean {
+    return this.allows('forum.publish');
+  }
+
   private edited(): boolean {
-    return this.open !== null && typed('edit') !== this.saved;
+    return this.open !== null && this.writes() && typed('edit') !== this.saved;
   }
 
   private discards(): boolean {
@@ -260,6 +267,11 @@ export class ForumView {
       published: when(post.published_at),
     };
     for (const [name, value] of Object.entries(facts)) node(`forum-detail-${name}`).textContent = value;
+    const text = node('forum-detail-read');
+    clear(text);
+    add(text, 'p', post.title, { class: 'admin-quote-title' });
+    if (post.excerpt !== '') add(text, 'p', post.excerpt);
+    add(text, 'p', post.body_text, { class: 'admin-quote' });
     this.offer();
   }
 

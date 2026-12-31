@@ -22,7 +22,7 @@ export class ContributorsView {
   private readonly links = new Commands('link-status', 'link-error', restButtons('link-btn'));
   private readonly visibility = new Commands('visibility-status', 'visibility-error', restButtons('visibility-hide', 'visibility-unhide'));
 
-  constructor(private readonly api: AdminApi) {
+  constructor(private readonly api: AdminApi, private readonly allows: (permission: string) => boolean) {
     this.claims = new PagedList<ClaimView>('claims', (cursor) => api.listClaims(this.state, cursor), (list, claim) => this.claimRow(list, claim), '');
     node('snapshot-form').addEventListener('submit', (event) => {
       event.preventDefault();
@@ -102,7 +102,7 @@ export class ContributorsView {
     const row = add<HTMLLIElement>(list, 'li');
     rowTitle(row, claim.github_login, claim.state);
     add(row, 'p', stateName(claim.proof_status));
-    if (claim.state !== 'PENDING') return;
+    if (claim.state !== 'PENDING' || !this.allows('contributors.manage')) return;
     for (const action of ['approve', 'reject'] as const) {
       const form = add(row, 'form', '', { class: 'inline-form' });
       const reason = add<HTMLInputElement>(form, 'input', '', { type: 'text', name: `${action}-reason`, placeholder: 'Motivo da decisão', 'aria-label': 'Motivo da decisão' });
