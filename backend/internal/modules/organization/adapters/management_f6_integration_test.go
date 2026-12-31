@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	exports "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 	mediapg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgmedia/adapters"
@@ -457,6 +459,58 @@ func (x payableState) otherCompany(t *testing.T) payableState {
 	out.owner = matrixNewPerson(t, out.deviceFixtureState, x.router)
 	matrixAssign(t, out.deviceFixtureState, out.owner, "OWNER", "ORG", "ACTIVE")
 	return out
+}
+
+// B-BR-EMP-590: a custom role takes any permission of the catalog, and nothing
+// else, but for the two that nobody delegates.
+func TestCustomRoleTakesOnlyPermissionsOfTheCatalog(t *testing.T) {
+	x := payableHTTP(t)
+	reserved := []string{"org.group.manage", "org.lifecycle.manage"}
+	var allowed []string
+	for _, known := range permissions.SystemCatalog().Permissions() {
+		if !slices.Contains(reserved, string(known)) {
+			allowed = append(allowed, string(known))
+		}
+	}
+	if len(allowed) != len(permissions.SystemCatalog().Permissions())-len(reserved) {
+		t.Fatal("a reserved permission left the catalog")
+	}
+	role := func(list []string, status int, code string) {
+		t.Helper()
+		x.governs(t, "CUSTOM_ROLE", map[string]any{"role_key": "night_desk", "role_name": "Night desk", "permissions": list}, status, code)
+	}
+	stored := func() string {
+		t.Helper()
+		return x.value(t, `SELECT COALESCE(string_agg(key||' '||revision||' '||permissions_json::text,','),'') FROM org_custom_roles WHERE org_id=$1`)
+	}
+	refused := [][]string{{}, {""}, {"org.unknown.run"}, {"ORG.SETTINGS.MANAGE"}, {" " + allowed[0]}, {allowed[0] + ".all"}, {"*"},
+		{allowed[0], "org.unknown.run"}}
+	for _, name := range reserved {
+		refused = append(refused, []string{name}, []string{allowed[0], name}, append(slices.Clone(allowed), name))
+	}
+	for _, list := range refused {
+		role(list, 422, "VALIDATION_FAILED")
+	}
+	if got := stored(); got != "" {
+		t.Fatal("a refused role was stored", got)
+	}
+	role(allowed, 200, "")
+	created := stored()
+	if !strings.HasPrefix(created, "night_desk 1 ") {
+		t.Fatal("every permission of the catalog", created)
+	}
+	for _, name := range allowed {
+		if !strings.Contains(created, `"`+name+`"`) {
+			t.Error("missing", name)
+		}
+	}
+	// A change of the role passes the same check.
+	for _, list := range refused {
+		role(list, 422, "VALIDATION_FAILED")
+	}
+	if got := stored(); got != created {
+		t.Fatal("a refused change was stored", got)
+	}
 }
 
 // B-BR-EMP-584, 587: a recurring cost enters the open month of its own day in
