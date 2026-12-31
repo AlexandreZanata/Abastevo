@@ -44,6 +44,8 @@ image, so validate there again before the switch.
 | `GET /v1/stations/by-cnpj/…`, `/{id}/profile`, `/{id}/announced-prices`, `/{id}/promotions` | `public, max-age=30, s-maxage=60` | n/a | Public station data |
 | `GET /v1/quality/…`, `/v1/charging/…` | `public, max-age=60` | yes | `/v1/charging/catalog/*` is immutable; `/v1/quality/enforcement/stations` is `no-store` |
 | `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
+| `GET /v1/public/fuel-prices` | `public, max-age=0, must-revalidate` | yes | Not stored at the edge: no Cloudflare rule names `/v1/public/`, so each request reaches the primary ([rule](../backend/api.md#simple-answer-for-people-and-agents)) |
+| `GET /v1/public/openapi.json` | `public, max-age=3600` | yes | File held in memory; not stored at the edge either |
 | `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
 | `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
 | `GET /v1/stations/nearby?...`, `GET /v1/community/missions?...` | `no-store` | n/a | Request position never cached, logged or echoed |
@@ -205,7 +207,7 @@ allowance, so none of them refuses the station screens:
 
 | Kind | Per second | At once |
 |---|---:|---:|
-| Station lists, nearby, price ranking, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
+| Station lists, nearby, price ranking, simple price answer, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
@@ -230,7 +232,7 @@ vote tally of a price report is one anonymous read with or without a signature.
 | stations | 8 | `/v1/stations*` except nearby |
 | nearby | 2 | `/v1/stations/nearby`; needs a connection only while the copy in memory is missing |
 | community | 3 | community, forum, feedback, contributors, vote tally of a price report |
-| reference | 3 | ranking, map assertions, quality, charging, Pauta catalog, shared vehicle proposals |
+| reference | 3 | ranking, simple price answer, map assertions, quality, charging, Pauta catalog, shared vehicle proposals |
 | revendas | 3 | Revendas catalog only, no connection |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |

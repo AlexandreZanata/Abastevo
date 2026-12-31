@@ -1,0 +1,506 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Abastevo: preços de combustíveis da pesquisa semanal da ANP",
+    "version": "1.0.0",
+    "description": "Consulta gratuita e sem cadastro: a média, o menor e o maior preço de um combustível no Brasil, em um estado ou em uma cidade, na pesquisa semanal mais recente da ANP (Agência Nacional do Petróleo, Gás Natural e Biocombustíveis).\n\nOs preços são da semana pesquisada, com início e fim na resposta. Não são preços ao vivo. A pesquisa é uma amostra e não cobre todos os postos: o menor preço da resposta é o menor entre os postos pesquisados, e outro posto pode cobrar menos. A média é um cálculo do Abastevo e só aparece com pelo menos 5 postos.\n\nPara citar, copie o campo `citation`: ele traz a fonte, o período, o endereço da página e a data de acesso.\n\nSe a resposta for 429, espere os segundos do cabeçalho Retry-After. Histórico e grandes volumes ficam na API de dados para empresas: https://developers.abastevo.com.br/developers/\n\nIn English: the latest weekly fuel price survey of ANP, the Brazilian petroleum agency, for Brazil, a state or a city. It is a sample and does not cover every station. Free, no account, not live prices."
+  },
+  "externalDocs": {
+    "description": "Guia em português: como pesquisar e citar preços de combustíveis com ajuda de IA",
+    "url": "https://abastevo.com.br/pesquisa-com-ia/"
+  },
+  "servers": [
+    {
+      "url": "https://api.abastevo.com.br"
+    }
+  ],
+  "paths": {
+    "/v1/public/fuel-prices": {
+      "get": {
+        "description": "Mean, lowest and highest price of one fuel in one area in the latest\nweekly survey of ANP, the Brazilian petroleum agency, with its dates, its\nsource and a citation in Portuguese. Send `fuel` and either `state` or\n`city`; with neither, the area is Brazil. These are not live prices, and\nthe survey is a sample: a station outside it may be cheaper than the\nlowest price here.\n",
+        "operationId": "publicFuelPrice",
+        "parameters": [
+          {
+            "description": "Product code, or the word that names the product on the site. `gasolina` is regular gasoline, `diesel` is diesel S10, `alcool` is ethanol and `gas-de-cozinha` is LPG in a 13 kg cylinder. ANP does not survey `gasolina-premium`, so its answer is `NO_DATA`.",
+            "example": "gasolina-comum",
+            "in": "query",
+            "name": "fuel",
+            "required": true,
+            "schema": {
+              "enum": [
+                "GASOLINE_REGULAR",
+                "GASOLINE_ADDITIVED",
+                "GASOLINE_PREMIUM_GRADE",
+                "ETHANOL",
+                "DIESEL_S10",
+                "DIESEL_S500",
+                "CNG",
+                "LPG_P13",
+                "gasolina-comum",
+                "gasolina-aditivada",
+                "gasolina-premium",
+                "etanol",
+                "diesel-s10",
+                "diesel-s500",
+                "gnv",
+                "glp",
+                "gasolina",
+                "alcool",
+                "diesel",
+                "gas-de-cozinha"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The two capital letters of a state. Do not send it together with `city`.",
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "enum": [
+                "AC",
+                "AL",
+                "AP",
+                "AM",
+                "BA",
+                "CE",
+                "DF",
+                "ES",
+                "GO",
+                "MA",
+                "MT",
+                "MS",
+                "MG",
+                "PA",
+                "PB",
+                "PR",
+                "PE",
+                "PI",
+                "RJ",
+                "RN",
+                "RS",
+                "RO",
+                "RR",
+                "SC",
+                "SP",
+                "SE",
+                "TO"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Seven-digit IBGE code of a city, such as 5107925 for Sorriso (MT). Do not send it together with `state`.",
+            "example": "5107925",
+            "in": "query",
+            "name": "city",
+            "schema": {
+              "pattern": "^[0-9]{7}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicFuelPrice"
+                }
+              }
+            },
+            "description": "The answer, or `NO_DATA` when the survey has no price there.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "public, max-age=0, must-revalidate",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReadError"
+                }
+              }
+            },
+            "description": "A parameter is missing, unknown, repeated or contradicts another; `details` names it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReadError"
+                }
+              }
+            },
+            "description": "The route is turned off, or no survey is published yet."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReadError"
+                }
+              }
+            },
+            "description": "Too many requests from one address. Wait the seconds of Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "example": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReadError"
+                }
+              }
+            },
+            "description": "The answer cannot be read now. Try again later; no old figure is served.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Present when too many readers ask at once.",
+                "schema": {
+                  "example": 2,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Price of one fuel in Brazil, a state or a city in the latest ANP survey (anonymous).",
+        "tags": [
+          "official"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PublicFuelPrice": {
+        "additionalProperties": false,
+        "description": "One fuel in one area in the latest published ANP weekly survey (B-BR-AGENT-01).",
+        "example": {
+          "area": {
+            "ibge_code": "5107925",
+            "level": "MUNICIPALITY",
+            "name": "Sorriso",
+            "uf": "MT"
+          },
+          "citation": "Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de 20/12/2026 a 26/12/2026. Média calculada pelo Abastevo. Disponível em: https://abastevo.com.br/precos/mt/sorriso/. Acesso em: 30/12/2026.",
+          "currency": "BRL",
+          "fuel": {
+            "code": "GASOLINE_REGULAR",
+            "name": "Gasolina comum"
+          },
+          "generated_at": "2026-12-30T21:40:01Z",
+          "max_brl": "6.890",
+          "mean_brl": "6.641",
+          "method": "Média simples: soma do último preço de cada posto na planilha semanal da ANP, dividida pelo número de postos. Cálculo do Abastevo, feito só com pelo menos 5 postos.",
+          "min_brl": "6.250",
+          "notice": "Preço de referência da semana pesquisada. A pesquisa é uma amostra e não cobre todos os postos. Não é preço ao vivo: confira na bomba.",
+          "page_url": "https://abastevo.com.br/precos/mt/sorriso/",
+          "source": {
+            "checksum": "sha256:b249d9afc40db4f5dfd7425d91aac21b987c75272f7be33d55f02b66f5f7040c",
+            "name": "ANP, Levantamento de Preços de Combustíveis",
+            "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/revendas_lpc_2026_12_20-2026_12_26.xlsx"
+          },
+          "stations": 7,
+          "status": "OK",
+          "survey": {
+            "end": "2026-12-26",
+            "start": "2026-12-20"
+          },
+          "unit": "L"
+        },
+        "properties": {
+          "area": {
+            "additionalProperties": false,
+            "properties": {
+              "ibge_code": {
+                "description": "IBGE code; null unless the area is a city.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "enum": [
+                  "COUNTRY",
+                  "STATE",
+                  "MUNICIPALITY"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "uf": {
+                "description": "State letters; null for Brazil.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "level",
+              "name",
+              "uf",
+              "ibge_code"
+            ],
+            "type": "object"
+          },
+          "citation": {
+            "description": "Citation in Portuguese with the day of the access. Null without data.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "const": "BRL",
+            "type": "string"
+          },
+          "fuel": {
+            "additionalProperties": false,
+            "description": "The product that the figures are about.",
+            "properties": {
+              "code": {
+                "enum": [
+                  "GASOLINE_REGULAR",
+                  "GASOLINE_ADDITIVED",
+                  "GASOLINE_PREMIUM_GRADE",
+                  "ETHANOL",
+                  "DIESEL_S10",
+                  "DIESEL_S500",
+                  "CNG",
+                  "LPG_P13"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "name"
+            ],
+            "type": "object"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "max_brl": {
+            "description": "Highest price of the surveyed stations, in reais. A station outside the sample may charge more.",
+            "pattern": "^[0-9]+\\.[0-9]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mean_brl": {
+            "description": "Mean in reais with three decimals. Null with fewer than five stations.",
+            "pattern": "^[0-9]+\\.[0-9]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "description": "How the mean is made, in Portuguese.",
+            "type": "string"
+          },
+          "min_brl": {
+            "description": "Lowest price of the surveyed stations, in reais. A station outside the sample may be cheaper.",
+            "pattern": "^[0-9]+\\.[0-9]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notice": {
+            "description": "What the figures are not, in Portuguese.",
+            "type": "string"
+          },
+          "page_url": {
+            "description": "Page of the site about the area. Without data for a city it is the page of its state. Just after a new survey it may still show the week before.",
+            "format": "uri",
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": false,
+            "description": "The ANP file that the figures come from.",
+            "properties": {
+              "checksum": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "url",
+              "checksum"
+            ],
+            "type": "object"
+          },
+          "stations": {
+            "description": "Number of surveyed stations behind the figures, each with its latest price in the survey. The survey does not cover every station.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "description": "SMALL_SAMPLE has one to four stations and no mean. NO_DATA has no station and null figures.",
+            "enum": [
+              "OK",
+              "SMALL_SAMPLE",
+              "NO_DATA"
+            ],
+            "type": "string"
+          },
+          "survey": {
+            "additionalProperties": false,
+            "description": "First and last day of the survey.",
+            "properties": {
+              "end": {
+                "format": "date",
+                "type": "string"
+              },
+              "start": {
+                "format": "date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "unit": {
+            "description": "What one price buys: a litre, a cubic metre or a 13 kg cylinder.",
+            "enum": [
+              "L",
+              "M3",
+              "KG_13"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "fuel",
+          "unit",
+          "currency",
+          "area",
+          "survey",
+          "mean_brl",
+          "min_brl",
+          "max_brl",
+          "stations",
+          "method",
+          "source",
+          "page_url",
+          "citation",
+          "notice",
+          "generated_at"
+        ],
+        "type": "object"
+      },
+      "PublicReadError": {
+        "description": "The ApiError envelope of an anonymous read, without the fields that only signed routes use.",
+        "example": {
+          "error": {
+            "code": "prices.invalid-query",
+            "details": [
+              {
+                "code": "unknown",
+                "field": "city"
+              }
+            ],
+            "message": "city must be the seven-digit IBGE code of a Brazilian city",
+            "trace_id": "3f0c1f2e9a7b4c5d"
+          }
+        },
+        "properties": {
+          "error": {
+            "properties": {
+              "code": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "details": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "field": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "code"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "message": {
+                "description": "Safe text in English.",
+                "type": "string"
+              },
+              "trace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "trace_id",
+              "details"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

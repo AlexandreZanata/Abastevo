@@ -535,10 +535,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, 10_000,
 		time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second, time.Now,
 	)
-	officialhttp.RankingHandler{
+	ranking := officialhttp.RankingHandler{
 		Read: prices, Enabled: cfg.PriceRankingEnabled,
 		Secrets: cfg.CursorSecret, Cache: rankingCache,
-	}.RegisterRoutes(router)
+	}
+	ranking.RegisterRoutes(router)
+	officialhttp.NewFuelAnswerHandler(ranking, answerCity).RegisterRoutes(router)
 	officialhttp.Handler{
 		Prices:  prices,
 		Secrets: cfg.CursorSecret,
