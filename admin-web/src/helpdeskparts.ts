@@ -8,7 +8,7 @@ import { add, facts, when } from './dom.js';
 export interface Summary {
   id: string; number: number; category: string; subject: string; status: string; public_name: string | null;
   message_count: number; created_at: string; last_message_at: string;
-  last_message_author?: string; last_message_preview?: string;
+  last_message_author?: string; last_message_preview?: string; waiting_since?: string;
 }
 export interface Attachment { id: string; kind: string; state: string; bytes: number; width: number; height: number; duration_ms: number }
 export interface Message { id: string; author: string; body: string; created_at: string; files: Attachment[]; actor: string }
@@ -77,9 +77,13 @@ export function drawRow(row: HTMLElement, item: Summary): void {
   if (last !== '') add(row, 'span', last, { class: 'hd-conversa hd-preview' });
   add(row, 'span', `${person(item.public_name)} · ${number} · ${category(item.category)}`, { class: 'hd-conversa hd-from' });
   add(row, 'span', person(item.public_name), { class: 'hd-protocolo hd-person' });
+  // Another message of the person moves the last message, not the wait.
+  const waits = item.status === 'WAITING_SUPPORT' ? item.waiting_since : undefined;
+  if (waits !== undefined) add(row, 'span', `Esperando ${age(waits)}`, { class: 'hd-conversa hd-wait' });
+  const from = waits ?? item.last_message_at;
   const since = add(row, 'span', '', { class: 'hd-protocolo hd-since' });
-  add(since, 'b', age(item.last_message_at));
-  add(since, 'span', `${date(item.last_message_at)} ${hour(item.last_message_at)}`);
+  add(since, 'b', waits === undefined ? age(from) : `espera ${age(from)}`);
+  add(since, 'span', `${date(from)} ${hour(from)}`);
   const state = add(row, 'span', '', { class: 'hd-protocolo hd-status' });
   const meter = add(state, 'span', '', { class: 'hd-meter', 'aria-hidden': 'true' });
   for (let step = 1; step <= 3; step += 1) add(meter, 'i', '', step <= stepOf(item.status) ? { 'data-on': '' } : {});

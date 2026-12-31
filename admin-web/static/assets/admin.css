@@ -1483,7 +1483,7 @@
 
 [data-look="conversa"] .hd-row {
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "about brief" "preview dot" "from dot";
+  grid-template-areas: "about brief" "preview dot" "from dot" "wait dot";
   gap: 0.15rem 0.6rem;
   padding: 0.75rem 1rem;
 }
@@ -1523,6 +1523,12 @@
 [data-look="conversa"] .hd-from {
   grid-area: from;
   font-size: 0.8125rem;
+}
+
+[data-look="conversa"] .hd-wait {
+  grid-area: wait;
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 [data-look="conversa"] .hd-dot {

@@ -971,3 +971,18 @@ test('the menu has the page and the audit names what was done there', async () =
     assert.notEqual(auditName(`admin.helpdesk.${action}`), `admin.helpdesk.${action}`);
   }
 });
+
+// BO-53: another message of the person moves the last message, not the wait.
+test('the queue says how long each person has been waiting', async () => {
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const waits = { ...summary, last_message_at: ago(2), waiting_since: ago(3 * 1440) };
+  const page = await open({ 'GET reports': { items: [waits, { ...summary, id: id(8), last_message_at: ago(5) }, { ...summary, id: id(9), status: 'WAITING_USER', last_message_at: ago(7), waiting_since: ago(2000) }], next_cursor: '' } });
+  const parts = page.byId('helpdesk-list').querySelectorAll('button').map((row) => row.querySelectorAll('span'));
+  const text = (row, name) => parts[row].find((part) => (part.getAttribute('class') ?? '').split(' ').includes(name))?.textContent;
+  assert.equal(text(0, 'hd-wait'), 'Esperando há 3 dias');
+  assert.match(text(0, 'hd-since'), /^espera há 3 dias\d\d\/\d\d/);
+  assert.equal(text(1, 'hd-wait'), undefined, 'an earlier server does not say it');
+  assert.match(text(1, 'hd-since'), /^há 5 min/);
+  assert.equal(text(2, 'hd-wait'), undefined, 'the person has the answer');
+  assert.match(text(2, 'hd-since'), /^há 7 min/);
+});
