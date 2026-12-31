@@ -370,7 +370,9 @@ substitute for the documents in the
 2. Check the simulated time in Cuiabá, the service, buyer and Simples
    declaration. Never suggest sequence availability or infer the tax
    profile. Only enter fabricated values. Confirm the scope explicitly.
-   The four RTC codes are required from the competence of 1 March 2027. For
+   The four RTC codes are required from the competence of 1 March 2027.
+   Before that day, one filled code requires the other three, and the message
+   names what is missing. For
    January and February 2027, show the [source conflict](nfse-preview.md)
    beside them (B-BR-FIS-104).
    Send the [service variant](nfse-variants.md) only when the user chooses a

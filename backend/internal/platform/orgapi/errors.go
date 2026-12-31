@@ -230,10 +230,10 @@ func UnitDuplicate(field string) error {
 	return fieldFailure{field, "DUPLICATE"}
 }
 
-type assetActivationFailure struct{ fields []string }
+type missingFieldsFailure struct{ fields []string }
 
-func (assetActivationFailure) Error() string { return string(ValidationFailed) }
-func (assetActivationFailure) Unwrap() error { return ValidationFailed }
+func (missingFieldsFailure) Error() string { return string(ValidationFailed) }
+func (missingFieldsFailure) Unwrap() error { return ValidationFailed }
 
 // IncompleteAsset accepts only source-owned activation checklist selectors.
 // Meter-provider unavailability is not evidence of a missing meter.
@@ -253,7 +253,28 @@ func IncompleteAsset(fields []string) error {
 		}
 		seen[field] = true
 	}
-	return assetActivationFailure{append([]string(nil), fields...)}
+	return missingFieldsFailure{append([]string(nil), fields...)}
+}
+
+// IncompleteRTC names the missing codes of the IBS and CBS group of a service
+// rehearsal (B-BR-FIS-104), never a code.
+func IncompleteRTC(fields []string) error {
+	seen := map[string]bool{}
+	for _, field := range fields {
+		switch field {
+		case "nbs", "operation", "cst", "classification":
+		default:
+			return Unavailable
+		}
+		if seen[field] {
+			return Unavailable
+		}
+		seen[field] = true
+	}
+	if len(seen) == 0 {
+		return Unavailable
+	}
+	return missingFieldsFailure{append([]string(nil), fields...)}
 }
 
 type assetOpenOperationsFailure struct{ kinds []string }
@@ -426,9 +447,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if code == ValidationFailed && errors.As(err, &field) {
 		details = []httpapi.Detail{{Field: field.field, Code: field.reason}}
 	}
-	var asset assetActivationFailure
-	if code == ValidationFailed && errors.As(err, &asset) {
-		for _, field := range asset.fields {
+	var missing missingFieldsFailure
+	if code == ValidationFailed && errors.As(err, &missing) {
+		for _, field := range missing.fields {
 			details = append(details, httpapi.Detail{Field: field, Code: "REQUIRED"})
 		}
 	}

@@ -13,6 +13,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// RTCMissing names the codes that an incomplete RTC group lacks (B-BR-FIS-104),
+// never a value. It is also an ErrInvalid.
+type RTCMissing struct{ Fields []string }
+
+func (RTCMissing) Error() string { return "fiscal: incomplete RTC group" }
+func (RTCMissing) Unwrap() error { return ErrInvalid }
+
 // ProviderReader checks access to the legal profile in the same transaction
 // that authorizes a company ledger read. There is no signed-client path.
 type ProviderReader interface {
@@ -143,11 +150,14 @@ func (i DPSPreviewInput) bind(p Provider, row ServiceReview, at time.Time) (dps.
 	if err != nil || issued.Format(time.RFC3339) != i.IssuedAt || issued.After(at) {
 		return dps.Snapshot{}, ErrInvalid
 	}
+	if missing := dps.MissingRTC(i.Facts.Competence, i.NBS, i.Operation, i.CST, i.Classification); missing != nil {
+		return dps.Snapshot{}, RTCMissing{missing}
+	}
 	s := dps.Snapshot{Facts: i.Facts, IssuedAt: issued, Series: i.Series, Number: i.Number, GrossCentavos: row.Amount,
 		ProviderCNPJ: p.CNPJ, ProviderIM: i.ProviderIM, IssueCity: i.IssueCity, Description: i.Description, MunicipalCode: i.MunicipalCode,
 		NBS: i.NBS, Profile: i.Profile, SimplesBasisPoints: i.SimplesBasisPoints,
 		Buyer: dps.Buyer{CNPJ: i.BuyerCNPJ, Name: i.BuyerName, City: i.BuyerCity, PostalCode: i.BuyerPostalCode, Street: i.BuyerStreet, Number: i.BuyerNumber, District: i.BuyerDistrict}}
-	if i.Operation != "" || i.CST != "" || i.Classification != "" {
+	if i.Operation != "" {
 		s.RTC = &dps.RTC{Operation: i.Operation, CST: i.CST, Classification: i.Classification}
 	}
 	return s, nil

@@ -14,7 +14,7 @@ import { type Journal, parseJournal } from './fiscaljournal.js';
 import { monthPattern, validCode } from './fiscalvalues.js';
 import { type ReviewInput, parseReview, reviewRequest } from './fiscalreview.js';
 import { type CodeList, codeQuery, parseCodes } from './fiscalcodes.js';
-import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest } from './fiscalpreview.js';
+import { type Preview, type PreviewInput, companies, establishments, parsePreview, previewRequest, rtcMissing } from './fiscalpreview.js';
 import { type Product, type ProductInput, type ProductSelection, parseProduct, readProducts, productProfile, productSelection, verifySavedProduct } from './fiscalproducts.js';
 import { type GoodsInput, eligible, goodsRequest, parseGoods, validIssuer } from './fiscalgoods.js';
 import { BuyerRefused, buyerRefusal, draftParty } from './fiscalparties.js';
@@ -593,6 +593,8 @@ export class Fiscal extends CompanyPanel<State> {
     if (this.locked || !this.previewAccess || !preview?.entity || !preview.place || !review || !reviewInput || !draft) return;
     const place = preview.place;
     preview.result = null;
+    const missing = rtcMissing(input, reviewInput.competence);
+    if (missing) { this.message(missing); return; }
     let body;
     try { body = previewRequest(input, reviewInput, draft.sale, review, preview.entity, place); }
     catch {

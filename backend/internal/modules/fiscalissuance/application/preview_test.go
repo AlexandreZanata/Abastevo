@@ -91,6 +91,40 @@ func TestPreviewTransition(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-104. Before the duty the group is all four codes or none, and the
+// refusal names what is missing without a value.
+func TestPreviewNamesTheMissingCodes(t *testing.T) {
+	in, p, row, at := previewFixture()
+	wide := in
+	wide.Profile, wide.BuyerCNPJ = dps.DomesticSimplesV1, ""
+	for name, tc := range map[string]struct {
+		edit func(*DPSPreviewInput)
+		want string
+	}{
+		"service code alone": {func(i *DPSPreviewInput) { i.NBS = "120012000" }, "operation cst classification"},
+		"no service code":    {func(i *DPSPreviewInput) { i.Operation, i.CST, i.Classification = "050101", "000", "000001" }, "nbs"},
+		"only the situation": {func(i *DPSPreviewInput) { i.CST = "000" }, "nbs operation classification"},
+	} {
+		ordinary, variant := in, wide
+		tc.edit(&ordinary)
+		tc.edit(&variant)
+		_, first := ordinary.Snapshot(p, row, at)
+		_, second := DPSPreviewRequest{DPSPreviewInput: variant, Variant: &DPSVariant{BuyerCPF: "52998224725"}}.Rehearse(p, row, at)
+		for _, err := range []error{first, second} {
+			var missing RTCMissing
+			if !errors.Is(err, ErrInvalid) || !errors.As(err, &missing) || strings.Join(missing.Fields, " ") != tc.want || strings.Contains(err.Error(), "12001") {
+				t.Error(name, err, missing.Fields)
+			}
+		}
+	}
+	// A stale record is still named first.
+	in.NBS = "120012000"
+	in.EntityRevision++
+	if _, err := in.Snapshot(p, row, at); !errors.Is(err, ErrConflict) {
+		t.Error("the revision was not checked first", err)
+	}
+}
+
 func TestPreviewPrivateDiagnostics(t *testing.T) {
 	in, p, _, _ := previewFixture()
 	for _, v := range []any{p, &p, in, &in, DPSPreview{XML: "<private/>", SHA256: "private-digest"}} {

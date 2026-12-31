@@ -104,7 +104,7 @@ def rtcRequiredFrom : Nat := 20270301
 /-- The operation, the situation and the classification, with the service code that they need. -/
 def classified (s : Service) : Bool :=
   match s.rtc with
-  | none => decide (s.competence < rtcRequiredFrom)
+  | none => s.nbs == "" && decide (s.competence < rtcRequiredFrom)
   | some (operation, situation, classification) =>
     s.nbs != "" && code operation 6 && code classification 6 && situation.toList == classification.toList.take 3
 
@@ -157,17 +157,15 @@ theorem only_the_bounded_case (s : Service) (h : s.valid = true) :
     points⟩, _⟩, _⟩, _⟩, _⟩ := f
   exact ⟨regime, issue, provider, service, city, from_, to, by omega, by intro e; simp [e] at points, b1, b2⟩
 
-/-! The next two theorems are what the code keeps of B-BR-FIS-104. The rule stays open, because the service code
-alone, without the other three codes, is still accepted before March 2027. -/
-
 /-- From 1 March 2027 a service without the complete classification is refused. -/
+@[rule "B-BR-FIS-104"]
 theorem classification_is_required_from_march (s : Service) (h : s.valid = true) (d : 20270301 ≤ s.competence) :
     ∃ o c k, s.rtc = some (o, c, k) ∧ s.nbs ≠ "" ∧ code o 6 = true ∧ code k 6 = true ∧ c.toList = k.toList.take 3 := by
   simp only [Service.valid, Service.fits, Bool.and_eq_true] at h
   have c := h.1.1.2.2
   unfold classified at c
   split at c
-  · have := of_decide_eq_true c
+  · have := of_decide_eq_true (Bool.and_eq_true_iff.mp c).2
     unfold rtcRequiredFrom at this
     omega
   · rename_i o t k e
@@ -175,6 +173,7 @@ theorem classification_is_required_from_march (s : Service) (h : s.valid = true)
     exact ⟨o, t, k, e, c.1.1.1, c.1.1.2, c.1.2, c.2⟩
 
 /-- A group with an operation, a situation or a classification is complete at any competence. -/
+@[rule "B-BR-FIS-104"]
 theorem classification_is_never_partial (s : Service) (h : s.valid = true) (o c k : String) (e : s.rtc = some (o, c,
   k)) :
     s.nbs ≠ "" ∧ code o 6 = true ∧ code k 6 = true ∧ c.toList = k.toList.take 3 := by
@@ -182,6 +181,33 @@ theorem classification_is_never_partial (s : Service) (h : s.valid = true) (o c 
   have g := h.1.1.2.2
   simp only [classified, e, Bool.and_eq_true, bne_iff_ne, beq_iff_eq] at g
   exact ⟨g.1.1.1, g.1.1.2, g.1.2, g.2⟩
+
+/-- All four codes or none, and none only before 1 March 2027: the service code alone is refused too. -/
+@[rule "B-BR-FIS-104"]
+theorem all_four_codes_or_none (s : Service) (h : s.valid = true) :
+    (s.nbs = "" ∧ s.rtc = none ∧ s.competence < 20270301) ∨ (s.nbs ≠ "" ∧ s.rtc ≠ none) := by
+  cases e : s.rtc with
+  | none =>
+    simp only [Service.valid, Service.fits, Bool.and_eq_true] at h
+    have g := h.1.1.2.2
+    simp only [classified, e, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at g
+    exact .inl ⟨g.1, rfl, g.2⟩
+  | some r => exact .inr ⟨(classification_is_never_partial s h r.1 r.2.1 r.2.2 e).1, nofun⟩
+
+/-- `MissingRTC`: what the refusal of an incomplete group names, in the order of the request. -/
+def missing (competence : Nat) (nbs operation situation classification : String) : List String :=
+  let names := [("nbs", nbs), ("operation", operation), ("cst", situation), ("classification", classification)].filterMap
+    fun x => if x.2 = "" then some x.1 else none
+  if names.length = 4 ∧ competence < rtcRequiredFrom then [] else names
+
+/-- Nothing is named only for a complete group, or for an absent one before 1 March 2027. -/
+@[rule "B-BR-FIS-104"]
+theorem the_refusal_names_what_is_missing (d : Nat) (n o c k : String) :
+    missing d n o c k = [] ↔
+      (n ≠ "" ∧ o ≠ "" ∧ c ≠ "" ∧ k ≠ "") ∨ (n = "" ∧ o = "" ∧ c = "" ∧ k = "" ∧ d < 20270301) := by
+  unfold missing rtcRequiredFrom
+  by_cases hn : n = "" <;> by_cases ho : o = "" <;> by_cases hc : c = "" <;> by_cases hk : k = "" <;>
+    simp [hn, ho, hc, hk]
 
 /-! ### The four variants -/
 
@@ -418,6 +444,14 @@ def serviceCases : Array Json :=
   ((cases ++ [{ top with provider := 2, buyer := 1 }]).map
     fun (s : Service) => vector (Json.mkObj s.json) (if s.valid then s.id else "")).toArray
 
+def missingCases : Array Json :=
+  let codes : List (String × String × String × String) :=
+    ["", "120012000"].flatMap fun n => ["", "050101"].flatMap fun o => ["", "000"].flatMap fun c =>
+      ["", "000001"].map fun k => (n, o, c, k)
+  ([20261101, 20270101, 20270228, 20270301, 20280101].flatMap fun d => codes.map fun (n, o, c, k) =>
+    vector (Json.mkObj [("competence", dayText d), ("nbs", n), ("operation", o), ("cst", c), ("classification", k)])
+      (toJson (missing d n o c k))).toArray
+
 def Variant.json (v : Variant) : Json :=
   Json.mkObj (v.service.json ++ [("person", (String.ofList (v.person.map digitChar) : Json)),
     ("withheld", (v.withheld : Json)),
@@ -495,6 +529,7 @@ def cancellationCases : Array Json :=
 
 def vectors : List Vectors :=
   [ ⟨"fis2/dps-service", ["B-BR-FIS-027", "B-BR-FIS-104", "B-BR-FIS-NFS-004"], serviceCases⟩,
+    ⟨"fis2/dps-missing", ["B-BR-FIS-104"], missingCases⟩,
     ⟨"fis2/dps-variant", ["B-BR-FIS-264", "B-BR-FIS-265", "B-BR-FIS-266", "B-BR-FIS-267", "B-BR-FIS-268"],
       variantCases⟩,
     ⟨"fis2/nfse-cancellation", ["B-BR-FIS-223"], cancellationCases⟩ ]

@@ -150,6 +150,10 @@ func TestFiscalPreviewPrivate(t *testing.T) {
 	for field, value := range map[string]any{"buyer_cnpj": previewProvider, "service_code": "990001", "issue_city": "5103403", "issued_at": "2099-12-31T12:00:00-04:00"} {
 		x.call(t, x.owner, fiscalPreview, change(field, value), 422, "VALIDATION_FAILED", "")
 	}
+	// B-BR-FIS-104. The refusal names the code that is missing, also before the duty.
+	partialCodes := change("nbs", "120012000")
+	partialCodes["operation"], partialCodes["cst"] = "050101", "000"
+	x.call(t, x.owner, fiscalPreview, partialCodes, 422, "VALIDATION_FAILED", "classification:REQUIRED")
 	// The same IDs cannot be used under another company's authenticated session.
 	other := x.deviceFixtureState
 	other.legalFixtureState = legalFixtureFor(t, x.f, x.onboarding, x.actor, x.flags)

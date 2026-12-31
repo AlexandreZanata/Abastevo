@@ -24862,11 +24862,11 @@ paths:
       operationId: enterpriseFiscalPreview
       summary: Prepare an unsigned DPS preview from an open synthetic NFS-e draft
       description: >-
-        Synthetic companies only. Recheck fiscal.ledger.manage and org.legal_entity.manage at
-        company scope in one transaction. Pilot access or a missing permission returns 403.
-        Use the establishment CNPJ and the full original SERVICE amount. Unrelated or closed
-        records return 404 and stale revisions return 409. No signature, reservation, payment
-        or transmission. Never cache or log either payload. No integration client access.
+        Synthetic companies only. Recheck both permissions at company scope in one transaction.
+        Pilot access or a missing permission returns 403. Use the establishment CNPJ and the full
+        original SERVICE amount. Unrelated or closed records return 404, stale revisions 409 and
+        each missing RTC code 422 REQUIRED. No signature, reservation, payment or transmission.
+        Never cache or log either payload. No integration client.
       x-abastevo-additional-permissions: [org.legal_entity.manage]
       security:
       - CompanySessionCookie: []
@@ -73789,7 +73789,7 @@ components:
         competence:
           type: string
           format: date
-          description: From 2026-11-01 through 2099-12-31. The full RTC group is required from 2027-03-01.
+          description: From 2026-11-01 to 2099-12-31. All four RTC codes or none, all from 2027-03-01.
           pattern: '^20([0-9]{2}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([02468][048]|[13579][26])-02-29)$'
           not: {type: string, pattern: '^20([01][0-9]|2[0-5]|26-(0[1-9]|10))-'}
         regime: {type: string, enum: [SIMPLES_ME_EPP]}
@@ -73847,6 +73847,7 @@ components:
       oneOf:
       - properties:
           competence: {type: string, pattern: '^(2026-|2027-0[12]-)'}
+          nbs: {type: string, enum: ['']}
           operation: {type: string, enum: ['']}
           cst: {type: string, enum: ['']}
           classification: {type: string, enum: ['']}

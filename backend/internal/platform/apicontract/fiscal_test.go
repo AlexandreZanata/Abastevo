@@ -282,7 +282,7 @@ func TestFiscalPreviewContract(t *testing.T) {
 	request := op.RequestBody.Value.Content.Get("application/json")
 	checkPreviewSchema(t, request, map[string][]any{
 		"simples_basis_points": {float64(0), float64(9999)}, "series": {float64(49999)},
-		"number": {float64(999999999999999)}, "nbs": {"123456789"}, "buyer_street": {"Rua São José"},
+		"number": {float64(999999999999999)}, "buyer_street": {"Rua São José"},
 	}, map[string][]any{
 		"amount_centavos": {float64(1)}, "provider_cnpj": {"ZZTEST00000101"}, "xml": {"<DPS/>"},
 		"entity_revision": {float64(0)}, "establishment_revision": {float64(-1)},
@@ -295,7 +295,7 @@ func TestFiscalPreviewContract(t *testing.T) {
 		"provider_im":          {strings.Repeat("1", 16)}, "municipal_code": {"000", "01"},
 		"description": {"", " a", "a ", "a\nb", strings.Repeat("x", 2001)}, "buyer_cnpj": {"zztest00000292", "00000000000000", ""},
 		"buyer_postal_code": {"00000000", "7000000"}, "buyer_street": {"東京"}, "buyer_number": {""}, "buyer_district": {" "},
-		"nbs": {"000000000"}, "cst": {"000"}, "operation": {"012345"}, "classification": {"000001"},
+		"nbs": {"000000000", "123456789"}, "cst": {"000"}, "operation": {"012345"}, "classification": {"000001"},
 	})
 	// B-BR-FIS-104. The group is optional up to the last day before the duty.
 	for day, valid := range map[string]bool{"2026-12-31": true, "2027-01-01": true, "2027-02-28": true, "2027-02-29": false, "2027-03-01": false, "2027-10-01": false} {

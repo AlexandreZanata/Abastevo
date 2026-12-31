@@ -67,6 +67,7 @@ func TestIdentifierAndLimits(t *testing.T) {
 	s.Buyer.District = strings.Repeat("á", 60)
 	s.ProviderIM = strings.Repeat("X", 15)
 	s.MunicipalCode, s.NBS = "001", "012345678"
+	s.RTC = &RTC{Operation: "000001", CST: "000", Classification: "000001"}
 	if !s.Valid() || s.ID() != "DPS51079252ZZBUYER000014049999999999999999999" {
 		t.Fatal("invalid maximum candidate or identifier")
 	}
@@ -178,6 +179,14 @@ func TestClassificationAtCompetence(t *testing.T) {
 		if !s.Valid() {
 			t.Fatal("optional group refused", day)
 		}
+		// All four codes or none: the service code alone is not an answer.
+		alone := s
+		alone.NBS = "123456789"
+		reject(t, alone)
+		alone.RTC = &RTC{Operation: "010101", CST: "000", Classification: "000001"}
+		if !alone.Valid() {
+			t.Fatal("complete group refused", day)
+		}
 	}
 	s.Facts.Competence = "2027-03-01"
 	reject(t, s)
@@ -201,6 +210,29 @@ func TestClassificationAtCompetence(t *testing.T) {
 	s = sample()
 	s.RTC = &RTC{Operation: "010101", CST: "000", Classification: "000001"}
 	reject(t, s)
+}
+
+// B-BR-FIS-104. The refusal says which codes are missing, in the order of the
+// request, and an absent group is complete only before the duty.
+func TestMissingRTCNamesEachCode(t *testing.T) {
+	for _, c := range []struct {
+		day   string
+		codes [4]string
+		want  string
+	}{
+		{"2027-02-28", [4]string{}, ""},
+		{"2027-03-01", [4]string{}, "nbs operation cst classification"},
+		{"2027-02-28", [4]string{"1", "1", "1", "1"}, ""},
+		{"2027-03-01", [4]string{"1", "1", "1", "1"}, ""},
+		{"2026-11-01", [4]string{0: "1"}, "operation cst classification"},
+		{"2027-02-28", [4]string{1: "1"}, "nbs cst classification"},
+		{"2027-03-01", [4]string{2: "1", 3: "1"}, "nbs operation"},
+	} {
+		got := MissingRTC(c.day, c.codes[0], c.codes[1], c.codes[2], c.codes[3])
+		if strings.Join(got, " ") != c.want {
+			t.Error(c.day, c.codes, got)
+		}
+	}
 }
 
 func TestNoPrivateFormatting(t *testing.T) {

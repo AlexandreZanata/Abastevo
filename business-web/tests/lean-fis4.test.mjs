@@ -1,4 +1,5 @@
-// Replays contracts/lean Fis4Panel, Fis4Settlement, Fis4Schedule, Fis4Report and Fis4Print. Synthetic values only.
+// Replays contracts/lean Fis4Panel, Fis4Settlement, Fis4Schedule, Fis4Report and Fis4Print, and the missing codes of
+// Fis2Service. Synthetic values only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ const { correctionInput } = await load('fiscalcorrection');
 const { cashCommand, statementCandidates, statementLines } = await load('fiscalcash');
 const { settlement } = await load('fiscalsettlement');
 const { monthlySchedule, parseTerms, scheduleCommand } = await load('fiscalschedule');
+const { rtcMissing } = await load('fiscalpreview');
 const { paginate, printout, wrapped } = await load('fiscalprint');
 
 const cases = model => {
@@ -50,6 +52,14 @@ replay("fis4/purchase-correction", ({ offered, now: [quantity, value], target, s
   return [sent.quantity_delta_milli, sent.value_delta_centavos, sent.expected_revision,
     sent.expected_acquired_quantity_milli, sent.expected_acquired_value_centavos];
 }));
+
+// The panel names each missing code by its label, in the same order as the server.
+const labels = { 'NBS do serviço': 'nbs', 'Indicador da operação': 'operation',
+  'Código de situação tributária (CST)': 'cst', 'Classificação tributária': 'classification' };
+replay("fis2/dps-missing", ({ competence, ...codes }) => {
+  const [, named] = /Faltam?: (.+)\.$/.exec(rtcMissing(codes, competence)) ?? [];
+  return named ? named.split(', ').map(label => labels[label]) : [];
+});
 
 replay("fis4/draft-model", ({ model }) => otherModel(model));
 

@@ -46,6 +46,12 @@ func TestLeanFis2Service(t *testing.T) {
 	})
 }
 
+func TestLeanFis2Missing(t *testing.T) {
+	leancontract.Replay(t, "fis2/dps-missing", func(c struct{ Competence, NBS, Operation, CST, Classification string }) []string {
+		return append([]string{}, MissingRTC(c.Competence, c.NBS, c.Operation, c.CST, c.Classification)...)
+	})
+}
+
 func TestLeanFis2Variant(t *testing.T) {
 	type in struct {
 		leanService

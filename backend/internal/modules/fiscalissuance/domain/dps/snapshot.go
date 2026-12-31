@@ -92,14 +92,32 @@ func (s Snapshot) service() bool {
 		(s.NBS != "" && !code(s.NBS, 9)) {
 		return false
 	}
-	// This profile is Simples outside the regular CBS/IBS regime. Joint Act
-	// 27/2026, art. 1 §1, starts its duty on 2027-03-01 (B-BR-FIS-104). The
-	// restricted Annex I (I367, E0855) still points to earlier dates.
+	// All four codes or none (B-BR-FIS-104). See MissingRTC.
 	if s.RTC == nil {
-		return s.Facts.Competence < rtcRequiredFrom
+		return s.NBS == "" && s.Facts.Competence < rtcRequiredFrom
 	}
 	return s.NBS != "" && code(s.RTC.Operation, 6) && code(s.RTC.Classification, 6) &&
 		s.RTC.CST == s.RTC.Classification[:3]
+}
+
+// MissingRTC names the codes that an incomplete group lacks, in the order of
+// the request (B-BR-FIS-104). This profile is Simples outside the regular
+// CBS/IBS regime. Joint Act 27/2026, art. 1 §1, starts its duty on 2027-03-01,
+// so all four codes may be absent together before that day. The restricted
+// Annex I (I367, E0855) still points to earlier dates.
+func MissingRTC(competence, nbs, operation, cst, classification string) []string {
+	var missing []string
+	for _, code := range [...]struct{ name, value string }{
+		{"nbs", nbs}, {"operation", operation}, {"cst", cst}, {"classification", classification},
+	} {
+		if code.value == "" {
+			missing = append(missing, code.name)
+		}
+	}
+	if len(missing) == 4 && competence < rtcRequiredFrom {
+		return nil
+	}
+	return missing
 }
 
 // ID returns the 45-character infDPS identifier or an empty string. The
