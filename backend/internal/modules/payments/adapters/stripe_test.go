@@ -320,11 +320,19 @@ func stripeInvoice(invoiceID string, mutate func(map[string]any)) map[string]any
 	return body
 }
 
+// stripeMonth is where the month begins that comes so many months after the
+// purchase: Stripe keeps the day and the hour in UTC, or the last day of a shorter
+// month.
+func stripeMonth(bought time.Time, months int) time.Time {
+	first := time.Date(bought.Year(), bought.Month()+time.Month(months), 1, bought.Hour(), bought.Minute(), bought.Second(), 0, time.UTC)
+	return first.AddDate(0, 0, min(bought.Day(), first.AddDate(0, 1, -1).Day())-1)
+}
+
 // stripeInvoiceLine is one month of the subscription.
 func stripeInvoiceLine(start int64) map[string]any {
 	return map[string]any{
 		"id": "il_synthetic", "object": "line_item", "amount": 1234, "currency": "brl", "quantity": 1,
-		"period": map[string]any{"start": start, "end": time.Unix(start, 0).UTC().AddDate(0, 1, 0).Unix()},
+		"period": map[string]any{"start": start, "end": stripeMonth(time.Unix(start, 0).UTC(), 1).Unix()},
 		"parent": map[string]any{"type": "subscription_item_details", "subscription_item_details": map[string]any{
 			"subscription": "sub_synthetic", "subscription_item": "si_synthetic", "proration": false}},
 	}
@@ -406,6 +414,41 @@ func TestStripeVerifySettlementRefusals(t *testing.T) {
 	}
 }
 
+// The end of the month that was paid comes from the lines, and an invoice whose lines
+// tell no single month is still a payment.
+func TestStripeNamesTheEndOfThePaidMonth(t *testing.T) {
+	start := time.Unix(1700000000, 0).UTC()
+	line := func(end time.Time) map[string]any {
+		line := stripeInvoiceLine(start.Unix())
+		line["period"].(map[string]any)["end"] = end.Unix()
+		return line
+	}
+	for name, c := range map[string]struct {
+		lines []map[string]any
+		want  time.Time
+	}{
+		"a month":                {[]map[string]any{line(start.AddDate(0, 1, 0))}, start.AddDate(0, 1, 0)},
+		"the shortest month":     {[]map[string]any{line(start.AddDate(0, 0, 28))}, start.AddDate(0, 0, 28)},
+		"two lines of one month": {[]map[string]any{line(start.AddDate(0, 1, 0)), line(start.AddDate(0, 1, 0))}, start.AddDate(0, 1, 0)},
+		"two ends":               {[]map[string]any{line(start.AddDate(0, 1, 0)), line(start.AddDate(0, 0, 28))}, time.Time{}},
+		"no end":                 {[]map[string]any{line(time.Unix(0, 0))}, time.Time{}},
+		"a year":                 {[]map[string]any{line(start.AddDate(1, 0, 0))}, time.Time{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := stripeTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(stripeInvoice("in_1", func(b map[string]any) { b["lines"].(map[string]any)["data"] = c.lines }))
+			}))
+			candidate, err := provider.VerifySettlement(t.Context(), app.InboxRecord{InboxEvent: app.InboxEvent{
+				Provider: domain.ProviderStripe, Environment: domain.EnvironmentTest, Merchant: "acct_synthetic",
+				EventID: "evt_month", EventType: "invoice.paid", ResourceType: "invoice", ResourceID: "in_1",
+			}})
+			if err != nil || !candidate.PaidUntil.Equal(c.want) {
+				t.Fatalf("paid until %s, %v, want %s", candidate.PaidUntil, err, c.want)
+			}
+		})
+	}
+}
+
 func stripeLine(invoice map[string]any) map[string]any {
 	return invoice["lines"].(map[string]any)["data"].([]map[string]any)[0]
 }
@@ -421,7 +464,7 @@ func TestStripeFirstInvoiceIsNoRenewal(t *testing.T) {
 		Provider: domain.ProviderStripe, Environment: domain.EnvironmentTest, Merchant: "acct_synthetic",
 		EventID: "evt_first", EventType: "invoice.paid", ResourceType: "invoice", ResourceID: "in_1",
 	}})
-	if err != nil || candidate.Cycle != nil || candidate.OrderID == "" {
+	if err != nil || candidate.Cycle != nil || candidate.OrderID == "" || !candidate.PaidUntil.IsZero() {
 		t.Fatalf("candidate = %+v, err = %v", candidate, err)
 	}
 }

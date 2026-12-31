@@ -240,7 +240,7 @@ func (p *StripeProvider) VerifySettlement(ctx context.Context, event app.InboxRe
 		CustomerID: invoice.Customer.ID, RemotePaymentID: invoice.ID,
 		RemoteChargeID: chargeID,
 		ProviderStatus: string(invoice.Status), Amount: domain.BRL(invoice.AmountPaid),
-		SettledAt: settledAt, Cycle: cycle,
+		SettledAt: settledAt, PaidUntil: stripePaidUntil(invoice), Cycle: cycle,
 	}, nil
 }
 
@@ -271,6 +271,26 @@ func stripeCardCycle(invoice *stripe.Invoice) (*app.CardCycle, error) {
 		return nil, domain.ErrBinding
 	}
 	return &cycle, nil
+}
+
+// stripePaidUntil is the end of the month that an invoice paid, and zero when its
+// lines do not tell one month.
+func stripePaidUntil(invoice *stripe.Invoice) time.Time {
+	if invoice.Lines == nil || invoice.Lines.HasMore {
+		return time.Time{}
+	}
+	var until time.Time
+	for _, line := range invoice.Lines.Data {
+		if line == nil || line.Period == nil {
+			return time.Time{}
+		}
+		start, end := time.Unix(line.Period.Start, 0).UTC(), time.Unix(line.Period.End, 0).UTC()
+		if end.Before(start.AddDate(0, 0, 28)) || end.After(start.AddDate(0, 0, 31)) || !until.IsZero() && !until.Equal(end) {
+			return time.Time{}
+		}
+		until = end
+	}
+	return until
 }
 
 func (p *StripeProvider) CreateRefund(ctx context.Context, request app.RefundProviderRequest) (app.RefundProviderResult, error) {

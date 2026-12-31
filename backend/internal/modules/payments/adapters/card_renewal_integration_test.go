@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -209,5 +210,59 @@ func TestCardRenewalWithAnotherAmountGivesNothing(t *testing.T) {
 	}
 	if n := count(t, s.pool, `SELECT count(*) FROM payment_orders`); n != 1 {
 		t.Fatalf("%d orders, want the first one only", n)
+	}
+}
+
+// B-BR-PAY-14: Stripe counts the months in UTC from the day of the purchase and
+// charges about one hour after a month begins. Who pays each of them waits only for
+// that charge, also over a short month and with a purchase in the last evening of one.
+func TestCardRenewalCoversTheMonthsThatStripeCharged(t *testing.T) {
+	const months, charge = 5, time.Hour
+	for name, bought := range map[string]time.Time{
+		"on the 10th":                     time.Date(2026, 1, 10, 15, 0, 0, 0, time.UTC),
+		"on the 29th":                     time.Date(2026, 1, 29, 15, 0, 0, 0, time.UTC),
+		"on the 30th":                     time.Date(2026, 1, 30, 15, 0, 0, 0, time.UTC),
+		"on the 31st":                     time.Date(2026, 1, 31, 15, 0, 0, 0, time.UTC),
+		"on the 31st of a leap year":      time.Date(2024, 1, 31, 15, 0, 0, 0, time.UTC),
+		"in the evening of the 30th":      time.Date(2026, 1, 31, 1, 0, 0, 0, time.UTC),
+		"in the last hours of January":    time.Date(2026, 2, 1, 1, 0, 0, 0, time.UTC),
+		"in the last hours of a February": time.Date(2026, 3, 1, 1, 0, 0, 0, time.UTC),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newCardSubscription(t, bought)
+			for month := range months {
+				starts, reason, paidAt := stripeMonth(bought, month), "subscription_create", bought.Add(time.Minute)
+				if month > 0 {
+					reason, paidAt = "subscription_cycle", starts.Add(charge)
+				}
+				s.process(s.paid("in_"+strconv.Itoa(month), reason, starts, func(body map[string]any) {
+					body["status_transitions"] = map[string]any{"paid_at": paidAt.Unix()}
+					line := stripeInvoiceLine(starts.Unix())
+					line["period"].(map[string]any)["end"] = stripeMonth(bought, month+1).Unix()
+					body["lines"].(map[string]any)["data"] = []map[string]any{line}
+				}))
+			}
+			s.expect("five months", months, 0)
+			rows, err := s.pool.Query(t.Context(), `SELECT start_at, end_at FROM payment_grants ORDER BY start_at`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			var before time.Time
+			for month := range months {
+				var start, end time.Time
+				if !rows.Next() || rows.Scan(&start, &end) != nil {
+					t.Fatal(rows.Err())
+				}
+				if month > 0 && start.Sub(before) > charge {
+					t.Errorf("month %d: no access for %s, from %s", month, start.Sub(before), before.UTC().Format(time.RFC3339))
+				}
+				paid := stripeMonth(bought, month+1)
+				if end.Before(paid) || end.After(paid.Add(25*time.Hour)) {
+					t.Errorf("month %d: access until %s, and Stripe charged until %s", month, end.UTC().Format(time.RFC3339), paid.Format(time.RFC3339))
+				}
+				before = end
+			}
+		})
 	}
 }

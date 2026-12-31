@@ -26,6 +26,8 @@ type SettlementCandidate struct {
 	ProviderStatus       string
 	Amount               domain.Money
 	SettledAt            time.Time
+	// PaidUntil is the end of the month that the provider charged, when it names one.
+	PaidUntil time.Time
 	// Cycle is set when the provider renewed a card subscription: OrderID is then
 	// the purchase that began it, whose month was already paid.
 	Cycle *CardCycle

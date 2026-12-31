@@ -160,7 +160,7 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 		RemotePaymentID: candidate.RemotePaymentID, RemoteChargeID: candidate.RemoteChargeID,
 		ProviderStatus: candidate.ProviderStatus,
 		Amount:         candidate.Amount, Status: domain.SettlementSettled,
-		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt,
+		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt, PaidUntil: candidate.PaidUntil,
 	}
 	_, err = s.Store.RecordSettlement(ctx, SettlementInput{Offer: offer, Settlement: settlement})
 	return err
