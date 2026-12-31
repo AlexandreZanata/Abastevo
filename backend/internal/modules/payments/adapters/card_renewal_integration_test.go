@@ -18,7 +18,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
 )
 
-const cardMerchant = "acct_synthetic"
+const (
+	cardMerchant = "acct_synthetic"
+	// longMonth is one day more than any month: what was bought so many days ago has
+	// ended, on every day of the year.
+	longMonth = 32
+)
 
 // cardSubscription is a person who bought one month by card and whose
 // subscription Stripe renews: the real verifier reads synthetic invoices.
@@ -137,7 +142,7 @@ func (s *cardSubscription) expect(when string, granted, excess int) {
 // B-BR-PAY-14: each month that Stripe charges gives the month that was paid.
 func TestCardRenewalGivesTheMonthItPaid(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	bought := now.AddDate(0, -1, 0).Add(-2 * time.Hour)
+	bought := now.AddDate(0, 0, -longMonth)
 	s := newCardSubscription(t, bought)
 	s.process(s.paid("in_first", "subscription_create", bought, nil))
 	s.expect("the first month", 1, 0)
@@ -160,7 +165,7 @@ func TestCardRenewalGivesTheMonthItPaid(t *testing.T) {
 // B-BR-PAY-14: the notices of one month that arrive together give one month.
 func TestCardRenewalGivesOneMonthToManyNotices(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	bought := now.AddDate(0, -1, 0).Add(-2 * time.Hour)
+	bought := now.AddDate(0, 0, -longMonth)
 	s := newCardSubscription(t, bought)
 	s.process(s.paid("in_first", "subscription_create", bought, nil))
 	renewed := now.Add(-time.Hour)
@@ -189,7 +194,7 @@ func TestCardRenewalGivesOneMonthToManyNotices(t *testing.T) {
 // B-BR-PAY-14: a renewal gives only what the first order sold for the same money.
 func TestCardRenewalWithAnotherAmountGivesNothing(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	bought := now.AddDate(0, -1, 0).Add(-2 * time.Hour)
+	bought := now.AddDate(0, 0, -longMonth)
 	s := newCardSubscription(t, bought)
 	s.process(s.paid("in_first", "subscription_create", bought, nil))
 	dearer := s.paid("in_dearer", "subscription_cycle", now.Add(-time.Hour), func(body map[string]any) {
