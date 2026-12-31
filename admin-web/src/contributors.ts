@@ -10,6 +10,8 @@ import { githubLoginError, isClaimState, isUuid, reasonError } from './validator
 export const CONTRIBUTORS_PATH = '/admin/contributors/';
 
 const input = (id: string): HTMLInputElement => node<HTMLInputElement>(id);
+const LINK = ['link-account', 'link-login', 'link-reason'];
+const linkText = (): string => JSON.stringify(LINK.map((id) => input(id).value));
 
 export class ContributorsView {
   // The state that the list shows. An edited filter waits for its button.
@@ -76,7 +78,7 @@ export class ContributorsView {
   }
 
   private emptyLink(): void {
-    for (const id of ['link-account', 'link-login', 'link-reason']) input(id).value = '';
+    for (const id of LINK) input(id).value = '';
     input('link-override').checked = false;
   }
 
@@ -164,9 +166,12 @@ export class ContributorsView {
     const override = input('link-override').checked;
     if (!window.confirm(`Vincular ${login} à conta${override ? ' sem conferir a lista do GitHub' : ''}?`)) return;
     void this.links.run(`${account}/link`, { login, reason, override }, async (operation, waited) => {
+      const sent = linkText();
       await this.api.linkGitHub(account, login, reason, override, operation);
       if (!waited()) return;
-      this.emptyLink();
+      // GitHub may take ten seconds: the next link may be on the form by then.
+      if (linkText() === sent) this.emptyLink();
+      else input('link-override').checked = false;
       node('link-status').textContent = `Conta vinculada a ${login}.`;
       if (this.active) void this.snapshot(false);
     });

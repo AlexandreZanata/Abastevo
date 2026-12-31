@@ -369,6 +369,24 @@ test('contributors: the option that skips the GitHub check is off after a link a
   assert.equal(page.byId('link-login').value, 'octocat', 'what was typed waits for the same person');
 });
 
+// GitHub may take ten seconds, and the next link is written meanwhile.
+test('contributors: the next link, written while one is on its way, is not lost', async () => {
+  const held = gate();
+  const { page, text } = await contributors(() => held.promise);
+  const values = () => ['account', 'login', 'reason'].map((id) => page.byId(`link-${id}`).value);
+  const fill = (...next) => ['account', 'login', 'reason'].forEach((id, at) => { page.byId(`link-${id}`).value = next[at]; });
+  fill('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'octocat', REASON);
+  page.byId('link-form').dispatch('submit');
+  const next = ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'hubot', ''];
+  fill(...next);
+  page.byId('link-override').checked = true;
+  held.release();
+  await settle();
+  assert.equal(text('link-status'), 'Conta vinculada a octocat.');
+  assert.deepEqual(values(), next);
+  assert.equal(page.byId('link-override').checked, false, 'the option is off after each link');
+});
+
 // ADM-10: what one person did.
 test('audit: the name of who acted shows only that person, until everybody is asked for again', async () => {
   const member = '7b0e2a54-0000-4000-8000-000000000402';
