@@ -343,11 +343,42 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		delivered[25].Name != "modules_unwatched" || delivered[25].Detail != "age_minutes=21" {
 		t.Fatalf("nobody looks: err %v, delivered %+v", err, delivered[23:])
 	}
+	// A blind check fires modules_blind (B-BR-MODULE-10) and resolves once it answers.
+	// Its fresh looked_at also resolves modules_unwatched.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
+		VALUES ('coins', 'balance-differs', false, 'HEALTHY', 0, 0, now(), 'UNKNOWN', 'code=sql_42501')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 28 || delivered[26].Name != "modules_unwatched" || delivered[26].State != alerts.StateResolved ||
+		delivered[27].Name != "modules_blind" || delivered[27].Severity != alerts.SeverityWarning ||
+		delivered[27].State != alerts.StateFiring || delivered[27].Detail != "coins/balance-differs" {
+		t.Fatalf("blind check: err %v, delivered %+v", err, delivered[26:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET look = 'HEALTHY', detail = 'rows=0' WHERE module = 'coins' AND signal = 'balance-differs'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 29 || delivered[28].Name != "modules_blind" || delivered[28].State != alerts.StateResolved {
+		t.Fatalf("blind resolved: err %v, delivered %+v", err, delivered[28:])
+	}
+	// An older role without module/signal/look on module_signals still evaluates
+	// modules_broken, modules_degraded and modules_unwatched.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (module, signal, look) ON module_signals FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 30 || delivered[29].Name != evalFailedRule || delivered[29].Detail != "code=check_failed rule=modules_blind" {
+		t.Fatalf("without blind column grants: err %v, delivered %+v", err, delivered[29:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (module, signal, look) ON module_signals TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 31 || delivered[30].Name != evalFailedRule || delivered[30].State != alerts.StateResolved {
+		t.Fatalf("blind column grants restored: err %v, delivered %+v", err, delivered[30:])
+	}
 	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
 		t.Fatal(err)
 	}
-	if err := eval(); err == nil || count() != 27 || delivered[26].Detail != "code=check_failed rule=modules_broken" {
-		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[26:])
+	if err := eval(); err == nil || count() != 32 || delivered[31].Detail != "code=check_failed rule=modules_broken" {
+		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[31:])
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {
