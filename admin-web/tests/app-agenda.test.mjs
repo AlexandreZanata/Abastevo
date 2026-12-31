@@ -316,3 +316,42 @@ test('the next person on the same page never gets the text or the pending work o
   assert.equal(page.byId('agenda-title').value, 'Meu texto');
   assert.doesNotMatch(page.text('status'), /Segredo/);
 });
+
+// B-BR-BO-116: the desk repeats its own operations, so it says it too.
+test('a post without an answer frees the desk, and trying again is the same operation', async (t) => {
+  const keys = [];
+  const page = await open((input, init) => {
+    if (input !== '/v1/admin/forum/posts' || init.method !== 'POST') return null;
+    keys.push(init.headers['Idempotency-Key']);
+    return keys.length > 1 ? null : new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); });
+  });
+  page.byId('agenda-new').click();
+  page.type('title', 'Um rascunho');
+  page.type('body', 'Texto.');
+  const limit = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal);
+  page.byId('agenda-draft').click();
+  await settle();
+  assert.equal(page.byId('agenda-draft').disabled, true);
+  t.mock.restoreAll();
+  limit.abort(new DOMException('late', 'TimeoutError'));
+  await settle();
+  assert.equal(page.byId('agenda-draft').disabled, false);
+  assert.equal(page.text('write-error'), 'O servidor não respondeu a tempo. Tente de novo. A mesma ação não é feita duas vezes.');
+  page.byId('agenda-draft').click();
+  await settle(20);
+  assert.match(page.text('status'), /^Rascunho salvo/);
+  assert.equal(new Set(keys).size, 1);
+});
+
+test('an action on a line of the agenda that gets no answer says that it is safe to repeat', async (t) => {
+  const page = await open((input, { method, signal }) => {
+    if (method === 'POST' && input.startsWith('/v1/admin/forum/')) throw signal.reason;
+    return null;
+  }, { waiting: [entry()] });
+  const late = AbortSignal.abort(new DOMException('late', 'TimeoutError'));
+  t.mock.method(AbortSignal, 'timeout', () => late);
+  line(page, 'Tirar da agenda').click();
+  await settle();
+  assert.equal(page.text('error'), 'O servidor não respondeu a tempo. Tente de novo. A mesma ação não é feita duas vezes.');
+});

@@ -199,3 +199,28 @@ test('the audit names each event of the second factor', async () => {
   assert.equal(actions.length, 8);
   for (const action of actions) assert.notEqual(auditName(action), action);
 });
+
+// BO-10.
+test('the audit tells a person, a visitor and the server apart', async () => {
+  const { auditActor } = await import(pathToFileURL(path.join(app.outDir, 'audit.js')).href);
+  const event = { member_name: '', session_id: '', client_ip_hash: '' };
+  assert.equal(auditActor(event), 'Servidor');
+  assert.equal(auditActor({ ...event, session_id: undefined, client_ip_hash: undefined }), 'Servidor');
+  assert.equal(auditActor({ ...event, client_ip_hash: 'aabbccdd' }), 'Sem sessão');
+  assert.equal(auditActor({ ...event, session_id: 's', client_ip_hash: 'aabbccdd' }), 'Dono');
+  assert.equal(auditActor({ ...event, session_id: 's', member_name: 'Ana' }), 'Ana');
+});
+
+test('every audit action has one name, and a name finds its code', async () => {
+  const { AUDIT_ACTIONS, auditCode, auditName } = await import(pathToFileURL(path.join(app.outDir, 'audit.js')).href);
+  const names = AUDIT_ACTIONS.map(([, name]) => name.toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  for (const [code, name] of AUDIT_ACTIONS) assert.equal(auditCode(` ${name.toUpperCase()} `), code);
+  assert.equal(auditCode(' admin.future.action '), 'admin.future.action');
+  // What the forum writes: hiding and showing are one action.
+  const source = fs.readFileSync(path.join(root, '..', 'backend', 'internal', 'modules', 'forum', 'application', 'admin_service.go'), 'utf8');
+  const written = [...source.matchAll(/Action:\s+"(admin\.forum\.[a-z.]+)"/g)].map(([, action]) => action);
+  assert.ok(written.includes('admin.forum.post.visibility') && written.includes('admin.forum.post.supersede'));
+  for (const action of written) assert.notEqual(auditName(action), action, action);
+  for (const action of ['hide', 'unhide']) assert.equal(auditName(`admin.forum.post.${action}`), `admin.forum.post.${action}`);
+});

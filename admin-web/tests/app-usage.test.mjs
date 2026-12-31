@@ -88,3 +88,20 @@ test('usage view shows the error and clears old rows when the report fails', asy
   assert.equal(page.byId('usage-paid').textContent, '—');
   assert.notEqual(page.byId('usage-error').textContent, '');
 });
+
+// BO-113.
+test('usage view empties when it is left, and a late answer adds no row', async () => {
+  let release = null;
+  const page = await openUsage(() => (release === null ? jsonResponse(200, report) : new Promise((resolve) => { release = () => resolve(jsonResponse(200, report)); })));
+  assert.equal(cells(page).length, 2);
+  release = () => {};
+  page.byId('usage-form').dispatch('submit');
+  page.window.popTo('/admin/support/');
+  await settle();
+  assert.deepEqual(cells(page), []);
+  assert.equal(page.byId('usage-paid').textContent, '—');
+  assert.equal(page.byId('usage-status').textContent, '');
+  release();
+  await settle();
+  assert.deepEqual(cells(page), []);
+});

@@ -124,15 +124,19 @@ export class SourcesView {
 
   constructor(private readonly api: AdminApi) {}
 
-  async load(): Promise<void> {
-    const ticket = ++this.generation;
+  leave(): void {
+    ++this.generation;
     clear(node('sources-rows'));
-    node('sources-error').textContent = '';
+    for (const id of ['sources-status', 'sources-error']) node(id).textContent = '';
+  }
+
+  async load(): Promise<void> {
+    this.leave();
+    const ticket = this.generation;
     node('sources-status').textContent = 'Carregando…';
     try {
       const items = await this.api.dataSources();
-      // A late answer never paints over another route.
-      if (ticket === this.generation && window.location.pathname === SOURCES_PATH) this.render(items);
+      if (ticket === this.generation) this.render(items);
     } catch (failure) {
       if (ticket !== this.generation) return;
       node('sources-status').textContent = '';

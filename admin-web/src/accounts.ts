@@ -1,10 +1,12 @@
-import { errorMessage, isUnauthorized, type AdminApi, type AccountDetail, type AccountSummary, type GrantView, type StaffAssignment } from './api.js';
-import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
+import { ApiError, errorMessage, isUnauthorized, type AccountBadge, type AdminApi, type AccountDetail, type AccountSummary, type GrantView } from './api.js';
+import { clear as clearChildren, Commands, node as el, restButtons, restInside, setAlert, text, when as formatDateTime } from './dom.js';
 import { rowTitle } from './labels.js';
-import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
+import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, repeatsName, searchError, toEndOfDayIso } from './validators.js';
+
+export const ACCOUNTS_PATH = '/admin/accounts/';
 
 // The directory and its controls share one account selection for this session.
-export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void {
+export function bindAccounts(api: AdminApi, allows: (permission: string) => boolean): { leave(): void; reset(): void } {
   let selected: AccountDetail | null = null;
 
   let pageGeneration = 0;
@@ -14,12 +16,35 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
   let accountFilters = { q: '', status: '', access: '' };
   const statusLabels = new Map([['active', 'Ativa'], ['suspended', 'Suspensa'], ['deleted', 'Excluída']]);
 
+  let badgeGeneration = 0;
+  // Whether a badge in the list was given on this page.
+  let done = false;
+
+  // Giving and revoking share one `Commands`: after a revocation the same
+  // benefit with the same words is a new one.
+  const benefits = new Commands('grant-success', 'grant-error', (busy) => {
+    restButtons('grant-save')(busy);
+    restInside('grants')(busy);
+  });
+  const names = new Commands('name-success', 'name-error', restButtons('name-reset'));
+  const roles = new Commands('role-status', 'role-error', (busy) => {
+    restButtons('role-btn')(busy);
+    restInside('role-events')(busy);
+  });
+
+  const shows = (accountId: string): boolean => selected?.account_id === accountId;
+  // A failure is said on its form, or by name when its account left the screen.
+  const under = (accountId: string, alias: string, id: string) => (message: string): void => {
+    if (shows(accountId)) setAlert(id, message);
+    else if (message !== '') setAlert('detail-error', `Conta ${alias}, envio não confirmado: ${message}`);
+  };
+
   function clearDetail(): void {
     ++detailGeneration;
     selected = null;
     resetRoleEvents();
     for (const id of ['detail-alias', 'detail-id', 'detail-status', 'detail-created', 'detail-paid']) el(id).textContent = '—';
-    for (const id of ['name-error', 'name-success', 'detail-error', 'grant-success', 'grant-error', 'role-error', 'revoke-grant-error', 'grants']) el(id).textContent = '';
+    for (const id of ['name-error', 'name-success', 'detail-error', 'grant-success', 'grant-error', 'role-status', 'role-error', 'revoke-grant-error', 'grants']) el(id).textContent = '';
     for (const id of ['grant-panel', 'role-panel', 'name-panel', 'detail-facts', 'subscription-note']) el(id).hidden = true;
     for (const id of ['role-reason', 'grant-reason', 'name-reason']) el<HTMLTextAreaElement>(id).value = '';
     el<HTMLInputElement>('grant-no-end').checked = false;
@@ -127,9 +152,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
     for (const id of ['grant-panel', 'detail-facts', 'subscription-note']) el(id).hidden = false;
     const active = detail.status.toLowerCase() === 'active';
     el('name-panel').hidden = !detail.display_name || detail.status.toLowerCase() === 'deleted';
-    el<HTMLButtonElement>('name-reset').disabled = false;
-    el('grant-form').hidden = el('grant-subtitle').hidden = el('role-panel').hidden = !active;
-    el<HTMLButtonElement>('grant-save').disabled = false;
+    el('grant-form').hidden = el('grant-subtitle').hidden = el('role-form').hidden = !active;
+    el('role-panel').hidden = false;
     refreshGrantMode();
     el<HTMLElement>('detail-alias').textContent = detail.display_name
       ? `${detail.display_name} · ${detail.alias}`
@@ -172,12 +196,13 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       const revokeButton = document.createElement('button');
       revokeButton.type = 'submit';
       revokeButton.textContent = 'Revogar';
+      revokeButton.disabled = benefits.busy;
       revokeForm.appendChild(reasonInput);
       revokeForm.appendChild(revokeButton);
       revokeForm.addEventListener('submit', (event) => {
         event.preventDefault();
-        if (selected !== detail || revokeButton.disabled) return;
-        const reason = reasonInput.value;
+        if (selected !== detail) return;
+        const reason = reasonInput.value.trim();
         const invalid = reasonError(reason);
         if (invalid !== null) {
           setAlert('revoke-grant-error', invalid);
@@ -186,17 +211,10 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
         if (!window.confirm(`Revogar ${grant.tier === 'PRO' ? 'Premium' : grant.tier} de ${detail.alias}?`)) {
           return;
         }
-        revokeButton.disabled = true;
-        void (async () => {
-          try {
-            await api.revokeGrant(grant.id, reason.trim());
-            if (selected === detail) await loadDetail(detail.account_id, 'Benefício revogado.');
-          } catch (error) {
-            if (selected === detail && !isUnauthorized(error)) setAlert('revoke-grant-error', errorMessage(error));
-          } finally {
-            revokeButton.disabled = false;
-          }
-        })();
+        void benefits.run(`${grant.id}/revoke`, { reason }, async (operation, waited) => {
+          await api.revokeGrant(grant.id, reason, operation);
+          if (waited() && shows(detail.account_id)) await loadDetail(detail.account_id, 'Benefício revogado.');
+        }, under(detail.account_id, detail.alias, 'revoke-grant-error'));
       });
       row.appendChild(revokeForm);
     }
@@ -214,6 +232,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       if (ticket !== detailGeneration) return;
       if (detail.account_id !== accountId) throw new Error('Account mismatch');
       renderDetail(detail);
+      void loadBadges(detail);
       el(status).textContent = message;
       if (message) {
         el<HTMLInputElement>('grant-replace').checked = false;
@@ -252,7 +271,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
     function search(): void {
       const q = queryInput.value.trim();
       // Only the owner lists every account; the API refuses an employee without a search.
-      const invalid = q === '' && isOwner() ? null : searchError(q);
+      const invalid = q === '' && allows('owner') ? null : searchError(q);
       if (invalid !== null) {
         setAlert('search-error', invalid);
         return;
@@ -278,9 +297,8 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
 
     el('grant-form').addEventListener('submit', (event) => {
       event.preventDefault();
-      const button = el<HTMLButtonElement>('grant-save');
       const owner = selected;
-      if (button.disabled || !owner || owner.status.toLowerCase() !== 'active') return;
+      if (!owner || owner.status.toLowerCase() !== 'active') return;
       const tier = el<HTMLSelectElement>('grant-tier').value;
       if (!isTier(tier)) return setAlert('grant-error', 'Categoria inválida.');
       const byDays = tier === 'PRO' && el<HTMLSelectElement>('grant-mode').value === 'days';
@@ -307,59 +325,42 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       const duration = byDays ? `por ${days} ${days === 1 ? 'dia' : 'dias'}` : endRaw ? 'até ' + endRaw : 'sem data final';
       const verb = existing ? 'Substituir a concessão atual e conceder' : 'Conceder';
       if (!window.confirm(`${verb} ${tier === 'PRO' ? 'Premium' : tier} para ${owner.alias} ${duration}?`)) return;
-      button.disabled = true;
-      setAlert('grant-error', '');
-      el('grant-success').textContent = '';
-      void (async () => {
-        try {
-          await api.createGrant(owner.account_id, {
-            tier, reason, replace: !!existing, replaceId: existing?.id,
-            ...(byDays ? { days } : { endAt: endRaw === '' ? null : toEndOfDayIso(endRaw) }),
-          });
-          if (selected !== owner) return;
-          reasonInput.value = '';
-          await loadDetail(owner.account_id, 'Benefício concedido ' + duration + '.');
-        } catch (error) {
-          if (selected === owner && !isUnauthorized(error)) setAlert('grant-error', errorMessage(error));
-        } finally {
-          if (selected === owner) button.disabled = false;
-        }
-      })();
+      const grant = {
+        tier, reason, replace: !!existing, replaceId: existing?.id,
+        ...(byDays ? { days } : { endAt: endRaw === '' ? null : toEndOfDayIso(endRaw) }),
+      };
+      void benefits.run(`${owner.account_id}/grants`, grant, async (operation, waited) => {
+        await api.createGrant(owner.account_id, grant, operation);
+        if (!waited() || !shows(owner.account_id)) return;
+        reasonInput.value = '';
+        await loadDetail(owner.account_id, 'Benefício concedido ' + duration + '.');
+      }, under(owner.account_id, owner.alias, 'grant-error'));
     });
   }
 
   function wireName(): void {
     el('name-form').addEventListener('submit', (event) => {
       event.preventDefault();
-      const button = el<HTMLButtonElement>('name-reset');
       const account = selected;
-      if (button.disabled || !account?.display_name) return;
+      if (!account?.display_name) return;
       const reason = el<HTMLTextAreaElement>('name-reason').value.trim();
-      const invalid = reasonError(reason);
+      const invalid = reasonError(reason) ?? (repeatsName(reason, account.display_name) ? errorMessage(new ApiError(400, 'account.reason-repeats-name', '')) : null);
       if (invalid !== null) return setAlert('name-error', invalid);
       if (!window.confirm(`Remover o nome público "${account.display_name}" de ${account.alias}?`)) return;
-      button.disabled = true;
-      setAlert('name-error', '');
-      void (async () => {
-        try {
-          await api.resetPublicName(account.account_id, reason);
-          if (selected !== account) return;
-          el<HTMLTextAreaElement>('name-reason').value = '';
-          await loadDetail(account.account_id, 'Nome removido. A conta aparece pelo apelido.', 'name-success');
-        } catch (error) {
-          if (selected === account && !isUnauthorized(error)) setAlert('name-error', errorMessage(error));
-        } finally {
-          if (selected === account) button.disabled = false;
-        }
-      })();
+      void names.run(`${account.account_id}/public-name/reset`, { reason }, async (operation, waited) => {
+        await api.resetPublicName(account.account_id, reason, operation);
+        if (!waited() || !shows(account.account_id)) return;
+        el<HTMLTextAreaElement>('name-reason').value = '';
+        await loadDetail(account.account_id, 'Nome removido. A conta aparece pelo apelido.', 'name-success');
+      }, under(account.account_id, account.alias, 'name-error'));
     });
   }
 
-  function renderAssignmentRow(assignment: StaffAssignment): HTMLLIElement {
+  function renderBadge(assignment: AccountBadge, account: AccountDetail): HTMLLIElement {
     const row = document.createElement('li');
-    const until = assignment.end_at === null || assignment.end_at === '' ? '' : formatDateTime(assignment.end_at);
     rowTitle(row, assignment.label, assignment.state);
-    row.appendChild(text('p', until === '' ? 'Sem data final' : `Válido até ${until}`));
+    row.appendChild(text('p', `Desde ${formatDateTime(assignment.start_at)} · ${assignment.end_at ? `até ${formatDateTime(assignment.end_at)}` : 'sem data final'}`));
+    if (assignment.revoked_at) row.appendChild(text('p', `Revogado em ${formatDateTime(assignment.revoked_at)}`));
     if (assignment.state === 'ACTIVE') {
       const revokeForm = document.createElement('form');
       revokeForm.className = 'inline-form';
@@ -371,6 +372,7 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       const revokeButton = document.createElement('button');
       revokeButton.type = 'submit';
       revokeButton.textContent = 'Revogar papel';
+      revokeButton.disabled = roles.busy;
       revokeForm.appendChild(reasonInput);
       revokeForm.appendChild(revokeButton);
       revokeForm.addEventListener('submit', (submitEvent) => {
@@ -384,18 +386,14 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
         if (!window.confirm(`Revogar papel ${assignment.label}?`)) {
           return;
         }
-        void (async () => {
-          try {
-            const revoked = await api.revokeRole(assignment.id, reason.trim());
-            setAlert('role-error', '');
-            clearChildren(row);
-            rowTitle(row, revoked.label, revoked.state);
-          } catch (error) {
-            if (!isUnauthorized(error)) {
-              setAlert('role-error', errorMessage(error));
-            }
-          }
-        })();
+        void roles.run(`${assignment.id}/revoke`, { reason: reason.trim() }, async (operation, waited) => {
+          const revoked = await api.revokeRole(assignment.id, reason.trim(), operation);
+          clearChildren(row);
+          rowTitle(row, revoked.label, revoked.state);
+          if (!waited() || !shows(account.account_id)) return;
+          await loadBadges(account);
+          if (waited() && shows(account.account_id)) el('role-status').textContent = `Papel revogado: ${revoked.label}.`;
+        }, under(account.account_id, account.alias, 'role-error'));
       });
       row.appendChild(revokeForm);
     }
@@ -405,9 +403,29 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
   function resetRoleEvents(): void {
     const list = el<HTMLUListElement>('role-events');
     clearChildren(list);
-    const hint = document.createElement('li');
-    hint.textContent = 'Nenhum papel atribuído nesta sessão — atribua abaixo ou consulte a auditoria.';
-    list.appendChild(hint);
+    list.appendChild(text('li', 'Carregando…'));
+    done = false;
+  }
+
+  // Asked for with the account and after each command. What an earlier server
+  // cannot list stays as this page did it.
+  async function loadBadges(account: AccountDetail): Promise<void> {
+    if (!allows('accounts.badges')) return;
+    const ticket = ++badgeGeneration;
+    const list = el('role-events');
+    try {
+      const { items } = await api.read<{ items: AccountBadge[] }>(`/v1/admin/accounts/${encodeURIComponent(account.account_id)}/roles`);
+      if (ticket !== badgeGeneration || !shows(account.account_id)) return;
+      clearChildren(list);
+      if (items.length === 0) list.appendChild(text('li', 'Nenhum papel atribuído.'));
+      for (const badge of items) list.appendChild(renderBadge(badge, account));
+    } catch (failure) {
+      if (ticket !== badgeGeneration || !shows(account.account_id) || isUnauthorized(failure)) return;
+      const missing = failure instanceof ApiError && failure.status === 404;
+      if (!done) clearChildren(list);
+      if (!missing) setAlert('role-error', errorMessage(failure));
+      else if (!done) list.appendChild(text('li', 'Este servidor ainda não lista os papéis de uma conta. Consulte a auditoria.'));
+    }
   }
 
   function wireRoles(): void {
@@ -440,31 +458,32 @@ export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void 
       if (!window.confirm(`Atribuir papel ${roleSelect.value} para ${selected.alias}?`)) {
         return;
       }
-      const accountId = selected.account_id;
-      void (async () => {
-        try {
-          const assignment = await api.assignRole(accountId, roleSelect.value, endRaw === '' ? null : toEndOfDayIso(endRaw), reasonInput.value.trim());
-          if (selected === null || selected.account_id !== accountId) {
-            // The admin opened another account while this request was in
-            // flight; its row would show (and revoke) on the wrong account.
-            return;
-          }
-          setAlert('role-error', '');
-          reasonInput.value = '';
-          const list = el<HTMLUListElement>('role-events');
-          clearChildren(list);
-          list.appendChild(renderAssignmentRow(assignment));
-        } catch (error) {
-          if (!isUnauthorized(error)) {
-            setAlert('role-error', errorMessage(error));
-          }
-        }
-      })();
+      const account = selected;
+      const { account_id: accountId, alias } = account;
+      const role = { code: roleSelect.value, endAt: endRaw === '' ? null : toEndOfDayIso(endRaw), reason: reasonInput.value.trim() };
+      void roles.run(`${accountId}/roles`, role, async (operation, waited) => {
+        const assignment = await api.assignRole(accountId, role.code, role.endAt, role.reason, operation);
+        // Under another account the row would show, and revoke, the wrong role.
+        if (!waited() || !shows(accountId)) return;
+        reasonInput.value = '';
+        const list = el<HTMLUListElement>('role-events');
+        clearChildren(list);
+        list.appendChild(renderBadge(assignment, account));
+        done = true;
+        await loadBadges(account);
+        if (waited() && shows(accountId)) el('role-status').textContent = `Papel atribuído: ${assignment.label}.`;
+      }, under(accountId, alias, 'role-error'));
     });
   }
 
   wireAccounts();
   wireRoles();
   wireName();
-  return clearAccounts;
+  return {
+    leave: clearAccounts,
+    reset() {
+      for (const commands of [benefits, names, roles]) commands.reset();
+      el<HTMLSelectElement>('role-select').value = 'project_creator';
+    },
+  };
 }

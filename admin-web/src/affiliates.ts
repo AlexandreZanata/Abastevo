@@ -52,6 +52,10 @@ export class AffiliateView {
     for (const key of ['first', 'next', 'form', 'empty', 'table']) field(key).hidden = true;
   }
 
+  reset(): void {
+    field('environment').value = 'live';
+  }
+
   async load(after = '', message = ''): Promise<void> {
     this.leave();
     const ticket = this.generation;

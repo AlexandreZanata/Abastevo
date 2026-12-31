@@ -30,6 +30,16 @@ export class UsageView {
     });
   }
 
+  leave(): void {
+    ++this.generation;
+    this.render(null);
+    for (const id of ['usage-status', 'usage-error']) node(id).textContent = '';
+  }
+
+  reset(): void {
+    node<HTMLSelectElement>('usage-days').value = String(DEFAULT_DAYS);
+  }
+
   async load(): Promise<void> {
     const ticket = ++this.generation;
     const select = node<HTMLSelectElement>('usage-days');
@@ -42,8 +52,7 @@ export class UsageView {
     status.textContent = 'Carregando…';
     try {
       const report = await this.api.usage(days);
-      // A late answer never paints over another route.
-      if (ticket === this.generation && window.location.pathname === USAGE_PATH) this.render(report);
+      if (ticket === this.generation) this.render(report);
     } catch (failure) {
       if (ticket !== this.generation) return;
       this.render(null);

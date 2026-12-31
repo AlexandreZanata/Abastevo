@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +65,15 @@ test('the list states the situation in words and offers only what the state acce
   assert.match(v.rows()[3].textContent, /Encerrada · Demonstração/);
   const labels = (row) => v.rows()[row].querySelectorAll('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
   assert.deepEqual([0, 1, 2, 3].map(labels), [['Suspender <b>Açaí</b>'], ['Reativar Transportes 2'], ['Ir para os pedidos'], []]);
+  // The frame makes the tabs; this one is of the approvals.
+  const tab = v.page.byId('view-pilots').appendChild(new FakeElement('button'));
+  tab.setAttribute('aria-controls', 'pilots-section');
+  assert.match(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'), /<section[^>]* id="pilots-section"[^>]* data-tab=/, 'the frame finds it');
+  const order = [];
+  tab.addEventListener('click', () => order.push(FakeElement.focused));
   v.button(2, 'Ir para os pedidos').click();
+  assert.equal(order.length, 1);
+  assert.notEqual(order[0], v.page.byId('pilots-title'), 'a part that is still closed takes no focus');
   assert.equal(FakeElement.focused, v.page.byId('pilots-title'));
 });
 
@@ -225,4 +234,18 @@ test('an approval refreshes the list, a failure shows no company and leaving cle
   await settle();
   assert.equal(v.rows().length, 0);
   assert.match(v.error(), /indisponível/);
+});
+
+// The session is alive, so the person keeps the page and the text to copy.
+test('a command that needs a recent sign-in says so and loses nothing', async () => {
+  const v = await open({ list: () => ({ items: [company(1)] }), command: () => jsonResponse(403, { error: { code: 'admin.sign-in-required', message: 'x' } }) });
+  v.button(0, 'Suspender').click();
+  v.form(0).querySelector('select').value = 'TERMS';
+  v.form(0).querySelector('textarea').value = reason;
+  v.form(0).dispatch('submit');
+  await settle();
+  assert.equal(v.error(), 'Esta ação exige uma entrada feita há menos de 15 minutos. Copie o que você escreveu, saia e entre de novo com a sua chave.');
+  assert.equal(v.page.window.location.pathname, '/admin/pilots/');
+  assert.equal(v.form(0).querySelector('textarea').value, reason);
+  assert.equal(v.reads.length, 1);
 });

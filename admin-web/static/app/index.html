@@ -17,12 +17,25 @@
   <!-- PORTAL_NAV -->
   <main id="main" tabindex="-1">
     <noscript><p class="shell admin-noscript">Ative o JavaScript para acessar o painel de administração.</p></noscript>
+    <div role="status">
+      <div class="admin-idle" id="session-warning" hidden>
+        <p id="session-warning-text"></p>
+        <button class="admin-secondary" id="session-continue" type="button">Continuar</button>
+      </div>
+    </div>
     <section class="hero admin-login" id="view-login" aria-labelledby="login-title" hidden>
       <div class="shell lp-hero">
         <div class="admin-login-copy">
           <p class="kicker"><span class="dot" aria-hidden="true"></span>Acesso restrito</p>
           <h1 class="lp-title" id="login-title">Painel de administração</h1>
           <p class="lp-lead" id="login-help">Use a sua chave pessoal para entrar.</p>
+          <p id="login-status" role="status"></p>
+          <div role="alert">
+            <div class="admin-signout" id="logout-warning" hidden>
+              <p>A saída não foi confirmada. A sessão ainda pode estar aberta neste navegador.</p>
+              <button class="admin-secondary" id="logout-retry" type="button">Tentar sair de novo</button>
+            </div>
+          </div>
           <form class="admin-form lp-search" id="login-form" method="post" action="#">
             <label class="admin-control" for="admin-key">
               Chave de acesso
@@ -77,7 +90,7 @@
     <div class="admin-view" id="view-indicators" hidden>
       <div class="admin-view-heading indicators-heading">
         <div>
-          <h1 class="lp-title">Indicadores</h1>
+          <h1 class="lp-title" id="view-indicators-title">Indicadores</h1>
           <p id="indicators-updated" role="status"></p>
         </div>
         <form id="indicators-form" class="admin-actions admin-form">
@@ -178,7 +191,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-accounts" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Contas</h1>
+        <h1 class="lp-title" id="view-accounts-title">Contas</h1>
         <p class="lp-lead">Consulte as contas, conceda Premium por prazo e revise o histórico de benefícios.</p>
       </div>
       <section class="admin-card account-directory" aria-labelledby="search-title">
@@ -279,7 +292,7 @@
       <div class="account-gate" id="roles-section">
       <section class="admin-card" id="role-panel" aria-labelledby="roles-title" hidden>
         <h2 id="roles-title">Papéis da equipe</h2>
-        <p>Os papéis não concedem permissões por si sós. Eventos recentes aparecem abaixo.</p>
+        <p>Os papéis não concedem permissões por si sós. A pessoa escolhe se eles aparecem na lista de contribuidores.</p>
         <ul class="admin-list" id="role-events" aria-live="polite"></ul>
         <form class="admin-form" id="role-form" method="post" action="#">
           <label class="admin-control" for="role-select">
@@ -301,16 +314,17 @@
             Motivo (10 a 500 caracteres)
             <textarea id="role-reason" name="reason" rows="3" required></textarea>
           </label>
-          <p id="role-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Atribuir papel</button>
+          <button class="btn-dark" type="submit" id="role-btn">Atribuir papel</button>
         </form>
+        <p id="role-status" role="status"></p>
+        <p id="role-error" class="error" role="alert"></p>
       </section>
       </div>
       </div>
     </div>
     <div class="admin-view admin-grid" id="view-contributors" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Contribuidores</h1>
+        <h1 class="lp-title" id="view-contributors-title">Contribuidores</h1>
         <p class="lp-lead">Acompanhe os vínculos com o GitHub e gerencie a visibilidade dos perfis.</p>
       </div>
       <section class="admin-card" aria-labelledby="claims-title" data-tab="Pedidos de vínculo" data-find="aprovar rejeitar vínculo prova">
@@ -329,6 +343,7 @@
           </label>
           <button class="btn-dark" type="submit">Filtrar</button>
         </form>
+        <p id="claims-status" role="status"></p>
         <p id="claims-error" class="error" role="alert"></p>
         <ul class="admin-list" id="claims-list"></ul>
         <button class="admin-secondary" id="claims-more" type="button" hidden>Carregar mais</button>
@@ -362,8 +377,9 @@
             <textarea id="link-reason" name="reason" rows="3" required></textarea>
           </label>
           <label class="checkbox"><input id="link-override" name="override" type="checkbox"> Vincular mesmo fora da lista do GitHub</label>
+          <p id="link-status" role="status"></p>
           <p id="link-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Vincular</button>
+          <button class="btn-dark" type="submit" id="link-btn">Vincular</button>
         </form>
       </section>
       <section class="admin-card" id="visibility-section" aria-labelledby="visibility-title" data-tab="Visibilidade" data-find="ocultar exibir esconder">
@@ -377,10 +393,11 @@
             Motivo (10 a 500 caracteres)
             <textarea id="visibility-reason" name="reason" rows="3" required></textarea>
           </label>
+          <p id="visibility-status" role="status"></p>
           <p id="visibility-error" class="error" role="alert"></p>
           <div class="admin-actions">
-            <button class="btn-dark" type="submit" name="visibility-action" value="hide">Ocultar</button>
-            <button class="admin-secondary" type="submit" name="visibility-action" value="unhide">Exibir</button>
+            <button class="btn-dark" type="submit" id="visibility-hide" name="visibility-action" value="hide">Ocultar</button>
+            <button class="admin-secondary" type="submit" id="visibility-unhide" name="visibility-action" value="unhide">Exibir</button>
           </div>
         </form>
       </section>
@@ -388,7 +405,7 @@
     <div class="admin-view admin-grid" id="view-agenda" data-tabs hidden>
       <div class="admin-view-heading agenda-heading">
         <div>
-          <h1 class="lp-title">Agenda do fórum</h1>
+          <h1 class="lp-title" id="view-agenda-title">Agenda do fórum</h1>
           <p class="lp-lead">Escreva agora e escolha o dia. O post sai sozinho no app e, em cerca de meia hora, no site.</p>
         </div>
         <button class="btn-dark" id="agenda-new" type="button" data-find="agendar programar criar novo artigo notícia relatório">Escrever post</button>
@@ -485,7 +502,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-forum" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Fórum</h1>
+        <h1 class="lp-title" id="view-forum-title">Fórum</h1>
         <p class="lp-lead">Gerencie publicações editoriais e modere a visibilidade dos tópicos.</p>
       </div>
       <section class="admin-card" aria-labelledby="forum-posts-title" data-tab="Publicações">
@@ -517,6 +534,7 @@
           </label>
           <button class="btn-dark" type="submit">Filtrar</button>
         </form>
+        <p id="forum-status" role="status"></p>
         <p id="forum-list-error" class="error" role="alert"></p>
         <ul class="admin-list" id="forum-posts" aria-live="polite"></ul>
         <button class="admin-secondary" id="forum-more" type="button" hidden>Carregar mais</button>
@@ -556,13 +574,13 @@
             Motivo da criação (10 a 500 caracteres)
             <textarea id="forum-create-reason" name="reason" rows="2" required></textarea>
           </label>
+          <p id="forum-create-status" role="status"></p>
           <p id="forum-create-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Criar rascunho</button>
+          <button class="btn-dark" type="submit" id="forum-create-btn">Criar rascunho</button>
         </form>
       </section>
       <section class="admin-card admin-detail" id="forum-detail-card" aria-labelledby="forum-detail-title" hidden>
         <h2 id="forum-detail-title">Detalhe da publicação</h2>
-        <p id="forum-detail-error" class="error" role="alert"></p>
         <dl class="admin-facts">
           <div><dt>ID</dt><dd id="forum-detail-id">—</dd></div>
           <div><dt>Estado</dt><dd id="forum-detail-state">—</dd></div>
@@ -588,6 +606,10 @@
             <button class="admin-secondary" type="submit" id="forum-visibility-btn">Ocultar</button>
           </form>
         </div>
+        <p id="forum-detail-status" role="status"></p>
+        <p id="forum-detail-error" class="error" role="alert"></p>
+        <div class="admin-case" id="forum-detail-read" data-find="off" hidden></div>
+        <div class="admin-case" id="forum-edit-section">
         <h3>Editar conteúdo</h3>
         <form class="admin-form" id="forum-edit-form" method="post" action="#">
           <label class="admin-control" for="forum-edit-category">
@@ -622,12 +644,15 @@
             Motivo da edição (10 a 500 caracteres)
             <textarea id="forum-edit-reason" name="reason" rows="2" required></textarea>
           </label>
+          <p id="forum-edit-status" role="status"></p>
           <p id="forum-edit-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Salvar edição</button>
+          <button class="btn-dark" type="submit" id="forum-edit-btn">Salvar edição</button>
         </form>
+        </div>
       </section>
       <section class="admin-card" id="forum-comments-card" aria-labelledby="forum-comments-title" data-tab="Comentários" data-find="aprovar rejeitar publicar">
         <h2 id="forum-comments-title">Comentários aguardando revisão</h2>
+        <p id="forum-comments-status" role="status"></p>
         <p id="forum-comments-error" class="error" role="alert"></p>
         <ul class="admin-list" id="forum-comments" aria-live="polite"></ul>
         <button class="admin-secondary" id="forum-comments-more" type="button" hidden>Carregar mais</button>
@@ -640,7 +665,7 @@
     </div>
     <div class="admin-view admin-grid admin-home" id="view-overview" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Início</h1>
+        <h1 class="lp-title" id="view-overview-title">Início</h1>
         <p class="lp-lead" id="overview-lead" role="status"></p>
       </div>
       <section class="admin-card" aria-labelledby="overview-title">
@@ -648,6 +673,10 @@
         <p id="overview-status" role="status"></p>
         <p id="overview-error" class="error" role="alert"></p>
         <ul class="admin-queue" id="overview-list"></ul>
+        <div class="admin-case" id="overview-watch-part" hidden>
+          <h3>Para acompanhar</h3>
+          <ul class="admin-queue" id="overview-watch"></ul>
+        </div>
       </section>
       <section class="admin-card" id="overview-actions" aria-labelledby="overview-actions-title" hidden>
         <div class="admin-title"><h2 id="overview-actions-title">Últimas ações</h2><a href="/admin/audit/" id="overview-audit-link" data-find="off">Ver auditoria</a></div>
@@ -672,6 +701,7 @@
       <section class="admin-card" id="overview-health" aria-labelledby="overview-health-title" hidden>
         <h2 id="overview-health-title">Saúde da aplicação</h2>
         <dl class="admin-facts admin-facts-ends">
+          <div><dt>Módulos com problema</dt><dd id="overview-modules">—</dd></div>
           <div><dt>Banco de dados</dt><dd id="overview-db">—</dd></div>
           <div><dt>Tarefas com falha</dt><dd id="overview-failed">—</dd></div>
           <div><dt>Última pesquisa ANP</dt><dd id="overview-survey">—</dd></div>
@@ -682,7 +712,7 @@
 
     <div class="admin-view admin-grid" id="view-moderation" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Moderação</h1>
+        <h1 class="lp-title" id="view-moderation-title">Moderação</h1>
         <p class="lp-lead">As denúncias mais urgentes e mais antigas aparecem primeiro. Quem denunciou nunca é mostrado.</p>
       </div>
       <section class="admin-card" aria-labelledby="moderation-title">
@@ -707,7 +737,7 @@
     <div class="admin-view" id="view-helpdesk" data-look="conversa" hidden>
       <div class="admin-view-heading hd-heading">
         <div>
-          <h1 class="lp-title">Chamados</h1>
+          <h1 class="lp-title" id="view-helpdesk-title">Chamados</h1>
           <p class="lp-lead">Responda quem relatou um problema no aplicativo. Quem espera há mais tempo aparece primeiro.</p>
         </div>
         <div class="hd-switch" role="group" aria-label="Como ver os chamados" data-find="visão modo trocar lista tabela protocolo linha do tempo">
@@ -735,7 +765,7 @@
           <p id="helpdesk-status" role="status"></p>
           <p id="helpdesk-error" class="error" role="alert"></p>
           <div class="hd-scroll">
-            <div class="hd-columns" aria-hidden="true"><span>Protocolo</span><span>Assunto</span><span>Pessoa</span><span>Última mensagem</span><span>Situação</span></div>
+            <div class="hd-columns" aria-hidden="true"><span>Protocolo</span><span>Assunto</span><span>Pessoa</span><span>Espera ou última mensagem</span><span>Situação</span></div>
             <ul class="hd-list" id="helpdesk-list"></ul>
             <button class="hd-btn" id="helpdesk-more" type="button" hidden>Carregar mais</button>
           </div>
@@ -757,7 +787,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-coins" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Moedas</h1>
+        <h1 class="lp-title" id="view-coins-title">Moedas</h1>
         <p class="lp-lead">Compare a foto de cada visita com os preços enviados. A foto que vence primeiro aparece primeiro.</p>
       </div>
       <section class="admin-card" id="coins-review-section" aria-labelledby="coins-queue-title" data-tab="Visitas" data-find="analisar foto placa aprovar recusar fraude fila moedas">
@@ -805,7 +835,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-defense" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Defesa</h1>
+        <h1 class="lp-title" id="view-defense-title">Defesa</h1>
         <p class="lp-lead">Veja se alguém está atacando o servidor, o que a defesa fez e escolha o que ela pode fazer.</p>
       </div>
       <section class="admin-card defense-now" aria-labelledby="defense-now-title" data-tab="*">
@@ -894,7 +924,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-team" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Equipe</h1>
+        <h1 class="lp-title" id="view-team-title">Equipe</h1>
         <p class="lp-lead">Cada pessoa usa a própria chave e faz só o que o cargo permite. Tudo fica na auditoria com o nome dela.</p>
       </div>
       <div class="admin-card admin-answers">
@@ -926,7 +956,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-security" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Segurança</h1>
+        <h1 class="lp-title" id="view-security-title">Segurança</h1>
         <p class="lp-lead">Opcional: além da chave, peça um código do seu aplicativo autenticador para entrar.</p>
       </div>
       <section class="admin-card" aria-labelledby="security-title">
@@ -963,7 +993,7 @@
     </div>
     <div class="admin-view admin-grid" id="view-stations" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Postos</h1>
+        <h1 class="lp-title" id="view-stations-title">Postos</h1>
         <p class="lp-lead">Decida quem pode representar um posto e consulte dados públicos.</p>
       </div>
       <section class="admin-card" id="claims-section" aria-labelledby="claims-queue-title" data-tab="Pedidos" data-find="aprovar recusar documento pdf">
@@ -1025,10 +1055,10 @@
     </div>
     <div class="admin-view admin-stack" id="view-pilots" data-tabs hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Empresas</h1>
+        <h1 class="lp-title" id="view-pilots-title">Empresas</h1>
         <p class="lp-lead">Libere quem pediu o piloto, encontre uma empresa e suspenda ou reative o uso dela.</p>
       </div>
-      <section class="admin-card" aria-labelledby="pilots-title" data-tab="Aguardando liberação" data-find="aprovar liberar piloto">
+      <section class="admin-card" id="pilots-section" aria-labelledby="pilots-title" data-tab="Aguardando liberação" data-find="aprovar liberar piloto">
         <h2 id="pilots-title" tabindex="-1">Empresas aguardando liberação</h2>
         <p>O pedido mais antigo aparece primeiro. O protocolo é o mesmo que a empresa vê. A liberação exige uma entrada feita há menos de 15 minutos.</p>
         <button class="admin-secondary" id="pilots-refresh" type="button">Atualizar lista</button>
@@ -1066,7 +1096,7 @@
     </div>
     <div class="admin-view" id="view-support" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Suporte a empresas</h1>
+        <h1 class="lp-title" id="view-support-title">Suporte a empresas</h1>
         <p class="lp-lead">Com a autorização da empresa, confira por até 2 horas quantas linhas de um extrato de cartão ficaram sem vínculo.</p>
       </div>
       <section class="admin-card" aria-labelledby="support-title">
@@ -1102,35 +1132,93 @@
     </div>
     <div class="admin-view" id="view-audit" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Auditoria</h1>
+        <h1 class="lp-title" id="view-audit-title">Auditoria</h1>
         <p class="lp-lead">Consulte o histórico de ações administrativas.</p>
       </div>
       <section class="admin-card" aria-labelledby="audit-title">
-        <h2 id="audit-title">Trilha de auditoria</h2>
+        <h2 id="audit-title" tabindex="-1">Trilha de auditoria</h2>
         <form class="admin-form admin-filter" id="audit-filter-form" method="get" action="#">
           <label class="admin-control" for="audit-action">
             Ação
-            <input id="audit-action" name="action" type="text">
+            <input id="audit-action" name="action" type="text" list="audit-actions" autocomplete="off" placeholder="Nome ou código">
           </label>
+          <datalist id="audit-actions"></datalist>
           <label class="admin-control" for="audit-target">
             ID do alvo
             <input id="audit-target" name="target" type="text">
           </label>
           <button class="btn-dark" type="submit">Filtrar</button>
         </form>
+        <div class="admin-actions" id="audit-person" hidden>
+          <p id="audit-person-name"></p>
+          <button class="admin-secondary" id="audit-everybody" type="button">Todas as pessoas</button>
+        </div>
+        <p id="audit-status" role="status"></p>
         <p id="audit-error" class="error" role="alert"></p>
         <ul class="admin-list" id="audit-list"></ul>
         <button class="admin-secondary" id="audit-more" type="button" hidden>Carregar mais</button>
       </section>
     </div>
+    <div class="admin-view admin-grid" id="view-modules" hidden>
+      <div class="admin-view-heading">
+        <h1 class="lp-title" id="view-modules-title">Saúde dos módulos</h1>
+        <p class="lp-lead">O que funciona e o que falhou no produto. As respostas e os trabalhos são olhados a cada cinco minutos.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="modules-now-title">
+        <div class="admin-title"><h2 id="modules-now-title">Situação agora</h2><button class="admin-secondary" id="modules-refresh" type="button">Atualizar</button></div>
+        <p id="modules-status" role="status"></p>
+        <p id="modules-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="modules-problems"></ul>
+      </section>
+      <section class="admin-card" aria-labelledby="modules-title">
+        <h2 id="modules-title">Todos os módulos</h2>
+        <p>Parado: não faz o que promete. Com falhas: funciona, mas não sempre ou com atraso. Os números são das últimas 24 horas. Uma resposta é recusada quando o servidor está cheio e pede para tentar de novo.</p>
+        <div class="usage-table-wrap" tabindex="0" role="region" aria-labelledby="modules-title">
+          <table class="usage-table modules-table">
+            <thead>
+              <tr>
+                <th scope="col">Módulo</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Respostas</th>
+                <th scope="col">Com erro</th>
+                <th scope="col">Demoradas</th>
+                <th scope="col">Recusadas</th>
+                <th scope="col">O que é verificado</th>
+              </tr>
+            </thead>
+            <tbody id="modules-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="admin-card" aria-labelledby="modules-history-title">
+        <h2 id="modules-history-title">Histórico de problemas</h2>
+        <p>Os 50 mais recentes, com a versão que estava no ar quando cada um começou.</p>
+        <p id="modules-history-status"></p>
+        <div class="usage-table-wrap" id="modules-history-table" tabindex="0" role="region" aria-labelledby="modules-history-title" hidden>
+          <table class="usage-table sources-table modules-history">
+            <thead>
+              <tr>
+                <th scope="col">Módulo</th>
+                <th scope="col">O que falhou</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Começou</th>
+                <th scope="col">Terminou</th>
+                <th scope="col">Versão</th>
+              </tr>
+            </thead>
+            <tbody id="modules-history"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
     <div class="admin-view" id="view-crashes" hidden>
-      <h1>Travamentos do Android</h1>
+      <h1 id="view-crashes-title">Travamentos do Android</h1>
       <p>Até 100 grupos mais frequentes nos últimos 90 dias (UTC). A contagem é de envios voluntários.</p>
       <pre id="crash-results" role="status"></pre>
     </div>
     <div class="admin-view" id="view-usage" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Uso do app</h1>
+        <h1 class="lp-title" id="view-usage-title">Uso do app</h1>
         <p class="lp-lead">Requisições diárias no horário de Brasília. Uma pessoa pode fazer várias consultas. Uma verificação de compra não comprova pagamento.</p>
       </div>
       <section class="admin-card" aria-labelledby="usage-title">
@@ -1170,7 +1258,7 @@
     </div>
     <div class="admin-view" id="view-sources" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Fontes de dados</h1>
+        <h1 class="lp-title" id="view-sources-title">Fontes de dados</h1>
         <p class="lp-lead">De onde vêm os preços, os postos e as tabelas, e como cada fonte estava na verificação diária.</p>
       </div>
       <section class="admin-card" aria-labelledby="sources-title">
@@ -1195,7 +1283,7 @@
     </div>
     <div class="admin-view" id="view-affiliates" hidden>
       <div class="admin-view-heading">
-        <h1 class="lp-title">Afiliados</h1>
+        <h1 class="lp-title" id="view-affiliates-title">Afiliados</h1>
         <p class="lp-lead" id="affiliate-status" role="status"></p>
       </div>
       <section class="admin-card" aria-labelledby="affiliate-title">

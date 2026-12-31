@@ -1,6 +1,6 @@
 // Small DOM helpers of the panel. Everything is text, never markup.
 
-import { errorMessage, isUnauthorized } from './api.js';
+import { commandErrorMessage, errorMessage, isUnauthorized } from './api.js';
 
 export function node<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -18,6 +18,12 @@ export function openPart(id: string): void {
   const part = node(id);
   part.hidden = true;
   part.hidden = false;
+}
+
+// Opens the tab of a section of the page before the focus goes there: a part of
+// another tab takes none. The frame points each tab at its section.
+export function openTab(page: string, section: string): void {
+  node(page).querySelector<HTMLElement>(`[aria-controls="${section}"]`)?.click();
 }
 
 export function setAlert(id: string, message: string): void {
@@ -81,33 +87,78 @@ export function field(parent: HTMLElement, id: string, text: string, tag = 'inpu
   return add<HTMLInputElement>(label, tag, '', { id, autocomplete: 'off', ...attributes });
 }
 
-// One command at a time. A command whose answer was lost keeps its operation,
-// so sending the same content again never acts twice.
+const SENDING = 'Enviando…';
+
+// What rests while a command is on its way: these buttons, or all those of a list.
+export function restButtons(...ids: string[]): (busy: boolean) => void {
+  return (busy) => {
+    for (const id of ids) node<HTMLButtonElement>(id).disabled = busy;
+  };
+}
+export function restInside(list: string): (busy: boolean) => void {
+  return (busy) => {
+    for (const press of node(list).querySelectorAll('button')) press.disabled = busy;
+  };
+}
+
+// One command at a time (B-BR-BO-112). A command whose answer was lost keeps its
+// operation, so sending the same content again never acts twice. Only the last
+// one is kept: after another command the same content is a new wish. So what
+// undoes a command goes through the same `Commands` as the command.
 export class Commands {
-  private busy = false;
+  private sending: object | null = null;
   private last = { content: '', id: '' };
 
-  constructor(private readonly statusId: string, private readonly errorId: string) {}
+  // `rest` is told when a command goes out and when it ends.
+  constructor(private readonly statusId: string, private readonly errorId: string, private readonly rest: (busy: boolean) => void = () => undefined) {}
 
   // The answer is false when an earlier command is still on its way: nothing was
-  // sent. A form may name its own place for a failure, asked when it arrives.
-  async run(path: string, body: unknown, send: (operationId: string) => Promise<void>, errorId = (): string => this.errorId): Promise<boolean> {
-    if (this.busy) return false;
+  // sent. `send` says what was done, unless `waited` tells that another person is
+  // here by then. `fail` says a failure, and is called without a text when the
+  // command goes out: for a form with its own place, or a record that may leave
+  // the screen meanwhile.
+  async run(path: string, body: unknown, send: (operationId: string, waited: () => boolean) => Promise<void>, fail = (message: string): void => setAlert(this.errorId, message)): Promise<boolean> {
+    if (this.sending !== null) return false;
     const content = `${path} ${JSON.stringify(body)}`;
     if (this.last.content !== content) this.last = { content, id: crypto.randomUUID() };
-    this.busy = true;
-    for (const id of [this.errorId, errorId()]) node(id).textContent = '';
-    node(this.statusId).textContent = 'Enviando…';
+    const operation = this.last;
+    const waited = (): boolean => this.sending === operation;
+    const status = node(this.statusId);
+    this.sending = operation;
+    this.rest(true);
+    setAlert(this.errorId, '');
+    fail('');
+    status.textContent = SENDING;
     try {
-      await send(this.last.id);
-      this.last = { content: '', id: '' };
+      await send(operation.id, waited);
+      if (this.last === operation) this.last = { content: '', id: '' };
     } catch (failure) {
-      node(this.statusId).textContent = '';
-      if (!isUnauthorized(failure)) node(errorId()).textContent = errorMessage(failure);
+      if (waited()) {
+        status.textContent = '';
+        if (!isUnauthorized(failure)) fail(commandErrorMessage(failure));
+      }
     } finally {
-      this.busy = false;
+      if (waited()) {
+        if (status.textContent === SENDING) status.textContent = '';
+        this.sending = null;
+        this.rest(false);
+      }
     }
     return true;
+  }
+
+  // For a row that is drawn while a command is on its way: its button rests too.
+  get busy(): boolean {
+    return this.sending !== null;
+  }
+
+  // For another person: the command on its way is not waited for, repeated or
+  // spoken of.
+  reset(): void {
+    this.last = { content: '', id: '' };
+    this.sending = null;
+    this.rest(false);
+    for (const id of [this.statusId, this.errorId]) node(id).textContent = '';
   }
 }
 
@@ -116,36 +167,52 @@ export interface Page<T> {
   next_cursor: string;
 }
 
+type ListPart = 'list' | 'status' | 'error' | 'more';
+
 // A paged list whose late answers never paint over a newer one. Its elements
-// share a prefix: -list, -status, -error and -more.
+// share a prefix: -list, -status, -error and -more. One with another name is
+// given in `names`.
 export class PagedList<T> {
   private generation = 0;
+  private busy = false;
   private cursor = '';
+  private readonly ids: Record<ListPart, string>;
 
   constructor(
-    private readonly prefix: string,
+    prefix: string,
     private readonly fetchPage: (cursor: string) => Promise<Page<T>>,
     private readonly row: (list: HTMLElement, item: T) => void,
     // A search that stops before the end says so with a function.
     private readonly empty: string | ((append: boolean, more: boolean) => string),
+    names: Partial<Record<ListPart, string>> = {},
   ) {
-    node(`${prefix}-more`).addEventListener('click', () => void this.load('', true));
+    this.ids = { list: `${prefix}-list`, status: `${prefix}-status`, error: `${prefix}-error`, more: `${prefix}-more`, ...names };
+    node(this.ids.more).addEventListener('click', () => void this.load('', true));
   }
 
   leave(): void {
     ++this.generation;
     this.cursor = '';
-    clear(node(`${this.prefix}-list`));
-    node(`${this.prefix}-more`).hidden = true;
-    node(`${this.prefix}-status`).textContent = '';
-    node(`${this.prefix}-error`).textContent = '';
+    this.wait(false);
+    clear(node(this.ids.list));
+    node(this.ids.more).hidden = true;
+    node(this.ids.status).textContent = '';
+    node(this.ids.error).textContent = '';
+  }
+
+  private wait(busy: boolean): void {
+    this.busy = busy;
+    node<HTMLButtonElement>(this.ids.more).disabled = busy;
   }
 
   async load(done = '', append = false): Promise<void> {
+    // The page on its way is the one that a second click would ask for.
+    if (append && this.busy) return;
     const ticket = ++this.generation;
-    const list = node(`${this.prefix}-list`);
-    const status = node(`${this.prefix}-status`);
-    node(`${this.prefix}-error`).textContent = '';
+    const list = node(this.ids.list);
+    const status = node(this.ids.status);
+    this.wait(true);
+    node(this.ids.error).textContent = '';
     status.textContent = 'Carregando…';
     try {
       const page = await this.fetchPage(append ? this.cursor : '');
@@ -153,13 +220,15 @@ export class PagedList<T> {
       if (!append) clear(list);
       for (const item of page.items) this.row(list, item);
       this.cursor = page.next_cursor;
-      node(`${this.prefix}-more`).hidden = page.next_cursor === '';
+      node(this.ids.more).hidden = page.next_cursor === '';
       const nothing = typeof this.empty === 'function' ? this.empty(append, page.next_cursor !== '') : append ? '' : this.empty;
       status.textContent = [done, page.items.length === 0 ? nothing : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation) return;
       status.textContent = done;
-      if (!isUnauthorized(failure)) node(`${this.prefix}-error`).textContent = errorMessage(failure);
+      if (!isUnauthorized(failure)) node(this.ids.error).textContent = errorMessage(failure);
+    } finally {
+      if (ticket === this.generation) this.wait(false);
     }
   }
 }
