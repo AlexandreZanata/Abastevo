@@ -1,6 +1,6 @@
 // Small DOM helpers of the panel. Everything is text, never markup.
 
-import { errorMessage, isUnauthorized } from './api.js';
+import { commandErrorMessage, errorMessage, isUnauthorized } from './api.js';
 
 export function node<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -129,7 +129,7 @@ export class Commands {
     } catch (failure) {
       if (waited()) {
         status.textContent = '';
-        if (!isUnauthorized(failure)) fail(errorMessage(failure));
+        if (!isUnauthorized(failure)) fail(commandErrorMessage(failure));
       }
     } finally {
       if (waited()) {

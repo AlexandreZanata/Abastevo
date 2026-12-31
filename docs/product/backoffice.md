@@ -87,6 +87,13 @@ only.
   typed or chosen on it, and the open forum post, wait in memory for the same
   person, so an ended session loses no text. `Sair`, or another person at the
   sign-in, empties that too. A form whose record is no longer open says so.
+- **BO-116** An answer that does not come within 30 seconds, more than any limit
+  of the server, is given up: the page says so and its buttons work again. A
+  command adds that trying again never does it twice (BO-112). The panel tells
+  three failures apart: no connection, a refusal of the server, and a defect of
+  the panel itself, which it never calls a network failure. Every code of the
+  administrative routes has a text, and a test compares both. A code that is not
+  known yet is shown with the sentence that asks to report it.
 - **BO-08** Suspending, removing or re-inviting a person ends their sessions in
   the same transaction. A person can have an end date. Removal is final and
   keeps the name for the audit. `Encerrar todas as sessões` in Equipe signs out

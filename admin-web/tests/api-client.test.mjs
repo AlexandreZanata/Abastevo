@@ -369,3 +369,35 @@ for (const [shape, rawProfile] of Object.entries(PROFILE_SHAPES)) {
     });
   }
 }
+
+// B-BR-BO-116: a dead connection never leaves the page waiting.
+test('a request without an answer ends at the limit, before or during the body', async () => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const late = (signal) => new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); });
+  const silent = [
+    (_input, init) => late(init.signal),
+    async (_input, init) => new Response(new ReadableStream({ start: (stream) => { init.signal.addEventListener('abort', () => stream.error(init.signal.reason)); } })),
+  ];
+  for (const answer of silent) {
+    const api = new AdminApi(answer, () => {}, () => {}, 20);
+    for (const ask of [() => api.read('/v1/admin/overview'), () => api.acceptInvitation('abv_invite_fixture')]) {
+      const failure = await Promise.race([ask().then(() => 'answered', (error) => error), new Promise((resolve) => { setTimeout(resolve, 2000, 'never settled'); })]);
+      assert.equal(errorMessage(failure), 'O servidor não respondeu a tempo. Tente de novo.', String(failure));
+    }
+  }
+});
+
+test('the limit is above those of the server, for a document too', async (t) => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const stop = new AbortController();
+  const asked = [];
+  t.mock.method(AbortSignal, 'timeout', (limit) => { asked.push(limit); return stop.signal; });
+  let answer = () => jsonResponse(200, { csrf_token: 'csrf-1', expires_at: '2026-01-01T00:00:00Z' });
+  const api = new AdminApi((input, init) => answer(input, init), () => {});
+  await api.login('k');
+  answer = async (_input, init) => new Response(new ReadableStream({ start: (stream) => { init.signal.addEventListener('abort', () => stream.error(init.signal.reason)); } }));
+  const opening = api.openDocument('/v1/admin/documents/d1', 'fixture reason').then(() => 'opened', (error) => error);
+  setImmediate(() => stop.abort(new DOMException('late', 'TimeoutError')));
+  assert.match(errorMessage(await opening), /não respondeu a tempo/);
+  assert.deepEqual(asked, [30_000, 30_000]);
+});

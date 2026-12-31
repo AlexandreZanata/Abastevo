@@ -104,6 +104,11 @@ export class ApiError extends Error {
   }
 }
 
+// The server did not answer within the limit (B-BR-BO-116).
+export class LateError extends Error {}
+// Above its own limits, of 12 seconds for an answer and 15 to write it.
+const ANSWER_MS = 30_000;
+
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
@@ -147,7 +152,13 @@ export function errorMessage(error: unknown): string {
     }
     return `Erro inesperado (${error.code}).`;
   }
+  if (error instanceof LateError) return 'O servidor não respondeu a tempo. Tente de novo.';
   return 'Falha de rede. Verifique a conexão e tente de novo.';
+}
+
+// For a command that keeps its operation until it is answered (B-BR-BO-112).
+export function commandErrorMessage(error: unknown): string {
+  return `${errorMessage(error)}${error instanceof LateError ? ' A mesma ação não é feita duas vezes.' : ''}`;
 }
 
 export type FetchFunction = (input: string, init?: RequestInit) => Promise<Response>;
@@ -210,6 +221,7 @@ export class AdminApi {
     private readonly onUnauthorized: UnauthorizedHandler = () => {},
     // The server used the open session, so its idle time starts again.
     private readonly onUsed: () => void = () => {},
+    private readonly limit = ANSWER_MS,
   ) {}
 
   hasSession(): boolean {
@@ -271,7 +283,7 @@ export class AdminApi {
   }
 
   async openDocument(path: string, reason: string): Promise<Blob> {
-    return (await this.exchange('POST', path, { body: { reason } })).blob();
+    return this.exchange('POST', path, { body: { reason } }, (response) => response.blob());
   }
 
   // The session is over here at once. Its token stays aside only until the
@@ -639,11 +651,11 @@ export class AdminApi {
   }
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-    const response = await this.exchange(method, path, options);
-    return response.status === 204 ? undefined as T : (await response.json()) as T;
+    const text = await this.exchange(method, path, options, (response) => (response.status === 204 ? undefined : response.text()));
+    return (text === undefined ? undefined : JSON.parse(text)) as T;
   }
 
-  private async exchange(method: string, path: string, options: RequestOptions): Promise<Response> {
+  private async exchange<T>(method: string, path: string, options: RequestOptions, read: (response: Response) => T | Promise<T>): Promise<T> {
     const mutate = options.mutate ?? method !== 'GET';
     const token = options.token ?? this.csrfToken;
     const headers: Record<string, string> = {};
@@ -661,15 +673,20 @@ export class AdminApi {
       }
       headers['Idempotency-Key'] = options.operationId ?? crypto.randomUUID();
     }
-    let response: Response;
-    try {
-      // Call without a receiver: some fetch implementations (DOM) throw on
-      // illegal invocation when called as a method of another object.
-      const doFetch = this.fetchFn;
-      response = await doFetch(path, { method, headers, body: payload, credentials: 'same-origin' });
-    } catch (err) {
-      throw new Error(`admin request failed: ${err instanceof Error ? err.message : 'network error'}`);
-    }
+    // The limit holds until the last byte: a body can stall too.
+    const signal = AbortSignal.timeout(this.limit);
+    const travel = async <V>(step: () => V | Promise<V>): Promise<V> => {
+      try {
+        return await step();
+      } catch (failure) {
+        if (signal.aborted) throw new LateError('admin request got no answer in time');
+        throw failure;
+      }
+    };
+    // Call without a receiver: some fetch implementations (DOM) throw on
+    // illegal invocation when called as a method of another object.
+    const doFetch = this.fetchFn;
+    const response = await travel(() => doFetch(path, { method, headers, body: payload, credentials: 'same-origin', signal }));
     // A 401 on an authenticated call means the session is gone. On the
     // anonymous login call it only means a wrong key: the caller shows it.
     // An answer to an earlier session says nothing about the open one.
@@ -680,7 +697,7 @@ export class AdminApi {
     if (!response.ok) {
       throw await AdminApi.toApiError(response);
     }
-    return response;
+    return travel(() => read(response));
   }
 
   private static async toApiError(response: Response): Promise<ApiError> {

@@ -2,7 +2,7 @@
 // attachments, and the answers (B-BR-HELP, B-BR-BO-53..57). Nothing is read
 // again by itself, and no attachment is fetched before someone opens it.
 
-import { ApiError, errorMessage, isUnauthorized, type AdminApi } from './api.js';
+import { ApiError, commandErrorMessage, errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, field, menuCount, node, PagedList, type Page } from './dom.js';
 import { recount } from './overview.js';
 import { drawFacts, drawHead, drawRow, drawSteps, drawThread, fileLabel, type Attachment, type Report, type Summary } from './helpdeskparts.js';
@@ -391,7 +391,7 @@ export class HelpdeskView {
   private name(number: number, failure: unknown): void {
     const line = node(this.selected === '' ? 'helpdesk-error' : 'helpdesk-detail-error');
     node('helpdesk-detail-error').textContent = '';
-    line.textContent = `Chamado #${number}, envio não confirmado: ${errorMessage(failure)}`;
+    line.textContent = `Chamado #${number}, envio não confirmado: ${commandErrorMessage(failure)}`;
     line.scrollIntoView({ block: 'nearest' });
   }
 

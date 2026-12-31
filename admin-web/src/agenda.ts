@@ -1,7 +1,7 @@
 // The agenda of the forum (B-BR-FOR-20): write now, and the post goes out by
 // itself at its date. Every hour on this page is the one of Brasília.
 
-import { isUnauthorized, errorMessage, type AdminApi, type AgendaEntry, type ForumPostDetail, type ForumPostSummary } from './api.js';
+import { commandErrorMessage, isUnauthorized, errorMessage, type AdminApi, type AgendaEntry, type ForumPostDetail, type ForumPostSummary } from './api.js';
 import { add, button, clear, node, openPart, setAlert } from './dom.js';
 import { forumBodyError, forumExcerptError, forumTitleError, FORUM_BODY_MAX, FORUM_EXCERPT_MAX, FORUM_TITLE_MAX } from './validators.js';
 
@@ -342,7 +342,7 @@ export class AgendaView {
       if (session !== this.session) return;
       setAlert('agenda-write-status', '');
       // What was already saved stays saved: trying again continues from there.
-      if (!isUnauthorized(failure)) setAlert('agenda-write-error', errorMessage(failure));
+      if (!isUnauthorized(failure)) setAlert('agenda-write-error', commandErrorMessage(failure));
     } finally {
       this.hold(false);
     }
@@ -382,7 +382,7 @@ export class AgendaView {
       this.operations.clear();
       await this.load(done);
     } catch (failure) {
-      if (session === this.session && !isUnauthorized(failure)) setAlert('agenda-error', errorMessage(failure));
+      if (session === this.session && !isUnauthorized(failure)) setAlert('agenda-error', commandErrorMessage(failure));
     } finally {
       this.hold(false);
     }

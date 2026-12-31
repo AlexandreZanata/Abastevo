@@ -355,6 +355,36 @@ test('one click creates the ready role for photo reviewers, and only when it is 
   assert.match(page.byId('team-status').textContent, /^Cargo criado\./);
 });
 
+// B-BR-BO-116: the connection died, and the page is not left waiting for it.
+test('a decision without an answer frees the page, and the next click repeats it', async (t) => {
+  const report = { id: id(3), target_type: 'FORUM_COMMENT', target_id: id(4), status: 'OPEN', priority: 'P2', reason: 'SPAM', detail: '', opened_at: '2026-12-22T10:00:00Z' };
+  const keys = [];
+  const page = await open('/admin/moderation/', (input, init) => {
+    if (init.method === 'POST') {
+      keys.push(init.headers['Idempotency-Key']);
+      if (keys.length > 1) return jsonResponse(200, { id: report.id, status: 'RESOLVED' });
+      return new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); });
+    }
+    if (input.startsWith('/v1/admin/moderation/cases?')) return jsonResponse(200, { items: [report], counts: [], next_cursor: '' });
+    return jsonResponse(200, { case: report, history: [], allowed: ['RESOLVE'], content: null });
+  });
+  await press(page.byId('moderation-list'), 'Comentário do fórum');
+  const limit = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal);
+  typeReason(page.byId('moderation-case'), 'Conferido, nada a retirar');
+  await press(page.byId('moderation-case'), 'Encerrar sem retirar');
+  assert.equal(page.byId('moderation-status').textContent, 'Enviando…');
+  t.mock.restoreAll();
+  limit.abort(new DOMException('late', 'TimeoutError'));
+  await settle();
+  assert.equal(page.byId('moderation-status').textContent, '');
+  assert.equal(page.byId('moderation-detail-error').textContent, 'O servidor não respondeu a tempo. Tente de novo. A mesma ação não é feita duas vezes.');
+  await press(page.byId('moderation-case'), 'Encerrar sem retirar');
+  assert.equal(page.byId('moderation-status').textContent, 'Encerrado.');
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+});
+
 test('a server without the coin permission offers no role that it would refuse', async () => {
   const { page } = await openTeam({ permissions: ['usage.read'] });
   assert.doesNotMatch(page.byId('team-roles').textContent, /Revisor de fotos/);
