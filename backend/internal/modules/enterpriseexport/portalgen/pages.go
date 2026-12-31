@@ -20,6 +20,7 @@ type pageSpec struct {
 	Active      string
 	Crumbs      []crumb
 	LastMod     string
+	Survey      surveyFacts
 }
 
 // newBase applies the single indexation decision, the global switch and the
@@ -41,7 +42,7 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 		OfficialOnly: g.opts.OfficialOnly, HasLanding: g.opts.LandingURL != "", Landing: g.landingPrefix,
 		Period: g.period, PublishedAt: g.published, InputHash: g.inputHash,
 		CSSURL: g.cssURL, ScriptURL: g.scriptURL,
-		Route: spec.Route, Family: spec.Facts.Family, LastMod: lastMod,
+		Route: spec.Route, Family: spec.Facts.Family, LastMod: lastMod, Survey: spec.Survey,
 		HasForum: g.hasForum(),
 	}
 	crumbs := spec.Crumbs
@@ -144,7 +145,7 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 		pageBase: g.newBase(pageSpec{
 			Route: "/precos/", Facts: indexFacts{Family: familyHub},
 			Title: "Preços por região", HeadTitle: head, Description: composeDescription(parts...),
-			Active: "precos", Crumbs: []crumb{{Label: "Preços", Current: true}}, LastMod: g.dataDate,
+			Active: "precos", Crumbs: []crumb{{Label: "Preços", Current: true}}, LastMod: g.dataDate, Survey: g.rowsSurvey(national),
 		}),
 		National: national, Rankings: views, States: stateLinks(summaries, states), FuelHubs: g.orderedFuelHubs(),
 		SearchRelease: g.searchRelease, SearchFuels: g.searchFuels,
@@ -240,6 +241,7 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 			Route: stateRoute(uf), Facts: indexFacts{Family: familyState, HasCurrentData: hasData},
 			Title: "Preços em " + ufName(uf), HeadTitle: head, Description: description,
 			Active: "precos", Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: ufName(uf), Current: true}}, LastMod: g.dataDate,
+			Survey: g.rowsSurvey(stateSummaries),
 		})
 		codes := make([]string, 0, len(stateSummaries))
 		for _, row := range stateSummaries {
@@ -322,7 +324,7 @@ func (g *generator) generateMunicipalities(summaries []analytics.Summary, observ
 			Route: city.Route, Facts: indexFacts{Family: familyCity, HasCurrentData: city.HasData && len(rows) > 0},
 			Title: "Preços em " + name, HeadTitle: head, Description: composeDescription(parts...),
 			Active: "precos", Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: ufName(uf), Href: stateRoute(uf)}, {Label: name, Current: true}},
-			LastMod: lastMod,
+			LastMod: lastMod, Survey: g.rowsSurvey(rows),
 		})
 		limit := cityStationListCap
 		if !city.HasData {
@@ -687,7 +689,7 @@ func (g *generator) generateDownloads(files []downloadFile, manifest downloadFil
 			Route: "/dados/", Facts: indexFacts{Family: familyHub},
 			Title: "Baixar dados públicos", HeadTitle: "Baixar dados públicos de preços de combustíveis (CSV) | abastevo",
 			Description: composeDescription("CSV com postos, preços e resumos da pesquisa ANP "+g.periodPhrase()+".", "Inclui manifesto com hashes, contagens e notas de uso dos dados."),
-			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate,
+			Crumbs:      []crumb{{Label: "Dados para download", Current: true}}, LastMod: g.dataDate, Survey: g.currentSurvey(false),
 		}),
 		Release: release, Period: g.period, Files: files, Manifest: manifest, Notes: downloadNotes,
 	}

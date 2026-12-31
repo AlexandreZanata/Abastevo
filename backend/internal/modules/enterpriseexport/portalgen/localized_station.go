@@ -156,8 +156,8 @@ func (p localizedPortal) addStation(data *localizedPage, page stationPage) ldNod
 		}
 	}
 	view.Source.Period = data.Period
-	if date, err := time.Parse("02/01/2006 15:04", view.Source.PublishedAt); err == nil {
-		view.Source.PublishedAt = date.Format(p.DateLayout + " 15:04")
+	if date, err := time.Parse(publicationLayout, view.Source.PublishedAt); err == nil {
+		view.Source.PublishedAt = date.Format(p.DateLayout + " 15:04 UTC")
 	}
 	for _, record := range page.OfficialRecords {
 		link := p.localizedLink(record.Status, "/fiscalizacao/registro/"+record.RecordID+"/")

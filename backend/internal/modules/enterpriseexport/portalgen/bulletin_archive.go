@@ -15,6 +15,7 @@ import (
 type archivedBulletin struct {
 	date, period string
 	lastMod      string
+	survey       surveyFacts
 	plan         *bulletinPlan
 }
 
@@ -44,7 +45,7 @@ func (g *generator) planBulletinArchive() {
 		seen[date] = true
 		g.bulletinArchive = append(g.bulletinArchive, archivedBulletin{
 			date: date, period: periodLabel(week.revision.SurveyStart, date),
-			lastMod: revisionDataDate(week.revision, g.buildDate), plan: plan,
+			lastMod: revisionDataDate(week.revision, g.buildDate), survey: revisionSurvey(week.revision, true), plan: plan,
 		})
 	}
 }
@@ -73,7 +74,7 @@ func (g *generator) generateBulletinArchive() error {
 			Title: title, HeadTitle: "Boletim da gasolina – ANP " + day,
 			Description: composeDescription("Menor e maior média da gasolina comum por estado na pesquisa da ANP de "+edition.period+".",
 				"Brasil: "+brl(edition.plan.nationalMean)+" por litro."),
-			Active: "precos", LastMod: edition.lastMod,
+			Active: "precos", LastMod: edition.lastMod, Survey: edition.survey,
 			Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: "Boletim da gasolina", Href: bulletinRoute}, {Label: day, Current: true}},
 		})
 		base.Period = edition.period

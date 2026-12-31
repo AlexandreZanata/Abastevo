@@ -36,11 +36,11 @@ func (p localizedPortal) explorer(page precosPage) *localizedExplorer {
 }
 
 func (p localizedPortal) publication() string {
-	date, err := time.Parse("02/01/2006 15:04", p.published)
+	date, err := time.Parse(publicationLayout, p.published)
 	if err != nil {
 		return p.text("unknown")
 	}
-	return date.Format(p.DateLayout + " 15:04")
+	return date.Format(p.DateLayout + " 15:04 UTC")
 }
 
 func (p localizedPortal) addChrome(data *localizedPage) {

@@ -81,7 +81,7 @@ const localizedHubTemplates = `
     <h2>{{msg $locale "section.rankings"}}</h2>
     {{if .NoRanking}}<p class="notice">{{.NoRanking}}</p>{{else}}<p>{{msg $locale "ranking.warning"}}</p>{{range .Rankings}}{{template "localizedTable" .}}{{end}}{{end}}
   </section>{{end}}
-  <div class="source"><p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a>. {{msg $locale "price.note"}}</p></div>
+  <div class="source"><p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a>. {{msg $locale "price.note"}}</p>{{template "localizedUpdated" .}}</div>
 {{end}}
 
 {{define "localizedFines"}}{{$locale := .Locale}}{{with .Enforcement}}

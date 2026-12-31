@@ -106,7 +106,7 @@ const hubTemplates = `
   <h2>Menores preços encontrados na amostra</h2>
   {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div></div>{{end}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p></div>
+  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}. Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p>{{template "updated" .}}</div>
 </main>
 {{template "foot" .}}{{end}}
 

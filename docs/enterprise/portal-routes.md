@@ -211,7 +211,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 - **B-BR-SEO-06 Structured data.** Inline JSON-LD describes only visible facts:
   `BreadcrumbList` mirroring the visible breadcrumb (Início › Preços › UF ›
   Cidade › Posto), `CollectionPage` + `ItemList` on hubs, fuel, state and city
-  pages, `GasStation` with `PostalAddress` (no ratings or offers) on stations
+  pages, with the date, period and source of B-BR-SEO-82, `GasStation` with
+  `PostalAddress` (no ratings or offers) on stations
   and `Dataset` with `DataDownload` files, the license text shown on `/dados/`
   and temporal/spatial coverage on `/dados/`. Each JSON-LD page declaration
   uses that page's locale as `inLanguage`.
@@ -547,6 +548,22 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     such paragraph.
 
   The caption of the summary table also names the survey period.
+- **B-BR-SEO-82 / BUC-SEO-82 One date, one period and one source.** `/precos/`,
+  the pages of a state, a city and a fuel, the history, ratio and gasoline
+  bulletin pages, and their translations, state the same facts twice: in the
+  source line and in the page node of B-BR-SEO-06.
+  - `temporalCoverage` is the period of the page. A dated bulletin has its own
+    week. A history page goes from its first shown week to its last one.
+  - `dateModified` is the visible “Dados atualizados em”: the day ANP published
+    the revision, or without it the last survey day. It is the sitemap day of
+    B-BR-SEO-04 and never the build day, so a new build of the same survey keeps
+    it. Without a known day neither of them appears.
+  - `isBasedOn` is the ANP survey, with the address linked in the source line,
+    and `publisher` is Abastevo.
+
+  A city or a state without a price, the search, the forum, the official records
+  and the methodology carry none of these fields. `/dados/` shows the day too,
+  and `Dataset` stays only there. The publication time of a build says UTC.
 
 ## Price history series
 

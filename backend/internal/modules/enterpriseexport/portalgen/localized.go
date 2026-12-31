@@ -362,7 +362,7 @@ func (p localizedPortal) write(source localizedSource) error {
 		Description: p.priceDescription("description."+key, fields...),
 		Indexable:   p.indexable && decision, Robots: robotsValue(p.indexable, decision),
 		Route: route, Family: original.Family, Language: p.Code, LastMod: original.LastMod, CSSURL: p.cssURL,
-		PublishedAt: p.publication(), InputHash: original.InputHash,
+		PublishedAt: p.publication(), InputHash: original.InputHash, Survey: original.Survey,
 		HasLanding: original.HasLanding, Landing: original.Landing, Hub: original.Hub,
 	}
 	if base.Hub != "" {

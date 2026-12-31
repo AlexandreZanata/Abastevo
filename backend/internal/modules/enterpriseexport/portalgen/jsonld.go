@@ -50,13 +50,15 @@ func (g *generator) collectionNode(base pageBase, items []listItem) ldNode {
 		}
 		elements = append(elements, ldNode{"@type": "ListItem", "position": i + 1, "name": item.Name, "url": g.absoluteURL(item.Href)})
 	}
-	return ldNode{
+	node := ldNode{
 		"@type": "CollectionPage", "@id": base.Canonical + "#webpage", "url": base.Canonical,
 		"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language,
 		"isPartOf":   ldNode{"@type": "WebSite", "name": "abastevo", "url": g.siteURL + "/"},
 		"breadcrumb": ldNode{"@id": base.Canonical + "#breadcrumb"},
 		"mainEntity": ldNode{"@type": "ItemList", "numberOfItems": len(elements), "itemListElement": elements},
 	}
+	g.addSurvey(node, base.Survey)
+	return node
 }
 
 // gasStationNode carries only the visible identity and address; no rating,
@@ -122,8 +124,10 @@ func (g *generator) withStructuredData(base pageBase, nodes ...ldNode) (pageBase
 	}
 	graph := []ldNode{g.breadcrumbNode(base)}
 	if len(nodes) == 0 {
-		graph = append(graph, ldNode{"@type": "WebPage", "url": base.Canonical,
-			"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language})
+		page := ldNode{"@type": "WebPage", "url": base.Canonical,
+			"name": base.HeadTitle, "description": base.Description, "inLanguage": base.Language}
+		g.addSurvey(page, base.Survey)
+		graph = append(graph, page)
 	}
 	graph = append(graph, nodes...)
 	raw, err := json.Marshal(ldNode{"@context": "https://schema.org", "@graph": graph})

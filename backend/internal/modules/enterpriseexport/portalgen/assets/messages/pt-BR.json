@@ -237,6 +237,7 @@
     "publication.snapshot": "Snapshot {hash} · cálculos {version} · publicação {publication}",
     "data.release": "Versão dos dados: {release} · Pesquisa: {period}",
     "source.link": "Ver fonte",
+    "source.updated": "Dados atualizados em",
     "insights.lead": "As perguntas descrevem métricas aprovadas para o recorte publicado.",
     "insights.caveat": "Fonte ANP. Cálculo e apresentação do Abastevo para a amostra publicada.",
     "insights.print.title": "Como verificar os valores?",

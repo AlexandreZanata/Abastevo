@@ -186,7 +186,7 @@ func (g *generator) generateFuelHubs(summaries []analytics.Summary, municipality
 				Route: hub.Href, Facts: indexFacts{Family: familyFuel, HasCurrentData: len(national) == 1},
 				Title: "Preço " + words.Article + " " + words.Name + " no Brasil", HeadTitle: fuelHubTitle(hub.Code, g.surveyDate),
 				Description: composeDescription(parts...), Active: "precos",
-				Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Current: true}}, LastMod: g.dataDate,
+				Crumbs: []crumb{{Label: "Preços", Href: "/precos/"}, {Label: hub.Label, Current: true}}, LastMod: g.dataDate, Survey: g.rowsSurvey(national),
 			}),
 			Code: hub.Code, Label: hub.Label, H1: "Preço " + words.Article + " " + words.Name + " no Brasil",
 			UnitLabel: unitLabel(hub.Unit), Synonym: words.Synonym, National: national, States: states, Cities: cities, Others: others,

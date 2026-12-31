@@ -60,7 +60,7 @@ const localizedTemplates = `
     {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
     {{if .Lead}}<p class="{{if .Answer}}muted{{else}}lead{{end}}">{{.Lead}}</p>{{end}}
     {{if .ShowPeriod}}<p><strong>{{msg $locale "period.label"}}</strong> · {{.Period}}</p>{{end}}
-    {{if not (or .Enforcement .EnforcementRecord)}}<p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a></p>{{end}}
+    {{if not (or .Enforcement .EnforcementRecord)}}<p><strong>{{msg $locale "source"}}</strong> <a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis">{{msg $locale "agency"}}</a></p>{{template "localizedUpdated" .}}{{end}}
     {{if .Search}}{{template "localizedSearch" .}}{{end}}
     {{if .Enforcement}}{{template "localizedEnforcement" .}}{{end}}
     {{if .EnforcementRecord}}{{template "localizedEnforcementRecord" .}}{{end}}
@@ -100,6 +100,8 @@ const localizedTemplates = `
 </body>
 </html>
 {{end}}
+
+{{define "localizedUpdated"}}{{with .Survey.Updated}}<p>{{msg $.Locale "source.updated"}} <time datetime="{{.}}">{{localDate $.Locale .}}</time>.</p>{{end}}{{end}}
 
 {{define "localizedLinks"}}{{range .}}<a href="{{.Href}}">{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a>{{end}}{{end}}
 

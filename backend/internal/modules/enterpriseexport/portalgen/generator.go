@@ -123,6 +123,7 @@ type pageBase struct {
 	// Robots renders it and only indexable pages enter a sitemap.
 	Indexable    bool
 	IndexFacts   indexFacts
+	Survey       surveyFacts
 	Language     string
 	Robots       string
 	Canonical    string
@@ -567,6 +568,7 @@ func Generate(opts Options) (Result, error) {
 		},
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,
+		"localDate":      portalLocale.date,
 		"summaryTable":   func(rows []summaryRow, period string) summaryTable { return summaryTable{rows, period} },
 		"periodLabel":    periodLabel, "fuelLabel": fuelLabel, "plural": plural, "unitShort": unitShort,
 	}).Parse(allTemplates())
