@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,6 +26,43 @@ var grantsSchema = regexp.MustCompile(`(?m)^-- Schema version: ([0-9]{6})\.`)
 type GrantChange struct {
 	Applied        bool
 	Added, Removed int
+}
+
+// ApplyRelease is Apply on a server whose runtime login serves meanwhile. Each
+// file commits together with what script gives that login on the objects that
+// exist by then: a new trigger on an old table may read a new table or call a new
+// function, and the running version writes to the old table at once, also when a
+// later file fails (B-BR-EMP-671). It also returns how many privileges it added.
+func ApplyRelease(ctx context.Context, dsn string, files fs.FS, script, role string) ([]string, int, error) {
+	_, wanted, err := parseGrants(script)
+	if err != nil {
+		return nil, 0, err
+	}
+	added := 0
+	applied, err := apply(ctx, dsn, files, releasePatience, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('search_path', 'public', true)`); err != nil {
+			return fmt.Errorf("migrate: early grants: %w", err)
+		}
+		rows, err := tx.Query(ctx, missingGrants, role, wanted)
+		if err != nil {
+			return fmt.Errorf("migrate: early grants: %w", err)
+		}
+		missing, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return fmt.Errorf("migrate: early grants: %w", err)
+		}
+		for _, privilege := range missing {
+			if _, err := tx.Exec(ctx, "GRANT "+privilege+" TO "+pgx.Identifier{role}.Sanitize()); err != nil {
+				return fmt.Errorf("migrate: early grants: %w", err)
+			}
+		}
+		added += len(missing)
+		return nil
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return applied, added, nil
 }
 
 // GrantRuntime leaves the runtime login with the privileges in script and with
@@ -165,6 +203,15 @@ const heldGrants = `SELECT a.privilege_type || ' ON ' || o.object, bool_or(o.who
 	) o(object, acl, whole) CROSS JOIN LATERAL pg_catalog.aclexplode(o.acl) a
 	WHERE a.grantee = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = $1)
 	GROUP BY 1`
+
+// missingGrants names what of the list $2 the role $1 lacks on the objects that
+// exist. It is empty without that role and for the owner.
+const missingGrants = `SELECT w.privilege FROM unnest($2::text[]) w(privilege)
+	CROSS JOIN LATERAL regexp_match(w.privilege, ' ON (TABLE|SEQUENCE|FUNCTION) (.+)$') o(part)
+	WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = $1 AND rolname <> current_user)
+		AND CASE o.part[1] WHEN 'FUNCTION' THEN to_regprocedure(o.part[2])::oid ELSE to_regclass(o.part[2])::oid END IS NOT NULL
+	EXCEPT SELECT h.privilege FROM (` + heldGrants + `) h(privilege, whole) WHERE h.whole
+	ORDER BY 1`
 
 // convergeGrants changes only what differs: every GRANT and REVOKE makes the
 // open sessions plan the statements on that table again.
