@@ -143,7 +143,8 @@ A disk error of the reader is exit 2, because it says nothing about an edition.
 After SIGKILL the reader also stops, and its private temporary folder stays.
 Every verdict prints one JSON line on standard output. An interruption while
 Python itself is starting has no such line and can end with exit 1, so a script
-must read the line and not only the exit.
+must read the line and not only the exit. After that line a signal changes
+nothing: the report is already complete.
 
 ## Reports
 
