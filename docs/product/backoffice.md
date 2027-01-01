@@ -387,7 +387,7 @@ its sealing key.
   them. Confirming also ends every other session of the same person in the same
   transaction, so a session opened with the key alone does not outlive it.
 - **BO-65** At most 5 refused codes per person in any 15 minutes, from any
-  address. Then every code, a right one included, is refused until the oldest
+  address, since the last accepted one. Then every code, a right one included, is refused until the oldest
   of them leaves the window, except an unused recovery code, which cannot be
   guessed. Starting again does not clear the count; an accepted code does,
   because only the person has one, so the count is of the codes refused since
