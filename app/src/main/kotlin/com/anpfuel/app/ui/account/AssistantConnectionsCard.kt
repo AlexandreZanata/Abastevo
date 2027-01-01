@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,9 +31,10 @@ import java.net.URI
 @Composable
 internal fun AssistantConnectionsCard(hasLocalKey: Boolean) {
     val browser = LocalUriHandler.current
+    val locale = LocalConfiguration.current.locales[0]
     var failed by remember(hasLocalKey) { mutableStateOf<AssistantLink?>(null) }
     fun open(link: AssistantLink) {
-        failed = if (link.open(browser::openUri)) null else link
+        failed = if (link.open(locale, browser::openUri)) null else link
     }
 
     ProfileFieldsCard {
@@ -69,7 +71,7 @@ internal fun AssistantConnectionsCard(hasLocalKey: Boolean) {
             modifier = Modifier.testTag("assistants-key-hint"),
         )
         Text(
-            stringResource(R.string.account_assistants_key_warning, URI.create(AssistantLink.CONNECTIONS.url).host),
+            stringResource(R.string.account_assistants_key_warning, URI.create(AssistantLink.CONNECTIONS.url(locale)).host),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -82,7 +84,7 @@ internal fun AssistantConnectionsCard(hasLocalKey: Boolean) {
         }
         failed?.let {
             Text(
-                stringResource(R.string.privacy_document_open_failed, it.url),
+                stringResource(R.string.privacy_document_open_failed, it.url(locale)),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("assistants-error").semantics { liveRegion = LiveRegionMode.Polite },

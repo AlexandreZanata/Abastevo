@@ -109,6 +109,8 @@ private sealed interface FuelingMode {
         override val area = ReceiptEditor.Area.FUELING
         val product = mutableStateOf(target.products.first())
         val quantity = mutableStateOf("")
+        var tankNumber by mutableStateOf<Int?>(null)
+        var tankReason by mutableStateOf("")
         val paid = mutableStateOf("")
         val discount = mutableStateOf("")
         val price = mutableStateOf("")
@@ -544,9 +546,15 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
             val m = target.meters[meter]
             TripCapture.Reading(m, if (m.kind == MeterKind.ODOMETER) MeterEntryForm.KM else MeterEntryForm.HOURS, raw.replace(',', '.'))
         }
-    val form = capture1?.takeIf { available && quantity.isNotBlank() && paid.isNotBlank() }?.let {
+    val tanks = target.choice.tanks.filter { product.name in it.products && product.unit == it.unit }
+    val tank = tanks.singleOrNull() ?: tanks.singleOrNull { it.position + 1 == editor.tankNumber }
+    val over = tank?.aboveCapacity(com.anpfuel.domain.enterprise.fueling.FuelingEntry.quantity(quantity)?.toLongOrNull() ?: 0L, product.unit) == true
+    val form = capture1?.takeIf { available && quantity.isNotBlank() && paid.isNotBlank() &&
+        (tanks.isEmpty() || tank != null) && (!over || editor.tankReason.isNotBlank()) }?.let {
         FuelingForm(product, quantity, paid, discount.takeIf { d -> d.isNotBlank() }, price.takeIf { p -> p.isNotBlank() }, fill, payer, payment, it,
-            place.takeIf { p -> p.isNotBlank() }, linkedTripId = selection)
+            place.takeIf { p -> p.isNotBlank() }, linkedTripId = selection, tank = tank?.let { selected ->
+                com.anpfuel.domain.enterprise.fueling.TankDeclaration(selected.position + 1, if (over) editor.tankReason.trim() else "")
+            })
     }
     FuelingCard(Modifier.testTag("enterprise-fueling-form")) {
         Text(stringResource(R.string.enterprise_fuelings_form_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -554,10 +562,29 @@ private fun FuelingFormCard(editor: FuelingMode.Form, tripOptions: List<TripCost
         TextButton(onClick = onChange, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enterprise_fuelings_change_asset)) }
         CostTripPicker(trips, selection, !busy, { formatted(it) }) { editor.linkedTripId = it }
         Text(stringResource(R.string.enterprise_fuelings_product), style = MaterialTheme.typography.titleSmall)
-        target.products.forEach { p -> Choice(stringResource(productText(p)), product == p, "enterprise-fueling-product-${p.name}") { product = p } }
+        target.products.forEach { p -> Choice(stringResource(productText(p)), product == p, "enterprise-fueling-product-${p.name}") {
+            if (p != product) { editor.tankNumber = null; editor.tankReason = "" }
+            product = p
+        } }
         val unit = stringResource(unitText(product.unit))
+        for (candidate in tanks) {
+            val capacity = candidate.capacity?.let { decimal(it, 3) + " " + unit } ?: stringResource(R.string.enterprise_work_unknown_capacity)
+            Choice(stringResource(R.string.enterprise_work_tank, candidate.position + 1, capacity),
+                tank == candidate, "enterprise-tank-${candidate.position}") {
+                if (tank != candidate) editor.tankReason = ""
+                editor.tankNumber = candidate.position + 1
+            }
+        }
+        if (tanks.isEmpty()) Text(stringResource(R.string.enterprise_work_unknown_capacity), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = quantity, onValueChange = { quantity = it }, label = { Text(stringResource(R.string.enterprise_fuelings_quantity, unit)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-quantity"))
+        if (over) {
+            Text(stringResource(R.string.enterprise_work_exceeds), style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(value = editor.tankReason, onValueChange = {
+                if (it.codePointCount(0, it.length) <= 280 && it.none { c -> c.isISOControl() }) editor.tankReason = it
+            }, label = { Text(stringResource(R.string.enterprise_work_why)) },
+                modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-tank-reason"))
+        }
         OutlinedTextField(value = paid, onValueChange = { paid = it }, label = { Text(stringResource(R.string.enterprise_fuelings_paid)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth().testTag("enterprise-fueling-paid"))
         OutlinedTextField(value = price, onValueChange = { price = it }, label = { Text(stringResource(R.string.enterprise_fuelings_unit_price, unit)) },

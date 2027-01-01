@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	trackingpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/adapters"
 	trackingapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -107,6 +109,18 @@ func TestF5LivePositionFreshnessExpiryAndAuditVAL16(t *testing.T) {
 		t.Fatal("expected NO_SIGNAL freshness after 20m", fNoSig, err)
 	}
 
+	// A stored limit below the heartbeat plus the upload interval is read as the least one that serves (BR-GPS-031).
+	for stored, want := range map[int]float64{60: 180, 240: 240} {
+		if err := unitSchemaExec(t, fx.legalFixtureState, `INSERT INTO org_tracking_settings(org_id,live_current_seconds) VALUES($1,$2)
+ ON CONFLICT(org_id) DO UPDATE SET live_current_seconds=EXCLUDED.live_current_seconds`, org, stored); err != nil {
+			t.Fatal(err)
+		}
+		list := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/live/list", map[string]any{}, 200, "", "", nil)
+		if list["current_seconds"] != want || len(list["items"].([]any)) != 1 {
+			t.Fatal("limit of a current position", stored, list["current_seconds"], list["items"])
+		}
+	}
+
 	// 24h post-trip expiration hides live position immediately and purge cleans it up.
 	if err := unitSchemaExec(t, fx.legalFixtureState, `UPDATE org_tracking_live_positions SET expires_at=clock_timestamp()-interval '1 minute' WHERE org_id=$1 AND trip_id=$2`, org, x.trip); err != nil {
 		t.Fatal(err)
@@ -191,6 +205,63 @@ func TestF5GeofencesPolygonCircleCoarseAndLateVAL30(t *testing.T) {
 	listed := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/list", map[string]any{}, 200, "", "", nil)
 	if len(listed["events"].([]any)) != 0 {
 		t.Fatal("coarse fixes must not certify geofence crossings", listed["events"])
+	}
+}
+
+// B-BR-EMP-567: positions that arrive long after they were taken tell the
+// history of the fence, and nobody is told as if it happened now. The limits of
+// the geometry are those of the domain and of the table.
+func TestF5LateCrossingIsHistoryWithoutAnAlert(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	org := x.scope.OrgID().String()
+	session := x.recordedTrack(t)
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	create := func(corners, want int, code string) {
+		t.Helper()
+		ring := make([]map[string]any, corners)
+		for i := range ring {
+			turn := 2 * math.Pi * float64(i) / float64(corners)
+			ring[i] = map[string]any{"lat_e7": -100000000 + int(1e5*math.Sin(turn)), "lon_e7": -500000000 + int(1e5*math.Cos(turn))}
+		}
+		matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/create", map[string]any{
+			"schema_version": 1, "operation_id": onboardingID(t), "name": "Synthetic ring", "kind": "POLYGON", "vertices": ring,
+			"on_enter": true, "on_exit": true, "dwell_seconds": 0, "enabled": true,
+		}, want, code, "", nil)
+	}
+	create(101, 422, "GEOFENCE_INVALID_GEOMETRY")
+	create(100, 200, "")
+	record := func(seconds int, lat int32) {
+		t.Helper()
+		if err := database.WithOrgTx(t.Context(), x.f.Runtime, x.scope, func(tx pgx.Tx) error {
+			if err := x.tracking.LockTripTx(t.Context(), tx, x.scope, x.trip); err != nil {
+				return err
+			}
+			return x.tracking.ProjectVehicleGPSTx(t.Context(), tx, x.scope, x.trip, session, onboardingID(t),
+				[]trackingapp.StoredFix{{At: x.at(seconds), Lat: lat, Lon: -500000000, Accuracy: 8}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const inside, outside = -100000000, -101000000
+	record(-2700, inside)
+	record(-2400, outside) // Left 40 minutes ago and is known only now.
+	record(50, inside)
+	listed := matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/tracking/geofences/list", map[string]any{}, 200, "", "", nil)
+	late := map[string]any{}
+	for _, item := range listed["events"].([]any) {
+		event := item.(map[string]any)
+		late[event["event_kind"].(string)] = event["late_suppressed"]
+	}
+	if len(late) != 2 || late["EXIT"] != true || late["ENTER"] != false {
+		t.Fatal("history of the fence", listed["events"])
+	}
+	var alerts, exits int
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE event_kind='EXIT') FROM org_tracking_alerts
+ WHERE org_id=$1 AND kind='GEOFENCE'`, org).Scan(&alerts, &exits); err != nil || alerts != 1 || exits != 0 {
+		t.Fatal("alerts of the fence", alerts, exits, err)
 	}
 }
 
@@ -425,7 +496,7 @@ func grantTripFieldFixture(t *testing.T, f *orgtest.Fixture) {
 	t.Helper()
 	// In script-grants mode this fixture role stays unused. The runtime then uses the reviewed production SQL.
 	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
-	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_compliance_items,org_work_orders,org_station_agreements,org_fuel_authorizations,org_route_plans,org_trip_mission_links TO "+role+";GRANT SELECT ON org_trips TO "+role+";GRANT UPDATE(state) ON org_trips TO "+role); err != nil {
+	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_compliance_items,org_work_orders,org_station_agreements,org_fuel_authorizations,org_route_plans,org_trip_mission_links,org_assets,org_asset_categories,org_f6_commands TO "+role+";GRANT SELECT ON org_trips TO "+role+";GRANT UPDATE(state) ON org_trips TO "+role); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -477,4 +548,134 @@ func TestF5GeofenceRecipientsAreActiveMembers(t *testing.T) {
 	send(t, fence+"/change", 2, false, 200, owner.member)
 	send(t, fence+"/change", 3, false, 422, colleague.member)
 	send(t, fence+"/change", 3, true, 200, owner.member)
+}
+
+func TestFreightWindowsAndTruckLimits(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	endpoint := "/v1/orgs/" + x.scope.OrgID().String() + "/routes/plans/"
+	stop := func(ref string) map[string]any {
+		return map[string]any{"label": "Same place", "source": "COORDINATES", "lat_e7": 2, "lon_e7": 2, "delivery": map[string]any{"reference": ref, "window_start": "2029-11-02T09:00:00Z", "window_end": "2029-11-02T10:00:00Z", "travel_minutes": 5, "service_minutes": 15}}
+	}
+	road := map[string]any{"source": "Synthetic inspection", "verified_day": "2025-01-01", "max_height_mm": 3200}
+	wps := []map[string]any{{"label": "Origin", "source": "COORDINATES", "lat_e7": 1, "lon_e7": 1, "truck": map[string]any{"height_mm": 3500, "gross_kg": 5000, "cargo": "GENERAL"}}, stop("A"), stop("B")}
+	wps[1]["restriction"] = road
+	body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": "TRIP", "owner_id": x.trip, "waypoints": wps, "heavy_asset_notice": true, "options": map[string]any{"avoid_toll": false, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+	matrixCall(t, fx, router, owner, endpoint+"save", body, 422, "VALIDATION_FAILED", "", nil)
+	road["max_height_mm"] = 3600
+	body["operation_id"] = onboardingID(t)
+	matrixCall(t, fx, router, owner, endpoint+"save", body, 200, "", "", nil)
+	page := matrixCall(t, fx, router, owner, endpoint+"read", map[string]any{"owner_kind": "TRIP", "owner_id": x.trip}, 200, "", "", nil)
+	points := page["plan"].(map[string]any)["waypoints"].([]any)
+	if len(points) != 3 || points[2].(map[string]any)["delivery"].(map[string]any)["reference"] != "B" {
+		t.Fatal("lost window")
+	}
+}
+
+func TestVisitMissionFallbackPreservesTripRevision(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	m := missionReservationFixture(t)
+	d := m.syncFixtureState
+	start := exactNow(t, m.legalFixtureState).Truncate(time.Second).Add(10 * time.Minute)
+	mission := m.missionAt(t, d, m.vehicle.AssetID, start, start.Add(2*time.Hour))
+	fx := m.deviceFixtureState
+	router := trackRouter(t, trackingState{tripState: m.tripState})
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	path := "/v1/orgs/" + m.scope.OrgID().String() + "/routes/plans/"
+	save := func(kind, id string) {
+		args := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": kind, "owner_id": id,
+			"waypoints": []map[string]any{
+				{"sequence": 1, "label": "Origin", "source": "COORDINATES", "lat_e7": -100000000, "lon_e7": -500000000},
+				{"sequence": 2, "label": "Depot", "source": "COORDINATES", "lat_e7": -101000000, "lon_e7": -501000000},
+			}, "options": map[string]any{"avoid_toll": true, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+		matrixCall(t, fx, router, owner, path+"save", args, 200, "", "", nil)
+	}
+	save("MISSION", mission)
+	op := m.missionStartOp(t, d, mission, m.declaredNow(t))
+	ack, err := m.process(t, d, op)
+	m.accepted(t, op, ack, err, 1, 1)
+	trip := tripOf(op)
+	read := func() map[string]any {
+		return matrixCall(t, fx, router, owner, path+"read", map[string]any{"owner_kind": "TRIP", "owner_id": trip}, 200, "", "", nil)
+	}
+	if r := read(); r["plan"] != nil || r["linked_mission_id"] != mission {
+		t.Fatal("missing mission fallback or changed trip")
+	}
+	save("TRIP", trip)
+	if r := read(); r["linked_mission_id"] != nil || r["plan"].(map[string]any)["revision"] != float64(1) {
+		t.Fatal("own first revision should supersede mission")
+	}
+}
+
+// BR-ROUTE-010: the company does not have to remember that the vehicle is
+// heavy. Its record, or the licence it asks for, tells the driver that the
+// route is for a car.
+func TestTripFieldSaysTheRouteOfAHeavyVehicleIsForACar(t *testing.T) {
+	x := trackingFixture(t)
+	fx := x.deviceFixtureState
+	org := x.scope.OrgID().String()
+	router := trackRouter(t, x)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	grantTripFieldFixture(t, x.f)
+	revision := 0
+	save := func(heavy bool) {
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "owner_kind": "TRIP", "owner_id": x.trip, "heavy_asset_notice": heavy,
+			"waypoints": []map[string]any{{"sequence": 1, "label": "Origin", "source": "COORDINATES", "lat_e7": -100000000, "lon_e7": -500000000}, {"sequence": 2, "label": "Dest", "source": "COORDINATES", "lat_e7": -101000000, "lon_e7": -501000000}},
+			"options":   map[string]any{"avoid_toll": false, "avoid_motorway": false, "avoid_ferry": false, "avoid_unpaved": false}}
+		if revision > 0 {
+			body["revision"] = revision
+		}
+		matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/routes/plans/save", body, 200, "", "", nil)
+		revision++
+	}
+	asset := ""
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT asset_id::text FROM org_trips WHERE org_id=$1 AND id=$2`, org, x.trip).Scan(&asset); err != nil {
+		t.Fatal(err)
+	}
+	describe := func(kind, label string) {
+		plantRow(t, x.f, `UPDATE org_assets SET kind=$3 WHERE org_id=$1 AND id=$2`, org, asset, kind)
+		plantRow(t, x.f, `UPDATE org_asset_categories SET label=$3 WHERE org_id=$1 AND id=(SELECT category_id FROM org_assets WHERE org_id=$1 AND id=$2)`, org, asset, label)
+	}
+	warned := func(t *testing.T, want bool) {
+		t.Helper()
+		field, err := referenceStore(x.selfIntakeState).PullTripField(t.Context(), x.source, x.trip)
+		var plan struct {
+			Heavy bool `json:"heavy_asset_notice"`
+		}
+		if err != nil || json.Unmarshal(field.Plan, &plan) != nil || plan.Heavy != want {
+			t.Fatal("notice of a heavy vehicle", plan.Heavy, "want", want, err)
+		}
+	}
+	save(false)
+	for _, c := range []struct {
+		kind, label string
+		heavy       bool
+	}{
+		{"VEHICLE", "Caminhonete", false}, {"VEHICLE", "Carro de passeio", false}, {"VEHICLE", "Caminhão toco", true}, {"VEHICLE", "CAMINHAO 3/4", true},
+		{"VEHICLE", "Cavalo mecânico", true}, {"VEHICLE", "Carreta", true}, {"VEHICLE", "Ônibus rodoviário", true}, {"MACHINE", "Colheitadeira", true},
+	} {
+		t.Run(c.kind+" "+c.label, func(t *testing.T) { describe(c.kind, c.label); warned(t, c.heavy) })
+	}
+	t.Run("licence of the vehicle", func(t *testing.T) {
+		describe("VEHICLE", "Frota norte")
+		warned(t, false)
+		for n, licence := range []string{"B", "D", "ACC", "E"} {
+			id := onboardingID(t)
+			plantRow(t, x.f, `INSERT INTO org_f6_commands(org_id,operation_id,scope_kind,entity_id,request_hash,result_json)
+ VALUES($1,$2,'maint.plan.save',$3,repeat('a',64),jsonb_build_object('qualification',jsonb_build_object('revision',$4::int,'load_kind','CARGO','category',$5::text)))`, org, id, asset, n+1, licence)
+			warned(t, licence == "D" || licence == "E")
+		}
+	})
+	t.Run("choice of the company", func(t *testing.T) {
+		describe("VEHICLE", "Carro de passeio")
+		plantRow(t, x.f, `DELETE FROM org_f6_commands WHERE org_id=$1 AND scope_kind='maint.plan.save'`, org)
+		warned(t, false)
+		save(true)
+		warned(t, true)
+	})
 }

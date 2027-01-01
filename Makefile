@@ -2,11 +2,28 @@
 # duplicating shell logic. quick-verify is the bounded change-aware gate run
 # by the required "Quick verification" check.
 
-.PHONY: quick-verify test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public help
+.PHONY: quick-verify test-fiscal test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public rule-contracts help
 
 # PART=repository|go|web|rust runs one part, as the CI runners do.
 quick-verify:
 	PART=$(PART) bash scripts/quick-verify.sh
+
+# Synthetic Fiscal checks. Live providers and the disposable database
+# exercises are kept out of this target.
+test-fiscal:
+	python3 -B -m unittest discover -s scripts/fiscal_pricing
+	python3 -B -m unittest discover -s scripts/fiscal_schemas
+	python3 -B -m unittest discover -s scripts/fiscal_ncm
+	python3 -B -m unittest discover -s scripts/fiscal_codes
+	python3 -B -m unittest discover -s scripts/fiscal_contract
+	python3 -B -m unittest discover -s scripts/fiscal_tax
+	python3 -B -m unittest discover -s scripts/fiscal_archive
+	python3 -B -m unittest discover -s infra/stripe
+	cd backend && go test -race -count=1 $(FISCAL_GO_FLAGS) ./cmd/fiscal-client ./cmd/fiscal-dps ./cmd/fiscal-operator ./internal/modules/fiscalissuance/... ./internal/platform/config
+
+# The Lean proofs of the business rules and the cases that the tests replay.
+rule-contracts:
+	bash scripts/rule-contracts.sh
 
 check-mobile:
 	bash scripts/check-mobile.sh
@@ -104,8 +121,10 @@ smoke-portal-public:
 help:
 	@echo "Targets:"
 	@echo "  quick-verify    bounded task/integration checks (manifest + selection)"
+	@echo "  rule-contracts  Lean proofs of the business rules, their audit and cases"
 	@echo "  check-mobile    bounded KMP/iOS selection (static always, toolchain-gated full)"
 	@echo "  check-rust      bounded Rust station-prep selection (fmt, clippy, locked tests)"
+	@echo "  test-fiscal     Fiscal Go, schema, Stripe, contract, tax and pricing checks with synthetic data"
 	@echo "  test-gate       focused harness for gate selection/failure behavior"
 	@echo "  test-flow       synthetic git/fake-gh lifecycle for the merge guard"
 	@echo "  check-infra     staging/prod topology gate"

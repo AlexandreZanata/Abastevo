@@ -100,6 +100,7 @@ type coinDriverView struct {
 	JoinedAt  time.Time `json:"joined_at"`
 	Approved  int32     `json:"approved_visits"`
 	Rejected  int32     `json:"rejected_visits"`
+	Fraud     int32     `json:"fraud_visits"`
 }
 
 type coinSuspensionView struct {
@@ -127,8 +128,8 @@ func (s Suite) coinOverview(w http.ResponseWriter, r *http.Request) {
 	due, dueErr := dueCoinReviews(q)(r.Context())
 	times, timesErr := q.CoinReviewTimes(r.Context())
 	totals, totalsErr := q.CoinTotals(r.Context())
-	if errors.Join(err, dueErr, timesErr, totalsErr) != nil {
-		unavailable(w, r)
+	if err := errors.Join(err, dueErr, timesErr, totalsErr); err != nil {
+		failed(w, r, err)
 		return
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{"enabled": s.Coins.Enabled, "waiting_reviews": waiting, "due_reviews": due,
@@ -148,7 +149,7 @@ func (s Suite) listCoinReviews(w http.ResponseWriter, r *http.Request) {
 	rows, err := views.New(s.Pool).CoinReviews(r.Context(), views.CoinReviewsParams{
 		AfterAt: pgtype.Timestamptz{Time: at, Valid: true}, AfterID: id, PageLimit: int32(limit + 1)})
 	if err != nil {
-		unavailable(w, r)
+		failed(w, r, err)
 		return
 	}
 	next := ""
@@ -177,7 +178,7 @@ func (s Suite) readCoinReview(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, pgx.ErrNoRows):
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 	case err != nil:
-		unavailable(w, r)
+		failed(w, r, err)
 	default:
 		adminhttp.WriteJSON(w, http.StatusOK, review)
 	}
@@ -198,7 +199,7 @@ func (s Suite) coinReview(ctx context.Context, session adminapp.Session, id stri
 		ExternalCamera: row.ExternalCamera, ReceivedAt: row.ReceivedAt.Time.UTC(), DecidedAt: timeOrNil(row.DecidedAt),
 		PhotoUntil: row.ReviewDeadline.Time.UTC(), PhotoAvailable: open && row.PhotoStored && row.State == string(coinsdomain.Pending),
 		Prices: []coinPriceView{}, Allowed: []string{},
-		Driver: coinDriverView{Alias: row.PublicAlias, JoinedAt: row.JoinedAt.Time.UTC(), Approved: row.ApprovedVisits, Rejected: row.RejectedVisits}}
+		Driver: coinDriverView{Alias: row.PublicAlias, JoinedAt: row.JoinedAt.Time.UTC(), Approved: row.ApprovedVisits, Rejected: row.RejectedVisits, Fraud: row.FraudVisits}}
 	if row.Reason != "" {
 		out.Reason = &row.Reason
 	}
@@ -245,8 +246,12 @@ func (s Suite) openCoinPhoto(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 		return
 	}
-	if err != nil || s.CoinPhotos == nil {
-		unavailable(w, r)
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
+	if s.CoinPhotos == nil {
+		failed(w, r, causeStorage)
 		return
 	}
 	body, err := s.CoinPhotos.CapturePhoto(r.Context(), idText(capture))
@@ -255,6 +260,7 @@ func (s Suite) openCoinPhoto(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 		return
 	case err != nil:
+		noteFailure(r.Context(), photoCause(err))
 		adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "coins.photo-unavailable")
 		return
 	}
@@ -340,7 +346,7 @@ func (s Suite) readCoinAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		unavailable(w, r)
+		failed(w, r, err)
 		return
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, map[string]any{

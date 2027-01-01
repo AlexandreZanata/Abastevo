@@ -40,6 +40,7 @@ type ClaimStore interface {
 	ClaimByKey(ctx context.Context, accountID, clientKey string) (ClaimRow, error)
 	ListOwnedClaims(ctx context.Context, accountID string, limit, offset int) ([]ClaimRow, error)
 	CountOpenClaims(ctx context.Context, accountID string) (int64, error)
+	HasOpenClaim(ctx context.Context, accountID, stationID string) (bool, error)
 	SetClaimState(ctx context.Context, id, expected, state string) (int64, error)
 	CreateDeclaration(ctx context.Context, id, claimID string, version int, nonceDigest, expectedDigest, declaration string, expiresAt time.Time) (DeclarationRow, error)
 	SupersedeDeclarations(ctx context.Context, claimID string) error
@@ -78,13 +79,15 @@ type DeclarationRow struct {
 }
 
 var (
-	ErrClaimAuth     = errors.New("stationprofile: account and station are required")
-	ErrClaimQuota    = errors.New("stationprofile: too many open claims")
-	ErrClaimConflict = errors.New("stationprofile: same key with different request")
-	ErrClaimNotFound = errors.New("stationprofile: claim not found")
-	ErrClaimClosed   = errors.New("stationprofile: claim is no longer open")
-	ErrClaimProof    = errors.New("stationprofile: proof window expired or consumed")
-	ErrClaimBusy     = errors.New("stationprofile: claim is being published, retry the same request")
+	ErrClaimAuth  = errors.New("stationprofile: account and station are required")
+	ErrClaimQuota = errors.New("stationprofile: too many open claims")
+	// ErrClaimDuplicate refuses a second open claim for one station (BR-CLAIM-007).
+	ErrClaimDuplicate = errors.New("stationprofile: the account already has an open claim for this station")
+	ErrClaimConflict  = errors.New("stationprofile: same key with different request")
+	ErrClaimNotFound  = errors.New("stationprofile: claim not found")
+	ErrClaimClosed    = errors.New("stationprofile: claim is no longer open")
+	ErrClaimProof     = errors.New("stationprofile: proof window expired or consumed")
+	ErrClaimBusy      = errors.New("stationprofile: claim is being published, retry the same request")
 )
 
 // ClaimPorts isolates claim orchestration.
@@ -103,8 +106,9 @@ const maxOpenClaims = 3
 // declaration, both or neither. The operator link is recorded when known;
 // unknown operators leave the claim pending verification (never inferred).
 // Same key + same request replays, also at the quota; same key + changed
-// request conflicts; over-quota accounts are refused before any write,
-// however many calls run at once. No grant, CNPJ insight or client flag
+// request conflicts; another key for a station with an open request of
+// this account is a duplicate; over-quota accounts are refused before
+// any write, however many calls run at once. No grant, CNPJ insight or client flag
 // creates authority here.
 func OpenClaim(ctx context.Context, ports ClaimPorts, accountID, stationID, role string, scopes []string, clientKey string) (Claim, bool, error) {
 	if accountID == "" || stationID == "" {
@@ -126,6 +130,13 @@ func OpenClaim(ctx context.Context, ports ClaimPorts, accountID, stationID, role
 	err = ports.Tx.LockedAccount(ctx, accountID, func(claims ClaimStore, _ ProofStore) error {
 		row, err := claims.ClaimByKey(ctx, accountID, clientKey)
 		if errors.Is(err, ErrClaimNotFound) {
+			duplicate, findErr := claims.HasOpenClaim(ctx, accountID, stationID)
+			if findErr != nil {
+				return findErr
+			}
+			if duplicate {
+				return ErrClaimDuplicate
+			}
 			open, countErr := claims.CountOpenClaims(ctx, accountID)
 			if countErr != nil {
 				return countErr

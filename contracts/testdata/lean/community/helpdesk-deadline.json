@@ -1,0 +1,10 @@
+{"model":"community/helpdesk-deadline","rules":["B-BR-HELP-05"],"cases":[
+{"in":{"length":0},"out":60},
+{"in":{"length":1},"out":60},
+{"in":{"length":65535},"out":60},
+{"in":{"length":65536},"out":61},
+{"in":{"length":65537},"out":61},
+{"in":{"length":3145728},"out":108},
+{"in":{"length":20971519},"out":379},
+{"in":{"length":20971520},"out":380}
+]}

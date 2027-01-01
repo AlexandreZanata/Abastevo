@@ -123,7 +123,7 @@ func TestGatewayRealSessionKeyBindingProofAndCurrentAuthority(t *testing.T) {
 	service := accountapp.Service{Store: accounts, Hasher: hasher, Clock: liveClock{now: now.Unix()}}
 	registrar := identitypg.NewRegistrar(f.Admin)
 	signer := enrollSigner(t, registrar)
-	if err := accounts.BindContributor(t.Context(), accountdomain.ContributorBinding{
+	if _, err := accounts.BindContributor(t.Context(), accountdomain.ContributorBinding{
 		AccountID: accountID, ContributorID: signer.contributor, KeyFingerprint: signer.fingerprint, BoundAt: now.Unix(),
 	}, "7b0e2a54-0000-4000-8000-000000000099"); err != nil {
 		t.Fatal(err)

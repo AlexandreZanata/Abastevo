@@ -54,6 +54,7 @@ func validConfig() Config {
 		CredentialEnv:  "ANPFUEL_TEST_OPERATOR_TOKEN",
 		Scope:          "granted-scope",
 		GrantExpiresAt: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
+		StatusFreshFor: 5 * time.Minute,
 	}
 }
 
@@ -87,6 +88,7 @@ func TestLicensedConfigValidation(t *testing.T) {
 		"env":      func(c *Config) { c.CredentialEnv = "lowercase-secret" },
 		"scope":    func(c *Config) { c.Scope = "has space" },
 		"expiry":   func(c *Config) { c.GrantExpiresAt = time.Time{} },
+		"fresh":    func(c *Config) { c.StatusFreshFor = 0 },
 	}
 	for name, mutate := range cases {
 		c := validConfig()
@@ -233,6 +235,37 @@ func TestLicensedFaultTaxonomy(t *testing.T) {
 		}
 	}
 	tr.revoked = false
+}
+
+// B-BR-EV-15: a reading of the past or of the future never says that a charger
+// is free or busy now. It keeps its own time, so the screen can date it.
+func TestLicensedStatusNeedsACurrentReading(t *testing.T) {
+	now := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name     string
+		observed time.Time
+		current  bool
+		reason   string
+	}{
+		{"now", now, true, ""},
+		{"last moment", now.Add(-5*time.Minute + time.Nanosecond), true, ""},
+		{"expired", now.Add(-5 * time.Minute), false, ReasonReadingExpired},
+		{"years ago", now.AddDate(-3, 0, 0), false, ReasonReadingExpired},
+		{"next moment", now.Add(time.Nanosecond), false, ReasonReadingAhead},
+		{"next year", now.AddDate(1, 0, 0), false, ReasonReadingAhead},
+	} {
+		for _, state := range []string{StatusAvailable, StatusUnavailable} {
+			cl := testClient(now, "token", &stub{scope: "granted-scope", now: now,
+				script: map[string]Response{"loc": {Status: state, ObservedAt: c.observed}}})
+			want := StatusResult{State: StatusUnknown, ObservedAt: c.observed, Reason: c.reason}
+			if c.current {
+				want.State = state
+			}
+			if got, err := cl.Status(context.Background(), "loc"); err != nil || got != want {
+				t.Errorf("%s %s: %+v %v, want %+v", c.name, state, got, err, want)
+			}
+		}
+	}
 }
 
 func TestLicensedTariffsShapeAndProvenance(t *testing.T) {

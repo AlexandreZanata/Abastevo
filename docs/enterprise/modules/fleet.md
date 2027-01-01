@@ -93,7 +93,7 @@ Lifecycle, tenure and allocation:
 - **BR-FLEET-008 — Lifecycle moves by command.** The lifecycle state changes only through the transitions of §6.1, each with an actor, a reason where the table requires one and an audit event (BR-AUD-001); no field edit sets the state.
 - **BR-FLEET-009 — Disposal keeps history.** A sale, write-off or return sets `DISPOSED` with its kind, instant and reason; every trip, reading, fueling, cost and document of the asset stays readable under the scope it had when it was created, and an operation declared after the disposal instant is held for review (BR-FLEET-027).
 - **BR-FLEET-010 — Open work blocks removal from service.** An asset with a trip `IN_PROGRESS` or `PAUSED`, or with an open maintenance work order, cannot become `INACTIVE`, `DISPOSED` or `ARCHIVED`; the command fails with `ASSET_HAS_OPEN_OPERATIONS` naming the kinds of open work.
-- **BR-FLEET-011 — Only drafts are discarded.** A `DRAFT` asset with no reading and no operation can be discarded; every other asset is kept and at most archived.
+- **BR-FLEET-011 — Only drafts are discarded.** A `DRAFT` asset with no reading and no operation can be discarded; every other asset is kept and at most archived. A vehicle tracker registration counts as an operation on its bound vehicle even while awaiting approval or after replacement. The usage check still fails closed for unrecognized asset references.
 - **BR-FLEET-012 — Tenure is a history of periods.** From its acquisition instant an asset has exactly one tenure period at any instant; a change of tenure closes one period and opens the next and never rewrites an earlier period.
 - **BR-FLEET-013 — Assets held from others have a counterpart.** A `LEASED`, `RENTED`, `THIRD_PARTY` or `LOANED` tenure names the counterpart and may state an expected end; reaching that date raises an alert and never changes the lifecycle by itself.
 - **BR-FLEET-014 — Lending out is a block.** When the organization lends its own asset to another party, tenure does not change; a block with reason `LENT_OUT` covers the loan period and is removed when the asset returns.
@@ -390,6 +390,23 @@ All data is synthetic. Asset "Caminhão 07", usage basis `DISTANCE`, odometer M1
 | `NO_READING_BEFORE`, `METER_GAP` | Reason of `INSUFFICIENT_DATA` | Usage cannot be computed for the span |
 
 `ASSET_BUSY`, `ASSET_UNAVAILABLE`, `STALE_REVISION` and `PERIOD_LOCKED` are defined in [10-offline-sync](../offline-sync.md) §10.2; `CONFLICT`, `VALIDATION_FAILED` and `LIMIT_REACHED` in [09-architecture](../architecture.md) §6.
+
+### Grouped shift coverage
+
+`POST /v1/orgs/{org_id}/fleet/assets/coverage` accepts one to ten distinct
+asset IDs and a half-open period of up to seven days with microsecond
+precision. It requires current company `fleet.asset.read` collection
+authority. The transaction proves reach before and after the grouped
+read. The same unit, cost centre and asset predicates as the fleet list
+apply to each active vehicle or machine at statement time.
+
+Each result echoes only the requested asset ID and its coverage window.
+A hidden, inactive, unknown or ineligible asset has a null window. An
+authorized asset with no assignment has one gap spanning the period.
+Overlapping or adjacent assignment periods cover their union. The count
+represents intersecting assignments, never distinct people. Gaps or
+unconfirmed assets mark the response as partial. No employee identifiers,
+reasons or individual assignment records appear in this response.
 
 ## 11. Screens
 

@@ -1,307 +1,278 @@
 package com.anpfuel.app.games
 
-import android.app.UiAutomation
 import android.content.Context
-import android.content.res.Configuration
-import android.view.View
-import android.view.ViewGroup
-import java.util.Locale
-import android.graphics.Bitmap
-import java.io.File
-import java.io.FileOutputStream
-import androidx.activity.ComponentActivity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.click
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
-import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
-import com.anpfuel.domain.games.FuelFlight
-import com.anpfuel.domain.games.FuelRun
+import com.anpfuel.domain.games.CargoAction
+import com.anpfuel.domain.games.CargoGame
+import com.anpfuel.domain.games.CargoPace
+import com.anpfuel.domain.games.DominoGame
+import com.anpfuel.domain.games.DominoMove
+import com.anpfuel.domain.games.DominoSide
+import com.anpfuel.domain.games.DominoTile
 import com.anpfuel.domain.games.GameId
-import com.anpfuel.domain.games.GamePhase
+import com.anpfuel.domain.games.TilesGame
+import com.anpfuel.domain.games.TilesMove
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Uses an isolated preference file; never clears account data or real game records. */
+/** The page of the games and each of them, with preferences of its own: the games of the person stay as they are. */
 @RunWith(AndroidJUnit4::class)
 class GamesScreenDeviceTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private val frames = ControlledArcadeFrames()
-    private lateinit var preferences: GamesPreferences
+    private lateinit var store: GamesStore
 
-    @Before fun prepareOnlyTestGameStorage() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
-        rule.waitUntil(5_000) {
-            val config = rule.activity.resources.configuration
-            config.screenHeightDp > config.screenWidthDp
-        }
-        assertTrue(context.getSharedPreferences(TEST_STORAGE, Context.MODE_PRIVATE).edit().clear().commit())
-        preferences = GamesPreferences(context, TEST_STORAGE)
-    }
+    /** The smallest phone of B-BR-GAME-07 lying down, with the largest letters that the page takes. */
+    private var isSmallAndLying by mutableStateOf(false)
 
-    @After fun releaseTestRotation() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
-    }
-
-    @Test fun guestCanChooseEitherGameWithoutAnAccount() {
-        show()
-        waitForSelector("FLIGHT")
-        rule.onNodeWithTag("games_choose_FLIGHT").performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.games_flight_tutorial)).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.games_select_other)).performScrollTo().performClick()
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        rule.onNodeWithText(context.getString(R.string.games_run_tutorial)).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun backgroundPausesAndForegroundRequiresExplicitContinue() {
-        show(); waitForSelector("RUN")
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        waitForGame { session.simulation.tick == 30 }
-        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        rule.runOnUiThread { frames.assertIdle() }
-        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitForGame { session.phase == GamePhase.PAUSED && session.simulation.tick == 30 }
-        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed().performClick()
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun largeFontKeepsBothSelectorsAndTutorialActionReachable() {
-        show(fontScale = 2f); waitForSelector("RUN")
-        rule.onNodeWithTag("games_choose_FLIGHT").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.games_select_other)).performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun completedRecordsPersistAndWrongPreferenceTypeRecovers() {
-        val disk = context.getSharedPreferences(TEST_STORAGE, Context.MODE_PRIVATE)
-        assertTrue(disk.edit().putString("RUN_mobile-v1_best", "corrupt").commit())
-        assertEquals(0, preferences.records.best(GameId.RUN))
-        assertEquals(BestSave(41, true), preferences.records.record(GameId.RUN, GamePhase.FINISHED, 41))
-        assertEquals(BestSave(7, true), preferences.records.record(GameId.FLIGHT, GamePhase.FINISHED, 7))
-        val reopened = GamesPreferences(context, TEST_STORAGE)
-        assertEquals(41, reopened.records.best(GameId.RUN))
-        assertEquals(7, reopened.records.best(GameId.FLIGHT))
-        assertEquals(true, reopened.options().muted)
-    }
-
-    @Test fun captureOfflineScenesForVisualReview() {
-        show(); waitForSelector("FLIGHT")
-        capture("selector")
-        rule.onNodeWithTag("games_choose_FLIGHT").performClick()
-        capture("flight-tutorial")
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        playFlight()
-        capture("flight-play")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        rule.onNodeWithText(context.getString(R.string.games_select_other)).performScrollTo().performClick()
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        capture("run-tutorial")
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        waitForGame { session.simulation.tick == 180 }
-        capture("run-play")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        capture("run-paused")
-    }
-
-    @Test fun previewCannotPaintIntoTextAreaBelowItsBounds() {
-        rule.setContent {
-            Column(Modifier.width(200.dp).height(200.dp).background(Color.White).testTag("preview_bounds")) {
-                GameArtwork(GameId.FLIGHT, Modifier.width(200.dp).height(100.dp))
-            }
-        }
-        val image = rule.onNodeWithTag("preview_bounds").captureToImage()
-        val pixels = image.toPixelMap()
-        assertEquals(Color.White.toArgb(), pixels[image.width / 2, image.height * 3 / 4].toArgb())
-    }
-
-    @Test fun nativeRunnerAcceptsSwipeLaneButtonsJumpAndSlide() {
-        show(); waitForSelector("RUN")
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        rule.onNodeWithTag("games_playfield").performTouchInput {
-            swipe(center, Offset(0f, center.y), 60)
-        }
-        waitForGame { (session.simulation as FuelRun).lane == -1 }
-        rule.onNodeWithTag("games_action_RIGHT").performScrollTo().performClick()
-        waitForGame { (session.simulation as FuelRun).lane == 0 }
-        rule.onNodeWithTag("games_action_JUMP").performScrollTo().performClick()
-        waitForGame { (session.simulation as FuelRun).jumpTicks > 0 }
-        waitForGame { (session.simulation as FuelRun).jumpTicks == 0 }
-        rule.onNodeWithTag("games_action_SLIDE").performScrollTo().performClick()
-        waitForGame { (session.simulation as FuelRun).slideTicks > 0 }
-        capture("run-input")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        waitForGame { session.phase == GamePhase.PAUSED }
-    }
-
-    @Test fun flightFinishesAndRestartAcceptsButtonAndNativeTap() {
-        show(); waitForSelector("FLIGHT")
-        rule.onNodeWithTag("games_choose_FLIGHT").performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        waitForGame { session.phase == GamePhase.FINISHED }
-        rule.onNodeWithTag("games_final_score").performScrollTo().assertIsDisplayed()
-        capture("flight-results")
-        rule.onNodeWithTag("games_restart").performScrollTo().performClick()
-        rule.onNodeWithTag("games_action_IMPULSE").performScrollTo().performClick()
-        waitForGame { session.phase == GamePhase.RUNNING && (session.simulation as FuelFlight).velocity < 0 }
-        waitForGame { (session.simulation as FuelFlight).velocity >= 0 }
-        rule.onNodeWithTag("games_playfield").performTouchInput { click(center) }
-        waitForGame { session.phase == GamePhase.RUNNING && (session.simulation as FuelFlight).velocity < 0 }
-        capture("flight-input")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun settingsPersistAcrossStoreRecreation() {
-        show(); waitForSelector("RUN")
-        rule.onNodeWithText(context.getString(R.string.games_muted)).performScrollTo().performClick()
-        rule.onNodeWithText(context.getString(R.string.games_reduced_motion)).performScrollTo().performClick()
-        rule.onNodeWithText(context.getString(R.string.games_low_power)).performScrollTo().performClick()
-        rule.runOnIdle {
-            assertEquals(GameOptions(muted = false, reducedMotion = true, lowPower = true),
-                GamesPreferences(context, TEST_STORAGE).options())
-        }
-    }
-
-    @Test fun portugueseDarkThemeKeepsTutorialAndBothGamesPlayable() {
-        show(dark = true, language = "pt-BR"); waitForSelector("FLIGHT")
-        capture("selector-pt-dark")
-        rule.onNodeWithTag("games_choose_FLIGHT").performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().assertIsDisplayed()
-        capture("flight-tutorial-pt-dark")
-        rule.onNodeWithTag("games_start").performClick()
-        playFlight()
-        rule.onNodeWithTag("games_action_IMPULSE").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("games_pause").performScrollTo().assertIsDisplayed()
-        capture("flight-play-pt-dark")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        val localized = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag("pt-BR"))
-        })
-        rule.onNodeWithText(localized.getString(R.string.games_select_other)).performScrollTo().performClick()
-        rule.onNodeWithTag("games_choose_RUN").performScrollTo().performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        waitForGame { session.simulation.tick == 180 }
-        capture("run-play-pt-dark")
-        rule.onNodeWithTag("games_pause").performScrollTo().performClick()
-        rule.onNodeWithTag("games_resume").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun displayChoreographerFinishesAnUnassistedFlight() {
-        show(displayClock = true)
-        waitForSelector("FLIGHT")
-        rule.onNodeWithTag("games_choose_FLIGHT").performScrollTo().performClick()
-        rule.onNodeWithTag("games_start").performScrollTo().performClick()
-        rule.waitUntil(15_000) {
-            rule.onAllNodesWithTag("games_final_score").fetchSemanticsNodes().size == 1
-        }
-        rule.onNodeWithTag("games_final_score").performScrollTo().assertIsDisplayed()
-        rule.runOnUiThread {
-            val session = checkNotNull(findArcade(rule.activity.window.decorView)).session
-            assertEquals(GamePhase.FINISHED, session.phase)
-            assertEquals(29, session.simulation.tick)
-        }
-    }
-
-    private fun playFlight() = waitForGame {
-        val flight = session.simulation as FuelFlight
-        if (flight.y > 650 && flight.velocity >= 0) action(com.anpfuel.domain.games.GameAction.IMPULSE)
-        flight.tick == 180 && session.phase == GamePhase.RUNNING
-    }
-
-    private fun waitForGame(predicate: ArcadeView.() -> Boolean) {
-        rule.runOnIdle {
-            val view = checkNotNull(findArcade(rule.activity.window.decorView))
-            frames.advanceUntil(view, predicate)
-            if (view.session.phase != GamePhase.RUNNING) frames.assertIdle()
-        }
-        rule.waitForIdle()
-    }
-    private fun findArcade(view: View): ArcadeView? {
-        if (view is ArcadeView) return view
-        if (view is ViewGroup) for (i in 0 until view.childCount) findArcade(view.getChildAt(i))?.let { return it }
-        return null
-    }
-
-    private fun capture(name: String) {
-        rule.waitForIdle()
-        val screenshot = rule.onRoot().captureToImage().asAndroidBitmap()
-        val directory = File(context.getExternalFilesDir(null), "game-validation").apply { mkdirs() }
-        FileOutputStream(File(directory, "$name.png")).use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        screenshot.recycle()
-    }
-
-    private fun show(
-        fontScale: Float = 1f,
-        dark: Boolean = false,
-        language: String? = null,
-        displayClock: Boolean = false,
-    ) {
-        rule.setContent {
-            val density = LocalDensity.current
-            val host = LocalContext.current
-            val localized = remember(host, language) {
-                if (language == null) host else host.createConfigurationContext(Configuration(host.resources.configuration).apply {
-                    setLocale(Locale.forLanguageTag(language))
-                })
-            }
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, fontScale),
-                LocalContext provides localized,
-                LocalConfiguration provides localized.resources.configuration,
-                LocalArcadeFrames provides if (displayClock) LocalArcadeFrames.current else frames,
-            ) {
-                AnpFuelTheme(dynamicColor = false, darkTheme = dark) { GamesScreen(onNavigateBack = {}, preferences = preferences) }
+    @Before
+    fun showThePageWithoutAnyGame() {
+        val preferences = context.getSharedPreferences("games_device_test", Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        store = GamesStore(preferences)
+        compose.setContent {
+            AnpFuelTheme(darkTheme = false, dynamicColor = false) {
+                if (isSmallAndLying) DeviceConfigurationOverride(
+                    DeviceConfigurationOverride.ForcedSize(DpSize(568.dp, 296.dp)) then DeviceConfigurationOverride.FontScale(1.3f),
+                ) {
+                    Box(Modifier.consumeWindowInsets(WindowInsets.safeDrawing)) { GamesScreen(onNavigateBack = {}, store = store) }
+                } else GamesScreen(onNavigateBack = {}, store = store)
             }
         }
     }
-    private fun waitForSelector(game: String) {
-        rule.waitUntil(5_000) {
-            rule.onAllNodesWithTag("games_choose_$game").fetchSemanticsNodes().singleOrNull()?.let {
-                !it.config.contains(SemanticsProperties.Disabled)
-            } ?: false
+
+    @Test
+    fun everyGameOpensAndReturnsToThePage() {
+        for (game in GameId.entries) {
+            open(game)
+            compose.onNodeWithTag("game_help").assertIsDisplayed()
+            goBack()
+            compose.onNodeWithTag("games_hero").assertExists()
         }
     }
-    private companion object { const val TEST_STORAGE = "offline_games_instrumentation" }
+
+    @Test
+    fun anUnfinishedGameWaitsAtTheTopOfThePage() {
+        compose.onNodeWithTag("games_hero").assert(hasText(context.getString(R.string.games_begin_with)))
+        open(GameId.TILES)
+        compose.onNodeWithTag("game_undo").assertIsNotEnabled()
+        // The first plates may already stand at one side, so only one of the two swipes is sure to move them.
+        compose.onNodeWithTag("game_table").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("game_table").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("game_undo").assertIsEnabled()
+        goBack()
+        compose.onNodeWithTag("games_hero")
+            .assert(hasText(context.getString(R.string.games_resume_from)))
+            .assert(hasText(context.getString(R.string.game_tiles_title)))
+            .performClick()
+        compose.onNodeWithTag("game_undo").assertIsEnabled()
+    }
+
+    @Test
+    fun secondTapCannotDiscardAnUnfinishedGame() {
+        open(GameId.TILES)
+        compose.onNodeWithTag("game_table").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("game_table").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("game_undo").assertIsEnabled()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("game_new").performClick()
+        compose.mainClock.advanceTimeBy(160)
+        compose.onNodeWithTag("game_new_confirm").performClick().assertExists()
+        compose.mainClock.advanceTimeBy(800)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("game_new_confirm").performClick().assertDoesNotExist()
+        compose.onNodeWithTag("game_undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theResultIgnoresASecondTap() {
+        var game = TilesGame.start(11)
+        fun next() = TilesMove.entries.first(game::canMove)
+        while (!game.play(next())!!.isOver) game = game.play(next())!!
+        store.save(GameId.TILES, game)
+        open(GameId.TILES)
+        val move = next()
+        compose.onNodeWithTag("game_table").performTouchInput {
+            when (move) {
+                TilesMove.LEFT -> swipeLeft()
+                TilesMove.RIGHT -> swipeRight()
+                TilesMove.UP -> swipeUp()
+                TilesMove.DOWN -> swipeDown()
+            }
+        }
+        compose.onNodeWithTag("game_result_main").performClick().assertExists()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("game_result_main").performClick().assertDoesNotExist()
+        compose.onNodeWithTag("game_undo").assertIsNotEnabled()
+    }
+
+    /** The panel of a round comes under the finger that played the last tile, like the one of a match. */
+    @Test
+    fun theResultOfARoundIgnoresASecondTap() {
+        val game = playerGame { it.lastTile() != null }
+        val end = game.play(game.lastTile()!!, game.playableEnds(game.lastTile()!!)[0])!!
+        store.save(GameId.DOMINOES, game)
+        open(GameId.DOMINOES)
+        tileNode(game.lastTile()!!).performClick()
+        // The last tile and the two open hands come first.
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("game_result_main").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("game_result_main").performClick().assertExists()
+        assertEquals(end.encode(), store.saved(GameId.DOMINOES))
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("game_result_main").performClick().assertDoesNotExist()
+        assertEquals(end.nextRound()!!.encode(), store.saved(GameId.DOMINOES))
+    }
+
+    /** B-BR-GAME-06. */
+    @Test
+    fun aThumbOnATileLeavesTheOtherFingerFree() {
+        val game = playerGame { it.sureTiles().size > 1 }
+        val (rest, tap) = game.sureTiles()
+        store.save(GameId.DOMINOES, game)
+        open(GameId.DOMINOES)
+        val places = listOf(rest, tap).map { tileNode(it).fetchSemanticsNode().boundsInRoot.center }
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            down(0, places[0])
+            down(1, places[1])
+            up(1)
+            up(0)
+        }
+        assertEquals(game.play(tap, game.playableEnds(tap)[0])!!.encode(), store.saved(GameId.DOMINOES))
+    }
+
+    /** B-BR-GAME-06: Dominó has no undo. */
+    @Test
+    fun aThumbOnATileDoesNothingAfterAButton() {
+        val game = playerGame { it.sureTiles().size > 1 }
+        val rest = game.sureTiles().first { it != (game.hint() as DominoMove.Play).tile }
+        store.save(GameId.DOMINOES, game)
+        open(GameId.DOMINOES)
+        restWhileTheButtonActs(tileNode(rest).fetchSemanticsNode().boundsInRoot.center, "game_hint")
+        compose.waitForIdle()
+        assertEquals(game.encode(), store.saved(GameId.DOMINOES))
+    }
+
+    /** B-BR-GAME-06: only the button moves the piece. */
+    @Test
+    fun aThumbOnTheTruckDoesNotTurnThePieceAfterAButton() {
+        val game = CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!
+        store.save(GameId.CARGO, game)
+        open(GameId.CARGO)
+        compose.waitForIdle()
+        // The page never comes to rest while a piece falls.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("cargo_play").performClick()
+        repeat(4) { compose.mainClock.advanceTimeByFrame() }
+        restWhileTheButtonActs(compose.onNodeWithTag("cargo_field").fetchSemanticsNode().boundsInRoot.center, "cargo_left")
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag("game_pause").performClick()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        val paused = CargoGame.decode(store.saved(GameId.CARGO)!!)!!
+        assertEquals(game.column - 1 to game.turn, paused.column to paused.turn)
+    }
+
+    /** B-BR-GAME-07. */
+    @Test
+    fun largeLettersLeaveTheControlsOfASmallLyingPhoneInView() {
+        isSmallAndLying = true
+        store.save(GameId.CARGO, CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!)
+        open(GameId.CARGO)
+        for (tag in listOf("cargo_play", "cargo_left", "cargo_turn", "cargo_right", "cargo_drop")) {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            assertTrue("$tag shows ${node.boundsInRoot} of ${node.size}", node.boundsInRoot.height >= node.size.height - 1)
+        }
+    }
+
+    @Test
+    fun noWordBreaksInThePauseOfASmallLyingPhone() {
+        isSmallAndLying = true
+        store.save(GameId.CARGO, CargoGame.start(1, CargoPace.CALM).act(CargoAction.LEFT)!!)
+        open(GameId.CARGO)
+        for (tag in listOf("game_new", "game_options")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            val layout = layouts.single()
+            val text = layout.layoutInput.text.text
+            val ends = (0 until layout.lineCount - 1).map { layout.getLineEnd(it) }
+            assertTrue("$text breaks at $ends", ends.none { text[it - 1].isLetter() && text[it].isLetter() })
+        }
+    }
+
+    /** A thumb rests at [place]; the other hand uses the button [tag]; then the thumb leaves. */
+    private fun restWhileTheButtonActs(place: Offset, tag: String) {
+        val button = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            down(0, place)
+            advanceEventTime(500)
+            down(1, button)
+            advanceEventTime(60)
+            up(1)
+        }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().performTouchInput { up(0) }
+    }
+
+    /** The first position of the player that is [wanted]. */
+    private fun playerGame(wanted: (DominoGame) -> Boolean): DominoGame = generateSequence(1) { it + 1 }.firstNotNullOf { seed ->
+        generateSequence(DominoGame.start(seed)) { game -> (game.phoneAction() ?: game.hint())?.let(game::act) }
+            .firstOrNull { it.turn == DominoSide.PLAYER && it.roundResult == null && wanted(it) }
+    }
+
+    /** The tiles that a tap plays at once. */
+    private fun DominoGame.sureTiles(): List<DominoTile> = player.hand.filter { playableEnds(it).size == 1 }
+
+    /** The tile that ends the round, but not the match, with one tap. */
+    private fun DominoGame.lastTile(): DominoTile? = sureTiles().singleOrNull()?.takeIf { tile ->
+        player.hand.size == 1 && play(tile, playableEnds(tile)[0])!!.matchWinner == null
+    }
+
+    private fun tileNode(tile: DominoTile) = compose.onNodeWithContentDescription(
+        context.getString(R.string.game_dominoes_tile_fits, context.getString(R.string.game_dominoes_tile, tile.a, tile.b)),
+    )
+
+    private fun open(game: GameId) = compose.onNodeWithTag("games_open_${game.name}").performScrollTo().performClick()
+
+    private fun goBack() = compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
 }

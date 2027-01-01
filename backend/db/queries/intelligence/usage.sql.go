@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const AvailabilityPeriods = `-- name: AvailabilityPeriods :many
+WITH clock AS (SELECT statement_timestamp()-interval '720 hours' AS since,statement_timestamp() AS until),
+history AS (
+ SELECT r.asset_id,r.revision,r.created_at,r.snapshot->>'state' AS state,
+  lead(r.created_at) OVER (PARTITION BY r.asset_id ORDER BY r.revision) AS changed_at
+ FROM org_asset_revisions r WHERE r.org_id=$1::text::uuid
+), periods AS (
+ SELECT h.asset_id,true AS service,h.created_at AS starts_at,
+  LEAST(COALESCE(h.changed_at,c.until),(SELECT max(e.disposed_at) FROM org_asset_lifecycle_events e
+   WHERE e.org_id=$1::text::uuid AND e.asset_id=h.asset_id AND e.revision>h.revision AND e.command='DISPOSE'
+   AND NOT EXISTS(SELECT 1 FROM org_asset_lifecycle_events b WHERE (b.org_id,b.asset_id)=(e.org_id,e.asset_id) AND b.revision>e.revision AND b.command='REVERT_DISPOSAL'))) AS ends_at
+ FROM history h CROSS JOIN clock c WHERE h.state='ACTIVE'
+ UNION ALL
+ SELECT w.asset_id,false,w.hold_started_at,COALESCE(w.hold_ended_at,c.until)
+ FROM org_work_orders w CROSS JOIN clock c WHERE w.org_id=$1::text::uuid AND w.hold_started_at IS NOT NULL
+ UNION ALL
+ SELECT b.asset_id,false,b.valid_from,COALESCE(b.valid_to,c.until)
+ FROM org_asset_blocks b CROSS JOIN clock c WHERE b.org_id=$1::text::uuid
+)
+SELECT p.asset_id::text AS asset_id,p.service::boolean AS service,p.starts_at::timestamptz AS starts_at,p.ends_at::timestamptz AS ends_at,
+ c.since::timestamptz AS since,c.until::timestamptz AS until
+FROM periods p CROSS JOIN clock c WHERE p.starts_at<c.until AND p.ends_at>c.since AND p.ends_at>p.starts_at
+ORDER BY p.asset_id,p.starts_at
+`
+
+type AvailabilityPeriodsRow struct {
+	AssetID  string             `json:"asset_id"`
+	Service  bool               `json:"service"`
+	StartsAt pgtype.Timestamptz `json:"starts_at"`
+	EndsAt   pgtype.Timestamptz `json:"ends_at"`
+	Since    pgtype.Timestamptz `json:"since"`
+	Until    pgtype.Timestamptz `json:"until"`
+}
+
+// IND-012, BR-MAINT-035: what each asset was in service and what kept it
+// stopped in the last 30 days, on one clock. A period of service is a revision
+// in ACTIVE until the next one, or until the declared instant of a disposal
+// that nobody reverted.
+func (q *Queries) AvailabilityPeriods(ctx context.Context, orgID string) ([]AvailabilityPeriodsRow, error) {
+	rows, err := q.db.Query(ctx, AvailabilityPeriods, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AvailabilityPeriodsRow
+	for rows.Next() {
+		var i AvailabilityPeriodsRow
+		if err := rows.Scan(
+			&i.AssetID,
+			&i.Service,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.Since,
+			&i.Until,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ObservedMeterWindows = `-- name: ObservedMeterWindows :many
 WITH current_readings AS (
  SELECT r.org_id,r.meter_id,r.id,r.value,r.occurred_at,r.occurred_submicro,r.received_at,

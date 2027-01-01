@@ -115,6 +115,54 @@ service to it. The state and the database stay as they are. A folder from before
 folders, and cannot compare with a last good edition of another form or with
 repeated lines; the published data stays meanwhile.
 
+### Change the folder
+
+A preparer from before 2026-12-22 puts the hash of the names file in the checksum
+of each station. That file changes whenever any station enters or leaves the list,
+so each daily run stores about 48 MB of rows that say the same and writes about
+31,700 stations that did not change. The present one counts only what the row says
+about the station.
+
+1. Build the four programs from the commit that serves, with its tests passed, and
+   put them with the license notice and `SHA256SUMS` in a new folder on both servers:
+
+   ```sh
+   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C backend build -trimpath -ldflags='-s -w' -o "$OUT/" ./cmd/station-sync ./cmd/station-load
+   cargo +1.99.0 build --locked --release --manifest-path tools/station-prep/Cargo.toml --bin prepare_registry
+   ```
+
+   `opencnpj` is the file of the present folder; its version did not change.
+2. On both servers, outside 03:17 to 03:40 America/Cuiaba (07:17 to 07:40 UTC) and
+   with no `registry-sync` Job running. The CronJob of the follower stays suspended:
+
+   ```sh
+   NS=abastevo-temp BASE=/opt/abastevo-temp/registry-sync/releases REV=<commit>
+   (cd "$BASE/$REV" && sha256sum -c SHA256SUMS) && chown -R root:root "$BASE/$REV" && chmod -R a+rX,go-w "$BASE/$REV"
+   kubectl -n "$NS" get cronjob abastevo-registry-sync -o json \
+     | jq -r '.spec.jobTemplate.spec.template.spec.volumes[] | select(.name == "tools").hostPath.path'   # keep it: the way back
+   kubectl -n "$NS" patch cronjob abastevo-registry-sync -p \
+     '{"spec":{"jobTemplate":{"spec":{"template":{"spec":{"volumes":[{"name":"tools","hostPath":{"path":"'"$BASE/$REV"'","type":"Directory"}}]}}}}}}'
+   sed -i "s#/registry-sync/releases/[^/]*/#/registry-sync/releases/$REV/#g" /etc/systemd/system/abastevo-rfb-refresh.service
+   systemd-analyze verify /etc/systemd/system/abastevo-rfb-refresh.service && systemctl daemon-reload
+   ```
+
+- **Risk.** Low. The first run after the change stores one last set of all named
+  rows, and so does each new month of the RFB source, which changes the date of the
+  observation. A run that fails publishes nothing and the last edition stays.
+- **Check.** The next two daily runs end `Complete`. The second one, without a new
+  RFB month between them, stored few rows instead of some 31,700. An assertion
+  names the run that stored it first (`accepted` in the run counts the whole batch):
+
+  ```sql
+  SELECT r.started_at, count(a.id) AS new_rows FROM registry_source_runs AS r
+  LEFT JOIN registry_assertions AS a ON a.run_id = r.id
+  WHERE r.source = 'station-prep' AND r.started_at > now() - interval '4 days'
+  GROUP BY r.id ORDER BY r.started_at DESC;
+  ```
+- **Way back.** The same patch and the same `sed` with the folder kept in step 2.
+  The programs of 2026-12-25 pass their tests on the schema with the checks of
+  000542 and 000573.
+
 The host needs a
 UID/GID 1000 account (`abastevo-sync`, no login shell, no home): systemd
 resolves `User=1000` through the account database, and without the account the

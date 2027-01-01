@@ -17,7 +17,7 @@ var (
 	ErrBadName       = errors.New("metrics: invalid metric or label name")
 	ErrCardinality   = errors.New("metrics: series cap exceeded")
 	namePattern      = regexp.MustCompile(`^[a-z_:][a-z0-9_:]*$`)
-	reservedCounters = map[string]bool{"metrics_dropped_total": true}
+	reservedCounters = map[string]bool{"metrics_dropped_total": true, "http_stage_seconds": true, "http_stage_seconds_sum": true, "http_stage_seconds_count": true, "http_stage_seconds_bucket": true}
 )
 
 func validName(s string) bool { return namePattern.MatchString(s) }
@@ -30,6 +30,7 @@ type Registry struct {
 	gauges   map[string]*Gauge
 	funcs    map[string]*GaugeFunc
 	dropped  int64
+	stages   latencyMetrics
 }
 
 // NewRegistry builds an empty registry.

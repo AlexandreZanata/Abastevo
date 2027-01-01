@@ -19,6 +19,9 @@ import com.anpfuel.application.portable.AuthKeyStore
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.portable.ConsumeOk
 import com.anpfuel.application.portable.KeyLogin
+import com.anpfuel.application.usecase.privacy.AccountArchive
+import com.anpfuel.application.usecase.privacy.ArchiveGateway
+import com.anpfuel.application.usecase.privacy.ArchiveState
 import com.anpfuel.data.di.AuthModule
 import com.anpfuel.data.di.EnterpriseInvitationModule
 import com.anpfuel.data.di.NetworkModule
@@ -201,6 +204,14 @@ object EnterpriseDeviceAuthModule {
     @Provides @Singleton
     fun accountKey(@Named("auth") preferences: SharedPreferences, keys: SessionKeyProvider): AuthKeyStore =
         AuthModule.provideAccountKeyStore(preferences, keys)
+
+    // AuthViewModel also owns personal export. Never expose test identities or open a download.
+    @Provides @Singleton
+    fun archive() = AccountArchive(object : ArchiveGateway {
+        override fun check(session: PortableAuth.Session, create: Boolean) = ArchiveState.Off
+        override fun download(session: PortableAuth.Session, file: ArchiveState.Ready, open: () -> java.io.OutputStream,
+            current: () -> Boolean) = ArchiveState.Off
+    }, currentSession = { null })
 
     @Provides @Singleton
     fun accountApi(api: EnterpriseDeviceAccountApi, sessions: AuthSessionStore, @Named("apiOrigin") environment: ApiEnvironment, erasure: EnterpriseVaultErasure): AuthAccountApi =

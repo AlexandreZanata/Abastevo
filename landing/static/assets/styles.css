@@ -229,8 +229,7 @@ h1, h2, h3, h4, h5, h6, button, .site-nav, .btn-primary, .btn-secondary, .btn-co
 }
 /* /chrome:header */
 
-.site-nav a:hover,
-.site-nav a.active {
+.site-nav a:hover {
   color: var(--ink);
   background-color: var(--tint-blue);
 }
@@ -741,47 +740,16 @@ section {
   padding-bottom: 4rem;
 }
 
-.breadcrumb-nav {
-  margin-bottom: 1.5rem;
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
-
-.breadcrumb-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.breadcrumb-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0;
-}
-
-.breadcrumb-list li + li::before {
-  content: "/";
-  color: var(--line-interactive);
-}
-
-.breadcrumb-list a {
-  color: var(--link);
-  text-decoration: none;
-}
-
-.breadcrumb-list a:hover {
-  text-decoration: underline;
-}
-
-.breadcrumb-list [aria-current="page"] {
-  color: var(--ink);
-  font-weight: 600;
-}
+/* chrome:crumb */
+/* B-BR-SEO-77: the breadcrumb of every page. portal.css repeats these rules and
+   site-contract.test.mjs keeps both equal. */
+.site-crumb { display: flex; flex-wrap: wrap; gap: 1.3rem .7rem; color: #111416; font: 400 1rem/1.45 var(--font-sans); overflow-wrap: anywhere; }
+/* A target of 44 px that takes the room of one line. It stays above the block that follows, and the row gap keeps
+   wrapped targets apart. */
+.site-crumb a { position: relative; display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; margin-block: -.65rem; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .17em; }
+.site-crumb strong { font-weight: 700; }
+@media (max-width: 31rem) { .site-crumb { gap: 1.3rem .4rem; font-size: .94rem; } }
+/* /chrome:crumb */
 
 .guides-grid {
   display: grid;
@@ -1105,7 +1073,16 @@ a.store-pill {
 
 /* chrome:header */
 /* Top bar */
+/* The first view on a slow network may draw without Manrope. The bar then uses a common system font with the
+   same width, so the links stay on one row (B-BR-SEO-76). portal.css repeats this rule. */
+@font-face {
+  font-family: 'Topbar reserve';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold');
+  size-adjust: 96%;
+}
 .landing-home .topbar { position: sticky; top: 0; z-index: 50; background: #000000; color: #ffffff; }
+.landing-home .topbar { --display: 'Manrope', 'Topbar reserve', system-ui, sans-serif; }
 .landing-home .topbar-inner { display: flex; align-items: center; gap: 2rem; min-height: 64px; }
 .landing-home .brand { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; flex: none; text-decoration: none; }
 .landing-home .brand img:first-child { width: 28px; height: 28px; }
@@ -1132,7 +1109,7 @@ a.store-pill {
 .landing-home .nav-button span, .landing-home .nav-button span::before, .landing-home .nav-button span::after { width: 18px; background: #ffffff; }
 .landing-home .nav-toggle .site-nav { position: fixed; top: 64px; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 1rem clamp(1rem, 4vw, 4rem) 2rem; overflow-y: auto; border: 0; border-radius: 0; box-shadow: none; background: #000000; }
 .landing-home .nav-toggle .site-nav a { min-height: 52px; padding: 0; border-bottom: 1px solid #262626; border-radius: 0; background: transparent; color: #ffffff; font-family: var(--display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; text-decoration: none; }
-.landing-home .nav-toggle .site-nav a:hover, .landing-home .nav-toggle .site-nav a.active { background: transparent; color: #63e7b3; }
+.landing-home .nav-toggle .site-nav a:hover { background: transparent; color: #63e7b3; }
 /* B-BR-SEO-66: the GitHub action is its mark; the links need the room. */
 .landing-home .topbar-link { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
 .landing-home .topbar-link .hide-sm { display: none; }
@@ -1394,12 +1371,15 @@ a.store-pill {
   --link: var(--ink);
   --brand-blue: var(--accent);
 }
-:is(.learning-page, .legal-document) .legal-page { flex: 1; padding-block: clamp(2rem, 5vw, 4rem) clamp(3.5rem, 7vw, 6rem); }
+:is(.learning-page, .legal-document) .legal-page { flex: 1; padding-block: 1.6rem clamp(3.5rem, 7vw, 6rem); }
 /* B-BR-SEO-78: one distance from the breadcrumb to the page. What follows the
    breadcrumb brings no space of its own above it. */
-:is(.learning-page, .legal-document) .breadcrumb-nav { margin-bottom: 1rem; }
+.legal-page .site-crumb { margin-bottom: 1.8rem; }
 .legal-page > .shell > nav:first-child + *, .legal-page > .shell > nav:first-child + * > header:first-child { margin-top: 0; padding-top: 0; }
-:is(.learning-page, .legal-document) .breadcrumb-list a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 31rem) {
+  :is(.learning-page, .legal-document) .legal-page { padding-top: .9rem; }
+  .legal-page .site-crumb { margin-bottom: 1.25rem; }
+}
 :is(.learning-page, .legal-document) .legal-article { max-width: 52rem; }
 .learning-hub .legal-article { max-width: none; }
 :is(.learning-page, .legal-document) .legal-article h1 { max-width: 52rem; margin-bottom: 1.25rem; font-size: clamp(2.25rem, 1.5rem + 2.5vw, 3.5rem); line-height: 1.08; letter-spacing: -0.04em; }
@@ -1446,6 +1426,7 @@ a.store-pill {
 .article-toc li { break-inside: avoid; }
 .article-toc a { display: inline-block; padding-block: .3rem; }
 .article-code { max-width: 48rem; margin-block: .5rem 1.5rem; padding: 1rem 1.25rem; overflow-x: auto; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: .9375rem; line-height: 1.6; white-space: pre-wrap; }
+.legal-article code { overflow-wrap: anywhere; }
 .legal-article blockquote { max-width: 48rem; margin-block: 1.5rem; padding-left: 1.25rem; border-left: 4px solid var(--line); }
 .learning-page .guide-callout, .legal-document .guide-callout { max-width: 48rem; padding: 1.25rem 1.5rem; border-radius: 0 16px 16px 0; font-size: 1.0625rem; }
 .guide-callout p + p, .guide-callout :is(ul, ol) { margin-top: .75rem; }
@@ -1478,7 +1459,6 @@ a.store-pill {
 .chip-list a:hover { background: var(--surface-2); }
 
 /* Guide and calculator pages: a side list of subjects, then the content. */
-.learning-page .legal-page:has(.browse) { padding-top: 1.5rem; }
 .learning-page .legal-article.browse { max-width: none; }
 .learning-page .browse :is(.side-list, .guide-list, .sheet-list) { max-width: none; margin: 0; padding: 0; list-style: none; }
 .learning-page .browse :is(.side-list, .guide-list, .sheet-list) li { margin: 0; }
@@ -1501,12 +1481,8 @@ a.store-pill {
 .side-list a[aria-current]::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: auto; border-top: 2px solid; border-right: 2px solid; rotate: 45deg; }
 .side-picker { display: none; align-items: center; gap: .875rem; width: 100%; min-height: 56px; padding: 0 1rem; border: 0; border-radius: 10px; background: var(--surface); color: var(--ink); font-family: var(--display); font-size: 1rem; font-weight: 700; text-align: left; cursor: pointer; }
 .side-picker .side-chevron { width: 24px; height: 24px; margin-left: auto; }
-/* On phones the path stays on one line and the head needs no rule. */
+/* On phones the head needs no rule. */
 @media (max-width: 47.999rem) {
-  .learning-page .legal-page:has(.browse) .breadcrumb-list { flex-wrap: nowrap; }
-  .learning-page .legal-page:has(.browse) .breadcrumb-list li { flex: none; white-space: nowrap; }
-  .learning-page .legal-page:has(.browse) .breadcrumb-list li:last-child { flex: 0 1 auto; min-width: 0; }
-  .breadcrumb-list [aria-current] { overflow: hidden; text-overflow: ellipsis; }
   .browse-head { padding-bottom: 0; border-bottom: 0; }
 }
 /* Without scripting the list stays on phones; with it, the sheet takes over. */
@@ -1663,8 +1639,10 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
   .guide-list .guide-row, .guide-arrow, .side-list a, .calc-section summary::after { transition: none; }
 }
 /* chrome:header */
-.landing-home .topnav a[aria-current="page"] { position: relative; }
-.landing-home .topnav a[aria-current="page"]::after { content: ""; position: absolute; inset: auto .75rem 0; height: 2px; background: currentColor; }
+/* B-BR-SEO-76: where the reader is. portal.css repeats these rules. */
+.landing-home .topnav a[aria-current] { position: relative; }
+.landing-home .topnav a[aria-current]::after { content: ""; position: absolute; inset: auto .5rem 0; height: 2px; background: currentColor; }
+.landing-home .nav-toggle .site-nav a[aria-current] { border-bottom-color: #ffffff; }
 /* /chrome:header */
 
 /* Tutorial hub: the browse layout with one plain row per tutorial. */
@@ -1804,8 +1782,14 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
   .landing-home .topbar-inner:has(.language-picker) { gap: 0.75rem; padding-inline: 1rem; }
   .landing-home .topnav { gap: 0; }
   .landing-home .topnav a, .landing-home .pill-light { padding-inline: 0.5rem; font-size: 0.875rem; }
+  /* Room for systems that round each letter to a whole pixel: the same text is up to 15 px wider there. */
+  .landing-home .topnav a { padding-inline: 0.375rem; }
   .landing-home .language-picker-globe { display: none; }
 }
+/* The Spanish entries are the longest: the footer keeps the GitHub link. */
+@media (min-width: 64rem) { html:lang(es) .landing-home .topbar-actions > .topbar-link { display: none; } }
+@media (min-width: 64rem) and (max-width: 83.999rem) { html:lang(es) .landing-home .topnav a { padding-inline: 0.2rem; } }
+@media (min-width: 84rem) { html:lang(es) .landing-home .topnav a { padding-inline: 0.375rem; } }
 /* /chrome:header */
 
 /* Home entries: two rows of two products, stacked on phones. */
@@ -1941,7 +1925,6 @@ p.product-link { text-decoration: none; }
    in three columns. main.ts shows one step at a time and folds the step list
    into a picker on narrow screens; without it everything is listed. */
 .learning-page .lesson-reader { max-width: none; }
-.learning-page:has(.lesson-reader) .legal-page { padding-top: 1.25rem; }
 .learning-page .lesson-reader .lesson-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 .learning-page .lesson-reader .lesson-head h1 { margin: 0 0 0.5rem; font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem); line-height: 1.1; }
 .learning-page .lesson-reader .lesson-lead { max-width: 44rem; margin: 0; font-size: 1.1875rem; line-height: 1.5; color: var(--muted); }

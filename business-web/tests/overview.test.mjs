@@ -33,6 +33,26 @@ test('B-BR-EMP-701 keeps partial permissions apart, opens lists with them and re
  assert.equal(may(some,'fuel.fueling.review'),true); assert.equal(partial(some,'fuel.fueling.review'),false);
  assert.equal(may(null,'fleet.asset.read'),false); assert.match(reachNotice(some),/uma parte da empresa/);
  assert.deepEqual((await read({scoped_permissions:['fleet.asset.read','gps.trail.read']},'PILOT')).scoped,['fleet.asset.read']);
+ // B-BR-FIS-190: only the server announces an optional surface.
+ assert.equal('features' in whole,false); assert.deepEqual((await read({features:['fiscal']})).features,['fiscal']);
+ for (const bad of ['fiscal',[1],['fiscal','fiscal'],null]) await assert.rejects(read({features:bad}));
+ // B-BR-FIS-278. The fresh preparation signal is separate from the read permissions.
+ const prepare='fiscal.document.prepare', enabled={features:['fiscal'],permissions:['fiscal.ledger.manage',prepare]};
+ for (const signal of [false,undefined]) {
+  const result=await read({...enabled,fiscal_document_preparation:signal});
+  assert.deepEqual(result.permissions,['fiscal.ledger.manage']);
+ }
+ assert.deepEqual((await read({...enabled,fiscal_document_preparation:true})).permissions,['fiscal.ledger.manage',prepare]);
+ assert.deepEqual((await read({...enabled,permissions:[],fiscal_document_preparation:true})).permissions,[prepare]);
+ assert.deepEqual((await read({...enabled,features:[],fiscal_document_preparation:true})).permissions,[]);
+ for (const malformed of [1,'true',null,{}]) await assert.rejects(read({...enabled,fiscal_document_preparation:malformed}));
+ const fiscal=['fiscal.ledger.manage','fiscal.ledger.read','fiscal.document.read','fiscal.document.export','fiscal.document.approve'];
+ const grants={permissions:['auth.role.assign',...fiscal],scoped_permissions:fiscal,role_guide:{FINANCE:{assigned:[...fiscal,'fin.payment.record'],own:[]}}};
+ for (const mode of [undefined,'PILOT']) {
+  const closed=await read(grants,mode),open=await read({...grants,features:['fiscal']},mode);
+  assert.deepEqual([closed.permissions,closed.scoped,closed.roleGuide.FINANCE.assigned],[['auth.role.assign'],undefined,['fin.payment.record']]);
+  assert.deepEqual([open.permissions,open.scoped,open.roleGuide.FINANCE.assigned],[grants.permissions,fiscal,[...fiscal,'fin.payment.record']]);
+ }
  for (const bad of ['fleet.asset.read',[1],['Fleet'],['fleet.asset.read','fleet.asset.read'],null]) await assert.rejects(read({scoped_permissions:bad}));
  const make=who=>{const c=new ExpenseReviews({privatePost:async()=>({})},()=>{},()=>{});c.select(who);return c;};
  assert.equal(make(some).canReview,true); assert.equal(make(whole).state.authority,null);

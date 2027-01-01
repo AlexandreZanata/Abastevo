@@ -51,7 +51,12 @@ export class Ownership extends CompanyPanel<State> {
     return step === 'ARCHIVE' ? ['ACTIVE', 'SUSPENDED'].includes(status.state) : status.state !== 'PENDING_SETUP';
   }
   protected override refused(error: ApiError): string {
-    if (error.code === 'ORG_HAS_OPEN_OPERATIONS') return 'Encerre as viagens em andamento e os acordos em vigor antes de arquivar ou encerrar a empresa.';
+    if (error.code === 'ORG_HAS_OPEN_OPERATIONS') {
+      const fiscal = error.fields.includes('fiscal_subscription');
+      const work = !fiscal || error.fields.some(field => field === 'trips' || field === 'agreements');
+      return (work ? 'Encerre as viagens em andamento e os acordos em vigor' + (fiscal ? ' e cancele' : '') : 'Cancele') +
+        (fiscal ? ' a assinatura do Abastevo Fiscal' : '') + ' antes de arquivar ou encerrar a empresa.';
+    }
     if (error.code === 'OWNER_REQUIRES_PERSONAL_ACCOUNT') return 'A nova pessoa proprietária precisa ter uma conta pessoal ativa ligada à empresa.';
     if (error.code === 'TRANSFER_PENDING') return 'Já existe uma transferência aguardando resposta. Consulte de novo.';
     if (error.code === 'LAST_OWNER') return 'A empresa precisa manter ao menos uma pessoa proprietária.';

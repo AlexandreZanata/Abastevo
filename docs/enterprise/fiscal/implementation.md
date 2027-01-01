@@ -1,15 +1,18 @@
 # Agent guide for fiscal issuance
 
-**PROPOSED and disabled.** Read the [module rules and use cases](../modules/fiscal-issuance.md),
+**Sorriso beta implemented for internal records. Official issuance disabled.**
+Start with [workspace behavior](workspace.md), [signed integrations](clients.md),
+[Sorriso admission](sorriso-mt.md), [unsigned DPS preview](nfse-preview.md),
+[national NFS-e](nfse-integration.md), [state model validation](nfe-validation.md) and [MT reconciliation](nfe-integration.md). Read the [module rules and use cases](../modules/fiscal-issuance.md),
 [calendar](regulatory-calendar.md) and [official sources](official-sources.md)
-first. Start with the smallest unapproved decision. A documentation PR does
-not grant authority to change the product boundary, handle customer files
-or call an issuer.
+first. The [traceability matrix](traceability.md) has the state, code and tests
+of each requirement. Start with the smallest unapproved decision. A
+documentation PR does not grant authority to change the product boundary,
+handle customer files or call an issuer.
 
 ## Repository audit
 
-Baseline `244b2f1a9` on the joined main and dev history. The labels describe
-source evidence. None is a production readiness assertion.
+The labels describe source evidence. None is a production readiness assertion.
 
 | Finding | Source and test or contract | Implication |
 |---|---|---|
@@ -25,7 +28,7 @@ source evidence. None is a production readiness assertion.
 Keep one signed-off record for **each establishment × environment × model ×
 jurisdiction × operation × regime × effective interval**. Initially every
 combination is blocked, including all 26 states, DF and every municipality.
-No representative company, fiscal domicile or POS was specified. Neither
+Sorriso, MT is the selected municipality. No representative company, approved regime or POS was specified. Neither
 an official directory entry nor success in one city admits another.
 
 | Owner | Required proof and questions to resolve |
@@ -79,6 +82,9 @@ times the applicable amount per unit. Use the official per-field rounding
 point. Recompute totals from the required components and reconcile tax
 included in or added to price independently of what is payable.
 
+The [tax calculation engine](tax-calculation.md) implements this section for
+rehearsals under B-BR-FIS-150 to 159. No route or serializer uses it.
+
 Synthetic oracles for review, **not** production rate configuration:
 
 | Scenario | Expected result |
@@ -90,7 +96,7 @@ Synthetic oracles for review, **not** production rate configuration:
 
 ## Dispatch and recovery
 
-Proposed home `backend/internal/modules/fiscalissuance/`, following the
+The [restricted DPS worker](dps-recovery.md) implements part of this workflow within the
 [existing modular monolith](../architecture.md). Pure Go domain owns route
 selection, exact values, validation and transitions. Application commands use
 explicit ports to organization, access, mandate, clock, supply, approved rules,
@@ -134,6 +140,7 @@ review before adding any XML signature, schema or rendering dependency.
    pending archival must trigger immediate recovery, never a second issue.
 7. **Deliver.** Supply the legal files on time, render the appropriate
    DANFE, DANFE NFC-e or DANFSe from the matching version and retain proof.
+   The [marked rehearsal](print-preview.md) is not that delivery.
    Enforce recipient checks and short-lived audited capabilities. Recheck
    authority at download. Reconcile events across accounting, inventory
    and agreements via deduplicated references. Use linked compensating

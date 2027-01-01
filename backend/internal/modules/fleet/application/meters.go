@@ -202,7 +202,15 @@ type MeterReadingResult struct {
 	private
 	Reading meter.Reading
 }
+type ServiceWindow struct {
+	StartDay string `json:"start_day"`
+	EndDay   string `json:"end_day"`
+	FromM    string `json:"from_m"`
+	ToM      string `json:"to_m"`
+	Revision int64  `json:"revision"`
+}
 type MeterView struct {
+	Window ServiceWindow
 	private
 	Reference        meter.MeterRef
 	Label            string

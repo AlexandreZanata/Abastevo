@@ -101,7 +101,8 @@ test('each way of not watching has its own words', async () => {
   const old = (over) => server({ fresh: false, reported_at: at(-12), ...over });
   const stopped = { mode: 'off', ai: false, revision: 5, changed_at: at(-1), changed_by: 'server' };
   for (const [state, expected, summary] of [
-    [overview({ settings: stopped, servers: [off(), off({ id: id(2), server: 'follower' })], open: [] }), 'Desligada', /Nada é contado/],
+    [overview({ settings: stopped, servers: [off(), off({ id: id(2), server: 'follower' })], open: [] }), 'Desligada', /Nada é contado e ninguém é desacelerado/],
+    [overview({ settings: stopped, servers: [off({ status: { ...server().status, holds: [hold] } })], open: [] }), 'Desligada', /^Os servidores que deram notícias pararam de contar\. As medidas já tomadas vão até a hora marcada\./],
     // A stop is a fact only when the servers say so.
     [overview({ settings: stopped }), 'Desligando', /falta a confirmação de: Servidor principal e Segundo servidor\./],
     [overview({ settings: stopped, servers: [off(), server({ id: id(2), server: 'follower' })] }), 'Desligando', /falta a confirmação de: Segundo servidor\./],
@@ -125,6 +126,8 @@ test('each way of not watching has its own words', async () => {
     const page = await open(state);
     assert.equal(page.text('state'), expected);
     assert.match(page.text('summary'), summary);
+    // Nobody is called free while a server may still hold somebody (BO-81).
+    if (page.text('holds-status').includes('Sem notícias de')) assert.doesNotMatch(page.text('summary'), /ningu[eé]m (é|está) desacelerado/i);
     // Silence never has the tone of a quiet day.
     if (page.text('summary').includes('sem notícias')) assert.equal(page.byId('defense-state').getAttribute('data-tone'), 'wait');
   }

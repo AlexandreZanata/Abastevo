@@ -292,10 +292,10 @@ func MissionEligible(m MissionStart, author, driver, asset string) bool {
 }
 
 // StartAvailability is the FLEET-007 start decision with the EMP-TRIP-023
-// consumption of a mission's reservation by its linked start.
+// consumption of the reservation that the start uses.
 type StartAvailability interface {
 	fleetapp.StartAvailabilityPort
-	fleetapp.MissionReservationFulfilment
+	fleetapp.ReservationFulfilment
 }
 
 // StartHeldCode reports the held codes of a trip start (B-BR-EMP-313/412).

@@ -55,12 +55,12 @@ func TestCopyMovesEveryFileAndCanBeRepeated(t *testing.T) {
 
 	// A dry run says what is missing and writes nowhere.
 	report, err := Copy(ctx, from, to, true, nil)
-	if total := report.Total(); err != nil || total != (CopyTally{Missing: 28}) || total.Complete() || len(target.Files()) != 0 {
+	if total := report.Total(); err != nil || total != (CopyTally{Missing: 29}) || total.Complete() || len(target.Files()) != 0 {
 		t.Fatalf("dry run: %+v, %v", total, err)
 	}
 	report, err = Copy(ctx, from, to, false, nil)
 	total := report.Total()
-	if err != nil || total.Copied != 28 || !total.Complete() || total.Bytes == 0 || !maps.Equal(source.Files(), target.Files()) {
+	if err != nil || total.Copied != 29 || !total.Complete() || total.Bytes == 0 || !maps.Equal(source.Files(), target.Files()) {
 		t.Fatalf("first copy: %+v, %v", total, err)
 	}
 	if line := report[DriverPhotoPrefix]; line.Copied != 21 || line.Bytes == 0 || report[HelpdeskPrefix].Copied != 1 || report[HelpdeskPartPrefix].Copied != 1 {
@@ -68,14 +68,14 @@ func TestCopyMovesEveryFileAndCanBeRepeated(t *testing.T) {
 	}
 	writes := target.Requests(http.MethodPut)
 	report, err = Copy(ctx, from, to, false, nil)
-	if again := report.Total(); err != nil || again.Equal != 28 || again.Copied != 0 || !again.Complete() || again.Bytes != total.Bytes || target.Requests(http.MethodPut) != writes {
+	if again := report.Total(); err != nil || again.Equal != 29 || again.Copied != 0 || !again.Complete() || again.Bytes != total.Bytes || target.Requests(http.MethodPut) != writes {
 		t.Errorf("second copy: %+v, %v", again, err)
 	}
 	readOnly(t, "source", source)
 
 	// The way back is the same command in the other direction.
 	old := (&storagetest.Bucket{}).Start(t)
-	if report, err = Copy(ctx, to, serviceOf(old), false, nil); err != nil || report.Total().Copied != 28 || !maps.Equal(source.Files(), old.Files()) {
+	if report, err = Copy(ctx, to, serviceOf(old), false, nil); err != nil || report.Total().Copied != 29 || !maps.Equal(source.Files(), old.Files()) {
 		t.Errorf("way back: %+v, %v", report.Total(), err)
 	}
 	if target.Requests(http.MethodDelete) != 0 || old.Requests(http.MethodDelete) != 0 {
@@ -196,7 +196,7 @@ func TestCopyStopsAndContinuesLater(t *testing.T) {
 	})
 	report, err := Copy(context.Background(), from, to, false, nil)
 	var status *StatusError
-	if !errors.As(err, &status) || status.Status != http.StatusServiceUnavailable || report.Total().Complete() && report.Total().Copied == 28 {
+	if !errors.As(err, &status) || status.Status != http.StatusServiceUnavailable || report.Total().Complete() && report.Total().Copied == 29 {
 		t.Fatalf("a dead service: %+v, %v", report.Total(), err)
 	}
 	if asked := writes.Load(); asked > 10+copyLanes*6 {
@@ -216,7 +216,7 @@ func TestCopyStopsAndContinuesLater(t *testing.T) {
 		t.Fatalf("an interrupted copy: %v", err)
 	}
 	target.Before(nil)
-	if done := len(target.Files()); done < 10 || done == 28 {
+	if done := len(target.Files()); done < 10 || done == 29 {
 		t.Fatalf("%d files were copied before the interruption", done)
 	}
 	report, err = Copy(context.Background(), from, to, false, nil)
@@ -299,13 +299,13 @@ func TestCopyStopsAtOnceWhenWaitingDoesNotHelp(t *testing.T) {
 func TestCopyReadsBackWhatTheServiceStored(t *testing.T) {
 	source, target := filled(t), (&storagetest.Bucket{Alters: true}).Start(t)
 	report, err := Copy(context.Background(), serviceOf(source), serviceOf(target), false, nil)
-	if total := report.Total(); err != nil || total.Different != 28 || total.Copied != 0 {
+	if total := report.Total(); err != nil || total.Different != 29 || total.Copied != 0 {
 		t.Fatalf("a service that changes the bytes: %+v, %v", total, err)
 	}
 	// It overwrites instead of refusing: the first content must survive the copy.
 	source, target = filled(t), (&storagetest.Bucket{}).Start(t)
 	target.Store("driver-photos/photo-03.jpg", "another photo")
-	if _, err = Copy(context.Background(), serviceOf(source), serviceOf(target), false, nil); err != nil || target.Requests(http.MethodPut) != 27 {
+	if _, err = Copy(context.Background(), serviceOf(source), serviceOf(target), false, nil); err != nil || target.Requests(http.MethodPut) != 28 {
 		t.Errorf("%d writes, %v", target.Requests(http.MethodPut), err)
 	}
 }

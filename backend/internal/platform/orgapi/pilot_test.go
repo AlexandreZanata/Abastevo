@@ -23,3 +23,40 @@ func TestPilotSensitiveInputsAreDeniedBeforeDispatch(t *testing.T) {
 		t.Fatal("mode projection corrupted user data")
 	}
 }
+
+func TestPilotDeniesEquipmentIdentifiersAndTrackerReceipts(t *testing.T) {
+	if PilotBodyOK([]byte(`{"device_code":"T-001"}`)) || PilotBodyOK([]byte(`{"metadata":{"DEVICE_CODE":"T-001"}}`)) {
+		t.Fatal("pilot accepted external device identity")
+	}
+	if !PilotBodyOK([]byte(`{"provider":"synthetic-provider","expected_seconds":3,"tracker_id":"internal","replace_connection_revision":1}`)) {
+		t.Fatal("non-identifying internal control fields blocked")
+	}
+	for _, route := range []string{"list", "save"} {
+		if !excludedFromPilot("integ.connection.manage", "/v1/orgs/test/integrations/trackers/"+route) {
+			t.Fatal("pilot can access tracker registry", route)
+		}
+	}
+	if excludedFromPilot("integ.connection.manage", "/v1/orgs/test/integrations/connections/list") {
+		t.Fatal("registry restriction disabled unrelated connections")
+	}
+}
+
+func TestPilotProtectsDriverActionsAndOperationalMetadata(t *testing.T) {
+	for _, body := range []string{`{"truck":{}}`, `{"tyre":{}}`, `{"comparison":{}}`, `{"qualification":{"category":"D"}}`, `{"courses":["TEST"]}`, `{"binding_token":"abc"}`, `{"alert_id":"x"}`, `{"waypoints":[{"delivery":{"reference":"x"}}]}`, `{"waypoints":[{"restriction":{"source":"x"}}]}`} {
+		if PilotBodyOK([]byte(body)) {
+			t.Fatal("pilot accepted sensitive operational data")
+		}
+	}
+	for _, suffix := range []string{"integrations/trackers/quality", "tracking/alerts/cases/read", "tracking/alerts/cases/change",
+		"advances/id/mine/read", "advances/id/mine/propose", "advances/id/decline", "fleet/assets/id/reservations/mine/list",
+		"fleet/assets/id/reservations/mine/request", "fleet/assets/id/reservations/mine/cancel", "maintenance/requests/mine/create", "maintenance/requests/mine/status"} {
+		if !excludedFromPilot("company.permission", "/v1/orgs/test/"+suffix) {
+			t.Fatal("pilot can use restricted action", suffix)
+		}
+	}
+	for _, suffix := range []string{"fleet/assets/coverage", "maintenance/requests/mine", "integrations/connections/list", "fleet/assets/list"} {
+		if excludedFromPilot("company.permission", "/v1/orgs/test/"+suffix) {
+			t.Fatal("ordinary route was hidden", suffix)
+		}
+	}
+}

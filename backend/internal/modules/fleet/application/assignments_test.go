@@ -412,3 +412,6 @@ func TestAssignmentServiceOwnListTargetsTheRequestingMembership(t *testing.T) {
 		}
 	}
 }
+func (*assignmentRepository) ReadShiftCoverage(context.Context, kernel.OrgScope, app.FleetActor, string, app.CoverageFilter) (map[string]fleet.ShiftCoverage, error) {
+	return nil, app.ErrUnavailable
+}

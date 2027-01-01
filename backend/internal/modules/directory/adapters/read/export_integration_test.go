@@ -23,8 +23,10 @@ func TestExportPageStatusIdentityAndCoordinates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx,
-		"UPDATE directory_stations SET current_point=ST_GeogFromText('POINT(-47.9 -15.8)'), current_quality='reviewed', current_revision_id=$2 WHERE id=$1",
+	if _, err := pool.Exec(ctx, `WITH revision AS (
+			INSERT INTO directory_location_revisions(id,station_id,point,quality,provider,source_reference)
+			VALUES($2,$1,ST_GeogFromText('POINT(-47.9 -15.8)'),'reviewed','synthetic','test') RETURNING *)
+		UPDATE directory_stations s SET current_point=r.point, current_quality=r.quality, current_revision_id=r.id FROM revision r WHERE s.id=r.station_id`,
 		a.ID, "00000000-0000-4000-8000-0000000000a1"); err != nil {
 		t.Fatal(err)
 	}

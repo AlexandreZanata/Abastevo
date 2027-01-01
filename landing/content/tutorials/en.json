@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-12-22",
+  "lastmod": "2026-12-30",
   "common": {
     "reader": {
       "steps": "Steps",
@@ -44,7 +44,7 @@
     "description": "Step-by-step Abastevo Android tutorials on choosing a city, checking weekly ANP prices, browsing the community and using the app offline.",
     "heading": "How to use Abastevo",
     "lead": "Learn the app with step-by-step tutorials.",
-    "intro": "Follow the step-by-step tutorials for the Abastevo Android app in development. Each chapter explains the controls, expected results and what to do if a step fails. Original screenshots are linked in Portuguese.",
+    "intro": "Follow the step-by-step tutorials for the Abastevo Android app. Each chapter explains the controls, expected results and what to do if a step fails. Original screenshots are linked in Portuguese.",
     "sourcesTitle": "Sources and screenshot context",
     "sources": "Original screenshots in Portuguese were taken in November and December 2026 in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions.",
     "subjects": "Subjects",
@@ -1671,8 +1671,8 @@
     "TU35": {
       "slug": "offline-games",
       "title": "Play offline games",
-      "description": "Open and play the Fuel Flight and Fuel Run games in Abastevo, adjust sound and motion on screen and follow your best score.",
-      "summary": "Fuel Flight and Fuel Run, no account or internet.",
+      "description": "Five classic games in Abastevo, with no account or internet: 2048, Full Load, Solitaire, Checkers and Dominoes. How to open them, play and keep your best score.",
+      "summary": "2048, Full Load, Solitaire, Checkers and Dominoes, no account or internet.",
       "related": {
         "/como-usar/offline-e-recuperacao/": "Offline maps and recovery",
         "/como-usar/configuracoes/": "Settings",
@@ -1682,31 +1682,31 @@
       "steps": {
         "tu35-s1": {
           "title": "Open the games",
-          "instruction": "Tap “Profile” and then “Games”.",
-          "expected": "They work offline without an account; records stay on this phone.",
+          "instruction": "Tap “Profile” and then “Games”. To open 2048, tap “Play”. Scroll down to see Dominoes.",
+          "expected": "The games work offline without an account. Records stay on this phone.",
           "recovery": "Play only while stopped, never while driving.",
-          "visual": "Games screen with Fuel Flight and the local record."
+          "visual": "Road classics with 2048 featured above the first games in the list."
         },
         "tu35-s2": {
-          "title": "Choose and adjust",
-          "instruction": "Pick Fuel Run or Fuel Flight. Adjust sound, scenery motion and battery saving.",
-          "expected": "The options apply to the games on this phone.",
-          "recovery": "Battery saving lowers the frame rate.",
-          "visual": "Fuel Run with sound, motion and battery options."
+          "title": "Play at your pace",
+          "instruction": "In 2048, swipe to join equal tiles. “Undo” takes back the last move.",
+          "expected": "The match is kept. The list shows it under “Pick up where you left off”.",
+          "recovery": "“New game” starts another match. The app asks before the current one is lost.",
+          "visual": "A match of 2048 with the board, the points and the buttons."
         },
         "tu35-s3": {
           "title": "Read how to play",
-          "instruction": "Read the explanation and tap start.",
-          "expected": "In Fuel Flight, touch the track to rise and release to fall.",
-          "recovery": "You can pick another game. Leaving the screen discards the match.",
-          "visual": "How to play panel with the start button."
+          "instruction": "Inside a game, tap “How to play” at the top of the screen.",
+          "expected": "The rules appear in short sentences. “Got it” returns to the game.",
+          "recovery": "In “Options” you can turn off vibration and reduce the movement of the pieces.",
+          "visual": "How to play panel with the rules of 2048."
         },
         "tu35-s4": {
           "title": "See the result",
-          "instruction": "At the end you see your score and record. Restart begins another match.",
-          "expected": "Your personal record is kept on the phone.",
-          "recovery": "Each match lasts up to 3 minutes.",
-          "visual": "Match over panel with score and local record."
+          "instruction": "At the end you see the result and the points. “Play again” starts another match.",
+          "expected": "Your record is kept on this phone.",
+          "recovery": "“See all games” returns to the list.",
+          "visual": "Game over panel with the points and the play again button."
         }
       }
     }

@@ -210,6 +210,56 @@ flowchart LR
   T --> E[Add event, pause, route, finish]
 ```
 
+**Android driver review.** From Trips, open My journey. All projections use only the
+selected company's protected records on this phone. They do not fetch other drivers'
+records, make decisions or retain searches across contexts.
+
+- The agenda uses the existing assigned mission list, including its stale and
+  truncation notices. It groups assigned, accepted and in-progress missions by
+  current, upcoming and past windows at the displayed instant. Refresh online
+  to update the copy. Reply prompts follow the existing mission actions and
+  appear only while the company offers new work, as the answer buttons do. Overlap
+  links compare the same assignee's half-open windows. Touching endpoints are
+  allowed. Only the company can change the plan.
+- Search matches a vehicle name, fleet number, plate or local start date and
+  combines this with an open/paused or finished filter. The action list shows
+  one reason per trip, in priority order: refused, needs review, finished
+  without a submission, delivery unconfirmed. A refusal that the driver hid on
+  the synchronization screen no longer counts. After a hidden refusal of the
+  start, the trip has nothing to submit or send, because its other records stay
+  on the phone. After a hidden refusal of the finish it has nothing to submit,
+  because the submission waits for that finish. Open the original detail to
+  inspect every record. Company approval is a separate decision.
+- Open a trip and select its summary. Compare start and finish, or the latest
+  unambiguous earlier finish on this phone with the same asset's next start.
+  Both comparisons require nondecreasing readings on the same meter, segment
+  and unit. A missing or incompatible pair has no estimated use.
+- The summary separates declared elapsed time from pauses and lists observed
+  stops with their arrival and departure gaps. Timing uses the existing clock
+  check with a two-second tolerance. A reboot, clock discrepancy beyond the
+  tolerance or inconsistent pause sequence suppresses the duration. Events
+  after finish are counted separately. The diary does not establish driving
+  or working time.
+- The closing review distinguishes an expressly absent reading, missing photo,
+  pending delivery and partial evidence. It leaves approval and monetary
+  totals to their owning flows. A missing meter photo opens the existing
+  capture flow only for an eligible reading in an enabled internal synthetic
+  demonstration. Capture remains unavailable in the pilot.
+
+**Commercial Android GPS.** Starting a trip does not start location sharing.
+The driver must select tracking for this trip. The tracking switch, system
+permissions and visible foreground notification remain mandatory. A Play
+distribution additionally needs a fresh online confirmation from the selected
+company, scoped to the current account, membership and employee. The driver
+sees a progress indicator while waiting and a retry explanation on denial.
+Leaving the company invalidates a pending start. The `field_gps_until` deadline lasts at most five minutes. It stays in memory
+and expires on the earlier of wall or elapsed time. A lost connection cannot
+extend that grant. A refusal, an identity change or expiry stops collection.
+A delayed response cannot restart an expired session. A company in pilot mode
+never qualifies. The legacy synthetic data marker alone cannot authorize Play,
+and a GPS grant cannot enable the camera or authorize other data. Store review
+and validation on a device remain separate gates.
+
 ### 4.5 Vehicle selection
 
 Screens: [fleet](modules/fleet.md). Offline from the cached asset list.
@@ -226,6 +276,14 @@ flowchart LR
   P --> N[Next step of the calling flow]
 ```
 
+**Android asset detail.** Show the latest effective company reading and
+its date for the current meter segment only. Distinguish that offline copy
+from unsent readings. An online schedule for an assigned vehicle shows
+available intervals and the driver's own requests for the selected local day.
+The driver can request a free interval and cancel their own reservation
+after confirmation. Approval stays with the dispatcher. Refresh before
+relying on availability. Another employee's identity and purpose stay private.
+
 ### 4.6 Checklist
 
 Screens: [maintenance](modules/maintenance.md). Offline.
@@ -240,6 +298,24 @@ flowchart LR
   C -- no --> N
   C -- yes --> B[Blocking: explain, choose another asset or report an incident]
 ```
+
+**Android inspection review.** The progress section of an unexpired open
+checklist links to the first unanswered item and lists failed items with
+critical ones first. Each link jumps to the original numbered question.
+Photo requests are counted only for failed items whose template requests one.
+An internal synthetic build with capture enabled can attach a JPEG to a
+failed item. A required photo blocks completion until attached. Replacing the
+answer removes its draft photo. Save stores the item position, operation
+identity and bytes in protected storage together. Upload can retry after the
+company accepts the run. An authorized reviewer can open only verified
+content, through the audited document endpoint. Pilot and Play capture stay
+disabled.
+
+At finish the driver can link a return inspection for this vehicle and trip.
+Comparison uses the linked departure inspection. Previously reported, new
+and cleared problems are shown separately. Unknown or ambiguous matches stay
+unclassified. A return inspection neither changes the original answers nor
+releases a vehicle. Only an authorized reviewer may record the release.
 
 ### 4.7 Route and navigation
 
@@ -256,6 +332,25 @@ flowchart LR
   G -- arrive at a stop --> S[One-tap stop event] --> G
   G -- guidance finished --> T
 ```
+
+**Android route revisions.** Keep the prior confirmed copy for comparison
+in the selected company's protected store. A driver reviews the change when
+stopped, then confirms the exact plan and revision via the signed diary.
+The first trip-specific plan also requires confirmation when it replaces a
+mission route. Link the two plans only through this trip's accepted start.
+Their revision numbers are independent. A delayed mission response cannot
+replace a confirmed trip route. Compare revisions within one owner even
+when the server assigns a new ID to every publication. The current plan
+remains confirmable on first read or after a refused declaration. The
+signed event identifies both its ID and revision. Drivers can explicitly
+refresh trip details. Local delivery receipts alone do not cancel a read.
+Show the delivery reference and time window when supplied. Distinct deliveries
+at one address have separate stop numbers. The driver records arrival or
+skips a stop explicitly. Proximity alone cannot attest arrival. The diary
+retains the revision and stop number across delivery retries.
+When a truck profile is present, show the vehicle dimensions, applicable
+restrictions, source and verification day. The phone computes car guidance
+only. It cannot certify clearance for the truck.
 
 ### 4.8 Logbook
 
@@ -278,9 +373,14 @@ Offline, the signed operation keeps the explicit choice across a restart. Delive
 start first. A missing or incompatible trip leaves the cost in review and its receipt on the device.
 The separate closing summary cannot assign costs based on time. Corrections leave the original choice intact.
 
+When the company supplies tank data, select a tank compatible with both the
+product and unit. Above its stated capacity, keep the entered quantity and
+ask for an explanation for the reviewer. Neither the quantity nor the cost
+is silently changed. Older asset copies without tank metadata remain usable.
+
 **Current Android photo return.** A system camera or image picker can cover the app completely. The screen
 withdraws its sessions and local handles as on any background transition. For a pending picker alone, the
-current trip photo target or fueling or expense editor stays in memory. Returning to the same company, account,
+current trip or checklist photo target, fueling or expense editor stays in memory. Returning to the same company, account,
 employee and membership after exactly that transition reopens the protected local list before showing the form.
 Switching context, changing session, closing the screen or losing the process discards the draft. Only an
 explicit save seals a receipt for retry. The record and each image continue to show their own delivery status.
@@ -312,7 +412,20 @@ flowchart LR
   F -. paid by the employee .-> R[Marked for reimbursement]
 ```
 
+**Android advances.** Open personal reimbursements to see amounts issued,
+open balance, expense settlements, returns and reversals. Propose a partial
+or full amount against an eligible cost online. A pending proposal reserves
+no money. A separate financial reviewer accepts or declines it against the
+current advance and expense revisions. Refresh after a conflict. Reversals
+remain separate ledger entries.
+
 ### 4.11 Incident
+
+**Android workshop requests.** An accepted report in the driver's own trip
+can open a corrective request. The server binds the original incident,
+vehicle and reporter. Repeating the request follows the existing record.
+Refresh online to see the order number, status and any hold. The driver
+cannot approve work or release the asset.
 
 **Current Android trip report (BUC-EMP-186/187).** From a running or paused trip, “Relatar problema”
 uses its vehicle and asks for the category, a short description and whether the vehicle can stay in use.
@@ -478,7 +591,7 @@ A tap is one touch on a control. Typing a value and the keyboard's "next" key ar
 | Record a fueling | Enterprise home or trip screen; asset known from the trip or the single assignment; product remembered | 4: fueling action → shutter → keep photo → "Registrar" | 3: quantity, total paid, meter reading | At most 4 taps and 3 values. Choosing an asset or changing the product adds 1 tap each. |
 | Start a trip | Enterprise home; one assigned asset; no checklist required | 2: "Iniciar viagem" → "Iniciar" | 1: meter reading | At most 2 taps and 1 value. Asset selection adds 1 tap; a checklist adds 1 tap per item. |
 
-The start button states in one line that tracking starts with the trip and stops when it pauses or ends (LV-03), so the notice costs no extra tap. These counts are design targets; counts measured on a device are owed evidence (§8).
+Tracking is a separate choice for this trip (§4.4). These counts are design targets. Counts measured on a device are owed evidence (§8).
 
 ## 5. Components and visual rules
 
@@ -536,6 +649,13 @@ With approximate location only, the strip adds that GPS distance will not be cal
 - At most four actions, each full width and at least 64dp tall (hypothesis, to be confirmed in the field test): stop, fueling, incident, pause. Text uses the title role; no body-size text is needed to act.
 - No text entry, no lists longer than the screen, no photo capture while moving. Those actions open after the driver confirms that the vehicle is stopped.
 - The organization line and the tracking indicator stay visible.
+
+Android also uses the speed signal from active map guidance locally. While
+moving, or without a reliable speed during guidance, the screen limits
+editing. In the open trip the available quick actions are manual arrival,
+pause, stop location sharing and return. The device defers route changes,
+stop skipping, detailed forms and voucher display until review is allowed.
+This rule does not start company tracking or upload any location.
 
 ### 5.6 Themes, text size, TalkBack and targets
 

@@ -56,6 +56,9 @@ type LoginInput struct {
 	MemberKey bool
 	// Code is the one-time or recovery code of an enrolled person.
 	Code string
+	// Replaces is the lookup digest of the session that the same browser
+	// still holds, or empty. A completed login ends it (B-BR-ADM-05).
+	Replaces string
 }
 
 // Mutation is one audited command. Need is the power of the route; the store
@@ -110,6 +113,7 @@ type AuditRecord struct {
 	ID           int64           `json:"id"`
 	At           time.Time       `json:"at"`
 	SessionID    string          `json:"session_id,omitempty"`
+	MemberID     string          `json:"member_id,omitempty"`
 	MemberName   string          `json:"member_name,omitempty"`
 	Action       string          `json:"action"`
 	TargetType   string          `json:"target_type"`
@@ -121,9 +125,14 @@ type AuditRecord struct {
 	ClientIPHash string          `json:"client_ip_hash"`
 }
 
+// AuditByOwner asks for what the owner did, who has no member ID.
+const AuditByOwner = "owner"
+
 type AuditFilter struct {
 	Action   string
 	TargetID string
+	// Member is empty, AuditByOwner or the ID of one person.
+	Member   string
 	BeforeAt time.Time
 	BeforeID int64
 	Limit    int
@@ -179,11 +188,12 @@ func (s *Service) now() time.Time {
 // enforces limits before invoking Verify, so even a malformed key consumes
 // the same failure accounting.
 func (s *Service) Login(ctx context.Context, rawKey, ipHash, requestID string) (LoginResult, error) {
-	return s.LoginWithCode(ctx, rawKey, "", ipHash, requestID)
+	return s.LoginWithCode(ctx, rawKey, "", "", ipHash, requestID)
 }
 
-// LoginWithCode is Login for a person who confirmed a second factor.
-func (s *Service) LoginWithCode(ctx context.Context, rawKey, code, ipHash, requestID string) (LoginResult, error) {
+// LoginWithCode is Login for a person who confirmed a second factor. held is
+// the session token that the browser sent, if any.
+func (s *Service) LoginWithCode(ctx context.Context, rawKey, code, held, ipHash, requestID string) (LoginResult, error) {
 	if !s.Enabled() {
 		return LoginResult{}, domain.ErrDenied
 	}
@@ -191,7 +201,12 @@ func (s *Service) LoginWithCode(ctx context.Context, rawKey, code, ipHash, reque
 		return LoginResult{}, domain.ErrInvalid
 	}
 	presented := domain.HashKey(rawKey)
+	replaces := ""
+	if domain.ValidToken(held) {
+		replaces = domain.LookupDigest(held)
+	}
 	return s.Store.Login(ctx, LoginInput{
+		Replaces:      replaces,
 		PresentedHash: presented,
 		Code:          code,
 		IPHash:        ipHash,

@@ -5,12 +5,15 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type store struct {
@@ -70,5 +73,45 @@ func TestUsageReportDefaultsTo30DaysAndRejectsBadWindows(t *testing.T) {
 	}
 	if rec := serve(t, store{fail: errors.New("db down")}, "/v1/admin/usage?days=2"); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("store failure: status = %d", rec.Code)
+	}
+}
+
+// The 503 of an administrative read says nothing, and the log record of the
+// request gets one class: never the text of the error.
+func TestAFailedReadLeavesItsCauseForTheLog(t *testing.T) {
+	denied := &pgconn.PgError{Code: "42501", Message: "permission denied for synthetic_private_table"}
+	report := func(s store) http.Handler {
+		r := chi.NewRouter()
+		AdminHandler{Service: &application.Service{Store: s, Now: time.Now}}.RegisterRoutes(r)
+		return r
+	}
+	owner := func(s overviewSource) http.Handler {
+		return Overview(application.Dashboard{Store: s, Now: time.Now})
+	}
+	groups := func(err error) http.Handler {
+		return http.HandlerFunc(CrashHandler{Enabled: true, Store: &fakeCrashes{err: err}}.Groups)
+	}
+	for _, tt := range []struct {
+		name, target string
+		handler      http.Handler
+		status       int
+		class        string
+	}{
+		{"usage", "/v1/admin/usage", report(store{fail: denied}), 503, "42501"},
+		{"owner numbers", OwnerOverviewPath, owner(overviewSource{summaryError: denied}), 503, "42501"},
+		{"owner counts", OwnerOverviewPath, owner(overviewSource{store: store{fail: denied}}), 503, "42501"},
+		{"crashes", "/v1/admin/crashes", groups(denied), 503, "42501"},
+		{"a good read", OwnerOverviewPath, owner(overviewSource{}), 200, ""},
+		{"a bad question", "/v1/admin/usage?days=0", report(store{fail: denied}), 400, ""},
+	} {
+		ctx := httpapi.WithFailureNote(t.Context())
+		w := httptest.NewRecorder()
+		tt.handler.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, tt.target, nil))
+		if got := httpapi.NotedFailure(ctx); w.Code != tt.status || got != tt.class {
+			t.Errorf("%s: %d with the cause %q, want %d and %q", tt.name, w.Code, got, tt.status, tt.class)
+		}
+		if strings.Contains(w.Body.String(), "42501") || strings.Contains(w.Body.String(), "synthetic") {
+			t.Errorf("%s: the answer tells the cause: %s", tt.name, w.Body)
+		}
 	}
 }

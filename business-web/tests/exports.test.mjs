@@ -81,8 +81,24 @@ test('swapped grants, returned links, expired capabilities, foreign files and a 
     wait.resolve(json(access)); await assert.rejects(pending); assert.equal(calls.length,1);
   }
 });
+test('B-BR-FIS-256 all four accountant downloads identify the whole company in the ZIP name', async()=>{
+  const member={...authority,features:['fiscal'],permissions:['rpt.export.run','fin.payment.record','fiscal.ledger.read']};
+  const names=new Set();
+  for(const kind of ['fiscal.entries.csv','fiscal.income_statement.csv','fiscal.open_balance.csv','fiscal.cash.csv']){
+    const parameters=kind==='fiscal.open_balance.csv'?{}:{from:'2026-11',to:'2026-12'};
+    const parameters_digest=sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(parameters)]));
+    const job={...ready,kind,parameters,parameters_digest};
+    const {r,saved}=fixture(path=>path.endsWith('/list')?page(job):job,undefined,member);
+    await r.list();await r.read(id);await r.download();
+    assert.equal(saved.length,1,kind);
+    assert.match(saved[0].name,/-empresa-inteira\.zip$/);
+    names.add(saved[0].name);
+  }
+  assert.equal(names.size,4);
+});
+
 test('formats require their own explicit read hints, strict filters and explicit accounting periods',async()=>{
-  assert.equal(Object.keys(FORMATS).length,10);
+  assert.equal(Object.keys(FORMATS).length,15);
   const {r,calls}=fixture();
   assert.deepEqual(parameters(kind,{kind:'VEHICLE',state:'ACTIVE'}),{kind:'VEHICLE',state:'ACTIVE'});
   assert.deepEqual(parameters('fin.accounting_cash.csv',{period_start:'2026-12-01',period_end:'2026-12-31'}),
@@ -218,4 +234,27 @@ test('the search says who acted, also when nobody of the company did and with an
   for(const actor_name of ['',' ',7,'x'.repeat(201),null]) assert.equal(await shown({actor_kind:'PERSON',actor_name}),undefined,String(actor_name));
   const {r,calls}=fixture(()=>events);
   await r.audit({limit:'25',actor_name:'Maria'}); assert.equal(calls.length,0);
+});
+
+test('only ready or expired PDF jobs may display a canonical issuance serial, with no invented proof for legacy jobs',async()=>{
+ const kind='rpt.trip_logbook.pdf', serial='a1'.repeat(16);
+ const pdf={...ready,kind,media_type:'application/pdf',parameters_digest:sha(JSON.stringify(['orgexport.parameters.v1',org,kind,'{}']))};
+ for (const item of [pdf,{...pdf,report_serial:serial}]) {
+  const {r}=fixture(()=>page(item));await r.list();
+  assert.equal(r.state.jobs[0].serial,item.report_serial??'');
+  r.clear();assert.equal(r.state.jobs.length,0);
+ }
+ for (const item of [{...pdf,report_serial:'../x'},{...ready,report_serial:serial},{...queued,report_serial:serial}]) {
+  const {r}=fixture(()=>page(item));await r.list();assert.equal(r.state.jobs.length,0);
+ }
+});
+
+test('request an indexed period or one numbered volume, never combine the two',()=>{
+  for(const kind of ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf']){
+    const period = {period_start:'2026-12-01',period_end:'2026-12-10', asset_id:id};
+    assert.deepEqual(parameters(kind,period),period);
+    assert.deepEqual(parameters(kind,{index_id:id,volume:'10'}),{index_id:id,volume:10});
+    for(const fields of [{period_end:period.period_end},{asset_id:id},{index_id:id,volume:'0'},{...period,index_id:id,volume:'1'}])
+      assert.throws(()=>parameters(kind,fields));
+  }
 });

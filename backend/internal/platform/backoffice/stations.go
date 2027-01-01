@@ -20,6 +20,7 @@ import (
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
 	stationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
 	stationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
@@ -133,7 +134,7 @@ func (s Suite) listClaims(w http.ResponseWriter, r *http.Request) {
 	if view == "closed" {
 		rows, err := q.ClosedStationClaims(r.Context(), views.ClosedStationClaimsParams{BeforeAt: moment, BeforeID: id, PageLimit: int32(limit + 1)})
 		if err != nil {
-			unavailable(w, r)
+			failed(w, r, err)
 			return
 		}
 		if len(rows) > limit {
@@ -147,7 +148,7 @@ func (s Suite) listClaims(w http.ResponseWriter, r *http.Request) {
 	} else {
 		rows, err := q.OpenStationClaims(r.Context(), views.OpenStationClaimsParams{OnlyReady: view == "ready", AfterAt: moment, AfterID: id, PageLimit: int32(limit + 1)})
 		if err != nil {
-			unavailable(w, r)
+			failed(w, r, err)
 			return
 		}
 		if len(rows) > limit {
@@ -175,7 +176,7 @@ func (s Suite) readClaim(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, pgx.ErrNoRows):
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 	case err != nil:
-		unavailable(w, r)
+		failed(w, r, err)
 	default:
 		adminhttp.WriteJSON(w, http.StatusOK, body)
 	}
@@ -284,13 +285,23 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 		return
 	}
-	if err != nil || s.Documents == nil {
-		unavailable(w, r)
+	if err != nil {
+		failed(w, r, err)
+		return
+	}
+	if s.Documents == nil {
+		failed(w, r, causeStorage)
 		return
 	}
 	body, err := s.Documents.Get(r.Context(), file.ObjectKey)
 	sum := sha256.Sum256(body)
 	if err != nil || hex.EncodeToString(sum[:]) != file.Sha256 {
+		cause := causeMismatch
+		// No upload is larger than the read allows, so a larger one was changed.
+		if err != nil && !errors.Is(err, storage.ErrTooLarge) {
+			cause = causeStorage
+		}
+		noteFailure(r.Context(), cause)
 		adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "station-claim.document-unavailable")
 		return
 	}
@@ -371,7 +382,7 @@ func (s Suite) listRepresentations(w http.ResponseWriter, r *http.Request) {
 	rows, err := views.New(s.Pool).Representations(r.Context(), views.RepresentationsParams{
 		Status: pgtype.Text{String: status, Valid: status != ""}, AfterID: after, PageLimit: int32(limit + 1)})
 	if err != nil {
-		unavailable(w, r)
+		failed(w, r, err)
 		return
 	}
 	next := ""

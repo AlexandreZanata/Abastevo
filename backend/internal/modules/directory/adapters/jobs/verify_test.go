@@ -42,7 +42,7 @@ func (f *verifyFakeStore) DecideSuggestion(_ context.Context, decision applicati
 	return 1, nil
 }
 
-func (f *verifyFakeStore) ListPending(_ context.Context, limit int) ([]application.SuggestionRow, error) {
+func (f *verifyFakeStore) TakePending(_ context.Context, limit int) ([]application.SuggestionRow, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []application.SuggestionRow

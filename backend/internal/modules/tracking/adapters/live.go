@@ -30,7 +30,7 @@ type LiveAuthority interface {
 type LiveStore struct {
 	Pool      *pgxpool.Pool
 	Authority LiveAuthority
-	Access    auditapp.AccessRecorder
+	Access    auditapp.LivePageRecorder
 	NewID     func() (string, error)
 	Now       func() time.Time
 }
@@ -58,6 +58,8 @@ func freshnessLimitsTx(ctx context.Context, tx pgx.Tx, org string, nowFn func() 
 	if err != nil {
 		return domain.FreshnessLimits{}, time.Time{}, err
 	}
+	// The column also takes shorter limits; a company that has one keeps its live list.
+	limits.CurrentSeconds = max(limits.CurrentSeconds, domain.MinCurrentLimitSeconds)
 	if limits.Validate() != nil {
 		return domain.FreshnessLimits{}, time.Time{}, app.ErrUnavailable
 	}
@@ -189,14 +191,6 @@ func (s *LiveStore) ListLive(ctx context.Context, scope kernel.OrgScope, actor a
 		if err := s.Authority.CheckLiveTx(ctx, tx, scope, actor, member, scope.OrgID().String(), request.UnitID); err != nil {
 			return err
 		}
-		var nowPtr *time.Time
-		if s.Now != nil {
-			n := s.Now().UTC()
-			nowPtr = &n
-		}
-		if err := detectStaleTrackersTx(ctx, tx, org, nowPtr); err != nil {
-			return err
-		}
 		limits, dbNow, err := freshnessLimitsTx(ctx, tx, org, s.Now)
 		if err != nil {
 			return err
@@ -204,115 +198,37 @@ func (s *LiveStore) ListLive(ctx context.Context, scope kernel.OrgScope, actor a
 		out.CurrentSeconds = limits.CurrentSeconds
 		out.StaleSeconds = limits.StaleSeconds
 
-		rows, err := tx.Query(ctx, `SELECT lp.trip_id::text,lp.session_id::text,
- COALESCE((SELECT tr.state FROM org_tracking_transitions tr WHERE tr.org_id=lp.org_id AND tr.session_id=lp.session_id ORDER BY tr.seq DESC LIMIT 1),''),
- t.state,COALESCE(t.unit_id::text,''),COALESCE(u.name,''),t.asset_id::text,
- COALESCE(NULLIF(a.fleet_number,''),NULLIF(a.plate,''),a.name,''),t.author_membership_id::text,
- COALESCE(e.display_name,''),lp.revision,
- lp.collected_at,lp.received_at,lp.last_communication_at,lp.lat_e7,lp.lon_e7,lp.accuracy_m,lp.speed_cm_s,lp.bearing_deg,lp.coarse,lp.source,lp.operation_id::text,lp.expires_at
- FROM org_tracking_live_positions lp
- JOIN org_trips t ON(t.org_id,t.id)=(lp.org_id,lp.trip_id)
- LEFT JOIN org_units u ON(u.org_id,u.id)=(t.org_id,t.unit_id)
- LEFT JOIN org_assets a ON(a.org_id,a.id)=(t.org_id,t.asset_id)
- LEFT JOIN org_employee_profiles e ON(e.org_id,e.employee_id)=(t.org_id,t.driver_employee_id)
- WHERE lp.org_id=$1 AND lp.revision>$2 AND ($3='' OR t.unit_id::text=$3)
-  AND (lp.expires_at IS NULL OR lp.expires_at > clock_timestamp())
- ORDER BY lp.revision ASC LIMIT $4`, org, request.SinceRevision, request.UnitID, request.Limit)
+		if err := livePage(ctx, tx, org, request, limits, dbNow, &out); err != nil {
+			return err
+		}
+		out.AlertWindow, err = alertWindow(ctx, tx, org, request.UnitID, request.AlertRequest, 50)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			var rec app.LiveRecord
-			var lat, lon, acc, speed *int32
-			var bearing *int16
-			var coarse *bool
-			var src, opID *string
-			var col, rcv *time.Time
-			if err := rows.Scan(&rec.TripID, &rec.SessionID, &rec.SessionState, &rec.TripState, &rec.UnitID, &rec.UnitName,
-				&rec.AssetID, &rec.AssetLabel, &rec.DriverMembershipID, &rec.DriverName, &rec.Revision,
-				&col, &rcv, &rec.LastCommunicationAt, &lat, &lon, &acc, &speed, &bearing, &coarse, &src, &opID, &rec.ExpiresAt); err != nil {
-				rows.Close()
-				return err
+		page := make([]audit.SensitiveAccess, 0, len(out.Items))
+		for i := 0; i < max(1, len(out.Items)); i++ {
+			reqID, err := s.NewID()
+			if err != nil {
+				return app.ErrAccessUnrecorded
 			}
-			if rec.Revision > out.MaxRevision {
-				out.MaxRevision = rec.Revision
+			target, binding := org, liveBinding(scope, "list-empty")
+			if len(out.Items) > 0 {
+				target = out.Items[i].TripID
+				binding = liveBinding(scope, "list", target)
 			}
-			rec.Fix = scanLiveFix(lat, lon, acc, speed, bearing, coarse, src, opID, col, rcv)
-			if view, keep := app.ProjectLiveView(rec, limits, dbNow); keep {
-				out.Items = append(out.Items, view)
-			}
+			page = append(page, audit.SensitiveAccess{
+				Category: audit.LocationLive, Stage: audit.AccessServed, AccountID: actor.AccountID,
+				MembershipID: member, TargetID: target, AccessID: reqID, RequestID: reqID,
+				Binding: binding, DelegationID: decision.DelegationID(),
+			})
 		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return err
+		if err := s.Access.RecordLiveAccessTx(ctx, tx, scope, page); err != nil {
+			return app.ErrAccessUnrecorded
 		}
-		rows.Close()
-
-		arows, err := tx.Query(ctx, `SELECT id::text,kind,trip_id::text,session_id::text,COALESCE(unit_id::text,''),
- COALESCE(geofence_id::text,''),event_kind,anchor_at,observed_at,duration_seconds,threshold_seconds,radius_m,late_suppressed
- FROM org_tracking_alerts WHERE org_id=$1 AND NOT late_suppressed AND ($2='' OR unit_id::text=$2)
- ORDER BY observed_at DESC LIMIT 50`, org, request.UnitID)
-		if err != nil {
-			return err
-		}
-		for arows.Next() {
-			var av app.AlertView
-			if err := arows.Scan(&av.ID, &av.Kind, &av.TripID, &av.SessionID, &av.UnitID, &av.GeofenceID,
-				&av.EventKind, &av.AnchorAt, &av.ObservedAt, &av.DurationSeconds, &av.ThresholdSeconds, &av.RadiusMetres, &av.LateSuppressed); err != nil {
-				arows.Close()
-				return err
-			}
-			av.AnchorAt, av.ObservedAt = av.AnchorAt.UTC(), av.ObservedAt.UTC()
-			out.Alerts = append(out.Alerts, av)
-		}
-		if err := arows.Err(); err != nil {
-			arows.Close()
-			return err
-		}
-		arows.Close()
 		return nil
 	})
 	if err != nil {
 		return app.LiveListView{}, err
-	}
-	if len(out.Items) == 0 {
-		reqID, err := s.NewID()
-		if err != nil {
-			return app.LiveListView{}, app.ErrAccessUnrecorded
-		}
-		if err := s.Access.RecordAccess(ctx, scope, audit.SensitiveAccess{
-			Category:     audit.LocationLive,
-			Stage:        audit.AccessServed,
-			AccountID:    actor.AccountID,
-			MembershipID: member,
-			TargetID:     org,
-			AccessID:     reqID,
-			RequestID:    reqID,
-			Binding:      liveBinding(scope, "list-empty"),
-			DelegationID: decision.DelegationID(),
-		}); err != nil {
-			return app.LiveListView{}, app.ErrAccessUnrecorded
-		}
-		return out, nil
-	}
-	for _, item := range out.Items {
-		reqID, err := s.NewID()
-		if err != nil {
-			return app.LiveListView{}, app.ErrAccessUnrecorded
-		}
-		if err := s.Access.RecordAccess(ctx, scope, audit.SensitiveAccess{
-			Category:     audit.LocationLive,
-			Stage:        audit.AccessServed,
-			AccountID:    actor.AccountID,
-			MembershipID: member,
-			TargetID:     item.TripID,
-			AccessID:     reqID,
-			RequestID:    reqID,
-			Binding:      liveBinding(scope, "list", item.TripID),
-			DelegationID: decision.DelegationID(),
-		}); err != nil {
-			return app.LiveListView{}, app.ErrAccessUnrecorded
-		}
 	}
 	return out, nil
 }

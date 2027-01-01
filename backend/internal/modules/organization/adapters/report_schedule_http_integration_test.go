@@ -18,6 +18,7 @@ import (
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
 	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
+	exportdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
@@ -177,6 +178,11 @@ func TestReportScheduleDeliversOncePerRecipient(t *testing.T) {
 		t.Fatal("export request", got)
 	}
 	x.build(t)
+	// The same schedule runs once per recipient. Evidence is independent,
+	// even when the input period, company and permission set are identical.
+	if got := x.text(t, `SELECT count(DISTINCT p.serial_hash)::text FROM org_export_jobs e JOIN report_issuances p ON p.file_sha256=e.object_sha256 WHERE e.org_id=$1 AND e.state='READY'`); got != "2" {
+		t.Fatal("one issuance per recipient required", got)
+	}
 	for range 4 {
 		wait.Go(func() { x.run(t) })
 	}
@@ -194,8 +200,13 @@ func TestReportScheduleDeliversOncePerRecipient(t *testing.T) {
 	}
 	// The recipient finds the file among their own exports.
 	listed := matrixCall(t, x.deviceFixtureState, x.router, x.finance, x.base+"/reports/exports/list", map[string]any{}, 200, "", "", nil)
-	if items, _ := listed["items"].([]any); len(items) != 1 {
+	items, _ := listed["items"].([]any)
+	if len(items) != 1 {
 		t.Fatal("recipient list", listed)
+	}
+	item := items[0].(map[string]any)
+	if item["report_serial"] != exportdomain.ReportSerial(item["export_id"].(string)) {
+		t.Fatal("missing registered serial")
 	}
 	// Five missed weeks give one file each, for the last complete week.
 	x.now = due.Add(5*7*24*time.Hour + time.Hour)
@@ -209,6 +220,47 @@ func TestReportScheduleDeliversOncePerRecipient(t *testing.T) {
 	}
 	if got := x.schedule(t, id); got != "ACTIVE//true/1" {
 		t.Fatal("a run is not an edit", got)
+	}
+}
+
+// The object store can succeed while the receipt fails. The same job must
+// retry with the same serial, without exposing a READY job or stale receipt.
+func TestReportScheduleAtomicReceiptOnRetry(t *testing.T) {
+	x := scheduleFixture(t)
+	x.create(t, x.owner.member)
+	x.run(t)
+	exportID := x.text(t, `SELECT id::text FROM org_export_jobs WHERE org_id=$1`)
+	if _, err := x.f.Admin.Exec(t.Context(), "ALTER TABLE report_issuances ADD CONSTRAINT inject_failure CHECK (false)"); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := x.builds.RunOnce(t.Context()); err != nil || !found {
+		t.Fatal("first build", err)
+	}
+	check := func(state string, count int) {
+		t.Helper()
+		got := x.text(t, `SELECT state||'/'||(SELECT count(*) FROM report_issuances)::text FROM org_export_jobs WHERE org_id=$1 AND object_sha256 IS NOT NULL`)
+		if got != fmt.Sprintf("%s/%d", state, count) {
+			t.Fatal("inconsistent publication", got)
+		}
+	}
+	check("QUEUED", 0)
+	if _, err := x.f.Admin.Exec(t.Context(), "ALTER TABLE report_issuances DROP CONSTRAINT inject_failure"); err != nil {
+		t.Fatal(err)
+	}
+	var workers sync.WaitGroup
+	for range 2 {
+		workers.Go(func() {
+			if _, err := x.builds.RunOnce(t.Context()); err != nil {
+				t.Error("retry", err)
+			}
+		})
+	}
+	workers.Wait()
+	x.build(t)
+	check("READY", 1)
+	got := x.text(t, `SELECT p.serial_hash FROM org_export_jobs j JOIN report_issuances p ON p.file_sha256=j.object_sha256 AND p.issued_at=j.ready_at WHERE j.org_id=$1 AND j.attempts=2`)
+	if got != exportdomain.SerialHash(exportdomain.ReportSerial(exportID)) {
+		t.Fatal("retry changed issuance")
 	}
 }
 

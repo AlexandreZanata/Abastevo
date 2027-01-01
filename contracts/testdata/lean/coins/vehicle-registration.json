@@ -1,0 +1,16 @@
+{"model":"coins/vehicle-registration","rules":["B-BR-MEX-01","B-BR-MEX-02"],"cases":[
+{"in":[-1,false],"out":"invalid"},
+{"in":[-1,true],"out":"invalid"},
+{"in":[0,false],"out":"ok"},
+{"in":[0,true],"out":"ok"},
+{"in":[1,false],"out":"denied"},
+{"in":[1,true],"out":"ok"},
+{"in":[2,false],"out":"denied"},
+{"in":[2,true],"out":"ok"},
+{"in":[3,false],"out":"quota"},
+{"in":[3,true],"out":"quota"},
+{"in":[4,false],"out":"quota"},
+{"in":[4,true],"out":"quota"},
+{"in":[9,false],"out":"quota"},
+{"in":[9,true],"out":"quota"}
+]}

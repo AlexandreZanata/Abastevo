@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.stationprofile
 import androidx.lifecycle.SavedStateHandle
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.profile.*
+import com.anpfuel.data.remote.profile.ProfileHttpFailure
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.*
 import java.io.IOException
@@ -37,6 +38,19 @@ class StationClaimViewModelTest {
         assertEquals(keys[0], keys[1])
         assertEquals(claim, vm.state.value.selected)
     }
+    /** BR-CLAIM-007: the person already has an open request here, and reads where it is. */
+    @Test fun `a second request for the station points to the open one`() = runTest(dispatcher) {
+        coEvery { actions.open(any(), any(), any(), any()) } throws ProfileHttpFailure(409, "claim.duplicate-open")
+        coEvery { actions.mine("station") } returns listOf(claim)
+        val vm = vm()
+        vm.open(); advanceUntilIdle()
+        assertEquals(ClaimNotice.Duplicate, vm.state.value.notice)
+        vm.refresh(); advanceUntilIdle()
+        assertEquals(listOf(claim), vm.state.value.claims)
+        coEvery { actions.open(any(), any(), any(), any()) } throws ProfileHttpFailure(409, "claim.closed")
+        vm.open(); advanceUntilIdle()
+        assertEquals(ClaimNotice.Changed, vm.state.value.notice)
+    }
     @Test fun `restart restores private status from server and logout removes all private state`() = runTest(dispatcher) {
         coEvery { actions.mine("station") } returns listOf(claim)
         val first = vm(); first.refresh(); advanceUntilIdle()
@@ -58,7 +72,7 @@ class StationClaimViewModelTest {
         val vm = vm(); vm.open(); advanceUntilIdle()
         vm.role("administrator"); vm.open(); advanceUntilIdle()
         assertNotEquals(keys[0], keys[1])
-        coEvery { actions.mine(any()) } throws com.anpfuel.data.remote.profile.ProfileHttpFailure(403)
+        coEvery { actions.mine(any()) } throws ProfileHttpFailure(403)
         vm.refresh(); advanceUntilIdle()
         assertTrue(vm.state.value.claims.isEmpty())
         assertEquals(ClaimNotice.Refused, vm.state.value.notice)

@@ -14,11 +14,17 @@ var rejectionCodes = map[string]bool{"OPERATION_ID_REUSED": true, "MALFORMED": t
 
 type Acknowledgement struct {
 	redacted
+	newReceipt                                              bool
 	operationID, digest, result, code, receivedAt, reviewID string
 	revision                                                *int64
 	warnings                                                []string
 	canonical                                               []byte
 }
+
+// NewReceipt is server-local transaction provenance. Never encoded, restored
+// from a stored ACK, or derived from an untrusted clock or request timestamp.
+func (ack Acknowledgement) NewReceipt() bool                { return ack.newReceipt }
+func (ack Acknowledgement) WithNewReceipt() Acknowledgement { ack.newReceipt = true; return ack }
 
 func (ack Acknowledgement) Result() string { return ack.result }
 func (ack Acknowledgement) Code() string   { return ack.code }

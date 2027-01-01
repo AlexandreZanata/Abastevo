@@ -76,6 +76,26 @@ class IntelligentSearchRankingRuleTest {
         assertEquals(BrazilianState.SANTA_CATARINA, ranked[2].entry.state)
     }
 
+    /** BR-017: the kind of match, then the words, then the state, then the name. */
+    @Test
+    fun theWholeOrderIsKindThenWordsThenStateThenName() {
+        val expected = listOf(
+            MunicipalityCatalogEntry(BrazilianState.PARAIBA, "BELEM"),
+            MunicipalityCatalogEntry(BrazilianState.TOCANTINS, "BELEM"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "BELEM NOVO"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "BELEM VELHO"),
+            MunicipalityCatalogEntry(BrazilianState.SAO_PAULO, "BELEM ALTO"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "BELEM DO ACRE"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "BELÉM"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "BELEN"),
+            MunicipalityCatalogEntry(BrazilianState.ACRE, "NOVABELEM"),
+        )
+
+        for (candidates in listOf(expected.reversed(), expected.shuffled(kotlin.random.Random(7)))) {
+            assertEquals(expected, IntelligentSearchRankingRule.rank("belem", candidates).map { it.entry })
+        }
+    }
+
     @Test
     fun queryShorterThanTwoCharactersReturnsNullMatchType() {
         assertNull(IntelligentSearchRankingRule.classifyMatch("A", "ARACAJU"))

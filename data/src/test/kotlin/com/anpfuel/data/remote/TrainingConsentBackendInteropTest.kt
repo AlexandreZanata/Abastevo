@@ -2,6 +2,7 @@ package com.anpfuel.data.remote
 
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.data.local.auth.AndroidAnonymousDeviceKeys
+import com.anpfuel.data.local.preferences.TrainingTermsSource
 import com.anpfuel.data.local.auth.AnonymousProofCrypto
 import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.domain.portable.PortableAuth
@@ -88,12 +89,15 @@ class TrainingConsentBackendInteropTest {
         val scope=ContributionScope(proof.ownerScope()!!,origin)
         val digest=fixture.getString("digest")
         assertEquals(100L,client.consentStatus(scope).revision)
-        val grant=client.grantConsent(scope,"training-terms-v1",digest,101,"grant-101")
-        assertEquals("GRANTED",grant.state)
-        assertTrue(client.consentStatus(scope).granted)
+        val grant=client.grantConsent(scope,TrainingTermsSource.EVALUATION_VERSION,digest,101,"grant-101")
+        assertEquals("GRANTED", grant.state)
+        assertEquals(TrainingConsentPurpose.OCR_EVALUATION, grant.purpose)
+        val granted = client.consentStatus(scope)
+        assertTrue(granted.granted)
+        assertEquals(TrainingConsentPurpose.OCR_EVALUATION, granted.purpose)
         assertEquals("REVOKED",client.revokeConsent(scope,102,"off-102").state)
         assertTrue(client.revokeConsent(scope,102,"off-102").replayed)
-        try {client.grantConsent(scope,"training-terms-v1",digest,101,"grant-101");fail<Unit>("stale grant accepted")}
+        try {client.grantConsent(scope,TrainingTermsSource.EVALUATION_VERSION,digest,101,"grant-101");fail<Unit>("stale grant accepted")}
         catch(e:TrainingConsentException) {assertEquals(TrainingConsentRejectKind.STALE_REVISION,e.kind)}
         assertFalse(client.consentStatus(scope).granted)
         tamper=true
@@ -109,6 +113,7 @@ class TrainingConsentBackendInteropTest {
         http.newCall(Request.Builder().url("$origin/v1/privacy/training-terms").build()).execute().use {
             assertEquals(200,it.code)
             val document=JSONObject(it.body!!.string())
+            assertEquals(TrainingTermsSource.EVALUATION_VERSION, document.getString("version"))
             assertEquals(digest,AnonymousProofCrypto.sha256Hex(document.getString("text").toByteArray()))
             assertFalse(document.getBoolean("collection_available"))
         }

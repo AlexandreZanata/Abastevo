@@ -115,6 +115,34 @@ export class FleetApi {
       return v as unknown as Meter;
     },signal);
   }
+  async coverage(org:string, assetIds:string[], start:number, end:number, signal?:AbortSignal) {
+    requireValid(assetIds.length > 0 && assetIds.length <= 10 && new Set(assetIds).size === assetIds.length &&
+      assetIds.every(isUuid) && Number.isFinite(start) && Number.isFinite(end) && start < end && end - start <= 168*3_600_000);
+    const raw = await this.#post(org,'fleet/assets/coverage',
+      {asset_ids:assetIds,starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()},signal);
+    requireValid(Array.isArray(raw.items) && raw.items.length === assetIds.length);
+    const results = raw.items.map((item,i) => {
+      const row = record(item);
+      requireValid(row.asset_id === assetIds[i] && Object.keys(row).length === 2);
+      if (row.window === null) return null;
+      const window = record(row.window);
+      requireValid(typeof window.covered_by === 'number' && Number.isSafeInteger(window.covered_by) &&
+        window.covered_by >= 0 && Array.isArray(window.gaps));
+      let cursor = start;
+      const gaps = window.gaps.map(value => {
+        const gap = record(value);
+        requireValid(typeof gap.start === 'string' && typeof gap.end === 'string' && stamp(gap.start) && stamp(gap.end));
+        const from = Date.parse(gap.start), until = Date.parse(gap.end);
+        requireValid(from >= cursor && until > from && until <= end);
+        cursor = until;
+        return { start:gap.start, end:gap.end };
+      });
+      requireValid(window.covered_by > 0 || gaps.length === 1 && Date.parse(gaps[0]!.start) === start && cursor === end);
+      return { gaps, coveredBy:window.covered_by };
+    });
+    requireValid(raw.partial === results.some(row => !row || row.gaps.length > 0));
+    return results;
+  }
   assignments(org:string, asset:string, cursor:string, signal?:AbortSignal) {
     return this.#page(org,'fleet/assets/'+identifier(asset)+'/assignments/list',cursor,'', v => {
       requireValid(isUuid(v.assignment_id) && v.asset_id === asset && isUuid(v.employee_id) && code(PERIODS,v.state) &&
@@ -206,4 +234,48 @@ export class FleetCommands {
       if (!signal.aborted) this.#sending = false;
     }
   }
+}
+
+// One tank may accept several fuels. Each projection visits a tank once,
+// irrespective of the number of eligible products.
+export function tankPlan(assets: Asset[], product: string) {
+  const totals = new Map<string, bigint>();
+  const items: { asset: Asset; volumes: Map<string, bigint> }[] = [];
+  let unknown = 0;
+  for (const asset of assets) {
+    if (asset.state !== 'ACTIVE' || asset.kind === 'IMPLEMENT') continue;
+    const volumes = new Map<string, bigint>();
+    if (!asset.tanks.length) unknown++;
+    for (const tank of asset.tanks) {
+      if (product && !tank.products.includes(product)) continue;
+      const amount = BigInt(tank.capacity_milli);
+      volumes.set(tank.unit, (volumes.get(tank.unit) ?? 0n) + amount);
+      totals.set(tank.unit, (totals.get(tank.unit) ?? 0n) + amount);
+    }
+    if (volumes.size) items.push({ asset, volumes });
+  }
+  return { items, totals, unknown };
+}
+
+// Authorized assignment periods are half-open. Never infer an uncovered
+// interval when an omitted page could supply a driver.
+export function driverWindow(assignments: Assignment[], start: number, end: number, partial: boolean) {
+  if (partial || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  const windows = assignments.filter(a => a.state !== 'ENDED').map(a => ({
+    start: Date.parse(a.valid_from), end: a.valid_to ? Date.parse(a.valid_to) : end, open: !a.valid_to,
+  })).sort((a, b) => a.start - b.start);
+  const gaps: { start: string; end: string }[] = [];
+  function gap(from: number, until: number) {
+    gaps.push({ start: new Date(from).toISOString(), end: new Date(until).toISOString() });
+  }
+  let cursor = start, coveredBy = 0;
+  for (const range of windows) {
+    if (!Number.isFinite(range.start) || !Number.isFinite(range.end) || !range.open && range.end <= range.start) return null;
+    if (range.start >= end || range.end <= start) continue;
+    coveredBy++;
+    if (range.start > cursor) gap(cursor, range.start);
+    cursor = Math.max(cursor, range.end);
+  }
+  if (cursor < end) gap(cursor, end);
+  return { gaps, coveredBy };
 }

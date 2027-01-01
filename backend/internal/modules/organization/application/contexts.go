@@ -28,9 +28,12 @@ type AccountContextView struct {
 	// EmployeeID is the requesting membership's own employee record, immutable
 	// for that membership (EDR-054); only the read names it (EDR-244).
 	EmployeeID string
+	// FieldGPSUntil is a bounded lease for the selected membership, never a substitute for device or trip authority.
+	FieldGPSUntil string
 	// TimeZone decides which day is today for the company (B-BR-EMP-846).
-	TimeZone    string
-	Permissions []permissions.Permission
+	TimeZone                  string
+	Permissions               []permissions.Permission
+	FiscalDocumentPreparation bool
 	// ScopedPermissions are held only over a unit, cost centre, team or asset
 	// (B-BR-EMP-701); Permissions are held organization-wide.
 	ScopedPermissions      []permissions.Permission

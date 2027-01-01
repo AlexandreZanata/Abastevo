@@ -30,7 +30,7 @@ import (
 func exportGrant(t *testing.T, fx deviceFixtureState) {
 	t.Helper()
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON org_export_jobs TO "+role+"; GRANT SELECT,INSERT ON org_sensitive_access_events TO "+role+"; GRANT SELECT,INSERT,UPDATE ON job_queue TO "+role); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON org_export_jobs TO "+role+"; GRANT SELECT,INSERT ON report_issuances,org_sensitive_access_events TO "+role+"; GRANT SELECT,INSERT,UPDATE ON job_queue TO "+role); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -7,7 +7,7 @@ tags: [etanol, gasolina, flex, consumo]
 datePublished: 2026-11-17
 dateModified: 2026-11-17
 translationOf: /guias/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-30
 translationStatus: reviewed
 reviewedBy: Revisor de prueba
 reviewedAt: 2026-11-17

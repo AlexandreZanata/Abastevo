@@ -2,15 +2,20 @@ package com.anpfuel.app.ui.enterprise
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.enterprise.tracking.AndroidTrackingServiceLauncher
 import com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost
 import com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingNotifications
 import com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingService
@@ -56,6 +61,7 @@ import com.anpfuel.domain.enterprise.tracking.TrackingPolicyRead
 import com.anpfuel.domain.enterprise.tracking.TrackingSessionState
 import com.anpfuel.domain.enterprise.trip.TripAssetLabel
 import com.anpfuel.domain.enterprise.trip.TripBook
+import com.anpfuel.domain.enterprise.trip.TripCommand
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -145,8 +151,10 @@ class EnterpriseTrackingInterruptionDeviceTest {
 
     @Before fun setUp() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        for (permission in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS))
+        for (permission in listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS))
             automation.grantRuntimePermission(context.packageName, permission)
+        if (InstrumentationRegistry.getArguments().getString("enterpriseAccuracy") != "approximate")
+            automation.grantRuntimePermission(context.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
         OrganizationTrackingHost.installed = OrganizationTrackingHost.Installed(runtime, tracking, source)
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
     }
@@ -170,6 +178,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
         ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
     private fun text() = trackingNotification()?.notification?.extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+    private fun title() = trackingNotification()?.notification?.extras?.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
 
     private suspend fun startTrip(asset: String = id()): String {
         val choice = EnterpriseAssetChoice(partition.organizationId, asset, 1, AssetKind.VEHICLE, UsageBasis.DISTANCE, emptyList(), Instant.now(), false)
@@ -178,12 +187,11 @@ class EnterpriseTrackingInterruptionDeviceTest {
         return trips.trips(source.account(), partition).map { it.trip.tripId }.single { it !in before }
     }
 
-    private suspend fun listen(trip: String): String {
+    private suspend fun listen(trip: String, permission: LocationPermission = LocationPermission.PRECISE): String {
         tracking.refreshPolicy(source.account(), summary)
-        val started = tracking.start(source.account(), summary, trip, TrackingDevice(LocationPermission.PRECISE, OrganizationTrackingNotifications.visible(context)))
+        val started = tracking.start(source.account(), summary, trip, TrackingDevice(permission, OrganizationTrackingNotifications.visible(context)))
         assertEquals(TrackingSessionState.RECORDING, started.state)
-        runtime.gate.arm(partition, started.sessionId)
-        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, started.sessionId, summary.organizationName))
+        launchSimulatedTracking(context, runtime, summary, started.sessionId)
         waitFor("the ongoing notification") { trackingNotification() != null && runtime.collector != null }
         return started.sessionId
     }
@@ -200,6 +208,13 @@ class EnterpriseTrackingInterruptionDeviceTest {
             waitFor("the location-off notice", 45) { text() == context.getString(R.string.enterprise_tracking_notification_gap_provider) }
             assertEquals(TrackingGapReason.PROVIDER_DISABLED, collector.state.value.gap)
             assertEquals(TrackingGapReason.PROVIDER_DISABLED, tracking.screen(source.account(), partition).session(trip)!!.openGap?.reason)
+            // A duplicate must keep the gap warning and stop action as well as the original title.
+            val stop = trackingNotification()!!.notification.actions.single().actionIntent
+            launchSimulatedTracking(context, runtime, summary.copy(organizationName = "Other display name"), collector.runningSessionId!!)
+            Thread.sleep(2_000)
+            assertEquals(context.getString(R.string.enterprise_tracking_notification_gap_provider), text())
+            assertEquals(context.getString(R.string.enterprise_tracking_notification_title, summary.organizationName), title())
+            assertEquals(stop, trackingNotification()!!.notification.actions.single().actionIntent)
         } finally { shell("settings put secure location_mode 3") }
         val recorded = collector.state.value.recorded
         waitFor("a fix after location returned", 120) { collector.state.value.gap == null && collector.state.value.recorded > recorded }
@@ -224,6 +239,104 @@ class EnterpriseTrackingInterruptionDeviceTest {
         assertNull("hidden at once when the listener is released", runtime.activity.first())
     }
 
+    @Test fun recoveryRequiresAnotherTapAndTheIndicatorShowsOnlyTheGrantedPrecision(): Unit = runBlocking {
+        val approximate = InstrumentationRegistry.getArguments().getString("enterpriseAccuracy") == "approximate"
+        val permission = if (approximate) LocationPermission.APPROXIMATE else LocationPermission.PRECISE
+        assertEquals(!approximate, ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        val trip = startTrip()
+        val session = listen(trip, permission)
+        assertEquals(permission, runtime.activity.first()!!.precision)
+        // Stop the Android component without a tracking transition, preserving the protected test queue.
+        assertTrue(context.stopService(Intent(context, OrganizationTrackingService::class.java)))
+        waitFor("the listener to disappear") { runtime.collector == null && trackingNotification() == null }
+        val boot = "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        assertEquals(1, tracking.recover(source.account(), partition, runtime::running, boot, TrackingDevice(permission, true)))
+        val interrupted = tracking.screen(source.account(), partition).session(trip)!!
+        assertEquals(TrackingSessionState.INTERRUPTED, interrupted.state)
+        assertEquals(TrackingCause.PROCESS_STOPPED, interrupted.cause)
+        assertNull(runtime.activity.first())
+        assertNull(trackingNotification())
+        assertEquals(session, listen(trip, permission))
+        assertEquals(permission, runtime.activity.first()!!.precision)
+        assertEquals(approximate, tracking.screen(source.account(), partition).session(trip)!!.coarse)
+        trackingNotification()!!.notification.actions.single().actionIntent.send()
+        waitFor("the driver's stop") { runtime.collector == null && trackingNotification() == null }
+    }
+
+    @Test fun anUnarmedStartFromAnotherCompanyCannotRelabelTheActiveNotification(): Unit = runBlocking {
+        val session = listen(startTrip())
+        val active = requireNotNull(runtime.collector)
+        val expectedTitle = context.getString(R.string.enterprise_tracking_notification_title, summary.organizationName)
+        assertEquals(expectedTitle, title())
+        val foreign = EnterprisePartition.of(partition.ownerAccount, partition.origin, id())
+        val before = active.state.value.recorded
+        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, foreign, id(), "Other company"))
+        waitFor("a new fix from the original listener", 120) { active.state.value.recorded > before }
+        assertSame(active, runtime.collector)
+        assertEquals(session, active.runningSessionId)
+        assertEquals(partition, runtime.activity.first()?.partition)
+        assertEquals(expectedTitle, title())
+        trackingNotification()!!.notification.actions.single().actionIntent.send()
+        waitFor("the original stop action") { runtime.collector == null && trackingNotification() == null }
+    }
+
+    @Test fun aLateReleaseCannotStopADifferentTrip(): Unit = runBlocking {
+        val previous = listen(startTrip())
+        lateinit var delayed: Intent
+        val holding = object : ContextWrapper(context) {
+            override fun startService(service: Intent): ComponentName? {
+                delayed = service
+                return null
+            }
+        }
+        AndroidTrackingServiceLauncher(holding, runtime, SimulatedGpsContext(summary)).release(previous)
+        val oldStop = trackingNotification()!!.notification.actions.single().actionIntent
+        oldStop.send()
+        waitFor("the previous listener to stop") { runtime.collector == null && trackingNotification() == null }
+        val current = listen(startTrip())
+        val active = requireNotNull(runtime.collector)
+        val currentStop = trackingNotification()!!.notification.actions.single().actionIntent
+        assertNotEquals(oldStop, currentStop)
+        val before = active.state.value.recorded
+        context.startService(delayed)
+        waitFor("the new listener to continue", 120) { active.state.value.recorded > before || runtime.collector == null }
+        assertSame(active, runtime.collector)
+        assertEquals(current, active.runningSessionId)
+        currentStop.send()
+        waitFor("the new stop action") { runtime.collector == null && trackingNotification() == null }
+    }
+
+    @Test fun pausingAndFinishingReleaseTheRightListenerEvenAfterResumingTheSameSession(): Unit = runBlocking {
+        val trip = startTrip()
+        val first = listen(trip)
+        val launcher = AndroidTrackingServiceLauncher(context, runtime, SimulatedGpsContext(summary))
+        val original = requireNotNull(runtime.collector)
+        waitFor("the first observation", 120) { original.state.value.recorded > 0 }
+        val oldStop = trackingNotification()!!.notification.actions.single().actionIntent
+        trips.lifecycle(source.account(), partition, trip, TripCommand.PAUSE, null)
+        assertEquals(TrackingSessionState.SUSPENDED, tracking.follow(source.account(), partition, trip)!!.state)
+        launcher.release(first)
+        waitFor("the paused listener to stop") { runtime.collector == null && trackingNotification() == null }
+        val paused = original.state.value.accepted
+        Thread.sleep(4_000)
+        assertEquals(paused, original.state.value.accepted)
+        trips.lifecycle(source.account(), partition, trip, TripCommand.RESUME, null)
+        assertNull(runtime.collector)
+        val resumed = listen(trip)
+        assertEquals(first, resumed)
+        val active = requireNotNull(runtime.collector)
+        assertNotEquals(oldStop, trackingNotification()!!.notification.actions.single().actionIntent)
+        assertThrows(android.app.PendingIntent.CanceledException::class.java) { oldStop.send() }
+        waitFor("a fix only after the driver's new tap", 120) { active.state.value.recorded > 0 }
+        trips.finish(source.account(), partition, trip, TripCapture.Absent("Synthetic"))
+        assertEquals(TrackingSessionState.ENDED, tracking.follow(source.account(), partition, trip)!!.state)
+        launcher.release(resumed)
+        waitFor("the ended listener to stop") { runtime.collector == null && trackingNotification() == null }
+        val ended = active.state.value.accepted
+        Thread.sleep(4_000)
+        assertEquals(ended, active.state.value.accepted)
+    }
+
     @Test fun aSessionGrantedWhileAnotherIsCollectedIsInterruptedNeverShownRecording(): Unit = runBlocking {
         val first = startTrip()
         val listening = listen(first)
@@ -232,8 +345,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
         val second = startTrip()
         val other = tracking.start(source.account(), summary, second, TrackingDevice(LocationPermission.PRECISE, true))
         assertEquals(TrackingSessionState.RECORDING, other.state)
-        runtime.gate.arm(partition, other.sessionId)
-        ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, other.sessionId, summary.organizationName))
+        launchSimulatedTracking(context, runtime, summary.copy(organizationName = "Other display name"), other.sessionId)
         waitFor("the second session interrupted") {
             runBlocking { tracking.screen(source.account(), partition).session(second)!!.state } == TrackingSessionState.INTERRUPTED
         }
@@ -243,6 +355,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
         assertEquals(listening, collector.runningSessionId)
         assertEquals(TrackingSessionState.RECORDING, tracking.screen(source.account(), partition).session(first)!!.state)
         assertNotNull(trackingNotification())
+        assertEquals(context.getString(R.string.enterprise_tracking_notification_title, summary.organizationName), title())
         trackingNotification()!!.notification.actions.single().actionIntent.send()
         waitFor("the stop from the notification") { trackingNotification() == null && runtime.collector == null }
     }

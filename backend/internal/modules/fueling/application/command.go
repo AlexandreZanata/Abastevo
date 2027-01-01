@@ -106,8 +106,15 @@ func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 		return Command{}, ErrMalformed
 	}
 	fields, ok := object(op.PayloadBytes(), payloadKeys)
+	var tankNumber int32
+	var tankReason string
 	if !ok {
-		return Command{}, ErrMalformed
+		fields, ok = object(op.PayloadBytes(), append(payloadKeys, "tank_number", "tank_reason"))
+		if !ok || json.Unmarshal(fields["tank_number"], &tankNumber) != nil || tankNumber < 1 || tankNumber > 256 ||
+			string(fields["tank_reason"]) == "null" || json.Unmarshal(fields["tank_reason"], &tankReason) != nil ||
+			(tankReason != "" && !fleet.ValidReason(tankReason)) {
+			return Command{}, ErrMalformed
+		}
 	}
 	d := &decoder{fields: fields}
 	asset, responsible := d.text(fields, "asset_id"), d.text(fields, "responsible_employee_id")
@@ -172,7 +179,7 @@ func parseOperation(op protocol.Operation, allowTrip bool) (Command, error) {
 		return Command{}, ErrUnsupported
 	}
 	return Command{valid: true, value: CommandInput{OperationID: op.ID(), PayloadDigest: op.PayloadDigest(), FuelingID: v.Entity.ID, AssetID: asset, ResponsibleID: responsible, AuthorMembershipID: v.MembershipID,
-		Declared: *input.Declared, Candidate: candidate, Reading: reading, MissingReason: reason, PlaceName: place}}, nil
+		Declared: *input.Declared, Candidate: candidate, Reading: reading, MissingReason: reason, PlaceName: place, TankNumber: tankNumber, TankReason: tankReason}}, nil
 }
 
 func candidateInput(scope kernel.OrgScope, v protocol.Envelope, asset, responsible, product, unit, quantity, paid string, discount, price, priceText *string, fill, payer, payment string, reading *Reading, reason, place *string) (fuel.CandidateInput, error) {

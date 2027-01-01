@@ -23,6 +23,7 @@ import {
   formatDateLong,
   t,
   renderLocaleHome,
+  markCurrent,
   renderLocalizedHeader,
   renderLocalizedFooter,
   renderHeaderLanguagePicker,
@@ -110,7 +111,7 @@ function addChatNotice(html, locale) {
   const end = '</article>';
   if (!html.includes(end)) throw new Error('Missing privacy policy article');
   const label = key => escapeHtml(t(locale, 'chatPrivacy.' + key));
-  const date = escapeHtml(formatDateLong('2026-12-28', locale));
+  const date = escapeHtml(formatDateLong('2027-01-01', locale));
   const paragraphs = ['choice', 'prices', 'budget', 'access', 'revoke']
     .map(key => `        <p>${label(key)}</p>`).join('\n');
   return html.replace(end, () => `${end}
@@ -267,7 +268,9 @@ export function build(options = {}) {
   const indexNowKey = readIndexNowKey(staticDir);
 
   // Validate the content manifest and Markdown sources before touching outDir.
+  const fiscal = options.fiscal ?? process.env.ABASTEVO_FISCAL === '1';
   const site = loadSite(root, {
+    fiscal,
     enableLocales: options.enableLocales,
     readingsDir: options.readingsDir,
     today: options.today,
@@ -327,6 +330,13 @@ export function build(options = {}) {
     }
     const toolsContent = fs.readFileSync(toolsSourcePath);
     const fingerprintedToolsName = `tools.${computeHash(toolsContent)}.js`;
+
+    // The Fiscal simulator runs locally on /fiscal/ only.
+    const fiscalAssets = ['fiscal.js', 'fiscal.css'].map(source => {
+      const dir = source.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+      const content = fs.readFileSync(path.join(dir, source), 'utf8');
+      return { source, name: source.replace('.', '.' + computeHash(content) + '.'), content };
+    });
 
     // Revendas is loaded only by its own page. Hash dependencies first.
     const storeAssets = new Map();
@@ -402,6 +412,7 @@ export function build(options = {}) {
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
 
     // 4. Write fingerprinted JS and CSS
+    if (fiscal) for (const asset of fiscalAssets) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     for (const asset of editorAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedJsName), jsContent);
     if (searchContent && fingerprintedSearchName) {
@@ -642,9 +653,10 @@ export function build(options = {}) {
         if (!footer) throw new Error(`${entry.outputRel}: missing shared footer marker`);
         if (header) {
           const picker = renderHeaderLanguagePicker(switchList, locale);
-          html = html.replace(header, chrome === 'locale'
+          const bar = chrome === 'locale'
             ? renderLocalizedHeader(site, locale, picker)
-            : sharedHeader.replace(languagePickerSlot, picker));
+            : sharedHeader.replace(languagePickerSlot, picker);
+          html = html.replace(header, () => markCurrent(bar, entry.route));
         }
         html = html.replace(footer, chrome === 'locale' ? renderLocalizedFooter(site, locale) : sharedFooter);
       }
@@ -670,6 +682,9 @@ export function build(options = {}) {
 
       // Asset reference rewrites
       if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
+      if (destRel === 'fiscal/index.html') {
+        for (const { source, name } of fiscalAssets) html = html.replaceAll('/assets/' + source, '/assets/' + name);
+      }
       if (destRel === 'pauta/index.html') {
         for (const [name, asset] of editorAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
       }
@@ -790,6 +805,8 @@ if (process.argv[1] === __filename) {
       options.storeUrl = args[++i];
     } else if (args[i] === '--api-origin' && args[i + 1]) {
       options.apiOrigin = args[++i];
+    } else if (args[i] === '--fiscal') {
+      options.fiscal = true;
     } else if (args[i] === '--out-dir' && args[i + 1]) {
       options.outDir = path.resolve(args[++i]);
     }

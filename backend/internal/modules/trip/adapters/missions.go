@@ -849,6 +849,10 @@ func (s *MissionStore) ReadMission(ctx context.Context, scope kernel.OrgScope, a
 // between two authority checks of the mission read and keeps those the
 // assignment command would accept (EligibleAssigneeTx); NextID is the last
 // scanned employee when more remain.
+type missionReadiness interface {
+	AssessMissionTx(context.Context, pgx.Tx, kernel.OrgScope, app.MissionActor, string, app.MissionView, *app.MissionAssigneePage) error
+}
+
 func (s *MissionStore) ListMissionAssignees(ctx context.Context, scope kernel.OrgScope, actor app.MissionActor, member, mission string, filter app.MissionAssigneeFilter) (app.MissionAssigneePage, error) {
 	if err := filter.Validate(); err != nil {
 		return app.MissionAssigneePage{}, err
@@ -889,6 +893,17 @@ func (s *MissionStore) ListMissionAssignees(ctx context.Context, scope kernel.Or
 		}
 		if more {
 			page.NextID = prior
+		}
+		if filter.Qualifications {
+			authority, ok := s.Authority.(missionReadiness)
+			if !ok {
+				return app.ErrUnavailable
+			}
+			views := []app.MissionView{record.View}
+			if err := withPlans(ctx, tx, queries, org, views); err != nil {
+				return err
+			}
+			return authority.AssessMissionTx(ctx, tx, scope, actor, member, views[0], &page)
 		}
 		return nil
 	})

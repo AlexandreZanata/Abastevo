@@ -380,7 +380,7 @@ INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal,
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
 RETURNING id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 `
 
 type CreateSuggestionParams struct {
@@ -409,6 +409,7 @@ func (q *Queries) CreateSuggestion(ctx context.Context, arg CreateSuggestionPara
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
@@ -879,7 +880,7 @@ func (q *Queries) GetReviewEvidence(ctx context.Context, id pgtype.UUID) (GetRev
 
 const getSuggestion = `-- name: GetSuggestion :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE id = $1
 `
@@ -896,13 +897,14 @@ func (q *Queries) GetSuggestion(ctx context.Context, id pgtype.UUID) (StationSug
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
 
 const getSuggestionByKey = `-- name: GetSuggestionByKey :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE account_id = $1 AND client_submission_id = $2
 `
@@ -924,6 +926,7 @@ func (q *Queries) GetSuggestionByKey(ctx context.Context, arg GetSuggestionByKey
 		&i.State,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.CheckedAt,
 	)
 	return i, err
 }
@@ -996,20 +999,25 @@ const listOwnedCorrections = `-- name: ListOwnedCorrections :many
 SELECT id, station_id, account_id, field, proposed_value, note, evidence_ref,
     proximity_bucket, client_submission_id, status, reason_codes,
     created_at, updated_at, decided_at
-FROM station_corrections
-WHERE account_id = $1
-ORDER BY created_at DESC
-LIMIT $3::int OFFSET $2::int
+FROM station_corrections AS mine
+WHERE mine.account_id = $1
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN $2::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_corrections AS a
+                 WHERE a.account_id = $1 AND a.id = $2::uuid) END,
+      $2::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT $3::int
 `
 
 type ListOwnedCorrectionsParams struct {
-	AccountID  pgtype.UUID `json:"account_id"`
-	PageOffset int32       `json:"page_offset"`
-	PageLimit  int32       `json:"page_limit"`
+	AccountID pgtype.UUID `json:"account_id"`
+	AfterID   pgtype.UUID `json:"after_id"`
+	PageLimit int32       `json:"page_limit"`
 }
 
 func (q *Queries) ListOwnedCorrections(ctx context.Context, arg ListOwnedCorrectionsParams) ([]StationCorrection, error) {
-	rows, err := q.db.Query(ctx, listOwnedCorrections, arg.AccountID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listOwnedCorrections, arg.AccountID, arg.AfterID, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1045,21 +1053,26 @@ func (q *Queries) ListOwnedCorrections(ctx context.Context, arg ListOwnedCorrect
 
 const listOwnedSuggestions = `-- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE account_id = $1
-ORDER BY created_at DESC
-LIMIT $3::int OFFSET $2::int
+    state, created_at, decided_at, checked_at
+FROM station_suggestions AS mine
+WHERE mine.account_id = $1
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN $2::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_suggestions AS a
+                 WHERE a.account_id = $1 AND a.id = $2::uuid) END,
+      $2::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT $3::int
 `
 
 type ListOwnedSuggestionsParams struct {
-	AccountID  pgtype.UUID `json:"account_id"`
-	PageOffset int32       `json:"page_offset"`
-	PageLimit  int32       `json:"page_limit"`
+	AccountID pgtype.UUID `json:"account_id"`
+	AfterID   pgtype.UUID `json:"after_id"`
+	PageLimit int32       `json:"page_limit"`
 }
 
 func (q *Queries) ListOwnedSuggestions(ctx context.Context, arg ListOwnedSuggestionsParams) ([]StationSuggestion, error) {
-	rows, err := q.db.Query(ctx, listOwnedSuggestions, arg.AccountID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listOwnedSuggestions, arg.AccountID, arg.AfterID, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1076,6 +1089,7 @@ func (q *Queries) ListOwnedSuggestions(ctx context.Context, arg ListOwnedSuggest
 			&i.State,
 			&i.CreatedAt,
 			&i.DecidedAt,
+			&i.CheckedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1120,44 +1134,6 @@ func (q *Queries) ListPendingCorrections(ctx context.Context, pageLimit int32) (
 			&i.ReasonCodes,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.DecidedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPendingSuggestions = `-- name: ListPendingSuggestions :many
-SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
-ORDER BY created_at ASC
-LIMIT $1::int
-`
-
-func (q *Queries) ListPendingSuggestions(ctx context.Context, pageLimit int32) ([]StationSuggestion, error) {
-	rows, err := q.db.Query(ctx, listPendingSuggestions, pageLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StationSuggestion
-	for rows.Next() {
-		var i StationSuggestion
-		if err := rows.Scan(
-			&i.ID,
-			&i.AccountID,
-			&i.ClientSubmissionID,
-			&i.Proposal,
-			&i.EvidenceRef,
-			&i.State,
-			&i.CreatedAt,
 			&i.DecidedAt,
 		); err != nil {
 			return nil, err
@@ -1319,6 +1295,18 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 // in T02 (approved/rejected), cancellation stays owner-side.
 func (q *Queries) LockAccountWrites(ctx context.Context, key string) error {
 	_, err := q.db.Exec(ctx, lockAccountWrites, key)
+	return err
+}
+
+const lockCorrectionTarget = `-- name: LockCorrectionTarget :exec
+SELECT pg_advisory_xact_lock(hashtextextended('station-correction-target:' || station_id::text || ':' || field, 0))
+FROM station_corrections WHERE id = $1
+`
+
+// Decisions about one station and field wait for each other, so two accepted
+// corrections never supersede each other's rows in opposite order (COR-06).
+func (q *Queries) LockCorrectionTarget(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockCorrectionTarget, id)
 	return err
 }
 
@@ -1674,6 +1662,83 @@ func (q *Queries) StageRegistryAssertion(ctx context.Context, arg StageRegistryA
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const supersedeOlderCorrections = `-- name: SupersedeOlderCorrections :many
+UPDATE station_corrections older
+SET status = 'superseded', reason_codes = ARRAY['superseded'], updated_at = now(), decided_at = now()
+FROM station_corrections accepted
+WHERE accepted.id = $1 AND accepted.status = 'accepted'
+  AND older.station_id = accepted.station_id AND older.field = accepted.field
+  AND older.status IN ('pending', 'auto_verified')
+  AND (older.created_at, older.id) < (accepted.created_at, accepted.id)
+RETURNING older.id
+`
+
+// The open corrections sent before the accepted one, for its station and field.
+func (q *Queries) SupersedeOlderCorrections(ctx context.Context, id pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, supersedeOlderCorrections, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const takePendingSuggestions = `-- name: TakePendingSuggestions :many
+WITH next AS (
+    SELECT p.id FROM station_suggestions p
+    WHERE p.state = 'pending' AND COALESCE(p.proposal->>'kind', '') = ''
+    ORDER BY p.checked_at NULLS FIRST, p.created_at, p.id
+    LIMIT $1::int FOR UPDATE SKIP LOCKED
+)
+UPDATE station_suggestions s SET checked_at = clock_timestamp()
+FROM next WHERE s.id = next.id
+RETURNING s.id, s.account_id, s.client_submission_id, s.proposal, s.evidence_ref,
+    s.state, s.created_at, s.decided_at, s.checked_at
+`
+
+// The next batch of the hourly check: what it never saw, then what waits longest
+// since the last look, so that a suggestion without an answer holds no other.
+func (q *Queries) TakePendingSuggestions(ctx context.Context, pageLimit int32) ([]StationSuggestion, error) {
+	rows, err := q.db.Query(ctx, takePendingSuggestions, pageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StationSuggestion
+	for rows.Next() {
+		var i StationSuggestion
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.ClientSubmissionID,
+			&i.Proposal,
+			&i.EvidenceRef,
+			&i.State,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const transformPoint = `-- name: TransformPoint :one

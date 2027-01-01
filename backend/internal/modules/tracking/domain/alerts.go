@@ -96,7 +96,7 @@ func EvaluateLongStop(tripID, sessionID, unitID string, fixes []TrackFix, now ti
 	}
 	var precise []TrackFix
 	for _, f := range fixes {
-		if !f.Coarse && f.Accuracy >= 0 && f.Accuracy <= MaxPreciseAccuracyMetres && validPoint(Point{Lat: f.Lat, Lon: f.Lon}) {
+		if f.Precise() {
 			precise = append(precise, f)
 		}
 	}

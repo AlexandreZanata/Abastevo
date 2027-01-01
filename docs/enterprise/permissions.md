@@ -101,6 +101,10 @@ Every permission used by any module is listed here. A module that needs a new ke
 
 | Key | Allows |
 |---|---|
+| `fiscal.ledger.manage` | Operating ledger, monthly summaries and non-fiscal drafts within the [permitted establishments](fiscal/establishments.md). No delegation, station authority, legal issuance or Stripe administration (org-permissions-v11, EDR-457). |
+| `fiscal.ledger.read` | Read the accountant statement, ageing and lists of the Fiscal ledger. No posting (org-permissions-v12, B-BR-FIS-250). |
+| `fiscal.document.read` / `fiscal.document.prepare` / `fiscal.document.approve` / `fiscal.document.export` | Read stored fiscal documents / prepare a draft / hold a stored document / take the package of a month (org-permissions-v12). |
+| `fiscal.document.issue` / `fiscal.document.cancel` | Nothing. Registered and granted to no role (org-permissions-v12). |
 | `org.settings.read` / `org.settings.manage` | Read / change organization settings and policies |
 | `org.structure.manage` | Create, read in full and archive units, cost centres, teams; their active names are read with `org.settings.read` (B-BR-EMP-730) |
 | `org.legal_entity.manage` | Declare legal entities and request verification |
@@ -189,6 +193,10 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Assign roles (`auth.role.assign`) | O | O¹ | — | — | — | — | — | — | — |
 | Delegate own role (`auth.delegation.manage`) | O | O | O | O | O | O | — | — | — |
 | Read settings (`org.settings.read`) | O | O | O | O | O | O | — | — | — |
+| Fiscal beta ledger and drafts (`fiscal.ledger.manage`) | O | O | — | — | O | — | — | — | — |
+| Read the Fiscal ledger, read and prepare documents (`fiscal.ledger.read`, `fiscal.document.read`, `fiscal.document.prepare`) | O | O | — | — | O | — | — | — | — |
+| Hold and export Fiscal documents (`fiscal.document.approve`, `fiscal.document.export`) | O | O | — | — | — | — | — | — | — |
+| Issue or cancel a Fiscal document (`fiscal.document.issue`, `fiscal.document.cancel`) | — | — | — | — | — | — | — | — | — |
 | Change settings (`org.settings.manage`) | O | O | — | — | — | — | — | — | — |
 | Manage structure (`org.structure.manage`) | O | O | — | — | — | — | — | — | — |
 | Declare legal entities (`org.legal_entity.manage`) | O | O | — | — | — | — | — | — | — |
@@ -536,3 +544,55 @@ current auditor is reduced at the next evaluation.
 B-BR-EMP-869), equal for the three roles that hold it. It is the only employee
 data the key opens: the register and its search need `idn.employee.read`, and
 any other name needs the permission of the screen that shows it.
+
+The [Fiscal beta](fiscal/workspace.md) amendment (`org-permissions-v11`,
+EDR-457) preserves every v10 cell and appends `fiscal.ledger.manage` for
+OWNER, ADMIN and FINANCE. [B-BR-FIS-207](fiscal/establishments.md) limits a
+direct unit role to its active establishment. A draft requires both ledger
+and preparation rights there. The archive and the accountant reports and
+files require company-wide rights. [Fiscal cash](fiscal/cash.md) and
+[payment schedules](fiscal/schedules.md) require both direct ledger and
+`fin.payment.record` permissions over the same scope, including reads.
+This admits OWNER and FINANCE. An ADMIN with
+delegated FINANCE has no cash access. Only the owner may start a
+sandbox checkout under the existing `subs.plan.manage` permission. Neither
+permission enables fiscal transmission.
+
+The Fiscal document amendment (`org-permissions-v12`,
+[B-BR-FIS-250](fiscal/archive.md#rules)) preserves every v11 cell and appends
+seven keys. Reading the ledger, reading documents and preparing them belong to
+OWNER, ADMIN and FINANCE. Approving and exporting belong to OWNER and ADMIN.
+Issuing and cancelling belong to nobody. None is delegable. `AUDITOR` gains
+nothing, and the complete company export keeps its own pair of permissions. The
+company context omits every `fiscal.*` key while Fiscal is closed.
+
+The [merchandise profile](fiscal/products.md) uses the existing
+organization-wide `fiscal.ledger.manage` permission. A company session
+may read the current declaration by stock SKU or open 55/65 draft.
+Saving requires fresh authentication and write entitlement. These
+two operations grant no integration client access or issuance rights.
+The [code search](fiscal/code-tables.md) needs the same permission to read a
+public table and stores nothing.
+
+The registry of [customers and suppliers](fiscal/parties.md) uses the same
+permission in its six operations. Saving, choosing and erasing require fresh
+authentication; saving and choosing also need write entitlement. No
+integration client reaches it.
+
+The [DPS preview](fiscal/nfse-preview.md) and the [NF-e and NFC-e
+preview](fiscal/goods-preview.md) are private company reads for synthetic
+data. Each checks both `fiscal.ledger.manage` and
+`org.legal_entity.manage` at organization scope in the same transaction.
+OWNER and ADMIN hold both. FINANCE alone cannot preview an establishment.
+Missing authority or pilot access returns 403. Neither preview has a
+machine grant, signature, number reservation or transmission.
+
+[Integration clients](fiscal/clients.md) require three additional fresh
+owner operations using the existing `subs.plan.manage` permission. Listing
+uses Read, a grant uses ConfigurationWrite and revocation uses ReduceAccess.
+The grant belongs to one direct OWNER assignment. A replacement OWNER
+can revoke it but cannot renew it or inherit the signing identity. The
+external API enforces the original direct mandate, current operating
+permissions, exact per-client scope, active organization and paid test
+term per call. This does not add a permission to the organization matrix
+or expose organization session routes to integration clients.

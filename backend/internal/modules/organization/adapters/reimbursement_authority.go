@@ -27,14 +27,15 @@ func (g ReimbursementAuthority) CheckReimbursementTx(ctx context.Context, tx pgx
 		return expense.ErrUnavailable
 	}
 	target := scope.OrgID().String()
-	if action == expense.ReimbursementOwn {
+	own := action == expense.ReimbursementOwn || action == expense.ReimbursementPropose
+	if own {
 		target = member
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, OwnTarget: action == expense.ReimbursementOwn}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, OwnTarget: own}
 	if err := guard.check(ctx, tx, scope, actor, member, target, policy); err != nil {
 		return err
 	}
-	if action == expense.ReimbursementWrite {
+	if action == expense.ReimbursementWrite || action == expense.ReimbursementPropose {
 		var state string
 		if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
 			return err

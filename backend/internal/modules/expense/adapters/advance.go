@@ -39,6 +39,8 @@ func advanceAction(kind app.AdvanceKind) string {
 func AdvanceAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
 		{Action: advanceAction(app.Given), TargetType: advanceTarget},
+		{Action: advanceTarget + ".proposed", TargetType: advanceTarget},
+		{Action: advanceTarget + ".declined", TargetType: advanceTarget},
 		{Action: advanceAction(app.Returned), TargetType: advanceTarget},
 		{Action: advanceAction(app.AdvanceReversal), TargetType: advanceTarget},
 	}
@@ -138,17 +140,35 @@ func readAdvance(ctx context.Context, queries *q.Queries, org, id string) (app.A
 }
 
 func (s ReimbursementStore) ReadAdvance(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, id string) (app.AdvanceView, error) {
+	return s.advanceView(ctx, scope, actor, member, id, app.ReimbursementRead)
+}
+func (s ReimbursementStore) ReadOwnAdvance(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, id string) (app.AdvanceView, error) {
+	return s.advanceView(ctx, scope, actor, member, id, app.ReimbursementOwn)
+}
+func (s ReimbursementStore) advanceView(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, id string, action app.ReimbursementAction) (app.AdvanceView, error) {
 	if !audit.ValidID(id) {
 		return app.AdvanceView{}, app.ErrNotFound
 	}
 	var view app.AdvanceView
-	err := s.transaction(ctx, scope, actor, member, app.ReimbursementRead, func(_ pgx.Tx, queries *q.Queries) error {
+	err := s.transaction(ctx, scope, actor, member, action, func(_ pgx.Tx, queries *q.Queries) error {
 		org := scope.OrgID().String()
 		found, row, err := readAdvance(ctx, queries, org, id)
 		if err != nil {
 			return err
 		}
+		if action == app.ReimbursementOwn {
+			if err := ownAdvance(ctx, queries, org, member, actor.AccountID, row.EmployeeID); err != nil {
+				return err
+			}
+		}
 		view = app.AdvanceView{Advance: found, Costs: []app.AdvanceCost{}}
+		proposals, err := queries.AdvanceProposals(ctx, q.AdvanceProposalsParams{OrgID: org, AdvanceID: id})
+		if err != nil {
+			return err
+		}
+		for _, v := range proposals {
+			view.Proposals = append(view.Proposals, app.AdvanceProposal{ID: v.ID, ExpenseID: v.ExpenseID, Amount: v.Amount, AdvanceRevision: v.AdvanceRevision, ExpenseRevision: v.ExpenseRevision, State: v.Status})
+		}
 		if row.OpenCentavos == 0 {
 			return nil
 		}
@@ -185,6 +205,9 @@ func advanceIDs(id, operation string, in app.AdvanceInput) error {
 func (s ReimbursementStore) RecordAdvance(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, id, operation string, in app.AdvanceInput) (int64, bool, error) {
 	if in.Kind == app.Given {
 		id = operation
+	}
+	if in.ProposalID != "" && (in.Kind != app.Settlement || !audit.ValidID(in.ProposalID)) {
+		return 0, false, review.ErrInvalid
 	}
 	if err := advanceIDs(id, operation, in); err != nil {
 		return 0, false, err
@@ -274,6 +297,11 @@ func (s ReimbursementStore) RecordAdvance(ctx context.Context, scope kernel.OrgS
 					entry.HappenedOn, entry.Method = person.Today, "OTHER"
 				}
 				if err := queries.InsertAdvanceEntry(ctx, entry); err != nil {
+					return err
+				}
+			}
+			if in.ProposalID != "" {
+				if err := decideProposal(ctx, queries, org, member, id, operation, in, amount, true); err != nil {
 					return err
 				}
 			}

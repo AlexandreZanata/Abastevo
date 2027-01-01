@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -200,6 +201,15 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 		return empty, e
 	}
 	result.InvitationValidityDays = values.Values.Policies.InvitationValidityDays
+	if writable && !root.Pilot && d.State(root.State.String) == d.Active {
+		decision, err := queries.LatestFieldGPS(ctx, scope.OrgID().String())
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return empty, app.ErrUnavailable
+		}
+		if decision.Allowed && settingsInstant(decision.LeaseEnd) {
+			result.FieldGPSUntil = decision.LeaseEnd.Time.UTC().Format(time.RFC3339)
+		}
+	}
 	// Locks on proof/root/settings may have waited; capture clock and proof again.
 	fresh, e := contextProof(ctx, tx, actor)
 	if e != nil {
@@ -215,6 +225,7 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if e != nil {
 		return empty, e
 	}
+	result.FiscalDocumentPreparation = permissions.CanPrepareFiscalDraft(scope, member, candidates, now.Time, fresh && writable)
 	if result.ScopedPermissions, e = permissions.ScopedHints(scope, member, candidates, now.Time, fresh && writable); e != nil {
 		return empty, e
 	}

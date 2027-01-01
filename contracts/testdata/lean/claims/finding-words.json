@@ -1,0 +1,23 @@
+{"model":"claims/finding-words","rules":["BR-FIND-001"],"cases":[
+{"in":{"flags":[false],"numbers":[0,30],"type":"FT-001"},"out":{"note":"Não comprova fraude ou pagamento duplicado; dois abastecimentos reais ou rateio de um cupom podem coincidir.","title":"Possível abastecimento duplicado para revisão"}},
+{"in":{"flags":[false],"numbers":[31,30],"type":"FT-001"},"out":{}},
+{"in":{"flags":[true],"numbers":[31,30],"type":"FT-001"},"out":{"note":"Não comprova fraude ou pagamento duplicado; dois abastecimentos reais ou rateio de um cupom podem coincidir.","title":"Possível abastecimento duplicado para revisão"}},
+{"in":{"flags":[true,false],"numbers":[0,0,150],"type":"FT-002"},"out":{"note":"Não comprova adulteração; erros de digitação, foto ilegível ou troca de medidor podem ocorrer.","title":"Leitura inconsistente com a sequência do medidor"}},
+{"in":{"flags":[false,true],"numbers":[0,0,150],"type":"FT-002"},"out":{"note":"Não comprova adulteração; erros de digitação, foto ilegível ou troca de medidor podem ocorrer.","title":"Leitura inconsistente com a sequência do medidor"}},
+{"in":{"flags":[false,false],"numbers":[151000,3600,150],"type":"FT-002"},"out":{"note":"Não comprova adulteração; erros de digitação, foto ilegível ou troca de medidor podem ocorrer.","title":"Leitura inconsistente com a sequência do medidor"}},
+{"in":{"flags":[false,false],"numbers":[150000,3600,150],"type":"FT-002"},"out":{}},
+{"in":{"flags":[false],"numbers":[53,50,5],"type":"FT-003"},"out":{"note":"Não comprova desvio de combustível; tanque auxiliar ou erro de capacidade podem explicar.","title":"Volume acima da capacidade cadastrada do tanque"}},
+{"in":{"flags":[false],"numbers":[61,50,5],"type":"FT-003"},"out":{"note":"Não comprova desvio de combustível; tanque auxiliar ou erro de capacidade podem explicar.","title":"Volume acima da capacidade cadastrada do tanque"}},
+{"in":{"flags":[false],"numbers":[52,50,5],"type":"FT-003"},"out":{}},
+{"in":{"flags":[true],"numbers":[1,50,5],"type":"FT-003"},"out":{"note":"Não comprova desvio; o cadastro do tanque pode estar desatualizado.","title":"Produto incompatível com o tanque cadastrado"}},
+{"in":{"flags":[],"numbers":[100,10,121,10,20],"type":"FT-004"},"out":{"note":"Não comprova irregularidade; carga, trajeto, clima ou abastecimento omitido alteram o consumo.","title":"Consumo fora da faixa histórica do ativo"}},
+{"in":{"flags":[],"numbers":[100,10,59,10,20],"type":"FT-004"},"out":{"note":"Não comprova irregularidade; carga, trajeto, clima ou abastecimento omitido alteram o consumo.","title":"Consumo fora da faixa histórica do ativo"}},
+{"in":{"flags":[],"numbers":[100,10,120,10,20],"type":"FT-004"},"out":{}},
+{"in":{"flags":[false],"numbers":[1000,998],"type":"FT-005"},"out":{"note":"Não avalia autenticidade fiscal; pode ser anexo trocado ou erro de leitura.","title":"Documento divergente do registro operacional"}},
+{"in":{"flags":[true],"numbers":[1000,1000],"type":"FT-005"},"out":{"note":"Não avalia autenticidade fiscal; pode ser anexo trocado ou erro de leitura.","title":"Documento divergente do registro operacional"}},
+{"in":{"flags":[false],"numbers":[1000,999],"type":"FT-005"},"out":{}},
+{"in":{"flags":[],"numbers":[5251,5000,1000,5,1000],"type":"FT-006"},"out":{"note":"Não comprova perda ou sobrepreço; a referência vem de outros postos e instantes.","title":"Preço registrado acima da referência comparável"}},
+{"in":{"flags":[],"numbers":[5500,5000,1000,5,1000],"type":"FT-006"},"out":{"note":"Não comprova perda ou sobrepreço; a referência vem de outros postos e instantes.","title":"Preço registrado acima da referência comparável"}},
+{"in":{"flags":[],"numbers":[6000,5000,1000,5,1000],"type":"FT-006"},"out":{"note":"Não comprova perda ou sobrepreço; a referência vem de outros postos e instantes.","title":"Preço registrado acima da referência comparável"}},
+{"in":{"flags":[],"numbers":[5250,5000,1000,5,1000],"type":"FT-006"},"out":{}}
+]}

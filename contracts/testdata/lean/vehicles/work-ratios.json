@@ -1,0 +1,13 @@
+{"model":"vehicles/work-ratios","rules":["B-BR-DRV-15"],"cases":[
+{"in":[{"amount":10000,"metres":100000,"seconds":7200}],"out":{"per_hour":"5000","per_km":"100"}},
+{"in":[{"amount":10000,"metres":100000,"seconds":7200},{"amount":100,"metres":90000,"seconds":60}],"out":{"per_hour":"606000/121","per_km":"1010/19"}},
+{"in":[{"amount":1000,"metres":1000,"seconds":0},{"amount":0,"metres":99000,"seconds":0}],"out":{"per_hour":"","per_km":"10"}},
+{"in":[{"amount":-700,"metres":3000,"seconds":3600}],"out":{"per_hour":"-700","per_km":"-700/3"}},
+{"in":[{"amount":5,"metres":0,"seconds":0}],"out":{"per_hour":"","per_km":""}},
+{"in":[{"amount":5,"metres":0,"seconds":1}],"out":{"per_hour":"18000","per_km":""}},
+{"in":[{"amount":5,"metres":1,"seconds":0}],"out":{"per_hour":"","per_km":"5000"}},
+{"in":[{"amount":0,"metres":5,"seconds":5}],"out":{"per_hour":"0","per_km":"0"}},
+{"in":[{"amount":-3,"metres":7,"seconds":11},{"amount":3,"metres":7,"seconds":11}],"out":{"per_hour":"0","per_km":"0"}},
+{"in":[{"amount":1,"metres":3,"seconds":7},{"amount":1,"metres":3,"seconds":7},{"amount":1,"metres":3,"seconds":7}],"out":{"per_hour":"3600/7","per_km":"1000/3"}},
+{"in":[{"amount":12345,"metres":67891,"seconds":23456},{"amount":-345,"metres":1,"seconds":1}],"out":{"per_hour":"14400000/7819","per_km":"3000000/16973"}}
+]}

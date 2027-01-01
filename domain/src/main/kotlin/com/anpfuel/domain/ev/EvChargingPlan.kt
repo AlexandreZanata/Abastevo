@@ -529,7 +529,7 @@ object EvChargingPlanRules {
     fun bestPerSite(candidates: List<EvChargingCandidate>): List<EvChargingCandidate> =
         candidates.groupBy { it.siteId }.values.map { group ->
             group.sortedWith(
-                compareByDescending<EvChargingCandidate> { it.powerW ?: -1 }
+                compareByDescending<EvChargingCandidate> { it.powerW ?: -1L }
                     .thenByDescending { it.current == ChargingCurrent.DC }
                     .thenBy { it.candidateId },
             ).first()

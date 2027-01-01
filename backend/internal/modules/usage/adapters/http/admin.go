@@ -54,7 +54,7 @@ func (h AdminHandler) report(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "usage.invalid")
 		return
 	case err != nil:
-		writeError(w, r, http.StatusServiceUnavailable, "usage.unavailable")
+		unavailable(w, r, err)
 		return
 	}
 	body := reportDTO{TimeZone: "America/Sao_Paulo", ActivePaidAccounts: report.ActivePaidAccounts, Days: make([]dayDTO, 0, len(report.Days))}
@@ -69,10 +69,17 @@ func (h AdminHandler) report(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
-		writeError(w, r, http.StatusServiceUnavailable, "usage.unavailable")
+		unavailable(w, r, err)
 		return
 	}
 	httpapi.WriteJSON(w, r, http.StatusOK, "no-store", raw)
+}
+
+// unavailable leaves the cause for the log record of the request; the answer
+// never says it.
+func unavailable(w http.ResponseWriter, r *http.Request, err error) {
+	httpapi.NoteFailure(r.Context(), err)
+	writeError(w, r, http.StatusServiceUnavailable, "usage.unavailable")
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, status int, code string) {

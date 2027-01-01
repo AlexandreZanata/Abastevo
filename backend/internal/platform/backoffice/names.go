@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/unicode/norm"
 
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -19,6 +22,19 @@ import (
 
 func (s Suite) registerNames(r chi.Router) {
 	r.Post("/v1/admin/accounts/{id}/public-name/reset", s.resetPublicName)
+}
+
+var errReasonRepeatsName = errors.New("backoffice: the reason repeats the removed name")
+
+// repeatsName reports whether the reason has the words of the name in a row,
+// whatever the case, the spacing and the punctuation. A respelled name passes.
+func repeatsName(reason, name string) bool {
+	words := func(text string) string {
+		return " " + strings.Join(strings.FieldsFunc(strings.ToLower(norm.NFC.String(text)), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsDigit(r)
+		}), " ") + " "
+	}
+	return strings.Contains(words(reason), words(name))
 }
 
 // resetPublicName removes an app account's public name, takes it off its forum
@@ -40,6 +56,10 @@ func (s Suite) resetPublicName(w http.ResponseWriter, r *http.Request) {
 		removed, alias, err := accountpg.ResetPublicName(ctx, tx, m.TargetID)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
+		}
+		// Nothing can clear the audit later (B-BR-BO-47).
+		if repeatsName(m.Reason, removed) {
+			return adminapp.MutationResult{}, nil, errReasonRepeatsName
 		}
 		// Topics never received the alias before, and it may be a chosen
 		// login: only an opaque one signs them.
@@ -64,6 +84,8 @@ func (s Suite) resetPublicName(w http.ResponseWriter, r *http.Request) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
 	case errors.Is(err, accountdomain.ErrNoPublicName):
 		adminhttp.WriteError(w, r, http.StatusConflict, "account.no-public-name")
+	case errors.Is(err, errReasonRepeatsName):
+		adminhttp.WriteError(w, r, http.StatusBadRequest, "account.reason-repeats-name")
 	default:
 		// Storage errors carry no detail to the panel and answer 503.
 		s.Admin.FinishMutation(w, r, result, err, false)

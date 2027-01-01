@@ -3,8 +3,10 @@ import { bytes, count, dateTime, instant, moment } from './format.js';
 import { KINDS, STATES } from './fleet.js';
 import { AUTHORS, CATEGORIES, EMPLOYEES, FORMATS, FUELS, JOBS, METERS, READINGS, Reports, type Format } from './exports.js';
 import { auditArea } from './intelligencepanel.js';
+import { isUuid } from './model.js';
 import { day, known } from './reviewqueue.js';
 
+const companyScope = 'O arquivo abrange toda a empresa, mesmo quando um estabelecimento está selecionado no Fiscal.';
 const help: Record<Format, string> = {
   'fleet.asset_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto do cadastro.',
   'fleet.meter_reading_list.csv': 'Arquivo ZIP com a tabela CSV e o manifesto das leituras. Use o horário local deste aparelho.',
@@ -12,8 +14,13 @@ const help: Record<Format, string> = {
   'fin.accounting_competence.csv': 'CSV de despesas aprovadas no período por competência. Informe as duas datas.',
   'fin.accounting_cash.csv': 'CSV de despesas aprovadas no período por caixa. Informe as duas datas.',
   'rpt.period_summary.pdf': 'O período filtra os custos. As ordens de serviço e os achados abertos refletem a empresa. Preencha as duas datas ou deixe ambas em branco.',
-  'rpt.trip_logbook.pdf': 'PDF com até 200 viagens recentes, concluídas e aprovadas.',
-  'rpt.fueling_statement.pdf': 'PDF com até 200 registros recentes de abastecimento.',
+  'rpt.trip_logbook.pdf': 'Use as duas datas de referência para emitir um índice com todas as viagens concluídas e aprovadas e solicitar os volumes. Sem filtros, o PDF mostra as 200 mais recentes.',
+  'rpt.fueling_statement.pdf': 'O período usa o dia de referência de cada abastecimento. Informe as duas datas para emitir o índice e solicitar os volumes. Sem filtros, veja os 200 aprovados mais recentes.',
+  'fiscal.entries.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por lançamento, de 1 a 12 meses, em centavos. O saldo inicial do caixa fica de fora.',
+  'fiscal.income_statement.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por mês, de 1 a 12 meses, em centavos. Valores gerenciais, antes de qualquer imposto.',
+  'fiscal.open_balance.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por parcela ou conta em aberto no momento do pedido, com a idade do vencimento.',
+  'fiscal.cash.csv': companyScope + ' Arquivo ZIP com a tabela CSV e o manifesto. Uma linha por baixa, devolução ou estorno registrado, de 1 a 12 meses, em centavos. Separa o principal, os juros, o desconto e a tarifa, e inclui as baixas sem pagamento.',
+  'fiscal.archive_month.zip': 'Documentos de teste, sem valor fiscal. Arquivo ZIP com os XML guardados no mês e o manifesto com o SHA-256 de cada um. Se o mês exceder o limite, solicite um dia de cada vez.',
   'org.full_export.zip': 'Inclui tanques, ordens de serviço, achados e todos os eventos de auditoria até o pedido. Os proprietários da empresa recebem um aviso a cada pedido.',
   'data.market_comparison.json': 'Informe duas séries e suas revisões disponíveis no seu plano. O arquivo usa o formato JSON.',
 };
@@ -26,6 +33,11 @@ const auditLabel = (action: string): string => {
     case 'data.watch.replayed': return 'Acompanhamento de mercado retomado pela operação';
     case 'export.access.issued': return 'Acesso à exportação autorizado';
     case 'export.content.accessed': return 'Arquivo de exportação entregue';
+    case 'fiscal.archive.listed': return 'Notas guardadas consultadas';
+    case 'fiscal.archive.opened': return 'XML guardado consultado';
+    case 'fiscal.archive.hold_placed': return 'Nota guardada retida';
+    case 'fiscal.archive.hold_released': return 'Retenção de nota liberada';
+    case 'fiscal.archive.stored': return 'Nota guardada pela operação';
     case 'document.access.issued': return 'Acesso ao documento autorizado';
     case 'document.content.accessed': return 'Conteúdo de documento entregue';
     case 'location.live.accessed': return 'Localização ao vivo consultada';
@@ -93,7 +105,13 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     make(parent, 'dt', '', name); make(parent, 'dd', '', value);
   };
 
-  const reports = panel('exports', 'Minhas exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
+  const reports = panel('exports', 'Relatórios e exportações', 'Somente você pode baixar seus pedidos. Cada acesso exige confirmação recente da sua identidade e fica registrado.');
+  const studio = make(reports.section, 'section', 'pdf-studio');
+  make(studio, 'h3', '', 'Emitir um PDF');
+  make(studio, 'p', '', 'Cada emissão tem um número de série e um QR Code por página. Quem receber o arquivo pode conferir a cópia sem entrar na empresa. Essa conferência pública continua depois que o arquivo expira e não pode ser cancelada.');
+  const cards = area(studio, 'report-options');
+  const publicCheck = button(reports.section, 'verify-reports', 'Verificar autenticidade de um PDF');
+  publicCheck.onclick = () => { browser.open('/empresas/verificar/', '_blank', 'noopener,noreferrer'); };
   const create = form(reports.section, 'exports-create');
   const kinds = dropdown(create, 'exports-kind', 'Relatório', {});
   kinds.required = true;
@@ -115,8 +133,12 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const data = make(detail, 'dl', 'exports-data', '', 'record-fields');
   const detailHelp = make(detail, 'p', 'exports-detail-help', '', 'field-help');
   const actions = area(detail, 'state-actions');
+  const volumes = area(detail, 'state-actions');
   const refresh = button(actions, 'exports-refresh', 'Atualizar pedido');
   const download = button(actions, 'exports-download', 'Baixar arquivo'); download.className = 'button-primary';
+
+  const verify = button(actions, 'exports-verify', 'Conferir esta emissão');
+  verify.hidden = true;
 
   const audit = panel('audit', 'Pesquisar auditoria', 'Consulte os registros mais recentes. Todos os filtros são opcionais. As datas usam o horário local deste aparelho.');
   const query = form(audit.section, 'audit-query');
@@ -136,11 +158,29 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const auditList = make(audit.section, 'ul', 'audit-list', '', 'record-list');
   auditList.setAttribute('aria-label', 'Eventos encontrados');
 
+  const month = (id: string, label: string) => {
+    const field = input(fields, id, label, 'month', true);
+    field.min = '2000-01'; field.max = '2099-12'; field.placeholder = 'AAAA-MM';
+  };
   function choose() {
     const kind = kinds.value;
+    for (const card of cards.querySelectorAll('button')) card.setAttribute('aria-pressed', String(card.value === kind));
     fields.replaceChildren(); request.hidden = !known(FORMATS, kind);
     hint.textContent = known(FORMATS, kind) ? help[kind] : '';
     switch (kind) {
+      case 'rpt.trip_logbook.pdf':
+      case 'rpt.fueling_statement.pdf': {
+        const start = input(fields, 'exports-period_start', 'Data inicial', 'date');
+        const end = input(fields, 'exports-period_end', 'Data final', 'date');
+        const asset = input(fields, 'exports-asset_id', 'ID do veículo (opcional)');
+        const sync = () => {
+          const series = !!(start.value || end.value || asset.value);
+          start.required = end.required = series;
+          end.min = start.value; start.max = end.value;
+        };
+        for (const f of [start,end,asset]) f.oninput = sync;
+        break;
+      }
       case 'fleet.asset_list.csv':
         dropdown(fields, 'exports-state', 'Situação do ativo', { '': 'Todos, exceto arquivados', ...STATES });
         dropdown(fields, 'exports-kind-filter', 'Tipo de ativo', all(KINDS));
@@ -161,6 +201,16 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         input(fields, 'exports-period_start', 'Data inicial', 'date', !summary);
         input(fields, 'exports-period_end', 'Data final', 'date', !summary);
         if (summary) dropdown(fields, 'exports-include_pending', 'Custos do período', { '': 'Somente aprovados', yes: 'Mostrar pendências em separado' });
+        break;
+      }
+      case 'fiscal.entries.csv':
+      case 'fiscal.income_statement.csv':
+      case 'fiscal.cash.csv':
+        month('exports-from', 'Primeiro mês'); month('exports-to', 'Último mês');
+        break;
+      case 'fiscal.archive_month.zip': {
+        month('exports-month', 'Mês do recibo');
+        input(fields, 'exports-day', 'Somente um dia do mês (opcional)', 'date');
         break;
       }
       case 'data.market_comparison.json':
@@ -192,12 +242,27 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
       audit.company.textContent = c.audits ? authority!.organization.name : '';
       create.reset(); lookup.reset(); query.reset();
       const allowed = Object.keys(FORMATS).filter(k => c.allowed(k));
+      cards.replaceChildren();
+      for (const key of allowed) {
+        const format = key as Format;
+        if (FORMATS[format][2] !== 'application/pdf') continue;
+        const card = button(cards, '', '');
+        card.value = key;
+        make(card, 'span', '', 'PDF', 'eyebrow');
+        make(card, 'strong', '', FORMATS[format][0]);
+        make(card, 'span', '', help[format], 'field-help');
+        card.onclick = () => {
+          kinds.value = key; choose();
+          (fields.querySelector<HTMLInputElement>('input') ?? request).focus();
+        };
+      }
+      studio.hidden = !cards.childElementCount;
       options(kinds, { '': 'Escolha o relatório', ...Object.fromEntries(allowed.map(k => [k, FORMATS[k as Format][0]])) });
       choose();
     }
     const canRequest = kinds.options.length > 1;
     create.hidden = !canRequest;
-    notice.textContent = busy === 'exports' ? 'Consultando o servidor…' : state.message ||
+    notice.textContent = busy === 'exports' ? (c.downloading ? 'Baixando o arquivo. Pode levar até dois minutos.' : 'Consultando o servidor…') : state.message ||
       (!canRequest && c.exports ? 'O acesso atual permite consultar pedidos, mas nenhum formato de leitura está habilitado.' : '');
     retry.hidden = !c.retryable;
     next.hidden = !state.cursor || state.filter !== filter.value;
@@ -207,6 +272,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         const item = make(list, 'li');
         make(item, 'strong', '', FORMATS[row.kind][0]);
         make(item, 'p', '', dateTime(row.requested) + ' · ' + JOBS[row.state]);
+        if (row.serial) make(item, 'p', '', 'Série · ' + row.serial, 'field-help');
         const open = button(item, '', 'Ver pedido');
         open.setAttribute('aria-label', 'Ver pedido de ' + FORMATS[row.kind][0] + ' de ' + moment(row.requested));
         open.onclick = () => { void c.read(row.id); };
@@ -215,17 +281,47 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     detail.hidden = !job;
     if (selected !== job) {
       selected = job;
-      data.replaceChildren(); title.textContent = ''; detailHelp.textContent = '';
+      data.replaceChildren(); volumes.replaceChildren(); volumes.hidden = true; title.textContent = ''; detailHelp.textContent = '';
+      verify.hidden = true; verify.onclick = null;
       if (job) {
         title.textContent = FORMATS[job.kind][0];
         pair(data, 'Situação', JOBS[job.state]); pair(data, 'Solicitado em', moment(job.requested));
+        if (job.kind.startsWith('fiscal.') && job.kind.endsWith('.csv')) pair(data, 'Abrangência', companyScope);
         const params = JSON.parse(job.params);
         if (day(params.period_start) && day(params.period_end)) pair(data, 'Período', date(params.period_start) + ' a ' + date(params.period_end));
+        if (typeof params.from === 'string' && typeof params.to === 'string') pair(data, 'Período', date(params.from) + ' a ' + date(params.to));
+        if (day(params.day) || typeof params.month === 'string') pair(data, 'Período', date(params.day ?? params.month));
+        if (job.kind === 'rpt.trip_logbook.pdf' || job.kind === 'rpt.fueling_statement.pdf') {
+          if (isUuid(params.asset_id)) pair(data, 'Veículo', params.asset_id);
+          if (day(params.period_start) && day(params.period_end)) {
+            title.textContent = 'Índice · ' + FORMATS[job.kind][0];
+            if (job.file && job.serial && c.downloadable && job.file.rows <= 200 && job.file.rows > 0) {
+              volumes.hidden = false;
+              const items = Object.fromEntries(Array.from({length:job.file.rows},(_,i)=>[i+1,'Volume '+(i+1)+' de '+job.file!.rows]));
+              const part = dropdown(volumes, 'exports-volume', 'Até 200 registros por PDF', items);
+              const issue = button(volumes, 'exports-volume-issue', 'Emitir volume');
+              issue.onclick = () => {
+                if (c.state.job === job && c.downloadable && !c.retryable && browser.confirm('Emitir ' + part.selectedOptions[0].textContent + ' do índice ' + job.serial + '?'))
+                  void c.request(job.kind, {index_id:job.id,volume:part.value}, browser.crypto.randomUUID());
+              };
+            }
+          } else if (isUuid(params.index_id) && Number.isSafeInteger(params.volume)) {
+            pair(data, 'Volume', String(params.volume));
+            volumes.hidden = false;
+            button(volumes, 'exports-index', 'Voltar ao índice').onclick = () => void c.read(params.index_id);
+          }
+        }
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
         if (job.file) {
-          pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (job.file.rows === 1 ? ' registro' : ' registros'));
+          pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (day(params.period_start) && ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf'].includes(job.kind) ? job.file.rows === 1 ? ' volume' : ' volumes' : job.file.rows === 1 ? ' registro' : ' registros'));
           pair(data, 'Validade', dateTime(job.file.expires));
+        }
+        if (job.serial) {
+          pair(data, 'Número de série', job.serial);
+          const reference = '/empresas/verificar/#' + job.serial + '/1';
+          verify.onclick = () => { browser.open(reference, '_blank', 'noopener,noreferrer'); };
+          verify.hidden = false;
         }
         pair(data, 'ID do pedido', job.id);
         detailHelp.textContent = job.failure || (job.state === 'EXPIRED' || job.file && Date.parse(job.file.expires) <= Date.now()
@@ -254,7 +350,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
     for (const panel of [audit, reports]) {
       for (const element of panel.section.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>('input,button,select')) {
         // The schedules inside this section lock their own controls.
-        if (!element.closest('#schedules-panel')) element.disabled = !!busy || (create.contains(element) && c.retryable);
+        if (!element.closest('#schedules-panel')) element.disabled = !!busy || ((create.contains(element) || studio.contains(element)) && c.retryable);
       }
     }
   }

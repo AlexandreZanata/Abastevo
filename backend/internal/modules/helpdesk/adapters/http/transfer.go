@@ -142,7 +142,7 @@ func (h *Handler) address(r *http.Request) string {
 
 func busy(w http.ResponseWriter, r *http.Request) {
 	retryAfter(w, placeWait)
-	fail(w, r, application.ErrUnavailable)
+	idle(w, r)
 }
 
 func readPartBody(body io.Reader, length int64) ([]byte, error) {

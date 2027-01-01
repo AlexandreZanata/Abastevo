@@ -48,6 +48,8 @@ func run(args []string, getenv func(string) string) error {
 		return runModeration(args[1:], getenv)
 	case "privacy":
 		return runPrivacy(args[1:], getenv)
+	case "modules":
+		return runModules(args[1:])
 	case "monitoring":
 		return runMonitoring(args[1:], getenv)
 	case "prices":
@@ -104,6 +106,9 @@ const usage = `usage:
   ops privacy erase --contributor <id> --reason <text> [--client-key <k>] [--operator <id>]
   ops privacy replay --contributor <id> [--operator <id>]
   ops monitoring eval [--webhook <url>] [--backup-manifest <path>] [--state <path>] [--repeat <duration>]
+  ops modules check [--module <name>]  (every contract once, reads only; error when one is broken)
+  ops modules list [--module <name>]
+  ops modules probe --base <https address> [--module <name>]  (public addresses, without an account or a database)
   ops prices history --weeks <n> [--operator <id>]
   ops prices compare [--operator <id>]
   ops sources [--weeks <n>]
@@ -133,6 +138,8 @@ const usage = `usage:
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled
       --operation-id <uuid> --expected-revision <n> [--operator <uuid>]
   ops enterprise trial start --org <uuid> --grant-id <uuid> --operation-id <uuid> [--operator <uuid>]
+  ops enterprise fiscal-checkout show --org <uuid> [--operator <uuid>]
+  ops enterprise fiscal-checkout resolve --org <uuid> --checkout <uuid> --reason link.unused|session.expired --operation-id <uuid> [--operator <uuid>]
   ops enterprise billing suspend --org <uuid> --approval-id <uuid> --operation-id <uuid> [--operator <uuid>]
   ops enterprise billing bind --org <uuid> --approval-id <uuid> --operation-id <uuid> [--operator <uuid>]
   ops enterprise adjustment post --org <uuid> --approval-id <uuid> --operation-id <uuid> [--operator <uuid>]

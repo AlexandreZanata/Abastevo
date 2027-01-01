@@ -74,7 +74,7 @@ class EnterpriseChecklistHttpGateway(private val client: CompanyAccessClient) : 
         if (!Checklist.canonicalId(assetId) || !Checklist.canonicalId(runId)) return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
         val path = "/v1/orgs/${context.partition.organizationId}/checklists/assets/$assetId/runs/$runId/read"
         return decode(post(context, path, JSONObject())) { root ->
-            keys(root, RUN_KEYS, setOf("released_at"))
+            keys(root, RUN_KEYS, setOf("released_at", "comparison", "photos"))
             if (root.strictString("run_id") != runId || root.strictString("asset_id") != assetId) throw BindingDenied()
             require(root.strictString("data_mode") == context.dataMode.name)
             val templateId = root.strictString("template_id").also { require(Checklist.canonicalId(it)) }

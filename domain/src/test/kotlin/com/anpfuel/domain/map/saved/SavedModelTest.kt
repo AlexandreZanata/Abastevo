@@ -15,6 +15,8 @@ class SavedModelTest {
         assertEquals(-180_000_000L, GeoPoint.parse("0", "-180.000000000").lonMicro)
         assertEquals(0L, GeoPoint.parse("0.0000004", "0").latMicro)
         assertEquals(1L, GeoPoint.parse("0.0000005", "0").latMicro)
+        // Track files of other apps carry the full digits of a double.
+        assertEquals(1_123_457L, GeoPoint.parse("1.123456789012345678", "0").latMicro)
     }
 
     @Test fun `malformed or out of range coordinates are refused never clamped`() {

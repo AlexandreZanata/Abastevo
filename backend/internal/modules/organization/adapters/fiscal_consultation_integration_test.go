@@ -108,7 +108,14 @@ func TestReviewedFiscalSourceRecordsOneScopedObservation(t *testing.T) {
 	if _, err := record(serving, op, doc, connection, 1, 2, "AUTHORIZED_AS_OF", "TEST_AUTHORIZED", observed); linkSQLState(err) != "23514" {
 		t.Fatalf("configured connection could record a result: %v", err)
 	}
-	exec(`UPDATE org_connections SET state='ACTIVE',revision=2 WHERE org_id=$1 AND id=$2`, org, connection)
+	// Activation must run under the same organization scope as the connector.
+	var activatedRevision int64
+	if err := database.WithOrgTx(ctx, serving, fx.scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `UPDATE org_connections SET state='ACTIVE',revision=revision+1
+ WHERE org_id=$1 AND id=$2 AND state='CONFIGURED' AND revision=1 RETURNING revision`, org, connection).Scan(&activatedRevision)
+	}); err != nil || activatedRevision != 2 {
+		t.Fatalf("scoped fiscal activation: revision %d, error %v", activatedRevision, err)
+	}
 	for _, candidate := range []struct {
 		label, document, conn string
 		at                    time.Time
@@ -123,9 +130,15 @@ func TestReviewedFiscalSourceRecordsOneScopedObservation(t *testing.T) {
 			t.Fatalf("%s accepted: %v", candidate.label, err)
 		}
 	}
+	outside, issued := fiscalFacts(t, fx.f.Admin, false), fiscalFacts(t, fx.f.Admin, true)
 	if rows, err := record(serving, op, doc, connection, 2, 2, "AUTHORIZED_AS_OF", "TEST_AUTHORIZED", observed); err != nil || rows != 1 {
 		t.Fatalf("exact confirmed fiscal result rejected: %d / %v", rows, err)
 	}
+	// BR-FIS-011. The observation moves the document and nothing else.
+	delete(outside, "org_documents")
+	delete(outside, "org_document_fiscal_consultations")
+	sameFacts(t, "a consultation", outside, fiscalFacts(t, fx.f.Admin, false))
+	sameFacts(t, "a consultation", issued, fiscalFacts(t, fx.f.Admin, true))
 	if err := database.WithOrgTx(ctx, serving, foreignScope, func(tx pgx.Tx) error {
 		var visible int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_document_fiscal_consultations`).Scan(&visible); err != nil {

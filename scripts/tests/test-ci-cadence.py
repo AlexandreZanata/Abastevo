@@ -3,7 +3,9 @@
 Uses the Python standard library so the fast helper suite needs no package
 installation. Validate workflow YAML independently when its shape changes.
 """
+import ast
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -184,6 +186,69 @@ class CadenceTests(unittest.TestCase):
             source = (ROOT / f'iosApp/Tests/{target}/{suite}.swift').read_text()
             self.assertIn(f'    func {test}() throws {{\n', source)
         self.assertIn('      fail-fast: false\n', workflow)
+
+
+class PanelBrowserTests(unittest.TestCase):
+    """Each browser test runs in a job that offers what the test needs."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('panel_browser_tests', ROOT / 'scripts/panel-browser-tests.py')
+        self.script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.script)
+        self.panels = (ROOT / '.github/workflows/panels.yml').read_text()
+
+    @staticmethod
+    def imports(path):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                yield from (alias.name.split('.')[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                yield node.module.split('.')[0]
+
+    def test_a_test_that_needs_the_database_is_not_in_the_job_without_one(self):
+        # browser.py refuses to load without the disposable database.
+        for path in self.script.selected('company'):
+            with self.subTest(test=path.name):
+                self.assertNotIn('browser', set(self.imports(path)))
+
+    def test_every_test_that_runs_elsewhere_has_its_leg(self):
+        legs = re.findall(r'(?m)^          - \{ leg: (\w+), run: (.+?) \}$', self.panels)
+        for name, place in self.script.COMPANY_ELSEWHERE.items():
+            if found := re.search(r'the (\w+) leg of panels\.yml', place):
+                with self.subTest(test=name):
+                    runs = dict(legs)[found.group(1)]
+                    self.assertTrue(name in runs or f'panel-browser-tests.py {found.group(1)}' in runs, runs)
+        self.assertEqual([path.name for path in self.script.selected('fiscal')],
+                         sorted(name for name, place in self.script.COMPANY_ELSEWHERE.items() if 'fiscal leg' in place))
+        self.assertIn('        run: \'"$PANEL_PYTHON" -B ${{ matrix.run }}\'\n', self.panels)
+
+    def test_the_fiscal_tests_get_the_database_and_no_other_service(self):
+        # They refuse a service setting that they did not ask for.
+        given = {'ANPFUEL_TEST_DATABASE_URL': 'x', 'ANPFUEL_TEST_STORAGE_ENDPOINT': 'y', 'PATH': 'z'}
+        self.assertEqual(self.script.environment('fiscal', given), {'ANPFUEL_TEST_DATABASE_URL': 'x', 'PATH': 'z'})
+        self.assertEqual(self.script.environment('company', given), given)
+        # They build the API with the module proxy off, and the restored cache
+        # may be older than go.sum. The printed page is read with poppler.
+        before = self.panels.split('      - name: The real API behind the panel\n', 1)[0]
+        for step in ('cd backend && go build ./cmd/migrate ./cmd/api', 'poppler-utils'):
+            self.assertRegex(before, rf"(?m)^        if: matrix\.leg == 'fiscal'\n        run: .*{re.escape(step)}$")
+
+    def test_the_public_site_is_built_with_the_page_that_its_test_opens(self):
+        sites = (ROOT / '.github/workflows/sites.yml').read_text()
+        self.assertIn('fiscal_browser.py', [path.name for path in self.script.selected('sites')])
+        self.assertRegex(sites, r"(?m)^    env:\n(?:      .*\n)*      ABASTEVO_FISCAL: '1'\n    steps:$")
+
+    def test_the_tools_of_every_test_are_pinned(self):
+        for group, requirements in (('company', 'business-web'), ('fiscal', 'business-web'), ('sites', 'landing')):
+            pinned = (ROOT / requirements / 'tests/requirements.txt').read_text()
+            if requirements == 'landing':
+                pinned += (ROOT / 'business-web/tests/requirements.txt').read_text()
+            for path in self.script.selected(group):
+                local = {file.stem for file in path.parent.glob('*.py')}
+                for name in set(self.imports(path)) - local - set(sys.stdlib_module_names):
+                    with self.subTest(test=path.name, tool=name):
+                        package = {'cv2': 'opencv-python-headless'}.get(name, name)
+                        self.assertRegex(pinned, rf'(?m)^{re.escape(package)}==')
 
 
 class UptimeTests(unittest.TestCase):

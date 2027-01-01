@@ -449,3 +449,57 @@ func TestSensitiveAccessMigrationUpgradeFailureRecoveryAndPreviousCompatibility(
 		}
 	}
 }
+
+func TestLivePageAuditOneTransactionAndRollback(t *testing.T) {
+	f, _, log := newAccessFixture(t)
+	a, b := f.Organizations[0], f.Organizations[1]
+	scope := a.Scope(t)
+	records := make([]domain.SensitiveAccess, 100)
+	for i := range records {
+		records[i] = sensitive(domain.LocationLive, domain.AccessServed, i+1, i+1)
+		records[i].TargetID = accessID(1000 + i)
+	}
+	persist := func(records []domain.SensitiveAccess) error {
+		return database.WithOrgTx(t.Context(), f.Runtime, scope, func(tx pgx.Tx) error {
+			return log.RecordLiveAccessTx(t.Context(), tx, scope, records)
+		})
+	}
+	// Competing reads may never serve twice under the same request IDs.
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { results <- persist(records) }()
+	}
+	if e1, e2 := <-results, <-results; (e1 == nil) == (e2 == nil) {
+		t.Fatal("expected exactly one successful audit", e1, e2)
+	}
+	if ev, details := accessCounts(t, f, a.ID); ev != 100 || details != 100 {
+		t.Fatal("page evidence lost", ev, details)
+	}
+	if ev, details := accessCounts(t, f, b.ID); ev != 0 || details != 0 {
+		t.Fatal("cross-tenant audit")
+	}
+	var commits, targets int
+	if err := f.Admin.QueryRow(t.Context(), "SELECT count(DISTINCT xmin::text),count(DISTINCT target_id) FROM org_audit_events WHERE org_id=$1", a.ID).Scan(&commits, &targets); err != nil || commits != 1 || targets != 100 {
+		t.Fatal(err, commits, targets)
+	}
+	for i := range records {
+		records[i].RequestID = accessID(2000 + i)
+		records[i].AccessID = records[i].RequestID
+	}
+	if _, err := f.Admin.Exec(t.Context(), "ALTER TABLE org_sensitive_access_events ADD CONSTRAINT simulate_failure CHECK(operation_id<>'"+accessID(2050)+"'::uuid)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := persist(records); err == nil {
+		t.Fatal("partial audit returned success")
+	}
+	if ev, details := accessCounts(t, f, a.ID); ev != 100 || details != 100 {
+		t.Fatal("partial rows committed", ev, details)
+	}
+	if err := database.WithOrgTx(t.Context(), f.Runtime, b.Scope(t), func(tx pgx.Tx) error { return log.RecordLiveAccessTx(t.Context(), tx, scope, records[:1]) }); err == nil {
+		t.Fatal("accepted foreign transaction")
+	}
+	records[0].AccountID = accessID(909)
+	if err := persist(records[:2]); err == nil {
+		t.Fatal("accepted mixed actors")
+	}
+}

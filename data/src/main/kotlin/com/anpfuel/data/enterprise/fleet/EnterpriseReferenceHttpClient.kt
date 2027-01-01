@@ -42,6 +42,7 @@ class EnterpriseReferenceHttpClient(
     private val source: EnterpriseOperationSessionSource,
     private val signer: EnterpriseDeviceSigner,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val routeCache: com.anpfuel.application.enterprise.route.EnterpriseRouteStore? = null,
 ) : EnterpriseReferenceTransport, TripFieldReader {
     private val http = http.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).cookieJar(CookieJar.NO_COOKIES).cache(null)
@@ -51,50 +52,79 @@ class EnterpriseReferenceHttpClient(
     override suspend fun pull(attempt: EnterpriseQueueAttempt, cursor: String?, heldRevision: Long?): EnterpriseReferencePull =
         withContext(Dispatchers.IO) {
             try {
-                attempt.assertCurrent()
-                val partition = attempt.partition
-                if (partition.origin != source.apiOrigin) throw EnterpriseLocalDenied()
-                if ((cursor == null) != (heldRevision == null)) throw EnterpriseQueueDeliveryFailure()
-                val session = source.proof(attempt)
-                val request = ReferenceFeedRequest.create(ReferenceFeedRequestSnapshot(newId(), session.familyId, session.accessToken,
-                    attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, cursor))
-                val raw = request.canonicalBytes
-                val path = "/v1/orgs/${partition.organizationId}/sync/reference"
-                val binding = EnterpriseAccessBinding(session.accountId, source.apiOrigin, session.familyId, attempt.account.epoch)
-                if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
-                val headers = signer.headers(binding, path, raw.copyOf()).toMap()
-                require(headers.keys == PROOF_HEADERS && headers.values.all { value ->
-                    value.length in 1..2048 && value.all { it.code in 33..126 }
-                })
-                if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
-                val call = Request.Builder().url(source.apiOrigin + path).header("Origin", source.apiOrigin)
-                    .header("Accept", "application/json").header("Cache-Control", "no-store")
-                    .post(raw.toRequestBody(JSON)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
-                attempt.assertCurrent()
-                awaitCompanyResponse(http.newCall(call)).use { response ->
-                    if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
-                    val retryAfter = EnterpriseRetryAfter.parse(response.headers.values("Retry-After").singleOrNull(),
-                        response.headers.values("Date").singleOrNull())
-                    if (response.code == 404) throw EnterpriseReferenceNotFound()
-                    require(response.headers.values("Set-Cookie").isEmpty() && response.headers.values("ETag").isEmpty() &&
-                        response.headers.values("Cache-Control").singleOrNull()?.equals("no-store", true) == true)
-                    val body = response.body ?: throw EnterpriseQueueDeliveryFailure(retryAfter)
-                    require(response.headers.values("Content-Type").size == 1 && body.contentType()?.let {
-                        it.type == "application" && it.subtype == "json"
-                    } == true)
-                    if (response.code != 200) throw EnterpriseQueueDeliveryFailure(retryAfter)
-                    val input = body.source()
-                    require(!input.request(ReferenceFeedResponse.MAX_BYTES.toLong() + 1))
-                    val decoded = ReferenceFeedResponse.parse(input.readByteArray(), request, heldRevision)
-                    if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
-                    EnterpriseReferencePull(request, decoded)
-                }
+                // An older server refuses the tanks that it does not know; the list still opens without them.
+                ask(attempt, cursor, heldRevision, equipment = true)
+                    ?: ask(attempt, cursor, heldRevision, equipment = false)
+                    ?: throw EnterpriseQueueDeliveryFailure()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (denied: EnterpriseLocalDenied) { throw denied }
             catch (notFound: EnterpriseReferenceNotFound) { throw notFound }
             catch (failure: EnterpriseQueueDeliveryFailure) { throw failure }
             catch (_: Exception) { throw EnterpriseQueueDeliveryFailure() }
         }
+
+    /** One signed question; null only when the server refuses the request that asks for the tanks. */
+    private suspend fun ask(
+        attempt: EnterpriseQueueAttempt, cursor: String?, heldRevision: Long?, equipment: Boolean,
+    ): EnterpriseReferencePull? {
+        attempt.assertCurrent()
+        val partition = attempt.partition
+        if (partition.origin != source.apiOrigin) throw EnterpriseLocalDenied()
+        if ((cursor == null) != (heldRevision == null)) throw EnterpriseQueueDeliveryFailure()
+        val session = source.proof(attempt)
+        val request = ReferenceFeedRequest.create(ReferenceFeedRequestSnapshot(newId(), session.familyId, session.accessToken,
+            attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, cursor, equipment))
+        val raw = request.canonicalBytes
+        val path = "/v1/orgs/${partition.organizationId}/sync/reference"
+        val binding = EnterpriseAccessBinding(session.accountId, source.apiOrigin, session.familyId, attempt.account.epoch)
+        if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
+        val headers = signer.headers(binding, path, raw.copyOf()).toMap()
+        require(headers.keys == PROOF_HEADERS && headers.values.all { value ->
+            value.length in 1..2048 && value.all { it.code in 33..126 }
+        })
+        if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
+        val call = Request.Builder().url(source.apiOrigin + path).header("Origin", source.apiOrigin)
+            .header("Accept", "application/json").header("Cache-Control", "no-store")
+            .post(raw.toRequestBody(JSON)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+        attempt.assertCurrent()
+        return awaitCompanyResponse(http.newCall(call)).use { response ->
+            if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
+            val retryAfter = EnterpriseRetryAfter.parse(response.headers.values("Retry-After").singleOrNull(),
+                response.headers.values("Date").singleOrNull())
+            if (response.code == 404) throw EnterpriseReferenceNotFound()
+            if (response.code == 400 && equipment) return@use null
+            require(response.headers.values("Set-Cookie").isEmpty() && response.headers.values("ETag").isEmpty() &&
+                response.headers.values("Cache-Control").singleOrNull()?.equals("no-store", true) == true)
+            val body = response.body ?: throw EnterpriseQueueDeliveryFailure(retryAfter)
+            require(response.headers.values("Content-Type").size == 1 && body.contentType()?.let {
+                it.type == "application" && it.subtype == "json"
+            } == true)
+            if (response.code != 200) throw EnterpriseQueueDeliveryFailure(retryAfter)
+            val input = body.source()
+            require(!input.request(ReferenceFeedResponse.MAX_BYTES.toLong() + 1))
+            val decoded = ReferenceFeedResponse.parse(input.readByteArray(), request, heldRevision)
+            if (source.proof(attempt) != session) throw EnterpriseLocalDenied()
+            EnterpriseReferencePull(request, decoded)
+        }
+    }
+
+    private suspend fun localAttempt(context: EnterpriseContextSummary): EnterpriseQueueAttempt {
+        val attempt = source.attempt(source.account(), context.partition)
+        if (context.partition.origin != source.apiOrigin || attempt.enrollment.target.membershipId != context.membershipId)
+            throw EnterpriseLocalDenied()
+        return attempt
+    }
+
+    override suspend fun held(context: EnterpriseContextSummary, tripId: String, missionId: String?) =
+        withContext(Dispatchers.IO) {
+            val book = routeCache?.read(localAttempt(context))
+            book?.planFor(com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind.TRIP, tripId)
+                ?: missionId?.let { book?.planFor(com.anpfuel.domain.enterprise.route.RoutePlanOwnerKind.MISSION, it) }
+        }
+
+    override suspend fun retain(context: EnterpriseContextSummary, plan: com.anpfuel.domain.enterprise.route.EnterpriseRoutePlan) {
+        withContext(Dispatchers.IO) { routeCache?.savePlan(localAttempt(context), plan) }
+    }
 
     override suspend fun read(context: EnterpriseContextSummary, tripId: String): TripFieldReference? =
         withContext(Dispatchers.IO) {

@@ -280,7 +280,7 @@ func organizationAllows(state o.State, effect Effect) error {
 		}
 		return nil
 	case o.Suspended:
-		if effect == Read || effect == ReduceAccess || effect == RegularizePlan {
+		if effect == Read || effect == ReduceAccess || effect == RegularizePlan || effect == RetainedExport {
 			return nil
 		}
 		return ErrOrgSuspended

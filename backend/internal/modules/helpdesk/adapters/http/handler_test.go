@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
@@ -107,5 +111,127 @@ func TestAForgedAddressIsRefusedBeforeAnyByte(t *testing.T) {
 		httptest.NewRequest("GET", "/v1/helpdesk/content/x", nil),
 	} {
 		expect(t, router, req, 403, "helpdesk.auth-required")
+	}
+}
+
+// The support routes over a store and a storage that fail.
+type failingSupport struct {
+	SupportStore
+	err error
+}
+
+func (s failingSupport) Queue(context.Context, domain.Status, *application.Position, int) ([]application.Report, error) {
+	return nil, s.err
+}
+
+func (s failingSupport) SupportReport(context.Context, string) (application.Report, error) {
+	return application.Report{}, s.err
+}
+
+type readyFile struct{ application.Store }
+
+func (readyFile) FileByID(_ context.Context, id string) (application.StoredFile, error) {
+	return application.StoredFile{File: application.File{ID: id, Kind: domain.Picture, State: domain.Ready, Bytes: 4}, FinalKey: "private/key"}, nil
+}
+
+type failingObjects struct {
+	application.Objects
+	err error
+}
+
+func (o failingObjects) Open(context.Context, string, int64, int64, int64) (io.ReadCloser, error) {
+	return nil, o.err
+}
+
+func (o failingObjects) PutPart(context.Context, string, int, []byte) error { return o.err }
+
+// An outage leaves its class for the log and nothing else. A refusal, a
+// helpdesk that is switched off and a full download place leave none.
+func TestSupportOutageLeavesItsCause(t *testing.T) {
+	const id = "5c000000-0000-4000-8000-000000000001"
+	const private = "private subject of the account"
+	outage := fmt.Errorf("%w: %w", application.ErrUnavailable, &pgconn.PgError{Code: "42501", Message: private})
+	broken := failingObjects{err: errors.New("https://storage.invalid/" + private)}
+	service := func(objects application.Objects) *application.Service {
+		return &application.Service{Store: readyFile{}, Objects: objects, Secret: []byte(strings.Repeat("synthetic", 4)),
+			NewID: func() (string, error) { return id, nil }}
+	}
+	on := service(broken)
+	file := on.AdminLink(id, "").URL
+	for name, tc := range map[string]struct {
+		service     *application.Service
+		err         error
+		path, class string
+		status      int
+		full        bool
+	}{
+		"queue":          {on, outage, "/v1/admin/helpdesk/reports", "42501", 503, false},
+		"report":         {on, outage, "/v1/admin/helpdesk/reports/" + id, "42501", 503, false},
+		"storage":        {on, nil, file, "unknown", 503, false},
+		"not found":      {on, application.ErrNotFound, "/v1/admin/helpdesk/reports/" + id, "", 404, false},
+		"switched off":   {service(nil), outage, "/v1/admin/helpdesk/reports", "", 503, false},
+		"no place free":  {on, nil, file, "", 503, true},
+		"a bad position": {on, outage, "/v1/admin/helpdesk/reports?cursor=x", "", 400, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			admin, router := NewAdmin(nil, failingSupport{err: tc.err}, tc.service, nil, on.Secret), chi.NewRouter()
+			admin.RegisterRoutes(router)
+			ctx := httpapi.WithFailureNote(t.Context())
+			if tc.full {
+				for range cap(admin.downloads) {
+					admin.downloads <- struct{}{}
+				}
+				var leave context.CancelFunc
+				ctx, leave = context.WithCancel(ctx)
+				leave()
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, tc.path, nil))
+			if w.Code != tc.status || httpapi.NotedFailure(ctx) != tc.class {
+				t.Errorf("%d with cause %q, want %d %q", w.Code, httpapi.NotedFailure(ctx), tc.status, tc.class)
+			}
+			if tc.status == 503 && !strings.Contains(w.Body.String(), `"helpdesk.unavailable"`) || strings.Contains(w.Body.String(), "private") {
+				t.Errorf("answer %s", w.Body)
+			}
+		})
+	}
+}
+
+// The owner's routes and the support routes map an error in the same way.
+func TestARefusalLeavesNoCause(t *testing.T) {
+	for name, answer := range map[string]func(http.ResponseWriter, *http.Request, error){"support": refuse, "owner": fail} {
+		for _, tc := range []struct {
+			err    error
+			class  string
+			status int
+		}{
+			{application.ErrConflict, "", 409},
+			{application.Wait{Err: application.ErrRateLimited}, "", 429},
+			{fmt.Errorf("%w: %w", application.ErrUnavailable, &pgconn.PgError{Code: "53300"}), "53300", 503},
+		} {
+			ctx, w := httpapi.WithFailureNote(t.Context()), httptest.NewRecorder()
+			answer(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil), tc.err)
+			if w.Code != tc.status || httpapi.NotedFailure(ctx) != tc.class {
+				t.Errorf("%s: %v gives %d with cause %q", name, tc.err, w.Code, httpapi.NotedFailure(ctx))
+			}
+		}
+	}
+	ctx, w := httpapi.WithFailureNote(t.Context()), httptest.NewRecorder()
+	busy(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+	if w.Code != 503 || w.Header().Get("Retry-After") == "" || httpapi.NotedFailure(ctx) != "" {
+		t.Errorf("busy: %d with cause %q", w.Code, httpapi.NotedFailure(ctx))
+	}
+}
+
+// The storage error stays behind the refusal of the service.
+func TestStorageErrorsKeepTheirCause(t *testing.T) {
+	cause := errors.New("synthetic outage")
+	service := &application.Service{Objects: failingObjects{err: cause}}
+	_, opened := service.Open(t.Context(), application.Content{}, 0, 1)
+	stored := service.StorePart(t.Context(), application.PartTarget{Length: 1}, []byte("x"))
+	for _, err := range []error{opened, stored} {
+		if !errors.Is(err, application.ErrUnavailable) || !errors.Is(err, cause) {
+			t.Errorf("%v", err)
+		}
 	}
 }

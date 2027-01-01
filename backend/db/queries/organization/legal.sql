@@ -53,6 +53,18 @@ FROM org_establishments WHERE org_id=CAST(@org_id::text AS uuid) AND legal_entit
  AND (NULLIF(@after_id::text,'') IS NULL OR id>CAST(NULLIF(@after_id::text,'') AS uuid))
 ORDER BY id LIMIT @row_limit::int;
 
+-- name: ListFiscalEstablishments :many
+-- B-BR-FIS-200. Only what tells one place from another inside the company.
+SELECT e.id::text AS id,l.identifier AS root,substr(e.cnpj,9)::text AS suffix,e.trade_name,e.declared_role,(l.state='DECLARED')::boolean AS declared
+FROM org_establishments e JOIN org_legal_entities l ON l.org_id=e.org_id AND l.id=e.legal_entity_id
+WHERE e.org_id=CAST(@org_id::text AS uuid) AND l.kind='COMPANY' ORDER BY e.cnpj,e.created_at,e.id;
+
+-- name: FiscalUnitEstablishments :many
+-- B-BR-FIS-207. The establishments that these active units name now.
+SELECT DISTINCT u.establishment_id::text AS id FROM org_units u
+WHERE u.org_id=CAST(@org_id::text AS uuid) AND u.state='ACTIVE' AND u.establishment_id IS NOT NULL AND u.id::text=ANY(@units::text[])
+ORDER BY 1;
+
 -- name: InsertLegalEntity :exec
 INSERT INTO org_legal_entities(org_id,id,kind,legal_name,identifier,purpose,state)
 VALUES(CAST(@org_id::text AS uuid),CAST(@id::text AS uuid),@kind::text,@legal_name::text,@identifier::text,@purpose::text,'DECLARED');

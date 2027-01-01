@@ -31,9 +31,9 @@ func TestChecklistTemplateSchemaGuardsAndIsolation(t *testing.T) {
 		";GRANT UPDATE ON org_checklist_template_commands,org_checklist_template_versions,org_checklist_template_items,org_checklist_template_targets,org_checklist_policy_revisions TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	// EMP-CHECK-002: the version cascade now reaches the runs (000242), so the
-	// privilege to reach their append-only guards is granted too.
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_checklist_runs,org_checklist_run_answers,org_checklist_run_releases TO "+role); err != nil {
+	// The cascade reaches runs (000242) and photo links through their answers
+	// (000557). Grant TRUNCATE so the append-only guards are exercised.
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_checklist_runs,org_checklist_run_answers,org_checklist_run_releases,org_document_links TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	// EMP-TRIP-019: the cascade also reaches the trip checklist links and

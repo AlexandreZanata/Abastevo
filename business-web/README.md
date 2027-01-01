@@ -62,9 +62,114 @@ After a build, `python3 -B tests/workfleet.py` exercises job lookup, a
 paginated synthetic fleet, automatic replay updates, a local reference
 map, fence configuration and loss of permission. Use `--screenshots DIR`
 for local captures. The [web guide](../docs/enterprise/ux-web.md#5-data-and-freshness)
-defines the visible refresh interval and map limits. The signed
+defines the visible refresh interval and map limits. A temporary failure
+removes the positions and keeps the filters, fence and route being typed. A
+refusal or a company change clears both. The signed
 [vehicle adapter](../docs/enterprise/modules/imports-notifications-integrations.md#company-connection-registry)
 is separate from the phone recording flow.
+
+### Company guides and public PDF verification
+
+The panel and sign-in page link to `/empresas/ajuda/`. The guide shares the
+public site header, type, button sizes and keyboard focus indicators. It uses
+the [mobile tutorial](../docs/assets/app-tutorial/CAPTURE_CONTRACT.md) pattern
+for instructions, expected results, recovery and a highlighted control.
+A direct link uses the lesson key after `#`. The guide loads a fingerprinted
+catalog with no credentials. Searching and switching between the panel and
+Android are local operations. Only the open lesson loads its images.
+
+The full panel inventory is in `guide/lessons.json` and the Android inventory
+and source paths in `guide/mobile.json`. The build publishes only the fields
+needed for the lessons. It leaves out the three lessons and seven images of the closed Fiscal beta
+unless `ABASTEVO_FISCAL=1`. The guest profile picture comes directly from the
+mobile tutorial. Keep protected company windows out of all image captures.
+The Android steps for those windows must remain text-only. Confirm the
+guest entry point and marker position when its source capture changes.
+
+Use the project's Playwright environment, the reviewed local national street
+pack described below and an empty, private temporary directory. The renderer
+test creates synthetic PDFs and proof vectors without a live account. Run
+from the repository root with `PACK` pointing to the local `.abmap`.
+
+```sh
+work=$(mktemp -d)
+npm --prefix business-web run build
+(cd backend && ABASTEVO_SYNTHETIC_REPORT_DIR="$work" go test -p=1 -count=1 \
+  -run '^TestReportProofMatchesEveryTextStreamAndEveryReferencePixel$' \
+  ./internal/modules/intelligence/adapters)
+python3 -B business-web/scripts/capture_guide.py --out "$work/shots" \
+  --reports "$work" --atlas "$PACK"
+```
+
+Chromium uses test responses on loopback. The script starts the full Chromium
+in Portuguese, because date and file fields follow the language of the browser.
+Install it with `playwright install chromium`. A red border surrounds a measured
+control just for the screenshot. Capture the interface at its native size.
+Check each image for legibility, the intended target, synthetic records and
+the absence of personal data, document contents, secrets or active invitations.
+Date fields must show day, month and year.
+Copy reviewed JPEGs and the corresponding entries in `index.json` to
+`guide/captures/`. The index binds each image to a SHA-256 digest and the
+control's center for keyboard and small-screen zoom. A partial run accepts
+area names from the script's help. Use `fiscal-reports` for the accountant and
+stored document panels. For example, `operations` includes work order history,
+forecasts and tyre events, `monitoring` includes alert ownership and provider
+quality, and `accounts` includes replenishment. Only `reports` needs the proof
+vectors and only `maps` needs the local archive. Keep all unaffected index
+entries.
+Rebuild, run `npm --prefix business-web run check`, the Node suite and
+`python3 -B business-web/tests/guide.py`. Panel inventory changes require a
+matching lesson and an explicit review of the coverage test.
+
+The independent `/empresas/verificar/` page accepts a public QR reference or
+an original file. It never loads a company session, embeds a PDF, follows its
+links or uploads it. See [the receipt and page format](../docs/enterprise/modules/intelligence.md#pdf-issuance-and-verification).
+The download and audit acceptance test in `tests/browser.py` uses
+`EMP_EXPORT_BROWSER=1` with disposable PostGIS and MinIO fixtures. It checks
+the actual worker publication, public lookup and rejection of a modified file.
+For a dated fuel ledger or trip log, first issue the index, then choose a
+numbered volume from the completed index. Fuel statements use the reporting
+day recorded for each purchase or tank withdrawal. The timestamp displayed
+in the company's time zone may fall on a different day. The same requester
+needs current access for each operation. If the set changes across the
+original cutoff, generate a fresh index. A pending job never offers its
+temporary object for download. Verify the index and each volume independently.
+
+### Fiscal beta
+
+Open **Financeiro → Fiscal** in a selected company. The [panel](../docs/enterprise/fiscal/panel.md)
+requires organization-wide permission. The [public page](../landing/static/fiscal/index.html)
+at `/fiscal/` describes the beta. Use synthetic operations only. Entries,
+stock counts, cost summaries and draft requests have no fiscal value.
+Select **Conferir NFS-e** on a saved service draft to run the
+[transient review](../docs/enterprise/fiscal/nfse-review.md). Use
+synthetic values only. The result never authorizes issuance.
+[Checkout](../docs/enterprise/fiscal/stripe-operations.md) uses an isolated
+development sandbox. Never configure a provider or a certificate for the
+local browser scenarios.
+
+**Recebimentos e pagamentos** requires both company-wide ledger and
+payment permissions through the owner's or finance officer's own role.
+Delegation alone cannot authorize a cash read or write. The [cash workflow](../docs/enterprise/fiscal/cash.md)
+records externally observed transactions and manual statement checks.
+Device times may display a date outside the company's reporting month.
+Use only synthetic references. Never enter bank details or credentials.
+
+Use **Agenda por vencimento**, **Em atraso** or **Sem vencimento** in
+the same cash panel to review obligations across source months. Select
+an account to review [installments](../docs/enterprise/fiscal/schedules.md)
+or edit a monthly proposal before confirmation. The calendar uses the
+company's local day. A plan records expected amounts without moving funds.
+
+**Clientes da API Fiscal** lets the direct owner inspect shared usage,
+choose permissions and review an integration's public fingerprint. Use
+only the public part of an externally generated Ed25519 key pair. Rotate
+by registering and testing a different key before revoking the old one.
+Grant agenda and installment access separately from cash operations.
+Schedule reads include account balances. Schedule writes allow plan
+creation, replacement and removal. Each permission requires consent.
+The [machine API contract](../docs/enterprise/fiscal/clients.md) defines
+the signed requests and the allowance per paid test period.
 
 ### Street maps for company operations
 
@@ -291,7 +396,7 @@ approved fueling cost and BRL 321.52 of approved operating costs.
 | Path | Contents |
 |------|----------|
 | `src/main.ts`, `src/app.ts` | Entry point and shell (routing, session guard, idle expiry). |
-| `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline, bounded JSON. |
+| `src/api.ts` | Transport: same-origin, memory-only CSRF, no-store, redirect refusal, 10 s deadline (120 s for the content of an export), bounded JSON. |
 | `src/controller.ts`, `src/company.ts`, `src/model.ts` | Membership source port, current memberships and role catalog, identity-carrying values. |
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
 | `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
@@ -323,6 +428,20 @@ change. `release-staging` copies `dist/` into the landing bundle's `empresas/`.
 Local-only checks (never target staging, production or a user's browser):
 
 ```sh
+python3 -B business-web/tests/fiscal.py --chrome      # synthetic API and responsive panel
+python3 -B business-web/tests/fiscal_agenda.py --chrome  # synthetic calendar, editor and responsive checks
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_schedule.py --chrome  # local plans, allocation and revision conflicts
+python3 -B business-web/tests/fiscal_archive.py --chrome  # stored documents, holds and the closed switch
+python3 -B business-web/tests/fiscal_accountant.py --chrome  # figures for the accountant, balances and the closed switch
+python3 -B business-web/tests/fiscal_clients.py --chrome  # synthetic owner, API quotas and rotation
+python3 -B business-web/tests/fiscal_parties.py --chrome  # customer registry with the real Go API and PostGIS
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_api.py --chrome  # same local requirements as browser.py
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_stock.py --chrome  # stock valuation and stable pages
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_sites.py --chrome  # two establishments, transfer and company total
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_correction.py --chrome  # everyday corrections
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_review.py --chrome  # transient review and stale service draft
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_cash.py --chrome  # local receipts, matching, refund and conflict
+EMP_EXPORT_BROWSER=0 python3 -B business-web/tests/fiscal_billing.py --chrome  # local signed events and API proofs
 python3 business-web/tests/caddy.py           # pinned Caddy image; needs Docker and PyYAML
 python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playwright/Chromium,
                                               # psycopg, Go, openssl, disposable loopback

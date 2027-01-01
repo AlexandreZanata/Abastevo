@@ -158,7 +158,7 @@
       "stepId": "tu02-s6",
       "navTitlePtBr": "Conferir a cidade",
       "image": "/assets/app/choose-city-05-home-with-city-720w.webp",
-      "imageSha256": "a24ed601f1a0efb4a54a0b79afaf3aa4f7ffc3e99f4b225e6375fa99666879f9",
+      "imageSha256": "637fd77b4d73d2c61a4142d9ccf40869a383a6038b849b97827326c7f7194b4d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Tela inicial com a cidade escolhida",
@@ -181,7 +181,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeIntro.kt"
       ],
-      "capturedAt": "2026-12-22",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": false
     }

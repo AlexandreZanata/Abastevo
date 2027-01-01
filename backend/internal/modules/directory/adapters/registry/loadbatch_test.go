@@ -317,6 +317,31 @@ func TestLoadBatchRejectsBeforeAnyRun(t *testing.T) {
 	}
 }
 
+// The directory keeps only seven-digit IBGE codes and two-letter states, so
+// another shape is refused here, before a run exists, and not in the middle of
+// a publication.
+func TestAssertionPlaceHasTheShapeOfTheDirectory(t *testing.T) {
+	for _, place := range []struct {
+		city, state string
+		valid       bool
+	}{
+		{"3550308", "SP", true}, {"3550308", "sp", true},
+		{"", "SP", false}, {"355030", "SP", false}, {"35503080", "SP", false}, {"35503O8", "SP", false}, {"３５５０３０８", "SP", false},
+		{"3550308", "", false}, {"3550308", "S", false}, {"3550308", "S1", false}, {"3550308", "SPX", false}, {"3550308", "é", false},
+	} {
+		row := prepAssertionRow("48151623000191", vectorChecksum("place"), "SIMP-9", nil)
+		row.MunicipalityIBGE, row.UF = place.city, place.state
+		if _, err := mapAssertionRow(row); (err == nil) != place.valid {
+			t.Errorf("city %q state %q: err=%v, want valid=%v", place.city, place.state, err, place.valid)
+		}
+		// The CSV snapshot counts such a line as rejected and goes on.
+		header := map[string]int{"CNPJ": 0, "RAZAO_SOCIAL": 1, "COD_IBGE": 2, "UF": 3, "SITUACAO": 4}
+		if _, ok := parseRecord(header, []string{"48151623000191", "Synthetic station", place.city, place.state, "ATIVA"}); ok != place.valid {
+			t.Errorf("CSV line with city %q and state %q: read=%v, want %v", place.city, place.state, ok, place.valid)
+		}
+	}
+}
+
 func TestLoadBatchReplayConverges(t *testing.T) {
 	streams := prepStreams(t)
 	manifestJSON := prepManifest(t, streams)

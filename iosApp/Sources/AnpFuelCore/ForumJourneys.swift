@@ -207,6 +207,30 @@ public enum ForumReadWire {
     }
 }
 
+/// One block of the text of a post (B-BR-FOR-06), as `parseForumBody` of Android: a short line alone without final
+/// punctuation is a heading, and lines that all start with "- " are a list. Every other sign stays as written.
+public enum ForumBodyBlock: Equatable, Sendable {
+    case heading(String)
+    case paragraph(String)
+    case bullets([String])
+
+    public static func all(in text: String) -> [ForumBodyBlock] {
+        var groups: [[String]] = [[]]
+        for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { groups.append([]) } else { groups[groups.count - 1].append(line) }
+        }
+        return groups.filter { !$0.isEmpty }.map { lines in
+            if lines.allSatisfy({ $0.hasPrefix("- ") }) {
+                return .bullets(lines.map { String($0.dropFirst(2)).trimmingCharacters(in: .whitespaces) })
+            }
+            let block = lines.joined(separator: "\n")
+            if lines.count == 1, block.count <= 80, let last = block.last, !".:;,!?…".contains(last) { return .heading(block) }
+            return .paragraph(block)
+        }
+    }
+}
+
 /// One cursor chain. Keep earlier server order, deduplicate IDs, and reject cursor cycles.
 public struct ForumPageAccumulator<Item: Identifiable> {
     public private(set) var items: [Item] = []

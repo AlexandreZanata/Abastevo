@@ -124,7 +124,10 @@ func (im *Importer) RefreshComparisons(ctx context.Context) (ComparisonRefresh, 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	// A year of prices took 3.6 seconds on one processor (docs/operations/capacity.md).
-	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '60s'"); err != nil {
+	// It sorts a million rows: the 4 MB of the server send them to the disk, 32 MB
+	// take a third less work and at most 190 MB of memory while it runs. 64 MB
+	// change the plan and take more.
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '60s'; SET LOCAL work_mem = '32MB'"); err != nil {
 		return ComparisonRefresh{}, err
 	}
 	q := official.New(tx)

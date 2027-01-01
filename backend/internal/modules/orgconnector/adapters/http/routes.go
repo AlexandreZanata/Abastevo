@@ -139,7 +139,7 @@ func Register(router chi.Router, service app.Commands, cookies company.Handler, 
 			return err
 		}
 	}
-	return nil
+	return registerTrackers(owned, service, gateway, authorization)
 }
 
 func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, authorization access.Authorization,
@@ -173,6 +173,8 @@ func connectorPolicyError(err error, permission string) error {
 	switch {
 	case errors.Is(err, permissions.ErrPermissionDenied):
 		return orgapi.MissingPermission(permission)
+	case errors.Is(err, app.ErrTrackerFleetDenied):
+		return orgapi.MissingPermission("fleet.asset.read")
 	case errors.Is(err, app.ErrStatementReviewDenied):
 		return orgapi.MissingPermission("fuel.fueling.review")
 	case errors.Is(err, domain.ErrDenied), errors.Is(err, access.ErrNoMembership), errors.Is(err, orgapp.ErrNotFound):

@@ -176,8 +176,7 @@ func parseAnswers(raw json.RawMessage) ([]checklist.Response, bool, bool) {
 }
 
 // ParseRun decodes one check.run.complete schema 1 operation. ErrMalformed
-// is final; ErrUnsupported keeps a photo declaration, an attachment or a soft
-// reference unavailable until the run-photo channel exists (EDR-284/286).
+// is final. Photo declarations require one bounded JPEG manifest each, in answer order.
 func ParseRun(op protocol.Operation) (RunCommand, error) {
 	v := op.Snapshot()
 	if v.Type != RunOperationType || !op.SupportsSchema() || v.Entity.Type != RunEntityType || v.Entity.ExpectedRevision != nil || !checklist.CanonicalID(v.Entity.ID) || len(v.DependsOn) != 0 {
@@ -220,8 +219,26 @@ func ParseRun(op protocol.Operation) (RunCommand, error) {
 	if err != nil || started.After(declared.OccurredAt) {
 		return RunCommand{}, ErrMalformed
 	}
-	if photo || len(v.Attachments) != 0 || len(v.SoftReferences) != 0 {
+	if photo != (len(v.Attachments) != 0) || len(v.SoftReferences) != 0 {
 		return RunCommand{}, ErrUnsupported
+	}
+	next := 0
+	for i := range responses {
+		if !responses[i].Photo {
+			continue
+		}
+		if next >= len(v.Attachments) {
+			return RunCommand{}, ErrMalformed
+		}
+		a := v.Attachments[next]
+		if a.MIME != "image/jpeg" || a.Bytes < 1 || a.Bytes > 5*1024*1024 {
+			return RunCommand{}, ErrMalformed
+		}
+		responses[i].PhotoDocumentID, responses[i].PhotoSHA256, responses[i].PhotoBytes = a.ID, a.SHA256, a.Bytes
+		next++
+	}
+	if next != len(v.Attachments) {
+		return RunCommand{}, ErrMalformed
 	}
 	return RunCommand{valid: true, value: RunInput{OperationID: op.ID(), PayloadDigest: op.PayloadDigest(), RunID: v.Entity.ID, AuthorMembershipID: v.MembershipID,
 		OwnerAccountID: v.OwnerAccountID, AssetID: asset, TemplateID: template, Context: context, Version: version, PolicyRevision: policy, StartedAt: started,
@@ -381,11 +398,27 @@ type ReleaseView struct {
 	RecordedAt        time.Time
 }
 
-// RunView is one run as the company read returns it: both outcomes, the
-// flags and the positions of the issues; never a note, a photo or the
-// author's identity.
+// RunPhoto exposes verification state only. Media reads still require document authorization.
+type RunPhoto struct {
+	private
+	Position   int
+	DocumentID string
+	Stored     bool
+}
+
+type ReturnDifference struct {
+	Position  int32  `json:"position"`
+	Label     string `json:"label"`
+	Condition string `json:"condition"`
+}
+
+func (ReturnDifference) String() string { return "ReturnDifference(redacted)" }
+
+// RunView omits media bytes, notes and author identity.
 type RunView struct {
 	private
+	Comparison                                    []ReturnDifference
+	Photos                                        []RunPhoto
 	RunID, AssetID, TemplateID                    string
 	Context                                       checklist.Context
 	Version, PolicyRevision, ServerPolicyRevision int64
@@ -585,6 +618,8 @@ func validRun(v RunView) bool {
 }
 
 func copyRun(v RunView) RunView {
+	v.Photos = slices.Clone(v.Photos)
+	v.Comparison = slices.Clone(v.Comparison)
 	v.Issues, v.Critical = slices.Clone(v.Issues), slices.Clone(v.Critical)
 	if v.ReleasedAt != nil {
 		at := *v.ReleasedAt

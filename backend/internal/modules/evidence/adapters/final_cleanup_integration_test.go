@@ -487,7 +487,7 @@ func TestFinalCleanupUpgradePreservesPendingWriter(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	s, pool := freshStoreSchema(t, before)
+	s, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	sess, obj := finalVerifyingFixture(t, s)
 	authority, err := s.BeginVerificationWrite(ctx, sess.ID, obj.FinalKey, obj.SanitizedSHA256, newUUIDv4must(t))

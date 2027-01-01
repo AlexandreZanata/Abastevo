@@ -103,12 +103,19 @@ export class CurrentMemberships implements MembershipSource {
     const selected = organization(raw.organization);
     if (raw.account_id !== accountId || selected.id !== orgId || selected.membershipId !== membershipId || selected.dataMode !== entry.dataMode ||
         !Array.isArray(raw.permissions) || raw.permissions.length > 500 || !raw.permissions.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p)) ||
-        !scopedKeys(raw.scoped_permissions) || !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
+        !scopedKeys(raw.scoped_permissions) || !scopedKeys(raw.features) || !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
         !Number.isInteger(raw.invitation_validity_days) || Number(raw.invitation_validity_days) < 0 || Number(raw.invitation_validity_days) > 365) throw new ApiError('denied');
     // Restrict pilot UI even if a role normally grants wider rights.
     // The company API rechecks every private read and command independently.
-    const usable = (key: string) => selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key);
-    const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
+    // A server without Fiscal announces none: its activities have no screen (B-BR-FIS-190).
+    const fiscal = ((raw.features ?? []) as string[]).includes('fiscal');
+    const usable = (key: string) => (selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key)) && (fiscal || !key.startsWith('fiscal.'));
+    // B-BR-FIS-278. Only this fresh signal can enable preparation in an open Fiscal panel.
+    if (raw.fiscal_document_preparation !== undefined && typeof raw.fiscal_document_preparation !== 'boolean') throw new ApiError('denied');
+    const preparation = 'fiscal.document.prepare';
+    const granted = (key:string) => key !== preparation && usable(key);
+    const permissions = (raw.permissions as string[]).filter(granted), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(granted);
+    if (fiscal && raw.fiscal_document_preparation === true) permissions.push(preparation);
     const roleGuide: RoleGuide = {};
     if (permissions.includes('auth.role.assign') && raw.role_guide !== undefined) {
       for (const [role, rule] of Object.entries(record(raw.role_guide))) {
@@ -118,6 +125,6 @@ export class CurrentMemberships implements MembershipSource {
         roleGuide[role] = { assigned: v.assigned.filter(usable), own: v.own.filter(usable) };
       }
     }
-    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(raw.features ? { features: [...raw.features as string[]] } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

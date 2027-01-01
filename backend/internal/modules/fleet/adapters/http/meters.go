@@ -90,6 +90,9 @@ func projectMeter(scope kernel.OrgScope, value app.MeterView) (map[string]any, e
 			return nil, e
 		}
 		out["latest"] = reading
+		if value.Window.StartDay != "" {
+			out["service_window"] = value.Window
+		}
 	}
 	return out, nil
 }

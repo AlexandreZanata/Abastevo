@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 
 type State = Maintenance['state'];
@@ -10,7 +10,7 @@ const assetLabel = (v: State['vehicles'][number]) => [v.name, v.fleet_number, v.
 const tabs = { plans: 'Planos preventivos', orders: 'Ordens de serviço', review: 'Revisar orçamentos' };
 const yesNo = { no: 'Não', yes: 'Sim' };
 export function mountMaintenance(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
-  const { make, area, form, button, input, select, options, panel, title, retry, update } = controls(doc, 'maintenance');
+  const { make, area, form, button, input, select, options, panel, title, status, retry, update } = controls(doc, 'maintenance');
   title.textContent = 'Manutenção da frota';
   const tools = area(panel, 'state-actions');
   const menu = (Object.keys(tabs) as Array<keyof typeof tabs>).map(key =>
@@ -73,7 +73,99 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   button(create, 'create', 'Abrir ordem de serviço');
   const caption = make(panel, 'h3', 'caption');
   const hint = make(panel, 'p', '', '', 'field-help');
+  const calendar = make(panel, 'details', 'calendar');
+  make(calendar, 'summary', '', 'Calendário de manutenção');
+  make(calendar, 'p', '', 'As previsões usam as leituras disponíveis. Um plano pode aparecer na previsão e na data de vencimento. O servidor confirma a situação.', 'field-help');
+  const filters = area(calendar, 'field-grid');
+  const period = select(filters, 'period', 'Período da oficina', {}, false);
+  const priority = select(filters, 'priority', 'Prioridade', {
+    '': 'Todos os planos ativos', urgent: 'Vencidos ou vencendo', blocking: 'Com bloqueio após vencimento',
+  }, false);
+  const tally = make(calendar, 'p', 'tally', '', 'ops-result');
+  tally.setAttribute('role','status');
+  const days = area(calendar, 'workshop-days');
+  const nextDays = button(calendar, 'more-days', 'Mostrar mais datas', () => { calendarLimit += 12; schedule(false); });
+  let calendarLimit = 12;
+  period.onchange = priority.onchange = () => { calendarLimit = 12; schedule(false); };
+  const tyres=make(panel,'details','tyres');
+  make(tyres,'summary','','Pneus · histórico e custo por km');
+  const findTyre=form(tyres,'find-tyre');
+  const serial=input(findTyre,'serial','Identificação do pneu');
+  serial.maxLength=120;
+  button(findTyre,'search-tyre','Consultar ou cadastrar pneu');
+  findTyre.onsubmit=e=>{e.preventDefault();if(serial.value.trim())void c.tyre(serial.value);};
+  const tyreInfo=area(tyres);
+  let priorTyre:State['tyre'];
+  function drawTyre(state:State){
+    tyres.hidden=state.tab!=='orders'||!c.has(TABS.orders);
+    if (!state.authority){tyres.open=false;serial.value='';}
+    if (state.authority&&priorTyre===state.tyre&&priorOrders===state.orders&&calendarVehicles===state.vehicles) return;
+    tyreInfo.replaceChildren();
+    const h=priorTyre=state.tyre;
+    if(!h)return;
+    serial.value=h.serial;
+    if(!h.enabled){
+      make(tyreInfo,'p','','Ative o histórico por pneu para registrar movimentações nas ordens da empresa. Os custos aqui são analíticos e não criam despesas.');
+      if(c.active)button(tyreInfo,'enable-tyres','Ativar controle de pneus',()=>{
+        if(ask('Ativar o controle individual de pneus'))void c.tyre(h.serial,{action:'ENABLE_TYRES',operation_id:browser.crypto.randomUUID()});
+      });
+      return;
+    }
+    make(tyreInfo,'h3','',[h.serial,h.state?TYRE_STATES[h.state]:'Primeira instalação',h.position].filter(Boolean).join(' · '));
+    const label=(asset:string)=>state.vehicles.some(v=>v.id===asset)?assetName(asset):'Ativo · '+asset.slice(-8);
+    if(h.events.length){
+      const km=h.distance_m===undefined?null:h.distance_m/1000;
+      make(tyreInfo,'p','',[money(h.cost),km===null?'Leituras insuficientes':km.toLocaleString('pt-BR')+' km',
+        km? (h.cost/100/km).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:4})+'/km':'Sem custo por km'].join(' · '),'ops-result');
+      const log=make(tyreInfo,'ol','','','record-list');
+      for(const e of h.events.slice().reverse()){
+        const work=state.orders.find(v=>v.id===e.work);
+        make(log,'li','',[dateTime(e.at),TYRE_EVENTS[e.kind],label(e.asset),e.position,work?'OS nº '+work.number:'OS · '+e.work.slice(-8),money(e.cost)].filter(Boolean).join(' · '));
+      }
+    }
+    if(!c.active||h.state==='SCRAPPED')return;
+    const move=form(tyreInfo,'move-tyre'),grid=area(move,'field-grid');
+    const kinds=h.state==='INSTALLED'?['ROTATE','TRANSFER','REMOVE']:h.state?['INSTALL','RETREAD','SCRAP']:['INSTALL'];
+    const event=select(grid,'movement','Movimentação',Object.fromEntries(Object.entries(TYRE_EVENTS).filter(([k])=>kinds.includes(k))));
+    const work=select(grid,'tyre-order','Ordem de serviço e veículo',{});
+    const slot=input(grid,'position','Nova posição no veículo');slot.maxLength=64;
+    const cost=input(grid,'tyre-cost','Custo desta movimentação (R$)');cost.inputMode='decimal';cost.value='0,00';
+    const note=make(move,'p','','','field-help');
+    const submit=button(move,'save-tyre','Registrar movimentação');
+    const refresh=()=>{
+      slot.parentElement!.hidden=slot.disabled=!['ROTATE','TRANSFER','INSTALL'].includes(event.value);
+      const eligible=state.orders.filter(v=>!['CLOSED','REJECTED','CANCELLED'].includes(v.state)&&
+        (event.value==='INSTALL'||(event.value==='TRANSFER'?v.asset!==h.asset:v.asset===h.asset)));
+      options(work,{'':'Selecione a ordem',...Object.fromEntries(eligible.map(v=>[v.id,'OS nº '+v.number+' · '+label(v.asset)+' · '+v.description]))});
+      work.value='';
+      submit.disabled=!eligible.length;
+      note.textContent=eligible.length?'O custo entra apenas na análise do pneu. O lançamento financeiro permanece na ordem.':
+        'Nenhuma ordem compatível nesta consulta. Abra uma ordem ou ajuste os filtros abaixo.';
+    };
+    event.onchange=refresh;refresh();
+    move.onsubmit=e=>{e.preventDefault();if(work.value&&ask('Registrar a movimentação do pneu '+h.serial))void c.moveTyre(work.value,event.value,slot.value,cost.value,browser.crypto.randomUUID());};
+  }
+  const history = form(panel,'order-history');
+  const orderFilters = area(history,'field-grid');
+  const assetFilter = select(orderFilters,'filter-asset','Veículo ou equipamento',{'':'Todos os ativos'},false);
+  const shopFilter = select(orderFilters,'filter-shop','Fornecedor',{'':'Todos os fornecedores'},false);
+  const stateFilter = select(orderFilters,'filter-state','Situação da ordem',{'':'Todas as situações',...STATES},false);
+  const startFilter = input(orderFilters,'filter-start','Aberta a partir de','date',false);
+  const endFilter = input(orderFilters,'filter-end','Aberta até','date',false);
+  startFilter.oninput = () => { endFilter.min = startFilter.value; };
+  endFilter.oninput = () => { startFilter.max = endFilter.value; };
+  const filterActions=area(history,'state-actions');
+  button(filterActions,'filter','Filtrar ordens');
+  button(filterActions,'clear-filter','Limpar filtros',()=>{
+    if (c.state.tab) void c.list(c.state.tab);
+  });
+  history.onsubmit = event => {
+    event.preventDefault();
+    const params = {asset_id:assetFilter.value,supplier_id:shopFilter.value,state:stateFilter.value,period_start:startFilter.value,period_end:endFilter.value};
+    if (c.state.tab) void c.list(c.state.tab,Object.fromEntries(Object.entries(params).filter(([,v])=>v)));
+  };
   const records = make(panel, 'ul', 'list', '', 'record-list');
+  const older = button(panel,'older','Carregar ordens anteriores',()=>void c.moreOrders());
   const detail = make(panel, 'section', 'detail', '', 'employee-detail');
   function ask(text: string) {
     return !c.locked && browser.confirm(text + ' na empresa ' + c.state.authority!.organization.name + '?');
@@ -82,6 +174,50 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const v = c.state.vehicles.find(item => item.id === id);
     return v ? assetLabel(v) : 'Veículo fora da lista consultada';
   };
+  function schedule(refresh: boolean) {
+    const { tab, plans, focus, authority } = c.state;
+    days.replaceChildren(); tally.textContent = '';
+    calendar.hidden = !authority || tab !== 'plans' || !plans.length;
+    if (calendar.hidden) {
+      period.replaceChildren(); priority.value = ''; calendar.open = false;
+      return;
+    }
+    const slots = serviceCalendar(plans.filter(p => !focus || p.asset === focus.asset));
+    if (refresh) {
+      calendarLimit = 12;
+      const chosen = period.value;
+      const months = new Map(slots.map(({ day }) => [
+        day.slice(0, 7) || 'undated', day ? day.slice(5, 7) + '/' + day.slice(0, 4) : 'Sem data',
+      ]));
+      options(period, { '': 'Todas as datas', ...Object.fromEntries(months) });
+      period.value = months.has(chosen) ? chosen : '';
+    }
+    const rows = slots.filter(({ day, plan }) =>
+      (!period.value || period.value === (day.slice(0, 7) || 'undated')) &&
+      (!priority.value || (priority.value === 'blocking' ? plan.blocking : ['DUE', 'OVERDUE'].includes(plan.state))));
+    const selected = [...new Set(rows.map(s => s.plan))];
+    tally.textContent = selected.length ? selected.length + (selected.length === 1 ? ' plano · ' : ' planos · ') +
+      selected.filter(p => p.state === 'OVERDUE').length + ' em atraso · ' +
+      selected.filter(p => p.blocking).length + ' com regra de bloqueio · ' +
+      rows.filter(s => s.kind === 'undated').length + ' sem data' : 'Nenhum plano ativo neste filtro.';
+    let last = '', count = 0, list: HTMLUListElement | undefined;
+    for (const { day, plan, kind } of rows) {
+      if (!list || day !== last) {
+        if (++count > calendarLimit) break;
+        const group = make(days, 'section');
+        make(group, 'h4', '', day ? date(day) : 'Sem data · conferir leituras');
+        list = make(group, 'ul', '', '', 'ops-matches');
+        last = day;
+      }
+      const item = make(list, 'li'), info = area(item);
+      const label = { due: 'Vencimento', estimate: 'Previsão', undated: 'Sem data' }[kind];
+      make(info, 'strong', '', plan.name);
+      make(info, 'small', '', assetName(plan.asset));
+      make(info, 'small', '', [label, DUE[plan.state], plan.blocking ? 'Bloqueia após vencimento' : ''].filter(Boolean).join(' · '));
+      button(item, '', 'Abrir plano', () => editPlan(plan)).setAttribute('aria-label', 'Abrir plano · ' + plan.name + ' · ' + assetName(plan.asset));
+    }
+    nextDays.hidden = count <= calendarLimit;
+  }
   // Shops and parts come first; any other registered supplier can be chosen.
   const offered = () => {
     const names = c.state.suppliers.filter(v => !v.archived), first = names.filter(v => v.kinds.includes('WORKSHOP') || v.kinds.includes('PARTS'));
@@ -114,10 +250,10 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (c.locked || !c.state.plans.includes(v)) return;
     start(v.name + ' · ' + DUE[v.state]);
     make(detail, 'p', '', assetName(v.asset) + (v.blocking ? ' · Bloqueio após vencimento' : ''));
-    if (v.due) make(detail, 'p', '', 'Prazo em ' + date(v.due));
+    if (v.due) make(detail, 'p', '', 'Prazo por data em ' + date(v.due));
     if (v.metres !== undefined) make(detail, 'p', '', 'Odômetro previsto em ' + (v.metres / 1000).toLocaleString('pt-BR') + ' km');
     if (v.seconds !== undefined) make(detail, 'p', '', 'Horímetro previsto em ' + (v.seconds / 3600).toLocaleString('pt-BR') + ' h');
-    if (v.projected) make(detail, 'p', '', 'Projeção de vencimento em ' + date(v.projected));
+    if (v.projected) make(detail, 'p', '', 'Projeção de vencimento em ' + date(v.projected) + ' · última previsão salva');
     if (!c.active || !v.active) return;
     const actions = form(detail, 'occurrence'), grid = area(actions, 'field-grid');
     const action = select(grid, 'step', 'Ação no plano', OCCURRENCES);
@@ -125,11 +261,45 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const km = v.metres === undefined ? null : input(grid, 'odometer', 'Leitura atual (km)');
     const hours = v.seconds === undefined ? null : input(grid, 'meter', 'Leitura atual (h)');
     const projection = area(actions, 'field-grid');
-    const windowDay = input(projection, 'window-day', 'Para projetar, informe a data da leitura anterior', 'date', false);
+    const windowDay = input(projection, 'window-day', 'Para projetar, informe a data de uma leitura feita de 7 a 30 dias antes', 'date', false);
     const windowKm = input(projection, 'window-km', 'Leitura anterior (km)', 'text', false);
+    let auto:Awaited<ReturnType<typeof c.estimate>>=null;
+    let filled = false;
+    const decimal=(value:number)=>String(value).replace('.',',');
+    const fillForecast=()=>{
+      if (!auto || !km || action.value!=='RECOMPUTE' || current.value || km.value || windowKm.value || windowDay.value) return;
+      current.value=auto.end; windowDay.value=auto.start;
+      km.value=decimal(auto.to); windowKm.value=decimal(auto.from);
+      filled = true;
+    };
+    if (km && c.has('fleet.asset.read')) {
+      const estimate = make(projection,'p','estimate','Consultando o hodômetro em serviço…','field-help');
+      estimate.setAttribute('role','status');
+      void c.estimate(v).then(base=>{
+        if (!estimate.isConnected) return;
+        if (!base) {
+          estimate.textContent = 'Para estimar, são necessárias duas leituras válidas com uso positivo no mesmo medidor, separadas por 7 a 30 dias. Você pode informar as leituras manualmente.';
+          return;
+        }
+        const rate = base.daily.toLocaleString('pt-BR',{maximumFractionDigits:2});
+        const earlier = v.due && v.due < base.due && !base.overdue ? ' O prazo por data chega antes.' : '';
+        estimate.textContent = [base.overdue ? 'Quilometragem prevista já atingida' : 'Previsão atual por distância em '+date(base.due),
+          date(base.start)+' a '+date(base.end)+' · '+rate+' km/dia',
+          'Estimativa com duas leituras em '+base.elapsed+' dias. A data varia com o uso do veículo.'+earlier].join(' · ');
+        if(v.occurrenceRevision){auto=base;fillForecast();}
+      });
+    }
     const reason = input(actions, 'skip-reason', 'Motivo da dispensa'); reason.maxLength = 500;
     const submit = button(area(actions, 'state-actions'), 'run', '');
     const choose = () => {
+      // A forecast observation is never proof of a completed or skipped service.
+      if (filled && auto && km && action.value!=='RECOMPUTE') {
+        filled = false;
+        if(current.value===auto.end)current.value='';
+        if(km.value===decimal(auto.to))km.value='';
+        if(windowDay.value===auto.start)windowDay.value='';
+        if(windowKm.value===decimal(auto.from))windowKm.value='';
+      } else fillForecast();
       projection.hidden = !km || action.value !== 'RECOMPUTE';
       reason.parentElement!.hidden = action.value !== 'SKIP_OCCURRENCE'; reason.required = !reason.parentElement!.hidden;
       submit.textContent = action.selectedOptions[0].text;
@@ -138,8 +308,10 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     actions.onsubmit = e => {
       e.preventDefault();
       if (!ask(submit.textContent + ' para o plano ' + v.name)) return;
+      const confirmed=auto && action.value==='RECOMPUTE' && current.value===auto.end && km?.value===decimal(auto.to) &&
+        windowDay.value===auto.start && windowKm.value===decimal(auto.from) ? auto : undefined;
       void c.occurrence(v, action.value as keyof typeof OCCURRENCES, { date: current.value, km: km?.value, hoursNow: hours?.value,
-        windowDay: windowDay.value, windowKm: windowKm.value, reason: reason.value }, browser.crypto.randomUUID());
+        windowDay: windowDay.value, windowKm: windowKm.value, reason: reason.value }, browser.crypto.randomUUID(),confirmed);
     };
   }
   function execution(parent: HTMLElement) {
@@ -168,12 +340,78 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const paid = input(grid, 'paid', 'Total pago (R$)');
     return () => ({ lines: [...entries.values()].map(entry => entry()), discount: discount.value, paid: paid.value });
   }
+  function quoteEditor(extra: HTMLElement, v: State['orders'][number]) {
+    const count=select(extra,'bid-count','Propostas recebidas',{'1':'Uma proposta','2':'Comparar duas','3':'Comparar três','4':'Comparar quatro','5':'Comparar cinco','6':'Comparar seis'});
+    const single=area(extra,'field-grid');
+    const quote=input(single,'quote','Valor do orçamento (R$)');
+    const until=input(single,'until','Validade (opcional)','date',false);
+    const names=offered(),chosen=select(single,'quote-supplier','Fornecedor do orçamento',names,false);
+    if(v.supplier && Object.hasOwn(names,v.supplier)) chosen.value=v.supplier;
+    else if(v.supplier) chosen.options[0].textContent='Manter o fornecedor da ordem';
+    const multi=area(extra);
+    const grid=area(multi,'field-grid offer-grid');
+    const winner=select(multi,'selected-bid','Proposta escolhida',{},false);
+    const reason=input(multi,'bid-reason','Justificativa da escolha','text',false);
+    reason.maxLength=500;
+    const bids=Array.from({length:6},(_,i)=>{
+      const group=make(grid,'fieldset');
+      const prefix='bid-'+(i+1)+'-';
+      make(group,'legend','','Proposta '+(i+1));
+      const supplier=select(group,prefix+'supplier','Fornecedor',{...names,'':'Escolha uma oficina'},false);
+      const parts=input(group,prefix+'parts','Peças incluídas','text',false);
+      const partsCost=input(group,prefix+'parts-cost','Peças (R$)','text',false);
+      const service=input(group,prefix+'service','Serviços incluídos','text',false);
+      const serviceCost=input(group,prefix+'labor','Mão de obra (R$)','text',false);
+      const days=input(group,prefix+'days','Prazo (dias)','number',false);
+      const warranty=input(group,prefix+'warranty','Garantia (dias)','number',false);
+      const end=input(group,prefix+'end','Validade','date',false);
+      days.min=warranty.min='0'; parts.maxLength=service.maxLength=500;
+      const total=make(group,'p','','','field-help'); total.setAttribute('aria-live','polite');
+      const read=()=>({supplier:supplier.value,parts:parts.value,partsCost:partsCost.value,service:service.value,
+        serviceCost:serviceCost.value,until:end.value,days:days.value,warranty:warranty.value});
+      group.oninput=()=>{
+        try {
+          const offer=workshopOffer(read());
+          total.textContent=[money(offer.parts_cents+offer.labor_cents),!offer.parts && 'Sem peças',!offer.service && 'Sem serviços'].filter(Boolean).join(' · ');
+        } catch {total.textContent='Preencha os itens, prazos, fornecedor e validade.';}
+      };
+      return {group,read,supplier,days,warranty,end};
+    });
+    const update=()=>{
+      const n=Number(count.value), compare=n>1;
+      single.hidden=compare; multi.hidden=!compare;
+      quote.required=!compare; winner.required=reason.required=compare;
+      options(winner,Object.fromEntries([['','Escolha uma proposta'],...bids.slice(0,n).map((_,i)=>[String(i+1),'Proposta '+(i+1)])]));
+      bids.forEach((v,i)=>{
+        v.group.hidden=!compare||i>=n;
+        v.supplier.required=v.days.required=v.warranty.required=v.end.required=!v.group.hidden;
+      });
+    };
+    count.onchange=update; update();
+    return ():OrderFields=>multi.hidden?{quote:quote.value,until:until.value,supplier:chosen.value}:
+      {bids:bids.slice(0,Number(count.value)).map(b=>b.read()),choice:Number(winner.value)-1,reason:reason.value.trim()};
+  }
+  let submittedOrder = '';
   function editOrder(v: State['orders'][number]) {
     if (c.locked || !c.state.orders.includes(v)) return;
     start('OS nº ' + v.number + ' · ' + STATES[v.state] + ' · Revisão ' + v.revision);
     make(detail, 'p', '', assetName(v.asset) + ' · ' + KINDS[v.kind] + ' · ' + v.description);
     make(detail, 'p', '', 'Tolerância de ' + v.tolerance + '%' + (v.required ? ' · Nota fiscal obrigatória' : '') + (v.invoice ? ' · Nota vinculada' : ''));
     if (v.supplier) make(detail, 'p', '', 'Fornecedor · ' + supplierLabel(c.state.suppliers, v.supplier));
+    if(v.comparison) {
+      const history=make(detail,'details');
+      make(history,'summary','','Comparação das propostas · revisão '+v.comparison.revision);
+      const cards=area(history,'field-grid');
+      for(const bid of v.comparison.offers) {
+        const item=area(cards,'delivery-card');
+        make(item,'strong','',(bid.supplier_id===v.comparison.selected?'Escolhida · ':'')+supplierLabel(c.state.suppliers,bid.supplier_id));
+        make(item,'p','',money(bid.parts_cents+bid.labor_cents)+' · até '+date(bid.valid_until));
+        make(item,'p','',bid.parts?'Peças · '+bid.parts+' · '+money(bid.parts_cents):'Sem peças');
+        make(item,'p','',bid.service?'Mão de obra · '+bid.service+' · '+money(bid.labor_cents):'Sem serviços');
+        make(item,'p','',bid.days+' dias · garantia de '+bid.warranty_days+' dias');
+      }
+      make(history,'p','','Critério da escolha · '+v.comparison.reason);
+    }
     if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
     if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
@@ -196,13 +434,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       const key = action.value; extra.replaceChildren(); collect = () => ({});
       submit.textContent = action.selectedOptions[0].text;
       if (key === 'QUOTE') {
-        const grid = area(extra, 'field-grid');
-        const quote = input(grid, 'quote', 'Valor do orçamento (R$)');
-        const until = input(grid, 'until', 'Validade (opcional)', 'date', false);
-        const names = offered(), chosen = select(grid, 'quote-supplier', 'Fornecedor do orçamento', names, false);
-        if (v.supplier && Object.hasOwn(names, v.supplier)) chosen.value = v.supplier;
-        else if (v.supplier) chosen.options[0].textContent = 'Manter o fornecedor da ordem';
-        collect = () => ({ quote: quote.value, until: until.value, supplier: chosen.value });
+        collect=quoteEditor(extra,v);
       } else if (key === 'CANCEL' || key === 'REJECT' || key === 'RETURN' || key === 'APPROVE') {
         const reason = input(extra, 'reason', key === 'APPROVE' ? 'Observação (opcional)' : 'Motivo da decisão', 'text', key !== 'APPROVE');
         reason.maxLength = 500; reason.spellcheck = false;
@@ -219,11 +451,13 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     actions.onsubmit = e => {
       e.preventDefault();
       if (!ask(submit.textContent + ' para a OS nº ' + v.number)) return;
+      submittedOrder = v.id;
       void c.change(v, action.value as keyof typeof ACTIONS, collect(), browser.crypto.randomUUID());
     };
   }
   let priorFocus: State['focus'];
   let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [], priorSuppliers: unknown = null;
+  let calendarVehicles: State['vehicles'] = [];
   function draw(state: State) {
     for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
     fleet.hidden = !c.has('fleet.asset.read'); more.hidden = !state.cursor;
@@ -241,12 +475,28 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       const chosen = supplier.value, names = offered(); priorSuppliers = state.suppliers;
       options(supplier, names); supplier.value = Object.hasOwn(names, chosen) ? chosen : '';
     }
+    drawTyre(state);
+    older.hidden = !state.older;
+    history.hidden = !state.authority || !state.tab || state.tab==='plans';
+    if (!state.authority || priorOrders !== state.orders || calendarVehicles !== state.vehicles) {
+      const current = state.history;
+      const available = new Map(state.orders.map(v=>[v.asset,'Ativo · '+v.asset.slice(-8)]));
+      for (const item of state.vehicles) available.set(item.id,assetLabel(item));
+      if (current.asset_id && !available.has(current.asset_id)) available.set(current.asset_id,'Ativo · '+current.asset_id.slice(-8));
+      options(assetFilter,{'':'Todos os ativos',...Object.fromEntries(available)});
+      options(shopFilter,{'':'Todos os fornecedores',...Object.fromEntries(state.suppliers.map(v=>[v.id,v.name+(v.archived?' · Arquivado':'')]))});
+      assetFilter.value=current.asset_id??''; shopFilter.value=current.supplier_id??''; stateFilter.value=current.state??'';
+      startFilter.value=endFilter.min=current.period_start??''; endFilter.value=startFilter.max=current.period_end??'';
+    }
     add.hidden = !state.vehicles.length || !c.active || !(c.has(TABS.plans) || c.has(TABS.orders)); newItem();
     const focus = state.focus;
+    if (!state.authority || priorOrders !== state.orders || priorFocus !== focus || state.vehicles !== calendarVehicles) {
+      calendarVehicles = state.vehicles; schedule(true);
+    }
     if (!state.authority || priorOrders !== state.orders || priorFocus !== focus) {
       resetForms(); records.replaceChildren(); detail.replaceChildren(); detail.hidden = true;
       caption.hidden = !state.tab; caption.textContent = state.tab ? tabs[state.tab] : '';
-      hint.hidden = !state.orders.length; hint.textContent = hint.hidden ? '' : state.tab === 'review' ? 'Até 200 ordens em aberto para conferência.' : 'Até 200 ordens mais recentes, incluindo o histórico.';
+      hint.hidden = !state.orders.length; hint.textContent = hint.hidden ? '' : state.orders.length + ' ordens consultadas' + (state.older ? ' · há mais registros.' : ' · fim da consulta.');
       const relevant = (v: { asset: string }) => !focus || v.asset === focus.asset;
       const plans = state.plans.filter(relevant);
       for (const v of plans) {
@@ -256,7 +506,11 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
           v.seconds === undefined ? '' : (v.seconds / 3600).toLocaleString('pt-BR') + ' h', v.blocking ? 'Bloqueia o uso quando vencida' : ''].filter(Boolean);
         if (facts.length) make(row, 'p', '', facts.join(' · '), 'field-help');
       }
-      for (const v of state.orders.filter(relevant)) button(make(records, 'li'), '', 'OS nº ' + v.number + ' · ' + STATES[v.state] + ' · ' + v.description, () => editOrder(v));
+      for (const v of state.orders.filter(relevant)) {
+        const row = make(records,'li');
+        button(row, '', 'OS nº ' + v.number + ' · ' + STATES[v.state] + ' · ' + v.description, () => editOrder(v));
+        if (v.created) make(row,'p','',[dateTime(v.created),assetName(v.asset),v.supplier && supplierLabel(state.suppliers,v.supplier)].filter(Boolean).join(' · '),'field-help');
+      }
       records.hidden = !records.childElementCount; priorOrders = state.orders;
       if (focus) {
         asset.value = focus.asset; newItem();
@@ -275,6 +529,15 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       priorFocus = focus;
     }
     update(state, c.retryable);
+    if (!state.busy && !c.retryable && submittedOrder) {
+      // When a filtered or older row disappears, its editor no longer owns
+      // a focusable control. Return to the confirmation above the first page.
+      if (state.authority && !state.orders.some(v => v.id === submittedOrder)) {
+        status.tabIndex = -1;
+        status.focus();
+      }
+      submittedOrder = '';
+    }
   }
   const c = new Maintenance(api, draw, lost);
   retry.onclick = () => { void c.retry(); };

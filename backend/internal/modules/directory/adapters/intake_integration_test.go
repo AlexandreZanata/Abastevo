@@ -179,13 +179,13 @@ func TestIntakeIntegrationChargingIsPrivateAndOutsideFuelQueue(t *testing.T) {
 	if _, err := svc.Owned(ctx, other, created.ID); err != application.ErrSuggestionNotFound {
 		t.Fatalf("foreign private read = %v", err)
 	}
-	if rows, err := store.ListPending(ctx, 25); err != nil || len(rows) != 0 {
+	if rows, err := store.TakePending(ctx, 25); err != nil || len(rows) != 0 {
 		t.Fatalf("fuel pending queue received charger: %v, %v", rows, err)
 	}
 	if _, _, err := svc.Submit(ctx, owner, "fuel-1", intakeInput()); err != nil {
 		t.Fatal(err)
 	}
-	if rows, err := store.ListPending(ctx, 25); err != nil || len(rows) != 1 {
+	if rows, err := store.TakePending(ctx, 25); err != nil || len(rows) != 1 {
 		t.Fatalf("fuel pending queue lost fuel proposal: %v, %v", rows, err)
 	}
 }
@@ -231,7 +231,7 @@ func TestIntakeIntegrationQuotaHoldsUnderConcurrency(t *testing.T) {
 			_, _, err := svc.Submit(ctx, account, fmt.Sprint("together ", i), intakeInput())
 			return err
 		}), application.ErrSuggestionQuota)
-		if stored, err := svc.ListOwned(ctx, account, 100, 0); err != nil || len(stored) != application.MaxSuggestionsPerDay || refused != callers-1 {
+		if stored, _, err := svc.ListOwned(ctx, account, 100, ""); err != nil || len(stored) != application.MaxSuggestionsPerDay || refused != callers-1 {
 			t.Fatalf("round %d: %d stored, %d refused, %v", round, len(stored), refused, err)
 		}
 	}

@@ -8,7 +8,7 @@ datePublished: 2026-11-17
 dateModified: 2026-11-17
 primaryQuery: ethanol or gasoline
 translationOf: /guias/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-30
 translationStatus: reviewed
 reviewedBy: Test Reviewer
 reviewedAt: 2026-11-17

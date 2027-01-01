@@ -56,6 +56,8 @@ data class EnterpriseContextSummary(
     val status: EnterpriseOrganizationStatus? = null,
     val dataMode: EnterpriseDataMode = EnterpriseDataMode.SYNTHETIC,
     val panelGuide: EnterprisePanelGuide? = null,
+    /** Short-lived selected-context hint only. Never restore as an offline grant. */
+    val fieldGpsUntil: Instant? = null,
 ) {
     init {
         EnterprisePartition.requireId(membershipId)

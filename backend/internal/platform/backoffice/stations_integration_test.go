@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
 )
 
@@ -26,6 +26,7 @@ type fakeDocuments struct {
 	stored map[string][]byte
 	reads  int
 	during func() // what happens while the storage answers
+	fails  error
 }
 
 func (f *fakeDocuments) Get(_ context.Context, key string) ([]byte, error) {
@@ -35,9 +36,12 @@ func (f *fakeDocuments) Get(_ context.Context, key string) ([]byte, error) {
 	if f.during != nil {
 		f.during()
 	}
+	if f.fails != nil {
+		return nil, f.fails
+	}
 	body, ok := f.stored[key]
 	if !ok {
-		return nil, errors.New("absent")
+		return nil, fmt.Errorf("absent: %s", key)
 	}
 	return body, nil
 }
@@ -182,6 +186,8 @@ func TestStationClaims_BO31_DocumentThatEndsWhileItIsRead(t *testing.T) {
 	for what, change := range map[string]struct{ end, restore string }{
 		"expired":  {`UPDATE claim_proofs SET expires_at=now()-interval '1 second' WHERE id=$1`, `UPDATE claim_proofs SET expires_at=now()+interval '1 hour' WHERE id=$1`},
 		"rejected": {`UPDATE claim_proofs SET status='rejected' WHERE id=$1`, `UPDATE claim_proofs SET status='received' WHERE id=$1`},
+		"decided": {`UPDATE profile_claims SET state='denied' WHERE id=(SELECT claim_id FROM claim_proofs WHERE id=$1)`,
+			`UPDATE profile_claims SET state='in_review' WHERE id=(SELECT claim_id FROM claim_proofs WHERE id=$1)`},
 	} {
 		reads := docs.reads
 		docs.during = func() { p.exec(change.end, proofID(1)) }
@@ -199,6 +205,41 @@ func TestStationClaims_BO31_DocumentThatEndsWhileItIsRead(t *testing.T) {
 	if w := p.send(who, "POST", open, reason); w.Code != 200 || w.Body.String() != "%PDF-1.7 documento 1" || p.scan(opened) != "1" {
 		t.Fatalf("available document: %d %q", w.Code, w.Body)
 	}
+}
+
+// B-BR-BO-32: the answer is the same for changed bytes and for a storage that
+// does not give the document; the log tells them apart and names neither the
+// document nor the company.
+func TestStationClaims_BO32_TheLogTellsTheCause(t *testing.T) {
+	p, docs := newStations(t)
+	p.request(docs, 1, station, registeredCNPJ, 5)
+	who := p.employee("Análise", "", "claims.read", "claims.documents")
+	list, key := "/v1/admin/station-claims", "claims/"+claimID(1)+"/x.pdf"
+	open, reason := list+"/"+claimID(1)+"/documents/"+proofID(1), map[string]any{"reason": "análise do pedido"}
+	causes := p.causes()
+	docs.stored[key] = []byte("%PDF-1.7 trocado")
+	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
+	causes.only("mismatch")
+	docs.fails = storage.ErrTooLarge
+	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
+	causes.only("mismatch")
+	docs.fails = nil
+	delete(docs.stored, key)
+	p.refused(who, "POST", open, reason, 503, "station-claim.document-unavailable")
+	causes.only("storage")
+	p.refused(who, "POST", list+"/"+claimID(1)+"/documents/"+proofID(9), reason, 404, "admin.not-found")
+	causes.only()
+	// The reads of the queue leave the class of the database.
+	p.exec(`ALTER TABLE representation_grants RENAME TO synthetic_grants`)
+	for _, path := range []string{list + "/" + claimID(1), "/v1/admin/station-representations"} {
+		p.refused(who, "GET", path, nil, 503, "admin.unavailable")
+		causes.database("42P01")
+	}
+	p.exec(`ALTER TABLE claim_proofs RENAME TO synthetic_proofs`)
+	p.refused(who, "GET", list, nil, 503, "admin.unavailable")
+	causes.database("42P01")
+	p.refused(who, "POST", open, reason, 503, "admin.unavailable")
+	causes.database("42P01")
 }
 
 func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
@@ -235,6 +276,24 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 		t.Fatalf("grant %q", got)
 	}
 	p.refused(who, "POST", path, decision("denied"), 409, "station-claim.closed")
+	// The evidence closes with the decision, also before the sweep erases it (BR-CLAIM-012).
+	reviewer := p.employee("Documentos", "", "claims.read", "claims.documents")
+	closed := func(n int) {
+		t.Helper()
+		request := "/v1/admin/station-claims/" + claimID(n)
+		if got := p.scan(`SELECT (count(*) FILTER (WHERE status='received' AND expires_at>now()))::text FROM claim_proofs WHERE claim_id=$1`, claimID(n)); got != "1" {
+			t.Fatalf("request %d keeps %s live documents", n, got)
+		}
+		if got := p.call(reviewer, "GET", request, nil, 200)["documents"].([]any)[0].(map[string]any)["state"]; got != "CLOSED" {
+			t.Fatalf("document of the decided request %d is %v", n, got)
+		}
+		reads := docs.reads
+		p.refused(reviewer, "POST", request+"/documents/"+proofID(n), map[string]any{"reason": "análise do pedido"}, 404, "admin.not-found")
+		if docs.reads != reads {
+			t.Fatalf("the evidence of the decided request %d was read", n)
+		}
+	}
+	closed(1)
 
 	state := func(action string, want int, code string) {
 		t.Helper()
@@ -288,6 +347,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 		(SELECT expires_at < now()+interval '25 hours' FROM claim_proofs WHERE claim_id=$1))`, claimID(2)); got != "needs_information,denied t" {
 		t.Fatalf("denial %q", got)
 	}
+	closed(2)
 	if closed := p.call(who, "GET", query("/v1/admin/station-claims", "view", "closed"), nil, 200)["items"].([]any); len(closed) != 2 {
 		t.Fatalf("closed %v", closed)
 	}

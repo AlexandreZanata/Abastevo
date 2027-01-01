@@ -79,9 +79,10 @@ export interface AgreementsSource {
   issueAuthorization(orgId: string, payload: Record<string, unknown>): Promise<{ authorization: AuthorizationItem | null; code: string; replayed: boolean }>;
   cancelAuthorization(orgId: string, authorizationId: string, payload: Record<string, unknown>): Promise<{ authorization: AuthorizationItem | null; replayed: boolean }>;
   listRedemptions(orgId: string): Promise<{ redemptions: RedemptionItem[] }>;
-  listEmployees(orgId: string): Promise<{ employees: PersonItem[] }>;
+  listEmployees(orgId: string, search: string, cursor: string, signal: AbortSignal): Promise<EmployeePage>;
   findStation(cnpj: string): Promise<StationItem>;
 }
+interface EmployeePage { employees: PersonItem[]; next: string }
 export interface PersonItem { id: string; name: string }
 export interface StationItem { id: string; name: string; cnpj: string }
 
@@ -104,6 +105,9 @@ export interface AgreementsState {
   authorizations: AuthorizationItem[];
   redemptions: RedemptionItem[];
   employees: PersonItem[];
+  search: string;
+  next: string;
+  page: number;
   station: StationItem | null;
   // Sections confirmed by the latest read and sections whose read failed.
   loaded: AgreementsSection[];
@@ -111,23 +115,17 @@ export interface AgreementsState {
   message: string;
   lastCode: string;
 }
-const initialAgreements = (): AgreementsState => ({ phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], employees: [], station: null, loaded: [], failed: [], message: '', lastCode: '' });
+const initialAgreements = (): AgreementsState => ({ phase: 'closed', authority: null, agreements: [], authorizations: [], redemptions: [], employees: [], search: '', next: '', page: 1, station: null, loaded: [], failed: [], message: '', lastCode: '' });
 
 export type AgreementsTransport = CompanyTransport & { publicStation(cnpj: string): Promise<Record<string, unknown>> };
-const PEOPLE_PAGES = 20;
 
 export class AgreementsApi implements AgreementsSource {
   constructor(private readonly api: AgreementsTransport) {}
 
-  async listEmployees(orgId: string): Promise<{ employees: PersonItem[] }> {
-    const source = new EmployeeAccessApi(this.api), employees: PersonItem[] = [];
-    for (let cursor = '', page = 0; page < PEOPLE_PAGES; page++) {
-      const next = await source.employees(orgId, 'ACTIVE', cursor, new AbortController().signal);
-      for (const e of next.items) employees.push({ id: e.id, name: [e.displayName || 'Cadastro sem nome', e.registrationNumber].filter(Boolean).join(' · ') });
-      cursor = next.nextCursor;
-      if (!cursor) break;
-    }
-    return { employees };
+  async listEmployees(orgId: string, search = '', cursor = '', signal = new AbortController().signal): Promise<EmployeePage> {
+    const page = await new EmployeeAccessApi(this.api).employees(orgId, 'ACTIVE', cursor, signal, search ? {search} : {});
+    return { employees: page.items.map(e => ({ id: e.id,
+      name: [e.displayName || 'Cadastro sem nome', e.registrationNumber || 'Ref. ' + e.id.slice(-8)].join(' · ') })), next: page.nextCursor };
   }
 
   async findStation(cnpj: string): Promise<StationItem> {
@@ -241,6 +239,12 @@ function parseAuthorization(item: unknown): AuthorizationItem {
 export class AgreementsController {
   state: AgreementsState = initialAgreements();
   #generation = 0;
+  #directory?: AbortController;
+  #invalidate(): void {
+    this.#directory?.abort();
+    this.#generation++;
+    this.#last = null;
+  }
   #last: { command: string; id: string } | null = null;
 
   constructor(
@@ -251,7 +255,7 @@ export class AgreementsController {
 
   // Without either hint the panel stays closed with an explanation and sends nothing.
   select(authority: Authority): void {
-    this.#generation++;
+    this.#invalidate();
     if (agreementsAccess(authority).sections.length === 0) {
       this.state = { ...initialAgreements(), message: AGREEMENTS_NO_ACCESS };
       this.onRender(this.state);
@@ -262,10 +266,29 @@ export class AgreementsController {
   }
 
   clear(): void {
-    this.#generation++;
-    this.#last = null;
+    this.#invalidate();
     this.state = initialAgreements();
     this.onRender(this.state);
+  }
+
+  async searchEmployees(value: string, more = false): Promise<void> {
+    const { authority, phase, next, search, page } = this.state;
+    if (!authority || !agreementsAccess(authority).sections.includes('employees') || phase === 'loading' || (more && !next)) return;
+    const query = more ? search : value.trim();
+    this.#directory?.abort();
+    const request = this.#directory = new AbortController();
+    this.state = { ...this.state, phase: 'loading', employees: [], next: '', search: query, message: 'Buscando funcionários…' };
+    this.onRender(this.state);
+    try {
+      const result = await this.source.listEmployees(authority.organization.id, query, more ? next : '', request.signal);
+      if (request.signal.aborted) return;
+      const failed = this.state.failed.filter(s => s !== 'employees');
+      this.state = { ...this.state, ...result, failed, phase: failed.length ? 'failed' : 'ready', page: more ? page+1 : 1,
+        message: result.employees.length ? 'Escolha o funcionário pela matrícula ou referência.' : 'Nenhum resultado. Confira o nome ou a matrícula.' };
+      this.onRender(this.state);
+    } catch (err) {
+      if (!request.signal.aborted) this.fail(err);
+    }
   }
 
   // Success is reported only when every permitted read succeeded; a failed
@@ -276,14 +299,17 @@ export class AgreementsController {
     const generation = this.#generation;
     this.state = { ...this.state, phase: 'loading', message: 'Carregando convênios, autorizações e resgates…' };
     this.onRender(this.state);
-    const next: AgreementsState = { ...this.state };
+    this.#directory?.abort();
+    const request = this.#directory = new AbortController();
+    const next: AgreementsState = { ...this.state, search: '', next: '', page: 1 };
     const loaded: AgreementsSection[] = [], failed: AgreementsSection[] = [];
     let first: unknown = null;
     for (const section of agreementsAccess(auth).sections) {
       try {
         if (section === 'agreements') next.agreements = (await this.source.listAgreements(auth.organization.id)).agreements;
         if (section === 'redemptions') next.redemptions = (await this.source.listRedemptions(auth.organization.id)).redemptions;
-        if (section === 'employees') next.employees = (await this.source.listEmployees(auth.organization.id)).employees;
+        if (section === 'employees') Object.assign(next, await this.source.listEmployees(auth.organization.id, '', '', request.signal));
+        if (request.signal.aborted) return;
         if (section === 'authorizations') next.authorizations = (await this.source.listAuthorizations(auth.organization.id)).authorizations;
         if (generation !== this.#generation) return;
         loaded.push(section);
@@ -366,6 +392,7 @@ export class AgreementsController {
   }
 
   issue(orgId: string, agreementId: string, employeeId: string, product: string, unit: string, maxQuantityMilli: number, maxCentavos: number, validUntil: string): Promise<boolean> {
+    const generation = this.#generation;
     return this.#send('issue', {
       agreement_id: agreementId,
       employee_id: employeeId,
@@ -376,6 +403,7 @@ export class AgreementsController {
       valid_until: validUntil,
     }, async body => {
       const out = await this.source.issueAuthorization(orgId, body);
+      if (generation !== this.#generation) return '';
       // The one-time code is shown exactly once; reads never repeat it.
       this.state = { ...this.state, lastCode: out.replayed ? '' : out.code };
       return out.replayed ? 'Esta autorização já tinha sido emitida. O código não pode ser exibido de novo: cancele e emita outra se não o recebeu.' : 'Autorização emitida.';

@@ -135,7 +135,9 @@ ceiling, legacy data and PRM professional/financial/cloud capability matrix.
   electric sessions in one vehicle. Sum actual compatible monetary costs over
   the same distance window for R$/km, without double-counting wallet top-ups,
   fuel, session fees or parking. Do not assign all PHEV kilometres to liquid or
-  electric propulsion without evidence. Monthly timezone/correction/coverage and
+  electric propulsion without evidence. A session without its amount leaves R$/km
+  unknown (`charge-cost-missing`), never the known part as if it were the whole.
+  Monthly timezone/correction/coverage and
   supported versus unknown methodology follow PRM and EV financial vectors.
 - **B-BR-EV-19 — Home energy cost:** user-entered known effective rate/actual total
   has declared basis and dates. Distributor TE/TUSD reference is not the final

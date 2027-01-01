@@ -53,9 +53,10 @@ func (s *SettlementService) Process(ctx context.Context, event InboxRecord) erro
 	return s.Store.MarkInbox(ctx, event.InboxEvent, "PROCESSED", "")
 }
 
-// Settle records one already-verified provider payment. Provider-owned automatic
-// Pix cycles always receive a fresh cycle order; the mandate order is
-// authorization context, not a reusable paid period.
+// Settle records one already-verified provider payment. Each month that a
+// provider charges by itself, by automatic Pix or by card, receives an order of
+// its own with what the first one sold; the mandate order and the order of the
+// checkout are not reusable paid periods.
 func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCandidate) error {
 	if s == nil || s.Store == nil || s.Catalog.Version == "" {
 		return domain.ErrUnavailable
@@ -73,7 +74,7 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 	if err := candidate.Amount.Positive(); err != nil {
 		return err
 	}
-	orderID := candidate.OrderID
+	orderID, renewed := candidate.OrderID, candidate.Channel == domain.ChannelPixAutomatic || candidate.Cycle != nil
 	if candidate.Channel == domain.ChannelPixAutomatic {
 		if candidate.Provider != domain.ProviderAsaas || candidate.RemoteSubscriptionID == "" {
 			return domain.ErrBinding
@@ -110,19 +111,29 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 		if orderID == "" || candidate.RemoteSubscriptionID != "" {
 			return domain.ErrInvalid
 		}
+		if candidate.Cycle != nil {
+			cycleID, err := s.cardCycleOrder(ctx, candidate)
+			if err != nil {
+				return err
+			}
+			orderID = cycleID
+		}
 	}
 	order, err := s.Store.GetOrder(ctx, orderID)
 	if err != nil {
 		return err
 	}
-	if order.AccountID == "" || order.Channel != candidate.Channel || !order.Amount.Equal(candidate.Amount) ||
-		order.CatalogVersion != s.Catalog.Version || order.OfferID == "" {
+	if order.AccountID == "" || order.Channel != candidate.Channel || !order.Amount.Equal(candidate.Amount) || order.OfferID == "" {
 		return domain.ErrBinding
 	}
-	offer, ok := s.Catalog.Offers[order.OfferID]
-	if !ok || !offer.Price.Equal(candidate.Amount) || !sameStrings(offer.Capabilities, order.Capabilities) ||
-		!offer.Channels[candidate.Channel] || !capabilitiesAdmit(offer, order) {
-		return domain.ErrBinding
+	offer := order.Sold()
+	if !renewed {
+		listed, ok := s.Catalog.Offers[order.OfferID]
+		if !ok || order.CatalogVersion != s.Catalog.Version || !listed.Price.Equal(candidate.Amount) ||
+			!sameStrings(listed.Capabilities, order.Capabilities) || !listed.Channels[candidate.Channel] || !capabilitiesAdmit(listed, order) {
+			return domain.ErrBinding
+		}
+		offer = listed
 	}
 	attempt, err := s.Store.AttemptForOrder(ctx, order.ID)
 	if err != nil {
@@ -152,10 +163,29 @@ func (s *SettlementService) Settle(ctx context.Context, candidate SettlementCand
 		RemotePaymentID: candidate.RemotePaymentID, RemoteChargeID: candidate.RemoteChargeID,
 		ProviderStatus: candidate.ProviderStatus,
 		Amount:         candidate.Amount, Status: domain.SettlementSettled,
-		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt,
+		Authority: domain.AuthorityProviderVerified, SettledAt: candidate.SettledAt, PaidUntil: candidate.PaidUntil,
 	}
 	_, err = s.Store.RecordSettlement(ctx, SettlementInput{Offer: offer, Settlement: settlement})
 	return err
+}
+
+func (s *SettlementService) cardCycleOrder(ctx context.Context, candidate SettlementCandidate) (string, error) {
+	if candidate.Provider != domain.ProviderStripe || candidate.Channel != domain.ChannelCard ||
+		candidate.Cycle.SubscriptionID == "" || candidate.Cycle.Start.IsZero() {
+		return "", domain.ErrBinding
+	}
+	first, err := s.Store.GetOrder(ctx, candidate.OrderID)
+	if err != nil {
+		return "", err
+	}
+	if first.AccountID == "" || first.Channel != domain.ChannelCard || !first.Amount.Equal(candidate.Amount) ||
+		first.CatalogVersion == "" || len(first.Capabilities) == 0 {
+		return "", domain.ErrBinding
+	}
+	return s.Store.EnsureCardCycleOrder(ctx, CardCycleOrderInput{
+		First: first, Cycle: *candidate.Cycle, Environment: candidate.Environment, Merchant: candidate.Merchant,
+		RemotePaymentID: candidate.RemotePaymentID, SettledAt: candidate.SettledAt,
+	})
 }
 
 func (s *SettlementService) ProcessPending(ctx context.Context, provider domain.Provider, environment domain.Environment, merchant string, limit int) (int, error) {

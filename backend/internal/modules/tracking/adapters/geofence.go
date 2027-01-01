@@ -27,6 +27,7 @@ func GeofenceAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
 		{Action: GeofenceCreatedAction, TargetType: GeofenceTargetType},
 		{Action: GeofenceChangedAction, TargetType: GeofenceTargetType},
+		{Action: caseAction, TargetType: caseTarget},
 	}
 }
 
@@ -93,14 +94,6 @@ func (s *GeofenceStore) ListGeofences(ctx context.Context, scope kernel.OrgScope
 		if err := s.Authority.CheckGeofenceTx(ctx, tx, scope, actor, member, target, false); err != nil {
 			return err
 		}
-		var nowPtr *time.Time
-		if s.Now != nil {
-			n := s.Now().UTC()
-			nowPtr = &n
-		}
-		if err := detectStaleTrackersTx(ctx, tx, org, nowPtr); err != nil {
-			return err
-		}
 		rows, err := tx.Query(ctx, `SELECT g.id::text,g.revision,g.name,COALESCE(g.unit_id::text,''),g.kind,
  COALESCE(g.center_lat_e7,0),COALESCE(g.center_lon_e7,0),COALESCE(g.radius_m,0),
  g.vertices_lat_e7,g.vertices_lon_e7,g.on_enter,g.on_exit,g.dwell_seconds,
@@ -160,24 +153,8 @@ func (s *GeofenceStore) ListGeofences(ctx context.Context, scope kernel.OrgScope
 		}
 		erows.Close()
 
-		arows, err := tx.Query(ctx, `SELECT id::text,kind,trip_id::text,session_id::text,COALESCE(unit_id::text,''),
- COALESCE(geofence_id::text,''),event_kind,anchor_at,observed_at,duration_seconds,threshold_seconds,radius_m,late_suppressed
- FROM org_tracking_alerts WHERE org_id=$1 AND NOT late_suppressed AND ($2='' OR unit_id::text=$2)
- ORDER BY observed_at DESC LIMIT 100`, org, request.UnitID)
-		if err != nil {
-			return err
-		}
-		for arows.Next() {
-			var av app.AlertView
-			if err := arows.Scan(&av.ID, &av.Kind, &av.TripID, &av.SessionID, &av.UnitID, &av.GeofenceID,
-				&av.EventKind, &av.AnchorAt, &av.ObservedAt, &av.DurationSeconds, &av.ThresholdSeconds, &av.RadiusMetres, &av.LateSuppressed); err != nil {
-				arows.Close()
-				return err
-			}
-			av.AnchorAt, av.ObservedAt = av.AnchorAt.UTC(), av.ObservedAt.UTC()
-			out.Alerts = append(out.Alerts, av)
-		}
-		return arows.Err()
+		out.AlertWindow, err = alertWindow(ctx, tx, org, request.UnitID, request.AlertRequest, 100)
+		return err
 	})
 	if err != nil {
 		return app.GeofenceListView{}, err

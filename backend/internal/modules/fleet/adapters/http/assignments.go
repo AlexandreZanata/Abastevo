@@ -22,6 +22,13 @@ import (
 
 const AssignmentCreatePath = AssetPrefix + "/{asset_id}/assignments/create"
 const AssignmentEndPath = AssetPrefix + "/{asset_id}/assignments/{assignment_id}/end"
+const AssignmentCoveragePath = AssetPrefix + "/coverage"
+
+type coverageRequest struct {
+	companyRequest
+	app.CoverageFilter
+}
+
 const AssignmentListPath = AssetPrefix + "/{asset_id}/assignments/list"
 const OwnAssignmentListPath = "/v1/orgs/{org_id}/fleet/assignments/mine/list"
 
@@ -238,6 +245,22 @@ func RegisterAssetAssignments(router chi.Router, service app.AssignmentService, 
 		return err
 	}
 	resource := assetResource{}
+	if err := guarded.Register(owned, AssignmentCoveragePath, gateway, assetRule(false, false, 200), authorization, app.Policy(false), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input coverageRequest) (any, error) {
+		actor, err := currentActor(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !input.Valid() {
+			return nil, orgapi.Malformed
+		}
+		result, err := service.Coverage(ctx, p.Scope, actor, decision, input.CoverageFilter)
+		if err != nil {
+			return nil, assignmentMapped(err)
+		}
+		return result, nil
+	}); err != nil {
+		return err
+	}
 	if err := guarded.Register(owned, AssignmentCreatePath, gateway, assignRule(201), authorization, app.AssignPolicy(), resource, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input assignmentCreateRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {

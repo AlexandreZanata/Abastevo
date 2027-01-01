@@ -158,11 +158,11 @@ const (
 	devDatabaseURL = "postgres://anpfuel:anpfuel@127.0.0.1:5434/anpfuel?sslmode=disable"
 )
 
-// Config is the validated process configuration. CursorSecret signs
-// pagination cursors and is never logged; an unset value generates one
-// per-boot key (single-instance default: cursors invalidate on restart,
-// multi-instance production must set a shared secret). CanonicalHost is the
-// authority proofs cover; proxy hosts are never trusted.
+// Config holds the validated process settings. CursorSecret signs pagination
+// cursors and derives the Fiscal statement key. Never log it. Production and
+// any instance with Fiscal enabled require an explicit key that stays stable
+// across restarts and instances. Elsewhere the fallback expires at restart.
+// CanonicalHost is the authority covered by proofs. Never trust proxy hosts.
 type Config struct {
 	Env                Environment
 	LogLevel           string
@@ -219,6 +219,9 @@ type Config struct {
 	// SourceAlertsEnabled lets the alert evaluator tell about it. Both default off.
 	SourceHealthEnabled bool
 	SourceAlertsEnabled bool
+	// FiscalAlertsEnabled lets the alert evaluator count what waits for a person
+	// in the Fiscal journals and test billing (B-BR-FIS-195). Default off.
+	FiscalAlertsEnabled bool
 	// CoinsEnabled lets drivers join Abastevo Coins, earn and exchange
 	// (B-BR-COIN-19). Default off; off still finishes pending visits.
 	CoinsEnabled bool
@@ -253,9 +256,8 @@ type Config struct {
 	PublicCacheMegabytes        int
 	PublicReadsPerSecond        int
 	PriceRankingCacheTTLSeconds int
-	// TrainingTermsDigest is the published digest fresh training
-	// grants must present; served to owners on the status read, never
-	// logged as anything but configured/unset.
+	// TrainingTermsDigest identifies the bundled consent disclosure that
+	// fresh grants must present.
 	TrainingTermsDigest string
 	// Production delivery stays off until explicitly configured.
 	MailMode            string
@@ -314,6 +316,7 @@ type Config struct {
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds   RewardedAdsConfig
 	Revendas      RevendasConfig
+	Fiscal        FiscalConfig
 	Pauta         PautaConfig
 	MarketPro     MarketProConfig
 	CommercialAPI CommercialAPIConfig
@@ -372,8 +375,10 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("photo_strong_compression", c.PhotoStrongCompression),
 		slog.Bool("source_health_enabled", c.SourceHealthEnabled),
 		slog.Bool("source_alerts_enabled", c.SourceAlertsEnabled),
+		slog.Bool("fiscal_alerts_enabled", c.FiscalAlertsEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
 		slog.Bool("enterprise_scheduled_work_enabled", c.EnterpriseScheduledWorkEnabled),
+		slog.Bool("fiscal_enabled", c.Fiscal.Enabled),
 		slog.Bool("enterprise_billing_enabled", c.EnterpriseBillingEnabled),
 		slog.Bool("enterprise_meter_plausibility", c.EnterpriseMeterPlausibility),
 		slog.Bool("commercial_api_enabled", c.CommercialAPI.Enabled),
@@ -448,6 +453,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		keyQualityRevalidationEnabled:         &cfg.QualityRevalidationEnabled,
 		keySourceHealthEnabled:                &cfg.SourceHealthEnabled,
 		keySourceAlertsEnabled:                &cfg.SourceAlertsEnabled,
+		keyFiscalAlertsEnabled:                &cfg.FiscalAlertsEnabled,
 	} {
 		if raw, present := getenv(key); present {
 			enabled, err := strconv.ParseBool(raw)
@@ -866,7 +872,7 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 
 	digest, _ := getenv(keyTrainingTermsDigest)
-	if digest == "" {
+	if digest == "" || digest == legal.PreviousDigest {
 		digest = defaultTrainingTermsDigest
 	}
 	if !validTermsDigest(digest) || digest != legal.Digest {
@@ -952,6 +958,15 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.CommercialAPI.BillingMode == "test" {
 		return Config{}, fmt.Errorf("commercial API test checkout requires an isolated development database")
+	}
+	cfg.Fiscal, err = loadFiscal(getenv, cfg)
+	if err != nil {
+		return Config{}, err
+	}
+	// B-BR-FIS-284. Ephemeral cursor keys lose outstanding bank
+	// references and receipt bindings whenever the server restarts.
+	if cfg.Fiscal.Enabled && (!secretSet || strings.TrimSpace(secret) == "") {
+		return Config{}, fmt.Errorf("%s is required when Fiscal is enabled", keyCursorSecret)
 	}
 	cfg.Push = loadPush(getenv)
 	adminHashes, adminOrigin, adminCIDRs, err := loadAdmin(getenv)

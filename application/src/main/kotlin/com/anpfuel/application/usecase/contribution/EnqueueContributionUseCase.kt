@@ -134,7 +134,12 @@ class EnqueueContributionUseCase(
             "\"${esc(supersedesId)}\""
         }
         val scopeJson = scope?.let { "{\"owner_scope\":\"${esc(it.ownerScope)}\",\"origin\":\"${esc(it.origin)}\"}" } ?: "null"
-        val captureJson = context?.let { "{\"capture_id\":\"${it.captureId}\",\"expires_at_millis\":${it.expiresAtMillis}}" } ?: "null"
+        val captureJson = context?.let {
+            val evaluation = it.ocrEvaluationConsentRevision?.let { revision ->
+                ",\"ocr_evaluation_consent_revision\":$revision"
+            }.orEmpty()
+            "{\"capture_id\":\"${it.captureId}\",\"expires_at_millis\":${it.expiresAtMillis}$evaluation}"
+        } ?: "null"
         val freshness = if (historical) "historical" else "fresh"
         return "{\"client_submission_id\":\"${esc(draft.clientSubmissionId)}\"," +
             "\"station_id\":\"${esc(draft.stationId)}\"," +

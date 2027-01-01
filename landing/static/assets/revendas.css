@@ -58,8 +58,7 @@
 .rv [id] { scroll-margin-block: 6.5rem 4rem; }
 .rv .rv-line, .rv .rv-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .rv .rv-line { justify-content: space-between; }
-.rv .rv-breadcrumb { font-size: 1rem; }
-.rv .rv-breadcrumb nav { display: flex; gap: .7rem; }
+.rv .rv-top { align-items: flex-start; font-size: 1rem; }
 .rv .rv-heading { padding: 1.8rem 0 2.4rem; }
 .rv .rv-heading p { margin-top: .75rem; color: var(--rv-muted); font-size: clamp(1.12rem, 2vw, 1.3rem); }
 .rv-work,.rv-store,.rv-export {
@@ -139,9 +138,8 @@
 }
 @media (max-width: 31rem) {
   .rv { padding-top: .9rem; }
+  .rv .rv-top { font-size: .94rem; }
   .rv .rv-heading { padding: 1.25rem 0; }
-  .rv .rv-breadcrumb { font-size: .94rem; }
-  .rv .rv-breadcrumb nav { gap: .4rem; }
   .rv .rv-vehicles { padding-top: 1rem; }
   .rv .rv-pair { gap: .64rem; }
   .rv :is(input, select) { font-size: 1rem; padding-inline: .5rem; }

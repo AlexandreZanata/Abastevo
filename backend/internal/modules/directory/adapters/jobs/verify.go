@@ -10,7 +10,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
-// VerifySweep auto-verifies one bounded batch of pending suggestions:
+// VerifySweep auto-verifies one bounded batch of pending suggestions, the ones
+// that waited longest since their last look. One that fails stops no other:
 // exact official matches approve and link; everything else stays
 // pending for authorized review (never auto-rejection). Pins record as
 // unknown-quality revisions with the decision; projection stays
@@ -49,7 +50,7 @@ func (v VerifySweep) Handle(ctx context.Context, job jobs.Job) error {
 	if batch <= 0 {
 		batch = 25
 	}
-	pending, err := v.Store.ListPending(ctx, batch)
+	pending, err := v.Store.TakePending(ctx, batch)
 	if err != nil {
 		return err
 	}
@@ -60,10 +61,16 @@ func (v VerifySweep) Handle(ctx context.Context, job jobs.Job) error {
 	if ports.NewID == nil {
 		return errors.New("verify: id generator required")
 	}
+	var failed error
 	for _, row := range pending {
-		if _, err := application.AutoVerify(ctx, ports, row.ID); err != nil {
+		_, err := application.AutoVerify(ctx, ports, row.ID)
+		if ctx.Err() != nil {
 			return err
 		}
+		// Who suggested it or a reviewer closed it meanwhile.
+		if err != nil && !errors.Is(err, application.ErrVerifyClosed) {
+			failed = errors.Join(failed, err)
+		}
 	}
-	return nil
+	return failed
 }

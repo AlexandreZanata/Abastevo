@@ -1,7 +1,9 @@
 package com.anpfuel.data.remote
 
 import com.anpfuel.domain.repository.TrainingConsentException
+import com.anpfuel.domain.repository.TrainingConsentPurpose
 import com.anpfuel.domain.repository.TrainingConsentReceipt
+import com.anpfuel.domain.repository.TrainingTermsDocument
 import com.anpfuel.domain.repository.TrainingConsentRejectKind
 import com.anpfuel.domain.repository.TrainingConsentStatus
 import kotlinx.coroutines.test.runTest
@@ -100,6 +102,26 @@ class TrainingConsentHttpClientTest {
             try { client().consentStatus(scope); fail<Unit>("malformed instant accepted") }
             catch (e: TrainingConsentException) { assertEquals(TrainingConsentRejectKind.TRANSPORT, e.kind) }
         }
+    }
+
+    @Test
+    fun ocrStatusAfterRebindKeepsTheRevisionButNeverAuthorizesASelection() = runTest {
+        enqueue(200, """{"granted":false,"state":"GRANTED","terms_version":"training-terms-v2","terms_digest":"digest","revision":8,"needs_regrant":true,"decided_at":"2026-10-11T00:00:00Z","purpose":"OCR_EVALUATION"}""")
+        val status = client().consentStatus(scope)
+        assertEquals(TrainingConsentPurpose.OCR_EVALUATION, status.purpose)
+        assertEquals("GRANTED", status.state)
+        assertEquals(8L, status.revision)
+        assertTrue(status.needsRegrant)
+        assertFalse(status.granted)
+        val terms = TrainingTermsDocument("training-terms-v2", "digest", "Synthetic terms")
+        assertNull(status.photoEvaluationRevision(terms, 1_800_000_000_000, 1_800_000_000_001))
+    }
+
+    @Test
+    fun signedGrantReceiptCarriesTheOcrPurpose() = runTest {
+        enqueue(200, """{"state":"GRANTED","revision":9,"terms_version":"training-terms-v2","replayed":false,"purpose":"OCR_EVALUATION"}""")
+        val receipt = client().grantConsent(scope, "training-terms-v2", "digest", 9, "decision")
+        assertEquals(TrainingConsentPurpose.OCR_EVALUATION, receipt.purpose)
     }
 
     @Test

@@ -493,6 +493,7 @@ func TestAdminService_PublishPost_RightsAndTransitions(t *testing.T) {
 	store.sources[sourceID] = &domain.Source{
 		ID:           sourceID,
 		RightsStatus: domain.RightsPending,
+		TitleAllowed: true,
 	}
 
 	store.posts[postID] = &domain.Post{
@@ -827,6 +828,7 @@ func TestAdminService_PublishPost_RightsEnforcement(t *testing.T) {
 	store.sources[disabledSrcID] = &domain.Source{
 		ID:                 disabledSrcID,
 		RightsStatus:       domain.RightsApproved,
+		TitleAllowed:       true,
 		PublicationEnabled: false,
 	}
 
@@ -857,6 +859,7 @@ func TestAdminService_PublishPost_RightsEnforcement(t *testing.T) {
 	store.sources[expiredSrcID] = &domain.Source{
 		ID:                 expiredSrcID,
 		RightsStatus:       domain.RightsApproved,
+		TitleAllowed:       true,
 		PublicationEnabled: true,
 		ReviewExpiresAt:    &expiredTime,
 	}
@@ -878,5 +881,115 @@ func TestAdminService_PublishPost_RightsEnforcement(t *testing.T) {
 	_, err = svc.PublishPost(context.Background(), mutation, post2ID, store.posts[post2ID].Revision)
 	if !errors.Is(err, domain.ErrMissingRights) {
 		t.Fatalf("expected ErrMissingRights when ReviewExpiresAt has passed, got %v", err)
+	}
+}
+
+// keyedRunner replays the stored result of a key, as the admin store does.
+type keyedRunner struct {
+	mockRunner
+	results map[string]adminapp.MutationResult
+}
+
+func (r *keyedRunner) Mutate(ctx context.Context, m adminapp.Mutation, fn func(context.Context, pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error)) (adminapp.MutationResult, error) {
+	if stored, ok := r.results[m.Key]; ok {
+		stored.Replayed = true
+		return stored, nil
+	}
+	res, err := r.mockRunner.Mutate(ctx, m, fn)
+	if err == nil {
+		r.results[m.Key] = res
+	}
+	return res, err
+}
+
+// B-BR-FOR-13: a command on a topic keeps nothing that its author wrote, in the
+// stored result or in the audit; the answer still has the whole topic.
+func TestAdminService_FOR13_TopicCommandsKeepNoText(t *testing.T) {
+	const id = "22222222-2222-4222-8222-222222222222"
+	const author = "99999999-0000-4000-8000-000000000009"
+	personal := []string{"Assunto secreto", "corpo secreto", "Apelido Secreto", author}
+	cfg := domain.DefaultConfig()
+	cfg.AdminEnabled = true
+	for _, c := range []struct {
+		name       string
+		from       domain.PublicationState
+		run        func(*forumapp.AdminService, adminapp.Mutation) (*domain.Post, error)
+		state      domain.PublicationState
+		visibility domain.Visibility
+	}{
+		{"hide", domain.StatePublished, func(s *forumapp.AdminService, m adminapp.Mutation) (*domain.Post, error) {
+			return s.SetVisibility(context.Background(), m, id, domain.VisibilityHidden)
+		}, domain.StatePublished, domain.VisibilityHidden},
+		{"publish", domain.StatePendingReview, func(s *forumapp.AdminService, m adminapp.Mutation) (*domain.Post, error) {
+			return s.PublishPost(context.Background(), m, id, 3)
+		}, domain.StatePublished, domain.VisibilityVisible},
+		{"reject", domain.StatePendingReview, func(s *forumapp.AdminService, m adminapp.Mutation) (*domain.Post, error) {
+			return s.RejectPost(context.Background(), m, id, 3)
+		}, domain.StateRejected, domain.VisibilityVisible},
+		{"edit", domain.StatePendingReview, func(s *forumapp.AdminService, m adminapp.Mutation) (*domain.Post, error) {
+			return s.EditPost(context.Background(), m, forumapp.EditPostInput{ID: id, Title: "Assunto secreto", Body: "corpo secreto", Category: "FUELS", ExpectedRevision: 3})
+		}, domain.StatePendingReview, domain.VisibilityVisible},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store, runner, alias := newMockAdminStore(), &keyedRunner{results: map[string]adminapp.MutationResult{}}, "Apelido Secreto"
+			store.posts[id] = &domain.Post{ID: id, Kind: domain.KindTopic, Category: domain.CategoryFuels, Title: "Assunto secreto", BodyText: "corpo secreto",
+				AuthorAccountID: author, PublicAlias: &alias, PublicationState: c.from, Visibility: domain.VisibilityVisible, Revision: 3}
+			svc := &forumapp.AdminService{Store: store, Runner: runner, Config: cfg}
+			m := adminapp.Mutation{Key: "33333333-3333-4333-8333-333333333333", Reason: "revisado pela moderação"}
+
+			first, err := c.run(svc, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first.BodyText != "corpo secreto" || first.Title != "Assunto secreto" || first.Revision != 4 || first.PublicationState != c.state || first.Visibility != c.visibility {
+				t.Errorf("answer %+v", first)
+			}
+			kept := string(runner.results[m.Key].Body)
+			for _, event := range runner.lastEvents {
+				kept += string(event.Before) + string(event.After)
+			}
+			for _, text := range personal {
+				if strings.Contains(kept, text) {
+					t.Errorf("%q is kept in %s", text, kept)
+				}
+			}
+
+			// The author removes the topic, then the lost answer is asked again: the
+			// decision is that of the first time and the text is gone.
+			current := store.posts[id]
+			current.Title, current.BodyText, current.PublicAlias, current.AuthorAccountID = "Removido", "", nil, ""
+			current.PublicationState, current.Visibility, current.Revision = domain.StateRemoved, domain.VisibilityHidden, 9
+			again, err := c.run(svc, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again.ID != id || again.Kind != domain.KindTopic || again.Title != "Removido" || again.BodyText != "" ||
+				again.Revision != 4 || again.PublicationState != c.state || again.Visibility != c.visibility {
+				t.Errorf("repeated answer %+v", again)
+			}
+		})
+	}
+}
+
+// An editorial post is the text of the owner: its result stays whole.
+func TestAdminService_FOR13_EditorialResultStaysWhole(t *testing.T) {
+	const id = "22222222-2222-4222-8222-222222222222"
+	cfg := domain.DefaultConfig()
+	cfg.AdminEnabled = true
+	store, runner := newMockAdminStore(), &keyedRunner{results: map[string]adminapp.MutationResult{}}
+	store.posts[id] = &domain.Post{ID: id, Kind: domain.KindEditorial, Category: domain.CategoryFuels, Title: "Editorial", BodyText: "texto da equipe",
+		PublicationState: domain.StatePublished, Visibility: domain.VisibilityVisible, Revision: 3}
+	svc := &forumapp.AdminService{Store: store, Runner: runner, Config: cfg}
+	m := adminapp.Mutation{Key: "33333333-3333-4333-8333-333333333333", Reason: "revisado pela equipe"}
+	if _, err := svc.SetVisibility(context.Background(), m, id, domain.VisibilityHidden); err != nil {
+		t.Fatal(err)
+	}
+	store.posts[id].BodyText = "texto novo"
+	again, err := svc.SetVisibility(context.Background(), m, id, domain.VisibilityHidden)
+	if err != nil || again.BodyText != "texto da equipe" || again.Revision != 4 {
+		t.Fatalf("repeated answer %+v (%v)", again, err)
+	}
+	if after := string(runner.lastEvents[0].After); !strings.Contains(after, `"title":"Editorial"`) {
+		t.Fatalf("audit %s", after)
 	}
 }

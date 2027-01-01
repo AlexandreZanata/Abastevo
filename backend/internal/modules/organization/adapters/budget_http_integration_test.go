@@ -26,7 +26,7 @@ func budgetHTTP(t *testing.T) (expenseState, chi.Router, matrixPerson) {
 	accounts := *fx.accounts
 	accounts.Store = accountpg.NewPGStore(pool)
 	router := chi.NewRouter()
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{77}, 32), Pool: pool, Accounts: &accounts}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: true, Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{77}, 32), Pool: pool, Accounts: &accounts}); err != nil {
 		t.Fatal(err)
 	}
 	owner := matrixNewPerson(t, fx, router)

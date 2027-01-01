@@ -34,6 +34,12 @@ type MeterUsage struct {
 
 func (u MeterUsage) Known() bool { return u.Reason == "" }
 
+// MeterWindow identifies one installation interval on a meter's time line.
+type MeterWindow struct {
+	From, To     time.Time
+	ObservedOnly bool
+}
+
 // MeterUsagePort is the EMP-METER-006 port for other modules (UC-METER-08).
 type MeterUsagePort interface {
 	UsageBetween(ctx context.Context, scope kernel.OrgScope, asset string, kind meter.Kind, from, to time.Time) (MeterUsage, error)

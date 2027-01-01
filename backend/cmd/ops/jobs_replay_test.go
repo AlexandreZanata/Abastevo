@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -48,5 +50,16 @@ func TestDeadListingNamesTheCompanyLast(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "last_error\torg_id\n") || !strings.Contains(out.String(), "boom\t"+replayOrg+"\n") {
 		t.Errorf("listing = %q", out.String())
+	}
+}
+
+func TestReplayErrorNamesEachClosureRefusal(t *testing.T) {
+	for _, refusal := range []error{orgpg.ErrClosureReplayMoot, orgpg.ErrClosureReplayNotDue, orgpg.ErrClosureReplayOpenItems, orgpg.ErrClosureReplayFiscal} {
+		if got := replayError(refusal); !errors.Is(got, refusal) {
+			t.Errorf("%v became %v", refusal, got)
+		}
+	}
+	if got := replayError(errors.New("private detail")); got.Error() != "job replay unavailable" {
+		t.Error("an unknown failure was shown")
 	}
 }

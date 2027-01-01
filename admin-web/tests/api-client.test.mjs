@@ -144,20 +144,37 @@ test('error mapping: contract codes to pt-BR messages', async () => {
   const { errorMessage, ApiError } = await loadApi();
   const cases = [
     ['admin.denied', 'Chave ou sessão inválida.'],
-    ['admin.csrf', 'Falha de CSRF ou origem. Recarregue a página e tente de novo.'],
+    ['admin.csrf', 'Esta página perdeu a ligação com a sua sessão. Recarregue e entre de novo.'],
     ['admin.invalid', 'Entrada inválida. Revise os campos.'],
     ['admin.conflict', 'Os dados mudaram ou já existem. Atualize e tente de novo.'],
     ['admin.not-found', 'Recurso não encontrado.'],
-    ['entitlement.exists', 'Já existe um grant ativo desse tier para a conta.'],
+    ['entitlement.exists', 'A conta já tem este benefício. Abra a conta de novo para ver os dados de agora.'],
     ['entitlement.account-ineligible', 'Conta suspensa, excluída ou inexistente.'],
-    ['entitlement.invalid', 'Tier ou data final inválidos.'],
-    ['entitlement.already-revoked', 'Grant já revogado.'],
+    ['entitlement.invalid', 'Benefício ou data final inválidos.'],
+    ['entitlement.already-revoked', 'Este benefício já foi revogado.'],
+    ['entitlement.not-found', 'Este benefício não existe mais. Abra a conta de novo.'],
   ];
   for (const [code, message] of cases) {
     assert.equal(errorMessage(new ApiError(400, code, 'x')), message, code);
   }
   assert.match(errorMessage(new ApiError(500, 'mystery.code', 'x')), /mystery\.code/);
-  assert.match(errorMessage(new TypeError('boom')), /rede/);
+  assert.equal(errorMessage(new ApiError(500, 'mystery.code', 'x')),
+    'O servidor não atendeu o pedido, por um motivo que esta tela não conhece. Avise a pessoa responsável e informe o código mystery.code.');
+});
+
+// B-BR-BO-116: who failed is never guessed.
+test('only what fetch or the reading of an answer throws is a network failure', async () => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const said = async (answer) => {
+    const api = new AdminApi(async () => answer(), () => {});
+    return errorMessage(await api.read('/v1/admin/overview').then(() => 'answered', (error) => error));
+  };
+  const network = 'Falha de rede. Verifique a conexão e tente de novo.';
+  assert.equal(await said(() => { throw new TypeError('Failed to fetch'); }), network);
+  assert.equal(await said(() => new Response(new ReadableStream({ start: (stream) => stream.error(new TypeError('network error')) }))), network);
+  const defect = 'Esta parte do painel falhou. Avise a pessoa responsável pelo painel.';
+  for (const body of ['<html>', '{"items":', '']) assert.equal(await said(() => new Response(body, { status: 200 })), defect, body);
+  assert.equal(errorMessage(new TypeError("Cannot read properties of null (reading 'id')")), defect);
 });
 
 test('grant paths and bodies match the admin contract', async () => {
@@ -270,8 +287,8 @@ test('roles and audit: paths, bodies and error codes', async () => {
   assert.equal(audits.items.length, 1);
   assert.ok(fetchFn.calls[4].input.includes('action=admin.staff.assign'));
   assert.equal(errorMessage(new ApiError(409, 'contributor.override-required', 'x')), 'Falta a prova ou o login não está na lista do GitHub. Marque a opção de aceitar mesmo assim e escreva o motivo.');
-  assert.equal(errorMessage(new ApiError(409, 'staff.exists', 'x')), 'Já existe assignment ativo desse papel para a conta.');
-  assert.equal(errorMessage(new ApiError(409, 'contributor.claim-state', 'x')), 'A claim não está mais pendente.');
+  assert.equal(errorMessage(new ApiError(409, 'staff.exists', 'x')), 'A conta já tem este papel.');
+  assert.equal(errorMessage(new ApiError(409, 'contributor.claim-state', 'x')), 'Este pedido já foi decidido, retirado ou venceu. Atualize a lista.');
 });
 
 test('login 401: wrong key is an error for the form, not a session expiry redirect', async () => {
@@ -369,3 +386,35 @@ for (const [shape, rawProfile] of Object.entries(PROFILE_SHAPES)) {
     });
   }
 }
+
+// B-BR-BO-116: a dead connection never leaves the page waiting.
+test('a request without an answer ends at the limit, before or during the body', async () => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const late = (signal) => new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); });
+  const silent = [
+    (_input, init) => late(init.signal),
+    async (_input, init) => new Response(new ReadableStream({ start: (stream) => { init.signal.addEventListener('abort', () => stream.error(init.signal.reason)); } })),
+  ];
+  for (const answer of silent) {
+    const api = new AdminApi(answer, () => {}, () => {}, 20);
+    for (const ask of [() => api.read('/v1/admin/overview'), () => api.acceptInvitation('abv_invite_fixture')]) {
+      const failure = await Promise.race([ask().then(() => 'answered', (error) => error), new Promise((resolve) => { setTimeout(resolve, 2000, 'never settled'); })]);
+      assert.equal(errorMessage(failure), 'O servidor não respondeu a tempo. Tente de novo.', String(failure));
+    }
+  }
+});
+
+test('the limit is above those of the server, for a document too', async (t) => {
+  const { AdminApi, errorMessage } = await loadApi();
+  const stop = new AbortController();
+  const asked = [];
+  t.mock.method(AbortSignal, 'timeout', (limit) => { asked.push(limit); return stop.signal; });
+  let answer = () => jsonResponse(200, { csrf_token: 'csrf-1', expires_at: '2026-01-01T00:00:00Z' });
+  const api = new AdminApi((input, init) => answer(input, init), () => {});
+  await api.login('k');
+  answer = async (_input, init) => new Response(new ReadableStream({ start: (stream) => { init.signal.addEventListener('abort', () => stream.error(init.signal.reason)); } }));
+  const opening = api.openDocument('/v1/admin/documents/d1', 'fixture reason').then(() => 'opened', (error) => error);
+  setImmediate(() => stop.abort(new DOMException('late', 'TimeoutError')));
+  assert.match(errorMessage(await opening), /não respondeu a tempo/);
+  assert.deepEqual(asked, [30_000, 30_000]);
+});

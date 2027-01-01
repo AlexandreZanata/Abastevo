@@ -6,7 +6,9 @@ import com.anpfuel.domain.contribution.ContributionReview
 import com.anpfuel.domain.contribution.ContributionState
 import com.anpfuel.domain.contribution.ContributionStateRule
 import com.anpfuel.domain.exception.DomainException
+import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.domain.repository.ContributionOutboxRepository
+import com.anpfuel.domain.repository.OwnedContribution
 import com.anpfuel.domain.repository.OwnedContributionPhase
 import com.anpfuel.domain.repository.OutboxBudgets
 import com.anpfuel.domain.valueobject.FuelProduct
@@ -51,28 +53,51 @@ class GetOwnedContributionsUseCase(
         if (scopeProvider != null && scope == null) return OwnedContributionsPage(emptyList(), null, null)
         val raw = outbox.listOwnedPage(limit, offset)
         if (scopeProvider != null && scopeProvider.currentScope() != scope) return OwnedContributionsPage(emptyList(), null, null)
-        val items = raw.filter { scopeProvider == null || it.scope == scope }.map { owned ->
-            val local = when (owned.phase) {
-                OwnedContributionPhase.QUEUED -> ContributionLocalPhase.NOT_SENT
-                OwnedContributionPhase.IN_FLIGHT -> ContributionLocalPhase.IN_FLIGHT
-                OwnedContributionPhase.FAILED ->
-                    if (owned.isRefused) ContributionLocalPhase.REFUSED else ContributionLocalPhase.TRANSPORT_FAILED
-                OwnedContributionPhase.CANCELLED -> ContributionLocalPhase.CANCELLED
-                OwnedContributionPhase.ACKNOWLEDGED -> ContributionLocalPhase.ACKNOWLEDGED
-            }
-            OwnedContributionStatus(
-                commandId = owned.commandId,
-                revision = owned.revision,
-                attempts = owned.attempts,
-                state = ContributionStateRule.resolve(local, owned.remoteStatus, ContributionReview.NONE),
-                reason = owned.reason,
-                fuelProduct = owned.fuelProduct,
-                canCancel = owned.isCancellable,
-            )
-        }
+        val items = raw.filter { scopeProvider == null || it.scope == scope }.map(::ownedStatus)
         // Advance by rows actually read, including filtered foreign rows: no owner is hidden behind an empty page.
         return OwnedContributionsPage(items, if (raw.size == limit) offset + raw.size else null,
             scope?.let { "${it.ownerScope}|${it.origin}" })
+    }
+
+    /** Recover one confirmed photo review without searching the paged contribution history. */
+    suspend fun byCommands(
+        commandIds: List<String>,
+        expectedScope: ContributionScope? = null,
+    ): List<OwnedContributionStatus> {
+        require(commandIds.size in 1..FuelProduct.entries.size && commandIds.distinct().size == commandIds.size &&
+            commandIds.all { it.length in 1..128 })
+        val current = scopeProvider?.currentScope()
+        val owner = expectedScope ?: current
+        if (scopeProvider != null && (current == null || current != owner)) {
+            throw DomainException("owned review unavailable")
+        }
+        val results = commandIds.mapNotNull { id ->
+            outbox.findOwned(id)?.takeIf { it.commandId == id && (owner == null || it.scope == owner) }
+        }
+        if (scopeProvider != null && scopeProvider.currentScope() != current) {
+            throw DomainException("owned review changed owner")
+        }
+        return results.map(::ownedStatus)
+    }
+
+    private fun ownedStatus(owned: OwnedContribution): OwnedContributionStatus {
+        val local = when (owned.phase) {
+            OwnedContributionPhase.QUEUED -> ContributionLocalPhase.NOT_SENT
+            OwnedContributionPhase.IN_FLIGHT -> ContributionLocalPhase.IN_FLIGHT
+            OwnedContributionPhase.FAILED ->
+                if (owned.isRefused) ContributionLocalPhase.REFUSED else ContributionLocalPhase.TRANSPORT_FAILED
+            OwnedContributionPhase.CANCELLED -> ContributionLocalPhase.CANCELLED
+            OwnedContributionPhase.ACKNOWLEDGED -> ContributionLocalPhase.ACKNOWLEDGED
+        }
+        return OwnedContributionStatus(
+            commandId = owned.commandId,
+            revision = owned.revision,
+            attempts = owned.attempts,
+            state = ContributionStateRule.resolve(local, owned.remoteStatus, ContributionReview.NONE),
+            reason = owned.reason,
+            fuelProduct = owned.fuelProduct,
+            canCancel = owned.isCancellable,
+        )
     }
 }
 

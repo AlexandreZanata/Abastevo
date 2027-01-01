@@ -1,7 +1,6 @@
 /* Road-cost data pages and calculators (docs/product/road-costs.md). Tokens
    and the shell come from styles.css; loaded only by the pages that use it. */
 
-.road-page .legal-page { padding-top: 1.5rem; }
 .road-doc { min-width: 0; color: var(--ink); }
 .road-doc a { color: var(--ink); text-underline-offset: 3px; }
 .road-doc p { margin: 0; line-height: 1.6; color: var(--muted); }
@@ -80,7 +79,8 @@
 .road-status:is([data-status="OFFICIAL"], [data-status="COMMUNITY"])::before { border-color: var(--accent); }
 .road-status[data-status="OFFICIAL"]::before { background: var(--accent); }
 .road-phone { display: inline-block; margin-block: -.25rem; padding-block: .25rem; font-weight: 700; white-space: nowrap; }
-.road-scroll { overflow-x: auto; }
+/* Holds the hidden text of the cells, which would widen the page on a phone. */
+.road-scroll { position: relative; overflow-x: auto; }
 .road-scroll:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .road-matrix { min-width: 52rem; }
 .road-matrix :is(th, td) { padding-inline: .75rem; }
@@ -173,7 +173,7 @@
 @media print {
   .road-search, .road-jump, .road-cta { display: none; }
   /* The freight result prints alone, with its date and rule. */
-  body:has(.road-facts) :is(.topbar, .footer, .breadcrumb-nav, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy) { display: none !important; }
+  body:has(.road-facts) :is(.topbar, .footer, .site-crumb, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy) { display: none !important; }
   body:has(.road-facts), body:has(.road-facts) :is(main, main > *, .calc-grid) { min-height: 0; margin-block: 0; padding-block: 0; }
   body:has(.road-facts) .tool-result { min-height: 0; padding: 0; background: none; }
   body:has(.road-facts) .tool-result::before { content: "abastevo.com.br"; display: block; margin-bottom: 1.5rem; font-weight: 700; }

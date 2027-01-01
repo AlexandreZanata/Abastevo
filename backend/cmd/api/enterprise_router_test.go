@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/apicontract"
@@ -16,6 +17,9 @@ import (
 func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 	for _, enabled := range []string{"false", "true"} {
 		t.Run(enabled, func(t *testing.T) {
+			if enabled == "true" {
+				t.Setenv("ANPFUEL_CURSOR_SECRET", strings.Repeat("x", 32))
+			}
 			for key, value := range map[string]string{"ANPFUEL_ENV": "development", "ANPFUEL_DATABASE_URL": "postgres://synthetic@127.0.0.1:1/synthetic?sslmode=disable", "ANPFUEL_CANONICAL_HOST": "company.example.invalid", "ANPFUEL_ENTERPRISE_ENABLED": enabled, "ANPFUEL_FORUM_ENABLED": "false", "ANPFUEL_MAIL_MODE": "off", "ANPFUEL_METRICS_ADDR": "", "ANPFUEL_MAP_DIST_DIR": "", "ANPFUEL_MAP_DIST_PUBLIC_KEYS": "", "ANPFUEL_ADMIN_KEY_SHA256": "", "ANPFUEL_ADMIN_KEY_SHA256_NEXT": "", "ANPFUEL_R2_ENDPOINT": "", "ANPFUEL_R2_BUCKET": "", "ANPFUEL_R2_ACCESS_KEY_ID": "", "ANPFUEL_R2_SECRET_ACCESS_KEY": ""} {
 				t.Setenv(key, value)
 			}
@@ -139,6 +143,10 @@ func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 						"/v1/orgs/{org_id}/trips/{trip_id}/location/live/read",
 						"/v1/orgs/{org_id}/tracking/live/list",
 						"/v1/orgs/{org_id}/trips/{trip_id}/track/replay",
+						"/v1/orgs/{org_id}/tracking/alerts/cases/read",
+						"/v1/orgs/{org_id}/tracking/alerts/cases/change",
+						"/v1/orgs/{org_id}/integrations/trackers/quality",
+						"/v1/orgs/{org_id}/fleet/assets/coverage",
 						"/v1/orgs/{org_id}/tracking/geofences/list",
 						"/v1/orgs/{org_id}/tracking/geofences/create",
 						"/v1/orgs/{org_id}/tracking/geofences/{geofence_id}/change",
@@ -155,6 +163,45 @@ func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 						"/v1/orgs/{org_id}/missions/{mission_id}/vehicle/change",
 						"/v1/orgs/{org_id}/missions/{mission_id}/assignees/list",
 						"/v1/orgs/{org_id}/missions/{mission_id}/reservations/request",
+						"/v1/orgs/{org_id}/fiscal/clients/list",
+						"/v1/orgs/{org_id}/fiscal/clients/grant",
+						"/v1/orgs/{org_id}/fiscal/clients/revoke",
+						"/v1/orgs/{org_id}/fiscal/cash/read",
+						"/v1/orgs/{org_id}/fiscal/cash/movements",
+						"/v1/orgs/{org_id}/fiscal/cash/history",
+						"/v1/orgs/{org_id}/fiscal/cash/record",
+						"/v1/orgs/{org_id}/fiscal/cash/compare",
+						"/v1/orgs/{org_id}/fiscal/cash/reconcile",
+						"/v1/orgs/{org_id}/fiscal/cash/terms",
+						"/v1/orgs/{org_id}/fiscal/cash/schedule",
+						"/v1/orgs/{org_id}/fiscal/cash/agenda",
+						"/v1/orgs/{org_id}/fiscal/codes/search",
+						"/v1/orgs/{org_id}/fiscal/journal/read",
+						"/v1/orgs/{org_id}/fiscal/overview/read",
+						"/v1/orgs/{org_id}/fiscal/products/read",
+						"/v1/orgs/{org_id}/fiscal/products/save",
+						"/v1/orgs/{org_id}/fiscal/parties/list",
+						"/v1/orgs/{org_id}/fiscal/parties/read",
+						"/v1/orgs/{org_id}/fiscal/parties/save",
+						"/v1/orgs/{org_id}/fiscal/parties/erase",
+						"/v1/orgs/{org_id}/fiscal/parties/draft",
+						"/v1/orgs/{org_id}/fiscal/parties/choose",
+						"/v1/orgs/{org_id}/fiscal/report/read",
+						"/v1/orgs/{org_id}/fiscal/stock/history",
+						"/v1/orgs/{org_id}/fiscal/stock/read",
+						"/v1/orgs/{org_id}/fiscal/entries/post",
+						"/v1/orgs/{org_id}/fiscal/establishments/default",
+						"/v1/orgs/{org_id}/fiscal/establishments/read",
+						"/v1/orgs/{org_id}/fiscal/drafts/create",
+						"/v1/orgs/{org_id}/fiscal/drafts/goods-preview",
+						"/v1/orgs/{org_id}/fiscal/drafts/preview",
+						"/v1/orgs/{org_id}/fiscal/drafts/review",
+						"/v1/orgs/{org_id}/fiscal/archive/list",
+						"/v1/orgs/{org_id}/fiscal/archive/open",
+						"/v1/orgs/{org_id}/fiscal/archive/hold",
+						"/v1/orgs/{org_id}/fiscal/accountant/income",
+						"/v1/orgs/{org_id}/fiscal/accountant/ageing",
+						"/v1/orgs/{org_id}/fiscal/checkout/start",
 						"/v1/orgs/{org_id}/expense-categories/list",
 						"/v1/orgs/{org_id}/expense-categories/save",
 						"/v1/orgs/{org_id}/expenses/{expense_id}/category/read",

@@ -2,7 +2,7 @@
 // (B-BR-EMP-686..689). The approval of a pilot stays in pilots.ts.
 
 import { ApiError, type AdminApi } from './api.js';
-import { add, button, clear, Commands, field, node, PagedList, type Page } from './dom.js';
+import { add, button, clear, Commands, field, node, openTab, PagedList, type Page } from './dom.js';
 import { PilotsView } from './pilots.js';
 import { reasonError } from './validators.js';
 
@@ -61,7 +61,7 @@ export class CompaniesView {
   private readonly commands = new Commands('companies-status', 'companies-error');
 
   constructor(private readonly api: AdminApi, private readonly allows: (permission: string) => boolean) {
-    this.pilots = new PilotsView(api, () => crypto.randomUUID(), allows, () => void this.list.load());
+    this.pilots = new PilotsView(api, allows, () => void this.list.load());
     this.list = new PagedList<Company>('companies', (cursor) => {
       if (cursor === '') this.close();
       return this.api.read<Page<Company>>(`${COMPANIES}?${new URLSearchParams({ ...this.filter, cursor }).toString()}`);
@@ -89,6 +89,13 @@ export class CompaniesView {
     this.list.leave();
   }
 
+  reset(): void {
+    this.commands.reset();
+    this.filter = { state: '', name: '' };
+    node<HTMLSelectElement>('companies-state').value = '';
+    node<HTMLInputElement>('companies-name').value = '';
+  }
+
   // The row is painted again after a change, so the place in the list stays.
   private show(row: HTMLElement, company: Company): HTMLButtonElement | null {
     clear(row);
@@ -102,7 +109,10 @@ export class CompaniesView {
     if (company.awaiting_approval) {
       const waiting = add(row, 'div', '', { class: 'admin-actions' });
       add(waiting, 'span', 'Aguardando liberação.');
-      button(waiting, 'Ir para os pedidos', () => node('pilots-title').focus());
+      button(waiting, 'Ir para os pedidos', () => {
+        openTab('view-pilots', 'pilots-section');
+        node('pilots-title').focus();
+      });
     }
     const change = CHANGES[company.state];
     if (change === undefined || !this.allows('companies.manage')) return null;

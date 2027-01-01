@@ -53,7 +53,7 @@ test('only the current authorized fleet selection can create an order, with a se
 });
 test('a missing meter refuses the plan; recompute sends the reading window only for the exact selected occurrence',async()=>{
  const occ=uuid(31);
- const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:occ,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
+ const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:occ,occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
  const {c,calls}=fixture((p,b)=>{
   if(p.endsWith('assets/list'))return {items:[vehicle],next_cursor:''};
   if(b.action==='SAVE')throw new ApiError('invalid','METER_REQUIRED');
@@ -66,6 +66,21 @@ test('a missing meter refuses the plan; recompute sends the reading window only 
  await c.occurrence({...selected},'RECOMPUTE',fields,op);assert.equal(calls.length,3);
  await c.occurrence(selected,'RECOMPUTE',fields,op);assert.equal(calls[3][1].window_start_odom,19000000);
  assert.equal(calls[3][1].current_odometer_m,19500000);assert.equal(calls[3][1].plan_id,id);
+ assert.equal(calls[3][1].revision,4);assert.equal(calls[3][1].occurrence_id,occ);
+ assert.ok(!('service_meter_id' in calls[3][1]));
+});
+test('automatic forecasts bind the exact meter, readings and active service occurrence',async()=>{
+ const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
+ const {c,calls}=fixture((p,b)=>b.action?{...mode,replayed:false,result:{occurrence_id:v.occurrence_id,state:'DUE'}}:{...mode,plans:[v]});
+ await c.list('plans');
+ const fields={date:'2026-03-10',km:'19500',windowDay:'2026-03-01',windowKm:'19000'};
+ await c.occurrence(c.state.plans[0],'RECOMPUTE',fields,op,{meterId:uuid(40),revision:0});
+ assert.equal(calls.length,1);
+ await c.occurrence(c.state.plans[0],'RECOMPUTE',fields,op,{meterId:uuid(40),revision:8});
+ assert.equal(calls[1][1].service_meter_id,uuid(40));
+ assert.equal(calls[1][1].reading_revision,8);
+ assert.equal(calls[1][1].occurrence_id,uuid(31));
+ assert.equal(calls[1][1].revision,4);
 });
 test('BUC-EMP-297 separate reviewer, mandatory reason and revision, no forged fields or self approval',async()=>{
  const {c,calls}=fixture(()=>order(quoted));
@@ -149,4 +164,82 @@ test('fleet maintenance refreshes the exact vehicle and rejects a stale company,
   }
   const {c,calls} = fixture(()=>vehicle,finance); await c.fromFleet(finance,asset,'oil');
   assert.equal(calls.length,0);
+});
+
+test('workshop calendar separates projected dates, keeps dates local and excludes inactive or closed occurrences',async()=>{
+ const {serviceCalendar}=await load('maintenance');
+ const v={active:true,name:'Troca',state:'UPCOMING',blocking:false};
+ const plans=[{...v,id:'A',due:'2027-01-02',projected:'2026-12-31'}, {...v,id:'B',due:'2027-01-02',blocking:true,state:'OVERDUE'},
+  {...v,id:'C',active:false},{...v,id:'D',state:'DONE'},{...v,id:'E',state:'SKIPPED'},{...v,id:'F',metres:3000},{...v,id:'G',projected:'2026-12-30'}];
+ const slots=month=>serviceCalendar(plans,month).map(s=>[s.day,s.kind,s.plan.id]);
+ assert.deepEqual(slots(''),[['2026-12-30','estimate','G'],['2026-12-31','estimate','A'],['2027-01-02','due','B'],['2027-01-02','due','A'],['','undated','F']]);
+ assert.deepEqual(slots('2027-01'),[['2027-01-02','due','B'],['2027-01-02','due','A']]);
+ assert.deepEqual(slots('undated'),[['','undated','F']]);
+});
+
+test('workshop pages bind the same filter, reach row 201 and stop at the last page',async()=>{
+ const rows=Array.from({length:201},(_,i)=>({...row,id:uuid(300+i),number:201-i,created_at:'2026-11-03T12:00:00Z'}));
+ const filters={state:'REQUESTED',asset_id:asset,period_start:'2026-11-01',period_end:'2026-11-30',supplier_id:shop.supplier_id};
+ const {c,calls}=fixture((_,b)=>({...mode,work_orders:b.cursor?[rows[200]]:rows.slice(0,200),next_cursor:b.cursor?'':'older'}));
+ await c.list('orders',filters);
+ assert.deepEqual(calls[0][1],filters);
+ await c.moreOrders();
+ assert.deepEqual(calls[1][1],{...filters,cursor:'older'});
+ assert.equal(c.state.orders.length,201);
+ assert.equal(c.state.orders.at(-1).number,1);
+ await c.moreOrders();
+ assert.equal(calls.length,2);
+});
+
+test('a quote on page two can leave its filter and is confirmed independently by exact order',async()=>{
+ const first=Array.from({length:200},(_,i)=>({...row,id:uuid(300+i),number:210-i}));
+ const filter={state:'REQUESTED',asset_id:asset};
+ for(const lookup of [order(quoted),order(row),order({...quoted,id:uuid(600)}),{...mode,work_orders:[quoted,first[0]]}]){
+  let written=false;
+  const {c,calls}=fixture((p,b)=>{
+   if(p.endsWith('/save')){written=true;return quotedAck;}
+   if(b.work_order_id)return lookup;
+   if(b.cursor)return order(row);
+   return {...mode,work_orders:first,next_cursor:written?'':'older'};
+  });
+  await c.list('orders',filter);
+  await c.moreOrders();
+  await c.change(c.state.orders[200],'QUOTE',{quote:'10,01'},op);
+  assert.deepEqual(calls.slice(3).map(v=>v[1]),[filter,{work_order_id:id}]);
+  assert.equal(c.retryable,false,'a confirmed receipt cannot be submitted again');
+  if(lookup.work_orders.length===1 && lookup.work_orders[0]===quoted){
+   assert.match(c.state.message,/Ordem atualizada/);
+   assert.deepEqual(c.state.history,filter);
+   assert.equal(c.state.orders.length,200);
+   assert.equal(c.state.orders.some(v=>v.id===id),false,'an updated quote is no longer requested');
+  }else assert.doesNotMatch(c.state.message,/Ordem atualizada/);
+ }
+});
+
+test('odometer estimate uses the confirmed segment window and recomputes on correction',async()=>{
+ const {serviceEstimate}=await load('maintenance');
+ const raw={start_day:'2026-10-01',end_day:'2026-10-11',from_m:'1000000',to_m:'1500000'};
+ assert.equal(serviceEstimate(raw,2000000).due,'2026-10-21');
+ assert.equal(serviceEstimate({...raw,from_m:'1250000'},2000000).due,'2026-10-31');
+ assert.equal(serviceEstimate({...raw,end_day:'2026-10-08'},2000000).elapsed,7);
+ assert.equal(serviceEstimate({...raw,end_day:'2026-10-31'},2000000).elapsed,30);
+ for(const v of [undefined,{...raw,from_m:'1500000'},{...raw,end_day:raw.start_day},{...raw,from_m:'2000000'},
+                 {...raw,end_day:'2026-10-07'},{...raw,end_day:'2026-11-01'}])
+   assert.equal(serviceEstimate(v,2000000),null);
+});
+
+test('only managers can follow and move a tyre, and a transfer refreshes its complete usage',async()=>{
+ const history={enabled:true,serial_number:'ABC',component_id:uuid(90),state:'INSTALLED',position:'L1',asset_id:uuid(50),distance_m:150000,cost_cents:1500,revision:1,
+ events:[{position:'L1',asset_id:uuid(50),work_order_id:uuid(51),kind:'INSTALL',cost_cents:1500,at:'2026-01-01T00:00:00Z'}]};
+ const {c,calls}=fixture((p,b)=>b.tyre_serial?{...mode,tyre:history}:b.tyre?{...mode,replayed:false,result:{work_order_id:id,component_id:history.component_id,revision:2}}:order(row));
+ await c.list('orders');
+ await c.tyre('ABC');
+ assert.equal(c.state.tyre.distance_m,150000);
+ await c.moveTyre(id,'TRANSFER','L2','19,99',op);
+ assert.deepEqual(calls[2][1].tyre,{kind:'TRANSFER',cost_cents:1999});
+ assert.equal(calls[2][1].revision,1);
+ assert.equal(calls[3][1].tyre_serial,'ABC');
+ c.select(finance);
+ assert.equal(c.state.tyre,undefined);
+ await c.tyre('ABC');assert.equal(calls.length,4);
 });

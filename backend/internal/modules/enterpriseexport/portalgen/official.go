@@ -415,7 +415,7 @@ func (g *generator) generateOfficial(official *officialDataset, stations map[str
 		return g.writeRoute("fiscalizacao", fiscalizacaoPage{pageBase: base})
 	}
 	pin := official.Manifest.pin()
-	officialDate := isoDate(official.Manifest.PublishedAt)
+	officialDate := dayInBrazil(official.Manifest.PublishedAt)
 	views := make([]officialRecordView, 0, len(official.Records))
 	for _, record := range official.Records {
 		views = append(views, officialView(record, stations, !g.opts.OfficialOnly))

@@ -367,7 +367,7 @@ class EnterpriseTripService(
         return operationId
     }
 
-    suspend fun finish(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, tripId: String, final: TripCapture): String {
+    suspend fun finish(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, tripId: String, final: TripCapture, returnRunId: String? = null): String {
         val attempt = attempt(account, partition)
         val book = book(attempt)
         val trip = book.trip(tripId) ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
@@ -375,7 +375,7 @@ class EnterpriseTripService(
         val (declared, run) = now()
         val operationId = newId()
         book.withFinish(tripId, operationId, declared.occurredAt)
-        val operation = build { TripOperations.finish(envelope(attempt, operationId, declared), tripId, reading, reason, run, trip.startOperationId) }
+        val operation = build { TripOperations.finish(envelope(attempt, operationId, declared), tripId, reading, reason, run, trip.startOperationId, returnRunId) }
         save(partition, operation)
         return operationId
     }
@@ -775,9 +775,9 @@ class TripFlow(
     suspend fun log(tripId: String, type: TripLogbookType, text: String?, renderedEpoch: Long, generation: Long) =
         write(renderedEpoch, generation) { request, account -> service.log(account, request.context.partition, tripId, type, text) }
 
-    suspend fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long) =
+    suspend fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long, returnRunId: String? = null) =
         write(renderedEpoch, generation) { request, account ->
-            val saved = service.finish(account, request.context.partition, tripId, final)
+            val saved = service.finish(account, request.context.partition, tripId, final, returnRunId)
             // The session ends at the finish's own instant (B-BR-EMP-499); a failure here is retried at the next opening.
             tracking?.let { hooks ->
                 try { hooks.service.follow(account, request.context.partition, tripId) }

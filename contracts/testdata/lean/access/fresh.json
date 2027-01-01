@@ -1,0 +1,10 @@
+{"model":"access/fresh","rules":["BR-AUTH-010"],"cases":[
+{"in":{"now":5,"signedInAt":0},"out":false},
+{"in":{"now":999,"signedInAt":1000},"out":false},
+{"in":{"now":1000,"signedInAt":1000},"out":true},
+{"in":{"now":1001,"signedInAt":1000},"out":true},
+{"in":{"now":1899,"signedInAt":1000},"out":true},
+{"in":{"now":1900,"signedInAt":1000},"out":false},
+{"in":{"now":1901,"signedInAt":1000},"out":false},
+{"in":{"now":90000,"signedInAt":1000},"out":false}
+]}

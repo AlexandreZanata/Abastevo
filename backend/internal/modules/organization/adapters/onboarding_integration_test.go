@@ -53,6 +53,15 @@ func onboardingOnFixture(t *testing.T, f *orgtest.Fixture) (*orgtest.Fixture, *a
 	if _, err := f.Admin.Exec(t.Context(), "GRANT USAGE ON SCHEMA public TO "+r+"; GRANT SELECT,INSERT,UPDATE ON organizations,org_units,org_employee_identities,org_memberships,org_role_assignments,org_capabilities TO "+r+"; GRANT SELECT,INSERT ON org_onboarding_commands,org_audit_events TO "+r+"; GRANT SELECT,UPDATE ON accounts,account_session_families TO "+r+"; GRANT SELECT ON payment_billing_exits TO "+r+"; GRANT SELECT,INSERT,UPDATE,DELETE ON company_web_sessions TO "+r); err != nil {
 		t.Fatal(err)
 	}
+	var fieldInstalled bool
+	if err := f.Admin.QueryRow(t.Context(), "SELECT to_regclass('public.org_field_gps_decisions') IS NOT NULL").Scan(&fieldInstalled); err != nil {
+		t.Fatal(err)
+	}
+	if fieldInstalled {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_field_gps_decisions,org_tracking_policies TO "+r); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var profilesInstalled bool
 	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_employee_profiles') IS NOT NULL`).Scan(&profilesInstalled); err != nil {
 		t.Fatal(err)

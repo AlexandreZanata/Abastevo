@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">La app vuelve a la pantalla de términos y solo se puede usar tras una nueva aceptación. Tu cuenta y tus datos en el servidor no se borran; para eso usa la eliminación de cuenta.</string>
     <string name="terms_revoke_confirm">Revocar</string>
     <string name="terms_revoke_failed">No se pudo eliminar el registro. Inténtalo de nuevo.</string>
-    <string name="privacy_accept_record">Aceptar y registrar preferencia</string>
+    <string name="privacy_accept_record">Registrar autorización</string>
     <string name="privacy_recorded_details">Términos %1$s · decisión registrada por el servidor el %2$s</string>
-    <string name="privacy_modal_hint">Marca la casilla de abajo y toca aceptar para registrar. Cerrar sin aceptar no registra nada.</string>
+    <string name="privacy_modal_hint">Para autorizar, marca la casilla y toca «Registrar autorización». También puedes cerrar el documento sin autorizar.</string>
 </resources>

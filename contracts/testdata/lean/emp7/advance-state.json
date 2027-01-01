@@ -1,0 +1,9 @@
+{"model":"emp7/advance-state","rules":["B-BR-EMP-771"],"cases":[
+{"in":{"given":0,"open":0},"out":"CANCELLED"},
+{"in":{"given":50000,"open":50000},"out":"PAID"},
+{"in":{"given":50000,"open":49999},"out":"PARTIALLY_ACCOUNTED"},
+{"in":{"given":50000,"open":1},"out":"PARTIALLY_ACCOUNTED"},
+{"in":{"given":50000,"open":0},"out":"ACCOUNTED"},
+{"in":{"given":1,"open":1},"out":"PAID"},
+{"in":{"given":1,"open":0},"out":"ACCOUNTED"}
+]}

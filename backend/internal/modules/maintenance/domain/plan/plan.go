@@ -60,6 +60,13 @@ const (
 	RebaseScheduled RebaseRule = "SCHEDULED"
 )
 
+// A projection needs valid readings at least 7 days apart inside the 30 days
+// before the last one (BR-MAINT-012).
+const (
+	ProjectionMinDays = 7
+	ProjectionMaxDays = 30
+)
+
 type PlanSpec struct {
 	DistanceIntervalM  *int64
 	DistanceLeadM      *int64
@@ -75,12 +82,14 @@ type PlanSpec struct {
 }
 
 type PlanEvalInput struct {
-	Plan            PlanSpec
-	EvalDay         time.Time
-	CurrentOdoM     *int64
-	CurrentHourS    *int64
-	WindowStartDay  *time.Time
-	WindowStartOdoM *int64
+	Plan    PlanSpec
+	EvalDay time.Time
+	// A recomputation honors the current occurrence, even after a rebase.
+	OccurrenceDueDay *time.Time
+	CurrentOdoM      *int64
+	CurrentHourS     *int64
+	WindowStartDay   *time.Time
+	WindowStartOdoM  *int64
 }
 
 type PlanEvalResult struct {
@@ -125,7 +134,8 @@ func (s PlanSpec) Validate() error {
 func AddIntervalDay(base time.Time, months *int, days *int) time.Time {
 	d := time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, time.UTC)
 	if months != nil && *months > 0 {
-		d = d.AddDate(0, *months, 0)
+		end := time.Date(d.Year(), d.Month()+time.Month(*months)+1, 0, 0, 0, 0, 0, time.UTC)
+		d = time.Date(end.Year(), end.Month(), min(d.Day(), end.Day()), 0, 0, 0, 0, time.UTC)
 	}
 	if days != nil && *days > 0 {
 		d = d.AddDate(0, 0, *days)
@@ -168,7 +178,7 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 			winDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC)
 			elapsedDays := int64(evalDate.Sub(winDate) / (24 * time.Hour))
 			winUsage := *in.CurrentOdoM - *in.WindowStartOdoM
-			if elapsedDays > 0 && winUsage > 0 {
+			if elapsedDays >= ProjectionMinDays && elapsedDays <= ProjectionMaxDays && winUsage > 0 {
 				num := new(big.Int).Mul(big.NewInt(rem), big.NewInt(elapsedDays))
 				den := big.NewInt(winUsage)
 				ceilDays := new(big.Int).Add(num, new(big.Int).Sub(den, big.NewInt(1)))
@@ -197,6 +207,9 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 
 	if in.Plan.TimeIntervalDays != nil || in.Plan.TimeIntervalMonths != nil {
 		due := AddIntervalDay(in.Plan.BaselineDay, in.Plan.TimeIntervalMonths, in.Plan.TimeIntervalDays)
+		if in.OccurrenceDueDay != nil {
+			due = *in.OccurrenceDueDay
+		}
 		out.DueDay = &due
 		daysToDue := int(due.Sub(evalDate) / (24 * time.Hour))
 		out.DaysToDue = &daysToDue
@@ -378,6 +391,26 @@ func UnavailableSeconds(windows []HoldWindow, periodStart, periodEnd time.Time) 
 	}
 	total += int64(cur.End.Sub(cur.Start) / time.Second)
 	return total
+}
+
+// InServiceSeconds is how long one asset was in service inside the period and,
+// of that time, how long it was stopped. A stop outside its service counts
+// nowhere, and overlapping stops count once (BR-MAINT-032, BR-MAINT-035).
+func InServiceSeconds(service, stops []HoldWindow, periodStart, periodEnd time.Time) (active, stopped int64) {
+	var both []HoldWindow
+	for _, s := range service {
+		for _, h := range stops {
+			w := s
+			if h.Start.After(w.Start) {
+				w.Start = h.Start
+			}
+			if h.End.Before(w.End) {
+				w.End = h.End
+			}
+			both = append(both, w)
+		}
+	}
+	return UnavailableSeconds(service, periodStart, periodEnd), UnavailableSeconds(both, periodStart, periodEnd)
 }
 
 // EvaluateCompliance evaluates expiry state for asset documents or driver licences (BR-MAINT-038).

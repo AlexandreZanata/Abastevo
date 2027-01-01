@@ -1,14 +1,15 @@
+import { caseHeading, caseLabels, mountCases } from './alertcases.js';
 import { mapTools } from './maptools.js';
 import { type Authority } from './model.js';
 import { OperationsController, type OperationsSource, type ReplayData, type OperationsState } from './operations.js';
-import { dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
+import { count, dateTime, degreesToE7, distance, duration, moment, speed } from './format.js';
+import { declarationText } from './delivery.js';
 
-const ALERTS: Record<string, string> = { STALE_TRACKER: 'Posição sem atualização', LONG_STOP: 'Parada prolongada', GEOFENCE: 'Cerca geográfica' };
 const DIARY: Record<string, string> = { TRIP_STARTED: 'Viagem iniciada', TRIP_PAUSE: 'Viagem pausada', TRIP_RESUME: 'Viagem retomada', TRIP_CANCEL: 'Viagem cancelada',
   TRIP_FINISHED: 'Viagem encerrada', NOTE: 'Anotação', STOP: 'Parada', ARRIVAL: 'Chegada', DEPARTURE: 'Saída' };
 /** One diary line: the event's own name, and the person's words when there are any. */
 export function diaryLine(event: { kind: string; occurredAt: string; summary: string }): string {
-  const words = event.kind.startsWith('TRIP_') ? '' : event.summary.trim();
+  const words = event.kind.startsWith('TRIP_') ? '' : declarationText(event) || event.summary.trim();
   return [moment(event.occurredAt), DIARY[event.kind] ?? 'Evento da viagem', words].filter(Boolean).join(' · ');
 }
 export function trackSummary(replay: ReplayData): string {
@@ -16,14 +17,17 @@ export function trackSummary(replay: ReplayData): string {
   const travelled = 'Distância pelas posições: ' + (replay.distanceM === null ? 'não calculada' : distance(replay.distanceM));
   if (replay.rawExpired && replay.simplifiedLines.length) return 'Pontos brutos expirados; exibindo geometria simplificada e resumo. ' + travelled + '.';
   if (!replay.points.length && !replay.simplifiedLines.length) return 'Nenhuma posição disponível para esta viagem; exibindo somente o diário.';
+  if (replay.omittedCount) {
+    return `Viagem longa: ${count(replay.points.length)} de ${count(replay.points.length + replay.omittedCount)} posições exibidas. ` +
+      `Um pico curto de velocidade ou uma passagem rápida pode não aparecer. ${travelled}.`;
+  }
   return `${replay.points.length} ponto(s) carregado(s) · ${travelled}`;
 }
 const FENCE_EVENTS: Record<string, string> = { ENTER: 'entrada', EXIT: 'saída', DWELL: 'permanência' };
 const FENCE_KINDS: Record<string, string> = { CIRCLE: 'Circular', POLYGON: 'Poligonal' };
 export function alertLine(a: { kind: string; tripId: string; eventKind: string; observedAt: string; durationSeconds: number; thresholdSeconds: number }): string {
-  const kind = ALERTS[a.kind] ?? 'Alerta operacional';
   const event = a.kind === 'GEOFENCE' && FENCE_EVENTS[a.eventKind] ? ` (${FENCE_EVENTS[a.eventKind]})` : '';
-  return `${kind}${event} · viagem ${a.tripId.slice(0, 8)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
+  return `${caseHeading(a.kind,a.tripId,event)} · observado em ${dateTime(a.observedAt)} · duração ${duration(a.durationSeconds)} (limite ${duration(a.thresholdSeconds)})`;
 }
 
 export function mountOperationsPanel(doc: Document, browser: Window, source: OperationsSource, sessionLost?: (message: string) => void): { select(authority?: Authority): void; clear(): void; locate(owner: Authority, asset: string): Promise<void>; showTrack(trip: string): Promise<void> } {
@@ -34,16 +38,32 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   };
   let pollTimer = 0;
   const controller = new OperationsController(source, render, sessionLost);
+  const cases = mountCases(el('ops-alert-list'),browser,source.cases,()=>void controller.refresh(true),sessionLost);
   const tools = mapTools(doc, browser, controller);
   const txt = (tag: 'li' | 'p' | 'button', value: string): HTMLElement => { const n = doc.createElement(tag); n.textContent = value; return n; };
 
-  function stopPolling(): void { browser.clearInterval(pollTimer); pollTimer = 0; }
+  // The status is read aloud when it is written, so the same text is not written again by a poll.
+  function say(text: string) { if (el('ops-status').textContent !== text) el('ops-status').textContent = text; }
+
+  function stopPolling(): void { browser.clearTimeout(pollTimer); pollTimer = 0; }
   function visible() { return !doc.hidden && el('ops-panel').getClientRects().length > 0; }
   function startPolling(): void {
     stopPolling();
-    pollTimer = browser.setInterval(() => {
-      if (visible()) void controller.poll();
-    }, 3_000);
+    const schedule = () => {
+      const timer = browser.setTimeout(async () => {
+        const started = Date.now();
+        if (visible()) await controller.poll();
+        if (timer === pollTimer) scheduleAfter(started);
+      }, delay);
+      pollTimer = timer;
+    };
+    let delay = 3_000;
+    const scheduleAfter = (started: number) => {
+      const regular = Math.max(0, 3_000 - (Date.now() - started));
+      delay = controller.nextPollDelay(regular);
+      schedule();
+    };
+    schedule();
   }
   let wasVisible = false;
   function resume() {
@@ -56,6 +76,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   function render(state: OperationsState): void {
     const root = el('ops-panel');
     root.hidden = state.phase === 'closed';
+    cases.select(state.confirmed ? state.authority : null);
     tools.draw();
     // A refresh can move the selected vehicle out of the active filter.
     if (controller.state !== state) return;
@@ -65,7 +86,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
       return;
     }
     root.setAttribute('aria-busy', String(state.phase === 'loading'));
-    el('ops-status').textContent = state.message;
+    say(state.message);
     el('ops-toggle-view').textContent = state.viewMode === 'MAP' ? 'Ver como lista' : 'Ver no mapa';
     el<HTMLButtonElement>('ops-load').disabled = state.phase === 'loading';
 
@@ -85,7 +106,11 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
     }
     if (state.alerts.length === 0) alertList.append(txt('li', pending || 'Nenhum alerta operacional ativo.'));
     for (const a of state.alerts) {
-      const row = txt('li', alertLine(a)); linkTrip(row, a.tripId); alertList.append(row);
+      const row = txt('li', alertLine(a));
+      linkTrip(row, a.tripId);
+      if (a.caseStatus) row.append(txt('p',caseLabels[a.caseStatus]));
+      if (can('gps.geofence.manage') && source.cases) tools.button(row,'Atendimento',()=>cases.open(a.id));
+      alertList.append(row);
     }
 
     const fenceList = el('ops-geofence-list'); fenceList.replaceChildren();
@@ -96,7 +121,7 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
       row.append(title, txt('p', [FENCE_KINDS[g.kind], g.enabled ? 'Ativa' : 'Inativa', g.radiusM ? g.radiusM + ' m' : '',
         g.onEnter ? 'Entrada' : '', g.onExit ? 'Saída' : '', g.dwell ? 'Permanência de ' + duration(g.dwell) : ''].filter(Boolean).join(' · ')), actions);
       tools.button(actions, 'Ver cerca no mapa', () => tools.focusFence(g));
-      if (g.kind === 'CIRCLE') tools.button(actions, 'Editar cerca', () => tools.edit(g)).disabled = state.phase === 'loading';
+      tools.button(actions, 'Editar cerca', () => tools.edit(g)).disabled = state.phase === 'loading';
       const action = g.enabled ? 'Pausar cerca' : 'Reativar cerca';
       tools.button(actions, action, () => {
         if (browser.confirm(action + ' “' + g.name + '”?')) void controller.toggleFence(browser.crypto.randomUUID(), g);
@@ -150,35 +175,33 @@ export function mountOperationsPanel(doc: Document, browser: Window, source: Ope
   el('ops-load').addEventListener('click', () => { void controller.refresh(false); });
   el('ops-toggle-view').addEventListener('click', () => { controller.toggleViewMode(); });
   el('ops-replay-cursor').addEventListener('input', () => { controller.setReplayCursor(Number(el<HTMLInputElement>('ops-replay-cursor').value) || 0); });
+  // The same fence sent again keeps its id: a lost answer never creates it twice.
+  let sent: { owner: Authority; content: string; id: string } | null = null;
   el('ops-geofence-form').addEventListener('submit', ev => {
     ev.preventDefault();
-    const id = browser.crypto.randomUUID();
     const lat = degreesToE7(el<HTMLInputElement>('ops-fence-lat').value), lon = degreesToE7(el<HTMLInputElement>('ops-fence-lon').value);
-    if (!Number.isSafeInteger(lat) || !Number.isSafeInteger(lon)) { el<HTMLInputElement>('ops-fence-lat').focus(); return; }
+    const poly=el<HTMLSelectElement>('ops-fence-kind').value==='POLYGON', points=tools.polygon();
+    if (poly && !points) return;
+    if (!poly && (!Number.isSafeInteger(lat) || !Number.isSafeInteger(lon))) { el<HTMLInputElement>('ops-fence-lat').focus(); return; }
     const events = tools.events(), owner = controller.state.authority;
     if (!events || !owner || controller.state.phase === 'loading') return;
     const editing = tools.editing();
     if (editing && !controller.state.geofences.some(g => g.id === editing.id && g.revision === editing.revision)) {
-      el('ops-status').textContent = 'A cerca mudou. Abra a versão atual antes de editar.'; return;
+      say(controller.state.confirmed ? 'A cerca mudou. Abra a versão atual antes de editar.' :
+        'Não foi possível conferir a cerca agora. O que você digitou foi mantido. Tente salvar de novo em instantes.');
+      return;
     }
-    void controller.saveCircle(id, el<HTMLInputElement>('ops-fence-name').value.trim(), lat, lon, Number(el<HTMLInputElement>('ops-fence-radius').value), ...events, editing).then(() => {
-      if (controller.state.authority === owner && controller.state.phase === 'ready') tools.reset();
+    const name=el<HTMLInputElement>('ops-fence-name').value.trim();
+    const radius=Number(el<HTMLInputElement>('ops-fence-radius').value);
+    const content=JSON.stringify([editing?.id,editing?.revision,name,poly ? points : [lat,lon,radius],events]);
+    if (sent?.owner !== owner || sent.content !== content) sent = { owner, content, id: browser.crypto.randomUUID() };
+    const save=poly ? controller.savePolygon(sent.id,name,points!,...events,editing) :
+      controller.saveCircle(sent.id,name,lat,lon,radius,...events,editing);
+    void save.then(() => {
+      if (controller.state.authority !== owner || controller.state.phase !== 'ready') return;
+      sent = null; tools.reset();
     });
   });
-  el('ops-route-form').addEventListener('submit', ev => {
-    ev.preventDefault();
-    const id = browser.crypto.randomUUID();
-    const dist = el<HTMLInputElement>('ops-route-distance').value.trim();
-    const rev = el<HTMLInputElement>('ops-route-revision').value.trim();
-    const [olat, olon, dlat, dlon] = ['ops-route-olat', 'ops-route-olon', 'ops-route-dlat', 'ops-route-dlon'].map(field => degreesToE7(el<HTMLInputElement>(field).value));
-    if (![olat, olon, dlat, dlon].every(Number.isSafeInteger)) { el<HTMLInputElement>('ops-route-olat').focus(); return; }
-    void controller.saveManualRoute(id, el<HTMLSelectElement>('ops-route-kind').value === 'MISSION' ? 'MISSION' : 'TRIP',
-      el<HTMLInputElement>('ops-route-owner').value.trim(),
-      el<HTMLInputElement>('ops-route-origin').value.trim(), olat, olon,
-      el<HTMLInputElement>('ops-route-dest').value.trim(), dlat, dlon,
-      dist ? Number(dist) : null, rev ? Number(rev) : null);
-  });
-
   return {
     select(authority?: Authority): void {
       wasVisible=false; controller.select(authority);

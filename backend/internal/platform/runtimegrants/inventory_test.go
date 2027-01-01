@@ -68,6 +68,70 @@ func TestBuildDerivesLeastPrivilegeWithReviewedExceptions(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-039. SQLC scans include operator queries even when no public
+// route uses them. Never infer serving grants from those SQL statements.
+func TestNFeJournalExcludedFromRuntime(t *testing.T) {
+	x := ReviewedExceptions()
+	c := syntheticCatalog()
+	u := syntheticCode()
+	for _, limit := range x.Limits {
+		if limit.Table != "schema_migrations" {
+			c.Relations = append(c.Relations, Relation{limit.Table, "r"})
+		}
+	}
+	for _, table := range []string{"org_fiscal_nfe_issuers", "org_fiscal_nfe_series", "org_fiscal_nfe_jobs", "org_fiscal_nfe_steps",
+		"org_fiscal_event_jobs", "org_fiscal_event_steps", "org_fiscal_event_returns"} {
+		u.AddSQL("INSERT INTO " + table + " (org_id) VALUES ($1)")
+		if !u.Insert[table] {
+			t.Fatal("missing operator reference", table)
+		}
+		inv, err := Build(c, u, x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var excluded bool
+		for _, grant := range inv.Tables {
+			if grant.Name == table {
+				excluded = len(grant.Privileges) == 0
+			}
+		}
+		if !excluded {
+			t.Error("missing runtime exclusion", table)
+		}
+	}
+}
+
+// B-BR-FIS-042. A journal policy can reference the permit table. No
+// reference, even an operator write, may imply a serving privilege.
+func TestFiscalJournalPermitsExcludedFromRuntime(t *testing.T) {
+	const table = "fiscal_journal_permits"
+	c := syntheticCatalog()
+	c.Relations = append(c.Relations, Relation{table, "r"})
+	c.Expressions = append(c.Expressions, "EXISTS (SELECT FROM public.fiscal_journal_permits)")
+	var x Exceptions
+	for _, limit := range ReviewedExceptions().Limits {
+		if limit.Table == table {
+			x.Limits = append(x.Limits, limit)
+		}
+	}
+	u := NewUsage()
+	u.AddSQL("INSERT INTO public.fiscal_journal_permits (family) VALUES ($1)")
+	u.AddSQL("UPDATE public.fiscal_journal_permits SET expires_at = now()")
+	u.AddSQL("DELETE FROM public.fiscal_journal_permits")
+	if !u.Insert[table] || !u.Update[table] || !u.Delete[table] {
+		t.Fatal("missing operator SQL references")
+	}
+	inv, err := Build(c, u, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := Render(inv)
+	if !bytes.Contains(script, []byte("-- no access: public."+table+"\n")) ||
+		bytes.Contains(Grants(script, inv.SchemaVersion), []byte(table)) {
+		t.Fatal("journal permits must be excluded from runtime grants")
+	}
+}
+
 func TestBuildRefusesStaleOrUnsafeInputs(t *testing.T) {
 	base := ReviewedExceptions()
 	if _, err := Build(Catalog{}, NewUsage(), base); err == nil {

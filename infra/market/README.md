@@ -98,7 +98,9 @@ and manual replay. A successful timer alone does not prove freshness.
 Compare `checkedAt`, `current`, `month`, `changed`, `status` and `sha256` in
 `/var/lib/abastevo-market/health.json` with the service result. Use only
 a successful `prepared` result. A previous candidate may still exist
-after later failures or an `unchanged` result. Never publish such a file.
+after later failures or an `unchanged` result. Never publish such a file. A
+receipt that says `running` while the service is not active is from a check
+that was killed. `interrupted` is the deadline of the service.
 
 For a reviewed candidate, copy only the exact manifest and content-addressed
 archive into a fresh private directory. Run the following as an authorized

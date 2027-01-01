@@ -235,8 +235,8 @@ variables (repository variables in CI). Without them it ships no ad offer.
    recompensados") with or before that build. The app carries the version in
    `PublishedLegalDocuments` (B-BR-TA03), so after updating, every user sees the
    terms screen once more and accepts the new version.
-8. After the release that adds the tables, apply `infra/db/runtime-role.sql`
-   by hand as for every schema change.
+8. The migration job of the release that adds the tables gives the API login its
+   grants (B-BR-EMP-671); nothing is applied by hand.
 
 ### B-BR-ADS-11 / BUC-ADS-01 — An optional second unit for iOS
 

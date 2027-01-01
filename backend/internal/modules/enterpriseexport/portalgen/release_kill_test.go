@@ -349,7 +349,7 @@ func TestWithdrawnReleaseLosesItsDataFiles(t *testing.T) {
 				}
 				return len(found)
 			}
-			if files(withdrawn) != 3 || files(fallback) != 3 {
+			if files(withdrawn) != 4 || files(fallback) != 4 {
 				t.Fatalf("downloads before = %d and %d", files(withdrawn), files(fallback))
 			}
 			options := WithdrawOptions{RootDir: root, Fallback: fallback, SiteURL: killSite}
@@ -362,12 +362,12 @@ func TestWithdrawnReleaseLosesItsDataFiles(t *testing.T) {
 			} else if _, err := Withdraw(options); err != nil {
 				t.Fatal(err)
 			}
-			if files(withdrawn) != 0 || files(fallback) != 3 {
+			if files(withdrawn) != 0 || files(fallback) != 4 {
 				t.Fatalf("downloads after = %d and %d, want only those of the fallback", files(withdrawn), files(fallback))
 			}
 			// A pause can end: the same content comes back whole.
 			promoteFixture(t, candidate, root)
-			if release := currentFixture(t, root); release.ContentSHA256 != withdrawn || files(withdrawn) != 3 {
+			if release := currentFixture(t, root); release.ContentSHA256 != withdrawn || files(withdrawn) != 4 {
 				t.Fatalf("current = %s with %d downloads", release.ContentSHA256, files(withdrawn))
 			}
 		})

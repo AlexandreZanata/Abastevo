@@ -5,6 +5,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -138,5 +139,60 @@ func TestCommentReview_AdminQueuePublishAndReject(t *testing.T) {
 	var changes int
 	if err := env.pool.QueryRow(ctx, "SELECT count(*) FROM forum_changes WHERE target_type='COMMENT' AND actor_kind='ADMIN'").Scan(&changes); err != nil || changes != 2 {
 		t.Fatalf("expected 2 admin comment change records, got %d (%v)", changes, err)
+	}
+}
+
+// B-BR-FOR-08: who reviews a reply sees where it was written and what it answers.
+func TestCommentReview_FOR08_QueueShowsTheConversation(t *testing.T) {
+	env := setupFOR13TestEnv(t)
+	env.adminSvc.Comments = env.store
+	ctx := context.Background()
+	const (
+		author = "11111111-2222-4333-8444-000000000001"
+		post   = "99999999-1111-4999-8999-000000000001"
+	)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := env.pool.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO accounts(id,alias,status) VALUES($1,'reviewed-author','active')", author)
+	exec(`INSERT INTO forum_posts(id,kind,category,title,author_account_id,public_alias,publication_state,first_publication_seq,first_published_at)
+		VALUES ($1,'TOPIC','FUELS','Rende mais na estrada?',$2,'Motorista','PUBLISHED',1,now())`, post, author)
+	comment := func(n int, parent any, state, body string) string {
+		id := fmt.Sprintf("cccccccc-0000-4ccc-8ccc-%012d", n)
+		exec(`INSERT INTO forum_comments(id,post_id,author_account_id,public_alias,parent_id,depth,sequence,body_text,publication_state,published_at,created_at,create_operation_id)
+			VALUES ($1,$2,$3,'Motorista',$4::uuid,CASE WHEN $4::uuid IS NULL THEN 0 ELSE 1 END,$5::int,$6,$7,CASE WHEN $7='PUBLISHED' THEN now() END,now()+make_interval(secs=>$5::int),gen_random_uuid())`,
+			id, post, author, parent, n, body, state)
+		return id
+	}
+	answered, removed := comment(1, nil, "PUBLISHED", "Sim, rende bem mais."), comment(2, nil, "REMOVED", "")
+	waiting := []string{comment(3, nil, "PENDING_REVIEW", "No meu carro, não."), comment(4, answered, "PENDING_REVIEW", "Em qual carro?"), comment(5, removed, "PENDING_REVIEW", "Concordo.")}
+
+	w := httptest.NewRecorder()
+	env.adminRouter.ServeHTTP(w, env.newAdminReq(http.MethodGet, "/v1/admin/forum/comments", nil, ""))
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), author) {
+		t.Fatalf("queue %d: %s", w.Code, w.Body)
+	}
+	var queue struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &queue); err != nil || len(queue.Items) != len(waiting) {
+		t.Fatalf("queue %s (%v)", w.Body, err)
+	}
+	for i, parent := range []any{nil, "Sim, rende bem mais.", ""} {
+		item := queue.Items[i]
+		text, told := item["parent_text"]
+		if item["id"] != waiting[i] || item["post_title"] != "Rende mais na estrada?" || text != parent || told != (parent != nil) {
+			t.Errorf("item %d: %v", i, item)
+		}
+	}
+
+	w = httptest.NewRecorder()
+	env.adminRouter.ServeHTTP(w, env.newAdminReq(http.MethodPost, "/v1/admin/forum/comments/"+waiting[1]+"/publish",
+		map[string]any{"expected_revision": 1, "reason": "comentário revisado"}, "77777777-0000-4777-8777-000000000001"))
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "post_title") || strings.Contains(w.Body.String(), "parent_text") || !strings.Contains(w.Body.String(), "Em qual carro?") {
+		t.Fatalf("review %d: %s", w.Code, w.Body)
 	}
 }

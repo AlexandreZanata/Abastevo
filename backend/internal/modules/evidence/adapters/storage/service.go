@@ -19,7 +19,7 @@ const (
 // never those of lastingPrefixes, which only the product deletes.
 var (
 	oneDayPrefixes  = [...]string{QuarantinePrefix, FinalPrefix, ServerPrefix, ClaimPrefix, TrainingPrefix, HelpdeskPartPrefix}
-	lastingPrefixes = [...]string{DriverPhotoPrefix, HelpdeskPrefix}
+	lastingPrefixes = [...]string{DriverPhotoPrefix, HelpdeskPrefix, FiscalPrefix}
 	productPrefixes = slices.Concat(oneDayPrefixes[:], lastingPrefixes[:])
 )
 

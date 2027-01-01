@@ -59,8 +59,8 @@ type Options struct {
 	// longer be written releases its resources. LongLived exempts streams.
 	RequestTimeout time.Duration
 	LongLived      func(*http.Request) bool
-	// Deadline optionally supplies a route-specific RequestTimeout.
-	// Nonpositive values preserve the default.
+	// Deadline optionally supplies a route-specific RequestTimeout. A longer
+	// one also moves the write deadline. Nonpositive values preserve the default.
 	Deadline func(*http.Request) time.Duration
 	Logger   *telemetry.Logger
 }
@@ -139,6 +139,12 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 					timeout = selected
 				}
 			}
+			// The answer may take as long as its request, and the margin between
+			// the two defaults stays: late work still gets an answer. net/http
+			// sets WriteTimeout again for the next request of the connection.
+			if opts.WriteTimeout > 0 && timeout > opts.RequestTimeout {
+				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + opts.WriteTimeout - opts.RequestTimeout))
+			}
 			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
@@ -206,6 +212,10 @@ func NewRouter(logger *telemetry.Logger) Router {
 
 func unmatched(logger *telemetry.Logger, status int) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if IsFiscalMachinePath(r.URL.Path) {
+			WriteFiscalFailure(w, http.StatusNotFound)
+			return
+		}
 		responseStatus := status
 		private := orgapi.IsOrganizationPath(r.URL.Path)
 		if private {
@@ -235,7 +245,7 @@ func newRequestID() string {
 func requestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(requestIDHeader)
-		private := orgapi.IsOrganizationPath(r.URL.Path)
+		private := privatePath(r.URL.Path)
 		if private || !safeRequestID(id) {
 			id = newRequestID()
 		}
@@ -300,7 +310,7 @@ func routeTemplate(r *http.Request) string {
 func accessLog(logger *telemetry.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if orgapi.IsOrganizationPath(r.URL.Path) {
+			if privatePath(r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -352,8 +362,7 @@ func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 						// Half an answer left already: cut it, so nobody takes it for a whole one.
 						panic(http.ErrAbortHandler)
 					}
-					if orgapi.IsOrganizationPath(r.URL.Path) {
-						orgapi.WriteError(w, r, orgapi.Unavailable)
+					if privateUnavailable(w, r) {
 						return
 					}
 					http.Error(w, http.StatusText(http.StatusInternalServerError),
@@ -394,8 +403,7 @@ func AnswerExpired(next http.Handler) http.Handler {
 		if rec.written || !bounded || time.Now().Before(deadline) || errors.Is(r.Context().Err(), context.Canceled) {
 			return
 		}
-		if orgapi.IsOrganizationPath(r.URL.Path) {
-			orgapi.WriteError(w, r, orgapi.Unavailable)
+		if privateUnavailable(w, r) {
 			return
 		}
 		w.Header().Set("Retry-After", "5")

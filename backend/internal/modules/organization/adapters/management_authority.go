@@ -11,6 +11,7 @@ import (
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -60,7 +61,9 @@ func (g *ManagementAuthority) CheckManagementTx(ctx context.Context, tx pgx.Tx, 
 	if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
 		return intelapp.ErrUnavailable
 	}
-	if state != "ACTIVE" {
+	// New work was refused above in a suspended or archived company. A legal
+	// hold, a data-subject request or the end of a schedule is not new work.
+	if state != "ACTIVE" && (policy.Effect != access.ReduceAccess || state == string(d.PendingSetup)) {
 		return access.ErrSetupIncomplete
 	}
 	return nil

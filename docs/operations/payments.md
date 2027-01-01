@@ -46,9 +46,14 @@ Stripe and Asaas screens, test cards, company charges and sandbox replay.
 8. Notifications: provider email/SMS/WhatsApp and application
    notifications are configured explicitly and never duplicated
    automatically; Asaas customers are created with notifications disabled.
-9. Fiscal: provider invoices/receipts are billing references only. No tax
-   engine, fiscal document or CNPJ flow exists — fiscal issuance is a
-   named owner workflow, not a code path.
+9. Fiscal: provider invoices and receipts are billing references only, never
+   fiscal documents. These channels issue nothing and calculate no tax. The
+   separate [Fiscal beta](../enterprise/modules/fiscal-issuance.md) previews
+   documents and keeps private journals, with issuance and billing closed. Its
+   test subscription uses its own
+   [Stripe sandbox](../enterprise/fiscal/stripe-operations.md) and webhook, so
+   never reuse the keys, links or secrets of this page there. The invoice for a
+   subscription sold here stays a workflow of the owner.
 
 ## Read-only preflight
 
@@ -68,8 +73,13 @@ Keep personal test payments on an isolated database. The app reads active
 grants from its own database. Do not connect a sandbox to public accounts.
 Do not publish a personal payment link. Before live checkout, authenticate
 the website account, bind the order to the original Stripe subscription
-and deduplicate renewals by verified invoice service period. A second
-settlement on one order currently follows the excess-payment path.
+and deduplicate renewals by verified invoice service period.
+
+Stripe names the order of the checkout in every invoice of a subscription. A
+renewal (`billing_reason: subscription_cycle`) therefore gets an order of its
+own, keyed by the subscription and the start of the paid month, with the offer
+and the price of the first one, also after the catalog changed. A second payment
+for the same month is an excess payment.
 
 ## Key rotation
 
@@ -102,7 +112,11 @@ existing subscriptions.
   rows per configured channel. Missed, reordered or duplicate deliveries
   converge through the same drain — never per-read provider polling.
 - Unknown authenticated events are retained minimally with no effect;
-  conflicting deliveries are marked `CONFLICT`, never reprocessed.
+  conflicting deliveries are marked `CONFLICT`, never reprocessed. When such a
+  notice was about money that arrived (`invoice.paid`, `PAYMENT_RECEIVED`), the
+  watch of the modules tells it (`payments/notice-refused`) until the payment is
+  accepted, or for thirty days. Nothing here reads the notice again, so find the
+  payment in the page of the provider and give the money back there.
 - Temporary provider failures defer the affected verified event and allow
   other inbox rows to drain. Stuck `PENDING` rows: inspect `payment_inbox` (`state`, `attempts`,
   `last_error`, `received_at`); fix the blocking cause (credentials,
@@ -111,6 +125,16 @@ existing subscriptions.
   exactly-once guards.
 - Dead letters follow the standard job policy (bounded retries with
   backoff, then park for audited replay).
+- `payment-billing-exit` runs every fifteen minutes and tries again to end
+  the renewals that a person or an account deletion asked to end
+  (`payment_billing_exit_sources`). A source waits fifteen minutes after its
+  first failure and twice as long after each other one, up to twelve hours;
+  twenty attempts take a week. An outage, a refused key and a provider that is
+  busy with another call (409) are tried again; an answer that names another
+  subscription, and the twentieth failure, become `REVIEW`. The watch of the modules tells a request that is open for a day
+  or in `REVIEW` while the subscription still renews (`payments/leaving-stuck`):
+  end the subscription in the page of the provider, and the notice of the
+  provider closes the incident.
 
 ## Backup, restore, rollback
 

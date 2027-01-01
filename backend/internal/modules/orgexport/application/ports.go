@@ -127,11 +127,19 @@ func ExportableRead(permission permissions.Permission) bool {
 	return len(parts) == 3 && parts[0] != "gps" && parts[2] == "read"
 }
 
-// ExportableSecond reports the only permission a kind may ask for besides its
-// read permission: the one that keeps the complete company export with those
-// who manage the company settings (BR-RPT-012).
+// CompleteExportPermission keeps the complete company export with those who
+// manage the company settings (BR-RPT-012).
+const CompleteExportPermission = permissions.Permission("org.settings.manage")
+
+// ExportableSecond reports the closed set of permissions a kind may ask for
+// besides its read permission: the complete company export, the stored fiscal
+// documents (B-BR-FIS-254) and the files that show cash (B-BR-FIS-256).
 func ExportableSecond(permission permissions.Permission) bool {
-	return permission == "org.settings.manage"
+	switch permission {
+	case CompleteExportPermission, "fiscal.document.export", "fin.payment.record":
+		return true
+	}
+	return false
 }
 
 // ProduceInput is what a format reads: the scope, the recorded requester
@@ -171,8 +179,8 @@ type FormatAdmission interface {
 
 // FormatSecondPermission is implemented by formats whose file holds more than
 // their read permission stands for. A non-empty key is required together with
-// the read permission at the request, every worker attempt and every delivery,
-// and the owners are told of each request (BR-RPT-012).
+// the read permission at the request, every worker attempt and every delivery.
+// The owners are told of each request for the complete export (BR-RPT-012).
 type FormatSecondPermission interface {
 	SecondPermission() permissions.Permission
 }

@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test
 class EnterpriseReferenceHttpClientTest {
     init {
         val tests = EnterpriseReferenceHttpClientTest::class.java.declaredMethods.filter { it.isAnnotationPresent(Test::class.java) }
-        check(tests.size == 7 && tests.all { it.returnType == Void.TYPE }) { "Reference HTTP tests must all be discoverable void methods" }
+        check(tests.size == 8 && tests.all { it.returnType == Void.TYPE }) { "Reference HTTP tests must all be discoverable void methods" }
     }
 
     private val account = "7b0e2a54-0000-4000-8000-000000000001"
@@ -146,6 +146,24 @@ class EnterpriseReferenceHttpClientTest {
         val limited = Fixture { response(it, "{}", 429, mapOf("Retry-After" to "120")) }
         assertEquals(120_000L, assertThrows(EnterpriseQueueDeliveryFailure::class.java) {
             runBlocking { limited.client.pull(limited.attempt(), null, null) } }.retryAfterMillis)
+    }
+
+    @Test fun aServerThatDoesNotKnowTanksIsAskedOnceMoreWithoutThem(): Unit = runBlocking {
+        fun asked(request: Request) = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8()).has("equipment")
+        val older = Fixture { if (asked(it)) response(it, "{}", 400) else response(it, answer(it, mode = "DELTA", from = 3, revision = 4)) }
+        val pull = older.client.pull(older.attempt(), "held-cursor", 3)
+        assertEquals("Caminhão <privado>", pull.response.changes.single().asset!!.name)
+        assertEquals(listOf(true, false), older.requests.map(::asked))
+        // The second question is a request of its own: its own signature over the same cursor.
+        assertEquals(2, older.signed.size)
+        assertArrayEquals(pull.request.canonicalBytes, older.signed.last().second)
+        assertEquals("held-cursor", pull.request.snapshot().cursor)
+        val refusing = Fixture { response(it, "{}", 400) }
+        assertThrows(EnterpriseQueueDeliveryFailure::class.java) { runBlocking { refusing.client.pull(refusing.attempt(), null, null) } }
+        assertEquals(2, refusing.requests.size)
+        val busy = Fixture { response(it, "{}", 503) }
+        assertThrows(EnterpriseQueueDeliveryFailure::class.java) { runBlocking { busy.client.pull(busy.attempt(), null, null) } }
+        assertEquals(1, busy.requests.size)
     }
 
     @Test fun answersAboveTheReferenceBoundAreRefusedAndTheBoundHoldsAFullFeed(): Unit = runBlocking {

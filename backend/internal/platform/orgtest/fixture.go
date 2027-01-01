@@ -149,6 +149,11 @@ END $$`); err != nil {
 		// RuntimeRole land on the unused fixture login, so a passing test
 		// proves the reviewed inventory alone serves the composition.
 		role, secret := f.ProvisionScriptRole(t)
+		// The release gives a new table no privilege at all. The tables of the
+		// product exist by now; what comes later is an example of the test.
+		if _, err := f.Admin.Exec(ctx, "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO "+pgx.Identifier{role}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
 		f.runtimeConfig.ConnConfig.User, f.runtimeConfig.ConnConfig.Password = role, secret
 		t.Logf("orgtest runtime pools use the script-provisioned role")
 	}
@@ -535,6 +540,16 @@ func (f *Fixture) GrantFleetUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A retained tracker counts as usage. The fleet guard never needs its
+	// label, external device identifier or connection configuration.
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_vehicle_trackers') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,asset_id) ON org_vehicle_trackers TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The unit and centre guard count open budgets. Asset usage sees
 	// only the identity of a vehicle with a retained orphan operation.
 	if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000313')`).Scan(&installed); err != nil {
@@ -544,6 +559,15 @@ func (f *Fixture) GrantFleetUsage(t *testing.T) {
 		role := pgx.Identifier{f.RuntimeRole}.Sanitize()
 		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,unit_id,cost_centre_id,period_end) ON org_budget_lines TO "+role+
 			";GRANT SELECT(org_id,asset_id) ON org_trip_orphan_costs TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// They count open trips too.
+	if err := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000581')`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,unit_id,cost_centre_id,state) ON org_trips TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -630,6 +654,15 @@ func (f *Fixture) GrantMeterUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_work_orders') IS NOT NULL`).Scan(&installed); err != nil {
+		t.Fatal(err)
+	}
+	if installed {
+		// BR-FLEET-010: open work reads the state of the work orders too.
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,asset_id,state) ON org_work_orders TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_trip_transitions') IS NOT NULL`).Scan(&installed); err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +740,11 @@ func (f *Fixture) GrantReferenceFeed(t *testing.T) {
 			";GRANT SELECT(org_id,id,revision,kind,usage_basis,state,name,fleet_number,plate,unit_id) ON org_assets TO "+role+
 			";GRANT SELECT(org_id,id,asset_id,employee_id,kind,valid_from,valid_to) ON org_asset_assignments TO "+role+
 			";GRANT SELECT(org_id,id,asset_id,kind,modulus,installed_at,installed_submicro,removed_at) ON org_meters TO "+role+
-			";GRANT SELECT(org_id,id,meter_id,closed_at) ON org_meter_segments TO "+role+";GRANT SELECT(org_id,asset_id,product) ON org_asset_tank_products TO "+role); err != nil {
+			";GRANT SELECT(org_id,id,meter_id,closed_at,opened_at,opened_submicro) ON org_meter_segments TO "+role+
+			";GRANT SELECT(org_id,asset_id,tank_position,product) ON org_asset_tank_products TO "+role+
+			";GRANT SELECT(org_id,asset_id,position,role,capacity,unit) ON org_asset_tanks TO "+role+
+			";GRANT SELECT(org_id,meter_id,id,value,occurred_at,occurred_submicro,received_at,origin,state) ON org_meter_readings TO "+role+
+			";GRANT SELECT(org_id,meter_id,reading_id,revision,state) ON org_meter_reading_states TO "+role); err != nil {
 			t.Fatal(err)
 		}
 	}

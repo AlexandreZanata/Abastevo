@@ -4,12 +4,14 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
+from subprocess import SubprocessError
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
@@ -30,29 +32,40 @@ class Failure(Exception):
         self.month = month
 
 
-SOURCE_ERRORS = (
-    Failure,
-    OSError,
-    HTTPException,
-    ValueError,
-    TypeError,
-    IndexError,
+# A page or file with another form, also as json and html.parser report it.
+CHANGED = (
     KeyError,
+    TypeError,
+    ValueError,
+    IndexError,
+    AssertionError,
+    RecursionError,
 )
 
 
 def failure(exc):
+    """The reason of any error. One that nobody foresaw is a reason too."""
     if isinstance(exc, Failure):
         return exc
     if isinstance(exc, HTTPError):
         return Failure(
             f"http-{exc.code}", 3 if exc.code in (408, 429) or exc.code >= 500 else 1
         )
-    if isinstance(exc, (URLError, ConnectionError, TimeoutError, HTTPException)):
+    if isinstance(
+        exc, (URLError, ConnectionError, TimeoutError, ssl.SSLError, HTTPException)
+    ):
         return Failure("unreachable", 3)
-    if isinstance(exc, (KeyError, TypeError, ValueError, IndexError)):
+    if isinstance(exc, release.Coverage):
+        return Failure("incomplete-output")
+    if isinstance(exc, CHANGED):
         return Failure("contract-changed")
-    return Failure("local-error", 2)
+    if isinstance(exc, (OSError, EOFError, SubprocessError)):
+        return Failure("local-error", 2)
+    if isinstance(exc, KeyboardInterrupt):
+        return Failure("interrupted", 2)
+    issue = Failure("internal-error", 2)
+    issue.__cause__ = exc
+    return issue
 
 
 def select(annual, inventory, today, current=None, month=None):
@@ -119,6 +132,7 @@ def transfer(url, etag, directory, suffix, limit, size):
                         raise Failure("invalid-length")
                     checksum.update(block)
                     temp.write(block)
+                fleet.whole(response, temp.tell(), size)
                 if (
                     not temp.tell()
                     or (length and int(length) != temp.tell())
@@ -251,11 +265,11 @@ def listings(cache, checks, today, month, offline):
         return annual, inventory
 
     def listing(kind, year, loader):
-        step = {"kind": kind, "month": str(year) if year else ""}
+        step = {"kind": kind, "month": str(year) if year else "", "status": "running"}
         checks.append(step)
         try:
             data = loader()
-        except SOURCE_ERRORS as exc:
+        except Exception as exc:
             issue = failure(exc)
             step.update(status="error", reason=str(issue))
             raise issue from exc
@@ -275,13 +289,16 @@ def listings(cache, checks, today, month, offline):
     for year in sorted(years):
 
         def fetch_year(y=year):
-            return fleet.catalog(cache / "fleet", y, offline)
+            try:
+                return fleet.catalog(cache / "fleet", y, offline)
+            except fleet.Unpublished as exc:
+                raise Failure("no-months") from exc
 
         try:
             annual.update(listing("senatran-list", year, fetch_year))
         except Failure as exc:
-            # At the year boundary, January may have no annual page yet.
-            if year > int(end[:4]) and str(exc) == "http-404":
+            # At the year boundary, January may have no annual page or no file yet.
+            if year > int(end[:4]) and str(exc) in ("http-404", "no-months"):
                 checks[-1].update(status="pending")
                 continue
             raise
@@ -293,7 +310,10 @@ def collect(
 ):
     annual, inventory = listings(cache, checks, today, month, offline)
     end, files = select(annual, inventory, today, current, month)
-    before = previous_files(cache, files)
+    try:
+        before = previous_files(cache, files)
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise Failure("invalid-receipt", 2) from exc
 
     def load(item):
         key = item["month"], item["kind"]
@@ -309,16 +329,20 @@ def collect(
             if known and known.get("sha256") != data["sha256"]:
                 status["revision"] = "changed"
             return status, data
-        except SOURCE_ERRORS as exc:
+        except Exception as exc:  # noqa: BLE001 - the report names this file
             issue = failure(exc)
             status.update(status="error", reason=str(issue))
             return status, issue
 
     inputs, failures = [], []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    pool = ThreadPoolExecutor(max_workers=3)
+    try:
         for status, result in pool.map(load, files):
             checks.append(status)
             (failures if isinstance(result, Failure) else inputs).append(result)
+    finally:
+        # A stopped run writes its receipt now, not after a download that hangs.
+        pool.shutdown(wait=False, cancel_futures=True)
     if failures:
         raise min(failures, key=lambda e: e.exit)
     return {

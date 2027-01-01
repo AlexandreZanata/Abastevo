@@ -473,11 +473,15 @@ func TestSpendingCeilingHoldsUnderConcurrency(t *testing.T) {
 	if !ask(r) || ask(r) {
 		t.Fatal("the unused part did not come back once")
 	}
-	if few := r; true {
-		few.Provider, few.Calls = "few", 2
-		if !ask(few) || !ask(few) || ask(few) {
-			t.Fatal("the number of calls has no ceiling")
+	few := r
+	few.Provider, few.Calls = "few", 2
+	for n := range few.Calls {
+		if !ask(few) {
+			t.Fatalf("call %d refused before the ceiling", n+1)
 		}
+	}
+	if ask(few) {
+		t.Fatal("the number of calls has no ceiling")
 	}
 	// The month counts the days before.
 	w.exec("INSERT INTO defense_ai_spending (provider, day, calls, cost_micro) SELECT 'month', d::date, 1, 400 FROM generate_series(date_trunc('month', now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')::date - 1, '1 day') d")

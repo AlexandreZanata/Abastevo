@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountd "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
@@ -108,6 +109,45 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	}
 	selected := map[string]any{"organization_id": org, "membership_id": member}
 	view := call("/v1/org-access/contexts/read", selected, 200, nil)
+	// The guide names a Fiscal activity only where the server mounts Fiscal.
+	fiscalRoles := func(view map[string]any) (roles []string) {
+		for role, rules := range view["role_guide"].(map[string]any) {
+			for _, keys := range rules.(map[string]any) {
+				if slices.ContainsFunc(keys.([]any), func(key any) bool { return strings.HasPrefix(key.(string), "fiscal.") }) {
+					roles = append(roles, role)
+				}
+			}
+		}
+		slices.Sort(roles)
+		return roles
+	}
+	if _, ok := view["features"]; ok || len(fiscalRoles(view)) != 0 || strings.Contains(fmt.Sprint(view), "fiscal") {
+		t.Fatal("closed Fiscal announced to the panel", fiscalRoles(view))
+	}
+	// B-BR-FIS-190: the same session behind an open switch learns of Fiscal.
+	closed := router
+	router = chi.NewRouter()
+	if e := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: origin, CursorSecret: bytes.Repeat([]byte{9}, 32), Pool: fx.f.Runtime, Accounts: accounts}); e != nil {
+		t.Fatal(e)
+	}
+	open := call("/v1/org-access/contexts/read", selected, 200, nil)
+	if fmt.Sprint(open["features"]) != "[fiscal]" || !slices.Equal(fiscalRoles(open), []string{"ADMIN", "FINANCE", "OWNER"}) {
+		t.Fatal("open Fiscal is not announced", open["features"], fiscalRoles(open))
+	}
+	if open["fiscal_document_preparation"] != true || slices.Contains(open["permissions"].([]any), any("fiscal.document.prepare")) {
+		t.Fatal("fresh owner must get the dedicated preparation hint")
+	}
+	// B-BR-FIS-250: an owner reads, approves and exports. Nobody learns of a
+	// right to issue or cancel.
+	for _, permission := range []string{"fiscal.ledger.manage", "fiscal.ledger.read", "fiscal.document.read", "fiscal.document.approve", "fiscal.document.export"} {
+		if !slices.Contains(open["permissions"].([]any), any(permission)) {
+			t.Fatal("open Fiscal hides a held permission", permission)
+		}
+	}
+	if text := fmt.Sprint(open); strings.Contains(text, "fiscal.document.issue") || strings.Contains(text, "fiscal.document.cancel") {
+		t.Fatal("a closed permission reached the panel")
+	}
+	router = closed
 	if view["account_id"] != auth.Account.ID || view["organization"].(map[string]any)["membership_id"] != member || len(view["invitation_grants"].([]any)) == 0 || view["invitation_validity_days"] != float64(7) {
 		t.Fatal("selected context controls")
 	}

@@ -7,20 +7,70 @@ import path from 'node:path';
 import {build,root} from '../scripts/build.mjs';
 import {checkDist,caddyfile} from '../scripts/check.mjs';
 import {companyShell} from '../scripts/portal.mjs';
+import {crumbErrors} from '../../landing/scripts/site-contract.mjs';
+const images = Object.keys(JSON.parse(fs.readFileSync(path.join(root,'guide/captures/index.json'),'utf8'))).length;
+// The closed Fiscal beta keeps its three lessons and seven images out of a normal build.
+const files = 207 + images - 7;
 test('build is deterministic, self-contained under /empresas, content-hashed and rejects artifact drift',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
+  const lessons=dir=>fs.readFileSync(path.join(dir,'assets',fs.readdirSync(path.join(dir,'assets')).find(name=>/^lessons\./.test(name))),'utf8');
+  const beta=build({outDir:path.join(tmp,'beta'),fiscal:true}).outDir;
+  assert.equal(checkDist(beta),files+7);
+  assert.match(lessons(beta),/Testar o Fiscal/);
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),144);
+  assert.equal(checkDist(outDir),files);
+  assert.doesNotMatch(lessons(outDir),/Fiscal \(beta\)/);
+  const fiscalKeys=dir=>JSON.parse(lessons(dir)).map(row=>row.key).filter(key=>key.startsWith('fiscal')).sort();
+  const fiscalImages=dir=>fs.readdirSync(path.join(dir,'assets')).filter(name=>name.startsWith('guide-fiscal'));
+  assert.deepEqual(fiscalKeys(beta),['fiscal','fiscalaccountant','fiscalarchive']);
+  assert.deepEqual(fiscalKeys(outDir),[]);
+  assert.equal(fiscalImages(beta).length,7);
+  assert.deepEqual(fiscalImages(outDir),[]);
   const named=fs.readFileSync(path.join(outDir,'index.html'),'utf8').match(/<meta name="company-streets" content="brasil-([a-f0-9]{64})">/)?.[1];
   assert.ok(named);
   // A panel never names an archive without a recorded source, license and offer.
   assert.ok(fs.readFileSync(path.join(root,'../docs/architecture/sources/register.md'),'utf8').includes('streets-'+named+'.abmap'));
-  for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js']) assert.ok(assets[asset],asset);
+  for(const asset of ['rolehelp.js','maptools.js','geolayer.js','streets.js','streetpaint.js','mapdeck.js',
+    'trackers.js','trackerpanel.js','dispatch.js','fieldops.js','itinerary.js','mappoints.js',
+    'alertcases.js','delivery.js','deliveryeditor.js','fleetplanning.js','fleetplanningpanel.js']) assert.ok(assets[asset],asset);
   assert.ok(assets['companygoogle.js']);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
+  assert.ok(assets['fiscal.js']);
+  assert.ok(assets['fiscalledger.js']);
+  assert.ok(assets['fiscalsites.js']);
+  assert.ok(assets['fiscalsitepanel.js']);
+  assert.ok(assets['fiscalpanel.js']);
+  assert.ok(assets['fiscalvalues.js']);
+  assert.ok(assets['fiscalreview.js']);
+  assert.ok(assets['fiscalreviewpanel.js']);
+  assert.ok(assets['fiscalpreview.js']);
+  assert.ok(assets['fiscalpreviewpanel.js']);
+  assert.ok(assets['fiscalstock.js']);
+  assert.ok(assets['fiscalstockpanel.js']);
+  assert.ok(assets['fiscalproducts.js']);
+  assert.ok(assets['fiscalproductpanel.js']);
+  assert.ok(assets['fiscalgoods.js']);
+  assert.ok(assets['fiscalgoodspanel.js']);
+  assert.ok(assets['fiscalcorrection.js']);
+  assert.ok(assets['fiscalcorrectionpanel.js']);
+  assert.ok(assets['fiscalcash.js']);
+  assert.ok(assets['fiscalcashpanel.js']);
+  assert.ok(assets['fiscalbatchpanel.js']);
+  assert.ok(assets['fiscalschedule.js']);
+  assert.ok(assets['fiscalschedulepanel.js']);
+  assert.ok(assets['fiscalclients.js']);
+  assert.ok(assets['fiscalclientpanel.js']);
+  assert.ok(assets['fiscalparties.js']);
+  assert.ok(assets['fiscalpartypanel.js']);
+  assert.ok(assets['fiscaljournal.js']);
+  assert.ok(assets['fiscaljournalpanel.js']);
+  assert.ok(assets['fiscalarchive.js']);
+  assert.ok(assets['fiscalarchivepanel.js']);
+  assert.ok(assets['fiscalaccountant.js']);
+  assert.ok(assets['fiscalaccountantpanel.js']);
   assert.ok(assets['data.js']);
   assert.ok(assets['datapanel.js']);
   assert.equal(fs.existsSync(path.join(outDir,'_headers')),false);
@@ -53,9 +103,19 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),144);
+  assert.equal(checkDist(outDir),files);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test('the public pages use the breadcrumb of the site',()=>{
+ for(const [name,here]of [['ajuda.html','Como usar'],['verificar.html','Verificar relatório']]){
+  const page=fs.readFileSync(path.join(root,'static',name),'utf8');
+  const crumb=/<nav class="site-crumb" aria-label="Caminho da página">([\s\S]*?)<\/nav>/.exec(page)?.[1]??'';
+  assert.deepEqual(crumbErrors(page),[],name);
+  assert.match(crumb,/^\s*<a href="\/">Início<\/a> \/ <a href="\/empresas\/">Abastevo Empresas<\/a> \/ /,name);
+  assert.equal(/<strong aria-current="page"[^>]*>([^<]+)<\/strong>$/.exec(crumb)?.[1],here,name);
+  assert.doesNotMatch(page+fs.readFileSync(path.join(root,'static/assets/reference.css'),'utf8'),/route-trail/,name);
+ }
 });
 test('the first module names every other one, so none waits for the file that imports it',()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-graph-'));
@@ -95,7 +155,7 @@ test('street publication requires a pinned public regional archive and exposes o
   const entry=fs.readFileSync(path.join(outDir,'index.html'),'utf8');
   assert.ok(entry.includes('<meta name="company-streets" content="'+streetPin+'">'));
   assert.ok(!entry.includes(streetFile));
-  assert.equal(checkDist(outDir),145);
+  assert.equal(checkDist(outDir),files+1);
   assert.ok(fs.readFileSync(path.join(outDir,'assets','streets-'+streetPin+'.abmap')).equals(fs.readFileSync(streetFile)));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

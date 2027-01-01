@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.usecase.privacy.TrainingConsentCaller
 import com.anpfuel.application.usecase.privacy.TrainingConsentOutcome
 import com.anpfuel.application.usecase.privacy.TrainingConsentUseCase
+import com.anpfuel.domain.repository.TrainingConsentPurpose
 import com.anpfuel.domain.repository.TrainingConsentRejectKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -45,6 +46,7 @@ sealed interface TrainingConsentUiState {
         val needsRegrant: Boolean,
         /** Server decision instant (RFC 3339); shown with the terms version when granted. */
         val decidedAt: String? = null,
+        val purpose: TrainingConsentPurpose? = null,
     ) : TrainingConsentUiState
     data object Updating : TrainingConsentUiState
     data object Offline : TrainingConsentUiState
@@ -74,7 +76,9 @@ class TrainingConsentViewModel @Inject constructor(
         MutableStateFlow<TrainingConsentUiState>(TrainingConsentUiState.Loading)
     val state: StateFlow<TrainingConsentUiState> = _state.asStateFlow()
 
-    private var caller: TrainingConsentCaller? = null
+    private val _preparedCaller = MutableStateFlow<TrainingConsentCaller?>(null)
+    internal val preparedCaller = _preparedCaller.asStateFlow()
+    private val caller get() = _preparedCaller.value
     private var updating = false
     private var revoking = false
     private var generation = 0L
@@ -83,21 +87,21 @@ class TrainingConsentViewModel @Inject constructor(
         generation += 1
         updating = false
         revoking = false
-        caller = null
         if (accountId.isBlank()) {
             cachedCaller = null
             _state.value = TrainingConsentUiState.Guest
+            _preparedCaller.value = null
             return
         }
         val next = TrainingConsentCaller(accountId, scope)
         if (next == cachedCaller && _state.value is TrainingConsentUiState.Content &&
             clock() - cachedAtMillis < STATUS_CACHE_TTL_MILLIS) {
-            caller = next
+            _preparedCaller.value = next
             return
         }
         cachedCaller = null
-        caller = next
         _state.value = TrainingConsentUiState.Loading
+        _preparedCaller.value = next
         refresh()
     }
 
@@ -120,13 +124,13 @@ class TrainingConsentViewModel @Inject constructor(
                     contentOf(outcome.status.granted, outcome.status.state,
                         outcome.status.termsVersion, outcome.status.termsDigest,
                         outcome.status.revision, outcome.pendingRevocation,
-                        outcome.status.needsRegrant, outcome.status.decidedAt)
+                        outcome.status.needsRegrant, outcome.status.decidedAt, outcome.status.purpose)
                 is TrainingConsentOutcome.Granted ->
                     contentOf(true, outcome.receipt.state, outcome.receipt.termsVersion,
-                        null, outcome.receipt.revision, false, false)
+                        null, outcome.receipt.revision, false, false, purpose = outcome.receipt.purpose)
                 is TrainingConsentOutcome.Revoked ->
                     contentOf(false, outcome.receipt.state, outcome.receipt.termsVersion,
-                        null, outcome.receipt.revision, false, false)
+                        null, outcome.receipt.revision, false, false, purpose = outcome.receipt.purpose)
                 is TrainingConsentOutcome.Rejected ->
                     TrainingConsentUiState.Rejected(outcome.kind, outcome.message)
             }
@@ -168,7 +172,15 @@ class TrainingConsentViewModel @Inject constructor(
                     is TrainingConsentOutcome.Rejected ->
                         TrainingConsentUiState.Rejected(outcome.kind, outcome.message)
                 }
-                if (generation == request) _state.value = next
+                if (generation == request) {
+                    if (next is TrainingConsentUiState.Content) {
+                        cachedCaller = current
+                        cachedAtMillis = clock()
+                    } else {
+                        cachedCaller = null
+                    }
+                    _state.value = next
+                }
             } finally {
                 if (generation == request) { updating = false; revoking = false }
             }
@@ -185,7 +197,7 @@ class TrainingConsentViewModel @Inject constructor(
                 contentOf(outcome.status.granted, outcome.status.state,
                     outcome.status.termsVersion, outcome.status.termsDigest,
                     outcome.status.revision, outcome.pendingRevocation,
-                    outcome.status.needsRegrant, outcome.status.decidedAt)
+                    outcome.status.needsRegrant, outcome.status.decidedAt, outcome.status.purpose)
             is TrainingConsentOutcome.Offline ->
                 TrainingConsentUiState.Offline
             is TrainingConsentOutcome.RevocationPending ->
@@ -197,13 +209,6 @@ class TrainingConsentViewModel @Inject constructor(
                     TrainingConsentRejectKind.TRANSPORT,
                     "consent update failed",
                 )
-        }.also { next ->
-            if (next is TrainingConsentUiState.Content) {
-                cachedCaller = current
-                cachedAtMillis = clock()
-            } else {
-                cachedCaller = null
-            }
         }
     }
 
@@ -216,6 +221,7 @@ class TrainingConsentViewModel @Inject constructor(
         pendingRevocation: Boolean,
         needsRegrant: Boolean,
         decidedAt: String? = null,
+        purpose: TrainingConsentPurpose? = null,
     ) = TrainingConsentUiState.Content(
         granted = granted,
         state = state,
@@ -225,6 +231,7 @@ class TrainingConsentViewModel @Inject constructor(
         pendingRevocation = pendingRevocation,
         needsRegrant = needsRegrant,
         decidedAt = decidedAt,
+        purpose = purpose,
     )
 
     companion object {

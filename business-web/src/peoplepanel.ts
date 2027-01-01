@@ -1,6 +1,8 @@
 import { type CompanyTransport } from './api.js';
+import { reviewBox } from './dispatchreview.js';
+import { counted } from './format.js';
 import { controls } from './privatepanel.js';
-import { ACCESS, LICENCE, licenceText, People, PERSON, type PersonState, type Profile } from './people.js';
+import { ACCESS, LICENCE, licenceText, People, renewalList, PERSON, type PersonState, type Profile } from './people.js';
 
 const SITUATION: Record<PersonState, string> = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado' };
 
@@ -32,6 +34,15 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
   const until = input(area(permit, 'field-grid'), 'licence-expiry', 'Válida até (opcional)', 'date', false);
   make(permit, 'p', '', 'Guardamos só as categorias e a validade: nada de número nem foto da CNH. CNH vencida ou não informada não impede viagem nem uso de veículo.', 'field-help');
   button(permit, 'licence-save', 'Salvar CNH');
+  const training=form(licence,'training'),trainGrid=area(training,'field-grid');
+  const code=input(trainGrid,'course','Código da capacitação'), expires=input(trainGrid,'course-until','Capacitação válida até','date');
+  code.maxLength=32;
+  make(training,'p','','Use o código definido para o veículo e a carga em Missões. A nova validade substitui a anterior deste código para a escala.','field-help');
+  button(training,'course-save','Registrar capacitação');
+  training.onsubmit=event=>{
+    event.preventDefault();
+    if(c.state.item&&!c.locked&&browser.confirm('Registrar esta capacitação para '+label(c.state.item)+'?'))void c.course(code.value,expires.value,id());
+  };
   const actions = area(licence, 'state-actions'), erase = button(actions, 'licence-erase', 'Apagar dados da CNH', () => {
     if (c.state.item && !c.locked && browser.confirm('Apagar os dados da CNH de ' + label(c.state.item) + '? Não é possível desfazer.')) void c.license([], '', id());
   });
@@ -49,6 +60,53 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
   const joinReason = input(area(join, 'field-grid'), 'join-reason', 'Motivo da unificação'); joinReason.maxLength = 280;
   const joinSave = button(join, 'join-save', 'Unificar cadastros');
   const label = (v: Profile) => [v.display_name || 'Cadastro sem nome', v.registration_number].filter(Boolean).join(' · ');
+  const campaign = reviewBox(rows, 'people-renewals', 'Planejar renovações de CNH',
+    'Marque até 10 funcionários ativos da lista consultada. O prazo começa no dia local de cada cadastro. A consulta não impede viagens.');
+  const windowDays = campaign.select('days', 'Prazo para renovar', { 7: 'Até 7 dias', 30: 'Até 30 dias', 60: 'Até 60 dias', 90: 'Até 90 dias' });
+  const choices = make(campaign.box, 'div', 'renewals-choices', '', 'setup-kind-grid');
+  campaign.actions.before(choices);
+  const marked = new Set<string>();
+  const search = campaign.action(campaign.actions, 'Conferir validades', () => {
+    if (marked.size) void c.reviewLicences([...marked]);
+    else campaign.status.textContent = 'Marque ao menos uma pessoa para consultar.';
+  });
+  search.id = 'people-renewals-check';
+  const reset = () => { marked.clear(); choices.replaceChildren(); campaign.clear(); };
+  let offered: People['state']['items'] | undefined;
+  function drawRenewals() {
+    const { items, renewals, cursor, busy } = c.state;
+    if (!campaign.show(c.mayReview && items.length > 0)) { reset(); offered = undefined; return; }
+    if (offered !== items) {
+      reset(); offered = items; windowDays.value = '30';
+      for (const person of items) {
+        if (person.merged) continue;
+        const wrap = make(choices, 'label', '', '', 'check-label');
+        const field = make(wrap, 'input'); field.type = 'checkbox'; wrap.append(label(person));
+        field.onchange = () => {
+          if (field.checked && marked.size === 10) {
+            field.checked = false; campaign.status.textContent = 'Desmarque alguém antes de adicionar outra pessoa.'; return;
+          }
+          if (field.checked) marked.add(person.id); else marked.delete(person.id);
+          drawRenewals();
+        };
+      }
+    }
+    if (busy) return;
+    if (!renewals.length || renewals.length !== marked.size || !renewals.every(v => marked.has(v.id))) {
+      campaign.status.textContent = marked.size + ' de 10 selecionados.' + (cursor ? ' Há mais cadastros disponíveis.' : '');
+      return;
+    }
+    const pending = renewalList(renewals, Number(windowDays.value));
+    campaign.status.textContent = counted(renewals.length, 'consultado', 'consultados') + ' · ' + pending.length + ' com pendência ou no prazo de renovação.';
+    for (const entry of pending) {
+      const who = items.find(item => item.id === entry.id)!;
+      const due = entry.days === null ? 'Dados incompletos ou não informados' :
+        (entry.days < 0 ? 'Venceu em ' : entry.days === 0 ? 'Vence hoje · ' : 'Vence em ') + entry.expiry.split('-').reverse().join('/');
+      const row = campaign.row(label(who), due + ' · Avaliação de ' + entry.day.split('-').reverse().join('/'));
+      campaign.action(row, 'Abrir cadastro', () => void c.open(entry.id), label(who));
+    }
+  }
+  windowDays.onchange = drawRenewals;
   let shown = '', compared: unknown = null, permitted: unknown = null;
   function draw(state: People['state']) {
     const { item, authority, merge } = state, limited = authority?.organization.dataMode === 'PILOT';
@@ -62,6 +120,7 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       make(make(row, 'p'), 'strong', '', label(v)); if (!v.profile) make(row, 'p', '', 'Cadastro incompleto', 'field-help');
       button(row, '', 'Abrir', () => { void c.open(v.id); }).setAttribute('aria-label', 'Abrir ' + label(v));
     }
+    drawRenewals();
     detail.hidden = !item;
     if (!item) {
       name.textContent = facts.textContent = '';
@@ -85,6 +144,8 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       if (c.others.some(v => v.id === kept)) other.value = kept;
     }
     licence.hidden = !c.licensed; ask.hidden = !!state.licence; standing.hidden = !state.licence;
+    training.hidden=!c.controls||!c.licences;
+    if(training.hidden||state.licence!==permitted)training.reset();
     permit.hidden = !c.licences; erase.hidden = !c.clears; control.hidden = !c.controls;
     if (state.licence && state.licence !== permitted) {
       standing.textContent = licenceText(state.licence); until.value = state.licence.expiry;

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "roles_version": "org-roles-v1",
- "permissions_version": "org-permissions-v10",
+ "permissions_version": "org-permissions-v12",
  "permissions": [
   {
    "permission": "agree.agreement.manage",
@@ -241,6 +241,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
    "routes": [
     "POST /v1/orgs/{org_id}/advances/mine/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/mine/read",
     "POST /v1/orgs/{org_id}/expenses/mine/list",
     "POST /v1/orgs/{org_id}/expenses/mine/returns/list",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
@@ -252,6 +253,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/mine/propose",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/resubmit"
    ]
   },
@@ -286,10 +288,21 @@
    "routes": [
     "POST /v1/orgs/{org_id}/advances/give",
     "POST /v1/orgs/{org_id}/advances/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/decline",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/read",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
+    "POST /v1/orgs/{org_id}/fiscal/accountant/ageing",
+    "POST /v1/orgs/{org_id}/fiscal/cash/agenda",
+    "POST /v1/orgs/{org_id}/fiscal/cash/compare",
+    "POST /v1/orgs/{org_id}/fiscal/cash/history",
+    "POST /v1/orgs/{org_id}/fiscal/cash/movements",
+    "POST /v1/orgs/{org_id}/fiscal/cash/read",
+    "POST /v1/orgs/{org_id}/fiscal/cash/reconcile",
+    "POST /v1/orgs/{org_id}/fiscal/cash/record",
+    "POST /v1/orgs/{org_id}/fiscal/cash/schedule",
+    "POST /v1/orgs/{org_id}/fiscal/cash/terms",
     "POST /v1/orgs/{org_id}/payables/create",
     "POST /v1/orgs/{org_id}/payables/expenses/list",
     "POST /v1/orgs/{org_id}/payables/list",
@@ -344,6 +357,91 @@
    "reason": ""
   },
   {
+   "permission": "fiscal.document.approve",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/archive/hold",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/archive/hold"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.document.cancel",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "No role holds it. Cancellation has no route in the beta."
+  },
+  {
+   "permission": "fiscal.document.export",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "Second permission of the fiscal archive package. The export routes keep rpt.export.run."
+  },
+  {
+   "permission": "fiscal.document.issue",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "No role holds it. The serving API never issues a document."
+  },
+  {
+   "permission": "fiscal.document.prepare",
+   "status": "NOT_YET_ROUTED",
+   "representative_route": "",
+   "routes": [],
+   "reason": "Draft creation checks it beside fiscal.ledger.manage, which keeps the route."
+  },
+  {
+   "permission": "fiscal.document.read",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/archive/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/archive/list",
+    "POST /v1/orgs/{org_id}/fiscal/archive/open"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.ledger.manage",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/overview/read",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/codes/search",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/create",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/goods-preview",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/preview",
+    "POST /v1/orgs/{org_id}/fiscal/drafts/review",
+    "POST /v1/orgs/{org_id}/fiscal/entries/post",
+    "POST /v1/orgs/{org_id}/fiscal/establishments/default",
+    "POST /v1/orgs/{org_id}/fiscal/establishments/read",
+    "POST /v1/orgs/{org_id}/fiscal/journal/read",
+    "POST /v1/orgs/{org_id}/fiscal/overview/read",
+    "POST /v1/orgs/{org_id}/fiscal/parties/choose",
+    "POST /v1/orgs/{org_id}/fiscal/parties/draft",
+    "POST /v1/orgs/{org_id}/fiscal/parties/erase",
+    "POST /v1/orgs/{org_id}/fiscal/parties/list",
+    "POST /v1/orgs/{org_id}/fiscal/parties/read",
+    "POST /v1/orgs/{org_id}/fiscal/parties/save",
+    "POST /v1/orgs/{org_id}/fiscal/products/read",
+    "POST /v1/orgs/{org_id}/fiscal/products/save",
+    "POST /v1/orgs/{org_id}/fiscal/report/read",
+    "POST /v1/orgs/{org_id}/fiscal/stock/history",
+    "POST /v1/orgs/{org_id}/fiscal/stock/read"
+   ],
+   "reason": ""
+  },
+  {
+   "permission": "fiscal.ledger.read",
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fiscal/accountant/income",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/accountant/income"
+   ],
+   "reason": ""
+  },
+  {
    "permission": "fleet.asset.assign",
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/create",
@@ -385,6 +483,7 @@
    "routes": [
     "POST /v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable",
     "POST /v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read",
+    "POST /v1/orgs/{org_id}/fleet/assets/coverage",
     "POST /v1/orgs/{org_id}/fleet/assets/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list",
@@ -479,6 +578,8 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/tracking/geofences/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/tracking/alerts/cases/change",
+    "POST /v1/orgs/{org_id}/tracking/alerts/cases/read",
     "POST /v1/orgs/{org_id}/tracking/geofences/create",
     "POST /v1/orgs/{org_id}/tracking/geofences/list",
     "POST /v1/orgs/{org_id}/tracking/geofences/{geofence_id}/change"
@@ -595,7 +696,10 @@
     "POST /v1/orgs/{org_id}/integrations/connections/configure",
     "POST /v1/orgs/{org_id}/integrations/connections/list",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/activate",
-    "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/disable"
+    "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/disable",
+    "POST /v1/orgs/{org_id}/integrations/trackers/list",
+    "POST /v1/orgs/{org_id}/integrations/trackers/quality",
+    "POST /v1/orgs/{org_id}/integrations/trackers/save"
    ],
    "reason": ""
   },
@@ -624,7 +728,9 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/maintenance/requests/mine",
    "routes": [
-    "POST /v1/orgs/{org_id}/maintenance/requests/mine"
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine",
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine/create",
+    "POST /v1/orgs/{org_id}/maintenance/requests/mine/status"
    ],
    "reason": ""
   },
@@ -891,6 +997,10 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/subscriptions/vehicles/select",
    "routes": [
+    "POST /v1/orgs/{org_id}/fiscal/checkout/start",
+    "POST /v1/orgs/{org_id}/fiscal/clients/grant",
+    "POST /v1/orgs/{org_id}/fiscal/clients/list",
+    "POST /v1/orgs/{org_id}/fiscal/clients/revoke",
     "POST /v1/orgs/{org_id}/subscriptions/vehicles/select"
    ],
    "reason": ""
@@ -963,6 +1073,9 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/missions/mine/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/cancel",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/list",
+    "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/mine/request",
     "POST /v1/orgs/{org_id}/missions/mine/list",
     "POST /v1/orgs/{org_id}/tracking/policy/mine",
     "POST /v1/orgs/{org_id}/trips/mine/list",

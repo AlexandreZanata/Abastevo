@@ -22,7 +22,7 @@
     <string name="terms_revoke_body">Приложение вернётся к экрану условий, и им можно будет пользоваться только после нового согласия. Аккаунт и данные на сервере не удаляются; для этого используйте удаление аккаунта.</string>
     <string name="terms_revoke_confirm">Отозвать</string>
     <string name="terms_revoke_failed">Не удалось удалить запись. Повторите попытку.</string>
-    <string name="privacy_accept_record">Принять и сохранить выбор</string>
+    <string name="privacy_accept_record">Записать согласие</string>
     <string name="privacy_recorded_details">Условия %1$s · решение записано сервером %2$s</string>
-    <string name="privacy_modal_hint">Отметьте поле ниже и нажмите «Принять», чтобы сохранить. Закрытие без принятия ничего не сохраняет.</string>
+    <string name="privacy_modal_hint">Чтобы дать согласие, поставьте отметку и нажмите «Записать согласие». Вы также можете закрыть документ без согласия.</string>
 </resources>

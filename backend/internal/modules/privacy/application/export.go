@@ -35,10 +35,11 @@ type Ports struct {
 	EnqueueJob  func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
-// Caller carries the proof-derived owner identity: contributor ID from
-// the verified key (never a body-supplied ID) — B-BR-004.
+// Caller carries the proof-derived contributor ID and, for evaluation
+// consent, the verified signing key fingerprint (B-BR-004).
 type Caller struct {
-	ContributorID string
+	ContributorID  string
+	KeyFingerprint string
 }
 
 // RequestDTO carries one export intent with its client operation

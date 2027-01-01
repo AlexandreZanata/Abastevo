@@ -44,6 +44,8 @@ image, so validate there again before the switch.
 | `GET /v1/stations/by-cnpj/…`, `/{id}/profile`, `/{id}/announced-prices`, `/{id}/promotions` | `public, max-age=30, s-maxage=60` | n/a | Public station data |
 | `GET /v1/quality/…`, `/v1/charging/…` | `public, max-age=60` | yes | `/v1/charging/catalog/*` is immutable; `/v1/quality/enforcement/stations` is `no-store` |
 | `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
+| `GET /v1/public/fuel-prices` | `public, max-age=0, must-revalidate` | yes | Not stored at the edge: no Cloudflare rule names `/v1/public/`, so each request reaches the primary ([rule](../backend/api.md#simple-answer-for-people-and-agents)) |
+| `GET /v1/public/openapi.json` | `public, max-age=3600` | yes | File held in memory; not stored at the edge either |
 | `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
 | `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
 | `GET /v1/stations/nearby?...`, `GET /v1/community/missions?...` | `no-store` | n/a | Request position never cached, logged or echoed |
@@ -186,7 +188,12 @@ stations and city lists stay cheap even when the edge does not cache.
   `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
   that this process accepts drops them all before its own answer leaves, except
-  a counted page view, a challenge and a renewed session (`unseenWrite`). So an
+  the requests that change no shared answer, which `unseenWrite` lists: a
+  counted page view, a crash report, a challenge, a renewed session, the
+  private helpdesk requests, the account-export status and downloads, the exact
+  `/v1/reports/verify` receipt lookup, the operations that company phones send
+  and the private Fiscal integrations. Verification still runs every time and
+  shares no response. An
   erased account, a hidden photo or the reader's own post is right in the next
   read; a change by the worker shows within 5 s. Behind the monthly ranking and
   the own place stands one count of the whole month for each process
@@ -199,17 +206,44 @@ stations and city lists stay cheap even when the edge does not cache.
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per
   reader; the next reader asks storage again.
 
+The nearby index is a read-only copy of the public stations. It never keeps
+request coordinates. Every 30 seconds it reads at most 256 writer revisions
+maintained in the same transactions as changes to stations, identifiers,
+registry assertions and source runs. A changed vector causes a fresh snapshot.
+A complete refresh every ten minutes also reconciles unchanged revisions. A
+copy last verified more than 60 seconds ago cannot answer a nearby request.
+
+City and nearby missions use the most recent visible, validated observation
+for each station. The partial index on `community_mission_prices` keeps earlier
+eligible entries so a correction, moderation or deletion exposes the previous
+candidate immediately. The projection stores no price, user or location.
+The city goal counts any eligible observation in its requested week.
+
+The private suggestion and correction lists also bypass this cache. Their
+continuation identifies an earlier record of the authenticated owner. Its
+creation time and ID anchor the next page even during concurrent inserts.
+An unavailable or foreign anchor yields an empty page.
+
+With the in-process cache enabled, the API warms three fixed national
+reads before readiness, after the nearby index has had its first load window.
+It makes anonymous GETs to forum categories and the monthly and general
+driver rankings. They pass through normal admission and cache controls.
+They count as cache reads but do not enter visitor analytics. A two-second
+shared deadline ends preparation. No locations, account or company data
+are used. Disabling the shared cache also disables preparation.
+
 `ANPFUEL_PUBLIC_READS_PER_SECOND` bounds what one client address (`/64` for
 IPv6) may ask for when the cache has no answer. Each kind of work has its own
 allowance, so none of them refuses the station screens:
 
 | Kind | Per second | At once |
 |---|---:|---:|
-| Station lists, nearby, price ranking, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
+| Station lists, nearby, price ranking, simple price answer, enforcement list, feed, drivers' rankings, city goal, missions | the setting | six seconds of it |
 | Trip and freight calculation | 2 | 20 |
 | City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
 | Website counts: page views and Play link activations | 10 | 100 |
+| Public check of a company report | 5 | 50 |
 | Native map manifest and packages, in whole or in parts | 10 | 200 |
 | Files of help reports, in parts | 10 | 200 |
 | Data interface of the companies | 10 | 100 |
@@ -230,7 +264,7 @@ vote tally of a price report is one anonymous read with or without a signature.
 | stations | 8 | `/v1/stations*` except nearby |
 | nearby | 2 | `/v1/stations/nearby`; needs a connection only while the copy in memory is missing |
 | community | 3 | community, forum, feedback, contributors, vote tally of a price report |
-| reference | 3 | ranking, map assertions, quality, charging, Pauta catalog, shared vehicle proposals |
+| reference | 3 | ranking, simple price answer, map assertions, quality, charging, Pauta catalog, shared vehicle proposals |
 | revendas | 3 | Revendas catalog only, no connection |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
@@ -248,8 +282,10 @@ room or a written reason there, and a test checks it.
 
 A request ends after 12 seconds, before the 15 seconds in which its answer can
 still be written: a handler that gives up in silence answers `503`
-`request.timeout`. Requests that carry a file keep 30 seconds and the forum
-stream has its own life.
+`request.timeout`. Requests that carry a file keep 30 seconds, the download of a
+company export two minutes and the files of help reports as long as their size
+needs, and the time to write the answer grows with them (`transferDeadline`).
+The forum stream has its own life.
 
 ## Purge procedure
 

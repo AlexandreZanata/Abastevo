@@ -62,9 +62,18 @@ targets:
         buildPhase: resources
       - path: ../app/src/main/res/font/source_sans_3_bold.ttf
         buildPhase: resources
+      - path: ../app/src/main/res/font/texgyrebonum_bold.otf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/texgyrebonum_bolditalic.otf
+        buildPhase: resources
       - path: ../app/src/main/assets/licenses/OFL-Manrope.txt
         buildPhase: resources
       - path: ../app/src/main/assets/licenses/OFL-Source-Sans-3.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/GUST-FONT-LICENSE.txt
+        buildPhase: resources
+      - path: ../app/src/main/res/drawable-nodpi
+        includes: ["game_*.webp"]
         buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
         buildPhase: resources

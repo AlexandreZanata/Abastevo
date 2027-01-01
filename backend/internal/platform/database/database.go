@@ -118,6 +118,9 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	cfg.MaxConnIdleTime = opts.MaxConnIdleTime
 	cfg.HealthCheckPeriod = opts.HealthCheckPeriod
 	cfg.ShouldPing = checkConnection
+	cfg.ConnConfig.Tracer = requestTracer{}
+	gate := newRecovery()
+	cfg.BeforeConnect = gate.before
 	cfg.ConnConfig.ConnectTimeout = opts.ConnectTimeout
 	for name, limit := range map[string]time.Duration{
 		"statement_timeout":                   opts.StatementTimeout,
@@ -136,6 +139,7 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: open pool: %w", err)
 	}
+	recoveries.Store(pool, gate)
 	return &Pool{pool: pool}, nil
 }
 
@@ -158,4 +162,5 @@ func (p *Pool) Underlying() *pgxpool.Pool {
 // Close drains the pool. Operations after Close fail; call once at shutdown.
 func (p *Pool) Close() {
 	p.pool.Close()
+	recoveries.Delete(p.pool)
 }

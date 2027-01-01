@@ -24,7 +24,7 @@ Users: drivers (are guided, are tracked only during their own trips, see what is
 | 3. Track recording | F4 | Tracking session bound to a trip, foreground service, sampling, buffer, batch intake, processing, GPS distance, divergence signal, interruptions, access audit, employee transparency | EMP-GPS-001 to EMP-GPS-006, EMP-GPS-010, EMP-GPS-012, EMP-GPS-015 | Recorded tracks are stored and summarised; no map in the panel yet |
 | 2. Navigation, phase 1 | F4 | From the trip screen, open the existing in-app route preview and guidance for the trip's destination | EMP-ROUTE-004 | Guidance does not know the trip; nothing about navigation is written to the trip |
 | 1. Route planning | F5 | Route plan on missions and trips, routing port, preview on the device, engine estimate stored on the server | EMP-ROUTE-001, EMP-ROUTE-002, EMP-ROUTE-003, EMP-ROUTE-005 | Car routing only; no route computed in the browser |
-| 2. Navigation, phase 2 | F5 | Trip-aware guidance, guidance and tracking as coordinated location consumers, driving mode, degraded behaviour | EMP-ROUTE-006, EMP-ROUTE-007, EMP-ROUTE-009 | No live traffic; no truck restrictions |
+| 2. Navigation, phase 2 | F5 | Trip-aware guidance, guidance and tracking as coordinated location consumers, driving mode, degraded behaviour | EMP-ROUTE-006, EMP-ROUTE-007, EMP-ROUTE-009 | No live traffic or automatic truck routing |
 | 4. Operations view | F5 | Live position projection, live operations map, track replay with logbook events, retention purge | EMP-GPS-007, EMP-GPS-008, EMP-GPS-009, EMP-GPS-011 | Phone tracking only |
 | Geofences and alerts | F5 | Geofences evaluated on the server; stale-tracker and long-stop alerts | EMP-GPS-013, EMP-GPS-014 | Alerts arrive with the upload delay |
 | Station suggestions on the route | F5 | Stations near the route with comparable prices and detour cost | EMP-ROUTE-008 | No saving is promised |
@@ -39,7 +39,7 @@ The owner accepted that opening an external maps app could be an explicitly limi
 | Phase 1 | F4, EMP-ROUTE-004 | "Navegar" on the trip screen opens the existing route preview and guidance for the trip's destination or next stop | EMP-TRIP-005 only; works with tracking off | Guidance is not trip-aware: arrival, reroutes and remaining distance are not written to the trip. Tracking and guidance are independent consumers, each with its own location subscription; the battery cost of both together is measured in EMP-GOV-006 |
 | Phase 2 | F5, EMP-ROUTE-005 then EMP-ROUTE-006 | Route preview from the route plan; guidance that carries the trip and stop; arrival proposed as a logbook event; reroutes recorded | EMP-ROUTE-003 (route plans), EMP-GPS-002 (tracking service), EMP-GOV-007 (map decision) | One location owner with consumer leases replaces the two subscriptions, as the existing rule B-BR-DRV-10 already asks for the driver suite |
 | Phase 2 completion | F5, EMP-ROUTE-007, EMP-ROUTE-009, EMP-ROUTE-010 | Driving mode, degraded and offline behaviour, replacement drill | EMP-ROUTE-006 | — |
-| Later | No committed phase | Server-side routing through the adapter slot, truck restrictions, deviation alerts | Decision EMP-GOV-007 and a measured need | Not promised |
+| Later | No committed phase | Server-side routing through the adapter slot, externally sourced truck routing, deviation alerts | Decision EMP-GOV-007 and a measured need | Not promised |
 
 ### 2.3 Later evolutions and out of scope
 
@@ -48,7 +48,7 @@ The owner accepted that opening an external maps app could be an explicitly limi
 
 ### 2.4 Phone and vehicle positions
 
-Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. The live view distinguishes the phone (`PHONE`) from a separately approved vehicle observation (`VEHICLE_GPS`). Vehicle observations can advance the live position and geofences only during the driver's current precise recording. A paused trip, inactive driver, pilot workspace or missing provider approval prevents hardware intake. Stopping the recording closes that path too. There is no remote start.
+Tracking here uses the driver's phone during a trip the driver started. It says where that phone was; it knows nothing about ignition, the vehicle's own odometer, fuel level or a phone left behind, and it depends on the phone's battery, permissions and operating-system behaviour. The live view distinguishes the phone (`PHONE`) from a separately approved vehicle observation (`VEHICLE_GPS`). For a vehicle with a [bound tracker](imports-notifications-integrations.md#company-tracker-registry), the signed version 2 batch must identify its current equipment. The map can use speed and bearing when the sender supplies them. Vehicle observations can advance the live position and geofences only during the driver's current precise recording. A paused trip, inactive driver, pilot workspace or missing provider approval prevents hardware intake. Stopping the recording closes that path too. There is no remote start.
 
 Only the latest applicable fix advances the marker. The vehicle adapter does not write phone segments, mileage or a second history. Replay, gaps and distance continue to describe the recorded device track. A position by itself proves neither a person's location nor hours worked. The [connector rules](imports-notifications-integrations.md#company-connection-registry) define the approval boundary.
 
@@ -114,7 +114,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-015 — Watchdog.** Every 30 seconds while `RECORDING` the service re-checks permission, precision, provider, notification visibility, owner and trip state, because a change may arrive without a callback; a failed check moves the session to the state that the cause requires.
 - **BR-GPS-016 — Long stationary guard.** After 4 hours (default; range 1 to 12 hours, or disabled) without leaving a 200 m radius, the app suspends the session with reason `LONG_STATIONARY`, tells the driver, and resumes only by the driver's action.
 - **BR-GPS-017 — Fix quality filter.** A fix is accepted only when its coordinates are finite, it is at most 15 seconds old at collection, its accuracy is known and at most 50 m (precise mode), the speed implied from the previous accepted fix is at most 70 m/s and it is not flagged as mock; rejected fixes are counted by reason and not stored.
-- **BR-GPS-018 — Adaptive sampling.** Accepted fixes are recorded according to the versioned policy of §10.2 (defaults: every 10 seconds while moving, 50 m when moving slowly, a turn of 30 degrees, a heartbeat every 120 seconds when stationary), and the policy version is stored with the session.
+- **BR-GPS-018 — Adaptive sampling.** Accepted fixes are recorded according to the versioned policy of §10.2 (defaults: every 3 seconds during detectable movement with precise permission, a heartbeat every 120 seconds when stationary).
 - **BR-GPS-019 — Battery economy.** Below 15 % of battery and not charging, the routine interval becomes 30 seconds, the change is recorded on the session and shown to the driver; the app does not ask for a battery-optimisation exemption by default.
 - **BR-GPS-020 — Durable buffer and batches.** Recorded fixes are written to the device's protected store before they count, and are uploaded in batches of at most 200 fixes within the 8 KiB operation limit (EDR-326), after pending operations and before attachments; the app never drops an unsent fix by itself (BR-OFFL-013).
 - **BR-GPS-021 — Idempotent batch intake.** The server keeps one result per (organization, batch identifier): an identical resend returns it, the same identifier with a different digest is refused with `OPERATION_ID_REUSED`, and a fix already stored for the session is ignored.
@@ -136,7 +136,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-GPS-037 — Geofences are evaluated on the server.** Entry, exit and dwell are computed from received precise fixes; the platform geofencing interface is not used; an event carries the fix instant and the detection instant, and an event detected more than 30 minutes after its fix is recorded without raising a live alert.
 - **BR-GPS-038 — Alerts state facts.** A location alert says what was observed, where the rule applies and when; it never states misconduct, and its thresholds and recipients are configured by the organization.
 - **BR-GPS-039 — No location in logs.** Coordinates never appear in logs, metrics, traces, audit events, notification texts or error messages (BR-PRIV-008).
-- **BR-GPS-040 — Phone tracking is labelled.** Every track and position carries its source (`PHONE` today); the interface says that the position is the driver's phone, not the vehicle.
+- **BR-GPS-040 — Label each location source.** The live display distinguishes the driver's phone (`PHONE`) from the approved equipment (`VEHICLE_GPS`). Replay only draws the phone track. A change of source never creates a phone sample.
 
 ### 4.2 Routes and navigation — `BR-ROUTE`
 
@@ -149,7 +149,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 - **BR-ROUTE-007 — Assignment through the mission or trip.** A plan reaches a driver only because its mission or trip is assigned to that driver ([trips](trips.md)); `route.plan.manage` assigns nobody.
 - **BR-ROUTE-008 — Planned and actual stay apart.** Stops the driver adds, skips or reorders are recorded as actual stops in the logbook; the plan revision is not rewritten to match what happened.
 - **BR-ROUTE-009 — Routes are computed on the device.** Route computation runs in the engine on the driver's device through the routing port, and the server stores what the device computed; the server computes no route unless a server adapter is configured by decision (EDR-016).
-- **BR-ROUTE-010 — Engine profile honesty.** The engine computes car routes; height, weight and cargo restrictions are not considered, and the plan and navigation screens say so for assets whose kind is heavy.
+- **BR-ROUTE-010 — Engine profile honesty.** The engine computes car routes; height, weight and cargo restrictions are not considered, and the plan and navigation screens say so for assets whose kind is heavy. A route shows the notice when the company marks it in the plan. The driver also gets it, without that mark, for a machine, for a vehicle whose qualification policy asks for a licence with C, D or E, and for a vehicle whose category names a truck, a bus, a tractor or a trailer.
 - **BR-ROUTE-011 — Navigation phase 1.** From the trip screen the driver opens the existing in-app route preview and guidance for the trip's destination or next stop; starting or stopping guidance neither starts, stops nor pauses the tracking session, and nothing about that guidance is written to the trip.
 - **BR-ROUTE-012 — No external hand-off.** The trip flow never sends a destination or a position to an external maps application.
 - **BR-ROUTE-013 — Trip-aware navigation.** In phase 2 guidance started from a trip carries the trip, the plan revision and the target stop; on arrival the app proposes the arrival event and the driver confirms it with one tap; nothing is added to the logbook without that confirmation.
@@ -187,17 +187,19 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 
 **UC-GPS-03 — Recover from an interruption.** Actor: driver. Main flow: the phone restarted, the app was stopped or the permission was lost → at the next app start the open checkpoint is found → the session is `INTERRUPTED` and a gap is recorded with its reason → the trip screen asks "Retomar rastreamento?" → the driver confirms on the visible screen → `RECORDING`. Alternatives: the driver does not open the app → the gap stays open until the trip ends; the driver declines → the trip continues untracked; a local notification is posted when allowed, and it only opens the trip screen. Result: an honest gap, never a silent resume.
 
-**UC-GPS-04 — Upload track batches.** Actor: system (device). Main flow: after pending operations, the app sends the oldest unsent batches in sequence using the early or watchdog trigger (EDR-326) → the server authenticates session and device proof, checks the session bounds, stores each batch as a segment and answers per batch → the app deletes acknowledged fixes from the buffer. Alternatives: connection lost → the same batch is resent and the stored result is returned; session operation not accepted yet → `RETRY`; device revoked as lost → refused; membership ended → fixes collected before the end are stored inside the intake window (BR-OFFL-011); batch too large → `BATCH_TOO_LARGE`, the app splits it. Result: each fix stored once.
+**UC-GPS-04 — Upload track batches.** Actor: system (device). Main flow: after pending operations, the app sends the oldest unsent batches in sequence using the early or watchdog trigger (EDR-326) → the server authenticates session and device proof, checks the session bounds, stores each batch as a segment and answers per batch → the app deletes acknowledged fixes from the buffer. Alternatives: connection lost → the same batch is resent and the stored result is returned; session operation not accepted yet → `RETRY`; device revoked as lost → refused; membership ended → fixes collected before the end are stored inside the intake window (BR-OFFL-011); the app splits batches before signing to stay within 200 fixes and 8 KiB per operation. Result: each fix stored once.
 
 **UC-GPS-05 — Process a track.** Actor: system (job). Main flow: after the trip ends or new segments arrive for an ended trip → order fixes, drop duplicates, derive gaps, compute GPS distance, coverage and quality, simplify the geometry → write a new summary revision → evaluate the divergence signal against the odometer distance. Alternatives: fixes arrive after processing → a new revision supersedes the previous one; the job fails → it is retried and is safe to re-run. Result: a summary whose basis is visible.
 
-**UC-GPS-06 — Follow operations on the live map.** Actor: member with `gps.location.read_live`. Main flow: open the map → the visible panel refreshes the requested pages every 15 seconds, checks position changes every 3 seconds on the map and rechecks a selected track on revision change with separate permission → each trip in scope appears with collection time, last communication, accuracy and freshness → the access is audited. Alternatives: a position is `STALE` or `NO_SIGNAL` → distinct marker and text; coarse position → an area, not a pin; session `SUSPENDED` → "viagem pausada"; the map component fails → the same data as a list. Result: a current view that never overstates what is known.
+**UC-GPS-06 — Follow operations on the live map.** Actor: member with `gps.location.read_live`. Main flow: open the map → the visible panel refreshes the requested pages every 15 seconds, checks loaded positions every 3 seconds even while further pages are pending and rechecks the selected track on revision change with separate permission → each trip in scope appears with collection time, last communication, accuracy and freshness → the access is audited. Alternatives: a position is `STALE` or `NO_SIGNAL` → distinct marker and text; coarse position → an area, not a pin; session `SUSPENDED` → "viagem pausada"; the map component fails → the same data as a list. Result: a current view that never overstates what is known.
 
-**UC-GPS-07 — Replay a trip.** Actor: member with `gps.track.read`. Main flow: open a trip → the track is drawn with gaps shown as breaks and logbook events placed at their instants → moving along the timeline shows time, speed and accuracy. Alternatives: raw fixes past retention → the simplified geometry and summary only; quality `INSUFFICIENT` → "dados insuficientes" and the logbook alone. Result: what was recorded, with what is missing visible.
+**UC-GPS-07 — Replay a trip.** Actor: member with `gps.track.read`. Main flow: open a trip → the track is drawn with gaps shown as breaks and logbook events placed at their instants → moving along the timeline shows time, speed and accuracy. Alternatives: raw fixes past retention → the simplified geometry and summary only; quality `INSUFFICIENT` → "dados insuficientes" and the logbook alone; more than 12,000 readable points → a thinned track, and the panel says how many positions it shows and that a short speed peak or a quick pass may not appear. Result: what was recorded, with what is missing visible.
+
+The panel refuses a replay answer above 4 MiB, so the server returns at most 12,000 points (about 10 hours of movement at one fix every 3 seconds) and counts the others in `omitted_count`. A thinned track keeps the first and the last point, both sides of each gap, pause and change of precision, and the points where the vehicle stops or starts to move. The others are spread by time, never more than 180 seconds apart, because a longer silence is a gap (BR-GPS-024). A trip that does not fit keeps only the sides of its gaps. One that still does not fit is thinned evenly: this can happen after about 16 days of recording, and the panel then breaks the line where kept points are more than 180 seconds apart. The kept points keep their order, instants and values. The stored fixes, the distance and the summary do not change. A panel page opened before this rule ignores `omitted_count` and shows the thinned track without the notice, so the API and the panel can be deployed in any order.
 
 **UC-GPS-08 — Review a distance divergence.** Actor: member with `trip.trip.review`. Main flow: a trip shows the signal → the reviewer sees odometer distance with its two readings, GPS distance with coverage and gaps, planned distance and engine estimate → records an outcome (reading corrected in [fleet](fleet.md), accepted with a justification, or sent to findings in [intelligence](intelligence.md)). Result: the difference is explained or kept open; nothing is stated beyond the numbers.
 
-**UC-GPS-09 — Maintain geofences and alerts.** Actor: member with `gps.geofence.manage`. Main flow: draw a circle or polygon or pick a unit's place → choose rules and recipients → save → events appear from the next processed batch. Alternatives: invalid geometry → `GEOFENCE_INVALID_GEOMETRY`; event detected late → recorded in history, no live alert. Result: alerts with fix time and detection time.
+**UC-GPS-09 — Maintain geofences and alerts.** Actor: member with `gps.geofence.manage`. Main flow: draw a circle or polygon or pick a unit's place → choose rules and recipients → save → events appear from the next processed batch. Alternatives: invalid geometry → `GEOFENCE_INVALID_GEOMETRY`; event detected late → recorded in history, no live alert. An authorized manager can claim an alert, set a deadline, escalate it, record the solution and reopen the case (§10.12). The decision history remains independent of the underlying event.
 
 **UC-GPS-10 — See my tracking.** Actor: any employee in enterprise mode. Main flow: open "Meu rastreamento" → see what is collected, the current state, and the list of own sessions with start, end, gaps and reasons. Result: the employee knows when the organization had location and when it did not.
 
@@ -248,7 +250,7 @@ Derived when read ([08-state-model](../state-model.md) §4 rule 5); never stored
 
 | State | Condition (defaults) | Range | Display (pt-BR) |
 |---|---|---|---|
-| `CURRENT` | Age up to 180 s | 60 to 600 s, never below heartbeat plus upload interval | "Atual — há 40 s"; solid marker |
+| `CURRENT` | Age up to 180 s | 180 to 600 s: never below heartbeat plus upload interval (120 s and 60 s in both apps) | "Atual — há 40 s"; solid marker |
 | `STALE` | Age above 180 s and up to 900 s | upper limit 300 to 3 600 s | "Desatualizada — há 7 min"; faded marker with a clock |
 | `NO_SIGNAL` | Age above 900 s, or no accepted fix for the trip | — | "Sem sinal desde 13:40"; hollow marker at the last known position, or the trip listed without a position |
 
@@ -274,8 +276,8 @@ Scopes follow BR-AUTH-004 and BR-AUTH-005: a supervisor of a unit sees positions
 
 ### 8.1 Rules
 
-- **Offline:** route computation, preview, guidance and recording work without a network when the map region is on the device; fixes stay in the protected local store (BR-PRIV-016) until acknowledged. One day of a vehicle is about 86 KB, so the buffer is never trimmed to save space.
-- **Order of delivery:** pending operations, then track batches, then attachments. Session transitions are ordinary operations of [10-offline-sync](../offline-sync.md) (`gps.session.start`, `suspend`, `resume`, `interrupt`, `end`) handled by this module; fixes travel in batches on their own endpoint with the same authentication, organization sealing and replay rule.
+- **Offline:** route computation, preview, guidance and recording work without a network when the map region is on the device; fixes stay in the protected local store (BR-PRIV-016) until acknowledged. The sealed buffer holds at most 2,000 unbatched fixes per session. When full it counts omitted fixes. Existing fixes stay intact.
+- **Order of delivery:** pending operations, then track batches, then attachments. Session transitions are ordinary operations of [10-offline-sync](../offline-sync.md) (`gps.session.start`, `suspend`, `resume`, `interrupt`, `end`) handled by this module; fixes travel in `gps.track.batch` operations on the same signed sync endpoint with organization sealing and replay protection.
 - **Held sessions:** when a session operation is accepted for review (for example after the membership ended, BR-OFFL-011), its batches are stored in the same held form and excluded from the live map, distance and replay until the review item is resolved; if it is refused, the fixes are purged within 24 hours.
 - **Concurrency:** batches may arrive out of order; segments are ordered by sequence and instant when processed. The live position is replaced under a row lock only by a later collection instant. Two reviewers recording an outcome for the same divergence act on the summary revision; the second receives `CONFLICT`.
 - **Handover and second device:** the session stays one; each segment names its device. A fix is stored only when its device held the session at the fix's instant according to accepted session operations.
@@ -314,7 +316,7 @@ Platform behaviour is quoted from 18-references §1; every source there was read
 - **Produced (ROUTE):** `route.plan.created`, `route.plan.revised`, `route.computation.recorded`, `route.navigation.started`, `route.navigation.rerouted`, `route.navigation.arrived`, `route.navigation.ended` (the navigation events exist from phase 2).
 - **Consumed:** `trip.trip.started`, `trip.trip.paused`, `trip.trip.resumed`, `trip.trip.completed`, `trip.trip.cancelled` (session lifecycle on the server), end-of-membership and device-revocation events of [identity](identity.md), and meter-reading changes of [fleet](fleet.md) (to re-evaluate divergence).
 - **Notifications:** to the driver — tracking interrupted, tracking suspended by the long stationary guard, new plan revision; to supervisors — the configured location alerts, through the notification core of [imports-notifications-integrations](imports-notifications-integrations.md), in-app first (EDR-032). An alert text names the trip, the rule and the times; it carries no coordinates.
-- **Integrations:** map engine (existing port), panel map (new dependency, decision EMP-GOV-007), server routing adapter slot (empty by default), telematics ingestion port (later). Every one has a fallback: list views without a map, routes computed on the device, phone tracking.
+- **Integrations:** map engine (existing port), panel map (new dependency, decision EMP-GOV-007), server routing adapter slot (empty by default), [signed telematics intake](imports-notifications-integrations.md#local-delivery-of-vehicle-gps-batches) through an approved local provider bridge. List views without a map, routes computed on the device and phone tracking remain available as fallbacks.
 
 ## 10. Data, formulas and examples
 
@@ -329,27 +331,30 @@ Platform behaviour is quoted from 18-references §1; every source there was read
 
 Selection rule for a figure that needs travelled distance (BR-GPS-028): odometer distance; else GPS distance if quality is `PRECISE`, labelled "por GPS"; else `INSUFFICIENT_DATA`. The label and the basis are part of the figure (BR-TRUTH-004).
 
-### 10.2 Sampling policy `sampling-v1`
+### 10.2 Sampling policy `sampling-v2`
 
 | Parameter | Default | Range | Effect |
 |---|---|---|---|
-| Moving threshold | Speed of at least 1.5 m/s | 1 to 3 m/s | Below it the vehicle is treated as slow or stationary |
-| Routine trigger while moving | 10 s since the last recorded fix | 5 to 60 s | Upper bound of 360 routine fixes per hour |
-| Slow-movement trigger | 50 m from the last recorded fix, speed below the moving threshold | 20 to 200 m | Keeps a crawling vehicle from recording every 10 s |
-| Turn trigger | Bearing change of at least 30° since the last recorded fix, while moving, not sooner than 5 s | 15 to 60° | Keeps curves in the geometry |
+| Moving threshold | Speed of at least 1.5 m/s | 1 to 3 m/s | Lower and missing speeds use displacement checks |
+| Routine trigger while moving | 3 s since the last recorded fix, accepted up to 300 ms early | 3 to 60 s | About 1,200 routine fixes per hour. The platform delivers each requested fix a little early or late, and without the tolerance an early one would wait for the next |
+| Slow or missing speed | At least 1 m from the last recorded precise fix at positive speed below 1.5 m/s. At zero or unknown speed the distance must also exceed each reported accuracy radius | Fixed | Keeps the three-second cadence for detectable yard movement and filters stationary jitter. No speed is invented |
 | Stationary heartbeat | 120 s | 60 to 600 s | Shows that the device is alive; coarse mode records at this rate only |
 | Accuracy filter | Drop accuracy worse than 50 m (precise mode) | 25 to 100 m | Same limit as the existing guidance fix policy |
 | Economy interval | 30 s below 15 % battery, not charging | 15 to 60 s | BR-GPS-019 |
-| Upload trigger | First eligible precise fix, then moving observations at least 30 s apart | 60 s watchdog for other cases | Battery economy, approximate permission, storage pressure, offline operation and queue backoff can delay delivery. The panel never predicts a missing point |
+| Upload trigger | First eligible precise fix, then moving observations at least 3 s apart | Seal after 60 s for other cases | Battery economy, approximate permission, storage pressure, offline operation and queue backoff can delay delivery. The panel never predicts a missing point |
 | Batch limit | 200 fixes within 8 KiB per operation | fixed | Split earlier when the encoded operation would exceed its byte budget (EDR-326) |
 
-The synthetic runtime shares an org.sync allowance of 200 operations per
-hour on each organization, account and device axis. Early dispatch does
-not override that allowance. Measure aggregate fleet traffic and validate
-queue and device behaviour before enabling real use. A poll interval does
-not guarantee delivery latency.
+A distributed Android build also requires [field clearance](../../operations/enterprise-activation.md#field-tracking-clearance) for the selected [driver context](../ux-app.md#44-current-activity). The signed `field_gps_until` is an upper bound on local recording. It never authorizes receipt capture or a pilot organization. Once an organization has a decision, the server verifies the current policy revision and the entire declared time interval on intake. A fix collected before approval cannot be authorized retroactively. A revoked or expired decision blocks new intake, including queued batches. Receipt replay preserves an earlier accepted outcome.
 
-The 10-second default follows common practice (Google's driver SDK reports every 10 seconds by default with a 5-second minimum; developers.google.com/maps/documentation/mobility/driver-sdk/on-demand/android/vehicle-ready, read 2026-11-10). Capacity cross-check with [09-architecture](../architecture.md) §9: 6 hours of movement × 360 routine fixes per hour = 2 160 fixes per vehicle per day; 2 160 × 40 bytes ≈ 86 KB of upload per day; 2 160 × 22 days = 47 520 fixes per month. Turn fixes add to that figure and slow traffic subtracts from it; the net is a hypothesis until measured in EMP-GOV-006 and EMP-REL-010. Storage follows EDR-018: one row per accepted batch, one live-position row per trip in progress, one simplified geometry (tolerance 20 m, at most 1 000 points) per finished trip.
+The ongoing notification identifies the active recording. A rejected start for another trip or company must leave the current name, listener and stop action intact. A stop or release belonging to an earlier recording must not interrupt a later one.
+
+The Android foreground service requests precise observations every three seconds only during authorized recording. Monotonic fix times govern both sampling and live dispatch. A busy sender, missing or inaccurate fixes, reduced permission, device power policy and connectivity can all lower the effective rate. A single live envelope can be outstanding. A failed delivery leaves the queue in charge of backoff and Retry-After. The 30-second watchdog checks eligibility and may send one catch-up batch after a successful retry. The panel cannot guarantee a three-second end-to-end latency.
+
+The driver sees the last recording time and accuracy, elapsed age and filter counts since the previous seal, with guidance for checking location while parked. The offline indicator gives the unbatched count, capacity and approximate minutes remaining at the fastest cadence. It reports storage pressure and overflow separately. Sealing and local retention affect this estimate. The receipt section distinguishes waiting, accepted and nonaccepted batches. It shows the last fix time from the latest accepted batch and the server's receipt time. Acceptance does not imply every point qualified for the map. A connected driver may request delivery of eligible items in this company's queue. The queue still enforces its retry deadlines. No coordinates are displayed.
+
+Only nonempty, homogeneous, preflighted `gps.track.batch` schema 1 intake uses the separate `org.sync.gps` budget. Each operation costs one unit. The hourly ceilings of 1,500 per account and device and 1,500,000 per organization allow 1,200 routine observations per driver plus bounded retries. Mixed, empty, late and other-schema deliveries keep the ordinary `org.sync` allowance of 200 operations per hour on each axis. The organization budget is a ceiling, not a measured capacity guarantee. Six continuous hours at the maximum cadence produce 7,200 fixes, potentially 7,200 signed operations and receipts, plus retries. The existing vault pressure guard still reduces live delivery near the local retention limit. Measure fleet throughput, device power, vault size and retention before rollout.
+
+An ordinary identity-v1 SIGN challenge starts the delivery sequence. After current-device revalidation, a successful response containing only newly committed, accepted GPS receipts may carry one `Abastevo-Next-GPS-Nonce` header. This optional single-use challenge retains the existing five-minute expiry and key proof, scoped to that origin, account, organization, membership, enrollment and GPS operation family. Mixed requests, replays, late or suspended sources, failures and nonaccepted receipts cannot renew it. The Android client uses a single in-memory slot with a three-minute freshness check. Missing, invalid or expired continuations fall back to ordinary challenge issuance. Neither the challenge nor its value belongs in logs, durable client storage or caches.
 
 ### 10.3 Batch envelope (documentation example, not a frozen contract)
 
@@ -360,7 +365,7 @@ The 10-second default follows common practice (Google's driver SDK reports every
   "trip_id": "3a9e0c22-0000-4000-8000-000000000005",
   "membership_id": "2f4b7c10-0000-4000-8000-000000000002",
   "device_id": "9a1d3e77-0000-4000-8000-000000000003",
-  "seq": 42, "policy": "sampling-v1", "precision": "FINE", "source": "PHONE",
+  "seq": 42, "policy": "sampling-v2", "precision": "FINE", "source": "PHONE",
   "boot_id": "b7e1…", "sent_elapsed_ms": 9123456,
   "base": {"at": "2026-11-10T13:42:05Z", "elapsed_ms": 9063000, "lat_e7": -100000000, "lon_e7": -500000000},
   "fixes": [[0, 0, 0, 8, 1389, 270, 0], [10000, 0, -12670, 6, 1389, 270, 0]],
@@ -450,13 +455,120 @@ Shared codes are in [09-architecture](../architecture.md) §6 and [10-offline-sy
 | Code | Where | Meaning |
 |---|---|---|
 | `TRACKING_OFF` | Server, 409 | The organization's tracking policy is `OFF`; session operations and batches are refused |
-| `BATCH_TOO_LARGE` | Server, 413 | More than 360 fixes or 64 KiB |
+| `MALFORMED` | GPS batch parser | Fewer than one or more than 200 fixes. The sync protocol separately limits each encoded operation to 8 KiB. |
 | `OUTSIDE_SESSION` | Server, counter in the batch answer | Fixes discarded because they fall outside the session's recording periods |
 | `ROUTE_POINT_LIMIT` | Server and app, 422 | More than 102 points |
 | `GEOFENCE_INVALID_GEOMETRY` | Server, 422 | Self-intersecting polygon, radius or vertex count out of range |
 | `MAP_REGION_MISSING`, `ROUTE_NOT_FOUND` | App | The engine lacks a region, or found no route |
 | `NOTIFICATION_BLOCKED`, `PERMISSION_DENIED` | App, start results | Recording did not start |
 | Gap reasons | Session data | `SIGNAL_LOST`, `PROVIDER_DISABLED`, `MOCK_LOCATION`, `PERMISSION_REVOKED`, `PRECISION_REDUCED`, `PROCESS_STOPPED`, `DEVICE_RESTARTED`, `STOPPED_BY_DRIVER`, `LONG_STATIONARY`, `OWNER_CHANGED`, `NOT_STARTED` |
+
+### Operational delivery plans
+
+The origin may specify vehicle height in millimetres, loaded gross weight
+in kilograms and cargo type. Each inbound leg can record an operator's
+source, verification day, height and weight limits and whether this cargo is
+allowed. Reject a known conflict. A missing limit leaves the leg incomplete.
+A car computation cannot certify or attach to a truck plan. The base street
+package supplies no verified truck restriction graph. A route change calls
+for a fresh check of the changed legs.
+
+A delivery has a unique reference, two instants bounding its window and
+planned travel and service minutes. This distinguishes two deliveries at
+the same coordinates. Waiting before a window absorbs delay before it reaches
+the following stop. Show the age of the latest observation separately.
+When a trip has no saved plan, the visit reader can follow the server's
+authorized mission link. It reloads that mission with its own permissions.
+The editor continues to read only the selected owner. A mission revision
+must never be used as a trip revision by the editor.
+Explicit driver acknowledgements and manual arrivals or skips identify the
+exact route plan, revision and, for a stop, its sequence. Each revision
+has a fresh server-generated identifier. Dispatch also checks the declared
+time against the plan publication time. A missing publication date, an
+earlier timestamp or an unknown stop leaves the declaration in the diary
+with a warning on the board. It cannot acknowledge or advance the plan.
+A proximity estimate never confirms a delivery.
+The web editor checks the 64 KiB command limit in UTF-8 before sending
+a plan. Successful route plan replies have a separate 512 KiB ceiling for
+escaped text and server metadata. Errors keep the ordinary response limit.
+
+Following a delayed provider approval, the panel displays the approved
+vehicle, device and provider. A signed confirmation binds those values and
+the current revision to the approval. A changed or expired approval needs
+a fresh read. Approval alone never activates a replacement.
+
+### 10.11 Live updates and operational evidence
+
+The company map uses two independent forms of `tracking/live/list`. A
+roster page sends `page_after` (empty for the first read) and advances
+by trip ID. A change check sends up to 100 distinct `watch` entries,
+each with a known trip ID and its revision. The response contains changed
+positions and `removed_trip_ids` for watched trips no longer visible.
+A new revision on one trip cannot suppress another trip's update. The
+legacy revision-only list remains available. No cursor grants permission.
+Every page and change check rechecks current access in organization scope.
+A page reserves its coordinate-free access records and writes their details
+in the same transaction as the position read. A failure withholds the whole
+page. Empty reads still have organization-level evidence.
+
+Only one page needs the alert window. Other position and fence reads send
+`skip_alerts`. A known `alert_revision` and ordered `known_alert_ids` let the
+server return an unchanged marker or reconcile the complete set of visible
+IDs and supply only missing alert facts. The fingerprint includes case
+status. IDs absent from the returned set leave the live list. An explicit
+full read restores the window if local data was lost.
+
+A selected replay can send `since_revision` and `metadata_revision`. Immutable
+segments have acceptance revisions allocated under the trip lock, including
+segments that arrive late. The response identifies its base. The panel merges
+accepted points by collection instant and replaces changed metadata, including
+gaps. `omitted_count` counts only the points of its own answer, so the panel
+adds it up. A missing base, lost continuity, effective closure or retention change
+uses the complete representation. Cursors and points live in memory only.
+An open session never needs segment or transition totals to schedule a
+summary. After closure, a late segment still changes the summary watermark.
+
+For prolonged stops, the live projection holds references to a precise suffix,
+its boundary and a distance bound. The bound can prove that movement remains
+within the same stop. Ambiguous or out-of-order observations reconstruct the
+affected suffix from retained, overlapping segments. No coordinate copy is
+kept in the checkpoint. Fence evaluation always includes previously occupied
+fences and uses conservative spatial candidates for other fences. The domain
+geometry still decides actual events. Every edge and vertex belongs to the
+polygon, regardless of its winding. Only precise fixes with at most 50 m
+of uncertainty may establish the initial state or advance its timestamp.
+A coarse observation can update the live signal without suppressing a
+precise crossing received later. The batch writes states and crossings
+together under the trip lock. Even a definite outside sample advances the
+state watermark to reject stale re-entry from another source.
+
+Silence is due one whole second after the threshold measured from the latest
+communication or session opening. The `org-tracking-silence` worker runs
+every minute, pages opaque organization IDs, and rechecks due sessions in
+transactions of at most 128. Locked rows wait for another pass. This is a
+scheduling interval, not a delivery deadline. A pause or end disarms the
+check. An accepted communication or policy change recomputes the deadline.
+Opening a map never triggers the scan.
+
+### 10.12 Alert decisions
+
+The web-only `tracking/alerts/cases/read` and `change` operations require
+`gps.geofence.manage` at organization scope. Changes also require fresh
+authentication, an operation ID and the displayed revision. An unsuppressed
+alert starts at revision one. A claim assigns it to the acting membership
+with a future deadline. The owner may move the deadline or record a
+solution. Escalation keeps the previous owner visible until another
+authorized manager claims the case. A reopening assigns a new deadline
+and a responsible membership while retaining the solution. Except for a
+claim, each decision needs a note of up to 280 characters. Keep personal
+information and coordinates out of notes.
+
+The alert and its immutable decision history remain separate. A conflicting
+revision returns a conflict. Retrying the exact command reuses its audit
+receipt. Each history or queue page contains up to twenty entries. The queue
+uses the latest decision and continues to list cases after the alert has
+left the live window. Each row uses the same alert kind and trip prefix as the
+map. Reading the queue gives no location access.
 
 ## 11. Screens
 
@@ -467,7 +579,7 @@ Shared codes are in [09-architecture](../architecture.md) §6 and [10-offline-sy
 | SCR-GPS-03 | APP | Resume after an interruption | Driver | Reason, time of the last fix | "Retomar rastreamento"; "Continuar sem rastrear" | BR-GPS-011 | Shown on the trip screen at next start; never resumes without the tap |
 | SCR-GPS-04 | APP | See my tracking | Any employee | What is collected, own sessions with start, end, gaps and reasons | Open a session; open the privacy notice | BR-GPS-034; own data only | Empty: "Nenhuma viagem rastreada". Works offline from local data |
 | SCR-GPS-05 | PANEL | Follow operations in progress | `gps.location.read_live` | Trips in scope with collection time, last communication, accuracy, freshness, session state, driver, asset | Filter by unit; select a trip; switch to list | BR-GPS-031, BR-GPS-032, BR-GPS-033 | `STALE` and `NO_SIGNAL` have distinct markers and text; coarse positions are areas; map unavailable: list with the same fields; 3 s position checks and 15 s reconciliation while visible |
-| SCR-GPS-06 | PANEL | Replay a trip with its logbook | `gps.track.read` | Track with gaps, logbook events on the timeline, speed and accuracy at the cursor | Move along the timeline; open an event | BR-GPS-023, BR-GPS-024, BR-GPS-033 | Raw fixes expired: simplified geometry with a notice. Quality `INSUFFICIENT`: no line, logbook only |
+| SCR-GPS-06 | PANEL | Replay a trip with its logbook | `gps.track.read` | Track with gaps, logbook events on the timeline, speed and accuracy at the cursor | Move along the timeline; open an event | BR-GPS-023, BR-GPS-024, BR-GPS-033 | Raw fixes expired: simplified geometry with a notice. Quality `INSUFFICIENT`: no line, logbook only. Very long trip: fewer points, with a notice |
 | SCR-GPS-07 | PANEL, APP | Compare the four distances of a trip | `trip.trip.read`; outcome needs `trip.trip.review` | Planned, estimated, GPS and odometer distance with source, coverage, quality, gaps, divergence signal | Record an outcome; open the readings | BR-GPS-027, BR-GPS-028, BR-GPS-029 | Missing values read "não informada" or "dados insuficientes", never zero; no coordinates on this screen |
 | SCR-GPS-08 | PANEL | Maintain geofences | `gps.geofence.manage` | Geofences with geometry, rules, recipients, last events | Create, edit, disable, archive | BR-GPS-037 | Invalid geometry explained at the field; without the map, circle by coordinates and radius |
 | SCR-GPS-09 | PANEL | Set tracking policy and alert rules | `org.settings.manage`; `gps.geofence.manage` for alert rules | Policy, freshness limits, divergence thresholds, long stationary limit, retention, alert rules | Change within ranges | BR-GPS-006, BR-GPS-035, BR-GPS-038 | A value outside its range is refused with the range shown; says that turning tracking off keeps stored data until retention |
@@ -501,7 +613,7 @@ Acceptance criteria:
 
 Dependencies: [trips](trips.md) (trip states, logbook, stops), [fleet](fleet.md) (odometer readings, asset kind), [10-offline-sync](../offline-sync.md) (operations, device queue, intake window), [07-permissions](../permissions.md), [11-privacy-security](../privacy-security.md) (notice, retention, access log), [fuelings](fuelings.md) (reference consumption and price reference for suggestions), [imports-notifications-integrations](imports-notifications-integrations.md) (notification core, telematics port). Decisions: EMP-GOV-005 (legal validation: LV-01, LV-03, LV-06), EMP-GOV-006 (spike), EMP-GOV-007 (panel map and server routing), conflict CX-06, EDR-015 to EDR-018, EDR-026.
 
-Risks: background behaviour differs by manufacturer (gaps are first-class data; odometer stays primary; device matrix owed); two location subscriptions in phase 1 drain the battery (measured in the spike; phase 2 removes the duplication); managers use location to watch people rather than operations (trip-bound collection, access log, employee transparency); a driver forgets to end a trip and personal travel is recorded (visible indicator, long stationary guard, trimming); the car profile routes a heavy vehicle through a restricted road (stated on screen; truck restrictions are a later evolution); the hand-written panel map integration grows (list fallback, port); legal positions change the retention or the notice (configuration, not code).
+Risks: background behaviour differs by manufacturer (gaps are first-class data; odometer stays primary; device matrix owed); two location subscriptions in phase 1 drain the battery (measured in the spike; phase 2 removes the duplication); managers use location to watch people rather than operations (trip-bound collection, access log, employee transparency); a driver forgets to end a trip and personal travel is recorded (visible indicator, long stationary guard, trimming); the car profile routes a heavy vehicle through a restricted road (truck plans exclude car calculations and show gaps in operator-supplied restrictions); the hand-written panel map integration grows (list fallback, port); legal positions change the retention or the notice (configuration, not code).
 
 Phase: F4 for track recording and navigation phase 1; F5 (`EMP-GOV-007`, `EMP-GPS-006..014`, `EMP-ROUTE-001..010`, `EMP-REL-006`, recorded in EDR-369..374) for route plans, trip-aware navigation, the live view, geofences, alerts and suggestions. Justification for the later phases: tracking needs the complete trip lifecycle of F4 (pause, resume, supervisor closure), the legal validation and the spike before any code; the live view and trip-aware navigation need stored tracks, the panel map decision and the coordination of two location consumers, which is the riskiest Android change in the suite and is taken only after tracking alone is proven on devices. Microtasks: EMP-GPS-001 to EMP-GPS-015 and EMP-ROUTE-001 to EMP-ROUTE-010.
 

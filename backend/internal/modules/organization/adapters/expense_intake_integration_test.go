@@ -308,7 +308,7 @@ func TestExpenseFuelingProjectionStoresOneCostPerFueling(t *testing.T) {
 		t.Fatal("second cost stored", n)
 	}
 	// The month counts the fueling once: 97 350 including pending, 0 approved.
-	day := orgtime.FormatInstant(declared)[:8] + "01"
+	day := declared.In(time.FixedZone("synthetic", -4*3600)).Format("2006-01-") + "01"
 	month, _ := time.Parse("2006-01-02", day)
 	end := month.AddDate(0, 1, 0).Format("2006-01-02")
 	pending := x.recordedTotals(t, []string{cost}, expense.BasisIncludesPending, day, end)
@@ -866,9 +866,9 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 	}
 	// The 000312 link, the 000338 payments, the 000354 splits and the 000356
 	// payables also reference org_expenses, and the 000352 advances reference the
-	// payments.
+	// payments. Proposals and their decisions (000559) extend this cascade.
 	// This disposable role needs TRUNCATE on them to reach the retention guard.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links,org_reimbursement_entries,org_advance_entries,org_expense_splits,org_expense_split_parts,org_expense_category_choices,org_payable_lines TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links,org_reimbursement_entries,org_advance_entries,org_advance_proposals,org_advance_proposal_decisions,org_expense_splits,org_expense_split_parts,org_expense_category_choices,org_payable_lines TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_expenses SET company_centavos=0`, `UPDATE org_expenses SET review_state='SUBMITTED'`, `DELETE FROM org_expenses`, `TRUNCATE org_expenses CASCADE`, `UPDATE org_expense_review_entries SET reason='changed'`, `DELETE FROM org_expense_review_entries`, `TRUNCATE org_expense_review_entries`} {

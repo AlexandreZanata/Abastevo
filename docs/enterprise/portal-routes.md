@@ -106,8 +106,11 @@ regular gasoline histories add a current count under B-BR-SEO-75. CSVs are
 UTF-8, carry source
 and period columns, omit private fields and prefix dangerous leading spreadsheet
 characters (`=`, `+`, `-`, `@`, tab) with an apostrophe. Downloads do not include
-individual historical prices, user media, CPF, contributor GPS or internal documents, and the page
-states the pending rights and precision gates.
+individual historical prices, user media, CPF, contributor GPS or internal documents.
+The page never calls the files a candidate or unpublished: the prices are
+published under [EDR-394](decisions.md). It states what is still open, the
+redistribution by third parties, and the methodology states the precision rule
+of the prices ([B-BR-002a](../backend/domain-model.md)).
 
 ### Search implementation
 
@@ -122,8 +125,8 @@ counts/prices. A missing or release-mismatched shard falls back to the HTML
 directory; obsolete requests are aborted. No API, ANP call or database is used.
 A synthetic 6,000-station scale test measured a 2,000-station SP shard at
 346,084 bytes / 23,639 gzip versus a synthetic national locator at 1,020,084 /
-70,029; the regional design is selected. Real-scale measurement remains OWED
-while the real edition is blocked by ESP-07.
+70,029; the regional design is selected. The first real national build is under
+[Performance budgets](#performance-budgets-provisional-esp-10-final).
 
 **B-BR-SEO-73 / BUC-SEO-73 Search within a city by address.** On the
 Portuguese, English and Spanish station finders, a visitor selects a city
@@ -180,7 +183,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   the page data last changed: the current revision publication date for price
   pages and hubs derived from it, the latest valid observation date for a
   station, the official edition publication for `/fiscalizacao/`, and the build
-  date only for pages without a data date. Translations share the data date
+  date only for pages without a data date. Each of these days is the one in
+  Brasília. Translations share the data date
   of the Portuguese source page. No `priority` or `changefreq`.
   The same-origin web tier serves both the landing and portal sitemap URLs in
   its robots response, which mirrors the rendered landing robots file. Every
@@ -208,7 +212,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 - **B-BR-SEO-06 Structured data.** Inline JSON-LD describes only visible facts:
   `BreadcrumbList` mirroring the visible breadcrumb (Início › Preços › UF ›
   Cidade › Posto), `CollectionPage` + `ItemList` on hubs, fuel, state and city
-  pages, `GasStation` with `PostalAddress` (no ratings or offers) on stations
+  pages, with the date, period and source of B-BR-SEO-82, `GasStation` with
+  `PostalAddress` (no ratings or offers) on stations
   and `Dataset` with `DataDownload` files, the license text shown on `/dados/`
   and temporal/spatial coverage on `/dados/`. Each JSON-LD page declaration
   uses that page's locale as `inLanguage`.
@@ -255,8 +260,8 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     one, author (“Equipe abastevo” with the mark, linking `/sobre/` when the
     landing shares the build; any other source by its own name), written
     publication date and, when the day differs, update date (America/Sao_Paulo);
-    then the body beside “Outras publicações”. The breadcrumb stays for
-    assistive technology and shows on keyboard focus.
+    then the body beside “Outras publicações”. The breadcrumb is the shared
+    one and stays visible (B-BR-SEO-77).
     - *Call to action and related links.* The post's `landing_route` tool or
       guide (when allowlisted in `LandingRoutes` and the build shares the
       landing origin), else its city prices, else its state prices, is the one
@@ -527,6 +532,90 @@ as follows; tests in `portalgen` prove each rule on fixtures.
   whose only stations are delisted keeps its address and says that it has no
   price; the state page does not list that city. The next export after a change
   of status applies the rule, in both directions.
+- **B-BR-SEO-81 / BUC-SEO-81 Dated answer at the top.** On `/precos/`, on a
+  state and on a city, in the three languages, the first paragraph after the
+  title makes sense when read alone. Marked `data-answer`, it gives the survey
+  period, the place, the sample mean, the unit, the fuel, the range, the station
+  count and the source, and says that this is not a live price. A state is named
+  as a state, “no estado do Rio de Janeiro”, because São Paulo and Rio de Janeiro
+  share their name with their capital. The paragraph reads the
+  rows of the summary table of the page, written the same way, and keeps “R$”
+  and its number on one line. The fuels are
+  regular gasoline and hydrous ethanol, in this order. With only one of them it
+  reads that one, and with neither the first of additive gasoline, diesel S10,
+  diesel S500, CNG and LPG. Three samples get less text:
+  - A fuel with fewer than 5 stations gives its range and its count, and the
+    text says that there is no mean (B-BR-SEO-10).
+  - A city with fewer than 5 stations gives only the survey period and its
+    station count, because its page has no summary table.
+  - A place without a price in the survey keeps the no-data notice and has no
+    such paragraph.
+
+  The caption of the summary table also names the survey period.
+- **B-BR-SEO-82 / BUC-SEO-82 One date, one period and one source.** `/precos/`,
+  the pages of a state, a city and a fuel, the history, ratio and gasoline
+  bulletin pages, and their translations, state the same facts twice: in the
+  source line and in the page node of B-BR-SEO-06.
+  - `temporalCoverage` is the period of the page. A dated bulletin has its own
+    week. A history page goes from its first shown week to its last one.
+  - `dateModified` is the visible “Dados atualizados no Abastevo em”: the day
+    Abastevo published its import of the survey, or without it the last survey
+    day. It is not the day ANP published the survey, and a week imported again
+    has the day of the new import. The day is the one in Brasília, because the
+    import runs at 00:00 UTC, still the day before in Brazil. It is the sitemap
+    day of B-BR-SEO-04 and never the build day, so a new build of the same survey
+    keeps it. Without a known day neither of them appears.
+  - `isBasedOn` is the ANP survey, with the address linked in the source line,
+    and `publisher` is Abastevo.
+
+  A city or a state without a price, the search, the forum, the official records
+  and the methodology carry none of these fields. `/dados/` shows the day too,
+  and `Dataset` stays only there. The publication time of a build says UTC.
+- **B-BR-SEO-83 / BUC-SEO-83 The source line is the citation.** A reader who
+  wants to cite a page copies its source line. It gives the source, the period of
+  B-BR-SEO-82, “Média calculada pelo Abastevo.” only when the page, or a file it
+  offers, has a mean, and the address of the page itself:
+  “Fonte: ANP, Levantamento de Preços de Combustíveis, pesquisa de [início] a
+  [fim]. Média calculada pelo Abastevo. Disponível em: [endereço].”
+  - A history page says “pesquisas semanais de”. A page of fines says “Fonte:
+    ANP, multas aplicadas, edição [edição]. Organização: Abastevo.” and its
+    address. English and Spanish pages say the same in their language.
+  - The bulletin keeps the citation of B-BR-SEO-13, with its permanent address.
+    A page without a price has no citation.
+  - A Portuguese page with this line links the guide `/pesquisa-com-ia/` as
+    “Como usar e citar estes dados” when the build has the landing. The verifier
+    knows that route, so the guide is published before or with these pages.
+  - A legal name shown under a trade name has a visually hidden “ · ” before it.
+    Text taken from the page then keeps the two names apart.
+- **B-BR-SEO-84 / BUC-SEO-84 One summary file with a stable address.** A
+  reader or an agent that saved `/dados/ultima-pesquisa/resumos.csv` always gets
+  the latest survey. The file is UTF-8 with a decimal point and has one row for
+  each place and fuel of the survey: period, level, UF, IBGE code, place name,
+  fuel, unit, station count, minimum, maximum and mean in BRL with three
+  decimals, page address, source address and source checksum.
+  - The mean is the one of the page, and it is empty below 5 stations
+    (B-BR-SEO-10).
+  - `page_url` is the most specific page of the same build with that summary,
+    empty when no page has it.
+  - The name says “última pesquisa”, because the file has no current price. The
+    files with the release in the address keep their names and content.
+- **B-BR-SEO-85 / BUC-SEO-85 Data catalog.** `/dados/catalogo.json`
+  (`abastevo.data-catalog-v1`) says what each data file is: survey, date of the
+  data, publisher, citation model, the reuse note of `/dados/`, the meaning and
+  unit of each column, and the address, size, rows and SHA-256 of each file.
+  - Only a column of type `decimal` has a decimal point. `amount_brl` is text
+    for people, with “R$” and a decimal comma, and its description sends
+    calculations to `amount_milli_brl`.
+  - The stable summary has no hash in it, because a cache may serve the two
+    files of different surveys for some minutes.
+  - The toll data belongs to the landing. The catalog gives only its page and its
+    licence, the ODbL 1.0. The catalog names no API.
+  - `/dados/` lists both addresses first, in the three languages, and its
+    `Dataset` includes them.
+  - The release manifest declares both files in `stable_downloads`. The verifier
+    then checks header, rows, minimum sample, page addresses and hashes. A
+    release without the field has neither file and still verifies, so it can be
+    restored.
 
 ## Price history series
 
@@ -593,7 +682,8 @@ continue the weekly price history rules of
 ## Page fields (public allowlist)
 
 - **Station list:** canonical UUID, display name, CNPJ only while the active
-  binding exists, municipality/UF when known, source-reported operation status,
+  binding exists, municipality/UF when known, written as "Sorriso (MT)" in the
+  three languages and never as the IBGE code, source-reported operation status,
   survey period, fuel, unit, exact milli-BRL amount formatted as BRL, collection
   date, source revision and an explicit sample/coverage note.
 - **Station detail:** all list fields plus allowlisted address components,
@@ -627,7 +717,7 @@ continue the weekly price history rules of
 - Every price page shows the survey period, collection date, source and last
   Abastevo publication. A stopped scheduler cannot leave an undated “live”
   impression.
-- Attribution: “Fonte: ANP — Levantamento de Preços de Combustíveis” with a link
+- Attribution: “Fonte: ANP, Levantamento de Preços de Combustíveis” with a link
   to the official page; “Não afiliado à ANP”; MIT code notice in the footer.
 - No guaranteed savings, laboratory claims, risk ranking or generated article.
 
@@ -679,12 +769,13 @@ continue the weekly price history rules of
 
 - Prices/registry: attributed reuse is admitted by the owner decision EDR-394
   (ESP-01), with the ANP attribution, source link and survey period on every
-  page. The real weekly edition is `BLOCKED_OVER_PRECISION` (ESP-07). Real
-  price pages cannot be published until a recorded monetary-precision policy
-  exists.
+  page. Redistribution by third parties is not decided, and `/dados/` says so.
+- Monetary precision: a workbook price with more than three decimal places
+  enters only as float noise, and any other is quarantined
+  ([B-BR-002a](../backend/domain-model.md)).
 - `/fiscalizacao/` stays gated until FQ-06/07 live runtime, safe station links
   and the selected official-record acceptance exist.
-- PMQC/curiosidades/downloads are optional later slices (ESP-11/12).
+- PMQC is an optional later slice (ESP-11).
 - The prototype uses labelled synthetic data; no real source row is published.
 
 ## Rollback

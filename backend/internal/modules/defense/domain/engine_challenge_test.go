@@ -62,6 +62,44 @@ func TestFullTableStillSeesANewFlood(t *testing.T) {
 	}
 }
 
+// networks sends one request from each of many different networks.
+func (b *bench) networks(from, count int, signal Signal) {
+	for n := from; n < from+count; n++ {
+		b.send(fmt.Sprintf("2001:db8:%x:%x::1", n>>16, n&0xffff), signal, 1)
+	}
+}
+
+// B-BR-DEF-07: a flood is the furthest from every threshold while it is young.
+// Many new networks between two of its reads do not make the table forget it.
+func TestFullTableDoesNotForgetAYoungFlood(t *testing.T) {
+	for name, signal := range map[string]Signal{"an unknown route": UnknownRoute, "a refused proof": ProofRefused} {
+		b := start(t, Act)
+		b.networks(0, maxClients, signal)
+		for n := range 40 {
+			b.send("203.0.113.9", Read, 1)
+			b.networks(maxClients+n*400, 400, signal)
+		}
+		b.send("203.0.113.9", Read, 960)
+		if len(b.clients) != maxClients || b.passed("203.0.113.9", Reads, 100) != 40 {
+			t.Errorf("%s: %d clients, and the flood is not slowed", name, len(b.clients))
+		}
+	}
+}
+
+// B-BR-DEF-07: nor do they hide a client that comes back rarely and is nearer
+// to a threshold than they are.
+func TestFullTableDoesNotForgetASlowGuesser(t *testing.T) {
+	b := start(t, Observe)
+	b.networks(0, maxClients, UnknownRoute)
+	for n := range 10 {
+		b.send("203.0.113.9", ProofRefused, 1)
+		b.networks(maxClients+n*2000, 2000, UnknownRoute)
+	}
+	if i := b.incident(Guessing); i == nil || i.Clients != 1 || len(b.clients) != maxClients {
+		t.Fatalf("%d clients, and the guesser is hidden: %+v", len(b.clients), i)
+	}
+}
+
 func TestWavesOfSeveralDaysAreNotOneIncident(t *testing.T) {
 	b := start(t, Observe)
 	b.send("203.0.113.9", ProofRefused, 10)
@@ -293,5 +331,57 @@ func TestOffForgetsEveryAddress(t *testing.T) {
 	b.send("203.0.113.9", Read, 1000)
 	if i := b.incident(Flood); i == first || i.ID == first.ID || len(i.Suspects) != 1 || !i.Suspects[0].client.IsValid() {
 		t.Fatalf("%+v", i)
+	}
+}
+
+// All candidates fit in one sample. A client's first read can be further
+// from its threshold than one event of another kind. Keep the latest
+// observation for the next admission, then allow it to compete normally.
+// A client is safe while it is among those seen last, not only for one turn. It
+// can go when the others came back and it did not.
+func TestFullTableKeepsAClientWhileItComesBack(t *testing.T) {
+	b := start(t, Act)
+	for n := range sampled - 1 {
+		b.send(fmt.Sprintf("203.0.113.%d", n+1), UnknownRoute, 1)
+	}
+	const reader = "198.51.100.11"
+	key := Exemptions{}.Client(reader)
+	b.send(reader, Read, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-1 || b.clients[key] == nil {
+		t.Fatal("immediate eviction lost the latest observation")
+	}
+	b.send(reader, Read, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-2 || b.clients[key] == nil {
+		t.Fatal("a repeat was evicted on the very next admission")
+	}
+	b.send("198.51.100.12", UnknownRoute, 1)
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-2 || b.clients[key] == nil {
+		t.Fatal("one newer client was enough to lose the reader")
+	}
+	for prefix := range b.clients {
+		if prefix != key {
+			b.send(prefix.Addr().String(), UnknownRoute, 1)
+		}
+	}
+	b.giveUp(b.now)
+	if len(b.clients) != sampled-3 || b.clients[key] != nil {
+		t.Fatal("the silent client remained protected")
+	}
+}
+
+func TestIdleAndOffForgetTheClient(t *testing.T) {
+	b := start(t, Act)
+	b.send("203.0.113.9", Read, 1)
+	b.after(idle)
+	if len(b.clients) != 0 {
+		t.Fatal("the idle sweep retained the last client")
+	}
+	b.send("203.0.113.9", Read, 1)
+	b.SetMode(b.now, Off)
+	if len(b.clients) != 0 {
+		t.Fatal("switching off retained the last client")
 	}
 }

@@ -821,6 +821,7 @@ func (r *helpdeskRig) supportAnswers(t *testing.T) {
 	older := reportID(r.post(t, reportsRoute, session(a, newReport(operationID(t), "Mais antigo", picture)), 201))
 	newer := reportID(r.post(t, reportsRoute, session(b, newReport(operationID(t), "Mais novo")), 201))
 	// A second message of the owner does not lose the place in the queue.
+	r.exec(t, `UPDATE helpdesk_reports SET created_at=created_at-interval '3 days',status_changed_at=status_changed_at-interval '3 days',last_message_at=last_message_at-interval '3 days' WHERE id=$1`, older)
 	r.post(t, messagesRoute, session(a, reply(operationID(t), "Alguém viu?")), 201, older)
 
 	r.panel(t, panelUser{}, "GET", queueRoute, queueRoute, operationID(t), nil, 401)
@@ -829,6 +830,11 @@ func (r *helpdeskRig) supportAnswers(t *testing.T) {
 	items := queue["items"].([]any)
 	if len(items) != 2 || items[0].(map[string]any)["id"] != older || items[1].(map[string]any)["id"] != newer {
 		t.Fatalf("queue %s", raw)
+	}
+	// Its row still says the three days that the person has been waiting (B-BR-BO-53).
+	first := items[0].(map[string]any)
+	if waited, _ := first["waiting_since"].(string); waited != first["created_at"] || waited >= first["last_message_at"].(string) {
+		t.Errorf("waiting since %q: %s", waited, raw)
 	}
 	if items[0].(map[string]any)["public_name"] != "Motorista Sintética" || bytes.Contains(raw, []byte(accountID)) || bytes.Contains(raw, []byte("@")) {
 		t.Fatalf("queue shows more than the public name: %s", raw)

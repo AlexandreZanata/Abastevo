@@ -69,7 +69,7 @@ Actor: active free account. Search for duplicates first; submit structured sugge
 
 ### BUC-D04 — Verify, decide and appeal
 
-Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. An exact match needs a complete registry run that lists the CNPJ in the same municipality and state; a different or missing official value waits for a reviewer and creates no station, and a new station takes the official name and locality. The decision, the new state and the suggested point, which stays unprojected, are written together. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
+Actor: automated verifier for policy-approved exact official matches, otherwise an authorized reviewer. An exact match needs a complete registry run that lists the CNPJ in the same municipality and state; a different or missing official value waits for a reviewer and creates no station, and a new station takes the official name and locality. The hourly check takes the suggestions that waited longest since their last look, so one without an answer holds no other. The decision, the new state and the suggested point, which stays unprojected, are written together. Review source/status/address/location conflicts, record reason and versioned decision, and publish eligible facts atomically. Expired evidence is inaccessible and cannot be relinked to extend retention. User cancellation, simultaneous reviewer actions, appeal and a new source correction have explicit tested transitions. Use existing moderation ports; no unaudited database editing.
 
 ### BUC-D05 — Read catalog and attach existing participation
 
@@ -129,6 +129,8 @@ their own validators land.
   bucket (for example `same_municipality`, `within_1km`); raw contributor GPS
   is never stored or published (P16). Name/brand/address are normalized,
   length-bounded, escaped on output and checked against the station context.
+  Postal and municipality codes are digits in their exact length, and the state
+  is one that exists.
   An optional note is at most 280 scalar values and rejects URLs, e-mail
   addresses, phone numbers and CPF/CNPJ-like personal identifiers.
 - **COR-05 — Consensus and review.** Consensus counts distinct accounts and

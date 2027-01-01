@@ -2,13 +2,16 @@ package main
 
 import (
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
 	helpdeskhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/adapters/http"
 	helpdeskdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/domain"
+	exporthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters/http"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
@@ -28,12 +31,15 @@ const boardLifetime = 5 * time.Second
 
 // unseenWrite names the frequent requests that change no shared answer: a
 // counted page view, the challenge before a signed request, the renewal of a
-// session, the reads of an account export, which are POSTs, and everything
-// about help reports, which only their owner and support see.
+// session, the reads of an account export and of a report receipt, which are
+// POSTs, the operations that company phones send, which write only private
+// company records, the private Fiscal integrations, and everything about help
+// reports, which only their owner and support see.
 func unseenWrite(path string) bool {
 	return path == "/v1/diagnostics/crashes" || path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh" ||
 		path == privacyhttp.AccountExportStatusPath || path == privacyhttp.AccountExportDownloadPath ||
-		strings.HasPrefix(path, "/v1/helpdesk/")
+		path == exporthttp.VerificationPath || strings.HasPrefix(path, "/v1/helpdesk/") ||
+		strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/sync/operations") || httpserver.IsFiscalMachinePath(path)
 }
 
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
@@ -71,7 +77,7 @@ func costlyPublicRead(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
+	case "/v1/stations", "/v1/stations/nearby", "/v1/prices/ranking", "/v1/public/fuel-prices", "/v1/quality/enforcement/stations", "/v1/community/feed", "/v1/community/drivers/ranking",
 		"/v1/community/drivers/monthly", "/v1/community/goal", "/v1/community/missions":
 		return true
 	}
@@ -87,7 +93,7 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 	if perSecond <= 0 {
 		return nil
 	}
-	var chain []func(http.Handler) http.Handler
+	chain := []func(http.Handler) http.Handler{fiscalAllowance(client, refused, now)}
 	for kind, limiter := range map[string]*readlimit.Limiter{
 		"screens": readlimit.New(perSecond, client, costlyPublicRead, now),
 		// A new pair of cities costs up to 60 ms of the only processor.
@@ -97,6 +103,8 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
 		// A page view sends one and does not wait for the answer.
 		"counts": readlimit.NewBurst(10, 100, client, websiteCount, now),
+		// A person checks one page at a time; an office can share one address.
+		"receipts": readlimit.NewBurst(5, 50, client, receiptLookup, now),
 		// Five recordings of one message are a hundred parts.
 		"transfers": readlimit.NewBurst(10, 200, client, helpdeskTransfer, now),
 		// The integrations of several companies can share one address.
@@ -110,6 +118,36 @@ func clientAllowances(perSecond int, client func(*http.Request) (string, error),
 		chain = append(chain, limiter.Middleware) // each request is of one kind, so the order is free
 	}
 	return chain
+}
+
+// Share one pre-lookup budget across all signed Fiscal operations and all
+// claimed client and organization IDs. Use the dataset rate in an independent
+// bucket so neither integration can spend the other's allowance.
+func fiscalAllowance(client func(*http.Request) (string, error), refused func(string), now func() time.Time) func(http.Handler) http.Handler {
+	subject := clientSubject(client)
+	limit := readlimit.NewAllowance[string](100, time.Second/10, now)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || !httpserver.IsFiscalMachinePath(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			id := subject(r)
+			if id == "" {
+				httpserver.WriteFiscalFailure(w, http.StatusServiceUnavailable)
+				return
+			}
+			if wait := limit.Spend(id); wait > 0 {
+				if refused != nil {
+					refused("fiscal")
+				}
+				w.Header().Set("Retry-After", readlimit.RetryAfter(wait))
+				httpserver.WriteFiscalFailure(w, http.StatusTooManyRequests)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func routeCalculation(r *http.Request) bool { return readRoom(r) == roomRoutes }
@@ -137,6 +175,11 @@ func unprovenAccountRequest(r *http.Request) bool {
 // websiteCount selects the anonymous event of a page of the site.
 func websiteCount(r *http.Request) bool {
 	return r.Method == http.MethodPost && r.URL.Path == "/v1/usage/web"
+}
+
+// receiptLookup selects the public check of a report receipt.
+func receiptLookup(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == exporthttp.VerificationPath
 }
 
 // datasetRequest selects the calls that the integrations of the companies make
@@ -201,7 +244,7 @@ func readRoom(r *http.Request) string {
 		return roomCommunity
 	case "/v1/revendas/catalog":
 		return roomRevendas
-	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog":
+	case "/v1/prices/ranking", "/v1/public/fuel-prices", "/v1/map/assertions", "/v1/pauta/catalog":
 		return roomReference
 	case "/v1/road-costs/trip", "/v1/road-costs/freight":
 		return roomRoutes
@@ -236,6 +279,8 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		case r.Method == http.MethodGet && (strings.HasPrefix(path, "/v1/helpdesk/content/") ||
 			strings.HasPrefix(path, "/v1/admin/helpdesk/files/")):
 			return helpdeskhttp.ContentDeadline(helpdeskdomain.MaxRecordingBytes)
+		case exportContent(r):
+			return exporthttp.ContentTimeout
 		}
 		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
 			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
@@ -247,6 +292,13 @@ func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
 		}
 		return 0
 	}
+}
+
+// exportContent selects the download of a ready company export, whose whole
+// file travels inside one JSON answer.
+func exportContent(r *http.Request) bool {
+	match, _ := path.Match("/v1/orgs/*/reports/exports/*/content", r.URL.Path)
+	return match && r.Method == http.MethodPost
 }
 
 // clientSubject groups a client the way the read limiter does.

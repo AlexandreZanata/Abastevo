@@ -157,17 +157,20 @@ func (h Handler) status(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) listMine(w http.ResponseWriter, r *http.Request) {
-	var dto sessionDTO
+	var dto struct {
+		sessionDTO
+		Cursor string `json:"cursor"`
+	}
 	if err := read(r, &dto); err != nil {
 		noStore(w)
 		httpapi.WriteError(w, r, http.StatusBadRequest, "intake.bad-request", "invalid suggestion input", nil)
 		return
 	}
-	accountID, ok := h.sessionAccount(w, r, dto)
+	accountID, ok := h.sessionAccount(w, r, dto.sessionDTO)
 	if !ok {
 		return
 	}
-	list, err := h.Service.ListOwned(r.Context(), accountID, 20, 0)
+	list, next, err := h.Service.ListOwned(r.Context(), accountID, 20, dto.Cursor)
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -179,7 +182,11 @@ func (h Handler) listMine(w http.ResponseWriter, r *http.Request) {
 			"state": s.State, "created_at": s.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
 		})
 	}
-	writeDoc(w, r, http.StatusOK, map[string]any{"items": items})
+	doc := map[string]any{"items": items}
+	if next != "" {
+		doc["next_cursor"] = next
+	}
+	writeDoc(w, r, http.StatusOK, doc)
 }
 
 func (h Handler) cancel(w http.ResponseWriter, r *http.Request) {

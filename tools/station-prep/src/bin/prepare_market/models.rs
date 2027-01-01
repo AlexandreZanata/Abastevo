@@ -1,16 +1,21 @@
 //! A municipality is the unit of duplicate detection, never the whole
 //! archive. UF and BR totals are accumulated before selecting the top ten.
 use super::{
-    archive::Member, count, fleet::Fleet, Error, Failure, Geography, Inputs, Kind, Result, Source,
+    archive::Member, count, fleet::Fleet, geography::fold, Error, Failure, Geography, Inputs, Kind,
+    Result, Source,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     io::{BufRead, BufReader, Read},
+    sync::LazyLock,
 };
+use unicode_normalization::UnicodeNormalization;
 
 const RESIDUAL: [&str; 3] = ["Sem Informação", "Não Identificado", "Não se Aplica"];
+// A description is missing in any case, with or without accents.
+static MISSING: LazyLock<[String; 3]> = LazyLock::new(|| RESIDUAL.map(fold));
 const HEADER: [&str; 5] = [
     "UF",
     "Município",
@@ -126,10 +131,11 @@ impl Labels {
             return Ok(id);
         }
         let id = self.names.len();
-        let name = raw.trim();
+        // Two spellings that differ only by normal form are one description.
+        let name: String = raw.trim().nfc().collect();
         if id >= 100_000
             || name.is_empty()
-            || raw.chars().count() > 100
+            || name.chars().count() > 100
             || name
                 .chars()
                 .any(|c| c.is_control() || (c != ' ' && c.is_whitespace()))
@@ -138,7 +144,7 @@ impl Labels {
         }
         let aliases = &geo.reference.brands;
         let label = name.to_uppercase();
-        let pair = if RESIDUAL.contains(&name) {
+        let pair = if MISSING.contains(&fold(&name)) {
             (None, None)
         } else if let Some((prefix, suffix)) = label.split_once('/') {
             let code = match prefix {
@@ -412,14 +418,23 @@ struct Control<'a> {
     columns: Option<[usize; 4]>,
     seen: HashSet<(&'a str, String)>,
     totals: HashMap<&'a str, u64>,
+    closed: bool,
 }
 
 impl<'a> Control<'a> {
     fn observe(&mut self, geo: &'a Geography, row: &[String]) -> Result<()> {
-        if row.len() != CONTROL.len() {
+        if row.len() != CONTROL.len() || self.closed {
             return Err(Error::InvalidSchema);
         }
         if let Some([state, city, category, amount]) = self.columns {
+            // The table of August 2026 ends with its sum, without a label.
+            if [state, city, category].iter().all(|&i| row[i].is_empty()) {
+                self.closed = true;
+                if count(&row[amount])? != self.totals.values().sum::<u64>() {
+                    return Err(Error::Mismatch);
+                }
+                return Ok(());
+            }
             let key = location(geo, &row[state], &row[city])?;
             if row[category].is_empty() {
                 return Err(Error::InvalidSchema);
@@ -576,6 +591,65 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_description_is_read_in_any_case_accent_or_normal_form() {
+        let geo = Geography::new().unwrap();
+        let spellings = [
+            "Sem Informação",
+            "SEM INFORMAÇÃO",
+            "sem informacao",
+            "Sem Informac\u{327}a\u{303}o",
+            "NÃO IDENTIFICADO",
+            "Nao Identificado",
+            "Na\u{303}o se aplica",
+            "NÃO SE APLICA",
+        ];
+        let mut rows = vec!["MT;SORRISO;VW/GOL;2000;5".to_owned()];
+        rows.extend(spellings.map(|label| format!("MT;SORRISO;{label};2000;2")));
+        // A description that only begins like one of them is a model.
+        rows.push("MT;SORRISO;SEM INFORMACAO 2;2000;1".into());
+        let data = sample(&geo, &rows.join("\n")).unwrap();
+        for code in ["BR", "MT", "5107925"] {
+            let rank = &data.places[code];
+            assert_eq!((rank.total, rank.unknown_models), (22, 16));
+            assert_eq!(rank.unknown_brands, 17);
+            assert_eq!(
+                rank.models,
+                [("VW/GOL".into(), 5), ("SEM INFORMACAO 2".into(), 1)]
+            );
+        }
+    }
+
+    #[test]
+    fn adds_descriptions_that_differ_only_by_normal_form() {
+        let geo = Geography::new().unwrap();
+        let data = sample(
+            &geo,
+            concat!(
+                "MT;SORRISO;VW/GÔL;2000;2\n",
+                "MT;SORRISO;VW/GO\u{302}L;2000;3\n",
+                "MT;SORRISO;VW/GOL;2000;4\n",
+                "MT;SINOP;VW/go\u{302}l;2001;7"
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            data.places["5107925"].models,
+            [("VW/GÔL".into(), 5), ("VW/GOL".into(), 4)]
+        );
+        for code in ["BR", "MT"] {
+            assert_eq!(
+                data.places[code].models,
+                [("VW/GÔL".into(), 12), ("VW/GOL".into(), 4)]
+            );
+            assert_eq!(data.places[code].brands, [("Volkswagen".into(), 16)]);
+        }
+        // The limit of a description counts its letters in that form too.
+        let long = |n| sample(&geo, &format!("MT;SORRISO;{};2000;1", "A\u{303}".repeat(n)));
+        assert!(long(100).is_ok());
+        assert!(long(101).is_err());
+    }
+
+    #[test]
     fn reordered_header_quoted_model_and_bom() {
         let geo = Geography::new().unwrap();
         let input="\u{feff}Município,Marca Modelo,UF,Qtd. Veículos,Ano Fabricação Veículo CRV\r\nSORRISO,\"VW/GOL,\"\"A\"\"\",MT,2.0,2001\r\n";
@@ -609,6 +683,41 @@ mod tests {
         );
         assert_eq!(check(&[(a, "3")]), Err(Error::Mismatch));
         assert_eq!(check(&[(a, "4"), (c, "8")]), Err(Error::Mismatch));
+    }
+
+    #[test]
+    fn accepts_only_a_last_unlabelled_row_with_the_sum_of_the_table() {
+        let geo = Geography::new().unwrap();
+        let data = sample(&geo, "MT;SORRISO;VW/GOL;2000;3\nMT;SINOP;VW/GOL;2000;4").unwrap();
+        let check = |rows: &[[&str; 4]]| {
+            let mut control = Control::default();
+            control.observe(&geo, &CONTROL.map(String::from))?;
+            for row in rows {
+                control.observe(&geo, &row.map(String::from))?;
+            }
+            control.verify(&data)
+        };
+        let a = ["MT", "SORRISO", "A", "3"];
+        let b = ["MT", "SINOP", "A", "4"];
+        let total = ["", "", "", "7"];
+        // The grand total is not a row of the table.
+        assert_eq!(check(&[a, b, total]), Ok(2));
+        for wrong in ["0", "6", "8", "14"] {
+            let row = ["", "", "", wrong];
+            assert_eq!(check(&[a, b, row]), Err(Error::Mismatch), "{wrong}");
+        }
+        assert_eq!(check(&[a, b, ["", "", "", "x"]]), Err(Error::InvalidCount));
+        // In another place, twice or with any label it is not a grand total.
+        let early = ["", "", "", "3"];
+        assert_eq!(check(&[a, early, b]), Err(Error::InvalidSchema));
+        assert_eq!(check(&[a, b, total, total]), Err(Error::InvalidSchema));
+        for labelled in [
+            ["Total", "", "", "7"],
+            ["", "Total", "", "7"],
+            ["", "", "Total", "7"],
+        ] {
+            assert_eq!(check(&[a, b, labelled]), Err(Error::InvalidLocation));
+        }
     }
 
     #[test]

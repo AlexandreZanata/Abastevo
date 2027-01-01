@@ -99,6 +99,7 @@ public enum LedgerIndicators {
         var energyStated = 0
         var chargeSessions = 0
         var socInconsistent = false
+        var chargeCostMissing = false
         var missingOdometer = false
         var energyOdometerMissing = false
 
@@ -136,6 +137,8 @@ public enum LedgerIndicators {
                 }
                 if let total = row.totalCentavos {
                     chargeCost = try add(chargeCost, total)
+                } else {
+                    chargeCostMissing = true
                 }
                 if let fees = row.feesCentavos {
                     chargeFees = try add(chargeFees, fees)
@@ -198,6 +201,8 @@ public enum LedgerIndicators {
             combined = .unknown("declared-fill-gap")
         } else if segmentHit {
             combined = .unknown("odometer-segment-boundary")
+        } else if chargeCostMissing {
+            combined = .unknown("charge-cost-missing")
         } else {
             combined = LedgerEnergy.combinedPurchasePerKm(
                 fuelCostCentavos: purchase,

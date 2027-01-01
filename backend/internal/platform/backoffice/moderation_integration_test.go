@@ -3,11 +3,14 @@
 package backoffice
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	forumpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 )
 
 const (
@@ -28,7 +31,7 @@ func (p *panel) seed() []string {
 	p.exec(`INSERT INTO community_driver_aliases(alias,account_id) VALUES ('rrrr-2222-rrrr',$1)`, author)
 	p.exec(`INSERT INTO directory_stations(id,display_name,address,municipality_code,state,status) VALUES ($1,'Posto Sintético','{}','5103403','MT','ACTIVE')`, station)
 	p.exec(`INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,raw_price_text,condition_kind,qualifier_key,received_at,policy_version)
-		VALUES ($1,'ref-synthetic','s1',$2,'ETHANOL','LITER',3990,'3,99','ANY','',now(),'community-v1')`, target(0), station)
+		VALUES ($1,'ref-synthetic','s1',$2,'ETHANOL','L',3990,'3,99','ANY','',now(),'community-v1')`, target(0), station)
 	for n, state := range []string{"VALIDATING", "VALIDATED"} {
 		p.exec(`INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,reason_codes,policy_version,occurred_at,actor_ref)
 			VALUES (gen_random_uuid(),$1,$2,$3,'{synthetic}','community-v1',now(),'policy')`, target(0), n+1, state)
@@ -102,6 +105,125 @@ func TestModeration_BO20_QueueAndReportedContent(t *testing.T) {
 		}
 	}
 	p.refused(who, "GET", "/v1/admin/moderation/cases/"+target(1), nil, 404, "admin.not-found")
+}
+
+// seedForum stores one post and one comment in this state, and no case.
+func (p *panel) seedForum(post, comment, kind, state, visibility string) {
+	p.t.Helper()
+	body, alias, writer := "texto sintético", "Motorista", any(author)
+	if state == "REMOVED" {
+		body, alias, writer = "", "", nil
+	}
+	p.exec(`INSERT INTO forum_posts(id,kind,category,title,body_text,source_id,author_account_id,public_alias,publication_state,visibility,first_publication_seq,first_published_at)
+		VALUES ($1,$2,'FUELS','Assunto sintético',$3,CASE WHEN $2='EDITORIAL' THEN '00000000-0000-0000-0000-000000000001'::uuid END,
+			CASE WHEN $2='TOPIC' THEN $4::uuid END,$5,$6,$7,CASE WHEN $6='PUBLISHED' THEN 1 ELSE 0 END,CASE WHEN $6='PUBLISHED' THEN now() END)`,
+		post, kind, body, writer, alias, state, visibility)
+	if state == "DRAFT" {
+		return
+	}
+	p.exec(`INSERT INTO forum_comments(id,post_id,author_account_id,public_alias,sequence,body_text,publication_state,visibility,published_at,create_operation_id)
+		VALUES ($1,$2,$3,$4,1,$5,$6,$7,CASE WHEN $6='PUBLISHED' THEN now() END,gen_random_uuid())`,
+		comment, post, writer, alias, body, state, visibility)
+}
+
+// openCase opens one case about this item.
+func (p *panel) openCase(id, kind, ref, detail string) {
+	p.t.Helper()
+	p.exec(`INSERT INTO moderation_cases(id,target_type,target_id,status,priority,reason,detail,opened_at,policy_version)
+		VALUES ($1,$2,$3,'OPEN','P2','SPAM',$4,now(),'moderation-v1')`, id, kind, ref, detail)
+}
+
+func TestModeration_BO20_ForumContentShowsItsRealState(t *testing.T) {
+	p := newPanel(t, nil)
+	p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,'reported','active')`, author)
+	for n, c := range []struct{ kind, state, visibility, want string }{
+		{"TOPIC", "PENDING_REVIEW", "VISIBLE", "PENDING_REVIEW"},
+		{"TOPIC", "PENDING_REVIEW", "HIDDEN", "HIDDEN"},
+		{"TOPIC", "PUBLISHED", "VISIBLE", "PUBLISHED"},
+		{"TOPIC", "PUBLISHED", "HIDDEN", "HIDDEN"},
+		{"TOPIC", "REJECTED", "VISIBLE", "REJECTED"},
+		{"TOPIC", "REJECTED", "HIDDEN", "REJECTED"},
+		{"TOPIC", "REMOVED", "HIDDEN", "REMOVED"},
+		{"EDITORIAL", "DRAFT", "VISIBLE", "DRAFT"},
+	} {
+		post, comment := target(20+2*n), target(21+2*n)
+		p.seedForum(post, comment, c.kind, c.state, c.visibility)
+		for i, item := range []struct{ kind, id string }{{"FORUM_POST", post}, {"FORUM_COMMENT", comment}} {
+			if item.kind == "FORUM_COMMENT" && c.state == "DRAFT" {
+				continue // A comment has no draft.
+			}
+			p.openCase(caseID(20+2*n+i), item.kind, item.id, "")
+			got := p.call(p.owner, "GET", "/v1/admin/moderation/cases/"+caseID(20+2*n+i), nil, 200)
+			if state := got["content"].(map[string]any)["state"]; state != c.want {
+				t.Errorf("%s %s and %s shows %v, want %s", item.kind, c.state, c.visibility, state, c.want)
+			}
+		}
+	}
+}
+
+func TestModeration_BO20_ForumReportsWithoutTheReporter(t *testing.T) {
+	p := newPanel(t, nil)
+	p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,'reported','active')`, author)
+	post, comment := target(40), target(41)
+	p.seedForum(post, comment, "TOPIC", "PUBLISHED", "VISIBLE")
+	reporter := func(n int) string { return fmt.Sprintf("dddddddd-0000-4000-8000-0000000000%02d", n) }
+	report := func(n int, kind, ref, reason, detail string) {
+		p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,$2,'active') ON CONFLICT DO NOTHING`, reporter(n), fmt.Sprintf("reporter-%02d", n))
+		p.exec(`INSERT INTO forum_reports(id,account_id,target_type,target_id,reason,detail,created_at)
+			VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,now()+make_interval(mins=>$6))`, reporter(n), kind, ref, reason, detail, n)
+	}
+	report(1, "FORUM_COMMENT", comment, "SPAM", "vende curso no comentário")
+	report(2, "FORUM_COMMENT", comment, "DEFAMATION", "mente sobre o posto")
+	for n := 1; n <= 6; n++ {
+		report(n, "FORUM_POST", post, "ILLEGAL", fmt.Sprintf("relato %d", n))
+	}
+	report(7, "FORUM_POST", post, "OTHER", " ")
+	p.openCase(caseID(40), "FORUM_POST", post, forumpg.ReportCaseDetail)
+	p.openCase(caseID(41), "FORUM_COMMENT", comment, forumpg.ReportCaseDetail)
+	p.openCase(caseID(42), "COMMUNITY_ACCOUNT", author, "another fixed text")
+
+	read := func(n int) (map[string]any, map[string]any) {
+		t.Helper()
+		w := p.send(p.owner, "GET", "/v1/admin/moderation/cases/"+caseID(n), nil)
+		if w.Code != 200 || strings.Contains(w.Body.String(), "dddddddd-") || strings.Contains(w.Body.String(), "reporter-") {
+			t.Fatalf("case %d: %d %s", n, w.Code, w.Body)
+		}
+		var got map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got["case"].(map[string]any), got["content"].(map[string]any)["facts"].(map[string]any)
+	}
+	told := func(facts map[string]any) string {
+		raw, _ := json.Marshal(facts["report_details"])
+		return fmt.Sprintf("%v %s", facts["reports"], raw)
+	}
+	item, facts := read(41)
+	if got, want := told(facts), `2 [{"detail":"mente sobre o posto","reason":"DEFAMATION"},{"detail":"vende curso no comentário","reason":"SPAM"}]`; got != want || facts["post_id"] != post {
+		t.Errorf("comment: %s, want %s in %v", got, want, facts)
+	}
+	if item["detail"] != "" {
+		t.Errorf("the fixed text is shown: %v", item["detail"])
+	}
+	// The newest five, and a blank one only counts.
+	_, facts = read(40)
+	if got, want := told(facts), `7 [{"detail":"relato 6","reason":"ILLEGAL"},{"detail":"relato 5","reason":"ILLEGAL"},{"detail":"relato 4","reason":"ILLEGAL"},{"detail":"relato 3","reason":"ILLEGAL"},{"detail":"relato 2","reason":"ILLEGAL"}]`; got != want {
+		t.Errorf("post: %s, want %s", got, want)
+	}
+	if item, _ = read(42); item["detail"] != "another fixed text" {
+		t.Errorf("another text is gone: %v", item["detail"])
+	}
+	for _, listed := range p.call(p.owner, "GET", "/v1/admin/moderation/cases", nil, 200)["items"].([]any) {
+		item := listed.(map[string]any)
+		if want := map[bool]string{true: "another fixed text"}[item["target_type"] == "COMMUNITY_ACCOUNT"]; item["detail"] != want {
+			t.Errorf("%v in the queue: %v", item["target_type"], item["detail"])
+		}
+	}
+	// Erasure clears the text and the answer follows at once.
+	p.exec(`UPDATE forum_reports SET detail='' WHERE account_id=$1`, reporter(2))
+	if _, facts = read(41); told(facts) != `2 [{"detail":"vende curso no comentário","reason":"SPAM"}]` {
+		t.Errorf("after erasure: %s", told(facts))
+	}
 }
 
 func TestModeration_BO21_BO22_DecisionsApplyTheirEffects(t *testing.T) {

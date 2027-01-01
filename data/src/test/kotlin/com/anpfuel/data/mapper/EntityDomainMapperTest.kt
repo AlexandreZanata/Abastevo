@@ -77,6 +77,46 @@ class EntityDomainMapperTest {
         assertEquals("SÃO PAULO", domain.station.municipality)
     }
 
+    /** BR-003: the key of a price is the week, the place or station, and the fuel. Its value is not in the key. */
+    @Test
+    fun aCorrectedPriceKeepsItsKeyAndAnotherWeekHasAnotherOne() {
+        val week = "synthetic-week-1"
+        val city = AveragePriceRow(
+            startDate = LocalDate.parse("2026-06-07"), endDate = LocalDate.parse("2026-06-13"), state = "SAO PAULO",
+            municipality = "CAMPINAS", productLabel = "ETANOL HIDRATADO", stationCount = 42, unit = "R$/l",
+            averagePrice = BigDecimal("3.42"), standardDeviation = null, minimumPrice = null, maximumPrice = null,
+            variationCoefficient = null,
+        )
+        val station = StationPriceRow(
+            cnpj = "12.345.678/0001-99", legalName = null, tradeName = "Example Posto", address = "Rua Example",
+            number = null, complement = null, neighborhood = null, zipCode = null, municipality = "CAMPINAS",
+            stateName = "SAO PAULO",
+            brand = null, productLabel = "ETANOL HIDRATADO", unit = "R$/l", price = BigDecimal("3.50"),
+            collectedAt = LocalDate.parse("2026-06-10"),
+        )
+        val average = EntityDomainMapper.toAveragePriceEntity(city, week)
+        val price = EntityDomainMapper.toStationPriceEntity(station, week)
+
+        val correctedCity = city.copy(averagePrice = BigDecimal("3.99"), stationCount = 43)
+        assertEquals(average.id, EntityDomainMapper.toAveragePriceEntity(correctedCity, week).id)
+        val correctedStation = station.copy(price = BigDecimal("3.89"), tradeName = "Example New Name")
+        assertEquals(price.id, EntityDomainMapper.toStationPriceEntity(correctedStation, week).id)
+
+        val otherAverages = listOf(
+            EntityDomainMapper.toAveragePriceEntity(city, "synthetic-week-2"),
+            EntityDomainMapper.toAveragePriceEntity(city.copy(municipality = "SANTOS"), week),
+            EntityDomainMapper.toAveragePriceEntity(city.copy(state = "PARANA"), week),
+            EntityDomainMapper.toAveragePriceEntity(city.copy(productLabel = "GASOLINA COMUM"), week),
+        )
+        assertEquals(5, (otherAverages + average).map { it.id }.toSet().size)
+        val otherPrices = listOf(
+            EntityDomainMapper.toStationPriceEntity(station, "synthetic-week-2"),
+            EntityDomainMapper.toStationPriceEntity(station.copy(cnpj = "12.345.678/0002-70"), week),
+            EntityDomainMapper.toStationPriceEntity(station.copy(productLabel = "GASOLINA COMUM"), week),
+        )
+        assertEquals(4, (otherPrices + price).map { it.id }.toSet().size)
+    }
+
     @Test
     fun surveyWeekEntityMapsToPriceSurveyAggregate() {
         val surveyWeek = SurveyWeek(LocalDate.parse("2026-06-07"), LocalDate.parse("2026-06-13"))

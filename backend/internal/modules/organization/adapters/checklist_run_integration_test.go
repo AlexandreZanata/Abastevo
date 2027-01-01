@@ -47,6 +47,18 @@ type runState struct {
 func runGrants(t *testing.T, f *orgtest.Fixture) {
 	t.Helper()
 	role := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	// A pre-gate upgrade rehearsal runs before photo manifests exist.
+	var hasEvidence bool
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regprocedure('public.org_checklist_photo_source()') IS NOT NULL`).Scan(&hasEvidence); err != nil {
+		t.Fatal(err)
+	}
+	if hasEvidence {
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT(org_id,document_id,checklist_photo_id) ON org_document_links TO "+role+
+			";GRANT SELECT(org_id,id,storage_state) ON org_documents TO "+role+
+			";GRANT SELECT(org_id,kind,terms_kind) ON org_onboarding_commands TO "+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT ON org_checklist_runs,org_checklist_run_answers,org_checklist_run_releases TO "+role+
 		";GRANT UPDATE(outcome,revision,updated_at) ON org_checklist_runs TO "+role+
 		";GRANT SELECT,INSERT,UPDATE ON org_checklist_templates TO "+role+
@@ -763,5 +775,37 @@ func TestChecklistRunSchemaIsForcedRLSAndGuarded(t *testing.T) {
 		return tx.QueryRow(t.Context(), `SELECT org_asset_current_usage($1,$2) IS NOT NULL AND org_unit_current_usage($1,$3) IS NOT NULL`, org, x.vehicle.AssetID, x.unit).Scan(&usage)
 	}); err != nil || !usage {
 		t.Fatal("usage sources with run keys", err)
+	}
+}
+
+func TestChecklistPhotoManifestRetryIsOnePendingDocumentAtOnePosition(t *testing.T) {
+	x := runFixture(t)
+	d := x.syncFixtureState
+	template := x.template(t, checklist.Departure, organizationTarget())
+	at := x.declaredNow(t)
+	photo := answer("NOT_OK", nil)
+	photo["photo"] = true
+	document := onboardingID(t)
+	op := x.runOp(t, d, x.runPayload(template.TemplateID, 1, 1, at.Add(-time.Minute), "BLOCKING", answer("OK", nil), photo, answer("OK", nil)), at, func(raw, _ map[string]any) {
+		raw["attachments"] = []any{map[string]any{"id": document, "bytes": 32, "mime": "image/jpeg", "sha256": strings.Repeat("a", 64)}}
+	})
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = x.trips.Process(t.Context(), d.source, op, protocol.DefaultLimits(), x.run)
+		}()
+	}
+	wg.Wait()
+	ack, err := x.process(t, d, op)
+	x.runAccepted(t, op, ack, err, 3)
+	author := reporterHandler(d)
+	view, err := x.runs.ReadRun(t.Context(), x.scope, author.actor, author.member, x.vehicle.AssetID, runOf(op))
+	if err != nil || len(view.Photos) != 1 || view.Photos[0].Position != 2 || view.Photos[0].DocumentID != document || view.Photos[0].Stored {
+		t.Fatal("expected pending photo for second response only", err)
+	}
+	if _, err := x.runs.ReadRun(t.Context(), x.scope, author.actor, author.member, onboardingID(t), runOf(op)); err == nil {
+		t.Fatal("another vehicle exposed the photo")
 	}
 }

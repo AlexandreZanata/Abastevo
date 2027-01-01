@@ -24,6 +24,7 @@ import com.anpfuel.domain.discovery.StationLocationQuality
 import com.anpfuel.domain.portable.FuelBoardOcr
 import com.anpfuel.domain.portable.PortablePriceOcr
 import com.anpfuel.domain.valueobject.FuelProduct
+import com.anpfuel.domain.model.ContributionScope
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -104,6 +105,9 @@ class NormalCameraContributionTest {
         return CaptureOcrViewModel(useCase, handler, flags, enqueue, locations, nearbyUseCase, photos, locationSource, gate, pixels, saved, city, stationGateway, owned)
     }
 
+    /** The feedback may only come from the commands of this photo, in the account and environment of its receipt. */
+    private val reviewScope = ContributionScope("owner", "https://teste.abastevo.com.br")
+
     private fun normalGate(): PhotoCaptureGate {
         val gate = mockk<PhotoCaptureGate>()
         val now = System.currentTimeMillis()
@@ -152,7 +156,8 @@ class NormalCameraContributionTest {
         vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR, "5,899")
         val cmd = QueuedContribution("cmd-1", 1, "{}", false)
         io.mockk.coEvery { enqueue.invokeReview(any()) } returns EnqueueReviewOutcome.Queued(listOf(cmd), false)
-        io.mockk.coEvery { owned.invoke() } returns listOf(OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted))
+        io.mockk.coEvery { owned.byCommands(listOf("cmd-1"), reviewScope) } returns
+            listOf(OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted))
         vm.submitContributions(); advanceUntilIdle()
         val sent = vm.submit.value as? CaptureOcrViewModel.SubmitState.Sent
         assertEquals(1, sent?.count)
@@ -174,7 +179,8 @@ class NormalCameraContributionTest {
                 EnqueueReviewOutcome.Queued(listOf(QueuedContribution("cmd-1", 1, "{}", false)), false)
             }
         }
-        io.mockk.coEvery { owned.invoke() } returns listOf(OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted))
+        io.mockk.coEvery { owned.byCommands(listOf("cmd-1"), reviewScope) } returns
+            listOf(OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted))
         val main = LooperLikeDispatcher()
         Dispatchers.setMain(main)
         vm.submitContributions()
@@ -210,7 +216,7 @@ class NormalCameraContributionTest {
         vm.setFuelAmount(FuelProduct.ETHANOL, "4,350")
         val cmds = listOf(QueuedContribution("cmd-1", 1, "{}", false), QueuedContribution("cmd-2", 1, "{}", false))
         io.mockk.coEvery { enqueue.invokeReview(any()) } returns EnqueueReviewOutcome.Queued(cmds, false)
-        io.mockk.coEvery { owned.invoke() } returns listOf(
+        io.mockk.coEvery { owned.byCommands(listOf("cmd-1", "cmd-2"), reviewScope) } returns listOf(
             OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted),
             OwnedContributionStatus("cmd-2", 1, 3, ContributionState.Rejected, "contribution.rejected"))
         vm.submitContributions(); advanceUntilIdle()

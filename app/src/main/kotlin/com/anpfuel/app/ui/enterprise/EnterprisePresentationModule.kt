@@ -29,8 +29,9 @@ object EnterprisePresentationModule {
 @InstallIn(SingletonComponent::class)
 object EnterpriseTrackingPresentationModule {
     @Provides
-    fun trackingLauncher(@ApplicationContext context: Context, runtime: TrackingRuntime): TrackingServiceLauncher =
-        AndroidTrackingServiceLauncher(context, runtime)
+    fun trackingLauncher(@ApplicationContext context: Context, runtime: TrackingRuntime,
+        gateway: com.anpfuel.application.enterprise.EnterpriseContextGateway): TrackingServiceLauncher =
+        AndroidTrackingServiceLauncher(context, runtime, gateway)
 
     /** EMP-GPS-010 (B-BR-EMP-544): the permission and notification visibility the recovery names the cause from. */
     @Provides

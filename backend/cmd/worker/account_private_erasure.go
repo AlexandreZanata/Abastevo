@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
@@ -11,6 +12,7 @@ import (
 	cloudadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
 	cloudapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/application"
 	ledgeradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/ledger/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
 const (
@@ -51,4 +53,16 @@ func eraseAccountPrivateData(pool *pgxpool.Pool, snapshots cloudapp.SnapshotObje
 		}
 		return accountapp.EraseScopes(ctx, claim.AccountID, ledger, alerts, cloud)
 	}
+}
+
+// The reconciler erases the contributor inline and also records a durable
+// recovery job. Only that fallback waits for the inline attempt's deadline.
+// Work produced by the erasure (for example, recomputing prices) runs now.
+func enqueueAccountErasureJob(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
+	var notBefore time.Time
+	if kind == "privacy-erasure" {
+		notBefore, _ = ctx.Deadline()
+	}
+	_, err := jobs.Enqueue(ctx, tx, kind, payload, dedupe, 5, notBefore)
+	return err
 }

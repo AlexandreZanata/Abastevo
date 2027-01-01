@@ -22,10 +22,10 @@ export class ApiError extends Error {
     this.noAnswer = detail.noAnswer === true;
   }
 }
-const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED','LIMIT_REACHED','EMPLOYEE_HAS_ACCESS','MEMBERSHIP_SUSPENDED',
+const SAFE_CODES = new Set(['ORG_SETUP_INCOMPLETE','OWNER_REQUIRES_PERSONAL_ACCOUNT','OPERATION_ID_REUSED','CONFLICT','ENTITLEMENT_REQUIRED','ORG_SUSPENDED','ORG_ARCHIVED','VALIDATION_FAILED','FRESH_AUTH_REQUIRED','FORBIDDEN','NOT_FOUND','UNAUTHENTICATED','RATE_LIMITED','DUPLICATE_REVIEW_REQUIRED','SELF_APPROVAL','PERIOD_LOCKED','BUDGET_EXCEEDED','SUPPLIER_DOCUMENT_TAKEN','PARTY_DOCUMENT_TAKEN','ROUTE_POINT_LIMIT','GEOFENCE_INVALID_GEOMETRY','METER_REQUIRED','QUOTE_REQUIRED','QUOTE_EXPIRED','OVERRUN_NOT_APPROVED','HOLD_OPEN','INVOICE_REQUIRED','CONTROL_DISABLED','FINDING_CLOSED','EXPORT_TOO_LARGE','EXPORT_FORMAT_UNAVAILABLE','EXPORT_QUEUE_FULL','EXPORT_NOT_READY','EXPORT_EXPIRED','STOCK_INSUFFICIENT','STOCK_PRODUCT_MISMATCH','STOCK_CHANGED','BANK_REFERENCE_IN_USE','OPENING_UNAVAILABLE','DRAFT_RESERVED','ESTABLISHMENT_REQUIRED','ESTABLISHMENT_DEFAULT_REQUIRED','ESTABLISHMENT_CLOSED','ESTABLISHMENT_PAIR_REFUSED','ASSET_HAS_OPEN_OPERATIONS','ASSET_IDENTIFIER_TAKEN','RESERVATION_CONFLICT','MERGE_CONFLICT','ORG_HAS_OPEN_OPERATIONS','TRANSFER_PENDING','ASSIGNMENT_OVERLAP','METER_ALREADY_IN_SERVICE','READING_ALREADY_SUPERSEDED','AMENDMENT_REQUIRED','LAST_OWNER','LAST_UNIT','STRUCTURE_IN_USE','OPEN_RESPONSIBILITIES','MANAGED_ACCOUNT_RESTRICTED','LIMIT_REACHED','EMPLOYEE_HAS_ACCESS','MEMBERSHIP_SUSPENDED',
   'account.key-invalid','account.account-suspended','account.account-deleted','account.session-budget-exhausted']);
-const SAFE_REASON = /^(?:RANGE_\d{1,3}_\d{1,3}|LENGTH_1_120|IANA_TIME_ZONE_REQUIRED|DISTINCT_SCOPED_MEMBER_OR_EMPTY|REQUIRED|DUPLICATE|AFTER_TODAY|TOO_EARLY)$/;
-const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','given_on','returned_on','paid_on','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
+const SAFE_REASON = /^(?:RANGE_\d{1,3}_\d{1,3}|LENGTH_1_120|IANA_TIME_ZONE_REQUIRED|DISTINCT_SCOPED_MEMBER_OR_EMPTY|REQUIRED|DUPLICATE|AFTER_TODAY|TOO_EARLY|DIFFERS_FROM_PARTY|PARTY_ERASED|NOT_MATCHING)$/;
+const safeField = (value: string): boolean => ['name','registration_number','code','identifier','cnpj','time_zone','unit_id','tanks','meters','active_unit','active_owner','terms','reason','given_on','returned_on','paid_on','occurred_on','valid_to','membership_id','consumption_display','approval_levels_default','closure_period_days','trips','agreements','fiscal_subscription','buyer','supplier_id','review_required.trips','review_required.fuelings','review_required.expenses','policies.intake_window_days','policies.clock_skew_limit_seconds','policies.delegation_maximum_days','policies.invitation_validity_days','policies.activation_validity_hours','policies.require_invitation_confirmation'].includes(value) || /^responsibilities\.(?:review_fallback|platform_notices|data_protection|billing)\.(?:primary|substitute)$/.test(value);
 export interface SessionView { accountId: string; authenticatedAt: string; expiresAt: string }
 export interface SessionPort {
   readonly authenticated: boolean;
@@ -57,8 +57,22 @@ function successLimit(path: string): number {
   // includes polygons and recipients plus up to 100 events and 100 alerts.
   if (path.endsWith('/tracking/live/list')) return 512 * 1024;
   if (path.endsWith('/tracking/geofences/list')) return 2 * 1024 * 1024;
-  // Replay returns the whole retained track, including its gaps and logbook.
+  // Budget about 20 KiB per order across 200 rows including line items
+  // and up to six bids. Keep writes and unsuccessful responses at 64 KiB.
+  if (path.endsWith('/maintenance/work-orders/list') || path.endsWith('/maintenance/work-orders/review/list')) return 4 * 1024 * 1024;
+  // Route responses include up to 102 annotated stops. A valid 64 KiB
+  // command can expand when text is escaped and publication data is added.
+  if (path.endsWith('/routes/plans/read') || path.endsWith('/routes/plans/save')) return 512 * 1024;
+  // Replay returns the track with its gaps and logbook. The server leaves out
+  // points of a very long trip to stay below this limit.
   if (path.endsWith('/track/replay')) return 4 * 1024 * 1024;
+  if (path.endsWith('/fiscal/stock/read')) return 8192;
+  // A company can declare hundreds of establishments, each in one short row.
+  if (path.endsWith('/fiscal/establishments/read')) return 4 * JSON_LIMIT;
+  // One stored XML of at most 1 MiB, with its markup escaped.
+  if (path.endsWith('/fiscal/archive/open')) return 4 * 1024 * 1024;
+  // At most 100 items, 100 postings and 100 draft references.
+  if (path.endsWith('/fiscal/overview/read')) return 2 * JSON_LIMIT;
   // A preview names every problem of up to 500 lines.
   if (path.endsWith('/fueling-imports/preview')) return 4 * JSON_LIMIT;
   return JSON_LIMIT;
@@ -66,6 +80,8 @@ function successLimit(path: string): number {
 // EMP-CHECK-004 (EDR-329): one audited JPEG of at most 5 MiB, base64 in JSON.
 const CONTENT_LIMIT = 8 * 1024 * 1024;
 const TIMEOUT = 10_000;
+// A report of 200 rows is 10 MB of JSON. The API waits as long for its content.
+const EXPORT_TIMEOUT = 120_000;
 // The three requests of one sign-in share this limit.
 const SIGN_IN_TIMEOUT = 15_000;
 
@@ -96,12 +112,12 @@ export class CompanyApi implements SessionPort {
   get authenticated(): boolean { return this.#csrf !== '' && this.now() < this.deadline; }
   get deadline(): number { return Math.min(this.#expires, this.#seen + IDLE); }
   forget(): void { this.#epoch++; this.#csrf = ''; this.#accountId = ''; this.#expires = 0; this.#seen = 0; }
-  #request(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false): Promise<Response> {
+  #request(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, timeout = TIMEOUT): Promise<Response> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (csrf !== '') headers['X-CSRF'] = csrf;
     return this.send(path, {
       method: 'POST', headers, body: JSON.stringify(body), credentials: 'same-origin',
-      cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', keepalive, signal: bounded(signal),
+      cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', keepalive, signal: bounded(signal, timeout),
     });
   }
   // The company plane answers a credential-free read with 401/403 when it is
@@ -143,14 +159,19 @@ export class CompanyApi implements SessionPort {
     const error = await this.#businessError(response, 'unauthenticated');
     return error.code === 'FRESH_AUTH_REQUIRED' ? new ApiError('fresh', error.code) : error;
   }
-  async #post(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, limit = JSON_LIMIT): Promise<Record<string, unknown>> {
+  async #post(path: string, body: unknown, csrf: string, signal?: AbortSignal, keepalive = false, limit = JSON_LIMIT, timeout = TIMEOUT): Promise<Record<string, unknown>> {
     let answered = false;
     try {
-      const response = await this.#request(path, body, csrf, signal, keepalive);
+      const response = await this.#request(path, body, csrf, signal, keepalive, timeout);
       answered = true;
       if (!response.ok) {
         if (response.status === 401) throw await this.#refusal(response);
-        if (response.status === 403 || response.status === 404) throw await this.#businessError(response, 'denied');
+        if (response.status === 403 || response.status === 404) {
+          const denial = await this.#businessError(response, 'denied');
+          // Only a real 404 permits retaining the inventory page on an exact miss.
+          if (response.status === 403 && denial.code === 'NOT_FOUND' && path.endsWith('/fiscal/stock/read')) throw new ApiError('denied');
+          throw denial;
+        }
         if (response.status === 429) throw await this.#businessError(response, 'limited');
         if (response.status === 410 && path.includes('/reports/exports/')) throw await this.#businessError(response, 'conflict');
         if (response.status === 410 && path === KEY_LOGIN) throw await this.#businessError(response, 'denied');
@@ -253,7 +274,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:units|cost-centres|teams)\/(?:list|create|[0-9a-f-]{36}\/(?:read|change|archive|restore))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/teams\/[0-9a-f-]{36}\/members\/(?:list|[0-9a-f-]{36}\/(?:add|remove))$/.test(path) &&
         // Company fleet preparation and the scoped review queues.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|transfers\/(?:list|create|[0-9a-f-]{36}\/cancel)|tenures\/(?:list|change)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:coverage|create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|transfers\/(?:list|create|[0-9a-f-]{36}\/cancel)|tenures\/(?:list|change)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/[0-9a-f-]{36}\/meters\/[0-9a-f-]{36}\/(?:latest|change|readings\/(?:list|suspect\/list|[0-9a-f-]{36}\/decide))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/sync\/reviews\/(?:meter-readings|trips|fuelings|expenses)\/(?:list|[0-9a-f-]{36}\/(?:read|resolve))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|place\/link|amendments\/(?:propose|decide|withdraw)|review\/(?:read|decide|keep-both)))$/.test(path) &&
@@ -266,22 +287,24 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/exports\/(?:request|list|[0-9a-f-]{36}\/read)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/schedules\/(?:list|save)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|count|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/trackers\/(?:list|save|quality)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/connections\/(?:list|configure|[0-9a-f-]{36}\/(?:activate|disable|fuel-card\/(?:preview|confirm)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fueling-imports\/(?:preview|confirm|list|[0-9a-f-]{36}\/(?:read|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/finance\/periods\/(?:list|(?!0000)\d{4}-(?:0[1-9]|1[0-2])\/(?:read|close|reopen))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/(?:lines\/(?:list|create|[0-9a-f-]{36}\/exceptions\/list)|overrun\/(?:read|save))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/suppliers\/(?:create|list|names\/list|[0-9a-f-]{36}\/(?:update|archive))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reimbursements\/(?:list|mine\/list|[0-9a-f-]{36}\/(?:read|pay|reverse))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|return|reverse))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|decline|return|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/payables\/(?:list|expenses\/list|create|[0-9a-f-]{36}\/(?:read|pay|reverse|cancel))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/support\/(?:list|decide)$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
         // F5 live navigation & operations panel.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:alerts\/cases\/(?:read|change)|live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fiscal\/(?:overview\/read|establishments\/(?:read|default)|stock\/(?:read|history)|report\/read|journal\/read|entries\/post|drafts\/(?:create|review|preview|goods-preview)|products\/(?:read|save)|codes\/search|parties\/(?:list|read|save|erase|draft|choose)|checkout\/start|cash\/(?:read|movements|history|record|agenda|schedule|terms|compare|reconcile)|clients\/(?:list|grant|revoke)|archive\/(?:list|open|hold)|accountant\/(?:income|ageing))$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.
@@ -324,18 +347,18 @@ export class CompanyApi implements SessionPort {
         !/^[A-Za-z0-9_-]{1,2048}$/.test(grant.capability) || typeof grant.expires_at !== 'string' ||
         !(Date.parse(grant.expires_at) > this.now())) throw new ApiError('unavailable');
     const limit = 4 * Math.ceil(16 * 1024 * 1024 / 3) + 1024;
-    const file = await this.#private(base + 'content', { capability: grant.capability }, signal, limit);
+    const file = await this.#private(base + 'content', { capability: grant.capability }, signal, limit, EXPORT_TIMEOUT);
     this.#current(epoch);
     if (signal.aborted) throw new ApiError('cancelled');
     if (file.export_id !== id || !Object.keys(file).every(k =>
       ['export_id','media_type','sha256','row_count','byte_count','content_base64'].includes(k))) throw new ApiError('unavailable');
     return file;
   }
-  async #private(path: string, body: unknown, signal: AbortSignal | undefined, limit: number): Promise<Record<string, unknown>> {
+  async #private(path: string, body: unknown, signal: AbortSignal | undefined, limit: number, timeout = TIMEOUT): Promise<Record<string, unknown>> {
     if (!this.authenticated) { this.forget(); throw new ApiError('unauthenticated'); }
     const epoch = this.#epoch;
     try {
-      const raw = await this.#post(path, body, this.#csrf, signal, false, limit);
+      const raw = await this.#post(path, body, this.#csrf, signal, false, limit, timeout);
       this.#current(epoch);
       if (!this.authenticated) { this.forget(); throw new ApiError('unauthenticated'); }
       this.#seen = this.now();

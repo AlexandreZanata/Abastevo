@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-STOREPRIV-01", "title": "", "doc": "docs/security/android-terms-acceptance.md", "kind": "interface", "state": "open", "code": [], "tests": [], "models": [], "note": "Only B-BR-TA05 names it, as the source of \"no general advance consent\"; no document defines it."}
+]

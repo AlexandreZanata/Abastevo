@@ -310,8 +310,8 @@ public struct AbastevoRootView: View {
             DriverHubSheetView(viewModel: viewModel)
         case .enterpriseHub:
             EnterpriseHubSheetView(viewModel: viewModel)
-        case .arcadeGames:
-            ArcadeGamesSheetView(viewModel: viewModel)
+        case .games:
+            GamesSheetView()
         case .trainingConsent:
             TrainingConsentSheetView(model: viewModel.trainingConsent, onSignIn: { viewModel.activeSheet = .auth })
         case .settings:

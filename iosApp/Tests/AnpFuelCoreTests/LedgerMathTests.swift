@@ -334,6 +334,22 @@ final class LedgerMathTests: XCTestCase {
         XCTAssertEqual(result.windowNote.distanceMetres, 400_000)
     }
 
+    func testAChargeWithoutItsAmountLeavesTheCostPerKmUnknown() throws {
+        func charge(_ id: String, at: Int64, total: Int64?, odometer: Int64) -> LedgerEntryRecord {
+            LedgerEntryRecord(
+                id: "4000000\(id)-0000-4000-8000-000000000001", vehicleId: vehicle.id, kind: .charge,
+                occurredAtMillis: at, timezone: zone, totalCentavos: total, energyWh: 10_000, odometerMetres: odometer
+            )
+        }
+        let first = charge("1", at: march10, total: 1_000, odometer: 10_000_000)
+        for (total, centavos, unknown) in [(Int64?(3_000), "40", ""), (nil, "", "charge-cost-missing")] {
+            let records = [first, charge("2", at: march10 + day, total: total, odometer: 10_100_000)]
+            let result = try LedgerIndicators.monthly(vehicle: vehicle, records: records, year: 2026, month: 3, timezone: zone)
+            XCTAssertEqual(result.combined.centavosPerKm, centavos)
+            XCTAssertEqual(result.combined.unknown, unknown)
+        }
+    }
+
     func testIncompleteMonthsStayUnknownWithTheirReason() throws {
         let partialOnly = [
             refuel(1, at: march10, quantity: 50_000, total: 30_000, odometer: 10_000_000, fill: .partial),

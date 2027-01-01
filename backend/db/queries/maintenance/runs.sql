@@ -23,10 +23,17 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
  sqlc.arg(outcome_differs)::boolean,sqlc.arg(template_superseded)::boolean,sqlc.arg(acknowledged)::boolean,CAST(sqlc.arg(author_account_id)::text AS uuid),
  CAST(sqlc.arg(author_membership_id)::text AS uuid),CAST(sqlc.arg(author_employee_id)::text AS uuid),CAST(sqlc.arg(enrollment_id)::text AS uuid),1);
 
--- name: InsertChecklistRunAnswer :exec
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note)
+-- name: InsertChecklistRunAnswerWithoutPhoto :exec
+-- Answers without a manifest retain the original pre-evidence projection.
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo)
 VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
- sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text);
+ sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,false);
+
+-- name: InsertChecklistRunAnswer :exec
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes)
+VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
+ sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,sqlc.arg(photo)::bool,
+ CAST(sqlc.narg(photo_document_id)::text AS uuid),sqlc.narg(photo_sha256)::text,sqlc.narg(photo_bytes)::bigint);
 
 -- name: GetChecklistRun :one
 SELECT r.id::text AS id,r.operation_id::text AS operation_id,r.payload_digest,r.asset_id::text AS asset_id,COALESCE(r.unit_id::text,'')::text AS unit_id,
@@ -42,6 +49,15 @@ WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.id=CAST(sqlc.arg(id)::
 SELECT a.position,a.answer,a.note,a.photo,i.critical FROM org_checklist_run_answers a
 JOIN org_checklist_template_items i ON(i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
 WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) ORDER BY a.position;
+
+-- name: ChecklistRunPhotos :many
+-- Load all declared manifests together, only for runs with photo answers.
+SELECT a.position,COALESCE(a.photo_document_id::text,'')::text AS photo_document_id,
+ COALESCE(a.photo_sha256,'')::text AS photo_sha256, COALESCE(a.photo_bytes,0)::bigint AS photo_bytes,
+ EXISTS(SELECT 1 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+   WHERE l.org_id=a.org_id AND l.checklist_photo_id=a.photo_document_id AND d.storage_state='STORED') AS stored
+ FROM org_checklist_run_answers a
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) AND a.photo ORDER BY a.position;
 
 -- name: ChecklistRunForUpdate :one
 -- A release serializes on the run row (B-BR-EMP-442).
@@ -111,3 +127,26 @@ SELECT r.id::text AS id,r.asset_id::text AS asset_id,r.context,r.template_id::te
  r.occurred_at,r.occurred_submicro,r.recheck_outcome,l.recorded_at AS released_at
 FROM org_checklist_runs r LEFT JOIN org_checklist_run_releases l ON(l.org_id,l.run_id)=(r.org_id,r.id)
 WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.id=CAST(sqlc.arg(id)::text AS uuid);
+
+-- name: ChecklistPhotoAuthor :one
+SELECT r.author_membership_id::text AS author FROM org_checklist_run_answers a
+JOIN org_checklist_runs r ON (r.org_id,r.id)=(a.org_id,a.run_id)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.photo_document_id=CAST(sqlc.arg(id)::text AS uuid);
+
+-- name: CompareReturnedChecklist :many
+-- Only the exact two runs bound to one trip. A repeated label never establishes identity.
+WITH compared AS (
+ SELECT l.context,a.position,i.label,a.answer,count(*) OVER (PARTITION BY l.context,i.label) AS occurrences
+ FROM org_trip_checklist_links t
+ JOIN org_trip_checklist_links l ON (l.org_id,l.trip_id)=(t.org_id,t.trip_id)
+ JOIN org_checklist_runs r ON (r.org_id,r.id)=(l.org_id,l.run_id)
+ JOIN org_checklist_run_answers a ON (a.org_id,a.run_id)=(r.org_id,r.id)
+ JOIN org_checklist_template_items i ON (i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
+ WHERE t.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND t.run_id=CAST(sqlc.arg(run_id)::text AS uuid)
+ AND t.context='RETURN' AND r.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid)
+)
+SELECT b.position,b.label,
+ CASE WHEN b.answer='OK' AND d.answer='NOT_OK' THEN 'CLEARED'
+      WHEN d.answer='NOT_OK' THEN 'PREVIOUS' WHEN d.answer='OK' THEN 'NEW' ELSE 'UNKNOWN' END::text AS condition
+FROM compared b LEFT JOIN compared d ON d.context='DEPARTURE' AND d.label=b.label AND b.occurrences=1 AND d.occurrences=1
+WHERE b.context='RETURN' AND (b.answer='NOT_OK' OR (b.answer='OK' AND d.answer='NOT_OK')) ORDER BY b.position;

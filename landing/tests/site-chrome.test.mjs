@@ -12,7 +12,7 @@ build({ projectRoot: path.resolve(import.meta.dirname, '..'), outDir: out });
 const builtHeader = (page) => fs.readFileSync(path.join(out, page), 'utf8').match(/<header class="topbar">[\s\S]*?<\/header>/)[0];
 
 test('the shared header is the one the dealer page serves (B-BR-SEO-67)', () => {
-  assert.equal(siteHeader({ brand: '/assets/brand' }), builtHeader('revendas/index.html'));
+  assert.equal(siteHeader({ brand: '/assets/brand' }), builtHeader('revendas/index.html').replaceAll(' aria-current="page"', ''));
 });
 
 test('another site gets absolute links, its own brand files and its own action', () => {

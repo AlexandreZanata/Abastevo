@@ -29,10 +29,31 @@ const (
 )
 
 // AssetOpenWork answers, inside the caller's command transaction, which kinds
-// of work are open on one asset (B-BR-EMP-205). The trip and maintenance epics
-// replace the explicit "none" adapter with their actual sources.
+// of work are open on one asset (B-BR-EMP-205).
 type AssetOpenWork interface {
 	OpenAssetWorkTx(context.Context, pgx.Tx, kernel.OrgScope, string) ([]OpenWorkKind, error)
+}
+
+// OpenWorkSources asks each owner of work in order. One that cannot answer
+// fails the command.
+type OpenWorkSources []AssetOpenWork
+
+func (s OpenWorkSources) OpenAssetWorkTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset string) ([]OpenWorkKind, error) {
+	if len(s) == 0 {
+		return nil, ErrUnavailable
+	}
+	var open []OpenWorkKind
+	for _, source := range s {
+		if source == nil {
+			return nil, ErrUnavailable
+		}
+		kinds, err := source.OpenAssetWorkTx(ctx, tx, scope, asset)
+		if err != nil {
+			return nil, err
+		}
+		open = append(open, kinds...)
+	}
+	return open, nil
 }
 
 type OpenOperationsError struct{ kinds []OpenWorkKind }

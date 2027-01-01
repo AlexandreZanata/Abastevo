@@ -26,6 +26,8 @@ type Claim struct {
 	Lease       string
 	// Provisional is the object recorded by an earlier attempt, if any.
 	Provisional *domain.Object
+	// Report binds both page layers to the exact object being published.
+	Report *domain.ReportProof
 }
 
 // Retirement is what cleanup must do for one job.
@@ -132,6 +134,13 @@ func (w Worker) Build(ctx context.Context, scope kernel.OrgScope, exportID strin
 	}
 	// A different object of an earlier attempt is deleted before another is
 	// recorded, so a job never references two files.
+	if object.MediaType == "application/pdf" {
+		proof, err := domain.InspectReport(exportID, file.Bytes)
+		if err != nil {
+			return w.retry(ctx, scope, claim, err)
+		}
+		claim.Report = &proof
+	}
 	if previous := claim.Provisional; previous != nil && *previous != object {
 		if err := w.Objects.Delete(ctx, scope, *previous); err != nil {
 			return w.retry(ctx, scope, claim, err)
@@ -183,7 +192,7 @@ func (w Worker) produce(ctx context.Context, scope kernel.OrgScope, claim Claim,
 	case err != nil:
 		return domain.File{}, errRetry
 	}
-	return sink.Result()
+	return sink.Take()
 }
 
 // retry releases the lease for a later attempt; the last attempt settles the

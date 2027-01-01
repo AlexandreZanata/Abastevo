@@ -36,11 +36,11 @@ test('every Markdown guide renders the shared article layout', () => {
     assert.match(html, /<body class="landing-home learning-page article-page">/);
 
     // Breadcrumbs: Início › Guias › Categoria › Artigo, mirrored in JSON-LD.
-    const crumbs = html.match(/<nav class="breadcrumb-nav"[\s\S]*?<\/nav>/)[0];
+    const crumbs = html.match(/<nav class="site-crumb"[\s\S]*?<\/nav>/)[0];
     assert.ok(crumbs.includes('<a href="/">Início</a>'));
     assert.ok(crumbs.includes('<a href="/guias/">Guias</a>'));
     assert.ok(crumbs.includes(`<a href="${category.route}">${category.name}</a>`));
-    assert.ok(decode(crumbs).includes(`<span aria-current="page">${guide.title}</span>`));
+    assert.ok(decode(crumbs).includes(`<strong aria-current="page">${guide.title}</strong>`));
     const breadcrumb = nodes(html).find((n) => n['@type'] === 'BreadcrumbList');
     assert.deepEqual(breadcrumb.itemListElement.map((i) => i.item), [`${ORIGIN}/`, `${ORIGIN}/guias/`, `${ORIGIN}${category.route}`, url]);
     assert.deepEqual(breadcrumb.itemListElement.map((i) => i.position), [1, 2, 3, 4]);
@@ -171,6 +171,16 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
       assert.ok(main.includes(phrase), route + phrase);
     }
     assert.doesNotMatch(main, /conexões com contas reais ainda não foram verificadas|connections with real accounts have not been verified|conexiones con cuentas reales aún no se han verificado/i);
+    // No connection was shown to work outside a test account, so the reader learns that before any step.
+    const intro = main.slice(0, main.indexOf('id="ai-guide"'));
+    const [status, limits] = [
+      ['Em teste', /conexões estão em teste\. Só a consulta de preços da ANP no ChatGPT foi verificada, com uma conta de teste\. Gemini e Claude ainda não estão abertos ao público/],
+      ['In testing', /connections are in testing\. Only the ANP price lookup in ChatGPT was verified, with a test account\. Gemini and Claude are not open to the public yet/],
+      ['En prueba', /Conexiones en prueba\. Solo se verificó la consulta de precios de la ANP en ChatGPT, con una cuenta de prueba\. Gemini y Claude aún no están abiertos al público/],
+    ][i];
+    assert.ok(intro.includes(`<span class="ai-status">${status}</span>`), route + status);
+    assert.match(intro, limits, route);
+    assert.match(main, [/orçamentos pelo ChatGPT ainda não foi verificado/, /budgets through ChatGPT has not been verified yet/, /presupuestos desde ChatGPT aún no se ha verificado/][i], route);
     for (const label of ['Plugins', 'Connect', 'Reconnect', 'Google', 'Gerenciar conta', 'prepare_fleet_budget', 'DIESEL_S10']) {
       assert.ok(main.includes(label), route + label);
     }
@@ -222,5 +232,12 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
     for (const [,id] of anchors) assert.ok(main.includes('id="' + id + '"'));
     assert.equal(site.hreflangMembers(route).length, 3);
     if (i) assert.equal(site.registry.get(route).stale, false);
+  }
+});
+
+test('the chat notice carries the day of its last change in every policy locale', () => {
+  for (const [route, day] of [['/privacidade/', '1 de janeiro de 2027'], ['/en/privacy/', 'January 1, 2027'], ['/es/privacidad/', '1 de enero de 2027']]) {
+    const notice = read(route).match(/<aside id="conexao-chat"[\s\S]*?<\/aside>/)[0];
+    assert.ok(notice.includes(`<p class="article-meta">${day} · `), route);
   }
 });

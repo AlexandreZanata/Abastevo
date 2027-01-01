@@ -1,0 +1,3 @@
+{"model":"fis3/establishment-names","rules":["B-BR-FIS-208"],"cases":[
+{"in":{"lists":[[],[1],[2,1],[1,9],[-1],[3],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21],[1,1],[1,2,1],[0],[1,-2],[-3],[1,-1]],"names":[0,-1,-2,-3,1,2,3,9]},"out":{"lists":[true,true,true,true,false,true,true,true,false,false,false,false,false,false,false],"one":[true,false,false,false,true,true,true,true],"sum":[true,true,false,false,true,true,true,true]}}
+]}

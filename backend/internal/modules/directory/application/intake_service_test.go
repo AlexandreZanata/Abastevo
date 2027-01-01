@@ -55,7 +55,7 @@ func (f *fakeIntakeStore) GetSuggestion(_ context.Context, id string) (Suggestio
 	return SuggestionRow{}, ErrSuggestionNotFound
 }
 
-func (f *fakeIntakeStore) ListOwned(_ context.Context, accountID string, limit, offset int) ([]SuggestionRow, error) {
+func (f *fakeIntakeStore) ListOwned(_ context.Context, accountID string, limit int, after string) ([]SuggestionRow, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []SuggestionRow
@@ -65,10 +65,14 @@ func (f *fakeIntakeStore) ListOwned(_ context.Context, accountID string, limit, 
 			out = append(out, row)
 		}
 	}
-	if offset > len(out) {
+	if after != "" {
+		for i, row := range out {
+			if row.ID == after {
+				return out[i+1 : min(len(out), i+1+limit)], nil
+			}
+		}
 		return nil, nil
 	}
-	out = out[offset:]
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -158,7 +162,7 @@ func TestCancelAndOwnedAreOwnerOnly(t *testing.T) {
 	if err != nil || owned.State != SuggestionCancelled {
 		t.Fatalf("owned = %+v, err = %v", owned, err)
 	}
-	listed, err := svc.ListOwned(context.Background(), "acc-1", 20, 0)
+	listed, _, err := svc.ListOwned(context.Background(), "acc-1", 20, "")
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}

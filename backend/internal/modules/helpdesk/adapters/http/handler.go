@@ -71,7 +71,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 func (h *Handler) available(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !h.Service.Available() {
-			fail(w, r, application.ErrUnavailable)
+			idle(w, r)
 			return
 		}
 		next(w, r)

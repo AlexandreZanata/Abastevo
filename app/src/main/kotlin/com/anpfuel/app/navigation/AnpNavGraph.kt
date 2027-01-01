@@ -171,13 +171,15 @@ fun AnpNavGraph(
     var reviewingPrices by remember { mutableStateOf(false) }
     // So does the missions map after a price. Apart from the review, which ends while this one is already open.
     var showingSentPrice by remember { mutableStateOf(false) }
+    // And an open game its own buttons.
+    var playingGame by remember { mutableStateOf(false) }
     val tabRoutes = setOf(Routes.HOME, Routes.COMMUNITY, Routes.MAP, Routes.PROFILE)
 
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && !showingSentPrice && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && !showingSentPrice && !playingGame && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -483,7 +485,7 @@ fun AnpNavGraph(
             )
         }
         composable(Routes.GAMES) {
-            com.anpfuel.app.games.GamesScreen(onNavigateBack = { navController.popBackStack() })
+            com.anpfuel.app.games.GamesScreen(onNavigateBack = { navController.popBackStack() }, onPlaying = { playingGame = it })
         }
         composable(
             route = "city/{uf}/{slug}",
@@ -770,6 +772,12 @@ fun AnpNavGraph(
                 // EMP-ROUTE-004 (EDR-345): the in-app address hand-off of the station action; the driver confirms the search result.
                 onNavigate = { query -> pendingRouteTarget = com.anpfuel.app.ui.map.MapRouteTarget.Address(query)
                     navController.navigateToTabBase(Routes.MAP) },
+                guiding = guidance.active,
+                guidanceSpeedCmPerSecond = guidance.speedCmPerSecond.takeIf { guidance.active },
+                mayReviewNow = {
+                    val now = com.anpfuel.app.ui.map.GuidanceServiceState.current()
+                    com.anpfuel.domain.enterprise.route.DrivingModePolicy.canReview(now.active, now.speedCmPerSecond)
+                },
                 onNavigateTripStop = { target ->
                     pendingRouteTarget = target
                     navController.navigateToTabBase(Routes.MAP)

@@ -201,6 +201,8 @@ type ReviewAttachment struct {
 }
 
 type ReviewView struct {
+	TankNumber int32  `json:"tank_number,omitempty"`
+	TankReason string `json:"tank_reason,omitempty"`
 	RevisionEvidence
 	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
 	// Who paid and how, as the author recorded: the reviewer decides a company

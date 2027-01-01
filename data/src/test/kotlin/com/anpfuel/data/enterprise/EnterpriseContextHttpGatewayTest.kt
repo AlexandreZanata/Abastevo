@@ -85,6 +85,26 @@ class EnterpriseContextHttpGatewayTest {
     private fun body(request: Request): JSONObject = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
     private fun error(value: EnterpriseAccessError, result: EnterpriseAccessResult<*>) = assertEquals(EnterpriseAccessResult.Err(value), result)
 
+
+    @Test fun `only selected explicit non-pilot organizations with bounded future GPS leases qualify`() = runBlocking {
+        val now = java.time.Instant.parse("2026-12-30T10:00:00Z")
+        var reply = read(metadata().put("data_mode", "SYNTHETIC"))
+        val fixture = Fixture { request, index -> if (index == 0) response(request, login().toString(), cookie = true)
+            else response(request, reply.toString()) }
+        val gateway = EnterpriseContextHttpGateway(fixture.client) { now }
+        val binding = (gateway.open() as EnterpriseAccessResult.Ok).value
+        suspend fun lease() = (gateway.read(binding, summary()) as EnterpriseAccessResult.Ok).value.fieldGpsUntil
+        assertEquals(null, lease())
+        for (v in listOf("invalid", now.toString(), now.plusSeconds(301).toString())) {
+            reply.put("field_gps_until", v)
+            assertEquals(null, lease())
+        }
+        reply.put("field_gps_until", now.plusSeconds(240).toString())
+        assertEquals(now.plusSeconds(240), lease())
+        reply = read().put("field_gps_until", now.plusSeconds(240).toString())
+        assertEquals(null, lease())
+    }
+
     @Test fun `own fueling decisions only disclose the matching synthetic record with the company proof`() = runBlocking {
         fun values() = JSONObject().put("product", "DIESEL_S10").put("unit", "L").put("quantity", "50000").put("paid_centavos", "32450").put("fill", "FULL")
         fun review() = JSONObject().put("fueling_id", c).put("sequence", 3).put("revision", 1).put("state", "RETURNED")

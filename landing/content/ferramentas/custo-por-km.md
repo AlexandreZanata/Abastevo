@@ -49,7 +49,7 @@ Para entender por que o litro custa o que custa, leia [como é formado o preço 
 
 ## No aplicativo
 
-O aplicativo Android do abastevo, em desenvolvimento, traz dois números úteis para esta conta:
+O aplicativo Android do abastevo traz dois números úteis para esta conta:
 
 1. Com um veículo cadastrado em "Veículos", o cartão "Custo para encher o tanque" da tela inicial mostra o preço de referência da semana aplicado ao seu tanque.
 2. Na ficha de um posto, "Rota e ir" mostra a distância do trajeto. Multiplique a distância pelo custo por quilômetro para estimar o gasto de um desvio.

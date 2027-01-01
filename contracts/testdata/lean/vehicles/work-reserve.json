@@ -1,0 +1,17 @@
+{"model":"vehicles/work-reserve","rules":["B-BR-DRV-14"],"cases":[
+{"in":{"actual":[],"links":[],"reserves":[]},"out":{"actual":0,"additional":0,"missing":""}},
+{"in":{"actual":[],"links":[],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":{"actual":0,"additional":1100,"missing":""}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":{"actual":1100,"additional":1100,"missing":""}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[["tyres","bill"]],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":{"actual":1100,"additional":200,"missing":""}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"},{"amount":250,"here":true,"id":"note"}],"links":[["tyres","bill"],["oil","note"]],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":{"actual":1350,"additional":0,"missing":""}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[],"reserves":[{"amount":900,"id":"tyres"},{"amount":null,"id":"blank"}]},"out":{"actual":1100,"additional":null,"missing":"model-assumptions-missing"}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[["blank","bill"]],"reserves":[{"amount":900,"id":"tyres"},{"amount":null,"id":"blank"}]},"out":{"actual":1100,"additional":900,"missing":""}},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[["tyres","bill"],["oil","bill"]],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":null},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"},{"amount":250,"here":true,"id":"note"}],"links":[["tyres","bill"],["tyres","note"]],"reserves":[{"amount":900,"id":"tyres"},{"amount":200,"id":"oil"}]},"out":null},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[["oil","bill"]],"reserves":[{"amount":900,"id":"tyres"}]},"out":null},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"}],"links":[["tyres","note"]],"reserves":[{"amount":900,"id":"tyres"}]},"out":null},
+{"in":{"actual":[],"links":[],"reserves":[{"amount":900,"id":"tyres"},{"amount":900,"id":"tyres"}]},"out":null},
+{"in":{"actual":[{"amount":5,"here":true,"id":"tyres"}],"links":[],"reserves":[{"amount":900,"id":"tyres"}]},"out":null},
+{"in":{"actual":[],"links":[],"reserves":[{"amount":-1,"id":"tyres"}]},"out":null},
+{"in":{"actual":[{"amount":1100,"here":true,"id":"bill"},{"amount":1100,"here":true,"id":"bill"}],"links":[],"reserves":[{"amount":900,"id":"tyres"}]},"out":null}
+]}

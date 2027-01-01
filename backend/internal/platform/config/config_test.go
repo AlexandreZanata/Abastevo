@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
 )
 
 // envFunc builds a lookup func from a static map for hermetic tests.
@@ -195,6 +197,12 @@ func TestLoadTrainingTermsDigest(t *testing.T) {
 	cfg, err = load(envFunc(map[string]string{keyTrainingTermsDigest: defaultTrainingTermsDigest}))
 	if err != nil || cfg.TrainingTermsDigest != defaultTrainingTermsDigest {
 		t.Errorf("explicit digest must apply, got %q, %v", cfg.TrainingTermsDigest, err)
+	}
+	// A release changes the images and keeps the settings of the server: the
+	// digest of the replaced text must not stop the start, nor stay in force.
+	cfg, err = load(envFunc(map[string]string{keyTrainingTermsDigest: legal.PreviousDigest}))
+	if err != nil || cfg.TrainingTermsDigest != legal.Digest || legal.PreviousDigest == legal.Digest {
+		t.Errorf("digest of the replaced text: got %q, %v", cfg.TrainingTermsDigest, err)
 	}
 	for _, bad := range []string{"ab12", strings.Repeat("a", 64), "741dcce562dd29959c5fca09ad5ebd6f986fa6e94c80c2e556fe3f6f80beac48", "UPPERCASE", "not hex!", strings.Repeat("a", 129), "0x12"} {
 		if _, err := load(envFunc(map[string]string{keyTrainingTermsDigest: bad})); err == nil {

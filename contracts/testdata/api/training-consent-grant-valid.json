@@ -5,8 +5,8 @@
   "valid": true,
   "provenance": "CS09C consent wire shape; synthetic",
   "value": {
-    "terms_version": "training-terms-v1",
-    "terms_digest": "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce",
+    "terms_version": "training-terms-v2",
+    "terms_digest": "4ecc34fb9228f6c186c15e7f0e97d43b4042c4b223912071db1198af4fa5996d",
     "revision": 1
   }
 }

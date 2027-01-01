@@ -1,6 +1,8 @@
 package com.anpfuel.domain.repository
 
 import com.anpfuel.domain.model.ContributionScope
+import java.time.Instant
+import java.time.OffsetDateTime
 
 /**
  * CS11A — Training-consent wire contract (B-BR-CS06).
@@ -22,12 +24,15 @@ enum class TrainingConsentRejectKind {
     OFFLINE,
 }
 
+enum class TrainingConsentPurpose { TRAINING, OCR_EVALUATION }
+
 data class TrainingConsentReceipt(
     val state: String,
     val revision: Long,
     val termsVersion: String,
     val replayed: Boolean,
     val deleteOwnedTrainingAssets: Boolean = false,
+    val purpose: TrainingConsentPurpose? = null,
 )
 
 data class TrainingConsentStatus(
@@ -39,7 +44,23 @@ data class TrainingConsentStatus(
     val needsRegrant: Boolean,
     /** Server decision instant (RFC 3339) of the current state, when the server reports it. */
     val decidedAt: String? = null,
-)
+    val purpose: TrainingConsentPurpose? = null,
+) {
+    /** Only a capture authorized after the current, reviewed grant can be selected. */
+    fun photoEvaluationRevision(
+        approvedTerms: TrainingTermsDocument,
+        captureIssuedAtMillis: Long,
+        capturedAtMillis: Long,
+    ): Long? {
+        if (!granted || state != "GRANTED" || needsRegrant || revision <= 0 ||
+            purpose != TrainingConsentPurpose.OCR_EVALUATION ||
+            termsVersion != approvedTerms.version || termsDigest != approvedTerms.digest ||
+            captureIssuedAtMillis <= 0 || capturedAtMillis < captureIssuedAtMillis) return null
+        val grant = decidedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+            ?: return null
+        return revision.takeIf { Instant.ofEpochMilli(captureIssuedAtMillis).isAfter(grant) }
+    }
+}
 
 class TrainingConsentException(
     val kind: TrainingConsentRejectKind,

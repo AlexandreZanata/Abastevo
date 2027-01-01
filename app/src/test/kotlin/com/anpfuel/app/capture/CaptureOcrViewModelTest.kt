@@ -18,6 +18,15 @@ import com.anpfuel.application.port.OcrPort
 import com.anpfuel.application.portable.PhotoFlow
 import com.anpfuel.application.usecase.capture.ConfirmPriceCaptureUseCase
 import com.anpfuel.application.usecase.contribution.EnqueueContributionUseCase
+import com.anpfuel.application.usecase.contribution.EnqueueReviewOutcome
+import com.anpfuel.application.usecase.privacy.TrainingConsentOutcome
+import com.anpfuel.application.usecase.privacy.TrainingConsentUseCase
+import com.anpfuel.data.local.preferences.TrainingTermsSource
+import com.anpfuel.domain.repository.TrainingConsentPurpose
+import com.anpfuel.domain.repository.TrainingConsentStatus
+import com.anpfuel.domain.repository.TrainingTermsDocument
+import java.time.Instant
+import kotlinx.coroutines.launch
 import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
 import com.anpfuel.application.usecase.directory.GetNearbyServerStationsUseCase
 import com.anpfuel.application.usecase.directory.NearbyServerStationsOutcome
@@ -80,6 +89,8 @@ class CaptureOcrViewModelTest {
         owned: GetOwnedContributionsUseCase = mockk(relaxed = true),
         nearbyDeferred: CompletableDeferred<NearbyServerStationsOutcome>? = null,
         directorySearch: (suspend (String,String,Int) -> com.anpfuel.domain.discovery.ServerStationPage)? = null,
+        trainingConsent: TrainingConsentUseCase? = null,
+        trainingTerms: TrainingTermsSource? = null,
     ): CaptureOcrViewModel {
         val flags = object : CaptureOcrFlagProvider {
             override fun isEnabled(): Boolean = enabled
@@ -106,7 +117,8 @@ class CaptureOcrViewModelTest {
             directorySearch?.invoke(firstArg(),secondArg(),thirdArg()) ?: com.anpfuel.domain.discovery.ServerStationPage(listOf(
                 ServerStation.create("123e4567-e89b-12d3-a456-426614174000", "Test Station", StationLocationQuality.UNKNOWN, null, null, null, "5103403", "MT", null)), null)
         }
-        return CaptureOcrViewModel(useCase, handler, flags, enqueue, locations, nearbyUseCase, photos, locationSource, gate, pixels, saved, city, stationGateway, owned)
+        return CaptureOcrViewModel(useCase, handler, flags, enqueue, locations, nearbyUseCase, photos, locationSource,
+            gate, pixels, saved, city, stationGateway, owned, trainingConsent = trainingConsent, trainingTerms = trainingTerms)
     }
 
     @Test
@@ -374,12 +386,169 @@ class CaptureOcrViewModelTest {
             permission.ownerScope, permission.origin), "capturedAt" to (permission.issuedAtMillis + 500), "photoId" to "photo-1"))
     }
 
+    private fun evaluationFixture(
+        consent: TrainingConsentUseCase,
+        gate: PhotoCaptureGate,
+    ): Pair<CaptureOcrViewModel, TrainingConsentOutcome.Status> {
+        val saved = reviewedState()
+        val receipt = saved.get<ArrayList<String>>("receipt")!!
+        receipt[5] = "account:synthetic:key"
+        saved["receipt"] = receipt
+        saved["reviewUri"] = "private-review"
+        saved["amount.ETHANOL"] = "4,32"
+        val terms = TrainingTermsDocument("training-terms-v2", "synthetic-digest", "Synthetic terms")
+        val source = mockk<TrainingTermsSource>()
+        every { source.read() } returns terms
+        val vm = viewModel(
+            true, true, gate = gate, saved = saved,
+            photo = PhotoFlow.PhotoResult.Ready("photo-2", 120_000, 1),
+            trainingConsent = consent, trainingTerms = source,
+        )
+        vm.bindTarget(stationId, "ETHANOL")
+        val status = TrainingConsentStatus(
+            true, "GRANTED", terms.version, terms.digest, 12, false,
+            Instant.ofEpochMilli(receipt[2].toLong() - 1).toString(),
+            TrainingConsentPurpose.OCR_EVALUATION,
+        )
+        return vm to TrainingConsentOutcome.Status(status, false)
+    }
+
+    @Test fun evaluationIsUncheckedAndASelectedPhotoKeepsOnlyItsCurrentRevision() = runTest(dispatcher) {
+        for ((select, canQueue) in listOf(false to true, true to false, true to true)) {
+            val consent = mockk<TrainingConsentUseCase>()
+            val gate = mockk<PhotoCaptureGate>()
+            every { gate.isCurrent(any()) } returns true
+            val (vm, status) = evaluationFixture(consent, gate)
+            runCurrent()
+            io.mockk.coEvery { consent.status(any()) } returns status
+            io.mockk.coEvery { consent.canQueuePhotoEvaluation(any(), 12) } returns canQueue
+            val request = CompletableDeferred<EnqueueContributionUseCase.Request>()
+            io.mockk.coEvery { enqueue.invokeReview(any()) } coAnswers {
+                request.complete(firstArg<List<EnqueueContributionUseCase.Request>>().single())
+                EnqueueReviewOutcome.Disabled
+            }
+            vm.loadPhotoEvaluation()
+            assertEquals(false, vm.photoEvaluation.value?.selected)
+            if (select) vm.setPhotoEvaluation(true)
+            vm.submitContributions()
+            val context = request.await().photoContext!!
+            assertEquals(if (select && canQueue) 12L else null, context.ocrEvaluationConsentRevision)
+        }
+    }
+
+    @Test fun replacingThePhotoRequiresASeparateUncheckedChoice() = runTest(dispatcher) {
+        val consent = mockk<TrainingConsentUseCase>()
+        val gate = mockk<PhotoCaptureGate>()
+        every { gate.isCurrent(any()) } returns true
+        val (vm, status) = evaluationFixture(consent, gate)
+        runCurrent()
+        io.mockk.coEvery { consent.status(any()) } returns status
+        vm.loadPhotoEvaluation()
+        vm.setPhotoEvaluation(true)
+        assertEquals(true, vm.photoEvaluation.value?.selected)
+        vm.replacePhoto(byteArrayOf(1, 2, 3), "image/jpeg")
+        assertNull(vm.photoEvaluation.value)
+        vm.photoId.first { it == "photo-2" }
+        vm.loadPhotoEvaluation()
+        assertEquals("photo-2", vm.photoEvaluation.value?.photoId)
+        assertEquals(false, vm.photoEvaluation.value?.selected)
+    }
+
+    @Test fun delayedStatusCannotAuthorizeAnotherAccountOrAReplacedReview() = runTest(dispatcher) {
+        for (changeAccount in listOf(true, false)) {
+            val consent = mockk<TrainingConsentUseCase>()
+            val gate = mockk<PhotoCaptureGate>()
+            every { gate.isCurrent(any()) } returns true
+            val (vm, status) = evaluationFixture(consent, gate)
+            runCurrent()
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<TrainingConsentOutcome>()
+            io.mockk.coEvery { consent.status(any()) } coAnswers { started.complete(Unit); response.await() }
+            val read = launch { vm.loadPhotoEvaluation() }
+            started.await()
+            if (changeAccount) every { gate.isCurrent(any()) } returns false
+            else assertTrue(vm.discardReviewForStationChange())
+            response.complete(status)
+            read.join()
+            assertNull(vm.photoEvaluation.value)
+            if (!changeAccount) {
+                // The discard reopens the station picker. Let its real IO coroutine finish before resetting Main.
+                vm.stationResults.first { it.isNotEmpty() }
+                vm.stationSearchBusy.first { !it }
+            }
+        }
+    }
+
+    @Test
+    fun restoresTheFrozenReviewBeforeOfferingAnotherChoice() = runTest(dispatcher) {
+        val commandId = validReceipt().captureId + ":ETHANOL"
+        for (phase in listOf(
+            com.anpfuel.domain.repository.OwnedContributionPhase.IN_FLIGHT,
+            com.anpfuel.domain.repository.OwnedContributionPhase.ACKNOWLEDGED,
+        )) {
+            val local = mockk<com.anpfuel.domain.repository.ContributionOutboxRepository>()
+            val scope = com.anpfuel.domain.model.ContributionScope("synthetic-owner", "https://example.invalid")
+            val remote = com.anpfuel.domain.repository.ContributionRemoteStatus.RECEIVED.takeIf {
+                phase == com.anpfuel.domain.repository.OwnedContributionPhase.ACKNOWLEDGED
+            }
+            val frozen = com.anpfuel.domain.repository.OwnedContribution(
+                commandId, 1, 1, phase, scope = scope, remoteStatus = remote,
+            )
+            io.mockk.coEvery { local.findOwned(any()) } coAnswers {
+                frozen.takeIf { it.commandId == firstArg<String>() }
+            }
+            val owned = GetOwnedContributionsUseCase(local) { scope }
+            val gate = mockk<PhotoCaptureGate>()
+            every { gate.isCurrent(any()) } returns true
+            val saved = reviewedState().apply {
+                this["reviewUri"] = "private-review"
+                this["amount.ETHANOL"] = "4,32"
+            }
+            val vm = viewModel(true, true, gate = gate, saved = saved, owned = owned)
+            vm.bindTarget(stationId, "ETHANOL")
+            vm.submitContributions()
+            runCurrent()
+            assertEquals(listOf(commandId), vm.submittedIds)
+            assertEquals(arrayListOf(commandId), saved.get<ArrayList<String>>("submittedIds"))
+            assertTrue(if (remote == null) vm.submit.value is CaptureOcrViewModel.SubmitState.Queued
+                else vm.submit.value is CaptureOcrViewModel.SubmitState.Sent)
+            assertNull(vm.photoEvaluation.value)
+            vm.submitContributions()
+            io.mockk.coVerify(exactly = 0) { enqueue.invokeReview(any()) }
+        }
+    }
+
+    @Test
+    fun failedRecoveryStaysLockedAndRetryReadsTheAlreadyCommittedReview() = runTest(dispatcher) {
+        val id = validReceipt().captureId + ":ETHANOL"
+        val status = com.anpfuel.application.usecase.contribution.OwnedContributionStatus(
+            id, 1, 1, com.anpfuel.domain.contribution.ContributionState.Pending,
+        )
+        val owner = mockk<GetOwnedContributionsUseCase>()
+        io.mockk.coEvery { owner.byCommands(any(), any()) } throws java.io.IOException("synthetic read failure") andThen listOf(status)
+        val gate = mockk<PhotoCaptureGate>()
+        every { gate.isCurrent(any()) } returns true
+        val saved = reviewedState().apply {
+            this["reviewUri"] = "private-review"
+            this["conditional"] = true
+        }
+        val vm = viewModel(true, true, gate = gate, saved = saved, owned = owner)
+        runCurrent()
+        assertTrue(vm.restoringReview.value)
+        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.Failed)
+        vm.submitContributions()
+        runCurrent()
+        assertFalse(vm.restoringReview.value)
+        assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.Sent)
+        io.mockk.coVerify(exactly = 0) { enqueue.invokeReview(any()) }
+    }
+
     private fun queuedState() = SavedStateHandle(mapOf(
         "queuedCount" to 1, "submittedIds" to arrayListOf("mine"), "reviewUri" to "private-review"))
 
     @Test fun `restored server received review confirms sent immediately without waiting for validation`() = runTest(dispatcher) {
         val owned = mockk<GetOwnedContributionsUseCase>()
-        io.mockk.coEvery { owned.invoke() } returns listOf(
+        io.mockk.coEvery { owned.byCommands(any(), any()) } returns listOf(
             com.anpfuel.application.usecase.contribution.OwnedContributionStatus("mine",1,1,
                 com.anpfuel.domain.contribution.ContributionState.Pending))
         val vm = viewModel(true,true,saved=queuedState(),owned=owned)
@@ -396,7 +565,7 @@ class CaptureOcrViewModelTest {
             com.anpfuel.application.usecase.contribution.OwnedContributionStatus("foreign",1,1,
                 com.anpfuel.domain.contribution.ContributionState.Accepted)))) {
             val owned = mockk<GetOwnedContributionsUseCase>()
-            io.mockk.coEvery { owned.invoke() } returns statuses
+            io.mockk.coEvery { owned.byCommands(any(), any()) } returns statuses
             val vm = viewModel(true,true,saved=queuedState(),owned=owned)
             advanceUntilIdle()
             assertTrue(vm.submit.value is CaptureOcrViewModel.SubmitState.Queued)
@@ -653,13 +822,19 @@ class CaptureOcrViewModelTest {
         every { gate.isCurrent(any()) } returns true
         val vm = viewModel(true, true, gate = gate, saved = saved)
         vm.bindTarget(stationId, "ETHANOL")
+        runCurrent()
+        assertFalse(vm.restoringReview.value)
         vm.setFuelAmount(FuelProduct.ETHANOL, "4,999")
         vm.startCameraSession()
         advanceUntilIdle()
+        assertEquals(CameraPhase.OPENING, vm.cameraPhase.value)
         vm.cameraOpened("new")
         vm.photoWritten()
         val recovered = viewModel(true, false, gate = gate, saved = saved)
         recovered.bindEntryTarget(stationId, "ETHANOL")
+        runCurrent()
+        assertFalse(recovered.restoringReview.value)
+        assertEquals("new", recovered.pendingUri())
         assertFalse(recovered.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "new"))
         recovered.cameraCancelled()
         assertEquals("original", recovered.reviewUri.value)

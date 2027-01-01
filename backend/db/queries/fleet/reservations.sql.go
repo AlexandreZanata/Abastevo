@@ -353,7 +353,7 @@ type FulfilReservationRowParams struct {
 	Revision int64  `json:"revision"`
 }
 
-// Compare-and-set of CONFIRMED -> FULFILLED with the linked trip.
+// Compare-and-set of CONFIRMED -> FULFILLED with its trip.
 func (q *Queries) FulfilReservationRow(ctx context.Context, arg FulfilReservationRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, fulfilReservationRow,
 		arg.TripID,
@@ -365,6 +365,41 @@ func (q *Queries) FulfilReservationRow(ctx context.Context, arg FulfilReservatio
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const fulfillableEmployeeReservation = `-- name: FulfillableEmployeeReservation :one
+SELECT id::text AS id,revision FROM org_asset_reservations
+WHERE org_id=CAST($1::text AS uuid) AND employee_id=CAST($2::text AS uuid) AND asset_id=CAST($3::text AS uuid)
+ AND state='CONFIRMED' AND transaction_timestamp()<org_asset_reservation_deadline(starts_at,ends_at,no_show_tolerance)
+ AND starts_at-make_interval(secs=>$4::int)<=$5::timestamptz AND $5::timestamptz<ends_at
+ORDER BY starts_at,id LIMIT 1 FOR UPDATE
+`
+
+type FulfillableEmployeeReservationParams struct {
+	OrgID        string             `json:"org_id"`
+	EmployeeID   string             `json:"employee_id"`
+	AssetID      string             `json:"asset_id"`
+	EarlySeconds int32              `json:"early_seconds"`
+	Declared     pgtype.Timestamptz `json:"declared"`
+}
+
+type FulfillableEmployeeReservationRow struct {
+	ID       string `json:"id"`
+	Revision int64  `json:"revision"`
+}
+
+// B-BR-EMP-414: the same choice among the reservations that name the driver.
+func (q *Queries) FulfillableEmployeeReservation(ctx context.Context, arg FulfillableEmployeeReservationParams) (FulfillableEmployeeReservationRow, error) {
+	row := q.db.QueryRow(ctx, fulfillableEmployeeReservation,
+		arg.OrgID,
+		arg.EmployeeID,
+		arg.AssetID,
+		arg.EarlySeconds,
+		arg.Declared,
+	)
+	var i FulfillableEmployeeReservationRow
+	err := row.Scan(&i.ID, &i.Revision)
+	return i, err
 }
 
 const fulfillableMissionReservation = `-- name: FulfillableMissionReservation :one
@@ -787,7 +822,7 @@ func (q *Queries) ReservationCommandReceipt(ctx context.Context, arg Reservation
 }
 
 const reservationForUpdate = `-- name: ReservationForUpdate :one
-SELECT id::text AS id,asset_id::text AS asset_id,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
+SELECT id::text AS id,asset_id::text AS asset_id,COALESCE(employee_id::text,'')::text AS employee_id,(mission_id IS NOT NULL)::boolean AS mission,requested_by::text AS requested_by,state,revision,starts_at,ends_at,no_show_tolerance,(confirmed_at IS NOT NULL)::boolean AS confirmed,ended_at
 FROM org_asset_reservations WHERE org_id=CAST($1::text AS uuid) AND id=CAST($2::text AS uuid)
 FOR UPDATE
 `
@@ -800,6 +835,8 @@ type ReservationForUpdateParams struct {
 type ReservationForUpdateRow struct {
 	ID              string             `json:"id"`
 	AssetID         string             `json:"asset_id"`
+	EmployeeID      string             `json:"employee_id"`
+	Mission         bool               `json:"mission"`
 	RequestedBy     string             `json:"requested_by"`
 	State           string             `json:"state"`
 	Revision        int64              `json:"revision"`
@@ -816,6 +853,8 @@ func (q *Queries) ReservationForUpdate(ctx context.Context, arg ReservationForUp
 	err := row.Scan(
 		&i.ID,
 		&i.AssetID,
+		&i.EmployeeID,
+		&i.Mission,
 		&i.RequestedBy,
 		&i.State,
 		&i.Revision,

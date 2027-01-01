@@ -78,16 +78,26 @@ func (a *Admin) RegisterRoutes(r chi.Router) {
 func (a *Admin) available(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !a.Service.Available() {
-			refuse(w, r, application.ErrUnavailable)
+			closed(w, r)
 			return
 		}
 		next(w, r)
 	}
 }
 
+// closed answers while the helpdesk is switched off or every download place is
+// taken. Neither is a failure, so it writes nothing to the log.
+func closed(w http.ResponseWriter, r *http.Request) {
+	httpapi.NoteExpected(r.Context())
+	adminhttp.WriteError(w, r, http.StatusServiceUnavailable, "helpdesk.unavailable")
+}
+
 // refuse answers in the shape of the administration.
 func refuse(w http.ResponseWriter, r *http.Request, err error) {
 	status, code := refusal(err)
+	if status == http.StatusServiceUnavailable {
+		httpapi.NoteFailure(r.Context(), err)
+	}
 	adminhttp.WriteError(w, r, status, "helpdesk."+code)
 }
 
@@ -115,10 +125,12 @@ type adminSummaryJSON struct {
 	LastMessageAt string  `json:"last_message_at"`
 }
 
-// adminQueueItemJSON is one row of the queue, with its last message.
+// adminQueueItemJSON is one row of the queue, with its last message and since
+// when it is in its state, which orders the queue (B-BR-BO-53).
 type adminQueueItemJSON struct {
 	adminSummaryJSON
 	lastMessageJSON
+	WaitingSince string `json:"waiting_since"`
 }
 
 func adminSummary(r application.Report) adminSummaryJSON {
@@ -183,7 +195,9 @@ func (a *Admin) queue(w http.ResponseWriter, r *http.Request) {
 		answer.NextCursor = seal(a.CursorSecret, filter, application.Position{At: last.WaitingSince, ID: last.ID})
 	}
 	for _, item := range reports {
-		answer.Items = append(answer.Items, adminQueueItemJSON{adminSummaryJSON: adminSummary(item), lastMessageJSON: lastMessage(item)})
+		answer.Items = append(answer.Items, adminQueueItemJSON{
+			adminSummaryJSON: adminSummary(item), lastMessageJSON: lastMessage(item), WaitingSince: stamp(item.WaitingSince),
+		})
 	}
 	adminhttp.WriteJSON(w, http.StatusOK, answer)
 }
@@ -277,12 +291,12 @@ func (a *Admin) reply(w http.ResponseWriter, r *http.Request) {
 	}
 	messageID, err := a.Service.NewID()
 	if err != nil {
-		refuse(w, r, application.ErrUnavailable)
+		refuse(w, r, err)
 		return
 	}
 	token, err := a.Service.NewID()
 	if err != nil {
-		refuse(w, r, application.ErrUnavailable)
+		refuse(w, r, err)
 		return
 	}
 	a.command(w, r, m, func(ctx context.Context, tx pgx.Tx, reportID string) (domain.Status, error) {
@@ -358,7 +372,7 @@ func (a *Admin) content(w http.ResponseWriter, r *http.Request) {
 	release, ok := a.downloads.take(r.Context())
 	if !ok {
 		retryAfter(w, placeWait)
-		refuse(w, r, application.ErrUnavailable)
+		closed(w, r)
 		return
 	}
 	defer release()

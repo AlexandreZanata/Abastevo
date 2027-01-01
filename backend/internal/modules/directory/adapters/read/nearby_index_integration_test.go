@@ -28,14 +28,14 @@ import (
 func seedDirectory(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	for _, statement := range []string{`
-		INSERT INTO directory_stations (id, display_name, legal_name, address_source, address, municipality_code, state, status, current_quality, current_revision_id, current_point)
+		INSERT INTO directory_stations (id, display_name, legal_name, address_source, address, municipality_code, state, status, current_quality, current_point)
 		SELECT gen_random_uuid(),
 			CASE WHEN n % 17 = 0 THEN 'JOAO SILVA 12345678909' WHEN n % 13 = 0 THEN 'Posto "A&B" <' || n || '>' ELSE 'Posto São ' || n END,
 			CASE WHEN n % 5 = 0 THEN NULL WHEN n % 19 = 0 THEN '123.456.789-09' ELSE 'Razão ' || n || E'\u2028' END,
 			CASE WHEN n % 3 = 0 THEN 'rfb' END,
 			CASE n % 4 WHEN 0 THEN '{}'::jsonb WHEN 1 THEN jsonb_build_object('raw', 'Rua ' || n, 'uf', 'SP', 'number', n, 'nested', jsonb_build_object('b', 1.50, 'a', NULL)) ELSE jsonb_build_object('street', 'R. "X" & Y', 'number', n::text) END,
 			CASE WHEN n % 7 <> 0 THEN '3550308' END, CASE WHEN n % 11 <> 0 THEN 'SP' END, CASE WHEN n % 23 = 0 THEN 'inactive' WHEN n % 29 = 0 THEN 'suspended' WHEN n % 31 = 0 THEN 'revoked' ELSE 'active' END,
-			CASE WHEN n % 2 = 0 THEN 'reviewed' ELSE 'address-point' END, CASE WHEN n % 3 <> 0 THEN gen_random_uuid() END,
+			CASE WHEN n % 2 = 0 THEN 'reviewed' ELSE 'address-point' END,
 			CASE WHEN n > 2400 THEN NULL
 				WHEN n > 2370 THEN ST_SetSRID(ST_MakePoint(CASE WHEN n % 2 = 0 THEN 179.95 ELSE -179.95 END + (n % 9) * 0.004, (n % 5) * 0.01), 4326)::geography
 				WHEN n > 2340 THEN ST_SetSRID(ST_MakePoint(n * 37 % 360 - 180, (89.95 + (n % 5) * 0.01) * (CASE WHEN n % 2 = 0 THEN 1 ELSE -1 END)), 4326)::geography
@@ -43,6 +43,12 @@ func seedDirectory(t *testing.T, pool *pgxpool.Pool) {
 				ELSE ST_SetSRID(ST_MakePoint((ARRAY[-46.63,-49.27,-60.02])[1 + n % 3] + ((n * 7919) % 401 - 200) / 1700.0, (ARRAY[-23.55,-16.68,2.82])[1 + n % 3] + ((n * 104729) % 397 - 198) / 1700.0), 4326)::geography
 			END
 		FROM generate_series(1, 2600) AS n`, `
+		WITH revision AS (
+			INSERT INTO directory_location_revisions (id, station_id, point, quality, provider, source_reference)
+			SELECT gen_random_uuid(), id, COALESCE(current_point, 'SRID=4326;POINT(0 0)'), current_quality, 'synthetic', 'test'
+			FROM directory_stations WHERE get_byte(uuid_send(id), 2) % 3 <> 0
+			RETURNING id, station_id)
+		UPDATE directory_stations AS s SET current_revision_id = revision.id FROM revision WHERE s.id = revision.station_id`, `
 		INSERT INTO directory_identifiers (id, station_id, kind, normalized_value, valid_to)
 		SELECT gen_random_uuid(), id, 'CNPJ', (11222333000000 + row_number() OVER (ORDER BY id))::text, CASE WHEN get_byte(uuid_send(id), 0) % 9 = 0 THEN now() END
 		FROM directory_stations WHERE get_byte(uuid_send(id), 1) % 6 <> 0`, `

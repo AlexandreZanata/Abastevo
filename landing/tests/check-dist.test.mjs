@@ -53,7 +53,7 @@ test('a fresh build passes the extended check and reports counts', () => {
 });
 
 test('check rejects a page that leaves the shared opening', () => {
-  expectFailure((dir) => patch(dir, 'guias/index.html', '<nav class="breadcrumb-nav"', '<p>Guias</p><nav class="breadcrumb-nav"'),
+  expectFailure((dir) => patch(dir, 'guias/index.html', '<nav class="site-crumb"', '<p>Guias</p><nav class="site-crumb"'),
     /guias\/index\.html does not open with the shared breadcrumb/);
   expectFailure((dir) => patch(dir, 'sobre/index.html', 'class="legal-page">\n    <div class="shell">', 'class="legal-page">\n    <div class="container">'), /sobre\/index\.html does not open/);
 });
@@ -83,13 +83,19 @@ test('check rejects broken internal links but allowlists portal routes', () => {
   expectFailure((dir) => patch(dir, 'guias/index.html', 'href="/guias/dados/"', 'href="/guias/inexistente/"'), /nonexistent local resource: \/guias\/inexistente\//);
   expectFailure((dir) => patch(dir, 'sobre/index.html', 'href="/politica-editorial/"', 'href="/#nao-existe"'), /missing home anchor \/#nao-existe/);
   expectFailure((dir) => patch(dir, 'sobre/index.html', 'href="/precos/"', 'href="/en/fuel-prices-typo/"'), /nonexistent local resource: \/en\/fuel-prices-typo\//);
-  const dir = mutated((d) => patch(d, 'sobre/index.html', 'href="/precos/"',
-    'href="/postos/qualquer/"><span></span></a><a href="/en/fuel-prices/"><span></span></a><a href="/es/metodologia/"'));
+  const dir = mutated((d) => patch(d, 'sobre/index.html', '<div class="footer-legal">',
+    '<div class="footer-legal"><a href="/postos/qualquer/"></a><a href="/en/fuel-prices/"></a><a href="/es/metodologia/"></a>'));
   try {
     assert.ok(checkDist({ distDir: dir }).ok, 'portal paths are external to the landing');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('check blocks a page without the whole header, the current entry or the shared breadcrumb', () => {
+  expectFailure((dir) => patch(dir, 'ia/index.html', '>API</a>', '></a>'), /ia\/index\.html header must list/);
+  expectFailure((dir) => patch(dir, 'ia/index.html', '<a href="/ia/" aria-current="page">', '<a href="/ia/">'), /entry IA has aria-current ""/);
+  expectFailure((dir) => patch(dir, 'sobre/index.html', '<nav class="site-crumb"', '<nav class="breadcrumb-nav"'), /draws its own breadcrumb/);
 });
 
 test('check measures the meta description as text, not as escaped HTML', () => {

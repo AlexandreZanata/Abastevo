@@ -130,7 +130,7 @@ func ProposeDerivative(candidate PromotionCandidate, consent *Consent, verdict S
 		consent.ContributorRef != strings.TrimSpace(candidate.ContributorRef) {
 		return Derivative{}, PromotionReceipt{}, ErrNotFound
 	}
-	if consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
+	if consent.Purpose != TrainingPurpose || consent.TermsVersion != TrainingTermsV1 || consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
 		return Derivative{}, PromotionReceipt{}, ErrTermsOutdated
 	}
 	if !candidate.PerImageAllowed || candidate.CapturedAt.Before(consent.GrantedAt) {
@@ -189,7 +189,7 @@ func CoveredByConsent(d Derivative, consent *Consent, currentVersion, currentDig
 	if consent.ContributorID != d.ContributorID || consent.ContributorRef != d.ContributorRef || consent.Revision != d.ConsentRevision || consent.TermsVersion != d.TermsVersion || consent.TermsDigest != d.TermsDigest {
 		return false
 	}
-	if consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
+	if consent.Purpose != TrainingPurpose || consent.TermsVersion != TrainingTermsV1 || consent.TermsVersion != currentVersion || consent.TermsDigest != currentDigest {
 		return false
 	}
 	if !d.CapturedAt.After(consent.GrantedAt) && !d.CapturedAt.Equal(consent.GrantedAt) {

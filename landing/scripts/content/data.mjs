@@ -50,6 +50,7 @@ export const PORTAL_PREFIXES = ['/precos/', '/postos/', '/consultar/', '/dados/'
 
 const PORTAL_LABELS = {
   '/precos/': 'Preços de combustíveis por estado e cidade',
+  '/precos/etanol-ou-gasolina/': 'Etanol ou gasolina por estado e cidade',
   '/consultar/': 'Consultar postos e preços',
   '/dados/': 'Dados abertos de combustíveis',
   '/metodologia/': 'Metodologia dos dados do abastevo',
@@ -69,7 +70,9 @@ export function isPortalRoute(route, locales = []) {
 
 // A portal route the landing may link to: the fixed hubs above or a state hub
 // `/precos/{uf}/` with a known lowercase UF code. Deeper portal paths are not
-// linked from authored content because the landing cannot verify them.
+// linked from authored content because the landing cannot verify them. The one
+// exception is `/precos/etanol-ou-gasolina/`: it has no place in its path, and
+// it exists while the current survey has both national means (B-BR-SEO-12).
 export function portalRouteLabel(route, locales = []) {
   if (Object.hasOwn(PORTAL_LABELS, route)) return PORTAL_LABELS[route];
   const state = /^\/precos\/([a-z]{2})\/$/.exec(route);
@@ -98,6 +101,7 @@ export function portalRouteLabel(route, locales = []) {
 }
 
 export const GITHUB_URL = 'https://github.com/AlexandreZanata/abastevo';
+export const DEVELOPERS_URL = 'https://developers.abastevo.com.br/developers/';
 
 // Short calculator names for compact navigation (footer); pages and in-body
 // lists use the full descriptive titles.

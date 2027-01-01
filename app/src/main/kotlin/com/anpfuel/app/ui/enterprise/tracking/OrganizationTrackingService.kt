@@ -28,6 +28,9 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
 import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
+import com.anpfuel.application.enterprise.EnterpriseContextGateway
+import com.anpfuel.application.enterprise.EnterpriseContextSummary
+import com.anpfuel.application.enterprise.tracking.FieldGpsLease
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueAccountLease
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
 import com.anpfuel.application.enterprise.tracking.EnterpriseTrackingService
@@ -40,6 +43,8 @@ import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
 import com.anpfuel.domain.enterprise.tracking.TrackingDevice
 import com.anpfuel.domain.enterprise.tracking.TrackingGapReason
+import com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,13 +68,22 @@ object OrganizationTrackingHost {
     class Installed(val runtime: TrackingRuntime, val service: EnterpriseTrackingService, val source: EnterpriseQueueSource,
         /** EMP-GPS-003: one delivery of the partition after batches were sealed (the ordinary queue). */
         val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit = { _, _ -> }) {
+        /** Bound to one foreground listener, including when the same tracking session is resumed. */
+        @Volatile internal var listenerId: String? = null
         override fun toString(): String = "OrganizationTrackingHost.Installed(redacted)"
     }
     @Volatile var installed: Installed? = null
+    private var grant: Pair<String, FieldGpsLease>? = null
+    @Synchronized internal fun arm(session: String, lease: FieldGpsLease) { grant = session to lease }
+    @Synchronized internal fun take(session: String, partition: EnterprisePartition): FieldGpsLease? {
+        val next = grant?.takeIf { it.first == session && it.second.selected.partition == partition } ?: return null
+        grant = null
+        return next.second.takeIf { it.remaining() > 0 }
+    }
 }
 
 /** The Android platform of the collector: the one LocationManager subscription of this service. */
-internal class AndroidTrackingPlatform(private val context: Context) : TrackingPlatform {
+internal class AndroidTrackingPlatform(private val context: Context, private val live: () -> Boolean = { true }) : TrackingPlatform {
     private val manager: LocationManager? = context.getSystemService(LocationManager::class.java)
     private var active: LocationListenerCompat? = null
 
@@ -85,12 +99,13 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
 
     override fun attach(precision: LocationPermission, sink: (TrackingFixSample) -> Unit): Boolean {
         val manager = manager ?: return false
-        if (active != null || precision == LocationPermission.NONE) return false
+        if (!live() || active != null || precision == LocationPermission.NONE) return false
         val provider = if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)
-        val request = LocationRequestCompat.Builder(5_000L).setMinUpdateIntervalMillis(5_000L)
+        val interval = if (precision == LocationPermission.PRECISE) TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L
+        val request = LocationRequestCompat.Builder(interval).setMinUpdateIntervalMillis(interval)
             .setQuality(if (precision == LocationPermission.PRECISE) LocationRequestCompat.QUALITY_HIGH_ACCURACY else LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
             .build()
-        val listener = LocationListenerCompat { location -> sink(sample(location)) }
+        val listener = LocationListenerCompat { location -> if (live()) sink(sample(location)) }
         active = listener
         return try {
             LocationManagerCompat.requestLocationUpdates(manager, provider, request, listener, Looper.getMainLooper())
@@ -111,7 +126,7 @@ internal class AndroidTrackingPlatform(private val context: Context) : TrackingP
     override fun batteryLow(): Boolean {
         val battery = context.getSystemService(BatteryManager::class.java) ?: return false
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        return level in 0 until com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy.ECONOMY_BATTERY_PERCENT && !battery.isCharging
+        return level in 0 until TrackingSamplingPolicy.ECONOMY_BATTERY_PERCENT && !battery.isCharging
     }
 
     override fun providerEnabled(precision: LocationPermission): Boolean {
@@ -155,26 +170,41 @@ object OrganizationTrackingNotifications {
 }
 
 private val collectionAllowed: Boolean
-    get() = !BuildConfig.PLAY_STORE_BUILD && BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED
+    get() = BuildConfig.ENTERPRISE_TRACKING_UI_ENABLED
+
+private val needsLease: Boolean get() = BuildConfig.PLAY_STORE_BUILD || !BuildConfig.DEBUG
+private const val EXTRA_LISTENER = "listener"
 
 class OrganizationTrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collector: TrackingCollector? = null
     private var platform: AndroidTrackingPlatform? = null
     private var watchdog: Job? = null
+    private var renewal: Job? = null
+    private var expiry: Job? = null
     private var consumer: Job? = null
     /** EMP-GPS-010: follows the collector's open gap to keep the ongoing notification truthful. */
     private var notices: Job? = null
-    private var name: String = ""
+    private class Indicator(val name: String, val listenerId: String, val stop: PendingIntent)
+    private var indicator: Indicator? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> if (collectionAllowed) begin(intent) else shutdown()
-            ACTION_STOP -> scope.launch { collector?.stopByDriver(); shutdown() }
-            ACTION_RELEASE -> scope.launch { collector?.release(); shutdown() }
-            else -> if (collector?.runningSessionId == null) shutdown()
+            ACTION_STOP, ACTION_RELEASE -> {
+                val active = collector
+                val current = indicator
+                if (active == null) shutdown()
+                else if (current != null && intent.getStringExtra(EXTRA_LISTENER) == current.listenerId) {
+                    scope.launch {
+                        if (intent.action == ACTION_STOP) active.stopByDriver() else active.release()
+                        if (active === collector) shutdown()
+                    }
+                }
+            }
+            else -> if (collector == null) shutdown()
         }
         // Never restarted by the system: a dead process is an interruption found at the next opening (BR-GPS-011).
         return START_NOT_STICKY
@@ -186,35 +216,47 @@ class OrganizationTrackingService : Service() {
                 intent.getStringExtra(EXTRA_ORGANIZATION).orEmpty())
         } catch (_: Exception) { null }
         val sessionId = intent.getStringExtra(EXTRA_SESSION).orEmpty()
-        name = intent.getStringExtra(EXTRA_NAME).orEmpty().take(120)
-        // A foreground service must show its notification at once; a refused start removes it again.
-        val shown = runCatching {
+        val installed = OrganizationTrackingHost.installed
+        val lease = partition?.let { OrganizationTrackingHost.take(sessionId, it) }
+        val name = (lease?.selected?.organizationName ?: intent.getStringExtra(EXTRA_NAME).orEmpty()).take(120)
+        // Publish immediately on the first start. A competing grant still goes through the collector's
+        // one-listener check, but must never replace the active company's name, gap or stop action.
+        val shown = collector != null || runCatching {
             OrganizationTrackingNotifications.ensureChannel(this)
-            ServiceCompat.startForeground(this, OrganizationTrackingNotifications.NOTIFICATION_ID, notification(name),
+            val listenerId = UUID.randomUUID().toString()
+            val stop = PendingIntent.getService(this, 0, Intent(this, OrganizationTrackingService::class.java)
+                .setAction(ACTION_STOP).putExtra(EXTRA_LISTENER, listenerId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT)
+            val current = Indicator(name, listenerId, stop)
+            indicator = current
+            ServiceCompat.startForeground(this, OrganizationTrackingNotifications.NOTIFICATION_ID, notification(current),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
         }.isSuccess
-        val installed = OrganizationTrackingHost.installed
-        if (!shown || partition == null || installed == null) {
+        if (!shown || partition == null || installed == null || needsLease && lease == null) {
             // EMP-GPS-010 (B-BR-EMP-544): a session the visible screen granted that cannot run in the foreground is interrupted
             // at once with the observed cause, never left shown as recording; without that grant nothing is written.
-            if (installed != null && partition != null && collector?.runningSessionId == null && installed.runtime.gate.consume(partition, sessionId)) {
+            if (installed != null && partition != null && collector == null && installed.runtime.gate.consume(partition, sessionId)) {
                 val observed = AndroidTrackingPlatform(this)
                 scope.launch {
                     runCatching {
                         installed.service.interruptUncollected(installed.source.account(), partition, sessionId, observed.bootId(),
                             TrackingDevice(observed.permission(), observed.notificationVisible()))
                     }
-                    shutdown()
+                    if (collector == null) shutdown()
                 }
-            } else if (collector?.runningSessionId == null) shutdown()
+            } else if (collector == null) shutdown()
             return
         }
+        val current = indicator ?: return shutdown()
         val active = collector ?: TrackingCollector(installed.service, installed.source, installed.runtime.gate,
-            AndroidTrackingPlatform(this).also { platform = it }, installed.deliver).also { collector = it }
+            AndroidTrackingPlatform(this) { indicator === current && (!needsLease || (lease?.remaining() ?: 0) > 0) }
+                .also { platform = it }, installed.deliver).also { collector = it }
         scope.launch {
             // EMP-GPS-015: the organization's name travels with the visible start, for the indicator of every enterprise screen.
-            when (active.begin(partition, sessionId, name)) {
+            val result = active.begin(partition, sessionId, name)
+            if (active !== collector) return@launch
+            when (result) {
                 TrackingBeginResult.STARTED -> {
+                    installed.listenerId = current.listenerId
                     installed.runtime.collector = active
                     // EMP-GPS-003: reports are recorded durably, in arrival order, off the platform callback.
                     if (consumer == null) consumer = scope.launch { active.run() }
@@ -222,9 +264,37 @@ class OrganizationTrackingService : Service() {
                     notices?.cancel()
                     notices = scope.launch { active.state.map { it.gap }.distinctUntilChanged().drop(1).collect(::showGap) }
                     startWatchdog(active)
+                    lease?.let { monitor(it, active) }
                 }
                 TrackingBeginResult.ALREADY_RUNNING -> Unit
                 else -> if (active.runningSessionId == null) shutdown()
+            }
+        }
+    }
+
+    private fun monitor(lease: FieldGpsLease, active: TrackingCollector) {
+        // Expiry runs independently of an in-flight renewal. Each location callback also checks elapsed time.
+        expiry = scope.launch {
+            while (isActive) {
+                val delayMillis = lease.remaining()
+                if (delayMillis <= 0L) {
+                    platform?.detach()
+                    active.authorizationEnded()
+                    shutdown()
+                    break
+                }
+                delay(delayMillis)
+            }
+        }
+        renewal = scope.launch {
+            while (isActive) {
+                delay(minOf(120_000L, maxOf(10_000L, lease.remaining() / 2)))
+                if (lease.remaining() == 0L || !lease.renew()) {
+                    platform?.detach()
+                    active.authorizationEnded()
+                    shutdown()
+                    break
+                }
             }
         }
     }
@@ -240,29 +310,42 @@ class OrganizationTrackingService : Service() {
     }
 
     private fun showGap(gap: TrackingGapReason?) {
+        val current = indicator ?: return
         if (!OrganizationTrackingNotifications.visible(this)) return
-        runCatching { getSystemService(NotificationManager::class.java)?.notify(OrganizationTrackingNotifications.NOTIFICATION_ID, notification(name, gap)) }
+        runCatching { getSystemService(NotificationManager::class.java)?.notify(OrganizationTrackingNotifications.NOTIFICATION_ID, notification(current, gap)) }
     }
 
     private fun shutdown() {
         watchdog?.cancel(); watchdog = null
+        renewal?.cancel(); renewal = null
+        expiry?.cancel(); expiry = null
         consumer?.cancel(); consumer = null
         notices?.cancel(); notices = null
-        val installed = OrganizationTrackingHost.installed
-        if (installed?.runtime?.collector === collector) installed?.runtime?.collector = null
+        clearListener()
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
 
-    private fun notification(name: String, gap: TrackingGapReason? = null): Notification {
-        val stop = PendingIntent.getService(this, 0, Intent(this, OrganizationTrackingService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun clearListener() {
+        val installed = OrganizationTrackingHost.installed
+        if (installed != null && installed.runtime.collector === collector) {
+            installed.listenerId = null
+            installed.runtime.collector = null
+        }
+        indicator?.stop?.cancel()
+        indicator = null
+        collector = null
+        platform?.detach()
+        platform = null
+    }
+
+    private fun notification(current: Indicator, gap: TrackingGapReason? = null): Notification {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(this, 1, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
         return NotificationCompat.Builder(this, OrganizationTrackingNotifications.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(getString(R.string.enterprise_tracking_notification_title, name))
+            .setContentTitle(getString(R.string.enterprise_tracking_notification_title, current.name))
             .setContentText(getString(when (gap) {
                 TrackingGapReason.PROVIDER_DISABLED -> R.string.enterprise_tracking_notification_gap_provider
                 TrackingGapReason.SIGNAL_LOST -> R.string.enterprise_tracking_notification_gap_signal
@@ -274,18 +357,14 @@ class OrganizationTrackingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply { open?.let(::setContentIntent) }
-            .addAction(0, getString(R.string.enterprise_tracking_stop), stop)
+            .addAction(0, getString(R.string.enterprise_tracking_stop), current.stop)
             .build()
     }
 
     override fun onDestroy() {
         watchdog?.cancel()
-        val active = collector
-        collector = null
-        val installed = OrganizationTrackingHost.installed
-        if (installed?.runtime?.collector === active) installed?.runtime?.collector = null
         // Releases only this service's listener; nothing is written on the way out.
-        platform?.detach()
+        clearListener()
         scope.cancel()
         super.onDestroy()
     }
@@ -310,6 +389,8 @@ class OrganizationTrackingService : Service() {
 
 /** What the trip screen asks of the service; a no-op when tracking is not wired (tests, rollback flag). */
 interface TrackingServiceLauncher {
+    suspend fun authorized(selected: EnterpriseContextSummary, online: Boolean): ((String) -> Unit)? =
+        { session -> launch(selected.partition, session, selected.organizationName) }
     /** Arms the one-time grant for this session and starts the service from the visible screen. */
     fun launch(partition: EnterprisePartition, sessionId: String, organizationName: String)
     /** Releases a running collector of this session without writing. */
@@ -322,15 +403,35 @@ interface TrackingServiceLauncher {
     }
 }
 
-class AndroidTrackingServiceLauncher(private val context: Context, private val runtime: TrackingRuntime) : TrackingServiceLauncher {
+class AndroidTrackingServiceLauncher(private val context: Context, private val runtime: TrackingRuntime,
+    private val gateway: EnterpriseContextGateway) : TrackingServiceLauncher {
+    override suspend fun authorized(selected: EnterpriseContextSummary, online: Boolean): ((String) -> Unit)? {
+        if (!collectionAllowed || selected.dataMode != com.anpfuel.domain.enterprise.EnterpriseDataMode.SYNTHETIC) return null
+        if (!needsLease) return super.authorized(selected, online)
+        val lease = FieldGpsLease(selected, gateway, SystemClock::elapsedRealtime)
+        if (!online || !lease.renew()) return null
+        return { session ->
+            if (lease.remaining() > 0) {
+                OrganizationTrackingHost.arm(session, lease)
+                start(selected.partition, session, selected.organizationName)
+            }
+        }
+    }
+
     override fun launch(partition: EnterprisePartition, sessionId: String, organizationName: String) {
-        if (!collectionAllowed) return
+        if (!collectionAllowed || needsLease) return
+        start(partition, sessionId, organizationName)
+    }
+
+    private fun start(partition: EnterprisePartition, sessionId: String, organizationName: String) {
         runtime.gate.arm(partition, sessionId)
         runCatching { ContextCompat.startForegroundService(context, OrganizationTrackingService.startIntent(context, partition, sessionId, organizationName)) }
     }
     override fun release(sessionId: String) {
+        val listenerId = OrganizationTrackingHost.installed?.takeIf { it.runtime === runtime }?.listenerId ?: return
         if (!runtime.running(sessionId)) return
-        runCatching { context.startService(Intent(context, OrganizationTrackingService::class.java).setAction(OrganizationTrackingService.ACTION_RELEASE)) }
+        runCatching { context.startService(Intent(context, OrganizationTrackingService::class.java)
+            .setAction(OrganizationTrackingService.ACTION_RELEASE).putExtra(EXTRA_LISTENER, listenerId)) }
     }
     override fun toString(): String = "AndroidTrackingServiceLauncher(redacted)"
 }

@@ -1114,71 +1114,71 @@ func toBindingAudit(row account.AccountBindingAudit) domain.BindingAudit {
 // BindContributor records a verified contributor binding, refusing
 // stolen-ID binds. Same-account relinks converge; a lost unique race
 // reports cross-account, like the provider-link lane.
-func (s *PGStore) BindContributor(ctx context.Context, binding domain.ContributorBinding, auditID string) error {
+func (s *PGStore) BindContributor(ctx context.Context, binding domain.ContributorBinding, auditID string) (domain.ContributorBinding, error) {
 	if binding.AccountID == "" || binding.ContributorID == "" || binding.KeyFingerprint == "" {
-		return domain.ErrBindingInvalid
+		return domain.ContributorBinding{}, domain.ErrBindingInvalid
 	}
 	accountID, err := mustUUID(binding.AccountID)
 	if err != nil {
-		return domain.ErrAccountNotFound
+		return domain.ContributorBinding{}, domain.ErrAccountNotFound
 	}
 	auditUUID, err := mustUUID(auditID)
 	if err != nil {
-		return domain.ErrBindingInvalid
+		return domain.ContributorBinding{}, domain.ErrBindingInvalid
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return domain.ContributorBinding{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
 	status, err := q.LockBindingAccount(ctx, accountID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ErrAccountNotFound
+			return domain.ContributorBinding{}, domain.ErrAccountNotFound
 		}
-		return err
+		return domain.ContributorBinding{}, err
 	}
 	if status == domain.StatusDeleted {
-		return domain.ErrAccountDeleted
+		return domain.ContributorBinding{}, domain.ErrAccountDeleted
 	}
 	if status != domain.StatusActive {
-		return domain.ErrAccountSuspended
+		return domain.ContributorBinding{}, domain.ErrAccountSuspended
 	}
 	if owner, err := q.FindBindingOwner(ctx, binding.ContributorID); err == nil {
 		if uuidString(owner.AccountID) != binding.AccountID {
-			return domain.ErrBindingCrossAccount
+			return domain.ContributorBinding{}, domain.ErrBindingCrossAccount
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return err
+		return domain.ContributorBinding{}, err
 	}
+	var boundAt pgtype.Timestamptz
 	if _, err := q.GetBinding(ctx, account.GetBindingParams{
-		AccountID:     accountID,
-		ContributorID: binding.ContributorID,
+		AccountID: accountID, ContributorID: binding.ContributorID,
 	}); err == nil {
-		if err := q.UpdateBinding(ctx, account.UpdateBindingParams{
-			AccountID:      accountID,
-			ContributorID:  binding.ContributorID,
-			KeyFingerprint: binding.KeyFingerprint,
-			BoundAt:        stamp(binding.BoundAt),
-		}); err != nil {
-			if isUniqueViolation(err) {
-				return domain.ErrBindingCrossAccount
-			}
-			return err
+		boundAt, err = q.UpdateBinding(ctx, account.UpdateBindingParams{
+			AccountID: accountID, ContributorID: binding.ContributorID,
+			KeyFingerprint: binding.KeyFingerprint, BoundAt: stamp(binding.BoundAt),
+		})
+		if isUniqueViolation(err) {
+			return domain.ContributorBinding{}, domain.ErrBindingCrossAccount
+		}
+		if err != nil {
+			return domain.ContributorBinding{}, err
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	} else if err := q.InsertBinding(ctx, account.InsertBindingParams{
-		AccountID:      accountID,
-		ContributorID:  binding.ContributorID,
-		KeyFingerprint: binding.KeyFingerprint,
-		BoundAt:        stamp(binding.BoundAt),
-	}); err != nil {
+		return domain.ContributorBinding{}, err
+	} else {
+		boundAt, err = q.InsertBinding(ctx, account.InsertBindingParams{
+			AccountID: accountID, ContributorID: binding.ContributorID,
+			KeyFingerprint: binding.KeyFingerprint, BoundAt: stamp(binding.BoundAt),
+		})
 		if isUniqueViolation(err) {
-			return domain.ErrBindingCrossAccount
+			return domain.ContributorBinding{}, domain.ErrBindingCrossAccount
 		}
-		return err
+		if err != nil {
+			return domain.ContributorBinding{}, err
+		}
 	}
 	if err := q.InsertBindingAudit(ctx, account.InsertBindingAuditParams{
 		ID:            auditUUID,
@@ -1187,9 +1187,13 @@ func (s *PGStore) BindContributor(ctx context.Context, binding domain.Contributo
 		Action:        domain.BindingActionBind,
 		OccurredAt:    stamp(binding.BoundAt),
 	}); err != nil {
-		return err
+		return domain.ContributorBinding{}, err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return domain.ContributorBinding{}, err
+	}
+	binding.BoundAt = unix(boundAt)
+	return binding, nil
 }
 
 // UnbindContributor removes one binding and audits the removal.

@@ -1,13 +1,16 @@
 package http
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
-	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
-	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
-	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
+	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
+	"github.com/go-chi/chi/v5"
 )
 
 func TestPublishedTermsAreExactAnonymousAndCollectionOff(t *testing.T) {
@@ -32,6 +35,10 @@ func TestPublishedTermsAreExactAnonymousAndCollectionOff(t *testing.T) {
 	}
 	if out.Version != legal.Version || out.Digest != legal.Digest || out.Text != legal.Text || out.CollectionAvailable {
 		t.Fatal("terms diverged or collection enabled")
+	}
+	sum := sha256.Sum256([]byte(out.Text))
+	if out.Version != "training-terms-v2" || out.Digest != hex.EncodeToString(sum[:]) {
+		t.Fatal("published OCR evaluation disclosure or its digest changed")
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("unexpected cache policy")

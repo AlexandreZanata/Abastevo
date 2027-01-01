@@ -80,7 +80,7 @@ func auditorRouter(t *testing.T, fx deviceFixtureState) (chi.Router, *jobs.Dispa
 		Credentials: storage.Credentials{AccessKeyID: required("ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID"), SecretAccessKey: required("ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY")}, AllowLoopback: true}
 	runtimeAccounts := *fx.accounts
 	runtimeAccounts.Store = accountpg.NewPGStore(fx.f.Runtime)
-	options := enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{67}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts,
+	options := enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{67}, 32), Pool: fx.f.Runtime, Accounts: &runtimeAccounts,
 		DocumentStorage: &documents, ScheduledWork: true, ExportStorage: exportStorageConfig(t), ExportFormats: []exportapp.Format{syntheticExportRows{}, syntheticPlanRows{}}}
 	router := chi.NewRouter()
 	if err := enterprisesuite.Register(router, options); err != nil {
@@ -388,7 +388,7 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	// Every other routed normal route: FORBIDDEN with the route key and an
 	// unchanged private-state snapshot (checked by matrixCall), bodies taken
 	// from the canonical contract examples.
-	positive, denied, deniedWrites := 0, 0, 0
+	positive, denied, deniedWrites, deniedFiscal := 0, 0, 0, 0
 	var oraclePositive []string
 	for _, route := range routes {
 		cell := oracle[route.permission]["AUDITOR"]
@@ -414,6 +414,9 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 			}
 		})
 		denied++
+		if strings.HasPrefix(route.template, "/v1/orgs/{org_id}/fiscal/") {
+			deniedFiscal++
+		}
 		if route.write {
 			deniedWrites++
 		}
@@ -422,8 +425,8 @@ func TestAuditorReadsOnlyTheAuditTrailActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 311 || positive != 4 || denied != 307 {
-		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
+	if len(routes) != 364 || positive != 4 || denied != 360 || deniedFiscal != 39 {
+		t.Fatal("auditor route coverage drift", len(routes), positive, denied, deniedFiscal)
 	}
 	// No refused reading left a trace of access, neither to a document, a file
 	// nor a track.

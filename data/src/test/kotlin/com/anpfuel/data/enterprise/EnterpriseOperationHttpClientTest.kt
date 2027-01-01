@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 class EnterpriseOperationHttpClientTest {
     init {
         val tests = EnterpriseOperationHttpClientTest::class.java.declaredMethods.filter { it.isAnnotationPresent(Test::class.java) }
-        check(tests.size == 11 && tests.all { it.returnType == Void.TYPE }) { "Queue HTTP tests must all be discoverable void methods" }
+        check(tests.size == 12 && tests.all { it.returnType == Void.TYPE }) { "Queue HTTP tests must all be discoverable void methods" }
     }
 
     private val account = "7b0e2a54-0000-4000-8000-000000000001"
@@ -39,8 +39,8 @@ class EnterpriseOperationHttpClientTest {
     private val origin = "https://api.example.invalid"
     private val partition = EnterprisePartition.of(account, origin, organization)
 
-    private fun operation(id: String = operationId, org: String = organization): EnterpriseOperation = EnterpriseOperation.seal(
-        """{"schema_version":1,"operation_id":"$id","owner_account_id":"$account","api_origin":"$origin","org_id":"$org","membership_id":"$member","enrollment_id":"$enrollment","type":"validation.queue","operation_schema":1,"entity":{"type":"record","id":"$other","expected_revision":null},"occurred_at":"2026-11-13T12:00:00Z","entry_zone":"UTC","device_offset_seconds":0,"depends_on":[],"soft_references":[],"attachments":[],"payload":{"value":"Synthetic private queue fact"}}""".toByteArray(),
+    private fun operation(id: String = operationId, org: String = organization, kind: String = "validation.queue"): EnterpriseOperation = EnterpriseOperation.seal(
+        """{"schema_version":1,"operation_id":"$id","owner_account_id":"$account","api_origin":"$origin","org_id":"$org","membership_id":"$member","enrollment_id":"$enrollment","type":"$kind","operation_schema":1,"entity":{"type":"record","id":"$other","expected_revision":null},"occurred_at":"2026-11-13T12:00:00Z","entry_zone":"UTC","device_offset_seconds":0,"depends_on":[],"soft_references":[],"attachments":[],"payload":{"value":"Synthetic private queue fact"}}""".toByteArray(),
         SyncBinding.of(account, origin, org),
     )
 
@@ -71,6 +71,7 @@ class EnterpriseOperationHttpClientTest {
         }
         val auth = mockk<AuthFlow>().also { every { it.refreshSession() } answers { AuthApiResult.Ok(stored) } }
         var onSign: () -> Unit = {}
+        val continuations = mutableListOf<String?>()
         val signed = mutableListOf<ByteArray>()
         val requests = mutableListOf<Request>()
         val source = EnterpriseOperationSessionSource(origin, sessions, auth, fence,
@@ -79,18 +80,47 @@ class EnterpriseOperationHttpClientTest {
                 check(selected == partition)
                 EnterpriseEnrollmentBinding(EnterpriseDeviceTarget(selected, member), enrollment, 1)
             }, { operationId })
-        val client = EnterpriseOperationHttpClient(OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            requests += chain.request()
-            handle(chain.request())
-        }).build(), source, EnterpriseDeviceSigner { binding, path, bytes ->
+        private val ordinary = EnterpriseDeviceSigner { binding, path, bytes ->
             assertEquals(EnterpriseAccessBinding(account, origin, account, fence.epoch), binding)
             assertEquals("/v1/orgs/$organization/sync/operations", path)
             signed += bytes.copyOf()
             onSign()
             mapOf("Signature" to "synthetic-signature", "Signature-Created" to "1794571200",
                 "Signature-Expires" to "1794571320", "Signature-Keyid" to "synthetic-key", "Signature-Nonce" to "synthetic-nonce")
+        }
+        val client = EnterpriseOperationHttpClient(OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            requests += chain.request()
+            handle(chain.request())
+        }).build(), source, object : EnterpriseDeviceSigner by ordinary {
+            override suspend fun trackingHeaders(binding: EnterpriseAccessBinding, path: String, body: ByteArray,
+                continuation: (String) -> String?): Map<String, String> {
+                continuations += continuation("synthetic-key")
+                return ordinary.headers(binding, path, body)
+            }
         })
         suspend fun attempt(): EnterpriseQueueAttempt = source.attempt(source.deliveryAccount(), partition)
+    }
+
+    @Test fun `only accepted GPS deliveries may pass one bounded continuation to the next GPS signer`(): Unit = runBlocking {
+        val gps = operation(kind = "gps.track.batch")
+        val ordinary = operation(other)
+        val nonce = "$other." + "a".repeat(32)
+        val header = mapOf("Abastevo-Next-GPS-Nonce" to nonce)
+        var index = 0
+        val fixture = Fixture {
+            when (++index) {
+                1 -> response(it, answer(acknowledgement(ordinary)), headers = header)
+                2 -> response(it, answer(acknowledgement(gps)), headers = header)
+                3 -> response(it, answer(acknowledgement(gps), acknowledgement(ordinary)))
+                4 -> response(it, answer(acknowledgement(gps, retry = true)), headers = header)
+                5 -> response(it, answer(acknowledgement(gps)), headers = mapOf("Abastevo-Next-GPS-Nonce" to "invalid"))
+                else -> response(it, answer(acknowledgement(gps)))
+            }
+        }
+        for (ops in listOf(listOf(ordinary), listOf(gps), listOf(gps, ordinary), listOf(gps), listOf(gps), listOf(gps))) {
+            fixture.client.deliver(fixture.attempt(), ops)
+        }
+        assertEquals(listOf(null, nonce, null, null), fixture.continuations)
     }
 
     @Test fun `exact captured proof signs immutable operations and decodes the complete acknowledgement answer`(): Unit = runBlocking {

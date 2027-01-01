@@ -258,3 +258,13 @@ test('the transport admits only the panel routes, keeps SELF_APPROVAL and bounds
  body=()=>json({content_base64:'A'.repeat(9*1024*1024)});
  await assert.rejects(transport.privateContent(`${base}/documents/${stored}/content/read`,{}),e=>e.kind==='unavailable');
 });
+
+test('return review distinguishes prior issues and shows only signed evidence positions', async () => {
+  const {parseRun} = await load('checks');
+  const photo = {position:2,document_id:stored,stored:false};
+  const row = wireRun(blocking,{context:'RETURN',photos:[photo],comparison:[{position:2,label:'Freios',condition:'PREVIOUS'}]});
+  assert.equal(parseRun(row).photos[0].stored,false);
+  assert.equal(parseRun(row).comparison[0].condition,'PREVIOUS');
+  for (const bad of [{photos:[photo,photo]},{photos:[{...photo,position:1}]},{photos:[{...photo,stored:'true'}]},
+    {comparison:[{position:2,label:'Freios',condition:'CLEARED'}]},{context:'DEPARTURE'}]) assert.throws(()=>parseRun({...row,...bad}));
+});

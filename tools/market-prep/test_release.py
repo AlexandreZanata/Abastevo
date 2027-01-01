@@ -6,10 +6,59 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import geography
+
 import release
+
+WHOLE = dict.fromkeys([*geography.CITIES, *geography.STATES, "BR"])
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_an_edition_has_the_ibge_table_and_nothing_else(self):
+        release.covered(WHOLE)
+        for missing, unknown in (
+            (["5107925"], []),
+            (["MT"], []),
+            (["BR"], []),
+            ([], ["5107999"]),
+            ([], ["XX"]),
+            (["5107925"], ["5107999"]),
+        ):
+            places = {k: v for k, v in WHOLE.items() if k not in missing}
+            places |= dict.fromkeys(unknown)
+            with (
+                self.subTest(missing=missing, unknown=unknown),
+                self.assertRaises(release.Coverage) as caught,
+            ):
+                release.covered(places)
+            for code in missing + unknown:
+                self.assertIn(code, str(caught.exception))
+        # Almost everything is missing. The message stays short.
+        with self.assertRaisesRegex(release.Coverage, "5571 .*missing") as caught:
+            release.covered({k: None for k in WHOLE if len(k) == 2})
+        self.assertLess(len(str(caught.exception)), 300)
+
+    def test_a_person_cannot_prepare_an_edition_without_a_municipality(self):
+        """The command of docs/product/market.md, with Sorriso left out."""
+        places = {k: v for k, v in WHOLE.items() if k != "5107925"}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("fleet", "models"):
+                (root / name).write_text(
+                    json.dumps(
+                        {"month": "2026-10", "months": ["2026-10"], "places": places}
+                    )
+                )
+            argv = ["release.py", "--dest", str(root / "edition"), "prepare"]
+            argv += ["--fleet", str(root / "fleet"), "--models", str(root / "models")]
+            argv += ["--reviewed", "2026-12-30"]
+            with (
+                patch("sys.argv", argv),
+                self.assertRaisesRegex(release.Coverage, "1 .*missing.*5107925"),
+            ):
+                release.main()
+            self.assertFalse((root / "edition").exists())
+
     def test_annual_types(self):
         rows = [("X", 1), ("Y", 2)]
         self.assertEqual(

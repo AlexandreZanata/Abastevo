@@ -101,6 +101,20 @@ class DigestTests(unittest.TestCase):
         for path in set(re.findall(r'path = "?\.\./([^;"]+)', project)):
             self.assertTrue(path.startswith(verified.ONLY['ios']), path)
 
+    def test_ios_rechecks_shared_game_art_when_it_changes_or_disappears(self):
+        folder = 'app/src/main/res/drawable-nodpi/'
+        path = folder + 'game_cargo_t4.webp'
+        original = verified.digest('ios', tree(files={path: 'original'}))
+        for value in ('changed', None):
+            with self.subTest(value=value):
+                self.assertNotEqual(original, verified.digest('ios', tree(files={path: value})))
+        workflow = (ROOT / '.github/workflows/ios.yml').read_text()
+        for event in ('pull_request', 'push'):
+            section = workflow.split(f'  {event}:\n', 1)[1]
+            paths = section.split('    paths:\n', 1)[1]
+            paths = re.split(r'(?m)^\S|^  \S', paths, maxsplit=1)[0]
+            self.assertIn(f"      - '{folder}**'", paths.splitlines(), event)
+
     def test_a_tree_without_the_workflow_is_refused(self):
         with self.assertRaises(SystemExit):
             verified.digest('quick', tree(files={'.github/workflows/quick.yml': None}))

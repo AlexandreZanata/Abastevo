@@ -4,14 +4,15 @@
   "staticPages": [
     { "route": "/", "label": "Página inicial do abastevo", "source": "index.html", "chrome": "home", "lastmod": "2026-12-22" },
     { "route": "/revendas/", "label": "Comparador de gastos de veículos e Abastevo Revendas", "source": "revendas/index.html", "chrome": "shared", "lastmod": "2026-12-20" },
+    { "route": "/fiscal/", "label": "Abastevo Fiscal para empresas", "source": "fiscal/index.html", "chrome": "shared", "lastmod": "2026-12-28" },
     { "route": "/pauta/", "label": "Abastevo Pauta para redações", "source": "pauta/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
-    { "route": "/privacidade/", "label": "Política de privacidade", "source": "privacidade/index.html", "chrome": "shared", "lastmod": "2026-12-26" },
-    { "route": "/excluir-conta/", "label": "Exclusão de conta e dados", "source": "excluir-conta/index.html", "chrome": "shared", "lastmod": "2026-12-26" },
-    { "route": "/termos/", "label": "Termos de uso e moderação", "source": "termos/index.html", "chrome": "shared", "lastmod": "2026-12-26" },
+    { "route": "/privacidade/", "label": "Política de privacidade", "source": "privacidade/index.html", "chrome": "shared", "lastmod": "2026-12-28" },
+    { "route": "/excluir-conta/", "label": "Exclusão de conta e dados", "source": "excluir-conta/index.html", "chrome": "shared", "lastmod": "2026-12-28" },
+    { "route": "/termos/", "label": "Termos de uso e moderação", "source": "termos/index.html", "chrome": "shared", "lastmod": "2026-12-28" },
     { "route": "/regulamento-abastevo-coins/", "label": "Regulamento do Abastevo Coins", "source": "regulamento-abastevo-coins/index.html", "chrome": "shared", "lastmod": "2026-12-24" },
     { "route": "/contribuidores/", "label": "Contribuidores do projeto", "source": "contribuidores/index.html", "chrome": "shared", "lastmod": "2026-11-05" },
     {
-      "route": "/guias/pesquisa-anp/", "source": "guias/pesquisa-anp/index.html", "chrome": "shared", "lastmod": "2026-11-22",
+      "route": "/guias/pesquisa-anp/", "source": "guias/pesquisa-anp/index.html", "chrome": "shared", "lastmod": "2026-12-30",
       "guide": {
         "title": "Como funciona a pesquisa semanal de preços da ANP",
         "summary": "Amostragem semanal, o que a referência oficial mede e como ela convive com as observações da comunidade.",
@@ -21,7 +22,7 @@
       }
     },
     {
-      "route": "/guias/etanol-ou-gasolina/", "source": "guias/etanol-ou-gasolina/index.html", "chrome": "shared", "lastmod": "2026-11-17",
+      "route": "/guias/etanol-ou-gasolina/", "source": "guias/etanol-ou-gasolina/index.html", "chrome": "shared", "lastmod": "2026-12-30",
       "guide": {
         "title": "Etanol ou gasolina: a regra dos 70% e como calcular",
         "summary": "A paridade de 70%, quando ela varia e como medir a relação real no seu carro flex.",
@@ -31,7 +32,7 @@
       }
     },
     {
-      "route": "/guias/como-ler-precos/", "source": "guias/como-ler-precos/index.html", "chrome": "shared", "lastmod": "2026-11-22",
+      "route": "/guias/como-ler-precos/", "source": "guias/como-ler-precos/index.html", "chrome": "shared", "lastmod": "2026-12-30",
       "guide": {
         "title": "Como ler preços na bomba e na placa",
         "summary": "Fonte, data, condição de pagamento e os selos que separam a referência da ANP das observações da comunidade.",
@@ -40,7 +41,7 @@
         "primaryQuery": "como ler preços na bomba"
       }
     },
-    { "route": "/como-usar/", "label": "Como usar o aplicativo abastevo", "source": "como-usar/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
+    { "route": "/como-usar/", "label": "Como usar o aplicativo abastevo", "source": "como-usar/index.html", "chrome": "shared", "lastmod": "2026-12-30" },
     { "route": "/como-usar/escolher-cidade/", "source": "como-usar/escolher-cidade/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/precos-do-posto/", "source": "como-usar/precos-do-posto/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/comunidade/", "source": "como-usar/comunidade/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
@@ -72,7 +73,7 @@
     { "route": "/como-usar/central-do-motorista/", "source": "como-usar/central-do-motorista/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/recarga-eletrica/", "source": "como-usar/recarga-eletrica/index.html", "chrome": "shared", "lastmod": "2026-12-22" },
     { "route": "/como-usar/premium/", "source": "como-usar/premium/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
-    { "route": "/como-usar/jogos/", "source": "como-usar/jogos/index.html", "chrome": "shared", "lastmod": "2026-12-21" },
+    { "route": "/como-usar/jogos/", "source": "como-usar/jogos/index.html", "chrome": "shared", "lastmod": "2026-12-30" },
     { "route": "/chamados/", "label": "Ajuda e chamados", "source": "chamados/index.html", "chrome": "shared", "indexable": false },
     { "route": "/billing/checkout/return/", "source": "billing/checkout/return/index.html", "chrome": "shared", "indexable": false },
     { "route": "/billing/checkout/cancel/", "source": "billing/checkout/cancel/index.html", "chrome": "shared", "indexable": false },

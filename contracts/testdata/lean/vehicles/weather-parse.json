@@ -1,0 +1,16 @@
+{"model":"vehicles/weather-parse","rules":["B-BR-ROAD-09"],"cases":[
+{"in":[],"out":{"alerts":0,"left_out":0}},
+{"in":["GOOD"],"out":{"alerts":1,"left_out":0}},
+{"in":["CLOSED"],"out":{"alerts":0,"left_out":0}},
+{"in":["UNREADABLE"],"out":null},
+{"in":["GOOD","UNREADABLE"],"out":{"alerts":1,"left_out":1}},
+{"in":["UNREADABLE","UNREADABLE","GOOD"],"out":null},
+{"in":["GOOD","UNREADABLE","UNREADABLE","GOOD"],"out":{"alerts":2,"left_out":2}},
+{"in":["CLOSED","CLOSED","CLOSED"],"out":{"alerts":0,"left_out":0}},
+{"in":["CLOSED","UNREADABLE"],"out":null},
+{"in":["CLOSED","UNREADABLE","GOOD"],"out":{"alerts":1,"left_out":1}},
+{"in":["UNREADABLE","UNREADABLE","CLOSED","GOOD","CLOSED","GOOD","UNREADABLE"],"out":null},
+{"in":["GOOD","GOOD","UNREADABLE","CLOSED"],"out":{"alerts":2,"left_out":1}},
+{"in":["CLOSED","UNREADABLE","UNREADABLE","GOOD","CLOSED","GOOD"],"out":{"alerts":2,"left_out":2}},
+{"in":["UNREADABLE","UNREADABLE","UNREADABLE","GOOD","GOOD"],"out":null}
+]}

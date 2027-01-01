@@ -18,7 +18,7 @@ object ChargingCompatibility {
         vehicleConnector: ChargingConnector?,
         groups: List<ChargingConnectionGroup>,
     ): Compatibility {
-        if (vehicleConnector == null || groups.isEmpty()) return Compatibility.UNKNOWN
+        if (vehicleConnector == null || vehicleConnector == ChargingConnector.UNKNOWN || groups.isEmpty()) return Compatibility.UNKNOWN
         if (groups.any { it.connector == vehicleConnector }) return Compatibility.COMPATIBLE
         if (groups.any { it.connector == ChargingConnector.UNKNOWN }) return Compatibility.UNKNOWN
         return Compatibility.INCOMPATIBLE

@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
 	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
 
@@ -32,6 +33,7 @@ import (
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	adminadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	alertsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters"
 	alertsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/alerts/adapters/jobs"
 	coinsjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/adapters/jobs"
@@ -112,9 +114,8 @@ type idFunc func() string
 
 func (f idFunc) NewID() string { return f() }
 
-// trainingTermsWorker serves the current training-terms pair the
-// consent grants must present (CS10C; same provisional digest as the
-// API until the verified terms text lands in CS11).
+// trainingTermsWorker pins the legacy derivative pipeline to training terms.
+// The published OCR evaluation terms do not authorize that pipeline.
 type trainingTermsWorker struct {
 	digest string
 }
@@ -412,6 +413,8 @@ func run() error {
 	// already references it would make two boards of one driver deadlock.
 	contributionDecided := decided(coinsVisits(coins, enqueueCoinsVisit, logger),
 		contributionNotices(contributionProducers(raw, identityRegistrar, accountStore)))
+	accountErasePorts := privacyErasePorts
+	accountErasePorts.EnqueueJob = enqueueAccountErasureJob
 	accountRecovery := accountapp.ErasureRecovery{
 		Store: accountStore, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 		EraseFeedback: func(ctx context.Context, id string) error {
@@ -446,7 +449,7 @@ func run() error {
 		// Nothing stores snapshots yet, so there is no object storage to give.
 		ErasePrivate: eraseAccountPrivateData(raw, nil),
 		EraseContributor: func(ctx context.Context, accountID, contributorID string) error {
-			_, err := privacyapp.Erase(ctx, privacyErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
+			_, err := privacyapp.Erase(ctx, accountErasePorts, contributorID, privacyapp.EraseDTO{ClientSubmissionID: "account-erasure:" + accountID + ":" + contributorID, Reason: "account-deletion"})
 			return err
 		},
 	}
@@ -525,7 +528,8 @@ func run() error {
 	// Here and not in the evidence sweep: a failure of the sweep closes the
 	// intake of photos, and this rule needs one pass a day.
 	retentionPurges = append(retentionPurges, batchedPurge("photo-registry", evidenceStore.PurgePhotoRegistry),
-		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims))
+		batchedPurge("photo-claims", evidenceStore.ClearPhotoClaims),
+		batchedPurge("admin-command-answers", adminadapters.NewStore(raw).PurgeCommandAnswers))
 	retentionPurges = append(retentionPurges, accountPurges(accountStore, accountadapters.NewPGNonces(raw), privacyStore)...)
 	// resolvePhoto verifies one evidence object for the signals loader, which
 	// counts independent duplicates. Absent or unavailable objects report
@@ -658,6 +662,7 @@ func run() error {
 		}
 		return nil
 	}
+	billingExits := composeBillingExits(cfg, raw, time.Now)
 	handlers := map[string]jobs.Handler{
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
@@ -665,6 +670,7 @@ func run() error {
 		coinsjobs.VisitKind:           coinsVisitHandler(coins, raw, logger),
 		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
+		payjobs.KindBillingExit:       billingExits,
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
 			ListingURL:  source.ANPListingURL,
@@ -1087,6 +1093,7 @@ func run() error {
 		}
 		if cfg.EnterprisePortalRefreshEnabled {
 			handlers[enterprisejobs.RefreshKind] = enterprisejobs.Refresh{
+				Pressure:   queue.APIBusy,
 				ExportRoot: cfg.EnterpriseExportRoot, PortalRoot: cfg.EnterprisePortalRoot,
 				SiteURL: cfg.EnterprisePortalSiteURL, Indexable: cfg.EnterprisePortalIndexable,
 				OfficialOnly:     cfg.EnterprisePortalOfficialOnly,
@@ -1190,7 +1197,7 @@ func run() error {
 		handlers[webhookHandler.Kind()] = webhookHandler
 	}
 	if cfg.EnterpriseEnabled {
-		closure := orgpg.OrganizationClosureWorker{Pool: raw}
+		closure := orgpg.OrganizationClosureWorker{Pool: raw, Renewals: fiscalbilling.Renewals{}}
 		handlers[closure.Kind()] = closure
 	}
 	// EMP-GPS-005 (EDR-298): track processing runs on the general dispatcher.
@@ -1279,6 +1286,12 @@ func run() error {
 			},
 		},
 		{
+			Name: "payment-billing-exit-retry", Kind: payjobs.KindBillingExit, Version: 1,
+			Interval: 15 * time.Minute, Enabled: len(billingExits.Channels) > 0, Reason: "no payment provider is configured",
+			Coalesce: true,
+			Build:    func(string) map[string]any { return map[string]any{"version": 1} },
+		},
+		{
 			Name: "suggestion-verify-hourly", Kind: "suggestion-verify", Version: 1,
 			Interval: time.Hour, Enabled: true, Reason: "",
 			Build: func(string) map[string]any {
@@ -1321,6 +1334,7 @@ func run() error {
 		helpdeskjobs.SweepSchedule(),
 		sourceHealthSchedule(cfg.SourceHealthEnabled),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
+		trackingSilenceSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),
@@ -1351,6 +1365,13 @@ func run() error {
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
 	go defenseKeeper(cfg.Defense, raw, os.LookupEnv, logger).Run(ctx)
+	var disabledJobs []string
+	for _, kind := range []string{"org-document-safety", "org-export-build", "org-export-cleanup"} {
+		if handlers[kind] == nil {
+			disabledJobs = append(disabledJobs, kind)
+		}
+	}
+	go moduleWatch(raw, logger, disabledJobs...)(ctx)
 	go func() {
 		defer close(dispatchStopped)
 		if err := runDispatchers(ctx, dispatchers); err != nil && !errors.Is(err, context.Canceled) {

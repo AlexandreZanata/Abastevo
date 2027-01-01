@@ -163,3 +163,43 @@ func TestSharedRunOperationVectors(t *testing.T) {
 		})
 	}
 }
+
+func TestRunRequiresOneBoundJPEGPerFailedPhotoItem(t *testing.T) {
+	binding, err := protocol.NewBinding(runAccount, runOrigin, runOrg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range loadRunVectors(t) {
+		if v.id != "run-photo-declared" {
+			continue
+		}
+		attachment := `{"bytes":4,"id":"7b0e2a54-0000-4000-8000-000000009741","mime":"image/jpeg","sha256":"` + strings.Repeat("a", 64) + `"}`
+		for _, tc := range []struct {
+			raw string
+			ok  bool
+		}{
+			{attachment, true},
+			{strings.Replace(attachment, "image/jpeg", "image/png", 1), false},
+			{strings.Replace(attachment, "4,", "5242881,", 1), false},
+			{attachment + "," + strings.Replace(attachment, "9741", "9742", 1), false},
+		} {
+			raw := bytes.Replace(v.data, []byte(`"attachments":[]`), []byte(`"attachments":[`+tc.raw+`]`), 1)
+			op, err := protocol.Seal(raw, binding)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd, err := app.ParseRun(op)
+			if (err == nil) != tc.ok {
+				t.Fatalf("photo acceptance %t: %v", tc.ok, err)
+			}
+			if tc.ok {
+				snapshot, err := cmd.Snapshot()
+				if err != nil || !snapshot.Responses[1].Photo || snapshot.Responses[0].Photo {
+					t.Fatal("photo position")
+				}
+			}
+		}
+		return
+	}
+	t.Fatal("missing synthetic photo vector")
+}

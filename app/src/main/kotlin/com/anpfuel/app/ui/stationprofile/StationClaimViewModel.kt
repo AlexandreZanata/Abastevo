@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class ClaimNotice { None, Unavailable, SignIn, Invalid, FileUnavailable, FileSaved, FileReady, ProofReceived, Refused, Changed, Cancelled }
+enum class ClaimNotice { None, Unavailable, SignIn, Invalid, FileUnavailable, FileSaved, FileReady, ProofReceived, Refused, Changed, Duplicate, Cancelled }
 
 data class StationClaimState(
     val claims: List<OwnedProfileClaim> = emptyList(),
@@ -85,7 +85,11 @@ class StationClaimViewModel @Inject constructor(
                     clearFile()
                     mutableState.value = StationClaimState(notice = if (error.status == 401) ClaimNotice.SignIn else ClaimNotice.Refused)
                 } else {
-                    mutableState.value = mutableState.value.copy(notice = if (error.status == 409) ClaimNotice.Changed else ClaimNotice.Unavailable)
+                    mutableState.value = mutableState.value.copy(notice = when {
+                        error.code == "claim.duplicate-open" -> ClaimNotice.Duplicate
+                        error.status == 409 -> ClaimNotice.Changed
+                        else -> ClaimNotice.Unavailable
+                    })
                 }
             } catch (_: Exception) {
                 mutableState.value = mutableState.value.copy(notice = ClaimNotice.Unavailable)

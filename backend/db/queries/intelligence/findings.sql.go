@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const FindingEmployees = `-- name: FindingEmployees :many
+SELECT DISTINCT u.responsible_employee_id::text AS employee_id
+FROM org_findings f JOIN org_fuelings u ON u.org_id=f.org_id
+ AND (u.id=ANY(ARRAY(SELECT jsonb_array_elements_text(f.evidence_json->'fueling_ids')::uuid)) OR u.reading_id=(f.evidence_json->>'reading_id')::uuid)
+WHERE f.org_id=$1::text::uuid AND f.id=$2::text::uuid
+`
+
+type FindingEmployeesParams struct {
+	OrgID     string `json:"org_id"`
+	FindingID string `json:"finding_id"`
+}
+
+// BR-FIND-007: the employees that the record under a finding concerns, by the
+// fuelings and the reading of its evidence.
+func (q *Queries) FindingEmployees(ctx context.Context, arg FindingEmployeesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, FindingEmployees, arg.OrgID, arg.FindingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var employee_id string
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const FindingResponsibles = `-- name: FindingResponsibles :many
 WITH held AS (
  SELECT r.org_id,r.id,r.membership_id FROM org_role_assignments r
@@ -358,6 +392,35 @@ func (q *Queries) MarkOverdueFindings(ctx context.Context, arg MarkOverdueFindin
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const MemberIsOneOf = `-- name: MemberIsOneOf :one
+SELECT EXISTS(SELECT 1 FROM org_memberships r WHERE r.org_id=$1::text::uuid AND r.id=$2::text::uuid AND (
+ EXISTS(SELECT 1 FROM org_memberships a WHERE a.org_id=r.org_id AND a.id=NULLIF($3::text,'')::uuid AND (a.id=r.id OR a.account_id=r.account_id
+  OR org_sync_review_employee_canonical(a.org_id,a.employee_id)=org_sync_review_employee_canonical(r.org_id,r.employee_id)))
+ OR EXISTS(SELECT 1 FROM unnest($4::text[]) AS e(id) WHERE org_sync_review_employee_canonical(r.org_id,e.id::uuid)=org_sync_review_employee_canonical(r.org_id,r.employee_id))
+))::boolean AS party
+`
+
+type MemberIsOneOfParams struct {
+	OrgID     string   `json:"org_id"`
+	MemberID  string   `json:"member_id"`
+	AuthorID  string   `json:"author_id"`
+	Employees []string `json:"employees"`
+}
+
+// Whether a member is the author or one of the employees, compared by
+// membership, account and current employee record.
+func (q *Queries) MemberIsOneOf(ctx context.Context, arg MemberIsOneOfParams) (bool, error) {
+	row := q.db.QueryRow(ctx, MemberIsOneOf,
+		arg.OrgID,
+		arg.MemberID,
+		arg.AuthorID,
+		arg.Employees,
+	)
+	var party bool
+	err := row.Scan(&party)
+	return party, err
 }
 
 const RepeatedFuelings = `-- name: RepeatedFuelings :many

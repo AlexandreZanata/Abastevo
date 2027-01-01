@@ -106,11 +106,13 @@ WHERE account_id = @account_id AND edited_at > @since;
 INSERT INTO contributor_profile_edits (account_id, edited_at)
 VALUES (@account_id, @edited_at);
 
--- name: SetProfileHidden :one
+-- name: LockProfileHidden :one
+SELECT hidden_by_admin FROM contributor_profiles WHERE account_id = @account_id FOR UPDATE;
+
+-- name: SetProfileHidden :exec
 UPDATE contributor_profiles
 SET hidden_by_admin = @hidden, hidden_reason = @reason, updated_at = clock_timestamp()
-WHERE account_id = @account_id
-RETURNING *;
+WHERE account_id = @account_id;
 
 -- name: GetActiveLinkByLogin :one
 SELECT * FROM contributor_github_links

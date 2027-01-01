@@ -1,0 +1,12 @@
+{"model":"fis3/document-rights","rules":["B-BR-FIS-250"],"cases":[
+{"in":"fiscal.document.read","out":{"delegable":false,"roles":["OWNER","ADMIN","FINANCE"]}},
+{"in":"fiscal.document.prepare","out":{"delegable":false,"roles":["OWNER","ADMIN","FINANCE"]}},
+{"in":"fiscal.document.approve","out":{"delegable":false,"roles":["OWNER","ADMIN"]}},
+{"in":"fiscal.document.export","out":{"delegable":false,"roles":["OWNER","ADMIN"]}},
+{"in":"fiscal.document.issue","out":{"delegable":false,"roles":[]}},
+{"in":"fiscal.document.cancel","out":{"delegable":false,"roles":[]}},
+{"in":"fiscal.ledger.read","out":{"delegable":false,"roles":["OWNER","ADMIN","FINANCE"]}},
+{"in":"fiscal.ledger.manage","out":{"delegable":false,"roles":["OWNER","ADMIN","FINANCE"]}},
+{"in":"rpt.export.run","out":{"delegable":false,"roles":["OWNER","ADMIN","FLEET_MANAGER","FINANCE"]}},
+{"in":"audit.event.read","out":{"delegable":false,"roles":["OWNER","ADMIN","AUDITOR"]}}
+]}

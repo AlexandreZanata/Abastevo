@@ -120,11 +120,12 @@ class EnterpriseTripPresentationDeviceTest {
         val ready = mutableListOf<String>()
         val reviews = mutableListOf<Pair<String, Long?>>()
         val notes = mutableListOf<Pair<String, String>>()
+        val lifecycle = mutableListOf<Triple<String, TripCommand, String?>>()
         var sends = 0
         val opened = mutableListOf<String?>()
     }
 
-    private fun render(initial: TripViewState, connected: Boolean = true, warnings: List<ReadingFlag> = emptyList(), framed: Boolean = false): Pair<Calls, (TripViewState) -> Unit> {
+    private fun render(initial: TripViewState, connected: Boolean = true, warnings: List<ReadingFlag> = emptyList(), framed: Boolean = false, driving: Boolean = false): Pair<Calls, (TripViewState) -> Unit> {
         val calls = Calls()
         var current by mutableStateOf(initial)
         val application = InstrumentationRegistry.getInstrumentation().targetContext
@@ -137,6 +138,9 @@ class EnterpriseTripPresentationDeviceTest {
                         { id, warning -> MyAssets.choose(partition.organizationId, assets.snapshot!!, id, warning) },
                         { choice, _, capture -> calls.starts += choice to capture }, { trip, type, text -> calls.logs += Triple(trip, type, text) },
                         { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ },
+                        missionsEnabled = driving,
+                        driving = driving,
+                        onLifecycle = { trip, command, reason -> calls.lifecycle += Triple(trip, command, reason) },
                         onReview = { trip, revision -> calls.reviews += trip to revision },
                         onNote = { trip, text -> calls.notes += trip to text },
                         onIncident = { trip, report -> calls.incidents += trip to report })
@@ -405,6 +409,17 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithText("Risco superficial na porta", substring = true).assertDoesNotExist()
         update(state(view(book()), open = id(10)))
         compose.onNodeWithTag("enterprise-trip-report").assertDoesNotExist()
+    }
+
+    @Test fun drivingDefersFormsButAllowsOneTapPauseWithoutGps() {
+        val open = book(finished = false, submitted = false)
+        val (calls, _) = render(state(view(open), open = id(10)), driving = true)
+        compose.onNodeWithTag("enterprise-driving").assertExists()
+        compose.onNodeWithTag("enterprise-trip-add-event").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-trip-report").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-trip-finish").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-drive-pause").assertIsEnabled().performClick()
+        assertEquals(Triple(id(10), TripCommand.PAUSE, null), calls.lifecycle.single())
     }
 
     @Test fun eventsFinishAndReadyAreOfferedOnlyInTheirLocalState() {

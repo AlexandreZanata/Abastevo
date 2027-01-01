@@ -1,0 +1,35 @@
+@font-face{font-family:Manrope;font-weight:500;src:url(../../../../../app/src/main/res/font/manrope_medium.ttf)}
+@font-face{font-family:Manrope;font-weight:600;src:url(../../../../../app/src/main/res/font/manrope_semibold.ttf)}
+@font-face{font-family:Manrope;font-weight:700;src:url(../../../../../app/src/main/res/font/manrope_bold.ttf)}
+@font-face{font-family:Manrope;font-weight:800;src:url(../../../../../app/src/main/res/font/manrope_extrabold.ttf)}
+@font-face{font-family:"Source Sans 3";font-weight:400;src:url(../../../../../app/src/main/res/font/source_sans_3_regular.ttf)}
+@font-face{font-family:"Source Sans 3";font-weight:600;src:url(../../../../../app/src/main/res/font/source_sans_3_semibold.ttf)}
+@font-face{font-family:"Source Sans 3";font-weight:700;src:url(../../../../../app/src/main/res/font/source_sans_3_bold.ttf)}
+/* Letreiro: lettering of the games (titles, plates, cards). Never for running text. */
+@font-face{font-family:Letreiro;font-weight:700;font-style:normal;src:url(fonts/texgyrebonum-bold.otf)}
+@font-face{font-family:Letreiro;font-weight:700;font-style:italic;src:url(fonts/texgyrebonum-bolditalic.otf)}
+:root{--creme:#F7EBCF;--creme2:#E9D6A9;--vermelho:#C7301E;--amarelo:#F4B223;--verde:#0E5B3E;--azul:#17456F;--tinta:#14110F;
+ --bg:#F3F3F0;--card:#fff;--ink:#000;--muted:#5C5D5A;--line:#DEDED8;--chrome:#000;--control:#1F1F1F;--chromeMuted:#B9BABC;--accent:#4ADE80;--accentLight:#0A7A46}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:412px;height:915px;overflow:hidden}
+body{font-family:"Source Sans 3",sans-serif;color:var(--ink);background:#000;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+.status{height:34px;flex:none;background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:4px 20px 0 22px;font:600 14px Manrope}
+.status svg{height:14px;fill:#fff;margin-left:6px}
+.top{height:60px;flex:none;background:#000;color:#fff;display:flex;align-items:center;gap:8px;padding:0 10px}
+.top h1{font:700 22px Manrope;letter-spacing:-.3px;flex:1}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ib.c{background:var(--control)}
+.ib svg{width:24px;height:24px;fill:#fff}
+/* placar: score cells on the black chrome */
+.score{flex:none;background:#000;color:#fff;display:flex;gap:8px;padding:2px 14px 14px}
+.score div{flex:1;background:var(--control);border-radius:14px;padding:8px 12px 9px}
+.score span{display:block;font:600 13px Manrope;color:var(--chromeMuted)}
+.score b{display:block;font:800 24px/28px Manrope;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.table{flex:1;position:relative;overflow:hidden}
+/* bottom actions: icon over a word, never an icon alone */
+.acts{flex:none;background:#000;display:flex;gap:8px;padding:12px 14px 10px}
+.acts div{flex:1;height:64px;border-radius:16px;background:var(--control);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:700 15px Manrope}
+.acts svg{width:25px;height:25px;fill:currentColor}
+.acts .hi{background:var(--bg);color:#000}
+.pill{height:22px;flex:none;background:#000;display:grid;place-items:center}
+.pill i{width:126px;height:4px;border-radius:2px;background:#fff}

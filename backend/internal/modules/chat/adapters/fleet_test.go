@@ -101,7 +101,7 @@ func TestFleetBudgetNeedsOwnerReviewAndKeepsItsSurvey(t *testing.T) {
 	}
 	price.Numerator = 12000
 	b, ok := ledger.Resolve(ctx, owner, review, true)
-	if !ok || !strings.Contains(report(b), "ANP_WEEKLY;2026-01-04;2026-01-10;SP;DIESEL_S10;2;10001;2;36000.000;18001800;120;900;30;108000;36000;1\n") {
+	if !ok || !strings.Contains(report(b), "ANP_WEEKLY;2026-01-04;2026-01-10;SP;DIESEL_S10;2;10001;2;36000;18001800;120;900;30;108000;36000;1\n") {
 		t.Fatal("wrong frozen CSV")
 	}
 	if _, ok := ledger.Resolve(ctx, owner, review, true); ok {
@@ -115,5 +115,36 @@ func TestFleetBudgetNeedsOwnerReviewAndKeepsItsSurvey(t *testing.T) {
 		if strings.Contains(audit.String(), private) {
 			t.Fatal("private audit data")
 		}
+	}
+}
+
+// The file must open right in a Portuguese spreadsheet, where a dot separates
+// thousands, and a whole volume must also open right in an English one.
+func TestFleetReportWritesTheVolumeForASpreadsheet(t *testing.T) {
+	price := domain.Quote{State: "SP", Fuel: "DIESEL_S10", Start: "2026-01-04", End: "2026-01-10", Count: 2, Numerator: 10001, Denominator: 2}
+	for _, tc := range []struct {
+		plan        domain.FleetPlan
+		tool, sheet string
+	}{
+		{domain.FleetPlan{TripKM: 120, TripsPerMonth: 900, KMPerLitreTenths: 30}, "36000.000", "36000"},
+		{domain.FleetPlan{TripKM: 100, TripsPerMonth: 200, KMPerLitreTenths: 30}, "6666.667", "6666,667"},
+		{domain.FleetPlan{TripKM: 1, TripsPerMonth: 1, KMPerLitreTenths: 999}, "0.010", "0,010"},
+		{domain.FleetPlan{TripKM: 999, TripsPerMonth: 1, KMPerLitreTenths: 998}, "10.010", "10,010"},
+		{domain.FleetPlan{TripKM: domain.MaxTripKM, TripsPerMonth: domain.MaxTripsPerMonth, KMPerLitreTenths: domain.MinEconomyTenths}, "20000000000.000", "20000000000"},
+	} {
+		b, err := price.FleetBudget(tc.plan)
+		if err != nil || b.Fleet.MonthlyLitres != tc.tool {
+			t.Fatalf("%+v: tool volume %q, %v", tc.plan, b.Fleet.MonthlyLitres, err)
+		}
+		if row := strings.Split(strings.Split(report(b), "\n")[1], ";"); len(row) != 16 || row[8] != tc.sheet {
+			t.Errorf("%+v: file volume %q, want %q", tc.plan, row[8], tc.sheet)
+		}
+	}
+	single, err := price.Budget(80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := strings.Split(strings.Split(report(single), "\n")[1], ";"); len(row) != 10 || row[8] != "80" {
+		t.Errorf("single volume row %q", row)
 	}
 }

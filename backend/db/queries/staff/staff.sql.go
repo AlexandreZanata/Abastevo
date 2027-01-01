@@ -155,10 +155,11 @@ func (q *Queries) InsertAssignment(ctx context.Context, arg InsertAssignmentPara
 const listAssignmentsByAccount = `-- name: ListAssignmentsByAccount :many
 SELECT id, account_id, role, state, start_at, end_at, reason, created_at, created_session_id, revoked_at, revoke_reason FROM staff_assignments
 WHERE account_id = $1
-ORDER BY created_at DESC, id DESC
+ORDER BY state, created_at DESC, id DESC
 LIMIT 100
 `
 
+// 'ACTIVE' sorts first, so a long history never hides a role that is held.
 func (q *Queries) ListAssignmentsByAccount(ctx context.Context, accountID pgtype.UUID) ([]StaffAssignment, error) {
 	rows, err := q.db.Query(ctx, listAssignmentsByAccount, accountID)
 	if err != nil {

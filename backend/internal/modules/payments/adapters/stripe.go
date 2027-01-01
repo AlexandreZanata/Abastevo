@@ -207,6 +207,10 @@ func (p *StripeProvider) VerifySettlement(ctx context.Context, event app.InboxRe
 	if orderID == "" || accountID == "" || invoice.ID == "" {
 		return app.SettlementCandidate{}, domain.ErrBinding
 	}
+	cycle, err := stripeCardCycle(invoice)
+	if err != nil {
+		return app.SettlementCandidate{}, err
+	}
 	settledAt := event.ReceivedAt.UTC()
 	if invoice.StatusTransitions != nil && invoice.StatusTransitions.PaidAt > 0 {
 		settledAt = time.Unix(invoice.StatusTransitions.PaidAt, 0).UTC()
@@ -236,8 +240,57 @@ func (p *StripeProvider) VerifySettlement(ctx context.Context, event app.InboxRe
 		CustomerID: invoice.Customer.ID, RemotePaymentID: invoice.ID,
 		RemoteChargeID: chargeID,
 		ProviderStatus: string(invoice.Status), Amount: domain.BRL(invoice.AmountPaid),
-		SettledAt: settledAt,
+		SettledAt: settledAt, PaidUntil: stripePaidUntil(invoice), Cycle: cycle,
 	}, nil
+}
+
+// stripeCardCycle names the month that a renewal paid. The metadata of the
+// subscription still names the first order, so the reason of the invoice and the
+// period of its line tell the months apart.
+func stripeCardCycle(invoice *stripe.Invoice) (*app.CardCycle, error) {
+	if invoice.BillingReason != stripe.InvoiceBillingReasonSubscriptionCycle {
+		return nil, nil
+	}
+	if invoice.Parent == nil || invoice.Parent.SubscriptionDetails == nil || invoice.Parent.SubscriptionDetails.Subscription == nil ||
+		invoice.Lines == nil || invoice.Lines.HasMore {
+		return nil, domain.ErrBinding
+	}
+	cycle := app.CardCycle{SubscriptionID: invoice.Parent.SubscriptionDetails.Subscription.ID}
+	for _, line := range invoice.Lines.Data {
+		if line == nil || line.Period == nil || line.Period.Start <= 0 || line.Parent == nil || line.Parent.SubscriptionItemDetails == nil ||
+			line.Parent.SubscriptionItemDetails.Proration || line.Parent.SubscriptionItemDetails.Subscription != cycle.SubscriptionID {
+			return nil, domain.ErrBinding
+		}
+		start := time.Unix(line.Period.Start, 0).UTC()
+		if !cycle.Start.IsZero() && !cycle.Start.Equal(start) {
+			return nil, domain.ErrBinding
+		}
+		cycle.Start = start
+	}
+	if cycle.SubscriptionID == "" || cycle.Start.IsZero() {
+		return nil, domain.ErrBinding
+	}
+	return &cycle, nil
+}
+
+// stripePaidUntil is the end of the month that an invoice paid, and zero when its
+// lines do not tell one month.
+func stripePaidUntil(invoice *stripe.Invoice) time.Time {
+	if invoice.Lines == nil || invoice.Lines.HasMore {
+		return time.Time{}
+	}
+	var until time.Time
+	for _, line := range invoice.Lines.Data {
+		if line == nil || line.Period == nil {
+			return time.Time{}
+		}
+		start, end := time.Unix(line.Period.Start, 0).UTC(), time.Unix(line.Period.End, 0).UTC()
+		if end.Before(start.AddDate(0, 0, 28)) || end.After(start.AddDate(0, 0, 31)) || !until.IsZero() && !until.Equal(end) {
+			return time.Time{}
+		}
+		until = end
+	}
+	return until
 }
 
 func (p *StripeProvider) CreateRefund(ctx context.Context, request app.RefundProviderRequest) (app.RefundProviderResult, error) {

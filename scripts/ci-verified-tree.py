@@ -41,7 +41,7 @@ DEVICE_READ = (b"scripts/android/", b"scripts/maps/", b"scripts/ci-verified-tree
 ONLY = {"ios": (
     "iosApp/", "contracts/testdata/", "backend/cmd/api/testdata/", "data/src/main/assets/ibge_municipalities.json",
     "data/src/main/assets/road-costs/",
-    "app/src/main/assets/licenses/", "app/src/main/res/font/",
+    "app/src/main/assets/licenses/", "app/src/main/res/font/", "app/src/main/res/drawable-nodpi/",
     "data/samples/", "scripts/ios_sync_xcodeproj.py", "scripts/ios-test-leg.py", "scripts/ios_legal_copy.py",
     "scripts/ios_ads.py", "landing/static/termos/index.html", "landing/static/privacidade/index.html",
     "scripts/ios_flow_evidence.py", "scripts/ios_store_screens.py", "scripts/tests/test_ios_flow_evidence.py",

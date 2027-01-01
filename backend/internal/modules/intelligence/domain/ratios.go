@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+
+	orgvalue "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgvalue/domain"
 )
 
 type RatioInterval struct {
@@ -234,8 +236,6 @@ func ComputeVariation(baselineNum, currentNum, baselineDen, currentDen int64, ba
 	return PeriodChange{Status: "COMPUTED", Percent1DP: formatRatDecimal(delta, 1)}
 }
 
-// AllocateIntervalToTrips allocates interval quantity and cost proportionally across
-// trips using exact largest-remainder allocation (EMP-FUEL-010).
 type TripShareInput struct {
 	TripID    string
 	DistanceM int64
@@ -247,30 +247,41 @@ type TripAllocation struct {
 	CostCentavos  int64
 }
 
+// AllocateIntervalToTrips divides the quantity and the cost of an interval among its trips by the largest remainder
+// (EMP-FUEL-010, BR-FUEL-037, BR-MONEY-007). The usage of no trip is the last line.
 func AllocateIntervalToTrips(totalQtyMilli, totalCostCentavos int64, totalIntervalDistanceM int64, trips []TripShareInput) ([]TripAllocation, TripAllocation, error) {
 	if totalQtyMilli <= 0 || totalCostCentavos < 0 || totalIntervalDistanceM <= 0 {
 		return nil, TripAllocation{}, errors.New("intelligence: invalid allocation basis")
 	}
-	out := make([]TripAllocation, 0, len(trips))
-	var usedDist, usedQty, usedCost int64
-	for _, t := range trips {
+	out := make([]TripAllocation, 0, len(trips)+1)
+	lines := make([]orgvalue.Line, 0, len(trips)+1)
+	rest := totalIntervalDistanceM
+	for i, t := range trips {
 		if t.DistanceM < 0 {
 			return nil, TripAllocation{}, errors.New("intelligence: negative trip distance")
 		}
-		if usedDist+t.DistanceM > totalIntervalDistanceM {
+		if t.DistanceM > rest {
 			return nil, TripAllocation{}, errors.New("intelligence: trips exceed interval distance")
 		}
-		q := (t.DistanceM * totalQtyMilli) / totalIntervalDistanceM
-		c := (t.DistanceM * totalCostCentavos) / totalIntervalDistanceM
-		usedDist += t.DistanceM
-		usedQty += q
-		usedCost += c
-		out = append(out, TripAllocation{TripID: t.TripID, QuantityMilli: q, CostCentavos: c})
+		rest -= t.DistanceM
+		out = append(out, TripAllocation{TripID: t.TripID})
+		lines = append(lines, orgvalue.Line{Order: int64(i), Weight: &t.DistanceM})
 	}
-	unassigned := TripAllocation{
-		TripID:        "UNASSIGNED",
-		QuantityMilli: totalQtyMilli - usedQty,
-		CostCentavos:  totalCostCentavos - usedCost,
+	out = append(out, TripAllocation{TripID: "UNASSIGNED"})
+	lines = append(lines, orgvalue.Line{Order: int64(len(trips)), Weight: &rest})
+	quantity, err := orgvalue.Allocate(&totalQtyMilli, lines)
+	if err != nil {
+		return nil, TripAllocation{}, err
 	}
-	return out, unassigned, nil
+	cost, err := orgvalue.Allocate(&totalCostCentavos, lines)
+	if err != nil {
+		return nil, TripAllocation{}, err
+	}
+	for _, part := range quantity.Parts {
+		out[part.Order].QuantityMilli = part.Centavos
+	}
+	for _, part := range cost.Parts {
+		out[part.Order].CostCentavos = part.Centavos
+	}
+	return out[:len(trips)], out[len(trips)], nil
 }

@@ -174,7 +174,7 @@
       "stepId": "tu14-s6",
       "navTitlePtBr": "Confira os preços",
       "image": "/assets/app/photo-review-01-photo-720w.webp",
-      "imageSha256": "4a37806a63bc2ee953038d10194944231bb311b9cd17e26ad1cefaffff8f2e0a",
+      "imageSha256": "219b1aca8bd165f70a37e72cafd57cf66d384b49b706b482717c326ee6481da9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Confira os preços",
@@ -185,21 +185,20 @@
       "recoveryPtBr": "A foto ficou ruim? Toque em \"Nova foto\" e fotografe outra vez.",
       "altPtBr": "Etapa 3, “Confira os preços”, com a miniatura da foto, os botões “Ampliar” e “Nova foto” e uma linha por combustível. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
       "target": {
-        "x": 44,
-        "y": 790,
-        "width": 992,
-        "height": 798
+        "x": 42,
+        "y": 743,
+        "width": 996,
+        "height": 805
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     },
@@ -207,7 +206,7 @@
       "stepId": "tu14-s7",
       "navTitlePtBr": "Envie os preços",
       "image": "/assets/app/photo-review-03-send-720w.webp",
-      "imageSha256": "55c69892f89b8d2facaa4570b42b2e9fe8787e21ec118432c5348b0433359c1e",
+      "imageSha256": "a2c36db02d9c4a4c2b7e689b3e5c54c5ba59d137300011f3e7ea68e91f39150d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Envie os preços",
@@ -226,13 +225,12 @@
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
-        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": true
     }

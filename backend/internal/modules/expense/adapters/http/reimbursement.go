@@ -34,7 +34,7 @@ type reimbursementRecords struct{ action app.ReimbursementAction }
 
 func (r reimbursementRecords) Resolve(_ context.Context, scope kernel.OrgScope, subject access.Subject) (permissions.ResourceFacts, error) {
 	facts := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
-	if r.action == app.ReimbursementOwn {
+	if r.action == app.ReimbursementOwn || r.action == app.ReimbursementPropose {
 		facts.ID, facts.AssignedTo = subject.MembershipID(), subject.MembershipID()
 	}
 	return facts, nil
@@ -130,7 +130,7 @@ func RegisterReimbursements(router chi.Router, service app.ReimbursementService,
 // record, which has no revision to name.
 func registerReimbursement[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, authorization access.Authorization, action app.ReimbursementAction,
 	serve func(context.Context, orgapi.Principal, orgapp.CompanyActor, string, T) (any, error)) error {
-	policy, records, write := app.ReimbursementPolicy(action), reimbursementRecords{action}, action == app.ReimbursementWrite
+	policy, records, write := app.ReimbursementPolicy(action), reimbursementRecords{action}, action == app.ReimbursementWrite || action == app.ReimbursementPropose
 	authorization.Records = records
 	return guarded.Register(router, path, gateway, orgapi.Rule{
 		Permission: string(policy.Permission), Write: write, Fresh: policy.Fresh, RequireRevision: write && path != AdvanceGivePath && path != PayableCreatePath, CompanyOnly: true, Success: http.StatusOK,

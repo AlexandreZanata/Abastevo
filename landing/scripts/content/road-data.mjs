@@ -206,9 +206,15 @@ export function loadRoadData(dir, now = new Date()) {
   // A charge on a road without a reference stays in its state, under `road: null`;
   // one whose state nobody identified is only in the search and the open data.
   const placed = tolls.filter((toll) => toll.uf !== null);
+  // ANTT is a source of a state when the file has a plaza of its list, a price of
+  // its table or a toll of a concession in that table, which also says when a
+  // plaza has no price (B-BR-LH12-07). The map is a source of every state.
+  const listedByAntt = (toll) => toll.price_source === 'ANTT' || toll.id.startsWith('antt-');
+  const concessions = new Set(tolls.filter((toll) => listedByAntt(toll) && toll.operator_id).map((toll) => toll.operator_id));
   const naturalRoad = (a, b) => (a.road === null) - (b.road === null) || naturally(a.road, b.road);
   const states = [...groupBy(placed, (toll) => toll.uf)].map(([uf, items]) => ({
     uf,
+    antt: items.some((toll) => listedByAntt(toll) || concessions.has(toll.operator_id)),
     tolls: items,
     roads: [...groupBy(items, (toll) => toll.road)]
       .map(([road, members]) => ({ road, slug: road === null ? OTHER_ROADS_SLUG : roadSlug(road), tolls: alongRoad(members) }))

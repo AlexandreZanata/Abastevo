@@ -69,6 +69,26 @@ func TestGeofenceSpecValidation(t *testing.T) {
 	if err := badRadius.Validate(); !errors.Is(err, ErrGeofenceInvalidGeometry) {
 		t.Fatalf("radius 50001 accepted: %v", err)
 	}
+	for _, metres := range []int32{50, 50_000} {
+		edge := validCircle
+		edge.RadiusMetres = metres
+		if err := edge.Validate(); err != nil {
+			t.Fatalf("radius %d refused: %v", metres, err)
+		}
+	}
+
+	// B-BR-EMP-567: a polygon has 3 to 100 corners.
+	for corners, want := range map[int]error{2: ErrGeofenceInvalidGeometry, 3: nil, 100: nil, 101: ErrGeofenceInvalidGeometry} {
+		ring := square
+		ring.Vertices = nil
+		for i := range corners {
+			turn := 2 * math.Pi * float64(i) / float64(corners)
+			ring.Vertices = append(ring.Vertices, Point{Lat: -235500000 + int32(1e5*math.Sin(turn)), Lon: -466300000 + int32(1e5*math.Cos(turn))})
+		}
+		if err := ring.Validate(); !errors.Is(err, want) {
+			t.Errorf("%d corners: %v, want %v", corners, err, want)
+		}
+	}
 }
 
 func TestEvaluateGeofenceVAL30AndQualityAndLateSuppression(t *testing.T) {
@@ -141,5 +161,28 @@ func TestEvaluateGeofenceVAL30AndQualityAndLateSuppression(t *testing.T) {
 	evDwell, _ := EvaluateGeofence(gfDwell, "trip-1", "sess-1", GeofenceState{}, dwellFixes, t0.Add(4*time.Minute))
 	if len(evDwell) != 1 || evDwell[0].Kind != GeofenceDwell || !evDwell[0].FixAt.Equal(dwellFixes[2].At) {
 		t.Fatalf("expected single dwell event at +120s, got %+v", evDwell)
+	}
+}
+
+func TestGeofenceIncludesEveryEdgeAndVertexInEitherDirection(t *testing.T) {
+	for _, points := range [][]Point{
+		{{Lat: -100, Lon: -100}, {Lat: 100, Lon: -100}, {Lat: 100, Lon: 100}, {Lat: -100, Lon: 100}},
+		{{Lat: -300, Lon: -100}, {Lat: 150, Lon: 230}, {Lat: 500, Lon: -40}},
+	} {
+		for range 2 {
+			g := GeofenceSpec{Kind: GeofencePolygon, Vertices: points}
+			for i, p := range points {
+				q := points[(i+1)%len(points)]
+				if !g.Contains(p) || !g.Contains(Point{Lat: (p.Lat + q.Lat) / 2, Lon: (p.Lon + q.Lon) / 2}) {
+					t.Errorf("edge %d or its vertex was treated as outside", i)
+				}
+			}
+			if g.Contains(Point{Lat: 501}) || g.Contains(Point{Lat: -301}) || g.Contains(Point{Lon: -101}) {
+				t.Error("points outside the edges must not be included")
+			}
+			for i, j := 0, len(points)-1; i < j; i, j = i+1, j-1 {
+				points[i], points[j] = points[j], points[i]
+			}
+		}
 	}
 }

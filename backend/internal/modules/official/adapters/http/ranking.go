@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,17 +52,38 @@ func (h RankingHandler) now() time.Time {
 	return time.Now()
 }
 
+// ready answers for a switch that is off or a reader that is missing.
+func (h RankingHandler) ready(w http.ResponseWriter, r *http.Request) bool {
+	switch {
+	case !h.Enabled:
+		httpapi.WriteError(w, r, http.StatusNotFound, "prices.ranking-disabled", "ranking unavailable", nil)
+	case h.Read == nil:
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "prices.unavailable", "try again later", nil)
+	default:
+		return r.Context().Err() == nil
+	}
+	return false
+}
+
+// page answers from the memory or from the resolved revision of q.
+func (h RankingHandler) page(ctx context.Context, q application.RankingQuery, revision application.RankingRevision, key string) (application.RankingResult, error) {
+	if result, cached := h.Cache.Get(key); cached {
+		return result, nil
+	}
+	data, err := h.Read.ReadRankingAt(ctx, q, revision)
+	if err != nil {
+		return application.RankingResult{}, err
+	}
+	result, err := application.BuildRanking(q, data)
+	if err == nil {
+		h.Cache.Put(key, result)
+	}
+	return result, err
+}
+
 func (h RankingHandler) ranking(w http.ResponseWriter, r *http.Request) {
 	now := h.now()
-	if !h.Enabled {
-		httpapi.WriteError(w, r, http.StatusNotFound, "prices.ranking-disabled", "ranking unavailable", nil)
-		return
-	}
-	if h.Read == nil {
-		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "prices.unavailable", "try again later", nil)
-		return
-	}
-	if r.Context().Err() != nil {
+	if !h.ready(w, r) {
 		return
 	}
 	q, err := parseRankingQuery(r)
@@ -97,25 +119,12 @@ func (h RankingHandler) ranking(w http.ResponseWriter, r *http.Request) {
 		}
 		q.After = &after
 	}
-	cacheKey := filterHash + "|" + positionKey
-	result, cached := h.Cache.Get(cacheKey)
-	if !cached {
-		data, readErr := h.Read.ReadRankingAt(r.Context(), q, revision)
-		if r.Context().Err() != nil {
-			return
-		}
-		if readErr != nil {
-			h.writeReadError(w, r, readErr)
-			return
-		}
-		result, readErr = application.BuildRanking(q, data)
-		if readErr != nil {
-			h.writeReadError(w, r, readErr)
-			return
-		}
-		h.Cache.Put(cacheKey, result)
-	}
+	result, err := h.page(r.Context(), q, revision, filterHash+"|"+positionKey)
 	if r.Context().Err() != nil {
+		return
+	}
+	if err != nil {
+		h.writeReadError(w, r, err)
 		return
 	}
 	response, stable := wireRanking(q, result)

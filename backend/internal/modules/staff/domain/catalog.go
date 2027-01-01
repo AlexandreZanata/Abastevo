@@ -81,6 +81,8 @@ type State string
 const (
 	StateActive  State = "ACTIVE"
 	StateRevoked State = "REVOKED"
+	// StateExpired is computed and never stored: the row stays ACTIVE.
+	StateExpired State = "EXPIRED"
 )
 
 type Assignment struct {
@@ -96,6 +98,14 @@ type Assignment struct {
 	CreatedSessionID string     `json:"-"`
 	RevokedAt        *time.Time `json:"revoked_at"`
 	RevokeReason     string     `json:"revoke_reason,omitempty"`
+}
+
+// StateAt is the state that counts at one moment (B-BR-STF-07).
+func (a Assignment) StateAt(now time.Time) State {
+	if State(a.State) == StateActive && a.EndAt != nil && !a.EndAt.After(now) {
+		return StateExpired
+	}
+	return State(a.State)
 }
 
 // ExpiredRevokeReason marks a lapsed ACTIVE assignment revoked because the

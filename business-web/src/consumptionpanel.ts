@@ -1,3 +1,4 @@
+import { fuelReview } from './financepanel.js';
 import { type CompanyTransport } from './api.js';
 import { Consumption, type Month, REASON, type Vehicle } from './consumption.js';
 import { consumptionRate, count, dateTime, distance, duration, money, product, quantity } from './format.js';
@@ -25,6 +26,7 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
   const end = input(fields, 'end', 'Tanque cheio até', 'date', false);
   button(area(filters, 'state-actions'), 'search', 'Filtrar período');
   const rows = make(panel, 'ul', 'list', '', 'record-list');
+  const analyze = fuelReview(rows, id => { void c.open(id); });
   const more = button(panel, 'more', 'Mais veículos', () => { void c.list(c.state.period, true); });
   const detail = make(panel, 'section', 'detail', '', 'employee-detail'); detail.hidden = true;
   const costs = make(panel, 'section', 'months', '', 'employee-detail'); costs.hidden = true;
@@ -88,6 +90,7 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
     if (summed !== state.months) { summed = state.months; months(state); }
     if (shown !== state.spans) { shown = state.spans; spans(state); }
     rows.hidden = !state.vehicles.length; more.hidden = !state.cursor;
+    analyze(state);
     update(state, c.retryable);
   }
   const c = new Consumption(api, draw, lost);

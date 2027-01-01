@@ -104,13 +104,20 @@ export class ApiError extends Error {
   }
 }
 
+// The answer did not arrive: only what fetch or the reading of a body throws.
+class NetworkError extends Error {}
+// The server did not answer within the limit (B-BR-BO-116).
+class LateError extends NetworkError {}
+// Above its own limits, of 12 seconds for an answer and 15 to write it.
+const ANSWER_MS = 30_000;
+
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
   'admin.denied': 'Chave ou sessão inválida.',
-  'admin.csrf': 'Falha de CSRF ou origem. Recarregue a página e tente de novo.',
+  'admin.csrf': 'Esta página perdeu a ligação com a sua sessão. Recarregue e entre de novo.',
   'admin.invalid': 'Entrada inválida. Revise os campos.',
   'admin.too-large': 'Pedido grande demais.',
   'admin.conflict': 'Os dados mudaram ou já existem. Atualize e tente de novo.',
@@ -119,6 +126,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.code-refused': 'Código recusado. Espere o próximo ou use um código de recuperação.',
   'admin.key-refused': 'Chave recusada. Digite a mesma chave com que você entrou.',
   'admin.not-found': 'Recurso não encontrado.',
+  'admin.sign-in-required': 'Esta ação exige uma entrada feita há menos de 15 minutos. Copie o que você escreveu, saia e entre de novo com a sua chave.',
+  'admin.unreachable': 'O painel não aceitou esta conexão. O endereço da sua internet pode ter mudado; esperar não resolve. Confira a rede ou VPN autorizada.',
+  'admin.no-area': 'Esta área não respondeu: ou está desligada, ou sua rede mudou. Entre de novo para conferir.',
+  'account.reason-repeats-name': 'O motivo repete o nome que vai ser removido, e a auditoria não pode ser apagada depois. Escreva de outro jeito, sem citar o nome.',
   'account.no-public-name': 'A conta não tem nome público para redefinir. Atualize os dados.',
   'team.state': 'A situação mudou. Atualize a página e confira.',
   'team.stale': 'Outra mudança chegou antes desta. Atualize a página e confira.',
@@ -127,12 +138,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'defense.stale': 'O modo mudou enquanto a tela estava aberta. Confira o estado novo e escolha de novo.',
   'defense.state': 'O incidente já terminou, só observa, ou tem uma pergunta a caminho. A tela foi atualizada.',
-  'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
+  'entitlement.exists': 'A conta já tem este benefício. Abra a conta de novo para ver os dados de agora.',
   'entitlement.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
-  'entitlement.invalid': 'Tier ou data final inválidos.',
-  'entitlement.already-revoked': 'Grant já revogado.',
-  'entitlement.not-found': 'Grant não encontrado.',
+  'entitlement.invalid': 'Benefício ou data final inválidos.',
+  'entitlement.already-revoked': 'Este benefício já foi revogado.',
+  'entitlement.not-found': 'Este benefício não existe mais. Abra a conta de novo.',
   'entitlement.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'request.timeout': 'O servidor demorou demais e desistiu do pedido. Tente de novo em instantes.',
+  'request.overloaded': 'O servidor tem gente demais agora. Tente de novo em instantes.',
+  'usage.invalid': 'Período inválido. Escolha outro.',
+  'usage.unavailable': 'Serviço indisponível. Tente mais tarde.',
+  'station.bad-id': 'O ID do posto não é válido.',
+  'station.unavailable': 'Serviço indisponível. Tente mais tarde.',
 };
 
 export function errorMessage(error: unknown): string {
@@ -145,9 +162,16 @@ export function errorMessage(error: unknown): string {
     if (mapped !== undefined && mapped !== null) {
       return mapped;
     }
-    return `Erro inesperado (${error.code}).`;
+    return `O servidor não atendeu o pedido, por um motivo que esta tela não conhece. Avise a pessoa responsável e informe o código ${error.code}.`;
   }
-  return 'Falha de rede. Verifique a conexão e tente de novo.';
+  if (error instanceof LateError) return 'O servidor não respondeu a tempo. Tente de novo.';
+  if (error instanceof NetworkError) return 'Falha de rede. Verifique a conexão e tente de novo.';
+  return 'Esta parte do painel falhou. Avise a pessoa responsável pelo painel.';
+}
+
+// For a command that keeps its operation until it is answered (B-BR-BO-112).
+export function commandErrorMessage(error: unknown): string {
+  return `${errorMessage(error)}${error instanceof LateError ? ' A mesma ação não é feita duas vezes.' : ''}`;
 }
 
 export type FetchFunction = (input: string, init?: RequestInit) => Promise<Response>;
@@ -178,11 +202,19 @@ export interface Whoami {
   permissions: string[];
 }
 
+// What a sign-out without an answer needs to be sent again (B-BR-BO-111).
+interface Leaving {
+  token: string;
+  operationId: string;
+}
+
 interface RequestOptions {
   body?: unknown;
   mutate?: boolean;
   allowAnonymous?: boolean;
   operationId?: string;
+  // The token of a session that is not the open one.
+  token?: string;
 }
 
 // The only scope a company can be asked for: counts of one card statement.
@@ -195,10 +227,14 @@ const SUPPORT_SCOPE = {
 
 export class AdminApi {
   private csrfToken: string | null = null;
+  private leaving: Leaving | null = null;
 
   constructor(
     private readonly fetchFn: FetchFunction = defaultFetch,
     private readonly onUnauthorized: UnauthorizedHandler = () => {},
+    // The server used the open session, so its idle time starts again.
+    private readonly onUsed: () => void = () => {},
+    private readonly limit = ANSWER_MS,
   ) {}
 
   hasSession(): boolean {
@@ -207,6 +243,12 @@ export class AdminApi {
 
   clearSession(): void {
     this.csrfToken = null;
+  }
+
+  // Later says if the session of now is still the open one.
+  thisSession(): () => boolean {
+    const token = this.csrfToken;
+    return () => token !== null && token === this.csrfToken;
   }
 
   // The code goes only when the server asked for it (B-BR-BO-61).
@@ -253,12 +295,29 @@ export class AdminApi {
   }
 
   async openDocument(path: string, reason: string): Promise<Blob> {
-    return (await this.exchange('POST', path, { body: { reason } })).blob();
+    return this.exchange('POST', path, { body: { reason } }, (response) => response.blob());
   }
 
+  // The session is over here at once. Its token stays aside only until the
+  // server confirms, so that calling again repeats the same operation. A 401
+  // is a confirmation: the server has no such session.
   async logout(reason: string): Promise<void> {
-    await this.request<unknown>('DELETE', '/v1/admin/session', { body: { reason } });
-    this.csrfToken = null;
+    if (this.csrfToken !== null) {
+      this.leaving = { token: this.csrfToken, operationId: crypto.randomUUID() };
+      this.csrfToken = null;
+    }
+    const { leaving } = this;
+    if (leaving === null) throw new Error('admin client has no csrf token');
+    try {
+      await this.request<unknown>('DELETE', '/v1/admin/session', { body: { reason }, ...leaving });
+    } catch (failure) {
+      if (!isUnauthorized(failure)) throw failure;
+    }
+    if (this.leaving === leaving) this.leaving = null;
+  }
+
+  forgetLogout(): void {
+    this.leaving = null;
   }
 
   async searchAccounts(query: string): Promise<AccountSummary[]> {
@@ -282,28 +341,29 @@ export class AdminApi {
     return this.request<AccountDetail>('GET', `/v1/admin/accounts/${encodeURIComponent(accountId)}`);
   }
 
-  async resetPublicName(accountId: string, reason: string): Promise<{ account_id: string; alias: string }> {
+  async resetPublicName(accountId: string, reason: string, operationId?: string): Promise<{ account_id: string; alias: string }> {
     return this.request<{ account_id: string; alias: string }>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/public-name/reset`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
-  async createGrant(accountId: string, input: CreateGrantInput): Promise<GrantResult> {
+  async createGrant(accountId: string, input: CreateGrantInput, operationId?: string): Promise<GrantResult> {
     return this.request<GrantResult>('POST', `/v1/admin/accounts/${encodeURIComponent(accountId)}/grants`, {
       body: {
         tier: input.tier, ...('days' in input ? { days: input.days } : { end_at: input.endAt }),
         reason: input.reason, replace: input.replace, replace_id: input.replaceId,
       },
+      operationId,
     });
   }
 
-  async revokeGrant(grantId: string, reason: string): Promise<GrantView> {
+  async revokeGrant(grantId: string, reason: string, operationId?: string): Promise<GrantView> {
     return this.request<GrantView>(
       'POST',
       `/v1/admin/grants/${encodeURIComponent(grantId)}/revoke`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
@@ -330,37 +390,37 @@ export class AdminApi {
     return { items: body.items.map(normClaim), next_cursor: body.next_cursor };
   }
 
-  async approveClaim(claimId: string, reason: string, override: boolean): Promise<ApproveResult> {
+  async approveClaim(claimId: string, reason: string, override: boolean, operationId?: string): Promise<ApproveResult> {
     const body = await this.request<{ claim: Record<string, unknown>; grant: GrantView | null; login: string }>(
       'POST',
       `/v1/admin/contributor-claims/${encodeURIComponent(claimId)}/approve`,
-      { body: { reason, override } },
+      { body: { reason, override }, operationId },
     );
     return { claim: normClaim(body.claim), grant: body.grant, login: body.login };
   }
 
-  async rejectClaim(claimId: string, reason: string): Promise<ClaimView> {
+  async rejectClaim(claimId: string, reason: string, operationId?: string): Promise<ClaimView> {
     const body = await this.request<Record<string, unknown>>(
       'POST',
       `/v1/admin/contributor-claims/${encodeURIComponent(claimId)}/reject`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
     return normClaim(body);
   }
 
-  async linkGitHub(accountId: string, login: string, reason: string, override: boolean): Promise<{ account_id: string; github_login: string }> {
+  async linkGitHub(accountId: string, login: string, reason: string, override: boolean, operationId?: string): Promise<{ account_id: string; github_login: string }> {
     return this.request<{ account_id: string; github_login: string }>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/github-link`,
-      { body: { login, reason, override } },
+      { body: { login, reason, override }, operationId },
     );
   }
 
-  async setProfileHidden(accountId: string, reason: string, hidden: boolean): Promise<ContributorProfile> {
+  async setProfileHidden(accountId: string, reason: string, hidden: boolean, operationId?: string): Promise<ContributorProfile> {
     const body = await this.request<Record<string, unknown>>(
       'POST',
       `/v1/admin/contributor-profiles/${encodeURIComponent(accountId)}/${hidden ? 'hide' : 'unhide'}`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
     return normProfile(body);
   }
@@ -373,29 +433,32 @@ export class AdminApi {
     return body.roles;
   }
 
-  async assignRole(accountId: string, role: string, endAt: string | null, reason: string): Promise<StaffAssignment> {
+  async assignRole(accountId: string, role: string, endAt: string | null, reason: string, operationId?: string): Promise<StaffAssignment> {
     return this.request<StaffAssignment>(
       'POST',
       `/v1/admin/accounts/${encodeURIComponent(accountId)}/roles`,
-      { body: { role, end_at: endAt, reason } },
+      { body: { role, end_at: endAt, reason }, operationId },
     );
   }
 
-  async revokeRole(assignmentId: string, reason: string): Promise<StaffAssignment> {
+  async revokeRole(assignmentId: string, reason: string, operationId?: string): Promise<StaffAssignment> {
     return this.request<StaffAssignment>(
       'POST',
       `/v1/admin/role-assignments/${encodeURIComponent(assignmentId)}/revoke`,
-      { body: { reason } },
+      { body: { reason }, operationId },
     );
   }
 
-  async listAudit(action: string, targetId: string, cursor: string): Promise<AuditPage> {
+  async listAudit(action: string, targetId: string, cursor: string, member = ''): Promise<AuditPage> {
     const params = new URLSearchParams();
     if (action !== '') {
       params.set('action', action);
     }
     if (targetId !== '') {
       params.set('target_id', targetId);
+    }
+    if (member !== '') {
+      params.set('member', member);
     }
     if (cursor !== '') {
       params.set('cursor', cursor);
@@ -486,6 +549,7 @@ export class AdminApi {
     approve: boolean,
     expectedRevision: number,
     reason: string,
+    operationId?: string,
   ): Promise<ForumCommentReview> {
     return this.request<ForumCommentReview>(
       'POST',
@@ -495,6 +559,7 @@ export class AdminApi {
           expected_revision: expectedRevision,
           reason,
         },
+        operationId,
       },
     );
   }
@@ -535,8 +600,8 @@ export class AdminApi {
     return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/publish`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
-  async rejectForumPost(id: string, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`, { expected_revision: expectedRevision, reason });
+  async rejectForumPost(id: string, expectedRevision: number, reason: string, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
   private async forumCommand(path: string, body: unknown, operationId?: string): Promise<ForumPostDetail> {
@@ -565,8 +630,8 @@ export class AdminApi {
     return body.items;
   }
 
-  async setForumPostVisibility(id: string, hidden: boolean, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`, { expected_revision: expectedRevision, reason });
+  async setForumPostVisibility(id: string, hidden: boolean, expectedRevision: number, reason: string, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
   // B-BR-EMP-647. The view checks the shape before it shows anything.
@@ -601,12 +666,13 @@ export class AdminApi {
   }
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-    const response = await this.exchange(method, path, options);
-    return response.status === 204 ? undefined as T : (await response.json()) as T;
+    const text = await this.exchange(method, path, options, (response) => (response.status === 204 ? undefined : response.text()));
+    return (text === undefined ? undefined : JSON.parse(text)) as T;
   }
 
-  private async exchange(method: string, path: string, options: RequestOptions): Promise<Response> {
+  private async exchange<T>(method: string, path: string, options: RequestOptions, read: (response: Response) => T | Promise<T>): Promise<T> {
     const mutate = options.mutate ?? method !== 'GET';
+    const token = options.token ?? this.csrfToken;
     const headers: Record<string, string> = {};
     let payload: string | undefined;
     if (options.body !== undefined) {
@@ -614,36 +680,44 @@ export class AdminApi {
       payload = JSON.stringify(options.body);
     }
     if (mutate) {
-      if (this.csrfToken === null && !options.allowAnonymous) {
+      if (token === null && !options.allowAnonymous) {
         throw new Error('admin client has no csrf token');
       }
-      if (this.csrfToken !== null) {
-        headers['X-Admin-CSRF'] = this.csrfToken;
+      if (token !== null) {
+        headers['X-Admin-CSRF'] = token;
       }
       headers['Idempotency-Key'] = options.operationId ?? crypto.randomUUID();
     }
-    let response: Response;
-    try {
-      // Call without a receiver: some fetch implementations (DOM) throw on
-      // illegal invocation when called as a method of another object.
-      const doFetch = this.fetchFn;
-      response = await doFetch(path, { method, headers, body: payload, credentials: 'same-origin' });
-    } catch (err) {
-      throw new Error(`admin request failed: ${err instanceof Error ? err.message : 'network error'}`);
-    }
+    // The limit holds until the last byte: a body can stall too.
+    const signal = AbortSignal.timeout(this.limit);
+    const travel = async <V>(step: () => V | Promise<V>): Promise<V> => {
+      try {
+        return await step();
+      } catch (failure) {
+        if (signal.aborted) throw new LateError('admin request got no answer in time');
+        throw new NetworkError(`admin request failed: ${failure instanceof Error ? failure.message : 'network error'}`);
+      }
+    };
+    // Call without a receiver: some fetch implementations (DOM) throw on
+    // illegal invocation when called as a method of another object.
+    const doFetch = this.fetchFn;
+    const response = await travel(() => doFetch(path, { method, headers, body: payload, credentials: 'same-origin', signal }));
     // A 401 on an authenticated call means the session is gone. On the
     // anonymous login call it only means a wrong key: the caller shows it.
-    if (response.status === 401 && !options.allowAnonymous) {
-      this.onUnauthorized();
+    // An answer to an earlier session says nothing about the open one.
+    if (!options.allowAnonymous && token === this.csrfToken) {
+      if (response.status === 401) this.onUnauthorized();
+      else if (response.ok && path.startsWith('/v1/admin/')) this.onUsed();
     }
     if (!response.ok) {
-      throw await AdminApi.toApiError(response);
+      throw await AdminApi.toApiError(response, options.allowAnonymous === true);
     }
-    return response;
+    return travel(() => read(response));
   }
 
-  private static async toApiError(response: Response): Promise<ApiError> {
-    let code = 'admin.unavailable';
+  private static async toApiError(response: Response, entering: boolean): Promise<ApiError> {
+    // The network fence and a route that is not there answer a plain 404.
+    let code = response.status !== 404 ? 'admin.unavailable' : entering ? 'admin.unreachable' : 'admin.no-area';
     let message = 'Serviço indisponível. Tente mais tarde.';
     try {
       const envelope = (await response.json()) as ErrorEnvelope;
@@ -712,6 +786,9 @@ export interface RoleInfo {
   label: string;
 }
 
+/** A public badge that an account has or had (STF-07). */
+export type AccountBadge = Pick<StaffAssignment, 'id' | 'role' | 'label' | 'state' | 'start_at' | 'end_at' | 'revoked_at'>;
+
 export interface StaffAssignment {
   id: string;
   account_id: string;
@@ -728,6 +805,7 @@ export interface StaffAssignment {
 
 export interface AuditEvent {
   member_name?: string;
+  member_id?: string;
   id: number;
   at: string;
   session_id?: string;
@@ -916,6 +994,9 @@ export interface ForumCommentReview {
   id: string;
   post_id: string;
   parent_id?: string;
+  // Of the queue only. The parent has no text when it was removed.
+  post_title?: string;
+  parent_text?: string;
   public_alias: string;
   body_text: string;
   revision: number;
@@ -1001,18 +1082,18 @@ function normProfile(raw: Record<string, unknown>): ContributorProfile {
 
 const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'contributor.invalid': 'Entrada inválida. Revise os campos.',
-  'contributor.forbidden': 'Operação não permitida para esta conta.',
-  'contributor.not-found': 'Claim ou perfil não encontrado.',
+  'contributor.forbidden': 'Esta é a sua própria conta. Outra pessoa da equipe precisa decidir.',
+  'contributor.not-found': 'Pedido ou perfil não encontrado.',
   'contributor.conflict': 'Já existe um registro concorrente.',
   'contributor.quota': 'Cota esgotada. Tente mais tarde.',
   'contributor.override-required': 'Falta a prova ou o login não está na lista do GitHub. Marque a opção de aceitar mesmo assim e escreva o motivo.',
-  'contributor.claim-state': 'A claim não está mais pendente.',
+  'contributor.claim-state': 'Este pedido já foi decidido, retirado ou venceu. Atualize a lista.',
   'contributor.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'staff.invalid': 'Papel ou data inválidos.',
   'staff.account-ineligible': 'Conta suspensa, excluída ou inexistente.',
-  'staff.exists': 'Já existe assignment ativo desse papel para a conta.',
-  'staff.already-revoked': 'Assignment já revogado.',
-  'staff.not-found': 'Assignment não encontrado.',
+  'staff.exists': 'A conta já tem este papel.',
+  'staff.already-revoked': 'Este papel já foi revogado.',
+  'staff.not-found': 'Este papel não existe mais.',
   'staff.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'forum.not-found': 'Publicação do fórum não encontrada.',
   'forum.revision-conflict': 'A publicação foi alterada por outro usuário. Recarregue os dados antes de salvar.',
@@ -1020,8 +1101,10 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.schedule-invalid': 'Escolha uma data entre agora e um ano à frente.',
   'forum.not-scheduled': 'Este post não está mais na agenda. Atualize a página.',
   'forum.agenda-full': 'A agenda está cheia: já há 200 posts esperando. Publique ou retire algum.',
+  'forum.bulletin-immutable': 'O texto deste boletim é feito pelos números da pesquisa e não pode ser editado.',
+  'forum.body-empty': 'Escreva o texto da publicação antes de agendar ou publicar.',
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
-  'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
+  'forum.disabled': 'O fórum está desligado neste servidor.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',
   'moderation.closed': 'Este caso já foi decidido. Atualize a lista.',
   'moderation.action-refused': 'Esta decisão não vale para este tipo de conteúdo.',

@@ -39,6 +39,8 @@ Execution environment on 2026-09-28:
   PG 12–18; PG 14–18 are supported majors per postgresql.org).
   PostGIS 3.7 is still RC — do not use for the pilot. P01-T07 pins the exact
   image **digest** (no `latest` tags) in `infra/compose.dev.yml`.
+  PostgreSQL 19 is compatible and is compared again from 19.2:
+  [ADR-039](../decisions/039-postgresql-19-evaluation.md).
 - Docker **29.1.3** + Compose **v2.27.0** (verified `docker version` server
   reachable, `docker compose version`). Daemon access confirmed.
 - Go stack per ADR-005: `net/http`, chi routing, pgx, sqlc, slog, explicit SQL

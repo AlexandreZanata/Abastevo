@@ -121,9 +121,9 @@ private data class HomeBenefit(val icon: Int, val title: Int, val tint: Color)
 @Composable
 internal fun HomeBenefits(onDismiss: () -> Unit) {
     val benefits = listOf(
-        HomeBenefit(R.drawable.ic_home_savings, R.string.home_benefit_savings, Color(0xFF209437)),
-        HomeBenefit(R.drawable.ic_home_community, R.string.home_benefit_community, Color(0xFF1478DD)),
-        HomeBenefit(R.drawable.ic_home_trust, R.string.home_benefit_trust, Color(0xFFF57C00)),
+        HomeBenefit(R.drawable.ic_home_savings, R.string.home_benefit_savings, Color(0xFF1B8A3B)),
+        HomeBenefit(R.drawable.ic_home_community, R.string.home_benefit_community, Color(0xFF1565D8)),
+        HomeBenefit(R.drawable.ic_home_trust, R.string.home_benefit_trust, Color(0xFFE8590C)),
     )
     Box(modifier = Modifier.fillMaxWidth()) {
         val containerColor = MaterialTheme.colorScheme.surfaceContainerLow

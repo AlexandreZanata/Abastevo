@@ -44,3 +44,28 @@ func TestTrackCopiesInputsAndRedacts(t *testing.T) {
 		t.Fatalf("reset plan %+v %v", b, err)
 	}
 }
+
+func TestObservedUsageExcludesReadingsBeforeInstallation(t *testing.T) {
+	at := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	span := meter.Span{ID: "s1", Meter: "m1", Reason: meter.SegmentInstallation, OpenedAt: at}
+	var readings []meter.Anchor
+	for i, v := range []int64{30_000, 50_000, 51_000, 55_000} {
+		when := at.Add(time.Duration(i) * time.Hour)
+		readings = append(readings, meter.Anchor{ID: fmt.Sprint(i), Segment: span.ID, Value: v, OccurredAt: when, ReceivedAt: when})
+	}
+	track, err := meter.NewTrack(meter.Odometer, []meter.Span{span}, readings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := at.Add(time.Minute), at.Add(150*time.Minute)
+	ordinary, err := track.Between(from, to)
+	if err != nil || ordinary.Value != 21_000 {
+		t.Fatal("ordinary meter usage changed")
+	}
+	if f, err := track.ObservedBetween(from, to); err != nil || f.Value != 1000 || f.From != "1" || f.To != "2" {
+		t.Fatal("counted kilometres before installation or after removal", f, err)
+	}
+	if f, err := track.ObservedBetween(from, to.Add(-time.Hour)); err != nil || f.Known() {
+		t.Fatal("one observation is insufficient", f, err)
+	}
+}

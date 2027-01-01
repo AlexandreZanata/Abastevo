@@ -242,10 +242,10 @@ object EnterpriseModule {
     /** EMP-FLEET-013: the signed reference feed on the device proof plane (EDR-225). */
     @Provides
     @Singleton
-    fun referenceClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner): EnterpriseReferenceHttpClient =
+    fun referenceClient(source: EnterpriseOperationSessionSource, signer: EnterpriseDeviceSigner, store: ProtectedEnterprisePersistence): EnterpriseReferenceHttpClient =
         EnterpriseReferenceHttpClient(
             OkHttpClientFactory.createForPrivateApi(),
-            source, signer,
+            source, signer, routeCache = com.anpfuel.data.enterprise.route.ProtectedRouteStore(store),
         )
 
     @Provides
@@ -409,6 +409,7 @@ object EnterpriseModule {
     fun checklistService(source: EnterpriseQueueSource, delivery: EnterpriseQueueService, store: EnterpriseChecklistStore,
         gateway: EnterpriseChecklistGateway): EnterpriseChecklistService = EnterpriseChecklistService(
         source, { partition, operation -> delivery.save(partition, operation) }, store, gateway, { ZoneId.systemDefault() },
+        photosEnabled = BuildConfig.ENTERPRISE_ATTACHMENT_UPLOAD_ENABLED,
     )
 
     /** Each visible checklist owner is independent, like the trip owner; "Enviar agora" is one dispatch of its partition. */

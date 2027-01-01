@@ -118,6 +118,9 @@ func (s *AdminService) SchedulePost(ctx context.Context, m adminapp.Mutation, in
 		if err := post.CanSchedule(); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		if err := post.CheckText(); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		if err := checkSourceRights(ctx, tx, s.Store, post, now); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
@@ -353,8 +356,10 @@ func supersedes(post *domain.Post) bool {
 	return post.Kind == domain.KindBulletin && post.SupersedesPostID != nil && *post.SupersedesPostID != ""
 }
 
-// checkSourceRights verifies the source of every source-backed kind. A source
-// that could not be read is an outage, never a missing right.
+// checkSourceRights verifies the source of every source-backed kind. A news item
+// carries words of the publisher, so title and introduction need their own
+// permission too (B-BR-FOR-03). A source that could not be read is an outage,
+// never a missing right.
 func checkSourceRights(ctx context.Context, tx pgx.Tx, store sourceReader, post *domain.Post, now time.Time) error {
 	if post.Kind == domain.KindTopic {
 		return nil
@@ -364,6 +369,10 @@ func checkSourceRights(ctx context.Context, tx pgx.Tx, store sourceReader, post 
 		return err
 	}
 	if src.RightsStatus != domain.RightsApproved || !src.PublicationEnabled || (src.ReviewExpiresAt != nil && src.ReviewExpiresAt.Before(now)) {
+		return domain.ErrMissingRights
+	}
+	if post.Kind == domain.KindNews && (!src.TitleAllowed || post.Excerpt != "" && !src.ExcerptAllowed ||
+		post.CanonicalURL != "" && !src.AllowsLink(post.CanonicalURL)) {
 		return domain.ErrMissingRights
 	}
 	return nil

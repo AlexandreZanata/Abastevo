@@ -232,7 +232,8 @@ outlines and indicators.
   white); dislike is a thumb that turns black; counts roll up or down. Live
   replies wait behind a black "N novas respostas" pill at the top.
 - **Map**: controls float over the map with a shadow instead of sitting in a
-  card: a search pill, then city and price-source chips; details and status
+  card: a search pill, then the city chip and the "fuel · source" chip, which moves
+  below the city when both do not fit; details and status
   open in a panel below them. Round map buttons use the screen color with ink
   icons. The bottom sheet uses the screen color with pill actions. The station
   panel switches its details with one outlined pill segmented control: the
@@ -342,15 +343,17 @@ both buttons when text wraps.
 
 - Need: user-requested Android typography matching the landing page; no
   runtime font download and no third-party font request.
-- Files: `app/src/main/res/font/` (seven static TTF files, about 255 KB).
-- Source: the Latin subsets already vendored for the landing
+- Files: `app/src/main/res/font/` (seven static TTF files and two OTF files).
+- The seven TTF files use the Latin subsets already vendored for the landing
   (`landing/static/assets/fonts/`, provenance in `provenance.json` there).
   Each file is a static weight instance of that variable WOFF2, produced
   locally with fontTools 4.63.0 (`varLib.instancer`); nothing was downloaded.
-- License: SIL Open Font License 1.1. The license texts ship in the APK at
+- Those TTF files use the SIL Open Font License 1.1. The license texts ship in the APK at
   `app/src/main/assets/licenses/`.
-- Security review: font data only, no executable content; generated from
-  files whose hashes are pinned in the landing provenance record.
+- The games use TeX Gyre Bonum Bold and Bold Italic 2.004 from the
+  [art library](../assets/games/road-classics-v1/README.md). Both OTF
+  files ship with the [GUST Font License](../../app/src/main/assets/licenses/GUST-FONT-LICENSE.txt).
+- The fonts are local data assets. Their hashes are listed below.
 - Open item before a store release: Source Sans 3 carries the Reserved Font
   Name "Source". The bundled files are derived instances that keep that name.
   Replace them with the unmodified static files from the upstream release, or
@@ -365,3 +368,5 @@ both buttons when text wraps.
 | `source_sans_3_regular.ttf` | `51f286e2d5f3319fd694963b09828962d3d8c53794893d6ce1dbd9f4ae9f9d26` |
 | `source_sans_3_semibold.ttf` | `a36ca3ecdffc9381a058966c498ffe54c49f8c9bac0e6a9b1cc858a9c4a7593b` |
 | `source_sans_3_bold.ttf` | `99d6658a807675737956280bd04ef03d48186da031aa137609b42c49c5713783` |
+| `texgyrebonum_bold.otf` | `173710158270252ec1ddd5e69a07fc71853680c7188d67a84d794a465a4dff81` |
+| `texgyrebonum_bolditalic.otf` | `bd037941d21149ea0d650286537a3266fadfb03f91b4a5a78848ea5781befac9` |

@@ -270,18 +270,18 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
     }
 
     public mutating func requestGrant(id: UUID, serverRevision: Int64) throws {
-        switch pending?.decision {
-        case .granted:
-            guard pending?.termsVersion == TrainingTermsContract.version,
-                  pending?.termsDigest == TrainingTermsContract.digestSha256 else {
-                throw TrainingConsentError.conflict
-            }
+        if pending?.decision == .revoked { throw TrainingConsentError.conflict }
+        if let pending, pending.termsVersion == TrainingTermsContract.version,
+           pending.termsDigest == TrainingTermsContract.digestSha256 {
             return
-        case .revoked: throw TrainingConsentError.conflict
-        case nil: break
         }
-        guard serverRevision >= revisionFloor else { throw TrainingConsentError.staleRevision }
-        revisionFloor = try nextRevision(after: serverRevision)
+        // An unanswered ON for another text gives way to the text the person has just confirmed.
+        // The new one counts from what the server shows: an ON that never arrived raises nothing.
+        let confirmedFloor = pending == nil ? revisionFloor : revisionFloor - 1
+        guard serverRevision >= confirmedFloor else { throw TrainingConsentError.staleRevision }
+        revisionFloor = try nextRevision(after: serverRevision, floor: confirmedFloor)
+        attempts = 0
+        retryAt = 0
         pending = TrainingConsentCommand(
             id: id, decision: .granted, revision: revisionFloor, termsVersion: TrainingTermsContract.version,
             termsDigest: TrainingTermsContract.digestSha256
@@ -293,7 +293,7 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
     ) throws {
         guard pending == command, command.decision == .revoked,
               command.revision == nil || confirmedConflict else { return }
-        revisionFloor = try nextRevision(after: serverRevision)
+        revisionFloor = try nextRevision(after: serverRevision, floor: revisionFloor)
         pending = TrainingConsentCommand(id: command.id, decision: .revoked, revision: revisionFloor)
     }
 
@@ -322,10 +322,10 @@ public struct TrainingConsentJournalState: Codable, Equatable, Sendable {
         attempts = 0
     }
 
-    private func nextRevision(after serverRevision: Int64) throws -> Int64 {
-        let floor = max(serverRevision, revisionFloor)
-        guard serverRevision >= 0, floor < Int64.max else { throw TrainingConsentError.invalid }
-        return floor + 1
+    private func nextRevision(after serverRevision: Int64, floor: Int64) throws -> Int64 {
+        let highest = max(serverRevision, floor)
+        guard serverRevision >= 0, highest < Int64.max else { throw TrainingConsentError.invalid }
+        return highest + 1
     }
 }
 

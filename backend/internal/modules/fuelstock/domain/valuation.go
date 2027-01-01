@@ -151,13 +151,17 @@ func (p Pool) Dispense(product string, qtyMilli int64) (Pool, ValuationOutcome, 
 }
 
 // Transfer moves stock between two compatible pools, conserving total quantity and value
-// and recognizing zero operating expense (EMP-STOCK-004).
+// and recognizing zero operating expense (EMP-STOCK-004). An overdrawn destination is measured first, as before a
+// receipt: a transfer that filled it to exactly zero would leave value in an empty tank (B-BR-EMP-572).
 func Transfer(src, dst Pool, product string, qtyMilli int64) (Pool, Pool, ValuationOutcome, error) {
 	if src.Product != dst.Product || src.Unit != dst.Unit || product != src.Product {
 		return src, dst, ValuationOutcome{}, ErrProductMismatch
 	}
 	if qtyMilli <= 0 || src.QuantityMilli <= 0 || qtyMilli > src.QuantityMilli {
 		return src, dst, ValuationOutcome{}, ErrInsufficientStock
+	}
+	if dst.QuantityMilli < 0 {
+		return src, dst, ValuationOutcome{}, ErrInvalidInput
 	}
 	movedCentavos, err := ProportionalCost(src.QuantityMilli, src.ValueCentavos, qtyMilli)
 	if err != nil {

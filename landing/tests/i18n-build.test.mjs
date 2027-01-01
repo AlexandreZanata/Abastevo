@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
+import { loadHeaderContract } from '../scripts/site-contract.mjs';
 import { loadLocales } from '../scripts/content/i18n.mjs';
 import { defaultRoadsDir, loadRoadData } from '../scripts/content/road-data.mjs';
 import { loadSite, renderSitemap } from '../scripts/content/site.mjs';
@@ -24,6 +25,17 @@ function buildFixture(outDir) {
     enableLocales: ['en', 'es'],
     translationsDir,
   });
+}
+
+// The fixture translates a few pages: an entry without its translation points to
+// the Portuguese page and says so.
+function reducedHeader(outDir) {
+  const contract = loadHeaderContract();
+  const own = new Set(['help', 'guides', 'tools', 'ai']);
+  return Object.fromEntries(Object.entries(contract).map(([locale, entries]) => [locale, entries.map((entry, index) => {
+    if (!own.has(entry.id) || fs.existsSync(path.join(outDir, entry.href, 'index.html'))) return entry;
+    return { ...entry, href: contract['pt-BR'][index].href, note: entries.find(({ id }) => id === 'dealers').note };
+  })]));
 }
 
 function read(outDir, rel) {
@@ -159,7 +171,7 @@ test('multilingual build: reviewed pages, hubs, sitemap, head and switcher', () 
     assert.ok(!esGuidesHub.includes('draft-guide'));
     assert.ok(read(outDir, 'en/tools/index.html').includes('/en/tools/ethanol-or-gasoline-calculator/'));
 
-    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin }));
+    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin, headerContract: reducedHeader(outDir) }));
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
@@ -209,11 +221,12 @@ test('localized guide navigation restores the Portuguese navigation groups and c
     ]);
     assert.ok(!fs.existsSync(path.join(outDir, 'es/guias/precios-e-impuestos/index.html')), 'a stale-only category is not published');
     const guide = read(outDir, 'en/guides/ethanol-or-gasoline/index.html');
-    const breadcrumb = guide.match(/<nav class="breadcrumb-nav"[\s\S]*?<\/nav>/)?.[0];
+    const breadcrumb = guide.match(/<nav class="site-crumb"[\s\S]*?<\/nav>/)?.[0];
     assert.match(breadcrumb, /href="\/en\/"[\s\S]*?href="\/en\/guides\/"[\s\S]*?href="\/en\/guides\/choosing-fuel\//);
     const header = guide.match(/<header class="topbar">[\s\S]*?<\/header>/)?.[0];
     assert.match(header, /href="\/en\/#aplicativo"/);
     assert.match(header, /href="\/en\/how-to\/">/);
+    assert.match(header, /href="\/en\/guides\/" aria-current="true">/);
     assert.match(header, /class="pill-light hide-sm" href="\/en\/search\/">/);
     const footer = guide.match(/<footer class="footer">[\s\S]*?<\/footer>/)?.[0];
     assert.equal((footer.match(/<nav aria-label=/g) || []).length, 6);
@@ -279,7 +292,7 @@ test('multilingual check: broken hreflang and lang fail the dist check', () => {
       fs.cpSync(outDir, copy, { recursive: true });
       try {
         mutate(copy);
-        assert.throws(() => checkDist({ projectRoot: root, distDir: copy, origin }), pattern);
+        assert.throws(() => checkDist({ projectRoot: root, distDir: copy, origin, headerContract: reducedHeader(copy) }), pattern);
       } finally {
         fs.rmSync(copy, { recursive: true, force: true });
       }
@@ -372,12 +385,13 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     // Short articles and glossary terms join the pt-BR set as their dates arrive.
     const stages = readingStages(t);
     const { today } = stages[0];
-    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today });
+    buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch', today, fiscal: true });
     const sitemap = read(outDir, 'sitemap.xml');
-    const fixed = 77 + states.length + brands.length + routes.length;
+    assert.ok(sitemap.includes(`<loc>${origin}/fiscal/</loc>`));
+    const fixed = 79 + states.length + brands.length + routes.length;
     for (const stage of stages) {
       const readings = dueReadings(stage);
-      const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today }), origin);
+      const listed = renderSitemap(loadSite(root, { readingsDir: stage.readingsDir, today: stage.today, fiscal: true }), origin);
       assert.equal((listed.match(/<url>/g) || []).length, fixed + readings.length, `sitemap adds exactly the due readings and the indexable locale pages to the pt-BR set: ${stage.name}`);
       for (const route of readings) assert.ok(listed.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}: ${stage.name}`);
       if (stage === stages[0]) assert.equal(listed, sitemap, 'the build writes the sitemap of the committed files');
@@ -440,7 +454,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     assert.ok(picker.includes('<a href="/en/" lang="en" hreflang="en">English</a>'), 'pt-BR home links the English home');
     assert.ok(picker.includes('<a href="/es/" lang="es" hreflang="es">Español</a>'), 'pt-BR home links the Spanish home');
 
-    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin }));
+    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin, headerContract: reducedHeader(outDir) }));
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
@@ -534,7 +548,7 @@ La cuenta divide el precio del etanol entre el precio de la gasolina.
     assert.match(enGuide, /"citation":\s*\[\s*\{\s*"@type":\s*"CreativeWork",\s*"name":\s*"ANP/, '## Sources populates JSON-LD citation');
     assert.match(esGuide, /"citation":\s*\[\s*\{\s*"@type":\s*"CreativeWork",\s*"name":\s*"ANP/, '## Fuentes populates JSON-LD citation');
 
-    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin }));
+    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin, headerContract: reducedHeader(outDir) }));
 
     // Same-locale primaryQuery collision must still fail.
     const enToolPath = path.join(tmpTrans, 'en', 'ferramentas', 'ethanol-or-gasoline-calculator.md');
@@ -616,7 +630,7 @@ Fixture body.
     assert.ok(ptGuide.includes('Por <a href="/sobre/">Equipe abastevo</a>'), 'pt-BR byline is unchanged');
     assert.ok(ptGuide.includes('<a href="/politica-editorial/">política editorial</a>'), 'pt-BR editorial line is unchanged');
 
-    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin }));
+    assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin, headerContract: reducedHeader(outDir) }));
   } finally {
     fs.rmSync(tmpTrans, { recursive: true, force: true });
     fs.rmSync(outDir, { recursive: true, force: true });

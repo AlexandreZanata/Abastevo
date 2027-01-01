@@ -57,6 +57,13 @@ type BillingExitSource struct {
 	LastEventAt time.Time
 }
 
+// BillingExitChannel is one account of a provider, whose sources a worker tries.
+type BillingExitChannel struct {
+	Provider    domain.Provider
+	Environment domain.Environment
+	Merchant    string
+}
+
 type BillingHistoryRow struct {
 	OrderID         string
 	OfferID         string
@@ -85,9 +92,10 @@ type BillingExitStore interface {
 	LatestBillingExit(context.Context, string) (BillingExit, bool, error)
 	BillingExit(context.Context, string) (BillingExit, error)
 	BillingExitSources(context.Context, string) ([]BillingExitSource, error)
-	UpdateBillingExit(context.Context, BillingExit) error
-	ClaimBillingExitSource(context.Context, string, time.Time) (bool, error)
+	ClaimBillingExitSource(context.Context, BillingExitSource, time.Time) (bool, error)
 	ResolveBillingExitSource(context.Context, BillingExitSource) error
+	GiveUpBillingExitSources(context.Context, BillingExitChannel, time.Time, int) error
+	DueBillingExitSources(context.Context, BillingExitChannel, int) ([]BillingExitSource, error)
 	BillingSources(context.Context, string) ([]BillingSource, error)
 	BillingHistory(context.Context, string, int) ([]BillingHistoryRow, error)
 	ContractForAccount(context.Context, string, string) (ContractRecord, error)

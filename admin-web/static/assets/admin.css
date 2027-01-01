@@ -28,6 +28,47 @@
   justify-self: stretch;
 }
 
+/* A sign-out that the server did not confirm. */
+.admin-signout {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-block: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--tint-amber);
+  color: var(--badge-text);
+}
+
+.admin-signout p,
+.admin-idle p {
+  margin: 0;
+  font-weight: 600;
+}
+
+#login-status:not(:empty) {
+  margin-block: 0 1rem;
+  font-weight: 600;
+}
+
+/* The session ends soon: over the page, wherever the person is reading. */
+.admin-idle {
+  position: fixed;
+  z-index: 35;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  max-width: min(30rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--tint-amber);
+  color: var(--badge-text);
+}
+
 .admin-noscript {
   padding-block: 2rem;
 }
@@ -293,6 +334,26 @@
   color: var(--muted);
 }
 
+#audit-list > li > strong {
+  display: block;
+}
+
+/* A name in a line of text that is also a button. */
+.admin-name {
+  min-height: 44px;
+  margin-block: -0.625rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 .admin-row {
   display: flex;
   flex-wrap: wrap;
@@ -437,6 +498,72 @@
 
 .sources-table td:nth-child(3) {
   min-width: 16rem;
+}
+
+/* The modules: the sentence of a fault and of a check is long, the numbers are not. */
+#modules-status {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.modules-problem {
+  margin-top: 0.5rem;
+}
+
+.modules-problem p + p {
+  color: var(--muted);
+}
+
+.modules-table td,
+.modules-table tbody th {
+  vertical-align: top;
+}
+
+.modules-table tr > :nth-child(2),
+.modules-table tr > :last-child {
+  text-align: left;
+}
+
+.modules-table tbody th,
+.modules-table td:last-child {
+  min-width: 10rem;
+  white-space: normal;
+}
+
+.modules-table td:last-child:has(details[open]) {
+  min-width: 16rem;
+}
+
+.modules-table summary {
+  min-height: 44px;
+  margin-block: -0.5rem;
+  align-content: center;
+  cursor: pointer;
+}
+
+.modules-table details ul {
+  list-style: none;
+}
+
+.modules-table details li {
+  padding-top: 0.5rem;
+}
+
+.modules-table details p + p {
+  color: var(--muted);
+}
+
+.modules-history tbody th {
+  min-width: 8rem;
+}
+
+.modules-history td:nth-child(2) {
+  min-width: 14rem;
+  white-space: normal;
+}
+
+.modules-history td:nth-child(3) {
+  min-width: 0;
 }
 
 /* Home: numbers to act on first, then what was done and the month. */
@@ -597,6 +724,10 @@
   border-inline-start: 3px solid var(--line-interactive);
   background: var(--page);
   white-space: pre-wrap;
+}
+
+#forum-detail-read .admin-quote {
+  max-height: none;
 }
 
 .admin-photo {
@@ -1423,7 +1554,7 @@
 
 [data-look="conversa"] .hd-row {
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "about brief" "preview dot" "from dot";
+  grid-template-areas: "about brief" "preview dot" "from dot" "wait dot";
   gap: 0.15rem 0.6rem;
   padding: 0.75rem 1rem;
 }
@@ -1463,6 +1594,12 @@
 [data-look="conversa"] .hd-from {
   grid-area: from;
   font-size: 0.8125rem;
+}
+
+[data-look="conversa"] .hd-wait {
+  grid-area: wait;
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 [data-look="conversa"] .hd-dot {

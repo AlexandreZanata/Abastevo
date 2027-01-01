@@ -1,14 +1,23 @@
 package com.anpfuel.app.ui.enterprise
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.anpfuel.app.ui.enterprise.trip.TripFieldCards
 import com.anpfuel.app.ui.enterprise.trip.TripPanel
+import com.anpfuel.application.enterprise.management.FieldManagementAdvisory
+import com.anpfuel.application.enterprise.trip.TripFieldReference
+import com.anpfuel.domain.enterprise.route.*
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.fleet.MyAssetsViewState
 import com.anpfuel.application.enterprise.trip.TripViewState
@@ -70,6 +79,82 @@ class EnterpriseRouteHandoffPresentationDeviceTest {
     private fun state(missions: MissionInboxView, vararg trips: TripView, open: String? = null) =
         TripViewState(generation = 3, epoch = 0, context = context, loaded = true, trips = trips.toList(), openTripId = open, missions = missions)
     private fun scrollTo(tag: String) = compose.onNodeWithTag("enterprise-trip-panel").performScrollToNode(hasTestTag(tag))
+
+    @Test fun aMovingDriverSeesOnlyTheActiveDeliveryAndMustStopToConfirmTheNextRevision() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("pt-BR")) }
+        val depot = GeoPointE7(150, 230)
+        val start = Instant.parse("2030-01-10T12:00:00Z")
+        fun stop(index: Int, ref: String, label: String) = RouteWaypoint(index, label, RouteWaypointSource.COORDINATES, point = depot,
+            delivery = DeliveryWindow(ref, start.plusSeconds(3600L * index), start.plusSeconds(3600L * (index + 1)), 10, 20))
+        fun route(revision: Long, dock: String) = EnterpriseRoutePlan.create(id(73), revision, RoutePlanOwnerKind.TRIP,
+            id(10), listOf(RouteWaypoint(1, "Base", RouteWaypointSource.COORDINATES, point = GeoPointE7(500, 700)),
+                stop(2, "A1", "Doca 1"), stop(3, "B2", dock)), updatedAt = start)
+        val held = route(2, "Doca 2")
+        val updated = route(3, "Doca 3")
+        val snapshot = TripFieldReference(id(10), updated, FieldManagementAdvisory(0, 0, null, 0, 0), null, held)
+        val speed = mutableStateOf<Int?>(250)
+        val journal = mutableListOf<Pair<TripLogbookType, String>>()
+        val open = trip(null)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides app.createConfigurationContext(config), LocalConfiguration provides config) {
+                ReviewTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TripFieldCards(snapshot, open, speed.value, DrivingModePolicy.canReview(true, speed.value),
+                            onLog = { type, text -> journal.add(type to text) }, onNavigate = { fail("Unexpected navigation") })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("enterprise-stop-skip-2").assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-trip-route-apply-revision").assertDoesNotExist()
+        compose.onNodeWithText("Entrega A1", substring = true).assertExists()
+        compose.onNodeWithText("Entrega B2", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-stop-arrive-2").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(TripLogbookType.ARRIVAL to RouteHandover.mark(held, 2, false), journal.single())
+            speed.value = null
+        }
+        compose.onNodeWithTag("enterprise-trip-route-apply-revision").assertDoesNotExist()
+        compose.runOnIdle { speed.value = 0 }
+        compose.onNodeWithText("Parada 3 · Doca 2 → Doca 3").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("enterprise-trip-route-apply-revision").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(2, journal.size)
+            assertEquals(TripLogbookType.NOTE to RouteHandover.ack(updated), journal.last())
+        }
+    }
+
+    @Test fun aNewDeviceCanConfirmAnAlreadyRevisedRouteWhenStopped() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("pt-BR")) }
+        val plan = EnterpriseRoutePlan.create(id(76), 7, RoutePlanOwnerKind.TRIP, id(10),
+            listOf(RouteWaypoint(1, "Base", RouteWaypointSource.TEXT_ONLY),
+                RouteWaypoint(2, "Depósito", RouteWaypointSource.TEXT_ONLY)), updatedAt = Instant.parse("2030-01-10T12:00:00Z"))
+        val snapshot = TripFieldReference(id(10), plan, FieldManagementAdvisory(0, 0, null, 0, 0), null)
+        val speed = mutableStateOf<Int?>(null)
+        val busy = mutableStateOf(true)
+        val journal = mutableListOf<Pair<TripLogbookType, String>>()
+        val open = trip(null)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides app.createConfigurationContext(config), LocalConfiguration provides config) {
+                ReviewTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TripFieldCards(snapshot, open, speed.value, DrivingModePolicy.canReview(true, speed.value),
+                            onLog = { type, text -> journal.add(type to text) }, busy = busy.value, onNavigate = { fail("Unexpected navigation") })
+                    }
+                }
+            }
+        }
+        val ack = compose.onNodeWithTag("enterprise-trip-route-confirm-current")
+        ack.assertDoesNotExist()
+        compose.onNodeWithTag("enterprise-stop-arrive-2").assertIsNotEnabled()
+        compose.runOnIdle { speed.value = 0 }
+        ack.assertIsNotEnabled()
+        compose.runOnIdle { busy.value = false }
+        ack.assertTextEquals("Confirmar revisão 7 do roteiro").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(TripLogbookType.NOTE to RouteHandover.ack(plan), journal.single()) }
+    }
 
     @Test fun aMissionHandsExactlyItsPlanTextToTheAppsOwnRoute() {
         val navigated = mutableListOf<String>()

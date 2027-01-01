@@ -185,9 +185,13 @@ func TestEveryContractOperationAnswersAsDocumented(t *testing.T) {
 	ownerDSN, owner := migratedDatabase(t, "api_contract")
 	login := newRuntimeLogin(t, owner)
 	applyRuntimeScript(t, owner, login)
-	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_ACCOUNT_EXPORT_ENABLED=true",
-		"ANPFUEL_ADMIN_KEY_SHA256="+strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid",
-		"ANPFUEL_ADMIN_TOTP_KEY="+base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	settings := []string{"ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_ACCOUNT_EXPORT_ENABLED=true",
+		"ANPFUEL_ADMIN_KEY_SHA256=" + strings.Repeat("ab", 32), "ANPFUEL_ADMIN_ALLOWED_CIDRS=127.0.0.1/32", "ANPFUEL_ADMIN_ORIGIN=https://admin.test.invalid",
+		"ANPFUEL_ADMIN_TOTP_KEY=" + base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	for key, value := range fiscalTestBilling() {
+		settings = append(settings, key+"="+value)
+	}
+	h, _ := startAPIProcess(t, login.dsn(t, ownerDSN), settings...)
 	document := contractDocument(t)
 
 	checked, absent := 0, []string{}
@@ -276,6 +280,11 @@ var expectedReads = []string{
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
 	"/v1/prices/ranking?source=ANP_WEEKLY&fuel=GASOLINE_REGULAR&unit=L&condition=STANDARD&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC&limit=20",
+	"/v1/public/fuel-prices?fuel=gasolina",
+	"/v1/public/fuel-prices?fuel=gasolina-comum&state=MT",
+	"/v1/public/fuel-prices?fuel=GASOLINE_REGULAR&city=5107925",
+	"/v1/public/fuel-prices?fuel=diesel&city=5107925",
+	"/v1/public/fuel-prices?fuel=gasolina&city=Sorriso",
 	"/v1/community/summary?state=MT&municipality_code=5107925",
 	"/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
 	"/v1/forum/categories",
@@ -294,7 +303,7 @@ var expectedReads = []string{
 
 // ownClock lists values that each answer or each server makes for itself.
 var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true,
-	"month": true, "week_starts_at": true, "week_ends_at": true}
+	"month": true, "week_starts_at": true, "week_ends_at": true, "citation": true}
 
 func comparableBody(value any) any {
 	switch v := value.(type) {

@@ -16,7 +16,7 @@ import (
 )
 
 //go:generate cp ../../../../../contracts/i18n/locales.json assets/locales.json
-//go:embed assets/locales.json assets/messages/*.json
+//go:embed assets/locales.json assets/site-header.json assets/messages/*.json
 var localizationAssets embed.FS
 
 const defaultPortalLocale = "pt-BR"

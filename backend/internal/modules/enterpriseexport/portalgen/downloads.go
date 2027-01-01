@@ -18,6 +18,24 @@ const (
 	frequencyFile   = "gasolina-frequencia.csv"
 )
 
+var stationColumns = []string{
+	"station_id", "display_name", "cnpj", "municipality_code", "municipality_name",
+	"state", "operation_status", "location_quality", "address_street", "address_number",
+	"address_district", "address_postal_code", "latest_fuel_count",
+}
+
+var priceColumns = []string{
+	"station_id", "display_name", "cnpj", "state", "municipality_code",
+	"fuel", "unit", "condition", "amount_milli_brl", "amount_brl",
+	"collected_on", "survey_start", "survey_end", "revision_id", "source_url", "source_checksum",
+}
+
+var summaryColumns = []string{
+	"revision_id", "survey_start", "survey_end", "geography_level", "geography_code",
+	"fuel", "unit", "condition", "station_count", "source_observations",
+	"min_milli_brl", "max_milli_brl", "spread_milli_brl", "method",
+}
+
 // Publish the current indicator only. The underlying weekly observations
 // stay on the station page and out of the public bulk downloads.
 var frequencyColumns = []string{
@@ -54,8 +72,10 @@ type downloadEntry struct {
 
 type dadosPage struct {
 	pageBase
-	Release  string
-	Period   string
+	Release string
+	Period  string
+	// Stable are the summary and the catalog whose addresses never change.
+	Stable   []downloadFile
 	Files    []downloadFile
 	Manifest downloadFile
 	Notes    []string
@@ -94,6 +114,23 @@ func summaryLevelOrder(level string) int {
 	default:
 		return 3
 	}
+}
+
+func orderedSummaries(summaries []analytics.Summary) []analytics.Summary {
+	out := append([]analytics.Summary(nil), summaries...)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Geography.Level != out[j].Geography.Level {
+			return summaryLevelOrder(out[i].Geography.Level) < summaryLevelOrder(out[j].Geography.Level)
+		}
+		if out[i].Geography.Code != out[j].Geography.Code {
+			return out[i].Geography.Code < out[j].Geography.Code
+		}
+		if out[i].Fuel != out[j].Fuel {
+			return out[i].Fuel < out[j].Fuel
+		}
+		return out[i].Unit < out[j].Unit
+	})
+	return out
 }
 
 func csvSafe(value string) string {
@@ -163,11 +200,7 @@ func (g *generator) writeDownloads(snapshot enterpriseexport.Snapshot, latest *e
 			fmt.Sprint(fuelCount[station.StationID]),
 		})
 	}
-	stationCSV, stationRowsCount, err := writeCSV([]string{
-		"station_id", "display_name", "cnpj", "municipality_code", "municipality_name",
-		"state", "operation_status", "location_quality", "address_street", "address_number",
-		"address_district", "address_postal_code", "latest_fuel_count",
-	}, stationRows)
+	stationCSV, stationRowsCount, err := writeCSV(stationColumns, stationRows)
 	if err != nil {
 		return nil, downloadFile{}, err
 	}
@@ -188,30 +221,13 @@ func (g *generator) writeDownloads(snapshot enterpriseexport.Snapshot, latest *e
 			item.price.RevisionID, sourceURL, sourceChecksum,
 		})
 	}
-	priceCSV, priceRowsCount, err := writeCSV([]string{
-		"station_id", "display_name", "cnpj", "state", "municipality_code",
-		"fuel", "unit", "condition", "amount_milli_brl", "amount_brl",
-		"collected_on", "survey_start", "survey_end", "revision_id", "source_url", "source_checksum",
-	}, priceRows)
+	priceCSV, priceRowsCount, err := writeCSV(priceColumns, priceRows)
 	if err != nil {
 		return nil, downloadFile{}, err
 	}
 
-	sortedSummaries := append([]analytics.Summary(nil), summaries...)
-	sort.Slice(sortedSummaries, func(i, j int) bool {
-		if sortedSummaries[i].Geography.Level != sortedSummaries[j].Geography.Level {
-			return summaryLevelOrder(sortedSummaries[i].Geography.Level) < summaryLevelOrder(sortedSummaries[j].Geography.Level)
-		}
-		if sortedSummaries[i].Geography.Code != sortedSummaries[j].Geography.Code {
-			return sortedSummaries[i].Geography.Code < sortedSummaries[j].Geography.Code
-		}
-		if sortedSummaries[i].Fuel != sortedSummaries[j].Fuel {
-			return sortedSummaries[i].Fuel < sortedSummaries[j].Fuel
-		}
-		return sortedSummaries[i].Unit < sortedSummaries[j].Unit
-	})
-	summaryRows := make([][]string, 0, len(sortedSummaries))
-	for _, summary := range sortedSummaries {
+	summaryRows := make([][]string, 0, len(summaries))
+	for _, summary := range orderedSummaries(summaries) {
 		summaryRows = append(summaryRows, []string{
 			summary.RevisionID, summary.SurveyStart, summary.SurveyEnd,
 			summary.Geography.Level, summary.Geography.Code,
@@ -221,11 +237,7 @@ func (g *generator) writeDownloads(snapshot enterpriseexport.Snapshot, latest *e
 			fmt.Sprint(summary.SpreadMilliBRL), summary.Method,
 		})
 	}
-	summaryCSV, summaryRowsCount, err := writeCSV([]string{
-		"revision_id", "survey_start", "survey_end", "geography_level", "geography_code",
-		"fuel", "unit", "condition", "station_count", "source_observations",
-		"min_milli_brl", "max_milli_brl", "spread_milli_brl", "method",
-	}, summaryRows)
+	summaryCSV, summaryRowsCount, err := writeCSV(summaryColumns, summaryRows)
 	if err != nil {
 		return nil, downloadFile{}, err
 	}

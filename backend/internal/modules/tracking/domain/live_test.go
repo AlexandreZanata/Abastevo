@@ -12,7 +12,7 @@ func TestFreshnessLimitsValidation(t *testing.T) {
 		t.Fatalf("default limits rejected: %v", err)
 	}
 	for name, limits := range map[string]FreshnessLimits{
-		"current too small":   {CurrentSeconds: 59, StaleSeconds: 300},
+		"current too small":   {CurrentSeconds: 179, StaleSeconds: 300},
 		"current too large":   {CurrentSeconds: 601, StaleSeconds: 900},
 		"stale too small":     {CurrentSeconds: 180, StaleSeconds: 299},
 		"stale too large":     {CurrentSeconds: 180, StaleSeconds: 3601},
@@ -88,17 +88,17 @@ func TestEvaluateFreshnessVAL16Boundaries(t *testing.T) {
 			Source:      "PHONE",
 		},
 	}
-	limits := FreshnessLimits{CurrentSeconds: 120, StaleSeconds: 900}
+	limits := FreshnessLimits{CurrentSeconds: 180, StaleSeconds: 900}
 
 	// At 10:01:30 -> age 90s -> CURRENT.
 	f, age, err := EvaluateFreshness(pos, t10.Add(90*time.Second), limits)
 	if err != nil || f != FreshnessCurrent || age == nil || *age != 90 {
 		t.Fatalf("at 10:01:30 got %s age=%v err=%v", f, age, err)
 	}
-	// At 10:02:01 -> age 121s -> STALE.
-	f, age, err = EvaluateFreshness(pos, t10.Add(121*time.Second), limits)
-	if err != nil || f != FreshnessStale || age == nil || *age != 121 {
-		t.Fatalf("at 10:02:01 got %s age=%v err=%v", f, age, err)
+	// At 10:03:01 -> age 181s -> STALE.
+	f, age, err = EvaluateFreshness(pos, t10.Add(181*time.Second), limits)
+	if err != nil || f != FreshnessStale || age == nil || *age != 181 {
+		t.Fatalf("at 10:03:01 got %s age=%v err=%v", f, age, err)
 	}
 	// At 10:15:01 -> age 901s -> NO_SIGNAL.
 	f, age, err = EvaluateFreshness(pos, t10.Add(901*time.Second), limits)

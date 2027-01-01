@@ -36,6 +36,9 @@ jobs:
     name: sites
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # A normal build leaves the closed beta page out, and its test opens it.
+      ABASTEVO_FISCAL: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:

@@ -225,6 +225,10 @@ func (a *claimStoreAdapter) CountOpenClaims(ctx context.Context, accountID strin
 	return 0, nil
 }
 
+func (a *claimStoreAdapter) HasOpenClaim(ctx context.Context, accountID, stationID string) (bool, error) {
+	return a.claims.HasOpenClaim(ctx, accountID, stationID)
+}
+
 func (a *claimStoreAdapter) SetClaimState(ctx context.Context, id, expected, state string) (int64, error) {
 	return a.claims.SetClaimState(ctx, id, expected, state)
 }

@@ -344,6 +344,28 @@ test('a late answer never paints over the visit that is open', async () => {
   assert.deepEqual(drawn, ['closed jpeg bytes']);
 });
 
+// B-BR-BO-113.
+test('a decision of the earlier person says and reads nothing for the next one', async () => {
+  let release;
+  const page = await open({ [`POST reviews/${visit.id}/decide`]: () => new Promise((resolve) => { release = () => resolve(jsonResponse(200, { closed_visits: 1, reversed_coins: 0, suspended_until: null })); }) });
+  await press(page.byId('coins-queue-list'), 'Posto Modelo');
+  reason(page, 'coins-reason', 'O preço não é o da foto.');
+  await press(page.detail, 'Recusar visita');
+  assert.equal(page.sent.length, 1);
+  page.byId('logout-button').click();
+  await settle();
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/coins/');
+  await settle();
+  const asked = page.reads.length;
+  release();
+  await settle();
+  assert.equal(page.reads.length, asked);
+  assert.equal(page.byId('coins-queue-status').textContent, '');
+});
+
 test('the account view opens from a visit and suspends and lifts with a confirmation', async () => {
   let now = account;
   const suspended = { active: true, reason: 'team', from: at(0), until: at(30 * 1440) };
@@ -427,4 +449,19 @@ test('each permission opens only its part, and nobody else reaches the page', as
   assert.equal(manager.byId('coins-program-section').hidden, true);
   assert.equal(manager.byId('coins-account-section').hidden, false);
   assert.deepEqual(manager.reads, [], 'the queue is not asked for without its permission');
+});
+
+// BO-40: absent is unknown, not zero.
+test('a visit says how many earlier ones of the driver were fraud', async () => {
+  let driver = visit.driver;
+  const page = await open({ [`GET reviews/${visit.id}`]: () => ({ ...visit, driver }) });
+  for (const [fraud, line, badge] of [
+    [undefined, '2 aprovadas, 1 recusada', false], [0, '2 aprovadas, 1 recusada, nenhuma com fraude', false], [1, '2 aprovadas, 1 recusada, 1 com fraude', true],
+  ]) {
+    driver = { ...visit.driver, ...(fraud === undefined ? {} : { fraud_visits: fraud }) };
+    await press(page.byId('coins-queue-list'), 'Posto Modelo');
+    const earlier = page.detail.querySelectorAll('div').find((row) => row.children[0]?.textContent === 'Análises anteriores');
+    assert.equal(earlier.children[1].textContent, line);
+    assert.equal(page.detail.textContent.includes('Já teve visita marcada como fraude.'), badge);
+  }
 });

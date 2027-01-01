@@ -208,6 +208,12 @@ class EnterpriseTripLocalTest {
         val refusedSubmission = TripPresentation.view(done, entries)
         assertEquals(TripReviewLine.SUBMISSION_REFUSED, refusedSubmission.review)
         assertEquals("FORBIDDEN", refusedSubmission.submission!!.code)
+        assertFalse(refusedSubmission.submission!!.dismissed)
+        // Hiding it on the synchronization screen changes the record, never the review line.
+        entries[submit.operationId] = EnterpriseQueueEntry(submit, acknowledgement = f.ack(submit, "REJECTED", "FORBIDDEN", null), dismissedRejected = true)
+        val hidden = TripPresentation.view(done, entries)
+        assertTrue(hidden.submission!!.dismissed); assertFalse(hidden.finish!!.dismissed)
+        assertEquals(TripReviewLine.SUBMISSION_REFUSED, hidden.review)
     }
 
     @Test fun `a held start shows its reason and its waiting children, a missing entry is refused`() {

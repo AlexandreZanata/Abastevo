@@ -184,10 +184,11 @@ const (
 	Employee     TargetKind = "EMPLOYEE"
 	MeterReading TargetKind = "METER_READING"
 	// Incident is a damage or incident report (EMP-CHECK-003, EDR-239).
-	Incident TargetKind = "INCIDENT"
+	Incident      TargetKind = "INCIDENT"
+	ChecklistItem TargetKind = "CHECKLIST_ITEM"
 )
 
-var targetKinds = [...]TargetKind{Fueling, Expense, WorkOrder, Trip, Asset, Employee, MeterReading, Incident}
+var targetKinds = [...]TargetKind{Fueling, Expense, WorkOrder, Trip, Asset, Employee, MeterReading, Incident, ChecklistItem}
 
 // ParseTargetKind accepts only the closed link target kinds (EDR-135).
 func ParseTargetKind(raw string) (TargetKind, error) {

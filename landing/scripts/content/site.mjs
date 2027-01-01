@@ -11,7 +11,7 @@ import { loadLocales, localeRoute, PORTAL_SECTIONS } from './i18n.mjs';
 import { loadTutorials } from './tutorials.mjs';
 import { addMarketPages } from './market-data.mjs';
 import { defaultRoadsDir, loadRoadData } from './road-data.mjs';
-import { addRoadPages, OPEN_DATA_DIR, ROAD_DATASETS } from './road-routes.mjs';
+import { addRoadPages, ROAD_DATASETS } from './road-routes.mjs';
 
 export class ContentError extends Error {}
 
@@ -268,6 +268,8 @@ function validateManifest(manifest, errors) {
   }
 }
 
+export const FISCAL_ROUTE = '/fiscal/';
+
 function resolveRouteLabel(registry, route, locales) {
   const entry = registry.get(route);
   if (entry) return entry.indexable === false && !entry.stale && !entry.legal ? null : entry.title || entry.label || '';
@@ -311,6 +313,8 @@ export function loadSite(root, options = {}) {
   };
 
   for (const page of manifest.staticPages) {
+    // B-BR-FIS-190: a closed beta has no page, sitemap entry or link.
+    if (page.route === FISCAL_ROUTE && !options.fiscal) continue;
     add({
       route: page.route,
       kind: page.guide ? 'html-guide' : 'static',
@@ -870,10 +874,10 @@ export function renderLlmsLinks(site, origin) {
   for (const tool of site.tools) lines.push(`- Ferramenta: ${tool.title}: ${origin}${tool.route}`);
   if (site.market) lines.push(`- Abastevo Mercado: ${origin}/mercado/`);
   for (const page of site.roadPages) lines.push(`- Estrada e carro: ${page.title}: ${origin}${page.route}`);
-  if (site.roadPages.length > 0) lines.push(`- Dados abertos de pedágios (ODbL 1.0): ${origin}/${OPEN_DATA_DIR}/abastevo-pedagios.json`);
   for (const locale of site.locales.filter((entry) => entry.enabled && entry.code !== site.defaultLocale.code)) {
+    // The translated tutorials are screens of the app: their hub is enough here.
     const entries = [...site.registry.values()]
-      .filter((entry) => entry.locale === locale.code && entry.kind !== 'road-area')
+      .filter((entry) => entry.locale === locale.code && !['road-area', 'tutorial'].includes(entry.kind))
       .sort((a, b) => a.route.localeCompare(b.route));
     if (entries.length === 0) continue;
     lines.push('', `## ${locale.messages.languageName} (${locale.code})`);

@@ -208,3 +208,21 @@ func TestAReasonToBeLateBeforeTheLimit(t *testing.T) {
 		t.Errorf("%s %q, want LATE diesel-moved", got.State, got.Reason)
 	}
 }
+
+// Everything but a healthy source and what somebody switched off.
+func TestWhichSourcesNeedAPerson(t *testing.T) {
+	for _, tc := range []struct {
+		state  State
+		reason string
+		want   bool
+	}{
+		{Held, "price-jump", true}, {Changed, ReasonForm, true}, {Unreachable, ReasonGone, true},
+		{Late, ReasonOld, true}, {Late, ReasonNever, true},
+		{Late, ReasonImportOff, false}, {Healthy, ReasonImportOff, false},
+		{Healthy, "", false}, {Healthy, ReasonSecond, false}, {Off, ReasonOff, false},
+	} {
+		if got := NeedsPerson(Check{State: tc.state, Reason: tc.reason}); got != tc.want {
+			t.Errorf("%s %q needs a person: %v, want %v", tc.state, tc.reason, got, tc.want)
+		}
+	}
+}

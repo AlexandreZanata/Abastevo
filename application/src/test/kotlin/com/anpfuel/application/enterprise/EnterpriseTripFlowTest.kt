@@ -388,6 +388,25 @@ class EnterpriseTripFlowTest {
         assertNull(flow.state.value.refusal); assertEquals(2, flow.state.value.trips.size)
     }
 
+    @Test fun `a trip leaves the list to check when the driver hides its refused note`() = runTest {
+        val f = TripFlowFixture(); val flow = f.flow()
+        f.recordWholeTrip(flow)
+        flow.sendNow(f.fence.epoch, flow.state.value.generation)
+        assertTrue(Journey.tasks(flow.state.value.trips).isEmpty())
+        val note = f.entries().values.single { (TripOperations.read(it.operation) as? TripOperationFact.Event)?.type == TripLogbookType.NOTE }.operation
+        val refusal = OperationAcknowledgement.parse(("""{"schema_version":1,"operation_id":"${note.operationId}","payload_digest":"${note.payloadDigest}",""" +
+            """"result":"REJECTED","code":"FORBIDDEN","entity_revision":null,"received_at":"2026-11-15T18:00:00Z","review_item_id":null,"warnings":[]}""").toByteArray(), note)
+        f.entries()[note.operationId] = EnterpriseQueueEntry(note, acknowledgement = refusal)
+        flow.reload(f.fence.epoch, flow.state.value.generation)
+        assertEquals(listOf(JourneyTask.REFUSAL), Journey.tasks(flow.state.value.trips).map { it.reason })
+        // The synchronization screen writes this mark on the same entry (B-BR-EMP-127).
+        f.entries()[note.operationId] = EnterpriseQueueEntry(note, acknowledgement = refusal, dismissedRejected = true)
+        flow.reload(f.fence.epoch, flow.state.value.generation)
+        assertTrue(Journey.tasks(flow.state.value.trips).isEmpty())
+        val kept = flow.state.value.trips.single().events.single { it.fact.operationId == note.operationId }
+        assertTrue(kept.dismissed); assertEquals(EnterpriseSyncStatus.REJECTED, kept.sync); assertEquals("FORBIDDEN", kept.code)
+    }
+
     @Test fun `B-BR-EMP-376 a failed protected write reports that nothing was saved`() = runTest {
         val f = TripFlowFixture(); val flow = f.flow()
         flow.open(f.a, f.fence.epoch)

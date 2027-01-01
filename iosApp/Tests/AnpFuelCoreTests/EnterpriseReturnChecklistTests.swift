@@ -156,6 +156,12 @@ final class EnterpriseReturnChecklistTests: XCTestCase {
         let valid = try XCTUnwrap(EnterpriseCompanyWire.checklistRun(response, assetId: asset, runId: runID))
         XCTAssertEqual(valid.outcome, .blocking)
         XCTAssertTrue(valid.outcomeDiffers)
+        // A return run of a finished trip also carries what the panel compares, and a run with photos lists them.
+        let known: [(String, Any)] = [("comparison", [["position": 2, "label": "Synthetic body", "condition": "UNKNOWN"]]),
+                                      ("photos", [["position": 2, "document_id": template, "stored": true]])]
+        for (key, value) in known {
+            XCTAssertEqual(EnterpriseCompanyWire.checklistRun(response.merging([key: value]) { $1 }, assetId: asset, runId: runID), valid, key)
+        }
         XCTAssertNil(EnterpriseCompanyWire.checklistRun(response, assetId: template, runId: runID))
         XCTAssertNil(EnterpriseCompanyWire.checklistRun(response, assetId: asset, runId: tripID))
         let invalidFields: [(String, Any)] = [("context", "DEPARTURE"), ("review_required", false), ("critical_issues", [1]),

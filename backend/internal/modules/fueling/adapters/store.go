@@ -160,7 +160,18 @@ func (s *Store) InsertFuelingTx(ctx context.Context, db syncapp.DBTX, scope kern
 	if err != nil || submitted.State() != review.Submitted || submitted.Revision() != 1 || len(history) != 1 {
 		return app.ErrUnavailable
 	}
-	if err := queries.InsertFueling(ctx, params); err != nil {
+	params.TankNumber, params.TankReason = v.TankNumber, v.TankReason
+	if params.TankNumber == 0 {
+		// Old clients do not declare a tank. Preserve that insert shape
+		// even when a prior schema is being populated for an upgrade.
+		n, err := queries.InsertFuelingWithoutTank(ctx, q.InsertFuelingWithoutTankParams(params))
+		if err != nil {
+			return storeError(err)
+		}
+		if n != 1 {
+			return app.ErrUnavailable
+		}
+	} else if err := queries.InsertFueling(ctx, params); err != nil {
 		return storeError(err)
 	}
 	var warnings []string

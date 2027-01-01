@@ -39,12 +39,26 @@ const (
 
 var ErrReferenceCursor = errors.New("orgsync: reference cursor not found")
 
+type ShiftReading struct {
+	At    string `json:"at"`
+	Value int64  `json:"value"`
+}
+
+type ReferenceTank struct {
+	Position int32    `json:"position"`
+	Role     string   `json:"role"`
+	Capacity int64    `json:"capacity"`
+	Unit     string   `json:"unit"`
+	Products []string `json:"products"`
+}
+
 type ReferenceMeter struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Modulus     *int64 `json:"modulus"`
-	SegmentID   string `json:"segment_id"`
-	InstalledAt string `json:"installed_at"`
+	Latest      *ShiftReading `json:"latest,omitempty"`
+	ID          string        `json:"id"`
+	Kind        string        `json:"kind"`
+	Modulus     *int64        `json:"modulus"`
+	SegmentID   string        `json:"segment_id"`
+	InstalledAt string        `json:"installed_at"`
 }
 
 type ReferenceAssignment struct {
@@ -55,6 +69,7 @@ type ReferenceAssignment struct {
 // ReferenceAsset is the minimised asset entity (B-BR-EMP-336). Slices are
 // sorted by the source so the digest is deterministic.
 type ReferenceAsset struct {
+	Tanks       []ReferenceTank     `json:"tanks,omitempty"`
 	ID          string              `json:"id"`
 	Revision    int64               `json:"revision"`
 	Kind        string              `json:"kind"`

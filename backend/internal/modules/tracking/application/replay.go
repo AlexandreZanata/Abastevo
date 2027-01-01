@@ -12,11 +12,13 @@ import (
 // Trip track replay with logbook correlation and retention/trimming enforcement
 // (EMP-GPS-009, EMP-GPS-011, BR-GPS-023..024, BR-GPS-033, BR-GPS-035..036).
 type ReplayRequest struct {
-	TripID string
+	SinceRevision    int64
+	MetadataRevision string
+	TripID           string
 }
 
 func (r ReplayRequest) Validate() error {
-	if !canonicalID(r.TripID) {
+	if !canonicalID(r.TripID) || r.SinceRevision < 0 || !validFingerprint(r.MetadataRevision) || r.MetadataRevision != "" && r.SinceRevision == 0 {
 		return ErrMalformed
 	}
 	return nil
@@ -59,16 +61,18 @@ type ReplaySummary struct {
 }
 
 type ReplayView struct {
-	TripID          string
-	TripState       string
-	RawExpired      bool
-	TrimmedCount    int
-	Session         *TrackSession
-	Summary         *ReplaySummary
-	Points          []ReplayPoint
-	SimplifiedLines [][]domain.Point
-	Gaps            []ReplayGap
-	Logbook         []ReplayLogbookEvent
+	BaseRevision, ReplayRevision int64
+	TripID                       string
+	TripState                    string
+	RawExpired                   bool
+	TrimmedCount                 int
+	OmittedCount                 int
+	Session                      *TrackSession
+	Summary                      *ReplaySummary
+	Points                       []ReplayPoint
+	SimplifiedLines              [][]domain.Point
+	Gaps                         []ReplayGap
+	Logbook                      []ReplayLogbookEvent
 }
 
 type ReplayRepository interface {

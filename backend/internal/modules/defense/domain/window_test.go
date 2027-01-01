@@ -2,6 +2,7 @@ package domain
 
 import (
 	"hash/maphash"
+	"math"
 	"strconv"
 	"testing"
 	"time"
@@ -35,24 +36,35 @@ func TestWindowSurvivesAClockThatGoesBack(t *testing.T) {
 	}
 }
 
+// One estimate with 128 registers has a standard error of 9 %, and about one in
+// a thousand is more than 35 % too high. So the limits are for the average and
+// the spread of many estimates, each with its own seed: a wrong formula, rank or
+// register moves them, and chance does not.
 func TestSketchCountsDifferentValues(t *testing.T) {
-	seed := maphash.MakeSeed()
+	const sketches = 200
 	for _, different := range []int{0, 1, 10, 100, 800, 5000} {
-		var s sketch
-		for range 3 { // repeats do not count
-			for i := range different {
-				s.add(noon, time.Hour, maphash.String(seed, "station-"+strconv.Itoa(i)))
+		sum, squares := 0.0, 0.0
+		for range sketches {
+			seed := maphash.MakeSeed()
+			var s sketch
+			for range 2 { // repeats do not count
+				for i := range different {
+					s.add(noon, time.Hour, maphash.String(seed, "station-"+strconv.Itoa(i)))
+				}
+			}
+			got := s.total(noon, time.Hour)
+			off := float64(got-different) / float64(max(different, 1))
+			sum += off
+			squares += off * off
+			if half := s.total(noon.Add(90*time.Minute), time.Hour); half < got*2/5 || half > got*3/5+1 {
+				t.Errorf("half an hour into the next hour %d of %d are left", half, got)
+			}
+			if got := s.total(noon.Add(2*time.Hour), time.Hour); got != 0 {
+				t.Errorf("two hours later %d are left", got)
 			}
 		}
-		got := s.total(noon, time.Hour)
-		if low, high := different*65/100, different*135/100+1; got < low || got > high {
-			t.Errorf("%d different values counted as %d", different, got)
-		}
-		if half := s.total(noon.Add(90*time.Minute), time.Hour); half < got*2/5 || half > got*3/5+1 {
-			t.Errorf("half an hour into the next hour %d of %d are left", half, got)
-		}
-		if got := s.total(noon.Add(2*time.Hour), time.Hour); got != 0 {
-			t.Errorf("two hours later %d are left", got)
+		if bias, spread := sum/sketches, math.Sqrt(squares/sketches); math.Abs(bias) > 0.05 || spread > 0.14 {
+			t.Errorf("%d different values: %+.1f %% on average, with an error of %.1f %%", different, 100*bias, 100*spread)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import { loadPageContract, openingErrors } from '../scripts/page-contract.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const contract = loadPageContract(root);
-const crumb = '<nav class="breadcrumb-nav" aria-label="Breadcrumb"><ol><li><a href="/">Início</a></li><li><span aria-current="page">Nova</span></li></ol></nav>';
+const crumb = '<nav class="site-crumb" aria-label="Caminho da página"><a href="/">Início</a> / <strong aria-current="page">Nova</strong></nav>';
 const page = (opening) => `<main id="conteudo" class="legal-page">\n    <div class="shell">\n      ${opening}\n    </div>\n  </main>`;
 
 test('a new page opens with the shared breadcrumb', () => {
@@ -34,8 +34,8 @@ test('an exception is a page that exists', () => {
 test('only the shared stylesheet sets the space around the breadcrumb', () => {
   const assets = path.join(root, 'static', 'assets');
   const setters = fs.readdirSync(assets).filter((name) => name.endsWith('.css')).flatMap((name) =>
-    [...fs.readFileSync(path.join(assets, name), 'utf8').matchAll(/^[^\n{}]*\.breadcrumb-nav\s*\{[^}]*(?:margin|padding)[^}]*\}/gm)].map(([rule]) => `${name}: ${rule.split('{')[0].trim()}`));
-  assert.deepEqual(setters, ['styles.css: .breadcrumb-nav', 'styles.css: :is(.learning-page, .legal-document) .breadcrumb-nav']);
+    [...fs.readFileSync(path.join(assets, name), 'utf8').matchAll(/^[^\n{}]*\.site-crumb\s*\{[^}]*(?:margin|padding)[^}]*\}/gm)].map(([rule]) => `${name}: ${rule.split('{')[0].trim()}`));
+  assert.deepEqual(setters, ['styles.css: .legal-page .site-crumb', 'styles.css: .legal-page .site-crumb']);
   const shared = fs.readFileSync(path.join(assets, 'styles.css'), 'utf8');
   assert.ok(shared.includes('.legal-page > .shell > nav:first-child + *, .legal-page > .shell > nav:first-child + * > header:first-child { margin-top: 0; padding-top: 0; }'));
 });

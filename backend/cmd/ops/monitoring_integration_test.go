@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	qviews "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/backoffice"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
@@ -49,6 +51,19 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	})
 	provision := strings.NewReplacer(`:'monitoring_role'`, "'"+role+"'", `:"monitoring_role"`, name).Replace(string(script))
+	// A login that may write what it judges is refused.
+	for _, table := range []string{"job_queue", "job_dead_acknowledgements", "org_platform_index", "coin_visits", "helpdesk_files",
+		"source_checks", "module_incidents", "module_signals"} {
+		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Admin.Exec(ctx, provision); err == nil || !strings.Contains(err.Error(), "dedicated read-only ordinary login") {
+			t.Errorf("a login that writes %s = %v, want a refusal", table, err)
+		}
+		if _, err := f.Admin.Exec(ctx, "REVOKE UPDATE ON "+table+" FROM "+name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
 		if _, err := f.Admin.Exec(ctx, provision); err != nil {
 			t.Fatal("provision:", err)
@@ -71,6 +86,21 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT answer FROM source_checks",
 		"SELECT source FROM source_reports",
 		"DELETE FROM source_checks",
+		"SELECT count(*) FROM fiscal_stripe_events",
+		"SELECT count(*) FROM fiscal_checkouts",
+		"SELECT stage FROM org_fiscal_nfe_steps",
+		"SELECT stage FROM org_fiscal_dps_steps",
+		"SELECT title FROM forum_posts",
+		"SELECT body_text FROM forum_posts",
+		"SELECT author_account_id FROM forum_posts",
+		"SELECT failure_code FROM forum_post_schedules",
+		"SELECT admin_audit_ref FROM forum_post_schedules",
+		"DELETE FROM forum_post_schedules",
+		"SELECT detail FROM module_signals",
+		"SELECT module FROM module_samples",
+		"UPDATE module_signals SET open = false",
+		"DELETE FROM module_incidents",
+		"UPDATE forum_posts SET revision = 1",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -80,6 +110,11 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		}
 	}
 
+	// Somebody looks at the modules, so only the rules below speak.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail)
+		VALUES ('forum', 'http', false, 'HEALTHY', 0, 1, now(), 'HEALTHY', 'answered=1 failed=0 slow=0 refused=0')`); err != nil {
+		t.Fatal(err)
+	}
 	admin := platformjobs.NewQueue(f.Admin)
 	if _, err := platformjobs.Enqueue(ctx, f.Admin, "anp-import", []byte(`{}`), "", 1, time.Time{}); err != nil {
 		t.Fatal(err)
@@ -94,6 +129,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 
 	var mu sync.Mutex
 	var delivered []alerts.Alert
+	broken := true
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		var a alerts.Alert
@@ -101,8 +137,12 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 			t.Errorf("webhook body %q: %v", raw, err)
 		}
 		mu.Lock()
+		defer mu.Unlock()
+		if broken {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		delivered = append(delivered, a)
-		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer hook.Close()
@@ -131,6 +171,16 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		return len(delivered)
 	}
 
+	// A run that could tell nobody leaves no ledger, so its age tells the host.
+	if err := eval(); err == nil || !strings.Contains(err.Error(), `notify "jobs_dead"`) {
+		t.Fatalf("broken route = %v, want the undelivered rule", err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("a run that told nobody kept a ledger: %v", err)
+	}
+	mu.Lock()
+	broken = false
+	mu.Unlock()
 	if err := eval(); err == nil {
 		t.Fatal("dead job evaluated as quiet")
 	}
@@ -292,6 +342,188 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if err := eval(); err == nil || count() != 20 || delivered[19].Detail != "code=check_failed rule=sources_unhealthy" {
 		t.Fatalf("without the grant of the checks: err %v, delivered %+v", err, delivered[19:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (source, checked_on, state, reason, detail, checked_at) ON source_checks TO `+name+`;
+		UPDATE source_checks SET checked_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 22 {
+		t.Fatalf("sources well again: err %v, delivered %+v", err, delivered[20:])
+	}
+	// A scheduled post that needs a person is told with the number that the start
+	// screen of the backoffice shows (B-BR-FOR-20), and never with its text.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO forum_posts(id,kind,category,title,source_id,revision)
+		SELECT ('00000000-0000-4000-8000-00000000010'||n)::uuid,'EDITORIAL','FUELS','Synthetic title '||n,'00000000-0000-0000-0000-000000000001',2 FROM generate_series(1,5) n;
+		INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,state,failure_code,admin_audit_ref,created_at,updated_at)
+		SELECT ('00000000-0000-4000-8000-00000000010'||n)::uuid, now()+delay::interval, approved, 'NEWS', state, code, 'audit', now(), now()
+		FROM (VALUES (1,'1 day',2,'SCHEDULED',NULL),    -- waits as approved
+		             (2,'-4 minutes',2,'SCHEDULED',NULL), -- the worker may still take it
+		             (3,'-1 day',1,'PUBLISHED',NULL)    -- went out and was edited later
+		) v(n,delay,approved,state,code)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 22 {
+		t.Fatalf("an agenda in order: err %v, delivered %+v", err, delivered[22:])
+	}
+	for i, needs := range []struct{ name, stmt string }{
+		{"late", `UPDATE forum_post_schedules SET publish_at=now()-interval '6 minutes' WHERE post_id='00000000-0000-4000-8000-000000000102'`},
+		{"edited after the approval", `INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,admin_audit_ref,created_at,updated_at)
+			VALUES('00000000-0000-4000-8000-000000000104',now()+interval '1 day',1,'NEWS','audit',now(),now())`},
+		{"refused", `INSERT INTO forum_post_schedules(post_id,publish_at,approved_revision,format,state,failure_code,admin_audit_ref,created_at,updated_at)
+			VALUES('00000000-0000-4000-8000-000000000105',now()-interval '1 day',2,'NEWS','FAILED','missing-rights','audit',now(),now())`},
+	} {
+		if _, err := f.Admin.Exec(ctx, needs.stmt); err != nil {
+			t.Fatal(err)
+		}
+		backoffice, err := qviews.New(f.Admin).CountForumAgendaProblems(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("problems=%d", backoffice)
+		if err := eval(); err == nil || backoffice != int64(i+1) || count() != 23+i || delivered[22+i].Name != "forum_agenda_problems" ||
+			delivered[22+i].State != alerts.StateFiring || delivered[22+i].Severity != alerts.SeverityWarning || delivered[22+i].Detail != want {
+			t.Fatalf("%s: err %v, want %s, delivered %+v", needs.name, err, want, delivered[22:])
+		}
+	}
+	if err := eval(); err == nil || count() != 25 {
+		t.Fatalf("the same posts again: err %v, delivered %+v", err, delivered[25:])
+	}
+	// A login without the new grant loses this rule only: a dead job and a held
+	// week are still told.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (post_id, state, approved_revision, publish_at) ON forum_post_schedules FROM `+name+`;
+		REVOKE SELECT (id, revision) ON forum_posts FROM `+name+`;
+		INSERT INTO job_queue(id,kind,status,attempts,max_attempts) VALUES(gen_random_uuid(),'anp-import','dead',8,8);
+		UPDATE source_checks SET state='HELD',reason='price-jump' WHERE source='anp-survey'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 28 || delivered[25].Name != "jobs_dead" || delivered[26].Name != "survey_held" ||
+		delivered[27].Name != evalFailedRule || delivered[27].Detail != "code=check_failed rule=forum_agenda_problems" {
+		t.Fatalf("without the grant of the agenda: err %v, delivered %+v", err, delivered[25:])
+	}
+	if _, err := f.Admin.Exec(ctx, provision+`;
+		DELETE FROM job_queue; UPDATE source_checks SET state='HEALTHY',reason='';
+		DELETE FROM forum_post_schedules WHERE state<>'PUBLISHED'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 32 {
+		t.Fatalf("an agenda without problems: err %v, delivered %+v", err, delivered[28:])
+	}
+	for _, notice := range delivered[28:] {
+		if notice.State != alerts.StateResolved {
+			t.Errorf("not resolved: %+v", notice)
+		}
+	}
+	// The open incidents of the modules are told by level, once (B-BR-MODULE-04).
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_incidents (id, module, signal, level, detail, revision, opened_at, closed_at) VALUES
+		(gen_random_uuid(), 'forum', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'prices', 'jobs', 'DEGRADED', 'anp-import:dead=1,failing=0,late=0', 'synthetic', now(), NULL),
+		(gen_random_uuid(), 'coins', 'http', 'BROKEN', 'answered=9 failed=9 slow=0 refused=0', 'synthetic', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 34 || delivered[32].Name != "modules_broken" || delivered[32].Detail != "forum/http" ||
+		delivered[32].Severity != alerts.SeverityCritical || delivered[33].Name != "modules_degraded" || delivered[33].Detail != "prices/jobs" {
+		t.Fatalf("open incidents: err %v, delivered %+v", err, delivered[32:])
+	}
+	if err := eval(); err == nil || count() != 34 {
+		t.Fatalf("the same incidents again: err %v, delivered %+v", err, delivered[34:])
+	}
+	// They end, and then nobody looks any more (B-BR-MODULE-07).
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_incidents SET closed_at = now() WHERE closed_at IS NULL;
+		UPDATE module_signals SET looked_at = now() - interval '21 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 37 || delivered[34].Name != "modules_broken" || delivered[34].State != alerts.StateResolved ||
+		delivered[35].Name != "modules_degraded" || delivered[35].State != alerts.StateResolved ||
+		delivered[36].Name != "modules_unwatched" || delivered[36].Detail != "age_minutes=21" {
+		t.Fatalf("nobody looks: err %v, delivered %+v", err, delivered[34:])
+	}
+	// A check that failed twice is no news; its fresh looked_at resolves
+	// modules_unwatched. The third time in a row fires modules_blind
+	// (B-BR-MODULE-10), which ends once it answers.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO module_signals (module, signal, open, level, bad, clean, looked_at, look, detail, blind)
+		VALUES ('coins', 'balance-differs', false, 'HEALTHY', 0, 0, now(), 'UNKNOWN', 'code=sql_42501', 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 38 || delivered[37].Name != "modules_unwatched" || delivered[37].State != alerts.StateResolved {
+		t.Fatalf("two failed looks: err %v, delivered %+v", err, delivered[37:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET blind = 3 WHERE module = 'coins'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 39 || delivered[38].Name != "modules_blind" || delivered[38].Severity != alerts.SeverityWarning ||
+		delivered[38].State != alerts.StateFiring || delivered[38].Detail != "coins/balance-differs" {
+		t.Fatalf("blind check: err %v, delivered %+v", err, delivered[37:])
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE module_signals SET look = 'HEALTHY', detail = 'rows=0', blind = 0 WHERE module = 'coins' AND signal = 'balance-differs'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 40 || delivered[39].Name != "modules_blind" || delivered[39].State != alerts.StateResolved {
+		t.Fatalf("blind resolved: err %v, delivered %+v", err, delivered[39:])
+	}
+	// An older role without module/signal/blind on module_signals still evaluates
+	// modules_broken, modules_degraded and modules_unwatched.
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (module, signal, blind) ON module_signals FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 41 || delivered[40].Name != evalFailedRule || delivered[40].Detail != "code=check_failed rule=modules_blind" {
+		t.Fatalf("without blind column grants: err %v, delivered %+v", err, delivered[40:])
+	}
+	if _, err := f.Admin.Exec(ctx, `GRANT SELECT (module, signal, blind) ON module_signals TO `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 42 || delivered[41].Name != evalFailedRule || delivered[41].State != alerts.StateResolved {
+		t.Fatalf("blind column grants restored: err %v, delivered %+v", err, delivered[41:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE SELECT (id, module, signal, level, detail, revision, opened_at, closed_at) ON module_incidents FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 43 || delivered[42].Detail != "code=check_failed rule=modules_broken" {
+		t.Fatalf("without the grant of the modules: err %v, delivered %+v", err, delivered[42:])
+	}
+	if _, err := f.Admin.Exec(ctx, provision+`; UPDATE module_signals SET looked_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 44 {
+		t.Fatalf("somebody looks again: err %v, delivered %+v", err, delivered[43:])
+	}
+	// The role script refuses a login that could change what it judges.
+	for _, table := range []string{"forum_posts", "forum_post_schedules", "module_incidents", "module_signals"} {
+		if _, err := f.Admin.Exec(ctx, "GRANT UPDATE ON "+table+" TO "+name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Admin.Exec(ctx, provision); err == nil {
+			t.Errorf("the role script accepted a login that writes %s", table)
+		}
+		if _, err := f.Admin.Exec(ctx, "REVOKE UPDATE ON "+table+" FROM "+name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("ANPFUEL_SOURCE_ALERTS_ENABLED", "false")
+	if err := eval(); err != nil {
+		t.Fatalf("clean again: err %v, delivered %+v", err, delivered[44:])
+	}
+	// A signed event that names no company still becomes a count (B-BR-FIS-195),
+	// and only after somebody turned the rule on.
+	quiet := count()
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO fiscal_stripe_events(event_digest,payload_hash,event_type,reference_digest,session_digest,
+		subscription_digest,customer_digest,invoice_digest,intent_digest,charge_digest,dispute_digest,plan,status,created_unix,start_unix,end_unix,
+		paid_unix,amount,refunded,valid,initial,cancelling,disputed) VALUES(repeat('a',64),decode(repeat('00',32),'hex'),'invoice.paid','','',
+		repeat('b',64),'',repeat('c',64),'','','','','',1,0,0,0,0,0,false,false,false,false)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != quiet {
+		t.Fatalf("the Fiscal rule is off: err %v, delivered %+v", err, delivered[quiet:])
+	}
+	t.Setenv("ANPFUEL_FISCAL_ALERTS_ENABLED", "true")
+	if err := eval(); err == nil || count() != quiet+1 || delivered[quiet].Name != "fiscal_attention" || delivered[quiet].Detail != "billing_rejected=1" ||
+		delivered[quiet].Severity != alerts.SeverityWarning {
+		t.Fatalf("Fiscal alert: err %v, delivered %+v", err, delivered[quiet:])
+	}
+	if _, err := f.Admin.Exec(ctx, `REVOKE EXECUTE ON FUNCTION fiscal_health() FROM `+name); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || delivered[count()-1].Detail != "code=check_failed rule=fiscal_attention" {
+		t.Fatalf("without the Fiscal grant: err %v, delivered %+v", err, delivered[quiet:])
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

@@ -19,6 +19,12 @@ test('dates use the shared short pt-BR format and never echo invalid input', () 
   }
 });
 
+test('a count of one takes the singular', () => {
+  assert.equal(f.counted(1, 'parada', 'paradas'), '1 parada');
+  assert.equal(f.counted(0, 'parada', 'paradas'), '0 paradas');
+  assert.equal(f.counted(1200, 'parada', 'paradas'), '1.200 paradas');
+});
+
 test('money, prices, volumes, sizes and durations are human pt-BR units', () => {
   assert.equal(f.money(300000), `R$${nbsp}3.000,00`);
   assert.equal(f.money('29995'), `R$${nbsp}299,95`);

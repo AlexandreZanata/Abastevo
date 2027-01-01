@@ -43,6 +43,16 @@ func ScopedHints(scope kernel.OrgScope, member string, assignments []Assignment,
 	return hints, nil
 }
 
+// CanPrepareFiscalDraft returns the separate fresh-proof write hint for B-BR-FIS-278.
+func CanPrepareFiscalDraft(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) bool {
+	if !fresh || scope.Validate() != nil || !canonicalID(member) || now.IsZero() {
+		return false
+	}
+	facts := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
+	_, err := CoveringRules(scope, member, assignments, "fiscal.document.prepare", facts, now)
+	return err == nil
+}
+
 func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) ([]Permission, []ContextGrant, error) {
 	permissions := make([]Permission, 0, 4)
 	grants := make([]ContextGrant, 0)
@@ -75,7 +85,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// stock, tracking and route codes also gate their own organization-wide
 	// read routes without fresh proof; their commands still require it there.
 	for _, permission := range []Permission{"doc.document.view_content", "subs.plan.read", "data.usage.read", "fleet.asset.read",
-		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "stock.tank.manage", "stock.movement.record",
+		"kpi.dashboard.read", "find.finding.read", "audit.event.read", "maint.plan.manage", "maint.workorder.manage", "fiscal.ledger.manage", "fiscal.ledger.read", "fiscal.document.read", "fiscal.document.approve", "fiscal.document.export", "stock.tank.manage", "stock.movement.record",
 		"gps.location.read_live", "gps.track.read", "gps.geofence.manage", "route.plan.manage",
 		"org.structure.manage", "org.legal_entity.manage", "org.settings.manage", "trip.mission.manage", "trip.trip.review", "fuel.fueling.review", "exp.expense.review",
 		"check.template.manage", "check.incident.manage", "trip.trip.read", "fuel.fueling.read", "integ.connection.manage", "budg.budget.manage", "fleet.supplier.manage", "fin.period.close", "fin.payment.record", "maint.workorder.review", "back.support.approve", "trip.trip.close_for_other", "org.settings.read"} {

@@ -20,8 +20,8 @@ func (l *refreshLog) add(level, code string, args []any) {
 	line := level + " " + code
 	for _, arg := range args {
 		attr := arg.(slog.Attr)
-		if attr.Key == "duration_ms" {
-			line += " duration_ms"
+		if attr.Key == "duration_ms" || attr.Key == "rendered" || attr.Key == "reused" {
+			line += " " + attr.Key
 			continue
 		}
 		line += fmt.Sprintf(" %s=%s", attr.Key, attr.Value)
@@ -58,7 +58,7 @@ func TestRefreshLogsItsCauseAndPhases(t *testing.T) {
 	}
 	build := func(cause string) []string {
 		return slices.Concat([]string{"info portal.refresh.started cause=" + cause + " reuses_build=false"},
-			phaseLines("generate", "verify", "link", "switch", "prune", "cleanup"))
+			phaseLines("generate"), []string{"info portal.refresh.pages rendered reused"}, phaseLines("verify", "link", "switch", "prune", "cleanup"))
 	}
 	writeRefreshExport(t, exportRoot, "a", "sha256:"+strings.Repeat("a", 64), "6000", refreshOfficialA)
 	run("first release", build("no-live-release")...)

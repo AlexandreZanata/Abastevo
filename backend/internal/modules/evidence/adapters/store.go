@@ -148,6 +148,11 @@ func (s *Store) ReserveSession(ctx context.Context, sess domain.Session, budget 
 			!strings.EqualFold(row.ClaimedSha256, sess.ClaimedSHA256) || uuidString(row.PhotoCaptureID) != sess.PhotoCaptureID {
 			return domain.Session{}, false, domain.ErrConflict
 		}
+		if sess.OCREvaluationConsentRevision == 0 && row.OcrEvaluationConsentRevision.Valid {
+			if err := tq.ClearSessionOCREvaluationConsent(ctx, row.ID); err != nil {
+				return domain.Session{}, false, err
+			}
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return domain.Session{}, false, err
 		}
@@ -194,6 +199,7 @@ func (s *Store) ReserveSession(ctx context.Context, sess domain.Session, budget 
 		QuarantineKey: sess.QuarantineKey, Status: sess.Status,
 		CreatedAt: pgTime(sess.CreatedAt), ExpiresAt: pgTime(sess.ExpiresAt),
 		PolicyVersion: sess.PolicyVersion, PhotoCaptureID: captureID,
+		OcrEvaluationConsentRevision: pgtype.Int8{Int64: sess.OCREvaluationConsentRevision, Valid: sess.OCREvaluationConsentRevision > 0},
 	})
 	_ = inserted
 	if err != nil {
@@ -225,6 +231,11 @@ func (s *Store) resolveConflict(ctx context.Context, sess domain.Session) (domai
 	if row.Mime != sess.MIME || row.DeclaredBytes != sess.DeclaredBytes ||
 		!strings.EqualFold(row.ClaimedSha256, sess.ClaimedSHA256) || uuidString(row.PhotoCaptureID) != sess.PhotoCaptureID {
 		return domain.Session{}, false, domain.ErrConflict
+	}
+	if sess.OCREvaluationConsentRevision == 0 && row.OcrEvaluationConsentRevision.Valid {
+		if err := evidence.New(s.pool).ClearSessionOCREvaluationConsent(ctx, row.ID); err != nil {
+			return domain.Session{}, false, err
+		}
 	}
 	return mapSession(row.ID, row.ContributorRef, row.ClientSessionID, row.Mime, row.DeclaredBytes, row.ClaimedSha256, row.QuarantineKey, row.Status, row.CreatedAt, row.ExpiresAt, row.UpdatedAt, row.PolicyVersion, row.PhotoCaptureID), true, nil
 }

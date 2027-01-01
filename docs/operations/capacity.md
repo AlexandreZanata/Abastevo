@@ -206,14 +206,165 @@ new pod. A database restored from a dump starts without them.
 | `shared_buffers` | `256MB` | The hot tables fit; the pod limit is 1 GiB. Needs a restart |
 | `random_page_cost` | `1.1` | The disk is an SSD; the default avoids useful indexes |
 | `jit` | `off` | Requests are short; compiling a plan costs more than running it |
+| `wal_compression` | `lz4` | 42 % less write-ahead log for small writes, 12 % less for the weekly import, about 545 MB a day without it. The link to the [follower](two-servers.md) carries that log, and its slot may hold 8 GB of it. Set it with the steps below |
+| `log_min_duration_statement` | `500ms` | Nothing else tells which query is heavy in production. Set it with the steps below |
+| `log_parameter_max_length` | `0` | Keeps the values of a query out of that log |
 
 ```sql
 ALTER SYSTEM SET shared_buffers = '256MB';
 ALTER SYSTEM SET random_page_cost = 1.1;
 ALTER SYSTEM SET jit = off;
+ALTER SYSTEM SET wal_compression = 'lz4';
+ALTER SYSTEM SET log_parameter_max_length = 0;
+ALTER SYSTEM SET log_parameter_max_length_on_error = 0;
+ALTER SYSTEM SET log_min_duration_statement = '500ms';
 ```
 
 `ALTER SYSTEM RESET <name>` returns to the default.
+
+### Count the rows that the new checks refuse
+
+Before the merge of the release that brings migrations 000542 and 000571 to 000576.
+A merge installs itself, and one stored row in another form stops it at 000542 or
+at 000574. The version that serves stays, but from 000571 on it cannot change such
+a row either. On the follower, or on the primary when that one is away (`NS`,
+`DBPOD`, `OWNER_USER` and `DB_NAME` as in [monitoring](monitoring.md)):
+
+```sh
+kubectl -n "$NS" exec -i "$DBPOD" -- env \
+  PGOPTIONS='-c default_transaction_read_only=on -c row_security=off -c statement_timeout=300000' \
+  psql -X -U "$OWNER_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 \
+  < infra/db/vocabulary-count.sql
+```
+
+- **Risk.** Low: one statement that only reads, once through the 0.6 GB of
+  `registry_assertions`. It shows counts, never a row.
+- **Check.** Twelve lines, each with 0. No program writes another form, so a zero
+  stays a zero until the release.
+- **If a count is not 0,** do not merge. The line names the check, and so the
+  table. A migration that corrects those rows goes into the same release, with a
+  free number before 000542 for `directory_stations` and before 000571 for the others.
+- **Way back.** None is needed: nothing changes.
+
+### Compress the log of writes and record slow queries
+
+On each server, the follower first: `ALTER SYSTEM` writes a file and is allowed
+on a read-only copy. Variables as in the
+[session](enterprise-activation.md#0-session-root-on-the-vps-host) and the
+[pre-flight](enterprise-activation.md#1-pre-flight-read-only) of the activation.
+
+```sh
+db() { kubectl -n "$NS" exec -i "$DBPOD" -- psql -U "$OWNER_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 "$@"; }
+db -c "ALTER SYSTEM SET wal_compression = 'lz4'" \
+   -c "ALTER SYSTEM SET log_parameter_max_length = 0" \
+   -c "ALTER SYSTEM SET log_parameter_max_length_on_error = 0" \
+   -c "ALTER SYSTEM SET log_min_duration_statement = '500ms'" \
+   -c "SELECT pg_reload_conf()"
+```
+
+- **Risk.** Low: a reload, no restart and no lock. Compressing costs a little
+  processor on each write. The log keeps the text of a query, so a value typed
+  into the text of a query by hand is recorded when it takes longer than 500 ms.
+  The programs send values apart from the text.
+- **Check.** `db -c "SELECT name, setting, pending_restart FROM pg_settings WHERE
+  name IN ('wal_compression', 'log_min_duration_statement', 'log_parameter_max_length')"`
+  answers `lz4`, `500`, `0` and `f`. After `db -c "SELECT pg_sleep(0.6)"`,
+  `kubectl -n "$NS" logs "$DBPOD" --since=1m | grep duration` shows that line.
+  A line with `Parameters:` below a `duration` line means a wrong setting.
+- **Way back.** `ALTER SYSTEM RESET` of the four names and `SELECT pg_reload_conf()`.
+
+### Rebuild the indexes of the job queue
+
+An index does not shrink when its rows leave. On 2026-12-30 those of `job_queue`
+took 131 MB for 87 000 rows. A synthetic queue of that size went from 124 to 15 MB
+in 0.4 s, while a worker went on with 394 jobs, the longest in 2 ms. It frees
+disk; no query got faster. Once is enough: finished schedules are removed in small steps.
+On the primary only, and not while a release or the daily backup runs:
+
+```sh
+db -c "SET lock_timeout = '5s'" -c "SET statement_timeout = 0" -c "REINDEX TABLE CONCURRENTLY job_queue"
+```
+
+- **Risk.** Low: reads and writes of the queue go on. It needs free disk for the
+  second copy and holds back a migration of the same table.
+- **Check.** `db -c "SELECT pg_size_pretty(pg_indexes_size('job_queue'))"`, and
+  no row from `db -c "SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid"`.
+- **Way back.** None is needed. After an interruption drop each invalid index
+  whose name ends in `_ccnew` or `_ccold` with `DROP INDEX CONCURRENTLY`; the old
+  ones served all the time.
+
+## Disposable overload and recovery checks
+
+Use the integration runner's isolated PostGIS with synthetic accounts only.
+Run each scenario separately from `backend/`, recording machine limits,
+background load and wall time. The commands below assume a test-only DSN
+provided by that runner.
+
+```sh
+export GOMAXPROCS=2
+pkg=./internal/modules/organization/adapters
+ANPFUEL_MEASURE_FLEETS=1 go test -p 1 -tags=integration -count=1 -timeout=90m -v -run '^TestFleetGPSCapacity$' "$pkg"
+ANPFUEL_MEASURE_FLEETS=5 go test -p 1 -tags=integration -count=1 -timeout=90m -v -run '^TestFleetGPSCapacity$' "$pkg"
+ANPFUEL_MEASURE_OUTAGE=1 go test -p 1 -tags=integration -count=1 -v -run '^TestFleetDatabaseInterruption$' "$pkg"
+ANPFUEL_MEASURE_IDLE=1 go test -p 1 -tags=integration -count=1 -v -run '^TestIdleMinute$' ./internal/platform/jobs
+ANPFUEL_MEASURE_WORKER=1 GOMEMLIMIT=640MiB go test -p 1 -tags=integration -count=1 -v -run '^TestWorkerPeakAndPublication$' "$pkg"
+ANPFUEL_MEASURE_WARM=1 go test -p 1 -tags=integration -count=1 -v -run '^TestWarmPublicProcessWindows$' ./cmd/api
+```
+
+For the stock history boundary, provide the integration runner's disposable
+object store as well as PostGIS. Run
+`TestReplenishmentOnlyCountsDispensesInOneAuthorizedTank` from the same
+package to verify 201 eligible withdrawals and an older excluded one.
+
+The Linux fleet trial enrolls real synthetic identities and vehicles in
+100, 500 and 1,000 device cohorts. For synthetic enrollment alone, the
+fixture stores use the supported hourly signup ceiling of 2,500. This
+allows both cohorts of drivers and their operators to be provisioned on
+one disposable server. The default 1,000 would reject the final accounts.
+No GPS or session policy changes. Preparation runs in at most two
+independent companies concurrently, before the measured window. A dedicated
+synthetic manager provisions vehicles and assignments. Its access is rotated
+through the normal account refresh and company login before proof expiry.
+`TestCapacityManagerNeedsCurrentProofToGrowTheFleet` verifies rejection of
+an expired proof and requires a fresh session for the same account.
+`ANPFUEL_MEASURE_VEHICLES` selects one
+size. Two scheduled fixes per vehicle are separated by three seconds. API
+handlers run in-process, backed by PostGIS. Anonymous community reads and
+one authenticated panel per fleet run alongside them. The panel samples
+one roster page of up to 100 positions at a time, advances by trip ID and
+returns to the first page when the cursor is exhausted. A vehicle may be
+sampled several times. The bounded sender group queues excess samples so
+admission latency alone cannot describe freshness. Compare pending time,
+screen age, refusals and total drain time. Process CPU includes the synthetic
+clients. Sample PostGIS and container usage separately.
+
+After the senders drain, read every roster page through the authenticated
+endpoint. Each expected trip must appear once with its last scheduled fix.
+The final p95 and p99 measure that snapshot at page receipt, separately from
+periodic observations and write latency. The run fails on a malformed
+response, a failed read, missing current samples, a missing or foreign trip,
+a superseded fix, or an operation still refused after retries. A recovered
+retry counts once. An accepted count does not establish sustained
+three-second service. The single-fleet 500
+trial also schedules offline deliveries with a shared 16-second minimum and
+0–15 seconds of jitter, loses every tenth response deliberately, signs each
+retry anew and checks persisted effects, receipts and geofence crossings.
+
+The outage trial cuts a test-only loopback proxy for 30 seconds with public
+reads, the private panel, signed GPS from two fleets and a worker report
+running together. It never stops the database. A pool admits two concurrent
+dials, then one probing connection after failure. Exponential backoff runs
+from 100 to 1,600 ms plus up to 50% jitter. For ten seconds following a
+failure each verified company may occupy at most two concurrent scoped
+transactions in that pool. Callers must present fresh proofs on retry and
+retain original operation IDs. No transaction is replayed by the pool.
+
+The worker trial samples a concurrent synthetic portal generation, weekly
+workbook checks and import, image sanitizer and PDF renderer with database-backed jobs.
+Compare the complete release digest, pages rendered, resident use and queue
+age. The cold-start trial sends five requests per second across two equal
+two-minute windows, counting misses, database transactions including
+probes and refused requests.
 
 ## Worker memory
 
@@ -224,7 +375,19 @@ disk, because the page cache counts against the limit. It has 1 GiB and
 
 Photo checks run in a [lane of their own](monitoring.md#worker-process), still
 one at a time. So do the export build, the portal rebuild and the ANP history
-import, so all four can run at the same moment.
+import. One worker-wide admission budget now coordinates those lanes.
+It reserves 720 MiB for portal refresh, 640 for enterprise export, 192 per
+photo or weekly import, 96 for history import and 64 for company export.
+These are scheduling weights. The 928 MiB ceiling keeps the two national
+builds apart and leaves space for small jobs, cancellation and lease renewal.
+A new reservation also has to fit in the available memory measured from
+the Go runtime and cgroup v2 anonymous and kernel memory, allowing reuse
+of free Go spans and leaving out the slab that the kernel gives back. After a
+portal rebuild that slab holds the names of some 150,000 pages. The weight of a
+national build is the peak of the whole container, so with no other reservation
+it starts without this last check: a worker at rest kept 396 MiB in production
+on 2026-12-31, and waiting for it to shrink would never end. The deployment
+assumes the 1 GiB envelope above. A smaller limit can kill a national build.
 
 A national-size build (45,700 stations, 152,000 pages, the production export
 window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded
@@ -255,18 +418,28 @@ Peak of each of those jobs, each measured alone with `GOMAXPROCS=1` and
 | ANP history import | 83 MiB |
 | Weekly ANP import | not measured |
 
-The total was **not** measured. The separate peaks add up to 1 541 to 1 623 MiB
-without the weekly import, above the 1 GiB limit. One process shares one heap, so
-the real total can be lower than that sum, but nothing proves that it fits. After
-the release, watch the memory of the worker container and its restart count; an
-`OOMKilled` worker means the limit has to go up.
+These isolated peaks do not establish concurrent usage. Measure the
+combination at a representative scale and check the worker's restart count,
+unreclaimable memory and oldest queued job before increasing concurrency.
+
+The full portal refresh can reuse station, city and state pages from the
+current release when the generation settings and the complete render model
+match. The private `.portal-page-index` records bounded SHA-256 keys, page
+digests and publication-time offsets. Its own digest is in the refresh
+receipt. The generator checks the source bytes and writes a fresh independent
+candidate with the new timestamp. An absent or damaged index costs a rebuild.
+Official-only builds start cold. Promotion still requires full verification.
+`portal.refresh.pages` reports rendered and reused page counts.
+On a full API read room, an advisory database notification can slow publication
+for 15 seconds. The renderer yields for 50 ms every 32 pages during pressure.
+A lost notification does not affect publication correctness.
 
 Progressive photos are refused: a single-scan file passed every check and cost
 595 MiB of allocation and 320 MiB of heap.
 
 | Resource | Sum |
 |---|---|
-| Database connections | None. All lanes share one pool of 10 per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
+| Database connections | None. All lanes share one pool of 10 plus one dedicated notification connection per worker, and a check holds one at a time; beside the API's 20 per server this stays below the database's 100 |
 | Processor | None. `GOMAXPROCS=1` and 500m as before; a check and another job share them |
 
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
@@ -276,10 +449,15 @@ release and the serving pod stays.
 
 ## Technology choices
 
-- **PostgreSQL 18, not 19.** With the same data and queries, 19 gave no gain and
-  was slower in search and nearby. Going back from 19 to 18 needs a dump and a
-  restore. Compare again when a feature is needed or 18 nears its end of
-  support.
+- **PostgreSQL 18, not 19.** Measured on 2026-12-30 with the same data, 20 read
+  queries and the three heavy writes on 18.6, 18.7 and 19.0: equal answers, and no
+  difference in time that stands out from the noise. In processor instructions,
+  which the load of the machine does not change, 19.0 with PostGIS 3.7 takes 2.5 %
+  less in the reads, 6 % more in nearby and 27 % less in the weekly import. Going
+  back needs a dump and a restore. Compare again when a feature is needed, when
+  19 has had some corrections (19.2 or later), or when 18 nears its end of support
+  (November 2030). Compare by instructions on one pinned core: by time, the same
+  version differed from itself by up to a factor of two.
 - **No Redis.** Each API process keeps its cache in memory with no network hop.
   Two servers do not need a shared one: an entry lives 15 seconds at most, and a
   signed or signed-in request always goes to the primary. Limits per client are

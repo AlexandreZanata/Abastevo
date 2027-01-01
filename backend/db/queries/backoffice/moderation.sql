@@ -25,6 +25,15 @@ ORDER BY a.occurred_at, a.id;
 
 -- One branch runs: the others stop at their constant target type.
 -- name: ReportedContent :one
+WITH forum_told AS (
+    -- What people wrote about a forum item, never who wrote it.
+    SELECT jsonb_build_object('reports', (SELECT count(*) FROM forum_reports r
+                WHERE r.target_type = @target_type::text AND r.target_id = sqlc.narg('target_uuid')::uuid),
+        'report_details', (SELECT COALESCE(jsonb_agg(jsonb_build_object('reason', d.reason, 'detail', d.detail) ORDER BY d.created_at DESC, d.id), '[]')
+            FROM (SELECT r.id, r.reason, r.detail, r.created_at FROM forum_reports r
+                  WHERE r.target_type = @target_type AND r.target_id = sqlc.narg('target_uuid')::uuid AND btrim(r.detail) <> ''
+                  ORDER BY r.created_at DESC, r.id LIMIT 5) d)) AS facts
+)
 SELECT (CASE WHEN o.deleted_at IS NOT NULL THEN 'DELETED' WHEN o.hidden_at IS NOT NULL THEN 'HIDDEN'
              ELSE COALESCE((SELECT d.to_state FROM community_observation_decisions d
                             WHERE d.observation_id = o.id ORDER BY d.sequence DESC LIMIT 1), 'RECEIVED') END)::text AS state,
@@ -66,14 +75,14 @@ SELECT upper(r.status), '', r.kind, left(r.body, 4000), r.created_at, r.station_
 FROM quality_reports r
 WHERE @target_type = 'QUALITY_REPORT' AND r.id = sqlc.narg('target_uuid')::uuid
 UNION ALL
-SELECT CASE WHEN f.visibility = 'visible' THEN upper(f.publication_state) ELSE upper(f.visibility) END,
+SELECT CASE WHEN f.publication_state IN ('REMOVED', 'REJECTED') OR f.visibility = 'VISIBLE' THEN f.publication_state ELSE f.visibility END,
     COALESCE(f.public_alias, ''), f.title, left(f.body_text, 4000), f.local_created_at, f.station_id,
-    jsonb_build_object('post_id', f.id, 'kind', f.kind, 'category', f.category)
+    jsonb_build_object('post_id', f.id, 'kind', f.kind, 'category', f.category) || (SELECT t.facts FROM forum_told t)
 FROM forum_posts f
 WHERE @target_type = 'FORUM_POST' AND f.id = sqlc.narg('target_uuid')::uuid
 UNION ALL
-SELECT CASE WHEN c.visibility = 'visible' THEN upper(c.publication_state) ELSE upper(c.visibility) END,
-    c.public_alias, '', left(c.body_text, 4000), c.created_at, NULL, jsonb_build_object('post_id', c.post_id)
+SELECT CASE WHEN c.publication_state IN ('REMOVED', 'REJECTED') OR c.visibility = 'VISIBLE' THEN c.publication_state ELSE c.visibility END,
+    c.public_alias, '', left(c.body_text, 4000), c.created_at, NULL, jsonb_build_object('post_id', c.post_id) || (SELECT t.facts FROM forum_told t)
 FROM forum_comments c
 WHERE @target_type = 'FORUM_COMMENT' AND c.id = sqlc.narg('target_uuid')::uuid
 UNION ALL

@@ -34,6 +34,10 @@ const (
 	ContentPath  = ExportPrefix + "/{export_id}/content"
 )
 
+// ContentTimeout is for the request of ContentPath, answer included: a file of
+// domain.MaxBytes is 22 MB of JSON. The panel waits as long.
+const ContentTimeout = 2 * time.Minute
+
 // ExportRecords accepts only the export policies on the organization target;
 // requester binding is enforced by the repository (EDR-157).
 type ExportRecords struct{}
@@ -205,7 +209,12 @@ func projectView(v app.View) (map[string]any, error) {
 	if v.FailureCode != "" {
 		out["failure_code"] = v.FailureCode
 	}
-	if v.SHA256 != "" {
+	// A worker may stage metadata while the object is still provisional.
+	// Only a published file has a corresponding public job representation.
+	if v.State == domain.Ready || v.State == domain.Expired {
+		if v.ReportSerial != "" {
+			out["report_serial"] = v.ReportSerial
+		}
 		out["row_count"], out["byte_count"], out["sha256"], out["media_type"] = v.Rows, v.Bytes, v.SHA256, v.MediaType
 	}
 	return out, nil

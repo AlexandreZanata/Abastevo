@@ -33,6 +33,7 @@ SELECT d.image_id, d.consent_revision, d.contributor_id, d.contributor_ref,
  d.terms_digest, d.state, d.promoted_at, d.revoked_at, d.object_key, d.output_state, d.output_nonce, d.output_lease_until, d.output_attempts, d.output_ready_at, d.output_purged_at
 FROM privacy_training_derivatives d
 WHERE d.contributor_id = @contributor_id AND d.state = 'ACTIVE' AND d.output_state = 'READY'
+AND d.terms_version = 'training-terms-v1'
 AND EXISTS (SELECT 1 FROM privacy_training_consents c WHERE c.contributor_id=d.contributor_id
  AND c.contributor_ref=d.contributor_ref AND c.state='GRANTED' AND c.revision=d.consent_revision
  AND c.terms_version=d.terms_version AND c.terms_digest=d.terms_digest AND d.captured_at>=c.granted_at)

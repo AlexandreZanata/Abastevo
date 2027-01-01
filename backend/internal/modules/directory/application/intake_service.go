@@ -42,7 +42,7 @@ type IntakeStore interface {
 	CreateSuggestion(ctx context.Context, id, accountID, clientKey string, proposal []byte, evidenceRef string) (SuggestionRow, bool, error)
 	SuggestionByKey(ctx context.Context, accountID, clientKey string) (SuggestionRow, error)
 	GetSuggestion(ctx context.Context, id string) (SuggestionRow, error)
-	ListOwned(ctx context.Context, accountID string, limit, offset int) ([]SuggestionRow, error)
+	ListOwned(ctx context.Context, accountID string, limit int, after string) ([]SuggestionRow, error)
 	CountRecent(ctx context.Context, accountID string) (int64, error)
 	CancelSuggestion(ctx context.Context, id, accountID string) (int64, error)
 }
@@ -171,25 +171,30 @@ func (s IntakeService) Owned(ctx context.Context, accountID, id string) (Suggest
 }
 
 // ListOwned returns the owner's private requests, newest first.
-func (s IntakeService) ListOwned(ctx context.Context, accountID string, limit, offset int) ([]Suggestion, error) {
+func (s IntakeService) ListOwned(ctx context.Context, accountID string, limit int, after string) ([]Suggestion, string, error) {
 	if accountID == "" {
-		return nil, ErrSuggestionNotFound
+		return nil, "", ErrSuggestionNotFound
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	if offset < 0 {
-		offset = 0
+	if after != "" && !isUUID(after) {
+		return nil, "", errors.New("directory: invalid owner cursor")
 	}
-	rows, err := s.Store.ListOwned(ctx, accountID, limit, offset)
+	rows, err := s.Store.ListOwned(ctx, accountID, limit+1, after)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	var next string
+	if len(rows) > limit {
+		next = rows[limit-1].ID
+		rows = rows[:limit]
 	}
 	out := make([]Suggestion, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mapSuggestion(row))
 	}
-	return out, nil
+	return out, next, nil
 }
 
 func (s IntakeService) newID() (string, error) {

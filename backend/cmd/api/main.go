@@ -36,6 +36,7 @@ import (
 	accountoidc "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	accountapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	adminadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	agreeadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters"
 	agreeweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters/http"
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
@@ -76,6 +77,7 @@ import (
 	feedbackhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/adapters/http"
 	feedbackapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/application"
 	feedbackdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/domain"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	forumhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/http"
 	forumstream "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters/stream"
@@ -108,7 +110,6 @@ import (
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
-	privacydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
 	qualityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
 	qualityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/http"
 	qualitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
@@ -131,9 +132,11 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	legal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/legalterms"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/modulehealth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
@@ -147,14 +150,12 @@ type unixClock struct{}
 
 func (unixClock) NowUnix() int64 { return time.Now().Unix() }
 
-// trainingTerms serves the current training-terms pair the consent
-// grants must present: the frozen version plus the configured digest
-// (provisional default until the verified terms text lands in CS11).
+// trainingTerms serves the published terms pair for the current optional OCR evaluation.
 type trainingTerms struct {
 	digest string
 }
 
-func (t trainingTerms) CurrentVersion() string { return privacydomain.TrainingTermsV1 }
+func (t trainingTerms) CurrentVersion() string { return legal.Version }
 func (t trainingTerms) CurrentDigest() string  { return t.digest }
 
 // newUUID mints v4 identifiers for server-owned facts.
@@ -265,6 +266,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
+	moduleAnswers := modulehealth.NewSampler(modulehealth.Contracts())
+	moduleAnswers.Patient = func(r *http.Request) bool { return isConversationStream(r) || transferDeadline(cfg)(r) > 0 }
+	router.Use(moduleAnswers.Middleware)
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
 	if err != nil {
 		return err
@@ -278,15 +282,24 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	readPressure := platformjobs.NewReadPressure()
 	refused := func(cause string) func(string) {
-		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
+		return func(kind string) {
+			if cause == "busy" {
+				readPressure.Busy()
+			}
+			_ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind})
+		}
 	}
 	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
 	sharedReads.Unseen = unseenWrite
 	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
-	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	startup := startupReads{failed: func() {
+		logger.Error(context.Background(), "api.boards-unavailable", "startup board preparation stopped")
+	}}
+	router.Use(httpserver.AnswerExpired, startup.capture, sharedReads.Middleware)
 	// The defence sees what the cache did not answer, the refusals of the next
 	// limits included (B-BR-DEF, ADR-036).
 	defense := newActiveDefense(cfg.Defense, logger, clientIP, regions.Lookup)
@@ -295,6 +308,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(defense.middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	// Keep the private machine budget active in isolated testing, including
+	// deployments with anonymous read budgets switched off.
+	if cfg.PublicReadsPerSecond <= 0 && cfg.Fiscal.Mode == "test" {
+		router.Use(fiscalAllowance(clientIP, refused("client"), nil))
+	}
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Innermost, so that it names the slow routes and not those that queued
 	// behind them.
@@ -333,6 +351,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
 		})
 		checks = append(checks, health.Check{Name: "nearby-index", Fn: func(context.Context) error { return nearby.Ready() }})
+	}
+	if cfg.PublicCacheMegabytes > 0 {
+		checks = append(checks, health.Check{Name: "public-boards", Fn: startup.ready})
 	}
 	healthHandler, err := health.New(logger, 0, checks...)
 	if err != nil {
@@ -531,10 +552,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, 10_000,
 		time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second, time.Now,
 	)
-	officialhttp.RankingHandler{
+	ranking := officialhttp.RankingHandler{
 		Read: prices, Enabled: cfg.PriceRankingEnabled,
 		Secrets: cfg.CursorSecret, Cache: rankingCache,
-	}.RegisterRoutes(router)
+	}
+	ranking.RegisterRoutes(router)
+	officialhttp.NewFuelAnswerHandler(ranking, answerCity).RegisterRoutes(router)
 	officialhttp.Handler{
 		Prices:  prices,
 		Secrets: cfg.CursorSecret,
@@ -778,7 +801,16 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	fiscalService, fiscalHook, err := fiscalbilling.Register(pool.Underlying(), cfg.Fiscal)
+	if err != nil {
+		return err
+	}
+	// Only configured test billing receives events. It keeps receiving delayed
+	// ones while the workspace is closed (B-BR-FIS-190).
+	if cfg.Fiscal.Mode != "" {
+		router.Method(http.MethodPost, "/v1/fiscal/webhook", fiscalWebhookGuard(fiscalHook, clientIP, refused("client"), nil))
+	}
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Fiscal: cfg.Fiscal.Enabled, FiscalArchiveMonths: cfg.Fiscal.ArchiveMonths, FiscalBilling: fiscalService, Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, ScheduledWork: cfg.EnterpriseScheduledWorkEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session
@@ -1321,6 +1353,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		addCoinReviews(&screens, coins, pool.Underlying(), cfg.R2)
 		adminSurface.Pending = append(screens.Pending(), defense.pending(pool.Underlying()))
+		adminSurface.Failed = adminFailed(logger)
 		adminSurface.RegisterRoutes(router)
 		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
@@ -1329,7 +1362,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		// Contributor admin mutations (approve/reject/link/hide) commit
 		// through the shared admin audit/idempotency helper.
-		contributorService.Runner = adminSurface.Service.Store
+		contributorService.Runner = adminadapters.NewStore(pool.Underlying())
 		contributorAdmin := contributorhttp.AdminHandler{Service: contributorService, Admin: adminSurface}
 		staffService := &staffapp.Service{Store: staffStore, Runner: adminSurface.Service.Store, Clock: time.Now, NewID: newUUID}
 		staffAdmin := staffhttp.AdminHandler{Service: staffService, Admin: adminSurface}
@@ -1856,7 +1889,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			if err != nil {
 				return privacyapp.Caller{}, proofError(err)
 			}
-			return privacyapp.Caller{ContributorID: id.ContributorID}, nil
+			return privacyapp.Caller{ContributorID: id.ContributorID, KeyFingerprint: id.Fingerprint}, nil
 		},
 		GrantConsent: func(ctx context.Context, caller privacyapp.Caller, dto privacyapp.GrantDTO) (privacyapp.ConsentResult, error) {
 			return privacyapp.GrantConsent(ctx, consentPorts, caller, dto)
@@ -2031,9 +2064,25 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		defer close(usageDone)
 		usageRecorder.Run(usageCtx, time.Minute)
 	}()
+	if cfg.PublicCacheMegabytes > 0 {
+		var after func() error
+		if nearby != nil {
+			after = nearby.Ready
+		}
+		go startup.run(ctx, after)
+	}
+	go readPressure.Run(ctx, primaryPool)
+	answersDone := make(chan struct{})
+	go func() {
+		defer close(answersDone)
+		moduleAnswers.Run(usageCtx, primaryPool, time.Minute, func(ctx context.Context, err error) {
+			logger.Warn(ctx, "modules.samples-unavailable", "the answers by module will be stored later", slog.String("error", platformjobs.SafeError(err)))
+		})
+	}()
 	go defense.run(ctx, primaryPool, rawPool)
 	err = server.Run(ctx)
 	stopUsage()
 	<-usageDone
+	<-answersDone
 	return err
 }

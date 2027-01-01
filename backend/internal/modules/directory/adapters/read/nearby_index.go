@@ -23,6 +23,9 @@ const (
 	// nearbyCheckEvery also limits the rebuilds: a registry sync changes tens
 	// of thousands of stations over minutes, and each check loads at most once.
 	nearbyCheckEvery = 30 * time.Second
+	// Independently rebuild after a restore or an administrative write with
+	// triggers disabled. Ordinary changes still reach the next 30 s check.
+	nearbyReconcileEvery = 10 * time.Minute
 	// nearbyMaxAge bounds how old an answer may be. Past it the database
 	// answers again.
 	nearbyMaxAge       = 60 * time.Second
@@ -57,6 +60,7 @@ type NearbyIndex struct {
 // nearbySnapshot never changes after it is published.
 type nearbySnapshot struct {
 	version  string
+	rebuilt  time.Time
 	verified time.Time // when the check that confirmed it started
 	stations *stationGrid
 }
@@ -125,8 +129,8 @@ func (x *NearbyIndex) Refresh(ctx context.Context) (err error) {
 			return err
 		}
 		current := x.snapshot.Load()
-		if current != nil && current.version == version {
-			x.snapshot.Store(&nearbySnapshot{version: version, verified: started, stations: current.stations})
+		if current != nil && current.version == version && started.Sub(current.rebuilt) < nearbyReconcileEvery {
+			x.snapshot.Store(&nearbySnapshot{version: version, rebuilt: current.rebuilt, verified: started, stations: current.stations})
 			return nil
 		}
 		var previous *stationGrid
@@ -137,7 +141,7 @@ func (x *NearbyIndex) Refresh(ctx context.Context) (err error) {
 		if err != nil {
 			return err
 		}
-		x.snapshot.Store(&nearbySnapshot{version: version, verified: started, stations: stations})
+		x.snapshot.Store(&nearbySnapshot{version: version, rebuilt: started, verified: started, stations: stations})
 		return nil
 	})
 }

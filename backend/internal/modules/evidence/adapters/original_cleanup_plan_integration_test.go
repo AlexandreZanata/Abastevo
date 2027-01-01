@@ -90,7 +90,7 @@ func TestOriginalCleanupIndexOnlyUpgradeRetainsLiveLease(t *testing.T) {
 			before[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	s, pool := freshStoreSchema(t, before)
+	s, pool := earlierStoreSchema(t, before)
 	ctx := context.Background()
 	sess := testSession(newUUIDv4must(t), newUUIDv4must(t))
 	if _, _, err := s.ReserveSession(ctx, sess, openBudget()); err != nil {

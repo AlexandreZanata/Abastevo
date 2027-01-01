@@ -25,6 +25,10 @@ const (
 	IdleTimeout      = 30 * time.Minute
 	AbsoluteLifetime = 8 * time.Hour
 
+	// AnswerRetention is how long the stored answer of a command outlives its
+	// session, the only one that can ask for it again.
+	AnswerRetention = 24 * time.Hour
+
 	MinReasonRunes = 10
 	MaxReasonRunes = 500
 )
@@ -34,10 +38,13 @@ var (
 	ErrDenied       = errors.New("admin: denied")
 	ErrRateLimited  = errors.New("admin: rate limited")
 	ErrUnauthorized = errors.New("admin: session required")
-	ErrCSRF         = errors.New("admin: csrf denied")
-	ErrConflict     = errors.New("admin: conflict")
-	ErrNotFound     = errors.New("admin: not found")
-	ErrUnavailable  = errors.New("admin: unavailable")
+	// ErrSignInAge refuses a sensitive command of a session that is live and
+	// opened too long ago. It is not a lost session.
+	ErrSignInAge   = errors.New("admin: recent sign-in required")
+	ErrCSRF        = errors.New("admin: csrf denied")
+	ErrConflict    = errors.New("admin: conflict")
+	ErrNotFound    = errors.New("admin: not found")
+	ErrUnavailable = errors.New("admin: unavailable")
 )
 
 // RateLimitedError carries the bounded retry delay without any credential.

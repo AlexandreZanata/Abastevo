@@ -349,6 +349,9 @@ func RegisterAssetReservations(router chi.Router, service app.ReservationService
 		return err
 	}
 	resource := assetResource{}
+	if err := registerDriverReservations(owned, service, gateway, authorization); err != nil {
+		return err
+	}
 	if err := guarded.Register(owned, ReservationRequestPath, gateway, reserveRule(201), authorization, app.ReservePolicy(), resource, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input reservationRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {

@@ -94,6 +94,31 @@ func TestEE16ChargeTotalsGoldenParity(t *testing.T) {
 	}
 }
 
+// A session without its amount leaves the cost of the month incomplete: the
+// known part must not be shown as the cost per km (B-BR-EV-18).
+func TestEE16ChargeWithoutAmountHasNoCostPerKm(t *testing.T) {
+	pool := freshDB(t)
+	owner := newAccount(t, pool)
+	vehicle := newVehicle(t, pool, owner)
+	store := NewStore(pool)
+	ee16Consent(t, store, owner)
+	ctx := context.Background()
+	a, b := int64(100000), int64(200000)
+	if _, err := store.Apply(ctx, owner, application.Batch{Commands: []application.Command{
+		ee16Charge(t, newid(t), vehicle, "2026-03-05T10:00:00-03:00", int64ptr(10000), int64ptr(1000), nil, nil, nil, &a),
+		ee16Charge(t, newid(t), vehicle, "2026-03-20T10:00:00-03:00", int64ptr(30000), nil, nil, nil, nil, &b),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.BuildReport(ctx, owner, 2026, 3, "America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Totals.ChargeCostCentavos != 1000 || got.Totals.CombinedCostPerKm[vehicle] != "charge-cost-missing" {
+		t.Fatalf("incomplete cost %+v", got.Totals)
+	}
+}
+
 func TestEE16CrossMonthTimezone(t *testing.T) {
 	pool := freshDB(t)
 	owner := newAccount(t, pool)

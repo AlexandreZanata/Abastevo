@@ -88,7 +88,8 @@ type RefreshState struct {
 	// GenerationKey is portalgen.GenerationKey of the released/noop build;
 	// a different key (new generator, assets, search script or options)
 	// regenerates even when export and source pins are unchanged.
-	GenerationKey string `json:"generation_key,omitempty"`
+	GenerationKey   string `json:"generation_key,omitempty"`
+	PageIndexSHA256 string `json:"page_index_sha256,omitempty"`
 }
 
 // Refresh turns the latest durable export candidate into a verified portal
@@ -119,7 +120,8 @@ type Refresh struct {
 	// value never makes one wait.
 	QuietHours QuietHours
 	// Log receives the cause and the phases of a run; nil keeps it silent.
-	Log platformjobs.Logger
+	Log      platformjobs.Logger
+	Pressure func() bool
 
 	Now      func() time.Time
 	Status   func(context.Context) (SourceStatus, error)
@@ -256,6 +258,8 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 		return r.recordNoop(refresh, now, payload, state, current, "deferred")
 	}
 	r.logStart(ctx, current, inputs, servingKey, finished)
+	genOpts.Reuse = r.reuse(refresh, current)
+	genOpts.Pressure = r.Pressure
 	keep, err := r.publish(ctx, refreshRun{
 		refresh: refresh, now: now, payload: payload, state: state, status: status,
 		options: genOpts, inputs: inputs, servingKey: servingKey,
@@ -321,6 +325,8 @@ func (r Refresh) publish(ctx context.Context, run refreshRun) (string, error) {
 	r.logPhase(ctx, "generate", built.Sub(started))
 	record := run.inputs
 	record.ContentSHA256 = generated.ContentSHA256
+	record.PageIndexSHA256 = r.storeIndex(ctx, run.options.Reuse, generated.Pages)
+	run.options.Reuse = nil
 	record.BuiltAt = built.UTC().Format(time.RFC3339)
 	record.GenerationSeconds = secondsBetweenTimes(started, built)
 	if err := writeCandidateRecord(candidate, record); err != nil {
@@ -392,6 +398,7 @@ func (r Refresh) promoteCandidate(ctx context.Context, run refreshRun, candidate
 	refresh.PortalContentSHA256 = record.ContentSHA256
 	refresh.GenerationSeconds = record.GenerationSeconds
 	refresh.GenerationKey = record.GenerationKey
+	refresh.PageIndexSHA256 = record.PageIndexSHA256
 	fillRefreshSource(&refresh, run.state.Official, run.status)
 	if current.ContentSHA256 == record.ContentSHA256 {
 		r.recordInputs(ctx, current.ContentSHA256, record.release(run.servingKey))

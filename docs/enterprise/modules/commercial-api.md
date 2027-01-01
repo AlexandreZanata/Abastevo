@@ -60,7 +60,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 ## 5. Use cases
 
 - **UC-API-01 — Self-service onboarding (Free Developer):** authenticated user views terms, accepts SHA-256-pinned terms, creates their single free workspace, issues first key (shown once), calls `GET /v1/data/stations` and receives `200 OK` with `RateLimit-*` and `Fonte: ANP`.
-- **UC-API-02 — Query station by CNPJ / nearby / prices / history:** integrator authenticates with `Bearer abv_data_...`, calls station/price/history endpoints, receives exact `milli_brl` + `ETag`, retries with `If-None-Match` and gets `304 Not Modified` with zero quota charge.
+- **UC-API-02 — Query station by CNPJ / nearby / prices / history:** integrator authenticates with `Bearer abv_data_...`, calls station/price/history endpoints, receives exact `milli_brl` + `ETag`, retries with `If-None-Match` within two minutes and gets `304 Not Modified` with zero quota charge. `/stations/nearby` is not cached and always uses a call.
 - **UC-API-03 — Incremental sync (ERP/fleet):** integrator polls `GET /v1/data/stations/changes?since=<timestamp>` using opaque cursor pagination to keep its local catalog synchronized without scraping all stations.
 - **UC-API-04 — Regional benchmark:** analyst queries state/municipality averages, min/max/spread and coverage; sparse municipalities return `INSUFFICIENT_SAMPLE`.
 - **UC-API-05 — Key rotation without downtime:** workspace owner rotates key with `overlap_until`; both keys pass requests until overlap ends, sharing the same `family_id` rate budget; old key is refused immediately afterward or on explicit revoke.

@@ -19,6 +19,7 @@ import (
 	defenseapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/defense/application"
 	defensedomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/defense/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
@@ -181,6 +182,7 @@ var defenseRoutes = map[string]defensehttp.Kind{
 	"/v1/admin/team/accept":               defensehttp.Entry,
 
 	// Frequent posts that need no proof and change nothing of value.
+	"/v1/reports/verify":            defensehttp.Record,
 	"/v1/usage/web":                 defensehttp.Watched,
 	"/v1/identity/challenges":       defensehttp.Watched,
 	"/v1/accounts/sessions/refresh": defensehttp.Watched,
@@ -197,8 +199,8 @@ func defenseKind(method, path string) defensehttp.Kind {
 	case method == http.MethodPost && defenseRoutes[path] != defensehttp.Ignored:
 		return defenseRoutes[path]
 	case !strings.HasPrefix(path, "/v1/"), strings.HasPrefix(path, "/v1/admin/"), strings.HasPrefix(path, "/v1/orgs/"), strings.HasPrefix(path, "/v1/org-access/"),
-		// The commercial API and the company API have keys and quotas.
-		strings.HasPrefix(path, "/v1/data/"), strings.HasPrefix(path, "/v1/developer/"):
+		// The commercial and Fiscal integrations have separate keys and quotas.
+		strings.HasPrefix(path, "/v1/data/"), strings.HasPrefix(path, "/v1/developer/"), httpserver.IsFiscalMachinePath(path):
 		return defensehttp.Watched
 	case method != http.MethodGet && method != http.MethodHead:
 		return defensehttp.Write

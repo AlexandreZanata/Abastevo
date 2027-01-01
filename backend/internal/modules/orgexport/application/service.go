@@ -78,9 +78,9 @@ func (c Command) ReadPermission() permissions.Permission { return c.read }
 // DataPermissions lists every permission the kind declares, the read first.
 func (c Command) DataPermissions() []permissions.Permission { return dataPermissions(c.read, c.second) }
 
-// Complete reports the complete company export: the kind that needs the second
+// Complete reports the complete company export: the kind that needs the settings
 // permission and is announced to the owners (BR-RPT-012).
-func (c Command) Complete() bool { return c.second != "" }
+func (c Command) Complete() bool { return c.second == CompleteExportPermission }
 
 func (c Command) CheckInputsTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
 	if c.admission == nil {
@@ -123,7 +123,7 @@ type View struct {
 	Attempts, MaxAttempts            int
 	FailureCode                      domain.FailureCode
 	Rows, Bytes                      int64
-	SHA256, MediaType                string
+	SHA256, MediaType, ReportSerial  string
 	RequestedAt, AsOf                time.Time
 	ReadyAt, ExpiresAt               time.Time
 	FailedAt, ExpiredAt              time.Time
@@ -149,6 +149,9 @@ func (v View) Validate() error {
 		return ErrUnavailable
 	}
 	published := v.State == domain.Ready || v.State == domain.Expired
+	if v.ReportSerial != "" && (!published || v.MediaType != "application/pdf" || v.ReportSerial != domain.ReportSerial(v.ExportID)) {
+		return ErrUnavailable
+	}
 	if published != validInstant(v.ReadyAt) || published != validInstant(v.ExpiresAt) || published && (!hasFile || !v.ExpiresAt.After(v.ReadyAt) || v.ReadyAt.Before(v.RequestedAt)) ||
 		!published && (!v.ReadyAt.IsZero() || !v.ExpiresAt.IsZero()) {
 		return ErrUnavailable

@@ -42,6 +42,12 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   No copied full article, automatic paraphrasing, hotlinked image or image upload
   in this baseline. An original editorial introduction must not be represented
   as a verbatim publisher summary. Unknown rights keep the candidate unpublished.
+  A `NEWS` item needs the title permission of its source, and the introduction
+  permission when it has one, to be scheduled, published or changed after it is
+  public; without the introduction it may still go out. The words of an
+  `EDITORIAL` or `BULLETIN` are ours, so there only the decision about the
+  source counts. A post has no image field: the image decision is kept for the
+  day it has one.
 - **B-BR-FOR-04 — Reading.** Anonymous clients receive only currently published,
   visible post projections and visible comments. Draft, pending, rejected,
   hidden, removed and foreign-owner private records are indistinguishable from
@@ -56,8 +62,14 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   and blank values after trimming. Proposed limits: title 1–120 Unicode scalar
   values; topic/editorial body 1–4,000; editorial/news introduction 1–400;
   comment/reply 1–280. Introduction is optional when rights permit no excerpt;
-  the scalar bound applies when present. Preserve meaningful line breaks. Do not interpret HTML,
-  Markdown, scripts, mentions, remote embeds or automatic link previews.
+  the scalar bound applies when present. An `EDITORIAL` draft may still have no
+  body; it is not scheduled or published like that, and an edit does not empty
+  one that is public. A post scheduled before this rule keeps its date. Preserve
+  meaningful line breaks. Do not interpret HTML, Markdown, scripts, mentions,
+  remote embeds or automatic link previews. The body of a post is laid out only
+  by its own lines, in both apps and on the web (B-BR-FOR-19): a short line alone
+  without final punctuation looks like a subheading, and lines that all start
+  with `- ` look like a list. Every other sign stays in the text as written.
 - **B-BR-FOR-07 — Categories and regions.** One code-owned primary category per
   post: `FUELS`, `ELECTRIC`, `TRAFFIC_RULES`, `VEHICLES_TECH`, `ROADS_MOBILITY`,
   `DRIVER_ECONOMY`, `ABASTEVO_DATA`. Localize labels in the client. Optional UF,
@@ -70,6 +82,9 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   or joins an existing case, leaving a legitimate post visible until a reviewed
   decision. Hide/restore is audited; removal and account erasure cannot be undone
   by restore. Report text is not copied into public responses or logs.
+  The review queue of comments shows the title of the post and, for a reply,
+  the text it answers, empty when that comment was removed. The answer of a
+  review has neither, and neither names an account.
 - **B-BR-FOR-09 — Owner controls.** Owners can edit/remove their live topics and
   comments. Expected revision is mandatory for edits. An edited published topic
   or comment returns to review and is temporarily absent from public reads;
@@ -99,9 +114,10 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   defaults to freeze in FOR-01, not claims about current runtime constants.
 - **B-BR-FOR-12 — External links.** Only HTTPS source links, without userinfo,
   fragments or unsafe schemes, are actionable. News links must match the
-  approved source's exact host and allowed path scope. User text links remain
-  non-clickable in this baseline. Opening a source is explicit in the system
-  browser, with the hostname visible; never use an in-app HTML renderer.
+  approved source's exact host and allowed path scope: the address of the source
+  in the register gives both. User text links remain non-clickable in this
+  baseline. Opening a source is explicit in the system browser, with the hostname
+  visible; never use an in-app HTML renderer.
 - **B-BR-FOR-13 — Retention.** Owner removal immediately excludes content from
   reads and clears body/excerpt/alias-bearing revision data; keep only bounded
   non-content tombstone and audit metadata. Account erasure immediately blocks
@@ -109,7 +125,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   batches through existing account recovery. Privacy export includes owned
   Forum records. Restore replay must reapply erasure before public traffic.
   Backups, legal holds and abuse evidence follow the reviewed existing policy;
-  no arbitrary new legal retention period is asserted by this plan.
+  no arbitrary new legal retention period is asserted by this plan. The stored
+  result of a backoffice command on a comment or a topic keeps only its ID,
+  revision, state and visibility, and a repeated command reads the rest live.
+  The audit of a topic has neither its title nor its author, because nothing
+  can clear the audit later.
 - **B-BR-FOR-14 — Offline and freshness.** Only bounded public editorial/news/
   bulletin text is cached; never owner drafts, session credentials or report
   details. Show cache age and offline status. Expire local text after 24h;
@@ -162,7 +182,8 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   text. Hidden, removed and rejected posts leave the next export and release.
   News, bulletins, topics and comments are not projected until SEO-13.
   A change of the feed revision asks for the export check within one minute,
-  when no export or portal build is already waiting or running. Edits made
+  when no export or portal build is already waiting or running. Hiding a public
+  post always changes that revision, from the editor or from a moderation case. Edits made
   during a build join the next one. The scheduled check every six hours stays
   as the recovery path.
 - **B-BR-FOR-20 — Scheduled publication.** An administrator who may publish can
@@ -184,6 +205,11 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   - The start screen of the backoffice counts the posts that need a person: a
     refused publication, a text that changed after its approval, or a date late
     by more than five minutes.
+  - The same count reaches the operator's phone while it is above zero, so a
+    missed date is known without opening the backoffice
+    ([`forum_agenda_problems`](../../operations/monitoring.md#alert-catalog)).
+    The notice carries the number only: no title, text, person or post
+    reference. It repeats when the number changes, or once a day.
   - Scheduling and cancelling are audited. The publication itself is recorded
     as `SYSTEM` with the reference of the action that approved it.
 

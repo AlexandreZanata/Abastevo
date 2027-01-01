@@ -168,7 +168,9 @@ func report(b domain.Budget) string {
 	header := []string{"source", "start", "end", "state", "fuel", "observations", "mean_milli_brl_numerator", "mean_milli_brl_denominator", "monthly_litres", "monthly_brl_cents"}
 	litres := strconv.Itoa(b.Litres)
 	if b.Fleet.MonthlyKM > 0 {
-		litres = b.Fleet.MonthlyLitres
+		// A Portuguese spreadsheet reads a dot as a thousands separator, and an
+		// English one reads a comma so. A whole volume uses neither.
+		litres = strings.Replace(strings.TrimSuffix(b.Fleet.MonthlyLitres, ".000"), ".", ",", 1)
 	}
 	data := []string{"ANP_WEEKLY", b.Start, b.End, b.State, b.Fuel, dec(b.Count), dec(b.Numerator), dec(b.Denominator), litres, dec(b.Cents)}
 	if f := b.Fleet; f.MonthlyKM > 0 {

@@ -7,7 +7,8 @@
 // No migration waits long for a table: every reader that arrives meanwhile
 // queues behind it. It gives up after three seconds, lets the readers pass and tries
 // again; the release fails, and the running version goes on, when the table
-// never comes free.
+// never comes free. It also tries again when it and a request waited for each
+// other and PostgreSQL ended the migration.
 //
 // Constraints: one file holds plain sequential statements executed as a
 // single batch in one transaction; prefer one change per numbered file.
@@ -27,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -106,7 +108,8 @@ func Apply(ctx context.Context, dsn string, files fs.FS) ([]string, error) {
 	return apply(ctx, dsn, files, releasePatience)
 }
 
-func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) ([]string, error) {
+// apply also runs each function of within in the transaction of each file.
+func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience, within ...func(context.Context, pgx.Tx) error) ([]string, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("migrate: connect: %w", err)
@@ -168,12 +171,12 @@ func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) 
 		}
 		for {
 			started := time.Now()
-			err := applyOne(ctx, pool, m, patience.wait)
+			err := applyOne(ctx, pool, m, patience.wait, within...)
 			if err == nil {
 				break
 			}
 			var refused *pgconn.PgError
-			if !errors.As(err, &refused) || refused.Code != "55P03" { // lock_not_available
+			if !errors.As(err, &refused) || refused.Code != "55P03" && refused.Code != "40P01" { // lock_not_available, deadlock_detected
 				return nil, err
 			}
 			blocked += time.Since(started) + patience.pause
@@ -194,7 +197,7 @@ func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) 
 
 // applyOne runs one file and records it in the same transaction, so a migration
 // that gives up on a lock leaves nothing behind.
-func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait time.Duration) error {
+func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait time.Duration, within ...func(context.Context, pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("migrate: begin %s: %w", m.version, err)
@@ -210,6 +213,11 @@ func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait tim
 		"INSERT INTO schema_migrations(version, checksum) VALUES ($1, $2)",
 		m.version, m.checksum); err != nil {
 		return fmt.Errorf("migrate: record %s: %w", m.version, err)
+	}
+	for _, step := range within {
+		if err := step(ctx, tx); err != nil {
+			return fmt.Errorf("%w (with %s)", err, m.version)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("migrate: commit %s: %w", m.version, err)

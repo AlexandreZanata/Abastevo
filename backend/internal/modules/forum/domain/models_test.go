@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestCategoryValidation(t *testing.T) {
@@ -196,6 +197,54 @@ func TestPostValidation(t *testing.T) {
 		p.BodyText = strings.Repeat("B", 4001)
 		if err := p.Validate(); err != ErrBodyTooLong {
 			t.Fatalf("Validate() = %v, want ErrBodyTooLong", err)
+		}
+	})
+
+	// The limits count Unicode scalars, whatever their bytes (B-BR-FOR-06).
+	t.Run("limits_count_scalars", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			limit int
+			put   func(*Post, string)
+			long  error
+		}{
+			"title":   {120, func(p *Post, text string) { p.Title = text }, ErrTitleTooLong},
+			"excerpt": {400, func(p *Post, text string) { p.Excerpt = text }, ErrExcerptTooLong},
+			"body":    {4000, func(p *Post, text string) { p.BodyText = text }, ErrBodyTooLong},
+		} {
+			for _, scalar := range []string{"a", "é", "€", "🚗"} {
+				for text, want := range map[string]error{
+					scalar:                            nil,
+					strings.Repeat(scalar, c.limit):   nil,
+					strings.Repeat(scalar, c.limit+1): c.long,
+				} {
+					p := validEditorial()
+					c.put(p, text)
+					if err := p.Validate(); err != want {
+						t.Errorf("%s of %d times %q: Validate() = %v, want %v", name, utf8.RuneCountInString(text), scalar, err, want)
+					}
+				}
+			}
+			for _, broken := range []string{"\xff", "pre\xc3", "\xed\xa0\x80"} {
+				p := validEditorial()
+				c.put(p, broken)
+				if err := p.Validate(); err != ErrInvalidUTF8 {
+					t.Errorf("%s with malformed bytes %q: Validate() = %v, want ErrInvalidUTF8", name, broken, err)
+				}
+			}
+		}
+	})
+
+	t.Run("nul_fails", func(t *testing.T) {
+		for name, put := range map[string]func(*Post){
+			"title":   func(p *Post) { p.Title = "Como\x00funciona" },
+			"excerpt": func(p *Post) { p.Excerpt = "\x00" },
+			"body":    func(p *Post) { p.BodyText = "Texto\x00" },
+		} {
+			p := validEditorial()
+			put(p)
+			if err := p.Validate(); err != ErrInvalidUTF8 {
+				t.Errorf("%s: Validate() = %v, want ErrInvalidUTF8", name, err)
+			}
 		}
 	})
 
@@ -392,5 +441,58 @@ func TestPostValidationLandingRoute(t *testing.T) {
 	}
 	if code := VerdictCode(ErrInvalidLandingRoute); code != "invalid-landing-route" {
 		t.Fatalf("VerdictCode(ErrInvalidLandingRoute) = %q, want %q", code, "invalid-landing-route")
+	}
+}
+
+// B-BR-FOR-12: a news link has the exact host of the source and stays inside its path.
+func TestSourceAllowsOnlyItsOwnLinks(t *testing.T) {
+	whole, part := Source{OriginURL: "https://news.invalid"}, Source{OriginURL: "https://www.gov.invalid/anp/pt-br/"}
+	for raw, want := range map[string]bool{
+		"https://news.invalid": true, "https://news.invalid/": true, "https://news.invalid/a/b?page=2": true,
+		"https://NEWS.invalid:443/a":       true,
+		"http://news.invalid/a":            false,
+		"javascript:alert(1)":              false,
+		"https:news.invalid/a":             false,
+		"//news.invalid/a":                 false,
+		"/a":                               false,
+		"":                                 false,
+		"https://user@news.invalid/a":      false,
+		"https://news.invalid@evil.test":   false,
+		"https://news.invalid:8443/a":      false,
+		"https://news.invalid/a#part":      false,
+		"https://news.invalid/a#":          false,
+		"https://www.news.invalid/a":       false,
+		"https://news.invalid.evil.test":   false,
+		"https://news.invalid./a":          false,
+		"https://evil.test/news.invalid":   false,
+		"https://news.invalid\\.evil.test": false,
+		"https://news.invalid/a\nb":        false,
+	} {
+		if got := whole.AllowsLink(raw); got != want {
+			t.Errorf("whole host: AllowsLink(%q) = %t, want %t", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]bool{
+		"https://www.gov.invalid/anp/pt-br": true, "https://www.gov.invalid/anp/pt-br/": true, "https://www.gov.invalid/anp/pt-br/noticia": true,
+		"https://www.gov.invalid/anp/pt-br?page=2":          true,
+		"https://www.gov.invalid/anp/pt-br/a/../b":          true,
+		"https://www.gov.invalid/":                          false,
+		"https://www.gov.invalid/anp":                       false,
+		"https://www.gov.invalid/anp/pt-br-other":           false,
+		"https://www.gov.invalid/ANP/pt-br/noticia":         false,
+		"https://www.gov.invalid/dnit/pt-br/noticia":        false,
+		"https://www.gov.invalid/anp/pt-br/../../dnit":      false,
+		"https://www.gov.invalid/anp/pt-br/%2e%2e/en":       false,
+		"https://www.gov.invalid/anp/pt-br/%2e%2e%2f%2e%2e": false,
+		"https://www.gov.invalid/anp/pt-br/..\\..\\dnit":    false,
+	} {
+		if got := part.AllowsLink(raw); got != want {
+			t.Errorf("one path: AllowsLink(%q) = %t, want %t", raw, got, want)
+		}
+	}
+	for _, origin := range []string{"", "http://news.invalid", "https://", "%"} {
+		if (Source{OriginURL: origin}).AllowsLink("https://news.invalid/a") {
+			t.Errorf("a source with the address %q accepted a link", origin)
+		}
 	}
 }

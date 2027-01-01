@@ -1,0 +1,3 @@
+[
+{"rule": "B-BR-VISUAL-01", "title": "", "doc": "docs/visual-library/README.md", "kind": "operation", "state": "tested", "code": ["scripts/visual_library/catalog.py#reconcile", "scripts/visual_library/discover.py#inventory"], "tests": ["scripts/visual_library/test_library.py#test_omission_and_unapproved_rename", "scripts/visual_library/test_library.py#test_explicit_move_and_retirement_are_permanent", "scripts/visual_library/test_library.py#test_register_is_usable_on_each_surface", "scripts/visual_library/test_history.py#test_a_branch_cannot_change_a_published_row_in_any_of_its_commits"], "models": [], "note": "That somebody searches the library before drawing a screen is a matter of review."}
+]

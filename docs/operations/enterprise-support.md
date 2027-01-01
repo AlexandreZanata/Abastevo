@@ -13,10 +13,12 @@ are not secrets, but keep them out of public tickets.
 
 ## 1. Before the request
 
-1. The support agent has an active `support_agent` role in the admin panel
-   (`/admin/staff/`).
+1. The support agent has an active `support_agent` role: open their account in
+   the admin panel (`/admin/accounts/`).
 2. The agent signs in to the panel and stays there. A request needs a session
-   less than 15 minutes old, and the session ends after 30 minutes idle.
+   less than 15 minutes old, and the session ends after 30 minutes idle. An
+   older session gets `403 admin.sign-in-required` and sends nothing: copy the
+   text, sign in again and bind the new session.
 3. The company confirmed a statement that still has unmatched rows. A file
    refused before confirmation has no statement to share.
 
@@ -83,9 +85,9 @@ read without this step.
 
 ## Release and rollback
 
-Apply the [runtime role script](enterprise-activation.md#after-every-later-release)
-right after the release that adds `org_support_operator_grants`. Until then the
-default privileges also allow the service to write bindings.
+Nothing by hand: the migration job gives the service its
+[list](enterprise-activation.md#after-every-later-release), and that list only reads
+`org_support_operator_grants`. The service can never write a binding.
 
 To close the feature, revoke every open binding with step 4. Reads stop at
 once. The company keeps its history and its decisions. The schema and the

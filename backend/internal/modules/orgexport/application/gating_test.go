@@ -11,18 +11,18 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 )
 
-// exportableReads is an independent literal of every org-permissions-v10 key a
+// exportableReads is an independent literal of every org-permissions-v12 key a
 // kind may declare as its data permission: the registered read keys outside
 // location. Content, location, export and every write key are absent.
 var exportableReads = []permissions.Permission{
 	"audit.event.read", "auth.role.read", "budg.budget.read", "data.usage.read", "doc.document.read", "exp.expense.read", "find.finding.read", "fin.payable.read",
-	"fleet.asset.read", "fuel.fueling.read", "idn.employee.read", "kpi.dashboard.read", "org.settings.read", "stn.metrics.read", "subs.plan.read", "trip.trip.read",
+	"fiscal.document.read", "fiscal.ledger.read", "fleet.asset.read", "fuel.fueling.read", "idn.employee.read", "kpi.dashboard.read", "org.settings.read", "stn.metrics.read", "subs.plan.read", "trip.trip.read",
 }
 
 // B-BR-EMP-248, EDR-167: the closed declaration rule over the whole catalog.
 func TestExportableReadAdmitsOnlyRegisteredDataReads(t *testing.T) {
 	catalog := permissions.SystemCatalog()
-	if _, version := catalog.Versions(); version != "org-permissions-v10" || len(catalog.Permissions()) != 85 {
+	if _, version := catalog.Versions(); version != "org-permissions-v12" || len(catalog.Permissions()) != 93 {
 		t.Fatal("catalog drift: revisit the exportable read literal", version)
 	}
 	admitted := 0
@@ -71,15 +71,17 @@ func TestRegistryRequiresAnExportableReadPermission(t *testing.T) {
 }
 
 // B-BR-EMP-867: the complete export names one more permission. The registry
-// admits only that key as a second one, and never in place of the read.
+// admits a closed set of second keys, and never in place of the read. The other
+// two are the stored fiscal documents and cash (B-BR-FIS-254 and 256).
 func TestRegistryAdmitsOnlyTheClosedSecondPermission(t *testing.T) {
+	closed := []permissions.Permission{"fin.payment.record", "fiscal.document.export", "org.settings.manage"}
 	for _, key := range permissions.SystemCatalog().Permissions() {
-		if app.ExportableSecond(key) != (key == "org.settings.manage") {
+		if app.ExportableSecond(key) != slices.Contains(closed, key) {
 			t.Fatal("second permission classification drift", key)
 		}
 		format := syntheticFormat()
 		format.second = key
-		if _, err := app.NewRegistry(format); (err == nil) != (key == "org.settings.manage") {
+		if _, err := app.NewRegistry(format); (err == nil) != slices.Contains(closed, key) {
 			t.Fatal("second permission admission", key, err)
 		}
 	}

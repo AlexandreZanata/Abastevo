@@ -45,7 +45,9 @@ func Render(inv Inventory) []byte {
 -- The script never sets, stores or prints a password: the operator sets it
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
--- and any TRUNCATE, DDL or SECURITY DEFINER access.
+-- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
+-- migration creates starts closed: the migration job of its release grants it
+-- (B-BR-EMP-671).
 -- Schema version: %[3]s. Relations: %[4]d granted, %[5]d without access.
 -- Sequences: %[6]d. Explicit functions: %[7]d.
 
@@ -133,12 +135,7 @@ GRANT USAGE ON SCHEMA public TO :"%[1]s";
 		fmt.Fprintf(&b, "GRANT EXECUTE ON FUNCTION public.%s TO :\"%s\";\n", f, RoleVariable)
 		allowedDefiner = append(allowedDefiner, "'"+f+"'")
 	}
-	fmt.Fprintf(&b, `-- Safety net until this script is re-run after a migration: objects the
--- owner creates later get ordinary DML (never TRUNCATE, REFERENCES, TRIGGER
--- or MAINTAIN); re-running converges them to the derived inventory (EDR-364).
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"%[1]s";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO :"%[1]s";
-
+	fmt.Fprintf(&b, `
 DO $runtime_verify$
 DECLARE
   role_name text := pg_catalog.current_setting('abastevo.runtime_role');
@@ -172,15 +169,21 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY[%[2]s]::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY[%[1]s]::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %%', bad;
+  END IF;
+  SELECT pg_catalog.string_agg(DISTINCT d.defaclrole::regrole::text, ', ') INTO bad
+    FROM pg_catalog.pg_default_acl d CROSS JOIN LATERAL pg_catalog.aclexplode(d.defaclacl) a
+   WHERE a.grantee = role_name::regrole;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'new objects of %% would be given to the runtime role', bad;
   END IF;
 END
 $runtime_verify$;
 
 COMMIT;
-`, RoleVariable, strings.Join(allowedDefiner, ", "))
+`, strings.Join(allowedDefiner, ", "))
 	return b.Bytes()
 }
 
@@ -198,8 +201,8 @@ func ForRole(script []byte, role string) (string, error) {
 	return text, nil
 }
 
-// GrantsPath is the additive part of the script that the migration command
-// embeds, relative to the repository root.
+// GrantsPath is the list of the script that the migration command embeds,
+// relative to the repository root.
 const GrantsPath = "backend/db/roles/runtime-grants.sql"
 
 // Grants keeps only the GRANT statements of a rendered script.

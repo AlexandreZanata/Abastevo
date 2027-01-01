@@ -306,8 +306,8 @@ func (w ReportScheduler) one(ctx context.Context, tx pgx.Tx, scope kernel.OrgSco
 	if err := lockAccounts(ctx, tx, org, members, false); err != nil {
 		return 0, err
 	}
-	// Without the capability or the plan an interactive export is refused too.
-	// The schedule stays due: nothing is asked for and nothing is caught up.
+	// A capability that is off stops scheduled files, although a member may
+	// still ask for one. The schedule stays due and nothing is caught up.
 	if err := w.Exports.CheckCompanyTx(ctx, tx, scope); errors.Is(err, app.ErrReportCompanyOff) {
 		return 0, nil
 	} else if err != nil {

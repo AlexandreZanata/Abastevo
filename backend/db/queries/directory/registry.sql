@@ -143,27 +143,32 @@ INSERT INTO station_suggestions (id, account_id, client_submission_id, proposal,
 VALUES (@id, @account_id, @client_submission_id, @proposal, @evidence_ref)
 ON CONFLICT (account_id, client_submission_id) DO NOTHING
 RETURNING id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at;
+    state, created_at, decided_at, checked_at;
 
 -- name: GetSuggestion :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE id = @id;
 
 -- name: GetSuggestionByKey :one
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
+    state, created_at, decided_at, checked_at
 FROM station_suggestions
 WHERE account_id = @account_id AND client_submission_id = @client_submission_id;
 
 -- name: ListOwnedSuggestions :many
 SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE account_id = @account_id
-ORDER BY created_at DESC
-LIMIT @page_limit::int OFFSET @page_offset::int;
+    state, created_at, decided_at, checked_at
+FROM station_suggestions AS mine
+WHERE mine.account_id = @account_id
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN sqlc.narg(after_id)::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_suggestions AS a
+                 WHERE a.account_id = @account_id AND a.id = sqlc.narg(after_id)::uuid) END,
+      sqlc.narg(after_id)::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT @page_limit::int;
 
 -- name: CountRecentSuggestions :one
 SELECT count(*) FROM station_suggestions
@@ -194,13 +199,19 @@ WITH decided AS (
 INSERT INTO suggestion_decisions (id, suggestion_id, decision, reason, reviewer, station_id)
 SELECT @id::uuid, d.suggestion_id, @decision::text, @reason::text, @reviewer::text, @station_id::uuid FROM decided AS d;
 
--- name: ListPendingSuggestions :many
-SELECT id, account_id, client_submission_id, proposal, evidence_ref,
-    state, created_at, decided_at
-FROM station_suggestions
-WHERE state = 'pending' AND COALESCE(proposal->>'kind', '') = ''
-ORDER BY created_at ASC
-LIMIT @page_limit::int;
+-- The next batch of the hourly check: what it never saw, then what waits longest
+-- since the last look, so that a suggestion without an answer holds no other.
+-- name: TakePendingSuggestions :many
+WITH next AS (
+    SELECT p.id FROM station_suggestions p
+    WHERE p.state = 'pending' AND COALESCE(p.proposal->>'kind', '') = ''
+    ORDER BY p.checked_at NULLS FIRST, p.created_at, p.id
+    LIMIT @page_limit::int FOR UPDATE SKIP LOCKED
+)
+UPDATE station_suggestions s SET checked_at = clock_timestamp()
+FROM next WHERE s.id = next.id
+RETURNING s.id, s.account_id, s.client_submission_id, s.proposal, s.evidence_ref,
+    s.state, s.created_at, s.decided_at, s.checked_at;
 
 -- The deletion of the account closes what it suggested, takes its name off and
 -- empties what review did not approve. The rows stay: decisions reference them.
@@ -415,10 +426,15 @@ WHERE account_id = @account_id AND client_submission_id = @client_submission_id;
 SELECT id, station_id, account_id, field, proposed_value, note, evidence_ref,
     proximity_bucket, client_submission_id, status, reason_codes,
     created_at, updated_at, decided_at
-FROM station_corrections
-WHERE account_id = @account_id
-ORDER BY created_at DESC
-LIMIT @page_limit::int OFFSET @page_offset::int;
+FROM station_corrections AS mine
+WHERE mine.account_id = @account_id
+  AND (mine.created_at, mine.id) < (
+      CASE WHEN sqlc.narg(after_id)::uuid IS NULL THEN 'infinity'::timestamptz
+           ELSE (SELECT a.created_at FROM station_corrections AS a
+                 WHERE a.account_id = @account_id AND a.id = sqlc.narg(after_id)::uuid) END,
+      sqlc.narg(after_id)::uuid)
+ORDER BY mine.created_at DESC, mine.id DESC
+LIMIT @page_limit::int;
 
 -- name: CountRecentCorrections :one
 SELECT count(*) FROM station_corrections
@@ -448,6 +464,23 @@ UPDATE station_corrections
 SET status = @status, reason_codes = @reason_codes, updated_at = now(),
     decided_at = now()
 WHERE id = @id AND status = 'pending';
+
+-- name: LockCorrectionTarget :exec
+-- Decisions about one station and field wait for each other, so two accepted
+-- corrections never supersede each other's rows in opposite order (COR-06).
+SELECT pg_advisory_xact_lock(hashtextextended('station-correction-target:' || station_id::text || ':' || field, 0))
+FROM station_corrections WHERE id = @id;
+
+-- name: SupersedeOlderCorrections :many
+-- The open corrections sent before the accepted one, for its station and field.
+UPDATE station_corrections older
+SET status = 'superseded', reason_codes = ARRAY['superseded'], updated_at = now(), decided_at = now()
+FROM station_corrections accepted
+WHERE accepted.id = @id AND accepted.status = 'accepted'
+  AND older.station_id = accepted.station_id AND older.field = accepted.field
+  AND older.status IN ('pending', 'auto_verified')
+  AND (older.created_at, older.id) < (accepted.created_at, accepted.id)
+RETURNING older.id;
 
 -- name: CreateCorrectionDecision :one
 INSERT INTO station_correction_decisions (

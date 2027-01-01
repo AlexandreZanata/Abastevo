@@ -1,11 +1,16 @@
 package com.anpfuel.app.ui.account
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -19,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.theme.AnpFuelTheme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,13 +35,18 @@ import org.junit.runner.RunWith
 class AssistantConnectionsCardTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    // The language of the app, whatever the phone of the test speaks.
+    private var language by mutableStateOf("pt-BR")
+
     private fun show(hasKey: Boolean, open: (String) -> Unit) {
         val browser = object : UriHandler {
             override fun openUri(uri: String) = open(uri)
         }
         compose.setContent {
             val density = LocalDensity.current
+            val configuration = Configuration(LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag(language)) }
             CompositionLocalProvider(
+                LocalConfiguration provides configuration,
                 LocalUriHandler provides browser,
                 LocalDensity provides Density(density.density, 2f),
             ) {
@@ -61,6 +72,21 @@ class AssistantConnectionsCardTest {
         compose.onNodeWithTag("assistants-manage").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals(listOf("https://abastevo.com.br/ia/", "https://www.abastevo.com.br/conectar/"), opened)
+        }
+    }
+
+    @Test fun theGuideFollowsTheLanguageOfTheApp() {
+        val opened = mutableListOf<String>()
+        show(hasKey = true) { opened += it }
+        for (tag in listOf("en", "es", "ja")) {
+            compose.runOnIdle { language = tag }
+            compose.onNodeWithTag("assistants-guide").performScrollTo().performClick()
+        }
+        compose.runOnIdle {
+            assertEquals(
+                listOf("https://abastevo.com.br/en/ai/", "https://abastevo.com.br/es/ia/", "https://abastevo.com.br/ia/"),
+                opened,
+            )
         }
     }
 

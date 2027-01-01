@@ -121,7 +121,9 @@ batch until applicable Play distribution/program requirements are verified.
   cancellation, reconciliation, export or refunds. Mission grants remain an
   independent future source; revoking one payment affects only its grant.
 - **19 — Free exits and deletion:** preserve owner export/deletion and existing
-  locally held data on expiry. Deletion records cancellation/recovery intent,
+  locally held data on expiry. A cancellation that the provider did not confirm is
+  tried again until it holds or a person must look. Deletion records
+  cancellation/recovery intent,
   removes public/private access appropriately and applies the reviewed financial
   retention/legal basis. Restores cannot reinstate deleted ownership or cause
   old outbox writes to create charges/refunds again.

@@ -1,0 +1,11 @@
+{"model":"money/attachment-kinds","rules":["BR-FLEET-033"],"cases":[
+{"in":{"part":"VEHICLE","powered":"VEHICLE"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"VEHICLE","powered":"MACHINE"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"VEHICLE","powered":"IMPLEMENT"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"MACHINE","powered":"VEHICLE"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"MACHINE","powered":"MACHINE"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"MACHINE","powered":"IMPLEMENT"},"out":{"attaches":false,"partIsMain":true}},
+{"in":{"part":"IMPLEMENT","powered":"VEHICLE"},"out":{"attaches":true,"partIsMain":false}},
+{"in":{"part":"IMPLEMENT","powered":"MACHINE"},"out":{"attaches":true,"partIsMain":false}},
+{"in":{"part":"IMPLEMENT","powered":"IMPLEMENT"},"out":{"attaches":false,"partIsMain":false}}
+]}

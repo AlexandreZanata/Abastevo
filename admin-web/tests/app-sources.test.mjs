@@ -118,3 +118,21 @@ test('every source, state and reason of the contract has words in Portuguese', a
   assert.deepEqual(sorted(Object.keys(SOURCE_STATES)), sorted(['HELD', ...reasons.map(({ state }) => state)]));
   for (const words of [...Object.values(SOURCE_NAMES), ...Object.values(SOURCE_REASONS)]) assert.ok(words.length > 3, words);
 });
+
+// BO-113.
+test('the list empties when the page is left, and a late answer adds no row', async () => {
+  let release;
+  const answer = () => jsonResponse(200, { items: [source('anp-survey')] });
+  const page = await openSources((input) => (input !== '/v1/admin/sources' ? jsonResponse(200, { items: [] }) : release === undefined ? answer() : new Promise((resolve) => { release = () => resolve(answer()); })));
+  assert.equal(rows(page).length, 1);
+  page.window.popTo('/admin/security/');
+  await settle();
+  assert.deepEqual(rows(page), []);
+  assert.equal(page.byId('sources-status').textContent, '');
+  release = () => {};
+  page.window.popTo(route);
+  page.window.popTo('/admin/security/');
+  release();
+  await settle();
+  assert.deepEqual(rows(page), []);
+});

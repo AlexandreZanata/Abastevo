@@ -4,6 +4,7 @@ import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.domain.repository.ContributionRateLimited
 import com.anpfuel.domain.repository.TrainingConsentException
 import com.anpfuel.domain.repository.TrainingConsentGateway
+import com.anpfuel.domain.repository.TrainingConsentPurpose
 import com.anpfuel.domain.repository.TrainingConsentReceipt
 import com.anpfuel.domain.repository.TrainingConsentRejectKind
 import com.anpfuel.domain.repository.TrainingConsentStatus
@@ -42,13 +43,19 @@ class TrainingConsentHttpClient(private val proof: PhotoProofTransport) : Traini
             (granted && (state != "GRANTED" || revision < 1 || version == null || digest == null))) invalid()
         val decidedAt = string(body,"decided_at")
         if (decidedAt != null && runCatching { java.time.OffsetDateTime.parse(decidedAt) }.isFailure) invalid()
-        TrainingConsentStatus(granted, state, version, digest, revision, boolean(body,"needs_regrant"), decidedAt)
+        TrainingConsentStatus(
+            granted, state, version, digest, revision, boolean(body, "needs_regrant"), decidedAt, purpose(body),
+        )
     }
 
     private fun receipt(body: JSONObject, expected: String, revision: Long): TrainingConsentReceipt {
         if (body.getString("state") != expected || number(body, "revision") != revision) invalid()
         return TrainingConsentReceipt(expected, revision, body.optString("terms_version", ""),
-            body.get("replayed") as? Boolean ?: invalid(), boolean(body,"delete_owned_training_assets"))
+            body.get("replayed") as? Boolean ?: invalid(), boolean(body, "delete_owned_training_assets"), purpose(body))
+    }
+
+    private fun purpose(body: JSONObject): TrainingConsentPurpose? = string(body, "purpose")?.let { name ->
+        TrainingConsentPurpose.entries.firstOrNull { it.name == name } ?: invalid()
     }
 
     private fun string(body:JSONObject,name:String):String? {

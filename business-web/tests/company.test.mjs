@@ -5,6 +5,7 @@ const { load, cleanup } = compile(); process.on('exit', cleanup);
 const { CompanyApi, ApiError } = await load('api');
 const { Ownership, parseStatus, parseTransfer } = await load('ownership');
 const { Legal, parseEntity } = await load('legal');
+const { document14 } = await load('legalpanel');
 const { TrackingPolicy, parsePolicy } = await load('trackingpolicy');
 const org = uuid(1), me = uuid(2), other = uuid(3), op = uuid(4), deal = uuid(5), entity = uuid(6), place = uuid(7), base = '/v1/orgs/' + org + '/';
 const owner = ['idn.employee.read', 'org.lifecycle.manage', 'org.ownership.transfer', 'org.settings.manage', 'org.legal_entity.manage'];
@@ -54,6 +55,15 @@ test('open work explains itself and keeps the screen; a viewer sees no company s
   const { c } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': () => { throw new ApiError('conflict', 'ORG_HAS_OPEN_OPERATIONS'); } }, auth(), () => { refreshed++; });
   await c.load(); await c.change('ARCHIVE', '', 0, op);
   assert.match(c.state.message, /Encerre as viagens/); assert.equal(c.state.status.revision, 5); assert.equal(refreshed, 0); assert.equal(c.retryable, false);
+  for (const [fields, text] of [
+    [['trips'], 'Encerre as viagens em andamento e os acordos em vigor antes de arquivar ou encerrar a empresa.'],
+    [['fiscal_subscription'], 'Cancele a assinatura do Abastevo Fiscal antes de arquivar ou encerrar a empresa.'],
+    [['agreements', 'fiscal_subscription'], 'Encerre as viagens em andamento e os acordos em vigor e cancele a assinatura do Abastevo Fiscal antes de arquivar ou encerrar a empresa.'],
+  ]) {
+    const { c: one } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': () => { throw new ApiError('conflict', 'ORG_HAS_OPEN_OPERATIONS', fields); } }, auth(), () => {});
+    await one.load(); await one.change('ARCHIVE', '', 0, op);
+    assert.equal(one.state.message, text);
+  }
   const viewer = fixture(Ownership, {}, auth(['idn.employee.read']), () => {});
   await viewer.c.load(); await viewer.c.change('ARCHIVE', '', 0, op);
   assert.deepEqual(viewer.calls.map(([t]) => t), ['ownership-transfer/read']); assert.match(viewer.c.state.message, /Nenhuma transferência/);
@@ -97,6 +107,20 @@ test('a CPF stays masked until it is asked for and a duplicate number keeps the 
   await c.reveal(); assert.equal(c.state.full, '12345678909'); assert.match(c.state.message, /auditoria/);
   await c.create('NATURAL_PERSON', 'Ana', '123.456.789-09', draft, op); assert.match(c.state.message, /dígitos não são válidos/); assert.equal(c.state.item.id, entity);
   c.select(auth()); assert.equal(c.state.full, ''); assert.throws(() => parseEntity(company({ state: 'VERIFIED' })));
+});
+test('only a CNPJ takes the CNPJ mask', () => {
+  assert.equal(document14('11222333000181'), '11.222.333/0001-81');
+  assert.equal(document14('12ABC34501DE35'), '12.ABC.345/01DE-35');
+  // A masked CPF also has 14 characters.
+  for (const shown of ['***.***.***-09', '12345678909', '']) assert.equal(document14(shown), shown);
+});
+test('a pilot company is not offered the location rule, which the server refuses to it', async () => {
+  const who = dataMode => ({ ...auth(), organization: { ...auth().organization, dataMode } });
+  const { c, calls } = fixture(TrackingPolicy, {}, who('PILOT'));
+  assert.equal(c.state.authority, null);
+  await c.load(); assert.equal(calls.length, 0);
+  c.select(who('SYNTHETIC')); assert.equal(c.state.authority.organization.dataMode, 'SYNTHETIC');
+  c.select(who('PILOT')); assert.equal(c.state.authority, null);
 });
 test('location is asked for only with a notice already in force', async () => {
   const read = { ...mode, revision: 0, policy: 'OFF', notice_version: null, notice_in_force_at: null, effective_at: null, in_force: { policy: 'OFF', revision: 0 } };

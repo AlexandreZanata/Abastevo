@@ -170,3 +170,6 @@ WHERE j.id = @id;
 -- name: JobDedupePrefixStats :many
 SELECT status,count(*)::bigint AS total FROM job_queue
 WHERE starts_with(dedupe_key,@prefix::text) GROUP BY status ORDER BY status;
+
+-- name: NotifyReadPressure :exec
+SELECT pg_notify('anpfuel_jobs', 'busy');

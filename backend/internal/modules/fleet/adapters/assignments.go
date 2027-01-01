@@ -10,6 +10,8 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -482,4 +484,51 @@ func (s *AssetStore) AssignmentPeriodsDBTX(ctx context.Context, db syncapp.DBTX,
 		periods = append(periods, period)
 	}
 	return periods, nil
+}
+
+// ReadShiftCoverage proves collection reach before and after the grouped
+// read. Hidden, inactive and unknown assets all yield the same absence.
+func (s *AssetStore) ReadShiftCoverage(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member string, f app.CoverageFilter) (map[string]fleet.ShiftCoverage, error) {
+	if err := validCall(scope, actor, member); err != nil {
+		return nil, err
+	}
+	if !f.Valid() {
+		return nil, fleet.ErrInvalid
+	}
+	if s == nil || s.Pool == nil || s.Authority == nil {
+		return nil, app.ErrUnavailable
+	}
+	out := map[string]fleet.ShiftCoverage{}
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		return access.WithinReach(func() (permission.Reach, error) { return s.Authority.FleetReachTx(ctx, tx, scope, actor, member) }, func(reach permission.Reach) error {
+			rows, err := q.New(tx).AssetShiftIntervals(ctx, q.AssetShiftIntervalsParams{OrgID: scope.OrgID().String(), AssetIds: f.AssetIDs, StartsAt: pgtype.Timestamptz{Time: f.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: f.EndsAt, Valid: true}, ReachAll: reach.All, ReachAssets: reach.Assets, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres})
+			if err != nil {
+				return err
+			}
+			periods := map[string][]fleet.ShiftInterval{}
+			for _, r := range rows {
+				if !r.ValidFrom.Valid {
+					periods[r.AssetID] = nil
+					continue
+				}
+				until := f.EndsAt.UTC()
+				if r.ValidTo.Valid {
+					until = r.ValidTo.Time.UTC()
+				}
+				periods[r.AssetID] = append(periods[r.AssetID], fleet.ShiftInterval{Start: r.ValidFrom.Time.UTC(), End: until})
+			}
+			for id, ranges := range periods {
+				window, err := fleet.AssignmentCoverage(f.StartsAt.UTC(), f.EndsAt.UTC(), ranges)
+				if err != nil {
+					return app.ErrUnavailable
+				}
+				out[id] = window
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, storeError(ctx, err)
+	}
+	return out, nil
 }

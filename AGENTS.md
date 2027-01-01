@@ -138,6 +138,8 @@ and published by `android-release`. Details: [docs/operations/](docs/operations/
 - Conventional Commits: `type(scope): imperative subject` (≤ 72 chars), one
   logical change per commit, body explains why.
 - Never commit secrets, keystores, `local.properties`, personal data, precise
-  contributor GPS, production photos or OCR training data.
+  contributor GPS, production photos or OCR training data. The generated images
+  in `scripts/ocr-eval/corpus/` and `scripts/ocr-scenes/` are allowed: they show
+  no real photo or person and are for evaluation only.
 - Preserve module names, `com.anpfuel` and the original MIT notices in
   `LICENSES/`.

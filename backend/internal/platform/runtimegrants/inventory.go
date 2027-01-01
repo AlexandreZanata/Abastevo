@@ -58,11 +58,83 @@ func ReviewedExceptions() Exceptions {
 			Allowed: []string{Select},
 			Reason:  "the readiness probe reads the ledger (migrate.Check); only the migration owner writes it",
 		}, {
+			Table:  "runtime_grant_lists",
+			Reason: "the login must not choose what the migration job leaves it (B-BR-EMP-671)",
+		}, {
 			Table:  "org_billing_charge_approvals",
 			Reason: "only the restricted billing operator reads independent charge approvals (EMP-SUBS-004)",
 		}, {
+			Table:  "fiscal_journal_permits",
+			Reason: "only the administrator may provision restricted journal access (B-BR-FIS-042)",
+		}, {
+			Table:  "org_fiscal_dps_series",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
+			Table:  "org_fiscal_dps_jobs",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
+			Table:  "org_fiscal_dps_steps",
+			Reason: "only the restricted DPS operator may access the protected journal (B-BR-FIS-035)",
+		}, {
+			Table:  "org_fiscal_nfe_issuers",
+			Reason: "only the restricted NF-e operator may access the protected journal (B-BR-FIS-039)",
+		}, {
+			Table:  "org_fiscal_nfe_series",
+			Reason: "only the restricted NF-e operator may access the protected journal (B-BR-FIS-039)",
+		}, {
+			Table:  "org_fiscal_nfe_jobs",
+			Reason: "only the restricted NF-e operator may access the protected journal (B-BR-FIS-039)",
+		}, {
+			Table:  "org_fiscal_nfe_steps",
+			Reason: "only the restricted NF-e operator may access the protected journal (B-BR-FIS-039)",
+		}, {
+			Table:  "org_fiscal_event_jobs",
+			Reason: "only the restricted event operator may access the protected journal (B-BR-FIS-215)",
+		}, {
+			Table:  "org_fiscal_event_steps",
+			Reason: "only the restricted event operator may access the protected journal (B-BR-FIS-215)",
+		}, {
+			Table:  "org_fiscal_event_returns",
+			Reason: "only the restricted event operator may access the protected journal (B-BR-FIS-221)",
+		}, {
+			Table:   "org_fiscal_documents",
+			Allowed: []string{Select},
+			Reason:  "only a journal reservation of the restricted operator takes a document of the term (B-BR-FIS-244)",
+		}, {
+			Table:   "org_fiscal_document_states",
+			Allowed: []string{Select},
+			Reason:  "only the trigger of a journal step writes the redacted state (B-BR-FIS-246)",
+		}, {
+			Table:   "org_fiscal_archive",
+			Allowed: []string{Select},
+			Reason:  "only the restricted operator registers a stored fiscal document (B-BR-FIS-251)",
+		}, {
 			Table:  "org_document_fiscal_consultations",
 			Reason: "serving login cannot read or record external fiscal results (EMP-INTEG-004)",
+		}, {
+			Table:   "org_tracking_alerts",
+			Allowed: []string{Select, Insert},
+			Reason:  "fence projection updates the watermark and only appends alerts",
+		}, {
+			Table:   "org_tracking_geofence_events",
+			Allowed: []string{Select, Insert},
+			Reason:  "fence projection updates the watermark and only appends crossings",
+		}, {
+			Table:   "org_tracking_sessions",
+			Allowed: []string{Select, Insert},
+			Reason:  "the silence check locks trips and live positions, never session history",
+		}, {
+			Table:   "org_tracking_transitions",
+			Allowed: []string{Select, Insert},
+			Reason:  "the silence check reads session transitions without locking them",
+		}, {
+			Table:   "org_tracking_settings",
+			Allowed: []string{Select},
+			Reason:  "the silence check reads settings without locking them",
+		}, {
+			Table:   "org_field_gps_decisions",
+			Allowed: []string{Select},
+			Reason:  "only the external provisioning authority may record field clearance",
 		}},
 		OperatorOnly: []OperatorOnly{{
 			Signature: "org_meter_current_rebuild(uuid)",

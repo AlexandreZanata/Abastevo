@@ -56,10 +56,7 @@ func (s *Service) BindContributor(ctx context.Context, familyID, accessToken, co
 		KeyFingerprint: fingerprint,
 		BoundAt:        s.Clock.NowUnix(),
 	}
-	if err := s.Store.BindContributor(ctx, binding, auditID); err != nil {
-		return domain.ContributorBinding{}, err
-	}
-	return binding, nil
+	return s.Store.BindContributor(ctx, binding, auditID)
 }
 
 // UnbindContributor removes one contributor binding from the

@@ -12,15 +12,17 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
 const AccountContextPrefix = "/v1/org-access/contexts/"
 
 type accountContextEndpoint struct {
-	source  app.AccountContextReader
-	cookies company.Handler
-	action  string
+	source   app.AccountContextReader
+	cookies  company.Handler
+	action   string
+	features []string
 }
 
 func (e accountContextEndpoint) AccountContextRule() orgapi.AccountContextRule {
@@ -124,16 +126,31 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 				orgapi.WriteError(w, r, mapped(err))
 				return
 			}
-			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": v.Permissions, "scoped_permissions": v.ScopedPermissions, "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			// B-BR-FIS-278. Keep the existing vocabulary for permissions.
+			// Preparation is an optional write hint with its own proof gate.
+			response = map[string]any{"account_id": session.AccountID, "organization": contextMetadata(v.Organization), "employee_id": v.EmployeeID, "time_zone": v.TimeZone, "permissions": e.named(v.Permissions), "scoped_permissions": e.named(v.ScopedPermissions), "invitation_grants": v.InvitationGrants, "invitation_validity_days": v.InvitationValidityDays}
+			if v.FiscalDocumentPreparation && slices.Contains(e.features, "fiscal") {
+				response["fiscal_document_preparation"] = true
+			}
+			if v.FieldGPSUntil != "" {
+				response["field_gps_until"] = v.FieldGPSUntil
+			}
 			if slices.Contains(v.Permissions, "auth.role.assign") {
-				response["role_guide"] = roleGuide()
+				response["role_guide"] = e.roleGuide()
+			}
+			// Absent when nothing optional is mounted, as before.
+			if len(e.features) > 0 {
+				response["features"] = e.features
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response)
 	})).ServeHTTP(w, r)
 }
-func RegisterAccountContexts(router chi.Router, enabled bool, source app.AccountContextReader, cookies company.Handler) error {
+
+// RegisterAccountContexts serves the own companies. features are the optional
+// surfaces that this process mounts: a display hint, never authority.
+func RegisterAccountContexts(router chi.Router, enabled bool, source app.AccountContextReader, cookies company.Handler, features ...string) error {
 	if !enabled {
 		return nil
 	}
@@ -141,13 +158,23 @@ func RegisterAccountContexts(router chi.Router, enabled bool, source app.Account
 		return app.ErrUnavailable
 	}
 	for _, action := range []string{"list", "read"} {
-		router.Method(http.MethodPost, AccountContextPrefix+action, accountContextEndpoint{source, cookies, action})
+		router.Method(http.MethodPost, AccountContextPrefix+action, accountContextEndpoint{source, cookies, action, features})
 	}
 	return nil
 }
 
+// named leaves out the permissions of a surface that this process does not
+// mount, so that a closed Fiscal has no visible trace (B-BR-FIS-250).
+func (e accountContextEndpoint) named(keys []permissions.Permission) []permissions.Permission {
+	if slices.Contains(e.features, "fiscal") {
+		return keys
+	}
+	return slices.DeleteFunc(slices.Clone(keys), func(key permissions.Permission) bool { return strings.HasPrefix(string(key), "fiscal.") })
+}
+
 // roleGuide describes the source catalog. Never treat it as effective authority.
-func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
+// Without Fiscal it leaves out the activities that have no screen (B-BR-FIS-190).
+func (e accountContextEndpoint) roleGuide() map[permissions.Role]map[string][]permissions.Permission {
 	catalog := permissions.SystemCatalog()
 	out := map[permissions.Role]map[string][]permissions.Permission{}
 	for _, key := range []permissions.Role{permissions.Owner, permissions.Admin, permissions.FleetManager, permissions.Supervisor, permissions.Finance, permissions.Approver, permissions.Driver, permissions.OperationsStaff, permissions.Auditor, permissions.DataManager} {
@@ -164,6 +191,7 @@ func roleGuide() map[permissions.Role]map[string][]permissions.Permission {
 				groups["own"] = append(groups["own"], r.Permission())
 			}
 		}
+		groups["assigned"], groups["own"] = e.named(groups["assigned"]), e.named(groups["own"])
 		out[key] = groups
 	}
 	return out

@@ -81,7 +81,7 @@ func mountEnterprise(t *testing.T, router chi.Router) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: "https://company.example.invalid", CursorSecret: make([]byte, 32), Pool: pool}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Fiscal: true, Origin: "https://company.example.invalid", CursorSecret: make([]byte, 32), Pool: pool}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -10,7 +10,8 @@ import com.anpfuel.domain.valueobject.SearchMatchType
  * GIVEN query ≥ 2 chars
  * WHEN FTS runs
  * THEN exact prefix > accent-normalized match > substring
- * AND always tie-break by state abbreviation.
+ * AND inside a tier, the closest number of words to the query, then fewer words
+ * AND always tie-break by state abbreviation, then by name.
  */
 object IntelligentSearchRankingRule {
 

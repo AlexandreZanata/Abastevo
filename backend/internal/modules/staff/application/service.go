@@ -5,6 +5,8 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
@@ -20,6 +22,7 @@ type Store interface {
 	Revoke(context.Context, pgx.Tx, string, time.Time, string) (domain.Assignment, error)
 	Active(context.Context, pgx.Tx, string, time.Time) ([]domain.Assignment, error)
 	ActiveLabels(context.Context, pgx.Tx, string, time.Time) ([]string, error)
+	ListByAccount(context.Context, string) ([]domain.Assignment, error)
 }
 
 type MutationRunner interface {
@@ -41,6 +44,28 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) Catalog() []domain.RoleInfo { return domain.Catalog() }
+
+// AccountRoles lists what an account has or had, with the state of now.
+func (s *Service) AccountRoles(ctx context.Context, accountID string) ([]domain.Assignment, error) {
+	if s == nil || s.Store == nil {
+		return nil, domain.ErrUnavailable
+	}
+	if !validUUID(accountID) {
+		return nil, domain.ErrInvalid
+	}
+	items, err := s.Store.ListByAccount(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	for i := range items {
+		items[i].State = string(items[i].StateAt(now))
+	}
+	// The table orders by the stored state, where an expired one still counts as
+	// held. By name the order is ACTIVE, EXPIRED, REVOKED.
+	slices.SortStableFunc(items, func(a, b domain.Assignment) int { return strings.Compare(a.State, b.State) })
+	return items, nil
+}
 
 type AssignInput struct {
 	AccountID string

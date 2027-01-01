@@ -74,7 +74,7 @@ func (q *Queries) ConfigureConnection(ctx context.Context, arg ConfigureConnecti
 const getConnection = `-- name: GetConnection :one
 SELECT c.id::text AS id,c.approval_id::text AS approval_id,c.approval_revision,c.label,c.state,c.revision,c.changed_at,
        a.kind,a.provider_code,
-       (a.decision='APPROVED' AND NOT EXISTS (
+       (a.decision='APPROVED' AND (a.expires_at IS NULL OR a.expires_at>statement_timestamp()) AND NOT EXISTS (
            SELECT 1 FROM org_connector_approvals newer
            WHERE newer.org_id=a.org_id AND newer.id=a.id AND newer.revision>a.revision
        ))::boolean AS approval_current
@@ -122,7 +122,7 @@ func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (G
 
 const listConnections = `-- name: ListConnections :many
 SELECT c.id::text AS id,c.label,c.state,c.revision,c.changed_at,a.kind,a.provider_code,
-       (a.decision='APPROVED' AND NOT EXISTS (
+       (a.decision='APPROVED' AND (a.expires_at IS NULL OR a.expires_at>statement_timestamp()) AND NOT EXISTS (
            SELECT 1 FROM org_connector_approvals newer
            WHERE newer.org_id=a.org_id AND newer.id=a.id AND newer.revision>a.revision
        ))::boolean AS approval_current
@@ -222,7 +222,7 @@ func (q *Queries) ReadConnectionClock(ctx context.Context) (pgtype.Timestamptz, 
 const readConnectorApproval = `-- name: ReadConnectorApproval :one
 SELECT id::text AS id,revision,kind,provider_code,
        COALESCE(resource_id::text,'')::text AS resource_id,COALESCE(credential_ref::text,'')::text AS credential_ref,
-       maximum_bytes,maximum_items,decision,ready_at
+       maximum_bytes,maximum_items,decision,ready_at,expires_at
 FROM org_connector_approvals
 WHERE org_id=$1::text::uuid AND id=$2::text::uuid
 ORDER BY revision DESC LIMIT 1
@@ -244,6 +244,7 @@ type ReadConnectorApprovalRow struct {
 	MaximumItems  int32              `json:"maximum_items"`
 	Decision      string             `json:"decision"`
 	ReadyAt       pgtype.Timestamptz `json:"ready_at"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) ReadConnectorApproval(ctx context.Context, arg ReadConnectorApprovalParams) (ReadConnectorApprovalRow, error) {
@@ -260,6 +261,7 @@ func (q *Queries) ReadConnectorApproval(ctx context.Context, arg ReadConnectorAp
 		&i.MaximumItems,
 		&i.Decision,
 		&i.ReadyAt,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

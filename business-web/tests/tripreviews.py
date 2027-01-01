@@ -218,6 +218,11 @@ def exercise(browser, origin, screenshots):
     track.click()
     expect(page.locator("#ops-replay-summary")).to_contain_text("3 ponto(s) carregado(s) · Distância pelas posições: 12,5 km")
     expect(page.locator("#ops-replay-timeline")).to_be_visible()
+    # EMP-GPS-009: a very long trip comes with fewer points, and the panel says so.
+    api.track["omitted_count"] = 36002
+    open_section(page, "trips")
+    track.click()
+    expect(page.locator("#ops-replay-summary")).to_contain_text("Viagem longa: 3 de 36.005 posições exibidas.")
     viewport_checks(page, "ops", screenshots)
     open_section(page, "fuels")
     page.locator("#fuels-load").click()

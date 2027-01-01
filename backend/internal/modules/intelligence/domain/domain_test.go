@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -162,6 +163,35 @@ func TestIntelligenceGoldenVectorsVAL10_11_15_20(t *testing.T) {
 	}
 	if err := domain.ValidateFindingDecision(domain.FindingOpen, "m-1", "m-1", "ok"); !errors.Is(err, domain.ErrFindingSelfApproval) {
 		t.Fatal("expected self-approval rejection")
+	}
+}
+
+// BR-FUEL-037: what an interval used is divided by the largest remainder
+// (BR-MONEY-007), and the usage of no trip is the last line.
+func TestIntervalIsDividedByTheLargestRemainder(t *testing.T) {
+	trip := func(metres int64) domain.TripShareInput { return domain.TripShareInput{DistanceM: metres} }
+	for name, c := range map[string]struct {
+		quantity, cost, usage int64
+		trips                 []domain.TripShareInput
+		want                  [][2]int64
+	}{
+		"example E":                  {200000, 132000, 600000, []domain.TripShareInput{trip(250000), trip(180000), trip(160000)}, [][2]int64{{83334, 55000}, {60000, 39600}, {53333, 35200}, {3333, 2200}}},
+		"three equal trips":          {10000, 10000, 3, []domain.TripShareInput{trip(1), trip(1), trip(1)}, [][2]int64{{3334, 3334}, {3333, 3333}, {3333, 3333}, {0, 0}}},
+		"largest remainder is third": {10, 11, 30, []domain.TripShareInput{trip(4), trip(4), trip(8)}, [][2]int64{{1, 2}, {1, 1}, {3, 3}, {5, 5}}},
+		"no trip":                    {10, 11, 30, nil, [][2]int64{{10, 11}}},
+		"product beyond int64":       {1000000000, 1000000000000, 1000000000000, []domain.TripShareInput{trip(1000000000000)}, [][2]int64{{1000000000, 1000000000000}, {0, 0}}},
+	} {
+		parts, rest, err := domain.AllocateIntervalToTrips(c.quantity, c.cost, c.usage, c.trips)
+		if err != nil || rest.TripID != "UNASSIGNED" {
+			t.Fatal(name, rest, err)
+		}
+		got := [][2]int64{}
+		for _, part := range append(parts, rest) {
+			got = append(got, [2]int64{part.QuantityMilli, part.CostCentavos})
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
 	}
 }
 

@@ -75,6 +75,11 @@ type DirectoryLocationRevision struct {
 	SupersedesID    pgtype.UUID        `json:"supersedes_id"`
 }
 
+type DirectoryNearbyVersion struct {
+	Lane     int16  `json:"lane"`
+	Revision string `json:"revision"`
+}
+
 type DirectoryStation struct {
 	ID                  pgtype.UUID        `json:"id"`
 	DisplayName         string             `json:"display_name"`
@@ -193,6 +198,7 @@ type StationSuggestion struct {
 	State              string             `json:"state"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	DecidedAt          pgtype.Timestamptz `json:"decided_at"`
+	CheckedAt          pgtype.Timestamptz `json:"checked_at"`
 }
 
 type SuggestionDecision struct {

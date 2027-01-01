@@ -29,6 +29,13 @@ data class TrainingConsentLocalState(
         require(pending == null || !granted)
     }
 
+    /** The revision of an unanswered ON is not known to the server yet; an older answer is no rollback. */
+    val confirmedFloor: Long get() = if (pending?.grant == true) revisionFloor - 1 else revisionFloor
+
+    fun permitsPhotoEvaluation(revision: Long): Boolean =
+        revision > 0 && pending == null &&
+            (revision > revisionFloor || (revision == revisionFloor && granted))
+
     fun revoke(id: String): TrainingConsentLocalState = copy(
         granted = false,
         pending = pending?.takeUnless { it.grant } ?: TrainingConsentCommand(id, false, null),
@@ -37,15 +44,37 @@ data class TrainingConsentLocalState(
     )
 
     fun grant(id: String, version: String, digest: String, serverRevision: Long): TrainingConsentLocalState {
-        if (pending != null) {
-            if (pending.grant && pending.termsVersion == version && pending.termsDigest == digest) return this
+        if (pending?.grant == false) {
             throw TrainingConsentException(TrainingConsentRejectKind.CONFLICT, "resolve the pending privacy decision first")
         }
-        if (serverRevision < revisionFloor) throw TrainingConsentException(TrainingConsentRejectKind.STALE_REVISION,"privacy history requires reconciliation")
-        val revision = nextRevision(serverRevision)
+        if (pending != null && pending.termsVersion == version && pending.termsDigest == digest) return this
+        // An unanswered ON for another text gives way to the text the person has just confirmed.
+        // The new one counts from what the server shows: an ON that never arrived raises nothing.
+        if (serverRevision < confirmedFloor) throw TrainingConsentException(TrainingConsentRejectKind.STALE_REVISION,"privacy history requires reconciliation")
+        val revision = nextRevision(serverRevision, confirmedFloor)
         return copy(revisionFloor = revision, granted = false,
-            pending = TrainingConsentCommand(id, true, revision, version, digest))
+            pending = TrainingConsentCommand(id, true, revision, version, digest), retryAtMillis = 0, attempts = 0)
     }
+
+    /** The server shows this ON in force: only its reply was lost, or a server with another text hid it for a while. */
+    fun confirm(status: TrainingConsentStatus): TrainingConsentLocalState {
+        val same = if (pending == null) revisionFloor == status.revision
+        else pending.grant && pending.revision == status.revision &&
+            pending.termsVersion == status.termsVersion && pending.termsDigest == status.termsDigest
+        return if (status.granted && !granted && same) TrainingConsentLocalState(status.revision, granted = true) else this
+    }
+
+    /** The server already holds the ON that the person has just confirmed. A withdrawal still comes first. */
+    fun alreadyGranted(serverRevision: Long): TrainingConsentLocalState {
+        if (pending?.grant == false) return this
+        if (serverRevision < confirmedFloor) throw TrainingConsentException(TrainingConsentRejectKind.STALE_REVISION,"privacy history requires reconciliation")
+        return TrainingConsentLocalState(serverRevision, granted = true)
+    }
+
+    /** The server refused this ON and recorded nothing, so its revision is free again. */
+    fun discardRefused(command: TrainingConsentCommand): TrainingConsentLocalState =
+        if (pending != command || !command.grant) this
+        else TrainingConsentLocalState(revisionFloor = confirmedFloor)
 
     /** Ambiguous delivery keeps the assigned revision. Rebinding is only for a confirmed 409 on OFF. */
     fun bindRevocation(id: String, serverRevision: Long, confirmedStale: Boolean = false): TrainingConsentLocalState {
@@ -72,9 +101,9 @@ data class TrainingConsentLocalState(
         return copy(retryAtMillis = at, attempts = minOf(attempts + 1, 16))
     }
 
-    private fun nextRevision(serverRevision: Long): Long {
+    private fun nextRevision(serverRevision: Long, floor: Long = revisionFloor): Long {
         require(serverRevision >= 0)
-        val highest = maxOf(revisionFloor, serverRevision)
+        val highest = maxOf(floor, serverRevision)
         if (highest == Long.MAX_VALUE) throw TrainingConsentException(TrainingConsentRejectKind.INVALID, "privacy revision exhausted")
         return highest + 1
     }

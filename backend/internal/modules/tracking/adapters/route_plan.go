@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/tracking"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	auditapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
@@ -150,6 +151,17 @@ func (s *RoutePlanStore) ReadRoutePlan(ctx context.Context, scope kernel.OrgScop
 		if len(view.History) > 0 {
 			latest := view.History[0]
 			view.Plan = &latest
+		} else if request.OwnerKind == domain.RouteOwnerTrip {
+			id, e := q.New(tx).VisitMission(ctx, q.VisitMissionParams{OrgID: org, TripID: request.OwnerID})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return e
+			}
+			if id != "" {
+				if err := s.Authority.CheckRoutePlanTx(ctx, tx, scope, actor, member, domain.RouteOwnerMission, id, false); err != nil {
+					return err
+				}
+				view.LinkedMissionID = id
+			}
 		}
 		comps, err := readRouteComputationsTx(ctx, tx, org, request.OwnerKind, request.OwnerID)
 		if err != nil {

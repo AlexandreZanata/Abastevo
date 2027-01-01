@@ -120,3 +120,39 @@ Check order and reasons (INVALID = STRUCTURE_INVALID):
 The frozen corpus contains 307 cases: KEY 64, QR 110, XML 111, COMPARE 13,
 FEED 9. SHA256:
 `ad8cd1e15a4359b3e622741cd23030420612f506a0ff2238c40ce20502d84f08`.
+
+# Tax calculation vectors v1
+
+B-BR-FIS-150..159, BUC-FIS-150..154. `tax-v1.json` holds one synthetic table
+and named cases whose expected values were worked by hand from the
+[rules](../../../../docs/enterprise/fiscal/tax-calculation.md). The table quotes published
+acts to exercise the arithmetic. Every row is marked synthetic, so the
+ordinary Go constructor refuses it. The state `99`, city `9999999`, service
+rows and legacy rates are invented. No row is a production rate.
+
+`tax-differential-v1.json` contains generated inputs and the results of the
+Python Decimal implementation. Regenerate it only after a reviewed rule or
+named case changes. Its test compares the committed bytes with a new render.
+
+Each case has `id`, `kind`, `input` and either `expected` or `refusal`, a pair
+of code and field. Money is integer centavos. Percentages, quantities and
+unit rates are decimal strings. A tax row is `[tax, displayed, collectible]`,
+and a component adds the effective percentage after the tax, empty for a
+unit rate. A difference is `[path, declared, expected, tolerated]`.
+
+```sh
+python3 -B -m unittest discover -s scripts/fiscal_tax
+(cd backend && go test -race -count=1 ./internal/modules/fiscalissuance/domain/tax)
+```
+
+# Goods document samples
+
+B-BR-FIS-274. `goods-document-{55,65}-{3,20}.xml` hold unsigned output of the Go
+serializer for invented companies, items and payments. The Go test
+`TestPrintSamplesAreSerializerOutput` compares the bytes, and the panel tests
+print them. They are not fiscal documents. Rewrite them only after a reviewed
+change in the serializer.
+
+```sh
+(cd backend && WRITE_SAMPLES=1 go test -count=1 -run PrintSamples ./internal/modules/fiscalissuance/adapters/nfe)
+```

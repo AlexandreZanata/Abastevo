@@ -15,6 +15,13 @@ export function reasonError(raw: string): string | null {
   return null;
 }
 
+// The same words in a row, whatever the case, the spacing and the punctuation:
+// the rule of the server for a reason that would keep a removed name.
+export function repeatsName(reason: string, name: string): boolean {
+  const words = (raw: string): string => ` ${raw.normalize('NFC').toLowerCase().split(/[^\p{L}\p{M}\p{Nd}]+/u).filter(Boolean).join(' ')} `;
+  return words(reason).includes(words(name));
+}
+
 export function isTier(raw: string): raw is Tier {
   return (TIERS as readonly string[]).includes(raw);
 }

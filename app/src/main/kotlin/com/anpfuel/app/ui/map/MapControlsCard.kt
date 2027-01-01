@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.map
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.FuelProductIcon
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
@@ -87,6 +89,7 @@ internal fun MapControlsCard(
     val focusManager = LocalFocusManager.current
     val submitSearch = { focusManager.clearFocus(); onSearch(searchQuery) }
     val sourceLabel = stringResource(if (ui.source == MapPriceSource.ANP) R.string.map_source_anp else R.string.map_source_community)
+    val fuelLabel = stringResource(FuelProductI18n.toStringRes(ui.selectedFuelProduct))
     val scheme = MaterialTheme.colorScheme
     // Floating controls over the map: a search pill, then city and price-source
     // chips. Nothing is boxed in a card, so the map stays visible around them.
@@ -134,14 +137,15 @@ internal fun MapControlsCard(
                 .shadow(FloatingElevation, CircleShape)
                 .testTag("map-search-field"),
         )
-        Row(
+        // The fuel pill moves below the city when both do not fit on one line.
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
         ) {
             MapPill(
                 onClick = onOpenCity,
-                modifier = Modifier.weight(1f, fill = false).testTag("map-city-chip"),
+                modifier = Modifier.testTag("map-city-chip"),
             ) {
                 Icon(Icons.Default.LocationOn, null, Modifier.size(20.dp), tint = scheme.secondary)
                 Text(
@@ -158,8 +162,14 @@ internal fun MapControlsCard(
                 modifier = Modifier.testTag("map-controls-toggle"),
                 contentDescription = stringResource(if (expanded) R.string.map_controls_collapse else R.string.map_controls_expand),
             ) {
-                FuelProductIcon(ui.selectedFuelProduct, size = 20.dp)
-                Text(sourceLabel, style = MaterialTheme.typography.titleSmall)
+                FuelProductIcon(ui.selectedFuelProduct, size = 20.dp, contentDescription = null)
+                Text(
+                    "$fuelLabel · $sourceLabel",
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(20.dp))
             }
         }

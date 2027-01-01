@@ -262,7 +262,7 @@ func (w *world) store(s shot) sent {
 		id := newID(w)
 		w.exec(`INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,
 				qualifier_key,evidence_id,received_at,claimed_captured_at,policy_version,photo_capture_id)
-			VALUES($1::uuid,$2,$1::text,$3,$4,'LITRE',$5,'STANDARD','',$6,$7,$7,'v1',$8)`, id, ref, s.station, fuel, milli, photo, s.at, out.capture)
+			VALUES($1::uuid,$2,$1::text,$3,$4,'L',$5,'STANDARD','',$6,$7,$7,'v1',$8)`, id, ref, s.station, fuel, milli, photo, s.at, out.capture)
 		w.decision(id, "VALIDATED", 1)
 		out.prices[fuel] = id
 	}
@@ -289,7 +289,7 @@ func (w *world) typed(contributor, station string, milli int64, at time.Time) st
 	w.Helper()
 	id := newID(w)
 	w.exec(`INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,qualifier_key,received_at,policy_version)
-		VALUES($1::uuid,$2,$1::text,$3,'GASOLINE_REGULAR','LITRE',$4,'STANDARD','',$5,'v1')`, id, "token-"+contributor, station, milli, at)
+		VALUES($1::uuid,$2,$1::text,$3,'GASOLINE_REGULAR','L',$4,'STANDARD','',$5,'v1')`, id, "token-"+contributor, station, milli, at)
 	w.decision(id, "VALIDATED", 1)
 	return id
 }

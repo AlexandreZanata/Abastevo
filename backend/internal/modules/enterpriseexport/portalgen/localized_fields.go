@@ -36,11 +36,11 @@ func (p localizedPortal) explorer(page precosPage) *localizedExplorer {
 }
 
 func (p localizedPortal) publication() string {
-	date, err := time.Parse("02/01/2006 15:04", p.published)
+	date, err := time.Parse(publicationLayout, p.published)
 	if err != nil {
 		return p.text("unknown")
 	}
-	return date.Format(p.DateLayout + " 15:04")
+	return date.Format(p.DateLayout + " 15:04 UTC")
 }
 
 func (p localizedPortal) addChrome(data *localizedPage) {
@@ -51,7 +51,6 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 	if p.hasForum() {
 		product.Links = append(product.Links, p.localizedLink(p.text("nav.forum"), "/forum/"))
 	}
-	data.TopNav = append(data.TopNav, p.localizedLink(p.text("nav.prices"), "/precos/"))
 	cta := p.localizedLink(p.text("nav.findStations"), "/consultar/")
 	data.HeaderCTA = &cta
 	product.Links = append(product.Links, p.localizedLink(p.text("nav.methodology"), "/metodologia/"))
@@ -75,8 +74,6 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 			{Label: p.text("nav.tools"), Href: p.landingPrefix + tools},
 			{Label: p.text("nav.app"), Href: p.landingPrefix + p.Prefix + "/#aplicativo"},
 		}}
-		data.TopNav = append(data.TopNav, learn.Links[3], learn.Links[0], learn.Links[1], learn.Links[2],
-			p.localizedLink(p.text("nav.dealers"), p.landingPrefix+"/revendas/"))
 		data.Footer = append(data.Footer, learn)
 		project.Links = []moduleLink{
 			{Label: p.text("nav.about"), Href: p.landingPrefix + about},
@@ -99,12 +96,12 @@ func (p localizedPortal) addChrome(data *localizedPage) {
 	}
 }
 
-func (p localizedPortal) stationCount(count int) string {
+func (l portalLocale) stationCount(count int) string {
 	key := "explorer.stations"
 	if count == 1 {
 		key = "explorer.station"
 	}
-	return p.integer(count) + " " + p.text(key)
+	return l.integer(count) + " " + l.text(key)
 }
 
 func (p localizedPortal) addMunicipalities(data *localizedPage, sampled, registry []municipalityLink) {
@@ -140,6 +137,9 @@ func (p localizedPortal) addCity(data *localizedPage, page municipalityPage) {
 	place := placeLabel(page.Name, page.UF)
 	data.Lead = p.text("sample.cityLead", "uf", page.UF, "code", page.Code, "stations", p.stationCount(page.Population))
 	data.NoPrices = page.NoData
+	if !page.NoData {
+		data.Answer = p.openingAnswer(p.portalLocale, p.text("answer.in", "place", place), page.Summaries, page.Population, page.Insufficient)
+	}
 	switch {
 	case page.NoData:
 		data.Notes = append(data.Notes, localizedNote{Title: p.text("price.empty"), Body: p.text("sample.registryOnly")})
@@ -239,8 +239,12 @@ func (data *localizedPage) addRankings(p localizedPortal, rankings []rankingView
 			if row.TieCount > 1 {
 				position = p.text("ranking.tie", "position", position, "ties", p.integer(row.TieCount))
 			}
+			place := row.Place
+			if place == "" {
+				place = p.text("station.location.unknown")
+			}
 			table.Rows = append(table.Rows, []localizedCell{
-				{Text: position}, p.rankingStation(row), {Text: row.Place}, {Text: p.money(row.Amount)},
+				{Text: position}, p.rankingStation(row), {Text: place}, {Text: p.money(row.Amount)},
 				{Text: p.date(row.CollectedISO)}, {Text: p.operationStatus(row.SourceStatus)},
 			})
 		}

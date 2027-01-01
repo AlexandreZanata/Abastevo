@@ -2,6 +2,9 @@ package adapters
 
 import (
 	"context"
+	"errors"
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
+	"github.com/jackc/pgx/v5"
 	"time"
 
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
@@ -182,4 +185,21 @@ func (f *TripAuthority) ClassifyTripTx(ctx context.Context, db syncapp.DBTX, sco
 		return tripapp.HoldDisposalEnded, nil
 	}
 	return "", fleet.ErrUnavailable
+}
+
+// FieldGPSTx uses the same root lock as the signed trip write. Recording a
+// decision permanently opts this organization into enforcement, even after
+// expiry or revocation. Existing synthetic test organizations have no row.
+func (f *TripAuthority) FieldGPSTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, first, last time.Time, revision int64) (bool, error) {
+	if !f.ready() || meterMissing(db) || database.ValidateOrgDBTX(ctx, db, scope) != nil || last.Before(first) {
+		return false, fleet.ErrUnavailable
+	}
+	decision, e := q.New(db).LatestFieldGPS(ctx, scope.OrgID().String())
+	if errors.Is(e, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if e != nil {
+		return false, fleet.ErrUnavailable
+	}
+	return decision.Allowed && decision.PolicyRevision == revision && !first.Before(decision.IssuedAt.Time) && last.Before(decision.ExpiresAt.Time), nil
 }

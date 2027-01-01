@@ -1,0 +1,217 @@
+package com.anpfuel.domain.portable
+
+import com.anpfuel.domain.portable.FuelBoardOcr.Token
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class FuelBoardRaisedDigitsTest {
+    @Test fun repeatedRaisedInkProducesAnAlignedRereadWithoutChangingTheObservedPrefix() {
+        val board = Board()
+        val first = board.price("6,38", 36, 52)
+        val second = board.price("7.48", 36, 136)
+        val tiles = board.tiles().associateBy { it.source }
+        assertEquals(setOf(first, second), tiles.keys)
+        val tile = tiles.getValue(first)
+        assertEquals(tile.width * tile.height, tile.pixels.size)
+        val bands = mutableListOf<MutableList<Int>>()
+        for (x in 0 until tile.width) {
+            if ((0 until tile.height).none { y -> tile.pixels[y * tile.width + x] == BLACK }) continue
+            val last = bands.lastOrNull()
+            if (last != null && last.last() + 1 == x) last += x
+            else bands.add(mutableListOf(x))
+        }
+        assertEquals(5, bands.size)
+        val prefix = Token("6,38", bands.first().first(), 12, bands[3].last() + 1, 70)
+        val digit = Token("4", bands[4].first(), 12, bands[4].last() + 1, 70)
+        assertEquals("6,384", tile.splitReplacement(listOf(digit, prefix))?.text)
+        assertNull(tile.splitReplacement(listOf(prefix, digit.copy(left = prefix.left))))
+        assertNull(tile.splitReplacement(listOf(prefix, digit.copy(top = 79))))
+        assertNull(tile.splitReplacement(listOf(prefix, digit, digit)))
+        assertNull(tile.splitReplacement(listOf(prefix.copy(text = "6,48"), digit)))
+        val glyphBaselines = bands.filterIndexed { index, _ -> index != 1 }.map { band ->
+            (0 until tile.height).last { y -> band.any { x -> tile.pixels[y * tile.width + x] == BLACK } }
+        }
+        assertEquals(1, glyphBaselines.distinct().size)
+        val replacement = requireNotNull(tile.replacement("6.384"))
+        assertEquals("6,384", replacement.text)
+        assertTrue(replacement.right > first.right)
+        for (reading in listOf("6,38", "6384", "6,394", "6.384*", "6,38 4", "6,384 0", "6,3844")) {
+            assertNull(tile.replacement(reading), reading)
+        }
+    }
+
+    @Test fun updatingAnElementPreservesConflictingLinesAndNonPriceWords() {
+        val a = Token("6,49", 10, 40, 70, 82)
+        val b = Token("4,50", 100, 40, 165, 82)
+        val line = Token("6,49 4,50", 10, 38, 165, 84)
+        val fixed = a.copy(text = "6,498")
+        val extra = listOf(line.copy(text = "6,49 4,51"), line.copy(text = "PIX 6,49 4,50"))
+        assertEquals(listOf(fixed, b) + extra,
+            FuelBoardRaisedDigits.corrected(listOf(line, a, b) + extra, mapOf(a to fixed)))
+    }
+
+    @Test fun aPixelVerifiedThreeDecimalSiblingCanSupportOneShortReading() {
+        val board = Board(invert = true)
+        val first = board.price("6,38", 34, 55)
+        board.price("7,484", 35, 147)
+        assertEquals(listOf(first), board.tiles().map { it.source })
+    }
+
+    @Test fun aTextualAsteriskNeedsBothARecognizedMatchingGlyphAndItsOwnReread() {
+        val board = Board()
+        val marked = board.price("6,38*", 36, 52)
+        board.price("7,484", 36, 136)
+        board.price("5,38", 36, 222)
+        val tile = requireNotNull(board.tiles().firstOrNull { it.source == marked })
+        assertEquals("6,384", tile.replacement("6,384")?.text)
+        assertNull(tile.replacement("6,387"))
+
+        val footnote = Board()
+        val star = footnote.price("6,38*", 36, 52, Glyph.ASTERISK)
+        footnote.price("7,484", 36, 136)
+        footnote.price("5,38", 36, 222)
+        assertTrue(footnote.tiles().none { it.source == star })
+    }
+
+    @Test fun anOrdinaryPriceOrLoneRaisedMarkCannotEstablishTheFamily() {
+        for (glyph in listOf(Glyph.NONE, Glyph.NORMAL, Glyph.ASTERISK, Glyph.SQUARE, Glyph.BLOB)) {
+            val board = Board()
+            board.price("6,38", 35, 52)
+            board.price("7,48", 35, 139, glyph)
+            assertTrue(board.tiles().isEmpty(), glyph.name)
+        }
+    }
+
+    @Test fun aShortReadingWithAnotherPriceFragmentOrUnitStaysOutOfTheRetry() {
+        for (fragment in listOf("9", "%", "L", "6,385", "*", "LOGO")) {
+            val board = Board()
+            val target = board.price("6,38", 36, 52)
+            board.price("7,48", 36, 136)
+            board.price("5,384", 36, 222)
+            board.tokens += Token(fragment, target.right, 47, target.right + 15, 67)
+            assertEquals(listOf("7,48"), board.tiles().map { it.source.text }, fragment)
+        }
+    }
+
+    @Test fun taxesAndVolumeNeverSupplyPixelEvidence() {
+        for (heading in listOf("ICMS", "IMPOSTOS", "TRIBUTOS", "LITROS")) {
+            val board = Board()
+            board.price("6,38", 60, 52, heading = heading)
+            board.price("7,48", 60, 136)
+            assertTrue(board.tiles().isEmpty(), heading)
+        }
+    }
+
+    @Test fun scatteredPricesAndInkPastTheRaisedDigitWithholdTheRetry() {
+        val board = Board()
+        board.price("6,38", 36, 58, Glyph.EXTRA)
+        board.price("7,48", 36, 142)
+        assertTrue(board.tiles().isEmpty())
+        val scattered = Board()
+        scattered.price("6,38", 35, 55)
+        scattered.price("7,48", 99, 159)
+        assertTrue(scattered.tiles().isEmpty())
+    }
+
+    @Test fun aCompleteHorizontalPriceLineMayRepeatItsSeparateElementBoxes() {
+        val board = Board()
+        val first = board.price("6,38", 24, 55, headingAbove = true)
+        val second = board.price("7.48", 177, 52, headingAbove = true)
+        board.tokens += Token("6,38 7.48", first.left, second.top, second.right, first.bottom, -1f)
+        assertEquals(setOf(first, second), board.tiles().map { it.source }.toSet())
+    }
+
+    @Test fun equallySupportedSeparateFamiliesDoNotCompeteForTheRetry() {
+        val board = Board()
+        board.price("6,38", 35, 52)
+        board.price("7,48", 35, 136)
+        board.price("5,38", 178, 103)
+        board.price("7,48", 178, 208)
+        assertTrue(board.tiles().isEmpty())
+    }
+
+    @Test fun malformedOrExpensiveInputsDoNotRequestImagePixels() {
+        val source = Token("6,38", 20, 35, 95, 70)
+        val peer = source.copy(text = "7,48", top = 100, bottom = 135)
+        fun unexpectedRead(x: Int, y: Int, width: Int, height: Int): IntArray =
+            error("Unexpected read at $x,$y ($width × $height)")
+        assertTrue(FuelBoardRaisedDigits.find(0, 320, listOf(source, peer), ::unexpectedRead).isEmpty())
+        assertTrue(FuelBoardRaisedDigits.find(350, 320, List(513) { source }, ::unexpectedRead).isEmpty())
+        assertTrue(FuelBoardRaisedDigits.find(350, 320, listOf(source.copy(left = Int.MIN_VALUE), peer),
+            ::unexpectedRead).isEmpty())
+        val board = Board()
+        board.price("6,38", 34, 55)
+        board.price("7,48", 35, 147)
+        assertTrue(FuelBoardRaisedDigits.find(360, 320, board.tokens) { _, _, _, _ -> intArrayOf() }.isEmpty())
+    }
+
+    private enum class Glyph { RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
+
+    private class Board(invert: Boolean = false) {
+        private val width = 360
+        private val height = 320
+        private val foreground = if (invert) BLACK else WHITE
+        private val raster = IntArray(width * height) { if (invert) WHITE else BLACK }
+        val tokens = mutableListOf<Token>()
+
+        fun price(text: String, left: Int, top: Int, tail: Glyph = Glyph.RAISED,
+            heading: String = if (tokens.isEmpty()) "GASOLINA" else "DIESEL S10", headingAbove: Boolean = false): Token {
+            val token = Token(text, left, top, left + if (text.length == 5) 124 else 101, top + 38)
+            tokens += if (headingAbove) Token(heading, left, top - 26, left + 110, top - 17)
+                else Token(heading, (left - 35).coerceAtLeast(0), top + 7, left - 8, top + 22)
+            tokens += token
+            draw(DIGITS.getValue(text[0]), left, top, 5)
+            draw(if (text[1] == ',') COMMA else listOf("##", "##"), left + 28, top + 27, 4)
+            draw(DIGITS.getValue(text[2]), left + 41, top, 5)
+            draw(DIGITS.getValue(text[3]), left + 70, top, 5)
+            when (tail) {
+                Glyph.RAISED -> draw(DIGITS.getValue('4'), left + 100, top - 3, 3)
+                Glyph.NORMAL -> draw(DIGITS.getValue('4'), left + 100, top, 5)
+                Glyph.NONE -> Unit
+                Glyph.ASTERISK -> draw(listOf("#...#", ".#.#.", "..#..", "#####", "..#..", ".#.#.", "#...#"),
+                    left + 100, top - 3, 3)
+                Glyph.SQUARE -> draw(List(7) { "#####" }, left + 100, top - 3, 3)
+                Glyph.BLOB -> draw(listOf("#####", "#####", "#####", "#####", ".###.", ".###.", "..#.."),
+                    left + 100, top - 3, 3)
+                Glyph.EXTRA -> {
+                    draw(DIGITS.getValue('4'), left + 100, top - 3, 3)
+                    draw(DIGITS.getValue('7'), left + 117, top - 3, 3)
+                }
+            }
+            return token
+        }
+
+        private fun draw(shape: List<String>, left: Int, top: Int, scale: Int) {
+            for ((i, row) in shape.withIndex()) {
+                for ((j, color) in row.withIndex()) {
+                    if (color != '#') continue
+                    for (y in top + i * scale until top + (i + 1) * scale) {
+                        for (x in left + j * scale until left + (j + 1) * scale) raster[y * width + x] = foreground
+                    }
+                }
+            }
+        }
+
+        fun tiles() = FuelBoardRaisedDigits.find(width, height, tokens) { x, y, w, h ->
+            assertTrue(x >= 0 && y >= 0 && x + w <= width && y + h <= height)
+            assertTrue(w * h <= 200_000)
+            IntArray(w * h) { raster[(y + it / w) * width + x + it % w] }
+        }
+    }
+
+    companion object {
+        private const val BLACK = -0x1000000
+        private const val WHITE = -1
+        private val COMMA = listOf("##", "##", "#.")
+        private val DIGITS = mapOf(
+            '3' to listOf("####.", "...##", "...##", ".###.", "...##", "...##", "####."),
+            '4' to listOf("...##", "..###", ".#.##", "#..##", "#####", "...##", "...##"),
+            '5' to listOf("#####", "##...", "##...", "####.", "...##", "...##", "####."),
+            '6' to listOf(".####", "##...", "##...", "####.", "##.##", "##.##", ".###."),
+            '7' to listOf("#####", "...##", "...##", "..##.", "..##.", ".##..", ".##.."),
+            '8' to listOf(".###.", "##.##", "##.##", ".###.", "##.##", "##.##", ".###."),
+        )
+    }
+}

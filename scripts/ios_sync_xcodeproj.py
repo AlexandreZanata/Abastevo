@@ -24,8 +24,8 @@ PROJECT = IOS_ROOT / "AnpFuel.xcodeproj" / "project.pbxproj"
 FOLDERS = ("Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests", "Tests/AnpFuelUITests")
 # Fixtures of the test bundle: the shared contract examples, and the answers that the backend records from its real process.
 FIXTURES = ("contracts/testdata", "backend/cmd/api/testdata")
-# Data files of the Android app that project.yml also puts in an iOS bundle.
-SHARED_ASSETS = "data/src/main/assets"
+# Files of the Android app that project.yml also puts in an iOS bundle.
+SHARED_ASSETS = ("data/src/main/assets", "app/src/main/res/font", "app/src/main/assets/licenses", "app/src/main/res/drawable-nodpi")
 SHARED_ASSET_TARGETS = (("AnpFuel", "App"), ("AnpFuelCoreTests", "AnpFuelCoreTests"))
 RESOURCE_FOLDERS = (
     ("App", "App", "AnpFuel"),
@@ -153,7 +153,13 @@ def configured_resources(target: str, folders: tuple[str, ...]) -> list[str]:
     section = re.search(rf"(?ms)^  {re.escape(target)}:\n(.*?)(?=^\S|^  \S|\Z)", project)
     if section is None:
         raise SystemExit(f"{target} target is missing from project.yml")
-    return re.findall(rf"(?m)^      - path: (\.\./(?:{'|'.join(folders)})/[^\n]+)\n        buildPhase: resources$", section.group(1))
+    paths = re.findall(rf"(?m)^      - path: (\.\./(?:{'|'.join(folders)})/[^\n]+)\n        buildPhase: resources$", section.group(1))
+    # A folder with a pattern, such as the pictures of the games.
+    for folder, pattern in re.findall(
+        rf'(?m)^      - path: (\.\./(?:{"|".join(folders)}))\n        includes: \["([^"\n]+)"\]\n        buildPhase: resources$', section.group(1)
+    ):
+        paths += sorted(f"{folder}/{found.name}" for found in (IOS_ROOT / folder).glob(pattern))
+    return paths
 
 
 def configured_contract_fixtures() -> list[str]:
@@ -206,7 +212,7 @@ def register_shared_asset(text: str, relative: str, target: str, group: str) -> 
     existing = re.search(rf'(?m)^\t\t([A-F0-9]{{24}}) /\* {re.escape(name)} \*/ = .*path = "{re.escape(relative)}";', text)
     ref = existing.group(1) if existing else object_id("file", relative)
     if existing is None:
-        file_type = "text.json" if name.endswith(".json") else "text"
+        file_type = {".json": "text.json", ".txt": "text", ".seed": "text"}.get(Path(name).suffix, "file")
         text = insert_before(
             text,
             "/* End PBXFileReference section */",
@@ -273,7 +279,7 @@ def sync(text: str) -> tuple[str, list[str]]:
             added.append(relative)
             text = updated
     for target, group in SHARED_ASSET_TARGETS:
-        for relative in configured_resources(target, (SHARED_ASSETS,)):
+        for relative in configured_resources(target, SHARED_ASSETS):
             updated = register_shared_asset(text, relative, target, group)
             if updated != text:
                 added.append(f"{relative} in {target}")

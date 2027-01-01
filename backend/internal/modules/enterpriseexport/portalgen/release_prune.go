@@ -14,9 +14,9 @@ import (
 
 // Release retention (B-BR-ESP-REL-01, docs/operations/portal-releases.md).
 // A release folder stays on disk only while something can still serve it:
-// the current release, the rollback target (previous) and the release a
-// source withdrawal falls back to. Everything else under releases/ that the
-// release tool created is removed after each promotion. State entries of
+// the current release, the rollback target (previous, unless withdrawn) and
+// the release a source withdrawal falls back to. Everything else under
+// releases/ that the release tool created is removed after each promotion. State entries of
 // removed releases are dropped, except withdrawn or revoked ones: those stay
 // as tombstones so that content can never be served again by hash.
 
@@ -134,7 +134,10 @@ func releasesToKeep(state ReleaseState, current string) map[string]string {
 		}
 	}
 	add(current, KeepCurrent)
-	add(state.Previous, KeepPrevious)
+	// A withdrawn release is not a rollback target, whatever the state calls it.
+	if previous, ok := findRelease(state, state.Previous); !ok || !tombstone(state, previous) {
+		add(state.Previous, KeepPrevious)
+	}
 	add(WithdrawalFallback(state, current), KeepWithdrawalFallback)
 	return keep
 }

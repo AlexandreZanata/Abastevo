@@ -71,7 +71,7 @@ siempre la fecha de recolección.
 
 ## En la app
 
-La app Android de abastevo, todavía en desarrollo, hace una cuenta parecida
+La app Android de abastevo hace una cuenta parecida
 para el tanque entero, con el precio de referencia de la semana:
 
 1. En "Vehículos", toca el botón "+" e indica el "Nombre del vehículo" y la

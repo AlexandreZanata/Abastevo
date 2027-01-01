@@ -39,7 +39,7 @@ data class GeoPoint(val latMicro: Long, val lonMicro: Long) {
     val longitude: Double get() = lonMicro / 1_000_000.0
 
     companion object {
-        /** Exact decimal text, at most 9 fractional digits, rounded half-up to micro-degrees. */
+        /** Exact decimal text, at most 18 fractional digits (files of other apps write more than 9), rounded half-up to micro-degrees. */
         fun parse(lat: String, lon: String): GeoPoint = GeoPoint(micro(lat), micro(lon))
 
         fun fromDouble(lat: Double, lon: Double): GeoPoint {

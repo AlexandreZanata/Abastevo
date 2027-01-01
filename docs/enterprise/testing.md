@@ -136,7 +136,7 @@ Every scenario is written as Given, When, Then. Amounts are integer centavos, qu
 
 - **Given** organization A loaded; Diego reads the employee list successfully at 10:00:00 with `FINANCE`.
 - **When** (a) Ivo ends Diego's `FINANCE` assignment at 10:00:05 and Diego repeats the request at 10:00:06 with the same session and a cursor sealed at 10:00:00; (b) Ivo suspends Jonas's membership and Jonas sends a request; (c) Ivo offboards Bruno from A and Bruno sends a request to A and one to B; (d) Bruno's phone is revoked as lost and then sends one queued operation; (e) Ivo tries to demote, suspend and offboard Carla, the only `OWNER`.
-- **Then** (a) Diego receives `FORBIDDEN` naming `idn.employee.read` and no employee data, and the old cursor is refused; (b) Jonas receives `MEMBERSHIP_SUSPENDED`; (c) Bruno is denied in A with `MEMBERSHIP_ENDED`, his membership in B still works and A's records he authored stay; (d) the operation is `REJECTED` with `DEVICE_REVOKED` and the app erases the local partition at that contact; (e) each attempt fails with `LAST_OWNER` and changes nothing. No case needed a session to expire.
+- **Then** (a) Diego receives `FORBIDDEN` naming `idn.employee.read` and no employee data, and the old cursor is refused; (b) Jonas receives `MEMBERSHIP_SUSPENDED`; (c) Bruno receives `NOT_FOUND` in A, as anyone who is not a member ([permissions](permissions.md) §10), his membership in B still works and A's records he authored stay; (d) the whole request is refused with `DEVICE_REVOKED`, so no operation gets an answer of its own ([offline-sync](offline-sync.md) BR-OFFL-012, EDR-199), and the app erases the local partition at that contact; (e) each attempt fails with `LAST_OWNER` and changes nothing. No case needed a session to expire.
 - **Proves** BR-AUTH-014, BR-AUTH-006, BR-AUTH-013, BR-TEN-009, BR-OFFL-012, BR-PRIV-018 · **Profiles** `V-AUTHZ`, `V-ISO` · **Run by** EMP-REL-003.
 
 ### VAL-04 — An offboarded driver delivers three fuelings
@@ -321,10 +321,40 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 ### VAL-28 — A tracking interruption becomes a gap
 
-- **Given** a tracking session `RECORDING` for a trip of A on an emulator, one fix every 10 seconds.
+- **Given** a tracking session `RECORDING` for a trip of A on an emulator. Feed a precise moving fix every 3 seconds and repeat with a delayed provider delivering every 10 seconds. Check that only actual eligible observations are queued, including the initial point.
 - **When** (a) the location permission is revoked at 10:20:00 and granted again at 10:35:00, and Bruno resumes; (b) the app process is killed at 11:00:00 and reopened at 11:06:00; (c) in a second run only approximate location is granted; (d) the trip is paused and then ended.
 - **Then** (a) the session is `INTERRUPTED` and the track has a gap of `10:35:00 − 10:20:00 = 900` seconds with no invented fixes; (b) recording does not resume silently: the app asks Bruno to resume, and the gap is 360 seconds; (c) the track quality is `APPROXIMATE` and is shown as such; (d) no fix is recorded while the trip is paused or after it ends, and the session is `ENDED`. The manifest requests no background location and the location guard in `scripts/check-mobile.sh` passes with the tracking service listed. Behaviour on real devices of several manufacturers is owed evidence (§7).
 - **Proves** BR-PRIV-006, BR-PRIV-015, BR-TIME-005, EDR-015 · **Profiles** `V-APP`, `V-SYNC`, `V-PRIV` · **Run by** EMP-REL-005.
+
+#### Emulator procedure for fleet feature reviews
+
+Use a disposable Android emulator in place of physical devices for the local
+fleet review. Use only the synthetic validation organization. Build the Play
+debug app and its test APK with `-PandroidDistribution=play` and
+`-PenterpriseDeviceValidation=true`. Target that AVD explicitly by serial,
+verify its name and the `com.abastevo.enterprisevalidation` package, and
+keep it isolated from external networks. Never target the default adb device.
+
+1. Run `EnterpriseTrackingServiceDeviceTest` and
+   `EnterpriseTrackingInterruptionDeviceTest` without interruptions. Repeat
+   the service case with `enterpriseBattery=low` and the interruption case
+   with `enterpriseAccuracy=approximate` as instrumentation arguments.
+2. Start a fresh synthetic trip for each interruption. Confirm the foreground
+   notification and a location request for the validation package before
+   switching the screen off, entering deep Doze, enabling battery saver,
+   dismissing the task from Recents, force-stopping the package or rebooting.
+   Record the actual Android state at each transition. Restore power, idle
+   and permission settings between runs.
+3. Check the listener and foreground service after each event and after a
+   cold open. Stopping a process can terminate instrumentation itself.
+   Record the external observations separately from completed assertions.
+   Check recovery, gap accounting and explicit driver resumption with
+   VAL-28. A process that died cannot report a passing test on its own.
+
+This replaces physical-device testing for feature review only. It provides
+no measurements of vendor-specific power management, battery drain or
+cellular use. The field activation hold in
+[B-BR-EMP-554](contract.md#m4-gate-trips-logbook-sync-and-tracking-fundamentals-acceptance-2026-11-16) still applies.
 
 ### VAL-29 — Trip-aware navigation keeps one trip
 
@@ -365,7 +395,7 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 - **Given** an agreement between A (fleet) and S (station Alfa) with a negotiated price of 6 290 milli-BRL per litre; A issues one fueling authorization for FR-001 limited to 150 000 mL.
 - **When** the station redeems it for 150 000 mL; redeems the same code again; a member of S requests A's trips, employees and other fuelings; a member of A requests S's other agreements; the public price endpoints are read.
-- **Then** the transaction amount is `150 000 × 6 290 / 10 000 = 94 350` centavos; A has one fueling and one cost of 94 350; S has one receivable of 94 350; the second redemption is refused and changes nothing; S reads only the fields that the agreement lists for that transaction ([modules/station-commerce](modules/station-commerce.md)) and receives `NOT_FOUND` for everything else of A; A receives `NOT_FOUND` for S's other agreements; the negotiated price appears in no public response.
+- **Then** the transaction amount is `150 000 × 6 290 / 10 000 = 94 350` centavos; A has one fueling and one cost of 94 350; S has one receivable of 94 350; the second redemption receives the recorded result and changes nothing (BR-AGREE-002); S reads only the fields that the agreement lists for that transaction ([modules/station-commerce](modules/station-commerce.md)) and receives `NOT_FOUND` for everything else of A; A receives `NOT_FOUND` for S's other agreements; the negotiated price appears in no public response.
 - **Proves** BR-TEN-005, BR-TEN-006, BR-SRC-001, EDR-023 · **Profiles** `V-ISO`, `V-IDEM`, `V-MONEY` · **Run by** EMP-REL-008 · **Built by** EMP-AGREE-009.
 
 ### VAL-35 — Effects of a subscription state and a plan limit
@@ -384,7 +414,8 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 ### VAL-37 — Capacity benchmark with a synthetic fleet
 
-- **Given** a synthetic fleet of 300 moving vehicles, each sending one batch of 6 fixes every 60 seconds (one fix every 10 seconds), plus the read and write mix of §6, for 30 minutes.
+- **Live workload.** For sampling-v2, run a separate 30-minute scenario with 300 moving vehicles and one eligible signed delivery per vehicle every 3 seconds. The target is 100 batches per second and 180,000 single-fix submissions. Measure the same latency and resource metrics below plus receipt growth, nonce rotation, backlog, retries and accepted vs submitted counts. Report throttling and loss independently. The baseline alone cannot validate this rate.
+- **Given** a baseline synthetic fleet of 300 moving vehicles, each sending one batch of 6 fixes every 60 seconds (one fix every 10 seconds), plus the read and write mix of §6, for 30 minutes.
 - **When** the benchmark runs against real PostGIS with the API and worker roles on the documented hardware.
 - **Then** the input is `300 / 60 = 5` batches per second, `5 × 1 800 = 9 000` batches and `9 000 × 6 = 54 000` fixes; the hypothesis for stored track size is `54 000 × 25 = 1 350 000` bytes. The run records the measured intake p50, p95 and p99, queue delay, table and index growth, CPU and memory, and compares each with the hypotheses of [09-architecture](architecture.md) §9. The scenario passes when every figure is measured and recorded and each threshold that was crossed has its listed next step opened as a task. It never passes by restating a hypothesis.
 - **Proves** the capacity hypotheses of 09-architecture §9, AS-03 · **Profiles** `V-PERF` · **Run by** EMP-REL-010.
@@ -402,8 +433,8 @@ The matrix of [07-permissions](permissions.md) §7.3 is not sampled when it is t
 
 **From the matrix to tests.**
 
-1. The role catalog `org-roles-v1` and permission registry `org-permissions-v5` are frozen source data. The independent [authorization-catalog-v5.psv](../../contracts/testdata/enterprise/authorization-catalog-v5.psv) records each permission/role cell, coverage (`O`, `S` or `-`) and footnote conditions. Tests consume the literal fixture; expected decisions are never exported from the catalog being tested.
-2. Current v4 has 85 registered keys × 13 roles = 1,105 descriptor cells: 215 `O`, 54 `S` and 836 denied. This includes explicit catalog amendments in 07-permissions and registered-but-unassigned keys; the two human presentation tables are not the complete cross-product. A fixture/catalog/documentation mismatch blocks the gate. Historical catalog versions retain their original evidence.
+1. The role catalog `org-roles-v1` and permission registry `org-permissions-v12` are frozen source data. The independent [authorization-catalog-v12.psv](../../contracts/testdata/enterprise/authorization-catalog-v12.psv) records each permission/role cell, coverage (`O`, `S` or `-`) and footnote conditions. Tests consume the literal fixture; expected decisions are never exported from the catalog being tested.
+2. The v12 registry covers 93 keys across 13 roles. Its 1,209 cells include 259 `O`, 54 `S` and 896 denied. The HTTP matrix covers 69 routed permissions across ten ordinary company roles, with 261 allowed and 429 denied combinations. This includes explicit catalog amendments in 07-permissions and registered-but-unassigned keys; the two human presentation tables are not the complete cross-product. A fixture/catalog/documentation mismatch blocks the gate. Historical catalog versions retain their original evidence.
 3. Every ordinary organization route declares its permission and complete current-authority descriptor. The full production-router gate checks registrations and OpenAPI in both directions; scoped session/bootstrap/self/device entries have their separate explicit boundaries. The independent [authorization-routes-v1.json](../../contracts/testdata/enterprise/authorization-routes-v1.json) inventories every current route, one real representative per routed permission and every not-yet-routed obligation. Adding a route even under an existing permission requires an explicit fixture/test update. Unguarded, undocumented or incomplete-authority registrations fail before matrix execution ([09-architecture](architecture.md) §13).
 4. For each cell the generator builds a member of organization A with exactly that role and runs these cases against a route of that permission:
 

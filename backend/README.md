@@ -136,7 +136,8 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `.github/workflows/panels.yml` runs the browser tests of a pull request: every
   section of the company panel with synthetic data
   (`scripts/panel-browser-tests.py`), and against the real API the walk of the
-  panel, the backoffice and the approved support access. The test tools are pinned by hash in
+  panel, the backoffice, the approved support access and the Fiscal tests
+  (`scripts/panel-browser-tests.py fiscal`). The test tools are pinned by hash in
   `business-web/tests/requirements.txt`.
 - `.github/workflows/sites.yml` does the same for the public site and the
   developer portal: `scripts/panel-browser-tests.py sites` after their builds,
@@ -242,7 +243,10 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
   default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
   replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
-  `ANPFUEL_TRAINING_TERMS_DIGEST`.
+  `ANPFUEL_TRAINING_TERMS_DIGEST` (optional release assertion for the exact
+  bundled consent disclosure; the digest of the replaced text is read as the
+  current one, any other value stops the start; update explicit values after
+  the release that changes the terms).
 - Admin API (`/v1/admin/*` mounts only with key hash and origin and, outside
   development, with the allowed networks):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
@@ -255,6 +259,10 @@ unsafe combinations; staging and production require an explicit DSN.
   default false),
   `ANPFUEL_COINS_ENABLED` (default off; same value for API and worker, on both servers;
   [Abastevo Coins](../docs/product/community/coins.md)),
+  `ANPFUEL_FISCAL_ENABLED` (off unless `ANPFUEL_ENV=development` is written
+  out; API only; [Fiscal switch](../docs/enterprise/fiscal/operations.md#switch)),
+  `ANPFUEL_FISCAL_ARCHIVE_RETENTION_MONTHS` (absent until counsel approves a term;
+  [B-BR-FIS-252](../docs/enterprise/fiscal/archive.md#rules)),
   `ANPFUEL_HELPDESK_ENABLED` (default off; API only, needs R2;
   [release steps](../docs/operations/backup.md#before-turning-help-reports-on)),
   `ANPFUEL_PHOTO_STRONG_COMPRESSION` (default off; same value for API and
@@ -313,7 +321,8 @@ unsafe combinations; staging and production require an explicit DSN.
   inventory: `ANPFUEL_RUNTIME_GRANTS_WRITE=1 go test -tags=integration -count=1
   -run TestRuntimeScriptMatchesHead ./internal/platform/runtimegrants` (without
   the variable the test fails on a stale `infra/db/runtime-role.sql`). Never
-  hand-edit that script or grant TRUNCATE, DDL, ownership or SECURITY DEFINER.
+  hand-edit that script or grant TRUNCATE, DDL, ownership or SECURITY DEFINER. A
+  new table gives the API nothing until the inventory names it (B-BR-EMP-671).
 - API and worker connect as an ordinary login (NOSUPERUSER, NOBYPASSRLS, owns
   no table). Organization tables use forced RLS; never weaken it to make a
   query work.

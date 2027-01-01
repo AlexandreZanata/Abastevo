@@ -8,6 +8,28 @@ wait for it.
 Migrations stay in both cases. The release before serves on the newer schema: the
 API and worker accept every schema from `schema_min_supported` on.
 
+## Look after each release
+
+On the primary, as root, once the agent accepted the release and again fifteen
+minutes later: the answers of a module are those of the last ten to fifteen minutes,
+so at first they are still those of the release before. Both commands only read.
+
+```sh
+kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops modules check
+kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- /ops modules probe --base http://127.0.0.1:8080
+```
+
+`go run ./cmd/ops modules probe --base https://api.abastevo.com.br` in `backend/`, on
+any computer, asks the same addresses through Cloudflare, without a database.
+
+- **A `BROKEN` contract that was healthy before is a reason to go back**, and so is a
+  `WRONG` address. *Saúde dos módulos* in the backoffice shows since when, and with
+  which release, a module is broken. One that was broken before is no reason.
+- `UNKNOWN` is a question that could not be asked. It does not end `check` with an
+  error, but it is not healthy: `code=sql_42501` is a missing runtime grant.
+
+The contracts: [health of the modules](module-health.md).
+
 ## Until when
 
 | Going back to | Possible until | Why it ends |
@@ -49,9 +71,10 @@ No command prints a secret.
    ```
 
 3. On the primary, only if the complete `infra/db/runtime-role.sql` was applied
-   after the installation. It took away what the present release does not use. Give
-   it back with the list of the release before, which only grants. Its complete
-   script refuses the newer schema. `CHECKOUT`, `OWNER_USER` and `DB_NAME` are those
+   after the installation, or if the release to go back to was installed more than
+   30 days ago and is not one of the last ten: the login may lack a privilege that
+   only that release uses. Give it back with the list of that release, which only
+   grants. Its complete script refuses the newer schema. `CHECKOUT`, `OWNER_USER` and `DB_NAME` are those
    of the [activation runbook](enterprise-activation.md#1-pre-flight-read-only):
 
    ```sh
@@ -67,6 +90,10 @@ No command prints a secret.
    kubectl -n "$NS" set image "deploy/$DEPLOY" "api=$API" "worker=$WORKER"
    kubectl -n "$NS" rollout status "deploy/$DEPLOY" --timeout=300s
    ```
+
+   If `ANPFUEL_TRAINING_TERMS_DIGEST` holds the digest of the second version of the
+   training terms, remove the variable from both containers first: an API and a
+   worker that only know the first version stop with that value, and start without it.
 
 5. Change the landing, look at the site and let the agent go:
 
@@ -86,8 +113,12 @@ Then:
   [what to acknowledge](monitoring.md#dead-job-review).
 - A release before `000490` asks for no
   [second factor](backoffice-second-factor.md): the key alone opens the panel.
-- The Android and iPhone apps do not go back with the server. Those of the release
-  with `000502` ask for no route that the one before it lacks.
+- The Android and iPhone apps do not go back with the server. An app that asks an
+  older server for the vehicle list of a company asks again without the tanks and
+  keeps working. What the older server does not have stays closed until the newer
+  one returns: the driver's own reservations, maintenance requests and advances
+  answer 404, and the older server refuses a price photo sent with the
+  [evaluation choice](../security/media-location-policy.md).
 
 ## Through `main`
 

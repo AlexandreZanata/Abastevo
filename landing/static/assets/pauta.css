@@ -14,7 +14,6 @@
 .pauta [hidden] { display: none !important; }
 .pauta :focus-visible { outline: 3px solid #225dec; outline-offset: .2rem; }
 .pauta a:not([class]) { color: inherit; font-weight: 650; text-underline-offset: .17em; }
-.pauta .pa-crumb { display: flex; gap: .7rem; font-size: 1rem; }
 .pauta .pa-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); gap: clamp(2rem, 4vw, 4rem); align-items: start; padding-top: 1.8rem; }
 .pauta .pa-layout > *, .pauta .pa-plan > * { min-width: 0; }
 .pa-kicker { margin-bottom: 1rem; font: 700 .9375rem/1.3 var(--font-display); color: var(--pa-muted); }
@@ -106,7 +105,6 @@
 }
 @media (max-width: 31rem) {
   .pauta { padding-top: .9rem; }
-  .pauta .pa-crumb { gap: .4rem; font-size: .94rem; }
   .pauta .pa-layout { padding-top: 1.25rem; }
   .pauta .pa-section { margin-top: 1.5rem; }
   .pauta .pa-faq { margin-top: 2rem; padding-top: 2rem; }

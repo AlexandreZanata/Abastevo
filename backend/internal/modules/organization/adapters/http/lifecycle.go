@@ -103,7 +103,7 @@ func lifecycleMapped(err error) error {
 	var open app.OrganizationOpenWork
 	switch {
 	case errors.As(err, &open):
-		return orgapi.OrganizationOpenOperations(open.Trips, open.Agreements)
+		return orgapi.OrganizationOpenOperations(open.Trips, open.Agreements, open.FiscalRenews)
 	case errors.Is(err, audit.ErrReused):
 		return orgapi.OperationReused
 	case errors.Is(err, d.ErrTransition), errors.Is(err, d.ErrConditions), errors.Is(err, d.ErrConflict):

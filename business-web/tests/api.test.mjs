@@ -87,14 +87,16 @@ test('the company transport admits only the scoped plan overview from billing', 
  assert.deepEqual(await f.api.privatePost(base+'read',{}),{plans:[]});
  for(const suffix of ['change','read?organization_id=foreign']) await assert.rejects(f.api.privatePost(base+suffix,{}),error=>error.kind==='denied');
 });
-test('dense live pages, geofence lists and full trip replays have separate byte ceilings only on successful reads', async () => {
+test('dense tracking, itinerary and workshop replies have separate byte ceilings only on success', async () => {
  const base = `/v1/orgs/${uuid(2)}/`, trip = `trips/${uuid(3)}/`;
  let respond;
  const { api, calls } = fixture(path => path.endsWith('/keys/login') ? json(proof) :
    path.includes('/session/') ? json({...view(), csrf_token: csrf}) : respond());
  await api.signIn('key');
  const unavailable = error => error instanceof ApiError && error.kind === 'unavailable';
- for (const [route, kib] of [['tracking/live/list', 512], ['tracking/geofences/list', 2048], [trip+'track/replay', 4096]]) {
+ for (const [route, kib] of [['tracking/live/list', 512], ['tracking/geofences/list', 2048], [trip+'track/replay', 4096],
+                             ['routes/plans/read', 512], ['routes/plans/save', 512],
+                             ['maintenance/work-orders/list', 4096], ['maintenance/work-orders/review/list', 4096]]) {
   const read = () => api.privatePost(base + route, {});
   const length = kib * 1024 - Buffer.byteLength(JSON.stringify({payload: ''}));
   respond = () => json({payload: 'a'.repeat(length)});
@@ -109,7 +111,8 @@ test('dense live pages, geofence lists and full trip replays have separate byte 
   await assert.rejects(read(), unavailable);
  }
  respond = () => json({payload: 'x'.repeat(65536)});
- for (const route of ['tracking/geofences/create', 'tracking/policy/read', trip+'location/live/read', 'trips/list']) {
+ for (const route of ['tracking/geofences/create', 'tracking/policy/read', trip+'location/live/read', 'trips/list',
+                      'maintenance/work-orders/save', 'maintenance/work-orders/review/decide', 'maintenance/plans/list']) {
   await assert.rejects(api.privatePost(base+route, {}), unavailable);
  }
  const count = calls.length;
@@ -149,6 +152,18 @@ test('the three requests of a sign-in share one limit that reads as silence, nev
   assert.ok(limits[0]<30_000);assert.equal(limits.filter(ms=>ms===limits[0]).length,1);
   shared.abort(new DOMException('late','TimeoutError'));
   await assert.rejects(login,e=>e.kind==='unavailable'&&e.noAnswer===true);assert.equal(f.api.authenticated,false);
+ }finally{AbortSignal.timeout=timeout;}
+});
+test('only the content of an export has two minutes, and every other request keeps ten seconds',async()=>{
+ const org=uuid(2),id=uuid(3),base=`/v1/orgs/${org}/reports/exports/`,file={export_id:id,content_base64:'JVBERg=='};
+ const timeout=AbortSignal.timeout;const limits=[];const sent=[];
+ try{
+  AbortSignal.timeout=ms=>{limits.push(ms);return new AbortController().signal;};
+  const f=fixture(path=>{sent.push([path,limits.at(-1)]);return json(path.endsWith('/keys/login')?proof:path.endsWith('/access')?{export_id:id,capability:'opaque',expires_at:view().expires_at}:path.endsWith('/content')?file:{...view(),csrf_token:csrf});});
+  await f.api.signIn('key');sent.length=0;
+  assert.deepEqual(await f.api.privateExport(org,id,new AbortController().signal),file);
+  await f.api.privatePost(base+id+'/read',{});await f.api.privateContent(`/v1/orgs/${org}/documents/${id}/content/read`,{});await f.api.read();
+  assert.deepEqual(sent,[[base+id+'/access',10_000],[base+id+'/content',120_000],[base+id+'/read',10_000],[`/v1/orgs/${org}/documents/${id}/content/read`,10_000],['/v1/org-access/session/read',10_000]]);
  }finally{AbortSignal.timeout=timeout;}
 });
 test('only registered range codes of known fields reach the text beside a setting',async()=>{

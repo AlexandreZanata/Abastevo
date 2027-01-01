@@ -26,8 +26,8 @@ service has the same choices under its own names.
 - Encryption of the service with its own keys, as AWS does by default. The product
   sends no encryption header and has no right to use another key.
 - Access logs off.
-- `driver-photos/` and `helpdesk/` have **no expiry**: the product deletes those
-  files. A rule without a prefix would erase them.
+- `driver-photos/`, `helpdesk/` and `fiscal/` have **no expiry**: only the product deletes those
+  files, and nothing deletes a fiscal document. A rule without a prefix would erase them.
 
 On AWS, with the operator's own login and never on a server:
 

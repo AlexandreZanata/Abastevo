@@ -7,6 +7,7 @@ import { validateAssetLinks } from './assetlinks.mjs';
 import { readIndexNowKey } from './indexnow.mjs';
 import { isPortalRoute } from './content/data.mjs';
 import { loadLocales } from './content/i18n.mjs';
+import { crumbErrors, headerErrors, loadHeaderContract } from './site-contract.mjs';
 import { loadPageContract, openingErrors } from './page-contract.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -15,6 +16,8 @@ const __dirname = path.dirname(__filename);
 // Portal data routes, feeds and sitemaps that llms.txt must name, one line each.
 export const LLMS_DATA_ROUTES = ['/precos/', '/consultar/', '/metodologia/', '/fiscalizacao/', '/dados/', '/curiosidades/',
   '/forum/', '/guias/feed.xml', '/forum/feed.xml', '/sitemap.xml', '/sitemap-portal.xml'];
+// Real size plus about 25%: a generated list must not bury the citation and the data.
+const LLMS_MAX_BYTES = 21_500;
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const HTML_PAGE_BUDGET = 200 * 1024;
 // Bundles copied into dist by the release workflow after this check runs.
@@ -63,6 +66,8 @@ export function checkDist(options = {}) {
   const localePrefixes = localeRegistry.locales
     .filter((locale) => locale.prefix !== '')
     .map((locale) => ({ prefix: locale.prefix, htmlLang: locale.htmlLang }));
+  // A reduced test site has fewer translations and says which entries change.
+  const headerContract = options.headerContract || loadHeaderContract();
   const pageContract = loadPageContract(root);
   const errors = [];
 
@@ -199,6 +204,9 @@ export function checkDist(options = {}) {
       hreflangsByRoute.set(route, hreflangs);
     }
 
+    // B-BR-SEO-76 and B-BR-SEO-77: whole header, current entry, one breadcrumb.
+    const pageLocale = localeRegistry.locales.find(({ prefix }) => prefix && route.startsWith(`${prefix}/`))?.code ?? localeRegistry.default;
+    for (const error of [...headerErrors(content, route, headerContract[pageLocale]), ...crumbErrors(content)]) errors.push(`${rel} ${error}`);
     for (const error of openingErrors(content, route, pageContract)) errors.push(`${rel} ${error}`);
 
     if (content.length > HTML_PAGE_BUDGET) {
@@ -537,10 +545,12 @@ export function checkDist(options = {}) {
     // The data surface of the same-origin portal, the feeds and both sitemaps:
     // one labelled line each, so a longer URL never stands in for a shorter one.
     const llmsLines = llms.split('\n');
-    for (const route of LLMS_DATA_ROUTES) {
+    for (const route of ['/ia/', '/pesquisa-com-ia/', ...LLMS_DATA_ROUTES]) {
       if (!llmsLines.some((line) => line.endsWith(`: ${origin}${route}`))) errors.push(`llms.txt does not list ${route}`);
     }
     if (llms.includes('{{')) errors.push('llms.txt has unresolved placeholders');
+    const llmsBytes = Buffer.byteLength(llms);
+    if (llmsBytes > LLMS_MAX_BYTES) errors.push(`llms.txt has ${llmsBytes} bytes and exceeds ${LLMS_MAX_BYTES}`);
   }
 
   // 4. Check essential content in index.html (works without JS)

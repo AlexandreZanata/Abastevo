@@ -41,9 +41,9 @@ stations are spread out). Full list and the reproduction commands:
 - Screens protected with `FLAG_SECURE` (account key, account management,
   company mode, private quality reports) are never captured; their steps are
   described in text below.
-- `contribute-price/05` and `06` show the emulator's built-in camera test
-  scene, not a price board. These images are not OCR training data and must
-  never be used as such.
+- `contribute-price/05` and `06` show an illustrated price board supplied
+  to the emulator camera. All prices on the board are fictional. Never use
+  tutorial images as OCR training data.
 
 ## Landing derivatives
 
@@ -317,14 +317,16 @@ Landing pages: `/como-usar/fotografar-preco/`, `/como-usar/minhas-contribuicoes/
 
 ### Offline games
 
-Two offline mini-games with local records only.
+Five offline classic games with local records only.
+
+Landing pages: `/como-usar/jogos/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`games/01-games-hub.png`](games/01-games-hub.png) | "Games": play offline, even without an account; records stay on the device. _(sorriso-mt)_ |
-| 02 | [`games/02-second-game.png`](games/02-second-game.png) | Fuel Run and accessibility options: mute, reduce motion, save battery. _(sorriso-mt)_ |
-| 03 | [`games/03-how-to-play.png`](games/03-how-to-play.png) | Each game explains how to play before "Começar". _(sorriso-mt)_ |
-| 04 | [`games/04-match-over.png`](games/04-match-over.png) | End of a match with the score and the local record. _(sorriso-mt)_ |
+| 01 | [`games/01-games-hub.png`](games/01-games-hub.png) | "Jogos" lists five offline games with local records. Tap "Jogar" to open 2048. _(sorriso-mt)_ |
+| 02 | [`games/02-game-in-progress.png`](games/02-game-in-progress.png) | 2048 in progress with points, record, moves and the "Desfazer" control. _(sorriso-mt)_ |
+| 03 | [`games/03-how-to-play.png`](games/03-how-to-play.png) | The "Como jogar" panel explains 2048. Tap "Entendi" to return to the game. _(sorriso-mt)_ |
+| 04 | [`games/04-match-over.png`](games/04-match-over.png) | The "Fim de jogo" panel shows the score and offers "Jogar de novo" and "Ver todos os jogos". _(sorriso-mt)_ |
 
 ### Suggest a station
 

@@ -1,0 +1,4 @@
+{"model":"organization/settings-defaults","rules":["BR-ORG-040"],"cases":[
+{"in":{"creator":1},"out":{"activationHours":48,"closureDays":30,"confirmInvitations":false,"delegationDays":90,"intakeDays":15,"invitationDays":7,"levels":1,"litresPer100km":false,"reviewExpenses":true,"reviewFuelings":true,"reviewTrips":true,"skewSeconds":300,"slots":[null,null,1,null,1,null,1,null]}},
+{"in":{"creator":2},"out":{"activationHours":48,"closureDays":30,"confirmInvitations":false,"delegationDays":90,"intakeDays":15,"invitationDays":7,"levels":1,"litresPer100km":false,"reviewExpenses":true,"reviewFuelings":true,"reviewTrips":true,"skewSeconds":300,"slots":[null,null,2,null,2,null,2,null]}}
+]}

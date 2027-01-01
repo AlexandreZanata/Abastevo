@@ -1,0 +1,14 @@
+{"model":"community/safety-target","rules":["B-BR-SAFE-01","B-BR-SAFE-02"],"cases":[
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ab","author":""},"out":"missing"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ab","author":"0a1b2c3d-1111-4222-8333-0123456789ab"},"out":"self-target"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ab","author":"0A1B2C3D-1111-4222-8333-0123456789AB"},"out":"self-target"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ab","author":"0a1b2c3d-1111-4222-8333-0123456789ac"},"out":"accepted"},
+{"in":{"actor":"0A1B2C3D-1111-4222-8333-0123456789AB","author":""},"out":"missing"},
+{"in":{"actor":"0A1B2C3D-1111-4222-8333-0123456789AB","author":"0a1b2c3d-1111-4222-8333-0123456789ab"},"out":"self-target"},
+{"in":{"actor":"0A1B2C3D-1111-4222-8333-0123456789AB","author":"0A1B2C3D-1111-4222-8333-0123456789AB"},"out":"self-target"},
+{"in":{"actor":"0A1B2C3D-1111-4222-8333-0123456789AB","author":"0a1b2c3d-1111-4222-8333-0123456789ac"},"out":"accepted"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ac","author":""},"out":"missing"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ac","author":"0a1b2c3d-1111-4222-8333-0123456789ab"},"out":"accepted"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ac","author":"0A1B2C3D-1111-4222-8333-0123456789AB"},"out":"accepted"},
+{"in":{"actor":"0a1b2c3d-1111-4222-8333-0123456789ac","author":"0a1b2c3d-1111-4222-8333-0123456789ac"},"out":"self-target"}
+]}

@@ -1,0 +1,21 @@
+{"model":"emp1/fueling-catalog","rules":["B-BR-EMP-137"],"cases":[
+{"in":{"code":"ARLA_32"},"out":"ARLA_32 ADDITIVE L ML NONE"},
+{"in":{"code":"CNG"},"out":"CNG GAS_FUEL M3 MILLI_M3 NATURAL_GAS"},
+{"in":{"code":"DIESEL_S10"},"out":"DIESEL_S10 LIQUID_FUEL L ML DIESEL"},
+{"in":{"code":"DIESEL_S500"},"out":"DIESEL_S500 LIQUID_FUEL L ML DIESEL"},
+{"in":{"code":"ELECTRICITY"},"out":"ELECTRICITY ELECTRICITY KWH WH ELECTRIC"},
+{"in":{"code":"ETHANOL"},"out":"ETHANOL LIQUID_FUEL L ML ETHANOL"},
+{"in":{"code":"GASOLINE_ADDITIVED"},"out":"GASOLINE_ADDITIVED LIQUID_FUEL L ML GASOLINE"},
+{"in":{"code":"GASOLINE_PREMIUM_GRADE"},"out":"GASOLINE_PREMIUM_GRADE LIQUID_FUEL L ML GASOLINE"},
+{"in":{"code":"GASOLINE_REGULAR"},"out":"GASOLINE_REGULAR LIQUID_FUEL L ML GASOLINE"},
+{"in":{"code":""},"out":"UNKNOWN"},
+{"in":{"code":"LPG_P13"},"out":"UNKNOWN"},
+{"in":{"code":"diesel_s10"},"out":"UNKNOWN"},
+{"in":{"code":"DIESEL_S10 "},"out":"UNKNOWN"},
+{"in":{"code":" CNG"},"out":"UNKNOWN"},
+{"in":{"code":"GASOLINE"},"out":"UNKNOWN"},
+{"in":{"code":"GASOLINE_PREMIUM"},"out":"UNKNOWN"},
+{"in":{"code":"GLP"},"out":"UNKNOWN"},
+{"in":{"code":"ARLA32"},"out":"UNKNOWN"},
+{"in":{"code":"ARLA-32"},"out":"UNKNOWN"}
+]}

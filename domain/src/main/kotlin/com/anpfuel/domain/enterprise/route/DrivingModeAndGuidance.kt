@@ -23,6 +23,9 @@ object DrivingModePolicy {
     fun isDriving(speedCmPerSecond: Int?): Boolean =
         speedCmPerSecond != null && speedCmPerSecond >= MOVING_THRESHOLD_CM_S
 
+    fun canReview(guiding: Boolean, speedCmPerSecond: Int?): Boolean =
+        !guiding || speedCmPerSecond != null && speedCmPerSecond in 0 until MOVING_THRESHOLD_CM_S
+
     fun isDetailedInteractionAllowed(speedCmPerSecond: Int?, kind: DetailedInteractionKind): Boolean =
         !isDriving(speedCmPerSecond)
 

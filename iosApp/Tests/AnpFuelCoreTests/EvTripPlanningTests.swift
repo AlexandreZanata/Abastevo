@@ -339,6 +339,12 @@ final class EvTripPlanningTests: XCTestCase {
             current: .dc, powerW: 150_000, access: .publicAccess, sourceRevision: "r", point: EvCoordinate(latitude: 0, longitude: 0)
         )
         XCTAssertEqual(EvChargingPlanRules.bestPerSite([slow, fast]).map(\.candidateId), ["b"])
+        let silent = EvChargingCandidate(
+            candidateId: "a", siteId: "site", siteName: "Site", equipmentId: "e3", connectorId: "c", connector: .ccs2,
+            current: .ac, powerW: nil, access: .publicAccess, sourceRevision: "r", point: EvCoordinate(latitude: 0, longitude: 0)
+        )
+        XCTAssertEqual(EvChargingPlanRules.bestPerSite([silent, fast]).map(\.candidateId), ["b"])
+        XCTAssertEqual(EvChargingPlanRules.bestPerSite([fast, silent]).map(\.candidateId), ["b"])
         let battery = EvBatteryInput(capacityWh: 60_000, socBp: 2_000, reserveBp: 1_000)
         XCTAssertEqual(EvChargingPlanRules.energyToTargetWh(battery: battery, currentSocBp: 2_000, targetSocBp: 8_000), .known(36_000))
         XCTAssertEqual(EvChargingPlanRules.energyToTargetWh(battery: battery, currentSocBp: 8_000, targetSocBp: 8_000), .known(0))

@@ -39,11 +39,14 @@ JOIN accounts a ON a.id = p.account_id
 LEFT JOIN community_driver_aliases d ON d.account_id = p.account_id
 WHERE p.id = @id;
 
+-- A decided request keeps its documents closed until the sweep erases them (BR-CLAIM-012).
 -- name: StationClaimDocuments :many
 SELECT f.id, f.evidence_kind, f.bytes_size, f.created_at, f.expires_at,
-    (CASE WHEN f.status IN ('received', 'verified') AND f.expires_at > now() THEN 'AVAILABLE'
-          WHEN f.status = 'rejected' THEN 'REJECTED' ELSE 'EXPIRED' END)::text AS state
-FROM claim_proofs f WHERE f.claim_id = @claim_id ORDER BY f.created_at, f.id LIMIT 50;
+    (CASE WHEN f.status = 'rejected' THEN 'REJECTED'
+          WHEN f.status NOT IN ('received', 'verified') OR f.expires_at <= now() THEN 'EXPIRED'
+          WHEN p.state IN ('draft', 'awaiting_proof', 'checking', 'needs_information', 'in_review') THEN 'AVAILABLE' ELSE 'CLOSED' END)::text AS state
+FROM claim_proofs f JOIN profile_claims p ON p.id = f.claim_id
+WHERE f.claim_id = @claim_id ORDER BY f.created_at, f.id LIMIT 50;
 
 -- name: StationClaimDecisions :many
 SELECT c.decision, c.reason, c.reviewer, c.decided_at, COALESCE(m.name, '')::text AS member_name
@@ -57,9 +60,12 @@ WHERE p.station_id = @station_id AND p.id <> @id
   AND p.state IN ('draft', 'awaiting_proof', 'checking', 'needs_information', 'in_review')
 ORDER BY p.created_at, p.id LIMIT 20;
 
+-- Only a request under review opens its documents (BR-CLAIM-012).
 -- name: StationDocument :one
 SELECT f.object_key, f.sha256, f.bytes_size FROM claim_proofs f
-WHERE f.id = @id AND f.claim_id = @claim_id AND f.status IN ('received', 'verified') AND f.expires_at > now();
+JOIN profile_claims p ON p.id = f.claim_id
+WHERE f.id = @id AND f.claim_id = @claim_id AND f.status IN ('received', 'verified') AND f.expires_at > now()
+  AND p.state IN ('draft', 'awaiting_proof', 'checking', 'needs_information', 'in_review');
 
 -- name: RegisteredCNPJ :one
 SELECT i.normalized_value FROM directory_identifiers i

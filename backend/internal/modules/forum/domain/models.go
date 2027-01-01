@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"net/url"
+	"path"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -123,6 +125,27 @@ type Source struct {
 	CheckedAt          *time.Time
 	ReviewExpiresAt    *time.Time
 	Attribution        string
+}
+
+// AllowsLink says whether a news address belongs to this source (B-BR-FOR-12):
+// https on the usual port, the exact host and the path of the source or one
+// below it, without userinfo or fragment.
+func (s Source) AllowsLink(raw string) bool {
+	link, err := url.Parse(raw)
+	// A browser reads a backslash as a slash, so it could leave the path.
+	if err != nil || strings.ContainsAny(raw, `#\`) {
+		return false
+	}
+	origin, err := url.Parse(s.OriginURL)
+	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" {
+		return false
+	}
+	if link.Scheme != "https" || link.User != nil || (link.Port() != "" && link.Port() != "443") ||
+		!strings.EqualFold(link.Hostname(), origin.Hostname()) {
+		return false
+	}
+	scope := strings.TrimSuffix(origin.Path, "/")
+	return scope == "" || strings.HasPrefix(path.Clean(link.Path)+"/", scope+"/")
 }
 
 // Region describes coarse subject-matter geography.
@@ -248,8 +271,22 @@ func CanTransition(from, to PublicationState) bool {
 	}
 }
 
+// CheckText refuses an editorial without text (B-BR-FOR-06). A draft may still
+// be empty: the check is for a post that is public or about to be approved.
+func (p *Post) CheckText() error {
+	if p.Kind == KindEditorial && strings.TrimSpace(p.BodyText) == "" {
+		return ErrBodyEmpty
+	}
+	return nil
+}
+
 // Validate checks post business rules, UTF-8 scalars, and kind-specific constraints.
 func (p *Post) Validate() error {
+	for _, text := range []string{p.Title, p.Excerpt, p.BodyText} {
+		if strings.IndexByte(text, 0) >= 0 {
+			return ErrInvalidUTF8
+		}
+	}
 	trimmedTitle := strings.TrimSpace(p.Title)
 	if trimmedTitle == "" {
 		return ErrTitleEmpty
@@ -530,12 +567,13 @@ type ChangeRecord struct {
 
 // PostAuditView is the privacy-safe, sanitized representation of a post for audit events.
 // CRITICAL PRIVACY RULE: BodyText and Excerpt are strictly excluded to avoid leaking
-// editorial draft text or PII into admin_audit logs.
+// editorial draft text or PII into admin_audit logs. A topic belongs to a person, so
+// its title and its author stay out too: the audit cannot be cleared later (B-BR-FOR-13).
 type PostAuditView struct {
 	ID                  string     `json:"id"`
 	Kind                string     `json:"kind"`
 	Category            string     `json:"category"`
-	Title               string     `json:"title"`
+	Title               string     `json:"title,omitempty"`
 	SourceID            string     `json:"source_id,omitempty"`
 	AuthorAccountID     string     `json:"author_account_id,omitempty"`
 	FirstPublicationSeq int64      `json:"first_publication_seq,omitempty"`
@@ -548,7 +586,7 @@ type PostAuditView struct {
 
 // AuditView returns the privacy-sanitized view of a post for administrative audit logs.
 func (p *Post) AuditView() PostAuditView {
-	return PostAuditView{
+	view := PostAuditView{
 		ID:                  p.ID,
 		Kind:                string(p.Kind),
 		Category:            string(p.Category),
@@ -562,6 +600,10 @@ func (p *Post) AuditView() PostAuditView {
 		FirstPublishedAt:    p.FirstPublishedAt,
 		LocalUpdatedAt:      p.LocalUpdatedAt,
 	}
+	if p.Kind == KindTopic {
+		view.Title, view.AuthorAccountID = "", ""
+	}
+	return view
 }
 
 // Comment represents a discussion comment or single-level reply on a post.

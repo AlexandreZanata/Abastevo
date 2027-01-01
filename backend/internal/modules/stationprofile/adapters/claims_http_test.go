@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 )
 
 type fakeClaimStore struct {
@@ -76,6 +77,17 @@ func (f *fakeClaimStore) ListOwnedClaims(_ context.Context, accountID string, _,
 
 func (f *fakeClaimStore) CountOpenClaims(_ context.Context, _ string) (int64, error) {
 	return f.quota, nil
+}
+
+func (f *fakeClaimStore) HasOpenClaim(_ context.Context, accountID, stationID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, row := range f.claims {
+		if row.AccountID == accountID && row.StationID == stationID && domain.ClaimOpen(row.State) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (f *fakeClaimStore) SetClaimState(_ context.Context, id, expected, state string) (int64, error) {

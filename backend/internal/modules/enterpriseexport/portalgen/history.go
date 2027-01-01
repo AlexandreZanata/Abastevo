@@ -203,13 +203,15 @@ func (g *generator) generateHistoryPage(hub fuelHubLink, place string) error {
 	mean, _ := officialdomain.SeriesMean(last[1], last[2])
 	newest := g.trends.weeks[last[0]].Format("02/01/2006")
 	latest := "Semana iniciada em " + newest + ": média de " + brl(mean) + " em " + groupThousands(last[1]) + " postos pesquisados."
+	survey := g.currentSurvey(true)
+	survey.Start, survey.End, survey.Series = g.trends.weeks[points[0][0]].Format(time.DateOnly), g.trends.ends[last[0]], true
 	base := g.newBase(pageSpec{
 		Route: historyRoute(hub.Code, place),
 		Facts: indexFacts{Family: familyHistory, HasCurrentData: true, ObservedWeeks: len(points)},
 		Title: h1, HeadTitle: fitTitle(h1+" – mês a mês", h1),
 		Description: composeDescription("Preço "+phrase+" "+where+" mês a mês, em até dois anos de pesquisas semanais da ANP.",
 			"Média de "+brl(mean)+" na semana de "+newest+"."),
-		Active: "precos", Crumbs: crumbs, LastMod: g.dataDate,
+		Active: "precos", Crumbs: crumbs, LastMod: g.dataDate, Survey: survey,
 	})
 	states := []string{}
 	for _, uf := range g.historyStates(hub.Code) {
@@ -270,7 +272,7 @@ const historyTemplate = `{{define "priceHistory"}}{{template "head" .}}{{templat
   </table></div>
   {{template "historyMonths" .Years}}
   {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}. Cálculo Abastevo para médias, menores e maiores preços e variações.</p></div>
+  {{template "priceSource" .}}
   <div class="links"><a href="/precos/">Preços no Brasil</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
 </main>
 {{template "foot" .}}{{end}}

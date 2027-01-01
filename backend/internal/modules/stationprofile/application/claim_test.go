@@ -2,11 +2,14 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	profiledomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 )
 
 type fakeClaimStore struct {
@@ -77,6 +80,17 @@ func (f *fakeClaimStore) ListOwnedClaims(_ context.Context, accountID string, _,
 
 func (f *fakeClaimStore) CountOpenClaims(_ context.Context, _ string) (int64, error) {
 	return f.quota, nil
+}
+
+func (f *fakeClaimStore) HasOpenClaim(_ context.Context, accountID, stationID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, row := range f.claims {
+		if row.AccountID == accountID && row.StationID == stationID && profiledomain.ClaimOpen(row.State) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (f *fakeClaimStore) SetClaimState(_ context.Context, id, expected, state string) (int64, error) {
@@ -235,7 +249,7 @@ func TestOpenClaimIdempotentConflictQuota(t *testing.T) {
 		t.Fatalf("changed err = %v", err)
 	}
 	store.quota = 3
-	if _, _, err := OpenClaim(context.Background(), ports, "acc-1", "station-1", "administrator", []string{"profile.edit"}, "key-2"); err != ErrClaimQuota {
+	if _, _, err := OpenClaim(context.Background(), ports, "acc-1", "station-2", "administrator", []string{"profile.edit"}, "key-2"); err != ErrClaimQuota {
 		t.Fatalf("quota err = %v", err)
 	}
 	if _, _, err := OpenClaim(context.Background(), ports, "", "station-1", "administrator", []string{"profile.edit"}, "key-3"); err != ErrClaimAuth {
@@ -243,6 +257,48 @@ func TestOpenClaimIdempotentConflictQuota(t *testing.T) {
 	}
 	if _, _, err := OpenClaim(context.Background(), ports, "acc-1", "station-1", "owner", []string{"profile.edit"}, "key-4"); err == nil {
 		t.Fatal("owner role must fail")
+	}
+}
+
+// BR-CLAIM-007: one open request for each account and station. The same key
+// still repeats it, another person and another station are not touched, and a
+// closed request leaves the place free.
+func TestOpenClaimRefusesASecondOneForTheStation(t *testing.T) {
+	store := &fakeClaimStore{}
+	ports := claimPorts(store)
+	open := func(account, station, role, key string) (Claim, bool, error) {
+		return OpenClaim(context.Background(), ports, account, station, role, []string{"profile.edit"}, key)
+	}
+	first := openTestClaim(t, ports, "key-1")
+	for _, state := range []string{"draft", "awaiting_proof", "checking", "needs_information", "in_review"} {
+		store.setState(first.ID, state)
+		for _, role := range []string{"administrator", "manager"} {
+			if claim, created, err := open("acc-1", "station-1", role, "other "+role); !errors.Is(err, ErrClaimDuplicate) || created || claim.ID != "" {
+				t.Fatalf("%s as %s: %+v, %v, %v", state, role, claim, created, err)
+			}
+		}
+	}
+	store.quota = maxOpenClaims
+	if _, _, err := open("acc-1", "station-1", "manager", "at the limit"); !errors.Is(err, ErrClaimDuplicate) {
+		t.Fatalf("at the limit: %v", err)
+	}
+	store.quota = 0
+	if again, created, err := open("acc-1", "station-1", "administrator", "key-1"); err != nil || created || again.ID != first.ID {
+		t.Fatalf("replay: %+v, %v, %v", again, created, err)
+	}
+	if _, created, err := open("acc-2", "station-1", "administrator", "key-2"); err != nil || !created {
+		t.Fatalf("another account: %v, %v", created, err)
+	}
+	if _, created, err := open("acc-1", "station-2", "administrator", "key-2"); err != nil || !created {
+		t.Fatalf("another station: %v, %v", created, err)
+	}
+	for _, state := range []string{"approved", "denied", "cancelled", "expired"} {
+		store.setState(first.ID, state)
+		next, created, err := open("acc-1", "station-1", "administrator", "after "+state)
+		if err != nil || !created {
+			t.Fatalf("after %s: %v, %v", state, created, err)
+		}
+		store.setState(next.ID, "cancelled")
 	}
 }
 

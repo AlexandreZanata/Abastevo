@@ -145,7 +145,7 @@ func TestMissionPlansUseIndexes_COIN22(t *testing.T) {
 			SELECT gen_random_uuid(),'token-'||n%500,n::text,s.id,'ETHANOL','L',3990,'STANDARD','',now()-n*interval '10 minutes','v1'
 			FROM (SELECT id,row_number() OVER () n FROM directory_stations, generate_series(1,2)) s;
 		INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) SELECT gen_random_uuid(),id,1,'VALIDATED','v1' FROM community_observations;
-		ANALYZE directory_stations; ANALYZE community_observations; ANALYZE community_observation_decisions`); err != nil {
+		ANALYZE directory_stations; ANALYZE community_observations; ANALYZE community_observation_decisions; ANALYZE community_mission_prices`); err != nil {
 		t.Fatal(err)
 	}
 	plans := map[string]string{}
@@ -170,6 +170,14 @@ func TestMissionPlansUseIndexes_COIN22(t *testing.T) {
 		plans[name] = explained.plan
 	}
 	for name, plan := range plans {
+		for _, line := range strings.Split(plan, "\n") {
+			if strings.HasPrefix(line, "  Buffers:") || strings.HasPrefix(line, "Execution Time:") {
+				t.Log(name, line)
+			}
+		}
+		if strings.Contains(plan, "community_observation_decisions") {
+			t.Errorf("%s replays decision history", name)
+		}
 		if !strings.Contains(plan, "Index") || strings.Contains(plan, "Seq Scan on community_observation") || strings.Contains(plan, "Seq Scan on directory_stations") {
 			t.Errorf("%s reads a whole table:\n%s", name, plan)
 		}
@@ -183,7 +191,7 @@ type explainer struct {
 }
 
 func (e *explainer) explain(ctx context.Context, sql string, args []any) {
-	rows, err := e.Querier.Query(ctx, "EXPLAIN (COSTS OFF) "+sql, args...)
+	rows, err := e.Querier.Query(ctx, "EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) "+sql, args...)
 	if err != nil {
 		e.plan = err.Error()
 		return
@@ -203,4 +211,65 @@ func (e *explainer) Query(ctx context.Context, sql string, args ...any) (pgx.Row
 func (e *explainer) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	e.explain(ctx, sql, args)
 	return e.Querier.QueryRow(ctx, sql, args...)
+}
+
+func TestMissionLatestPriceFollowsCorrectionsAndVisibility(t *testing.T) {
+	_, pool, _ := freshReader(t)
+	ctx := t.Context()
+	exec := func(query string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO directory_stations(id,display_name,state,municipality_code) VALUES(gen_random_uuid(),'Station','MT','5103403');
+ INSERT INTO community_observations(id,contributor_ref,client_submission_id,station_id,fuel_product,unit,amount_milli_brl,condition_kind,qualifier_key,received_at,policy_version)
+ SELECT gen_random_uuid(),'synthetic',n::text,id,'ETHANOL','L',3990,'STANDARD','',now()-n*interval '1 day','v1'
+ FROM directory_stations,generate_series(1,4)n WHERE state='MT';
+ INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version) SELECT gen_random_uuid(),id,1,'VALIDATED','v1' FROM community_observations;`)
+	check := func() {
+		t.Helper()
+		var match bool
+		err := pool.QueryRow(ctx, `SELECT (SELECT max(p.received_at) FROM community_mission_prices p WHERE p.visible AND p.validated)
+    IS NOT DISTINCT FROM (SELECT max(o.received_at) FROM community_observations o
+    WHERE o.hidden_at IS NULL AND o.deleted_at IS NULL
+    AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id=o.id ORDER BY sequence DESC LIMIT 1)='VALIDATED')`).Scan(&match)
+		if err != nil || !match {
+			t.Fatalf("latest eligible observation differs from history: %v", err)
+		}
+	}
+	check()
+	exec(`INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version)
+ SELECT gen_random_uuid(),id,seq,CASE seq WHEN 2 THEN 'VALIDATED' ELSE 'REJECTED' END,'v1'
+ FROM community_observations, (VALUES (3),(2)) s(seq) WHERE client_submission_id='1'`)
+	check()
+	exec(`UPDATE community_observations SET hidden_at=now() WHERE client_submission_id='2'`)
+	check()
+	exec(`UPDATE community_observations SET deleted_at=now() WHERE client_submission_id='3'`)
+	check()
+	exec(`BEGIN; UPDATE community_observations SET hidden_at=NULL; ROLLBACK`)
+	check()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `UPDATE community_observations SET hidden_at=NULL WHERE client_submission_id='2'`); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := pool.Exec(ctx, `INSERT INTO community_observation_decisions(id,observation_id,sequence,to_state,policy_version)
+ SELECT gen_random_uuid(),id,2,'REJECTED','v1' FROM community_observations WHERE client_submission_id='2'`)
+		done <- err
+	}()
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	check()
+	exec(`UPDATE community_observations SET deleted_at=now()`)
+	check()
 }

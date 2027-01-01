@@ -252,24 +252,24 @@
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 360,
       "height": 640,
-      "bytes": 26562,
-      "sha256": "22eff9f918f2fe5220ac0f962687a6f12dad8e28a5d3798f0a6a50439c3d1863"
+      "bytes": 26654,
+      "sha256": "0e66e2fbdd7bc52fc05db1142eb79a9439f148ddbaed9412c72ec41051ca684f"
     },
     {
       "file": "choose-city-05-home-with-city-720w.webp",
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 720,
       "height": 1280,
-      "bytes": 60478,
-      "sha256": "a24ed601f1a0efb4a54a0b79afaf3aa4f7ffc3e99f4b225e6375fa99666879f9"
+      "bytes": 62056,
+      "sha256": "637fd77b4d73d2c61a4142d9ccf40869a383a6038b849b97827326c7f7194b4d"
     },
     {
       "file": "choose-city-05-home-with-city-1080w.webp",
       "master": "docs/assets/app-tutorial/choose-city/05-home-with-city.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 92104,
-      "sha256": "4e662d969c04955b03bf1584c8194b31ed9e08eec015ce4f8fbc2dafc00093a9"
+      "bytes": 94850,
+      "sha256": "478da2e363614dbcf47695c50200219daf031b5c4bb078f0fa38a45f56ccb4dc"
     },
     {
       "file": "fuel-prices-01-anp-average-cards-360w.webp",
@@ -756,56 +756,56 @@
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 360,
       "height": 640,
-      "bytes": 31790,
-      "sha256": "b31c056a149fbaa04da6a8116d763ff10f0c5841ebc300b71b90b3186adc61b8"
+      "bytes": 27868,
+      "sha256": "bbaf9cbd70ebb706901dea4dc5ab787cb33089c128497a9c1e6d6225206b68eb"
     },
     {
       "file": "map-offline-04-offline-map-ready-720w.webp",
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 720,
       "height": 1280,
-      "bytes": 81004,
-      "sha256": "4f5417f6a921f7b8814eafdec25f54f97928a3f6f9f77f0fb6b3e765f3d7ebd1"
+      "bytes": 73588,
+      "sha256": "bfaf77481f2c18c1be7e49b9cc86ed4a2bc4d0ba06472d478b610aaf495713d2"
     },
     {
       "file": "map-01-stations-on-map-360w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 360,
       "height": 640,
-      "bytes": 32552,
-      "sha256": "48986c9157cd02b4377c660e7b20503e0e320a3eceb86de5e94123bb57d3e39c"
+      "bytes": 32248,
+      "sha256": "6f678405a3dd7bb764ab6997a8d9f90d0a2b73835202ec20c6281b6fec2b85fc"
     },
     {
       "file": "map-01-stations-on-map-720w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 720,
       "height": 1280,
-      "bytes": 85592,
-      "sha256": "fb933778061d14f58730518ded2d5e87153be97c0bbde5492b53a64a3fd979c5"
+      "bytes": 81786,
+      "sha256": "185692bff39d5dd41078228be5012b5863b833d379ef4afce44001818dba97f2"
     },
     {
       "file": "map-02-map-filters-360w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 360,
       "height": 640,
-      "bytes": 12474,
-      "sha256": "6436a09824fc231c4c463a55cad6b2f08ec29f469b9e1854e6d5dbafa10c00b2"
+      "bytes": 14686,
+      "sha256": "3f6bbfc16803f7a593150380b38d7224bda6b6f1ce12ee254aef69364d5fc49c"
     },
     {
       "file": "map-02-map-filters-720w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 720,
       "height": 1280,
-      "bytes": 28520,
-      "sha256": "17dfc4774a0bf36f17bef6d338a36d8f83de9ca6f966c1ac300fe02d20bbd090"
+      "bytes": 33112,
+      "sha256": "df9f8684f29a8cdc7e3553e6811fbab6d9563715fe0eb496752bcd80cf31ab52"
     },
     {
       "file": "map-02-map-filters-1080w.webp",
       "master": "docs/assets/app-tutorial/map/02-map-filters.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 45862,
-      "sha256": "651dc6a5ea27c86adf19cdf2dd1f2d8f97db8b07b4010d470086df7a5b5d97e3"
+      "bytes": 52854,
+      "sha256": "72220fdb538dd789488c0ef032376828fda9f5146665d1e2539d9fca8c6119d7"
     },
     {
       "file": "map-03-station-sheet-360w.webp",
@@ -892,24 +892,24 @@
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 360,
       "height": 640,
-      "bytes": 16322,
-      "sha256": "b5894cf8a999d044c9cb35d03a42781fa3ad58a244b54f915c6d041103cf3fa4"
+      "bytes": 18250,
+      "sha256": "7ae48b6c1c6e88089bd3e0c953ed2c86e92cd5b02e9fc7d6fd068e0b1738fda0"
     },
     {
       "file": "survey-weeks-01-open-week-picker-720w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 720,
       "height": 1280,
-      "bytes": 36650,
-      "sha256": "8750e192984f4eec1a49f569f87345f7b4384476bd4270a5c36f812dcd5483b7"
+      "bytes": 40756,
+      "sha256": "d604c4c9c1175f1a1f340095dca853ff427e60176f4eb8ee33dd8c84dd00012d"
     },
     {
       "file": "survey-weeks-01-open-week-picker-1080w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/01-open-week-picker.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 56810,
-      "sha256": "17afc23fc0a11e27a1f0202d439dd20eb74ca72b015d401689dad5da7688111f"
+      "bytes": 63532,
+      "sha256": "d10f3db0aca35c428593d7b3d50cd12c42e9af4a56e34d5f1c8ddb520338899d"
     },
     {
       "file": "survey-weeks-02-week-list-360w.webp",
@@ -1933,96 +1933,96 @@
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 360,
       "height": 640,
-      "bytes": 17174,
-      "sha256": "346ecad805f7930fe34a65e781eba843a1dd0bea2b22e7725bdf02852c7751d6"
+      "bytes": 31212,
+      "sha256": "6bd9e0b903c7c9f5b9f029c6932c8cf9144a14583498567fbb5fb720fbdd58db"
     },
     {
       "file": "games-01-games-hub-720w.webp",
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 720,
       "height": 1280,
-      "bytes": 38392,
-      "sha256": "f17c2e7a0a5de51684afe94e7dce7e1535ee8beccfea73d09b9d3494083cf6b7"
+      "bytes": 70942,
+      "sha256": "f076304758b0c8dbbaec96ed78157662003c5f85b1c3744f912e6ace52741779"
     },
     {
       "file": "games-01-games-hub-1080w.webp",
       "master": "docs/assets/app-tutorial/games/01-games-hub.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 58880,
-      "sha256": "956111a48b935ec9dc0ce26dab969c31a11b27ac22fa6d95ec2845a8457f6373"
+      "bytes": 108928,
+      "sha256": "9d86a835052765f1fe7057de7d3a1f72c0d3bae5821dff51f7f8cf1bf3c15b01"
     },
     {
-      "file": "games-02-second-game-360w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-360w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 360,
       "height": 640,
-      "bytes": 14608,
-      "sha256": "3d71ce282795706da2801e46a96689e12862d0216871cca2bb6dc3777a538f01"
+      "bytes": 20334,
+      "sha256": "ba268c7a846b8addfb36e02fc7b489d4d77c6d47d8f07cb86db216778c0fb75b"
     },
     {
-      "file": "games-02-second-game-720w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-720w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 720,
       "height": 1280,
-      "bytes": 32886,
-      "sha256": "dcd38937df230bbb5548365a14481a10171ee68d03d96cad83e45fd01b6c3e93"
+      "bytes": 43982,
+      "sha256": "ceebe60d038c5abd893c68fa7d7b94da34ff6ce1b408e800d445f8f7be9b1f51"
     },
     {
-      "file": "games-02-second-game-1080w.webp",
-      "master": "docs/assets/app-tutorial/games/02-second-game.png",
+      "file": "games-02-game-in-progress-1080w.webp",
+      "master": "docs/assets/app-tutorial/games/02-game-in-progress.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 51912,
-      "sha256": "52584a96e9609d249bb6cb4e18ae267d449c72561f7863f20faf4002b803b5df"
+      "bytes": 67442,
+      "sha256": "ffb87c4abb1536dbcba50ba51da85c5bfff792325c8890c9a379ec4de9044b4e"
     },
     {
       "file": "games-03-how-to-play-360w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 360,
       "height": 640,
-      "bytes": 17376,
-      "sha256": "cdf72f58376a9c933bdcda9b993ddac0e2a17e6e0e6d26295b76adba37b98b6d"
+      "bytes": 19112,
+      "sha256": "d38808460fa061c1777288dd1dc4222a3beadb89202b93c434f18415e2a8257c"
     },
     {
       "file": "games-03-how-to-play-720w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 720,
       "height": 1280,
-      "bytes": 39658,
-      "sha256": "cb3daf3c4c15b5b895a3ca020660bf676196daefeb53fcf2b47a32716cf854dc"
+      "bytes": 40912,
+      "sha256": "4fcd70d7c41adf558d94d26035f2e14c32a438627a9d2cab02dd9a2d176027be"
     },
     {
       "file": "games-03-how-to-play-1080w.webp",
       "master": "docs/assets/app-tutorial/games/03-how-to-play.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 60062,
-      "sha256": "a3c16a5cdd08dfe161efebd19f7bb8a550e4790d14b9cfbfb76c708ec6524700"
+      "bytes": 64778,
+      "sha256": "68799d0ceb0dfc1e4508323dbeca50e649c98c2d255c12996c1d34511619a8ae"
     },
     {
       "file": "games-04-match-over-360w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 360,
       "height": 640,
-      "bytes": 14286,
-      "sha256": "56b9d35fb7b80abcbd197b8221575b220f8a69c2fc9b78168903ff5d9a953a49"
+      "bytes": 16310,
+      "sha256": "435896dd540f5a3972ad9311450e9b575e6bf1648a35e22da359b1e089c2a5c9"
     },
     {
       "file": "games-04-match-over-720w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 720,
       "height": 1280,
-      "bytes": 31550,
-      "sha256": "92253e47bcaa85fb06b1a8a78bf0b3ac65d3fe6ed93cd3b17582d12f0f7334e1"
+      "bytes": 35288,
+      "sha256": "72e371388225d599ff127be750d31778c062419e27ed38a69d1ba588f3e4d075"
     },
     {
       "file": "games-04-match-over-1080w.webp",
       "master": "docs/assets/app-tutorial/games/04-match-over.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 48584,
-      "sha256": "b88d584c2b94f6b85fc1ae3dd0327697a9ce28c6642d88a8790d1d3bf399e7da"
+      "bytes": 53828,
+      "sha256": "c0efeba1f3315a9a0a4df29341fdebd6078e64a1ad5775845a19ca024e43c072"
     },
     {
       "file": "map-08-ev-charger-sheet-360w.webp",
@@ -2053,96 +2053,96 @@
       "master": "docs/assets/app-tutorial/photo-review/01-photo.png",
       "width": 360,
       "height": 640,
-      "bytes": 18550,
-      "sha256": "8a2ec065e5248c35b364740ba5046b98b8b1c0789827065b6a650a998a984491"
+      "bytes": 19324,
+      "sha256": "2a23f2db36f34dfe6c7b9aedffa89c072ea1a221097cfc5561cec6577eb45dfe"
     },
     {
       "file": "photo-review-01-photo-720w.webp",
       "master": "docs/assets/app-tutorial/photo-review/01-photo.png",
       "width": 720,
       "height": 1280,
-      "bytes": 41456,
-      "sha256": "4a37806a63bc2ee953038d10194944231bb311b9cd17e26ad1cefaffff8f2e0a"
+      "bytes": 43666,
+      "sha256": "219b1aca8bd165f70a37e72cafd57cf66d384b49b706b482717c326ee6481da9"
     },
     {
       "file": "photo-review-01-photo-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-review/01-photo.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 65102,
-      "sha256": "ba81b0c50486fb660a5a8a2490bc476d5ee5232889a92a4cb751a3e37fd6762c"
+      "bytes": 67948,
+      "sha256": "aa4132411a9562c385b5877de1bd45bd5478d06802cbfb4e58ffe94f9bb29a67"
     },
     {
       "file": "photo-review-02-values-360w.webp",
       "master": "docs/assets/app-tutorial/photo-review/02-values.png",
       "width": 360,
       "height": 640,
-      "bytes": 18748,
-      "sha256": "c33a3a2d35d5532dac9cf646ba756e1b3b470341983cd94c8327b43480b4344d"
+      "bytes": 19282,
+      "sha256": "df4dfafb400ce980f6e56c73bb9858706c38f34e28a43871e0722ef2363d7694"
     },
     {
       "file": "photo-review-02-values-720w.webp",
       "master": "docs/assets/app-tutorial/photo-review/02-values.png",
       "width": 720,
       "height": 1280,
-      "bytes": 41566,
-      "sha256": "8084c86a942f04ad8af1b9468b832289c2105714dee1f20917b331145f276feb"
+      "bytes": 43436,
+      "sha256": "80f05b5d821db40370484e8773b8683059dff1aedc1602cce88a36a95bb48393"
     },
     {
       "file": "photo-review-02-values-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-review/02-values.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 65334,
-      "sha256": "2b94f24de3c1c37af5c5c7049a4ba17c2d8fae82945085858142d71fa7295da4"
+      "bytes": 67284,
+      "sha256": "186fa48c31602b50afa7a7560faa1dc5cd4caf9cf36e360c78af25643515bad1"
     },
     {
       "file": "photo-review-03-send-360w.webp",
       "master": "docs/assets/app-tutorial/photo-review/03-send.png",
       "width": 360,
       "height": 640,
-      "bytes": 17174,
-      "sha256": "f703242dd3498bc8c13f7215ed0336b9b40d26be4e60a47ebf8426039a0a7738"
+      "bytes": 17938,
+      "sha256": "43e9e6e294158d177d840ad07801903fab61a6347c9a7ebcc8c3cfb9ca3ce14b"
     },
     {
       "file": "photo-review-03-send-720w.webp",
       "master": "docs/assets/app-tutorial/photo-review/03-send.png",
       "width": 720,
       "height": 1280,
-      "bytes": 38204,
-      "sha256": "55c69892f89b8d2facaa4570b42b2e9fe8787e21ec118432c5348b0433359c1e"
+      "bytes": 40092,
+      "sha256": "a2c36db02d9c4a4c2b7e689b3e5c54c5ba59d137300011f3e7ea68e91f39150d"
     },
     {
       "file": "photo-review-03-send-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-review/03-send.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 59904,
-      "sha256": "d8e5fccddafe02aa5ce413129eed88d0312b599e92e2a891df4ab73521c125eb"
+      "bytes": 62704,
+      "sha256": "65580b48d1d1a50e517440b6cf21c65207ce06691e6c0fe9d0fabd77b1616466"
     },
     {
       "file": "photo-review-04-choose-fuel-360w.webp",
       "master": "docs/assets/app-tutorial/photo-review/04-choose-fuel.png",
       "width": 360,
       "height": 640,
-      "bytes": 18830,
-      "sha256": "f302825fa23e51d0e3a6fb5c7a4db68e45ef790ae3e0dfbf0edb31444a22031c"
+      "bytes": 18094,
+      "sha256": "3330e8794e0298c2a50df1d4018bff42940eb5ee21996c4dbb32b94975387f0e"
     },
     {
       "file": "photo-review-04-choose-fuel-720w.webp",
       "master": "docs/assets/app-tutorial/photo-review/04-choose-fuel.png",
       "width": 720,
       "height": 1280,
-      "bytes": 42934,
-      "sha256": "05aa2ed051aca6f565a185ddb1fd36d967b257aaceffb5b0400651aaab071248"
+      "bytes": 41884,
+      "sha256": "5e79b6532520f20734d120c31f39652a6a86e408294f8b7d7291aaa41fb9949c"
     },
     {
       "file": "photo-review-04-choose-fuel-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-review/04-choose-fuel.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 67282,
-      "sha256": "1dae690aaeb879d3a7b39f44339c2c091ba54cb7858ff37ea9a94c27e698e856"
+      "bytes": 65462,
+      "sha256": "998e93b5e7fcd2c485d7be2f409c807e45f7a98205e8c9705f801922f6ba7b69"
     },
     {
       "file": "photo-send-01-saved-360w.webp",
@@ -2413,24 +2413,24 @@
       "master": "docs/assets/app-tutorial/contribute-price/06-photo-attached.png",
       "width": 360,
       "height": 640,
-      "bytes": 12590,
-      "sha256": "31f5b9040823cca930b81ca9b488d5313aa4b285f7174b9e608c09801fb7bc49"
+      "bytes": 12884,
+      "sha256": "62df2c54e674a7054847ec1f2b4fa2cd6654e65328e1db418523527565ab1c0d"
     },
     {
       "file": "contribute-price-06-photo-attached-720w.webp",
       "master": "docs/assets/app-tutorial/contribute-price/06-photo-attached.png",
       "width": 720,
       "height": 1280,
-      "bytes": 26174,
-      "sha256": "3eb8d733ae2edd9916f1068f4eb575e2a1ddd6eac1031515591d5ee56677169b"
+      "bytes": 26738,
+      "sha256": "cc1009712d55fde9bbb1c1e6760df9d12d7e4824c61a72a240cd1992abd249f3"
     },
     {
       "file": "contribute-price-06-photo-attached-1080w.webp",
       "master": "docs/assets/app-tutorial/contribute-price/06-photo-attached.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 41088,
-      "sha256": "1690204b60e5680c8910dbb9ba47ba554f95bb16bed9dbec8e7b87297598f290"
+      "bytes": 41204,
+      "sha256": "af04c5ef7d0f3b34db37e54096bac52641492460839661b2ea6be7ca9a427f87"
     }
   ]
 }

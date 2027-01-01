@@ -295,7 +295,7 @@ def test(browser):
     shot(page, 'fleet-phone')
     with page.expect_download() as fleet_file:
         review.get_by_text('Confirmar e baixar CSV').click()
-    assert fleet_file.value.path().read_text().endswith(';36000.000;22644000;120;900;30;108000;36000;1\n')
+    assert fleet_file.value.path().read_text().endswith(';36000;22644000;120;900;30;108000;36000;1\n')
     assert status(estimate['receipt'])['structuredContent'] == {'status': 'confirmed'}
     assert rpc(token, 'tools/call', fleet, 22)['result']['isError']
     review.wait_for(state='detached')
@@ -387,7 +387,7 @@ def sdk_test(browser):
                         with page.expect_download() as file:
                             review.get_by_text('Confirmar e baixar CSV').click()
                         assert file.value.path().read_text().endswith(
-                            f';{trips * 40}.000;{trips * 40 * 629};120;{trips};30;{trips * 120};{trips * 40};1\n')
+                            f';{trips * 40};{trips * 40 * 629};120;{trips};30;{trips * 120};{trips * 40};1\n')
                         result = 'confirmed'
                     review.wait_for(state='detached')
                 elif message.get('revoke'):

@@ -279,7 +279,7 @@ Room database name: `anp_fuel.db`
 Baseline schema is version 4 (see `AnpFuelDatabase.kt` and `data/schemas/`); the SQL below shows the version-1 shape.
 
 ```sql
--- Survey metadata (immutable once imported — BR-003)
+-- Survey metadata (kept once imported; a corrected file updates its prices — BR-003)
 CREATE TABLE survey_week (
     id              TEXT PRIMARY KEY NOT NULL,
     start_date      TEXT NOT NULL,          -- ISO-8601 LocalDate

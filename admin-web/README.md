@@ -4,7 +4,7 @@ Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, the visits of
 [Abastevo Coins](../docs/product/community/coins.md) that wait for a person, forum and its agenda, audit,
 the [help reports](../docs/product/helpdesk.md) of app accounts,
-the daily usage funnel, the state of the data sources, the owner's indicators, the [active defence](../docs/security/active-defense.md), the
+the daily usage funnel, the state of the data sources, the health of the modules, the owner's indicators, the [active defence](../docs/security/active-defense.md), the
 [Pauta affiliate panel](../docs/product/pauta-affiliates.md), the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
@@ -16,6 +16,10 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/session.ts` | Sign-in, invitation, the end of a session, its warning and the sign-out (BO-110, BO-111). |
+| `src/forum.ts` | Forum: publications, the open one, comments that wait and the rights of the sources. |
+| `src/contributors.ts` | Contributors: requests, the GitHub list, direct link and visibility of a profile. |
+| `src/auditview.ts`, `src/audit.ts` | Audit page, and the Portuguese names of its actions. |
 | `src/security.ts` | The optional second factor of the person signed in; in the menu only while the server has it. |
 | `src/agenda.ts` | Forum agenda: waiting posts by day, drafts, and the desk that writes, previews and schedules a post in Brasília time. |
 | `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
@@ -34,13 +38,14 @@ station lookups). It is not the company app
 | `src/dom.ts` | Shared safe text and DOM helpers, commands and paged lists. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/sources.ts` | State of the data sources, with the Portuguese words for every code of `contracts/testdata/anp-source`. Read-only. |
-| `src/app.ts` | Page wiring and rendering. |
+| `src/modules.ts` | Saúde dos módulos (owner only): the modules with a problem, all of them with their checks, and the incidents of the [module contracts](../docs/operations/module-health.md). Read-only. |
+| `src/app.ts` | Which page an address opens, and what the person may see. |
 | `scripts/portal.mjs` | Menu of the panel, in the shared frame of the [portal design system](../docs/product/portal-design-system.md). |
 | `static/app/index.html` | Single shell served for every admin route. |
 | `static/assets/admin.css` | What the pages add to the shared frame. |
 | `static/404.html`, `robots.txt`, `_headers` | Noindex fallback, disallow-all, CSP/cache rules. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (tsc, fingerprinting, landing styles/fonts/brand copy) and dist verification. |
-| `tests/` | Node test runner suites. `dist/` is the gitignored output. |
+| `tests/` | Node test runner suites. `tests/support/` has the page double and the check that a command repeats its operation. `dist/` is the gitignored output. |
 
 ## Commands
 
@@ -69,9 +74,19 @@ never enters Git.
   The fallback page carries no module hints and no API is prefetched.
 - Render data with `textContent`/`createElement` only.
 - The CSRF token lives in a module variable, never in web storage. In-app
-  navigation uses `history.pushState`; every full load starts at login. Any
-  401 on an authenticated call returns to `/admin/login/`.
+  navigation uses `history.pushState`; every full load starts at login and then
+  opens the page it asked for. The first 401 of the open session returns to
+  `/admin/login/` with a reason; one of an earlier session changes nothing.
+- No request keeps a session alive on a timer. An answer that used the session
+  starts its idle time again; 25 minutes later the page only warns.
 - Every mutation sends `X-Admin-CSRF` and an `Idempotency-Key`.
+- A form sends through `Commands` in `dom.ts` (BO-112): one command at a time, a
+  status line, and the same operation again after a lost answer. A command and
+  what undoes it share one instance.
+- Each page has `leave()`, which drops its records and makes late answers write
+  nothing, and is in `pages` of `app.ts`. One with `Commands`, or where a typed
+  text or a chosen filter stays after that, also has `reset()` and is in
+  `keepers`: it runs for another person and at `Sair` (BO-113).
 - The admin key is never displayed, logged or stored; the input is a cleared
   `type=password` field with autocomplete off.
 

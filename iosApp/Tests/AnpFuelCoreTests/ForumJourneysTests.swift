@@ -553,6 +553,31 @@ private final class TopicReplies: @unchecked Sendable {
 }
 
 extension ForumJourneysTests {
+    /// B-BR-FOR-06: the cases of ForumBodyParserTest of Android.
+    func testTheTextOfAPostIsLaidOutOnlyByItsLines() {
+        XCTAssertEqual(
+            ForumBodyBlock.all(in: "Intro paragraph.\n\nA regra prática dos 70%\r\n \n- Até 0,70: etanol.\n- Acima: gasolina.\n\nFinal text."),
+            [
+                .paragraph("Intro paragraph."), .heading("A regra prática dos 70%"),
+                .bullets(["Até 0,70: etanol.", "Acima: gasolina."]), .paragraph("Final text."),
+            ]
+        )
+        let limit = String(repeating: "x", count: 80)
+        XCTAssertEqual(
+            ForumBodyBlock.all(in: "Ends with colon:\n\nLine one\nline two\n\n\(limit)\n\n\(limit)x\n\nSteps:\n- one\nnot a bullet"),
+            [
+                .paragraph("Ends with colon:"), .paragraph("Line one\nline two"), .heading(limit), .paragraph(limit + "x"),
+                .paragraph("Steps:\n- one\nnot a bullet"),
+            ]
+        )
+        let marks = "**Negrito** e # título, [link](https://example.com), @nome e https://example.com ficam."
+        XCTAssertEqual(
+            ForumBodyBlock.all(in: "# Título **forte**\n\n* item\n* outro\n\n\(marks)\n\n<b>x</b>"),
+            [.heading("# Título **forte**"), .paragraph("* item\n* outro"), .paragraph(marks), .heading("<b>x</b>")]
+        )
+        XCTAssertEqual(ForumBodyBlock.all(in: " \n\n "), [])
+    }
+
     func testPublicShareIncludesOnlyTitleExcerptAndSourceOnce() {
         let home = "https://abastevo.com.br/"
         let post = ForumPublicPost(

@@ -70,7 +70,7 @@ at the collection date.
 
 ## In the app
 
-The abastevo Android app, still in development, does similar math for the
+The abastevo Android app does similar math for the
 whole tank, with the week's reference price:
 
 1. In "Vehicles", tap the "+" button and enter the "Vehicle name" and the

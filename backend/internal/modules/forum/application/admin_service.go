@@ -68,10 +68,20 @@ type MutationRunner interface {
 	Mutate(context.Context, adminapp.Mutation, func(context.Context, pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error)) (adminapp.MutationResult, error)
 }
 
+// PendingComment is a comment of the review queue with what the reviewer needs
+// to understand it (B-BR-FOR-08). ParentText is nil for a comment that answers
+// the post, and empty when the answered comment was removed.
+type PendingComment struct {
+	domain.Comment
+	PostTitle  string
+	ParentText *string
+}
+
 // CommentReviewStore is the persistence port for the comment review queue.
 type CommentReviewStore interface {
-	ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]domain.Comment, error)
+	ListCommentsPendingReview(ctx context.Context, cursorCreatedAt *time.Time, cursorID *string, limit int) ([]PendingComment, error)
 	ReviewCommentTx(ctx context.Context, tx pgx.Tx, commentID string, expectedRevision int, approve bool, auditRef string) (*domain.Comment, error)
+	GetCommentByID(ctx context.Context, id string) (*domain.Comment, error)
 }
 
 // AdminCommentView is the operator projection of a comment under review. It
@@ -88,6 +98,9 @@ type AdminCommentView struct {
 	CreatedAt        time.Time               `json:"created_at"`
 	UpdatedAt        time.Time               `json:"updated_at"`
 	PublishedAt      *time.Time              `json:"published_at,omitempty"`
+	// Only the queue fills these two.
+	PostTitle  string  `json:"post_title,omitempty"`
+	ParentText *string `json:"parent_text,omitempty"`
 }
 
 func adminCommentView(c domain.Comment) AdminCommentView {
@@ -123,7 +136,9 @@ func (s *AdminService) ListPendingComments(ctx context.Context, cursorCreatedAt 
 	}
 	out := make([]AdminCommentView, 0, len(comments))
 	for _, c := range comments {
-		out = append(out, adminCommentView(c))
+		view := adminCommentView(c.Comment)
+		view.PostTitle, view.ParentText = c.PostTitle, c.ParentText
+		out = append(out, view)
 	}
 	return out, nil
 }
@@ -142,6 +157,7 @@ func (s *AdminService) ReviewComment(ctx context.Context, m adminapp.Mutation, i
 		action = "admin.forum.comment.publish"
 	}
 
+	var done *AdminCommentView
 	res, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		reviewed, err := s.Comments.ReviewCommentTx(ctx, tx, id, expectedRevision, approve, m.Key)
 		if err != nil {
@@ -151,10 +167,11 @@ func (s *AdminService) ReviewComment(ctx context.Context, m adminapp.Mutation, i
 		// Audit records the state transition only, never the comment text.
 		before, _ := json.Marshal(map[string]any{"publication_state": domain.StatePendingReview, "revision": expectedRevision})
 		after, _ := json.Marshal(map[string]any{"publication_state": view.PublicationState, "revision": view.Revision})
-		body, err := json.Marshal(view)
+		body, err := json.Marshal(commandResult{ID: view.ID, Revision: view.Revision, PublicationState: view.PublicationState, Visibility: view.Visibility})
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		done = &view
 		return adminapp.MutationResult{Status: 200, Body: body}, []adminapp.AuditEvent{{
 			Action: action, TargetType: "forum_comment", TargetID: view.ID,
 			Reason: m.Reason, Before: before, After: after,
@@ -164,11 +181,7 @@ func (s *AdminService) ReviewComment(ctx context.Context, m adminapp.Mutation, i
 		return nil, err
 	}
 
-	var view AdminCommentView
-	if err := json.Unmarshal(res.Body, &view); err != nil {
-		return nil, err
-	}
-	return &view, nil
+	return s.commentAnswer(ctx, done, res)
 }
 
 func (s *AdminService) now() time.Time {
@@ -384,6 +397,7 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 
 	now := s.now()
 
+	var done *domain.Post
 	res, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		current, err := s.Store.GetPostForUpdateTx(ctx, tx, in.ID)
 		if err != nil {
@@ -397,6 +411,7 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 		}
 
 		beforeAudit := current.AuditView()
+		priorTitle, priorExcerpt := current.Title, current.Excerpt
 
 		// Apply edits
 		current.Title = strings.TrimSpace(in.Title)
@@ -421,6 +436,11 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 
 		if err := current.Validate(); err != nil {
 			return adminapp.MutationResult{}, nil, err
+		}
+		if current.PublicationState == domain.StatePublished {
+			if err := checkPublishedEdit(ctx, tx, s.Store, current, priorTitle, priorExcerpt); err != nil {
+				return adminapp.MutationResult{}, nil, err
+			}
 		}
 
 		if err := s.Store.UpdateEditorialTx(ctx, tx, current, in.ExpectedRevision); err != nil {
@@ -473,10 +493,11 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 			},
 		}
 
-		body, err := json.Marshal(current)
+		body, err := storedPost(current)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		done = current
 
 		return adminapp.MutationResult{Status: 200, Body: body}, events, nil
 	})
@@ -484,11 +505,28 @@ func (s *AdminService) EditPost(ctx context.Context, m adminapp.Mutation, in Edi
 		return nil, err
 	}
 
-	var updated domain.Post
-	if err := json.Unmarshal(res.Body, &updated); err != nil {
-		return nil, err
+	return s.postAnswer(ctx, done, res)
+}
+
+// checkPublishedEdit keeps the rules of publication for words that reach readers
+// at once. Only what the edit brings in is checked, so a correction still works
+// after the decision about the source changed.
+func checkPublishedEdit(ctx context.Context, tx pgx.Tx, store sourceReader, post *domain.Post, priorTitle, priorExcerpt string) error {
+	if err := post.CheckText(); err != nil {
+		return err
 	}
-	return &updated, nil
+	newTitle, newExcerpt := post.Title != priorTitle, post.Excerpt != "" && post.Excerpt != priorExcerpt
+	if post.Kind != domain.KindNews || !newTitle && !newExcerpt {
+		return nil
+	}
+	src, err := store.GetSourceTx(ctx, tx, post.SourceID)
+	if err != nil {
+		return err
+	}
+	if newTitle && !src.TitleAllowed || newExcerpt && !src.ExcerptAllowed {
+		return domain.ErrMissingRights
+	}
+	return nil
 }
 
 // PublishPost transitions an editorial post to PUBLISHED state with monotonic
@@ -504,12 +542,16 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 
 	now := s.now()
 
+	var done *domain.Post
 	res, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		current, err := s.Store.GetPostForUpdateTx(ctx, tx, id)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 
+		if err := current.CheckText(); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
 		beforeAudit := current.AuditView()
 		if err := publishTx(ctx, tx, s.Store, current, publication{
 			revision: expectedRevision, actor: "ADMIN", auditRef: m.Key, reason: "editorial_publish", at: now,
@@ -539,10 +581,11 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 			})
 		}
 
-		body, err := json.Marshal(current)
+		body, err := storedPost(current)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		done = current
 
 		return adminapp.MutationResult{Status: 200, Body: body}, events, nil
 	})
@@ -550,11 +593,7 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 		return nil, err
 	}
 
-	var published domain.Post
-	if err := json.Unmarshal(res.Body, &published); err != nil {
-		return nil, err
-	}
-	return &published, nil
+	return s.postAnswer(ctx, done, res)
 }
 
 // SetVisibility toggles the visibility of an existing post.
@@ -568,6 +607,7 @@ func (s *AdminService) SetVisibility(ctx context.Context, m adminapp.Mutation, i
 
 	now := s.now()
 
+	var done *domain.Post
 	res, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		current, err := s.Store.GetPostForUpdateTx(ctx, tx, id)
 		if err != nil {
@@ -622,10 +662,11 @@ func (s *AdminService) SetVisibility(ctx context.Context, m adminapp.Mutation, i
 			},
 		}
 
-		body, err := json.Marshal(current)
+		body, err := storedPost(current)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		done = current
 
 		return adminapp.MutationResult{Status: 200, Body: body}, events, nil
 	})
@@ -633,11 +674,7 @@ func (s *AdminService) SetVisibility(ctx context.Context, m adminapp.Mutation, i
 		return nil, err
 	}
 
-	var updated domain.Post
-	if err := json.Unmarshal(res.Body, &updated); err != nil {
-		return nil, err
-	}
-	return &updated, nil
+	return s.postAnswer(ctx, done, res)
 }
 
 // GetPost retrieves post detail for administrative review/preview.
@@ -685,6 +722,7 @@ func (s *AdminService) RejectPost(ctx context.Context, m adminapp.Mutation, id s
 
 	now := s.now()
 
+	var done *domain.Post
 	res, err := s.Runner.Mutate(ctx, m, func(ctx context.Context, tx pgx.Tx) (adminapp.MutationResult, []adminapp.AuditEvent, error) {
 		current, err := s.Store.GetPostForUpdateTx(ctx, tx, id)
 		if err != nil {
@@ -746,10 +784,11 @@ func (s *AdminService) RejectPost(ctx context.Context, m adminapp.Mutation, id s
 			},
 		}
 
-		body, err := json.Marshal(current)
+		body, err := storedPost(current)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
+		done = current
 
 		return adminapp.MutationResult{Status: 200, Body: body}, events, nil
 	})
@@ -757,11 +796,7 @@ func (s *AdminService) RejectPost(ctx context.Context, m adminapp.Mutation, id s
 		return nil, err
 	}
 
-	var rejected domain.Post
-	if err := json.Unmarshal(res.Body, &rejected); err != nil {
-		return nil, err
-	}
-	return &rejected, nil
+	return s.postAnswer(ctx, done, res)
 }
 
 // Helper to check valid UUID

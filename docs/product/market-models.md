@@ -60,6 +60,12 @@ residuals. A difference on even one key blocks preparation. Discard the fuel
 dimension after checking it for duplicates. The tool never estimates a
 model's fuel or a fuel's model mix.
 
+* **B-BR-MARKET-MODELS-01 · Grand total of the fuel table.** The last row may
+  carry only a count, without UF, municipality or fuel, when that count is
+  the sum of every row above it. It is checked and never added. Any other
+  value, a row after it or a label in it refuses the file. The official
+  August 2026 table ends this way.
+
 ## Rules version `renavam-brands-v1`
 
 The code table lives in [models.py](../../tools/market-prep/models.py). Read
@@ -78,9 +84,16 @@ retained by its digest, is the audit copy for spellings.
 | `JTA/SUZUKI EN125 YES`, `JTA-SUZUKI/BLVM1800R BZS` | Suzuki for these reviewed prefixes only. |
 | `SR/RANDON SR CA`, `REB/ARTESANAL` | Retain the full official description. Neither SR nor REB is a brand. |
 
+* **B-BR-MARKET-MODELS-02 · A missing description.** Convert each description
+  to NFC before comparing and adding, so two spellings that differ only in
+  that form are one description. `Sem Informação`, `Não Identificado` and
+  `Não se Aplica` mark a missing description in any case, with or without
+  accents. Its vehicles are unknown and never enter a list. The manufacture
+  year and the geographic residuals keep their exact official spelling, and
+  another one refuses the file.
+
 The exact brand codes deliberately cover only reviewed spellings. All
-unrecognized codes stay in the unknown count. `Sem Informação`, `Não
-Identificado` and `Não se Aplica` mark missing combined descriptions.
+unrecognized codes stay in the unknown count.
 The review month has 6,570,856 unassigned brands and 104,076 unassigned
 descriptions among records with known geography. A direct check in Sorriso
 sums 35,463 Honda units across the recognized codes. The exact label

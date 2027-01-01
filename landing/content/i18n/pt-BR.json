@@ -5,10 +5,10 @@
     "reviewedAt": "2026-12-19"
   },
   "ai": {
-    "status": "Guia de conexão",
+    "status": "Em teste",
     "cta": "Escolher meu chat",
     "guide": "Como conectar seu chat",
-    "intro": "Escolha o serviço que você usa. As telas mostram as opções das contas de teste e podem variar conforme o plano e a organização.",
+    "intro": "Veja como foi o teste em cada serviço. Se o Abastevo não aparecer no seu chat, a conexão ainda não está disponível para você. As telas são de contas de teste e podem variar conforme o plano e a organização.",
     "account": "Use a chave da conta somente em www.abastevo.com.br. Nunca envie a chave no chat.",
     "portal": "Abrir painel do Abastevo",
     "google": "Entro com Google. Onde encontro a chave?",
@@ -26,7 +26,8 @@
     "estimate": "Estimativa mensal",
     "price": "Preço de exemplo",
     "pending": "Este exemplo não envia nada ao chat.",
-    "disclosure": "Original em português."
+    "disclosure": "Original em português.",
+    "search": "Esta página liga a sua conta a um chat. Para pesquisar e citar sem conta, use o"
   },
   "share": {
     "guide": "Compartilhar guia",
@@ -371,7 +372,7 @@
     },
     "team": "Equipe abastevo",
     "skip": "Pular para o conteúdo",
-    "breadcrumb": "Navegação estrutural",
+    "breadcrumb": "Caminho da página",
     "home": "Início",
     "guides": "Guias",
     "tools": "Ferramentas",
@@ -431,6 +432,7 @@
     "footerApi": "Abastevo API (Desenvolvedores)",
     "ai": "IA",
     "footerAI": "Assistentes de IA",
+    "footerAISearch": "Guia para pesquisa com IA",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
     "footerPauta": "Pauta para redações",
@@ -764,7 +766,7 @@
       "state": {
         "title": "Pedágios {inState}: preços por rodovia",
         "headline": "Pedágios {inState}",
-        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. Cada preço mostra a fonte e a data.",
+        "summary": "Pontos de cobrança: {count}. Rodovias: {roads}. {origin} Cada preço mostra a fonte e a data.",
         "description": "Preços de pedágio {inState} por rodovia: carro, moto e caminhão por eixo. Pontos de cobrança: {count}. Cada valor com fonte e data."
       },
       "brand": {
@@ -938,6 +940,7 @@
       "calculate": "Calcular o frete",
       "colCargo": "Tipo de carga",
       "axles": "{count} eixos",
+      "cellBetween": " R$ por km; carga e descarga: R$ ",
       "cellNote": "Em cada célula: deslocamento (CCD), em R$ por km, e abaixo carga e descarga (CC), em R$. Traço: a ANTT não publica valor para essa combinação.",
       "tableA": "Tabela A: caminhão ou composição completa",
       "tableB": "Tabela B: só o cavalo mecânico",
@@ -963,6 +966,9 @@
       "open": "Abrir a fonte",
       "independent": "A abastevo é independente e não representa a ANTT, a ANP, a ANEEL, o Inmetro ou qualquer concessionária.",
       "tolls": "Dados reunidos em {date}, das tabelas da ANTT e do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
+      "tollsMap": "Dados reunidos em {date}, do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
+      "gathered": "Dados da ANTT e do OpenStreetMap, reunidos em {date}.",
+      "gatheredMap": "Dados do OpenStreetMap, reunidos em {date}.",
       "operators": "Dados reunidos em {date}, dos sites das concessionárias, da ANTT e do OpenStreetMap.",
       "economy": "Programa Brasileiro de Etiquetagem Veicular (Inmetro), tabela de {edition}.",
       "energy": "Tarifas homologadas pela ANEEL (TE + TUSD, residencial B1), com a vigência de cada distribuidora na tabela.",

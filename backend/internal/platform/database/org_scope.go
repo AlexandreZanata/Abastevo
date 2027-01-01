@@ -66,6 +66,15 @@ func WithOrgTx(ctx context.Context, pool *pgxpool.Pool, scope kernel.OrgScope, w
 	if err := scope.Validate(); err != nil {
 		return err
 	}
+	if state, ok := recoveries.Load(pool); ok {
+		release, admitted := state.(*recovery).enter(scope.OrgID())
+		if !admitted {
+			return errRecovering
+		}
+		if release != nil {
+			defer release()
+		}
+	}
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		// One round trip: the scope lasts only for this transaction, and a
 		// refused role rolls it back before any work runs.

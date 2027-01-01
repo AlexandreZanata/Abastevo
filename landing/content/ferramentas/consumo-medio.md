@@ -47,7 +47,7 @@ Com o consumo em mãos, compare combustíveis na [calculadora etanol ou gasolina
 
 ## No aplicativo
 
-O aplicativo Android do abastevo, em desenvolvimento, guarda os abastecimentos de cada veículo para você ter os números da conta à mão:
+O aplicativo Android do abastevo guarda os abastecimentos de cada veículo para você ter os números da conta à mão:
 
 1. Em "Veículos", toque no ícone de lista ao lado do veículo e escolha "Abastecimento".
 2. Em "Novo lançamento", informe a "Quantidade (L)", marque "Cheio" e anote o "Odômetro (km)".

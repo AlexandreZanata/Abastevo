@@ -845,12 +845,12 @@ Export jobs run on dedicated serial slots `org-export-build` and
 
 | Screen | Mechanism | Interval | Why |
 |---|---|---|---|
-| Live operations map | Reconcile requested pages and poll changes since revision, or just the selected trip while pagination is incomplete | 15 s reconciliation, 3 s map changes | A visible map can pick up confirmed vehicle and phone fixes without scanning the entire roster on each check |
+| Live operations map | Reconcile the requested pages, poll per-trip revisions in groups of up to 100 and recheck the selected track independently | 15 s reconciliation, 3 s map changes | A visible map can pick up confirmed vehicle and phone fixes without scanning the entire roster on each check |
 | Review and approval queues | Polling a count and first page | 60 s | Decisions are not time-critical to the second |
 | Lists and details | On open and on user refresh | — | — |
 | Exports | Polling the job state while the dialog is open | 5 s | Short-lived |
 
-The live delta response carries a revision and an empty item list when nothing changed. Only a full reconciliation retires missing rows. Server-sent events are reconsidered only when measurements show polling load or latency is a problem (EDR-026).
+The live delta response carries a revision and an empty item list when nothing changed. An explicit removal retires a watched position immediately. Periodic reconciliation also drops absent rows and rechecks access to the open track, even for a viewer with no live access. Server-sent events are reconsidered only when measurements show polling load or latency is a problem (EDR-026).
 
 ## 9. Storage and capacity
 
@@ -928,7 +928,23 @@ Implementation and isolated PostGIS/S3 evidence.
 
 Capacity scenarios. **All figures are hypotheses** for sizing discussions; they are not measurements and not commitments. Unit prices are Cloudflare R2 public prices read on 2026-11-10 (USD 0.015 per GB-month standard storage, egress free).
 
-Inputs assumed per active vehicle: 22 working days a month; 6 hours of movement a day; one fix every 10 seconds while moving; 2 trips and 2 receipts per working day; average receipt 400 KB.
+**Live sampling-v2 sizing.** At six hours of continuous precise movement
+per day and 22 working days a vehicle can submit 7,200 observations a day,
+or 158,400 a month. At one signed batch per fix the following inputs apply.
+
+| Active vehicles | Monthly observations | Average submissions/s while all move |
+|---|---:|---:|
+| 100 | 15.84 million | 33.3 |
+| 1,000 | 158.4 million | 333.3 |
+| 10,000 | 1.584 billion | 3,333.3 |
+
+This assumes immediate eligible delivery, staggered clients and no retries.
+Requests include the signed envelope and receipt overhead. Measure actual
+network, index, nonce, audit and retention costs before rollout. The
+historical five-write-per-second workload covers just 15 continuously moving
+vehicles at this cadence. The admission budget does not establish throughput.
+
+**Historical batched baseline.** Inputs assumed per active vehicle: 22 working days a month; 6 hours of movement a day; one fix every 10 seconds while moving; 2 trips and 2 receipts per working day; average receipt 400 KB.
 
 | Quantity | Per vehicle | 100 vehicles | 1 000 vehicles | 10 000 vehicles |
 |---|---|---|---|---|
@@ -947,7 +963,7 @@ Inputs assumed per active vehicle: 22 working days a month; 6 hours of movement 
 
 Worked check: 2 160 fixes × 22 days = 47 520; × 25 bytes = 1 188 000 bytes ≈ 1.2 MB. 44 receipts × 400 KB = 17.6 MB a month; × 60 months = 1 056 MB ≈ 1.06 GB; × USD 0.015 = USD 0.0158 a month.
 
-What the table says:
+These conclusions apply only to the historical batched baseline.
 
 - Storage cost is small next to a per-vehicle price in the tens of reais; it is not the constraint.
 - The first constraint is **write rate from tracking**. The existing acceptance workload is 5 writes per second. With one batch per 60 seconds that corresponds to about 300 vehicles moving at once. Before that point the batch interval is raised to 120 seconds (halving the rate) and the intake path is measured.

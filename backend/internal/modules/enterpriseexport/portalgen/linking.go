@@ -32,6 +32,8 @@ type moduleLink struct {
 	Label string
 	Href  string
 	Note  string
+	// Current is the aria-current of a navigation link, empty when it is not.
+	Current string
 }
 
 // cityInfo is one city page: a city with current-survey data or a city

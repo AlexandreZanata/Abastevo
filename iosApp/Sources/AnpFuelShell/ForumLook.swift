@@ -281,33 +281,11 @@ struct ForumPublicShare: View {
 /// A plain-text body: a short line without final punctuation reads as a heading and "- " lines as bullets.
 /// The text itself never changes.
 struct ForumBodyText: View {
-    private enum Block {
-        case heading(String)
-        case paragraph(String)
-        case bullets([String])
-    }
-
     let text: String
-
-    private var blocks: [Block] {
-        var groups: [[String]] = [[]]
-        for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
-            let line = line.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { groups.append([]) } else { groups[groups.count - 1].append(line) }
-        }
-        return groups.filter { !$0.isEmpty }.map { lines in
-            if lines.allSatisfy({ $0.hasPrefix("- ") }) {
-                return .bullets(lines.map { String($0.dropFirst(2)).trimmingCharacters(in: .whitespaces) })
-            }
-            let block = lines.joined(separator: "\n")
-            if lines.count == 1, block.count <= 80, let last = block.last, !".:;,!?…".contains(last) { return .heading(block) }
-            return .paragraph(block)
-        }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+            ForEach(Array(ForumBodyBlock.all(in: text).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .heading(let text):
                     wrapped(text).font(.titleMediumBold).padding(.top, 8).accessibilityAddTraits(.isHeader)

@@ -72,7 +72,7 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       assert.match(html, new RegExp(`/assets/${result.cssName.replace('.', '\\.')}`), `${rel} css ref`);
       assert.match(html, new RegExp(`/assets/${result.adminCssName.replace('.', '\\.')}`), `${rel} admin css ref`);
     }
-    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'usage/index.html', 'coins/index.html', 'defense/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', 'security/index.html']) {
+    for (const rel of ['login/index.html', 'accounts/index.html', 'contributors/index.html', 'forum/index.html', 'audit/index.html', 'stations/index.html', 'support/index.html', 'overview/index.html', 'usage/index.html', 'modules/index.html', 'coins/index.html', 'defense/index.html', 'indicators/index.html', 'affiliates/index.html', 'agenda/index.html', 'helpdesk/index.html', 'security/index.html']) {
       const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
       const appJs = result.fingerprinted['app.js'];
       assert.ok(html.includes(`/assets/${appJs}`), `${rel} app js ref`);
@@ -87,6 +87,7 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       ['overview/index.html', 'view-overview'],
       ['usage/index.html', 'view-usage'],
       ['sources/index.html', 'view-sources'],
+      ['modules/index.html', 'view-modules'],
       ['indicators/index.html', 'view-indicators'],
       ['defense/index.html', 'view-defense'],
       ['affiliates/index.html', 'view-affiliates'],

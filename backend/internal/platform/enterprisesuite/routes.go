@@ -10,6 +10,11 @@ import (
 	"errors"
 	budgetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters"
 	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
+	fiscalpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
+	fiscalbilling "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/billing"
+	fiscalweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/http"
+	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/archive"
 	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
 	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"net/netip"
@@ -102,7 +107,14 @@ import (
 )
 
 type Options struct {
-	Enabled bool
+	// Fiscal mounts the beta workspace and signed routes and announces them
+	// to the panel (B-BR-FIS-190).
+	Fiscal        bool
+	FiscalBilling fiscal.Billing
+	// FiscalArchiveMonths is the retention setting of stored documents. Zero
+	// means that nobody approved a term (B-BR-FIS-252).
+	FiscalArchiveMonths int
+	Enabled             bool
 	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
 	PilotOnly      bool
 	BillingEnabled bool
@@ -201,6 +213,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.SplitAuditDefinitions()...)
 	definitions = append(definitions, expensepg.CategoryAuditDefinitions()...)
+	definitions = append(definitions, fiscalpg.Definitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, expensepg.AdvanceAuditDefinitions()...)
 	definitions = append(definitions, expensepg.PayableAuditDefinitions()...)
@@ -250,6 +263,8 @@ func Register(router chi.Router, o Options) error {
 		{Class: "integ.connection", Permissions: []string{"integ.connection.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Company connector configuration inherits the identity v1 write allowance. Reviewed connector payload and execution budgets are independent."},
 		{Class: "import.batch", Permissions: []string{"import.batch.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Previews, confirmations and undoings of fuel card statements and of fueling history inherit the identity v1 write allowance. Each connection has a separate approved statement size, and a history sheet has at most 500 lines."},
 		{Class: "data.key", Permissions: []string{"data.key.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Scoped key lifecycle inherits the identity v1 write allowance on each current organization/account/web axis; dataset request limits are independent."},
+		{Class: "fiscal.ledger", Permissions: []string{"fiscal.ledger.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Beta ledger entries and draft preparation share the existing company write limit on all axes."},
+		{Class: "fiscal.document", Permissions: []string{"fiscal.document.approve"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Legal holds on stored fiscal documents share the existing company write limit on all axes."},
 		{Class: "org.setup", Permissions: []string{"org.settings.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic setup/settings only: share identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.structure", Permissions: []string{"org.structure.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic structure only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
@@ -285,6 +300,8 @@ func Register(router chi.Router, o Options) error {
 		{Class: "stock.tank", Permissions: []string{"stock.tank.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic fuel tank configuration inherits identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "stock.movement", Permissions: []string{"stock.movement.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic internal stock movements inherit identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "maint.plan", Permissions: []string{"maint.plan.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic preventive maintenance and compliance updates inherit identity v1 write 200/hour on every axis; production measurement remains required."},
+		{Class: "maint.request", Permissions: []string{"maint.request.create"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Own trip reports use the existing synthetic 200/hour write limit on all axes. Production sizing requires measurement."},
+		{Class: "trip.driver", Permissions: []string{"trip.trip.start"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Assigned driver reservation requests and cancellations use the synthetic 200/hour write limit on all axes. Production sizing requires measurement."},
 		{Class: "maint.workorder", Permissions: []string{"maint.workorder.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic work order management inherits identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "maint.review", Permissions: []string{"maint.workorder.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic work order review decisions inherit identity v1 write 200/hour on every axis; production measurement remains required."},
 		{Class: "find.finding", Permissions: []string{"find.finding.resolve"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic finding review decisions and detection runs inherit identity v1 write 200/hour on every axis; production measurement remains required."},
@@ -303,6 +320,32 @@ func Register(router chi.Router, o Options) error {
 		flags.PlanWrites = plans
 	}
 	authorization := access.Authorization{Source: roles, Capabilities: entitlements, Records: orgweb.SetupRecords{}, Now: time.Now}
+	// The company lifecycle reads the same store with the routes closed.
+	workspace := fiscalpg.Store{Reads: fiscalpg.NewReadSlots(), Periods: reviewpg.PeriodGate{}, Pool: o.Pool, Audit: auditStore, Billing: o.FiscalBilling, BetaWrites: !o.PilotOnly, Authority: orgpg.FiscalAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	var features []string
+	if o.Fiscal {
+		workspace = workspace.WithStatementSecret(o.CursorSecret)
+		features = append(features, "fiscal")
+		if o.FiscalBilling != nil {
+			if err := fiscalweb.RegisterMachine(router, workspace, gateway); err != nil {
+				return err
+			}
+		}
+		if err := fiscalweb.Register(router, workspace, cookies, gateway, authorization); err != nil {
+			return err
+		}
+		files, err := fiscalArchiveFiles(o)
+		if err != nil {
+			return err
+		}
+		stored := fiscalpg.ArchiveStore{Store: workspace, Files: files, Term: archive.Term(o.FiscalArchiveMonths)}
+		if err := fiscalweb.RegisterArchive(router, stored, cookies, gateway, authorization); err != nil {
+			return err
+		}
+		if err := fiscalweb.RegisterAccountant(router, workspace, cookies, gateway, authorization); err != nil {
+			return err
+		}
+	}
 	billingOverview := billpg.OverviewStore{Pool: o.Pool, Capabilities: capabilities, BillingEnabled: o.BillingEnabled,
 		Authority: orgpg.SubscriptionAuthority{Memberships: memberStore, Roles: roles}}
 	if err := billweb.RegisterPlanOverview(router, billingOverview, cookies, gateway, authorization); err != nil {
@@ -356,9 +399,9 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 	fleetAuthority := &orgpg.FleetAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}
-	// EMP-TRIP-002 (EDR-206): an IN_PROGRESS trip is BR-FLEET-010 open work;
-	// work orders join this source in F6 via maintpg.MaintenanceHolds.
-	assets := &fleetpg.AssetStore{Pool: o.Pool, Authority: fleetAuthority, Audit: auditStore, NewID: jobs.NewUUIDv4, OpenWork: trippg.OpenWork{}, ActiveUse: trippg.ActiveUse{}, MaintenanceHolds: maintpg.MaintenanceHolds{}, ChecklistBlocks: maintpg.ChecklistBlocks{}}
+	// BR-FLEET-010 (EDR-206): a trip in progress and a work order that did not
+	// end are the open work of an asset.
+	assets := &fleetpg.AssetStore{Pool: o.Pool, Authority: fleetAuthority, Audit: auditStore, NewID: jobs.NewUUIDv4, OpenWork: fleetapp.OpenWorkSources{trippg.OpenWork{}, maintpg.OpenWork{}}, ActiveUse: trippg.ActiveUse{}, MaintenanceHolds: maintpg.MaintenanceHolds{}, ChecklistBlocks: maintpg.ChecklistBlocks{}}
 	if o.BillingEnabled {
 		assets.VehicleSlots = plans
 		assets.LifecycleJobs = connectorpg.FleetWebhooks{}
@@ -457,7 +500,7 @@ func Register(router chi.Router, o Options) error {
 	if o.BillingEnabled {
 		contexts.Plans = plans
 	}
-	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies); err != nil {
+	if err := orgweb.RegisterAccountContexts(router, true, contexts, cookies, features...); err != nil {
 		return err
 	}
 	settingsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.SettingsRecords{}, Now: time.Now}
@@ -724,6 +767,9 @@ func Register(router chi.Router, o Options) error {
 	if err := trackingweb.RegisterGeofences(router, trackingapp.GeofenceService{Enabled: true, Repository: geofences}, cookies, gateway, geofenceAuthorization); err != nil {
 		return err
 	}
+	if err := trackingweb.RegisterCases(router, geofences, cookies, gateway, geofenceAuthorization); err != nil {
+		return err
+	}
 	routePlans := &trackingpg.RoutePlanStore{Pool: o.Pool, Authority: &orgpg.RoutePlanAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags},
 		Audit: auditStore, NewID: jobs.NewUUIDv4}
 	routeAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: trackingweb.RoutePlanRecords{}, Now: time.Now}
@@ -776,7 +822,7 @@ func Register(router chi.Router, o Options) error {
 	if err := expenseweb.RegisterPayables(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
 		return err
 	}
-	lifecycle := orgpg.LifecycleStore{Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
+	lifecycle := orgpg.LifecycleStore{Fiscal: workspace, Renewals: fiscalbilling.Renewals{}, Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
 	lifecycleAuth := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.LifecycleRecords{}, Now: time.Now}
 	if err := orgweb.RegisterLifecycle(router, lifecycle, cookies, gateway, lifecycleAuth, roots); err != nil {
 		return err
@@ -789,7 +835,7 @@ func Register(router chi.Router, o Options) error {
 	if err := registerDocuments(router, o, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: documentweb.DocumentRecords{}, Now: time.Now}, roles, auditStore, deviceStore, documentStorage); err != nil {
 		return err
 	}
-	intelStore := &intelpg.Store{Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
+	intelStore := &intelpg.Store{ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
 	intelAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: intelweb.ManagementRecords{}, Now: time.Now}
 	if err := intelweb.RegisterManagement(router, intelapp.Service{Enabled: true, Repository: intelStore, Now: time.Now, NewID: jobs.NewUUIDv4}, cookies, gateway, intelAuthorization); err != nil {
 		return err
@@ -870,7 +916,8 @@ func registerDocuments(router chi.Router, o Options, cookies companyweb.Handler,
 	// the module that owns the target record (EDR-162).
 	targets := documentapp.Targets{documentdomain.Asset: fleetpg.DocumentTargets{}, documentdomain.MeterReading: fleetpg.DocumentTargets{},
 		documentdomain.Employee: member.EmployeeDocumentTargets{}, documentdomain.Incident: maintpg.IncidentDocumentTargets{},
-		documentdomain.Fueling: fuelpg.FuelingDocumentTargets{}, documentdomain.Expense: expensepg.ExpenseDocumentTargets{}}
+		documentdomain.ChecklistItem: maintpg.IncidentDocumentTargets{},
+		documentdomain.Fueling:       fuelpg.FuelingDocumentTargets{}, documentdomain.Expense: expensepg.ExpenseDocumentTargets{}}
 	store := &documentpg.Store{Pool: o.Pool, Authority: authority, Audit: auditStore, Targets: targets, Storage: storage}
 	// EMP-DOC-014: the ingress runs the same safety check as the queued job,
 	// over the same bucket and inspector, so STORED never skips it.

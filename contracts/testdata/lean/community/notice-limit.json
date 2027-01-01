@@ -1,0 +1,12 @@
+{"model":"community/notice-limit","rules":["B-BR-NOTIF-03"],"cases":[
+{"in":{"limit":null},"out":30},
+{"in":{"limit":-1},"out":null},
+{"in":{"limit":0},"out":null},
+{"in":{"limit":1},"out":1},
+{"in":{"limit":2},"out":2},
+{"in":{"limit":30},"out":30},
+{"in":{"limit":49},"out":49},
+{"in":{"limit":50},"out":50},
+{"in":{"limit":51},"out":null},
+{"in":{"limit":1000},"out":null}
+]}

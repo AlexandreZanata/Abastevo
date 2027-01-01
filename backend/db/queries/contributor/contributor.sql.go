@@ -646,6 +646,17 @@ func (q *Queries) LockClaim(ctx context.Context, id pgtype.UUID) (ContributorCla
 	return i, err
 }
 
+const lockProfileHidden = `-- name: LockProfileHidden :one
+SELECT hidden_by_admin FROM contributor_profiles WHERE account_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockProfileHidden(ctx context.Context, accountID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockProfileHidden, accountID)
+	var hidden_by_admin bool
+	err := row.Scan(&hidden_by_admin)
+	return hidden_by_admin, err
+}
+
 const publicContributors = `-- name: PublicContributors :many
 SELECT p.account_id, p.display_name,
     (COALESCE(first_grant.since, p.created_at))::timestamptz AS contributor_since,
@@ -779,11 +790,10 @@ func (q *Queries) SetClaimProof(ctx context.Context, arg SetClaimProofParams) (C
 	return i, err
 }
 
-const setProfileHidden = `-- name: SetProfileHidden :one
+const setProfileHidden = `-- name: SetProfileHidden :exec
 UPDATE contributor_profiles
 SET hidden_by_admin = $1, hidden_reason = $2, updated_at = clock_timestamp()
 WHERE account_id = $3
-RETURNING account_id, display_name, visibility, public_consent, show_roles_publicly, hidden_by_admin, hidden_reason, created_at, updated_at
 `
 
 type SetProfileHiddenParams struct {
@@ -792,21 +802,9 @@ type SetProfileHiddenParams struct {
 	AccountID pgtype.UUID `json:"account_id"`
 }
 
-func (q *Queries) SetProfileHidden(ctx context.Context, arg SetProfileHiddenParams) (ContributorProfile, error) {
-	row := q.db.QueryRow(ctx, setProfileHidden, arg.Hidden, arg.Reason, arg.AccountID)
-	var i ContributorProfile
-	err := row.Scan(
-		&i.AccountID,
-		&i.DisplayName,
-		&i.Visibility,
-		&i.PublicConsent,
-		&i.ShowRolesPublicly,
-		&i.HiddenByAdmin,
-		&i.HiddenReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+func (q *Queries) SetProfileHidden(ctx context.Context, arg SetProfileHiddenParams) error {
+	_, err := q.db.Exec(ctx, setProfileHidden, arg.Hidden, arg.Reason, arg.AccountID)
+	return err
 }
 
 const upsertProfile = `-- name: UpsertProfile :one

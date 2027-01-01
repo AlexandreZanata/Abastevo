@@ -159,7 +159,7 @@
       "stepId": "tu04-s6",
       "navTitlePtBr": "Busque no mapa",
       "image": "/assets/app/map-01-stations-on-map-720w.webp",
-      "imageSha256": "fb933778061d14f58730518ded2d5e87153be97c0bbde5492b53a64a3fd979c5",
+      "imageSha256": "185692bff39d5dd41078228be5012b5863b833d379ef4afce44001818dba97f2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busque no mapa",
@@ -178,10 +178,15 @@
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
-        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
-        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+        "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapBottomControls.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-30",
       "privacyReviewed": true,
       "demoOnly": false
     }

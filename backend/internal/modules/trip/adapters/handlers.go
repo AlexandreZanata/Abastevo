@@ -285,13 +285,20 @@ func (h *startHandler) Apply(ctx context.Context, db syncapp.DBTX, source syncap
 		}
 		return syncapp.Outcome{}, err
 	}
+	used := ""
 	if mission != "" {
 		// EMP-TRIP-023 (B-BR-EMP-413/414): the link, the mission's START and
 		// the consumption of its qualifying reservation, in this transaction.
 		if err := h.store.LinkMissionTx(ctx, syncapp.Borrow(db), source, command); err != nil {
 			return syncapp.Outcome{}, syncapp.ErrUnavailable
 		}
-		if _, err := h.availability.FulfilMissionReservationDBTX(ctx, syncapp.Borrow(db), source.Scope, mission, v.TripID, v.AssetID, v.Declared.OccurredAt); err != nil {
+		if used, err = h.availability.FulfilMissionReservationDBTX(ctx, syncapp.Borrow(db), source.Scope, mission, v.TripID, v.AssetID, v.Declared.OccurredAt); err != nil {
+			return syncapp.Outcome{}, syncapp.ErrUnavailable
+		}
+	}
+	// B-BR-EMP-414: without a reservation of the mission, the driver's own.
+	if used == "" {
+		if _, err := h.availability.FulfilEmployeeReservationDBTX(ctx, syncapp.Borrow(db), source.Scope, v.DriverID, v.TripID, v.AssetID, v.Declared.OccurredAt); err != nil {
 			return syncapp.Outcome{}, syncapp.ErrUnavailable
 		}
 	}

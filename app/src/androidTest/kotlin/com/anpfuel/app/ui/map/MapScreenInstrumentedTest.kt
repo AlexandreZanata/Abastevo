@@ -134,7 +134,8 @@ class MapScreenInstrumentedTest {
         }
         compose.waitForIdle()
         // The visible source chip expands the filter choices on demand.
-        compose.onNodeWithTag("map-controls-toggle").assertIsDisplayed().assert(hasText("ANP"))
+        compose.onNodeWithTag("map-controls-toggle").assertIsDisplayed()
+            .assert(hasText(fuelName(com.anpfuel.domain.valueobject.FuelProduct.GASOLINE_REGULAR) + " · ANP"))
         compose.onNodeWithTag("map-source-anp").assertDoesNotExist()
         // Only the two compact bottom actions remain; search stays in the header.
         compose.onNodeWithTag("map-list-toggle").assertDoesNotExist()
@@ -521,6 +522,40 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithTag("map-controls-toggle").assertIsDisplayed()
     }
 
+    @Test fun fuelAndSourceShareOneLineAndMoveBelowTheCityOnANarrowScreen() {
+        val product = com.anpfuel.domain.valueobject.FuelProduct.GASOLINE_PREMIUM
+        compose.setContent {
+            MapControlsCard(
+                ui = MapScreenUi(source = MapPriceSource.COMMUNITY, selectedFuelProduct = product),
+                municipalityName = "Sorriso",
+                cityLocationUnknown = false,
+                offlineCached = false,
+                onOpenCity = {},
+                onSelectSource = {},
+                searchQuery = "",
+                onSearchQueryChanged = {},
+                onSearch = {},
+                searching = false,
+                searchStatus = null,
+                onRetry = {},
+                onOpenDownloads = {},
+                onOpenRoute = null,
+                periodContent = {},
+                modifier = Modifier.width(320.dp),
+            )
+        }
+        val source = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.map_source_community)
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("${fuelName(product)} · $source", useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action -> action(layouts) }
+        org.junit.Assert.assertEquals(1, layouts.single().lineCount)
+        org.junit.Assert.assertFalse(layouts.single().isLineEllipsized(0))
+        val city = compose.onNodeWithTag("map-city-chip").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val fuel = compose.onNodeWithTag("map-controls-toggle").assertIsDisplayed().getUnclippedBoundsInRoot()
+        org.junit.Assert.assertTrue(fuel.top >= city.bottom)
+    }
+
     @Test fun attributionIsSeparateAndStandardActionCardsWorkInBothThemesAndLargeText() {
         val presentation = androidx.compose.runtime.mutableStateOf(false to 1f)
         val calls = mutableListOf<String>()
@@ -647,6 +682,10 @@ class MapScreenInstrumentedTest {
         compose.onNodeWithTag("map-open-downloads").performScrollTo().assertIsDisplayed().performClick()
         org.junit.Assert.assertEquals(1, downloads)
     }
+
+    private fun fuelName(product: com.anpfuel.domain.valueobject.FuelProduct) =
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(com.anpfuel.app.mapper.FuelProductI18n.toStringRes(product))
 
     private fun selectFuelFromSharedDialog(product: com.anpfuel.domain.valueobject.FuelProduct) {
         val label = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()

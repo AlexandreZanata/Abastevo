@@ -3,6 +3,7 @@
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, facts, field, node, PagedList, when, type Page } from './dom.js';
+import { recount } from './overview.js';
 import { reasonError } from './validators.js';
 
 const CLAIMS = '/v1/admin/station-claims';
@@ -53,10 +54,17 @@ const address = (parts: Record<string, unknown>): string => {
 };
 const size = (bytes: number): string => (bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
 const documentCount = (total: number): string => (total === 1 ? '1 documento' : `${total} documentos`);
+const documentNote = (item: ClaimDocument): string => {
+  if (item.state === 'AVAILABLE') return ` Enviado em ${when(item.created_at)}. Some em ${when(item.expires_at)}.`;
+  if (item.state === 'CLOSED') return ` Fechado porque o pedido já foi decidido. Será apagado até ${when(item.expires_at)}.`;
+  return ' Documento apagado.';
+};
 const cnpj = (raw: string): string => raw.replace(/^(..)(...)(...)(....)(..)$/, '$1.$2.$3/$4-$5');
 
 export class ClaimsView {
   private generation = 0;
+  // Whether the page is on screen: only then a change reads the people again.
+  private active = false;
   private opened: string[] = [];
   private readonly queue: PagedList<Claim>;
   private readonly people: PagedList<Representation>;
@@ -81,14 +89,23 @@ export class ClaimsView {
 
   load(): void {
     if (!this.allows('claims.read')) return;
+    this.active = true;
     void this.queue.load();
     void this.people.load();
   }
 
   leave(): void {
+    this.active = false;
     this.close();
     this.queue.leave();
     this.people.leave();
+  }
+
+  reset(): void {
+    this.commands.reset();
+    this.changes.reset();
+    node<HTMLSelectElement>('claims-queue-view').value = 'ready';
+    node<HTMLSelectElement>('representations-filter').value = 'active';
   }
 
   // Personal documents leave the memory of the page with the request.
@@ -161,7 +178,7 @@ export class ClaimsView {
       } else {
         add(row, 'strong', label(DOCUMENTS, item.kind));
       }
-      add(row, 'span', item.state === 'AVAILABLE' ? ` Enviado em ${when(item.created_at)}. Some em ${when(item.expires_at)}.` : ' Documento apagado.');
+      add(row, 'span', documentNote(item));
     }
   }
 
@@ -222,6 +239,7 @@ export class ClaimsView {
     const ticket = this.generation;
     void this.commands.run(path, body, async (operation) => {
       await this.api.send(path, body, operation);
+      void recount(this.api, 'station-claims');
       if (ticket !== this.generation) return;
       this.close();
       await Promise.all([this.queue.load(DECISIONS[decision]?.[1] ?? ''), this.people.load()]);
@@ -247,9 +265,9 @@ export class ClaimsView {
         if (!window.confirm(`${CHANGES[action]} a representação de ${place(item.station)}?`)) return;
         const path = `${REPRESENTATIONS}/${item.id}/state`;
         const body = { action, reason: text };
-        void this.changes.run(path, body, async (operation) => {
+        void this.changes.run(path, body, async (operation, waited) => {
           await this.api.send(path, body, operation);
-          await this.people.load('Representação atualizada.');
+          if (this.active && waited()) await this.people.load('Representação atualizada.');
         });
       });
     }

@@ -632,3 +632,126 @@ func TestTripMissionReservationSchemaGuards(t *testing.T) {
 		t.Fatal("links visible without the organization setting", visible, err)
 	}
 }
+
+// Fleet §6.4, B-BR-EMP-414: the trip of the employee who holds a confirmed
+// reservation uses it once, whether or not the employee also has the vehicle
+// assigned; nobody else's trip does, and the job never misses a used one.
+func TestTripOfTheReservedEmployeeUsesTheReservation(t *testing.T) {
+	book := func(t *testing.T, m missionState, d syncFixtureState, start, end time.Time) string {
+		t.Helper()
+		r, _, err := reserve(t, m.legalFixtureState, m.assets, fa.ReservationRequestInput{AssetID: m.vehicle.AssetID, Start: start, End: end, EmployeeID: d.person.employee, Confirm: true})
+		if err != nil || r.State != fleet.ReservationConfirmed {
+			t.Fatal("employee reservation", r.State, err)
+		}
+		return r.ReservationID
+	}
+	t.Run("own trip once", func(t *testing.T) {
+		m := missionReservationFixture(t)
+		d := m.syncFixtureState
+		start := exactNow(t, m.legalFixtureState).Truncate(time.Second).Add(10 * time.Minute)
+		first, later := book(t, m, d, start, start.Add(time.Hour)), book(t, m, d, start.Add(2*time.Hour), start.Add(3*time.Hour))
+		op := m.startOp(t, d, m.declaredNow(t), nil)
+		ack, err := m.process(t, d, op)
+		m.accepted(t, op, ack, err, 1, 1)
+		if r := m.reservationLink(t, first); r.state != "FULFILLED" || r.trip != tripOf(op) || !r.fulfilled || r.mission != "" {
+			t.Fatal("the trip of the employee did not use the reservation", r)
+		}
+		if r := m.reservationLink(t, later); r.state != "CONFIRMED" || r.trip != "" {
+			t.Fatal("a later reservation was used too", r)
+		}
+		if again, err := m.process(t, d, op); err != nil || !bytes.Equal(again.CanonicalBytes(), ack.CanonicalBytes()) {
+			t.Fatal("resent start", err)
+		}
+		if state, err := m.assets.SettleReservation(t.Context(), m.scope, first, fleet.MissReservation); err != nil || state != fleet.ReservationFulfilled {
+			t.Fatal("outcome job on a used reservation", state, err)
+		}
+		finish := m.finishOp(t, d, tripOf(op), m.declaredNow(t).Add(time.Second), nil)
+		done, err := m.process(t, d, finish)
+		m.accepted(t, finish, done, err, 2, 1)
+		if r := m.reservationLink(t, first); r.state != "FULFILLED" || r.trip != tripOf(op) {
+			t.Fatal("the end of the trip changed the reservation", r)
+		}
+	})
+	t.Run("without an assignment", func(t *testing.T) {
+		m := missionReservationFixture(t)
+		d := m.syncFixtureState
+		var assignment string
+		if err := m.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_asset_assignments WHERE org_id=$1 AND asset_id=$2 AND employee_id=$3`, m.scope.OrgID().String(), m.vehicle.AssetID, d.person.employee).Scan(&assignment); err != nil {
+			t.Fatal(err)
+		}
+		m.end(t, m.vehicle.AssetID, assignment)
+		start := exactNow(t, m.legalFixtureState).Truncate(time.Second).Add(5 * time.Second)
+		reservation := book(t, m, d, start, start.Add(time.Hour))
+		waitDBClock(t, m.legalFixtureState, start)
+		op := m.startOp(t, d, m.declaredNow(t), nil)
+		ack, err := m.process(t, d, op)
+		m.accepted(t, op, ack, err, 1, 1)
+		if r := m.reservationLink(t, reservation); r.state != "FULFILLED" || r.trip != tripOf(op) {
+			t.Fatal("reservation that admitted the start", r)
+		}
+	})
+	t.Run("trip of somebody else, too early or late", func(t *testing.T) {
+		m := missionReservationFixture(t)
+		d := m.syncFixtureState
+		other := m.driver(t)
+		start := exactNow(t, m.legalFixtureState).Truncate(time.Second).Add(10 * time.Minute)
+		reserved, early := book(t, m, other, start, start.Add(20*time.Minute)), book(t, m, d, start.Add(31*time.Minute), start.Add(time.Hour))
+		op := m.startOp(t, d, m.declaredNow(t), nil)
+		ack, err := m.process(t, d, op)
+		m.accepted(t, op, ack, err, 1, 1)
+		for _, id := range []string{reserved, early} {
+			if r := m.reservationLink(t, id); r.state != "CONFIRMED" || r.trip != "" {
+				t.Fatal("a trip used a reservation that is not its own", r)
+			}
+			// The store refuses it too, whatever asks for it.
+			if err := unitSchemaExec(t, m.legalFixtureState, `UPDATE org_asset_reservations SET state='FULFILLED',revision=revision+1,trip_id=$3 WHERE org_id=$1 AND id=$2`, m.scope.OrgID().String(), id, tripOf(op)); err == nil {
+				t.Fatal("the store let a foreign trip use a reservation")
+			}
+		}
+	})
+	t.Run("race with the no-show", func(t *testing.T) {
+		m := missionReservationFixture(t)
+		d := m.syncFixtureState
+		start := exactNow(t, m.legalFixtureState).Truncate(time.Millisecond).Add(8 * time.Second)
+		reservation, deadline := book(t, m, d, start, start.Add(4*time.Second)), start.Add(4*time.Second)
+		op := m.startOp(t, d, m.declaredNow(t), nil)
+		release := holdRoot(t, m)
+		t.Cleanup(release)
+		var wg sync.WaitGroup
+		var ack protocol.Acknowledgement
+		var state fleet.ReservationState
+		var started, settled error
+		waitDBClock(t, m.legalFixtureState, deadline.Add(-2*time.Second))
+		wg.Go(func() {
+			ack, started = m.trips.Process(context.Background(), d.source, op, protocol.DefaultLimits(), m.start)
+		})
+		waitLockWaiters(t, m, 1)
+		waitDBClock(t, m.legalFixtureState, deadline)
+		wg.Go(func() {
+			state, settled = m.assets.SettleReservation(context.Background(), m.scope, reservation, fleet.MissReservation)
+		})
+		waitLockWaiters(t, m, 2)
+		release()
+		wg.Wait()
+		m.accepted(t, op, ack, started, 1, 1)
+		if r := m.reservationLink(t, reservation); settled != nil || state != fleet.ReservationFulfilled || r.state != "FULFILLED" || r.trip != tripOf(op) {
+			t.Fatal("the start came first", state, settled, r)
+		}
+	})
+	t.Run("late start", func(t *testing.T) {
+		m := missionReservationFixture(t)
+		d := m.syncFixtureState
+		start := exactNow(t, m.legalFixtureState).Truncate(time.Millisecond).Add(5 * time.Second)
+		reservation := book(t, m, d, start, start.Add(time.Second))
+		op := m.startOp(t, d, m.declaredNow(t), nil)
+		waitDBClock(t, m.legalFixtureState, start.Add(time.Second))
+		ack, err := m.process(t, d, op)
+		m.accepted(t, op, ack, err, 1, 1)
+		if r := m.reservationLink(t, reservation); r.state != "CONFIRMED" || r.trip != "" {
+			t.Fatal("a due reservation was used", r)
+		}
+		if state, err := m.assets.SettleReservation(t.Context(), m.scope, reservation, fleet.MissReservation); err != nil || state != fleet.ReservationNoShow {
+			t.Fatal("outcome of the unused reservation", state, err)
+		}
+	})
+}

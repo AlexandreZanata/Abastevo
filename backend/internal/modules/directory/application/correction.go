@@ -9,7 +9,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -52,8 +52,12 @@ var (
 var (
 	correctionEmail      = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}`)
 	correctionURL        = regexp.MustCompile(`(?i)https?://|www\.`)
-	correctionCPF        = regexp.MustCompile(`\b\d{3}\.\d{3}\.\d{3}-\d{2}\b`)
-	correctionLongDigits = regexp.MustCompile(`\d{10,}`)
+	correctionCPF        = regexp.MustCompile(`\b\d{3}[. ]?\d{3}[. ]?\d{3}[-/. ]?\d{2}\b`)
+	correctionCNPJ       = regexp.MustCompile(`(?i)\b(\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}|[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}/[0-9A-Z]{4}-\d{2})\b`)
+	correctionLongDigits = regexp.MustCompile(`\d{9,}`)
+	// The groups are the area code and the two halves of the number.
+	correctionPhone = regexp.MustCompile(`(?:^|[^0-9A-Za-z])(?:\+?55[ .-]*)?(\(\d{2}\)[ .-]*|\d{2}[ .-]+)?(9?[ .-]?[2-9]\d{3})[ .-]?(\d{4})(?:[^0-9A-Za-z]|$)`)
+	correctionYear  = regexp.MustCompile(`^(19|20)\d{2}$`)
 )
 
 // ProposedCorrection is the validated, canonical payload stored as JSONB.
@@ -123,7 +127,7 @@ type CorrectionStore interface {
 	CreateCorrection(ctx context.Context, id, stationID, accountID, field string, value []byte, note, evidenceRef, proximity, key string) (CorrectionRow, bool, error)
 	CorrectionByKey(ctx context.Context, accountID, clientKey string) (CorrectionRow, error)
 	GetCorrection(ctx context.Context, id string) (CorrectionRow, error)
-	ListOwned(ctx context.Context, accountID string, limit, offset int) ([]CorrectionRow, error)
+	ListOwned(ctx context.Context, accountID string, limit int, after string) ([]CorrectionRow, error)
 	CountRecent(ctx context.Context, accountID string) (int64, error)
 	CountOpen(ctx context.Context, accountID, stationID, field string) (int64, error)
 	CancelCorrection(ctx context.Context, id, accountID string) (int64, error)
@@ -260,25 +264,30 @@ func (s CorrectionService) Owned(ctx context.Context, accountID, id string) (Cor
 }
 
 // ListOwned returns the owner's private corrections, newest first.
-func (s CorrectionService) ListOwned(ctx context.Context, accountID string, limit, offset int) ([]Correction, error) {
+func (s CorrectionService) ListOwned(ctx context.Context, accountID string, limit int, after string) ([]Correction, string, error) {
 	if accountID == "" {
-		return nil, ErrCorrectionNotFound
+		return nil, "", ErrCorrectionNotFound
 	}
 	if limit <= 0 || limit > 20 {
 		limit = 20
 	}
-	if offset < 0 {
-		offset = 0
+	if after != "" && !isUUID(after) {
+		return nil, "", errors.New("directory: invalid owner cursor")
 	}
-	rows, err := s.Store.ListOwned(ctx, accountID, limit, offset)
+	rows, err := s.Store.ListOwned(ctx, accountID, limit+1, after)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	var next string
+	if len(rows) > limit {
+		next = rows[limit-1].ID
+		rows = rows[:limit]
 	}
 	out := make([]Correction, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, mapCorrection(row))
 	}
-	return out, nil
+	return out, next, nil
 }
 
 // ListPending is the operator review port.
@@ -358,6 +367,9 @@ func NormalizeCorrection(field string, raw json.RawMessage, note string) (Propos
 	if err != nil {
 		return ProposedCorrection{}, "", err
 	}
+	if !onlyMembersOf(field, raw) {
+		return ProposedCorrection{}, "", ErrCorrectionInvalid
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	var value ProposedCorrection
@@ -426,6 +438,29 @@ func NormalizeCorrection(field string, raw json.RawMessage, note string) (Propos
 	}
 }
 
+// correctionMembers names the members that each field is made of (COR-01).
+var correctionMembers = map[string][]string{
+	CorrectionFieldLocation:        {"latitude", "longitude"},
+	CorrectionFieldDisplayName:     {"value"},
+	CorrectionFieldBrand:           {"value"},
+	CorrectionFieldAddress:         {"street", "number", "district", "postal_code", "municipality_code", "state"},
+	CorrectionFieldOperatingStatus: {"status"},
+}
+
+// onlyMembersOf refuses a payload that speaks about more than its own field.
+func onlyMembersOf(field string, raw json.RawMessage) bool {
+	var sent map[string]json.RawMessage
+	if json.Unmarshal(raw, &sent) != nil {
+		return false
+	}
+	for name := range sent {
+		if !slices.Contains(correctionMembers[field], name) {
+			return false
+		}
+	}
+	return true
+}
+
 func normalizeText(value string, min, max int) (string, error) {
 	value = strings.TrimSpace(value)
 	if utf8.RuneCountInString(value) < min || utf8.RuneCountInString(value) > max {
@@ -448,7 +483,8 @@ func normalizeNote(value string) (string, error) {
 		return "", ErrCorrectionInvalid
 	}
 	if correctionEmail.MatchString(value) || correctionURL.MatchString(value) ||
-		correctionCPF.MatchString(value) || correctionLongDigits.MatchString(value) {
+		correctionCPF.MatchString(value) || correctionCNPJ.MatchString(value) ||
+		correctionLongDigits.MatchString(value) || hasPhone(value) {
 		return "", ErrCorrectionInvalid
 	}
 	if _, err := normalizeText(value, 1, MaxCorrectionNote); err != nil {
@@ -457,15 +493,25 @@ func normalizeNote(value string) (string, error) {
 	return value, nil
 }
 
+// hasPhone finds a Brazilian phone number. Eight digits together without an
+// area code are a postal code or a plain number, and two years are a period.
+func hasPhone(value string) bool {
+	for _, found := range correctionPhone.FindAllStringSubmatch(value, -1) {
+		area, first, last := found[1], found[2], found[3]
+		if area == "" && (len(first) == 4 && strings.Contains(value, first+last) || correctionYear.MatchString(first) && correctionYear.MatchString(last)) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
 func normalizeDigits(value string, length int) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", nil
 	}
-	if len(value) != length {
-		return "", ErrCorrectionInvalid
-	}
-	if _, err := strconv.Atoi(value); err != nil {
+	if len(value) != length || strings.Trim(value, "0123456789") != "" {
 		return "", ErrCorrectionInvalid
 	}
 	return value, nil
@@ -473,13 +519,13 @@ func normalizeDigits(value string, length int) (string, error) {
 
 func normalizeState(value string) (string, error) {
 	value = strings.ToUpper(strings.TrimSpace(value))
-	if value == "" {
-		return "", nil
-	}
-	if len(value) != 2 || value[0] < 'A' || value[0] > 'Z' || value[1] < 'A' || value[1] > 'Z' {
+	switch value {
+	case "", "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA",
+		"PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO":
+		return value, nil
+	default:
 		return "", ErrCorrectionInvalid
 	}
-	return value, nil
 }
 
 func normalizeEvidenceRef(value string) (string, error) {

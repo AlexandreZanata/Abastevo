@@ -104,7 +104,7 @@ test('the shipped content manifest and Markdown sources validate', () => {
   assert.equal(kinds.road, 7);
   // One toll page per state and, in Portuguese only, one page per car brand.
   assert.equal(kinds['road-area'], site.roads.states.length + site.roads.brands.length);
-  assert.equal(kinds.page, 3);
+  assert.equal(kinds.page, 4);
   assert.equal(kinds.category, 5);
   assert.equal(kinds['html-guide'], 3);
   assert.ok(kinds.guide >= 10);
@@ -177,7 +177,7 @@ test('loadSite rejects broken fixtures with a precise message', () => {
       /duplicate route \/privacidade\//,
     ],
     [
-      (dir) => editFile(path.join(dir, 'manifest.json'), '"lastmod": "2026-12-21" },\n    { "route": "/como-usar/escolher-cidade/"', '"lastmod": "ontem" },\n    { "route": "/como-usar/escolher-cidade/"'),
+      (dir) => editFile(path.join(dir, 'manifest.json'), '"lastmod": "2026-12-30" },\n    { "route": "/como-usar/escolher-cidade/"', '"lastmod": "ontem" },\n    { "route": "/como-usar/escolher-cidade/"'),
       /indexable pages need a fixed lastmod date/,
     ],
   ];

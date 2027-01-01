@@ -21,6 +21,10 @@ object EnterpriseContextModule {
     fun contexts(client: CompanyAccessClient): EnterpriseContextGateway = EnterpriseContextHttpGateway(client)
 
     @Provides
+    fun driverOperations(client: CompanyAccessClient, fence: EnterpriseSessionFence) =
+        com.anpfuel.application.enterprise.DriverOperations(com.anpfuel.data.enterprise.DriverHttpGateway(client), fence)
+
+    @Provides
     fun membershipHints(store: com.anpfuel.data.local.preferences.EnterpriseMembershipHintStore):
         com.anpfuel.application.enterprise.EnterpriseMembershipHints = store
 

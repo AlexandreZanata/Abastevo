@@ -249,6 +249,9 @@ func (s *IncidentStore) TripReportsTx(ctx context.Context, db syncapp.DBTX, scop
 type IncidentDocumentTargets struct{}
 
 func (IncidentDocumentTargets) DocumentTargetPermission(kind documentdomain.TargetKind) (permission.Permission, error) {
+	if kind == documentdomain.ChecklistItem {
+		return app.ExecutePermission, nil
+	}
 	if kind != documentdomain.Incident {
 		return "", documentapp.ErrInvalid
 	}
@@ -256,11 +259,21 @@ func (IncidentDocumentTargets) DocumentTargetPermission(kind documentdomain.Targ
 }
 
 func (IncidentDocumentTargets) ResolveDocumentTargetTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, kind documentdomain.TargetKind, id string) (documentapp.ResolvedTarget, error) {
-	if tx == nil || kind != documentdomain.Incident || database.ValidateOrgTx(ctx, tx, scope) != nil {
+	if tx == nil || (kind != documentdomain.Incident && kind != documentdomain.ChecklistItem) || database.ValidateOrgTx(ctx, tx, scope) != nil {
 		return documentapp.ResolvedTarget{}, documentapp.ErrUnavailable
 	}
 	if !incident.CanonicalID(id) {
 		return documentapp.ResolvedTarget{}, documentapp.ErrNotFound
+	}
+	if kind == documentdomain.ChecklistItem {
+		author, err := q.New(tx).ChecklistPhotoAuthor(ctx, q.ChecklistPhotoAuthorParams{OrgID: scope.OrgID().String(), ID: id})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return documentapp.ResolvedTarget{}, documentapp.ErrNotFound
+		}
+		if err != nil {
+			return documentapp.ResolvedTarget{}, documentapp.ErrUnavailable
+		}
+		return documentapp.ResolvedTarget{Binding: documentapp.BindChecklistItem, AuthoredBy: author}, nil
 	}
 	reporter, err := q.New(tx).IncidentReportReporter(ctx, q.IncidentReportReporterParams{OrgID: scope.OrgID().String(), ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {

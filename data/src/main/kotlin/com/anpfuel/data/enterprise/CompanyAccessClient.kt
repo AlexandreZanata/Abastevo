@@ -268,7 +268,8 @@ class CompanyAccessClient(
             awaitCompanyResponse(call).use { response ->
                 // Private contexts, author decisions, own balances and own notices must be withdrawn even on an unreadable denial.
                 if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.endsWith("/$OWN_REIMBURSEMENTS") ||
-                        path.contains("/$OWN_NOTICES") || path.endsWith("/mine/returns/list") || AuthorRoute.entries.any {
+                        path.contains("/$OWN_NOTICES") || path.endsWith("/mine/returns/list") ||
+                        path.contains("/reservations/mine/") || path.contains("/maintenance/requests/mine/") || path.contains("/advances/") || AuthorRoute.entries.any {
                         path.contains("/${it.collection}/") && path.endsWith("/mine/${it.action}")
                     })) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
@@ -290,7 +291,7 @@ class CompanyAccessClient(
         401 to "UNAUTHENTICATED" -> EnterpriseAccessError.SIGN_IN_REQUIRED
         401 to "FRESH_AUTH_REQUIRED" -> EnterpriseAccessError.FRESH_AUTH_REQUIRED
         404 to "TOKEN_INVALID" -> EnterpriseAccessError.INVALID_CODE
-        409 to "CONFLICT" -> EnterpriseAccessError.CONFLICT
+        409 to "RESERVATION_CONFLICT", 409 to "CONFLICT" -> EnterpriseAccessError.CONFLICT
         409 to "ALREADY_MEMBER" -> EnterpriseAccessError.ALREADY_MEMBER
         403 to "MANAGED_ACCOUNT_RESTRICTED" -> EnterpriseAccessError.MANAGED_RESTRICTED
         429 to "RATE_LIMITED" -> EnterpriseAccessError.RATE_LIMITED

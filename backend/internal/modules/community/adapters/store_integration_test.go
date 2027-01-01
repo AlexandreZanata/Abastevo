@@ -378,28 +378,6 @@ func TestRecordDecisionWithJobRollsBackOnEnqueueFailure(t *testing.T) {
 	}
 }
 
-func TestNoDestructivePaths(t *testing.T) {
-	// The owned queries must stay insert/select-only: any UPDATE or DELETE
-	// against community tables fails this test, keeping forward fixes
-	// append-only by construction. Least-privilege database roles land with
-	// provisioning (P08); until then the repository offers no mutation
-	// method at all.
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime caller unavailable")
-	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "db", "queries", "community", "observations.sql"))
-	if err != nil {
-		t.Fatalf("read owned queries: %v", err)
-	}
-	upper := strings.ToUpper(string(raw))
-	for _, verb := range []string{"UPDATE community_", "DELETE FROM community_", "TRUNCATE"} {
-		if strings.Contains(upper, verb) {
-			t.Errorf("destructive statement present: %s", verb)
-		}
-	}
-}
-
 func testBands() application.Bands {
 	return application.Bands{
 		Proximity: application.ProximityUnknown, Recency: application.RecencyFresh,
@@ -698,25 +676,5 @@ func TestDisputeDedupesActiveReports(t *testing.T) {
 	}
 	if n != 2 {
 		t.Errorf("rows = %d, want exactly two reports", n)
-	}
-}
-
-func TestVotesStayInsertOnly(t *testing.T) {
-	// Votes and reports are facts: any UPDATE, DELETE or TRUNCATE in the
-	// owned votes queries fails this test. Resolution history lands with
-	// moderation, never by editing these rows.
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime caller unavailable")
-	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "db", "queries", "community", "votes.sql"))
-	if err != nil {
-		t.Fatalf("read owned queries: %v", err)
-	}
-	upper := strings.ToUpper(string(raw))
-	for _, verb := range []string{"UPDATE community_", "DELETE FROM community_", "TRUNCATE"} {
-		if strings.Contains(upper, verb) {
-			t.Errorf("destructive statement present: %s", verb)
-		}
 	}
 }

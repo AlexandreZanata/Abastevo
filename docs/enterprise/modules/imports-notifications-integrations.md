@@ -57,6 +57,7 @@ Import values use explicit mapping, units and time zones. Unknown input remains 
 | SCR-IMPORT-02 | PANEL | Bring past fuelings and undo a batch | `import.batch.run` over the company | Mapping, problems by line, totals, who answers, stored batches and their lines | Nothing stored before confirmation, a file of the lines to correct, one reversal with a reason |
 | SCR-NOTIF-01 | APP, PANEL | Read own notices | Current member | Scoped event and authorized link | Context visible, safe lock-screen behavior and five shared states |
 | SCR-INTEG-01 | PANEL | Manage an admitted connection | Authorized manager | Safe metadata, health and disable | Secrets never redisplayed, permission checked on every action |
+| SCR-INTEG-02 | PANEL | Register and monitor vehicle trackers | Company integration manager with fleet access | Active vehicle, equipment code, provider, expected interval, connection and last reception | Scoped reads, explicit activation, signed observations, no credential entry |
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 
@@ -104,6 +105,97 @@ Identical retries do not reapply effects. The phone retains its own device
 proof and track history. There is no public receiver or default vendor key.
 Vendor transport and credential provisioning need their recorded external
 approvals.
+
+### Company tracker registry
+
+Pilot workspaces cannot access the tracker list, compare signal quality
+or save equipment. This keeps identifiers and reception times outside the pilot
+boundary. The signed positioning channel separately refuses pilot intake.
+
+A company session with organization-wide `integ.connection.manage` and
+`fleet.asset.read` can list and save equipment under
+`/v1/orgs/{org_id}/integrations/trackers/`. A write also needs fresh proof,
+the current `integrations` entitlement and a unique operation ID. Send the
+tracker ID and revision together on updates. A retry cannot silently accept
+a subsequent review. Save records a single `integ.tracker.saved` audit event
+in the transaction that creates or updates the tracker and its binding.
+
+Register one tracker per active vehicle with the provider's non-secret,
+case-sensitive equipment code. A provider and equipment code pair can only
+appear once within a company. The expected interval, from 3 to 3,600 seconds,
+is the monitoring threshold. It does not send commands to the hardware. The
+panel calls a signal late after two intervals plus ten seconds. It asks for a
+clock check only when the reception is more than 30 seconds ahead of the
+computer.
+Credential files and signing secrets remain outside the company panel.
+
+Without a ready review, the tracker remains pending with no connection.
+The manager can correct its vehicle, provider and equipment code while
+pending. At registration the server checks for a single ready telematics
+approval for that exact company, vehicle and provider. Ambiguity fails closed.
+A match reuses the corresponding connection or creates a configured one.
+A new connection needs explicit activation. An already active connection
+retains its state. Once bound, vehicle, provider and equipment identity stay
+fixed. The manager can change the label and interval or disable the connection.
+
+For a later approval, including one replacing a withdrawn or expired review,
+refresh the list, check the device, provider and vehicle, and choose
+**Confirmar vínculo**. This sends the single matching `binding_token` with
+the current tracker revision and settings. A metadata edit alone cannot
+bind it. A change in either revision invalidates the confirmation. Activation
+remains a separate action.
+
+The external reviewer may specify an exclusive `expires_at` for a ready
+telematics approval. It must be later than `ready_at`. Only the most recent
+revision can be current, even when it expires. A review without a deadline
+continues until superseded. Confirmation, activation and fresh deliveries
+require a current review. Coverage stops counting expected observations at
+the recorded deadline even without a subsequent status change.
+
+To replace a bound device, disable its current connection first. Confirm
+the new equipment code with `replace_connection_revision` equal to that
+disabled connection's revision, along with the existing tracker ID and
+revision. The operation requires the same vehicle and provider and a
+current approval. It creates a fresh tracker with the operation ID,
+retires the old record, preserves existing evidence under the old ID and
+leaves the connection disabled. Review the new device and reactivate it
+explicitly. A failed substitution rolls back both steps. Retired codes
+remain reserved and never accept new positions for the old registration.
+
+The list accepts a vehicle filter and a scoped continuation cursor.
+`last_received_at` is the server receipt time of the most recent accepted
+version 2 batch for the current binding. It remains null until one arrives.
+A replay, version 1 quality report or phone fix cannot refresh it. The list
+does not return positions, drivers, trips or review references. Reading
+positions still requires separate location authority.
+
+The `quality` read uses the same two permissions as the tracker list and
+accepts up to ten distinct vehicles in one common half-open period of up to
+seven days. The effective end is capped at the server clock. A reporting
+window begins at installation or activation and changes when equipment,
+approval, connection state or the expected cadence changes. Existing active
+equipment starts at rollout. Earlier receipt times cannot establish
+historical collection times.
+
+Only periods of precise authorized recording during a running trip count.
+Each uninterrupted interval contributes its duration divided by the
+configured cadence, rounded up to whole slots. A slot is covered once
+even if multiple fixes arrive together. Identical observation times use
+their earliest signed receipt. Mean and peak delay use receipt time minus
+collection time. Coverage in thousandths is withheld until at least two
+slots have observations. Unobserved intervals, missing evidence and delay
+are separate fields. The comparison returns no coordinates, driver or trip
+identifiers. The receipt stores only the additional observation times of
+bound, accepted version 2 batches.
+
+After binding, include the exact `device_code` in the signed version 2 JSON.
+A different or missing code cannot contribute a fix. Vehicles with no bound tracker
+continue to use the original envelope without an equipment code.
+A provider may supply integer `speed_cm_s` and `bearing_deg` with each
+position. Valid movement data reaches the live map alongside the
+`VEHICLE_GPS` source. Neither field is inferred. The intake checks the
+current vehicle, approved connection and recording under retained locks.
+Disabling delivery takes effect on the next operation, including retries.
 
 ### Local delivery of vehicle GPS batches
 

@@ -86,7 +86,7 @@ func replayError(err error) error {
 	for _, known := range []error{
 		enterprisesuite.ErrJobNotFound, enterprisesuite.ErrJobKind, enterprisesuite.ErrJobNotDead,
 		enterprisesuite.ErrJobRecoveryDisabled, orgpg.ErrClosureReplayMoot, orgpg.ErrClosureReplayNotDue,
-		orgpg.ErrClosureReplayOpenItems, data.ErrWatchReplayMoot, data.ErrWatchReplayRights,
+		orgpg.ErrClosureReplayOpenItems, orgpg.ErrClosureReplayFiscal, data.ErrWatchReplayMoot, data.ErrWatchReplayRights,
 	} {
 		if errors.Is(err, known) {
 			return known

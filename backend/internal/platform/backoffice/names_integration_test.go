@@ -193,3 +193,33 @@ func TestPublicName_BO45_ResetNeverSignsTopicsWithAChosenLogin(t *testing.T) {
 		t.Errorf("another signature changed: %q", got)
 	}
 }
+
+// The audit cannot be cleared, so a reason that repeats the name is refused
+// before anything changes (B-BR-BO-47).
+func TestPublicName_BO47_ReasonCannotKeepTheName(t *testing.T) {
+	p := newPanel(t, nil)
+	p.seedNames()
+	p.key = "5a000000-0000-4000-8000-0000000000bb"
+	quoted := map[string]any{"reason": "offensive: synthetic  RUDE name"}
+	p.refused(p.owner, "POST", resetPath(namedAccount), quoted, 400, "account.reason-repeats-name")
+	if w := p.send(p.owner, "POST", resetPath(namedAccount), quoted); strings.Contains(strings.ToLower(w.Body.String()), "rude") {
+		t.Errorf("the refusal repeats the name: %s", w.Body)
+	}
+	if got := p.name(namedAccount); got != removedName {
+		t.Errorf("name %q after a refusal", got)
+	}
+	for title, want := range map[string]string{"same": removedName + " 1", "other-spelling": "synthetic  RUDE name 1"} {
+		if got := p.signature(title); got != want {
+			t.Errorf("topic %s signed %q after a refusal", title, got)
+		}
+	}
+	if kept := p.scan(`SELECT concat_ws(' ',(SELECT count(*) FROM admin_idempotency WHERE action='admin.account.public-name-reset'),
+		(SELECT count(*) FROM admin_audit_events WHERE lower(admin_audit_events::text) LIKE '%rude%'))`); p.resets() != "0" || kept != "0 0" {
+		t.Errorf("%s audit rows, stored commands and texts %s after a refusal", p.resets(), kept)
+	}
+	// The refusal leaves the key free: the same command goes on with other words.
+	p.call(p.owner, "POST", resetPath(namedAccount), map[string]any{"reason": "synthetic offensive name"}, 200)
+	if p.name(namedAccount) != "" || p.resets() != "1" {
+		t.Error("the reworded reason did not reset the name")
+	}
+}

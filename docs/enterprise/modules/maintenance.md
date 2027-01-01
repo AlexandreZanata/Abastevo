@@ -34,6 +34,78 @@ The server remains responsible for due state and holds. The departure
 checklist shortcut reads applicability without publishing a template
 or completing an inspection for the driver.
 
+### Planning and workshop history
+
+The maintenance list uses descending creation instant and order UUID. The
+next page starts strictly below the last pair. Asset, supplier, state and
+inclusive company-local creation dates apply before the page limit of 200.
+An optional `work_order_id` narrows the same authorized query and is bound
+to its cursor. Changing the company, tab or filter starts a fresh list.
+The web panel accepts up to 4 MiB on successful order and review list reads
+to accommodate line items and comparisons. Its other error and write limits
+remain unchanged. After an order management write the panel reloads the
+first page with the existing filters.
+If the order is older or no longer matches, it confirms the ID and revision
+by exact lookup without adding that row to the filtered list. A failed
+confirmation never triggers another write. Review and personal
+queues retain their own access predicates. Personal requests omit the bid
+comparison. A comparison records two to six distinct active suppliers, part
+and labour descriptions and cent amounts, time to deliver, warranty, validity,
+the selection and its explanation. The signed choice binds the selected
+supplier and exact total to the order. It creates no expense. The list shows
+the comparison attached to the latest quote revision. A later single quote
+removes the comparison from the active view. Its signed receipt still records
+the earlier offers and choice.
+
+For an odometer target, the panel can read an authorized `service_window`
+from the latest meter view. The first and last eligible readings from the
+current segment must show positive use across 7 to 30 company days.
+The estimate adds the ceiling of remaining metres times elapsed days divided
+by observed metres to the last observation day. It shows the observations
+and rate. Corrections apply on the next read. The manual scenario remains
+available when the automatic rate cannot be established. Viewing a forecast
+does not change the due state or release a hold. Leaving the forecast clears
+the suggested date and readings so that recording actual service requires
+explicit input.
+
+The current panel sends the listed `occurrence_id` and its `occurrence_revision`
+as `revision` for recomputation, completion and dismissal. Under the occurrence
+lock, a changed revision or a new occurrence causes a conflict. An automatic
+recomputation also names the `service_meter_id` and echoes the window revision
+in `reading_revision`. The server checks asset read access and locks the
+odometer before comparing both readings and both dates. The original operation
+ID can replay an accepted decision. A fresh command needs a fresh snapshot.
+Earlier clients without occurrence identifiers keep their manual flow.
+Recurring forecasts use the active odometer and hour-meter targets, including
+any actual or scheduled rebasing. Calendar intervals start on completion
+for actual schedules and on the previous deadline for fixed schedules.
+A dismissal starts a new interval on that day. Recomputing preserves
+the current deadline, including dates published by earlier clients.
+Completing the work order of an occurrence closes it on the day of the
+vehicle, and an order that returns for rework opens no other service. When
+the command brings no reading, the last valid one of the vehicle in use
+starts the next interval; the previous deadline does so only for a vehicle
+without readings.
+
+Individual tyres require explicit activation by a workshop manager outside
+the pilot. Commands identify the serial, work order, vehicle, position and
+expected revision. Installation, rotation, transfer, removal, retreading and
+disposal preserve prior events. A per-company transactional lock excludes
+two assignments of a slot. Compute distance only across confirmed installation
+spans using the fleet meter port. Each span needs at least two observations
+inside the installation period. Rotations stay on one uninterrupted span.
+One meter history per vehicle serves every interval under a shared lock.
+Missing anchors leave cost per kilometre
+unavailable. Recorded component costs are analytical and do not post a second
+expense. Disposal is terminal. Before activation, a removed legacy tyre
+can return to its original position only while that position is free. After
+activation, the legacy command can remove or retire untracked tyres, but
+all installations require the individual history. A previously accepted
+command still replays its original receipt. Serial and position lookups
+ignore case and collapse repeated spaces, including on legacy records.
+The search indexes preserve the original labels. Ambiguous labels block
+installation until the workshop reconciles the records.
+
 ### Work order review and invoice evidence
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
@@ -418,7 +490,7 @@ Sum of lines: `59 220 + 8 990 + 18 000 = 86 210` centavos. The invoice shows a d
 | SCR-MAINT-06 | APP | Ask for maintenance | `maint.request.create` | Asset, description with the privacy hint, photos, existing open requests of the asset | Save offline, attach to an existing request | BR-MAINT-014, 016, BR-CHECK-015 | Shows open requests first so that a known problem is not asked twice. |
 | SCR-MAINT-07 | APP | See an asset's restrictions before using it | `fleet.asset.read` on assigned assets | In maintenance, blocked and why, open damages, due and overdue items, time the data was confirmed | Open the report, start a checklist | BR-MAINT-032, 036, BR-CHECK-010, BR-OFFL-016 | Stale reference data is labelled with its age. A held or blocked asset cannot be picked for a trip and the reason is shown. |
 | SCR-MAINT-08 | PANEL | Insurance policies and claim records (evolution) | `maint.plan.manage`; claims with `check.incident.manage` | Policies, covered assets, expiry, claims per incident | Register policy, renew, open and settle a claim record | BR-MAINT-041, 042 | Unavailable while the capability is off. No amount is entered here; the screen links to the expense. |
-| SCR-MAINT-09 | PANEL | Tyres, components and parts stock (evolution) | `maint.workorder.manage` | Components with position and usage, stock items with quantity and average cost | Register component, see history, receive and count parts | BR-MAINT-043 to 046 | Unavailable while the capability is off. Usage without readings shows "sem leitura suficiente". |
+| SCR-MAINT-09 | PANEL | Individual tyres and components, with parts stock planned separately | `maint.workorder.manage` | Components with position and usage, stock items with quantity and average cost | Register component, see history, receive and count parts | BR-MAINT-043 to 046 | Unavailable while the capability is off. Usage without readings shows "sem leitura suficiente". |
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 

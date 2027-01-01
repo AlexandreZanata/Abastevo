@@ -45,6 +45,12 @@ func (g *FleetAuthority) CheckFleetTx(ctx context.Context, tx pgx.Tx, scope kern
 		policy = fleet.AssignPolicy()
 	case fleet.FleetReserve:
 		policy = fleet.ReservePolicy()
+	case fleet.FleetDriverRead, fleet.FleetDriverReserve:
+		if target != member {
+			return fleet.ErrUnavailable
+		}
+		policy = fleet.DriverReservePolicy(action == fleet.FleetDriverReserve)
+		guard.Structure, guard.Assignee, guard.OwnTarget = nil, nil, true
 	case fleet.FleetReadOwnAssignments:
 		// The member's own assignment list: no structure or asset lookup.
 		if target != member {

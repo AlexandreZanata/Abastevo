@@ -401,7 +401,7 @@ func reviewContext(ctx context.Context, queries *q.Queries, org, fueling string)
 			FuelingID:    fueling, AssetID: fact.AssetID, ReportingDay: fact.ReportingDay,
 			Product: fact.Product, Unit: fact.Unit, Quantity: fact.Quantity, PaidCentavos: fact.PaidCentavos,
 		},
-		Payer: fact.Payer, PaymentMethod: fact.PaymentMethod,
+		Payer: fact.Payer, PaymentMethod: fact.PaymentMethod, TankNumber: fact.TankNumber, TankReason: fact.TankReason,
 		History: history, Duplicates: similar,
 		Warnings: append([]string{}, warnings...), SuspectedDuplicate: duplicate,
 	}, nil

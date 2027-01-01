@@ -40,6 +40,11 @@ LEFT JOIN backoffice_members m ON m.id = t.member_id;
 UPDATE admin_sessions SET revoked_at = @now
 WHERE id = @id AND revoked_at IS NULL;
 
+-- A login ends the session that the same browser held (B-BR-ADM-05).
+-- name: RevokeReplacedSession :exec
+UPDATE admin_sessions SET revoked_at = @now
+WHERE token_lookup = @token_lookup AND revoked_at IS NULL;
+
 -- name: RevokeAllSessions :execrows
 UPDATE admin_sessions SET revoked_at = @now
 WHERE revoked_at IS NULL;
@@ -105,6 +110,23 @@ WHERE session_id = @session_id AND key = @key AND response_code IS NULL;
 -- name: DeleteMutation :exec
 DELETE FROM admin_idempotency WHERE session_id = @session_id AND key = @key;
 
+-- Only its own session can ask for a stored answer again (B-BR-ADM-12).
+-- name: PurgeCommandAnswers :one
+WITH due AS (
+    SELECT i.session_id, i.key, s.expires_at
+    FROM admin_idempotency i JOIN admin_sessions s ON s.id = i.session_id
+    WHERE s.expires_at < @expired_before
+    ORDER BY s.expires_at, i.created_at, i.key
+    LIMIT @batch
+    FOR UPDATE OF i SKIP LOCKED
+), gone AS (
+    DELETE FROM admin_idempotency i USING due
+    WHERE i.session_id = due.session_id AND i.key = due.key
+    RETURNING i.key
+)
+SELECT (SELECT count(*) FROM gone) AS purged,
+       (SELECT min(due.expires_at) FROM due)::timestamptz AS oldest;
+
 -- name: LockAccount :one
 SELECT id, alias, status, created_at FROM accounts
 WHERE id = @id FOR UPDATE;
@@ -140,12 +162,14 @@ WHERE p.account_id = sqlc.arg('account_id')::uuid
 
 -- name: ListAuditEvents :many
 SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
-    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+    e.request_id, e.client_ip_hash, s.member_id, COALESCE(m.name, '')::text AS member_name
 FROM admin_audit_events e
 LEFT JOIN admin_sessions s ON s.id = e.session_id
 LEFT JOIN backoffice_members m ON m.id = s.member_id
 WHERE (sqlc.narg('action')::text IS NULL OR e.action = sqlc.narg('action')::text)
   AND (sqlc.narg('target_id')::text IS NULL OR e.target_id = sqlc.narg('target_id')::text)
+  AND (sqlc.narg('member_id')::uuid IS NULL OR s.member_id = sqlc.narg('member_id')::uuid)
+  AND (NOT @by_owner::boolean OR (s.id IS NOT NULL AND s.member_id IS NULL))
   AND (sqlc.narg('before_at')::timestamptz IS NULL OR
        (e.at, e.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
 ORDER BY e.at DESC, e.id DESC

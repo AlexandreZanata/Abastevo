@@ -1,0 +1,10 @@
+name = "abastevo-contracts"
+defaultTargets = ["Abastevo"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "Abastevo"
+globs = ["Abastevo.+"]
