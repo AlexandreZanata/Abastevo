@@ -2,6 +2,8 @@ package com.anpfuel.application.parity
 
 import com.anpfuel.application.format.BrlPriceFormatter
 import com.anpfuel.application.portable.reusesAccessToken
+import com.anpfuel.domain.contributor.isValidGistId
+import com.anpfuel.domain.contributor.isValidGithubLogin
 import com.anpfuel.domain.driver.DriverDayEarnings
 import com.anpfuel.domain.driver.DriverWorkInput
 import com.anpfuel.domain.enterprise.EnterpriseInvitationContract
@@ -89,6 +91,8 @@ class SharedRulesTest {
             "session-fresh" -> reusesAccessToken(parts[0].toLong(), parts[1].toLong()).toString()
             "email" -> AccountInput.isEmail(typed(input)).toString()
             "account-key" -> AccountInput.isAccountKey(typed(input)).toString()
+            "github-login" -> isValidGithubLogin(typed(input)).toString()
+            "gist-id" -> isValidGistId(typed(input)).toString()
             "invitation" -> EnterpriseInvitationContract.run { "${looksComplete(typed(input))};${normalizeCode(typed(input))}" }
             "radar-official" -> ids(
                 PriceRadarRule.official(
