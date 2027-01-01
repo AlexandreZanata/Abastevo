@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
@@ -170,8 +171,10 @@ func waitingValues(ctx context.Context, q *intelligence.Queries, org string, all
 	return []app.KPIValueView{records, documents, held, findings}, nil
 }
 
-// The answer names this many vehicles that a ratio leaves out, and counts all.
-const listedAssets = 200
+// The answer names this many vehicles that a ratio leaves out, in this many
+// bytes, and counts all. The panel reads no answer above 64 KiB, and the other
+// parts of the overview can take 50 of them.
+const listedAssets, listedBytes = 50, 7 << 10
 
 // leftOut lists the vehicles of the scope that the operating cost per
 // kilometre or per hour does not cover, with what each one misses.
@@ -194,8 +197,12 @@ func leftOut(ctx context.Context, q *intelligence.Queries, org string, w costWin
 
 func leaveOut(v *app.KPIValueView, a intelligence.MeasuredAssetsRow, reason string) {
 	v.LeftOutCount++
-	if len(v.LeftOut) < listedAssets {
-		v.LeftOut = append(v.LeftOut, app.KPIAssetView{AssetID: a.ID, Name: a.Name, Identifier: a.Identifier, Reason: reason})
+	if len(v.LeftOut) == listedAssets || len(v.LeftOut) < v.LeftOutCount-1 {
+		return // The list is full: it keeps the first ones by name.
+	}
+	listed := append(v.LeftOut, app.KPIAssetView{AssetID: a.ID, Name: a.Name, Identifier: a.Identifier, Reason: reason})
+	if raw, err := json.Marshal(listed); err == nil && len(raw) <= listedBytes {
+		v.LeftOut = listed
 	}
 }
 
