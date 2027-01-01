@@ -134,7 +134,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     option.textContent = name;
     decision.append(option);
   }
-  const line = (f: FindingItem): string => { const text = evidenceLine(f.findingType, f.evidence); return text && ` · ${text}`; };
+  const line = (f: FindingItem, per100?: boolean): string => { const text = evidenceLine(f.findingType, f.evidence, per100); return text && ` · ${text}`; };
 
   function render(state: IntelligenceState): void {
     const root = el('intel-panel');
@@ -197,14 +197,14 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       el('intel-kpi-list').replaceChildren(txt('li', message));
     } else section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
-      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
+      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f, state.authority?.consumptionPer100)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
     const waiting = access.detect ? state.findings.filter(f => undecided(f.state)) : [];
     el('intel-finding-decide').hidden = waiting.length === 0;
     const picked = finding.value;
     finding.replaceChildren(...waiting.map(f => {
       const option = doc.createElement('option');
       option.value = f.id;
-      option.textContent = (FINDING_TYPES[f.findingType] ?? 'Achado para conferência') + line(f);
+      option.textContent = (FINDING_TYPES[f.findingType] ?? 'Achado para conferência') + line(f, state.authority?.consumptionPer100);
       return option;
     }));
     if (waiting.some(f => f.id === picked)) finding.value = picked;

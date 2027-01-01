@@ -7,8 +7,8 @@ type Evidence = Record<string, unknown>;
 const number = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) ? v : null;
 const written = (v: unknown): string => typeof v === 'string' ? v : '';
 
-const consumption = (usage: number | null, milli: number | null, hours: boolean): string => usage && milli ? consumptionRate(usage, milli, hours) : '';
-export function evidenceLine(type: string, e: Evidence): string {
+const consumption = (usage: number | null, milli: number | null, hours: boolean, per100: boolean): string => usage && milli ? consumptionRate(usage, milli, hours, per100) : '';
+export function evidenceLine(type: string, e: Evidence, per100 = false): string {
   const parts: string[] = [];
   if (type === 'FT-001') {
     const minutes = number(e.minutes_between);
@@ -26,8 +26,8 @@ export function evidenceLine(type: string, e: Evidence): string {
     else if (number(e.capacity_milli) !== null) parts.push(`tanques cadastrados comportam ${quantity(e.capacity_milli, 'L')}`);
   } else if (type === 'FT-004') {
     const hours = e.usage_unit === 'SECOND';
-    const seen = consumption(number(e.usage), number(e.quantity_milli), hours);
-    const usual = consumption(number(e.baseline_usage), number(e.baseline_quantity_milli), hours);
+    const seen = consumption(number(e.usage), number(e.quantity_milli), hours, per100);
+    const usual = consumption(number(e.baseline_usage), number(e.baseline_quantity_milli), hours, per100);
     if (seen) parts.push(`${seen} neste intervalo`);
     if (usual) parts.push(`${usual} nos ${count(e.baseline_spans)} intervalos anteriores`);
   }

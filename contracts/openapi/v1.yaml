@@ -61590,6 +61590,11 @@ components:
           description: Additive B-BR-EMP-846 field. IANA time zone of the company. Its calendar decides which day is
             today for advances, returns and payments. The list never carries it.
           example: America/Manaus
+        consumption_display:
+          type: string
+          enum: [KM_PER_L, L_PER_100KM]
+          description: Additive BR-ORG-039 field. The unit that the company chose to show consumption in. Stored values
+            and every other answer stay in base units.
         features:
           type: array
           uniqueItems: true
