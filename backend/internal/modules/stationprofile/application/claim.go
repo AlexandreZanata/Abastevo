@@ -29,8 +29,25 @@ type Claim struct {
 	Declaration      string
 	ExpiresAt        time.Time
 	Version          int
-	// ReviewMessage is the reason of the latest decision, for the owner.
+	// ReviewMessage is what the reviewer told the owner last: why the
+	// representation stopped, or else the reason of the latest decision.
 	ReviewMessage string
+	// RepresentationStatus is empty while the claim has given no representation.
+	RepresentationStatus string
+	// Documents are those of this claim, newest first. Only the status read
+	// fills them.
+	Documents []ClaimDocument
+}
+
+// ClaimDocument is what the claimant sees of one document: never its content,
+// its name or its digest (BR-CLAIM-012).
+type ClaimDocument struct {
+	ID         string
+	Kind       string
+	BytesSize  int64
+	ReceivedAt time.Time
+	Status     string
+	ExpiresAt  time.Time
 }
 
 // ClaimStore persists claims and declarations.
@@ -42,12 +59,17 @@ type ClaimStore interface {
 	CountOpenClaims(ctx context.Context, accountID string) (int64, error)
 	HasOpenClaim(ctx context.Context, accountID, stationID string) (bool, error)
 	SetClaimState(ctx context.Context, id, expected, state string) (int64, error)
+	// CancelClaim closes the claim with its audit record, both or neither.
+	CancelClaim(ctx context.Context, id, expected string) (int64, error)
 	CreateDeclaration(ctx context.Context, id, claimID string, version int, nonceDigest, expectedDigest, declaration string, expiresAt time.Time) (DeclarationRow, error)
 	SupersedeDeclarations(ctx context.Context, claimID string) error
 	LatestDeclaration(ctx context.Context, claimID string) (DeclarationRow, error)
 	ActiveDeclaration(ctx context.Context, claimID string) (DeclarationRow, error)
 	GetDeclaration(ctx context.Context, id string) (DeclarationRow, error)
-	ReviewMessage(ctx context.Context, claimID string) (string, error)
+	// ReviewOutcome gives the state of the representation that the claim gave,
+	// if any, and what its owner reads.
+	ReviewOutcome(ctx context.Context, claimID string) (representationStatus, message string, err error)
+	ClaimDocuments(ctx context.Context, claimID string) ([]ClaimDocument, error)
 }
 
 // ClaimRow is the stored claim.
@@ -175,6 +197,10 @@ func repeatedClaim(ctx context.Context, store ClaimStore, row ClaimRow, stationI
 	}
 	declaration, err := store.ActiveDeclaration(ctx, row.ID)
 	if errors.Is(err, ErrClaimNotFound) {
+		// The challenge ended: the claim goes on with a new one.
+		declaration, err = store.LatestDeclaration(ctx, row.ID)
+	}
+	if errors.Is(err, ErrClaimNotFound) {
 		// The winning writer created the claim but has not published its
 		// first declaration yet. Report a retryable transient instead of a
 		// misleading not-found: the same request is safe to replay.
@@ -238,7 +264,10 @@ func ClaimStatus(ctx context.Context, store ClaimStore, accountID, claimID strin
 		return Claim{}, err
 	}
 	claim := mapClaim(row, declaration)
-	claim.ReviewMessage, err = store.ReviewMessage(ctx, row.ID)
+	if claim.RepresentationStatus, claim.ReviewMessage, err = store.ReviewOutcome(ctx, row.ID); err != nil {
+		return Claim{}, err
+	}
+	claim.Documents, err = store.ClaimDocuments(ctx, row.ID)
 	return claim, err
 }
 
@@ -255,7 +284,7 @@ func CancelClaim(ctx context.Context, store ClaimStore, accountID, claimID strin
 	if !profiledomain.ClaimOpen(row.State) {
 		return ErrClaimClosed
 	}
-	affected, err := store.SetClaimState(ctx, row.ID, row.State, "cancelled")
+	affected, err := store.CancelClaim(ctx, row.ID, row.State)
 	if err != nil {
 		return err
 	}

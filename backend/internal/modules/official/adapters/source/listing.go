@@ -46,6 +46,8 @@ type WeekLinks struct {
 	Start, End time.Time
 	// Stations are the station workbooks inside the allowlist, in page order.
 	Stations []string
+	// Summaries are separate from station discovery, even in a summary-only week.
+	Summaries []string
 	// Refused are the station files outside of it. They are told, never asked for.
 	Refused []string
 	// other are the workbooks that do not say what they hold. They count only in
@@ -177,6 +179,11 @@ func (w *WeekLinks) add(allow []Entry, base *url.URL, link, label string) {
 	}
 	says := label + " " + path.Base(target.Path)
 	if summaryOf.MatchString(says) {
+		address := target.String()
+		entry, err := Match(allow, address)
+		if err == nil && (entry.Kind == KindWeeklySummary || entry.Kind == KindListedWorkbook) && len(w.Summaries) < maxWeekLinks && !slices.Contains(w.Summaries, address) {
+			w.Summaries = append(w.Summaries, address)
+		}
 		return
 	}
 	link = target.String()

@@ -12,7 +12,7 @@
 -- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
 -- migration creates starts closed: the migration job of its release grants it
 -- (B-BR-EMP-671).
--- Schema version: 000698. Relations: 605 granted, 19 without access.
+-- Schema version: 000770. Relations: 609 granted, 19 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -31,8 +31,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000698' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000698 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000770' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000770 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -336,6 +336,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_reservations TO :"runtime
 GRANT SELECT, INSERT ON TABLE public.org_asset_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_tank_products TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.org_asset_tanks TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_asset_tenure_alerts TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_tenures TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_transfers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_unit_allocations TO :"runtime_role";
@@ -372,7 +373,7 @@ GRANT SELECT, INSERT ON TABLE public.org_checklist_template_versions TO :"runtim
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_checklist_templates TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_closure_requests TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
@@ -391,7 +392,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_device_enrollments TO :"runtime
 -- no access: public.org_document_fiscal_consultations
 GRANT SELECT, INSERT ON TABLE public.org_document_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_documents TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.org_driver_profiles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_driver_profiles TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_employee_identities TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_merge_commands TO :"runtime_role";
@@ -600,6 +601,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_vehicle_trackers TO :"runtime_r
 GRANT SELECT, INSERT ON TABLE public.org_voluntary_price_publications TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_webhook_deliveries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_webhook_endpoints TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_work_order_past_holds TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_work_order_quotes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_work_orders TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.organizations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_attributions TO :"runtime_role";
@@ -698,6 +701,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.source_checks TO :"runtime_
 GRANT SELECT ON TABLE public.source_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.staff_assignments TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_announced_prices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.station_claim_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.station_correction_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_corrections TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_operator_revisions TO :"runtime_role";

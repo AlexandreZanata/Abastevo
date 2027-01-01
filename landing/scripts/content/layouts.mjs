@@ -1,3 +1,4 @@
+import { nationalPump } from './national-pump.mjs';
 import { marketFeature } from './market-feature.mjs';
 // HTML layouts for generated landing pages (guides, hubs, tools, E-E-A-T
 // pages), the shared footer columns and the home integration sections.
@@ -9,7 +10,7 @@ import { htmlTitle, relatedGuides } from './site.mjs';
 import { STATES, STATE_REGIONS, GITHUB_URL, DEVELOPERS_URL, TOOL_FORMS, TOOL_NAV_LABELS } from './data.mjs';
 import { localeRoute } from './i18n.mjs';
 import {
-  TOOL_ICONS, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
+  TOOL_ICONS, icon, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
 } from './browse.mjs';
 import { renderTutorialContent } from './tutorials.mjs';
 import { chatGuide } from './ai-guide.mjs';
@@ -989,28 +990,34 @@ export function renderHomeStates(locale) {
 }
 
 export function renderHomeHero(locale) {
-  return `<p class="kicker"><span class="dot" aria-hidden="true"></span>${esc(t(locale, 'home.hero.kicker'))}</p>
-          <h1 class="lp-title">${esc(t(locale, 'home.hero.title'))}</h1>
+  return `<h1 class="lp-title">${esc(t(locale, 'home.hero.title'))}</h1>
           <p class="lp-lead">${esc(t(locale, 'home.hero.lead'))}</p>`;
 }
 
 const homeArrow = '<svg class="home-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 
-// Tool icons for the home list, drawn on the same 24px grid as the arrow.
-// Declared in static/assets/art/provenance.json.
-const GUIDE_PHOTO = { small: 'guide-pumps-480w.bdc1b4e4.webp', large: 'guide-pumps-789w.4fb88e58.webp' };
+// Responsive artwork is registered in static/assets/art/provenance.json.
+const GUIDE_PHOTO = { small: 'guide-road-600w.a778f968.webp', large: 'guide-road-1144w.702aa975.webp' };
+const guideIcons = {
+  'como-e-formado-o-preco-da-gasolina': '<path d="m3 13 10-10h6l2 2v6L11 21Z"/><circle cx="16.5" cy="7.5" r=".65"/>',
+  'como-economizar-combustivel': '<path d="M4 16C2 7 9 4 21 3c0 11-7 17-15 14M3 21q2-7 11-12"/>',
+  'combustivel-adulterado': '<path d="M12 2c-2 3-7 8-7 13a7 7 0 0 0 14 0c0-5-5-10-7-13Z"/>',
+};
+const toolShortcuts = ['custo-de-viagem', 'calculadora-de-frete', 'consumo-medio'];
 
 const routeSlug = (route) => route.split('/').filter(Boolean).pop();
 
-// Phones drop the object ("See all guides" reads "See all").
 function homeHead(locale, title, href, fullKey) {
-  const full = t(locale, fullKey);
-  const short = t(locale, `${fullKey}Short`);
-  if (!full.startsWith(short)) throw new Error(`${fullKey}Short must start ${fullKey} (${locale.code})`);
   return `<div class="home-head">
           <h2 class="h2">${esc(title)}</h2>
-          <a href="${href}"><span>${esc(short)}<span class="home-wide">${esc(full.slice(short.length))}</span></span> ${homeArrow}</a>
+          <a href="${href}" aria-label="${esc(t(locale, fullKey))}">${esc(t(locale, fullKey + 'Short'))} ${homeArrow}</a>
         </div>`;
+}
+
+function homeRows(entries, locale, family, icons) {
+  return `<ul class="home-rows">${entries.map(({ slug, entry }) =>
+    `<li><a href="${entry.route}">${icon(icons[slug], 'home-icon')}<strong>${esc(t(locale, `home.${family}.cards.${slug}.title`))}</strong>${homeArrow}</a></li>`,
+  ).join('')}</ul>`;
 }
 
 // Localized twins keep the pt-BR order, so the slug that selects the short
@@ -1026,69 +1033,53 @@ function homeEntries(site, sources, locale) {
 
 export function renderHomeGuides(site, locale) {
   const entries = homeEntries(site, site.popularGuides, locale);
-  if (entries.length === 0) return '';
+  if (!entries.length) return '';
+  const featured = entries.find(({ slug }) => slug === 'etanol-ou-gasolina');
+  const rest = entries.filter(({ slug }) => Object.hasOwn(guideIcons, slug));
   const allRoute = locale.prefix ? localeHubRoute(locale, 'guias') : '/guias/';
-  const copy = (slug, key) => esc(t(locale, `home.guides.cards.${slug}.${key}`));
-  const [featured, ...rest] = entries;
-  const items = rest.map(({ slug, entry }) => `<li><a href="${entry.route}"><span class="home-row-copy"><strong>${copy(slug, 'title')}</strong><span>${copy(slug, 'summary')}</span></span>${homeArrow}</a></li>`);
-  return `<section id="guias-populares" class="block home-guides">
-      <div class="shell">
+  return `<section id="guias-populares" class="home-guides">
         ${homeHead(locale, t(locale, 'chrome.homeGuides'), allRoute, 'chrome.homeAllGuides')}
-        <div class="home-split">
-          <a class="guide-feature" href="${featured.entry.route}">
-            <img src="/assets/art/${GUIDE_PHOTO.large}" srcset="/assets/art/${GUIDE_PHOTO.small} 480w, /assets/art/${GUIDE_PHOTO.large} 789w" sizes="(min-width: 60rem) 36rem, 92vw" width="789" height="426" alt="" loading="lazy" decoding="async">
-            <h3>${copy(featured.slug, 'title').replace('\n', '<br>')}</h3>
-            <p>${copy(featured.slug, 'summary')}</p>
-            <span class="home-more">${esc(t(locale, 'home.guides.read'))} ${homeArrow}</span>
-          </a>
-          <ul class="home-rows">
-            ${items.join('\n            ')}
-          </ul>
-        </div>
-      </div>
-    </section>`;
+        ${featured ? `<a class="guide-feature" href="${featured.entry.route}">
+          <img src="/assets/art/${GUIDE_PHOTO.large}" srcset="/assets/art/${GUIDE_PHOTO.small} 600w, /assets/art/${GUIDE_PHOTO.large} 1144w" sizes="(min-width: 80rem) 34rem, (min-width: 60rem) 43vw, 88vw" width="1144" height="521" alt="" loading="lazy" decoding="async">
+          <h3>${esc(t(locale, 'home.guides.cards.etanol-ou-gasolina.title'))}</h3>
+          <span class="home-more">${esc(t(locale, 'home.guides.read'))} ${homeArrow}</span>
+        </a>` : ''}
+        ${homeRows(rest, locale, 'guides', guideIcons)}
+      </section>`;
 }
 
 function renderQuickCompare(locale, entry) {
   const copy = (key) => esc(t(locale, `home.tools.compare.${key}`));
   const percent = locale.decimal === '.' ? '66.6%' : '66,6%';
   // Read-only until main.js enables them, so the printed result never goes stale.
-  const field = (name, label, example) => `<label>${copy(label)}<input type="text" name="${name}" value="${copy(example)}" inputmode="decimal" autocomplete="off" maxlength="12" readonly></label>`;
+  const field = (name, label, example) => `<label>${copy(label)}<input type="text" name="${name}" value="${copy(example)}" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="quick-description" readonly></label>`;
   return `<div class="quick-compare" data-quick-compare data-decimal="${esc(locale.decimal)}" data-ethanol="${copy('ethanolWins')}" data-gasoline="${copy('gasolineWins')}" data-tie="${copy('tie')}" data-ratio="${copy('ratio')}" data-invalid="${copy('invalid')}">
-            <h3><a href="${entry.route}">${copy('title')}</a></h3>
-            <p>${copy('intro')}</p>
-            <div class="quick-fields">
-              ${field('etanol', 'ethanol', 'exampleEthanol')}
-              ${field('gasolina', 'gasoline', 'exampleGasoline')}
-            </div>
-            <div class="quick-result" role="status">
-              <strong data-quick-verdict>${copy('ethanolWins')}</strong>
-              <p data-quick-ratio>${copy('ratio').replace('{percent}', percent)}</p>
-            </div>
-            <a class="home-more" href="${entry.route}">${copy('more')} ${homeArrow}</a>
-          </div>`;
+          <h3><a href="${entry.route}">${copy('title')}<span class="sr-only"> · ${copy('more')}</span></a></h3>
+          <p class="sr-only" id="quick-description">${copy('intro')}</p>
+          <div class="quick-fields">
+            ${field('etanol', 'ethanol', 'exampleEthanol')}
+            ${field('gasolina', 'gasoline', 'exampleGasoline')}
+          </div>
+          <div class="quick-result" role="status" aria-atomic="true">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="m6.5 12 3.6 3.7 7.5-8" fill="none" stroke="#001f17" stroke-width="2.3"/></svg>
+            <strong data-quick-verdict>${copy('ethanolWins')}</strong>
+            <span data-quick-ratio>${percent}</span>
+          </div>
+          <div class="quick-meter" aria-hidden="true"><span></span><b>70%</b></div>
+        </div>`;
 }
 
 export function renderHomeTools(site, locale) {
   const entries = homeEntries(site, site.tools, locale);
-  if (entries.length === 0) return '';
+  if (!entries.length) return '';
   const allRoute = locale.prefix ? localeHubRoute(locale, 'ferramentas') : '/ferramentas/';
   const compare = entries.find(({ slug }) => slug === 'etanol-ou-gasolina');
-  const items = entries.filter((item) => item !== compare).map(({ slug, entry }) => {
-    const copy = (key) => esc(t(locale, `home.tools.cards.${slug}.${key}`));
-    return `<li><a href="${entry.route}"><svg class="home-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${TOOL_ICONS[slug]}</svg><span class="home-row-copy"><strong>${copy('title')}</strong><span>${copy('summary')}</span></span>${homeArrow}</a></li>`;
-  });
-  return `<section id="ferramentas" class="block home-tools">
-      <div class="shell">
+  const items = entries.filter(({ slug }) => toolShortcuts.includes(slug));
+  return `<section id="ferramentas" class="home-tools">
         ${homeHead(locale, t(locale, 'chrome.homeTools'), allRoute, 'chrome.homeAllTools')}
-        <div class="home-split">
-          ${compare ? renderQuickCompare(locale, compare.entry) : ''}
-          <ul class="home-rows">
-            ${items.join('\n            ')}
-          </ul>
-        </div>
-      </div>
-    </section>`;
+        ${compare ? renderQuickCompare(locale, compare.entry) : ''}
+        ${homeRows(items, locale, 'tools', TOOL_ICONS)}
+      </section>`;
 }
 
 /** Render the same home modules for every language from the canonical home template. */
@@ -1104,9 +1095,14 @@ export function renderHomeMain(template, site, locale, storeState) {
     .replace(/<!-- HOME_FISCAL -->([\s\S]*?)<!-- \/HOME_FISCAL -->/, (_, link) => site.registry.has('/fiscal/') ? link : '')
     .replace('<!-- HOME_MARKET -->', () => {
       if (!site.market || locale.prefix) return '';
-      return marketFeature(site.market, CARD_ARROW);
+      return marketFeature(site.market, CARD_ARROW, locale);
     })
+    .replace('<!-- HOME_ANDROID_STATUS -->', () => storeState === 'published'
+      ? `<span class="channel-ready">${copy('app.play.available')}</span>` : '')
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
+    .replace('<!-- HOME_PUMP -->', () => nationalPump(key => copy('hero.' + key)))
+    .replace('<!-- HOME_PRELAUNCH -->', () => storeState === 'published' ? '' : `<p class="fine">${copy('hero.status.prelaunch')}</p>`)
+    .replace('<!-- HOME_ACCOUNT -->', () => storeState === 'published' ? `<p>${copy('hero.status.published')}</p>` : '')
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))
     .replace('<!-- HOME_TOOLS -->', () => renderHomeTools(site, locale))
@@ -1294,9 +1290,12 @@ function renderAI(site, page, locale, crumbs, updated, chatGuides) {
   const label = (key, vars) => esc(t(locale, 'ai.' + key, vars));
   const headings = page.headings.filter(h => h.level === 2);
   const volumes = [40, 80, 120];
+  const centsPerLitre = 629;
   const brl = cents => 'R$ ' + (cents / 100).toFixed(2).replace('.', locale.code === 'en' ? '.' : ',');
   const choices = volumes.map(n => `<label><input type="radio" name="litres" value="${n}"${n === 80 ? ' checked' : ''}><span>${n} L</span></label>`).join('');
-  const amounts = volumes.map(n => `<strong data-litres="${n}">${brl(n * 629)}</strong>`).join('');
+  const amounts = volumes.map(n =>
+    `<span data-litres="${n}"><strong>${brl(n * centsPerLitre)}</strong> ${n} L × ${brl(centsPerLitre)}/L</span>`
+  ).join('');
   return `${breadcrumbNav(crumbs, locale)}
     <div class="ai-intro">
       <div>
@@ -1306,15 +1305,23 @@ function renderAI(site, page, locale, crumbs, updated, chatGuides) {
         <a href="#ai-guide" class="btn-dark">${label('cta')}</a>
       </div>
       <figure class="ai-sample">
-        <figcaption>${label('example')}</figcaption>
+        <figcaption>
+          <span><img src="/assets/brand/abastevo-logo.svg" width="40" height="40" alt="">Abastevo</span>
+          <span>${label('example')}</span>
+        </figcaption>
         <p>${label('question')}</p>
         <fieldset>
           <legend>${label('litres')}</legend>
-          ${choices}
-          <output aria-live="polite">${label('estimate')}${amounts}</output>
+          <div class="ai-volumes">${choices}</div>
+          <output aria-live="polite" aria-atomic="true">
+            <span>${label('estimate')}${amounts}</span>
+            <img src="/assets/art/ai-pump-384w.5bfb52fc.webp" width="384" height="384" alt="" decoding="async">
+          </output>
         </fieldset>
-        <div>${label('price')} · ${brl(629)}/L</div>
-        <small>${label('pending')}</small>
+        <small>
+          <svg aria-hidden="true" width="18" height="18" viewBox="3 3 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14v3"/></svg>
+          ${label('pending')}
+        </small>
       </figure>
     </div>
     ${chatGuide(chatGuides, locale.code, label, headings)}

@@ -254,6 +254,33 @@ func TestExpiryStateFollowsTheCalendar(t *testing.T) {
 	compare(t)
 	want[store(t, "PERMIT", 200)], want[expired] = "UPCOMING", "DONE"
 	compare(t)
+
+	// An expiry that stopped applying ends with its reason and is told no more.
+	gone := store(t, "RENTAL", -3)
+	want[gone] = "OVERDUE"
+	compare(t)
+	skip := func(item string, revision int, reason string, status int, code string) map[string]any {
+		t.Helper()
+		got, _ := x.ask(t, x.owner, plans+"save", advanceCommand(t, revision, map[string]any{"action": "COMPLIANCE_SKIP", "compliance_item_id": item, "reason": reason}), status, code)["result"].(map[string]any)
+		return got
+	}
+	skip(gone, 1, " ", 422, "VALIDATION_FAILED")
+	skip(gone, 2, "Synthetic vehicle returned", 409, "CONFLICT")
+	skip(onboardingID(t), 1, "Synthetic vehicle returned", 404, "NOT_FOUND")
+	skip(expired, 1, "Already renewed", 409, "CONFLICT")
+	if got := skip(gone, 1, "Synthetic vehicle returned", 200, ""); got["state"] != "SKIPPED" || got["revision"] != float64(2) {
+		t.Fatal("skip", got)
+	}
+	skip(gone, 2, "Synthetic vehicle returned", 409, "CONFLICT")
+	want[gone] = "SKIPPED"
+	compare(t)
+	for _, raw := range x.ask(t, x.owner, plans+"list", map[string]any{}, 200, "")["compliance"].([]any) {
+		if item := raw.(map[string]any); item["id"] == gone && item["skip_reason"] != "Synthetic vehicle returned" {
+			t.Fatal("the reason was not kept", item)
+		}
+	}
+	x.ask(t, x.owner, plans+"save", advanceCommand(t, 0, map[string]any{"action": "COMPLIANCE_UPSERT", "subject_kind": "ASSET", "subject_id": x.vehicle.AssetID,
+		"item_kind": "RENTAL", "expiry_day": day(10), "lead_days": 181}), 422, "VALIDATION_FAILED")
 }
 
 // repair takes one order from its request to its completion and answers it.
@@ -269,7 +296,7 @@ func (x payableState) repair(t *testing.T, asset, occurrence string) (order stri
 	return order, func(revision int) {
 		t.Helper()
 		save(revision, map[string]any{"action": "START", "work_order_id": order})
-		save(revision+1, map[string]any{"action": "COMPLETE", "work_order_id": order, "paid_cents": 50000, "lines": []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 500000}}})
+		save(revision+1, map[string]any{"action": "COMPLETE", "missing_reading_reason": "Synthetic display off", "work_order_id": order, "paid_cents": 50000, "lines": []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 500000}}})
 	}
 }
 
@@ -332,7 +359,7 @@ func TestCompletedWorkOrderClosesItsService(t *testing.T) {
 	if got := x.occurrences(t, plan); got != want {
 		t.Fatal("rework opened another service", got)
 	}
-	x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 7, map[string]any{"action": "RELEASE_HOLD", "work_order_id": order}), 200, "")
+	x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 7, map[string]any{"action": "RELEASE_HOLD", "missing_reading_reason": "Synthetic display off", "work_order_id": order}), 200, "")
 
 	// By schedule, the next service keeps the distance and the day of the plan.
 	scheduled, open := x.servicePlan(t, "Synthetic inspection", "SCHEDULED", reading, 500000)
@@ -388,7 +415,11 @@ func TestFindingIsNotDecidedByTheEmployeeItConcerns(t *testing.T) {
 	}
 	decide := func(t *testing.T, who matrixPerson, finding, action string, revision, status int, code string) {
 		t.Helper()
-		x.ask(t, who, "/intelligence/findings/decide", advanceCommand(t, revision, map[string]any{"action": action, "finding_id": finding, "reason": "Synthetic review"}), status, code)
+		body := map[string]any{"action": action, "finding_id": finding, "reason": "Synthetic review"}
+		if action == "CONFIRM" {
+			body["followup_action"] = "NONE"
+		}
+		x.ask(t, who, "/intelligence/findings/decide", advanceCommand(t, revision, body), status, code)
 	}
 	author := x.value(t, `SELECT author_membership_id::text FROM org_fuelings WHERE org_id=$1 AND id=$2`, fueling)
 	for name, evidence := range map[string]string{

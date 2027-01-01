@@ -888,6 +888,20 @@ public final class EnterpriseCoordinator: ObservableObject {
         return state
     }
 
+    /// The plan that this open trip follows; a newer one waits for its driver (BR-ROUTE-006).
+    func tripRoute(tripId: String) -> EnterpriseRouteHandover? {
+        guard let current = active, !current.locked, let held = snapshot, held.partition == current.partition else { return nil }
+        guard let state = tripFieldState(tripId: tripId) else { return held.routeHandover(tripId: tripId, incoming: nil) }
+        guard let plan = state.field?.plan else { return nil }
+        return held.routeHandover(tripId: tripId, incoming: plan)
+    }
+
+    private func keepRoute(_ plan: EnterpriseRoutePlan, tripId: String, in partition: EnterprisePartition) {
+        guard let route = snapshot?.routeHandover(tripId: tripId, incoming: plan),
+              snapshot?.openTrip(id: tripId)?.routePlan != route.active else { return }
+        mutate(partition) { $0.keepRoutePlan(route.active, tripId: tripId) }
+    }
+
     /// Reads the open trip's driver-safe projection, at most every five minutes unless forced.
     func refreshTripField(tripId: String, force: Bool = false) {
         revalidate()
@@ -931,6 +945,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                     partition: current.partition, membershipId: current.summary.membershipId,
                     enrollmentId: current.enrollment.enrollmentId, tripId: tripId, field: field, receivedAtMillis: Self.nowMillis()
                 )
+                if let plan = field?.plan { self.keepRoute(plan, tripId: tripId, in: current.partition) }
             case .failure(let error):
                 self.tripFieldError = Self.syncMessage(error)
             }
@@ -1016,8 +1031,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                                             summary: String(localized: "enterprise.queue.trip_finish", defaultValue: "Trip end · \(trip.assetLabel)"), createdAtMillis: now),
                         partition: current.partition) { snapshot in
                 if let index = snapshot.trips.firstIndex(where: { $0.id == trip.id }) {
-                    snapshot.trips[index].finishOperationId = operation.operationId
-                    snapshot.trips[index].finishedAtMillis = now
+                    snapshot.trips[index].recordFinish(operationId: operation.operationId, declaredAtMillis: now)
                 }
             }
             return .success(())

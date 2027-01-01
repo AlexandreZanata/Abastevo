@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">盗難</string>
     <string name="enterprise_incident_fine">違反通知</string>
     <string name="enterprise_incident_other">その他の事象</string>
-    <string name="enterprise_incident_privacy">車両についてのみ説明してください。氏名、書類、健康情報は含めないでください。</string>
+    <string name="enterprise_incident_privacy">車両または積荷に何が起きたかを説明してください。人の健康情報は書かないでください。</string>
     <string name="enterprise_incident_description">何が起きましたか？</string>
     <string name="enterprise_incident_position">車両の部位（任意）</string>
     <string name="enterprise_incident_question">車両を引き続き使用できますか？</string>

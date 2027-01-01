@@ -477,6 +477,40 @@ func TestLink_CTB06_ConcurrentUnique(t *testing.T) {
 	}
 }
 
+// TestLink_CTB06_OneLoginForOneAccount covers the other half of CTB-06: two logins asked at once for one account.
+func TestLink_CTB06_OneLoginForOneAccount(t *testing.T) {
+	pool := freshDB(t)
+	account := seedAccount(t, pool, "active")
+	store := NewStore(pool)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	link := func(login string) error {
+		return store.RunInTx(context.Background(), func(ctx context.Context, tx pgx.Tx) error {
+			_, err := store.InsertGitHubLink(ctx, tx, account, login, now)
+			return err
+		})
+	}
+	results := make(chan error, 2)
+	start := make(chan struct{})
+	for _, login := range []string{"octocat", "hubot"} {
+		go func() {
+			<-start
+			results <- link(login)
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if (first == nil) == (second == nil) || !errors.Is(errors.Join(first, second), domain.ErrConflict) {
+		t.Fatalf("one link and one conflict expected: %v, %v", first, second)
+	}
+	// Only active links count: after a revocation the account may take another login.
+	if _, err := pool.Exec(context.Background(), `UPDATE contributor_github_links SET revoked_at = now() WHERE account_id = $1`, account); err != nil {
+		t.Fatal(err)
+	}
+	if err := link("monalisa"); err != nil {
+		t.Fatalf("a login after the revocation: %v", err)
+	}
+}
+
 // TestProfile_CTB08_CTB12 covers capability, consent, edit quota and links.
 func TestProfile_CTB08_CTB12(t *testing.T) {
 	pool := freshDB(t)

@@ -65,6 +65,7 @@ import (
 	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
+	memberadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/adapters"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	notificationsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/notifications/adapters"
@@ -524,6 +525,10 @@ func run() error {
 			return privacyapp.CategoryReport{Purged: 0, OldestOverdue: oldest}, err
 		}},
 	}
+	retentionPurges = append(retentionPurges, privacyapp.NamedPurge{Name: "company-driver-licences", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
+		count, err := memberadapters.PurgeDriverLicences(ctx, raw)
+		return privacyapp.CategoryReport{Purged: count}, err
+	}})
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	// Here and not in the evidence sweep: a failure of the sweep closes the
 	// intake of photos, and this rule needs one pass a day.
@@ -663,6 +668,10 @@ func run() error {
 		return nil
 	}
 	billingExits := composeBillingExits(cfg, raw, time.Now)
+	var nationalRoot string
+	if cfg.EnterprisePortalRefreshEnabled {
+		nationalRoot = cfg.EnterprisePortalRoot
+	}
 	handlers := map[string]jobs.Handler{
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
@@ -672,13 +681,14 @@ func run() error {
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		payjobs.KindBillingExit:       billingExits,
 		"anp-discovery": officialjobs.Discovery{
-			Fetch:       &fetcher,
-			ListingURL:  source.ANPListingURL,
-			ListingBase: source.ANPFilesBase,
-			Second:      &secondRoot,
-			Enqueue:     enqueueOfficialImport(raw),
-			Published:   importer.CurrentSheet,
-			Warn:        logger.Warn,
+			NationalRoot: nationalRoot,
+			Fetch:        &fetcher,
+			ListingURL:   source.ANPListingURL,
+			ListingBase:  source.ANPFilesBase,
+			Second:       &secondRoot,
+			Enqueue:      enqueueOfficialImport(raw),
+			Published:    importer.CurrentSheet,
+			Warn:         logger.Warn,
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
@@ -1336,7 +1346,9 @@ func run() error {
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		trackingSilenceSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
+		serviceEvaluationSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
+		tenureEndSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{Name: "account-provider-revoke-every-minute", Kind: accountjobs.GrantRevocationKind, Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},

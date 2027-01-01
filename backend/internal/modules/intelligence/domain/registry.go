@@ -60,6 +60,7 @@ const (
 	ReasonSharedUsage           InsufficiencyReason = "SHARED_USAGE"
 	ReasonCNGUnsupported        InsufficiencyReason = "CNG_METHOD_UNSUPPORTED"
 	ReasonNoFullTank            InsufficiencyReason = "NO_FULL_TANK"
+	ReasonTankGroupNotAnchored  InsufficiencyReason = "TANK_GROUP_NOT_ANCHORED"
 	ReasonImportedMix           InsufficiencyReason = "IMPORTED_MIX"
 	ReasonImportedOrder         InsufficiencyReason = "IMPORTED_ORDER"
 )

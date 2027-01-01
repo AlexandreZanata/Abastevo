@@ -37,7 +37,7 @@ interface Representation {
   id: string; station: Station; cnpj: string; role: string; status: string; alias: string; reason: string; valid_from: string; valid_to: string | null;
 }
 interface Detail {
-  claim: { id: string; station: Station; address: Record<string, unknown>; role: string; scopes: string[]; state: string; requested_cnpj: string; registered_cnpj: string; created_at: string };
+  claim: { id: string; station: Station; address: Record<string, unknown>; role: string; scopes: string[]; state: string; requested_cnpj: string; registered_cnpj: string; created_at: string; snapshot: string };
   requester: { account_id: string; alias: string; status: string; since: string };
   documents: ClaimDocument[];
   history: { action: string; reason: string; actor: string; occurred_at: string }[];
@@ -235,7 +235,8 @@ export class ClaimsView {
     }
     if (decision !== 'needs_information' && !window.confirm(`${DECISIONS[decision]?.[0] ?? decision} o pedido para ${place(detail.claim.station)}?`)) return;
     const path = `${CLAIMS}/${detail.claim.id}/decide`;
-    const body = { decision, checks, reason };
+    // The server refuses it when the request is no longer the one on the page.
+    const body = { decision, checks, reason, snapshot: detail.claim.snapshot };
     const ticket = this.generation;
     void this.commands.run(path, body, async (operation) => {
       await this.api.send(path, body, operation);
@@ -254,6 +255,7 @@ export class ClaimsView {
     if (offered.length === 0 || !this.allows('claims.authority')) return;
     const form = add(row, 'div', '', { class: 'inline-form' });
     const reason = add<HTMLInputElement>(form, 'input', '', { type: 'text', maxlength: '500', placeholder: 'Motivo', 'aria-label': `Motivo da mudança em ${place(item.station)}` });
+    const message = add<HTMLInputElement>(form, 'input', '', { type: 'text', maxlength: '500', placeholder: 'Texto para a pessoa: o motivo e como contestar', 'aria-label': `Texto para quem representa ${place(item.station)}` });
     for (const action of offered) {
       button(form, CHANGES[action] ?? action, () => {
         const text = reason.value.trim();
@@ -262,9 +264,14 @@ export class ClaimsView {
           node('representations-error').textContent = invalid;
           return;
         }
+        const told = message.value.trim();
+        if (action === 'suspend' && told === '') {
+          node('representations-error').textContent = 'Escreva o texto que a pessoa vai ler sobre a suspensão.';
+          return;
+        }
         if (!window.confirm(`${CHANGES[action]} a representação de ${place(item.station)}?`)) return;
         const path = `${REPRESENTATIONS}/${item.id}/state`;
-        const body = { action, reason: text };
+        const body = { action, reason: text, message: told };
         void this.changes.run(path, body, async (operation, waited) => {
           await this.api.send(path, body, operation);
           if (this.active && waited()) await this.people.load('Representação atualizada.');

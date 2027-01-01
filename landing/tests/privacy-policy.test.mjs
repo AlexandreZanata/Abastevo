@@ -224,3 +224,32 @@ test('private OCR evaluation needs a new decision and an opt-in for every new ca
   }
  }
 });
+
+// B-BR-SAFE-09. A store accepts an app with a community only while its terms say these three things.
+test('the terms list what is forbidden, how to report and block, and what moderation may do', () => {
+ const requirements = {
+  termos: {
+   forbidden: ['É proibido publicar', 'spam', 'assédio', 'discurso de ódio', 'sexual ou pornográfico', 'conteúdo ilegal', 'difamação', 'dados pessoais de terceiros', 'direitos autorais', 'informações falsas de preços', 'passem por outra pessoa'],
+   report: ['denunciar um conteúdo', 'denunciar um usuário', 'bloquear um usuário', 'No aplicativo'],
+   moderation: ['ocultar ou remover conteúdos', 'restringir a participação', 'não excluem automaticamente', 'não é identificado para a pessoa denunciada'],
+  },
+  'en/terms': {
+   forbidden: ['You must not post', 'Spam', 'harassment', 'Hate speech', 'Sexual or pornographic', 'Illegal content', 'Defamation', 'personal data', 'copyrights', 'False price information', 'impersonate'],
+   report: ['Report content', 'Report a user', 'Block a user', 'In the app'],
+   moderation: ['hide or remove content', 'restrict', 'do not automatically', 'not told who'],
+  },
+  'es/terminos': {
+   forbidden: ['Está prohibido publicar', 'Spam', 'acoso', 'Discursos de odio', 'sexual o pornográfico', 'Contenido ilegal', 'Difamación', 'Datos personales de terceros', 'derechos de autor', 'Información falsa sobre precios', 'pasar por otra persona'],
+   report: ['Denunciar contenido', 'Denunciar a un usuario', 'Bloquear a un usuario', 'en la aplicación'],
+   moderation: ['ocultar o retirar contenido', 'restringir la participación', 'no eliminan automáticamente', 'no recibe la identidad'],
+  },
+ };
+ for (const [route, parts] of Object.entries(requirements)) {
+  const text = main(read(route)).replace(/<\/(?:p|li|h2|ul)>/g, '\n').replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ');
+  // The second and the third section: what is forbidden, then what is done about it.
+  const [, rules, moderation] = text.split(/\n\s*(?=[1-9]\. )/).filter(part => /^[1-9]\. /.test(part));
+  for (const phrase of parts.forbidden) assert.ok(rules.includes(phrase), `${route}: ${phrase}`);
+  for (const phrase of [...parts.report, ...parts.moderation]) assert.ok(moderation.includes(phrase), `${route}: ${phrase}`);
+  assert.ok((rules.match(/^ ?\S.*[;.]\s*$/gm) ?? []).length >= 10, route);
+ }
+});

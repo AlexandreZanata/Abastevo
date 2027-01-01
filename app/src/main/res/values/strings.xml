@@ -891,7 +891,7 @@
     <string name="capture_submit_failed">Could not queue (%1$s). Nothing was sent.</string>
     <string name="station_profile_title">Station profile</string>
     <string name="station_profile_unavailable">Profile unavailable. Try again when connected.</string>
-    <string name="station_profile_verified">Verified representation</string>
+    <string name="station_profile_verified">Verified company representative</string>
     <string name="station_profile_stale">Outdated verification · reconnect to check</string>
     <string name="station_profile_unclaimed">Unclaimed profile</string>
     <string name="station_profile_representation_note">Representation is separate from fuel quality, prices and community ratings.</string>
@@ -1297,7 +1297,7 @@
     <string name="ev_operation_unknown">Operation, hours and availability are not confirmed.</string>
     <string name="ev_fail_primary">This charger failed</string>
     <string name="ev_replanned">Replanned from the arrival charge at the failed charger. No energy from the failed unit was counted.</string>
-    <string name="ev_no_live">Live availability, reservation and guaranteed power are not available.</string>
+    <string name="ev_no_live">There is no live availability or reservation. Power and arrival are not guaranteed.</string>
     <string name="ev_save">Save electric plan</string>
     <string name="ev_saved">Plan saved</string>
     <string name="ev_downloads">Download maps</string>

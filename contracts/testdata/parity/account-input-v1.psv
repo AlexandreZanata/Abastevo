@@ -24,3 +24,27 @@ account-key | abcdefghabcdefghabcdefghabcdefgha | false
 account-key | abcdefghabcdefghabcdefghabcdefg1 | false
 account-key | abcdefghabcdefghabcdefghabcdefgo | false
 account-key | abcdefghabcdefghabcdefghabcdefgé | false
+github-login | octocat | true
+github-login | OctoCat-9 | true
+github-login | a | true
+github-login | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | true
+github-login | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | false
+github-login | -a | false
+github-login | a- | false
+github-login | a--b | false
+github-login | a_b | false
+github-login | joão | false
+github-login | аbc | false
+github-login | a१ | false
+github-login | | false
+gist-id | 0 | true
+gist-id | deadbeef09 | true
+gist-id | DEADBEEF09 | true
+gist-id | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | true
+gist-id | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | false
+gist-id | g | false
+gist-id | public | false
+gist-id | aa/bb | false
+gist-id | aa\sbb | false
+gist-id | é | false
+gist-id | | false

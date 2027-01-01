@@ -136,6 +136,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   const volumes = area(detail, 'state-actions');
   const refresh = button(actions, 'exports-refresh', 'Atualizar pedido');
   const download = button(actions, 'exports-download', 'Baixar arquivo'); download.className = 'button-primary';
+  const about = button(actions, 'exports-manifest', 'Baixar manifesto');
 
   const verify = button(actions, 'exports-verify', 'Conferir esta emissão');
   verify.hidden = true;
@@ -312,6 +313,11 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
           }
         }
         if (params.include_pending === true) pair(data, 'Custos', 'Inclui pendências em separado');
+        if (job.manifest) {
+          pair(data, 'Base', job.manifest.basis);
+          pair(data, 'Gerado em', dateTime(job.manifest.generated));
+          pair(data, 'Fuso horário da empresa', job.manifest.zone);
+        }
         pair(data, 'Tentativas', job.attempts + ' de ' + job.max);
         if (job.file) {
           pair(data, 'Arquivo', bytes(job.file.size) + ' · ' + count(job.file.rows) + (day(params.period_start) && ['rpt.trip_logbook.pdf','rpt.fueling_statement.pdf'].includes(job.kind) ? job.file.rows === 1 ? ' volume' : ' volumes' : job.file.rows === 1 ? ' registro' : ' registros'));
@@ -330,7 +336,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
         title.focus();
       }
     }
-    download.hidden = !c.downloadable;
+    download.hidden = !c.downloadable; about.hidden = !c.downloadable || !job?.manifest;
     auditStatus.textContent = busy === 'audit' ? 'Pesquisando eventos…' : state.auditMessage;
     if (events !== state.events) {
       events = state.events; auditList.replaceChildren();
@@ -370,6 +376,7 @@ export function mountExportPanel(doc: Document, browser: Window, api: CompanyTra
   retry.onclick = () => { void c.retry(); };
   refresh.onclick = () => { if (c.state.job) void c.read(c.state.job.id); };
   download.onclick = () => { void c.download(); };
+  about.onclick = () => { c.saveManifest(); };
   query.onsubmit = event => { event.preventDefault(); void c.audit(readFields(grid, 'audit-')); };
   reset.onclick = () => { query.reset(); void c.audit(readFields(grid, 'audit-')); };
   return c;

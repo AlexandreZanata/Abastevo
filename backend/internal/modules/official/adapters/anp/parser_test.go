@@ -507,3 +507,25 @@ func TestHeaderIsInTheFirstThirtyRows(t *testing.T) {
 		}
 	}
 }
+
+func TestNationalSummaryFindsBrazilByColumns(t *testing.T) {
+	rows := map[int][]cellSpec{
+		4: {strCell("PRODUTO"), strCell("BRASIL"), strCell("UNIDADE"), strCell("PREÇO MÉDIO DISTRIBUIÇÃO"), strCell("PREÇO MÉDIO REVENDA"), strCell("DATA INICIAL"), strCell("DATA FINAL"), strCell("NÚMERO DE POSTOS PESQUISADOS")},
+		5: {strCell("ETANOL"), strCell("BRASIL"), strCell("R$/l"), numCell("3.98"), numCell("4.126"), numCell("46180"), numCell("46186"), numCell("120")},
+	}
+	p := Parser{Limits: DefaultLimits()}
+	read := func(sheet string) ([]Row, error) { return p.NationalRows(buildXLSX(t, sheet, nil, rows)) }
+	got, err := read("Outros dados")
+	if err != nil || len(got) != 1 || got[0].Cells["average"] != "4.126" {
+		t.Fatal(got, err)
+	}
+	rows[4][1] = strCell("UF")
+	if _, err := read("BRASIL"); err == nil {
+		t.Fatal("state table accepted")
+	}
+	rows[4][1] = strCell("BRASIL")
+	rows[4][3] = strCell("PRECO MEDIO DE REVENDA")
+	if _, err := read("BRASIL"); err == nil {
+		t.Fatal("ambiguous mean accepted")
+	}
+}

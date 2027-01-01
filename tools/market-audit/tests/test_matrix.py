@@ -378,6 +378,18 @@ class Process(Replay):
             self.fail("the block may not begin")
         self.assertEqual(child.returncode, -signal.SIGKILL)
 
+    def test_a_reparented_launcher_refuses_to_start_the_reader(self):
+        """Simulate losing the auditor before setpriv armed the death signal."""
+        output = self.root / "unexpected"
+        bench = SimpleNamespace(reader=SimpleNamespace(prefix=replay.ISOLATION))
+        with (
+            unittest.mock.patch.object(matrix.os, "getpid", return_value=os.getppid()),
+            matrix.started(bench, ["touch", str(output)]) as child,
+        ):
+            code = child.wait(timeout=10)
+        self.assertFalse(output.exists())
+        self.assertEqual(code, 125)
+
     def test_a_reader_ends_with_the_audit_that_started_it(self):
         """After SIGKILL nobody removes the folder, but no reader may stay behind."""
         for name in PROCESS:

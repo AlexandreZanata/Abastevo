@@ -48,8 +48,16 @@ FROM profile_claims
 WHERE id = @id
 FOR UPDATE;
 
--- name: LatestReviewMessage :one
-SELECT reason FROM claim_decisions WHERE claim_id = @claim_id ORDER BY decided_at DESC, id DESC LIMIT 1;
+-- What the person reads now: why the representation stopped, or else the reason
+-- of the latest decision (BR-CLAIM-018, BR-CLAIM-020).
+-- name: ReviewOutcome :one
+SELECT COALESCE(g.status, '')::text AS representation_status,
+    COALESCE(NULLIF(CASE WHEN g.status IN ('suspended', 'revoked') THEN g.status_message ELSE '' END, ''),
+        (SELECT d.reason FROM claim_decisions d WHERE d.claim_id = c.id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1), '')::text AS message
+FROM profile_claims c
+LEFT JOIN representation_grants g ON g.claim_id = c.id
+WHERE c.id = @claim_id
+ORDER BY g.valid_from DESC NULLS LAST, g.id LIMIT 1;
 
 -- name: LockGrant :one
 SELECT id, account_id, station_id, operator_cnpj, role, status
@@ -60,11 +68,16 @@ FOR UPDATE;
 -- An ended representation keeps the moment it stopped.
 -- name: SetGrantStatus :exec
 UPDATE representation_grants
-SET status = @status, status_reason = @reason, status_changed_at = now(),
+SET status = @status, status_reason = @reason, status_message = @message, status_changed_at = now(),
     valid_to = CASE WHEN @status::text = 'revoked' THEN now() ELSE valid_to END
 WHERE id = @id;
 
 -- name: EndAccountGrants :execrows
-UPDATE representation_grants
-SET status = 'revoked', status_reason = 'account deleted', status_changed_at = now(), valid_to = now()
-WHERE account_id = @account_id AND status IN ('active', 'suspended');
+WITH ended AS (
+    UPDATE representation_grants
+    SET status = 'revoked', status_reason = 'account deleted', status_message = '', status_changed_at = now(), valid_to = now()
+    WHERE representation_grants.account_id = @account_id AND representation_grants.status IN ('active', 'suspended')
+    RETURNING representation_grants.id, representation_grants.claim_id
+)
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT ended.claim_id, 'SYSTEM', 'claim.authority.revoked', ended.id, 'account-deleted' FROM ended;

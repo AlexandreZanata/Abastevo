@@ -23,6 +23,19 @@ SELECT m.id::text AS id,m.asset_id::text AS asset_id,m.kind,m.label,COALESCE(m.m
 FROM org_meters m JOIN org_meter_segments s ON(s.org_id,s.meter_id)=(m.org_id,m.id)
 WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND m.id=CAST(sqlc.arg(id)::text AS uuid) AND s.closed_at IS NULL;
 
+-- name: GetMeterRecord :one
+-- BR-METER-011 and BR-METER-026: one meter in service or removed, with the
+-- segment a reading counts in, or its last segment when no reading is named.
+SELECT m.id::text AS id,m.asset_id::text AS asset_id,m.kind,m.label,COALESCE(m.modulus,0)::bigint AS modulus,m.installed_at,m.installed_submicro,m.removed_at,m.removed_submicro,s.id::text AS segment_id,s.opened_at,s.opened_submicro,s.closed_at,s.closed_submicro,
+ s.opening_reading_id::text AS opening_reading_id,
+ (SELECT count(*) FROM org_meter_segments h WHERE (h.org_id,h.meter_id)=(m.org_id,m.id))::bigint AS segments,
+ COALESCE(s.closing_kind,'')::text AS closing_kind,s.closing_value
+FROM org_meters m JOIN org_meter_segments s ON(s.org_id,s.meter_id)=(m.org_id,m.id)
+WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND m.id=CAST(sqlc.arg(id)::text AS uuid)
+AND(sqlc.arg(reading_id)::text='' OR s.id=(SELECT COALESCE((CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END),r.segment_id) FROM org_meter_readings r
+ WHERE(r.org_id,r.meter_id)=(m.org_id,m.id) AND r.id=CAST(NULLIF(sqlc.arg(reading_id)::text,'') AS uuid)))
+ORDER BY s.opened_at DESC,s.opened_submicro DESC LIMIT 1;
+
 -- name: LockMeter :one
 SELECT id::text AS id FROM org_meters WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND id=CAST(sqlc.arg(id)::text AS uuid) FOR UPDATE;
 
@@ -76,7 +89,7 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(meter_id)::text AS uui
  CAST(NULLIF(sqlc.arg(actor_membership_id)::text,'') AS uuid),NULLIF(sqlc.arg(reason)::text,''),CAST(NULLIF(sqlc.arg(superseded_by)::text,'') AS uuid));
 
 -- name: MeterReadingCurrent :one
--- EMP-METER-004: one reading of an open segment with its current state.
+-- EMP-METER-004: one reading of a segment with its current state.
 SELECT r.id::text AS id,r.origin,r.operation_id::text AS operation_id,COALESCE(c.state,r.state)::text AS state,COALESCE(c.flags,'{}'::text[])::text[] AS flags,COALESCE(c.revision,0)::int AS revision
 FROM org_meter_readings r LEFT JOIN LATERAL(SELECT s.state,s.flags,s.revision FROM org_meter_reading_states s WHERE(s.org_id,s.meter_id,s.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY s.revision DESC LIMIT 1) c ON true
 WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.meter_id=CAST(sqlc.arg(meter_id)::text AS uuid) AND (CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END)=CAST(sqlc.arg(segment_id)::text AS uuid) AND r.id=CAST(sqlc.arg(id)::text AS uuid);
@@ -90,15 +103,15 @@ ORDER BY reading_id,revision;
 SELECT count(*)::bigint AS n FROM org_meter_reading_states WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND operation_id=CAST(sqlc.arg(operation_id)::text AS uuid);
 
 -- name: MeterReadingHistoryPage :many
--- B-BR-EMP-291: the open segment in series order with each reading's current
+-- B-BR-EMP-291: every segment in series order with each reading's current
 -- state, its supersession links and the reason of its latest person decision.
-SELECT r.id::text AS id,r.meter_id::text AS meter_id,CAST(sqlc.arg(segment_id)::text AS uuid)::text AS segment_id,r.value,r.occurred_at,r.occurred_submicro,r.received_at,r.entry_zone,r.device_offset_seconds,r.author_membership_id::text AS author_membership_id,r.capture_kind,COALESCE(r.enrollment_id::text,r.web_session_id::text)::text AS capture_id,r.operation_id::text AS operation_id,r.request_hash,r.origin,r.method,r.state,
+SELECT r.id::text AS id,r.meter_id::text AS meter_id,COALESCE((CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END),r.segment_id)::text AS segment_id,r.value,r.occurred_at,r.occurred_submicro,r.received_at,r.entry_zone,r.device_offset_seconds,r.author_membership_id::text AS author_membership_id,r.capture_kind,COALESCE(r.enrollment_id::text,r.web_session_id::text)::text AS capture_id,r.operation_id::text AS operation_id,r.request_hash,r.origin,r.method,r.state,
  COALESCE(c.state,r.state)::text AS current_state,COALESCE(c.flags,'{}'::text[])::text[] AS flags,COALESCE(c.retroactive,false)::boolean AS retroactive,COALESCE(c.revision,0)::int AS revision,
  COALESCE((SELECT v.superseded_by::text FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.reading_id)=(r.org_id,r.meter_id,r.id) AND v.superseded_by IS NOT NULL),'')::text AS superseded_by,
  COALESCE((SELECT v.reading_id::text FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.superseded_by)=(r.org_id,r.meter_id,r.id)),'')::text AS supersedes,
  COALESCE((SELECT v.reason FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.reading_id)=(r.org_id,r.meter_id,r.id) AND v.reason IS NOT NULL ORDER BY v.revision DESC LIMIT 1),'')::text AS reason
 FROM org_meter_readings r LEFT JOIN LATERAL(SELECT s.state,s.flags,s.retroactive,s.revision FROM org_meter_reading_states s WHERE(s.org_id,s.meter_id,s.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY s.revision DESC LIMIT 1) c ON true
-WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.meter_id=CAST(sqlc.arg(meter_id)::text AS uuid) AND (CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END)=CAST(sqlc.arg(segment_id)::text AS uuid)
+WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.meter_id=CAST(sqlc.arg(meter_id)::text AS uuid)
 AND(sqlc.arg(state)::text='' OR COALESCE(c.state,r.state)=sqlc.arg(state)::text)
 AND(sqlc.arg(after_id)::text='' OR(r.occurred_at,r.occurred_submicro,r.received_at,r.id)>(SELECT a.occurred_at,a.occurred_submicro,a.received_at,a.id FROM org_meter_readings a WHERE a.org_id=r.org_id AND a.meter_id=r.meter_id AND a.id=CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid)))
 ORDER BY r.occurred_at,r.occurred_submicro,r.received_at,r.id LIMIT sqlc.arg(row_limit)::int;

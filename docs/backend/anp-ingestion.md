@@ -111,3 +111,24 @@ WHERE EXISTS (SELECT 1 FROM official_station_prices p WHERE p.station_id = s.id 
 ```
 
 Before a large run: verify the backup, look at the free disk and memory, and watch the queue (`anp-history-import`). To stop, set the waiting jobs of that kind to run later or stop the worker; a week that was interrupted continues from its stored rows. A week is tried eight times in about seven hours. Run the plan again to queue the weeks that ended dead, up to three times on the same day; a plan of another day visits every week, and a finished one writes only the names and cities of sellers that still lack them or that an older survey described. While a plan waits its turn, the `jobs_stuck` warning is expected ([monitoring](../operations/monitoring.md)). Measured cost: [capacity](../operations/capacity.md#price-history).
+
+## Weekly national retail display
+
+**B-BR-ANP-NATIONAL-01.** The home uses only the national retail mean in
+the ANP weekly summary. Each displayed product must have exactly one Brazil
+row in R$/L with a positive sample, a plausible exact price and the same
+completed Sunday to Saturday period as the listing. A station, regional,
+distribution or community price never fills a gap.
+
+**BUC-ANP-NATIONAL-01.** Daily discovery reuses the survey listing after
+checking the station imports. With portal refresh enabled, the worker tries
+one completed summary per UTC day, including corrections at the same URL.
+A shared, nonblocking lock and persistent attempt time suppress parallel work
+and retries, with a minimum gap of 12 hours across midnight. Only a first
+publication with an invalid workbook can try one earlier summary. HTTP errors,
+including 429, stop the run immediately. An unchanged checksum skips parsing. It replaces `national/weekly.json` under the portal root by atomic
+rename. The file holds all three milli-BRL amounts, dates, workbook URL and
+its digest. A rejected or older file leaves the last complete week in place.
+Failures here do not prevent a station job. The exact public route
+`/dados/anp/medias-nacionais.json` revalidates after five minutes. After 11
+days the home flags the age. Without a valid edition the form still works.

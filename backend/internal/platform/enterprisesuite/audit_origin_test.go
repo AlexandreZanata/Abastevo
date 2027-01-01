@@ -18,7 +18,7 @@ import (
 // Of the support catalogue, the answers belong to the company.
 func TestAuditOriginCoversOperatorCatalogues(t *testing.T) {
 	definitions := slices.Concat(billing.TrialAuditDefinitions(), billing.AdjustmentAuditDefinitions(), billing.StationPlanAuditDefinitions(),
-		cappg.AuditDefinitions(), orgpg.ClosureReplayAuditDefinitions(), data.WatchReplayAuditDefinitions(),
+		cappg.AuditDefinitions(), orgpg.ClosureReplayAuditDefinitions(), orgpg.SuspensionAuditDefinitions(), data.WatchReplayAuditDefinitions(),
 		fiscalbilling.ResolutionAuditDefinitions())
 	answers := []string{"support.import.approved", "support.import.denied", "support.import.ended"}
 	for _, definition := range support.Definitions() {

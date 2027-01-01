@@ -141,6 +141,19 @@ test('Offboarding requires a fresh, complete handover and explicit acknowledgeme
   assert.equal(stale.calls.some(x => x.body.operation_id), false);
 });
 
+test('The exit names every kind of work the person still answers for, and refuses a kind it does not know', async () => {
+  const kinds = { ASSET: 'Veículo ou equipamento atribuído', DELEGATION: 'Delegação em vigor', EXPENSE_RETURNED: 'Despesa devolvida para correção',
+    FUELING_RETURNED: 'Abastecimento devolvido para correção', TEAM_LINK: 'Vínculo de equipe', TRIP: 'Viagem em andamento', TRIP_RETURNED: 'Viagem devolvida para correção' };
+  const read = items => client(tail => tail.endsWith('/offboarding/read') ? { ...handover, items } : undefined).controller;
+  const all = read(Object.keys(kinds).map(kind => ({ key: kind + ':' + uuid(77), source_revision: 1 })));
+  await all.open(mid); await all.preview();
+  assert.deepEqual(all.state.handover.items.map(x => x.label), Object.values(kinds).map(x => x + ' · ' + uuid(77)));
+  for (const item of [{ key: 'HOUSE:' + uuid(77), source_revision: 1 }, { key: 'ASSET:' + uuid(77), source_revision: 2 }, { key: 'ASSET:x', source_revision: 1 }]) {
+    const bad = read([item]); await bad.open(mid); await bad.preview();
+    assert.equal(bad.state.handover, null);
+  }
+});
+
 test('A lost phone is disconnected by its exact enrolment, with an explicit cause, and the same operation is retried', async () => {
   const phone = { ...data, id: uuid(30), membership_id: mid, label: 'Celular do caminhão', state: 'ENROLLED', revision: 1, revocation_class: '', enrolled_at: at, last_sync_at: null, revoked_at: null };
   const old = { ...phone, id: uuid(31), state: 'REVOKED', revision: 2, revocation_class: 'ACCESS_ENDED', revoked_at: at };
@@ -173,6 +186,18 @@ test('A lost phone is disconnected by its exact enrolment, with an explicit caus
   const denied = client(undefined, authority(['auth.role.assign']));
   await denied.controller.open(mid); await denied.controller.devices();
   assert.equal(denied.calls.some(x => x.tail.includes('/devices/')), false);
+});
+
+test('The device list says when the last record of each phone arrived, and never invents it', async () => {
+  const phone = { ...data, id: uuid(30), membership_id: mid, label: 'Celular', state: 'ENROLLED', revision: 1, revocation_class: '', enrolled_at: at, last_sync_at: null, revoked_at: null };
+  const read = async last_sync_at => {
+    const { controller: c } = client(tail => tail.endsWith('/devices/list') ? { ...data, devices: [{ ...phone, last_sync_at }], next_cursor: '' } : undefined);
+    await c.open(mid); await c.devices();
+    return c.state.devices;
+  };
+  assert.equal((await read(null))[0].received, '');
+  assert.equal((await read('2026-11-14T08:30:00Z'))[0].received, '2026-11-14T08:30:00Z');
+  assert.equal(await read('ontem'), null);
 });
 
 test('An old organization can never repopulate the panel after switch, even if its transport ignores cancellation', async () => {

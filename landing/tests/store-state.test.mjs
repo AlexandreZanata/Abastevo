@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, validateStoreState } from '../scripts/build.mjs';
 import { listHtmlPages } from '../scripts/check.mjs';
+import qrcode from 'qrcode-generator';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +19,8 @@ test('store state: prelaunch displays honest notice and no fake store links', ()
 
     assert.match(indexHtml, /Em breve no Google Play/);
     assert.match(indexHtml, /aria-disabled="true"/);
+    assert.doesNotMatch(indexHtml, /class="channel-ready"/);
+    assert.match(indexHtml, /class="channel-soon"/);
     assert.doesNotMatch(indexHtml, /play\.google\.com\/store/);
   } finally {
     fs.rmSync(tmpOut, { recursive: true, force: true });
@@ -66,6 +69,11 @@ test('store state: published with valid URL renders verified Play Store link', (
     }
     assert.match(indexHtml, /Ver na Google Play<\/strong>/);
     assert.doesNotMatch(indexHtml, /Em breve no Google Play/);
+    assert.match(indexHtml, /class="channel-ready">Disponível</);
+    assert.match(indexHtml, /<strong>Baixar na Google Play<\/strong>/);
+    assert.match(indexHtml, /Código-fonte/);
+    assert.match(indexHtml, /crédito visível ao projeto e ao criador/);
+    assert.doesNotMatch(indexHtml, /apps\.apple\.com|itunes\.apple\.com/);
     const hubHtml = fs.readFileSync(path.join(tmpOut, 'como-usar', 'index.html'), 'utf8');
     assert.match(hubHtml, /href="\/#aplicativo">Aplicativo<\/a>/);
     assert.doesNotMatch(hubHtml, /Em breve no Google Play/);
@@ -150,13 +158,39 @@ test('published guides, calculators and lessons link to Play once without sharin
           assert.equal(url.href, storeUrl);
           assert.equal(referral, 'utm_source=abastevo_site&utm_medium=web&utm_campaign=' + family);
           assert.match(links[0][2], /referrerpolicy="no-referrer"/);
-          assert.match(links[0][2], /rel="noopener"/);
+          assert.match(links[0][2], family === 'tutorial' && file === 'index.html' ? /rel="noopener"/ : /rel="noopener noreferrer"/);
           // The tutorial hub offers the app under its subject list.
           const hub = family === 'tutorial' && file === 'index.html';
-          const labels = hub
-            ? ['Get it on Google Play', 'Descargar en Google Play', 'Baixar no Google Play']
-            : ['View on Google Play', 'Ver en Google Play', 'Ver na Google Play'];
-          assert.ok(main.includes(labels[dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2]), dir + '/' + file);
+          const language = dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2;
+          const labels = {
+            hub: ['Get it on Google Play', 'Descargar en Google Play', 'Baixar no Google Play'],
+            calculator: ['Get it on Google Play', 'Descargar en Google Play', 'Baixar na Google Play'],
+            other: ['View on Google Play', 'Ver en Google Play', 'Ver na Google Play'],
+          };
+          const label = hub ? labels.hub : family === 'calculator' ? labels.calculator : labels.other;
+          assert.ok(main.includes(label[language]), dir + '/' + file);
+          if (!hub) {
+            const cards = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/g);
+            assert.equal(cards.length, 1);
+            assert.match(cards[0], /invite-map-930w\.[a-f0-9]{8}\.webp" width="930" height="544" alt=""/);
+            assert.match(cards[0], /class="invite-short"/);
+            assert.match(cards[0], /class="invite-benefit"/);
+            assert.match(cards[0], /fill="#4285f4"/);
+            assert.equal(cards[0].match(/<a /g).length, 1);
+          }
+          if (family === 'calculator') {
+            const card = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/)[0];
+            assert.ok(card.includes(['Compare prices before you travel', 'Compara precios antes de viajar', 'Compare preços antes de viajar'][language]));
+            assert.ok(card.includes(['Scan to download', 'Escanea para descargar', 'Escaneie para baixar'][language]));
+            const qr = card.match(/src="(\/assets\/play-calculator\.[a-f0-9]{8}\.svg)"/);
+            assert.ok(qr, dir + '/' + file);
+            const expected = qrcode(0, 'M');
+            expected.addData(links[0][1].replaceAll('&amp;', '&'));
+            expected.make();
+            assert.equal(fs.readFileSync(path.join(outDir, qr[1]), 'utf8'), expected.createSvgTag(2));
+          } else {
+            assert.doesNotMatch(main, /play-calculator\./);
+          }
           if (hub) assert.doesNotMatch(main, /class="app-invite"/, 'one invitation on the hub');
           const cta = main.indexOf(hub ? 'class="hub-play"' : 'class="app-invite"');
           assert.ok(cta > main.indexOf('</h1>'), `${dir}/${file} invites after the title: ${cta} ${main.indexOf('</h1>')}`);
@@ -179,6 +213,7 @@ test('prelaunch keeps lessons, guides and calculators independent of the store',
   const outDir = fs.mkdtempSync(path.join(root, '.test-dist-store-before-'));
   try {
     build({ projectRoot: root, outDir, storeState: 'prelaunch' });
+    assert.ok(!fs.readdirSync(path.join(outDir, 'assets')).some(file => file.startsWith('play-calculator.')));
     for (const dir of ['como-usar/escolher-cidade', 'en/guides', 'es/herramientas', 'ferramentas/consumo-medio']) {
       assert.doesNotMatch(fs.readFileSync(path.join(outDir, dir, 'index.html'), 'utf8'), /app-invite|play\.google\.com/);
     }

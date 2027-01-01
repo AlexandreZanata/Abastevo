@@ -70,8 +70,9 @@ func (h ProofHandler) submit(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	raw, merr := json.Marshal(map[string]any{
-		"id": proof.ID, "status": proof.Status,
-		"expires_at": proof.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		"id": proof.ID, "status": proof.Status, "kind": proof.Kind, "bytes": proof.BytesSize,
+		"received_at": proof.ReceivedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		"expires_at":  proof.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
 	})
 	if merr != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "proof.unavailable", "proof service unavailable", nil)

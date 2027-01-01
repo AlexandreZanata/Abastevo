@@ -15,20 +15,20 @@ import (
 )
 
 // WithHeldCosts gives the fueling owner its held path (B-BR-EMP-637): work of
-// an ended access, a suspension, an earlier plan, a changed right or a
-// disposed asset waits for one company decision.
-func WithHeldCosts(handler syncapp.Handler, keeper heldcost.Keeper) (syncapp.Handler, error) {
-	if absent(keeper) {
+// an ended access, a suspension, an earlier plan, a changed right, a disposed
+// asset or an asset in the workshop waits for one company decision.
+func WithHeldCosts(handler syncapp.Handler, keeper heldcost.Keeper, workshop fleetapp.MaintenanceHoldPort) (syncapp.Handler, error) {
+	if absent(keeper) || absent(workshop) {
 		return nil, syncapp.ErrUnavailable
 	}
 	switch h := handler.(type) {
 	case *intakeHandler:
 		held := *h
-		held.holds = keeper
+		held.holds, held.workshop = keeper, workshop
 		return &held, nil
 	case *planAwareIntake:
 		held, intake := *h, *h.intakeHandler
-		intake.holds = keeper
+		intake.holds, intake.workshop = keeper, workshop
 		held.intakeHandler = &intake
 		return &held, nil
 	}

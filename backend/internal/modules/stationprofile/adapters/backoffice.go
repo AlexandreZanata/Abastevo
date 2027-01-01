@@ -26,6 +26,8 @@ type Backoffice struct {
 type Review struct {
 	ClaimID, Reviewer, ReviewerAccount, Decision, Reason string
 	Checks                                               domain.ReviewChecks
+	// Seen is the snapshot that the reviewer read (BR-CLAIM-015).
+	Seen string
 }
 
 // Reviewed is what changed.
@@ -63,13 +65,16 @@ func (b Backoffice) Decide(ctx context.Context, in Review) (Reviewed, error) {
 	if facts.RegisteredCNPJ, err = b.Registered(ctx, claim.StationID); err != nil {
 		return Reviewed{}, err
 	}
-	usable, err := q.CountUsableProofs(ctx, id)
+	usable, err := q.UsableProofs(ctx, id)
 	if err != nil {
 		return Reviewed{}, err
 	}
-	facts.UsableDocuments = int(usable)
+	facts.UsableDocuments = len(usable)
 	if err := domain.CheckReview(in.Decision, in.Checks, facts); err != nil {
 		return Reviewed{}, err
+	}
+	if !domain.SameSnapshot(in.Decision, in.Seen, domain.Snapshot(claim.UpdatedAt, claim.OperatorCNPJ, facts.RegisteredCNPJ, usable)) {
+		return Reviewed{}, domain.ErrReviewChanged
 	}
 	if in.Decision == domain.DecisionApproved {
 		// Lifting a suspension is its own power (B-BR-BO-36).
@@ -148,8 +153,9 @@ type GrantChange struct {
 }
 
 // ChangeGrant suspends, returns or ends one representation. A return checks the
-// account and the registered company again.
-func (b Backoffice) ChangeGrant(ctx context.Context, grantID, action, reason, reviewerAccount string) (GrantChange, error) {
+// account and the registered company again. The reason stays in the back office;
+// the message is what the person reads, and a suspension needs one.
+func (b Backoffice) ChangeGrant(ctx context.Context, grantID, action, reason, message, reviewerAccount string) (GrantChange, error) {
 	q := stationprofile.New(b.Tx)
 	id, err := mustUUID(grantID)
 	if err != nil {
@@ -179,6 +185,9 @@ func (b Backoffice) ChangeGrant(ctx context.Context, grantID, action, reason, re
 	if err != nil {
 		return GrantChange{}, err
 	}
+	if next == "suspended" && message == "" {
+		return GrantChange{}, domain.ErrReviewMessage
+	}
 	if next == "active" {
 		if !live {
 			return GrantChange{}, domain.ErrReviewAccount
@@ -196,7 +205,7 @@ func (b Backoffice) ChangeGrant(ctx context.Context, grantID, action, reason, re
 			return GrantChange{}, err
 		}
 	}
-	err = q.SetGrantStatus(ctx, stationprofile.SetGrantStatusParams{ID: id, Status: next, Reason: reason})
+	err = q.SetGrantStatus(ctx, stationprofile.SetGrantStatusParams{ID: id, Status: next, Reason: reason, Message: message})
 	return GrantChange{Before: grant.Status, After: next, StationID: station}, err
 }
 

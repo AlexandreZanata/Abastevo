@@ -8,20 +8,24 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/analytics"
 )
 
+func summaryForPrice(summary analytics.Summary, markInsufficient bool) summaryRow {
+	mean, hasMean := summaryMean(summary)
+	return summaryRow{
+		Code: summary.Fuel, Fuel: fuelLabel(summary.Fuel), FuelName: fuelName(summary.Fuel), Unit: summary.Unit,
+		Stations: summary.StationCount, Observations: summary.SourceObservations,
+		Min: summary.MinMilliBRL, Max: summary.MaxMilliBRL, Spread: summary.SpreadMilliBRL,
+		Insufficient: markInsufficient && summary.StationCount < minMunicipality,
+		Mean:         mean, HasMean: hasMean,
+	}
+}
+
 func summaryRows(summaries []analytics.Summary, level, code string, markInsufficient bool) []summaryRow {
 	rows := make([]summaryRow, 0)
 	for _, summary := range summaries {
 		if summary.Geography.Level != level || summary.Geography.Code != code {
 			continue
 		}
-		mean, hasMean := summaryMean(summary)
-		rows = append(rows, summaryRow{
-			Code: summary.Fuel, Fuel: fuelLabel(summary.Fuel), FuelName: fuelName(summary.Fuel), Unit: summary.Unit,
-			Stations: summary.StationCount, Observations: summary.SourceObservations,
-			Min: summary.MinMilliBRL, Max: summary.MaxMilliBRL, Spread: summary.SpreadMilliBRL,
-			Insufficient: markInsufficient && summary.StationCount < minMunicipality,
-			Mean:         mean, HasMean: hasMean,
-		})
+		rows = append(rows, summaryForPrice(summary, markInsufficient))
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].Fuel != rows[j].Fuel {

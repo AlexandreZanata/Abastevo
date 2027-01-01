@@ -67,6 +67,10 @@ const (
 	ProjectionMaxDays = 30
 )
 
+// ProjectionAheadDays is how far after its reading an estimate is still shown,
+// the longest interval that a plan may have by time.
+const ProjectionAheadDays = 3650
+
 type PlanSpec struct {
 	DistanceIntervalM  *int64
 	DistanceLeadM      *int64
@@ -88,8 +92,11 @@ type PlanEvalInput struct {
 	OccurrenceDueDay *time.Time
 	CurrentOdoM      *int64
 	CurrentHourS     *int64
-	WindowStartDay   *time.Time
-	WindowStartOdoM  *int64
+	// ReadingDay is the day of the last reading, from which a projection counts
+	// (BR-MAINT-012); without it, EvalDay is that day.
+	ReadingDay      *time.Time
+	WindowStartDay  *time.Time
+	WindowStartOdoM *int64
 }
 
 type PlanEvalResult struct {
@@ -175,8 +182,11 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 		}
 		advance(st, TriggerDistance)
 		if rem > 0 && in.WindowStartDay != nil && in.WindowStartOdoM != nil {
-			winDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC)
-			elapsedDays := int64(evalDate.Sub(winDate) / (24 * time.Hour))
+			winDate, readDate := time.Date(in.WindowStartDay.Year(), in.WindowStartDay.Month(), in.WindowStartDay.Day(), 0, 0, 0, 0, time.UTC), evalDate
+			if in.ReadingDay != nil {
+				readDate = time.Date(in.ReadingDay.Year(), in.ReadingDay.Month(), in.ReadingDay.Day(), 0, 0, 0, 0, time.UTC)
+			}
+			elapsedDays := int64(readDate.Sub(winDate) / (24 * time.Hour))
 			winUsage := *in.CurrentOdoM - *in.WindowStartOdoM
 			if elapsedDays >= ProjectionMinDays && elapsedDays <= ProjectionMaxDays && winUsage > 0 {
 				num := new(big.Int).Mul(big.NewInt(rem), big.NewInt(elapsedDays))
@@ -184,7 +194,7 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 				ceilDays := new(big.Int).Add(num, new(big.Int).Sub(den, big.NewInt(1)))
 				ceilDays.Quo(ceilDays, den)
 				if ceilDays.IsInt64() {
-					proj := evalDate.AddDate(0, 0, int(ceilDays.Int64()))
+					proj := readDate.AddDate(0, 0, int(ceilDays.Int64()))
 					out.ProjectedDueDay = &proj
 				}
 			}
@@ -225,7 +235,17 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 	return out, nil
 }
 
-// RebaseNextMeter returns the next due value under ACTUAL vs SCHEDULED rebase (BR-MAINT-006).
+// AnnouncedDay is the estimate that a company sees. An asset that hardly moves
+// would reach its service after centuries, which announces nothing (BR-MAINT-012).
+func AnnouncedDay(estimate *time.Time, reading time.Time) *time.Time {
+	if estimate == nil || estimate.After(reading.AddDate(0, 0, ProjectionAheadDays)) {
+		return nil
+	}
+	return estimate
+}
+
+// RebaseNextMeter returns the next due value under ACTUAL vs SCHEDULED rebase
+// (BR-MAINT-010). Both values are on the scale of the meter at the service.
 func RebaseNextMeter(scheduledDue, completedMeter, interval int64, rule RebaseRule) int64 {
 	if rule == RebaseScheduled {
 		return scheduledDue + interval
@@ -245,7 +265,25 @@ type WorkOrderLine struct {
 	Kind           LineKind
 	QuantityMilli  int64 // parts/service milli-units OR labor seconds
 	UnitPriceMilli int64 // milli-BRL per unit or per hour
+	// InvoicedCents is the line total that the invoice states. It is the total
+	// of the line; without it the total is the computed one (BR-MAINT-020).
+	InvoicedCents *int64
 }
+
+// expectedCents is the quantity at its price, half up (BR-MONEY-005).
+func (l WorkOrderLine) expectedCents() (int64, error) {
+	switch l.Kind {
+	case LinePart, LineService:
+		return roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 10000), nil
+	case LineLabor:
+		return roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 36000), nil
+	default:
+		return 0, ErrInvalidInput
+	}
+}
+
+// mismatched is the tolerance of BR-MONEY-005: one centavo is rounding.
+func mismatched(a, b int64) bool { return a-b > 1 || b-a > 1 }
 
 type WorkOrderReconciliation struct {
 	PartsCentavos      int64
@@ -264,25 +302,29 @@ func roundHalfUp(num, den int64) int64 {
 }
 
 // EvaluateWorkOrder reconciles executed parts/service/labor lines, discount, paid total,
-// and overrun tolerance (BR-MAINT-024..029, maintenance.md Example 3).
+// and overrun tolerance (BR-MAINT-020, BR-MAINT-027, maintenance.md Example 3).
 func EvaluateWorkOrder(lines []WorkOrderLine, approvedCents int64, tolerancePct int, discountCents, paidCents int64) (WorkOrderReconciliation, error) {
 	if approvedCents < 0 || tolerancePct < 0 || tolerancePct > 100 || discountCents < 0 || paidCents < 0 {
 		return WorkOrderReconciliation{}, ErrInvalidInput
 	}
 	var partsCents, serviceCents int64
+	lineMismatch := false
 	for _, l := range lines {
-		if l.QuantityMilli <= 0 || l.UnitPriceMilli < 0 {
+		if l.QuantityMilli <= 0 || l.UnitPriceMilli < 0 || l.InvoicedCents != nil && *l.InvoicedCents < 0 {
 			return WorkOrderReconciliation{}, ErrInvalidInput
 		}
-		switch l.Kind {
-		case LinePart:
-			partsCents += roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 10000)
-		case LineService:
-			serviceCents += roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 10000)
-		case LineLabor:
-			serviceCents += roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 36000)
-		default:
-			return WorkOrderReconciliation{}, ErrInvalidInput
+		total, err := l.expectedCents()
+		if err != nil {
+			return WorkOrderReconciliation{}, err
+		}
+		if l.InvoicedCents != nil {
+			lineMismatch = lineMismatch || mismatched(*l.InvoicedCents, total)
+			total = *l.InvoicedCents
+		}
+		if l.Kind == LinePart {
+			partsCents += total
+		} else {
+			serviceCents += total
 		}
 	}
 	sumCents := partsCents + serviceCents
@@ -292,7 +334,7 @@ func EvaluateWorkOrder(lines []WorkOrderLine, approvedCents int64, tolerancePct 
 		ServiceCentavos:    serviceCents,
 		SumCentavos:        sumCents,
 		OverrunCeiling:     ceiling,
-		ArithmeticMismatch: paidCents+discountCents != sumCents,
+		ArithmeticMismatch: lineMismatch || mismatched(paidCents+discountCents, sumCents),
 		OverrunExceeded:    paidCents > ceiling,
 	}, nil
 }

@@ -435,3 +435,30 @@ func TestSinkCountRowAppliesTheRowCeiling(t *testing.T) {
 		t.Fatal("sink not poisoned after a counted refusal")
 	}
 }
+
+// BR-RPT-007: a bare table takes one bounded manifest that describes exactly
+// its own bytes, and a retry of the sink does not inherit it.
+func TestBareTableTakesOneBoundedManifest(t *testing.T) {
+	sink, _ := domain.NewSink(domain.DefaultLimits())
+	if err := sink.Row([]byte("a,b\n")); err != nil {
+		t.Fatal(err)
+	}
+	about := sink.Describe("table.csv")
+	for _, bad := range []string{"", "[]", "null", "{", `{"a":"` + strings.Repeat("x", domain.MaxManifest) + `"}`} {
+		if err := sink.Accompany([]byte(bad)); !errors.Is(err, domain.ErrInvalid) {
+			t.Fatalf("accepted %.20q %v", bad, err)
+		}
+	}
+	raw, err := domain.TableManifest("test.v1", listSpec(), listBasis(), about, []domain.IndicatorMethod{{Indicator: "IND-008", MethodVersion: "kpi-v1"}})
+	if err != nil || sink.Accompany(raw) != nil {
+		t.Fatal("manifest refused", err)
+	}
+	size := sink.Bytes()
+	file, err := sink.Take()
+	if err != nil || string(file.Manifest) != string(raw) || file.SHA256 != about.SHA256 || int64(len(file.Bytes)) != about.Bytes || about.Rows != 1 || size != about.Bytes {
+		t.Fatal("the manifest is part of the file or describes another one", err, about, size)
+	}
+	if _, err := domain.TableManifest("test.v1", domain.ListSpec{}, listBasis(), about, nil); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("a table without a description got a manifest", err)
+	}
+}

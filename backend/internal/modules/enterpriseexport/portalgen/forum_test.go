@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"os"
@@ -482,6 +483,33 @@ func TestForumAtScaleFitsTheBudgets(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, Indexable: true, SiteURL: seoSite, LandingURL: seoSite}); err != nil {
 		t.Fatal(err)
+	}
+	for _, prefix := range []string{"forum/", "en/forum/", "es/foro/"} {
+		page := readPortal(t, out, prefix+"index.html")
+		_, list, ok := strings.Cut(page, `data-chunks="`)
+		paths, _, end := strings.Cut(list, `"`)
+		if !ok || !end || len(strings.Fields(paths)) != 4 {
+			t.Fatalf("invalid journal archive for %s", prefix)
+		}
+		count := strings.Count(page, "data-forum-item")
+		seen := make(map[string]bool)
+		for _, asset := range strings.Fields(paths) {
+			raw := readPortal(t, out, strings.TrimPrefix(asset, "/"))
+			var stories []journalStory
+			if asset != "/"+prefix+"archive-"+strings.TrimPrefix(digestBytes([]byte(raw)), "sha256:")[:16]+".json" || json.Unmarshal([]byte(raw), &stories) != nil || len(stories) == 0 || len(stories) > 100 || strings.Contains(raw, "Parágrafo editorial") {
+				t.Fatalf("invalid public archive %s", asset)
+			}
+			for _, story := range stories {
+				if seen[story.Href] || !strings.HasPrefix(story.Href, "/"+prefix) || story.Image == nil || story.Image.Alt == "" {
+					t.Fatalf("invalid archived story %q", story.Href)
+				}
+				seen[story.Href] = true
+				count++
+			}
+		}
+		if count != len(posts) {
+			t.Fatalf("found %d stories of %d for %s", count, len(posts), prefix)
+		}
 	}
 	category := readPortal(t, out, "forum/combustiveis/index.html")
 	if !strings.Contains(category, "Exibindo as 300 publicações mais recentes de 400.") {

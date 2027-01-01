@@ -777,7 +777,7 @@
     <string name="capture_submit_failed">送信待ちに追加できませんでした（%1$s）。何も送信されていません。</string>
     <string name="station_profile_title">給油所プロフィール</string>
     <string name="station_profile_unavailable">プロフィールを利用できません。接続後に再試行してください。</string>
-    <string name="station_profile_verified">代表権確認済み</string>
+    <string name="station_profile_verified">会社の代表者を確認済み</string>
     <string name="station_profile_stale">確認情報が古いため、再接続して確認してください</string>
     <string name="station_profile_unclaimed">代表者未申請のプロフィール</string>
     <string name="station_profile_representation_note">代表権の確認は、燃料品質、価格、コミュニティ評価とは別です。</string>
@@ -1278,7 +1278,7 @@
     <string name="ev_operation_unknown">営業状況・営業時間・空き状況は確認されていません。</string>
     <string name="ev_fail_primary">この充電器が故障しました</string>
     <string name="ev_replanned">故障した充電器への到着残量から再計画しました。故障した充電器の電力は加算していません。</string>
-    <string name="ev_no_live">リアルタイム空き状況・予約・保証電力は利用できません。</string>
+    <string name="ev_no_live">リアルタイムの空き状況と予約には対応していません。出力と到着は保証されません。</string>
     <string name="ev_save">電動ドライブを保存</string>
     <string name="ev_saved">計画を保存しました</string>
     <string name="ev_downloads">マップをダウンロード</string>

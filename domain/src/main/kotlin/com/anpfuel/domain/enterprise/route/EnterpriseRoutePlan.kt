@@ -263,6 +263,7 @@ class EnterpriseRoutePlan private constructor(
 
     val routableWaypoints: List<RouteWaypoint> get() = waypoints.filter { it.resolvable }
 
+    /** BR-ROUTE-005: the distance of the engine stays in its own record; only a person writes the planned one. */
     fun withComputation(computation: EnterpriseRouteComputation): EnterpriseRoutePlan {
         if (computation.ownerKind != ownerKind || computation.ownerId != ownerId || computation.planRevision != revision) {
             throw invalid()
@@ -274,8 +275,8 @@ class EnterpriseRoutePlan private constructor(
             ownerId = ownerId,
             waypoints = waypoints,
             options = options,
-            plannedDistanceMetres = plannedDistanceMetres ?: computation.distanceMetres,
-            plannedDistanceSource = plannedDistanceSource ?: PlannedDistanceSource.ENGINE,
+            plannedDistanceMetres = plannedDistanceMetres,
+            plannedDistanceSource = plannedDistanceSource,
             heavyAssetNotice = heavyAssetNotice,
             latestComputation = computation,
             updatedAt = computation.computedAt,

@@ -25,13 +25,18 @@ held by ordinary tests, and the row names them.
 |-------|---------|
 | `rule`, `title`, `doc` | Identifier, short text and the document that defines it. |
 | `kind` | `logic`: a decision over values. `data`: held by the database, a transaction or a lock. `interface`: text, layout or what a screen shows. `operation`: how the service is run, released or licensed. |
-| `state` | `proved`: a theorem carries it and its cases run against the code. `tested`: a named test fails when the rule breaks. `open`: nothing in the register holds it. |
+| `state` | `proved`: a theorem carries it and its cases run against the code. `tested`: a named test fails when the rule breaks. `open`: nothing in the register holds it. `statement`: the line is no rule, and `note` says why. |
 | `code`, `tests` | `path#name`, checked: the file must exist and contain the name. |
 | `models` | The case files that the tests replay. |
 | `note` | What a `proved` or `tested` row does not cover, or why a row is open. |
 
 `open` is an honest answer. A row is never promoted without a proof or a test
 that was seen to fail when the rule is broken.
+
+`statement` is for a line that has the shape of a rule and gives the product
+nothing to do: the number of a road or of a task, the order of past work, the
+record of a gate, a limit of scope, a policy about evidence. It is not a softer
+`open`. When in doubt the row stays `open`.
 
 ## Rules
 
@@ -46,6 +51,10 @@ that was seen to fail when the rule is broken.
 - **B-BR-RULE-04 — The model answers, the code obeys.** Case files are written
   by Lean only. CI generates them again and fails when they differ from the
   files in the repository.
+- **B-BR-RULE-05 — A line that is no rule is counted apart.** A `statement` has
+  the kind `operation`, a reason in `note`, and no code, test, model or
+  theorem. The check refuses any other, and the reports do not count it among
+  the rules.
 
 ## Adding or changing a rule
 

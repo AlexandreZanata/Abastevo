@@ -204,7 +204,11 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 		}
 		switch f.spec.kind {
 		case AccountingCompetenceCSVKind, AccountingCashCSVKind:
-			return produceAccountingCSV(ctx, tx, sink, org, orgTZ, accountingBasis(f.spec.kind), in.AsOf, params)
+			if err := produceAccountingCSV(ctx, tx, sink, org, orgTZ, accountingBasis(f.spec.kind), in.AsOf, params); err != nil {
+				return err
+			}
+			return accompanyAccounting(sink, f.spec.kind, string(f.spec.permission), domain.ListBasis{ExportID: in.ExportID, OrganizationID: org, OrganizationName: orgName, OrganizationTimeZone: orgTZ,
+				RequesterMembershipID: in.Requester.MembershipID, AsOf: in.AsOf, GeneratedAt: generatedAt, Filters: paramsRaw})
 		case TripLogbookPDFKind, FuelingStatementPDFKind, PeriodSummaryPDFKind:
 			at := in.AsOf
 			if f.spec.kind != PeriodSummaryPDFKind {
@@ -233,7 +237,7 @@ func (f f6ExportFormat) Produce(ctx context.Context, in exportapp.ProduceInput, 
 			document = newReport(f.spec.kind, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, at)
 			return readReportPDF(ctx, tx, org, &document, params, series)
 		case FullOrganizationZIPKind:
-			return produceFullZIP(ctx, tx, sink, org, orgName, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
+			return produceFullZIP(ctx, tx, sink, org, orgName, orgTZ, in.ExportID, in.Requester.MembershipID, in.AsOf, generatedAt)
 		default:
 			return domain.ErrInvalid
 		}
@@ -266,7 +270,7 @@ func produceAccountingCSV(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org
 	if _, err := sink.Write([]byte(domain.ByteOrderMark)); err != nil {
 		return err
 	}
-	hdr, err := csvLineBytes([]string{"entry_id", "basis", "origin_kind", "category", "asset_id", "reporting_day", "occurred_at", "paid_centavos", "company_centavos", "review_state"})
+	hdr, err := csvLineBytes(accountingColumnNames())
 	if err != nil {
 		return err
 	}
@@ -380,7 +384,12 @@ const (
 
 // produceFullZIP streams each table into the package. A ceiling refuses the
 // whole package, so no table is ever shortened.
-func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, exportID, memberID string, asOf, generatedAt time.Time) error {
+// missingCategories are the kinds of record of the company that the package does
+// not hold yet (BR-RPT-012). A category leaves this list with its first file.
+var missingCategories = []string{"organization_structure", "employees", "memberships_and_roles", "assets", "meters_and_readings", "missions", "trips", "track_summaries",
+	"fuelings", "documents", "expenses", "payables_and_payments", "budgets", "maintenance_plans", "stock_movements", "price_comparisons", "notifications"}
+
+func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgName, orgTZ, exportID, memberID string, asOf, generatedAt time.Time) error {
 	zw := zip.NewWriter(zipSinkWriter{sink: sink})
 	type entrySpec struct {
 		file, basis, query string
@@ -451,11 +460,16 @@ func produceFullZIP(ctx context.Context, tx pgx.Tx, sink *domain.Sink, org, orgN
 		"export_id":               exportID,
 		"organization_id":         org,
 		"organization_name":       orgName,
+		"organization_time_zone":  orgTZ,
 		"requester_membership_id": memberID,
+		"filters":                 map[string]any{},
+		"review_basis":            "INCLUDES_PENDING",
+		"review_basis_label":      "inclui pendentes",
 		"as_of":                   asOf.UTC().Format(time.RFC3339Nano),
 		"generated_at":            generatedAt.UTC().Format(time.RFC3339Nano),
 		"row_count":               totalRows,
 		"files":                   mFiles,
+		"missing_categories":      missingCategories,
 	}, "", "  ")
 	mw, err := zw.CreateHeader(&zip.FileHeader{Name: domain.ListManifestName, Method: zip.Deflate, Modified: asOf.UTC()})
 	if err != nil {

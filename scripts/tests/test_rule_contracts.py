@@ -70,6 +70,42 @@ class RuleContractsTest(unittest.TestCase):
                 self.assertEqual(1, code)
                 self.assertIn(expected, text)
 
+    def statement(self, **changes):
+        return self.fill(**{"state": "statement", "kind": "operation", "code": [], "tests": [], "models": [],
+                            "note": "The number of a road."} | changes)
+
+    def test_a_statement_is_counted_apart(self):
+        """B-BR-RULE-05"""
+        self.write("lean/Abastevo/Rules/Demo.lean", "")
+        self.quiet(contracts.sync)
+        self.assertEqual((0, "1 rules registered; 1 open; 1 lines that are no rule\n"), self.statement())
+        total = self.quiet(contracts.report)[1].splitlines()[-1].split()
+        self.assertEqual(["TOTAL", "0", "0", "1", "1", "1", "0", "0", "0"], total)
+
+    def test_a_statement_never_hides_a_missing_proof(self):
+        """B-BR-RULE-05"""
+        self.write("lean/Abastevo/Rules/Demo.lean", "")
+        self.quiet(contracts.sync)
+        evidence = "a statement has no code, test or model"
+        for changes, expected in (
+            ({"note": "  "}, "a statement needs a note with its reason"),
+            ({"code": ["a.go#Decide"]}, evidence),
+            ({"tests": ["a_test.go#TestDecide"]}, evidence),
+            ({"models": ["demo/a"]}, evidence),
+            ({"kind": "logic"}, "only an operation row can be a statement"),
+            ({"kind": "data"}, "only an operation row can be a statement"),
+            ({"kind": "interface"}, "only an operation row can be a statement"),
+        ):
+            with self.subTest(changes):
+                code, text = self.statement(**changes)
+                self.assertEqual(1, code)
+                self.assertIn(expected, text)
+        self.write("lean/Abastevo/Rules/Demo.lean", LEAN)
+        self.quiet(contracts.sync)
+        code, text = self.statement()
+        self.assertEqual(1, code)
+        self.assertIn("a theorem carries it", text)
+
     def test_a_new_rule_is_named_and_does_not_fail(self):
         self.fill()
         self.write("docs/other.md", "- **B-BR-DEMO-03 — Third rule.** Text.\n")

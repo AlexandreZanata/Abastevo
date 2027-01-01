@@ -30,7 +30,7 @@ func TestEmp8OnlyTwoKindsOfJobAreReplayed(t *testing.T) {
 	named := json.RawMessage(`{"org_id":"` + org + `","organization_id":"` + org + `"}`)
 	for _, kind := range []string{"", "anp-import", "org.lifecycle.closed", "org_data_watch ", "ORG_DATA_WATCH",
 		"account-export-build", exportpg.BuildKind, intelpg.ReportScheduleKind, intelpg.FindingDetectionKind,
-		intelpg.FindingEscalationKind} {
+		intelpg.FindingEscalationKind, intelpg.TenureEndKind, intelpg.ServiceEvaluationKind} {
 		if company, known := jobCompany(jobs.Job{Kind: kind, Payload: named}); known || company != "" {
 			t.Error("replayed", kind, company)
 		}

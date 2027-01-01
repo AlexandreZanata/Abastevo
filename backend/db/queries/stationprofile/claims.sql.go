@@ -58,12 +58,42 @@ func (q *Queries) BumpDeclarationAttempts(ctx context.Context, id pgtype.UUID) (
 }
 
 const cancelAccountClaims = `-- name: CancelAccountClaims :execrows
-UPDATE profile_claims SET state = 'cancelled', updated_at = now()
-WHERE account_id = $1 AND state NOT IN ('approved', 'denied', 'cancelled', 'expired')
+WITH ended AS (
+    UPDATE profile_claims SET state = 'cancelled', updated_at = now()
+    WHERE profile_claims.account_id = $1 AND profile_claims.state NOT IN ('approved', 'denied', 'cancelled', 'expired')
+    RETURNING profile_claims.id
+)
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT ended.id, 'SYSTEM', 'claim.claim.cancelled', ended.id, 'account-deleted' FROM ended
 `
 
 func (q *Queries) CancelAccountClaims(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, cancelAccountClaims, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cancelClaim = `-- name: CancelClaim :execrows
+WITH ended AS (
+    UPDATE profile_claims SET state = 'cancelled', updated_at = now()
+    WHERE profile_claims.id = $1 AND profile_claims.state = $2
+    RETURNING profile_claims.id
+)
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT ended.id, 'ACCOUNT', 'claim.claim.cancelled', ended.id, 'requested' FROM ended
+`
+
+type CancelClaimParams struct {
+	ID            pgtype.UUID `json:"id"`
+	ExpectedState string      `json:"expected_state"`
+}
+
+// The owner's cancellation with its audit record. It counts the record, so zero
+// tells that the request was no longer as expected.
+func (q *Queries) CancelClaim(ctx context.Context, arg CancelClaimParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelClaim, arg.ID, arg.ExpectedState)
 	if err != nil {
 		return 0, err
 	}
@@ -98,10 +128,16 @@ func (q *Queries) CountOpenClaims(ctx context.Context, accountID pgtype.UUID) (i
 
 const createClaim = `-- name: CreateClaim :one
 
-INSERT INTO profile_claims (id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9)
-ON CONFLICT (account_id, client_key) WHERE client_key <> '' DO NOTHING
-RETURNING id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key, created_at, updated_at
+WITH opened AS (
+    INSERT INTO profile_claims (id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9)
+    ON CONFLICT (account_id, client_key) WHERE client_key <> '' DO NOTHING
+    RETURNING id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key, created_at, updated_at
+), noted AS (
+    INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+    SELECT opened.id, 'ACCOUNT', 'claim.claim.submitted', opened.id, 'requested' FROM opened
+)
+SELECT id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key, created_at, updated_at FROM opened
 `
 
 type CreateClaimParams struct {
@@ -116,11 +152,27 @@ type CreateClaimParams struct {
 	ClientKey      string      `json:"client_key"`
 }
 
+type CreateClaimRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	AccountID      pgtype.UUID        `json:"account_id"`
+	StationID      pgtype.UUID        `json:"station_id"`
+	OperatorCnpj   string             `json:"operator_cnpj"`
+	OperatorSource string             `json:"operator_source"`
+	Role           string             `json:"role"`
+	Scopes         string             `json:"scopes"`
+	PolicyVersion  string             `json:"policy_version"`
+	State          string             `json:"state"`
+	ClientKey      string             `json:"client_key"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 // Owned by stationprofile (claims, P30-T03). Account-bound private
 // requests with server-bound declarations. Competing claims stay
 // private rows; idempotency converges per owner key; only one active
 // declaration per claim (reissue supersedes in one guarded update).
-func (q *Queries) CreateClaim(ctx context.Context, arg CreateClaimParams) (ProfileClaim, error) {
+// The request and its audit record are one statement (BR-CLAIM-038).
+func (q *Queries) CreateClaim(ctx context.Context, arg CreateClaimParams) (CreateClaimRow, error) {
 	row := q.db.QueryRow(ctx, createClaim,
 		arg.ID,
 		arg.AccountID,
@@ -132,7 +184,7 @@ func (q *Queries) CreateClaim(ctx context.Context, arg CreateClaimParams) (Profi
 		arg.PolicyVersion,
 		arg.ClientKey,
 	)
-	var i ProfileClaim
+	var i CreateClaimRow
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -191,6 +243,30 @@ func (q *Queries) CreateDeclaration(ctx context.Context, arg CreateDeclarationPa
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const eraseUnusedChallenges = `-- name: EraseUnusedChallenges :execrows
+UPDATE claim_declarations
+SET nonce_digest = 'erased:' || id::text, expected_digest = '', declaration = '',
+    state = CASE WHEN state = 'active' THEN 'expired' ELSE state END
+WHERE id IN (
+    SELECT d.id FROM claim_declarations d
+    WHERE d.declaration <> '' AND d.expires_at <= now() - interval '24 hours'
+      AND NOT EXISTS (SELECT 1 FROM claim_proofs p WHERE p.declaration_id = d.id AND p.status <> 'deleted')
+    ORDER BY d.expires_at
+    LIMIT $1::int
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+// An expired challenge that no document used is erased after 24 hours. Its row
+// keeps the version, so that the next one goes on from it (BR-CLAIM-036).
+func (q *Queries) EraseUnusedChallenges(ctx context.Context, batch int32) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseUnusedChallenges, batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const expireDeclaration = `-- name: ExpireDeclaration :execrows

@@ -109,6 +109,22 @@ class CadenceTests(unittest.TestCase):
         self.assertIn('          test "$SCOPE" = success\n', found['quick'])
         self.assertIn('          test "$PARTS" = success || { test "$PARTS" = skipped && test "$VERIFIED" = true; }\n', found['quick'])
 
+    def test_the_market_audit_checks_real_isolation_on_the_hosted_rust_runner(self):
+        parts = jobs((ROOT / '.github/workflows/quick.yml').read_text())['parts']
+        start = '      - name: Check the market reader namespaces'
+        self.assertIn(start, parts)
+        step = parts.split(start, 1)[1].split('\n      - ', 1)[0]
+        self.assertIn("if: matrix.part == 'rust' && runner.environment == 'github-hosted'", step)
+        self.assertIn('sudo apparmor_parser --add', step)
+        self.assertIn('profile abastevo-market-unshare /usr/bin/unshare ', step)
+        self.assertIn('userns,', step)
+        self.assertNotIn('sysctl -w', step)
+        self.assertNotIn('--no-isolation', parts)
+        self.assertNotIn('sudo make', parts)
+        self.assertIn('unshare --user --map-root-user --net --mount', step)
+        self.assertIn('/proc/self/ns/net', step)
+        self.assertLess(parts.index(start), parts.index('run: make quick-verify'))
+
     def test_the_parts_of_the_quick_gate_are_the_whole_gate(self):
         quick = (ROOT / '.github/workflows/quick.yml').read_text()
         script = (ROOT / 'scripts/quick-verify.sh').read_text()
@@ -237,6 +253,13 @@ class PanelBrowserTests(unittest.TestCase):
         sites = (ROOT / '.github/workflows/sites.yml').read_text()
         self.assertIn('fiscal_browser.py', [path.name for path in self.script.selected('sites')])
         self.assertRegex(sites, r"(?m)^    env:\n(?:      .*\n)*      ABASTEVO_FISCAL: '1'\n    steps:$")
+
+    def test_the_app_cards_open_search_with_the_real_price_portal(self):
+        name = 'app_channels_browser.py'
+        self.assertNotIn(name, [path.name for path in self.script.selected('sites')])
+        runner = (ROOT / 'scripts/market-browser-tests.py').read_text()
+        portal = runner.split('with server(', 1)[1].split('with database()', 1)[0]
+        self.assertIn(f'TESTS / "{name}"', portal)
 
     def test_the_tools_of_every_test_are_pinned(self):
         for group, requirements in (('company', 'business-web'), ('fiscal', 'business-web'), ('sites', 'landing')):

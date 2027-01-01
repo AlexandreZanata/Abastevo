@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 const read = file => readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8');
 test('the consent surface is local and uses the shared portal kit', () => {
   const html = read('index.html');
@@ -46,4 +50,21 @@ test('fleet estimates explain the aggregate inputs before consent and allow revi
   for (const limit of ['10.000 km', '1.000.000 de viagens', '0,5 a 100 km/L']) assert.ok(html.includes(limit), limit);
   assert.match(html, /frota[^"]*viagens/);
   assert.match(read('assets/app.js'), /item\.fleet/);
+});
+
+test('the offline chat build uses the public header without the backend or generated site', (t) => {
+  const stage = mkdtempSync(join(tmpdir(), 'chat-stage-'));
+  t.after(() => rmSync(stage, { recursive: true, force: true }));
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  for (const file of [
+    'chat-web/build.mjs', 'chat-web/src', 'contracts/i18n/locales.json',
+    'landing/scripts/site-chrome.mjs', 'landing/scripts/content', 'landing/scripts/portal',
+    'landing/content/i18n', 'landing/static/index.html', 'landing/static/assets/brand',
+    'landing/static/assets/fonts', 'landing/static/assets/styles.css', 'landing/static/assets/language-picker.css',
+  ]) cpSync(join(root, file), join(stage, file), { recursive: true });
+  const cwd = join(stage, 'chat-web');
+  execFileSync(process.execPath, ['build.mjs'], { cwd, stdio: 'pipe' });
+  for (const file of ['index.html', 'assets/site.css']) {
+    assert.equal(readFileSync(join(cwd, 'dist', file), 'utf8'), read(file));
+  }
 });

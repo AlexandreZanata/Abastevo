@@ -172,6 +172,8 @@ type MeterHistoryItem struct {
 	Reason       string
 	Previous     *MeterNeighbour
 	Next         *MeterNeighbour
+	// Period is the segment the reading counts in (Reading names it).
+	Period MeterPeriod
 }
 
 // MeterNeighbour is the closest VALID reading on one side of another.
@@ -184,6 +186,7 @@ type MeterNeighbour struct {
 
 func (v MeterHistoryItem) Clone() MeterHistoryItem {
 	v.Flags = slices.Clone(v.Flags)
+	v.Period = v.Period.Clone()
 	return v
 }
 
@@ -206,6 +209,8 @@ type MeterHistoryPage struct {
 	Items  []MeterHistoryItem
 	NextID string
 	At     time.Time
+	// Removed is the meter itself once it left service.
+	Removed *MeterView
 }
 
 // MeterCorrectionRepository is the EMP-METER-004 store port. The bool of the
@@ -305,6 +310,9 @@ func (s MeterCorrectionService) read(ctx context.Context, scope kernel.OrgScope,
 	if len(page.Items) > filter.Limit || page.NextID != "" && (len(page.Items) != filter.Limit || !canonicalID(page.NextID) || page.Items[len(page.Items)-1].Reading.Snapshot().Reference.ID() != page.NextID) || page.At.IsZero() {
 		return MeterHistoryPage{}, ErrUnavailable
 	}
+	if page.Removed != nil && (page.Removed.RemovedAt == nil || !validMeterView(*page.Removed, scope, assetID, meterID)) {
+		return MeterHistoryPage{}, ErrUnavailable
+	}
 	items := make([]MeterHistoryItem, 0, len(page.Items))
 	for _, v := range page.Items {
 		in := v.Reading.Snapshot()
@@ -313,7 +321,12 @@ func (s MeterCorrectionService) read(ctx context.Context, scope kernel.OrgScope,
 		}
 		items = append(items, v.Clone())
 	}
-	return MeterHistoryPage{Items: items, NextID: page.NextID, At: page.At}, nil
+	result := MeterHistoryPage{Items: items, NextID: page.NextID, At: page.At}
+	if page.Removed != nil {
+		removed := page.Removed.Clone()
+		result.Removed = &removed
+	}
+	return result, nil
 }
 
 func (s MeterCorrectionService) History(ctx context.Context, scope kernel.OrgScope, actor FleetActor, decision access.Decision, assetID, meterID string, filter MeterHistoryFilter) (MeterHistoryPage, error) {

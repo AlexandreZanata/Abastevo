@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">Precios de la ANP</string>
     <string name="enterprise_notices_prices_up">El precio seguido subió en la encuesta de la ANP que terminó el %1$s.</string>
     <string name="enterprise_notices_prices_down">El precio seguido bajó en la encuesta de la ANP que terminó el %1$s.</string>
+    <string name="enterprise_notices_suspension_title">Suspensión de la empresa</string>
+    <string name="enterprise_notices_suspended">Abastevo suspendió la empresa. %1$s.</string>
+    <string name="enterprise_notices_reactivated">La suspensión de la empresa terminó.</string>
+    <string name="enterprise_notices_invitation_title">Invitación cancelada</string>
+    <string name="enterprise_notices_invitation">Una invitación que enviaste se canceló después de cinco códigos incorrectos. Si la persona todavía necesita acceso, envía otra desde el panel de la empresa.</string>
+    <string name="enterprise_notices_tenure_title">Vehículos de terceros</string>
+    <string name="enterprise_notices_tenure">Vehículos o equipos de terceros que llegaron al término previsto: %1$s. Revísalos en el panel de la empresa.</string>
+    <string name="enterprise_notices_service_title">Mantenimiento vencido</string>
+    <string name="enterprise_notices_service">Mantenimientos preventivos que vencieron: %1$s. Revísalos en el panel de la empresa.</string>
+    <string name="enterprise_notices_reading_title">Vehículo sin lectura</string>
+    <string name="enterprise_notices_reading">Planes de mantenimiento que dependen de un vehículo sin lectura del medidor más allá del plazo de la empresa: %1$s. Revísalos en el panel de la empresa.</string>
     <string name="enterprise_notices_other_title">Aviso de la empresa</string>
     <string name="enterprise_notices_other">Esta versión de la app todavía no conoce este aviso. Actualiza la app o abre el panel de la empresa.</string>
 </resources>

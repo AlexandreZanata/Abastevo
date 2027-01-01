@@ -1,5 +1,6 @@
 import { addProAssets, renderMarketPro } from './content/market-pro.mjs';
 import fs from 'node:fs';
+import qrcode from 'qrcode-generator';
 import { writeSocialImages } from './social-images.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -18,7 +19,6 @@ import {
   renderTool,
   renderPage,
   renderTutorial,
-  renderFooterColumns,
   renderHomeMain,
   formatDateLong,
   t,
@@ -90,19 +90,33 @@ export function validateStoreState(storeState, storeUrl) {
 
 // Only coarse, fixed campaign names go to Play. Never include the current
 // route, a user's city, a search term or values from a calculator.
-function playHref(storeUrl, campaign) {
+function playUrl(storeUrl, campaign) {
   const link = new URL(storeUrl);
   link.searchParams.set('referrer', `utm_source=abastevo_site&utm_medium=web&utm_campaign=${campaign}`);
-  return escapeHtml(link.href);
+  return link.href;
 }
 
 /** The tutorial hub offers the app under its subject list, not in a box. */
 function renderHubPlayLink(locale, storeUrl) {
-  return `<a href="${playHref(storeUrl, 'tutorial')}" class="hub-play" target="_blank" rel="noopener" referrerpolicy="no-referrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span>${escapeHtml(t(locale, 'appInvite.hubLink'))}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></a>`;
+  return `<a href="${escapeHtml(playUrl(storeUrl, 'tutorial'))}" class="hub-play" target="_blank" rel="noopener" referrerpolicy="no-referrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span>${escapeHtml(t(locale, 'appInvite.hubLink'))}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></a>`;
 }
 
+const playIcon = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+  <path fill="#4285f4" d="M2 1.1Q1 1.6 1 3v18q0 1.4 1 1.9L13 12Z"/>
+  <path fill="#34a853" d="M2 1.1Q3 .6 4 1.2L17.1 8.6 12.6 13Z"/>
+  <path fill="#ea4335" d="M2 22.9Q3 23.4 4 22.8L17.1 15.4 12.6 11Z"/>
+  <path fill="#fbbc04" d="M12 12 16.3 8.1 22 11.1Q23.6 12 22 12.9L16.3 15.9Z"/>
+</svg>`;
+const externalArrow = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg>`;
+
 function renderPlayButton(locale, storeUrl, campaign) {
-  return `<a href="${playHref(storeUrl, campaign)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+  if (campaign === 'home_hero') {
+    return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+  }
+  if (campaign === 'home_app') {
+    return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<strong>${escapeHtml(t(locale, 'home.app.play.download'))}</strong>${externalArrow}</a>`;
+  }
+  throw new Error(`Unknown home store campaign: ${campaign}`);
 }
 
 // The optional connector has its own operating notice. Keep the versioned
@@ -154,7 +168,44 @@ function renderShareActions(entry, locale, origin) {
         </div>`;
 }
 
-function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
+// The SVG and the button use the very same unescaped URL. Nothing is encoded in the browser.
+function writeCalculatorPlay(storeUrl, outDir) {
+  const url = playUrl(storeUrl, 'calculator');
+  const code = qrcode(0, 'M');
+  code.addData(url);
+  code.make();
+  const svg = code.createSvgTag(2);
+  const file = `play-calculator.${computeHash(svg)}.svg`;
+  fs.writeFileSync(path.join(outDir, 'assets', file), svg);
+  return { url, qr: `/assets/${file}` };
+}
+
+// portalgen embeds these same two sources. Keep substitutions text-only, with
+// one local, fixed QR fragment in calculator results.
+const sharedAssets = path.resolve(DEFAULT_ROOT, '../backend/internal/modules/enterpriseexport/portalgen/assets');
+const inviteTemplate = fs.readFileSync(path.join(sharedAssets, 'app-invite.html'), 'utf8')
+  .match(/<aside\b[\s\S]*?<\/aside>/)[0];
+function renderAppInvite(locale, family, storeUrl, calculatorPlay) {
+  const label = key => t(locale, `appInvite.${family}.${key}`);
+  const calculator = family === 'calculator';
+  const fields = {
+    Title: label('title'), ShortTitle: label('shortTitle'),
+    Body: label('body'), ShortBody: label('shortBody'),
+    Href: calculator ? calculatorPlay.url : playUrl(storeUrl, family),
+    Action: calculator ? label('download') : t(locale, 'home.app.play.publishedTitle'),
+    Detail: t(locale, 'home.app.play.publishedDetail'),
+    Benefit: t(locale, 'appInvite.benefit'),
+  };
+  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))} →</span>
+    <img src="${calculatorPlay.qr}" width="114" height="114" loading="lazy" alt=""></div>` : '';
+  return inviteTemplate.replace('<!-- CALCULATOR_QR -->', () => qr)
+    .replaceAll(/\{\{\.(\w+)\}\}/g, (_, key) => {
+      if (!Object.hasOwn(fields, key)) throw new Error('Unknown app invite field ' + key);
+      return escapeHtml(fields[key]);
+    });
+}
+
+function addPageActions(html, entry, locale, storeUrl, shareOrigin, calculatorPlay) {
   if (!entry.indexable || entry.stale) return html;
   if (entry.kind === 'tutorial-hub' || entry.route === '/como-usar/') {
     if (storeUrl && !html.includes('<!-- HUB_PLAY -->')) throw new Error(`Missing action placement for ${entry.route}`);
@@ -179,13 +230,7 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
     ? renderShareActions(entry, locale, shareOrigin) : '';
   if (!storeUrl && !share) return html;
   if (!html.includes(before)) throw new Error(`Missing action placement for ${entry.route}`);
-  const invite = storeUrl ? `<aside class="app-invite" aria-labelledby="app-invite-title">
-          <div>
-            <strong id="app-invite-title">${escapeHtml(t(locale, `appInvite.${family}.title`))}</strong>
-            <p>${escapeHtml(t(locale, `appInvite.${family}.body`))}</p>
-          </div>
-          ${renderPlayButton(locale, storeUrl, family)}
-        </aside>` : '';
+  const invite = storeUrl ? renderAppInvite(locale, family, storeUrl, calculatorPlay) : '';
   return html.replace(before, () => [share, invite, before].filter(Boolean).join('\n        '));
 }
 
@@ -305,16 +350,6 @@ export function build(options = {}) {
     const jsHash = computeHash(jsContent);
     const fingerprintedJsName = `main.${jsHash}.js`;
 
-    const searchSourcePath = path.join(tmpDir, 'search.js');
-    let searchContent = null;
-    let searchHash = null;
-    let fingerprintedSearchName = null;
-    if (fs.existsSync(searchSourcePath)) {
-      searchContent = fs.readFileSync(searchSourcePath);
-      searchHash = computeHash(searchContent);
-      fingerprintedSearchName = `search.${searchHash}.js`;
-    }
-
     const contributorsSourcePath = path.join(tmpDir, 'contributors.js');
     let contributorsContent = null;
     let fingerprintedContributorsName = null;
@@ -358,6 +393,9 @@ export function build(options = {}) {
     };
     for (const [name, list] of Object.entries(searchIndexes(site.roads))) addRoadAsset(name, JSON.stringify(list));
     for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
+    addRoadAsset('national-pump.js', fs.readFileSync(path.join(tmpDir, 'national-pump.js'), 'utf8'));
+    addRoadAsset('home-pair.css', fs.readFileSync(path.join(staticDir, 'assets', 'home-pair.css'), 'utf8'));
+    addRoadAsset('national-pump.css', fs.readFileSync(path.join(staticDir, 'assets', 'national-pump.css'), 'utf8'));
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
     if (site.market) {
@@ -365,12 +403,14 @@ export function build(options = {}) {
         addRoadAsset(name, content);
         return './' + roadAssets.get(name).name;
       });
-      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css']) {
-        const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css', 'market-feature.css', 'market-feature.js']) {
+        const dir = name.endsWith('.js') ? tmpDir : name === 'market-feature.css' ? sharedAssets : path.join(staticDir, 'assets');
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
         addRoadAsset(name, content);
       }
       addRoadAsset('market-places.json', JSON.stringify(site.market.search));
+      addRoadAsset('market-chart.js', fs.readFileSync(path.join(tmpDir, 'market-chart.js'), 'utf8'));
+      addRoadAsset('market-tables.css', fs.readFileSync(path.join(staticDir, 'assets', 'market-tables.css'), 'utf8'));
       addRoadAsset('market.js', fs.readFileSync(path.join(tmpDir, 'market.js'), 'utf8'));
       addRoadAsset('market.css', fs.readFileSync(path.join(staticDir, 'assets', 'market.css'), 'utf8'));
     }
@@ -399,9 +439,30 @@ export function build(options = {}) {
     if (!fs.existsSync(cssPath)) {
       throw new Error('static/assets/styles.css not found');
     }
+    const searchSourcePath = path.join(tmpDir, 'search.js');
+    let searchContent = null;
+    let searchHash = null;
+    let fingerprintedSearchName = null;
+    if (fs.existsSync(searchSourcePath)) {
+      searchContent = fs.readFileSync(searchSourcePath);
+      // The portal consumes a single fingerprinted ES module. Use the
+      // same compiled interaction and mesh as this specific home release.
+      const overview = fs.readFileSync(path.join(staticDir, 'assets', 'price-overview.js'), 'utf8');
+      const feature = roadAssets.get('market-feature.js')?.content.replace(/export\s*\{\s*\};?\s*$/, '') || '';
+      const mesh = roadAssets.get('market-geo-BR.json')?.name;
+      const init = mesh ? `if (document.querySelector('.prices-market')) {
+        document.querySelector('.prices-market .market-feature').dataset.mesh = '/assets/${mesh}';
+        ${feature}
+      }` : '';
+      searchContent = Buffer.concat([searchContent, Buffer.from('\n' + overview + '\n' + init)]);
+      searchHash = computeHash(searchContent);
+      fingerprintedSearchName = `search.${searchHash}.js`;
+    }
+
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
     const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
-    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
+    const cssContent = Buffer.concat([fs.readFileSync(cssPath), fs.readFileSync(path.join(sharedAssets, 'app-invite.css')),
+      fs.readFileSync(path.join(sharedAssets, 'site-footer.css')), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
     const cssHash = computeHash(cssContent);
     const fingerprintedCssName = `styles.${cssHash}.css`;
 
@@ -410,6 +471,8 @@ export function build(options = {}) {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
     fs.mkdirSync(path.join(outDir, 'assets', 'brand'), { recursive: true });
+
+    const calculatorPlay = storeState === 'published' ? writeCalculatorPlay(storeUrl, outDir) : null;
 
     // 4. Write fingerprinted JS and CSS
     if (fiscal) for (const asset of fiscalAssets) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
@@ -426,6 +489,18 @@ export function build(options = {}) {
     }
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedToolsName), toolsContent);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedCssName), cssContent);
+    if (site.market) {
+      const marks = path.join(staticDir, 'assets', 'market-brands');
+      for (const file of fs.readdirSync(marks)) {
+        if (!/^[A-Za-z]+\.(svg|png)$/.test(file)) throw new Error('Invalid market mark filename');
+        const content = fs.readFileSync(path.join(marks, file));
+        if (content.length > 32 * 1024 || (file.endsWith('.svg') &&
+          /<(?:script|image|foreignObject)\b|\bon\w+\s*=|\bhref\s*=/i.test(content.toString()))) throw new Error('Invalid market mark');
+        const key = 'market-brand-' + file.toLowerCase();
+        roadAssets.set(key, { name: key.replace('.', '.' + computeHash(content) + '.'), content });
+      }
+    }
+
     for (const asset of [...storeAssets.values(), ...helpAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // The toll base is open data (ODbL): the reviewed file as it is, the same
@@ -561,7 +636,7 @@ export function build(options = {}) {
     const homeTemplate = readStatic('index.html');
     const mainTemplate = homeTemplate.match(/<main\b[\s\S]*?<\/main>/)?.[0];
     if (!mainTemplate) throw new Error('Canonical home main missing');
-    const footerMarker = '<!-- FOOTER_COLUMNS -->';
+    const footerMarker = '<!-- SITE_FOOTER -->';
     if (!homeTemplate.includes(footerMarker)) throw new Error('index.html: missing ' + footerMarker);
     const homeMeta = {
       title: htmlTitle(t(defaultLocale, 'home.title')),
@@ -576,7 +651,7 @@ export function build(options = {}) {
       .replaceAll(/\{\{HOME_META:(title|description)\}\}/g, (_, key) => escapeHtml(homeMeta[key]))
       .replaceAll(/\{\{HOME_JSON:(title|description)\}\}/g, (_, key) => JSON.stringify(homeMeta[key]).replaceAll('<', '\\u003c'))
       .replace(mainTemplate, () => renderHomeMain(mainTemplate, site, defaultLocale, storeState))
-      .replace(footerMarker, () => renderFooterColumns(site, defaultLocale));
+      .replace(footerMarker, () => renderLocalizedFooter(site, defaultLocale));
     // Qualify home-section links for nested URLs.
     const sharedChrome = (tag) => {
       const block = homeHtml.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0];
@@ -638,7 +713,7 @@ export function build(options = {}) {
       }
       const preview = socialImages.get(entry.route);
       if (preview) html = html.replaceAll('/assets/brand/og-image-v1.png', preview);
-      html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin);
+      html = addPageActions(html, entry, locale, storeState === 'published' ? storeUrl : null, shareOrigin, calculatorPlay);
       // Shared chrome markers: generated pages and "shared" pages take both,
       // locale pages take the localized chrome.
       const chrome = entry.chrome || 'shared';
@@ -680,6 +755,18 @@ export function build(options = {}) {
         '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/brand/favicon.svg?v=2" media="(prefers-color-scheme: light)">',
       ].join('\n  '));
 
+      if (entry.chrome === 'home' || entry.kind === 'locale-home') {
+        html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/national-pump.css">
+  <link rel="stylesheet" href="/assets/home-pair.css">
+  <script type="module" src="/assets/national-pump.js"></script>
+</head>`);
+      }
+      // The Portuguese feature uses only the public national mesh, never the Pro client.
+      if (destRel === 'index.html' && site.market) {
+        html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/market-feature.css">
+  <script type="module" src="/assets/market-feature.js"></script>
+</head>`);
+      }
       // Asset reference rewrites
       if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
       if (destRel === 'fiscal/index.html') {

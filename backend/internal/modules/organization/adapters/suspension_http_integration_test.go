@@ -75,7 +75,7 @@ func TestSuspensionComposedAdminHTTPProofOriginCSRFReplayAndCompanyGates(t *test
 	call(path+"/suspend", 401, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "__Host-abv_admin", Value: "synthetic"}) })
 	call(path+"/suspend?ignored=synthetic", 400, nil)
 	first := call(path+"/suspend", 200, nil)
-	if first["revision"] != float64(3) || first["state"] != "SUSPENDED" || first["notice_state"] != "PENDING_NOTIFICATION_CORE" {
+	if first["revision"] != float64(3) || first["state"] != "SUSPENDED" || first["notice_state"] != "SENT" {
 		t.Fatal("operator acknowledgement")
 	}
 	replay := call(path+"/suspend", 200, nil)

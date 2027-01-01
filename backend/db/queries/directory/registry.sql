@@ -445,10 +445,16 @@ SELECT count(*) FROM station_corrections
 WHERE account_id = @account_id AND station_id = @station_id
   AND field = @field AND status IN ('pending', 'auto_verified');
 
+-- The decision of a cancellation names nobody: the row may outlive the account.
 -- name: CancelCorrection :execrows
-UPDATE station_corrections
-SET status = 'cancelled', updated_at = now(), decided_at = now()
-WHERE id = @id AND account_id = @account_id AND status = 'pending';
+WITH cancelled AS (
+    UPDATE station_corrections c
+    SET status = 'cancelled', updated_at = now(), decided_at = now()
+    WHERE c.id = @id AND c.account_id = @account_id AND c.status = 'pending'
+    RETURNING c.id
+)
+INSERT INTO station_correction_decisions (id, correction_id, decision, reason, decider_kind)
+SELECT gen_random_uuid(), cancelled.id, 'cancelled', 'cancelled by the person who sent it', 'owner' FROM cancelled;
 
 -- name: ListPendingCorrections :many
 SELECT id, station_id, account_id, field, proposed_value, note, evidence_ref,
@@ -495,13 +501,17 @@ RETURNING id, correction_id, decision, reason, decider_kind, decider_id,
 -- As EraseAccountSuggestions. An accepted value stays: station facts and the
 -- charging links read it.
 -- name: EraseAccountCorrections :execrows
+WITH own AS (
+    SELECT c.id, c.status IN ('pending', 'auto_verified') AS open FROM station_corrections c WHERE c.account_id = @account_id
+    ORDER BY c.id LIMIT @batch_size FOR UPDATE
+), audited AS (
+    INSERT INTO station_correction_decisions (id, correction_id, decision, reason, decider_kind)
+    SELECT gen_random_uuid(), own.id, 'cancelled', 'the account was deleted', 'owner' FROM own WHERE own.open
+)
 UPDATE station_corrections
 SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
     decided_at = COALESCE(decided_at, now()), updated_at = now(),
     proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
     note = '', evidence_ref = '', proximity_bucket = '',
     account_id = id, client_submission_id = id::text
-WHERE id IN (
-    SELECT own.id FROM station_corrections own WHERE own.account_id = @account_id
-    ORDER BY own.id LIMIT @batch_size
-);
+WHERE id IN (SELECT own.id FROM own);

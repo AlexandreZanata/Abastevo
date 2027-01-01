@@ -91,7 +91,8 @@ only.
   when its record is no longer on screen says which one it was. A decision that
   empties a queue also updates its number in the menu.
 - **BO-113** Leaving a page, or the panel, empties its records, totals and pages
-  (B-BR-PORTAL-06), and an answer that arrives later writes nothing. In Fórum,
+  (B-BR-PORTAL-06), and an answer that arrives later writes nothing, nor does it
+  hold the page back when the person returns to it. In Fórum,
   Agenda, Chamados and Contribuidores what was typed, and the open forum post,
   wait in memory for the same person, so an ended session loses no text there.
   Elsewhere the typed text belongs to the open record and leaves with it. The
@@ -133,7 +134,8 @@ only.
   came from an address and `Servidor` when it was done on the server. The action
   is chosen by its name; an action that has none yet is found by its code.
   The name of who acted shows only what that person, or the owner, did (ADM-10),
-  until `Todas as pessoas` is pressed.
+  until `Todas as pessoas` is pressed. The rows of the earlier filter leave when a
+  new one is asked for, so without an answer none stays under another name.
 - **BO-11** At most 200 people who are not removed and 50 active roles.
 - **BO-52** The panel offers ready roles that most teams need. The first is
   "Revisor de fotos", with `coins.review` only. A ready role is created at its
@@ -186,11 +188,17 @@ only.
   registered CNPJ as when the request was made. The registered CNPJ is the
   active one of the official station registry. It creates one narrow grant,
   records the company as the station's operator and shows the public badge.
+  The decision sends back the `snapshot` of the request that the reviewer
+  read. When another document arrived, one left, a company changed or the
+  request took another step, it is refused with `409` `station-claim.changed`
+  and the reviewer reads again (BR-CLAIM-015).
 - **BO-34** Denial and requests for more information need a reason that the
   person who asked will read. Internal notes stay in the audit.
 - **BO-35** Nobody decides a request of the app account linked to them.
 - **BO-36** A representation can be suspended, reactivated or ended with a
-  reason. It takes effect on the next check of the station surface. Ended is
+  reason, which stays in the back office. A suspension also needs a text for
+  the person, with why and how to contest, which their request shows while it
+  lasts (BR-CLAIM-020). It takes effect on the next check of the station surface. Ended is
   final. A new
   request never lifts a suspension: the suspended representation is
   reactivated or ended first.
@@ -385,7 +393,7 @@ its sealing key.
   them. Confirming also ends every other session of the same person in the same
   transaction, so a session opened with the key alone does not outlive it.
 - **BO-65** At most 5 refused codes per person in any 15 minutes, from any
-  address. Then every code, a right one included, is refused until the oldest
+  address, since the last accepted one. Then every code, a right one included, is refused until the oldest
   of them leaves the window, except an unused recovery code, which cannot be
   guessed. Starting again does not clear the count; an accepted code does,
   because only the person has one, so the count is of the codes refused since

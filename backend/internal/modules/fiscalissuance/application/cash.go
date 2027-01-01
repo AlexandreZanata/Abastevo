@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"time"
 
@@ -161,9 +162,41 @@ type CashBalance struct {
 type CashPosition struct {
 	Totals       CashTotals
 	AsOf, Before time.Time
-	BeforeDay    string `json:",omitempty"`
+	BeforeDay    string
 	ID           string
 	Revision     int64
+}
+
+// A cursor holds 512 characters, which the names of the totals alone would
+// fill. So the position is written as a list of values, in this order.
+func (p *CashPosition) values(b *CashBalance) []any {
+	t := &p.Totals
+	return []any{&p.AsOf, &p.Before, &p.BeforeDay, &p.ID, &p.Revision, &t.FinancialIncome, &t.FinancialExpense, &t.Receivable, &t.Payable,
+		&t.Inflow, &t.Outflow, &t.Net, &t.Unmatched, &b.EntryID, &b.Day, &b.Opening, &b.Closing}
+}
+
+func (p CashPosition) MarshalJSON() ([]byte, error) {
+	b := p.Totals.Balance
+	if b == nil {
+		b = new(CashBalance)
+	}
+	return json.Marshal(p.values(b))
+}
+
+func (p *CashPosition) UnmarshalJSON(raw []byte) error {
+	var b CashBalance
+	values := p.values(&b)
+	want := len(values)
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return err
+	}
+	if len(values) != want {
+		return ErrInvalid
+	}
+	if p.Totals.Balance = nil; b != (CashBalance{}) {
+		p.Totals.Balance = &b
+	}
+	return nil
 }
 
 type CashPage struct {

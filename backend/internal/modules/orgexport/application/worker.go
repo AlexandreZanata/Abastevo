@@ -28,6 +28,8 @@ type Claim struct {
 	Provisional *domain.Object
 	// Report binds both page layers to the exact object being published.
 	Report *domain.ReportProof
+	// Manifest accompanies a file that cannot state its own basis, or is nil.
+	Manifest []byte
 }
 
 // Retirement is what cleanup must do for one job.
@@ -141,6 +143,7 @@ func (w Worker) Build(ctx context.Context, scope kernel.OrgScope, exportID strin
 		}
 		claim.Report = &proof
 	}
+	claim.Manifest = file.Manifest
 	if previous := claim.Provisional; previous != nil && *previous != object {
 		if err := w.Objects.Delete(ctx, scope, *previous); err != nil {
 			return w.retry(ctx, scope, claim, err)

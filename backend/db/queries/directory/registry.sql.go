@@ -59,9 +59,14 @@ func (q *Queries) BindPreparedManifest(ctx context.Context, arg BindPreparedMani
 }
 
 const cancelCorrection = `-- name: CancelCorrection :execrows
-UPDATE station_corrections
-SET status = 'cancelled', updated_at = now(), decided_at = now()
-WHERE id = $1 AND account_id = $2 AND status = 'pending'
+WITH cancelled AS (
+    UPDATE station_corrections c
+    SET status = 'cancelled', updated_at = now(), decided_at = now()
+    WHERE c.id = $1 AND c.account_id = $2 AND c.status = 'pending'
+    RETURNING c.id
+)
+INSERT INTO station_correction_decisions (id, correction_id, decision, reason, decider_kind)
+SELECT gen_random_uuid(), cancelled.id, 'cancelled', 'cancelled by the person who sent it', 'owner' FROM cancelled
 `
 
 type CancelCorrectionParams struct {
@@ -69,6 +74,7 @@ type CancelCorrectionParams struct {
 	AccountID pgtype.UUID `json:"account_id"`
 }
 
+// The decision of a cancellation names nobody: the row may outlive the account.
 func (q *Queries) CancelCorrection(ctx context.Context, arg CancelCorrectionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cancelCorrection, arg.ID, arg.AccountID)
 	if err != nil {
@@ -485,16 +491,20 @@ func (q *Queries) DecideSuggestion(ctx context.Context, arg DecideSuggestionPara
 }
 
 const eraseAccountCorrections = `-- name: EraseAccountCorrections :execrows
+WITH own AS (
+    SELECT c.id, c.status IN ('pending', 'auto_verified') AS open FROM station_corrections c WHERE c.account_id = $1
+    ORDER BY c.id LIMIT $2 FOR UPDATE
+), audited AS (
+    INSERT INTO station_correction_decisions (id, correction_id, decision, reason, decider_kind)
+    SELECT gen_random_uuid(), own.id, 'cancelled', 'the account was deleted', 'owner' FROM own WHERE own.open
+)
 UPDATE station_corrections
 SET status = CASE WHEN status IN ('pending', 'auto_verified') THEN 'cancelled' ELSE status END,
     decided_at = COALESCE(decided_at, now()), updated_at = now(),
     proposed_value = CASE WHEN status = 'accepted' THEN proposed_value ELSE '{}'::jsonb END,
     note = '', evidence_ref = '', proximity_bucket = '',
     account_id = id, client_submission_id = id::text
-WHERE id IN (
-    SELECT own.id FROM station_corrections own WHERE own.account_id = $1
-    ORDER BY own.id LIMIT $2
-)
+WHERE id IN (SELECT own.id FROM own)
 `
 
 type EraseAccountCorrectionsParams struct {

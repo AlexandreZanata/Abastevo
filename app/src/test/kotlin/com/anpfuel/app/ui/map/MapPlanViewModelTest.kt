@@ -54,4 +54,16 @@ class MapPlanViewModelTest {
         coVerify(exactly = 1) { useCase(any()) }
         assertNull(MapPlanViewModel(useCase).trip.value)
     }
+
+    @Test
+    fun `a recorded or imported track never opens as a plan`() = runTest {
+        for (kind in SavedTripKind.entries - SavedTripKind.ROUTE_PLAN) {
+            val useCase = mockk<GetSavedTripUseCase>()
+            coEvery { useCase(any()) } returns trip().copy(kind = kind, avoid = emptySet())
+            val viewModel = MapPlanViewModel(useCase)
+            viewModel.load("11111111-1111-4111-8111-111111111111")
+            advanceUntilIdle()
+            assertNull(viewModel.trip.value, kind.name)
+        }
+    }
 }

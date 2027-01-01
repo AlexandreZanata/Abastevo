@@ -208,7 +208,7 @@ func (q *Queries) ExportByOperation(ctx context.Context, arg ExportByOperationPa
 const exportForRequester = `-- name: ExportForRequester :one
 SELECT CAST(id AS text) AS id, kind, parameters, parameters_digest, state, attempts, max_attempts, COALESCE(failure_code, '')::text AS failure_code,
  COALESCE(object_sha256, '')::text AS object_sha256, COALESCE(object_bytes, 0)::bigint AS object_bytes, COALESCE(row_count, 0)::bigint AS row_count, media_type,
- requested_at, as_of, ready_at, expires_at, failed_at, expired_at, COALESCE(expires_at > clock_timestamp(), false)::bool AS live
+ requested_at, as_of, ready_at, expires_at, failed_at, expired_at, COALESCE(manifest, '')::text AS manifest, COALESCE(expires_at > clock_timestamp(), false)::bool AS live
 FROM org_export_jobs
 WHERE org_id= CAST($1::text AS UUID) AND id= CAST($2::text AS UUID) AND requester_membership_id= CAST($3::text AS UUID)
 `
@@ -238,6 +238,7 @@ type ExportForRequesterRow struct {
 	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 	FailedAt         pgtype.Timestamptz `json:"failed_at"`
 	ExpiredAt        pgtype.Timestamptz `json:"expired_at"`
+	Manifest         string             `json:"manifest"`
 	Live             bool               `json:"live"`
 }
 
@@ -263,6 +264,7 @@ func (q *Queries) ExportForRequester(ctx context.Context, arg ExportForRequester
 		&i.ExpiresAt,
 		&i.FailedAt,
 		&i.ExpiredAt,
+		&i.Manifest,
 		&i.Live,
 	)
 	return i, err
@@ -425,7 +427,7 @@ func (q *Queries) IssueReport(ctx context.Context, arg IssueReportParams) (int64
 const listExportsForRequester = `-- name: ListExportsForRequester :many
 SELECT CAST(id AS text) AS id, kind, parameters, parameters_digest, state, attempts, max_attempts, COALESCE(failure_code, '')::text AS failure_code,
  COALESCE(object_sha256, '')::text AS object_sha256, COALESCE(object_bytes, 0)::bigint AS object_bytes, COALESCE(row_count, 0)::bigint AS row_count, media_type,
- requested_at, as_of, ready_at, expires_at, failed_at, expired_at
+ requested_at, as_of, ready_at, expires_at, failed_at, expired_at, COALESCE(manifest, '')::text AS manifest
 FROM org_export_jobs
 WHERE org_id= CAST($1::text AS UUID) AND requester_membership_id= CAST($2::text AS UUID)
  AND ($3::text='' OR state= $3::text)
@@ -462,6 +464,7 @@ type ListExportsForRequesterRow struct {
 	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 	FailedAt         pgtype.Timestamptz `json:"failed_at"`
 	ExpiredAt        pgtype.Timestamptz `json:"expired_at"`
+	Manifest         string             `json:"manifest"`
 }
 
 func (q *Queries) ListExportsForRequester(ctx context.Context, arg ListExportsForRequesterParams) ([]ListExportsForRequesterRow, error) {
@@ -500,6 +503,7 @@ func (q *Queries) ListExportsForRequester(ctx context.Context, arg ListExportsFo
 			&i.ExpiresAt,
 			&i.FailedAt,
 			&i.ExpiredAt,
+			&i.Manifest,
 		); err != nil {
 			return nil, err
 		}
@@ -548,7 +552,7 @@ func (q *Queries) LockExportForCleanup(ctx context.Context, arg LockExportForCle
 }
 
 const markExportObjectDeleted = `-- name: MarkExportObjectDeleted :execrows
-UPDATE org_export_jobs SET object_deleted_at=clock_timestamp()
+UPDATE org_export_jobs SET object_deleted_at=clock_timestamp(), manifest=NULL
 WHERE org_id= CAST($1::text AS UUID) AND id= CAST($2::text AS UUID) AND state IN('FAILED','EXPIRED')
  AND object_sha256= $3::text AND object_deleted_at IS NULL
 `
@@ -601,15 +605,17 @@ func (q *Queries) PublishExport(ctx context.Context, arg PublishExportParams) (p
 }
 
 const recordProvisionalExport = `-- name: RecordProvisionalExport :execrows
-UPDATE org_export_jobs SET object_sha256= $1::text, object_bytes= $2::bigint, row_count= $3::bigint
-WHERE org_id= CAST($4::text AS UUID) AND id= CAST($5::text AS UUID) AND state='RUNNING'
- AND lease_token= CAST($6::text AS UUID) AND lease_expires_at>clock_timestamp() AND media_type= $7::text
+UPDATE org_export_jobs SET object_sha256= $1::text, object_bytes= $2::bigint, row_count= $3::bigint,
+ manifest= NULLIF($4::text, '')
+WHERE org_id= CAST($5::text AS UUID) AND id= CAST($6::text AS UUID) AND state='RUNNING'
+ AND lease_token= CAST($7::text AS UUID) AND lease_expires_at>clock_timestamp() AND media_type= $8::text
 `
 
 type RecordProvisionalExportParams struct {
 	ObjectSha256 string `json:"object_sha256"`
 	ObjectBytes  int64  `json:"object_bytes"`
 	RowCount     int64  `json:"row_count"`
+	Manifest     string `json:"manifest"`
 	OrgID        string `json:"org_id"`
 	ID           string `json:"id"`
 	Lease        string `json:"lease"`
@@ -621,6 +627,7 @@ func (q *Queries) RecordProvisionalExport(ctx context.Context, arg RecordProvisi
 		arg.ObjectSha256,
 		arg.ObjectBytes,
 		arg.RowCount,
+		arg.Manifest,
 		arg.OrgID,
 		arg.ID,
 		arg.Lease,

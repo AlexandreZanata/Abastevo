@@ -60,7 +60,7 @@ func TestLeanClaimsConsumptionOutliers(t *testing.T) {
 				HourSeconds: s.Seconds, QuantityMilli: s.Quantity})
 		}
 		got := []out{}
-		for _, o := range ConsumptionOutliers(intervals, c.Threshold) {
+		for _, o := range ConsumptionOutliers(intervals, c.Threshold, DefaultMinSample) {
 			if !o.Signal.Raised || o.Signal.Type != FindingConsumptionOutlier {
 				t.Errorf("%+v: not a finding of consumption: %+v", c, o)
 			}

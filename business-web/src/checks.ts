@@ -1,4 +1,5 @@
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
+import { ORDER_STATES } from './format.js';
 import { isDataMode, type Authority, isUuid, record } from './model.js';
 
 // EMP-CHECK-004 checklist and incident panel (B-BR-EMP-506..510): the
@@ -16,7 +17,9 @@ export interface Run {
 export interface ReportSummary { id: string; type: 'DAMAGE' | 'INCIDENT'; kind: string; assetId: string; tripId: string; reporter: string; blocksUse: boolean; state: ReportState; revision: number; occurredAt: string; receivedAt: string; updatedAt: string }
 export interface Transition { revision: number; action: ReportAction; from: ReportState; to: ReportState; note: string; duplicateOf: string; actor: string; recordedAt: string }
 export interface Attachment { documentId: string; storage: string; linkedAt: string }
-export interface Report extends ReportSummary { description: string; location: string; history: Transition[]; attachments: Attachment[] }
+export interface Report extends ReportSummary { description: string; location: string; history: Transition[]; attachments: Attachment[]; orders: LinkedOrder[] }
+// An order that treats the report; its amounts stay in the maintenance panel.
+export interface LinkedOrder { id: string; number: number; state: keyof typeof ORDER_STATES }
 export interface DecisionAck { reportId: string; action: ReportAction; state: ReportState; revision: number; recordedAt: string; replayed: boolean }
 export interface AssetLabel { id: string; name: string; fleetNumber: string; plate: string }
 export interface Cause { availability: string; kind: string; recordId: string; from: string; to: string; reasonKind: string }
@@ -116,7 +119,13 @@ export function parseReport(raw: unknown): Report {
     if (!isUuid(a.document_id) || !STORAGE.includes(String(a.storage_state)) || !instant(a.linked_at) || Object.keys(a).length !== 3) bad();
     return { documentId: a.document_id as string, storage: a.storage_state as string, linkedAt: a.linked_at as string };
   });
-  return { ...summary, description: v.description as string, location: (v.location as string | undefined) ?? '', history, attachments };
+  if (v.work_orders !== undefined && (!Array.isArray(v.work_orders) || v.work_orders.length > 20)) bad();
+  const orders = ((v.work_orders ?? []) as unknown[]).map(item => {
+    const o = record(item);
+    if (!isUuid(o.work_order_id) || !Number.isSafeInteger(o.number) || Number(o.number) < 1 || !Object.hasOwn(ORDER_STATES, String(o.state))) bad();
+    return { id: o.work_order_id as string, number: Number(o.number), state: o.state as keyof typeof ORDER_STATES };
+  });
+  return { ...summary, description: v.description as string, location: (v.location as string | undefined) ?? '', history, attachments, orders };
 }
 function parseAsset(raw: unknown): AssetLabel {
   const v = record(raw);
@@ -176,6 +185,12 @@ export function allowedActions(state: ReportState): ReportAction[] {
     case 'IN_TREATMENT': return ['RESOLVE', 'DISMISS'];
     default: return [];
   }
+}
+// BR-MAINT-015: when every order that went ahead is done, the handler is asked
+// to confirm the solution; nothing is resolved without that person.
+export function proposesResolution(report: Report): boolean {
+  const kept = report.orders.filter(o => o.state !== 'CANCELLED' && o.state !== 'REJECTED');
+  return kept.length > 0 && kept.every(o => o.state === 'COMPLETED' || o.state === 'CLOSED') && allowedActions(report.state).includes('RESOLVE');
 }
 function base64(value: unknown, size: number): Uint8Array<ArrayBuffer> {
   if (typeof value !== 'string' || value.length === 0 || value.length > 6_990_508 || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) bad();
@@ -374,7 +389,7 @@ export class CheckPanelController {
   async #readReport(org: string, id: string, epoch: number, signal: AbortSignal, patch: Partial<CheckState>): Promise<string> {
     const report = await this.source.report(org, id, signal);
     if (!this.#current(epoch)) return '';
-    const { description: _d, location: _l, history: _h, attachments: _a, ...summary } = report;
+    const { description: _d, location: _l, history: _h, attachments: _a, orders: _o, ...summary } = report;
     this.#show({ ...patch, report, run: null, readAt: this.#stamp(), stale: false, availability: null, reports: this.state.reports.map(r => r.id === report.id ? summary : r) });
     return this.#availability(org, report.assetId, epoch, signal);
   }

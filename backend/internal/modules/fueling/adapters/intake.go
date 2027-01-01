@@ -23,6 +23,7 @@ import (
 type intakeHandler struct {
 	trips     trip.CostLinks
 	holds     heldcost.Keeper
+	workshop  fleetapp.MaintenanceHoldPort
 	authority app.Authority
 	readings  app.Readings
 	store     app.Store
@@ -286,6 +287,16 @@ func (h *intakeHandler) Apply(ctx context.Context, db syncapp.DBTX, source synca
 			code = heldcost.AssetUnavailable
 		}
 		return h.hold(ctx, db, source, op, v.AssetID, code)
+	}
+	// BR-MAINT-036: a fueling of an asset in the workshop waits for the company.
+	if h.workshop != nil {
+		held, err := h.workshop.MaintenanceHoldsDBTX(ctx, syncapp.Borrow(db), scope, v.AssetID, v.Declared.OccurredAt)
+		if err != nil {
+			return syncapp.Outcome{}, syncapp.ErrUnavailable
+		}
+		if len(held.Holds) > 0 {
+			return h.hold(ctx, db, source, op, v.AssetID, heldcost.AssetUnavailable)
+		}
 	}
 	if h.trips != nil && len(op.Snapshot().SoftReferences) > 0 {
 		held, err := h.trips.LinkOrHoldTx(ctx, syncapp.Borrow(db), source, op, v.AssetID)

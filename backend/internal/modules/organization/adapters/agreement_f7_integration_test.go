@@ -18,6 +18,7 @@ import (
 	agreeadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters"
 	agreeweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/adapters/http"
 	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
+	directoryread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/read"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	orgaudit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	profileadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
@@ -163,6 +164,7 @@ func agreementHTTP(t *testing.T) agreementFixture {
 				}
 				return acc.Active(), nil
 			},
+			StationOpen: directoryread.NewReader(fx.f.Runtime).Open,
 		},
 	}.RegisterStationRoutes(router)
 

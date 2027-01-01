@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,uuid,json,deferred} from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
-const {CheckPanelApi,CheckPanelController,runOutcomeLabel,reportStateLabel}=await load('checks');
+const {CheckPanelApi,CheckPanelController,parseReport,proposesResolution,runOutcomeLabel,reportStateLabel}=await load('checks');
 const {ApiError,CompanyApi}=await load('api');
 
 // EMP-CHECK-004 (B-BR-EMP-506..510): the checklist and incident panel over
@@ -267,4 +267,19 @@ test('return review distinguishes prior issues and shows only signed evidence po
   assert.equal(parseRun(row).comparison[0].condition,'PREVIOUS');
   for (const bad of [{photos:[photo,photo]},{photos:[{...photo,position:1}]},{photos:[{...photo,stored:'true'}]},
     {comparison:[{position:2,label:'Freios',condition:'CLEARED'}]},{context:'DEPARTURE'}]) assert.throws(()=>parseRun({...row,...bad}));
+});
+
+test('a finished order proposes the resolution of its report, and an open one does not',()=>{
+ const order=(n,state)=>({work_order_id:uuid(90+n),number:n,state});
+ const read=(orders,over={})=>parseReport(wireReport(damage,orders?{work_orders:orders,...over}:over));
+ assert.deepEqual(read().orders,[],'a server without the field still answers');
+ assert.deepEqual(read([order(7,'COMPLETED')]).orders,[{id:uuid(97),number:7,state:'COMPLETED'}]);
+ assert.equal(proposesResolution(read()),false);
+ assert.equal(proposesResolution(read([order(7,'COMPLETED')])),true);
+ assert.equal(proposesResolution(read([order(8,'CANCELLED'),order(7,'CLOSED')])),true);
+ assert.equal(proposesResolution(read([order(8,'CANCELLED')])),false);
+ assert.equal(proposesResolution(read([order(8,'REQUESTED'),order(7,'COMPLETED')])),false,'another service still runs');
+ const solved={revision:2,action:'RESOLVE',from_state:'REPORTED',to_state:'RESOLVED',actor_membership_id:handler,recorded_at:at,note:'Lanterna trocada'};
+ assert.equal(proposesResolution(read([order(7,'COMPLETED')],{state:'RESOLVED',revision:2,history:[solved]})),false);
+ for(const wrong of [{...order(7,'COMPLETED'),number:0},{...order(7,'COMPLETED'),state:'DONE'},{...order(7,'COMPLETED'),work_order_id:'7'}])assert.throws(()=>read([wrong]));
 });

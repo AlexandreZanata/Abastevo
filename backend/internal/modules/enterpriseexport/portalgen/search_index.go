@@ -103,6 +103,8 @@ type searchFiscalShard struct {
 }
 
 type searchFiscalRow struct {
+	Proceeding       string `json:"p,omitempty"`
+	DueOn            string `json:"due,omitempty"`
 	RecordID         string `json:"r"`
 	CNPJ             string `json:"c"`
 	Status           string `json:"st"`
@@ -403,7 +405,7 @@ const GeneratorRevision = "2026-12-30-citable-price-pages"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {
-	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate
+	return journalTemplate + priceTemplate + priceFleetTemplate() + templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate + footerTemplate
 }
 
 // GenerationKey identifies every non-data input of a generation: generator
@@ -412,12 +414,13 @@ func allTemplates() string {
 // reach the portal even when the source data is unchanged.
 func GenerationKey(opts Options) (string, error) {
 	hash := sha256.New()
-	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	css, err := portalStyles()
 	if err != nil {
 		return "", err
 	}
 	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%t\x00%t\x00%d\x00%d\x00", GeneratorRevision, opts.SiteURL, strings.TrimRight(opts.LandingURL, "/"), opts.Indexable, opts.OfficialOnly, opts.MaxPages, opts.MaxBytes)
 	if len(opts.MarketRoutes) > 0 {
+		hash.Write([]byte(fleetEdition))
 		if err := json.NewEncoder(hash).Encode(opts.MarketRoutes); err != nil {
 			return "", err
 		}
@@ -476,7 +479,7 @@ func fiscalSearchRows(official *officialDataset, stations map[string]enterprisee
 	for _, record := range official.Records {
 		view := officialView(record, stations, linkStations)
 		row := searchFiscalRow{
-			RecordID: view.RecordID, CNPJ: normalizeCNPJValue(record.SubjectCNPJ),
+			Proceeding: view.Proceeding, DueOn: view.DueOn, RecordID: view.RecordID, CNPJ: normalizeCNPJValue(record.SubjectCNPJ),
 			Status: view.Status, Amount: view.Amount, Date: valueOr(view.DecidedOn, view.AsOf),
 		}
 		if view.StationHref != "" {

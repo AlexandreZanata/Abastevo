@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -610,7 +611,18 @@ func TestOverviewAndRetention(t *testing.T) {
 	if n, err := w.OpenIncidents(ctx); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	w.exec("UPDATE defense_incidents SET opened_at = now() - interval '182 days', closed_at = now() - interval '181 days', close_reason = 'quiet'")
+	// B-BR-DEF-15: an incident stays 180 days after its end, and one without an
+	// end stays whatever its age.
+	for _, younger := range []string{"opened_at = now() - interval '400 days'", "closed_at = now() - interval '179 days 23 hours', close_reason = 'quiet'"} {
+		w.exec("UPDATE defense_incidents SET " + younger)
+		w.must(w.Purge(ctx))
+		var kept int
+		w.must(w.Pool.QueryRow(ctx, "SELECT count(*) FROM defense_incidents").Scan(&kept))
+		if kept != 1 {
+			t.Fatalf("the purge took an incident with %s", younger)
+		}
+	}
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '180 days 1 hour'")
 	w.exec("UPDATE defense_instances SET reported_at = now() - interval '2 days'")
 	w.exec("INSERT INTO defense_ai_spending (provider, day) VALUES ('old', now()::date - 500)")
 	w.must(w.Purge(ctx))
@@ -623,6 +635,26 @@ func TestOverviewAndRetention(t *testing.T) {
 	w.must(w.Purge(ctx))
 	if got, err := w.Overview(ctx); err != nil || len(got.Servers) != 0 {
 		t.Fatalf("%+v %v", got.Servers, err)
+	}
+}
+
+// DEF-15: an incident is kept for 180 days after it ends, and while it is open.
+func TestPurgeKeepsAnIncidentFor180Days(t *testing.T) {
+	w := newWorld(t)
+	kept, gone, open := w.open(domain.Flood, domain.Medium), w.open(domain.Harvest, domain.Medium), w.open(domain.Probing, domain.Medium)
+	w.exec("UPDATE defense_incidents SET opened_at = now() - interval '300 days'")
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '179 days 23 hours', close_reason = 'quiet' WHERE id = $1", kept.ID)
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '180 days 1 hour', close_reason = 'quiet' WHERE id = $1", gone.ID)
+	w.must(w.Purge(t.Context()))
+	rows, err := w.Pool.Query(t.Context(), "SELECT id::text FROM defense_incidents")
+	w.must(err)
+	left, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	w.must(err)
+	slices.Sort(left)
+	want := []string{kept.ID, open.ID}
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Fatalf("left %v, want the younger %s and the open %s", left, kept.ID, open.ID)
 	}
 }
 

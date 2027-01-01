@@ -42,17 +42,19 @@ threshold: without the private policy the defence stays off.
   engines), health checks, payment and store webhooks, the backoffice, company
   and commercial API routes, and signed writes of the app.
 - **DEF-07 Every action ends by itself.** It has an end, a longest duration, a
-  limit of clients at one time and a limit of new clients per hour. Code holds
-  the outer limits; the private policy can only be stricter. At a limit the
-  defence takes no new client and calls the owner. When the table of clients is
-  full, a small random sample decides who leaves: of the half that was silent for
-  longer, the one furthest from every threshold. A flood that has just begun is
+  limit of clients at one time and a limit of new clients in each hour of the
+  clock. Turning the defence off ends every measure and starts that count again.
+  Code holds the outer limits; the private policy can only be stricter. At a limit
+  the defence takes no new client and calls the owner. When the table of clients
+  is full, a small random sample decides who leaves: of the half that was silent
+  for longer, the one furthest from every threshold. A flood that has just begun is
   still far from its threshold and stays because it keeps coming. A contained
   client is never dropped from memory to make room. A measure on reads says
   nothing about proofs of identity, and the other way round.
 - **DEF-08 Every action has a way back:** one button or one command releases a
   client, in both groups, or everything. A released client is not contained again
-  for some hours unless the owner approves it.
+  for some hours unless the owner approves it. That is kept in memory with the
+  rest (DEF-12), so turning the defence off, or a restart, forgets it.
 - **DEF-09 Crowds.** The one rule that may act alone fires only far above the
   traffic of a crowd. The backoffice shows how close the busiest client came to
   each rule, so the owner corrects a threshold before it hurts people.
@@ -79,8 +81,8 @@ threshold: without the private policy the defence stays off.
   database step before the call and stays spent when the answer does not come. A
   provider that charges more than the reservation is not asked again that day.
 - **DEF-15 Everything is recorded** with the reason: incidents and actions in
-  the database for 180 days, decisions of a person in the append-only audit of
-  the backoffice.
+  the database until 180 days after the incident ended, decisions of a person in
+  the append-only audit of the backoffice.
 - **DEF-16 No counter-attack.** No scan, no probe, no request to an address that
   attacked. No firewall change: the server is shared with other projects.
 - **DEF-17 Only the owner** sees the defence area of the backoffice and changes

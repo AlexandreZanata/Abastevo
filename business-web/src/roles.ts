@@ -7,6 +7,9 @@ import { check, instant, known, positive, validReason } from './reviewqueue.js';
 export const SCOPES = { SELF: 'Somente os próprios registros', ORG: 'Toda a empresa', UNIT: 'Unidade', COST_CENTRE: 'Centro de custo', TEAM: 'Equipe', ASSET: 'Veículo ou equipamento' };
 export const STATES = { INVITED: 'Convite em aberto', ACTIVE: 'Acesso ativo', SUSPENDED: 'Acesso suspenso', ENDED: 'Vínculo encerrado' };
 const directories = { UNIT: 'units', COST_CENTRE: 'cost-centres', TEAM: 'teams', ASSET: 'fleet/assets' };
+// What a person who leaves still answers for (BR-IDN-028).
+const WORK = { TEAM_LINK: 'Vínculo de equipe', TRIP: 'Viagem em andamento', ASSET: 'Veículo ou equipamento atribuído', DELEGATION: 'Delegação em vigor',
+  FUELING_RETURNED: 'Abastecimento devolvido para correção', EXPENSE_RETURNED: 'Despesa devolvida para correção', TRIP_RETURNED: 'Viagem devolvida para correção' };
 const settings = { review_fallback: 'Revisão de contingência', platform_notices: 'Avisos da plataforma', data_protection: 'Proteção de dados', billing: 'Cobrança' };
 type Scope = keyof typeof SCOPES;
 type Json = Record<string, unknown>;
@@ -39,7 +42,7 @@ export function roleImpact(item: Assignment, items: Assignment[], guide: RoleGui
 interface Member { employee: string; state: keyof typeof STATES; managed: boolean; revision: number; origin: string }
 export const DEVICE_STATES = { ENROLLED: 'Em uso nesta empresa', REVOKED: 'Desligado desta empresa' };
 export const REVOCATIONS = { LOST_OR_COMPROMISED: 'Perdido, roubado ou comprometido', ACCESS_ENDED: 'Deixou de ser usado no trabalho' };
-export interface Device { id: string; label: string; state: keyof typeof DEVICE_STATES; revision: number; cause: string; enrolled: string; revoked: string }
+export interface Device { id: string; label: string; state: keyof typeof DEVICE_STATES; revision: number; cause: string; enrolled: string; received: string; revoked: string }
 interface Handover { digest: string; revision: number; items: { key: string; label: string; revision: number }[] }
 interface Target { id: string; name: string }
 export interface RoleIntent {
@@ -81,9 +84,9 @@ function membership(v: Json, id: string): Member {
 function device(raw: unknown, member: string): Device {
   const v = record(raw);
   check(isUuid(v.id) && v.membership_id === member && typeof v.label === 'string' && v.label.length > 0 && v.label.length <= 80 && positive(v.revision) &&
-    known(DEVICE_STATES, v.state) && instant(v.enrolled_at) && (v.state === 'ENROLLED' ? v.revocation_class === '' && v.revoked_at === null
+    known(DEVICE_STATES, v.state) && instant(v.enrolled_at) && (v.last_sync_at === null || instant(v.last_sync_at)) && (v.state === 'ENROLLED' ? v.revocation_class === '' && v.revoked_at === null
       : known(REVOCATIONS, v.revocation_class) && instant(v.revoked_at)));
-  return { id: v.id, label: v.label, state: v.state, revision: v.revision, enrolled: v.enrolled_at, revoked: typeof v.revoked_at === 'string' ? v.revoked_at : '',
+  return { id: v.id, label: v.label, state: v.state, revision: v.revision, enrolled: v.enrolled_at, received: v.last_sync_at ?? '', revoked: typeof v.revoked_at === 'string' ? v.revoked_at : '',
     cause: known(REVOCATIONS, v.revocation_class) ? REVOCATIONS[v.revocation_class] : '' };
 }
 function handover(v: Json): Handover {
@@ -100,8 +103,8 @@ function handover(v: Json): Handover {
       check(!extra && key.split(':').length === 3 && known(settings, ref) && (slot === 'primary' || slot === 'substitute'));
       return { key, revision, label: settings[ref] + (slot === 'primary' ? ' · titular' : ' · substituto') };
     }
-    check(slot === undefined && isUuid(ref) && (kind === 'TEAM_LINK' || kind === 'TRIP' && revision === 1));
-    return { key, revision, label: (kind === 'TRIP' ? 'Viagem em andamento' : 'Vínculo de equipe') + ' · ' + ref };
+    check(slot === undefined && isUuid(ref) && known(WORK, kind) && (kind === 'TEAM_LINK' || revision === 1));
+    return { key, revision, label: WORK[kind] + ' · ' + ref };
   });
   return { digest: v.handover_digest, revision: v.employee_revision, items };
 }

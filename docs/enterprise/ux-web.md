@@ -69,6 +69,7 @@ from that picker. An explicit comparison reads current availability,
 reservations and blocks for each selection in sequence. The requested
 interval is half-open. A removal ends a block at the earlier of its removal
 and expiry. Pending requests, confirmed reservations and blocks are separate.
+A vehicle in the workshop is in conflict with every interval until its return.
 Current availability carries its own evaluation time. A missing source,
 an unknown reservation state or another page makes the result partial.
 An unavailable read leaves the asset unconfirmed. Denial clears the set.

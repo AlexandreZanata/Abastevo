@@ -397,6 +397,7 @@ func tripListPlan(t *testing.T, x heldCostState, trip string) {
 // the names of both people and the recorded reasons (B-BR-EMP-704).
 func TestTripReadShowsHandoverAndClosure(t *testing.T) {
 	x := tripHandoverFixture(t)
+	x.attachmentGrants(t)
 	from, to := x.assignedDriver(t), x.assignedDriver(t)
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON org_employee_profiles TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
@@ -419,7 +420,7 @@ func TestTripReadShowsHandoverAndClosure(t *testing.T) {
 	if _, _, err := tripClosureStoreOf(t, x.legalFixtureState, x.f.Runtime).CloseTrip(t.Context(), x.scope, manager.actor, manager.member, closing); err != nil {
 		t.Fatal(err)
 	}
-	records := &trippg.RecordsStore{Pool: x.f.Runtime, Reports: &maintpg.IncidentStore{}, Authority: &orgpg.TripReviewAuthority{Memberships: x.legalFixtureState.store.Memberships, Roles: x.legalFixtureState.store.Roles, Capabilities: x.flags,
+	records := &trippg.RecordsStore{Pool: x.f.Runtime, Reports: &maintpg.IncidentStore{}, Implements: trippg.StartImplements{Trips: x.store, Attachments: x.assets}, Authority: &orgpg.TripReviewAuthority{Memberships: x.legalFixtureState.store.Memberships, Roles: x.legalFixtureState.store.Roles, Capabilities: x.flags,
 		Structure: &orgpg.ResourceStructure{Kind: orgpg.TripStructure, Pool: x.f.Runtime}}}
 	view, err := records.ReadTrip(t.Context(), x.scope, reader.actor, reader.member, trip)
 	if err != nil {

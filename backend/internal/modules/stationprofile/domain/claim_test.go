@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -53,6 +54,13 @@ func TestRoleScopesBounded(t *testing.T) {
 		if !found {
 			t.Fatalf("manager scope %q exceeds administrator", scope)
 		}
+	}
+	// B-BR-EMP-596: an announced price is of an administrator or a manager.
+	if !slices.Contains(admin, "price.publish") || !slices.Contains(manager, "price.publish") {
+		t.Fatal("who publishes a price", admin, manager)
+	}
+	if attendant, err := ScopesForRole("attendant"); err != nil || !slices.Equal(attendant, []string{"redemption.confirm"}) {
+		t.Fatal("attendant", attendant, err)
 	}
 	if _, err := ScopesForRole("owner"); err == nil {
 		t.Fatal("owner role must not exist")

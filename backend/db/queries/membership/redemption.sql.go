@@ -87,9 +87,11 @@ func (q *Queries) ExpireInvitationAcceptances(ctx context.Context, orgID string)
 	return err
 }
 
-const failedInvitationSecret = `-- name: FailedInvitationSecret :exec
+const failedInvitationSecret = `-- name: FailedInvitationSecret :one
 UPDATE org_invitations SET failed_attempts=failed_attempts+1,state=CASE WHEN failed_attempts=4 THEN 'REVOKED' ELSE state END,revision=CASE WHEN failed_attempts=4 THEN revision+1 ELSE revision END,cause=CASE WHEN failed_attempts=4 THEN 'TOO_MANY_ATTEMPTS' ELSE cause END
 WHERE org_id=CAST($1::text AS uuid) AND id=CAST($2::text AS uuid) AND state='PENDING' AND expires_at>clock_timestamp() AND failed_attempts<5
+RETURNING state,revision,issuer_membership_id::text AS issuer_id,
+ COALESCE((SELECT COALESCE(m.account_id,m.account_tombstone)::text FROM org_memberships m WHERE m.org_id=org_invitations.org_id AND m.id=org_invitations.issuer_membership_id),'')::text AS issuer_account
 `
 
 type FailedInvitationSecretParams struct {
@@ -97,9 +99,23 @@ type FailedInvitationSecretParams struct {
 	ID    string `json:"id"`
 }
 
-func (q *Queries) FailedInvitationSecret(ctx context.Context, arg FailedInvitationSecretParams) error {
-	_, err := q.db.Exec(ctx, failedInvitationSecret, arg.OrgID, arg.ID)
-	return err
+type FailedInvitationSecretRow struct {
+	State         string `json:"state"`
+	Revision      int64  `json:"revision"`
+	IssuerID      string `json:"issuer_id"`
+	IssuerAccount string `json:"issuer_account"`
+}
+
+func (q *Queries) FailedInvitationSecret(ctx context.Context, arg FailedInvitationSecretParams) (FailedInvitationSecretRow, error) {
+	row := q.db.QueryRow(ctx, failedInvitationSecret, arg.OrgID, arg.ID)
+	var i FailedInvitationSecretRow
+	err := row.Scan(
+		&i.State,
+		&i.Revision,
+		&i.IssuerID,
+		&i.IssuerAccount,
+	)
+	return i, err
 }
 
 const insertPersonalInvitationReceipt = `-- name: InsertPersonalInvitationReceipt :exec

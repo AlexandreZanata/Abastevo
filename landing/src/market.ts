@@ -1,3 +1,5 @@
+import './market-chart.js';
+
 // A user types locally. Only a versioned list of public names and paths is
 // requested, once, without a query string or referrer.
 type Place = [string, string, string];
@@ -58,8 +60,9 @@ function initMarket(root: HTMLElement): void {
         hits.length ? (hits.length === 1 ? '1 resultado' : hits.length + ' resultados') :
           'Nenhuma localidade encontrada. Confira o nome ou tente a sigla do estado.';
     } catch {
+      if (ticket !== turn) return;
       index = undefined;
-      if (ticket === turn) status.textContent = 'Não foi possível carregar a busca. Use os links de estados e cidades ou tente novamente.';
+      status.textContent = 'Não foi possível carregar a busca. Use os links de estados e cidades ou tente novamente.';
     }
   };
   input.addEventListener('input', update);
@@ -78,6 +81,22 @@ function initMarket(root: HTMLElement): void {
       (next < 0 ? input : links[next % links.length]).focus();
     }
   });
+  root.addEventListener('focusout', event => {
+    if (root.contains(event.relatedTarget as Node | null)) return;
+    turn++;
+    list.replaceChildren();
+    status.textContent = '';
+  });
+  input.addEventListener('focus', () => { if (input.value && !list.children.length) void update(); });
+  const locate = document.querySelector<HTMLButtonElement>('.fleet-locate');
+  if (locate) {
+    locate.hidden = false;
+    locate.addEventListener('click', () => {
+      input.focus({ preventScroll: true });
+      input.select();
+      input.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  }
   root.hidden = false;
   window.addEventListener('pageshow', () => { if (input.value) void update(); });
 }
@@ -85,36 +104,62 @@ function initMarket(root: HTMLElement): void {
 document.querySelectorAll<HTMLElement>('[data-market-search]').forEach(initMarket);
 export {};
 
-document.querySelectorAll<HTMLElement>('[data-fleet-chart]').forEach(root => {
-  const select = root.querySelector('select')!;
-  const chart = root.querySelector('svg')!;
-  const line = chart.querySelector('line')!;
-  const marks = [...chart.querySelectorAll('circle')];
-  function highlight(index: number): void {
-    select.selectedIndex = index;
-    marks.forEach((node, i) => node.classList.toggle('selected', i === index));
-    for (const edge of ['x1','x2']) line.setAttribute(edge, select.value);
-  }
-  new ResizeObserver(() => {
-    const {width,height} = chart.getBoundingClientRect();
-    if (!width || !height) return;
-    for (const dot of marks) {
-      const x=dot.cx.baseVal.value, y=dot.cy.baseVal.value;
-      dot.setAttribute('transform', `translate(${x} ${y}) scale(${1000/width} ${220/height}) translate(${-x} ${-y})`);
+function activateSections(nav: HTMLElement): void {
+  const links = [...nav.querySelectorAll('a')];
+  const targets = links.map(link => link.hash === '#tipos'
+    ? document.querySelector<HTMLElement>('.market-invite')!
+    : document.getElementById(link.hash.slice(1))!);
+  let pending = false;
+  function update(): void {
+    pending = false;
+    const threshold = nav.getBoundingClientRect().bottom + 54;
+    let index = 0;
+    targets.forEach((target, i) => { if (target.getBoundingClientRect().top <= threshold) index = i; });
+    const selected = links[index];
+    const previous = nav.querySelector('[aria-current]');
+    if (previous !== selected) {
+      previous?.removeAttribute('aria-current');
+      selected.setAttribute('aria-current', 'location');
     }
-  }).observe(chart);
-  const coords = [...select.options].map(option => Number(option.value));
-  const move = (event: PointerEvent): void => {
-    const box = chart.getBoundingClientRect();
-    const x = 1000 * (event.clientX - box.left) / box.width;
-    highlight(coords.reduce((best,n,i) => Math.abs(x-n) < Math.abs(x-coords[best]) ? i : best, 0));
+    const box = selected.getBoundingClientRect();
+    const rect = nav.getBoundingClientRect();
+    if ((previous !== selected || location.hash === selected.hash) && (box.left < rect.left || box.right > rect.right)) {
+      nav.scrollLeft += box.left - rect.left - (rect.width - box.width) / 2;
+    }
+  }
+  function schedule(): void {
+    if (!pending) requestAnimationFrame(update);
+    pending = true;
+  }
+  for (const name of ['scroll', 'resize', 'pageshow', 'hashchange']) {
+    window.addEventListener(name, schedule, { passive: true });
+  }
+  new ResizeObserver(schedule).observe(nav.parentElement!);
+  update();
+}
+document.querySelectorAll<HTMLElement>('.market .road-jump').forEach(activateSections);
+
+const toggleTypes = document.querySelector<HTMLButtonElement>('.fleet-types button');
+if (toggleTypes) {
+  const rows = document.querySelectorAll<HTMLTableRowElement>('#lista-tipos tbody tr:nth-child(n+6)');
+  const toggle = (open: boolean): void => {
+    toggleTypes.setAttribute('aria-expanded', String(open));
+    toggleTypes.querySelector('span')!.textContent = open ? 'Mostrar menos tipos' : 'Ver todos os tipos';
+    rows.forEach(row => { row.hidden = !open; });
   };
-  chart.addEventListener('pointermove', move);
-  chart.addEventListener('pointerdown', move);
-  select.addEventListener('change', () => highlight(select.selectedIndex));
-  select.hidden = false;
-  highlight(select.selectedIndex);
-});
+  toggleTypes.addEventListener('click', () => toggle(toggleTypes.getAttribute('aria-expanded') !== 'true'));
+  toggle(false);
+  toggleTypes.hidden = false;
+}
+
+for (const mark of document.querySelectorAll<HTMLImageElement>('.fleet-badge img')) {
+  const fallback = (): void => {
+    mark.hidden = true;
+    (mark.previousElementSibling as HTMLElement).hidden = false;
+  };
+  mark.addEventListener('error', fallback, { once: true });
+  if (mark.complete && !mark.naturalWidth) fallback();
+}
 
 // The fuel portal deploys independently. Enhance only links that lack a
 // pinned target and only after confirming a matching canonical route.

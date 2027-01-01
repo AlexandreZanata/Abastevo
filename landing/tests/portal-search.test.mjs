@@ -919,3 +919,42 @@ test('city budgets update locally, clear stale values and leave static HTML inta
   assert.equal(get('budget-error').hidden, true);
   assert.equal(get('budget-check').hidden, true);
 });
+
+test('state price search never leaves its UF after selecting or clearing a city', async () => {
+  const { setupPortalSearch } = await searchModule();
+  const page = fakePage('[data-portal-prices]', {
+    ...FINDER,
+    '[data-prices-fuel]': 'select',
+    '[data-prices-order]': 'select',
+    '[data-prices-status]': 'p',
+    '[data-prices-table]': 'table',
+    '[data-prices-body]': 'tbody',
+  });
+  page.el['[data-prices-fuel]'].value = 'GASOLINE_REGULAR';
+  page.el['[data-prices-order]'].value = 'desc';
+  page.root.dataset.uf = 'MT';
+  const urls = [];
+  setupPortalSearch({
+    document: page.doc,
+    fetch: jsonFetch({ '/dados/busca/rel/precos/GASOLINE_REGULAR.json': {
+      schema: 'abastevo-search-prices-v1', release: 'rel', fuel: 'GASOLINE_REGULAR', label: 'Gasolina comum', unit: 'L', count: 2,
+      rows: [
+        { i: '00000000-0000-4000-8000-000000000001', n: 'Barato', u: 'SP', mn: 'São Paulo', v: 5490, d: '2026-10-20' },
+        { i: '00000000-0000-4000-8000-000000000002', n: 'Caro', u: 'MT', m: '5107925', mn: 'Sorriso', v: 6990, d: '2026-10-21' },
+      ],
+    } }, urls),
+  });
+  await wait();
+
+  const names = () => page.el['[data-prices-body]'].children.map(row => row.children[0].children[0].textContent);
+  assert.deepEqual(names(), ['Caro']);
+  page.root.dispatch('pick-city', { detail: { kind: 'city', uf: 'SP', code: '3550308', label: 'São Paulo/SP' } });
+  await wait();
+  assert.deepEqual(names(), ['Caro']);
+  page.root.dispatch('pick-city', { detail: { kind: 'city', uf: 'MT', code: '5103403', label: 'Cuiabá/MT' } });
+  await wait();
+  assert.deepEqual(names(), []);
+  page.el['[data-finder-scope]'].children[1].dispatch('click');
+  await wait();
+  assert.deepEqual(names(), ['Caro']);
+});

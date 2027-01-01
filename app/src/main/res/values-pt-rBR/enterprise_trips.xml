@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">Roubo ou furto</string>
     <string name="enterprise_incident_fine">Notificação de multa</string>
     <string name="enterprise_incident_other">Outra ocorrência</string>
-    <string name="enterprise_incident_privacy">Descreva apenas o veículo. Não inclua nomes, documentos ou informações de saúde.</string>
+    <string name="enterprise_incident_privacy">Descreva o que aconteceu com o veículo ou a carga. Não informe dados de saúde de pessoas.</string>
     <string name="enterprise_incident_description">O que aconteceu?</string>
     <string name="enterprise_incident_position">Parte do veículo (opcional)</string>
     <string name="enterprise_incident_question">O veículo pode continuar em uso?</string>

@@ -42,12 +42,34 @@ func (s *MeterStore) UsageBetween(ctx context.Context, scope kernel.OrgScope, as
 }
 
 // UsageRangesTx builds the locked segment chain once for all intervals on one
-// asset. Callers retain their authorization transaction for the whole read.
+// asset. Callers prove their own read before it.
 func (s *MeterStore) UsageRangesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset string, kind meter.Kind, windows []app.MeterWindow) ([]app.MeterUsage, error) {
+	if len(windows) == 0 {
+		return nil, meter.ErrInvalid
+	}
+	history, err := s.MeterHistoryTx(ctx, tx, scope, asset, kind)
+	if err != nil {
+		return nil, err
+	}
+	return history.Ranges(windows)
+}
+
+// meterHistory is the chain of one asset and kind, read once under its lock.
+type meterHistory struct {
+	asset    string
+	kind     meter.Kind
+	track    meter.Track
+	byID     map[string]meter.Anchor
+	revision int64
+}
+
+// MeterHistoryTx reads the chain once for a caller that learns its intervals
+// from the earlier answers. The meters stay locked until the transaction ends.
+func (s *MeterStore) MeterHistoryTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset string, kind meter.Kind) (app.MeterHistory, error) {
 	if database.ValidateOrgTx(ctx, tx, scope) != nil {
 		return nil, app.ErrNotFound
 	}
-	if !validID(asset) || kind != meter.Odometer && kind != meter.HourMeter || len(windows) == 0 {
+	if !validID(asset) || kind != meter.Odometer && kind != meter.HourMeter {
 		return nil, meter.ErrInvalid
 	}
 	var revision int64
@@ -124,12 +146,17 @@ func (s *MeterStore) UsageRangesTx(ctx context.Context, tx pgx.Tx, scope kernel.
 		// never a number (BR-TRUTH-003).
 		return nil, app.ErrUnavailable
 	}
+	return meterHistory{asset: asset, kind: kind, track: track, byID: byID, revision: revision}, nil
+}
+
+// Ranges answers each interval from the chain that was read.
+func (h meterHistory) Ranges(windows []app.MeterWindow) ([]app.MeterUsage, error) {
 	answers := make([]app.MeterUsage, len(windows))
 	for i, w := range windows {
-		answer := app.MeterUsage{AssetID: asset, Kind: kind, From: w.From.UTC(), To: w.To.UTC(), Method: app.MeterUsageMethod, Revision: revision}
-		measure := track.Between
+		answer := app.MeterUsage{AssetID: h.asset, Kind: h.kind, From: w.From.UTC(), To: w.To.UTC(), Method: app.MeterUsageMethod, Revision: h.revision}
+		measure := h.track.Between
 		if w.ObservedOnly {
-			measure = track.ObservedBetween
+			measure = h.track.ObservedBetween
 		}
 		figure, err := measure(answer.From, answer.To)
 		if err != nil {
@@ -143,7 +170,7 @@ func (s *MeterStore) UsageRangesTx(ctx context.Context, tx pgx.Tx, scope kernel.
 			id     string
 			anchor **app.MeterUsageAnchor
 		}{{figure.From, &answer.Start}, {figure.To, &answer.End}} {
-			if a, ok := byID[p.id]; ok {
+			if a, ok := h.byID[p.id]; ok {
 				*p.anchor = &app.MeterUsageAnchor{ReadingID: a.ID, Value: a.Value, OccurredAt: a.OccurredAt}
 			}
 		}

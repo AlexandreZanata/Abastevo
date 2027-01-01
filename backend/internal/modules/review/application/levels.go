@@ -16,6 +16,8 @@ const (
 	ExpenseApproval = "EXPENSE"
 	// A proposed correction of an approved fueling, by its own amount.
 	FuelingAmendmentApproval = "FUELING_AMENDMENT"
+	// The selected quote of a work order, by its amount (BR-MAINT-022).
+	WorkOrderApproval = "WORK_ORDER"
 )
 
 // ApprovalSource is one version of a cost, as the reviewer read it.

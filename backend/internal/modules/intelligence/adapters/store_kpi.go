@@ -24,13 +24,15 @@ import (
 
 // fleetAvailability adds up what each asset was in service and stopped in the
 // last 30 days. Without one recorded stop there is no history to show, and the
-// answer is never 100 % by default (BR-KPI-003, IND-012).
-func fleetAvailability(ctx context.Context, queries *intelligence.Queries, org string) (intel.AvailabilitySummary, error) {
+// answer is never 100 % by default (BR-KPI-003, IND-012). It also says how
+// many assets were measured.
+func fleetAvailability(ctx context.Context, queries *intelligence.Queries, org string) (intel.AvailabilitySummary, int, error) {
 	rows, err := queries.AvailabilityPeriods(ctx, org)
 	if err != nil {
-		return intel.AvailabilitySummary{}, err
+		return intel.AvailabilitySummary{}, 0, err
 	}
 	var active, stopped int64
+	assets := 0
 	for len(rows) > 0 {
 		var service, stops []plan.HoldWindow
 		first, n := rows[0], 0
@@ -44,11 +46,14 @@ func fleetAvailability(ctx context.Context, queries *intelligence.Queries, org s
 		}
 		in, out := plan.InServiceSeconds(service, stops, first.Since.Time, first.Until.Time)
 		active, stopped, rows = active+in, stopped+out, rows[n:]
+		if in+out > 0 {
+			assets++
+		}
 	}
 	if stopped == 0 {
-		active = 0
+		active, assets = 0, 0
 	}
-	return intel.ComputeAvailability(active, stopped), nil
+	return intel.ComputeAvailability(active, stopped), assets, nil
 }
 
 func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.KPIOverviewQuery) (app.KPIOverviewView, error) {
@@ -62,35 +67,29 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		usage, err := readObservedUsage(ctx, queries, org, w)
+		fuelings, err := everyFueling(ctx, queries, org, w)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		totals, err := costTotals(ctx, tx, org, nil, w, q.IncludePending, usage)
+		values, err := periodValues(ctx, tx, queries, org, w, q.IncludePending, fuelings)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		fuel, err := fuelIndicators(ctx, queries, org, w)
+		basis, err := figureBasis(ctx, queries, org, w)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		values := []app.KPIValueView{
-			totals["FUEL"].value("IND-001", "Gasto com combustível", q.IncludePending),
-			totals["ALL"].value("IND-008", "Custo operacional total", q.IncludePending),
-			totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", q.IncludePending),
+		if q.ComparePrevious {
+			change, err := comparePrevious(ctx, tx, queries, org, w, q.IncludePending, fuelings, values, basis)
+			if err != nil {
+				return app.KPIOverviewView{}, err
+			}
+			values = append(values, change)
 		}
-		values = append(values, fuel...)
-		values = append(values, usage.indicators(totals["ALL"])...)
 		if w != (costWindow{}) {
-			return completeOverview(q, values, []app.PriceComparisonView{}, true), nil
-		}
-		pendingTrips, err := queries.PendingTripCount(ctx, org)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		var openFindings, pendingReview, unrecDocs int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_findings WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org).Scan(&openFindings); err != nil {
-			return app.KPIOverviewView{}, err
+			out := completeOverview(q, values, []app.PriceComparisonView{}, true)
+			out.Basis = basis
+			return out, nil
 		}
 		allowed, err := s.Authority.ActivationPermissionsTx(ctx, tx, scope, actor, member)
 		if err != nil {
@@ -100,15 +99,11 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid AND state IN('REQUESTED','QUOTED')`, org).Scan(&pendingReview); err != nil {
+		queues, err := waitingValues(ctx, queries, org, allowed)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_documents WHERE org_id=$1::uuid AND storage_state='STORED'`, org).Scan(&unrecDocs); err != nil {
-			return app.KPIOverviewView{}, err
-		}
-
-		pendingReview += totals["ALL"].directPending + int(pendingTrips)
-		avail, err := fleetAvailability(ctx, queries, org)
+		avail, assets, err := fleetAvailability(ctx, queries, org)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
@@ -143,13 +138,8 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 		cmpRows.Close()
 
-		values = append(values, []app.KPIValueView{
-			{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-013", NamePT: "Registros aguardando revisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(pendingReview), Unit: "count", Numerator: int64(pendingReview), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-014", NamePT: "Documentos não conciliados", Status: "COMPUTED", DisplayValue: strconv.Itoa(unrecDocs), Unit: "count", Numerator: int64(unrecDocs), MethodVersion: intel.KPIVersion},
-			syncReviewValue(activation),
-			{IndicatorID: "IND-019", NamePT: "Achados em aberto", Status: "COMPUTED", DisplayValue: strconv.Itoa(openFindings), Unit: "count", Numerator: int64(openFindings), MethodVersion: intel.KPIVersion},
-		}...)
+		values = append(values, app.KPIValueView{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, ApprovedCount: assets, MethodVersion: intel.KPIVersion})
+		values = append(values, queues...)
 		if comparedN > 0 {
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", comparedN, totalCmp), Status: "COMPUTED", DisplayValue: strconv.FormatInt(priceDiffSum, 10), Unit: "centavos", Numerator: priceDiffSum, ApprovedCount: comparedN, MethodVersion: intel.PriceMethodologyVersion})
 		} else {
@@ -157,7 +147,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 
 		out := completeOverview(q, values, cmps, false)
-		out.Activation = activation
+		out.Activation, out.Basis = activation, basis
 		return out, nil
 	})
 }
@@ -257,7 +247,8 @@ func (s *Store) ListFindings(ctx context.Context, scope kernel.OrgScope, actor a
 			SELECT id::text,finding_type,subject_key,COALESCE(asset_id::text,''),COALESCE(author_membership_id::text,''),
 			       severity,state,method_version,title,non_proof_note,evidence_json,
 			       COALESCE(assigned_membership_id::text,''),COALESCE(decided_by_membership_id::text,''),
-			       decision_reason,followup_action,COALESCE(run_id::text,''),COALESCE(superseded_by_run_id::text,''),revision,created_at
+			       decision_reason,followup_action,COALESCE(run_id::text,''),COALESCE(superseded_by_run_id::text,''),revision,created_at,
+			       followup_subject,COALESCE(unsupported_by_run_id::text,'')
 			FROM org_findings WHERE org_id=$1::uuid
 			ORDER BY state IN('OPEN','IN_REVIEW') DESC, CASE WHEN state IN('OPEN','IN_REVIEW') THEN array_position(ARRAY['HIGH','MEDIUM','LOW'],severity) END, created_at DESC, id LIMIT 200`, org)
 		if err != nil {
@@ -270,7 +261,7 @@ func (s *Store) ListFindings(ctx context.Context, scope kernel.OrgScope, actor a
 			var cr time.Time
 			if err := rows.Scan(&f.ID, &f.FindingType, &f.SubjectKey, &f.AssetID, &f.AuthorID, &f.Severity, &f.State, &f.MethodVersion,
 				&f.Title, &f.NonProofNote, &f.Evidence, &f.AssignedID, &f.DecidedByID, &f.DecisionReason, &f.FollowupAction,
-				&f.RunID, &f.SupersededByRun, &f.Revision, &cr); err != nil {
+				&f.RunID, &f.SupersededByRun, &f.Revision, &cr, &f.FollowupSubject, &f.UnsupportedByRun); err != nil {
 				return nil, err
 			}
 			f.CreatedAt = cr.UTC().Format(time.RFC3339Nano)
@@ -319,36 +310,10 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			elapsedMS := time.Since(start).Milliseconds()
 			out = map[string]any{"synthetic_intervals": count, "total_distance_m": sum, "elapsed_ms": elapsedMS, "mode": "SYNTHETIC_HOST_BENCHMARK"}
 		case "RAISE_OR_DETECT":
-			fType := in.SyntheticSignalKind
-			if fType == "" {
-				fType = "FT-001"
-			}
-			sev := in.Severity
-			if sev == "" {
-				sev = "MEDIUM"
-			}
-			subj := in.SubjectKey
-			if subj == "" {
-				subj = in.OperationID
-			}
-			fid, _ := s.NewID()
-			var existingID string
-			err := tx.QueryRow(ctx, `SELECT id::text FROM org_findings WHERE org_id=$1::uuid AND finding_type=$2 AND subject_key=$3 AND method_version='findings-v1' AND state IN('OPEN','IN_REVIEW')`,
-				org, fType, subj).Scan(&existingID)
-			if err == nil {
-				out = map[string]any{"finding_id": existingID, "deduplicated": true}
-			} else {
-				sig := intel.FindingSignal{Type: intel.FindingType(fType), Severity: intel.FindingSeverity(sev), Title: "Diferença operacional para revisão", NonProof: "Sinal para revisão; não altera registros nem comprova irregularidade."}
-				if fType == "FT-006" {
-					sig.Title = "Preço registrado acima da referência comparável"
-				}
-				if _, err := tx.Exec(ctx, `
-					INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,author_membership_id,severity,state,method_version,title,non_proof_note,evidence_json)
-					VALUES($1::uuid,$2::uuid,$3,$4,$5::uuid,$6::uuid,$7,'OPEN','findings-v1',$8,$9,'{"source":"detector"}'::jsonb)`,
-					org, fid, fType, subj, optText(in.AssetID), optText(in.AuthorID), sev, sig.Title, sig.NonProof); err != nil {
-					return mapPGErr(err)
-				}
-				out = map[string]any{"finding_id": fid, "deduplicated": false, "state": "OPEN", "severity": sev}
+			// BR-FIND-002, 003: a question asked by a person passes the same rule
+			// over the same records; who asks chooses neither severity nor values.
+			if out, err = s.raiseNamed(ctx, tx, org, member, in); err != nil {
+				return err
 			}
 		case "REPROCESS":
 			runID, err := s.NewID()
@@ -391,9 +356,9 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			if in.Revision != nil && rev != *in.Revision {
 				return app.ErrConflict
 			}
+			queries := intelligence.New(tx)
 			if in.Action != "RELEASE" {
 				// B-BR-EMP-725: nor a finding of the person behind a delegation.
-				queries := intelligence.New(tx)
 				employees, err := queries.FindingEmployees(ctx, intelligence.FindingEmployeesParams{OrgID: org, FindingID: in.FindingID})
 				if err != nil {
 					return err
@@ -426,20 +391,35 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 				_, err = tx.Exec(ctx, `UPDATE org_findings SET state='OPEN', assigned_membership_id=NULL, revision=revision+1, updated_at=clock_timestamp() WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.FindingID)
 				out = map[string]any{"finding_id": in.FindingID, "state": "OPEN", "revision": rev + 1}
-			case "CONFIRM", "EXPLAIN", "FALSE_POSITIVE":
-				if errV := intel.ValidateFindingDecision(intel.FindingState(curState), authorID.String, member, in.Reason); errV != nil {
+			case "CONFIRM", "EXPLAIN", "FALSE_POSITIVE", "DISMISS":
+				if errV := intel.ValidateFindingDecision(intel.FindingState(curState), authorID.String, member, in.Reason); errors.Is(errV, intel.ErrJustificationMissing) {
+					return app.ErrInvalid
+				} else if errV != nil {
 					return errV
 				}
 				nextState := map[string]string{
 					"CONFIRM":        "CONFIRMED",
 					"EXPLAIN":        "EXPLAINED",
 					"FALSE_POSITIVE": "FALSE_POSITIVE",
+					"DISMISS":        "DISMISSED",
 				}[in.Action]
+				subject := ""
+				if in.Action == "CONFIRM" {
+					// BR-FIND-006: the choice and its record are stored; the record
+					// changes only through its own review (BR-FIND-008).
+					records, err := queries.FindingRecords(ctx, intelligence.FindingRecordsParams{OrgID: org, FindingID: in.FindingID})
+					if err != nil {
+						return err
+					}
+					if subject, err = intel.ChooseFollowup(intel.FindingFollowup(in.FollowupAction), in.FollowupSubject, records); err != nil {
+						return app.ErrInvalid
+					}
+				}
 				_, err = tx.Exec(ctx, `
 					UPDATE org_findings
-					SET state=$3, decided_by_membership_id=$4::uuid, decision_reason=$5, followup_action=$6, revision=revision+1, updated_at=clock_timestamp()
+					SET state=$3, decided_by_membership_id=$4::uuid, decision_reason=$5, followup_action=$6, followup_subject=$7, revision=revision+1, updated_at=clock_timestamp()
 					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.FindingID, nextState, member, strings.TrimSpace(in.Reason), in.FollowupAction)
+					org, in.FindingID, nextState, member, strings.TrimSpace(in.Reason), in.FollowupAction, subject)
 				out = map[string]any{"finding_id": in.FindingID, "state": nextState, "revision": rev + 1}
 			default:
 				return app.ErrInvalid
@@ -462,7 +442,7 @@ func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.FindingSettingsReadPolicy(), false, func(tx pgx.Tx) (map[string]any, error) {
 		cfg := intel.DefaultFindingSettings()
-		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL"}
+		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL", MissingReadingDays: plan.SilentDays}
 		for _, kind := range intel.FindingTypes() {
 			stored.Enabled = append(stored.Enabled, string(kind))
 		}
@@ -474,12 +454,24 @@ func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
+		sample, err := intelligence.New(tx).MinimumSample(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		minimum, err := intel.SampleLimit(int(sample))
+		if err != nil {
+			return nil, app.ErrUnavailable
+		}
 		limits := map[string]any{}
 		out := map[string]any{"revision": stored.Revision, "reference_source": stored.ReferenceSource, "enabled_types": stored.Enabled, "limits": limits}
-		for _, limit := range cfg.Limits() {
+		for _, limit := range append(cfg.Limits(), minimum) {
 			out[limit.Name] = limit.Value
 			limits[limit.Name] = map[string]int64{"min": limit.Min, "max": limit.Max}
 		}
+		// The limit of BR-MAINT-009 judges no record, so it is not one of the
+		// finding thresholds.
+		out["missing_reading_days"] = stored.MissingReadingDays
+		limits["missing_reading_days"] = map[string]int64{"min": plan.MinSilentDays, "max": plan.MaxSilentDays}
 		return out, nil
 	})
 }
@@ -502,6 +494,14 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		cfg.LateEntryDays = *in.LateEntryDays
 	}
 	if err := cfg.Validate(); err != nil {
+		return nil, false, app.ErrInvalid
+	}
+	if in.MinSampleIntervals != nil {
+		if _, err := intel.SampleLimit(*in.MinSampleIntervals); err != nil {
+			return nil, false, app.ErrInvalid
+		}
+	}
+	if d := in.MissingReadingDays; d != nil && (*d < plan.MinSilentDays || *d > plan.MaxSilentDays) {
 		return nil, false, app.ErrInvalid
 	}
 	enabled, err := intel.EnabledFindingTypes(in.EnabledTypes)
@@ -535,8 +535,8 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		}
 		var rev int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days)
-			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7))
+			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days,min_sample_intervals,missing_reading_days)
+			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7),COALESCE($14::int,3),COALESCE($15::int,30))
 			ON CONFLICT(org_id) DO UPDATE SET
 			 duplicate_window_minutes=EXCLUDED.duplicate_window_minutes, max_speed_kmh=EXCLUDED.max_speed_kmh,
 			 tank_tolerance_percent=EXCLUDED.tank_tolerance_percent, outlier_threshold_percent=EXCLUDED.outlier_threshold_percent,
@@ -544,11 +544,13 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			 price_threshold_percent=EXCLUDED.price_threshold_percent, price_min_diff_cents=EXCLUDED.price_min_diff_cents,
 			 reference_source=EXCLUDED.reference_source, enabled_types_json=EXCLUDED.enabled_types_json,
 			 late_entry_days=COALESCE($13::int,org_finding_settings.late_entry_days),
+			 min_sample_intervals=COALESCE($14::int,org_finding_settings.min_sample_intervals),
+			 missing_reading_days=COALESCE($15::int,org_finding_settings.missing_reading_days),
 			 revision=org_finding_settings.revision+1, updated_at=clock_timestamp()
 			WHERE $12::bigint IS NULL OR org_finding_settings.revision=$12
 			RETURNING revision`,
 			org, cfg.DuplicateWindowMinutes, cfg.MaxSpeedKmh, cfg.TankTolerancePercent, cfg.OutlierThresholdPercent,
-			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
+			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays, in.MinSampleIntervals, in.MissingReadingDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrConflict
 		} else if err != nil {
 			return mapPGErr(err)

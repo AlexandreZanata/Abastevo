@@ -51,7 +51,7 @@ const localizedTemplates = `
     {{end}}</div>
   </nav>
   {{template "crumbTrail" (crumbTrail (msg $locale "breadcrumb") .Breadcrumbs)}}
-  <main id="conteudo" class="wrap{{if and .Forum .Forum.Post}} post-page{{end}}">
+  <main id="conteudo" class="wrap{{if eq .Hub "forum"}} journal{{end}}{{if and .Forum .Forum.Post}} post-page{{end}}">
     {{if .Hub}}{{template "localizedHub" .}}
     {{else if .Station}}{{template "localizedStation" .}}
     {{else if .Forum}}{{template "localizedForum" .}}
@@ -83,8 +83,16 @@ const localizedTemplates = `
       {{if or .Detail .SourceHref $.Insights}}<p class="qa-meta">{{if .Detail}}{{.Detail}}{{else if $.Insights}}{{msg $locale "insights.caveat"}}{{end}}{{if .SourceHref}} <a href="{{.SourceHref}}">{{msg $locale "source.link"}}</a>{{end}}</p>{{end}}
     </section>{{end}}
     {{if .Survey.Start}}{{template "localizedPriceSource" .}}{{end}}
-    {{end}}{{template "modules" .}}
+    {{end}}{{if ne .Hub "forum"}}{{template "modules" .}}{{end}}
   </main>
+  {{if publicSite}}
+  <div class="wrap portal-provenance">
+        <p>{{if or .Enforcement .EnforcementRecord}}{{template "localizedFinesSource" $locale}}. {{else}}{{msg $locale "description.source"}} {{end}}{{msg $locale "footer.license"}}</p>
+        <p>{{msg $locale "publication.label"}} {{.PublishedAt}} {{if not (or .Enforcement .EnforcementRecord)}} · {{msg $locale "period.label"}} {{.Period}}{{end}}</p>
+        <p>{{msg $locale "disclosure"}}</p>
+  </div>
+  {{template "publicFooter" .}}
+  {{else}}
   <footer class="footer">
     <div class="wrap">
       <p class="footer-tagline">{{msg $locale "footer"}}</p>
@@ -98,6 +106,7 @@ const localizedTemplates = `
       </div>
     </div>
   </footer>
+  {{end}}
 </body>
 </html>
 {{end}}

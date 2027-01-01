@@ -15,8 +15,8 @@ test('app gallery uses authentic captures with alt, dimensions and lazy loading'
   try {
     build({ projectRoot: root, outDir });
     const indexHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-    const gallery = indexHtml.match(/<div class="app-gallery"[\s\S]*?<\/div>\s*<div class="grid-2">/);
-    assert.ok(gallery, 'app gallery section must exist before the status/FAQ grid');
+    const gallery = indexHtml.match(/<div class="app-gallery"[\s\S]*?<\/div>\s*<div class="app-channels">/);
+    assert.ok(gallery, 'app gallery section must exist before the application cards');
     const figures = [...gallery[0].matchAll(/<figure class="app-shot"[\s\S]*?<\/figure>/g)];
     assert.equal(figures.length, 6);
     const referenced = new Set();

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -209,10 +210,10 @@ func (s Suite) claim(ctx context.Context, session adminapp.Session, id string) (
 		return nil, err
 	}
 	documents, history, competing := make([]documentView, 0, len(files)), make([]decisionView, 0, len(decided)), make([]competingView, 0, len(others))
-	usable := 0
+	usable := []string{}
 	for _, f := range files {
 		if f.State == "AVAILABLE" {
-			usable++
+			usable = append(usable, idText(f.ID))
 		}
 		documents = append(documents, documentView{idText(f.ID), f.EvidenceKind, f.State, f.BytesSize, f.CreatedAt.Time.UTC(), f.ExpiresAt.Time.UTC()})
 	}
@@ -239,10 +240,11 @@ func (s Suite) claim(ctx context.Context, session adminapp.Session, id string) (
 			"id": idText(row.ID), "station": stationView{idText(row.StationID), row.DisplayName, row.Uf}, "address": address,
 			"role": row.Role, "scopes": splitList(row.Scopes), "state": row.State, "requested_cnpj": row.OperatorCnpj, "registered_cnpj": registered,
 			"created_at": row.CreatedAt.Time.UTC(), "updated_at": row.UpdatedAt.Time.UTC(),
+			"snapshot": stationdomain.Snapshot(row.UpdatedAt.Time, row.OperatorCnpj, registered, usable),
 		},
 		"requester": requesterView{idText(row.AccountID), row.AccountAlias, row.AccountStatus, row.AccountSince.Time.UTC()},
 		"documents": documents, "history": history, "competing": competing, "representations": representations(grants),
-		"allowed": s.allowedDecisions(session, stationdomain.ReviewFacts{State: row.State, UsableDocuments: usable, AccountActive: row.AccountStatus == "active",
+		"allowed": s.allowedDecisions(session, stationdomain.ReviewFacts{State: row.State, UsableDocuments: len(usable), AccountActive: row.AccountStatus == "active",
 			OwnRequest: own != "" && own == idText(row.AccountID), RequestedCNPJ: row.OperatorCnpj, RegisteredCNPJ: registered}),
 	}, nil
 }
@@ -339,7 +341,8 @@ func (s Suite) decideClaim(w http.ResponseWriter, r *http.Request) {
 			Authority bool `json:"authority"`
 			Registry  bool `json:"registry"`
 		} `json:"checks"`
-		Reason string `json:"reason"`
+		Snapshot string `json:"snapshot"`
+		Reason   string `json:"reason"`
 	}
 	m, ok := s.Admin.Command(w, r, "admin.station-claim.decide", "station_claim", &dto, func() string { return dto.Reason })
 	if !ok {
@@ -352,7 +355,7 @@ func (s Suite) decideClaim(w http.ResponseWriter, r *http.Request) {
 			return adminapp.MutationResult{}, nil, err
 		}
 		done, err := s.stations(tx).Decide(ctx, stationpg.Review{ClaimID: m.TargetID, Reviewer: actor(session), ReviewerAccount: own,
-			Decision: dto.Decision, Reason: m.Reason, Checks: stationdomain.ReviewChecks(dto.Checks)})
+			Decision: dto.Decision, Reason: m.Reason, Checks: stationdomain.ReviewChecks(dto.Checks), Seen: dto.Snapshot})
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
@@ -395,14 +398,16 @@ func (s Suite) listRepresentations(w http.ResponseWriter, r *http.Request) {
 
 func (s Suite) changeRepresentation(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
-		Action string `json:"action"`
-		Reason string `json:"reason"`
+		Action  string `json:"action"`
+		Reason  string `json:"reason"`
+		Message string `json:"message"`
 	}
 	m, ok := s.Admin.Command(w, r, "admin.station-representation.state", "station_representation", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
-	if !slices.Contains([]string{"suspend", "reactivate", "end"}, dto.Action) {
+	message := strings.TrimSpace(dto.Message)
+	if !slices.Contains([]string{"suspend", "reactivate", "end"}, dto.Action) || utf8.RuneCountInString(message) > 500 {
 		invalid(w, r)
 		return
 	}
@@ -412,12 +417,12 @@ func (s Suite) changeRepresentation(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
-		done, err := s.stations(tx).ChangeGrant(ctx, m.TargetID, dto.Action, m.Reason, own)
+		done, err := s.stations(tx).ChangeGrant(ctx, m.TargetID, dto.Action, m.Reason, message, own)
 		if err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 		return s.changed(m, map[string]any{"id": m.TargetID, "status": done.After},
-			map[string]any{"status": done.Before}, map[string]any{"status": done.After, "station_id": done.StationID})
+			map[string]any{"status": done.Before}, map[string]any{"status": done.After, "station_id": done.StationID, "message": message})
 	})
 	s.finishStation(w, r, result, err)
 }
@@ -478,6 +483,8 @@ func (s Suite) finishStation(w http.ResponseWriter, r *http.Request, result admi
 		{stationapp.ErrClaimNotFound, "admin.not-found", http.StatusNotFound},
 		{stationdomain.ErrReviewInput, "admin.invalid", http.StatusBadRequest},
 		{stationdomain.ErrReviewChecks, "station-claim.checks-required", http.StatusBadRequest},
+		{stationdomain.ErrReviewMessage, "station-claim.message-required", http.StatusBadRequest},
+		{stationdomain.ErrReviewChanged, "station-claim.changed", http.StatusConflict},
 		{stationdomain.ErrReviewClosed, "station-claim.closed", http.StatusConflict},
 		{stationapp.ErrVerifyClosed, "station-claim.closed", http.StatusConflict},
 		{stationdomain.ErrReviewOwn, "station-claim.own-request", http.StatusForbidden},

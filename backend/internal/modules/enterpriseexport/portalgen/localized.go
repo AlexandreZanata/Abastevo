@@ -423,6 +423,12 @@ func (p localizedPortal) write(source localizedSource) error {
 		node = p.addStation(&data, page)
 	case forumHubPage:
 		node = p.addForumHub(&data)
+		journal, err := p.journal(data.pageBase, data.Forum.AppHref)
+		if err != nil {
+			return err
+		}
+		data.Forum.Journal = journal
+		data.ScriptURL = original.ScriptURL
 	case forumCategoryPage:
 		node = p.addForumCategory(&data, page.Category)
 	case forumPostPage:

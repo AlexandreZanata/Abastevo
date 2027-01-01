@@ -33,6 +33,9 @@ import (
 
 const exportMigration = "000207_org_export_jobs.sql"
 
+// manifestMigration adds the manifest of a bare table to the stored jobs.
+const manifestMigration = "000722_organization_export_manifest.sql"
+
 // exportVersion is derived from the file name so a renumbering at
 // integration changes only exportMigration.
 var exportVersion = exportMigration[:6]
@@ -214,6 +217,8 @@ type rowsFormat struct {
 	calls   int
 	started chan struct{}
 	release chan struct{}
+	// manifest accompanies the file when it is set.
+	manifest string
 }
 
 func (*rowsFormat) Kind() string                           { return "test.synthetic_rows" }
@@ -249,6 +254,9 @@ func (f *rowsFormat) Produce(ctx context.Context, in app.ProduceInput, sink *dom
 		if err := sink.Row([]byte(fmt.Sprintf("%d,%d\n", i, i*100))); err != nil {
 			return err
 		}
+	}
+	if f.manifest != "" {
+		return sink.Accompany([]byte(f.manifest))
 	}
 	return nil
 }

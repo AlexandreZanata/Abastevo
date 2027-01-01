@@ -202,8 +202,11 @@ type forumCoverView struct {
 // forumCover is nil for a post without artwork: the header then has no photo
 // column, and nothing stands in for it.
 func (g *generator) forumCover(post *forumPost, language string) *forumCoverView {
-	cover, ok := forumCovers[post.ID8]
-	if !ok || g.opts.LandingURL == "" || len(cover.Files) == 0 {
+	return g.coverView(forumCovers[post.ID8], language)
+}
+
+func (g *generator) coverView(cover forumCoverArt, language string) *forumCoverView {
+	if g.opts.LandingURL == "" || len(cover.Files) == 0 {
 		return nil
 	}
 	set := make([]string, 0, len(cover.Files))

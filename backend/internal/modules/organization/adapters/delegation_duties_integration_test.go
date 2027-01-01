@@ -154,10 +154,12 @@ func TestDelegationNeverDecidesTheGiversRecords(t *testing.T) {
 	}
 	order := x.ask(t, x.owner, "/maintenance/work-orders/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "CREATE", "asset_id": x.vehicle.AssetID, "kind": "CORRECTIVE", "description": "Freio"}, 200, "", "")["result"].(map[string]any)["work_order_id"].(string)
 	x.ask(t, x.owner, "/maintenance/work-orders/save", command(1, map[string]any{"action": "QUOTE", "work_order_id": order, "selected_quote_cents": 50000, "quote_valid_until": time.Now().UTC().Add(48 * time.Hour).Format(time.DateOnly), "tolerance_percent": 10}), 200, "", "")
-	finding := x.ask(t, x.owner, "/intelligence/findings/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "RAISE_OR_DETECT", "synthetic_signal_kind": "FT-001", "subject_key": "fuel:delegation", "asset_id": x.vehicle.AssetID, "author_membership_id": x.owner.member}, 200, "", "")["result"].(map[string]any)["finding_id"].(string)
+	finding := onboardingID(t)
+	plantRow(t, x.f, `INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,author_membership_id,severity,state,title,non_proof_note) VALUES($1,$2,'FT-001','fuel:delegation',$3,$4,'MEDIUM','OPEN','Synthetic','Synthetic')`,
+		x.scope.OrgID().String(), finding, x.vehicle.AssetID, x.owner.member)
 	owners := []duty{
 		{"work order", "/maintenance/work-orders/review/decide", command(2, map[string]any{"work_order_id": order, "decision": "APPROVE", "approved_cents": 50000, "reason": "Synthetic"}), 409, "SELF_APPROVAL", ""},
-		{"finding", "/intelligence/findings/decide", command(1, map[string]any{"action": "CONFIRM", "finding_id": finding, "reason": "Synthetic"}), 409, "SELF_APPROVAL", ""},
+		{"finding", "/intelligence/findings/decide", command(1, map[string]any{"action": "CONFIRM", "finding_id": finding, "reason": "Synthetic", "followup_action": "NONE"}), 409, "SELF_APPROVAL", ""},
 	}
 	owners = append(owners, duty{"held fueling of the giver", "/sync/reviews/fuelings/" + borrowed.Snapshot().ReviewItemID + "/resolve", heldDecision(t, "REFUSE", "Synthetic"), 409, "SELF_APPROVAL", ""})
 	x.refuse(t, bia, owners)

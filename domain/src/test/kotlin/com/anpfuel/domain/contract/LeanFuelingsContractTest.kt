@@ -52,6 +52,7 @@ class LeanFuelingsContractTest {
                 kind = WorkOrderLineKind.valueOf(of["kind"] as String),
                 quantityMilli = of["quantity"] as Long,
                 unitPriceMilli = of["price"] as Long,
+                invoicedCents = of["invoiced"] as Long?,
             )
         }
         try {

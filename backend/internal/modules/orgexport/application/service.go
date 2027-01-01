@@ -124,9 +124,11 @@ type View struct {
 	FailureCode                      domain.FailureCode
 	Rows, Bytes                      int64
 	SHA256, MediaType, ReportSerial  string
-	RequestedAt, AsOf                time.Time
-	ReadyAt, ExpiresAt               time.Time
-	FailedAt, ExpiredAt              time.Time
+	// Manifest states the basis of a file that is one bare table.
+	Manifest            []byte
+	RequestedAt, AsOf   time.Time
+	ReadyAt, ExpiresAt  time.Time
+	FailedAt, ExpiredAt time.Time
 }
 
 func validInstant(at time.Time) bool {
@@ -146,6 +148,9 @@ func (v View) Validate() error {
 	hasFile := v.SHA256 != ""
 	if hasFile && (!domain.ValidSHA256(v.SHA256) || !domain.ValidMediaType(v.MediaType) || v.Bytes < 1 || v.Bytes > domain.MaxBytes || v.Rows < 0 || v.Rows > domain.MaxRows) ||
 		!hasFile && (v.MediaType != "" || v.Bytes != 0 || v.Rows != 0) {
+		return ErrUnavailable
+	}
+	if len(v.Manifest) > 0 && (!hasFile || !domain.ValidManifest(v.Manifest)) {
 		return ErrUnavailable
 	}
 	published := v.State == domain.Ready || v.State == domain.Expired
@@ -171,7 +176,7 @@ func (v View) Validate() error {
 
 func cloneView(v View) View {
 	out := v
-	out.Parameters = bytes.Clone(v.Parameters)
+	out.Parameters, out.Manifest = bytes.Clone(v.Parameters), bytes.Clone(v.Manifest)
 	return out
 }
 

@@ -334,6 +334,8 @@ type HoldAnswer struct {
 	private
 	Sourced bool
 	Holds   []fleet.HoldFact
+	// Overdue are the overdue services of the plans that block their asset.
+	Overdue []fleet.OverdueServiceFact
 }
 
 // MaintenanceHoldPort answers open maintenance holds of the asset at an
@@ -348,10 +350,11 @@ type ChecklistBlockAnswer struct {
 	private
 	Sourced bool
 	Blocks  []fleet.ChecklistBlockFact
+	Reports []fleet.ReportBlockFact
 }
 
-// ChecklistBlockPort answers the BLOCKING checklist runs of an asset whose
-// period covers the instant, on the caller's transaction (BR-CHECK-010).
+// ChecklistBlockPort answers the BLOCKING checklist runs of an asset, and the
+// open reports that block its use, whose period covers the instant, on the caller's transaction (BR-CHECK-010).
 type ChecklistBlockPort interface {
 	ChecklistBlocksDBTX(context.Context, syncapp.DBTX, kernel.OrgScope, string, time.Time) (ChecklistBlockAnswer, error)
 }
