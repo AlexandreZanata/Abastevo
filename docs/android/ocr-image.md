@@ -789,3 +789,6 @@ python3 scripts/ocr-eval/device.py fractions "$results/fractions"
 python3 scripts/ocr-eval/device.py fraction-check "$results/fraction-check"
 python3 scripts/ocr-eval/device.py currency "$results/currency"
 ```
+
+See the [January validation results and limits](ocr-validation.md) for the
+paired Android runs and the separate saved-text comparison.

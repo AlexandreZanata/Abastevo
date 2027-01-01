@@ -1513,9 +1513,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "845b2d5e96e1",
+        "change": "657126aedbca",
         "as": "pending",
-        "why": "Android verifies a truncated amber price against raised seven-segment digits and withholds single-segment ambiguities for manual review. Native iOS remains deferred. Validate equivalent Vision evidence, alternatives and review safeguards before adoption."
+        "why": "When native iOS work resumes, port the Android non-offer checks, price-first and wrapped captions, adjacent displays, raised thousandths on currency and tilted rows, border and divider checks, and dark or ambiguous LED segments. Verify manual choices, conflicts, payment warnings, exact grade and amount, and bounded retries against the shared fixtures before claiming parity."
       }
     },
     "rules-community": {
@@ -3983,51 +3983,9 @@
     {
       "unit": "rules-price-board",
       "state": "pending",
-      "what": "Port adjacent and overhead price displays, dark segments and decimal column checks, and the non-offer veto for top and two-line side headings. Verify exact pairs, review warnings and latency on the shared datasets.",
+      "what": "When native iOS work resumes, port the Android non-offer checks, price-first and wrapped captions, adjacent displays, raised thousandths on currency and tilted rows, border and divider checks, and dark or ambiguous LED segments. Verify manual choices, conflicts, payment warnings, exact grade and amount, and bounded retries against the shared fixtures before claiming parity.",
       "risk": "high",
-      "since": "a8d82c812"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Port leading prices, wrapped names, adjacent columns, two-line purchase totals, review notices and raised-digit strips including compact displays. Withhold unverified thousandths and compare latency, exact pairs and payment warnings on the reserve and price-order fixtures.",
-      "risk": "high",
-      "since": "b9650349c"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Verify jointly clipped fractions before skipping a fourth crop. Match repeated sixes against the original price and normalized strip, coalesce overlapping price elements and check wide strips against the median slope. Run the fractional-price controls and compare latency, exact pairs and payment warnings.",
-      "risk": "high",
-      "since": "4c79fbf78"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Verify exact currency echoes and independent strip confirmation of raised digits across labelled rows. Check divider fragments and currency boxes touching a price. Preserve conflicts, explicit zeroes and ambiguous horizontal quotations for manual choice.",
-      "risk": "high",
-      "since": "22db31f58"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Android now checks clipped or tilted raised price columns, rechecks apparent fours against the same ink, and skips a generic retry only after the detail strip confirms every amount and both readings agree on products. Evaluate equivalent Vision evidence and explicit-zero guards when native iOS work resumes.",
-      "risk": "high",
-      "since": "36c718726"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Android verifies partial divider strokes at price crop boundaries and checks measured baselines for uncertain currency marks. Native iOS remains deferred. Verify equivalent glyph and false-positive protections before adoption.",
-      "risk": "high",
-      "since": "2adc459d1"
-    },
-    {
-      "unit": "rules-price-board",
-      "state": "pending",
-      "what": "Android verifies a truncated amber price against raised seven-segment digits and withholds single-segment ambiguities for manual review. Native iOS remains deferred. Validate equivalent Vision evidence, alternatives and review safeguards before adoption.",
-      "risk": "high",
-      "since": "d123da566"
+      "since": "6bcb3762a"
     },
     {
       "unit": "rules-community",
