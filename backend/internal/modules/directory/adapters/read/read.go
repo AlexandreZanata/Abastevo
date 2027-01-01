@@ -317,6 +317,15 @@ func (r *Reader) Detail(ctx context.Context, id string) (application.Station, er
 	return r.detail(ctx, directory.StationDetailParams{StationID: uid})
 }
 
+// Open tells whether the catalog lists the station. An unknown one is not open.
+func (r *Reader) Open(ctx context.Context, id string) (bool, error) {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return false, err
+	}
+	return directory.New(r.pool).StationOpen(ctx, uid)
+}
+
 // detail reads the station, its active identifier and its official source
 // together. A concurrent retirement cannot split one response across snapshots.
 func (r *Reader) detail(ctx context.Context, key directory.StationDetailParams) (application.Station, error) {

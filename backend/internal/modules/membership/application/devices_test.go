@@ -161,7 +161,7 @@ func TestDeviceRecordsRequireHonestSyncAndRevocationSources(t *testing.T) {
 	for _, mutate := range []func(*DeviceRecord){
 		func(v *DeviceRecord) { v.Label = "" },
 		func(v *DeviceRecord) { v.EnrolledAt = time.Time{} },
-		func(v *DeviceRecord) { at := v.EnrolledAt; v.LastSyncAt = &at },
+		func(v *DeviceRecord) { at := v.EnrolledAt.Add(-time.Microsecond); v.LastSyncAt = &at },
 		func(v *DeviceRecord) { at := v.EnrolledAt; v.RevokedAt = &at },
 		func(v *DeviceRecord) { v.SourceType = "COMMAND" },
 		func(v *DeviceRecord) { v.SourceID = deviceTestID },

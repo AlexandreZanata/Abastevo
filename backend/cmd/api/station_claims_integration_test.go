@@ -124,7 +124,12 @@ func TestStationRequestFromThePhoneToThePanel(t *testing.T) {
 	if queue, _ := panel("GET", claims, claims, nil, 200); len(queue["items"].([]any)) != 1 {
 		t.Fatalf("queue %v", queue)
 	}
-	panel("GET", one, claims+"/"+id, nil, 200)
+	snapshot := func() any {
+		t.Helper()
+		read, _ := panel("GET", one, claims+"/"+id, nil, 200)
+		return read["claim"].(map[string]any)["snapshot"]
+	}
+	stale := snapshot()
 	reason := map[string]any{"reason": "análise do pedido"}
 	if _, got := panel("POST", one+"/documents/{proof_id}", claims+"/"+id+"/documents/"+document, reason, 200); !bytes.Equal(got, pdf) {
 		t.Fatal("the panel shows other bytes")
@@ -135,7 +140,11 @@ func TestStationRequestFromThePhoneToThePanel(t *testing.T) {
 	if status["state"] != "needs_information" || status["review_message"] != "envie a procuração completa" {
 		t.Fatalf("status %v", status)
 	}
-	approved, _ := panel("POST", one+"/decide", claims+"/"+id+"/decide", map[string]any{"decision": "approved", "checks": checks, "reason": "conferido com a Receita"}, 200)
+	if received := status["documents"].([]any)[0].(map[string]any); received["id"] != document || received["kind"] != "scan" || received["bytes"] != float64(len(pdf)) || received["status"] != "received" {
+		t.Fatalf("the sender reads %v", received)
+	}
+	panel("POST", one+"/decide", claims+"/"+id+"/decide", map[string]any{"decision": "approved", "checks": checks, "snapshot": stale, "reason": "conferido com a Receita"}, 409)
+	approved, _ := panel("POST", one+"/decide", claims+"/"+id+"/decide", map[string]any{"decision": "approved", "checks": checks, "snapshot": snapshot(), "reason": "conferido com a Receita"}, 200)
 	if profile := h.call(h.req("GET", "/v1/stations/"+station+"/profile", nil), 200); profile["has_badge"] != true {
 		t.Fatalf("profile %v", profile)
 	}

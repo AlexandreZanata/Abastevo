@@ -25,12 +25,12 @@ structure Claim where
   declared : Bool := true
   deriving DecidableEq
 
-inductive Answer | created | repeated | account | scopes | duplicate | quota | conflict | busy
+inductive Answer | created | repeated | account | scopes | duplicate | quota | conflict
   deriving DecidableEq, Repr
 
 def Answer.code : Answer → String
   | created => "CREATED" | repeated => "REPEATED" | account => "ACCOUNT" | scopes => "SCOPES"
-  | duplicate => "DUPLICATE" | quota => "QUOTA" | conflict => "CONFLICT" | busy => "BUSY"
+  | duplicate => "DUPLICATE" | quota => "QUOTA" | conflict => "CONFLICT"
 
 /-- `validRoleScopes`: what each role may ask for, or nothing for a role that is not one. -/
 def grants : String → List String
@@ -59,7 +59,6 @@ def ask (store : List Claim) (r : Request) : Answer × List Claim :=
   else match store.find? (byKey r) with
     | some c =>
       if c.request ≠ r then (.conflict, store)
-      else if c.declared = false then (.busy, store)
       else (.repeated, store)
     | none =>
       if 0 < openAt r.account r.station store then (.duplicate, store)
@@ -70,7 +69,7 @@ inductive Step
   | ask (r : Request)
   /-- An open request changes its state; an ended one stays. -/
   | move (account key : Nat) (to : BackofficeReview.Claim)
-  /-- The declaration stops being one that can be signed. -/
+  /-- The declaration stops being one that can be signed. The request goes on, and so does its answer. -/
   | retire (account key : Nat)
   deriving DecidableEq
 
@@ -119,7 +118,6 @@ theorem created_exactly_with_a_new_key_a_free_station_and_room (store : List Cla
       split
       · rename_i c found
         simp only [found, reduceCtorEq, false_and, and_false, iff_false]
-        split; · simp
         split <;> simp
       · rename_i none_
         split
@@ -249,12 +247,12 @@ theorem run_keeps_the_request (r : Request) (steps : List Step) (store : List Cl
     | retire a k => exact changed a k (fun c => { c with declared := false }) (fun _ => rfl) store h
 
 /-- A request that was created is never created again: the same one, sent again at any later moment, finds what is
-stored and writes nothing, also at the limit and after its end; and a changed one under the same key is refused. -/
+stored and writes nothing, also at the limit, after the challenge ended and after the end of the request; and a changed one under the same key is refused. -/
 @[rule "BR-CLAIM-007"]
 theorem a_repeated_request_creates_nothing (store : List Claim) (r changed : Request) (steps : List Step)
     (first : (ask store r).1 = .created) (key : changed.account = r.account ∧ changed.key = r.key) :
     let later := run (ask store r).2 steps
-    ((ask later r).1 = .repeated ∨ (ask later r).1 = .busy) ∧ (ask later r).2 = later ∧
+    (ask later r).1 = .repeated ∧ (ask later r).2 = later ∧
       (changed ≠ r → (ask later changed).1 ≠ .created ∧ (ask later changed).1 ≠ .repeated ∧
         (ask later changed).2 = later) := by
   dsimp only
@@ -270,13 +268,11 @@ theorem a_repeated_request_creates_nothing (store : List Claim) (r changed : Req
     exact ⟨{ request := r }, by rw [List.find?_append, asked.2.2]; simp [byKey], rfl⟩
   obtain ⟨c, found, is⟩ := run_keeps_the_request r steps _ stored
   generalize run (ask store r).2 steps = later at found ⊢
-  have again : ask later r = (if c.declared = false then .busy else .repeated, later) := by
+  have again : ask later r = (.repeated, later) := by
     unfold ask
     rw [ite_eq_right asked.1, ite_eq_right asked.2.1, found]
     simp only [is, ne_eq, not_true_eq_false, ite_false]
-    split <;> rfl
-  refine ⟨?_, by rw [again], fun differs => ?_⟩
-  · rw [again]; cases c.declared <;> simp
+  refine ⟨by rw [again], by rw [again], fun differs => ?_⟩
   · have found' : later.find? (byKey changed) = some c := by
       have : byKey changed = byKey r := by funext x; simp [byKey, key.1, key.2]
       rw [this]; exact found

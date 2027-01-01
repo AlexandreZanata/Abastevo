@@ -4,6 +4,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	stationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
+	directoryread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/read"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
@@ -114,6 +116,7 @@ func managePortsForTest(store Store, decisions ReviewDecisions) application.Mana
 			return op.CNPJ, true, nil
 		},
 		AccountLive: func(_ context.Context, _ string) (bool, error) { return true, nil },
+		StationOpen: directoryread.NewReader(decisions.Pool).Open,
 		SubmitReply: func(context.Context, string, string, string, string) (string, error) {
 			return "comment-1", nil
 		},
@@ -218,7 +221,7 @@ func TestPublicBadgeRequiresLiveAccountOperatorAndGrantIntegration(t *testing.T)
 	grantID := seedGrant(t, pool, accountID, stationID)
 	check := func(cnpj string, live bool, want bool) {
 		t.Helper()
-		badge, err := decisions.HasRepresentation(ctx, stationID, cnpj, func(context.Context, string) (bool, error) { return live, nil })
+		badge, err := decisions.HasRepresentation(ctx, stationID, cnpj, directoryread.NewReader(pool).Open, func(context.Context, string) (bool, error) { return live, nil })
 		if err != nil || badge != want {
 			t.Fatalf("badge=%v want=%v error=%v", badge, want, err)
 		}
@@ -226,6 +229,21 @@ func TestPublicBadgeRequiresLiveAccountOperatorAndGrantIntegration(t *testing.T)
 	check("04218406000104", true, true)
 	check("04218406000104", false, false)
 	check("other-operator", true, false)
+	// BR-CLAIM-021: the badge and the management stop while the catalog does not
+	// list the station, and return with it.
+	ports := managePortsForTest(Store{Q: stationprofile.New(pool)}, decisions)
+	for _, c := range []struct {
+		status string
+		open   bool
+	}{{"suspended", false}, {"revoked", false}, {"active", true}} {
+		if _, err := pool.Exec(ctx, "UPDATE directory_stations SET status=$2 WHERE id=$1::uuid", stationID, c.status); err != nil {
+			t.Fatal(err)
+		}
+		check("04218406000104", true, c.open)
+		if _, err := application.PostOfficialReply(ctx, ports, accountID, stationID, "GASOLINE_C", "obrigado"); errors.Is(err, application.ErrStationClosed) == c.open || c.open && err != nil {
+			t.Fatalf("station %s: reply %v", c.status, err)
+		}
+	}
 	for _, status := range []string{"suspended", "revoked", "expired"} {
 		if _, err := pool.Exec(ctx, "UPDATE representation_grants SET status=$2 WHERE id=$1::uuid", grantID, status); err != nil {
 			t.Fatal(err)

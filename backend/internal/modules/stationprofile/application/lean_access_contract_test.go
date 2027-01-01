@@ -41,8 +41,8 @@ func TestLeanAccessStationAuthority(t *testing.T) {
 			return operators[c.Operator], c.Operator != 0, nil
 		}
 		live := func(context.Context, string) (bool, error) { return c.AccountLive, nil }
-		_, agreements := StationAuthority{Grants: grants, OperatorOf: operator, AccountLive: live}.StationGrantTx(t.Context(), "station-1", "account-1", c.Scope)
-		_, profile := liveGrant(t.Context(), ManagePorts{Grants: grants, OperatorOf: operator, AccountLive: live}, "account-1", "station-1", c.Scope)
+		_, agreements := StationAuthority{Grants: grants, OperatorOf: operator, AccountLive: live, StationOpen: openStation}.StationGrantTx(t.Context(), "station-1", "account-1", c.Scope)
+		_, profile := liveGrant(t.Context(), ManagePorts{Grants: grants, OperatorOf: operator, AccountLive: live, StationOpen: openStation}, "account-1", "station-1", c.Scope)
 		if answer(agreements) != answer(profile) {
 			t.Errorf("%+v: agreements answer %v, the station profile %v", c, agreements, profile)
 		}

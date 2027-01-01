@@ -85,8 +85,11 @@ sql:
       - db/migrations/000192_employee_rehire_commands.sql
       - db/migrations/000193_employee_merge.sql
       - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000200_invitation_erasure_corrections.sql
       - db/migrations/000344_organization_driver_profiles.sql
+      - db/migrations/000741_membership_suspension_intake.sql
+      - db/migrations/000744_driver_licence_retention.sql
     gen:
       go:
         package: membership
@@ -301,6 +304,7 @@ sql:
       - db/migrations/000035_suggestion_decisions.sql
       - db/migrations/000140_admin_sessions_audit.sql
       - db/migrations/000144_station_corrections.sql
+      - db/migrations/000747_station_correction_cancel_audit.sql
       - db/migrations/000053_prepared_run_membership.sql
       - db/migrations/000102_directory_source_identity_history_index.sql
       - db/migrations/000146_station_source_facts.sql
@@ -517,6 +521,7 @@ sql:
       - db/migrations/000038_claim_proofs.sql
       - db/migrations/000039_claim_decisions_grants.sql
       - db/migrations/000336_station_request_review.sql
+      - db/migrations/000740_station_claim_events.sql
     gen:
       go:
         package: stationprofile
@@ -1191,6 +1196,7 @@ sql:
       - db/migrations/000410_organization_scheduled_work.sql
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000344_organization_driver_profiles.sql
+      - db/migrations/000744_driver_licence_retention.sql
     gen:
       go:
         package: intelligence

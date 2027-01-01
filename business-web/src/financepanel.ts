@@ -197,7 +197,7 @@ export function fuelReview(before: HTMLElement, open: (id: string) => void) {
         'Ainda não há intervalos completos com medição válida.');
       for (const g of groups) {
         const f = g.members[0].figure, hours = f.basis === 'HOURS';
-        const rate = consumptionRate(Number(g.usage), Number(g.quantity), hours);
+        const per100 = state.authority?.consumptionPer100, rate = consumptionRate(Number(g.usage), Number(g.quantity), hours, per100);
         const part = node(root, 'details');
         node(part, 'summary', [product(f.product), f.imported ? 'Importado' : 'Aprovado', rate].join(' · '));
         const scaledCost = g.cost * (hours ? 3600n : 1000n);
@@ -205,13 +205,14 @@ export function fuelReview(before: HTMLElement, open: (id: string) => void) {
         const list = node(part, 'ul', '', 'record-list');
         for (const { vehicle, figure } of g.members) {
           const item = node(list, 'li');
-          const ratio = hours ? (figure.quantity / figure.usage) / (Number(g.quantity) / Number(g.usage)) :
+          // Above the average is said of the figure that is shown.
+          const ratio = hours || per100 ? (figure.quantity / figure.usage) / (Number(g.quantity) / Number(g.usage)) :
             (figure.usage / figure.quantity) / (Number(g.usage) / Number(g.quantity));
           const difference = Math.round((ratio - 1) * 1000) / 10;
           const note = g.members.length === 1 ? 'Veículo único' : difference === 0 ? 'Na média' :
             Math.abs(difference).toLocaleString('pt-BR') + (difference > 0 ? '% acima da média' : '% abaixo da média');
           node(item, 'strong', vehicleName(vehicle));
-          node(item, 'p', consumptionRate(figure.usage, figure.quantity, hours) + ' · ' + note);
+          node(item, 'p', consumptionRate(figure.usage, figure.quantity, hours, per100) + ' · ' + note);
           action(item, 'Conferir intervalos de ' + vehicleName(vehicle), () => open(vehicle.id));
         }
       }

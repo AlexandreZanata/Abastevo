@@ -296,7 +296,7 @@ GRANT SELECT, INSERT ON TABLE public.org_device_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_device_enrollments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_document_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_documents TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.org_driver_profiles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_driver_profiles TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_employee_identities TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_merge_commands TO :"runtime_role";
@@ -590,6 +590,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.source_checks TO :"runtime_
 GRANT SELECT ON TABLE public.source_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.staff_assignments TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_announced_prices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.station_claim_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.station_correction_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_corrections TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_operator_revisions TO :"runtime_role";

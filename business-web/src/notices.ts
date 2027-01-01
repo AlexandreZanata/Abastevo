@@ -1,9 +1,12 @@
 import { ApiError, type CompanyTransport } from './api.js';
+import { REASONS } from './company.js';
 import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
 import { PASSED } from './delegations.js';
 import { check, day, instant, known } from './reviewqueue.js';
 
 const closure = 'org.lifecycle.closure_requested';
+const suspension = 'org.lifecycle.suspension_changed';
+const locked = 'idn.invitation.locked';
 const market = 'data.watch.changed';
 const findings = 'find.finding.raised';
 const reimbursed = 'exp.reimbursement.changed';
@@ -15,8 +18,8 @@ const ready = 'rpt.report.ready';
 const paused = 'rpt.schedule.paused';
 const skipped = 'rpt.schedule.skipped';
 const complete = 'rpt.full_export.requested';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
-const MANDATORY: string[] = [closure, delegated, complete];
+const KINDS = { [closure]: 'Encerramento da empresa', [suspension]: 'Suspensão da empresa', [locked]: 'Convites cancelados por códigos errados', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
+const MANDATORY: string[] = [closure, suspension, locked, delegated, complete];
 const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
   GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
@@ -42,6 +45,13 @@ function notice(raw: unknown) {
   if (v.kind === closure) {
     check(day(params.closes_on) && Object.keys(params).length === 1);
     text = 'Foi solicitado o encerramento da empresa para ' + localDay(params.closes_on) + '.';
+  } else if (v.kind === suspension) {
+    check(Object.keys(params).length === 2 && (params.change === 'SUSPENDED' || params.change === 'REACTIVATED') && known(REASONS, params.reason));
+    text = params.change === 'SUSPENDED' ? 'O Abastevo suspendeu a empresa por ' + REASONS[params.reason] + '. Você pode consultar os registros permitidos.' :
+      'Terminou a suspensão da empresa por ' + REASONS[params.reason] + '.';
+  } else if (v.kind === locked) {
+    check(Object.keys(params).length === 0);
+    text = 'Um convite que você enviou foi cancelado depois de cinco códigos errados. Se a pessoa ainda precisa de acesso, envie outro convite.';
   } else if (v.kind === findings) {
     const raised = params.count;
     check(Object.keys(params).length === 1 && typeof raised === 'string' && /^[1-9]\d{0,8}$/.test(raised));

@@ -10,6 +10,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
+	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -20,6 +21,10 @@ type SuspensionStore struct {
 	Roots app.TransactionRepository
 	Proof app.FreshOperatorProof
 	NewID func() (string, error)
+	// Audit is the trail of the company; Notices reach its owners. Both belong
+	// to the transaction of the change.
+	Audit   auditing.TransactionRunner
+	Notices closureNotices
 }
 
 var _ app.SuspensionRepository = (*SuspensionStore)(nil)
@@ -66,7 +71,7 @@ func (s *SuspensionStore) ChangeSuspensionTx(ctx context.Context, tx pgx.Tx, sco
 	if e := c.Validate(); e != nil {
 		return app.SuspensionChange{}, e
 	}
-	if s == nil || s.Roots == nil || s.Proof == nil || s.NewID == nil || tx == nil {
+	if s == nil || s.Roots == nil || s.Proof == nil || s.NewID == nil || s.Audit == nil || meterMissing(s.Notices) || tx == nil {
 		return app.SuspensionChange{}, app.ErrUnavailable
 	}
 	// Admin MutateFresh already holds the current session lock. Install only the
@@ -145,11 +150,14 @@ func (s *SuspensionStore) ChangeSuspensionTx(ctx context.Context, tx pgx.Tx, sco
 	if !settingsInstant(at) {
 		return app.SuspensionChange{}, app.ErrUnavailable
 	}
-	kind := "CAUSE_OPENED"
+	kind, change := "CAUSE_OPENED", "SUSPENDED"
 	if c.Action == app.ReactivateOrganization {
-		kind = "CAUSE_RESOLVED"
+		kind, change = "CAUSE_RESOLVED", "REACTIVATED"
 	}
 	if e := queries.InsertSuspensionNotice(ctx, q.InsertSuspensionNoticeParams{OrgID: scope.OrgID().String(), Revision: after.Revision, PeriodID: id, Kind: kind}); e != nil {
+		return app.SuspensionChange{}, suspensionError(ctx, e)
+	}
+	if e := s.recordAndNotify(ctx, tx, scope, sessionID, id, after.Revision, change, c.Category); e != nil {
 		return app.SuspensionChange{}, suspensionError(ctx, e)
 	}
 	if _, e := tx.Exec(ctx, `SELECT set_config('anpfuel.org_id',$1,true)`, prior); e != nil {

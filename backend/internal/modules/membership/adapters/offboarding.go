@@ -23,7 +23,7 @@ type OffboardingStore struct {
 	Authority   app.OffboardingAuthority
 	Memberships app.TransactionRepository
 	Audit       auditing.TransactionRunner
-	// Work lists the trips in progress of the membership (EMP-TRIP-018);
+	// Work lists the open work of the membership (EMP-TRIP-018, BR-IDN-028);
 	// without it the database guard refuses to leave an open trip unflagged.
 	Work app.OpenWork
 	// Owners supplies the BR-AUTH-016 facts; the store is unavailable without it.

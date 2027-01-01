@@ -133,14 +133,19 @@ func splitScopes(scopes string) []string {
 }
 
 // HasRepresentation exposes one boolean only. Grant pages are bounded; account
-// liveness comes through the composition port, never cross-module table reads.
+// liveness and the open station come through composition ports, never
+// cross-module table reads. A station that the catalog no longer lists has none
+// (BR-CLAIM-021).
 // A two-second deadline returns unavailable, never guessed representation.
-func (d ReviewDecisions) HasRepresentation(ctx context.Context, stationID, operatorCNPJ string, accountLive func(context.Context, string) (bool, error)) (bool, error) {
-	if operatorCNPJ == "" || accountLive == nil {
+func (d ReviewDecisions) HasRepresentation(ctx context.Context, stationID, operatorCNPJ string, stationOpen application.StationOpen, accountLive func(context.Context, string) (bool, error)) (bool, error) {
+	if operatorCNPJ == "" || stationOpen == nil || accountLive == nil {
 		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	if open, err := stationOpen(ctx, stationID); err != nil || !open {
+		return false, err
+	}
 	station, err := mustUUID(stationID)
 	if err != nil {
 		return false, err

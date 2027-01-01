@@ -19,6 +19,7 @@ type CommercePorts struct {
 	Promotions  CommerceStore
 	OperatorOf  func(ctx context.Context, stationID string) (cnpj string, found bool, err error)
 	AccountLive func(ctx context.Context, accountID string) (bool, error)
+	StationOpen StationOpen
 	Now         func() time.Time
 	NewID       func() (string, error)
 }
@@ -64,7 +65,7 @@ var (
 )
 
 // liveCommerceGrant proves the caller's current price.publish scope, live
-// account and operator currency, exactly like the profile manage path.
+// account, operator currency and open station, exactly like the profile manage path.
 func liveCommerceGrant(ctx context.Context, ports CommercePorts, accountID, stationID string) (GrantRow, error) {
 	if accountID == "" || stationID == "" {
 		return GrantRow{}, ErrClaimNotFound
@@ -89,6 +90,9 @@ func liveCommerceGrant(ctx context.Context, ports CommercePorts, accountID, stat
 	}
 	if !found || cnpj == "" || cnpj != grant.OperatorCNPJ {
 		return GrantRow{}, ErrCommerceStale
+	}
+	if err := ports.StationOpen.require(ctx, stationID); err != nil {
+		return GrantRow{}, err
 	}
 	for _, granted := range grant.Scopes {
 		if granted == "price.publish" {

@@ -159,6 +159,7 @@ func TestStateIntakePopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 219 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	f.GrantStateIntake(t)
 	ops := suspensionOnFixture(t, x.legalFixtureState)
 	state := stateFixture{lateFixture: x, ops: ops}

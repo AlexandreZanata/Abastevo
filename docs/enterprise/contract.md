@@ -783,6 +783,8 @@ boundaries.
   their state while a cause is opened/resolved. Pending and closed roots cannot
   be suspended; existing unknown historical causes fail closed. Reactivation
   resolves the matching cause without reviving roles, devices or held facts.
+  The company trail records each change as the platform's, and every owner reads
+  the change and its category in the inbox, never the text of the operator.
 
 - **B-BR-EMP-70 — Preserve field facts without reopening write authority.**
   Suspension blocks new configuration/operational work while current authorized
@@ -5097,6 +5099,7 @@ Evidence.
 - **B-BR-EMP-302 — Intake-only late source.** A device whose exact
   enrollment period was revoked `ACCESS_ENDED` — by the end of its membership
   (EMP-IDN-010) or by an `ACCESS_ENDED` revocation command (EMP-IDN-015) —
+  or whose member is suspended while it stays enrolled (BR-OFFL-011)
   keeps an intake-only source for operations sealed to that period, through
   the existing signed route only. The source needs current personal proof
   (active, non-managed account, live family and token, signing key bound to
@@ -5107,11 +5110,13 @@ Evidence.
   read: every current route, including the signed review-results read, keeps
   refusing the ended member. A key revoked `LOST_OR_COMPROMISED` is refused as
   a whole with `DEVICE_REVOKED` before any claim, receipt, audit or fact; an
-  unknown, foreign or still-enrolled period keeps its existing refusal.
+  unknown or foreign period, and the enrolled one of an active member, keep
+  their existing refusal.
 - **B-BR-EMP-303 — Server history decides; device time is evidence.** The
   access end instant E is the membership's `ended_at` when the enrollment was
-  revoked by the membership end, else the enrollment's `revoked_at`. The
-  window W is `policies.intake_window_days` of the settings version in force
+  revoked by the membership end, else the enrollment's `revoked_at`. For a
+  suspended member E is `suspended_at`, which a return clears and a later end
+  or revocation keeps, because the access stopped there. The window W is `policies.intake_window_days` of the settings version in force
   at E (latest `effective_at ≤ E`, ties by revision), 15 days when no version
   exists; a later settings change neither reopens nor shortens it. Receipt R
   is the database clock of the final acknowledgement. When R > E + W × 86 400
@@ -7032,6 +7037,12 @@ Evidence.
   trip in progress of that membership unflagged or flags anything else as a
   trip. The flag stays readable after the end. Another member's trips and
   another organization's trips are never listed.
+  The same review lists the other work of the person (BR-IDN-028), each at
+  revision 1 and at most 40 of a kind: an assigned asset (`ASSET`), a
+  delegation that was given or received and is not over (`DELEGATION`), and a
+  fueling, an expense or a trip whose latest decision sent it back
+  (`FUELING_RETURNED`, `EXPENSE_RETURNED`, `TRIP_RETURNED`). A review waits for
+  a permission, never for one person; the designated reviewer is a `SETTING`.
 - **B-BR-EMP-405 — Offboarding never closes, hands over or deletes the
   trip.** The trip stays `IN_PROGRESS` with every stored fact unchanged
   (rows remain insert-only; a delete is refused) and keeps holding its asset.
@@ -9649,7 +9660,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-588 — Retention policies, legal holds, DSR & erasure tombstones (`EMP-PRIV-001/002/004`, `EMP-DOC-012`, `EMP-IDN-019`, `VAL-38`).** Active legal holds (`HOLD_OPEN` 409) block `DELETION_REPLAY`; DSR requests record responsible context (`ORGANIZATION` vs `PLATFORM`); erasure tombstones pseudonymize personal identity linkage without erasing company-owned financial history. `DRIVER_LICENCE_CONTROL` is not a retention category (`422 VALIDATION_FAILED`): only `COMPLIANCE_TOGGLE_LICENCE` changes that switch. A legal hold, its release and a data-subject request work in a suspended or archived company and with the capability off (BR-ORG-032); the other actions of the route do not.
 - **B-BR-EMP-589 — Bilateral organization group consolidation (`EMP-ORG-012`).** Requires the proposal of one organization and the acceptance of the other before granting strictly read-only dataset visibility. The other organization has no command to accept yet, so nobody opens a grant: `PROPOSE` and `ACCEPT` answer `409 CONTROL_DISABLED` alike for every counterpart and grant, existing or not. A stored grant can be declined or ended by its organization and opens no record of the other one.
 - **B-BR-EMP-590 — Allowlisted custom roles (`EMP-AUTH-010`).** Custom role bundles validate every permission against the fixed catalog and forbid delegating `org.group.manage` or `org.lifecycle.manage`.
-- **B-BR-EMP-591 — Trigger-guarded F6 schema & runtime role grants (`000259`, `infra/db/runtime-role.sql`).** All 26 F6 tables enforce `FORCE ROW LEVEL SECURITY`, validate cross-module references (`org_assets`, `org_units`, `org_cost_centres`) inside BEFORE triggers without structural FKs, avoid mixed `TIMESTAMPTZ`/`DATE` parameter types (`SQLSTATE 42P08`), and match `TestRuntimeScriptMatchesHead`.
+- **B-BR-EMP-591 — Trigger-guarded F6 schema & runtime role grants (`000259`, `infra/db/runtime-role.sql`).** All 26 F6 tables enforce `FORCE ROW LEVEL SECURITY`, validate cross-module references (`org_assets`, `org_units`, `org_cost_centres`) inside BEFORE triggers without structural FKs (`000746` added the eight tables that only checked the company, for new rows and changed references; no login of the application reaches `org_kpi_snapshots`), avoid mixed `TIMESTAMPTZ`/`DATE` parameter types (`SQLSTATE 42P08`), and match `TestRuntimeScriptMatchesHead`.
 - **B-BR-EMP-592 — Company intelligence panel & redacted mobile field views (`business-web`, Android `:data`/`:app`).** `business-web` renders stock, maintenance, KPIs, findings, audit, schedules, and governance panels; Android stores only compliance advisories, field maintenance requests, and offline internal dispense drafts in encrypted vault slots (`f05e0b00-...-00c1/00c2`), hiding all company financial totals from drivers.
 - **B-BR-EMP-593 — Measured synthetic capacity baseline (`EMP-REL-010`, `VAL-37`).** `BenchmarkSyntheticFleet1000VehiclesKPIAndFindings` measures `17 115 ns/op` (`1 393 B/op`, `81 allocs/op`) across `1 000` synthetic vehicles on `linux/amd64`; capacity numbers describe measured host behavior and never claim unverified production scale.
 - **B-BR-EMP-594 — M6 local gate checkpoint (`EMP-REL-007`).** Verifies `VAL-10`, `VAL-11`, `VAL-15`, `VAL-20`, `VAL-21` (`org-permissions-v7`), `VAL-31`, `VAL-32`, `VAL-37`, and `VAL-38` locally against real PostGIS, disposable MinIO, OpenAPI contracts, `business-web`, and Android host suites while retaining physical M4 device matrix, VPS activation, and production `G09` obligations.
@@ -10374,7 +10385,11 @@ operator path; it does not enable anything by itself.
   one is `CONFLICT`. Only the current facts are stored. Two empty facts remove
   them, also after the employee left or was merged, when nothing new is
   accepted. The audit says who changed or removed the profile and when, never a
-  category or a day.
+  category or a day. The facts also end by themselves 90 days after the last
+  access of the person ended, or after they were first registered when that is
+  later (schedule §10.1): the read stops showing them at that instant and the
+  daily job deletes the row. A person who never had an access keeps them. A
+  legal hold on the person, or one without an exact target, keeps them too.
 - **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
   employee record (`idn.employee.read`) reads the profile. A day already
   passed is saved and answered `EXPIRED`. No trip, assignment, reservation or

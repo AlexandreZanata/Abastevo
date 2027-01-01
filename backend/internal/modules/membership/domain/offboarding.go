@@ -32,9 +32,10 @@ func (i HandoverItem) Validate() error {
 			return nil
 		}
 	}
-	// EMP-TRIP-018: a trip in progress the membership started, at its
-	// operational revision 1 (B-BR-EMP-404).
-	if len(parts) == 2 && parts[0] == "TRIP" && i.Revision == 1 {
+	// Work of the modules, at revision 1: a trip in progress (B-BR-EMP-404), an
+	// assigned asset, a delegation and a record returned for correction
+	// (BR-IDN-028).
+	if len(parts) == 2 && slices.Contains([]string{"TRIP", "ASSET", "DELEGATION", "FUELING_RETURNED", "EXPENSE_RETURNED", "TRIP_RETURNED"}, parts[0]) && i.Revision == 1 {
 		id, e := canonicalID(parts[1])
 		if e == nil && id == parts[1] {
 			return nil

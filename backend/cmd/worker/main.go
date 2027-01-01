@@ -65,6 +65,7 @@ import (
 	helpdeskapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/helpdesk/application"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
+	memberadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/adapters"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	notificationsadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/notifications/adapters"
@@ -524,6 +525,10 @@ func run() error {
 			return privacyapp.CategoryReport{Purged: 0, OldestOverdue: oldest}, err
 		}},
 	}
+	retentionPurges = append(retentionPurges, privacyapp.NamedPurge{Name: "company-driver-licences", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
+		count, err := memberadapters.PurgeDriverLicences(ctx, raw)
+		return privacyapp.CategoryReport{Purged: count}, err
+	}})
 	retentionPurges = append(retentionPurges, alertInboxPurge(alertsadapters.NewStore(raw).PurgeInbox))
 	// Here and not in the evidence sweep: a failure of the sweep closes the
 	// intake of photos, and this rule needs one pass a day.

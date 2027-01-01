@@ -201,6 +201,7 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 		return empty, e
 	}
 	result.InvitationValidityDays = values.Values.Policies.InvitationValidityDays
+	result.ConsumptionDisplay = string(values.Values.ConsumptionDisplay)
 	if writable && !root.Pilot && d.State(root.State.String) == d.Active {
 		decision, err := queries.LatestFieldGPS(ctx, scope.OrgID().String())
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

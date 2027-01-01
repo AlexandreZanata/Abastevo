@@ -132,6 +132,9 @@ func (e accountContextEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request
 			if v.FiscalDocumentPreparation && slices.Contains(e.features, "fiscal") {
 				response["fiscal_document_preparation"] = true
 			}
+			if v.ConsumptionDisplay != "" {
+				response["consumption_display"] = v.ConsumptionDisplay
+			}
 			if v.FieldGPSUntil != "" {
 				response["field_gps_until"] = v.FieldGPSUntil
 			}

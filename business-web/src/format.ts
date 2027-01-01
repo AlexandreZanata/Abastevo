@@ -68,9 +68,10 @@ export function exactMoney(cents: bigint): string {
 export function pricePerUnit(milliBrl: unknown, unit = 'L'): string { const n = finite(milliBrl); return n === null ? '—' : `${PRICE.format(n / 1000)}/${UNITS[unit] ?? 'unidade'}`; }
 export function quantity(milli: unknown, unit = 'L'): string { const n = finite(milli); return n === null ? '—' : `${QUANTITY.format(n / 1000)} ${UNITS[unit] ?? 'unidades'}`; }
 export function product(code: string): string { return PRODUCTS[code] ?? 'Produto não identificado'; }
-// Usage in metres or seconds over litres, from exact sums.
-export const consumptionRate = (usage: number, milli: number, hours: boolean): string =>
-  hours ? `${RATIO.format(milli * 3.6 / usage)} L/h` : `${RATIO.format(usage / milli)} km/L`;
+// Usage in metres or seconds over litres, from exact sums. The company chooses
+// how the distance figure is written (BR-ORG-039).
+export const consumptionRate = (usage: number, milli: number, hours: boolean, per100 = false): string =>
+  hours ? `${RATIO.format(milli * 3.6 / usage)} L/h` : per100 ? `${RATIO.format(milli * 100 / usage)} L/100 km` : `${RATIO.format(usage / milli)} km/L`;
 export function bytes(value: unknown): string {
   const n = finite(value);
   if (n === null || n < 0) return '—';

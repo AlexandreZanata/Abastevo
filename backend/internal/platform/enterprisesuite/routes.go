@@ -235,6 +235,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, datapg.KeyAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchAuditDefinitions()...)
 	definitions = append(definitions, orgpg.ClosureReplayAuditDefinitions()...)
+	definitions = append(definitions, orgpg.SuspensionAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchReplayAuditDefinitions()...)
 	definitions = append(definitions, billpg.VehicleSelectionAuditDefinitions()...)
 	definitions = append(definitions, billpg.AdjustmentAuditDefinitions()...)
@@ -540,7 +541,8 @@ func Register(router chi.Router, o Options) error {
 	}
 
 	// EMP-TRIP-018 (EDR-260): trips in progress are open responsibilities.
-	offboarding := &member.OffboardingStore{Pool: o.Pool, Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}, Memberships: memberStore, Audit: auditStore, Work: trippg.MembershipOpenWork{}, Owners: roles}
+	openWork := memberapp.OpenWorks{trippg.MembershipOpenWork{}, fleetpg.MembershipOpenWork{}, fuelpg.MembershipOpenWork{}, expensepg.MembershipOpenWork{}, accesspg.MembershipOpenWork{}}
+	offboarding := &member.OffboardingStore{Pool: o.Pool, Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}, Memberships: memberStore, Audit: auditStore, Work: openWork, Owners: roles}
 	if e := memberweb.RegisterOffboarding(router, memberapp.OffboardingService{Enabled: true, Repository: offboarding}, cookies, gateway, membershipAccessAuthorization, roots); e != nil {
 		return e
 	}
@@ -613,6 +615,7 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	redemption.Notices = noticeStore
 	// B-BR-EMP-845: the author reads that a record was returned or rejected.
 	decisions := reviewpg.DecisionNotices{Notices: noticeStore}
 	returns := reviewpg.ReturnStore{Pool: o.Pool, Authority: periodAuthority}
@@ -862,7 +865,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.SuspensionNoticeKind(), member.InvitationLockedNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
 	if o.ScheduledWork {
 		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
 		definitions = append(definitions, intelpg.ReportNoticeKinds()...)

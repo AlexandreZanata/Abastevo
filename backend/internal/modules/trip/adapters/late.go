@@ -18,7 +18,8 @@ import (
 // EDR-260/261).
 
 // OpenWork lists the trips in progress a membership started as offboarding
-// handover keys TRIP:<trip id> (the IDN-010 open-work port). It reads only
+// handover keys TRIP:<trip id> (the IDN-010 open-work port), and the trips it
+// has to correct as TRIP_RETURNED:<trip id> (BR-IDN-028). It reads only
 // and never closes, reassigns or deletes a trip.
 type MembershipOpenWork struct{}
 
@@ -37,7 +38,11 @@ func (MembershipOpenWork) OpenWorkKeysTx(ctx context.Context, tx pgx.Tx, scope k
 		}
 		keys = append(keys, "TRIP:"+id)
 	}
-	return keys, nil
+	returned, err := q.New(tx).ReturnedTripKeys(ctx, q.ReturnedTripKeysParams{OrgID: scope.OrgID().String(), MembershipID: membership})
+	if err != nil {
+		return nil, storeError(err)
+	}
+	return append(keys, returned...), nil
 }
 
 // HoldLate keeps one trip.finish of the trip's author from its exact ended
