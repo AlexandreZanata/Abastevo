@@ -246,6 +246,20 @@ type WorkOrderView struct {
 	// OccurrenceRecalculated says that the service from which this order came
 	// went back to an earlier state after it (BR-MAINT-008).
 	OccurrenceRecalculated bool `json:"occurrence_recalculated,omitempty"`
+	// Quotes are the last 60 quotes of the order, newest decision first.
+	Quotes []WorkOrderQuote `json:"quotes,omitempty"`
+}
+
+// WorkOrderQuote is one quote as it was given. Selected marks the only quote
+// under approval; the others are history (BR-MAINT-021).
+type WorkOrderQuote struct {
+	Revision   int64          `json:"revision"`
+	Selected   bool           `json:"selected"`
+	SupplierID string         `json:"supplier_id,omitempty"`
+	TotalCents int64          `json:"total_cents"`
+	ValidUntil string         `json:"valid_until,omitempty"`
+	RecordedAt time.Time      `json:"recorded_at,omitzero"`
+	Offer      *WorkshopOffer `json:"offer,omitempty"`
 }
 
 type SaveWorkOrderInput struct {

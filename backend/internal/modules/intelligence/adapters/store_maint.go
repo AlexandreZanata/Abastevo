@@ -563,6 +563,9 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 					return nil, app.ErrUnavailable
 				}
 			}
+			if v.Quotes != "" && json.Unmarshal([]byte(v.Quotes), &w.Quotes) != nil {
+				return nil, app.ErrUnavailable
+			}
 			if v.QuoteValidUntil.Valid {
 				w.QuoteValidUntil = v.QuoteValidUntil.Time.Format(time.DateOnly)
 			}
@@ -591,6 +594,28 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 		}
 		return out, nil
 	})
+}
+
+// orderQuotes are the quotes of one decision: the compared proposals, with the
+// chosen one marked, or the single quote of the request.
+func orderQuotes(in app.SaveWorkOrderInput, supplier string, until pgtype.Date) ([]qintel.RecordQuoteParams, error) {
+	if in.Comparison == nil {
+		return []qintel.RecordQuoteParams{{Selected: true, SupplierID: supplier, TotalCents: *in.SelectedQuoteCents, ValidUntil: until}}, nil
+	}
+	out := make([]qintel.RecordQuoteParams, len(in.Comparison.Offers))
+	for k, offer := range in.Comparison.Offers {
+		day, err := parseDay(offer.ValidUntil)
+		if err != nil {
+			return nil, app.ErrInvalid
+		}
+		raw, err := json.Marshal(offer)
+		if err != nil {
+			return nil, app.ErrUnavailable
+		}
+		out[k] = qintel.RecordQuoteParams{Selected: offer.SupplierID == in.SupplierID, SupplierID: offer.SupplierID,
+			TotalCents: offer.PartsCents + offer.LaborCents, ValidUntil: pgtype.Date{Time: day, Valid: true}, Offer: raw}
+	}
+	return out, nil
 }
 
 func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.SaveWorkOrderInput) (map[string]any, bool, error) {
@@ -798,16 +823,33 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateQuoted) {
 					return app.ErrConflict
 				}
-				var validDay any
+				var validDay pgtype.Date
 				if in.QuoteValidUntil != "" {
 					d, err := parseDay(in.QuoteValidUntil)
 					if err != nil {
 						return app.ErrInvalid
 					}
-					validDay = d
+					validDay = pgtype.Date{Time: d, Valid: true}
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='QUOTED', reviewer_membership_id=NULL, reason='', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, *in.SelectedQuoteCents, validDay, optText(in.SupplierID))
+				queries := qintel.New(tx)
+				if err := queries.KeepEarlierQuote(ctx, qintel.KeepEarlierQuoteParams{OrgID: org, WorkOrderID: in.WorkOrderID}); err != nil {
+					return mapPGErr(err)
+				}
+				var supplier string
+				if err := tx.QueryRow(ctx, `UPDATE org_work_orders SET state='QUOTED', reviewer_membership_id=NULL, reason='', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid RETURNING COALESCE(supplier_id::text,'')`,
+					org, in.WorkOrderID, *in.SelectedQuoteCents, validDay, optText(in.SupplierID)).Scan(&supplier); err != nil {
+					return mapPGErr(err)
+				}
+				quotes, errQuotes := orderQuotes(in, supplier, validDay)
+				if errQuotes != nil {
+					return errQuotes
+				}
+				for k, quote := range quotes {
+					quote.OrgID, quote.WorkOrderID, quote.OrderRevision, quote.Position, quote.MemberID = org, in.WorkOrderID, rev+1, int16(k+1), member
+					if err := queries.RecordQuote(ctx, quote); err != nil {
+						return mapPGErr(err)
+					}
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "QUOTED", "revision": rev + 1}
 			case "APPROVE_DIRECT":
 				// BR-MAINT-023 defaults to zero (disabled). A client never

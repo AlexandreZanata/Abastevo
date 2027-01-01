@@ -79,6 +79,13 @@ test('a plan without readings and a recalculated order are shown as the server s
  for(const bad of [{insufficient_triggers:['FUEL']},{insufficient_triggers:'DISTANCE'},{missing_reading:'yes'}])assert.equal((await plans(bad)).length,0);
  const {c}=fixture(()=>order({...row,occurrence_recalculated:true}));await c.list('orders');assert.equal(c.state.orders[0].recalculated,true);
 });
+test('BR-MAINT-021 every quote of an order is read, with exactly one under approval',async()=>{
+ const given=[{revision:3,selected:true,total_cents:65000,supplier_id:shop.supplier_id,valid_until:'2026-04-01',recorded_at:'2026-03-01T12:00:00Z'},{revision:2,selected:false,total_cents:70000}];
+ const read=async quotes=>{const {c}=fixture(()=>order({...quoted,revision:3,quotes}));await c.list('orders');return c.state.orders;};
+ assert.deepEqual((await read(given))[0].quotes.map(q=>[q.revision,q.selected,q.total,q.until]),[[3,true,65000,'2026-04-01'],[2,false,70000,undefined]]);
+ for(const bad of [[given[0],given[0]],[given[1]],[{...given[0],total_cents:-1}],'x'])assert.equal((await read(bad)).length,0);
+ const {c}=fixture(()=>order(quoted));await c.list('orders');assert.deepEqual(c.state.orders[0].quotes,[]);
+});
 test('automatic forecasts bind the exact meter, readings and active service occurrence',async()=>{
  const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
  const {c,calls}=fixture((p,b)=>b.action?{...mode,replayed:false,result:{occurrence_id:v.occurrence_id,state:'DUE'}}:{...mode,plans:[v]});

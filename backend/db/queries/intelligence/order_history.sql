@@ -13,7 +13,13 @@ SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands
  w.revision,w.lines_json,w.reason,w.invoice_required,COALESCE(w.invoice_document_id::text,'')::text AS invoice_document_id,
  COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at,
  (w.origin_kind='PREVENTIVE_OCCURRENCE' AND w.state NOT IN ('CLOSED','REJECTED','CANCELLED') AND EXISTS (SELECT 1 FROM org_maintenance_occurrences c
-  WHERE (c.org_id,c.id)=(w.org_id,w.origin_id) AND c.recalculated_at>w.created_at))::boolean AS occurrence_recalculated
+  WHERE (c.org_id,c.id)=(w.org_id,w.origin_id) AND c.recalculated_at>w.created_at))::boolean AS occurrence_recalculated,
+ -- BR-MAINT-021: the selected quote is the one of the last decision; the others are history.
+ CASE WHEN sqlc.arg(mine_only)::boolean THEN '' ELSE COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+   'revision',h.order_revision,'selected',h.selected AND h.order_revision=h.last_revision,'supplier_id',h.supplier_id,'total_cents',h.total_cents,
+   'valid_until',h.valid_until,'offer',h.offer,'recorded_at',CASE WHEN h.recorded_by IS NOT NULL THEN h.recorded_at END)) ORDER BY h.order_revision DESC,h.position)
+  FROM (SELECT x.*,max(x.order_revision) OVER () AS last_revision FROM org_work_order_quotes x WHERE x.org_id=w.org_id AND x.work_order_id=w.id
+   ORDER BY x.order_revision DESC,x.position LIMIT 60) h)::text,'') END::text AS quotes
 FROM org_work_orders w JOIN organizations o USING (org_id)
 WHERE w.org_id= sqlc.arg(org_id)::text::uuid
  AND (NOT sqlc.arg(mine_only)::boolean OR w.requester_membership_id= sqlc.arg(member_id)::text::uuid)

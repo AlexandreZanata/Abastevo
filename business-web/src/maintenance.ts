@@ -111,6 +111,20 @@ function comparison(value: unknown) {
   check(offers.some(v=>v.supplier_id===row.selected) && new Set(offers.map(v=>v.supplier_id)).size===offers.length);
   return {offers, selected:row.selected, reason:row.reason, revision:row.revision};
 }
+// BR-MAINT-021: one quote is under approval and the others are history.
+function quotes(value: unknown) {
+  if (value === undefined) return [];
+  check(Array.isArray(value) && value.length <= 60);
+  const rows = value.map(raw => {
+    const v = record(raw);
+    check(positive(v.revision) && typeof v.selected === 'boolean' && amount(v.total_cents) &&
+      (v.supplier_id === undefined || isUuid(v.supplier_id)) && (v.valid_until === undefined || day(v.valid_until)) &&
+      (v.recorded_at === undefined || instant(v.recorded_at)));
+    return { revision: v.revision, selected: v.selected, total: v.total_cents, supplier: v.supplier_id, until: v.valid_until, at: v.recorded_at };
+  });
+  check(!rows.length || rows.filter(v => v.selected).length === 1);
+  return rows;
+}
 function parseOrder(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.id) && positive(v.number) && isUuid(v.asset_id) && known(KINDS, v.kind) && known(STATES, v.state) &&
@@ -127,7 +141,7 @@ function parseOrder(raw: unknown) {
     (v.occurrence_recalculated === undefined || typeof v.occurrence_recalculated === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
   check(v.created_at === undefined || instant(v.created_at));
-  return { comparison:comparison(v.comparison), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  return { comparison:comparison(v.comparison), quotes: quotes(v.quotes), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
     mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,

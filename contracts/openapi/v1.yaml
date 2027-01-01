@@ -79546,19 +79546,34 @@ components:
           type: array
           minItems: 2
           maxItems: 6
-          items:
-            type: object
-            additionalProperties: false
-            required: [supplier_id, parts, parts_cents, service, labor_cents, days, warranty_days, valid_until]
-            properties:
-              supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-              parts: {type: string, maxLength: 500}
-              parts_cents: {type: integer, minimum: 0, maximum: 1000000000000}
-              service: {type: string, maxLength: 500}
-              labor_cents: {type: integer, minimum: 0, maximum: 1000000000000}
-              days: {type: integer, minimum: 0, maximum: 3650}
-              warranty_days: {type: integer, minimum: 0, maximum: 36500}
-              valid_until: {type: string, format: date}
+          items: {$ref: '#/components/schemas/EnterpriseF6WorkshopOffer'}
+    EnterpriseF6WorkshopOffer:
+      type: object
+      description: One compared proposal of a workshop, with its parts, its labour and their exact values.
+      additionalProperties: false
+      required: [supplier_id, parts, parts_cents, service, labor_cents, days, warranty_days, valid_until]
+      properties:
+        supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        parts: {type: string, maxLength: 500}
+        parts_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+        service: {type: string, maxLength: 500}
+        labor_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+        days: {type: integer, minimum: 0, maximum: 3650}
+        warranty_days: {type: integer, minimum: 0, maximum: 36500}
+        valid_until: {type: string, format: date}
+    EnterpriseF6WorkOrderQuote:
+      type: object
+      description: One quote as it was given (BR-MAINT-021). It never changes. selected marks the only quote under approval and the others are history; recorded_at is missing in a quote that the order already had before the history existed.
+      additionalProperties: false
+      required: [revision, selected, total_cents]
+      properties:
+        revision: {type: integer, minimum: 1}
+        selected: {type: boolean}
+        supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        total_cents: {type: integer, minimum: 0}
+        valid_until: {type: string, format: date}
+        recorded_at: {type: string, format: date-time}
+        offer: {$ref: '#/components/schemas/EnterpriseF6WorkshopOffer'}
     EnterpriseF6WorkOrderList:
       type: object
       additionalProperties: false
@@ -79639,6 +79654,11 @@ components:
         after_the_fact: {type: boolean}
         revision: {type: integer, minimum: 1}
         lines: {type: array, items: {type: object}}
+        quotes:
+          type: array
+          maxItems: 60
+          description: The last quotes of the order, the newest decision first. Never returned in the own requests of a member.
+          items: {$ref: '#/components/schemas/EnterpriseF6WorkOrderQuote'}
         occurrence_recalculated:
           type: boolean
           description: True while the order is open and the preventive occurrence from which it came went back to an earlier state after the order was created (BR-MAINT-008). The order is kept.

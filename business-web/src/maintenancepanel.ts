@@ -414,6 +414,13 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       }
       make(history,'p','','Critério da escolha · '+v.comparison.reason);
     }
+    if (v.quotes.length > 1) {
+      const given = make(detail, 'details');
+      make(given, 'summary', '', 'Cotações guardadas · ' + v.quotes.length);
+      const list = make(given, 'ul');
+      for (const q of v.quotes) make(list, 'li', '', [q.selected ? 'Escolhida' : 'Anterior', money(q.total), q.supplier && supplierLabel(c.state.suppliers, q.supplier),
+        q.until && 'válida até ' + date(q.until), q.at && 'registrada em ' + dateTime(q.at)].filter(Boolean).join(' · '));
+    }
     if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
     if (v.recalculated) make(detail, 'p', '', 'Ocorrência recalculada: depois desta ordem, uma leitura mudou o vencimento da manutenção preventiva.');
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
