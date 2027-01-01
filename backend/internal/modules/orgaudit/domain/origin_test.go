@@ -11,7 +11,7 @@ func TestOriginTellsPeopleFromUnattendedAndPlatformWork(t *testing.T) {
 			{"data.watch.observe", ""}, {"data.watch.disable", WatchRetiredReason},
 			{"document.upload.stored", ""}, {"document.upload.quarantined", "content.unsafe"}, {"document.upload.failed", "upload.abandoned"},
 			{"find.run.scheduled", ""}, {"find.escalation.notified", ""},
-			{"fleet.reservation.expired", ""}, {"fleet.reservation.missed", ""},
+			{"fleet.reservation.expired", ""}, {"fleet.reservation.missed", ""}, {"fleet.tenure.end_notified", ""},
 			{"rpt.export.scheduled", ""}, {"rpt.schedule.delivered", ""}, {"rpt.schedule.paused", ""}, {"rpt.schedule.skipped", ""},
 		},
 		PlatformOrigin: {

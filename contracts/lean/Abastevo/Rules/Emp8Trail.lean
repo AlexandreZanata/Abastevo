@@ -158,6 +158,7 @@ def Origin.code : Origin → String | person => "PERSON" | automatic => "AUTOMAT
 def automaticActions : List String := [
   "data.watch.observe", "document.upload.failed", "document.upload.quarantined", "document.upload.stored",
   "find.escalation.notified", "find.run.scheduled", "fleet.reservation.expired", "fleet.reservation.missed",
+  "fleet.tenure.end_notified",
   "rpt.export.scheduled", "rpt.schedule.delivered", "rpt.schedule.paused", "rpt.schedule.skipped"]
 
 /-- What a command of the Abastevo team writes. -/

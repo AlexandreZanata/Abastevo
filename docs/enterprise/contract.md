@@ -10334,8 +10334,17 @@ operator path; it does not enable anything by itself.
   travels with the command and a stale one is `CONFLICT`.
 - **B-BR-EMP-684 — What is held from others says from whom.** Every kind except
   owned names a supplier in use (B-BR-EMP-682) and may state a contract
-  reference of 80 characters and an expected end, a calendar day. Reaching that
-  day changes nothing. The history keeps an archived supplier.
+  reference of 80 characters and an expected end, a calendar day. The history
+  keeps an archived supplier. Reaching that day changes neither the asset nor
+  the period; it raises one alert (BR-FLEET-013). Once a day, with the switch of
+  B-BR-EMP-850, the worker marks per `ACTIVE` company the current periods of
+  assets still in the company whose day was reached in the company's time zone,
+  at most 500 in one run, oldest first. One run makes one audit event
+  (`fleet.tenure.end_notified`) and one `fleet.tenure.ended` notice, only with
+  their number, to every active member who holds `fleet.asset.manage` for the
+  whole company, by role or by delegation. A period is told once, also with two
+  runs at once; a period that another one replaced is not told. Without anyone
+  to tell nothing is marked.
 - **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
   `fleet.asset.read` over the asset and shows the supplier's name and the
   contract reference, never a document or a contact. The audit stores neither.
@@ -11348,7 +11357,8 @@ operator path; it does not enable anything by itself.
   consumption and the months, João's fuelings stay as they were, and she imports the
   right sheet. Both batches stay in the list, one of them undone.
 - **B-BR-EMP-850 — One switch for unattended company work.** The escalation of
-  overdue findings and the run of report schedules start only with
+  overdue findings, the alert of a reached expected end (B-BR-EMP-684) and the
+  run of report schedules start only with
   `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` beside the enterprise switch.
   It is off when absent. While it is off nothing is queued, nothing is marked and
   no new notice kind is offered in the preferences.

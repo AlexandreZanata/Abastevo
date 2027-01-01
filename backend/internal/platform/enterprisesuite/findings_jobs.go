@@ -23,16 +23,9 @@ func FindingHandlers(o Options) ([]jobs.Handler, error) {
 	if o.Pool == nil {
 		return nil, intelapp.ErrUnavailable
 	}
-	catalog := access.SystemCatalog()
-	var roles []string
-	for _, role := range catalog.Roles() {
-		rule, err := catalog.Lookup(role.Key, access.Permission(intelpg.FindingNoticeKind().Permission))
-		if err != nil {
-			return nil, err
-		}
-		if rule.Coverage() == access.AssignedScope {
-			roles = append(roles, string(role.Key))
-		}
+	roles, err := assignedRoles(intelpg.FindingNoticeKind().Permission)
+	if err != nil {
+		return nil, err
 	}
 	inbox, trail, err := findingPorts(o, intelpg.FindingNoticeKind())
 	if err != nil {
@@ -57,6 +50,44 @@ func FindingEscalationHandlers(o Options) ([]jobs.Handler, error) {
 	}
 	roles := []string{string(access.Owner), string(access.Admin)}
 	return []jobs.Handler{intelpg.FindingEscalator{Pool: o.Pool, Audit: trail, Notices: inbox, Roles: roles, NewID: jobs.NewUUIDv4, Now: time.Now}}, nil
+}
+
+// TenureEndHandlers composes the daily notice of the expected ends that were
+// reached, told to who may change how an asset is held (B-BR-EMP-684). The
+// schedule, not the handler, follows the unattended-work switch.
+func TenureEndHandlers(o Options) ([]jobs.Handler, error) {
+	if !o.Enabled {
+		return nil, nil
+	}
+	if o.Pool == nil {
+		return nil, intelapp.ErrUnavailable
+	}
+	roles, err := assignedRoles(intelpg.TenureEndNoticeKind().Permission)
+	if err != nil {
+		return nil, err
+	}
+	inbox, trail, err := findingPorts(o, intelpg.TenureEndNoticeKind())
+	if err != nil {
+		return nil, err
+	}
+	return []jobs.Handler{intelpg.TenureEndTeller{Pool: o.Pool, Audit: trail, Notices: inbox, Roles: roles, NewID: jobs.NewUUIDv4, Now: time.Now}}, nil
+}
+
+// assignedRoles are the roles that hold a permission over what they are
+// assigned to.
+func assignedRoles(permission string) ([]string, error) {
+	catalog := access.SystemCatalog()
+	var roles []string
+	for _, role := range catalog.Roles() {
+		rule, err := catalog.Lookup(role.Key, access.Permission(permission))
+		if err != nil {
+			return nil, err
+		}
+		if rule.Coverage() == access.AssignedScope {
+			roles = append(roles, string(role.Key))
+		}
+	}
+	return roles, nil
 }
 
 // findingPorts is the inbox of one notice kind and the audit of this module.

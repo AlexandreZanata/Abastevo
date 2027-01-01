@@ -315,7 +315,7 @@ Produced: `fleet.asset.created`, `fleet.asset.activated`, `fleet.asset.deactivat
 
 Consumed: `trip.trip.started`, `trip.trip.completed` and `trip.trip.cancelled` (availability and reservation outcomes); `idn.membership.ended` and the employee termination event of [identity](identity.md) (BR-FLEET-023); unit and cost-centre archive events of [organizations](organizations.md) (an archived unit cannot receive a transfer); maintenance hold events of [maintenance](maintenance.md) (availability).
 
-Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers when a tenure reaches its expected end. Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
+Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers once, when a tenure reaches its expected end (B-BR-EMP-684). Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
 
 Integrations: assets and opening readings can be imported from files through the import pipeline of [imports-notifications-integrations](imports-notifications-integrations.md) with method `IMPORTED`; a telematics source, when it exists, records readings with method `INTEGRATION` through the same intake and the same checks. Events carry identifiers only, never plates or names (BR-PRIV-008).
 

@@ -31,6 +31,7 @@ var origins = map[string]Origin{
 	"find.run.scheduled":          AutomaticOrigin,
 	"fleet.reservation.expired":   AutomaticOrigin,
 	"fleet.reservation.missed":    AutomaticOrigin,
+	"fleet.tenure.end_notified":   AutomaticOrigin,
 	"rpt.export.scheduled":        AutomaticOrigin,
 	"rpt.schedule.delivered":      AutomaticOrigin,
 	"rpt.schedule.paused":         AutomaticOrigin,

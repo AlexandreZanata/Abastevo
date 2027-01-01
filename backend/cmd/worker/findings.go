@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -11,8 +12,9 @@ import (
 )
 
 // findingWorkerHandlers composes the detection of operational findings
-// (B-BR-EMP-661) and the escalation of the overdue ones (B-BR-EMP-851) with the
-// enterprise switch; both need only the ordinary runtime pool and run on the
+// (B-BR-EMP-661), the escalation of the overdue ones (B-BR-EMP-851) and the
+// notice of the expected ends that were reached (B-BR-EMP-684) with the
+// enterprise switch; they need only the ordinary runtime pool and run on the
 // general dispatcher.
 func findingWorkerHandlers(enabled, billing bool, pool *pgxpool.Pool) ([]jobs.Handler, error) {
 	o := enterprisesuite.Options{Enabled: enabled, BillingEnabled: billing, Pool: pool}
@@ -24,18 +26,31 @@ func findingWorkerHandlers(enabled, billing bool, pool *pgxpool.Pool) ([]jobs.Ha
 	if err != nil {
 		return nil, err
 	}
+	ends, err := enterprisesuite.TenureEndHandlers(o)
+	if err != nil {
+		return nil, err
+	}
 	// Report schedules run on the general dispatcher too (B-BR-EMP-859).
 	reports, err := enterprisesuite.ReportScheduleHandlers(o)
 	if err != nil {
 		return nil, err
 	}
-	return append(append(detection, escalation...), reports...), nil
+	return slices.Concat(detection, escalation, ends, reports), nil
 }
 
 // findingEscalationSchedule looks once a day for findings that nobody took.
 func findingEscalationSchedule(enabled bool) jobs.Schedule {
 	return jobs.Schedule{
 		Name: "org-finding-escalation-daily", Kind: intelpg.FindingEscalationKind, Version: 1,
+		Interval: 24 * time.Hour, Enabled: enabled, Reason: "unattended company work disabled by configuration",
+		Build: func(string) map[string]any { return map[string]any{"version": 1} },
+	}
+}
+
+// tenureEndSchedule looks once a day for expected ends that were reached.
+func tenureEndSchedule(enabled bool) jobs.Schedule {
+	return jobs.Schedule{
+		Name: "org-asset-tenure-end-daily", Kind: intelpg.TenureEndKind, Version: 1,
 		Interval: 24 * time.Hour, Enabled: enabled, Reason: "unattended company work disabled by configuration",
 		Build: func(string) map[string]any { return map[string]any{"version": 1} },
 	}

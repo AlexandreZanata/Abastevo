@@ -144,6 +144,14 @@ test('overdue findings say how many wait without a responsible person',async()=>
  }
  for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const {box}=fixture(()=>page([overdue(bad)]));await box.list();assert.equal(box.state.items.length,0);}
 });
+// B-BR-EMP-684, BR-FLEET-013: only the number of assets, never which or whose.
+test('a reached expected end says how many assets held from others',async()=>{
+ const kind='fleet.tenure.ended',ended=params=>({...first,kind,template:kind,params});
+ for(const [count,text] of [['1',/^1 veículo ou equipamento de terceiros chegou ao término previsto/],['12',/^12 veículos ou equipamentos de terceiros chegaram/]]){
+  const {box}=fixture(()=>page([ended({count})]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{},{count:'0'},{count:'1',supplier:'x'}]){const {box}=fixture(()=>page([ended(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
 // B-BR-EMP-856.
 test('a kind this panel does not know keeps the rest of the inbox, is never a link and has no preference',async()=>{
  const newer={...first,id:uuid(9),kind:'rpt.schedule.ready',template:'rpt.schedule.ready',params:{secret:'private'},link_path:'https://invalid.invalid/'};

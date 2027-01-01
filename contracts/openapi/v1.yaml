@@ -32854,8 +32854,8 @@ paths:
         the counterpart and may state a contract reference and an expected end, a calendar day not before the start;
         OWNED states none of them. starts_at omitted is the server instant; it is never in the future, before the
         recorded acquisition, or at or before the start of the current period. An asset with no recorded period is
-        owned. A stale expected_tenure_id or an asset in another state is CONFLICT; reaching the expected end changes
-        nothing. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        owned. A stale expected_tenure_id or an asset in another state is CONFLICT; reaching the expected end raises
+        one alert and changes nothing else. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
         fleet.asset.manage with fresh company proof over the unit the asset is in. Exactly one audit event commits with
         the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
         are private no-store.

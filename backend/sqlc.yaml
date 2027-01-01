@@ -1195,6 +1195,8 @@ sql:
       - db/migrations/000344_organization_driver_profiles.sql
       - db/migrations/000366_organization_receipt_matches.sql
       - db/migrations/000720_organization_finding_evidence.sql
+      - db/migrations/000342_organization_asset_tenures.sql
+      - db/migrations/000723_organization_asset_tenure_alerts.sql
     gen:
       go:
         package: intelligence
