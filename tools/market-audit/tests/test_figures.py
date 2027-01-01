@@ -229,6 +229,7 @@ class Lists(unittest.TestCase):
         self.assertEqual([(r["code"], r["expected"]) for r in found], [(CITY, 0)])
         nobody = {"models": {"top": []}}
         self.assertEqual(renavam._judge(nobody, {}), ({}, (0, 0), 0))
+        self.assertEqual(renavam._judge(nobody, {"VW/GOL": 1}), ({}, (0, 0), 1))
 
     def test_the_variation_that_should_be_there(self):
         def wrong(places, _):
