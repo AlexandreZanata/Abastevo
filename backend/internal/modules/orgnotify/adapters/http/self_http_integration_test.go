@@ -350,6 +350,8 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 		{"exp.reimbursement.changed", false},
 		{"find.finding.raised", false},
 		{"idn.invitation.locked", true},
+		{"maint.reading.missing", false},
+		{"maint.service.overdue", false},
 		{"org.lifecycle.closure_requested", true},
 		{"org.lifecycle.suspension_changed", true},
 		{"rpt.full_export.requested", true},
