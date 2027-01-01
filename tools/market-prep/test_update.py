@@ -105,6 +105,8 @@ class YearBoundaryTests(unittest.TestCase):
         def fetch(url):
             year = url[-4:]
             if year == "2027":
+                if isinstance(page, Exception):
+                    raise page
                 return page.encode()
             return "".join(
                 self.HEADING.replace("2027", year).replace("Janeiro", month)
@@ -148,8 +150,20 @@ class YearBoundaryTests(unittest.TestCase):
                     },
                 )
 
+    def test_december_does_not_wait_for_a_page_that_does_not_exist(self):
+        absent, outage = (HTTPError("", n, "", {}, None) for n in (404, 503))
+        period, checks = self.listings(absent)
+        self.assertEqual(period, "2026-12")
+        self.assertEqual(
+            (checks[-1]["status"], checks[-1]["reason"]), ("pending", "http-404")
+        )
+        # Nobody knows what a server that is down would show.
+        self.assertEqual(self.listings(outage)[0], "http-503")
+        self.assertEqual(self.listings(absent, "2027-01")[0], "http-404")
+
     def test_files_under_a_heading_that_nobody_knows_are_a_new_layout(self):
-        for page in (self.LINK, "<p>Frota 01/2027</p>" + self.LINK):
+        upper = self.LINK.replace("xlsx", "XLSX")
+        for page in (self.LINK, upper, "<p>Frota 01/2027</p>" + self.LINK):
             with self.subTest(page):
                 reason, checks = self.listings(page)
                 self.assertEqual(reason, "contract-changed")
@@ -727,7 +741,7 @@ class UpdateTests(unittest.TestCase):
             "import signal, sys, time, sources, update\n"
             # A task in the background starts with the interruption ignored.
             "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
-            "def collect(*a, **k): print('up', flush=True); time.sleep(60)\n"
+            "def collect(*a, **k): print('up', flush=True); time.sleep(15)\n"
             "sources.collect = collect\n"
             "update.entry()"
         )
