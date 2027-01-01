@@ -113,6 +113,7 @@ type RepresentationGrant struct {
 	ValidTo         pgtype.Timestamptz `json:"valid_to"`
 	StatusReason    string             `json:"status_reason"`
 	StatusChangedAt pgtype.Timestamptz `json:"status_changed_at"`
+	StatusMessage   string             `json:"status_message"`
 }
 
 type StationAnnouncedPrice struct {
@@ -127,6 +128,16 @@ type StationAnnouncedPrice struct {
 	AuthorAccountID pgtype.UUID        `json:"author_account_id"`
 	State           string             `json:"state"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
+type StationClaimEvent struct {
+	ID         pgtype.UUID        `json:"id"`
+	ClaimID    pgtype.UUID        `json:"claim_id"`
+	Actor      string             `json:"actor"`
+	Action     string             `json:"action"`
+	TargetID   pgtype.UUID        `json:"target_id"`
+	Reason     string             `json:"reason"`
+	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
 }
 
 type StationOperatorRevision struct {

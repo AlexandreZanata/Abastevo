@@ -72,7 +72,7 @@ What the asset record holds, and why (BR-PRIV-005):
 | Expected consumption (optional) | A comparison reference for findings, never a measured value |
 | Tenure and counterpart | Know who owns or leases the asset and when it must be returned |
 | Unit and cost centre | Scope of access and attribution of cost |
-| Acquisition and disposal date and kind (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
+| Acquisition and disposal date, disposal kind and reason (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
 
 Registration numbers of official documents, insurance policy numbers and similar data stay on the linked document, not on the asset record. For a third-party asset the record holds the holder's name and the contract reference, nothing else about the holder.
 
@@ -170,7 +170,7 @@ Meters and readings:
 
 **UC-FLEET-05 — Assign an asset.** Actor: member with `fleet.asset.assign` covering the asset. Main flow: choose employee or several employees, kind and period → server checks BR-FLEET-020 and BR-FLEET-022 → assignments created → assignees are notified and the asset appears in their app at the next reference pull. Alternatives: overlapping primary → `ASSIGNMENT_OVERLAP`, with the option to replace the primary from the new start; employee not `ACTIVE` → `VALIDATION_FAILED`; ending an assignment while its assignee has a trip in progress → the trip continues (BR-FLEET-024). Result: assignments with periods; history kept.
 
-**UC-FLEET-06 — Reserve an asset.** Actor: member with `trip.mission.manage` (request) or `fleet.reservation.manage` (request and confirm). Preconditions: asset `ACTIVE`. Main flow: choose asset, window and mission or purpose → server checks overlap with confirmed reservations and blocks → reservation `REQUESTED`, or `CONFIRMED` when the requester may confirm → when the window arrives and the reserved trip starts, the reservation becomes `FULFILLED`. Alternatives: overlap with a confirmed reservation → `RESERVATION_CONFLICT` showing only the conflicting window; nobody confirms before the start → `EXPIRED`; nobody starts within the tolerance → `NO_SHOW` and the asset is released. Result: the asset is held for the window against other users only.
+**UC-FLEET-06 — Reserve an asset.** Actor: member with `trip.mission.manage` (request) or `fleet.reservation.manage` (request and confirm). Preconditions: asset `ACTIVE`. Main flow: choose asset, window and mission or purpose → server checks overlap with confirmed reservations, blocks and an open maintenance hold → reservation `REQUESTED`, or `CONFIRMED` when the requester may confirm → when the window arrives and the reserved trip starts, the reservation becomes `FULFILLED`. Alternatives: overlap with a confirmed reservation → `RESERVATION_CONFLICT` showing only the conflicting window; the asset is in a maintenance hold → the same refusal for every window until the return is recorded (BR-MAINT-032); nobody confirms before the start → `EXPIRED`; nobody starts within the tolerance → `NO_SHOW` and the asset is released. Result: the asset is held for the window against other users only.
 
 **UC-FLEET-07 — Block an asset.** Actor: member with `fleet.reservation.manage`. Main flow: choose the reason kind, start, optional end and a note → the asset shows `BLOCKED` for new starts → remove the block with a reason. Alternatives: trip in progress → the block applies to the next start and the panel says so; lending the asset out → reason `LENT_OUT` with the expected return. Result: block recorded and audited.
 
@@ -236,7 +236,7 @@ Availability is the first row that applies at the evaluated instant; the answer 
 | 1 | Lifecycle is `DRAFT`, `INACTIVE`, `DISPOSED` or `ARCHIVED` | `UNAVAILABLE` |
 | 2 | A trip `IN_PROGRESS` or `PAUSED` has the asset as main asset, or as an attached implement | `IN_USE` |
 | 3 | A maintenance hold is open ([maintenance](maintenance.md)) | `IN_MAINTENANCE` |
-| 4 | A block covers the instant | `BLOCKED` |
+| 4 | A block covers the instant, a `BLOCKING` checklist was not released, a damage or incident with `blocks_use` was not resolved or dismissed, or a service of a plan marked as blocking is overdue | `BLOCKED` |
 | 5 | A `CONFIRMED` reservation covers the instant | `RESERVED` |
 | 6 | None of the above | `AVAILABLE` |
 
@@ -315,7 +315,7 @@ Produced: `fleet.asset.created`, `fleet.asset.activated`, `fleet.asset.deactivat
 
 Consumed: `trip.trip.started`, `trip.trip.completed` and `trip.trip.cancelled` (availability and reservation outcomes); `idn.membership.ended` and the employee termination event of [identity](identity.md) (BR-FLEET-023); unit and cost-centre archive events of [organizations](organizations.md) (an archived unit cannot receive a transfer); maintenance hold events of [maintenance](maintenance.md) (availability).
 
-Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers when a tenure reaches its expected end. Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
+Notifications: the assignee when an assignment starts, changes or ends; the requester when a reservation is confirmed, cancelled, expired or missed; holders of `meter.reading.correct` receive a digest of new suspect readings in scope; managers once, when a tenure reaches its expected end (B-BR-EMP-684). Channels follow [imports-notifications-integrations](imports-notifications-integrations.md).
 
 Integrations: assets and opening readings can be imported from files through the import pipeline of [imports-notifications-integrations](imports-notifications-integrations.md) with method `IMPORTED`; a telematics source, when it exists, records readings with method `INTEGRATION` through the same intake and the same checks. Events carry identifiers only, never plates or names (BR-PRIV-008).
 
@@ -381,7 +381,7 @@ All data is synthetic. Asset "Caminhão 07", usage basis `DISTANCE`, odometer M1
 | `ASSET_IDENTIFIER_TAKEN` | Error, 409 | Plate or fleet number already used by an asset that is not archived |
 | `ASSET_HAS_OPEN_OPERATIONS` | Error, 409 | Removal from service with a trip in progress or open work order |
 | `ASSIGNMENT_OVERLAP` | Error, 409 | Overlapping primary assignment |
-| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation or a block |
+| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation, a block or an open maintenance hold |
 | `METER_ALREADY_IN_SERVICE` | Error, 409 | A meter of that kind is still in service on the asset |
 | `READING_ALREADY_SUPERSEDED` | Error, 409 | The reading was already corrected or voided |
 | `SUPPLIER_DOCUMENT_TAKEN` | Error, 409 | CNPJ or CPF already used by a supplier that is not archived |

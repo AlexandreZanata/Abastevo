@@ -1,4 +1,5 @@
-import { type FindingDecision } from './findings.js';
+import { type FindingDecision, type Followup } from './findings.js';
+import { type Basis, type KpiParts, parseBasis, parseParts, type Period } from './kpidetails.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
@@ -42,6 +43,7 @@ export interface KpiValueItem {
   excludedCount: number;
   pendingCount: number;
   pendingCentavos?: string;
+  parts?: KpiParts;
 }
 
 export interface FindingItem {
@@ -54,6 +56,7 @@ export interface FindingItem {
   nonProofNote: string;
   revision: number;
   evidence: Record<string, unknown>;
+  followup: { action: string; subject: string; unsupported: boolean };
 }
 
 export interface AuditEventItem {
@@ -110,7 +113,7 @@ const ACTIVATION_FIELDS = [
   'seconds_to_first_completed_mission', 'sync_accepted', 'sync_rejected', 'sync_sent_to_review', 'sync_pending_review',
 ] as const;
 export type Activation = Partial<Record<typeof ACTIVATION_FIELDS[number], number>>;
-interface Overview { values: KpiValueItem[]; activation?: Activation }
+interface Overview { values: KpiValueItem[]; activation?: Activation; basis?: Basis }
 
 function parseActivation(raw: unknown, dimension: string): Activation | undefined {
   if (raw === undefined) return undefined;
@@ -145,7 +148,7 @@ export function allowedDimension(auth: Authority | null, dimension: string): boo
 
 export interface IntelligenceSource {
   targets(orgId: string, dimension: string, cursor: string, signal: AbortSignal, activeOnly?: boolean): Promise<{items: Choice[]; nextCursor: string}>;
-  kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal): Promise<Overview>;
+  kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId?: string, signal?: AbortSignal, period?: Period): Promise<Overview>;
   listFindings(orgId: string): Promise<{ findings: FindingItem[] }>;
   decideFinding(orgId: string, payload: Record<string, unknown>): Promise<void>;
   listAudit(orgId: string): Promise<{ events: AuditEventItem[] }>;
@@ -188,7 +191,9 @@ export interface IntelligenceState {
   targets: Choice[];
   nextCursor: string;
   includePending: boolean;
+  period: Period;
   activation?: Activation;
+  basis?: Basis;
   kpis: KpiValueItem[];
   findings: FindingItem[];
   auditEvents: AuditEventItem[];
@@ -203,7 +208,7 @@ export interface IntelligenceState {
   message: string;
 }
 const initialIntelligence = (): IntelligenceState => ({
-  phase: 'closed', authority: null, dimension: 'ORG', dimensionId: '', targets: [], nextCursor: '', includePending: false,
+  phase: 'closed', authority: null, dimension: 'ORG', dimensionId: '', targets: [], nextCursor: '', includePending: false, period: { start: '', end: '', compare: false },
   kpis: [], findings: [], auditEvents: [], plans: [], complianceCount: 0,
   workOrders: [], tanks: [], grants: [], loaded: [], failed: [], message: '',
 });
@@ -222,16 +227,19 @@ export class IntelligenceApi implements IntelligenceSource {
     return { ...page, items: page.items.map(a => ({id: a.id, name: [a.name, a.fleet_number, a.plate].filter(Boolean).join(' · ')})) };
   }
 
-  async kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId = '', signal?: AbortSignal): Promise<Overview> {
+  async kpiOverview(orgId: string, dimension: string, includePending: boolean, dimensionId = '', signal?: AbortSignal, period: Period = { start: '', end: '', compare: false }): Promise<Overview> {
     if (dimension === 'ORG' ? dimensionId !== '' : !['UNIT','ASSET'].includes(dimension) || !isUuid(dimensionId)) {
       throw new ApiError('invalid');
     }
     const res = await this.api.privatePost(`/v1/orgs/${orgId}/intelligence/kpis/overview`, {
       dimension, include_pending: includePending, ...(dimensionId && {dimension_id: dimensionId}),
+      ...(period.start && {period_start: period.start}), ...(period.end && {period_end: period.end}), ...(period.compare && {compare_previous: true}),
     }, signal);
     const ov = record(res.overview);
     if (!isDataMode(res.data_mode) || ov.dimension !== dimension || (ov.dimension_id ?? '') !== dimensionId || ov.include_pending !== includePending ||
         !Array.isArray(ov.values)) throw new ApiError('unavailable');
+    const basis = parseBasis(ov.basis);
+    if (basis && (basis.start !== period.start || basis.end !== period.end)) throw new ApiError('unavailable');
     const identifiers = new Set<string>();
     const count = (value: unknown): number => {
       if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new ApiError('unavailable');
@@ -253,9 +261,9 @@ export class IntelligenceApi implements IntelligenceSource {
       }
       return { indicatorId: r.indicator_id, namePt: r.name_pt, status: r.status, displayValue: display,
         unit: r.unit, sampleSmall: r.sample_small, insufficiencyReason: reason, approvedCount: count(r.approved_count),
-        pendingCount: count(r.pending_count), pendingCentavos: pending, excludedCount: count(r.excluded_count) };
+        pendingCount: count(r.pending_count), pendingCentavos: pending, excludedCount: count(r.excluded_count), parts: parseParts(r) };
     });
-    return { values, activation: parseActivation(ov.activation, dimension) };
+    return { values, activation: parseActivation(ov.activation, dimension), basis };
   }
 
   async listFindings(orgId: string): Promise<{ findings: FindingItem[] }> {
@@ -274,6 +282,7 @@ export class IntelligenceApi implements IntelligenceSource {
           nonProofNote: String(r.non_proof_note ?? ''),
           revision: Number(r.revision ?? 1),
           evidence: record(r.evidence) ?? {},
+          followup: { action: String(r.followup_action ?? ''), subject: String(r.followup_subject ?? ''), unsupported: Boolean(r.unsupported_by_run_id) },
         };
       }),
     };
@@ -429,14 +438,19 @@ export class IntelligenceController {
     this.onRender(this.state);
   }
 
-  setFilters(dimension: string, includePending: boolean, dimensionId = ''): void {
+  setFilters(dimension: string, includePending: boolean, dimensionId = '', period: Period = this.state.period): void {
     if (!allowedDimension(this.state.authority, dimension)) return;
     const changed = this.state.dimension !== dimension;
     if (dimensionId && (changed || !this.state.targets.some(t => t.id === dimensionId))) return;
     this.#cancel();
-    this.state = { ...this.state, dimension, dimensionId, includePending, kpis: [], activation: undefined,
+    this.state = { ...this.state, dimension, dimensionId, includePending, period, kpis: [], activation: undefined, basis: undefined,
       loaded: this.state.loaded.filter(key => key !== 'kpis'), failed: this.state.failed.filter(key => key !== 'kpis'),
       ...(changed && { targets: [], nextCursor: '' }) };
+    if (period.start && period.end && period.start > period.end) {
+      this.state = { ...this.state, phase: 'ready', message: 'O fim do período não pode ser anterior ao início.' };
+      this.onRender(this.state);
+      return;
+    }
     if (dimension !== 'ORG' && !dimensionId) {
       if (!this.state.targets.length) { void this.#choices(''); return; }
       this.state = { ...this.state, phase: 'ready', message: 'Escolha uma opção para consultar os indicadores.' };
@@ -477,8 +491,9 @@ export class IntelligenceController {
   async #read(section: IntelligenceSection, orgId: string, next: IntelligenceState): Promise<void> {
     switch (section) {
       case 'kpis': {
-        const result = await this.source.kpiOverview(orgId, next.dimension, next.includePending, next.dimensionId, this.#readScope.signal);
+        const result = await this.source.kpiOverview(orgId, next.dimension, next.includePending, next.dimensionId, this.#readScope.signal, next.period);
         next.kpis = result.values;
+        next.basis = result.basis;
         next.activation = result.activation;
         return;
       }
@@ -564,9 +579,10 @@ export class IntelligenceController {
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' }));
   }
 
-  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string): Promise<void> {
+  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string, next?: Followup): Promise<void> {
     await this.#command('Registrando decisão sobre achado…', 'Decisão sobre o achado registrada.',
-      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason }));
+      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason,
+        ...(action === 'CONFIRM' && next && { followup_action: next.action, ...(next.subject && { followup_subject: next.subject }) }) }));
   }
 
   async createTank(operationId: string, name: string, product: string, unit: string, capacityMilli: number): Promise<void> {

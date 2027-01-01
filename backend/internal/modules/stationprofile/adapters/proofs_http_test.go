@@ -82,6 +82,10 @@ func (f *fakeProofStore) SetProofStatus(_ context.Context, id, status string) (i
 
 func (f *fakeProofStore) RestoreProof(context.Context, string) error { return nil }
 
+func (f *fakeProofStore) NoteReceived(context.Context, string) error { return nil }
+
+func (f *fakeProofStore) EraseUnusedChallenges(context.Context, int) (int64, error) { return 0, nil }
+
 func (f *fakeProofStore) BumpAttempts(_ context.Context, _ string) (int64, error) {
 	return 1, nil
 }

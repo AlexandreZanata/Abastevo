@@ -233,7 +233,7 @@ func TestOverdueFindingsWaitWhenNobodyCanBeTold(t *testing.T) {
 	}
 }
 
-// B-BR-EMP-850: the preference of the new kind exists only with the switch.
+// B-BR-EMP-850: the preference of each kind exists only with the switch.
 func TestOverdueNoticeKindFollowsTheSwitch(t *testing.T) {
 	x := escalationFixture(t)
 	fx := x.deviceFixtureState
@@ -252,8 +252,10 @@ func TestOverdueNoticeKindFollowsTheSwitch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := bytes.Contains(raw, []byte("find.finding.overdue")); got != on {
-			t.Fatal("switch "+strconv.FormatBool(on), string(raw))
+		for _, kind := range []string{"find.finding.overdue", "fleet.tenure.ended"} {
+			if got := bytes.Contains(raw, []byte(kind)); got != on {
+				t.Fatal("switch "+strconv.FormatBool(on), kind, string(raw))
+			}
 		}
 	}
 }

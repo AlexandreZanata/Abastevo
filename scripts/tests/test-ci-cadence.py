@@ -109,6 +109,22 @@ class CadenceTests(unittest.TestCase):
         self.assertIn('          test "$SCOPE" = success\n', found['quick'])
         self.assertIn('          test "$PARTS" = success || { test "$PARTS" = skipped && test "$VERIFIED" = true; }\n', found['quick'])
 
+    def test_the_market_audit_checks_real_isolation_on_the_hosted_rust_runner(self):
+        parts = jobs((ROOT / '.github/workflows/quick.yml').read_text())['parts']
+        start = '      - name: Check the market reader namespaces'
+        self.assertIn(start, parts)
+        step = parts.split(start, 1)[1].split('\n      - ', 1)[0]
+        self.assertIn("if: matrix.part == 'rust' && runner.environment == 'github-hosted'", step)
+        self.assertIn('sudo apparmor_parser --add', step)
+        self.assertIn('profile abastevo-market-unshare /usr/bin/unshare ', step)
+        self.assertIn('userns,', step)
+        self.assertNotIn('sysctl -w', step)
+        self.assertNotIn('--no-isolation', parts)
+        self.assertNotIn('sudo make', parts)
+        self.assertIn('unshare --user --map-root-user --net --mount', step)
+        self.assertIn('/proc/self/ns/net', step)
+        self.assertLess(parts.index(start), parts.index('run: make quick-verify'))
+
     def test_the_parts_of_the_quick_gate_are_the_whole_gate(self):
         quick = (ROOT / '.github/workflows/quick.yml').read_text()
         script = (ROOT / 'scripts/quick-verify.sh').read_text()

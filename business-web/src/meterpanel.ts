@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { moment } from './format.js';
-import { ACTIONS, choices, effect, FLAGS, formatMeter, KINDS, METHODS, Meters, ORIGINS, STATES } from './meters.js';
+import { ACTIONS, choices, CLOSURES, effect, FLAGS, formatMeter, KINDS, METHODS, Meters, ORIGINS, STATES } from './meters.js';
 
 export function mountMeterPanel(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void,
   reloadVehicle: (id: string, message: string) => Promise<void>) {
@@ -75,7 +75,15 @@ export function mountMeterPanel(doc: Document, browser: Window, api: CompanyTran
     el('stamp').textContent = 'Consulta em ' + moment(s.evaluated) + '. Horários no fuso do navegador (' +
       Intl.DateTimeFormat().resolvedOptions().timeZone + '). ' + KINDS[meter.kind] + ' instalado em ' + moment(meter.installed) + '.';
     const openers = new Map<string, () => string[]>();
+    const periods = s.items.some(v => v.period?.closed);
+    let shown = '';
     for (const item of s.items) {
+      if (periods && item.period && item.period.id !== shown) {
+        const { from, closed } = item.period;
+        shown = item.period.id;
+        el('list').append(node('li', closed ? 'Período de ' + moment(from) + ' até ' + moment(closed.at) + ', encerrado por ' + CLOSURES[closed.change] +
+          (closed.value ? ' com ' + value(closed.value) : ', sem leitura final') : 'Período atual, desde ' + moment(from)));
+      }
       const li = node('li', ''), summary = [value(item.value), STATES[item.state], moment(item.at)].join(' · ');
       const caption = node('strong', '');
       caption.append(item.state === 'VOIDED' ? node('s', summary) : summary); caption.id = 'meters-reading-' + item.id; caption.tabIndex = -1;

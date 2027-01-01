@@ -366,24 +366,31 @@ theorem a_refusal_and_a_return_say_why (q : Quote) (s : WO) (h : decideQuote q =
 
 /-! ### What the work may cost
 
-This is the limit of BR-MAINT-027. No theorem carries the rule: the refusal to close stands in the store, and an
-approval of the difference does not exist. -/
+The lines of BR-MAINT-020 and the limit of BR-MAINT-027. No theorem carries the second rule: the refusal to close
+stands in the store, and an approval of the difference does not exist. -/
 
 inductive LineKind | part | service | labor
   deriving DecidableEq, Repr
 
 def LineKind.code : LineKind → String | part => "PART" | service => "SERVICE" | labor => "LABOR"
 
-/-- Milli-units, or seconds of labour, at milli-BRL a unit or an hour. -/
+/-- Milli-units, or seconds of labour, at milli-BRL a unit or an hour, and the total that the invoice states. -/
 structure Line where
   kind : LineKind
   quantity : Int
   price : Int
+  invoiced : Option Int := none
 
-/-- Cents of one line, half up. -/
+/-- What the line should cost in cents, half up. -/
 def Line.cents (l : Line) : Int :=
   let per := match l.kind with | .labor => 36000 | _ => 10000
   (l.quantity * l.price + per / 2) / per
+
+/-- The total of a line: the one of the invoice when it states one. -/
+def Line.total (l : Line) : Int := l.invoiced.getD l.cents
+
+/-- The tolerance of BR-MONEY-005. -/
+def apart (a b : Int) : Bool := decide (1 < a - b) || decide (1 < b - a)
 
 structure Total where
   parts : Int
@@ -396,12 +403,13 @@ structure Total where
 /-- `plan.EvaluateWorkOrder`. -/
 def total (lines : List Line) (approved tolerance discount paid : Int) : Option Total :=
   if approved < 0 ∨ tolerance < 0 ∨ 100 < tolerance ∨ discount < 0 ∨ paid < 0 then none
-  else if lines.any fun l => l.quantity ≤ 0 || l.price < 0 then none
+  else if lines.any fun l => l.quantity ≤ 0 || l.price < 0 || l.invoiced.any (· < 0) then none
   else
-    let parts := ((lines.filter fun l => decide (l.kind = .part)).map Line.cents).sum
-    let service := ((lines.filter fun l => decide (l.kind ≠ .part)).map Line.cents).sum
+    let parts := ((lines.filter fun l => decide (l.kind = .part)).map Line.total).sum
+    let service := ((lines.filter fun l => decide (l.kind ≠ .part)).map Line.total).sum
     let ceiling := approved + approved * tolerance / 100
-    some ⟨parts, service, ceiling, decide (paid + discount ≠ parts + service), decide (ceiling < paid)⟩
+    let warns := lines.any (fun l => apart l.total l.cents) || apart (paid + discount) (parts + service)
+    some ⟨parts, service, ceiling, warns, decide (ceiling < paid)⟩
 
 /-- An overrun is there exactly when the paid total is above the approved one by more than the tolerance; no
 rounding of the tolerance lets one more centavo through, or refuses one that is inside. -/
@@ -426,10 +434,67 @@ theorem only_the_paid_total_decides_an_overrun (a b : List Line) (approved toler
   all_goals omega
 
 /-- One line is its exact product to the nearest centavo. -/
+@[rule "BR-MAINT-020"]
 theorem a_line_is_the_nearest_centavo (l : Line) :
     let per : Int := match l.kind with | .labor => 36000 | _ => 10000
     2 * (l.cents * per - l.quantity * l.price) ≤ per ∧ 2 * (l.quantity * l.price - l.cents * per) ≤ per := by
   cases k : l.kind <;> simp only [Line.cents, k] <;> generalize l.quantity * l.price = x <;> omega
+
+/-- Parts and services together are the sum of the line totals: nothing falls between the two kinds. -/
+theorem split_sum (lines : List Line) :
+    ((lines.filter fun l => decide (l.kind = .part)).map Line.total).sum +
+      ((lines.filter fun l => decide (l.kind ≠ .part)).map Line.total).sum = (lines.map Line.total).sum := by
+  induction lines with
+  | nil => simp
+  | cons l rest ih =>
+    by_cases k : l.kind = .part
+    · simp only [List.filter_cons, k, decide_true, ite_true, not_true_eq_false, decide_false, List.map_cons,
+        List.sum_cons, ne_eq, Bool.false_eq_true, ite_false] at ih ⊢
+      omega
+    · simp only [List.filter_cons, k, decide_false, ite_true, not_false_eq_true, decide_true, List.map_cons,
+        List.sum_cons, ne_eq, Bool.false_eq_true, ite_false] at ih ⊢
+      omega
+
+/-- The total of a line as invoiced is the one that counts, whatever its quantity and its price say. -/
+@[rule "BR-MAINT-020"]
+theorem the_invoiced_total_is_authoritative (lines : List Line) (approved tolerance discount paid : Int) (t : Total)
+    (h : total lines approved tolerance discount paid = some t) :
+    t.parts + t.service = (lines.map fun l => l.invoiced.getD l.cents).sum := by
+  simp only [total] at h
+  repeat' split at h
+  all_goals simp at h
+  subst h
+  exact split_sum lines
+
+/-- The warning is there exactly when a line or the whole differs by more than one centavo. -/
+@[rule "BR-MAINT-020"]
+theorem one_centavo_is_rounding (lines : List Line) (approved tolerance discount paid : Int) (t : Total)
+    (h : total lines approved tolerance discount paid = some t) :
+    t.mismatch = false ↔
+      (∀ l ∈ lines, l.total - l.cents ≤ 1 ∧ l.cents - l.total ≤ 1) ∧
+        paid + discount - (t.parts + t.service) ≤ 1 ∧ t.parts + t.service - (paid + discount) ≤ 1 := by
+  simp only [total] at h
+  repeat' split at h
+  all_goals simp at h
+  subst h
+  simp only [Bool.or_eq_false_iff, List.any_eq_false, apart, Bool.or_eq_true, decide_eq_true_eq,
+    decide_eq_false_iff_not]
+  constructor
+  · rintro ⟨each, all⟩
+    exact ⟨fun l hl => by have := each l hl; omega, by omega⟩
+  · rintro ⟨each, all⟩
+    exact ⟨fun l hl => by have := each l hl; omega, by omega⟩
+
+/-- The arithmetic only warns: whether an order is accepted does not depend on what its invoice adds up to. -/
+@[rule "BR-MAINT-020"]
+theorem the_arithmetic_refuses_nothing (lines : List Line) (approved tolerance discount paid other : Int)
+    (a : 0 ≤ paid) (b : 0 ≤ other) :
+    (total lines approved tolerance discount paid).isSome = (total lines approved tolerance discount other).isSome := by
+  have x : ¬ paid < 0 := by omega
+  have y : ¬ other < 0 := by omega
+  simp only [total, x, y, or_false]
+  repeat' split
+  all_goals simp_all
 
 /-! ### Cases for the code -/
 
@@ -503,19 +568,27 @@ def quoteCases : Array Json :=
     (decideQuote q).json).toArray
 
 def totalCases : Array Json :=
-  let lines : List (List Line) := [[], [⟨.part, 1000, 100⟩], [⟨.part, 1, 5000⟩], [⟨.part, 1, 4999⟩],
-    [⟨.labor, 3600, 80000⟩], [⟨.labor, 1, 18000⟩], [⟨.labor, 1, 17999⟩],
-    [⟨.service, 2000, 45005⟩, ⟨.part, 1500, 33333⟩, ⟨.labor, 5400, 120000⟩],
-    [⟨.part, 0, 5⟩], [⟨.part, -1, 5⟩], [⟨.service, 1, -1⟩], [⟨.service, 1000, 0⟩]]
+  let item (kind : LineKind) (quantity price : Int) : Line := { kind, quantity, price }
+  let lines : List (List Line) := [[], [item .part 1000 100], [item .part 1 5000], [item .part 1 4999],
+    [item .labor 3600 80000], [item .labor 1 18000], [item .labor 1 17999],
+    [item .service 2000 45005, item .part 1500 33333, item .labor 5400 120000],
+    [item .part 0 5], [item .part (-1) 5], [item .service 1 (-1)], [item .service 1000 0]]
+  -- 10 centavos by quantity and price, and every distance of the invoice and of the payment around them.
+  let stated : List (Option Int) := [none, some 8, some 9, some 10, some 11, some 12, some 0, some (-1)]
+  let invoiced : List (List Line × Int × Int × Int × Int) := stated.flatMap fun i =>
+    [LineKind.part, .service].flatMap fun kind => [8, 9, 10, 11, 12, 13].map fun paid =>
+      ([⟨kind, 1000, 100, i⟩], (1000, 10, 0, paid))
   let sums : List (Int × Int × Int × Int) := [(10000, 10, 0, 11000), (10000, 10, 0, 11001), (10000, 10, 500, 10999),
     (10000, 0, 0, 10000), (10000, 0, 0, 10001), (10000, 30, 0, 13000), (10000, 30, 0, 13001), (99, 10, 0, 108),
     (99, 10, 0, 109), (0, 30, 0, 0), (0, 30, 0, 1), (10000, 100, 0, 20001), (10000, 101, 0, 1), (-1, 10, 0, 1),
     (10000, -1, 0, 1), (10000, 10, -1, 1), (10000, 10, 0, -1), (10, 10, 0, 10), (10, 10, 1, 9), (10, 10, 0, 11),
     (10, 10, 1, 10)]
-  (lines.flatMap fun l => sums.map fun (approved, tolerance, discount, paid) => vector
-    (Json.mkObj [("lines", Json.arr (l.map fun x => Json.mkObj [("kind", x.kind.code), ("quantity", toJson x.quantity),
-        ("price", toJson x.price)]).toArray), ("approved", toJson approved), ("tolerance", toJson tolerance),
-      ("discount", toJson discount), ("paid", toJson paid)])
+  let plain := lines.flatMap fun l => sums.map fun s => (l, s)
+  ((plain ++ invoiced).map fun (l, approved, tolerance, discount, paid) => vector
+    (Json.mkObj [("lines", Json.arr (l.map fun x => Json.mkObj <| [("kind", Json.str x.kind.code),
+        ("quantity", toJson x.quantity), ("price", toJson x.price)] ++ optional "invoiced" x.invoiced).toArray),
+      ("approved", toJson approved), ("tolerance", toJson tolerance), ("discount", toJson discount),
+      ("paid", toJson paid)])
     (match total l approved tolerance discount paid with
       | none => Json.mkObj [("refused", true)]
       | some t => Json.mkObj [("parts", toJson t.parts), ("service", toJson t.service), ("ceiling", toJson t.ceiling),
@@ -525,4 +598,4 @@ def vectors : List Vectors :=
   [ ⟨"fuelings/plan-due", ["BR-MAINT-001", "BR-MAINT-004"], dueCases⟩,
     ⟨"fuelings/work-order-transition", ["BR-MAINT-024"], moveCases⟩,
     ⟨"fuelings/quote-review", ["BR-MAINT-022"], quoteCases⟩,
-    ⟨"fuelings/work-order-total", ["BR-MAINT-027"], totalCases⟩ ]
+    ⟨"fuelings/work-order-total", ["BR-MAINT-020", "BR-MAINT-027"], totalCases⟩ ]

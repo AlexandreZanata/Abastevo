@@ -19,7 +19,9 @@ from market_audit.report import Report
 from market_audit.verify import verify
 
 NAMES = (*GROUPS, "admission", "process", "defects")
-# The system stops a reader when the process that started it ends, however it ends.
+# A death signal only covers the time after setpriv arms it. Check the
+# expected parent in a fresh shell after that point, before starting work.
+CHECK_PARENT = '[ "$PPID" = "$1" ] || exit 125; shift; exec "$@"'
 FOLLOW = ["setpriv", "--pdeathsig", "KILL", "--"]
 
 
@@ -285,13 +287,14 @@ def full_disk(bench, folder):
     small.mkdir()
     script = (
         'mount -t tmpfs -o size=16k none "$1" || exit 90; '
-        'setpriv --pdeathsig KILL -- "$2" --inputs "$3" --output "$1/output"; code=$?; '
+        'setpriv --pdeathsig KILL -- sh -c "$4" sh "$$" "$2" '
+        '--inputs "$3" --output "$1/output"; code=$?; '
         'ls -A "$1/output" 2>/dev/null | sed "s/^/left:/" >&2; exit $code'
     )
     if not bench.reader.prefix:
         return "not run"
     command = ["unshare", "-Urnm", "sh", "-c", script, "sh"]
-    command += [str(small), str(bench.reader.path), str(manifest)]
+    command += [str(small), str(bench.reader.path), str(manifest), CHECK_PARENT]
     with started(bench, command, stderr=subprocess.PIPE, text=True) as child:
         try:
             _, err = child.communicate(timeout=bench.reader.limit)
@@ -391,10 +394,11 @@ class started(subprocess.Popen):
 
     def __init__(self, bench, command, **options):
         options.setdefault("stderr", subprocess.DEVNULL)
+        guard = ["sh", "-c", CHECK_PARENT, "sh", str(os.getpid())]
         self.mask = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
         try:
             super().__init__(
-                [*bench.reader.prefix, *FOLLOW, *command],
+                [*bench.reader.prefix, *FOLLOW, *guard, *command],
                 env=ENVIRONMENT,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,

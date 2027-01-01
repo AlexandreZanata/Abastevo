@@ -20,6 +20,20 @@ func TestFindingDetectionRunsHourlyForEveryCompany(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-684, 850: once a day, and only with both switches.
+func TestTenureEndRunsDailyWhenSwitchedOn(t *testing.T) {
+	s := tenureEndSchedule(true)
+	if !s.Enabled || s.Kind != intelpg.TenureEndKind || s.Version != 1 || s.Interval != 24*time.Hour {
+		t.Fatalf("schedule = %+v", s)
+	}
+	if payload := s.Build("any"); len(payload) != 1 || payload["version"] != 1 {
+		t.Fatalf("payload names a company: %v", payload)
+	}
+	if tenureEndSchedule(false).Enabled {
+		t.Fatal("scheduled without the switch")
+	}
+}
+
 // B-BR-EMP-850, 851: once a day, and only with both switches.
 func TestFindingEscalationRunsDailyWhenSwitchedOn(t *testing.T) {
 	s := findingEscalationSchedule(true)

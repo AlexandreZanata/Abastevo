@@ -432,3 +432,29 @@ test('audit: the name of who acted shows only that person, until everybody is as
   assert.equal(page.byId('audit-person').hidden, true);
   assert.equal(page.byId('audit-person-name').textContent, '');
 });
+
+// The rows, the line that names the person and the cursor are of one filter.
+test('audit: a filter that gets no answer leaves no rows of the earlier one under its name', async () => {
+  const member = '7b0e2a54-0000-4000-8000-000000000402';
+  let down = false;
+  const page = await loggedIn((input, init) => {
+    if (input.startsWith(AUDIT)) {
+      return down ? jsonResponse(503, { error: { code: 'admin.unavailable', message: 'x' } })
+        : jsonResponse(200, { items: [{ ...auditEvent(1), session_id: 's1', member_name: 'Ana', member_id: member }, auditEvent(2)], next_cursor: 'a-2' });
+    }
+    return pagedServer({ pages: {} })(input, init);
+  }, '/admin/audit/');
+  const list = page.byId('audit-list');
+  down = true;
+  list.querySelectorAll('button')[0].click();
+  await settle();
+  assert.match(page.byId('audit-person-name').textContent, /^Só o que Ana fez/);
+  assert.equal(list.children.length, 0, 'the rows of everybody are not what Ana did');
+  assert.equal(page.byId('audit-more').hidden, true, 'the cursor of everybody does not continue the list of Ana');
+  assert.notEqual(page.byId('audit-error').textContent, '');
+  down = false;
+  page.byId('audit-filter-form').dispatch('submit');
+  await settle();
+  assert.equal(page.calls.at(-1).input, `${AUDIT}?member=${member}`, 'the chosen person is still chosen');
+  assert.equal(list.children.length, 2);
+});

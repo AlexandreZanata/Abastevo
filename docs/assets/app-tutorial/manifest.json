@@ -2946,7 +2946,7 @@
         "app/src/main/res/values/strings.xml",
         "app/src/main/res/values-es/strings.xml"
       ],
-      "reviewedAt": "9d4809474e4a08d78eea9aaeb7b9e376b76b83e6"
+      "reviewedAt": "48e708494fc999fa27eece943886fca75f592bc2"
     },
     {
       "feature": "account",
@@ -2960,7 +2960,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
         "app/src/main/res/values-pt-rBR/strings.xml"
       ],
-      "reviewedAt": "9d4809474e4a08d78eea9aaeb7b9e376b76b83e6"
+      "reviewedAt": "48e708494fc999fa27eece943886fca75f592bc2"
     },
     {
       "feature": "forum",
@@ -2988,7 +2988,7 @@
         "app/src/main/res/values-pt-rBR/enterprise.xml",
         "app/src/main/res/values-pt-rBR/strings_quality_reports.xml"
       ],
-      "reviewedAt": "6ac7d582be6ae7b6748b2e0bc7a49483b0e9d391"
+      "reviewedAt": "48e708494fc999fa27eece943886fca75f592bc2"
     }
   ]
 }

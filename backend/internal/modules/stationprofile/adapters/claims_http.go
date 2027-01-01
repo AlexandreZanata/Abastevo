@@ -6,6 +6,7 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -63,7 +64,7 @@ func readLimit(r *http.Request, dst any, max int64) error {
 }
 
 func writeClaim(w http.ResponseWriter, r *http.Request, claim application.Claim, status int) {
-	raw, err := json.Marshal(map[string]any{
+	answer := map[string]any{
 		"id":                claim.ID,
 		"station_id":        claim.StationID,
 		"role":              claim.Role,
@@ -75,7 +76,19 @@ func writeClaim(w http.ResponseWriter, r *http.Request, claim application.Claim,
 		"declaration":       claim.Declaration,
 		"expires_at":        claim.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
 		"review_message":    claim.ReviewMessage,
-	})
+	}
+	if claim.RepresentationStatus != "" {
+		answer["representation_status"] = claim.RepresentationStatus
+	}
+	if claim.Documents != nil {
+		documents := make([]map[string]any, 0, len(claim.Documents))
+		for _, d := range claim.Documents {
+			documents = append(documents, map[string]any{"id": d.ID, "kind": d.Kind, "bytes": d.BytesSize,
+				"received_at": d.ReceivedAt.UTC().Format(time.RFC3339), "status": d.Status, "expires_at": d.ExpiresAt.UTC().Format(time.RFC3339)})
+		}
+		answer["documents"] = documents
+	}
+	raw, err := json.Marshal(answer)
 	if err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "claim.unavailable", "claim service unavailable", nil)
 		return

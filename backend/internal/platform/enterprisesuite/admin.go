@@ -3,6 +3,7 @@ package enterprisesuite
 import (
 	adminpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters"
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	orgweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters/http"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
@@ -10,6 +11,8 @@ import (
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	cappg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/adapters"
 	cap "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
+	notifypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/adapters"
+	notify "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/domain"
 	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
 	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
@@ -29,7 +32,16 @@ func RegisterAdmin(router chi.Router, o Options, admin *adminhttp.Handler) error
 	if !ok || runner.Pool != o.Pool {
 		return org.ErrUnavailable
 	}
-	store := &orgpg.SuspensionStore{Roots: orgpg.NewStore(o.Pool), Proof: runner, NewID: jobs.NewUUIDv4}
+	kinds, err := notify.NewCatalog([]notify.Kind{orgpg.SuspensionNoticeKind()})
+	if err != nil {
+		return err
+	}
+	inbox := &notifypg.Store{Pool: o.Pool, Catalog: kinds, Authority: accesspg.NewStore(o.Pool), NewID: jobs.NewUUIDv4}
+	trail, err := audit.NewCatalog(orgpg.SuspensionAuditDefinitions())
+	if err != nil {
+		return err
+	}
+	store := &orgpg.SuspensionStore{Roots: orgpg.NewStore(o.Pool), Proof: runner, Audit: auditing.NewStore(o.Pool, trail), NewID: jobs.NewUUIDv4, Notices: inbox}
 	handler := orgweb.SuspensionAdmin{Service: org.SuspensionService{Enabled: true, Runner: runner, Repository: store}, Admin: admin}
 	catalog, err := audit.NewCatalog(supportpg.Definitions())
 	if err != nil {

@@ -8,9 +8,9 @@ type Figure = Vehicle['totals'][number] | Consumption['state']['spans'][number];
 const usage = (v: Figure): string => v.basis === 'HOURS' ? duration(v.usage) : distance(v.usage);
 const reading = (hours: boolean, value: number): string => hours ? duration(value) : distance(value);
 // Ratios come from the sums (BR-FUEL-032).
-const rate = (v: Figure): string => {
+const rate = (v: Figure, per100?: boolean): string => {
   const hours = v.basis === 'HOURS', cost = Math.round(v.cost * (hours ? 3600 : 1000) / v.usage);
-  return `${consumptionRate(v.usage, v.quantity, hours)} · ${money(cost)}/${hours ? 'h' : 'km'}`;
+  return `${consumptionRate(v.usage, v.quantity, hours, per100)} · ${money(cost)}/${hours ? 'h' : 'km'}`;
 };
 // A line of a sheet may have no hour. Then only its day is known.
 const when = (at: string, day: string): string => day ? day.split('-').reverse().join('/') : dateTime(at);
@@ -45,7 +45,7 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
     for (const t of v.totals) {
       const missing = t.insufficient ? `${plural(t.insufficient, 'intervalo', 'intervalos')} sem dados suficientes` : '';
       make(row, 'p', '', (t.imported ? 'Histórico importado, ' : '') + `${product(t.product)}: ` + (t.spans
-        ? `${rate(t)} · ${usage(t)} com ${quantity(t.quantity, 'L')} em ${plural(t.spans, 'intervalo', 'intervalos')}${missing && ` · mais ${missing}`}` : missing));
+        ? `${rate(t, last?.consumptionPer100)} · ${usage(t)} com ${quantity(t.quantity, 'L')} em ${plural(t.spans, 'intervalo', 'intervalos')}${missing && ` · mais ${missing}`}` : missing));
     }
     const note = waiting(v.waiting);
     if (note) make(row, 'p', '', note, 'field-help');
@@ -62,7 +62,7 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
       const row = make(list, 'li'), hours = s.basis === 'HOURS';
       make(row, 'strong', '', `${when(s.opened, s.openedDay)} a ${when(s.closed, s.closedDay)} · ${product(s.product)}${s.imported ? ' · histórico importado' : ''}`);
       make(row, 'p', '', s.reason ? `Sem consumo: ${REASON[s.reason]}.`
-        : `${rate(s)} · ${usage(s)} com ${quantity(s.quantity, 'L')} e ${money(s.cost)} em ${plural(s.fuelings, 'abastecimento', 'abastecimentos')}`);
+        : `${rate(s, state.authority?.consumptionPer100)} · ${usage(s)} com ${quantity(s.quantity, 'L')} e ${money(s.cost)} em ${plural(s.fuelings, 'abastecimento', 'abastecimentos')}`);
       make(row, 'p', '', `Medidor de ${reading(hours, s.from)} a ${reading(hours, s.to)}`, 'field-help');
     }
     caption.focus();

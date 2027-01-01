@@ -41,13 +41,16 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 	stmt := `GRANT SELECT,INSERT,UPDATE ON
 		org_f6_commands, org_fuel_tanks, org_fuel_tank_movements, org_fuel_tank_reconciliations,
 		org_internal_fuelings, org_operating_cost_entries, org_asset_document_links,
-		org_maintenance_plans, org_maintenance_occurrences, org_work_orders,
+		org_maintenance_plans, org_maintenance_occurrences, org_work_orders, org_work_order_past_holds, org_work_order_quotes,
 		org_compliance_items, org_fleet_components, org_parts_stock_items, org_insurance_policies,
 		org_kpi_snapshots, org_price_comparisons, org_finding_settings, org_finding_runs, org_findings,
 		org_report_schedules, org_recurring_and_fine_costs, org_payable_statements,
 		org_retention_and_holds, org_consolidation_grants, org_custom_roles, org_voluntary_price_publications
 	TO ` + role + `; GRANT USAGE ON SEQUENCE org_work_orders_number_seq TO ` + role + `;
 	GRANT EXECUTE ON FUNCTION org_fueling_import_service(uuid,uuid,text,timestamptz,timestamptz) TO ` + role + `;
+	GRANT SELECT ON org_approval_policies, org_settings_heads, org_settings_versions, org_delegations TO ` + role + `;
+	GRANT SELECT, INSERT ON org_approval_steps TO ` + role + `;
+	GRANT EXECUTE ON FUNCTION org_approval_levels(uuid,bigint),org_approval_giver(uuid,uuid),org_approval_people(uuid,text,uuid,bigint),org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO ` + role + `;
 	GRANT SELECT ON org_imported_fuelings, org_fueling_imports, org_fueling_import_lines, org_fueling_import_reversals, org_expenses, org_expense_splits, org_expense_split_parts, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_asset_revisions, org_asset_lifecycle_events, org_asset_blocks, org_employee_profiles, org_units, org_cost_centres TO ` + role
 	if _, err := f.Admin.Exec(t.Context(), stmt); err != nil {
 		t.Fatal("grant f6 tables:", err)
@@ -246,11 +249,11 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "SAVE",
 		"asset_id": assetID, "name": "Troca Oleo 10k",
 		"distance_interval_m": 10000000, "distance_lead_m": 1000000,
-		"baseline_day": "2026-11-01", "baseline_odometer_m": 10000000, "eval_day": "2026-11-18",
-		"current_odometer_m": 19500000, "rebase_rule": "ACTUAL", "blocking": true,
+		"baseline_day": "2026-11-01", "baseline_odometer_m": 500000, "eval_day": "2026-11-18",
+		"current_odometer_m": 500000, "rebase_rule": "ACTUAL", "blocking": true,
 	}, 200, "", "", nil)["result"].(map[string]any)
 	if planRes["state"] != "DUE" {
-		t.Fatal("expected preventive plan occurrence DUE", planRes)
+		t.Fatal("the reading of the meter did not make the service DUE", planRes)
 	}
 
 	// Disable licence expiry control -> CONTROL_DISABLED
@@ -304,12 +307,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 
 	// COMPLETE within tolerance -> RELEASE_HOLD -> CLOSE
 	matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "COMPLETE", "work_order_id": woID, "revision": 5,
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "COMPLETE", "work_order_id": woID, "revision": 5, "missing_reading_reason": "Synthetic display off",
 		"lines":      []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 50000}},
 		"paid_cents": 50000, "invoice_document_id": docID,
 	}, 200, "", "", nil)
 	matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "RELEASE_HOLD", "work_order_id": woID, "revision": 6,
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "RELEASE_HOLD", "work_order_id": woID, "revision": 6, "missing_reading_reason": "Synthetic display off",
 	}, 200, "", "", nil)
 	closed := matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "CLOSE", "work_order_id": woID, "revision": 7,
@@ -331,18 +334,16 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	}
 
 	// Raise finding authored by owner -> owner self-resolve blocked -> finance confirms
-	raised := matrixCall(t, fx, router, owner, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "RAISE_OR_DETECT",
-		"synthetic_signal_kind": "FT-001", "subject_key": "fuel:f6-test", "asset_id": assetID, "author_membership_id": owner.member,
-	}, 200, "", "", nil)["result"].(map[string]any)
-	findID := raised["finding_id"].(string)
+	findID := onboardingID(t)
+	plantRow(t, fx.f, `INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,author_membership_id,severity,state,title,non_proof_note) VALUES($1,$2,'FT-001','fuel:f6-test',$3,$4,'MEDIUM','OPEN','Synthetic','Synthetic')`,
+		fx.scope.OrgID().String(), findID, assetID, owner.member)
 
 	matrixCall(t, fx, router, owner, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "self attempt",
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "self attempt", "followup_action": "NONE",
 	}, 409, "SELF_APPROVAL", "", nil)
 
 	matrixCall(t, fx, router, finance, base+"/intelligence/findings/decide", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "revisado por financeiro",
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "CONFIRM", "finding_id": findID, "revision": 1, "reason": "revisado por financeiro", "followup_action": "NONE",
 	}, 200, "", "", nil)
 
 	// Audit list contains our actions

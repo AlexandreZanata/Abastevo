@@ -222,7 +222,12 @@ func companyMaintenanceContract() Contract {
 	return Contract{
 		Module: "company-maintenance", Label: "Empresas: manutenção, checklists e ocorrências",
 		Paths: []string{"/v1/orgs/{org_id}/maintenance", "/v1/orgs/{org_id}/checklists", "/v1/orgs/{org_id}/incidents"},
+		Jobs:  []string{"org-maintenance-evaluation"},
 		Checks: []Check{{
+			Name: "services-stopped", Rule: "BR-MAINT-007", Level: Degraded, Every: time.Hour,
+			Says:  "As manutenções preventivas pararam de ser recalculadas. As empresas deixam de ser avisadas de uma manutenção vencida.",
+			Count: unfinished("org-maintenance-evaluation", 3),
+		}, {
 			// Only a refused or cancelled order gives the vehicle back by itself: after a
 			// repair a person returns it; org_work_orders_asset_hold.
 			Name: "hold-after-close", Rule: "BR-MAINT-034", Level: Degraded, Every: time.Hour, EachCompany: true,
@@ -321,7 +326,7 @@ func companyReportsContract() Contract {
 	return Contract{
 		Module: "company-reports", Label: "Empresas: inteligência e relatórios",
 		Paths: []string{"/v1/orgs/{org_id}/intelligence", "/v1/orgs/{org_id}/reports", "/v1/reports/verify"},
-		Jobs:  []string{"org-finding-detection", "org-finding-escalation", "org-report-schedule"},
+		Jobs:  []string{"org-finding-detection", "org-finding-escalation", "org-asset-tenure-end", "org-report-schedule"},
 		Checks: []Check{{
 			Name: "scheduled-reports-stopped", Rule: "B-BR-EMP-859", Level: Degraded, Every: time.Hour,
 			Says:  "Os relatórios que as empresas deixaram agendados pararam de sair.",
@@ -334,6 +339,10 @@ func companyReportsContract() Contract {
 			Name: "finding-escalation-stopped", Rule: "B-BR-EMP-851", Level: Degraded, Every: time.Hour,
 			Says:  "O aviso diário de achados sem responsável parou.",
 			Count: unfinished("org-finding-escalation", 30),
+		}, {
+			Name: "tenure-ends-stopped", Rule: "B-BR-EMP-684", Level: Degraded, Every: time.Hour,
+			Says:  "O aviso diário de término previsto de locação ou empréstimo de veículo parou.",
+			Count: unfinished("org-asset-tenure-end", 30),
 		}, {
 			// The job that ran after the file ended closes it, in an active company;
 			// org_report_schedule_runs_waiting_idx, job_queue_finished_schedule_idx.

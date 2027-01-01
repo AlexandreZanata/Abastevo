@@ -23,18 +23,6 @@ func (q *Queries) CountLiveAccountProofs(ctx context.Context, accountID pgtype.U
 	return column_1, err
 }
 
-const countUsableProofs = `-- name: CountUsableProofs :one
-SELECT count(*)::int FROM claim_proofs
-WHERE claim_id = $1 AND status IN ('received', 'verified') AND expires_at > now()
-`
-
-func (q *Queries) CountUsableProofs(ctx context.Context, claimID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, countUsableProofs, claimID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createProof = `-- name: CreateProof :one
 
 INSERT INTO claim_proofs (id, claim_id, declaration_id, sha256, bytes_size, format, evidence_kind, object_key, expires_at)
@@ -157,6 +145,50 @@ func (q *Queries) GetProofByHash(ctx context.Context, arg GetProofByHashParams) 
 	return i, err
 }
 
+const listClaimProofs = `-- name: ListClaimProofs :many
+SELECT id, evidence_kind, bytes_size, created_at, status, expires_at FROM claim_proofs
+WHERE claim_id = $1 AND status <> 'deleted'
+ORDER BY created_at DESC, id LIMIT 50
+`
+
+type ListClaimProofsRow struct {
+	ID           pgtype.UUID        `json:"id"`
+	EvidenceKind string             `json:"evidence_kind"`
+	BytesSize    int64              `json:"bytes_size"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	Status       string             `json:"status"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+}
+
+// What the person who sent a document may see of it: never its content, its
+// name or its digest (BR-CLAIM-012). One that was not kept is not listed.
+func (q *Queries) ListClaimProofs(ctx context.Context, claimID pgtype.UUID) ([]ListClaimProofsRow, error) {
+	rows, err := q.db.Query(ctx, listClaimProofs, claimID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClaimProofsRow
+	for rows.Next() {
+		var i ListClaimProofsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EvidenceKind,
+			&i.BytesSize,
+			&i.CreatedAt,
+			&i.Status,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExpiredProofs = `-- name: ListExpiredProofs :many
 SELECT id, claim_id, declaration_id, sha256, bytes_size, format, evidence_kind, object_key, status, expires_at, created_at
 FROM claim_proofs
@@ -225,6 +257,17 @@ func (q *Queries) MarkProofExpired(ctx context.Context, id pgtype.UUID) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const noteReceivedProof = `-- name: NoteReceivedProof :exec
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT p.claim_id, 'ACCOUNT', 'claim.proof.received', p.id, 'requested' FROM claim_proofs p WHERE p.id = $1
+ON CONFLICT (claim_id, action, target_id) DO NOTHING
+`
+
+func (q *Queries) NoteReceivedProof(ctx context.Context, proofID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, noteReceivedProof, proofID)
+	return err
+}
+
 const restoreProof = `-- name: RestoreProof :exec
 UPDATE claim_proofs SET status = 'received' WHERE id = $1 AND status = 'rejected'
 `
@@ -271,4 +314,30 @@ func (q *Queries) ShortenProofs(ctx context.Context, arg ShortenProofsParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const usableProofs = `-- name: UsableProofs :many
+SELECT id::text FROM claim_proofs
+WHERE claim_id = $1 AND status IN ('received', 'verified') AND expires_at > now()
+`
+
+// The documents that a reviewer can still open.
+func (q *Queries) UsableProofs(ctx context.Context, claimID pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, usableProofs, claimID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

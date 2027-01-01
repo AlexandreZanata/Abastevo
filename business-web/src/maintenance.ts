@@ -1,20 +1,24 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi, type Asset, type Meter } from './fleet.js';
+import { ORDER_STATES } from './format.js';
 import { latest } from './meters.js';
 import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
-import { check, day, instant, known, positive } from './reviewqueue.js';
+import { check, day, instant, known, parseApprovals, positive } from './reviewqueue.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
 
 export const TABS = { plans: 'maint.plan.manage', orders: 'maint.workorder.manage', review: 'maint.workorder.review' };
 export const DUE = { UPCOMING: 'Próxima', DUE: 'Vencendo', OVERDUE: 'Vencida', SKIPPED: 'Dispensada', DONE: 'Concluída' };
 export const KINDS = { CORRECTIVE: 'Corretiva', PREVENTIVE: 'Preventiva', INSPECTION: 'Inspeção' };
+// New orders are corrective or preventive; an older inspection stays readable.
+export const NEW_KINDS = { CORRECTIVE: KINDS.CORRECTIVE, PREVENTIVE: KINDS.PREVENTIVE };
 export const LINES = { SERVICE: 'Serviço', PART: 'Peça', LABOR: 'Mão de obra' };
-export const STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Orçada', APPROVED: 'Aprovada', SCHEDULED: 'Agendada',
-  IN_EXECUTION: 'Em execução', COMPLETED: 'Concluída', CLOSED: 'Fechada', REJECTED: 'Recusada', CANCELLED: 'Cancelada' };
+export const STATES = ORDER_STATES;
 export const ACTIONS = { QUOTE: 'Registrar orçamento', SCHEDULE: 'Confirmar agendamento', START: 'Iniciar serviço', COMPLETE: 'Concluir serviço',
-  RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
+  START_HOLD: 'Entregar veículo à oficina', RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
 export const OCCURRENCES = { RECOMPUTE: 'Recalcular', COMPLETE_OCCURRENCE: 'Registrar manutenção realizada', SKIP_OCCURRENCE: 'Dispensar esta ocorrência' };
+// A usage trigger without a reading after the last service decides nothing.
+export const USES = { DISTANCE: 'a quilometragem', HOURS: 'as horas de uso' };
 type Tab = keyof typeof TABS;
 type Action = keyof typeof ACTIONS;
 type Row = Record<string, unknown>;
@@ -22,6 +26,8 @@ export interface Fields { [key: string]: string | undefined }
 export interface OrderFields {
   bids?: Fields[]; choice?: number; quote?: string; until?: string; reason?: string; invoice?: string; supplier?: string;
   lines?: Fields[]; discount?: string; paid?: string;
+  // When the step happened, and the meter of a completion or of a return.
+  at?: string; km?: string; hours?: string; unread?: string;
 }
 
 function valid(condition: unknown): asserts condition { if (!condition) throw new ApiError('invalid'); }
@@ -79,9 +85,13 @@ function parsePlan(raw: unknown) {
     (v.state === 'ACTIVE' || v.state === 'ARCHIVED') && isUuid(v.occurrence_id) && known(DUE, v.occurrence_state) && positive(v.revision) &&
     (v.occurrence_revision === undefined || positive(v.occurrence_revision)) &&
     (v.due_day === undefined || day(v.due_day)) && (v.projected_due_day === undefined || day(v.projected_due_day)) &&
-    (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)));
+    (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)) &&
+    (v.remaining_m === undefined || typeof v.remaining_m === 'number' && Number.isSafeInteger(v.remaining_m)) &&
+    (v.missing_reading === undefined || typeof v.missing_reading === 'boolean') &&
+    (v.insufficient_triggers === undefined || Array.isArray(v.insufficient_triggers) && v.insufficient_triggers.every(t => known(USES, t))));
   return { id: v.id, asset: v.asset_id, name: v.name, active: v.state === 'ACTIVE', occurrence: v.occurrence_id, occurrenceRevision:v.occurrence_revision, state: v.occurrence_state,
-    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, seconds: v.due_hour_s };
+    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, remaining: v.remaining_m, seconds: v.due_hour_s,
+    unknown: (v.insufficient_triggers as (keyof typeof USES)[] | undefined) ?? [], silent: v.missing_reading === true };
 }
 export function workshopOffer(v: Fields) {
   const parts = v.parts?.trim() ?? '', service = v.service?.trim() ?? '';
@@ -106,6 +116,20 @@ function comparison(value: unknown) {
   check(offers.some(v=>v.supplier_id===row.selected) && new Set(offers.map(v=>v.supplier_id)).size===offers.length);
   return {offers, selected:row.selected, reason:row.reason, revision:row.revision};
 }
+// BR-MAINT-021: one quote is under approval and the others are history.
+function quotes(value: unknown) {
+  if (value === undefined) return [];
+  check(Array.isArray(value) && value.length <= 60);
+  const rows = value.map(raw => {
+    const v = record(raw);
+    check(positive(v.revision) && typeof v.selected === 'boolean' && amount(v.total_cents) &&
+      (v.supplier_id === undefined || isUuid(v.supplier_id)) && (v.valid_until === undefined || day(v.valid_until)) &&
+      (v.recorded_at === undefined || instant(v.recorded_at)));
+    return { revision: v.revision, selected: v.selected, total: v.total_cents, supplier: v.supplier_id, until: v.valid_until, at: v.recorded_at };
+  });
+  check(!rows.length || rows.filter(v => v.selected).length === 1);
+  return rows;
+}
 function parseOrder(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.id) && positive(v.number) && isUuid(v.asset_id) && known(KINDS, v.kind) && known(STATES, v.state) &&
@@ -119,12 +143,17 @@ function parseOrder(raw: unknown) {
     (v.supplier_id === undefined || isUuid(v.supplier_id)) &&
     (v.reason === undefined || typeof v.reason === 'string') && (v.invoice_document_id === undefined || isUuid(v.invoice_document_id)) &&
     (v.invoice_required === undefined || typeof v.invoice_required === 'boolean') &&
+    (v.occurrence_recalculated === undefined || typeof v.occurrence_recalculated === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
   check(v.created_at === undefined || instant(v.created_at));
-  return { comparison:comparison(v.comparison), id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  // BR-MAINT-022: who is missing, while the quote waits for more than one person.
+  check(v.approvals === undefined || v.state === 'QUOTED');
+  const approvals = parseApprovals(v.approvals, 'IN_REVIEW');
+  return { comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
-    mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason };
+    mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,
+    recalculated: v.occurrence_recalculated === true };
 }
 type Order = ReturnType<typeof parseOrder>;
 type Plan = ReturnType<typeof parsePlan>;
@@ -147,7 +176,7 @@ export function serviceCalendar(plans: Plan[], period = ''): Slot[] {
 export type Service = 'oil' | 'inspection' | 'orders';
 // Never blend two meters, two company days that are actually the same
 // day, or a correction that reversed the measured distance.
-export function serviceEstimate(data: unknown, target: number) {
+export function serviceEstimate(data: unknown, target: number, remainingM?: number) {
   if (!data || typeof data !== 'object' || !amount(target)) return null;
   const {start_day: start, end_day: end, from_m: from, to_m: to} = record(data);
   if (!day(start) || !day(end) || start >= end ||
@@ -155,8 +184,11 @@ export function serviceEstimate(data: unknown, target: number) {
       !amount(Number(from)) || !amount(Number(to)) || Number(to) <= Number(from)) return null;
   const elapsed = (Date.parse(end)-Date.parse(start))/86400000;
   if (elapsed < 7 || elapsed > 30) return null;
-  const use = BigInt(to)-BigInt(from), remaining = BigInt(Math.max(0,target-Number(to)));
+  // The target may still be on the previous dial. Only the server knows
+  // how far the vehicle travelled across replacements and rollovers.
+  const use = BigInt(to)-BigInt(from), remaining = BigInt(Math.max(0,remainingM ?? (target-Number(to))));
   const delta = (remaining*BigInt(elapsed)+use-1n)/use;
+  if (delta > 3650n) return null;
   const when = Date.parse(end) + Number(delta)*86400000;
   if (when > Date.parse('9999-12-31')) return null;
   return {start, end, from:Number(from)/1000, to:Number(to)/1000, elapsed, due:new Date(when).toISOString().slice(0,10),
@@ -197,6 +229,7 @@ export class Maintenance extends CompanyPanel<State> {
     switch (error.code) {
       case 'NOT_FOUND': return 'Registro indisponível. Para anexar uma nota, use um documento seu já armazenado nesta empresa.';
       case 'METER_REQUIRED': return 'O plano exige um medidor desse tipo em serviço no veículo.';
+      case 'READING_REQUIRED': return 'Informe a leitura do medidor ou o motivo de não ter a leitura. Se os campos não aparecem, atualize a página.';
       case 'QUOTE_REQUIRED': return 'Registre o orçamento antes de avançar.';
       case 'QUOTE_EXPIRED': return 'O orçamento venceu. Solicite outro orçamento.';
       case 'OVERRUN_NOT_APPROVED': return 'O valor pago supera a tolerância aprovada. O fechamento foi recusado.';
@@ -230,7 +263,8 @@ export class Maintenance extends CompanyPanel<State> {
     const owner = this.state.authority;
     type Estimate = NonNullable<ReturnType<typeof serviceEstimate>> & {meterId:string;revision:number};
     let estimate: Estimate|null = null;
-    if (!owner || !this.has('fleet.asset.read') || !this.state.plans.includes(v) || v.metres === undefined) return null;
+    if (!owner || !this.has('fleet.asset.read') || !this.state.plans.includes(v) ||
+        v.metres === undefined || v.unknown.includes('DISTANCE')) return null;
     await this.run(async (base, signal) => {
       const fleet = new FleetApi(this.api);
       let cursor = '';
@@ -243,7 +277,7 @@ export class Maintenance extends CompanyPanel<State> {
           if (meter) {
             const raw = await this.api.privatePost(base+'fleet/assets/'+v.asset+'/meters/'+meter.id+'/latest',{},signal);
             const info = latest(raw,v.asset,meter);
-            const result = serviceEstimate(raw.service_window,v.metres!);
+            const result = serviceEstimate(raw.service_window,v.metres!,v.remaining);
             if (result && info.current && !info.removed && Number(info.current.value)/1000===result.to) {
               const revision=record(raw.service_window).revision;
               if (positive(revision)) estimate={...result,meterId:meter.id,revision};
@@ -350,7 +384,7 @@ export class Maintenance extends CompanyPanel<State> {
   #offered(id?: string) { return !id || this.state.suppliers.some(v => v.id === id && !v.archived); }
   async create(asset: string, v: Fields, operation: string) {
     if (!this.#canCreate('orders', asset)) return;
-    if (!known(KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100 || !this.#offered(v.supplier)) {
+    if (!known(NEW_KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100 || !this.#offered(v.supplier)) {
       this.message('Confira o tipo, a descrição e a tolerância de 0 a 100%.'); return;
     }
     await this.#submit('orders', { action: 'CREATE', asset_id: asset, kind: v.kind, description: v.description!.trim(),
@@ -392,7 +426,8 @@ export class Maintenance extends CompanyPanel<State> {
     if (this.state.tab === 'review') {
       const member = this.state.authority?.organization.membershipId;
       if (!this.has(TABS.review) || member === v.requester || member === v.selector) return [];
-      if (v.state === 'QUOTED' && v.selector && !v.quoteRequired && v.quote !== undefined) return ['APPROVE','RETURN','REJECT'];
+      if (v.state === 'QUOTED' && v.selector && !v.quoteRequired && v.quote !== undefined)
+        return v.approvals && !v.approvals.open ? ['RETURN','REJECT'] : ['APPROVE','RETURN','REJECT'];
       return v.state === 'REQUESTED' || v.state === 'QUOTED' ? ['REJECT'] : [];
     }
     if (this.state.tab !== 'orders' || !this.has(TABS.orders)) return [];
@@ -405,6 +440,7 @@ export class Maintenance extends CompanyPanel<State> {
       case 'COMPLETED': if (!v.hold) allowed.push('CLOSE'); allowed.push('START'); break;
     }
     if (v.hold) allowed.push('RELEASE_HOLD');
+    else if (['REQUESTED','QUOTED','APPROVED','SCHEDULED','IN_EXECUTION'].includes(v.state)) allowed.push('START_HOLD');
     return allowed;
   }
   async change(v: Order, action: Action, fields: OrderFields, operation: string) {
@@ -429,13 +465,21 @@ export class Maintenance extends CompanyPanel<State> {
       }
       if (action === 'APPROVE') payload.approved_cents = v.quote;
       if (['RETURN','CANCEL','REJECT'].includes(action) || action === 'APPROVE' && fields.reason) {
-        valid(label(fields.reason, 500)); payload.reason = fields.reason;
+        valid(label(fields.reason, action === 'APPROVE' ? 280 : 500)); payload.reason = fields.reason;
       }
       if (action === 'COMPLETE') Object.assign(payload, amounts(fields));
+      if (['START','START_HOLD','COMPLETE','RELEASE_HOLD'].includes(action) && fields.at) {
+        valid(instant(fields.at)); payload.occurred_at = fields.at;
+      }
+      if (action === 'COMPLETE' || action === 'RELEASE_HOLD') {
+        if (fields.km) payload.reading_odometer_m = scaled(fields.km, 1000);
+        if (fields.hours) payload.reading_hour_s = scaled(fields.hours, 3600);
+        if (fields.unread) { valid(!fields.km && !fields.hours && label(fields.unread, 200)); payload.missing_reading_reason = fields.unread.trim(); }
+      }
       if ((action === 'COMPLETE' || action === 'CLOSE') && fields.invoice) {
         valid(isUuid(fields.invoice)); payload.invoice_document_id = fields.invoice;
       }
-    } catch { this.message('Confira os valores, as datas e o motivo desta alteração.'); return; }
+    } catch { this.message('Confira os valores, as datas, a leitura e o motivo desta alteração.'); return; }
     await this.#submit(tab, payload, operation);
   }
   async #submit(tab: Tab, fields: Row, operation: string) {
@@ -452,6 +496,10 @@ export class Maintenance extends CompanyPanel<State> {
       received(); check(!signal.aborted);
       const current = await this.#read(base, tab, signal, filters);
       if (tab === 'review') {
+        if (fields.decision === 'APPROVE' && result.state === 'QUOTED') {
+          check(result.revision === fields.revision && parseApprovals(result.approvals, 'IN_REVIEW')?.given.length);
+          return { ...current, message: 'Sua aprovação foi registrada. O serviço só é liberado depois da aprovação de outra pessoa.' };
+        }
         check(result.revision === Number(fields.revision) + 1);
         if (fields.decision === 'APPROVE') {
           check(result.state === 'APPROVED' && result.approved_cents === fields.approved_cents);
@@ -480,7 +528,7 @@ export class Maintenance extends CompanyPanel<State> {
         }
         check(order && (!fields.asset_id || order.asset === fields.asset_id) && positive(result.revision) &&
           result.revision === Number(fields.revision ?? 0) + 1 && order.revision >= result.revision &&
-          (order.revision > result.revision || (fields.action === 'RELEASE_HOLD' ? order.hold === false && result.hold_open === false : order.state === result.state)));
+          (order.revision > result.revision || (fields.action === 'RELEASE_HOLD' || fields.action === 'START_HOLD' ? order.hold === result.hold_open && result.hold_open === (fields.action === 'START_HOLD') : order.state === result.state)));
         if (!visible) return { ...current, message: `Ordem atualizada. OS nº ${order.number} · ${STATES[order.state]} · revisão ${order.revision}. A consulta voltou à primeira página.` };
       }
       return { ...current, message: tab === 'plans' ? 'Plano atualizado. Confira a próxima ocorrência.' : 'Ordem atualizada. Confira a revisão atual.' };

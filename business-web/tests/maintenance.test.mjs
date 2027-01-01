@@ -69,6 +69,23 @@ test('a missing meter refuses the plan; recompute sends the reading window only 
  assert.equal(calls[3][1].revision,4);assert.equal(calls[3][1].occurrence_id,occ);
  assert.ok(!('service_meter_id' in calls[3][1]));
 });
+// BR-MAINT-008, BR-MAINT-009: what the server could not measure and an order
+// whose service was recalculated reach the screen; another word does not.
+test('a plan without readings and a recalculated order are shown as the server says',async()=>{
+ const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1};
+ const plans=async extra=>{const {c}=fixture(()=>({...mode,plans:[{...v,...extra}],compliance_items:[]}));await c.list('plans');return c.state.plans;};
+ assert.deepEqual((await plans({})).map(p=>[p.unknown,p.silent]),[[[],false]]);
+ assert.deepEqual((await plans({insufficient_triggers:['DISTANCE'],missing_reading:true})).map(p=>[p.unknown,p.silent]),[[['DISTANCE'],true]]);
+ for(const bad of [{insufficient_triggers:['FUEL']},{insufficient_triggers:'DISTANCE'},{missing_reading:'yes'}])assert.equal((await plans(bad)).length,0);
+ const {c}=fixture(()=>order({...row,occurrence_recalculated:true}));await c.list('orders');assert.equal(c.state.orders[0].recalculated,true);
+});
+test('BR-MAINT-021 every quote of an order is read, with exactly one under approval',async()=>{
+ const given=[{revision:3,selected:true,total_cents:65000,supplier_id:shop.supplier_id,valid_until:'2026-04-01',recorded_at:'2026-03-01T12:00:00Z'},{revision:2,selected:false,total_cents:70000}];
+ const read=async quotes=>{const {c}=fixture(()=>order({...quoted,revision:3,quotes}));await c.list('orders');return c.state.orders;};
+ assert.deepEqual((await read(given))[0].quotes.map(q=>[q.revision,q.selected,q.total,q.until]),[[3,true,65000,'2026-04-01'],[2,false,70000,undefined]]);
+ for(const bad of [[given[0],given[0]],[given[1]],[{...given[0],total_cents:-1}],'x'])assert.equal((await read(bad)).length,0);
+ const {c}=fixture(()=>order(quoted));await c.list('orders');assert.deepEqual(c.state.orders[0].quotes,[]);
+});
 test('automatic forecasts bind the exact meter, readings and active service occurrence',async()=>{
  const v={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'DUE',due_odometer_m:20000000,blocking:true,revision:1,rebase_rule:'ACTUAL'};
  const {c,calls}=fixture((p,b)=>b.action?{...mode,replayed:false,result:{occurrence_id:v.occurrence_id,state:'DUE'}}:{...mode,plans:[v]});
@@ -110,6 +127,24 @@ test('only a different reviewer can approve the exact quote and a return require
  await c.list('review');await c.change(c.state.orders[0],'APPROVE',{approved:'9999'},op);
  assert.equal(calls[1][1].approved_cents,1001);assert.equal(c.state.orders.length,0);assert.match(c.state.message,/aprovação/i);
 });
+test('BR-MAINT-022: a quote above the limit waits for another person, and who approved it does not approve again',async()=>{
+ const waits=(given,open)=>({...quoted,approvals:{required:2,given:given.map(reason=>({recorded_at:'2026-03-10T12:00:00.123456Z',reason,warning_notes:{}})),open_to_you:open}});
+ let given=[];
+ const {c,calls}=fixture((p,b)=>{
+  if(p.endsWith('list'))return order(waits(given,!given.length));
+  given=[b.reason??''];return {...mode,replayed:false,work_order:waits(given,false)};
+ },finance);
+ await c.list('review');
+ assert.deepEqual(c.actions(c.state.orders[0]),['APPROVE','RETURN','REJECT']);
+ await c.change(c.state.orders[0],'APPROVE',{reason:'x'.repeat(281)},op);assert.equal(calls.length,1);
+ await c.change(c.state.orders[0],'APPROVE',{reason:'Conferido'},op);
+ assert.match(c.state.message,/outra pessoa/);assert.equal(c.state.orders[0].state,'QUOTED');
+ assert.deepEqual(c.actions(c.state.orders[0]),['RETURN','REJECT']);
+ const before=calls.length;await c.change(c.state.orders[0],'APPROVE',{},op);assert.equal(calls.length,before);
+ for(const wrong of [{...waits([],true),state:'APPROVED',approved_cents:1001},{...quoted,approvals:{required:1,given:[],open_to_you:true}},{...quoted,approvals:{required:2,given:['a','b'],open_to_you:true}}]){
+  const f=fixture(()=>order(wrong),finance);await f.c.list('review');assert.equal(f.c.state.orders.length,0);
+ }
+});
 test('execute lines in exact milli, discount and cents; an open hold prevents closing',async()=>{
  const lines=[{kind:'PART',quantity:'1,5',price:'10,01'},{kind:'SERVICE',quantity:'1',price:'2.00'}];
  const body=amounts({lines,discount:'0,02',paid:'17,00'});
@@ -122,6 +157,32 @@ test('execute lines in exact milli, discount and cents; an open hold prevents cl
  await c.change(selected,'RELEASE_HOLD',{},op);
  assert.equal(calls[1][1].revision,6);assert.equal(calls[1][1].action,'RELEASE_HOLD');
  assert.equal(c.state.orders.length,0,'stale refresh is not a confirmation');
+});
+test('the vehicle is handed over and returned with the moment and the meter',async()=>{
+ const at='2027-01-02T12:00:00.000Z';
+ const start=fixture(p=>p.endsWith('/list')?order(quoted):{...mode,replayed:false,result:{work_order_id:id,hold_open:true,revision:3}});
+ await start.c.list('orders');
+ assert.ok(start.c.actions(start.c.state.orders[0]).includes('START_HOLD'));
+ await start.c.change(start.c.state.orders[0],'START_HOLD',{at,km:'10'},op);
+ assert.deepEqual(start.calls[1][1],{schema_version:1,operation_id:op,work_order_id:id,revision:2,action:'START_HOLD',occurred_at:at});
+ const held={...quoted,state:'COMPLETED',hold_open:true,revision:6,paid_cents:1700};
+ const back=async fields=>{
+  const f=fixture(p=>p.endsWith('/list')?order(held):{...mode,replayed:false,result:{work_order_id:id,hold_open:false,revision:7}});
+  await f.c.list('orders');
+  assert.ok(!f.c.actions(f.c.state.orders[0]).includes('START_HOLD'));
+  await f.c.change(f.c.state.orders[0],'RELEASE_HOLD',fields,op);
+  return f;
+ };
+ const read=(await back({at,km:'120034,5',hours:'2,5'})).calls[1][1];
+ assert.deepEqual([read.occurred_at,read.reading_odometer_m,read.reading_hour_s,read.missing_reading_reason],[at,120034500,9000,undefined]);
+ const unread=(await back({unread:' Painel apagado '})).calls[1][1];
+ assert.deepEqual([unread.occurred_at,unread.reading_odometer_m,unread.missing_reading_reason],[undefined,undefined,'Painel apagado']);
+ for(const bad of [{at:'ontem'},{km:'dez'},{km:'10',unread:'Painel apagado'}]){
+  const f=await back(bad);assert.equal(f.calls.length,1);assert.match(f.c.state.message,/leitura/);
+ }
+ const refused=fixture(p=>{if(p.endsWith('/list'))return order(held);throw new ApiError('invalid','READING_REQUIRED');});
+ await refused.c.list('orders');await refused.c.change(refused.c.state.orders[0],'RELEASE_HOLD',{},op);
+ assert.match(refused.c.state.message,/leitura do medidor/);
 });
 test('lost acknowledgement keeps the exact quote payload; a late response cannot cross organizations',async()=>{
  let writes=0;
@@ -242,4 +303,35 @@ test('only managers can follow and move a tyre, and a transfer refreshes its com
  c.select(finance);
  assert.equal(c.state.tyre,undefined);
  await c.tyre('ABC');assert.equal(calls.length,4);
+});
+
+test('BR-MAINT-012 does not offer a date more than 3650 days after the last reading',async()=>{
+ const {serviceEstimate}=await load('maintenance');
+ const raw={start_day:'2026-10-01',end_day:'2026-10-11',from_m:'9000',to_m:'10000'};
+ assert.equal(serviceEstimate(raw,375000).due,'2036-10-08');
+ assert.equal(serviceEstimate(raw,375001),null);
+});
+
+test('a replacement meter estimates from service distance left, never the previous dial',async()=>{
+ const at='2026-10-09T10:00:00Z',meter={id:uuid(70),asset_id:asset,label:'Painel',kind:'ODOMETER'};
+ const latest={id:uuid(71),value:'600000',state:'VALID',occurred_at:at,received_at:at,entry_zone:'UTC',
+  device_offset_seconds:0,origin:'METER_INSTALLATION',author_membership_id:uuid(9),operation_id:uuid(10),
+  method:'TYPED',capture:{kind:'WEB_SESSION',id:uuid(11)}};
+ const window={start_day:'2026-10-01',end_day:'2026-10-09',from_m:'0',to_m:'600000',revision:1};
+ const plan={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'OVERDUE',
+  due_odometer_m:194000000,blocking:true,revision:1,rebase_rule:'SCHEDULED'};
+ async function estimate(fields){
+  const {c}=fixture(p=>{
+   if(p.endsWith('/meters/list'))return {...mode,items:[meter],next_cursor:''};
+   if(p.endsWith('/latest'))return {...mode,...meter,unit:'m',installed_at:at,segments:1,opening_reading_id:latest.id,segment_id:uuid(72),latest,service_window:window};
+   return {...mode,plans:[{...plan,...fields}]};
+  });
+  await c.list('plans');
+  assert.equal(c.state.plans.length,1);
+  return c.estimate(c.state.plans[0]);
+ }
+ assert.equal((await estimate({remaining_m:-100000})).overdue,true);
+ assert.equal((await estimate({remaining_m:75000})).due,'2026-10-10');
+ assert.equal(await estimate({insufficient_triggers:['DISTANCE']}),null);
+ assert.equal((await estimate({due_odometer_m:675000})).due,'2026-10-10');
 });

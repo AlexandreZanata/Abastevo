@@ -8,7 +8,7 @@ This document defines how the Android app is structured. All code must conform t
 
 ## Architectural style
 
-**Clean Architecture** mapped to four Gradle modules, enforcing unidirectional dependencies from outer layers toward the Domain core.
+**Clean Architecture** mapped to four Gradle modules, with three more that keep the map engine and two SDKs of others apart, enforcing unidirectional dependencies from outer layers toward the Domain core.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -49,10 +49,19 @@ This document defines how the Android app is structured. All code must conform t
 | **R-ARCH-01** | Dependencies point inward only — `:domain` has zero module dependencies |
 | **R-ARCH-02** | `:application` depends only on `:domain` |
 | **R-ARCH-03** | `:data` depends on `:domain` and `:application` (worker orchestration) |
-| **R-ARCH-04** | `:app` depends on `:application` and `:data` (for Hilt wiring) |
+| **R-ARCH-04** | `:app` depends on `:application` and `:data` (for Hilt wiring), and on `:domain`, `:maps:engine`, `:app:credential-google` and `:app:ads-admob`, for the reasons below. It takes no other module |
 | **R-ARCH-05** | UI never imports `:data` repository implementations — only use cases |
 | **R-ARCH-06** | Domain repository interfaces (ports) live in `:domain` |
 | **R-ARCH-07** | ANP Portuguese strings are normalized to domain enums in `:data` mappers |
+
+The other modules of `:app`:
+
+| Module | Why it exists |
+|--------|---------------|
+| `:domain` | The screens show its models and apply its pure rules |
+| `:maps:engine` | The only adapter to the native engine of the map, the search, the route and the guidance ([ADR-022](../decisions/022-comaps-derived-native-map-engine.md)) |
+| `:app:credential-google` | Java only. The Google ID SDK carries Kotlin metadata that is newer than the compiler of the app, so its types stay behind this module |
+| `:app:ads-admob` | Java only, for the same reason, with the Google ads and consent SDKs ([rewarded ads](../android/rewarded-ads.md)). Builds without ads leave it out |
 
 ---
 

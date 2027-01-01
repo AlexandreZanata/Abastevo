@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">被盗</string>
     <string name="enterprise_incident_fine">罚款通知</string>
     <string name="enterprise_incident_other">其他事件</string>
-    <string name="enterprise_incident_privacy">仅描述车辆情况。请勿填写姓名、证件或健康信息。</string>
+    <string name="enterprise_incident_privacy">请描述车辆或货物发生的情况。请勿填写人员的健康信息。</string>
     <string name="enterprise_incident_description">发生了什么？</string>
     <string name="enterprise_incident_position">车辆部位（可选）</string>
     <string name="enterprise_incident_question">车辆能否继续使用？</string>

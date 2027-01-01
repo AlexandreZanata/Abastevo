@@ -41,7 +41,10 @@ export class AuditView {
     });
   }
 
+  // The earlier rows leave first: without an answer they would stay under the
+  // filter, and the name, that the person chose now.
   load(): void {
+    this.events.leave();
     void this.events.load();
   }
 

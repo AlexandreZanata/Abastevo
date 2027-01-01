@@ -341,4 +341,14 @@ func TestStatusCancelAreOwnerOnly(t *testing.T) {
 	}
 }
 
-func (f *fakeClaimStore) ReviewMessage(context.Context, string) (string, error) { return "", nil }
+func (f *fakeClaimStore) ReviewOutcome(context.Context, string) (string, string, error) {
+	return "", "", nil
+}
+
+func (f *fakeClaimStore) ClaimDocuments(context.Context, string) ([]ClaimDocument, error) {
+	return nil, nil
+}
+
+func (f *fakeClaimStore) CancelClaim(ctx context.Context, id, expected string) (int64, error) {
+	return f.SetClaimState(ctx, id, expected, "cancelled")
+}

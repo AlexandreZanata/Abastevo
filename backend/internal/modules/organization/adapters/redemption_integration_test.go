@@ -27,7 +27,7 @@ func redemptionStore(t *testing.T, fx invitationFixtureState) *memberpg.Redempti
 	if e != nil {
 		t.Fatal(e)
 	}
-	return &memberpg.RedemptionStore{Pool: fx.f.Runtime, Authority: &orgpg.RedemptionAuthority{Roles: fx.store.Roles, Capabilities: fx.flags, Settings: &orgpg.SettingsStore{Pool: fx.f.Runtime}}, Managers: fx.invites.Authority, Memberships: fx.store.Memberships, Roles: fx.store.Roles, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Secret: bytes.Repeat([]byte{47}, 32), NewID: func() (string, error) { return onboardingID(t), nil }}
+	return &memberpg.RedemptionStore{Pool: fx.f.Runtime, Authority: &orgpg.RedemptionAuthority{Roles: fx.store.Roles, Capabilities: fx.flags, Settings: &orgpg.SettingsStore{Pool: fx.f.Runtime}}, Managers: fx.invites.Authority, Memberships: fx.store.Memberships, Roles: fx.store.Roles, Audit: auditpg.NewStore(fx.f.Runtime, catalog), Secret: bytes.Repeat([]byte{47}, 32), NewID: func() (string, error) { return onboardingID(t), nil }, Notices: memberInbox(t, fx.f, memberpg.InvitationLockedNoticeKind())}
 }
 func redemptionActor(t *testing.T, fx invitationFixtureState) app.EmployeeActor {
 	t.Helper()

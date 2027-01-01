@@ -56,7 +56,7 @@ export class Approvals extends CompanyPanel<State> {
       // An order without a chosen quote waits for the workshop, not for this member.
       const waiting = source.quotes ? items.filter(v => v.state === 'QUOTED' && v.quote_required !== true && v.selected_quote_cents !== undefined) : items;
       return { key, failed: false, count: waiting.length, more, state: '',
-        own: source.quotes ? waiting.filter(v => v.requester_membership_id === me || v.selector_membership_id === me).length : 0 };
+        own: source.quotes ? waiting.filter(v => v.requester_membership_id === me || v.selector_membership_id === me || v.approvals !== undefined && record(v.approvals).open_to_you === false).length : 0 };
     } catch (e) {
       if (signal.aborted || e instanceof ApiError && (e.kind === 'fresh' || e.kind === 'unauthenticated')) throw e;
       return { key, failed: true };

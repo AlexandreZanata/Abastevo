@@ -42,7 +42,9 @@ beta is closed to real issuance.
 - **B-BR-FIS-236 / BUC-FIS-236 — Erasure.** Erasing a party appends an `ERASED`
   revision and deletes the personal values of all its revisions in the same
   transaction. It is permanent. The company can erase without an active
-  subscription. What stays is listed under [erasure](#erasure).
+  subscription, after its company plan ended and while it is suspended, because
+  the person who asks does not depend on any of them. What stays is listed
+  under [erasure](#erasure).
 - **B-BR-FIS-239 / BUC-FIS-239 — Panel.** The section **Clientes e
   fornecedores** reads nothing until the member searches or opens a draft.
   Closing it, leaving the Fiscal screen, changing company or losing access

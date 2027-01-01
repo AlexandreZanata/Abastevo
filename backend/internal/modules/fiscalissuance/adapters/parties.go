@@ -179,8 +179,7 @@ func (s Store) SaveParty(ctx context.Context, p app.Principal, id string, in app
 }
 
 // EraseParty removes the values of a person (B-BR-FIS-236). It does not pass
-// through change, because a company without a subscription must also be able
-// to answer a request of that person.
+// through change, which needs the Fiscal subscription.
 func (s Store) EraseParty(ctx context.Context, p app.Principal, id string, in app.PartyErasure) (bool, error) {
 	if s.admitted != nil {
 		return false, app.ErrUnavailable
@@ -196,7 +195,7 @@ func (s Store) EraseParty(ctx context.Context, p app.Principal, id string, in ap
 	digest := sha256.Sum256(raw)
 	event := audit.Event{OperationID: id, ActorID: p.Actor.AccountID, Action: partyEraseAction, TargetType: "fiscal.party", TargetID: in.ID, RequestHash: hex.EncodeToString(digest[:])}
 	var replay bool
-	err = s.transaction(ctx, p, app.Policy(true), func(tx pgx.Tx) error {
+	err = s.transaction(ctx, p, app.ErasePolicy(), func(tx pgx.Tx) error {
 		var e error
 		replay, e = s.Audit.RecordChangeTx(ctx, tx, p.Scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			q := db.New(tx)

@@ -68,6 +68,11 @@ func (s *EmployeeStore) ChangeDriverProfile(ctx context.Context, scope kernel.Or
 			return err
 		}
 		queries := q.New(tx)
+		// An expired row no longer exists for the reader; it leaves now, so the
+		// revision zero that the reader saw is the stored truth.
+		if _, err := queries.DeleteExpiredDriverProfiles(ctx, q.DeleteExpiredDriverProfilesParams{OrgID: org, EmployeeID: v.EmployeeID}); err != nil {
+			return err
+		}
 		row, err := queries.GetDriverProfile(ctx, q.GetDriverProfileParams{OrgID: org, EmployeeID: v.EmployeeID})
 		if err != nil {
 			return err

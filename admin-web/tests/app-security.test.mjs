@@ -224,3 +224,29 @@ test('every audit action has one name, and a name finds its code', async () => {
   for (const action of written) assert.notEqual(auditName(action), action, action);
   for (const action of ['hide', 'unhide']) assert.equal(auditName(`admin.forum.post.${action}`), `admin.forum.post.${action}`);
 });
+
+// BO-113: what was asked before the page was left neither holds it back nor
+// writes on it. An answer can take 30 seconds.
+test('security: a command without an answer does not leave the page empty when it is opened again', async () => {
+  let answer;
+  const page = await mount(server('NONE', { [PATH]: () => new Promise((resolve) => { answer = () => resolve(enrolment()); }) }));
+  await openSecurity(page);
+  await start(page);
+  page.window.popTo('/admin/overview/');
+  await settle();
+  page.window.popTo('/admin/security/');
+  await settle();
+  assert.match(page.byId('security-status').textContent, /^Desativada/);
+  assert.equal(page.byId('security-start-form').hidden, false);
+  // The command of this visit goes out, and the late answer does not free it.
+  const late = answer;
+  await start(page, 'right-key-again');
+  late();
+  await settle();
+  assert.equal(page.byId('security-secret').value, '', 'the answer of the earlier visit paints nothing');
+  await start(page, 'third');
+  assert.deepEqual(sent(page).slice(1).map(([, body]) => body.key), ['right-key', 'right-key-again'], 'one command at a time in one visit');
+  answer();
+  await settle();
+  assert.equal(page.byId('security-secret').value, 'ABCD EFGH');
+});

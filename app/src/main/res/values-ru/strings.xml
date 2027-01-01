@@ -777,7 +777,7 @@
     <string name="capture_submit_failed">Не удалось добавить в очередь (%1$s). Ничего не отправлено.</string>
     <string name="station_profile_title">Профиль АЗС</string>
     <string name="station_profile_unavailable">Профиль недоступен. Повторите при наличии соединения.</string>
-    <string name="station_profile_verified">Представительство проверено</string>
+    <string name="station_profile_verified">Проверенный представитель компании</string>
     <string name="station_profile_stale">Проверка устарела · подключитесь для обновления</string>
     <string name="station_profile_unclaimed">Профиль без заявленного представителя</string>
     <string name="station_profile_representation_note">Представительство не связано с качеством топлива, ценами и оценками сообщества.</string>
@@ -1278,7 +1278,7 @@
     <string name="ev_operation_unknown">Работа, часы и доступность не подтверждены.</string>
     <string name="ev_fail_primary">Эта зарядная станция не работает</string>
     <string name="ev_replanned">Перепланировано от заряда при прибытии к неисправной станции. Энергия неисправной станции не учитывалась.</string>
-    <string name="ev_no_live">Данные о занятости, бронирование и гарантированная мощность недоступны.</string>
+    <string name="ev_no_live">Нет данных о занятости и бронирования. Мощность и прибытие не гарантируются.</string>
     <string name="ev_save">Сохранить поездку</string>
     <string name="ev_saved">Поездка сохранена</string>
     <string name="ev_downloads">Скачать карты</string>

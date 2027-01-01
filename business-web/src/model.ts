@@ -8,7 +8,7 @@ export interface Organization { id: string; name: string; membershipId: string; 
 export interface MembershipSnapshot { accountId: string; organizations: Organization[]; suspended?: string[] }
 export interface InvitationGrant { role: string; scope: 'ORG' | 'SELF' }
 export interface RoleGuide { [role: string]: { assigned: string[]; own: string[] } }
-export interface Authority { roleGuide?: RoleGuide; accountId: string; organization: Organization; permissions?: string[]; scoped?: string[]; features?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number; timeZone?: string }
+export interface Authority { roleGuide?: RoleGuide; accountId: string; organization: Organization; permissions?: string[]; scoped?: string[]; features?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number; timeZone?: string; consumptionPer100?: boolean }
 // `features` are the optional surfaces that this server mounts.
 // `scoped` are the permissions held only over some units, cost centres, teams or
 // vehicles: the lists show that part, and the server decides each record again.

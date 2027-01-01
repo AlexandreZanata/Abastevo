@@ -68,9 +68,10 @@ export function exactMoney(cents: bigint): string {
 export function pricePerUnit(milliBrl: unknown, unit = 'L'): string { const n = finite(milliBrl); return n === null ? '—' : `${PRICE.format(n / 1000)}/${UNITS[unit] ?? 'unidade'}`; }
 export function quantity(milli: unknown, unit = 'L'): string { const n = finite(milli); return n === null ? '—' : `${QUANTITY.format(n / 1000)} ${UNITS[unit] ?? 'unidades'}`; }
 export function product(code: string): string { return PRODUCTS[code] ?? 'Produto não identificado'; }
-// Usage in metres or seconds over litres, from exact sums.
-export const consumptionRate = (usage: number, milli: number, hours: boolean): string =>
-  hours ? `${RATIO.format(milli * 3.6 / usage)} L/h` : `${RATIO.format(usage / milli)} km/L`;
+// Usage in metres or seconds over litres, from exact sums. The company chooses
+// how the distance figure is written (BR-ORG-039).
+export const consumptionRate = (usage: number, milli: number, hours: boolean, per100 = false): string =>
+  hours ? `${RATIO.format(milli * 3.6 / usage)} L/h` : per100 ? `${RATIO.format(milli * 100 / usage)} L/100 km` : `${RATIO.format(usage / milli)} km/L`;
 export function bytes(value: unknown): string {
   const n = finite(value);
   if (n === null || n < 0) return '—';
@@ -88,6 +89,8 @@ export function kpiValue(display: string, unit: string): string {
     case 'centavos/km': return `${money(display)}/km`;
     case 'centavos/h': return `${money(display)}/h`;
     case 'mL': case 'milli': return quantity(n, 'L');
+    case 'milli_m3': return quantity(n, 'M3');
+    case 'Wh': return quantity(n, 'KWH');
     case 'm': return `${DECIMAL.format(n / 1000)} km`;
     case 's': return `${DECIMAL.format(n / 3600)} h`;
     case '%': return `${DECIMAL.format(n)}%`;
@@ -116,3 +119,7 @@ export function instant(local: string): string {
   return Number.isFinite(at.getTime()) ? at.toISOString() : '';
 }
 export const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Disponível', RESERVED: 'Reservado', IN_USE: 'Em uso', IN_MAINTENANCE: 'Em manutenção', BLOCKED: 'Bloqueado', UNAVAILABLE: 'Indisponível' };
+
+// The states of a work order, with the words of every panel that shows one.
+export const ORDER_STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Orçada', APPROVED: 'Aprovada', SCHEDULED: 'Agendada',
+  IN_EXECUTION: 'Em execução', COMPLETED: 'Concluída', CLOSED: 'Fechada', REJECTED: 'Recusada', CANCELLED: 'Cancelada' };

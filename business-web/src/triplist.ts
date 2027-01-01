@@ -1,5 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { expenseRow } from './expensereviews.js';
+import { FleetApi } from './fleet.js';
 import { fuelRow } from './fuelreviews.js';
 import { formatMeter, KINDS } from './meters.js';
 import { isDataMode, isUuid, record } from './model.js';
@@ -55,7 +56,10 @@ export function parseTripRecord(raw: unknown, id: string) {
     return { kind: f.fact_type, at: f.at, received: f.received_at, reason: f.reason ?? '',
       who: f.fact_type === 'HANDOVER' ? handovers.find(h => h.at === f.at)?.who ?? '' : '' };
   });
-  return { ...base, revision: v.revision, received: v.received_at, start: reading(v.start_reading),
+  // BR-FLEET-033. An earlier server does not answer the equipment.
+  const implementIds = v.implement_ids ?? [];
+  check(Array.isArray(implementIds) && implementIds.every(isUuid) && new Set(implementIds).size === implementIds.length && !implementIds.includes(base.assetId));
+  return { ...base, revision: v.revision, received: v.received_at, implementIds: implementIds as string[], start: reading(v.start_reading),
     final: v.final_reading === null ? closed ? 'Ausente — ' + closed.missing : base.ended ? 'Sem leitura final' : 'A viagem ainda está aberta' : reading(v.final_reading),
     usage: usage(v.usage, effective || v.revision), approved: effective > 0, closed, history, timeline, truncated: v.timeline_truncated };
 }
@@ -109,10 +113,10 @@ type Costs<T> = { state: 'denied' | 'failed' } | { state: 'ready'; items: T[]; m
 export interface Filter { operation: string; review: string; from: string; to: string; search: string }
 export const EVERY: Filter = { operation: '', review: '', from: '', to: '', search: '' };
 interface State {
-  items: Trip[]; cursor: string; filter: Filter; trip: TripRecord | null;
+  items: Trip[]; cursor: string; filter: Filter; trip: TripRecord | null; implements: string[];
   fuels: Costs<ReturnType<typeof fuelRow>>; expenses: Costs<ReturnType<typeof expenseRow>>;
 }
-const initial = (): State => ({ items: [], cursor: '', filter: EVERY, trip: null, fuels: { state: 'denied' }, expenses: { state: 'denied' } });
+const initial = (): State => ({ items: [], cursor: '', filter: EVERY, trip: null, implements: [], fuels: { state: 'denied' }, expenses: { state: 'denied' } });
 
 export class TripList extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: TripList['state']) => void, lost: (message: string) => void) {
@@ -158,14 +162,26 @@ export class TripList extends CompanyPanel<State> {
       return { state: 'failed' };
     }
   }
+  // The trip names only identifiers. Each equipment is read with this person's
+  // own access, so one of another unit stays a reference.
+  async #equipment(ids: string[], signal: AbortSignal): Promise<string[]> {
+    const source = new FleetApi(this.api), org = this.state.authority!.organization.id;
+    return Promise.all(ids.map(async (id, i) => {
+      if (i < 10 && this.has('fleet.asset.read')) {
+        try { return (await source.detail(org, id, signal)).name; }
+        catch (e) { if (!(e instanceof ApiError) || e.kind === 'fresh' || e.kind === 'unauthenticated') throw e; }
+      }
+      return 'Referência ' + id.slice(-8);
+    }));
+  }
   async open(id: string) {
     if (this.locked || !this.state.items.some(v => v.id === id)) return;
     await this.run(async (base, signal) => {
       const trip = parseTripRecord(await this.api.privatePost(base + 'trips/' + id + '/read', {}, signal), id);
-      const [fuels, expenses] = await Promise.all([this.#costs('fuel.fueling.review', base + 'fuelings/review/list', fuelRow, id, signal),
+      const [equipment, fuels, expenses] = await Promise.all([this.#equipment(trip.implementIds, signal), this.#costs('fuel.fueling.review', base + 'fuelings/review/list', fuelRow, id, signal),
         this.#costs('exp.expense.review', base + 'expenses/review/list', expenseRow, id, signal)]);
       // The list repeats what the trip says now.
-      return { trip, fuels, expenses, message: '', items: this.state.items.map(v => v.id === id ? { ...v, assetId: trip.assetId, vehicle: trip.vehicle, started: trip.started, operation: trip.operation, review: trip.review, held: trip.held, ended: trip.ended, by: trip.by } : v) };
+      return { trip, implements: equipment, fuels, expenses, message: '', items: this.state.items.map(v => v.id === id ? { ...v, assetId: trip.assetId, vehicle: trip.vehicle, started: trip.started, operation: trip.operation, review: trip.review, held: trip.held, ended: trip.ended, by: trip.by } : v) };
     });
   }
 }

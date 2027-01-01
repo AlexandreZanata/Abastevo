@@ -144,6 +144,22 @@ test('overdue findings say how many wait without a responsible person',async()=>
  }
  for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const {box}=fixture(()=>page([overdue(bad)]));await box.list();assert.equal(box.state.items.length,0);}
 });
+// B-BR-EMP-684, BR-FLEET-013: only the number of assets, never which or whose.
+test('a reached expected end says how many assets held from others',async()=>{
+ const kind='fleet.tenure.ended',ended=params=>({...first,kind,template:kind,params});
+ for(const [count,text] of [['1',/^1 veículo ou equipamento de terceiros chegou ao término previsto/],['12',/^12 veículos ou equipamentos de terceiros chegaram/]]){
+  const {box}=fixture(()=>page([ended({count})]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{},{count:'0'},{count:'1',supplier:'x'}]){const {box}=fixture(()=>page([ended(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
+// BR-MAINT-013, BR-MAINT-009: how many services began to need attention.
+test('overdue services and silent meters say how many and where to look',async()=>{
+ for(const [kind,count,text] of [['maint.service.overdue','1',/^1 manutenção preventiva venceu\. Confira em Manutenção/],['maint.service.overdue','7',/^7 manutenções preventivas venceram/],
+  ['maint.reading.missing','1',/^1 plano de manutenção depende .*prazo da empresa/],['maint.reading.missing','3',/^3 planos de manutenção dependem/]]){
+  const {box}=fixture(()=>page([{...first,kind,template:kind,params:{count}}]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{},{count:'0'},{count:'1',record:'x'}]){const kind='maint.service.overdue';const {box}=fixture(()=>page([{...first,kind,template:kind,params:bad}]));await box.list();assert.equal(box.state.items.length,0);}
+});
 // B-BR-EMP-856.
 test('a kind this panel does not know keeps the rest of the inbox, is never a link and has no preference',async()=>{
  const newer={...first,id:uuid(9),kind:'rpt.schedule.ready',template:'rpt.schedule.ready',params:{secret:'private'},link_path:'https://invalid.invalid/'};
@@ -210,4 +226,19 @@ test('a request for the complete export tells its owner and carries no value',as
  const listed=fixture(()=>prefs([kind,mandatory,preference])).box;await listed.preferences();
  assert.deepEqual(listed.state.preferences.map(p=>[p.kind,p.mandatory]),[[kind.kind,true],[required,true],[optional,false]]);
  const substituted=fixture(()=>prefs([{...kind,mandatory:false}])).box;await substituted.preferences();assert.equal(substituted.state.preferences.length,0);
+});
+
+// BR-ORG-029 and BR-IDN-011: both are mandatory and say only what the server sent.
+test('the owners read a suspension and its reason, and the issuer reads that an invitation ended',async()=>{
+ const suspended='org.lifecycle.suspension_changed', locked='idn.invitation.locked';
+ const read=async(kind,params)=>{const {box}=fixture(()=>page([{...first,kind,template:kind,params}]));await box.list();return box.state.items[0];};
+ assert.deepEqual((({title,text})=>[title,text])(await read(suspended,{change:'SUSPENDED',reason:'BILLING'})),
+  ['Suspensão da empresa','O Abastevo suspendeu a empresa por situação da cobrança. Você pode consultar os registros permitidos.']);
+ assert.equal((await read(suspended,{change:'REACTIVATED',reason:'LEGAL'})).text,'Terminou a suspensão da empresa por exigência legal.');
+ assert.match((await read(locked,{})).text,/^Um convite que você enviou foi cancelado depois de cinco códigos errados\./);
+ for(const [kind,params] of [[suspended,{}],[suspended,{change:'SUSPENDED'}],[suspended,{change:'SUSPENDED',reason:'OTHER'}],[suspended,{change:'CLOSED',reason:'BILLING'}],
+  [suspended,{change:'SUSPENDED',reason:'BILLING',note:'x'}],[locked,{person:'x'}]])assert.equal(await read(kind,params),undefined);
+ const listed=fixture(()=>prefs([locked,suspended].map(kind=>({kind,mandatory:true,muted:false,revision:0})))).box;await listed.preferences();
+ assert.deepEqual(listed.state.preferences.map(p=>p.title),['Convites cancelados por códigos errados','Suspensão da empresa']);
+ const muted=fixture(()=>prefs([{kind:locked,mandatory:false,muted:true,revision:1}])).box;await muted.preferences();assert.equal(muted.state.preferences.length,0);
 });

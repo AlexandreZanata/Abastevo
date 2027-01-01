@@ -27,7 +27,8 @@ type Tenure struct {
 	Kind              TenureKind
 	SupplierID        string
 	ContractReference string
-	// ExpectedEnd is a calendar day, or empty. Reaching it changes nothing.
+	// ExpectedEnd is a calendar day, or empty. Reaching it
+	// raises one alert and changes nothing else (BR-FLEET-013).
 	ExpectedEnd string
 }
 

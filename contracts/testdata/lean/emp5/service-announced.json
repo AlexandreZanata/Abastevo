@@ -1,0 +1,17 @@
+{"model":"emp5/service-announced","rules":["BR-MAINT-012"],"cases":[
+{"in":{"days":30,"left":300,"used":100},"out":90},
+{"in":{"days":10,"left":365,"used":1},"out":3650},
+{"in":{"days":10,"left":366,"used":1},"out":null},
+{"in":{"days":7,"left":521,"used":1},"out":3647},
+{"in":{"days":7,"left":522,"used":1},"out":null},
+{"in":{"days":7,"left":1042,"used":2},"out":3647},
+{"in":{"days":7,"left":1043,"used":2},"out":null},
+{"in":{"days":30,"left":121000,"used":1000},"out":3630},
+{"in":{"days":30,"left":122000,"used":1000},"out":null},
+{"in":{"days":30,"left":9999000,"used":1000},"out":null},
+{"in":{"days":30,"left":99999000,"used":1000},"out":null},
+{"in":{"days":30,"left":1000000000000,"used":1},"out":null},
+{"in":{"days":30,"left":0,"used":1000},"out":null},
+{"in":{"days":6,"left":121000,"used":1000},"out":null},
+{"in":{"days":30,"left":121000,"used":0},"out":null}
+]}

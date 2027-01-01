@@ -12,11 +12,14 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	dbstationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
+	stationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
 )
 
 const registeredCNPJ = "11222333000181"
@@ -80,6 +83,14 @@ func newStations(t *testing.T) (*panel, *fakeDocuments) {
 
 func decision(kind string) map[string]any {
 	return map[string]any{"decision": kind, "reason": "conferido com a Receita", "checks": map[string]any{"identity": true, "authority": true, "registry": true}}
+}
+
+// reviewed is a decision over request n as the owner reads it now (BR-CLAIM-015).
+func (p *panel) reviewed(n int, kind string) map[string]any {
+	p.t.Helper()
+	body := decision(kind)
+	body["snapshot"] = p.call(p.owner, "GET", "/v1/admin/station-claims/"+claimID(n), nil, 200)["claim"].(map[string]any)["snapshot"]
+	return body
 }
 
 func TestStationClaims_BO30_BO31_QueueDetailAndDocument(t *testing.T) {
@@ -254,13 +265,13 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	p.refused(who, "POST", path, missing, 400, "station-claim.checks-required")
 	p.refused(who, "POST", path, decision("maybe"), 400, "admin.invalid")
 	p.exec(`UPDATE claim_proofs SET expires_at=now()-interval '1 second' WHERE id=$1`, proofID(1))
-	p.refused(who, "POST", path, decision("approved"), 409, "station-claim.no-document")
+	p.refused(who, "POST", path, p.reviewed(1, "approved"), 409, "station-claim.no-document")
 	p.exec(`UPDATE claim_proofs SET expires_at=now()+interval '1 hour' WHERE id=$1`, proofID(1))
 	p.exec(`UPDATE directory_identifiers SET normalized_value='11444777000161' WHERE station_id=$1`, station)
-	p.refused(who, "POST", path, decision("approved"), 409, "station-claim.registry-changed")
+	p.refused(who, "POST", path, p.reviewed(1, "approved"), 409, "station-claim.registry-changed")
 	p.exec(`UPDATE directory_identifiers SET normalized_value=$2 WHERE station_id=$1`, station, registeredCNPJ)
 	p.exec(`UPDATE accounts SET status='deleted' WHERE id=$1`, requester(1))
-	p.refused(who, "POST", path, decision("approved"), 409, "station-claim.account-inactive")
+	p.refused(who, "POST", path, p.reviewed(1, "approved"), 409, "station-claim.account-inactive")
 	p.exec(`UPDATE accounts SET status='active' WHERE id=$1`, requester(1))
 	if got := p.scan(`SELECT concat_ws(' ',(SELECT count(*) FROM claim_decisions),(SELECT count(*) FROM representation_grants),(SELECT count(*) FROM admin_audit_events WHERE action LIKE 'admin.station%'))`); got != "0 0 0" {
 		t.Fatalf("refusals left %q", got)
@@ -269,7 +280,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	if got := p.call(who, "GET", "/v1/admin/station-claims/"+claimID(1), nil, 200); !slices.Equal(got["allowed"].([]any), []any{"approved", "needs_information", "denied"}) {
 		t.Fatalf("allowed %v", got["allowed"])
 	}
-	done := p.call(who, "POST", path, decision("approved"), 200)
+	done := p.call(who, "POST", path, p.reviewed(1, "approved"), 200)
 	grant := done["representation_id"].(string)
 	if got := p.scan(`SELECT concat_ws(' ',g.status,g.operator_cnpj,g.role,o.cnpj,o.source,c.state) FROM representation_grants g
 		JOIN station_operator_revisions o ON o.station_id=g.station_id AND o.valid_to IS NULL JOIN profile_claims c ON c.id=g.claim_id WHERE g.id=$1`, grant); got != "active 11222333000181 administrator 11222333000181 review approved" {
@@ -297,7 +308,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 
 	state := func(action string, want int, code string) {
 		t.Helper()
-		body := map[string]any{"action": action, "reason": "motivo do teste"}
+		body := map[string]any{"action": action, "reason": "motivo do teste", "message": "A representação parou. Escreva para contestar."}
 		if code == "" {
 			p.call(who, "POST", "/v1/admin/station-representations/"+grant+"/state", body, want)
 			return
@@ -306,7 +317,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	}
 	badge := func(want bool) {
 		t.Helper()
-		got, err := (stationpg.ReviewDecisions{Pool: p.suite.Pool}).HasRepresentation(t.Context(), station, registeredCNPJ, func(context.Context, string) (bool, error) { return true, nil })
+		got, err := (stationpg.ReviewDecisions{Pool: p.suite.Pool}).HasRepresentation(t.Context(), station, registeredCNPJ, func(context.Context, string) (bool, error) { return true, nil }, func(context.Context, string) (bool, error) { return true, nil })
 		if err != nil || got != want {
 			t.Fatalf("representation shown %v, %v", got, err)
 		}
@@ -319,7 +330,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	p.exec(`INSERT INTO profile_claims(id,account_id,station_id,operator_cnpj,operator_source,role,scopes,state) SELECT $1,account_id,station_id,operator_cnpj,operator_source,role,scopes,'in_review' FROM profile_claims WHERE id=$2`, claimID(9), claimID(1))
 	p.exec(`INSERT INTO claim_declarations(id,claim_id,nonce_digest,expected_digest,declaration,expires_at) VALUES ($1,$2,'ninth','d','declaração',now()+interval '30 minutes')`, proofID(9), claimID(9))
 	p.exec(`INSERT INTO claim_proofs(id,claim_id,declaration_id,sha256,bytes_size,evidence_kind,object_key,expires_at) SELECT $1,$2,$1,sha256,bytes_size,evidence_kind,object_key||'9',expires_at FROM claim_proofs WHERE id=$3`, proofID(9), claimID(9), proofID(1))
-	p.refused(who, "POST", "/v1/admin/station-claims/"+claimID(9)+"/decide", decision("approved"), 409, "station-claim.representation-state")
+	p.refused(who, "POST", "/v1/admin/station-claims/"+claimID(9)+"/decide", p.reviewed(9, "approved"), 409, "station-claim.representation-state")
 	badge(false)
 	p.exec(`DELETE FROM claim_proofs WHERE claim_id=$1`, claimID(9))
 	p.exec(`DELETE FROM claim_declarations WHERE claim_id=$1`, claimID(9))
@@ -369,8 +380,8 @@ func TestStationClaims_BO04_BO35_PowersAndOwnRequest(t *testing.T) {
 	if got := p.call(self, "GET", one, nil, 200); len(got["allowed"].([]any)) != 0 {
 		t.Fatalf("own request allows %v", got["allowed"])
 	}
-	grant := p.call(p.owner, "POST", one+"/decide", decision("approved"), 200)["representation_id"].(string)
-	body := map[string]any{"action": "suspend", "reason": "motivo do teste"}
+	grant := p.call(p.owner, "POST", one+"/decide", p.reviewed(1, "approved"), 200)["representation_id"].(string)
+	body := map[string]any{"action": "suspend", "reason": "motivo do teste", "message": "A representação parou."}
 	p.refused(self, "POST", "/v1/admin/station-representations/"+grant+"/state", body, 403, "station-claim.own-request")
 	p.refused(reader, "POST", "/v1/admin/station-representations/"+grant+"/state", body, 403, "admin.forbidden")
 	if items := p.call(reader, "GET", "/v1/admin/overview", nil, 200)["items"].([]any); len(items) != 1 || items[0].(map[string]any)["count"] != 0.0 {
@@ -388,8 +399,9 @@ func TestStationClaims_BO33_ConcurrentDecisionCancelAndDeletion(t *testing.T) {
 	var wait sync.WaitGroup
 	for n := 1; n <= 6; n++ {
 		for _, kind := range []string{"approved", "denied"} {
+			body := p.reviewed(n, kind)
 			wait.Go(func() {
-				if w := p.send(p.owner, "POST", "/v1/admin/station-claims/"+claimID(n)+"/decide", decision(kind)); w.Code != http.StatusOK && w.Code != http.StatusConflict {
+				if w := p.send(p.owner, "POST", "/v1/admin/station-claims/"+claimID(n)+"/decide", body); w.Code != http.StatusOK && w.Code != http.StatusConflict {
 					t.Errorf("request %d: %d %s", n, w.Code, w.Body)
 				}
 			})
@@ -417,5 +429,149 @@ func TestStationClaims_BO33_ConcurrentDecisionCancelAndDeletion(t *testing.T) {
 		(SELECT count(*) FROM (SELECT claim_id FROM claim_decisions GROUP BY claim_id HAVING count(*)>1) twice),
 		(SELECT count(*) FROM claim_proofs f JOIN profile_claims c ON c.id=f.claim_id JOIN accounts a ON a.id=c.account_id WHERE a.status='deleted' AND f.expires_at>now()))`); got != "0 0 0 0" {
 		t.Fatalf("invariants %q", got)
+	}
+}
+
+// BR-CLAIM-015: an approval stands on what the reviewer read. Another document,
+// another company or another step of the request in between refuses it, also
+// when the document arrives during the decision, and nothing is written.
+func TestStationClaims_BR_CLAIM_015_ApprovalOverWhatWasRead(t *testing.T) {
+	p, docs := newStations(t)
+	p.request(docs, 1, station, registeredCNPJ, 5)
+	who := p.employee("Análise", "", "claims.read", "claims.decide")
+	path := "/v1/admin/station-claims/" + claimID(1) + "/decide"
+	// second arrives as the product stores it: a new declaration, its document
+	// and, when the delivery is confirmed, the request back in review.
+	second := `WITH d AS (INSERT INTO claim_declarations(id,claim_id,version,nonce_digest,expected_digest,declaration,expires_at,state)
+			VALUES ($1::uuid,$2::uuid,(SELECT max(version)+1 FROM claim_declarations WHERE claim_id=$2::uuid),$1::uuid::text,'d','declaração',now()+interval '30 minutes','consumed') RETURNING id)
+		INSERT INTO claim_proofs(id,claim_id,declaration_id,sha256,bytes_size,evidence_kind,object_key,expires_at)
+		SELECT $1::uuid,$2::uuid,d.id,md5($1::uuid::text)||md5($1::uuid::text),10,'mandate','claims/'||$1::uuid::text,now()+interval '5 hours' FROM d`
+	nothing := func(what string) {
+		t.Helper()
+		if got := p.scan(`SELECT concat_ws(' ',(SELECT count(*) FROM claim_decisions),(SELECT count(*) FROM representation_grants),(SELECT state FROM profile_claims WHERE id=$1))`, claimID(1)); got != "0 0 in_review" {
+			t.Fatalf("%s left %q", what, got)
+		}
+	}
+	p.refused(who, "POST", path, decision("approved"), 409, "station-claim.changed")
+	nothing("an approval that names nothing")
+	for _, c := range []struct {
+		what, sql string
+		args      []any
+	}{
+		{"a document", second, []any{proofID(20), claimID(1)}},
+		{"a document that left", `UPDATE claim_proofs SET status='rejected' WHERE id=$1`, []any{proofID(20)}},
+		{"a step of the request", `UPDATE profile_claims SET updated_at=now() WHERE id=$1`, []any{claimID(1)}},
+		{"the company asked for", `UPDATE profile_claims SET operator_cnpj='' WHERE id=$1`, []any{claimID(1)}},
+	} {
+		read := p.reviewed(1, "approved")
+		p.exec(c.sql, c.args...)
+		p.refused(who, "POST", path, read, 409, "station-claim.changed")
+		read["decision"] = "denied"
+		p.refused(who, "POST", path, read, 409, "station-claim.changed")
+		nothing(c.what)
+	}
+
+	// The document arrives while the decision waits for the request.
+	read := p.reviewed(1, "approved")
+	tx, err := p.f.Admin.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	if _, err := tx.Exec(t.Context(), second, proofID(21), claimID(1)); err != nil {
+		t.Fatal(err)
+	}
+	answer := make(chan int, 1)
+	go func() { answer <- p.send(who, "POST", path, read).Code }()
+	waiting := `SELECT (count(*)>0)::text FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`
+	for deadline := time.Now().Add(10 * time.Second); p.scan(waiting) != "true"; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the decision did not wait for the document")
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if code := <-answer; code != 409 {
+		t.Fatalf("a document that arrived during the decision: %d", code)
+	}
+	nothing("a document during the decision")
+
+	// Who reads again decides over all of them.
+	p.call(who, "POST", path, p.reviewed(1, "approved"), 200)
+	if got := p.scan(`SELECT concat_ws(' ',state,(SELECT status FROM representation_grants)) FROM profile_claims WHERE id=$1`, claimID(1)); got != "approved active" {
+		t.Fatalf("approval %q", got)
+	}
+}
+
+// BR-CLAIM-020: who suspends says why to the person. The internal reason never
+// leaves the back office, and a return shows the decision again.
+func TestStationClaims_BR_CLAIM_020_ThePersonReadsWhyItStopped(t *testing.T) {
+	p, docs := newStations(t)
+	p.request(docs, 1, station, registeredCNPJ, 5)
+	who := p.employee("Análise", "", "claims.read", "claims.decide", "claims.authority")
+	grant := p.call(who, "POST", "/v1/admin/station-claims/"+claimID(1)+"/decide", p.reviewed(1, "approved"), 200)["representation_id"].(string)
+	path := "/v1/admin/station-representations/" + grant + "/state"
+	told := func(status, message string) {
+		t.Helper()
+		store := stationpg.ClaimStore{Q: dbstationprofile.New(p.suite.Pool)}
+		claim, err := stationapp.ClaimStatus(t.Context(), store, requester(1), claimID(1))
+		if err != nil || claim.RepresentationStatus != status || claim.ReviewMessage != message {
+			t.Fatalf("the person reads %q %q, want %q %q: %v", claim.RepresentationStatus, claim.ReviewMessage, status, message, err)
+		}
+	}
+	const internal, message = "denúncia interna 77", "Suspensa: a empresa do posto pediu. Conteste por aqui."
+	told("active", "conferido com a Receita")
+	p.refused(who, "POST", path, map[string]any{"action": "suspend", "reason": internal}, 400, "station-claim.message-required")
+	p.refused(who, "POST", path, map[string]any{"action": "suspend", "reason": internal, "message": "  "}, 400, "station-claim.message-required")
+	p.refused(who, "POST", path, map[string]any{"action": "suspend", "reason": internal, "message": strings.Repeat("a", 501)}, 400, "admin.invalid")
+	told("active", "conferido com a Receita")
+	p.call(who, "POST", path, map[string]any{"action": "suspend", "reason": internal, "message": message}, 200)
+	told("suspended", message)
+	p.call(who, "POST", path, map[string]any{"action": "reactivate", "reason": internal}, 200)
+	told("active", "conferido com a Receita")
+	p.call(who, "POST", path, map[string]any{"action": "end", "reason": internal}, 200)
+	told("revoked", "conferido com a Receita")
+}
+
+// VAL-17: two people ask for one station at the same minute and both send a
+// document. Nobody has an authority before a decision, one approval gives one
+// to who was approved and nothing to the other, and the decision that lost the
+// race is a conflict. A representation belongs to an account, not to a company.
+func TestStationClaims_VAL_17_TwoPeopleAskForOneStation(t *testing.T) {
+	p, docs := newStations(t)
+	p.request(docs, 1, station, registeredCNPJ, 5)
+	p.request(docs, 2, station, registeredCNPJ, 5)
+	authority := func(n int) bool {
+		t.Helper()
+		_, found, err := (stationpg.ReviewDecisions{Pool: p.suite.Pool}).ActiveGrant(t.Context(), requester(n), station)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if authority(1) || authority(2) {
+		t.Fatal("an authority before any decision")
+	}
+	reviewers := []person{p.employee("Ana", "", "claims.read", "claims.decide"), p.employee("Beto", "", "claims.read", "claims.decide")}
+	path := "/v1/admin/station-claims/" + claimID(1) + "/decide"
+	body := p.reviewed(1, "approved")
+	codes := make([]int, len(reviewers))
+	var wait sync.WaitGroup
+	for i, who := range reviewers {
+		wait.Go(func() { codes[i] = p.send(who, "POST", path, body).Code })
+	}
+	wait.Wait()
+	slices.Sort(codes)
+	if !slices.Equal(codes, []int{200, 409}) {
+		t.Fatalf("two decisions at once: %v", codes)
+	}
+	if !authority(1) || authority(2) {
+		t.Fatalf("authorities %t and %t, want one and none", authority(1), authority(2))
+	}
+	got := p.scan(`SELECT concat_ws(' ',(SELECT state FROM profile_claims WHERE id=$1),(SELECT count(*) FROM claim_decisions),
+		(SELECT count(*) FROM admin_audit_events e JOIN admin_sessions s ON s.id=e.session_id WHERE e.target_id=$2::text AND s.member_id IS NOT NULL))`, claimID(2), claimID(1))
+	if got != "in_review 1 1" {
+		t.Fatalf("the other request, the decisions and their audit: %q", got)
 	}
 }

@@ -66,10 +66,15 @@ func TestDeviceViewOmitsPersonalProofAndInventedSync(t *testing.T) {
 			t.Fatal("personal authority field exposed", field)
 		}
 	}
-	forgedSync := record.EnrolledAt
+	received := record.EnrolledAt.Add(time.Hour)
+	record.LastSyncAt = &received
+	if view, err := deviceView(scope, record); err != nil || view["last_sync_at"] != &received {
+		t.Fatal("the last record of the device is missing", err)
+	}
+	forgedSync := record.EnrolledAt.Add(-time.Hour)
 	record.LastSyncAt = &forgedSync
 	if _, err := deviceView(scope, record); err == nil {
-		t.Fatal("uninstalled sync producer accepted")
+		t.Fatal("a sync before the enrolment accepted")
 	}
 	result := app.DeviceResult{Device: record, OperationID: "10000000-0000-4000-8000-000000000005"}
 	if _, err := deviceResult(scope, app.DeviceCommand{OperationID: result.OperationID, Label: "Synthetic work phone"}, result); err == nil {

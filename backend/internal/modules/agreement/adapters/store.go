@@ -89,6 +89,9 @@ func mapPGErr(err error) error {
 			return app.ErrOperationReused
 		case "23514", "P0001":
 			return app.ErrConflict
+		case "23503":
+			// A station, vehicle or employee that is not there.
+			return app.ErrNotFound
 		}
 	}
 	return app.ErrUnavailable

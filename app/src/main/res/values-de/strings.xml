@@ -777,7 +777,7 @@
     <string name="capture_submit_failed">Warteschlange nicht erstellt (%1$s). Nichts gesendet.</string>
     <string name="station_profile_title">Tankstellenprofil</string>
     <string name="station_profile_unavailable">Profil nicht verfügbar. Bei Verbindung erneut versuchen.</string>
-    <string name="station_profile_verified">Geprüfte Vertretung</string>
+    <string name="station_profile_verified">Geprüfter Vertreter des Unternehmens</string>
     <string name="station_profile_stale">Veraltete Prüfung · zur Kontrolle verbinden</string>
     <string name="station_profile_unclaimed">Nicht beanspruchtes Profil</string>
     <string name="station_profile_representation_note">Vertretung ist unabhängig von Kraftstoffqualität, Preisen und Gemeinschaftsbewertungen.</string>
@@ -1278,7 +1278,7 @@
     <string name="ev_operation_unknown">Betrieb, Öffnungszeiten und Verfügbarkeit sind nicht bestätigt.</string>
     <string name="ev_fail_primary">Diese Ladestation ist ausgefallen</string>
     <string name="ev_replanned">Neu geplant mit der Ankunftsladung an der ausgefallenen Station. Energie der ausgefallenen Station wurde nicht angerechnet.</string>
-    <string name="ev_no_live">Live-Verfügbarkeit, Reservierung und garantierte Leistung sind nicht verfügbar.</string>
+    <string name="ev_no_live">Es gibt keine Live-Verfügbarkeit und keine Reservierung. Leistung und Ankunft sind nicht garantiert.</string>
     <string name="ev_save">Elektrische Fahrt speichern</string>
     <string name="ev_saved">Fahrt gespeichert</string>
     <string name="ev_downloads">Karten herunterladen</string>

@@ -25,7 +25,7 @@ func TestTripStopsThroughComposedCompanyHTTP(t *testing.T) {
 	x := tripStopsFixture(t)
 	// The composed FLEET-007 assessment of the assign warning reads open
 	// work-order holds (EMP-MAINT-005), like the production runtime role.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders,org_work_order_past_holds,org_maintenance_plans,org_maintenance_occurrences TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	router := chi.NewRouter()

@@ -777,7 +777,7 @@
     <string name="capture_submit_failed">无法加入队列（%1$s），尚未发送任何内容。</string>
     <string name="station_profile_title">加油站资料</string>
     <string name="station_profile_unavailable">资料不可用，请在联网后重试。</string>
-    <string name="station_profile_verified">代表资格已验证</string>
+    <string name="station_profile_verified">企业代表已验证</string>
     <string name="station_profile_stale">验证信息已过时，请联网核实</string>
     <string name="station_profile_unclaimed">尚未认领的资料</string>
     <string name="station_profile_representation_note">代表资格与燃料质量、价格及社区评价无关。</string>
@@ -1278,7 +1278,7 @@
     <string name="ev_operation_unknown">运营、营业时间和可用性未确认。</string>
     <string name="ev_fail_primary">此充电器故障</string>
     <string name="ev_replanned">已从故障充电器的到达电量重新规划，未计入故障设备的电量。</string>
-    <string name="ev_no_live">不提供实时可用性、预约或保证功率。</string>
+    <string name="ev_no_live">不提供实时可用性和预约。不保证功率和到达。</string>
     <string name="ev_save">保存电动行程</string>
     <string name="ev_saved">行程已保存</string>
     <string name="ev_downloads">下载地图</string>

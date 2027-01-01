@@ -58,7 +58,7 @@ func suspensionOnFixture(t *testing.T, fx legalFixtureState) suspensionFixtureSt
 	if e != nil {
 		t.Fatal(e)
 	}
-	store := &adapters.SuspensionStore{Roots: adapters.NewStore(fx.f.Runtime), Proof: runner, NewID: jobs.NewUUIDv4}
+	store := &adapters.SuspensionStore{Roots: adapters.NewStore(fx.f.Runtime), Proof: runner, NewID: jobs.NewUUIDv4, Audit: suspensionTrail(t, fx.f), Notices: memberInbox(t, fx.f, adapters.SuspensionNoticeKind())}
 	return suspensionFixtureState{fx, runner, adminService, session, credentials, key, store, app.SuspensionService{Enabled: true, Runner: runner, Repository: store}}
 }
 func (fx suspensionFixtureState) change(t *testing.T, action app.SuspensionAction, rev int64, key string) (adminapp.MutationResult, error) {

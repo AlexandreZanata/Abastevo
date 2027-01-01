@@ -91,6 +91,9 @@ echo "== business rules and forum agenda =="
 python3 "$ROOT/scripts/rule_contracts.py" check
 python3 -m unittest scripts.tests.test_rule_contracts scripts.tests.test_forum_agenda
 
+echo "== layers and boundaries of the apps =="
+python3 -B -m unittest scripts.tests.test_android_architecture scripts.tests.test_source_boundaries
+
 echo "== Android release guards =="
 python3 -m unittest discover -s "$ROOT/scripts/android" -p 'test_*.py'
 
@@ -131,7 +134,8 @@ make -C "$ROOT" test-seo
 echo "== CI, release and source tooling =="
 for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backend-integration-shard test-api-parity \
     test-anp-source-census test-anp-source-canary test-enforcement-privacy test-quick-path-selection test-enterprise-protection test-fiscal-checks \
-    test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
+    test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql \
+    test-station-retention-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
 python3 "$ROOT/scripts/make-anp-source-cases.py" --check
@@ -226,6 +230,17 @@ if [[ -n "$SCAN_LIST" ]]; then
             exit 1
         fi
     fi
+fi
+
+# The offline auditor of Mercado, with the reader built from this tree: without
+# MARKET_READER its tests of the real reader are skipped. They also read their
+# own README, so a change of that text alone starts them too. The build has the
+# settings of check-rust-fast.sh and reuses its files.
+if runs rust && grep -Eq '^(tools/(market-audit|market-prep|station-prep)/|backend/internal/platform/municipalities/ibge-municipalities\.json$|scripts/quick-verify\.sh$)' <<< "$CHANGED_ALL"; then
+    echo "== Mercado offline auditor with the real reader =="
+    CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked --manifest-path "$ROOT/tools/station-prep/Cargo.toml" --bin prepare_market
+    MARKET_READER="$ROOT/tools/station-prep/target/debug/prepare_market" \
+        python3 -B -m unittest discover -s "$ROOT/tools/market-audit/tests"
 fi
 
 if [[ "$SELECTION" == "docs-only" ]]; then

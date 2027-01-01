@@ -134,14 +134,15 @@ func TestWorkshopOccurrenceRejectsStaleActiveRevisionAndRetiredIdentity(t *testi
 		return matrixCall(t, x.deviceFixtureState, router, actor, path+route, request, 200, "", "", nil)
 	}
 	plan := call("save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "SAVE", "asset_id": x.vehicle.AssetID,
-		"name": "Synthetic service", "time_interval_days": 30, "time_lead_days": 5, "baseline_day": "2026-09-01", "eval_day": "2026-09-10", "rebase_rule": "ACTUAL"})["result"].(map[string]any)
+		"name": "Synthetic service", "time_interval_days": 30, "time_lead_days": 5, "baseline_day": daysAgo(40), "eval_day": daysAgo(40), "rebase_rule": "ACTUAL"})["result"].(map[string]any)
 	current := func() map[string]any { return call("list", map[string]any{})["plans"].([]any)[0].(map[string]any) }
 	row := current()
-	if row["occurrence_revision"] != float64(1) || row["occurrence_id"] != plan["occurrence_id"] {
+	// The state is the one of today, not of the day that the request sends.
+	if row["occurrence_revision"] != float64(1) || row["occurrence_id"] != plan["occurrence_id"] || plan["state"] != "OVERDUE" || row["occurrence_state"] != "OVERDUE" {
 		t.Fatal("missing occurrence basis")
 	}
 	action := func(kind string, revision int) map[string]any {
-		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": kind, "plan_id": plan["plan_id"], "eval_day": "2026-10-01", "occurrence_id": row["occurrence_id"], "revision": revision}
+		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": kind, "plan_id": plan["plan_id"], "eval_day": daysAgo(3), "occurrence_id": row["occurrence_id"], "revision": revision}
 	}
 	commands := []map[string]any{action("RECOMPUTE", 1), action("RECOMPUTE", 1)}
 	status := func(body map[string]any) int {

@@ -153,7 +153,8 @@ With two or more [establishments](establishments.md#requests), `cash/read`,
   OTHER. Only SETTLE and REFUND can be matched. Either can be reversed,
   as can WRITE_OFF. A reversed
   transaction shows matched=false. Never send a reference or digest back.
-  All cursors are private, up to 2048 characters. Empty iff no more pages.
+  All cursors are private, up to 2048 characters. Empty iff no more pages. The
+  cursor of a month carries its frozen totals, whatever their size.
   A part of a larger bank transaction also has `transaction_centavos`, and
   an event with a declared [day](corrections.md#day-of-the-fact) has `occurred_on`.
 - For SETTLE, REFUND, MATCH and REVERSE, `cash/record` accepts

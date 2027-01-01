@@ -120,3 +120,35 @@ func TestSweepRunsWithoutPrivateStorage(t *testing.T) {
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
 }
+
+// BR-CLAIM-036: the same pass erases the challenges that ended a day ago
+// without a document, also on a server without private storage, and a failure
+// fails the pass.
+func TestSweepErasesUnusedStationChallenges(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	if _, err := pool.Exec(t.Context(), `WITH s AS (INSERT INTO directory_stations(id,display_name) VALUES (gen_random_uuid(),'Posto Sintético') RETURNING id),
+		c AS (INSERT INTO profile_claims(id,account_id,station_id,operator_cnpj,operator_source,role,scopes,state,policy_version)
+			SELECT gen_random_uuid(),gen_random_uuid(),s.id,'11222333000181','registry','manager','profile.edit','draft','profile-v1' FROM s, generate_series(1,2) RETURNING id)
+		INSERT INTO claim_declarations(id,claim_id,nonce_digest,expected_digest,declaration,expires_at)
+		SELECT gen_random_uuid(),id,id::text,id::text,'synthetic',now()-make_interval(hours=>22+(row_number() OVER ())::int) FROM c`); err != nil {
+		t.Fatal(err)
+	}
+	documents := stationapp.ProofPorts{Proofs: stationpg.ProofStore{Q: dbstationprofile.New(pool)}}
+	passed := func(context.Context) (evidenceapp.SweepReport, error) {
+		return evidenceapp.SweepReport{HealthKnown: true}, nil
+	}
+	for range 2 {
+		if _, err := withStationDocuments(passed, documents)(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var left string
+		if err := pool.QueryRow(t.Context(), `SELECT string_agg(state||' '||declaration, ',' ORDER BY expires_at) FROM claim_declarations`).Scan(&left); err != nil || left != "expired ,active synthetic" {
+			t.Fatalf("challenges %q, %v", left, err)
+		}
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := withStationDocuments(passed, documents)(gone); err == nil {
+		t.Fatal("a failed erasure passed as success")
+	}
+}

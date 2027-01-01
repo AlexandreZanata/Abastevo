@@ -20,6 +20,8 @@ type Proof struct {
 	Kind      string
 	Status    string
 	ExpiresAt time.Time
+	// ReceivedAt is when the document first arrived.
+	ReceivedAt time.Time
 }
 
 // ProofStore persists proof metadata.
@@ -40,6 +42,10 @@ type ProofStore interface {
 	// another document has it.
 	RestoreProof(ctx context.Context, id string) error
 	BumpAttempts(ctx context.Context, declarationID string) (int64, error)
+	// NoteReceived audits a stored document once, however often it is confirmed.
+	NoteReceived(ctx context.Context, id string) error
+	// EraseUnusedChallenges erases the expired challenges that no document used.
+	EraseUnusedChallenges(ctx context.Context, limit int) (int64, error)
 }
 
 // ProofRow is the stored proof.
@@ -54,6 +60,7 @@ type ProofRow struct {
 	ObjectKey     string
 	Status        string
 	ExpiresAt     time.Time
+	CreatedAt     time.Time
 }
 
 // ProofBytes stores and deletes immutable proof objects behind
@@ -192,7 +199,13 @@ func confirm(ctx context.Context, ports ProofPorts, row ProofRow) (live bool, er
 			return err
 		}
 		live = stored.Status == "received" || stored.Status == "verified"
-		if !live || !profiledomain.ClaimOpen(claim.State) {
+		if !live {
+			return nil
+		}
+		if err := proofs.NoteReceived(ctx, row.ID); err != nil {
+			return err
+		}
+		if !profiledomain.ClaimOpen(claim.State) {
 			return nil
 		}
 		_, err = claims.SetClaimState(ctx, claim.ID, claim.State, "in_review")
@@ -284,6 +297,6 @@ func mapProof(row ProofRow) Proof {
 	return Proof{
 		ID: row.ID, ClaimID: row.ClaimID, SHA256: row.SHA256,
 		BytesSize: row.BytesSize, Format: row.Format, Kind: row.Kind,
-		Status: row.Status, ExpiresAt: row.ExpiresAt,
+		Status: row.Status, ExpiresAt: row.ExpiresAt, ReceivedAt: row.CreatedAt,
 	}
 }

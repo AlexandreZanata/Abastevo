@@ -41,6 +41,8 @@ function conflicts(agenda: Agenda, from: string, to: string) {
     reservations: matching.filter(r => r.state === 'CONFIRMED').length,
     requests: matching.filter(r => r.state === 'REQUESTED').length,
     blocks: blocked.length,
+    // An open hold has no known end, so the server refuses every later window.
+    workshop: agenda.availability.causes.some(c => c.kind === 'MAINTENANCE_HOLD'),
     partial: agenda.more || agenda.availability.missing.length > 0 ||
       matching.some(r => !['REQUESTED','CONFIRMED','CANCELLED','EXPIRED','FULFILLED','NO_SHOW'].includes(r.state)),
   };
@@ -268,8 +270,9 @@ export function missionStateLabel(m: Mission): string {
   }
 }
 const DENIED = 'Seu acesso a estas missões não pôde ser confirmado. Atualize seus acessos.';
-// A held window: another reservation or block already takes this time.
-const OVERLAP = 'O veículo já está reservado ou bloqueado no horário desta missão, e nada foi pedido. Veja a agenda abaixo; você pode trocar o veículo ou o planejamento.';
+// A held window: another reservation or block already takes this time, or the
+// vehicle is in the workshop, which takes every time until its return.
+const OVERLAP = 'O veículo já está reservado ou bloqueado no horário desta missão, ou está na oficina, e nada foi pedido. Veja a agenda abaixo; você pode trocar o veículo ou o planejamento. Se ele já voltou da oficina, registre a volta: na ordem de serviço, use “Liberar veículo”.';
 const FRESH = 'Sua confirmação de acesso expirou. Entre novamente.';
 const ASSIGNEE_PAGES = 20;
 interface Intent { kind: CommandKind; mission: string; body: MissionCommandBody }

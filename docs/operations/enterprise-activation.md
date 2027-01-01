@@ -309,9 +309,11 @@ change.
 
 `ANPFUEL_ENTERPRISE_SCHEDULED_WORK_ENABLED=true` on the `api` and `worker`
 containers, beside the enterprise switch, starts the daily escalation of
-findings that nobody took (B-BR-EMP-850..852). Turn it on only after the served
-panel knows the `find.finding.overdue` notice. The first run tells, per company,
-at most 500 findings that already are 15 days old or older. Rollback: remove the
+findings that nobody took (B-BR-EMP-850..852) and the daily alert of assets held
+from others whose expected end was reached (B-BR-EMP-684). Turn it on only after
+the served panel knows the `find.finding.overdue` and `fleet.tenure.ended`
+notices. The first run tells, per company, at most 500 findings that already are
+15 days old or older and at most 500 ends that already passed. Rollback: remove the
 entry from both containers; marks and sent notices stay.
 
 With private storage configured the same switch also lets companies create and

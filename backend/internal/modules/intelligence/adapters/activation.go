@@ -2,11 +2,9 @@ package adapters
 
 import (
 	"context"
-	"strconv"
 
 	intelligence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
-	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 )
 
 // Keep the allowlist explicit. New types (especially location data) must
@@ -32,6 +30,7 @@ func activationTypes(p app.ActivationPermissions) []string {
 }
 
 func readActivation(ctx context.Context, q *intelligence.Queries, org string, p app.ActivationPermissions) (*app.ActivationView, error) {
+	p.Records = app.ReadableRecords{}
 	if p == (app.ActivationPermissions{}) {
 		return nil, nil
 	}
@@ -64,15 +63,4 @@ func readActivation(ctx context.Context, q *intelligence.Queries, org string, p 
 		}
 	}
 	return out, nil
-}
-
-func syncReviewValue(activation *app.ActivationView) app.KPIValueView {
-	value := app.KPIValueView{IndicatorID: "IND-015", NamePT: "Envios offline aguardando decisão", Unit: "count", MethodVersion: intel.KPIVersion}
-	if activation == nil || activation.SyncPendingReview == nil {
-		value.Status, value.InsufficiencyReason = "INSUFFICIENT_DATA", string(intel.ReasonMethodUnsupported)
-		return value
-	}
-	value.Status, value.Numerator = "COMPUTED", *activation.SyncPendingReview
-	value.DisplayValue = strconv.FormatInt(value.Numerator, 10)
-	return value
 }

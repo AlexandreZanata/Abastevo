@@ -373,7 +373,7 @@ Scope: `idn.employee.read` held in a `UNIT` or `TEAM` scope covers employees who
 
 ## 9. Events, notifications and integrations
 
-Produced: `idn.employee.created`, `idn.employee.changed`, `idn.employee.terminated`, `idn.employee.merged`, `idn.driver_profile.changed`, `idn.driver_profile.removed`, `idn.invitation.issued`, `idn.invitation.accepted`, `idn.invitation.declined`, `idn.invitation.revoked`, `idn.code.issued`, `idn.code.used`, `idn.code.locked`, `idn.membership.activated`, `idn.membership.suspended`, `idn.membership.reactivated`, `idn.membership.ended`, `idn.device.enrolled`, `idn.device.revoked`. No event carries a secret, a contact or a name (BR-AUD-004, BR-PRIV-008).
+Produced: `idn.employee.created`, `idn.employee.changed`, `idn.employee.terminated`, `idn.employee.merged`, `idn.driver_profile.changed`, `idn.driver_profile.removed`, `idn.invitation.issued`, `idn.invitation.accepted`, `idn.invitation.declined`, `idn.invitation.revoked`, `idn.invitation.locked`, `idn.code.issued`, `idn.code.used`, `idn.code.locked`, `idn.membership.activated`, `idn.membership.suspended`, `idn.membership.reactivated`, `idn.membership.ended`, `idn.device.enrolled`, `idn.device.revoked`. No event carries a secret, a contact or a name (BR-AUD-004, BR-PRIV-008).
 
 Consumed: `org.organization.archived` and `org.organization.closed` (revoke tokens; end memberships at closure); `org.unit.archived` (clear home unit); `auth.assignment.ended` (an `ACTIVE` membership left with no assignment is reported to administrators); the existing account-deletion event (BR-IDN-042).
 
@@ -503,8 +503,9 @@ The first committed response supplies a 256-bit code, a fragment-only panel link
 and that link as QR payload. The panel rendering and recipient flow retain their
 own tasks. The database retains a keyed verifier only; key rotation requires
 reissue. Status/list responses never contain the verifier or delivery. Notices
-remain PENDING_NOTIFICATION_CORE. Expiry materializes at actual scoped manager
-access and ends unused reservations; IDN-005 must enforce time/context again on
-every redemption and implement the public uniform-failure/attempt limits. No
-scheduled notification delivery, public redemption, provider or device acceptance
+remain PENDING_NOTIFICATION_CORE, except the end of an invitation by five wrong
+secrets: its issuer reads `idn.invitation.locked` in the inbox (BR-IDN-011).
+Expiry materializes at actual scoped manager access and ends unused reservations;
+IDN-005 must enforce time/context again on every redemption and implement the
+public uniform-failure/attempt limits. No scheduled notification delivery, public redemption, provider or device acceptance
 is claimed by IDN-004. The feature plane remains off by default.

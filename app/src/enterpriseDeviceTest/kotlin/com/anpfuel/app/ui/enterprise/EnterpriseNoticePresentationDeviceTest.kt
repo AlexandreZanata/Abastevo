@@ -14,6 +14,7 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.notice.CompanyNoticeViewState
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.notice.CompanyNotice
 import com.anpfuel.domain.enterprise.notice.CompanyNoticePage
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
@@ -72,6 +73,21 @@ class EnterpriseNoticePresentationDeviceTest {
         shown("Foi pedido o encerramento da empresa")
         shown("Esta versão do app ainda não conhece este aviso.")
         assertEquals(listOf(id(11)), taps)
+    }
+
+    @Test fun aSuspensionAnInvitationAndTheFleetSayWhatHappened() {
+        val fleet = CompanyNoticeSubject.Fleet.Need.entries.mapIndexed { n, need -> notice(23 + n, CompanyNoticeSubject.Fleet(need, 7)) }
+        panel(open.copy(page = CompanyNoticePage(listOf(
+            notice(20, CompanyNoticeSubject.Suspension(EnterpriseSuspensionReason.BILLING, ended = false)),
+            notice(21, CompanyNoticeSubject.Suspension(EnterpriseSuspensionReason.OWNER_REQUEST, ended = true)),
+            notice(22, CompanyNoticeSubject.InvitationLocked),
+        ) + fleet, null)))
+        shown("O Abastevo suspendeu a empresa. Motivo da suspensão: cobrança.")
+        shown("A suspensão da empresa terminou.")
+        shown("Um convite que você enviou foi cancelado depois de cinco códigos errados.")
+        shown("Veículos ou equipamentos de terceiros que chegaram ao término previsto: 7.")
+        shown("Manutenções preventivas que venceram: 7.")
+        shown("sem leitura do medidor além do prazo da empresa: 7.")
     }
 
     @Test fun theListOfNewNoticesIsAskedAgainFromTheServer() {

@@ -110,8 +110,11 @@ func TestEraseAccountStationIntake(t *testing.T) {
 	if after := list(`SELECT decided_at::text FROM station_corrections WHERE status='accepted'`); !slices.Equal(after, decided) {
 		t.Errorf("the decision moved from %v to %v", decided, after)
 	}
-	if n := list(`SELECT decision FROM suggestion_decisions UNION ALL SELECT decision FROM station_correction_decisions ORDER BY 1`); !slices.Equal(n, []string{"accepted", "approved", "rejected", "rejected"}) {
+	if n := list(`SELECT decision FROM suggestion_decisions UNION ALL SELECT decision FROM station_correction_decisions ORDER BY 1`); !slices.Equal(n, []string{"accepted", "approved", "cancelled", "cancelled", "rejected", "rejected"}) {
 		t.Errorf("decisions %v", n)
+	}
+	if n := list(`SELECT c.field||' '||d.reason||' '||d.decider_kind||d.decider_id FROM station_correction_decisions d JOIN station_corrections c ON c.id=d.correction_id WHERE d.decision='cancelled' ORDER BY 1`); !slices.Equal(n, []string{"address the account was deleted owner", "location the account was deleted owner"}) {
+		t.Errorf("cancelled corrections %v", n)
 	}
 	station, err := mustUUID(correctionStationID)
 	if err != nil {

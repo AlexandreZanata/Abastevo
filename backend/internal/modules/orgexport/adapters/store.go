@@ -131,10 +131,10 @@ func instant(v pgtype.Timestamptz) time.Time {
 }
 
 type viewRow struct {
-	ID, Kind, Parameters, ParametersDigest, State, FailureCode, ObjectSha256, MediaType string
-	Attempts, MaxAttempts                                                               int16
-	ObjectBytes, RowCount                                                               int64
-	RequestedAt, AsOf, ReadyAt, ExpiresAt, FailedAt, ExpiredAt                          pgtype.Timestamptz
+	ID, Kind, Parameters, ParametersDigest, State, FailureCode, ObjectSha256, MediaType, Manifest string
+	Attempts, MaxAttempts                                                                         int16
+	ObjectBytes, RowCount                                                                         int64
+	RequestedAt, AsOf, ReadyAt, ExpiresAt, FailedAt, ExpiredAt                                    pgtype.Timestamptz
 }
 
 func viewOf(r viewRow) (app.View, error) {
@@ -142,7 +142,7 @@ func viewOf(r viewRow) (app.View, error) {
 		Attempts: int(r.Attempts), MaxAttempts: int(r.MaxAttempts), FailureCode: domain.FailureCode(r.FailureCode), SHA256: r.ObjectSha256,
 		RequestedAt: instant(r.RequestedAt), AsOf: instant(r.AsOf), ReadyAt: instant(r.ReadyAt), ExpiresAt: instant(r.ExpiresAt), FailedAt: instant(r.FailedAt), ExpiredAt: instant(r.ExpiredAt)}
 	if r.ObjectSha256 != "" {
-		v.MediaType, v.Bytes, v.Rows = r.MediaType, r.ObjectBytes, r.RowCount
+		v.MediaType, v.Bytes, v.Rows, v.Manifest = r.MediaType, r.ObjectBytes, r.RowCount, []byte(r.Manifest)
 	}
 	if v.Validate() != nil {
 		return app.View{}, app.ErrUnavailable
@@ -280,7 +280,7 @@ func (s *Store) readTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, me
 	}
 	v, err := viewOf(viewRow{ID: row.ID, Kind: row.Kind, Parameters: row.Parameters, ParametersDigest: row.ParametersDigest, State: row.State, FailureCode: row.FailureCode,
 		ObjectSha256: row.ObjectSha256, MediaType: row.MediaType, Attempts: row.Attempts, MaxAttempts: row.MaxAttempts, ObjectBytes: row.ObjectBytes, RowCount: row.RowCount,
-		RequestedAt: row.RequestedAt, AsOf: row.AsOf, ReadyAt: row.ReadyAt, ExpiresAt: row.ExpiresAt, FailedAt: row.FailedAt, ExpiredAt: row.ExpiredAt})
+		RequestedAt: row.RequestedAt, AsOf: row.AsOf, ReadyAt: row.ReadyAt, ExpiresAt: row.ExpiresAt, FailedAt: row.FailedAt, ExpiredAt: row.ExpiredAt, Manifest: row.Manifest})
 	if err != nil {
 		return app.View{}, err
 	}
@@ -346,7 +346,7 @@ func (s *Store) List(ctx context.Context, scope kernel.OrgScope, actor app.Actor
 			}
 			v, err := viewOf(viewRow{ID: row.ID, Kind: row.Kind, Parameters: row.Parameters, ParametersDigest: row.ParametersDigest, State: row.State, FailureCode: row.FailureCode,
 				ObjectSha256: row.ObjectSha256, MediaType: row.MediaType, Attempts: row.Attempts, MaxAttempts: row.MaxAttempts, ObjectBytes: row.ObjectBytes, RowCount: row.RowCount,
-				RequestedAt: row.RequestedAt, AsOf: row.AsOf, ReadyAt: row.ReadyAt, ExpiresAt: row.ExpiresAt, FailedAt: row.FailedAt, ExpiredAt: row.ExpiredAt})
+				RequestedAt: row.RequestedAt, AsOf: row.AsOf, ReadyAt: row.ReadyAt, ExpiresAt: row.ExpiresAt, FailedAt: row.FailedAt, ExpiredAt: row.ExpiredAt, Manifest: row.Manifest})
 			if err != nil {
 				return err
 			}
@@ -552,7 +552,7 @@ func (s *Store) Provisional(ctx context.Context, scope kernel.OrgScope, c app.Cl
 		return domain.ErrInvalid
 	}
 	return s.fenced(ctx, scope, c, func(queries *q.Queries) (bool, error) {
-		n, err := queries.RecordProvisionalExport(ctx, q.RecordProvisionalExportParams{OrgID: o.OrgID, ID: o.ExportID, Lease: c.Lease, ObjectSha256: o.SHA256, ObjectBytes: o.Bytes, RowCount: o.Rows, MediaType: o.MediaType})
+		n, err := queries.RecordProvisionalExport(ctx, q.RecordProvisionalExportParams{OrgID: o.OrgID, ID: o.ExportID, Lease: c.Lease, ObjectSha256: o.SHA256, ObjectBytes: o.Bytes, RowCount: o.Rows, MediaType: o.MediaType, Manifest: string(c.Manifest)})
 		return n == 1, err
 	})
 }

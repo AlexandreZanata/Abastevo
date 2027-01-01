@@ -10,6 +10,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
  */
 object LeanContract {
     fun replay(model: String, answer: (Map<String, Any?>) -> Any?) {
+        @Suppress("UNCHECKED_CAST")
+        replayAny(model) { answer(it as Map<String, Any?>) }
+    }
+
+    /** The same for a model whose input is one text. */
+    fun replayText(model: String, answer: (String) -> Any?) = replayAny(model) { answer(it as String) }
+
+    private fun replayAny(model: String, answer: (Any?) -> Any?) {
         val name = "contracts/testdata/lean/$model.json"
         val file = listOf(File("../$name"), File(name)).firstOrNull(File::isFile) ?: error("Missing $name")
         val root = Reader(file.readText()).value() as Map<*, *>
@@ -17,8 +25,7 @@ object LeanContract {
         val cases = root["cases"] as List<*>
         assertTrue(cases.isNotEmpty(), "$model has no cases")
         for (case in cases) {
-            @Suppress("UNCHECKED_CAST")
-            val input = (case as Map<*, *>)["in"] as Map<String, Any?>
+            val input = (case as Map<*, *>)["in"]
             assertEquals(case["out"], answer(input), "$model $input")
         }
     }

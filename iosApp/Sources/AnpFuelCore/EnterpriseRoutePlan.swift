@@ -1,8 +1,8 @@
 import Foundation
 
 /// One point of the company's route plan (Android `RouteWaypoint`). A text-only stop has no coordinates.
-public struct EnterpriseRouteStop: Equatable, Sendable, Identifiable, CustomStringConvertible {
-    public enum Source: String, Sendable {
+public struct EnterpriseRouteStop: Codable, Equatable, Sendable, Identifiable, CustomStringConvertible {
+    public enum Source: String, Codable, Sendable {
         case organizationPlace = "ORGANIZATION_PLACE"
         case stationCatalog = "STATION_CATALOG"
         case offlineMapSearch = "OFFLINE_MAP_SEARCH"
@@ -20,20 +20,28 @@ public struct EnterpriseRouteStop: Equatable, Sendable, Identifiable, CustomStri
 }
 
 /// What the company asked the route to avoid (BR-ROUTE-004).
-public struct EnterpriseRouteOptions: Equatable, Sendable {
+public struct EnterpriseRouteOptions: Codable, Equatable, Sendable {
     public let avoidToll: Bool
     public let avoidMotorway: Bool
     public let avoidFerry: Bool
     public let avoidUnpaved: Bool
 }
 
-/// The open trip's route plan, read with the trip field and kept in memory only (Android `TripFieldWire.plan`).
+/// The open trip's route plan, read with the trip field (Android `TripFieldWire.plan`). The one that the driver follows is
+/// kept in the protected copy of the company; a newer one stays in memory until it is accepted.
 /// Zero postfix unwrap operators anywhere in this file.
-public struct EnterpriseRoutePlan: Equatable, Sendable, CustomStringConvertible {
+public struct EnterpriseRoutePlan: Codable, Equatable, Sendable, CustomStringConvertible {
+    public enum Owner: String, Codable, Sendable {
+        case mission = "MISSION"
+        case trip = "TRIP"
+    }
+
     public static let maxStops = 102
 
     public let id: String
     public let revision: Int64
+    public let ownerKind: Owner
+    public let ownerId: String
     public let stops: [EnterpriseRouteStop]
     public let options: EnterpriseRouteOptions
     public let warnsHeavyVehicle: Bool
@@ -47,8 +55,8 @@ public struct EnterpriseRoutePlan: Equatable, Sendable, CustomStringConvertible 
         ],
             let id = plan["id"] as? String, EnterpriseValues.isId(id),
             let revision = EnterpriseTripFieldWire.counter(plan["revision"]), revision >= 1,
-            let ownerKind = plan["owner_kind"] as? String, let owner = plan["owner_id"] as? String, EnterpriseValues.isId(owner),
-            ownerKind == "MISSION" || (ownerKind == "TRIP" && owner == tripId),
+            let rawOwner = plan["owner_kind"] as? String, let ownerKind = Owner(rawValue: rawOwner),
+            let owner = plan["owner_id"] as? String, EnterpriseValues.isId(owner), ownerKind == .mission || owner == tripId,
             let toll = Self.flag(plan["avoid_toll"]), let motorway = Self.flag(plan["avoid_motorway"]),
             let ferry = Self.flag(plan["avoid_ferry"]), let unpaved = Self.flag(plan["avoid_unpaved"]),
             let heavy = Self.flag(plan["heavy_asset_notice"]),
@@ -68,6 +76,8 @@ public struct EnterpriseRoutePlan: Equatable, Sendable, CustomStringConvertible 
         }
         self.id = id
         self.revision = revision
+        self.ownerKind = ownerKind
+        self.ownerId = owner
         self.stops = stops
         self.options = EnterpriseRouteOptions(avoidToll: toll, avoidMotorway: motorway, avoidFerry: ferry, avoidUnpaved: unpaved)
         self.warnsHeavyVehicle = heavy
@@ -114,6 +124,64 @@ public struct EnterpriseRoutePlan: Equatable, Sendable, CustomStringConvertible 
     private static func flag(_ value: Any?) -> Bool? {
         guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
         return number.boolValue
+    }
+}
+
+/// The plan that an open trip follows, and the newer one that waits for its driver (BR-ROUTE-006, Android `RouteHandover`).
+public struct EnterpriseRouteHandover: Equatable, Sendable, CustomStringConvertible {
+    public let active: EnterpriseRoutePlan
+    public let pending: EnterpriseRoutePlan?
+
+    public var description: String { "EnterpriseRouteHandover(redacted)" }
+
+    /// The logbook note that accepts exactly this revision, the same as on Android.
+    public static func acknowledgement(_ plan: EnterpriseRoutePlan) -> String { "ROUTE/\(plan.id)/\(plan.revision)/ACK" }
+
+    /// The revision that a logbook note accepted, or nil for what a driver wrote.
+    public static func acknowledgedRevision(_ text: String) -> Int64? {
+        let parts = text.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 4, parts[0] == "ROUTE", EnterpriseValues.isId(parts[1]), parts[3] == "ACK",
+              let revision = Int64(parts[2]), revision >= 1, String(revision) == parts[2] else { return nil }
+        return revision
+    }
+}
+
+public extension EnterprisePartitionSnapshot {
+    /// The plan kept for an open trip stays until its driver accepts the one the server sends now. Revisions of different
+    /// plans are independent: a plan of the trip replaces the one of its own mission only through an accepted start.
+    /// Without an answer of the server (`incoming` nil) the kept plan is the only one.
+    func routeHandover(tripId: String, incoming: EnterpriseRoutePlan?) -> EnterpriseRouteHandover? {
+        guard let trip = openTrip(id: tripId) else { return nil }
+        guard let incoming else { return trip.routePlan.map { EnterpriseRouteHandover(active: $0, pending: nil) } }
+        let start = queue.first { $0.id == trip.startOperationId }
+        let isStarted = start == nil || start?.status == .accepted
+        func replaces(_ mission: EnterpriseRoutePlan, _ own: EnterpriseRoutePlan) -> Bool {
+            isStarted && mission.ownerKind == .mission && mission.ownerId == trip.missionId && own.ownerKind == .trip && own.ownerId == trip.id
+        }
+        func isSameOwner(_ left: EnterpriseRoutePlan, _ right: EnterpriseRoutePlan) -> Bool {
+            left.ownerKind == right.ownerKind && left.ownerId == right.ownerId
+        }
+        guard let kept = trip.routePlan, isSameOwner(kept, incoming) || replaces(kept, incoming) || replaces(incoming, kept) else {
+            return EnterpriseRouteHandover(active: incoming, pending: nil)
+        }
+        let isNewer = replaces(kept, incoming) || (isSameOwner(kept, incoming) && incoming.revision > kept.revision)
+        guard isNewer else { return EnterpriseRouteHandover(active: kept, pending: nil) }
+        let acknowledgement = EnterpriseRouteHandover.acknowledgement(incoming)
+        let isAccepted = (trip.events ?? []).contains { event in
+            event.type == .note && event.text == acknowledgement && queue.first { $0.id == event.operationId }?.status != .rejected
+        }
+        return isAccepted ? EnterpriseRouteHandover(active: incoming, pending: nil) : EnterpriseRouteHandover(active: kept, pending: incoming)
+    }
+
+    /// Keeps the plan that an open trip follows, across restarts and with the other data of this company. A closed trip keeps none.
+    mutating func keepRoutePlan(_ plan: EnterpriseRoutePlan, tripId: String) {
+        for index in trips.indices {
+            if trips[index].id == tripId, trips[index].isOpen {
+                trips[index].routePlan = plan
+            } else if !trips[index].isOpen {
+                trips[index].routePlan = nil
+            }
+        }
     }
 }
 

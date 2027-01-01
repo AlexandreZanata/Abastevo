@@ -180,6 +180,36 @@ func TestAvailabilityBlocksOnABlockingChecklistRun(t *testing.T) {
 	}
 }
 
+// BR-CHECK-010: an open report that stops the vehicle blocks it from its
+// declared moment until it is resolved or dismissed, and holds a new start.
+func TestAvailabilityBlocksOnAReportThatStopsTheVehicle(t *testing.T) {
+	at, early := resAt(20), resAt(5)
+	run := fleet.ChecklistBlockFact{ID: "run-1", From: resAt(10)}
+	open := fleet.ReportBlockFact{ID: "report-1", From: resAt(20)}
+	got, err := fleet.Assess(fleet.AvailabilityFacts{Lifecycle: fleet.Active, Checklists: []fleet.ChecklistBlockFact{run}, Reports: []fleet.ReportBlockFact{open}}, at, at)
+	if err != nil || got.Availability != fleet.Blocked || len(got.Causes) != 2 || got.Causes[1].Kind != fleet.ReportCause || got.Causes[1].ID != "report-1" ||
+		got.Causes[1].Availability != fleet.Blocked || !got.Causes[1].From.Equal(resAt(20)) || got.Causes[1].To != nil {
+		t.Fatalf("open report: %+v %v", got, err)
+	}
+	decision, err := fleet.DecideStart(fleet.AvailabilityFacts{Lifecycle: fleet.Active, Reports: []fleet.ReportBlockFact{open}}, fleet.Starter{EmployeeID: "emp-1", Assigned: true}, at, at)
+	if err != nil || decision.Admitted || decision.Code != fleet.AssetUnavailable {
+		t.Fatalf("start on a stopped vehicle: %+v %v", decision, err)
+	}
+	for name, fact := range map[string]fleet.ReportBlockFact{
+		"resolved at the instant": {ID: "report-2", From: resAt(10), To: &at},
+		"declared later":          {ID: "report-3", From: resAt(21)},
+	} {
+		if got, err := fleet.Assess(fleet.AvailabilityFacts{Lifecycle: fleet.Active, Reports: []fleet.ReportBlockFact{fact}}, at, at); err != nil || got.Availability != fleet.Available || len(got.Causes) != 0 {
+			t.Fatal(name, got, err)
+		}
+	}
+	for name, bad := range map[string]fleet.ReportBlockFact{"empty id": {From: resAt(10)}, "zero start": {ID: "report-4"}, "end before": {ID: "report-5", From: resAt(10), To: &early}} {
+		if _, err := fleet.Assess(fleet.AvailabilityFacts{Lifecycle: fleet.Active, Reports: []fleet.ReportBlockFact{bad}}, at, at); !errors.Is(err, fleet.ErrInvalid) {
+			t.Fatal("invalid report fact accepted", name, err)
+		}
+	}
+}
+
 // EMP-TRIP-023 (B-BR-EMP-412/414, BR-FLEET-031): a confirmed reservation of a
 // mission admits the start that executes that mission (an eligible mission
 // reference) like a reservation naming the starter; the mission's assignee

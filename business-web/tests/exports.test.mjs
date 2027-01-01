@@ -81,6 +81,32 @@ test('swapped grants, returned links, expired capabilities, foreign files and a 
     wait.resolve(json(access)); await assert.rejects(pending); assert.equal(calls.length,1);
   }
 });
+test('BR-RPT-007 the accounting table states its basis and is saved with its manifest', async()=>{
+  const member={...authority,permissions:['rpt.export.run','exp.expense.read']};
+  const kind='fin.accounting_competence.csv', parameters={basis:'COMPETENCE',layout_version:1,period_end:'2026-11-30',period_start:'2026-11-01'};
+  const parameters_digest=sha(JSON.stringify(['orgexport.parameters.v1',org,kind,JSON.stringify(parameters)]));
+  const plain={...ready,kind,parameters,parameters_digest,media_type:'text/csv'};
+  const manifest={schema:'orgexport.accounting.v1',kind,export_id:id,organization_id:org,organization_name:'Empresa A',organization_time_zone:'America/Cuiaba',
+    requester_membership_id:uuid(5),as_of:at,generated_at:'2026-11-01T00:00:02Z',filters:parameters,review_basis:'APPROVED_ONLY',review_basis_label:'somente aprovados',
+    row_count:3,files:[{name:'accounting_competence.csv',rows:3,bytes:bytes.length,sha256:sha(bytes)}]};
+  const open=async job=>{const f=fixture(path=>path.endsWith('/list')?page(job):job,undefined,member);await f.r.list();await f.r.read(id);return f;};
+  const {r,saved,calls}=await open({...plain,manifest}), asked=calls.length;
+  assert.deepEqual([r.state.job.manifest.basis,r.state.job.manifest.zone,r.state.job.manifest.generated],['somente aprovados','America/Cuiaba','2026-11-01T00:00:02Z']);
+  r.saveManifest();
+  assert.equal(calls.length,asked);
+  assert.equal(saved[0].name,'abastevo-2026-11-01-competencia-manifesto.json');
+  assert.deepEqual(JSON.parse(await saved[0].blob.text()),manifest);
+  // An earlier server sends none, and the table can still be downloaded.
+  const before=await open(plain); before.r.saveManifest();
+  assert.equal(before.r.state.job.manifest,null);assert.equal(before.saved.length,0);assert.equal(before.r.downloadable,true);
+  // A manifest about another file, company, period or format is not believed.
+  for(const wrong of [{export_id:uuid(9)},{organization_id:uuid(77)},{row_count:4},{files:[{...manifest.files[0],sha256:'0'.repeat(64)}]},{files:[]},
+    {filters:{...parameters,period_end:'2026-10-31'}},{schema:'orgexport.list.v1'},{as_of:'2026-11-02T00:00:00Z'},{review_basis_label:''}]){
+    const f=await open({...plain,manifest:{...manifest,...wrong}});
+    assert.equal(f.r.state.job,null,JSON.stringify(wrong));
+  }
+  assert.equal((await open({...queued,kind,parameters,parameters_digest,manifest})).r.state.job,null);
+});
 test('B-BR-FIS-256 all four accountant downloads identify the whole company in the ZIP name', async()=>{
   const member={...authority,features:['fiscal'],permissions:['rpt.export.run','fin.payment.record','fiscal.ledger.read']};
   const names=new Set();

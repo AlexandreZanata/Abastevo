@@ -270,7 +270,7 @@ func (e referenceEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		cursor = &opened
 	}
-	feed, err := e.Repository.PullReference(r.Context(), source, cursor)
+	feed, err := e.Repository.PullReference(r.Context(), source, cursor, in.Equipment)
 	if errors.Is(err, app.ErrReferenceCursor) {
 		orgapi.WriteError(w, r, orgapi.NotFound)
 		return

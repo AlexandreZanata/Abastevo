@@ -47,7 +47,7 @@ func correctionValue(t *testing.T, lat, lon float64) json.RawMessage {
 }
 
 func TestCorrectionIntegrationIdempotencyAndOwnership(t *testing.T) {
-	pool, svc := correctionSetup(t)
+	_, svc := correctionSetup(t)
 	ctx := context.Background()
 	owner := "11111111-1111-4111-8111-111111111111"
 	foreign := "22222222-2222-4222-8222-222222222222"
@@ -87,13 +87,6 @@ func TestCorrectionIntegrationIdempotencyAndOwnership(t *testing.T) {
 	// A cancelled row no longer blocks a fresh correction for the field.
 	if _, _, err := svc.Submit(ctx, owner, "k3", in); err != nil {
 		t.Fatalf("resubmit: %v", err)
-	}
-	var decisions int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM station_correction_decisions`).Scan(&decisions); err != nil {
-		t.Fatal(err)
-	}
-	if decisions != 0 {
-		t.Fatalf("cancel wrote %d decisions", decisions)
 	}
 }
 
@@ -445,5 +438,44 @@ func TestCorrectionIntegrationCreatesNothingElse(t *testing.T) {
 	want := map[string]int{"station_corrections": 5, "station_correction_decisions": 5, "directory_location_revisions": 1}
 	if !maps.Equal(added, want) {
 		t.Fatalf("five accepted corrections added %v, want %v", added, want)
+	}
+}
+
+// COR-06: a cancellation leaves its decision, as every other move does, and it
+// names nobody. A refused cancellation leaves none.
+func TestCorrectionIntegrationCancelIsAudited(t *testing.T) {
+	pool, svc := correctionSetup(t)
+	ctx := t.Context()
+	const owner, other = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	created, _, err := svc.Submit(ctx, owner, "cancel-1", application.CorrectionInput{
+		StationID: correctionStationID, Field: application.CorrectionFieldBrand, ProposedValue: json.RawMessage(`{"value":"Alfa"}`), ClientSubmissionID: "cancel-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decisions := func() string {
+		t.Helper()
+		var out string
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(string_agg(concat_ws('|',decision,reason,decider_kind,decider_id,evidence),';'),'') FROM station_correction_decisions WHERE correction_id=$1`, created.ID).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if err := svc.Cancel(ctx, other, created.ID); !errors.Is(err, application.ErrCorrectionNotFound) || decisions() != "" {
+		t.Fatal("another account", err, decisions())
+	}
+	if err := svc.Cancel(ctx, owner, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	const want = "cancelled|cancelled by the person who sent it|owner||{}"
+	if got := decisions(); got != want {
+		t.Fatalf("decision %q, want %q", got, want)
+	}
+	if err := svc.Cancel(ctx, owner, created.ID); !errors.Is(err, application.ErrCorrectionClosed) || decisions() != want {
+		t.Fatal("cancelled twice", err, decisions())
+	}
+	for _, values := range []string{`'accepted','owner',''`, `'cancelled','owner','an account'`, `'unknown','staff',''`} {
+		if _, err := pool.Exec(ctx, `INSERT INTO station_correction_decisions(id,correction_id,reason,decision,decider_kind,decider_id) VALUES(gen_random_uuid(),$1,'synthetic',`+values+`)`, created.ID); err == nil {
+			t.Error("a decision was taken:", values)
+		}
 	}
 }

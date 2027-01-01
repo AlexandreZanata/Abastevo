@@ -7,6 +7,8 @@ package adapters
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"time"
@@ -60,6 +62,8 @@ type IncidentStore struct {
 	Pool      *pgxpool.Pool
 	Authority app.IncidentAuthority
 	Audit     auditing.TransactionRunner
+	// WorkOrders adds the orders of a report to its detail (BR-MAINT-015).
+	WorkOrders bool
 }
 
 var (
@@ -373,6 +377,51 @@ func domainRefusal(err error) error {
 	return app.ErrUnavailable
 }
 
+// LinkedReports moves a report that a work order treats (BR-MAINT-015).
+type LinkedReports struct{ Audit auditing.TransactionRunner }
+
+// TreatReportTx takes a report that still waits to IN_TREATMENT with the work
+// order as the reason, in the transaction that starts it. A report that is
+// already being treated, or that ended, does not move.
+func (l LinkedReports) TreatReportTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member, report, operation, note string) error {
+	if missing(l.Audit) || tx == nil || database.ValidateOrgTx(ctx, tx, scope) != nil {
+		return app.ErrUnavailable
+	}
+	org, queries := scope.OrgID().String(), q.New(tx)
+	current, err := queries.IncidentReportForUpdate(ctx, q.IncidentReportForUpdateParams{OrgID: org, ID: report})
+	if err != nil {
+		return err
+	}
+	if !incident.Allowed(incident.State(current.State), incident.Treat) {
+		return nil
+	}
+	employee, err := queries.IncidentReporterEmployee(ctx, q.IncidentReporterEmployeeParams{OrgID: org, MembershipID: member})
+	if err != nil {
+		return err
+	}
+	handler, err := identity(ctx, queries, org, account, member, employee)
+	if err != nil {
+		return err
+	}
+	reporter, err := identity(ctx, queries, org, current.ReporterAccountID, current.ReporterMembershipID, current.ReporterEmployeeID)
+	if err != nil {
+		return err
+	}
+	step, err := incident.Decide(incident.Current{State: incident.State(current.State), Revision: current.Revision, BlocksUse: current.BlocksUse, ReportID: report, Reporter: reporter},
+		incident.Command{Action: incident.Treat, ExpectedRevision: current.Revision, Note: &note, Handler: handler})
+	if err != nil {
+		return domainRefusal(err)
+	}
+	sum := sha256.Sum256([]byte(org + ":" + report + ":" + operation + ":" + note))
+	digest := hex.EncodeToString(sum[:])
+	_, err = l.Audit.RecordChangeTx(ctx, tx, scope, audit.Event{OperationID: operation, ActorID: account, Action: stepActions[incident.Treat], TargetType: ReportTargetType, TargetID: report, RequestHash: digest},
+		func(ctx context.Context, tx pgx.Tx) error {
+			return q.New(tx).InsertIncidentTransition(ctx, q.InsertIncidentTransitionParams{OrgID: org, ReportID: report, Revision: step.Revision, Action: string(step.Action),
+				FromState: string(step.From), ToState: string(step.To), Note: nullableText(&note), ActorAccountID: account, ActorMembershipID: member, ActorEmployeeID: employee, OperationID: operation, RequestHash: digest})
+		})
+	return err
+}
+
 // DecideReport applies one handling step (B-BR-EMP-373) under the
 // organization root and the report row lock: authority, replay by
 // operation, the duplicate's asset, the pure decision over the stored
@@ -544,6 +593,16 @@ func (s *IncidentStore) ReadReport(ctx context.Context, scope kernel.OrgScope, a
 				return app.ErrUnavailable
 			}
 			view.Attachments = append(view.Attachments, app.AttachmentView{DocumentID: l.DocumentID, Storage: l.StorageState, LinkedAt: l.CreatedAt.Time.UTC()})
+		}
+		if !s.WorkOrders {
+			return nil
+		}
+		orders, err := queries.ReportWorkOrders(ctx, q.ReportWorkOrdersParams{OrgID: org, ReportID: reportID})
+		if err != nil {
+			return err
+		}
+		for _, o := range orders {
+			view.Orders = append(view.Orders, app.LinkedOrder{ID: o.ID, State: o.State, Number: o.Number.Int64})
 		}
 		return nil
 	})

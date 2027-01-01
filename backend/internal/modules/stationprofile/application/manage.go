@@ -19,11 +19,32 @@ type ManagePorts struct {
 	Profiles    ProfileStore
 	OperatorOf  func(ctx context.Context, stationID string) (cnpj string, found bool, err error)
 	AccountLive func(ctx context.Context, accountID string) (bool, error)
+	// StationOpen tells whether the catalog still lists the station.
+	StationOpen StationOpen
 	SubmitReply func(ctx context.Context, accountID, stationID, product, text string) (commentID string, err error)
 	Attribute   func(ctx context.Context, commentID, accountID, stationID, grantID string) error
 }
 
+// StationOpen tells whether the catalog lists the station as open. An authority
+// applies only while it does (BR-CLAIM-021).
+type StationOpen func(ctx context.Context, stationID string) (bool, error)
+
+// require refuses a station that is closed or that nobody can look up.
+func (open StationOpen) require(ctx context.Context, stationID string) error {
+	if open == nil {
+		return ErrStationClosed
+	}
+	listed, err := open(ctx, stationID)
+	if err == nil && !listed {
+		err = ErrStationClosed
+	}
+	return err
+}
+
 var (
+	// ErrStationClosed refuses an authority over a station that the catalog no
+	// longer lists (BR-CLAIM-021).
+	ErrStationClosed = errors.New("stationprofile: the station is not open in the catalog")
 	ErrManageGrant   = errors.New("stationprofile: no active grant with this scope")
 	ErrManageStale   = errors.New("stationprofile: operator changed since grant")
 	ErrManageFields  = errors.New("stationprofile: business fields outside the frozen policy")
@@ -43,8 +64,8 @@ var allowedServices = map[string]bool{
 }
 
 // liveGrant loads the caller's active grant for the station and
-// verifies scope, account liveness and operator currency in one
-// place. Canonical facts (name/address/location/operator) never
+// verifies scope, account liveness, operator currency and the open
+// station in one place. Canonical facts (name/address/location/operator) never
 // pass through here: they route to Directory review.
 func liveGrant(ctx context.Context, ports ManagePorts, accountID, stationID, scope string) (GrantRow, error) {
 	if accountID == "" || stationID == "" {
@@ -70,6 +91,9 @@ func liveGrant(ctx context.Context, ports ManagePorts, accountID, stationID, sco
 	}
 	if !found || cnpj == "" || cnpj != grant.OperatorCNPJ {
 		return GrantRow{}, ErrManageStale
+	}
+	if err := ports.StationOpen.require(ctx, stationID); err != nil {
+		return GrantRow{}, err
 	}
 	hasScope := false
 	for _, granted := range grant.Scopes {

@@ -93,7 +93,7 @@ func (s SuspensionService) Change(ctx context.Context, scope kernel.OrgScope, m 
 		}
 		before, _ := json.Marshal(map[string]any{"state": changed.Before.State, "revision": changed.Before.Revision, "suspension_reason": changed.Before.SuspensionReason})
 		after, _ := json.Marshal(map[string]any{"state": changed.After.State, "revision": changed.After.Revision, "suspension_reason": changed.After.SuspensionReason})
-		body, e := json.Marshal(map[string]any{"organization_id": scope.OrgID().String(), "state": changed.After.State, "revision": changed.After.Revision, "suspension_reason": changed.After.SuspensionReason, "period_id": changed.PeriodID, "effective_at": changed.EffectiveAt, "notice_state": "PENDING_NOTIFICATION_CORE"})
+		body, e := json.Marshal(map[string]any{"organization_id": scope.OrgID().String(), "state": changed.After.State, "revision": changed.After.Revision, "suspension_reason": changed.After.SuspensionReason, "period_id": changed.PeriodID, "effective_at": changed.EffectiveAt, "notice_state": "SENT"})
 		if e != nil {
 			return admin.MutationResult{}, nil, ErrUnavailable
 		}

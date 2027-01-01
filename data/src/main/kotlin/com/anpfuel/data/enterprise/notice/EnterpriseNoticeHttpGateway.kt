@@ -9,12 +9,14 @@ import com.anpfuel.data.enterprise.strictBoolean
 import com.anpfuel.data.enterprise.strictString
 import com.anpfuel.domain.enterprise.EnterpriseDataMode
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import com.anpfuel.domain.enterprise.notice.CompanyNotice
 import com.anpfuel.domain.enterprise.notice.CompanyNoticePage
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Fleet
 import com.anpfuel.domain.enterprise.notice.ReturnedPage
 import com.anpfuel.domain.enterprise.notice.ReturnedRecord
 import com.anpfuel.domain.enterprise.notice.UnreadNotices
@@ -105,6 +107,15 @@ class EnterpriseNoticeHttpGateway(private val client: CompanyAccessClient) : Com
 
     private fun subject(kind: String, params: JSONObject): CompanyNoticeSubject = when (kind) {
         "org.lifecycle.closure_requested" -> CompanyNoticeSubject.Closure(params.only("closes_on").day("closes_on"))
+        "org.lifecycle.suspension_changed" -> {
+            params.keysExactly(setOf("change", "reason"))
+            CompanyNoticeSubject.Suspension(EnterpriseSuspensionReason.valueOf(params.strictString("reason")), ended = when (params.strictString("change")) {
+                "SUSPENDED" -> false
+                "REACTIVATED" -> true
+                else -> throw IllegalArgumentException()
+            })
+        }
+        "idn.invitation.locked" -> CompanyNoticeSubject.InvitationLocked.also { params.keysExactly(emptySet()) }
         "exp.reimbursement.changed" -> CompanyNoticeSubject.Reimbursement(reversed = when (params.only("change").strictString("change")) {
             "PAYMENT" -> false
             "REVERSAL" -> true
@@ -127,7 +138,10 @@ class EnterpriseNoticeHttpGateway(private val client: CompanyAccessClient) : Com
                 else -> throw IllegalArgumentException()
             })
         }
-        "find.finding.raised" -> CompanyNoticeSubject.Findings(params.only("count").strictString("count").also { require(COUNT.matches(it)) }.toLong())
+        "find.finding.raised" -> CompanyNoticeSubject.Findings(params.count())
+        "fleet.tenure.ended" -> Fleet(Fleet.Need.TENURE_ENDED, params.count())
+        "maint.service.overdue" -> Fleet(Fleet.Need.SERVICE_OVERDUE, params.count())
+        "maint.reading.missing" -> Fleet(Fleet.Need.READING_MISSING, params.count())
         "data.watch.changed" -> {
             params.keysExactly(setOf("change", "source", "survey_end"))
             require(params.strictString("source") == "ANP")
@@ -141,6 +155,7 @@ class EnterpriseNoticeHttpGateway(private val client: CompanyAccessClient) : Com
     }
 
     private fun JSONObject.only(field: String): JSONObject = also { keysExactly(setOf(field)) }
+    private fun JSONObject.count(): Long = only("count").strictString("count").also { require(COUNT.matches(it)) }.toLong()
     private fun JSONObject.day(field: String): LocalDate = LocalDate.parse(strictString(field))
     private fun JSONObject.keysExactly(fields: Set<String>) = require(keys().asSequence().toSet() == fields)
 

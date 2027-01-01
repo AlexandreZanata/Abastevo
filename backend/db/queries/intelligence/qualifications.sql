@@ -20,7 +20,7 @@ SELECT e.id::text AS employee,COALESCE(p.licence_expiry_day::text,'')::text AS e
      AND c.item_kind=ANY(sqlc.arg(course_keys)::text[]) AND c.state NOT IN('SKIPPED','DONE')
    ORDER BY c.item_kind,c.created_at DESC,c.id DESC
  ) training),'{}')::text AS courses
-FROM org_employee_identities e LEFT JOIN org_driver_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id
+FROM org_employee_identities e LEFT JOIN org_driver_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id AND NOT org_driver_licence_expired(p.org_id,p.employee_id,p.created_at,statement_timestamp())
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.id=ANY(sqlc.arg(candidates)::text[]::uuid[]);
 
 -- name: VisibleCompliance :many
@@ -28,7 +28,7 @@ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.id=ANY(sqlc.arg(candidates)::t
 -- whether an item of the same subject and kind expires later.
 SELECT c.id::text AS id, c.subject_kind, c.subject_id::text AS subject_id, c.item_kind,
        c.expiry_day::text AS expiry_day, c.lead_days, c.state, COALESCE(c.document_id::text,'')::text AS document_id,
-       c.licence_category, c.revision,
+       c.licence_category, c.skip_reason, c.revision,
        (statement_timestamp() AT TIME ZONE COALESCE(u.time_zone,o.time_zone))::date::text AS today,
        EXISTS(SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
          AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')::boolean AS renewed
@@ -42,3 +42,13 @@ WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND
   (c.subject_kind='ASSET' OR (org_driver_licence_control(sqlc.arg(org_id)::text::uuid)
     AND NOT EXISTS (SELECT 1 FROM org_onboarding_commands t WHERE t.org_id=sqlc.arg(org_id)::text::uuid AND t.kind='CREATED' AND t.terms_kind='PILOT')))
 ORDER BY c.expiry_day,c.id;
+
+-- name: SkipCompliance :one
+-- BR-MAINT-038: an open expiry that stopped applying. An item that a later
+-- expiry renewed is already DONE.
+UPDATE org_compliance_items c SET state='SKIPPED',skip_reason=sqlc.arg(reason)::text,revision=c.revision+1,updated_at=clock_timestamp()
+WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.id=sqlc.arg(id)::text::uuid AND c.revision=sqlc.arg(revision)::bigint AND c.state NOT IN('SKIPPED','DONE')
+  AND (c.subject_kind='ASSET' OR org_driver_licence_control(c.org_id))
+  AND NOT EXISTS(SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
+    AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')
+RETURNING c.revision;

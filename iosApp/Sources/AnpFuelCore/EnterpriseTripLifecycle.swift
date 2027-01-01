@@ -53,6 +53,14 @@ public extension EnterpriseTripRecord {
         }
         facts.append(EnterpriseTripLifecycleFact(action: action, operationId: operationId, declaredAtMillis: declaredAtMillis))
         lifecycle = facts
+        if action == .cancel { routePlan = nil }
+    }
+
+    /// The route plan leaves the phone with the trip, here and in a cancellation (BR-ROUTE-006).
+    mutating func recordFinish(operationId: String, declaredAtMillis: Int64) {
+        finishOperationId = operationId
+        finishedAtMillis = declaredAtMillis
+        routePlan = nil
     }
 }
 

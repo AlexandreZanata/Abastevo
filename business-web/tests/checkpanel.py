@@ -269,7 +269,7 @@ def main():
             expect(page.locator("#checks-attachments")).to_contain_text("Foto 2 anexada · Envio em andamento")
             expect(page.locator("#checks-attachments button")).to_have_count(0)
             expect(page.locator("#checks-content-help")).to_contain_text("exige a permissão de conteúdo")
-            expect(page.locator("#checks-fields")).to_contain_text("ainda não é aplicado pelo servidor")
+            expect(page.locator("#checks-fields")).to_contain_text("Veja abaixo se o veículo está bloqueado")
             # A concurrent handler: CONFLICT re-reads and says "já atualizado".
             api.scenario[f"incidents/reports/{DAMAGE}/decide"] = "conflict"
             page.locator("#decide-action").select_option("DISMISS")

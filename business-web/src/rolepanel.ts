@@ -161,7 +161,8 @@ export function mountRolePanel(doc: Document, browser: Window, api: CompanyTrans
   function deviceRow(item: Device) {
     const li = node('li', '');
     li.append(node('strong', item.label));
-    li.append(node('p', [DEVICE_STATES[item.state], item.cause, item.revoked ? 'Desde ' + dateTime(item.revoked) : 'Conectado em ' + dateTime(item.enrolled)].filter(Boolean).join(' · ')));
+    li.append(node('p', [DEVICE_STATES[item.state], item.cause, item.revoked ? 'Desde ' + dateTime(item.revoked) : 'Conectado em ' + dateTime(item.enrolled),
+      item.received ? 'Último envio recebido em ' + dateTime(item.received) : 'Nenhum envio recebido'].filter(Boolean).join(' · ')));
     if (item.state === 'ENROLLED') {
       const group = node('div', ''), control = node('button', 'Desligar aparelho');
       group.className = 'state-actions'; control.className = 'button-quiet'; control.type = 'button';

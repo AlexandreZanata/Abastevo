@@ -7,7 +7,7 @@ import { type BoardState, type Mission, type MissionSource, type MissionState, t
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
 // server's own vocabulary; unknown values are never echoed as status.
-const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
+const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante', INCIDENT_REPORT: 'Ocorrência que impede o uso', MAINTENANCE_OVERDUE: 'Manutenção preventiva vencida' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const RESERVATIONS: Record<string, string> = { REQUESTED: 'Solicitada', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Expirada' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
@@ -315,8 +315,8 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       const row = node('li', ''), info = node('div', '');
       info.append(node('strong', assetLabel(asset))); row.append(info); results.append(row);
       if (!agenda || !counts) { info.append(node('p', 'Agenda indisponível. Consulte novamente.')); continue; }
-      const { reservations, blocks, requests, partial } = counts;
-      const facts = [reservations ? reservations === 1 ? '1 reserva confirmada' : reservations + ' reservas confirmadas' : '', blocks ? blocks === 1 ? '1 bloqueio' : blocks + ' bloqueios' : '',
+      const { reservations, blocks, requests, workshop, partial } = counts;
+      const facts = [workshop ? 'Na oficina, sem volta registrada' : '', reservations ? reservations === 1 ? '1 reserva confirmada' : reservations + ' reservas confirmadas' : '', blocks ? blocks === 1 ? '1 bloqueio' : blocks + ' bloqueios' : '',
         requests ? requests === 1 ? '1 pedido pendente' : requests + ' pedidos pendentes' : ''].filter(Boolean);
       info.append(node('p', (facts.join(' · ') || (partial ? 'Sem confirmação' : 'Sem conflito nas agendas consultadas')) +
         (partial ? ' · Consulta parcial' : '')));

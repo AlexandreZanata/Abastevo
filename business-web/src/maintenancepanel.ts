@@ -1,8 +1,9 @@
 import { type CompanyTransport } from './api.js';
-import { dateTime, money } from './format.js';
+import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
+import { approvalsHelp } from './reviewqueue.js';
 
 type State = Maintenance['state'];
 const date = (iso: string) => iso.split('-').reverse().join('/');
@@ -64,7 +65,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   const order = make(add, 'details', 'new-order');
   make(order, 'summary', '', 'Abrir ordem de serviço');
   const create = form(order, 'order-form'), fields = area(create, 'field-grid');
-  const kind = select(fields, 'kind', 'Tipo de manutenção', KINDS);
+  const kind = select(fields, 'kind', 'Tipo de manutenção', NEW_KINDS);
   const description = input(fields, 'description', 'Descrição do serviço'); description.maxLength = 1000;
   const tolerance = input(fields, 'tolerance', 'Tolerância sobre o valor aprovado (%)', 'number');
   tolerance.min = '0'; tolerance.max = '100'; tolerance.defaultValue = '10';
@@ -253,7 +254,9 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.due) make(detail, 'p', '', 'Prazo por data em ' + date(v.due));
     if (v.metres !== undefined) make(detail, 'p', '', 'Odômetro previsto em ' + (v.metres / 1000).toLocaleString('pt-BR') + ' km');
     if (v.seconds !== undefined) make(detail, 'p', '', 'Horímetro previsto em ' + (v.seconds / 3600).toLocaleString('pt-BR') + ' h');
-    if (v.projected) make(detail, 'p', '', 'Projeção de vencimento em ' + date(v.projected) + ' · última previsão salva');
+    if (v.projected) make(detail, 'p', '', 'Estimativa de vencimento pelo uso em ' + date(v.projected));
+    for (const use of v.unknown) make(detail, 'p', '', 'Faltam dados sobre ' + USES[use] + ': nenhuma leitura válida depois do último serviço. Os outros critérios decidem.');
+    if (v.silent) make(detail, 'p', '', 'O veículo está sem leitura do medidor além do prazo da empresa.');
     if (!c.active || !v.active) return;
     const actions = form(detail, 'occurrence'), grid = area(actions, 'field-grid');
     const action = select(grid, 'step', 'Ação no plano', OCCURRENCES);
@@ -340,6 +343,18 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const paid = input(grid, 'paid', 'Total pago (R$)');
     return () => ({ lines: [...entries.values()].map(entry => entry()), discount: discount.value, paid: paid.value });
   }
+  // moment asks when the step happened and, for a completion or a return, what
+  // the meter showed.
+  function moment(parent: HTMLElement, metered: boolean): () => OrderFields {
+    const grid = area(parent, 'field-grid');
+    const at = input(grid, 'step-at', 'Quando aconteceu (vazio: agora)', 'datetime-local', false);
+    if (!metered) return () => ({ at: instant(at.value) });
+    const km = input(grid, 'step-km', 'Hodômetro (km)', 'text', false), hours = input(grid, 'step-hours', 'Horímetro (h)', 'text', false);
+    km.inputMode = hours.inputMode = 'decimal';
+    const unread = input(grid, 'step-unread', 'Sem leitura? Informe o motivo', 'text', false);
+    unread.maxLength = 200; unread.spellcheck = false;
+    return () => ({ at: instant(at.value), km: km.value.trim(), hours: hours.value.trim(), unread: unread.value.trim() });
+  }
   function quoteEditor(extra: HTMLElement, v: State['orders'][number]) {
     const count=select(extra,'bid-count','Propostas recebidas',{'1':'Uma proposta','2':'Comparar duas','3':'Comparar três','4':'Comparar quatro','5':'Comparar cinco','6':'Comparar seis'});
     const single=area(extra,'field-grid');
@@ -412,10 +427,19 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       }
       make(history,'p','','Critério da escolha · '+v.comparison.reason);
     }
+    if (v.quotes.length > 1) {
+      const given = make(detail, 'details');
+      make(given, 'summary', '', 'Cotações guardadas · ' + v.quotes.length);
+      const list = make(given, 'ul');
+      for (const q of v.quotes) make(list, 'li', '', [q.selected ? 'Escolhida' : 'Anterior', money(q.total), q.supplier && supplierLabel(c.state.suppliers, q.supplier),
+        q.until && 'válida até ' + date(q.until), q.at && 'registrada em ' + dateTime(q.at)].filter(Boolean).join(' · '));
+    }
     if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
+    if (v.recalculated) make(detail, 'p', '', 'Ocorrência recalculada: depois desta ordem, uma leitura mudou o vencimento da manutenção preventiva.');
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
     if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
     if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');
+    if (v.approvals && !v.quoteRequired) make(detail, 'p', '', approvalsHelp(v.approvals));
     if (v.approved !== undefined) make(detail, 'p', '', 'Valor aprovado de ' + money(v.approved));
     if (v.paid !== undefined) {
       make(detail, 'p', '', 'Peças ' + money(v.parts) + ' · Serviços ' + money(v.service) + ' · Desconto ' + money(v.discount) + ' · Total pago ' + money(v.paid));
@@ -437,15 +461,20 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
         collect=quoteEditor(extra,v);
       } else if (key === 'CANCEL' || key === 'REJECT' || key === 'RETURN' || key === 'APPROVE') {
         const reason = input(extra, 'reason', key === 'APPROVE' ? 'Observação (opcional)' : 'Motivo da decisão', 'text', key !== 'APPROVE');
-        reason.maxLength = 500; reason.spellcheck = false;
+        reason.maxLength = key === 'APPROVE' ? 280 : 500; reason.spellcheck = false;
         if (key === 'APPROVE') submit.textContent += ' ' + money(v.quote);
         collect = () => ({ reason: reason.value });
       } else if (key === 'COMPLETE' || key === 'CLOSE') {
         const lines = key === 'COMPLETE' ? execution(extra) : () => ({});
         const document = v.invoice || c.state.authority?.organization.dataMode === 'PILOT' ? null : input(extra, 'document', 'ID da nota fiscal que você já enviou à empresa', 'text', key === 'CLOSE' && !!v.required);
         if (key === 'CLOSE') submit.textContent += ' de ' + money(v.paid);
-        collect = () => ({ ...lines(), invoice: document?.value.trim() });
-      } else if (key === 'START') make(extra, 'p', '', 'O início do serviço deixará o veículo indisponível até a liberação.');
+        const step = key === 'COMPLETE' ? moment(extra, true) : () => ({});
+        collect = () => ({ ...lines(), ...step(), invoice: document?.value.trim() });
+      } else if (key === 'START' || key === 'START_HOLD' || key === 'RELEASE_HOLD') {
+        make(extra, 'p', '', key === 'RELEASE_HOLD' ? 'O veículo volta a ficar disponível a partir deste momento.'
+          : key === 'START' ? 'O início do serviço deixará o veículo indisponível até a liberação.' : 'O veículo fica indisponível a partir da entrega, mesmo antes do início do serviço.');
+        collect = moment(extra, key === 'RELEASE_HOLD');
+      }
     };
     action.onchange = choose; choose();
     actions.onsubmit = e => {

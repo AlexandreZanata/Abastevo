@@ -122,3 +122,46 @@ func TestFuelingReceiptLinksOnlyTheAuthorsStoredFuelingThroughComposedCompanyHTT
 		t.Fatal(err)
 	}
 }
+
+// BR-FUEL-001: two products of one stop are two fuelings of the same moment,
+// and one document proves both. One record never carries two products.
+func TestTwoProductsOfOneStopAreTwoFuelingsWithOneDocument(t *testing.T) {
+	x := fuelingFixture(t)
+	fx := x.deviceFixtureState
+	linkGrants(t, fx)
+	router := chi.NewRouter()
+	accounts := *x.accounts
+	accounts.Store = accountpg.NewPGStore(x.f.Runtime)
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: true, Origin: deviceTestOrigin, CursorSecret: bytes.Repeat([]byte{37}, 32), Pool: x.f.Runtime, Accounts: &accounts}); err != nil {
+		t.Fatal(err)
+	}
+	author := incidentLogin(t, x.syncFixtureState.person, router)
+	org := x.scope.OrgID().String()
+	stop := x.declaredNow(t)
+	bought := func(product any) protocol.Operation {
+		return x.op(t, x.syncFixtureState, stop, func(_, p map[string]any) { p["product"] = product })
+	}
+	both := bought([]string{"DIESEL_S10", "ARLA_32"})
+	if ack, err := x.process(t, x.syncFixtureState, both); err != nil || ack.Result() != protocol.Rejected || ack.Code() != "MALFORMED" {
+		t.Fatal("one record with two products", err, ack.Result(), ack.Code())
+	}
+	document := matrixDocumentDeclaration(t)
+	matrixCall(t, fx, router, author, "/v1/orgs/"+org+"/documents/uploads/create", document, 201, "", "", nil)
+	receipt := document["document_id"].(string)
+	for _, product := range []string{"DIESEL_S10", "ARLA_32"} {
+		op := bought(product)
+		if ack, err := x.process(t, x.syncFixtureState, op); err != nil || ack.Result() != protocol.Accepted {
+			t.Fatal(product, err, ack.Result(), ack.Code())
+		}
+		target := map[string]any{"kind": "FUELING", "id": op.Snapshot().Entity.ID}
+		matrixCall(t, fx, router, author, "/v1/orgs/"+org+"/documents/"+receipt+"/links/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "target": target}, 201, "", "", nil)
+	}
+	var fuelings, products, moments, documents int
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*),count(DISTINCT f.product),count(DISTINCT f.occurred_at),count(DISTINCT l.document_id)
+		FROM org_fuelings f JOIN org_document_links l ON (l.org_id,l.fueling_id)=(f.org_id,f.id) WHERE f.org_id=$1`, org).Scan(&fuelings, &products, &moments, &documents); err != nil {
+		t.Fatal(err)
+	}
+	if fuelings != 2 || products != 2 || moments != 1 || documents != 1 {
+		t.Fatal("fuelings, products, moments, documents", fuelings, products, moments, documents)
+	}
+}
