@@ -41,6 +41,25 @@ func (q *Queries) ChangeDriverProfile(ctx context.Context, arg ChangeDriverProfi
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredDriverProfiles = `-- name: DeleteExpiredDriverProfiles :execrows
+DELETE FROM org_driver_profiles d WHERE d.org_id=CAST($1::text AS uuid) AND ($2::text='' OR d.employee_id=CAST(NULLIF($2::text,'') AS uuid))
+ AND org_driver_licence_expired(d.org_id,d.employee_id,d.created_at,clock_timestamp())
+`
+
+type DeleteExpiredDriverProfilesParams struct {
+	OrgID      string `json:"org_id"`
+	EmployeeID string `json:"employee_id"`
+}
+
+// BR-IDN-040: one person, or the whole company with an empty employee.
+func (q *Queries) DeleteExpiredDriverProfiles(ctx context.Context, arg DeleteExpiredDriverProfilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredDriverProfiles, arg.OrgID, arg.EmployeeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDriverProfile = `-- name: GetDriverProfile :one
 SELECT e.state AS employee_state,(e.merged_into IS NOT NULL)::boolean AS merged,
  COALESCE(d.revision,0)::bigint AS revision,COALESCE(d.licence_categories,'{}')::text[] AS licence_categories,
@@ -50,7 +69,7 @@ SELECT e.state AS employee_state,(e.merged_into IS NOT NULL)::boolean AS merged,
 FROM org_employee_identities e JOIN organizations o ON o.org_id=e.org_id
 LEFT JOIN org_employee_profiles p ON(p.org_id,p.employee_id)=(e.org_id,e.id)
 LEFT JOIN org_units u ON(u.org_id,u.id)=(p.org_id,p.home_unit_id)
-LEFT JOIN org_driver_profiles d ON(d.org_id,d.employee_id)=(e.org_id,e.id)
+LEFT JOIN org_driver_profiles d ON(d.org_id,d.employee_id)=(e.org_id,e.id) AND NOT org_driver_licence_expired(d.org_id,d.employee_id,d.created_at,clock_timestamp())
 WHERE e.org_id=CAST($1::text AS uuid) AND e.id=CAST($2::text AS uuid)
 `
 
@@ -73,7 +92,8 @@ type GetDriverProfileRow struct {
 }
 
 // EMP-IDN-014: the stored facts beside what decides the answer: the
-// organization's licence control and the time zones of the local day.
+// organization's licence control and the time zones of the local day. Expired
+// facts are absent here before the purge runs (BR-PRIV-009).
 func (q *Queries) GetDriverProfile(ctx context.Context, arg GetDriverProfileParams) (GetDriverProfileRow, error) {
 	row := q.db.QueryRow(ctx, getDriverProfile, arg.OrgID, arg.EmployeeID)
 	var i GetDriverProfileRow

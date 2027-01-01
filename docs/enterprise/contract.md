@@ -10374,7 +10374,11 @@ operator path; it does not enable anything by itself.
   one is `CONFLICT`. Only the current facts are stored. Two empty facts remove
   them, also after the employee left or was merged, when nothing new is
   accepted. The audit says who changed or removed the profile and when, never a
-  category or a day.
+  category or a day. The facts also end by themselves 90 days after the last
+  access of the person ended, or after they were first registered when that is
+  later (schedule §10.1): the read stops showing them at that instant and the
+  daily job deletes the row. A person who never had an access keeps them. A
+  legal hold on the person, or one without an exact target, keeps them too.
 - **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
   employee record (`idn.employee.read`) reads the profile. A day already
   passed is saved and answered `EXPIRED`. No trip, assignment, reservation or

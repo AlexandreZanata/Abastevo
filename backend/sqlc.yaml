@@ -89,6 +89,7 @@ sql:
       - db/migrations/000200_invitation_erasure_corrections.sql
       - db/migrations/000344_organization_driver_profiles.sql
       - db/migrations/000741_membership_suspension_intake.sql
+      - db/migrations/000744_driver_licence_retention.sql
     gen:
       go:
         package: membership
@@ -1194,6 +1195,7 @@ sql:
       - db/migrations/000410_organization_scheduled_work.sql
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000344_organization_driver_profiles.sql
+      - db/migrations/000744_driver_licence_retention.sql
     gen:
       go:
         package: intelligence

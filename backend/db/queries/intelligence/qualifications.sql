@@ -20,7 +20,7 @@ SELECT e.id::text AS employee,COALESCE(p.licence_expiry_day::text,'')::text AS e
      AND c.item_kind=ANY(sqlc.arg(course_keys)::text[]) AND c.state NOT IN('SKIPPED','DONE')
    ORDER BY c.item_kind,c.created_at DESC,c.id DESC
  ) training),'{}')::text AS courses
-FROM org_employee_identities e LEFT JOIN org_driver_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id
+FROM org_employee_identities e LEFT JOIN org_driver_profiles p ON p.org_id=e.org_id AND p.employee_id=e.id AND NOT org_driver_licence_expired(p.org_id,p.employee_id,p.created_at,statement_timestamp())
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.id=ANY(sqlc.arg(candidates)::text[]::uuid[]);
 
 -- name: VisibleCompliance :many
