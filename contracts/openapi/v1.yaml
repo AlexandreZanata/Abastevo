@@ -52614,6 +52614,8 @@ components:
         expired_at:
           type: [string, 'null']
           format: date-time
+        manifest:
+          $ref: '#/components/schemas/EnterpriseExportManifest'
         data_mode:
           type: string
           const: SYNTHETIC
@@ -52658,6 +52660,93 @@ components:
         failed_at: null
         expired_at: null
         data_mode: SYNTHETIC
+    EnterpriseExportManifest:
+      description: >-
+        The basis of a file that is one bare table. Present on a published accounting CSV until its file is
+        deleted; absent when the file states its basis inside and on a file from before the field existed.
+      type: object
+      additionalProperties: false
+      properties:
+        schema:
+          type: string
+          const: orgexport.accounting.v1
+        kind:
+          $ref: '#/components/schemas/EnterpriseExportKind'
+        export_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        organization_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        organization_name:
+          type: string
+        organization_time_zone:
+          type: string
+        requester_membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        read_permission:
+          type: string
+        as_of:
+          type: string
+          format: date-time
+        generated_at:
+          type: string
+          format: date-time
+        filters:
+          description: The accepted parameters, with the period when one was asked for.
+          type: object
+        review_basis:
+          type: string
+          enum: [APPROVED_ONLY, NOT_APPLICABLE]
+        review_basis_label:
+          type: string
+        content_basis:
+          type: string
+        ordering:
+          type: array
+          items: {type: string}
+        row_count:
+          type: integer
+          minimum: 0
+          maximum: 500000
+        files:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              rows: {type: integer, minimum: 0, maximum: 500000}
+              bytes: {type: integer, minimum: 1, maximum: 16777216}
+              sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+            required: [name, rows, bytes, sha256]
+        columns:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              type: {type: string, enum: [TEXT, INTEGER, INSTANT]}
+              unit: {type: string}
+              note: {type: string}
+            required: [name, type]
+        omitted_columns:
+          type: array
+          maxItems: 0
+        encoding:
+          type: object
+        indicator_methods:
+          description: The version of the indicator that adds these rows up. Absent when no indicator does.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              indicator: {type: string, pattern: '^IND-[0-9]{3}$'}
+              method_version: {type: string}
+            required: [indicator, method_version]
+      required: [schema, kind, export_id, organization_id, organization_name, organization_time_zone, requester_membership_id, read_permission, as_of, generated_at, filters, review_basis, review_basis_label, content_basis, ordering, row_count, files, columns, omitted_columns, encoding]
     EnterpriseExportAcknowledgement:
       description: The stored job of a request; an exact replay returns it with replayed true.
       type: object

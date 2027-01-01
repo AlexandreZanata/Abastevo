@@ -96,6 +96,7 @@ type OrgExportJob struct {
 	FailedAt              pgtype.Timestamptz `json:"failed_at"`
 	ExpiredAt             pgtype.Timestamptz `json:"expired_at"`
 	ObjectDeletedAt       pgtype.Timestamptz `json:"object_deleted_at"`
+	Manifest              pgtype.Text        `json:"manifest"`
 }
 
 type OrgMembership struct {

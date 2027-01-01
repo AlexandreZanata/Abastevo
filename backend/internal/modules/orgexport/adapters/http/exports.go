@@ -216,6 +216,9 @@ func projectView(v app.View) (map[string]any, error) {
 			out["report_serial"] = v.ReportSerial
 		}
 		out["row_count"], out["byte_count"], out["sha256"], out["media_type"] = v.Rows, v.Bytes, v.SHA256, v.MediaType
+		if len(v.Manifest) > 0 {
+			out["manifest"] = json.RawMessage(v.Manifest)
+		}
 	}
 	return out, nil
 }
