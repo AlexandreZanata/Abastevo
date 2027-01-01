@@ -22,5 +22,5 @@ type ExitOrganization struct {
 	LastOwner bool
 }
 
-func (ExitOrganization) String() string         { return "ExitOrganization(redacted)" }
-func (ExitOrganization) LogValue() slog.Value   { return slog.StringValue("ExitOrganization(redacted)") }
+func (ExitOrganization) String() string       { return "ExitOrganization(redacted)" }
+func (ExitOrganization) LogValue() slog.Value { return slog.StringValue("ExitOrganization(redacted)") }
