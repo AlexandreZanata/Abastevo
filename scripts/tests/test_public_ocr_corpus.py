@@ -84,3 +84,41 @@ class PublicOcrCorpusTest(unittest.TestCase):
         for sample in (dict(batch[0], file="../photo.jpg"), dict(batch[0], sha256="0"*64)):
             with self.assertRaises(ValueError):
                 runner["archive"](root, [sample])
+
+    def test_supplemental_boards_use_frozen_inputs_and_anonymous_names(self):
+        import io
+        import runpy
+        import tarfile
+
+        runner = runpy.run_path(str(SCRIPTS / "ocr-eval/device.py"))
+        hashes = {
+            row["sha256"]
+            for split in ("development", "held-out", "challenge")
+            for row in runner["inputs"](split)[1]
+        }
+        for split, count in (("stress-development", 80), ("stress-held-out", 80), ("extended", 8)):
+            images, samples = runner["inputs"](split)
+            self.assertEqual(len(samples), count)
+            if split == "extended":
+                self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 16)
+                self.assertEqual(sum(len(s["manual_prices"]) for s in samples), 4)
+                self.assertEqual(sum(s["conditional_required"] for s in samples), 2)
+                self.assertEqual(sum(not (s["expected_rows"] or s["manual_prices"]) for s in samples), 1)
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            self.assertTrue(hashes.isdisjoint(row["sha256"] for row in samples))
+            hashes.update(row["sha256"] for row in samples)
+            with tarfile.open(fileobj=io.BytesIO(runner["archive"](images, samples))) as archive:
+                for index, sample in enumerate(samples):
+                    entry = archive.getmembers()[index]
+                    self.assertEqual(entry.name, f"{index:04}" + Path(sample["file"]).suffix)
+                    data = archive.extractfile(entry).read()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), sample["sha256"])
+                    self.assertEqual(sample["conditional_required"], bool(sample.get("payment_hint")))
+                    if split == "extended":
+                        self.assertEqual(sample["bytes"], len(data))
+                        if entry.name.endswith(".jpg"):
+                            self.assertIn(b"c2pa", data)
+                        else:
+                            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+                self.assertEqual(len(archive.getmembers()), count)
+        self.assertEqual(len(hashes), 1477)

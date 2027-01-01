@@ -40,3 +40,14 @@ word PIX. The project claims no rights over third-party marks.
 Run the [device procedure](../../docs/android/ocr-image.md#evaluating-the-public-synthetic-boards)
 with the `challenge` argument. Keep recognition output in local temporary
 storage. Use the original JPEG SHA-256 values when comparing revisions.
+
+## Further scenes
+
+The [extended set](extended/manifest.json) keeps the original 13 cases frozen.
+Six images came from Nano Banana via Antigravity and two from ChatGPT
+image generation. All eight retain their original bytes. The [prompts](extended/prompts.md)
+use fictional products and prices. The answer key follows the visible pixels.
+It contains 16 exact pairs, four amounts requiring manual selection on a
+cash/card board, and a historical price notice without a current offer.
+The same repository license applies to these evaluation assets to the
+extent that the project holds rights in them.

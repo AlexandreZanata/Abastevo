@@ -19,14 +19,28 @@ TEST = "com.anpfuel.data.ocr.RealImageOcrDeviceTest#privateCorpusPixels"
 WIDTH = 54
 
 
+SPLITS = {
+    "development": ("ocr-eval/corpus", "development", 864),
+    "held-out": ("ocr-eval/corpus", "held-out", 432),
+    "challenge": ("ocr-scenes", "challenge", 13),
+    "stress-development": ("ocr-eval/corpus/stress", "development", 80),
+    "stress-held-out": ("ocr-eval/corpus/stress", "held-out", 80),
+    "extended": ("ocr-scenes/extended", "challenge", 8),
+}
+
+
 def inputs(split):
-    root = ROOT / ("ocr-scenes" if split == "challenge" else "ocr-eval/corpus")
+    directory, partition, expected = SPLITS[split]
+    root = ROOT / directory
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    samples = [s for s in manifest["samples"] if s["split"] == split]
-    expected = {"development": 864, "held-out": 432, "challenge": 13}
-    if len(samples) != expected[split] or len({s["sha256"] for s in samples}) != len(samples):
+    samples = [s for s in manifest["samples"] if s["split"] == partition]
+    if len(samples) != expected or len({s["sha256"] for s in samples}) != expected:
         raise ValueError("Incomplete or duplicated split")
     return root / "images", samples
+
+
+def device_name(index, sample):
+    return f"{index:04}" + Path(sample["file"]).suffix
 
 
 def archive(images, samples):
@@ -36,12 +50,12 @@ def archive(images, samples):
         for index, sample in enumerate(samples):
             name = sample["file"]
             path = images / name
-            if not re.fullmatch("[a-z0-9-]+[.]jpg", name) or path.is_symlink():
+            if not re.fullmatch("[a-z0-9-]+[.](?:jpg|png)", name) or path.is_symlink():
                 raise ValueError("Unsafe image path")
             data = path.read_bytes()
             if hashlib.sha256(data).hexdigest() != sample["sha256"]:
                 raise ValueError("Image identity mismatch")
-            item = tarfile.TarInfo(f"{index:04}.jpg")
+            item = tarfile.TarInfo(device_name(index, sample))
             item.size = len(data)
             item.mode = 0o600
             out.addfile(item, io.BytesIO(data))
@@ -53,7 +67,7 @@ def match(samples, records):
         raise ValueError("Missing device results")
     results = []
     for index, (sample, record) in enumerate(zip(samples, records)):
-        if record["file"] != f"{index:04}.jpg" or record["input_sha256"] != sample["sha256"]:
+        if record["file"] != device_name(index, sample) or record["input_sha256"] != sample["sha256"]:
             raise ValueError("Unexpected device input")
         safe = {k: record[k] for k in (
             "input_sha256", "status", "rows", "orphans", "conditional", "unresolved", "elapsed_ms"
@@ -92,7 +106,7 @@ def measure(images, batch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("split", choices=["development", "held-out", "challenge"])
+    parser.add_argument("split", choices=sorted(SPLITS))
     parser.add_argument("out", type=Path, help="new local directory outside the repository")
     args = parser.parse_args()
     if args.out.resolve().is_relative_to(ROOT.parent):
