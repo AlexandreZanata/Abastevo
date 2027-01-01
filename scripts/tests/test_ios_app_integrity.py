@@ -14,6 +14,23 @@ IOS_ROOT = ROOT / "iosApp"
 
 
 class IosAppIntegrityTests(unittest.TestCase):
+    def test_forum_opens_only_the_confirmed_source_and_keeps_texts_plain(self):
+        """B-BR-FOR-12: no page inside the app, no link inside a text, one opening after the question."""
+        files = {path.name: path.read_text(encoding="utf-8") for path in (IOS_ROOT / "Sources/AnpFuelShell").glob("Forum*.swift")}
+        self.assertGreater(len(files), 3)
+        forbidden = r"WKWebView|SFSafariViewController|AttributedString|LocalizedStringKey|\bLink\(|\bText\(\"\\\("
+        self.assertEqual([(name, found) for name, text in files.items() for found in re.findall(forbidden, text)], [])
+        opening = [(name, line.strip()) for name, text in files.items() for line in text.splitlines()
+                   if re.search(r"\bopenURL\(|UIApplication\.shared\.open", line)]
+        self.assertEqual(opening, [("ForumLook.swift",
+                                    'Button(String(localized: "android.forum_external_link_dialog_confirm")) { openURL(url) }')])
+        source = files["ForumLook.swift"]
+        question = source.split('"android.forum_external_link_dialog_message"', 1)[1].split("))", 1)[0]
+        self.assertIn("url.host()", question)
+        self.assertRegex(source, r"guard ForumSafeLinks\.isAllowedHttpsLink\(source\.url\), let url = URL\(string: source\.url\) else \{"
+                                 r"\s+isRefused = true\s+return\s+\}\s+confirming = url\n")
+        self.assertEqual(re.findall(r"confirming = (?!nil)\w+", source), ["confirming = url"])
+
     def test_home_handoff_never_serializes_private_trips_and_keeps_manual_origin_accessible(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         files = {path.name: path.read_text(encoding="utf-8") for path in shell.glob("*.swift")}

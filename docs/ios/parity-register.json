@@ -1672,7 +1672,12 @@
         "ForumLive",
         "ForumSending",
         "ForumTopicCheck"
-      ]
+      ],
+      "reviewed": {
+        "change": "19217c48159d",
+        "as": "equivalent",
+        "why": "ForumSafeLinks of AnpFuelCore refuses a fragment too, and now also another port, a host without a dot and more than 2048 characters"
+      }
     },
     "rules-safety": {
       "android": [

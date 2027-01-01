@@ -3,12 +3,13 @@ package com.anpfuel.domain.forum
 import java.net.URI
 
 /**
- * Safe link verification rules for external source links (B-BR-FOR-02 / ADR-019).
+ * Safe link verification rules for external source links (B-BR-FOR-12 / ADR-019).
  *
  * Strict security constraints:
  * - HTTPS only (cleartext HTTP, file:, content:, javascript: strictly refused).
  * - Must have a valid, non-empty host with at least one dot (domain name).
  * - Must NOT contain user-info (e.g. https://user:pass@host/ is forbidden).
+ * - Must NOT contain a fragment (e.g. https://host/page#part is forbidden).
  * - Port must be default (443) or unspecified (-1).
  * - Length must be capped (<= 2048 characters).
  */
@@ -29,6 +30,7 @@ object ForumSafeLinks {
         val host = uri.host
         if (host.isNullOrBlank() || !host.contains('.')) return false
         if (uri.userInfo != null) return false
+        if (uri.rawFragment != null) return false
         if (uri.port != -1 && uri.port != 443) return false
 
         return true

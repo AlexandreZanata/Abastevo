@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"net/url"
+	"path"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -123,6 +125,27 @@ type Source struct {
 	CheckedAt          *time.Time
 	ReviewExpiresAt    *time.Time
 	Attribution        string
+}
+
+// AllowsLink says whether a news address belongs to this source (B-BR-FOR-12):
+// https on the usual port, the exact host and the path of the source or one
+// below it, without userinfo or fragment.
+func (s Source) AllowsLink(raw string) bool {
+	link, err := url.Parse(raw)
+	// A browser reads a backslash as a slash, so it could leave the path.
+	if err != nil || strings.ContainsAny(raw, `#\`) {
+		return false
+	}
+	origin, err := url.Parse(s.OriginURL)
+	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" {
+		return false
+	}
+	if link.Scheme != "https" || link.User != nil || (link.Port() != "" && link.Port() != "443") ||
+		!strings.EqualFold(link.Hostname(), origin.Hostname()) {
+		return false
+	}
+	scope := strings.TrimSuffix(origin.Path, "/")
+	return scope == "" || strings.HasPrefix(path.Clean(link.Path)+"/", scope+"/")
 }
 
 // Region describes coarse subject-matter geography.

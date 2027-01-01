@@ -408,6 +408,21 @@ func TestFOR13_NewsCheckpoint_FullIntegration(t *testing.T) {
 		t.Fatalf("expected forum.missing-rights error code, got: %s", wPubBlocked.Body.String())
 	}
 
+	// An approved source does not cover a link of another address (B-BR-FOR-12).
+	strange := *candBlocked
+	strange.ID, strange.SourceID, strange.ExternalID = "44444444-4444-4444-8444-000000000003", abastevoSource.ID, "guid-strange-001"
+	strange.CanonicalURL = "https://abastevo.com.br.evil.test/noticia"
+	if err := env.store.InsertNewsCandidatePost(ctx, &strange); err != nil {
+		t.Fatalf("insert candidate with a strange link: %v", err)
+	}
+	wStrange := httptest.NewRecorder()
+	env.adminRouter.ServeHTTP(wStrange, env.newAdminReq(http.MethodPost, "/v1/admin/forum/posts/"+strange.ID+"/publish", map[string]any{
+		"expected_revision": 1, "reason": "tentando publicar o endereço de outro site",
+	}, "11111111-1111-4111-8111-000000000005"))
+	if wStrange.Code != http.StatusBadRequest || !strings.Contains(wStrange.Body.String(), "forum.missing-rights") {
+		t.Fatalf("a link of another address was published: %d %s", wStrange.Code, wStrange.Body.String())
+	}
+
 	// 8. Insert candidate 3 with approved source and publish successfully
 	cand3ID := "55555555-5555-4555-8555-000000000003"
 	cand3PubAt := time.Now().UTC().Add(-30 * time.Minute)

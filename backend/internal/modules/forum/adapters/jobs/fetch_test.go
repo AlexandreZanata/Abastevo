@@ -257,6 +257,7 @@ func TestForumSourceFetch_Deduplication_GUID_and_URL(t *testing.T) {
 	store.sources[srcID] = &domain.Source{
 		ID:                srcID,
 		Code:              "approved-source-dedup",
+		OriginURL:         "https://example.com",
 		FetchURL:          "https://example.com/feed.xml",
 		CollectionEnabled: true,
 		RightsStatus:      domain.RightsApproved,
@@ -337,5 +338,28 @@ func TestForumSourceFetch_Deduplication_GUID_and_URL(t *testing.T) {
 	}
 	if len(store.posts) != 2 {
 		t.Fatalf("posts count must remain 2 after duplicate run, got %d", len(store.posts))
+	}
+}
+
+// B-BR-FOR-12: the collector keeps only links of the host and path that were approved.
+func TestForumSourceFetchLeavesOutLinksOfOtherAddresses(t *testing.T) {
+	store := newMockIngestionStore()
+	store.sources["source"] = &domain.Source{ID: "source", OriginURL: "https://www.gov.invalid/anp/pt-br", FetchURL: "https://feeds.invalid/anp.xml",
+		CollectionEnabled: true, RightsStatus: domain.RightsApproved}
+	var items []application.FeedItem
+	for _, link := range []string{
+		"https://www.gov.invalid/anp/pt-br/noticia", "https://www.gov.invalid/dnit/pt-br/noticia",
+		"https://feeds.invalid/noticia", "https://www.gov.invalid/anp/pt-br/noticia-2#comentarios",
+	} {
+		items = append(items, application.FeedItem{GUID: link, Title: "Notícia", Link: link, PublishedAt: time.Unix(1, 0)})
+	}
+	runner := &SourceFetchRunner{Store: store, Fetcher: &mockFetcher{},
+		Parser: &mockParser{parseFunc: func([]byte, time.Time) ([]application.FeedItem, error) { return items, nil }}}
+	reports, err := runner.Run(t.Context(), FetchJobPayload{Version: 1, SourceID: "source"})
+	if err != nil || len(reports) != 1 || reports[0].ItemsDiscovered != 4 || reports[0].ItemsIngested != 1 {
+		t.Fatalf("reports %+v, %v", reports, err)
+	}
+	if len(store.posts) != 1 || store.posts[0].CanonicalURL != items[0].Link {
+		t.Fatalf("stored %d posts", len(store.posts))
 	}
 }

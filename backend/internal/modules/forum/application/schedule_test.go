@@ -328,3 +328,35 @@ func TestDraftKeepsItsTextAsWritten(t *testing.T) {
 		t.Fatalf("a draft was not emptied: %v", err)
 	}
 }
+
+// B-BR-FOR-12: a news link of another address is never approved, scheduled or published.
+func TestNewsNeedsALinkOfItsSource(t *testing.T) {
+	for link, want := range map[string]error{
+		"":                            nil,
+		"https://news.invalid/a":      nil,
+		"https://evil.test/a":         domain.ErrMissingRights,
+		"https://news.invalid/a#part": domain.ErrMissingRights,
+	} {
+		prepare := func() (*forumapp.AdminService, *mockAdminStore) {
+			service, store, _ := agendaService(t)
+			store.sources["source"].TitleAllowed, store.sources["source"].OriginURL = true, "https://news.invalid"
+			post := store.posts[agendaPost]
+			post.Kind, post.SourcePublishedAt, post.CanonicalURL = domain.KindNews, &agendaNow, link
+			return service, store
+		}
+		service, store := prepare()
+		if _, err := service.PublishPost(t.Context(), agendaMutation(), agendaPost, 3); !errors.Is(err, want) || (want == nil) != (store.posts[agendaPost].PublicationState == domain.StatePublished) {
+			t.Errorf("%q: publish got %v, want %v", link, err, want)
+		}
+		service, store = prepare()
+		if _, err := service.SchedulePost(t.Context(), agendaMutation(), scheduleInput()); !errors.Is(err, want) || (want == nil) != (len(store.schedules) == 1) {
+			t.Errorf("%q: schedule got %v, want %v", link, err, want)
+		}
+	}
+	// The address of a post of ours is not a news link.
+	service, store, _ := agendaService(t)
+	store.posts[agendaPost].CanonicalURL = "https://elsewhere.invalid/a"
+	if _, err := service.PublishPost(t.Context(), agendaMutation(), agendaPost, 3); err != nil {
+		t.Errorf("an editorial was refused: %v", err)
+	}
+}

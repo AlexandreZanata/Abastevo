@@ -114,9 +114,10 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   defaults to freeze in FOR-01, not claims about current runtime constants.
 - **B-BR-FOR-12 — External links.** Only HTTPS source links, without userinfo,
   fragments or unsafe schemes, are actionable. News links must match the
-  approved source's exact host and allowed path scope. User text links remain
-  non-clickable in this baseline. Opening a source is explicit in the system
-  browser, with the hostname visible; never use an in-app HTML renderer.
+  approved source's exact host and allowed path scope: the address of the source
+  in the register gives both. User text links remain non-clickable in this
+  baseline. Opening a source is explicit in the system browser, with the hostname
+  visible; never use an in-app HTML renderer.
 - **B-BR-FOR-13 — Retention.** Owner removal immediately excludes content from
   reads and clears body/excerpt/alias-bearing revision data; keep only bounded
   non-content tombstone and audit metadata. Account erasure immediately blocks

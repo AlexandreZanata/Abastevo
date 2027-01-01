@@ -443,3 +443,56 @@ func TestPostValidationLandingRoute(t *testing.T) {
 		t.Fatalf("VerdictCode(ErrInvalidLandingRoute) = %q, want %q", code, "invalid-landing-route")
 	}
 }
+
+// B-BR-FOR-12: a news link has the exact host of the source and stays inside its path.
+func TestSourceAllowsOnlyItsOwnLinks(t *testing.T) {
+	whole, part := Source{OriginURL: "https://news.invalid"}, Source{OriginURL: "https://www.gov.invalid/anp/pt-br/"}
+	for raw, want := range map[string]bool{
+		"https://news.invalid": true, "https://news.invalid/": true, "https://news.invalid/a/b?page=2": true,
+		"https://NEWS.invalid:443/a":       true,
+		"http://news.invalid/a":            false,
+		"javascript:alert(1)":              false,
+		"https:news.invalid/a":             false,
+		"//news.invalid/a":                 false,
+		"/a":                               false,
+		"":                                 false,
+		"https://user@news.invalid/a":      false,
+		"https://news.invalid@evil.test":   false,
+		"https://news.invalid:8443/a":      false,
+		"https://news.invalid/a#part":      false,
+		"https://news.invalid/a#":          false,
+		"https://www.news.invalid/a":       false,
+		"https://news.invalid.evil.test":   false,
+		"https://news.invalid./a":          false,
+		"https://evil.test/news.invalid":   false,
+		"https://news.invalid\\.evil.test": false,
+		"https://news.invalid/a\nb":        false,
+	} {
+		if got := whole.AllowsLink(raw); got != want {
+			t.Errorf("whole host: AllowsLink(%q) = %t, want %t", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]bool{
+		"https://www.gov.invalid/anp/pt-br": true, "https://www.gov.invalid/anp/pt-br/": true, "https://www.gov.invalid/anp/pt-br/noticia": true,
+		"https://www.gov.invalid/anp/pt-br?page=2":          true,
+		"https://www.gov.invalid/anp/pt-br/a/../b":          true,
+		"https://www.gov.invalid/":                          false,
+		"https://www.gov.invalid/anp":                       false,
+		"https://www.gov.invalid/anp/pt-br-other":           false,
+		"https://www.gov.invalid/ANP/pt-br/noticia":         false,
+		"https://www.gov.invalid/dnit/pt-br/noticia":        false,
+		"https://www.gov.invalid/anp/pt-br/../../dnit":      false,
+		"https://www.gov.invalid/anp/pt-br/%2e%2e/en":       false,
+		"https://www.gov.invalid/anp/pt-br/%2e%2e%2f%2e%2e": false,
+		"https://www.gov.invalid/anp/pt-br/..\\..\\dnit":    false,
+	} {
+		if got := part.AllowsLink(raw); got != want {
+			t.Errorf("one path: AllowsLink(%q) = %t, want %t", raw, got, want)
+		}
+	}
+	for _, origin := range []string{"", "http://news.invalid", "https://", "%"} {
+		if (Source{OriginURL: origin}).AllowsLink("https://news.invalid/a") {
+			t.Errorf("a source with the address %q accepted a link", origin)
+		}
+	}
+}

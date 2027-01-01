@@ -800,14 +800,18 @@ public struct ForumTopicItem: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// The same rules as `ForumSafeLinks` of Android (B-BR-FOR-12).
 public enum ForumSafeLinks {
     public static func isAllowedHttpsLink(_ urlText: String) -> Bool {
         let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
+        guard trimmed.utf16.count <= 2_048,
+              let url = URL(string: trimmed),
               let scheme = url.scheme?.lowercased(),
               scheme == "https",
               let host = url.host,
-              !host.isEmpty,
+              host.contains("."),
+              url.port == nil || url.port == 443,
+              url.fragment == nil,
               url.user == nil,
               url.password == nil else {
             return false
