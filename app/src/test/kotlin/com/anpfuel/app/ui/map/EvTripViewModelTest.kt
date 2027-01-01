@@ -12,9 +12,14 @@ import com.anpfuel.domain.routing.RoadAvoidance
 import com.anpfuel.domain.routing.RoutePoint
 import com.anpfuel.domain.valueobject.BatteryCapacity
 import com.anpfuel.domain.valueobject.DomainId
+import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.Propulsion
+import com.anpfuel.domain.valueobject.TankCapacity
 import com.anpfuel.domain.valueobject.VehiclePriceSource
 import java.time.Instant
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
@@ -76,8 +81,8 @@ class EvTripViewModelTest {
     private fun vehicle(connector: ChargingConnector? = ChargingConnector.CCS2, propulsion: Propulsion = Propulsion.BEV): Vehicle =
         Vehicle.create(
             displayName = "Test EV",
-            tankCapacity = null,
-            fuelProduct = null,
+            tankCapacity = if (propulsion == Propulsion.BEV) null else TankCapacity.of(40.0),
+            fuelProduct = if (propulsion == Propulsion.BEV) null else FuelProduct.GASOLINE_REGULAR,
             priceSource = VehiclePriceSource.cheapest(),
             propulsion = propulsion,
             batteryCapacity = BatteryCapacity.ofWh(60_000),
@@ -172,5 +177,61 @@ class EvTripViewModelTest {
         advanceUntilIdle()
         assertNull(vm.ui.value.plan)
         assertNull(vm.ui.value.error)
+    }
+
+    /** B-BR-MAP28-01: what the driver writes reaches the planner as whole units, exactly, or not at all. */
+    @Test
+    fun `written values become exact whole units inside their limits`() = runTest {
+        val asked = mutableListOf<EvTripInput>()
+        val planner = mockk<PlanEvTripUseCase>()
+        coEvery { planner.invoke(capture(asked)) } throws IllegalStateException("synthetic")
+        val vm = EvTripViewModel(planner, FakeVehicles(listOf(vehicle(propulsion = Propulsion.PHEV))), SavedStateHandle())
+        advanceUntilIdle()
+
+        fun write(soc: String = "50", reserve: String = "10", target: String = "80", consumption: String = "180", share: String = "100") {
+            vm.onSocChanged(soc)
+            vm.onReserveChanged(reserve)
+            vm.onTargetChanged(target)
+            vm.onConsumptionChanged(consumption)
+            vm.onPhevShareChanged(share)
+            vm.plan(origin, emptyList(), destination, emptySet(), "en")
+            advanceUntilIdle()
+        }
+
+        write(soc = "42,57", reserve = "9.05", target = " 80,1 ", consumption = "180,125", share = "33,5")
+        with(asked.single()) {
+            assertEquals(BatteryInput(60_000, 4_257, 905, 335), battery)
+            assertEquals(8_010, chargeTargetSocBp)
+            assertEquals(ConsumptionInput(180_125), consumption)
+        }
+        write(soc = "100", reserve = "0", target = "100", consumption = "0.001", share = "1")
+        with(asked.last()) {
+            assertEquals(BatteryInput(60_000, 10_000, 0, 10), battery)
+            assertEquals(10_000, chargeTargetSocBp)
+            assertEquals(ConsumptionInput(1), consumption)
+        }
+        write(consumption = "1000000")
+        assertEquals(ConsumptionInput(EvEnergyModel.MAX_CONSUMPTION_MILLI), asked.last().consumption)
+        assertEquals(3, asked.size)
+
+        val notANumber = listOf("", " ", "abc", "NaN", "Infinity", "1,2,3", "-1")
+        val percents = notANumber + listOf("-0,01", "100,01", "50,123")
+        for (bad in percents) {
+            write(soc = bad)
+            assertEquals("invalid-soc", vm.ui.value.error, bad)
+            write(reserve = bad)
+            assertEquals("invalid-reserve", vm.ui.value.error, bad)
+            write(target = bad)
+            assertEquals("invalid-target", vm.ui.value.error, bad)
+        }
+        for (bad in percents + "0,99") {
+            write(share = bad)
+            assertEquals("invalid-phev-share", vm.ui.value.error, bad)
+        }
+        for (bad in notANumber + listOf("0", "0,0001", "1000000,001")) {
+            write(consumption = bad)
+            assertEquals("invalid-consumption", vm.ui.value.error, bad)
+        }
+        coVerify(exactly = 3) { planner.invoke(any()) }
     }
 }
