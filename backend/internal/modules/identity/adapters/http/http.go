@@ -223,7 +223,8 @@ func (h Handler) challenge(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"challenge_id": ch.ID, "nonce": ch.Nonce, "fingerprint": ch.Fingerprint, "purpose": ch.Purpose, "expires_at": ch.ExpiresAt.UTC().Format(time.RFC3339)})
+	serverTime := ch.ExpiresAt.Add(-domain.ChallengeTTL).UTC().Format(time.RFC3339)
+	body, _ := json.Marshal(map[string]any{"challenge_id": ch.ID, "nonce": ch.Nonce, "fingerprint": ch.Fingerprint, "purpose": ch.Purpose, "server_time": serverTime, "expires_at": ch.ExpiresAt.UTC().Format(time.RFC3339)})
 	httpapi.WriteJSON(w, r, 201, "no-store", body)
 }
 func (h Handler) bound(r *http.Request, id string, p proof, intent []byte) (domain.RotationProof, error) {

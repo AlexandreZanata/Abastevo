@@ -204,7 +204,7 @@ func (h *missionResponseHandler) Confirm(ctx context.Context, db syncapp.DBTX, s
 	}
 	switch outcome.Result {
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || outcome.Code != "" || len(outcome.Warnings) != 0 {
+		if outcome.EntityRevision == nil || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) {
 			return syncapp.ErrUnavailable
 		}
 		var stored app.MissionResponseRecord

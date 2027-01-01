@@ -1560,7 +1560,12 @@
         "PortablePhoto",
         "PortablePhotoFlow",
         "PortableOutboxAndSync"
-      ]
+      ],
+      "reviewed": {
+        "change": "6fc2f895b028",
+        "as": "pending",
+        "why": "sign photo proof requests with challenge server time on iOS"
+      }
     },
     "rules-price-board": {
       "android": [
@@ -1712,9 +1717,9 @@
         "SignedRequestTransport"
       ],
       "reviewed": {
-        "change": "80ccc7e3570b",
+        "change": "4c8ae7d8c924",
         "as": "pending",
-        "why": "Add paginated POST /v1/accounts/deletion/preview client call (BR-IDN-043)"
+        "why": "mirror account deletion preview and challenge server time on iOS"
       }
     },
     "rules-privacy": {
@@ -2220,9 +2225,9 @@
         "EnterpriseTrackingSession"
       ],
       "reviewed": {
-        "change": "6ac30077a073",
+        "change": "4a7ff0539f0f",
         "as": "pending",
-        "why": "Stop the active trip collector after the configured stationary window and prevent detached location callbacks from adding positions."
+        "why": "mirror stationary trip detection and tracking device hold on iOS"
       }
     },
     "rules-company-fuelings": {
@@ -2318,7 +2323,12 @@
         "EnterpriseQueue",
         "EnterpriseReviewResults",
         "EnterpriseTransport"
-      ]
+      ],
+      "reviewed": {
+        "change": "c9861f488f84",
+        "as": "pending",
+        "why": "send schema_version 2 with device_sent_at and sign with challenge server time on iOS"
+      }
     },
     "android-wiring": {
       "android": [
@@ -4184,6 +4194,13 @@
       "since": "e89346412"
     },
     {
+      "unit": "rules-contribution",
+      "state": "pending",
+      "what": "sign photo proof requests with challenge server time on iOS",
+      "risk": "medium",
+      "since": "f64d273b9"
+    },
+    {
       "unit": "rules-price-board",
       "state": "pending",
       "what": "Verify on-demand text recognition and lifetime of image buffers in live camera and photo flows, including failed first use and concurrent client creation.",
@@ -4266,6 +4283,13 @@
       "what": "Add paginated POST /v1/accounts/deletion/preview client call (BR-IDN-043)",
       "risk": "medium",
       "since": "ed232b515"
+    },
+    {
+      "unit": "rules-account",
+      "state": "pending",
+      "what": "mirror account deletion preview and challenge server time on iOS",
+      "risk": "high",
+      "since": "f64d273b9"
     },
     {
       "unit": "rules-privacy",
@@ -4429,6 +4453,13 @@
       "since": "ac3982269"
     },
     {
+      "unit": "rules-company-tracking",
+      "state": "pending",
+      "what": "mirror stationary trip detection and tracking device hold on iOS",
+      "risk": "medium",
+      "since": "f64d273b9"
+    },
+    {
       "unit": "rules-company-fuelings",
       "state": "pending",
       "what": "Check tank compatibility and preserve the selected number and capacity explanation in the signed record.",
@@ -4497,6 +4528,13 @@
       "what": "Spread reconnect attempts after a shared server delay while preserving the one-use GPS proof continuation.",
       "risk": "high",
       "since": "e89346412"
+    },
+    {
+      "unit": "rules-company-sync",
+      "state": "pending",
+      "what": "send schema_version 2 with device_sent_at and sign with challenge server time on iOS",
+      "risk": "medium",
+      "since": "f64d273b9"
     }
   ]
 }

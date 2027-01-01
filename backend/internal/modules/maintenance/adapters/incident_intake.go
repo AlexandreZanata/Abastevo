@@ -331,7 +331,7 @@ func (h *reportHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 	if outcome.Result != protocol.Accepted {
 		return nil
 	}
-	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 || record == nil || !sameReport(source, in, *record) {
+	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || record == nil || !sameReport(source, in, *record) {
 		return syncapp.ErrUnavailable
 	}
 	return nil

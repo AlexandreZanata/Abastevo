@@ -2,6 +2,7 @@ package com.anpfuel.data.remote
 
 import com.anpfuel.domain.portable.PortableAnonymousProof
 import java.io.IOException
+import java.time.Instant
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -29,6 +30,7 @@ class AnonymousProofHttpClient(
         val fingerprint: String,
         val purpose: String,
         val rawBody: String,
+        val serverTimeEpochSeconds: Long? = null,
     )
 
     data class Proof(val lines: List<String>, val signatureB64Url: String)
@@ -50,13 +52,18 @@ class AnonymousProofHttpClient(
         val nonce = doc.optString("nonce", "")
         val echoFp = doc.optString("fingerprint", "")
         val echoPurpose = doc.optString("purpose", "")
+        val serverTime = doc.optString("server_time", "").takeIf { it.isNotBlank() }?.let {
+            runCatching { Instant.parse(it).epochSecond }.getOrNull()
+        } ?: doc.optString("expires_at", "").takeIf { it.isNotBlank() }?.let {
+            runCatching { Instant.parse(it).epochSecond - 300L }.getOrNull()
+        }
         if (challengeId.isBlank() || nonce.isBlank() || echoFp != fingerprint) {
             throw IOException("anonymous challenge: invalid reply")
         }
         if (PortableAnonymousProof.splitNonce(nonce) == null) {
             throw IOException("anonymous challenge: malformed nonce")
         }
-        return ChallengeResponse(challengeId, nonce, echoFp, echoPurpose, raw)
+        return ChallengeResponse(challengeId, nonce, echoFp, echoPurpose, raw, serverTime)
     }
 
     fun register(

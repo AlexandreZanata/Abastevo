@@ -361,7 +361,7 @@ func (h *startHandler) Confirm(ctx context.Context, db syncapp.DBTX, source sync
 	if outcome.Result != protocol.Accepted {
 		return nil
 	}
-	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 || record == nil || !storedStart(source, v, *record) {
+	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || record == nil || !storedStart(source, v, *record) {
 		return syncapp.ErrUnavailable
 	}
 	// EMP-TRIP-019: an accepted start naming a run passed the gate and linked it.
@@ -566,7 +566,7 @@ func (h *finishHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 	case protocol.AcceptedForReview:
 		return h.checkHeld(ctx, db, source, op, outcome, outcome.Code == app.TripAlreadyClosed)
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || *outcome.EntityRevision != record.Revision() || outcome.Code != "" || len(outcome.Warnings) != 0 || !storedFinish(source, v, record) {
+		if outcome.EntityRevision == nil || *outcome.EntityRevision != record.Revision() || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || !storedFinish(source, v, record) {
 			return syncapp.ErrUnavailable
 		}
 		// EMP-TRIP-019: a finish links only the return run it names, if any.

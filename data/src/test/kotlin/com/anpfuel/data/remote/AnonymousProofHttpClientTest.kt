@@ -7,7 +7,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 /**
  * P10-T03: anonymous-proof HTTP bindings (challenge/register/rotate).
@@ -136,4 +138,26 @@ class AnonymousProofHttpClientTest {
             server.shutdown()
         }
     }
+    @Test
+    fun `challenge parses server time and falls back to expires minus five minutes`() {
+        val server = MockWebServer()
+        try {
+            val api = client(server)
+            server.enqueue(MockResponse().setResponseCode(201).setBody(
+                "{\"challenge_id\":\"ch-1\",\"nonce\":\"ch-1.client-1\",\"fingerprint\":\"$fingerprint\",\"purpose\":\"SIGN\"," +
+                    "\"server_time\":\"2027-01-01T12:00:00Z\",\"expires_at\":\"2027-01-01T12:05:00Z\"}"))
+            assertEquals(Instant.parse("2027-01-01T12:00:00Z").epochSecond, api.requestChallenge(fingerprint, "SIGN").serverTimeEpochSeconds)
+            server.takeRequest()
+            server.enqueue(MockResponse().setResponseCode(201).setBody(
+                "{\"challenge_id\":\"ch-2\",\"nonce\":\"ch-2.client-2\",\"fingerprint\":\"$fingerprint\",\"purpose\":\"SIGN\",\"expires_at\":\"2027-01-01T12:05:00Z\"}"))
+            assertEquals(Instant.parse("2027-01-01T12:00:00Z").epochSecond, api.requestChallenge(fingerprint, "SIGN").serverTimeEpochSeconds)
+            server.takeRequest()
+            server.enqueue(MockResponse().setResponseCode(201).setBody(
+                "{\"challenge_id\":\"ch-3\",\"nonce\":\"ch-3.client-3\",\"fingerprint\":\"$fingerprint\",\"purpose\":\"SIGN\"}"))
+            assertEquals(null, api.requestChallenge(fingerprint, "SIGN").serverTimeEpochSeconds)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }

@@ -152,6 +152,46 @@ func ackFor(op protocol.Operation, o app.Outcome, at time.Time, limits protocol.
 	return protocol.NewAcknowledgement(op, protocol.AcknowledgementSnapshot{Result: o.Result, Code: o.Code, EntityRevision: o.EntityRevision, ReceivedAt: received, ReviewItemID: o.ReviewItemID, Warnings: o.Warnings}, limits)
 }
 
+// assessSkewTx compares the optional v2 device clock sample against the server
+// receipt instant using the organization's clock_skew_limit_seconds setting
+// (default 300s). v1 requests (sample == nil) never query settings or flag skew.
+func assessSkewTx(ctx context.Context, tx pgx.Tx, org string, sample *time.Time, receiptAt time.Time) ([]string, error) {
+	if sample == nil {
+		return nil, nil
+	}
+	var limit int64
+	var limitPtr *int64
+	err := tx.QueryRow(ctx, `SELECT (v.settings_values->'policies'->>'clock_skew_limit_seconds')::bigint
+ FROM org_settings_heads h
+ JOIN org_settings_versions v ON (v.org_id,v.revision)=(h.org_id,h.revision)
+ WHERE h.org_id=$1`, org).Scan(&limit)
+	if err == nil {
+		limitPtr = &limit
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	skew, err := orgtime.AssessClockSkew(*sample, receiptAt, limitPtr)
+	if err != nil {
+		return nil, err
+	}
+	if skew.Flag == "CLOCK_SKEW" {
+		return []string{"CLOCK_SKEW"}, nil
+	}
+	return nil, nil
+}
+
+func withSkewWarning(outcome app.Outcome, warnings []string) app.Outcome {
+	if len(warnings) == 0 {
+		return outcome
+	}
+	next := outcome.Copy()
+	if !slices.Contains(next.Warnings, "CLOCK_SKEW") {
+		next.Warnings = append(next.Warnings, "CLOCK_SKEW")
+		slices.Sort(next.Warnings)
+	}
+	return next
+}
+
 // storedAcknowledgement revalidates a stored final receipt against its
 // canonical bytes, typed mirrors and bound audit before any replay exposure.
 func storedAcknowledgement(stored q.ReadAcknowledgementRow, source app.Source, op protocol.Operation, limits protocol.Limits, descriptor app.Descriptor) (protocol.Acknowledgement, app.Outcome, error) {
@@ -435,6 +475,11 @@ func (s *Store) Process(ctx context.Context, source app.Source, op protocol.Oper
 			if e != nil {
 				return e
 			}
+			skewWarnings, e := assessSkewTx(ctx, tx, v.OrgID, source.DeviceSentAt, at)
+			if e != nil {
+				return e
+			}
+			outcome = withSkewWarning(outcome, skewWarnings)
 			final, e = ackFor(op, outcome, at, limits)
 			if e != nil || !final.IsFinal() {
 				return app.ErrUnavailable

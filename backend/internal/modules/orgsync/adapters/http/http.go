@@ -22,6 +22,7 @@ import (
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
+	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/go-chi/chi/v5"
@@ -261,6 +262,15 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		orgapi.WriteError(w, r, orgapi.Unauthenticated)
 		return
 	}
+	var deviceSentAt *time.Time
+	if rawSent := batch.DeviceSentAt(); rawSent != "" {
+		parsed, parseErr := orgtime.ParseInstant(rawSent)
+		if parseErr != nil {
+			orgapi.WriteError(w, r, orgapi.Malformed)
+			return
+		}
+		deviceSentAt = &parsed
+	}
 	device, err := e.Devices.CheckDevice(r.Context(), scope, actor)
 	// EMP-OFFL-012: while SUSPENDED, a batch with operations from the current
 	// member's enrolled device reaches only the per-operation state assessment.
@@ -288,19 +298,19 @@ func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		late = true
-		source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: sealedMember, EnrollmentID: sealedEnrollment}
+		source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: sealedMember, EnrollmentID: sealedEnrollment, DeviceSentAt: deviceSentAt}
 	} else {
 		state, err := device.Enrollment.Snapshot(scope)
 		if err != nil || device.Validate(scope) != nil || state.State != d.DeviceEnrolled || state.DeviceID != actor.KeyID || state.Fingerprint != actor.Fingerprint {
 			orgapi.WriteError(w, r, orgapi.Unavailable)
 			return
 		}
-		source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: state.MembershipID, EnrollmentID: state.ID}
+		source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: state.MembershipID, EnrollmentID: state.ID, DeviceSentAt: deviceSentAt}
 		// A rehired member's device may still hold an earlier, ended period.
 		if sealed && e.Late != nil && (sealedMember != state.MembershipID || sealedEnrollment != state.ID) {
 			if _, lateErr := e.Late.CheckLateIntakeDevice(r.Context(), scope, actor, sealedMember, sealedEnrollment); lateErr == nil {
 				late = true
-				source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: sealedMember, EnrollmentID: sealedEnrollment}
+				source = app.Source{Scope: scope, Origin: e.Origin, Actor: actor, MembershipID: sealedMember, EnrollmentID: sealedEnrollment, DeviceSentAt: deviceSentAt}
 			} else if !errors.Is(lateErr, member.ErrEmployeeNotFound) {
 				fail(lateErr)
 				return

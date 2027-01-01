@@ -42,4 +42,23 @@ class SyncBatchTest {
         assertEquals("BINDING", assertThrows(SyncProtocolException::class.java) { first.let { EnterpriseOperation.parse(it.canonicalBytes, SyncBinding.of(org, "https://example.test", org)) } }.code)
     }
 
+    @Test fun `version 2 carries the device clock sample and rejects mixed shapes`() {
+        val sentAt = "2027-01-01T12:00:00Z"
+        val encoded = String(SyncBatch.encode(family, "replaceable-proof", emptyList(), deviceSentAt = sentAt))
+        assertTrue(encoded.contains("\"schema_version\":2"))
+        val parsed = SyncBatch.parse(encoded.toByteArray())
+        assertEquals(sentAt, parsed.deviceSentAt)
+        assertNull(SyncBatch.parse(String(SyncBatch.encode(family, "replaceable-proof", emptyList())).toByteArray()).deviceSentAt)
+        val v2 = """{"schema_version":2,"family_id":"$family","access_token":"replaceable-proof","device_sent_at":"$sentAt","operations":[]}"""
+        assertEquals(sentAt, SyncBatch.parse(v2.toByteArray()).deviceSentAt)
+        for (bad in listOf(
+            """{"schema_version":1,"family_id":"$family","access_token":"replaceable-proof","device_sent_at":"$sentAt","operations":[]}""",
+            """{"schema_version":2,"family_id":"$family","access_token":"replaceable-proof","operations":[]}""",
+            """{"schema_version":2,"family_id":"$family","access_token":"replaceable-proof","device_sent_at":"2027-01-01T12:00:00-04:00","operations":[]}""",
+            """{"schema_version":2,"family_id":"$family","access_token":"replaceable-proof","device_sent_at":"","operations":[]}""",
+            """{"schema_version":3,"family_id":"$family","access_token":"replaceable-proof","device_sent_at":"$sentAt","operations":[]}""",
+        )) assertThrows(SyncProtocolException::class.java) { SyncBatch.parse(bad.toByteArray()) }
+        assertThrows(SyncProtocolException::class.java) { SyncBatch.encode(family, "replaceable-proof", emptyList(), deviceSentAt = "2027-01-01T12:00:00-04:00") }
+    }
+
 }

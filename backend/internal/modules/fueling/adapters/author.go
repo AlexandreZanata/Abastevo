@@ -154,7 +154,7 @@ func (h *authorHandler) Confirm(ctx context.Context, db syncapp.DBTX, s syncapp.
 	if c.Kind == review.Resubmit {
 		rev++
 	}
-	if out.Result != protocol.Accepted || out.EntityRevision == nil || *out.EntityRevision != rev || out.Code != "" || len(out.Warnings) != 0 {
+	if out.Result != protocol.Accepted || out.EntityRevision == nil || *out.EntityRevision != rev || out.Code != "" || !syncapp.ValidReceiptWarnings(out.Warnings) {
 		return syncapp.ErrUnavailable
 	}
 	ok, err := r.queries.FuelingChangeMatches(ctx, q.FuelingChangeMatchesParams{OrgID: v.OrgID, FuelingID: v.Entity.ID, Member: v.MembershipID,

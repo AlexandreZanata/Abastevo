@@ -251,7 +251,7 @@ func (h *transitionHandler) Confirm(ctx context.Context, db syncapp.DBTX, source
 			return syncapp.SourceDenied(err)
 		}
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || outcome.Code != "" || len(outcome.Warnings) != 0 || !storedTransition(source, v, record, *outcome.EntityRevision) {
+		if outcome.EntityRevision == nil || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || !storedTransition(source, v, record, *outcome.EntityRevision) {
 			return syncapp.ErrUnavailable
 		}
 	}

@@ -114,7 +114,7 @@ func (s *Store) processState(ctx context.Context, tx pgx.Tx, source app.Source, 
 		}
 		heldOutcome := held.Result == protocol.AcceptedForReview && held.Code == decision.Code && held.ReviewItemID != "" && held.EntityRevision == nil
 		malformed := held.Result == protocol.Rejected && held.Code == "MALFORMED" && held.ReviewItemID == "" && held.EntityRevision == nil
-		if !heldOutcome && !malformed || len(held.Warnings) != 0 {
+		if !heldOutcome && !malformed || !app.ValidReceiptWarnings(held.Warnings) {
 			return protocol.Acknowledgement{}, app.ErrUnavailable
 		}
 		outcome = held
@@ -156,6 +156,11 @@ func (s *Store) processState(ctx context.Context, tx pgx.Tx, source app.Source, 
 		if !again.Same(decision) {
 			return app.ErrUnavailable
 		}
+		skewWarnings, e := assessSkewTx(ctx, tx, v.OrgID, source.DeviceSentAt, at)
+		if e != nil {
+			return e
+		}
+		outcome = withSkewWarning(outcome, skewWarnings)
 		final, e = ackFor(op, outcome, at, limits)
 		if e != nil || !final.IsFinal() {
 			return app.ErrUnavailable

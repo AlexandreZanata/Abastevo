@@ -9,12 +9,23 @@ class SyncOperationCandidate internal constructor(raw: ByteArray, private val li
 }
 
 /** Replaceable delivery proof stays outside the hashed intent and confers no authority here. */
-class SyncBatch private constructor(val familyId: String, val accessToken: String, operations: List<SyncOperationCandidate>) {
+class SyncBatch private constructor(
+    val familyId: String,
+    val accessToken: String,
+    operations: List<SyncOperationCandidate>,
+    val deviceSentAt: String? = null,
+) {
     private val candidates = operations.toList()
     val operations: List<SyncOperationCandidate> get() = candidates.toList()
     override fun toString(): String = "SyncBatch(redacted)"
     companion object {
-        fun encode(familyId: String, accessToken: String, operations: List<EnterpriseOperation>, limits: SyncLimits = SyncLimits.DEFAULT): ByteArray {
+        fun encode(
+            familyId: String,
+            accessToken: String,
+            operations: List<EnterpriseOperation>,
+            limits: SyncLimits = SyncLimits.DEFAULT,
+            deviceSentAt: String? = null,
+        ): ByteArray {
             uuid(familyId)
             if (accessToken.length !in 1..512 || accessToken.any { it !in '!'..'~' } || operations.size > limits.maxOperations) throw invalid()
             val first = operations.firstOrNull()
@@ -28,16 +39,43 @@ class SyncBatch private constructor(val familyId: String, val accessToken: Strin
                 EnterpriseOperation.parse(operation.canonicalBytes, operation.binding, limits)
                 root
             }
-            val encoded = CanonicalJson.encode(SyncJson.Object(mapOf("schema_version" to SyncJson.Integer("1"),
-                "family_id" to SyncJson.Text(familyId), "access_token" to SyncJson.Text(accessToken),
-                "operations" to SyncJson.Array(values))), limits.maxTransportDepth)
+            val fields = linkedMapOf<String, SyncJson>(
+                "schema_version" to SyncJson.Integer(if (deviceSentAt == null) "1" else "2"),
+                "family_id" to SyncJson.Text(familyId),
+                "access_token" to SyncJson.Text(accessToken),
+                "operations" to SyncJson.Array(values),
+            )
+            if (deviceSentAt != null) {
+                requireCanonicalSentAt(deviceSentAt)
+                fields["device_sent_at"] = SyncJson.Text(deviceSentAt)
+            }
+            val encoded = CanonicalJson.encode(SyncJson.Object(fields), limits.maxTransportDepth)
             if (encoded.size > limits.maxBatchBytes) throw invalid(SyncFailure.LIMIT)
             return encoded
+        }
+        private fun requireCanonicalSentAt(raw: String) {
+            val parsed = try {
+                com.anpfuel.domain.enterprise.EnterpriseTime.parseInstant(raw)
+            } catch (_: Exception) {
+                throw invalid()
+            }
+            if (com.anpfuel.domain.enterprise.EnterpriseTime.formatInstant(parsed) != raw) throw invalid()
         }
         fun parse(raw: ByteArray, limits: SyncLimits = SyncLimits.DEFAULT): SyncBatch {
             val node = CanonicalJson.parseSpanned(raw, limits.maxBatchBytes, limits.maxTransportDepth)
             val root = objectValue(node.value)
-            exactKeys(root, setOf("schema_version", "family_id", "access_token", "operations")); version(root)
+            val version = root["schema_version"]?.let { (it as? SyncJson.Integer)?.lexeme } ?: throw invalid()
+            val sentAt = when (version) {
+                "1" -> {
+                    exactKeys(root, setOf("schema_version", "family_id", "access_token", "operations"))
+                    null
+                }
+                "2" -> {
+                    exactKeys(root, setOf("schema_version", "family_id", "access_token", "device_sent_at", "operations"))
+                    text(root, "device_sent_at").also { requireCanonicalSentAt(it) }
+                }
+                else -> throw invalid()
+            }
             val family = uuid(text(root, "family_id"))
             val token = text(root, "access_token")
             if (token.length !in 1..512 || token.any { it !in '!'..'~' }) throw invalid()
@@ -51,7 +89,7 @@ class SyncBatch private constructor(val familyId: String, val accessToken: Strin
                 if (id != null && !identities.add(id)) throw invalid()
                 SyncOperationCandidate(source.substring(child.start, child.end).toByteArray(Charsets.UTF_8), limits)
             }
-            return SyncBatch(family, token, candidates)
+            return SyncBatch(family, token, candidates, sentAt)
         }
     }
 }

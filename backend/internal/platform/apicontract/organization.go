@@ -240,7 +240,7 @@ func ValidateOrganizationRoutes(router chi.Routes, document *openapi3.T) error {
 				return e
 			}
 			body := operation.RequestBody.Value.Content.Get("application/json").Schema
-			if body.Ref != "#/components/schemas/EnterpriseSyncBatch" || len(body.Value.Required) != 4 || len(body.Value.Properties) != 4 {
+			if body.Ref != "#/components/schemas/EnterpriseSyncBatch" || len(body.Value.Required) != 4 || len(body.Value.Properties) != 5 || body.Value.Properties["device_sent_at"] == nil {
 				return fmt.Errorf("invalid complete batch body for %s", path)
 			}
 			for _, name := range []string{"schema_version", "operations"} {

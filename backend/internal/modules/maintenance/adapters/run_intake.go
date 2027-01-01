@@ -290,7 +290,7 @@ func (h *runHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syncap
 	if outcome.Result != protocol.Accepted {
 		return nil
 	}
-	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 || record == nil || !sameRun(source, in, *record) {
+	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || record == nil || !sameRun(source, in, *record) {
 		return syncapp.ErrUnavailable
 	}
 	return nil

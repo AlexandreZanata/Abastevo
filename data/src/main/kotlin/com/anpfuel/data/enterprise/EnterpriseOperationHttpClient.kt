@@ -158,6 +158,7 @@ class EnterpriseOperationHttpClient(
     private val source: EnterpriseOperationSessionSource,
     private val signer: EnterpriseDeviceSigner,
     private val limits: SyncLimits = SyncLimits.DEFAULT,
+    private val clock: () -> java.time.Instant = java.time.Instant::now,
 ) : EnterpriseOperationTransport {
     // One in-memory opportunity, destroyed before every use, including failed requests.
     // The server's SIGN lifetime is five minutes. Allow for transport and signing delays.
@@ -182,7 +183,13 @@ class EnterpriseOperationHttpClient(
                         it.enrollmentId != attempt.enrollment.enrollmentId
                 }) throw EnterpriseLocalDenied()
             val session = source.proof(attempt)
-            val raw = SyncBatch.encode(session.familyId, session.accessToken, expected, limits)
+            val raw = SyncBatch.encode(
+                session.familyId,
+                session.accessToken,
+                expected,
+                limits,
+                deviceSentAt = com.anpfuel.domain.enterprise.EnterpriseTime.formatInstant(clock()),
+            )
             val path = "/v1/orgs/${partition.organizationId}/sync/operations"
             val binding = EnterpriseAccessBinding(session.accountId, source.apiOrigin, session.familyId, attempt.account.epoch)
             if (source.proof(attempt) != session) throw EnterpriseLocalDenied()

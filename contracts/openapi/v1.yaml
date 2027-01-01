@@ -5359,6 +5359,7 @@ paths:
                 nonce: d6c74c23-63db-4c24-a2e5-408cb23bad26.9f2c4a7e8b1d3f5a
                 fingerprint: e568c4f52605d14215f6e649000e4ffc2da4caa4bdcbbf2b8bcd9937ff9ea624
                 purpose: REGISTER
+                server_time: '2026-09-28T00:00:00Z'
                 expires_at: '2026-09-28T00:05:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -67478,6 +67479,11 @@ components:
           type: string
           enum: [REGISTER, SIGN]
           example: REGISTER
+        server_time:
+          type: string
+          format: date-time
+          description: Server instant when the challenge was issued (BR-TIME-006 / EMP-OFFL-007).
+          example: '2026-09-28T00:00:00Z'
         expires_at:
           type: string
           format: date-time
@@ -78650,7 +78656,8 @@ components:
       properties:
         schema_version:
           type: integer
-          const: 1
+          enum: [1, 2]
+          description: Version 1 omits device_sent_at; version 2 requires device_sent_at for clock-skew flagging (BR-TIME-006 / EMP-OFFL-007).
         family_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         access_token:
@@ -78659,6 +78666,10 @@ components:
           maxLength: 512
           pattern: ^[!-~]+$
           description: Current untrimmed delivery credential; not part of immutable operation identity.
+        device_sent_at:
+          type: string
+          format: date-time
+          description: Optional untrusted device send instant (required when schema_version is 2, forbidden when 1). Used only to emit CLOCK_SKEW receipt warnings; never grants authority or changes occurred_at.
         operations:
           type: array
           maxItems: 50

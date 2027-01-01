@@ -332,4 +332,31 @@ class PhotoProofTransportTest {
         }
     }
 
+    @Test fun `signs with the challenge server time when the device clock is skewed`() = runTest {
+        val fixture = OwnerFixture()
+        val nonce = "123e4567-e89b-12d3-a456-426614174099." + "9".repeat(32)
+        val serverEpoch = 4_000_000_000L
+        every { fixture.keys.publicJwk() } returns ("synthetic-x" to "synthetic-y")
+        every { fixture.keys.signDigest(any()) } returns ByteArray(64) { 1 }
+        every { fixture.identity.requestChallenge(fixture.fingerprint, any()) } answers {
+            AnonymousProofHttpClient.ChallengeResponse("synthetic-challenge", nonce, fixture.fingerprint, secondArg(), "{}", serverEpoch)
+        }
+        every { fixture.identity.register(any(), any(), any(), any()) } returns
+            "{\"contributor_id\":\"synthetic\",\"key_id\":\"synthetic\"}"
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("{\"received\":true}"))
+            server.start()
+            val transport = PhotoProofTransport(fixture.keys, fixture.identity, fixture.auth,
+                server.url("/").toString().trimEnd('/'), OkHttpClient())
+            val scope = transport.ownerScope()!!
+            assertTrue(transport.post("/v1/observations", "same-command", JSONObject(), scope).getBoolean("received"))
+            val request = server.takeRequest()
+            assertEquals(serverEpoch, request.getHeader("Signature-Created")!!.toLong())
+            assertEquals(serverEpoch + 120, request.getHeader("Signature-Expires")!!.toLong())
+            val continued = transport.postProofHeaders("/v1/observations", byteArrayOf(1)) { nonce }
+            val created = continued.getValue("Signature-Created").toLong()
+            assertTrue(created in serverEpoch..(serverEpoch + 5)) { "continuation kept a skewed local clock: $created" }
+        }
+    }
+
 }

@@ -51,6 +51,16 @@ class PhotoProofTransport internal constructor(
     private class Registration(val fingerprint: String, val contributorId: String, var proven: Boolean)
     private var registration: Registration?=null
     private var boundScope: String?=null
+    @Volatile private var clockOffsetSeconds: Long = 0L
+
+    private fun challengeNow(serverTimeEpochSeconds: Long?): Long {
+        val local = System.currentTimeMillis() / 1000
+        if (serverTimeEpochSeconds != null) {
+            clockOffsetSeconds = serverTimeEpochSeconds - local
+            return serverTimeEpochSeconds
+        }
+        return local + clockOffsetSeconds
+    }
 
     fun ownerScope(): String? = keys.fingerprint()?.let { fingerprint ->
         // Access expiry affects authority, never the retained command's owner identity.
@@ -85,7 +95,7 @@ class PhotoProofTransport internal constructor(
             if (expectedScope != null && scope != expectedScope) throw IOException("photo.identity-changed")
             val fingerprint = keys.fingerprint() ?: throw IOException("photo.identity-unavailable")
             val challenge = identity.requestChallenge(fingerprint, "SIGN")
-            val now = System.currentTimeMillis() / 1000
+            val now = challengeNow(challenge.serverTimeEpochSeconds)
             val lines = PortableAnonymousProof.buildBaseLines("GET", authority(), path, query.orEmpty(), null, null, now, now + 120, fingerprint, challenge.nonce)
             val request = Request.Builder().url(origin.trimEnd('/') + path + (query?.let { "?$it" } ?: "")).get()
                 .header("Accept", "application/json").header("Cache-Control", "no-store")
@@ -109,7 +119,7 @@ class PhotoProofTransport internal constructor(
             val fingerprint=keys.fingerprint() ?: throw IOException("photo.identity-unavailable")
             val challenge=identity.requestChallenge(fingerprint,"SIGN")
             val body=doc.toString().toByteArray(Charsets.UTF_8)
-            val now=System.currentTimeMillis()/1000
+            val now=challengeNow(challenge.serverTimeEpochSeconds)
             val digest="\"sha-512=:${Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(body))}:\""
             val lines=PortableAnonymousProof.buildBaseLines("POST",authority(),path,"","application/json",digest,now,now+120,fingerprint,challenge.nonce)
             val signature=sign(lines)
@@ -132,8 +142,10 @@ class PhotoProofTransport internal constructor(
         synchronized(this@PhotoProofTransport) {
             ensureRegistered()
             val fingerprint=keys.fingerprint() ?: throw IOException("photo.identity-unavailable")
-            val nonce = continuation?.invoke(fingerprint) ?: identity.requestChallenge(fingerprint,"SIGN").nonce
-            val now=System.currentTimeMillis()/1000
+            val continued = continuation?.invoke(fingerprint)
+            val challenge = if (continued == null) identity.requestChallenge(fingerprint,"SIGN") else null
+            val nonce = continued ?: challenge!!.nonce
+            val now = challengeNow(challenge?.serverTimeEpochSeconds)
             val digest="\"sha-512=:${Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(body))}:\""
             val lines=PortableAnonymousProof.buildBaseLines("POST",authority(),path,"","application/json",digest,now,now+120,fingerprint,nonce)
             mapOf(

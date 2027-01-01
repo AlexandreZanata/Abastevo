@@ -328,7 +328,7 @@ func (h *intakeHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 			return syncapp.ErrUnavailable
 		}
 	}
-	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 || record == nil || !stored(source, v, *record) {
+	if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || record == nil || !stored(source, v, *record) {
 		return syncapp.ErrUnavailable
 	}
 	return nil

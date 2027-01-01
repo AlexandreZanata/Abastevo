@@ -414,7 +414,7 @@ func (h *sessionHandler) Confirm(ctx context.Context, db syncapp.DBTX, source sy
 		}
 		return nil
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || outcome.Code != "" || len(outcome.Warnings) != 0 {
+		if outcome.EntityRevision == nil || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) {
 			return syncapp.ErrUnavailable
 		}
 		record, err := h.store.SessionTx(ctx, syncapp.Borrow(db), source.Scope, v.SessionID)
@@ -580,7 +580,7 @@ func (h *batchHandler) Confirm(ctx context.Context, db syncapp.DBTX, source sync
 		}
 		return nil
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || outcome.Code != "" || len(outcome.Warnings) != 0 {
+		if outcome.EntityRevision == nil || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) {
 			return syncapp.ErrUnavailable
 		}
 		stored, err := h.store.SegmentTx(ctx, syncapp.Borrow(db), source.Scope, v.OperationID)

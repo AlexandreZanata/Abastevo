@@ -140,12 +140,16 @@ type DeliveryProof struct {
 }
 type Batch struct {
 	redacted
-	proof      DeliveryProof
-	candidates [][]byte
-	limits     Limits
+	proof        DeliveryProof
+	deviceSentAt string
+	candidates   [][]byte
+	limits       Limits
 }
 
 func (batch Batch) Proof() DeliveryProof { return batch.proof }
+
+// DeviceSentAt returns the optional device clock sample from a v2 batch envelope.
+func (batch Batch) DeviceSentAt() string { return batch.deviceSentAt }
 
 // Candidate retains the trusted bounds captured by the transport decoder.
 // It is an unadmitted intent: parsing does not grant authority or perform effects.
@@ -190,12 +194,23 @@ func ParseBatch(raw []byte, options ...Limits) (Batch, error) {
 	if err != nil {
 		return Batch{}, err
 	}
-	if !shape(root, "schema_version", "family_id", "access_token", "operations") {
+	version, ok := integer(root.fields["schema_version"])
+	if !ok || (version != 1 && version != 2) {
 		return Batch{}, ErrInvalid
 	}
-	version, ok := integer(root.fields["schema_version"])
-	if !ok || version != 1 {
-		return Batch{}, ErrInvalid
+	var deviceSentAt string
+	if version == 1 {
+		if !shape(root, "schema_version", "family_id", "access_token", "operations") {
+			return Batch{}, ErrInvalid
+		}
+	} else {
+		if !shape(root, "schema_version", "family_id", "access_token", "device_sent_at", "operations") {
+			return Batch{}, ErrInvalid
+		}
+		deviceSentAt, ok = stringValue(root.fields["device_sent_at"])
+		if !ok || !canonicalInstant(deviceSentAt, true) {
+			return Batch{}, ErrInvalid
+		}
 	}
 	family, ok := stringValue(root.fields["family_id"])
 	if !ok || !uuid(family) {
@@ -217,7 +232,7 @@ func ParseBatch(raw []byte, options ...Limits) (Batch, error) {
 	if len(operations.list) > limits.operations {
 		return Batch{}, ErrLimit
 	}
-	batch := Batch{proof: DeliveryProof{FamilyID: family, AccessToken: token}, limits: limits}
+	batch := Batch{proof: DeliveryProof{FamilyID: family, AccessToken: token}, deviceSentAt: deviceSentAt, limits: limits}
 	seen := map[string]bool{}
 	for _, value := range operations.list {
 		if value.kind == 'o' {

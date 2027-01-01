@@ -230,7 +230,7 @@ func (s *Store) ProcessLate(ctx context.Context, source app.Source, op protocol.
 			}
 			heldOutcome := outcome.Result == protocol.AcceptedForReview && outcome.Code == app.LateHeldCode && outcome.ReviewItemID != "" && outcome.EntityRevision == nil
 			malformed := outcome.Result == protocol.Rejected && outcome.Code == "MALFORMED" && outcome.ReviewItemID == "" && outcome.EntityRevision == nil
-			if !heldOutcome && !malformed || len(outcome.Warnings) != 0 {
+			if !heldOutcome && !malformed || !app.ValidReceiptWarnings(outcome.Warnings) {
 				return app.ErrUnavailable
 			}
 		}
@@ -269,6 +269,11 @@ func (s *Store) ProcessLate(ctx context.Context, source app.Source, op protocol.
 			if e != nil || !same(again) || now != decision {
 				return app.ErrUnavailable
 			}
+			skewWarnings, e := assessSkewTx(ctx, tx, v.OrgID, source.DeviceSentAt, at)
+			if e != nil {
+				return e
+			}
+			outcome = withSkewWarning(outcome, skewWarnings)
 			final, e = ackFor(op, outcome, at, limits)
 			if e != nil || !final.IsFinal() {
 				return app.ErrUnavailable

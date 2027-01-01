@@ -243,7 +243,7 @@ func (h *eventHandler) Confirm(ctx context.Context, db syncapp.DBTX, source sync
 			return syncapp.SourceDenied(err)
 		}
 	case protocol.Accepted:
-		if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || len(outcome.Warnings) != 0 {
+		if outcome.EntityRevision == nil || *outcome.EntityRevision != 1 || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) {
 			return syncapp.ErrUnavailable
 		}
 		stored, err := h.events.ReadEventTx(ctx, syncapp.Borrow(db), source.Scope, v.EventID)

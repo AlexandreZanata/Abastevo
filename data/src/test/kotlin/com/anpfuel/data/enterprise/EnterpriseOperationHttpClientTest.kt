@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 class EnterpriseOperationHttpClientTest {
     init {
         val tests = EnterpriseOperationHttpClientTest::class.java.declaredMethods.filter { it.isAnnotationPresent(Test::class.java) }
-        check(tests.size == 12 && tests.all { it.returnType == Void.TYPE }) { "Queue HTTP tests must all be discoverable void methods" }
+        check(tests.size == 13 && tests.all { it.returnType == Void.TYPE }) { "Queue HTTP tests must all be discoverable void methods" }
     }
 
     private val account = "7b0e2a54-0000-4000-8000-000000000001"
@@ -56,7 +56,7 @@ class EnterpriseOperationHttpClientTest {
             .body(body.toResponseBody("application/json".toMediaType()))
             .apply { headers.forEach { (key, value) -> header(key, value) } }.build()
 
-    private inner class Fixture(handle: (Request) -> Response) {
+    private inner class Fixture(val clock: () -> java.time.Instant = java.time.Instant::now, handle: (Request) -> Response) {
         val fence = EnterpriseSessionFence()
         @Volatile var stored: PortableAuth.Session? = PortableAuth.Session(account, account, "synthetic-access", "synthetic-refresh", 2000, 4000)
         var onLoad: () -> Unit = {}
@@ -97,7 +97,7 @@ class EnterpriseOperationHttpClientTest {
                 continuations += continuation("synthetic-key")
                 return ordinary.headers(binding, path, body)
             }
-        })
+        }, clock = clock)
         suspend fun attempt(): EnterpriseQueueAttempt = source.attempt(source.deliveryAccount(), partition)
     }
 
@@ -292,4 +292,17 @@ class EnterpriseOperationHttpClientTest {
         assertTrue(fixture.signed.isEmpty()); assertTrue(fixture.requests.isEmpty())
         verify(exactly = 0) { fixture.auth.refreshSession() }
     }
+    @Test fun `version 2 batch carries the injected device clock and preserves CLOCK_SKEW acknowledgements`(): Unit = runBlocking {
+        val op = operation()
+        val fixed = java.time.Instant.parse("2027-01-01T12:00:00Z")
+        val warning = acknowledgement(op).put("warnings", org.json.JSONArray().put("CLOCK_SKEW"))
+        val fixture = Fixture(clock = { fixed }) { response(it, answer(warning)) }
+        val result = fixture.client.deliver(fixture.attempt(), listOf(op))
+        assertEquals(listOf("CLOCK_SKEW"), result.acknowledgements.single().warnings)
+        val raw = Buffer().also { fixture.requests.single().body!!.writeTo(it) }.readByteArray()
+        val batch = SyncBatch.parse(raw)
+        assertEquals("2027-01-01T12:00:00Z", batch.deviceSentAt)
+        assertTrue(String(raw).contains("\"schema_version\":2"))
+    }
+
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	membership "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
@@ -54,6 +55,15 @@ type Source struct {
 	Origin                     string
 	Actor                      membership.DeviceActor
 	MembershipID, EnrollmentID string
+	// DeviceSentAt is the optional untrusted device clock sample (v2 batch,
+	// BR-TIME-006 / EMP-OFFL-007). It never grants authority or changes occurred_at.
+	DeviceSentAt *time.Time
+}
+
+// ValidReceiptWarnings admits only an empty warning list or the single
+// canonical CLOCK_SKEW flag (BR-TIME-006 / EMP-OFFL-007).
+func ValidReceiptWarnings(warnings []string) bool {
+	return len(warnings) == 0 || (len(warnings) == 1 && warnings[0] == "CLOCK_SKEW")
 }
 
 func (source Source) Binding() (protocol.SourceBinding, error) {

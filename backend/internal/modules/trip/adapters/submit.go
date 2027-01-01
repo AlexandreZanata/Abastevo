@@ -257,7 +257,7 @@ func (h *submitHandler) Confirm(ctx context.Context, db syncapp.DBTX, source syn
 	if outcome.Result != protocol.Accepted {
 		return nil
 	}
-	if outcome.EntityRevision == nil || outcome.Code != "" || len(outcome.Warnings) != 0 || record.State != trip.Completed {
+	if outcome.EntityRevision == nil || outcome.Code != "" || !syncapp.ValidReceiptWarnings(outcome.Warnings) || record.State != trip.Completed {
 		return syncapp.ErrUnavailable
 	}
 	entries, err := h.reviews.ReviewEntriesTx(ctx, syncapp.Borrow(db), source.Scope, v.TripID)
