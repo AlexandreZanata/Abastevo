@@ -206,13 +206,22 @@ func BenchmarkSyntheticFleet1000VehiclesKPIAndFindings(b *testing.B) {
 			CostCentavos:  116820,
 		}
 	}
+	b.ReportAllocs()
 	b.ResetTimer()
+	var findings int
 	for i := 0; i < b.N; i++ {
 		summary := domain.ComputeDistanceConsumption(intervals)
-		if summary.Status != "COMPUTED" {
-			b.Fatal("unexpected benchmark status", summary.Status)
+		if summary.Status != "COMPUTED" || summary.DistanceM != 612499500 || summary.QuantityMilli != 180499500 || summary.CostCentavos != 116820000 {
+			b.Fatal("incomplete benchmark consumption", summary)
 		}
-		_ = domain.ComputeAvailability(1000*30*86400, 194400)
-		_ = domain.EvaluateFT006PriceAboveRef(6490, 6090, 6000, 5, 1000)
+		availability := domain.ComputeAvailability(1000*30*86400, 194400)
+		if availability.AvailableSeconds != 2591805600 {
+			b.Fatal("incomplete benchmark availability", availability)
+		}
+		if domain.EvaluateFT006PriceAboveRef(6490, 6090, 6000, 5, 1000).Raised {
+			findings++
+		}
 	}
+	b.ReportMetric(float64(len(intervals)), "vehicles/op")
+	b.ReportMetric(float64(findings)/float64(b.N), "findings/op")
 }

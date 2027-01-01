@@ -490,6 +490,8 @@ The 10 000-vehicle column of 09-architecture §9 is not benchmarked in this plan
 
 EMP-REL-010 host baseline (schema `000259`, `13th Gen Intel(R) Core(TM) i7-13620H` linux/amd64, synthetic 1 000-vehicle fixture): `go test -bench=BenchmarkSyntheticFleet1000VehiclesKPIAndFindings -benchmem ./internal/modules/intelligence/domain/...` measured `85 776` iterations at `17 115 ns/op`, `1 393 B/op`, `81 allocs/op` for domain KPI/finding aggregation; VPS end-to-end intake and worker queue latency stay owed under `EMP-REL-002` and §7.
 
+The repeatable check is `go test -run TestSyntheticFleetAggregationBudget ./internal/modules/intelligence/domain` from `backend/`. It runs that same benchmark, verifies the aggregate distances, quantities, cost and availability for the full fixture and requires exactly one raised finding per iteration. The budget of 96 allocations and 2 KiB per iteration leaves room above the recorded 81 allocations and 1,393 bytes for toolchain changes while catching per-vehicle allocations. Fixture setup is outside the timed loop. Record wall time with the host and load conditions. The elapsed time on this host is not a production threshold.
+
 ## 7. What cannot be validated locally
 
 These items stay owed after every local gate. A gate record lists them as owed; it never marks them as passed, and nothing is accepted because a plan describes it.
