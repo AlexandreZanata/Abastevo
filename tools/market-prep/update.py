@@ -134,6 +134,8 @@ def run(args, health, today):
         offline=args.offline,
         refresh=args.refresh,
     )
+    # Before the candidate changes: a value that JSON cannot hold stops the run.
+    accepted = release.encode(inputs)
     health["month"] = inputs["month"]
     if health["month"] < current.get("month", ""):
         raise sources.Failure("regression")
@@ -175,7 +177,7 @@ def run(args, health, today):
         release.publish(args.candidate, data, meta)
         sha = json.loads(models.read_small(args.candidate / "manifest.json"))["sha256"]
         health.update(status="prepared", sha256=sha)
-    release.replace(args.cache / "inputs.json", release.encode(inputs))
+    release.replace(args.cache / "inputs.json", accepted)
 
 
 def markdown(health):

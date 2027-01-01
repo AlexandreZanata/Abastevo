@@ -534,6 +534,24 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual("drift", json.loads(self.health.read_bytes())["status"])
             self.assertFalse((self.cache / "inputs.json").exists())
 
+    def test_inputs_that_cannot_be_kept_are_refused_before_the_candidate_changes(self):
+        """A catalog date that is not text ends in `inputs.json`, the last file."""
+        self.inputs["sources"][0].update(sha256="2" * 64, modified=float("nan"))
+        metadata = dict(self.metadata, sources=[dict(self.src, sha256="2" * 64)])
+        with (
+            patch("sources.collect", return_value=self.inputs),
+            patch("update.native", return_value=({}, {})),
+            patch("release.assemble", return_value=({"places": {}}, metadata)),
+        ):
+            self.assertEqual(update.main(self.argv), 1)
+        status = json.loads(self.health.read_bytes())
+        self.assertEqual(
+            (status["status"], status["reason"]), ("drift", "contract-changed")
+        )
+        self.assertNotIn("sha256", status)
+        self.assertEqual(self.previous, self.initial.read_bytes())
+        self.assertFalse((self.cache / "inputs.json").exists())
+
     def test_transient_and_local_failures_do_not_replace_current_or_expose_text(self):
         for error, code in [(URLError("PRIVATE"), 3), (PermissionError("PRIVATE"), 2)]:
             with patch("sources.collect", side_effect=error):
