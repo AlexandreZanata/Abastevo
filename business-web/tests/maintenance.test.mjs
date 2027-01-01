@@ -140,6 +140,32 @@ test('execute lines in exact milli, discount and cents; an open hold prevents cl
  assert.equal(calls[1][1].revision,6);assert.equal(calls[1][1].action,'RELEASE_HOLD');
  assert.equal(c.state.orders.length,0,'stale refresh is not a confirmation');
 });
+test('the vehicle is handed over and returned with the moment and the meter',async()=>{
+ const at='2027-01-02T12:00:00.000Z';
+ const start=fixture(p=>p.endsWith('/list')?order(quoted):{...mode,replayed:false,result:{work_order_id:id,hold_open:true,revision:3}});
+ await start.c.list('orders');
+ assert.ok(start.c.actions(start.c.state.orders[0]).includes('START_HOLD'));
+ await start.c.change(start.c.state.orders[0],'START_HOLD',{at,km:'10'},op);
+ assert.deepEqual(start.calls[1][1],{schema_version:1,operation_id:op,work_order_id:id,revision:2,action:'START_HOLD',occurred_at:at});
+ const held={...quoted,state:'COMPLETED',hold_open:true,revision:6,paid_cents:1700};
+ const back=async fields=>{
+  const f=fixture(p=>p.endsWith('/list')?order(held):{...mode,replayed:false,result:{work_order_id:id,hold_open:false,revision:7}});
+  await f.c.list('orders');
+  assert.ok(!f.c.actions(f.c.state.orders[0]).includes('START_HOLD'));
+  await f.c.change(f.c.state.orders[0],'RELEASE_HOLD',fields,op);
+  return f;
+ };
+ const read=(await back({at,km:'120034,5',hours:'2,5'})).calls[1][1];
+ assert.deepEqual([read.occurred_at,read.reading_odometer_m,read.reading_hour_s,read.missing_reading_reason],[at,120034500,9000,undefined]);
+ const unread=(await back({unread:' Painel apagado '})).calls[1][1];
+ assert.deepEqual([unread.occurred_at,unread.reading_odometer_m,unread.missing_reading_reason],[undefined,undefined,'Painel apagado']);
+ for(const bad of [{at:'ontem'},{km:'dez'},{km:'10',unread:'Painel apagado'}]){
+  const f=await back(bad);assert.equal(f.calls.length,1);assert.match(f.c.state.message,/leitura/);
+ }
+ const refused=fixture(p=>{if(p.endsWith('/list'))return order(held);throw new ApiError('invalid','READING_REQUIRED');});
+ await refused.c.list('orders');await refused.c.change(refused.c.state.orders[0],'RELEASE_HOLD',{},op);
+ assert.match(refused.c.state.message,/leitura do medidor/);
+});
 test('lost acknowledgement keeps the exact quote payload; a late response cannot cross organizations',async()=>{
  let writes=0;
  const {c,calls}=fixture(p=>{if(p.endsWith('list'))return order(writes?quoted:row);if(!writes++)throw new ApiError('unavailable');return quotedAck});

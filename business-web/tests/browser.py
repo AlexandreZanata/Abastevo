@@ -2213,11 +2213,11 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
     open_section(page, "maintenance")
     field("list").locator("button").click()
-    apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00"})
+    apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00", "step-unread": "Painel apagado"})
     open_section(page, "maintenance")
     field("list").locator("button").click()
     expect(field("action").locator("option[value='CLOSE']")).to_have_count(0)
-    apply(page, "RELEASE_HOLD", "Concluída")
+    apply(page, "RELEASE_HOLD", "Concluída", **{"step-unread": "Painel apagado"})
     assert context.request.post(available, headers=headers, data={}).json()["availability"] != "IN_MAINTENANCE"
     open_section(page, "maintenance")
     field("list").locator("button").click()

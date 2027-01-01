@@ -14,6 +14,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
+	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -21,6 +22,7 @@ import (
 
 type ServiceMeter interface {
 	ServiceWindowTx(context.Context, pgx.Tx, kernel.OrgScope, fleet.FleetActor, string, string, string) (fleet.ServiceWindow, error)
+	RecordEmbedded(context.Context, syncapp.DBTX, kernel.OrgScope, fleet.MeterSource, string, fleet.MeterReadingCommand) (fleet.MeterReadingResult, bool, error)
 }
 
 // complianceSubjects is the table of each kind of compliance subject.
@@ -794,15 +796,15 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			var rev, approvedCents int64
 			var appPtr *int64
 			var tol int
-			var holdOpen, invReq bool
+			var holdOpen, invReq, afterFact bool
 			var invDoc pgtype.Text
-			var completedAt pgtype.Timestamptz
+			var createdAt, startedAt, completedAt, holdStart, holdEnd pgtype.Timestamptz
 			var originID pgtype.Text
 			var originKind string
 			err := tx.QueryRow(ctx, `
-				SELECT asset_id::text, state, revision, requester_membership_id::text, approved_cents, tolerance_percent, hold_open, invoice_required, COALESCE(invoice_document_id::text,''), completed_at, origin_kind, COALESCE(origin_id::text,'')
+				SELECT asset_id::text, state, revision, requester_membership_id::text, approved_cents, tolerance_percent, hold_open, invoice_required, COALESCE(invoice_document_id::text,''), completed_at, origin_kind, COALESCE(origin_id::text,''), created_at, started_at, hold_started_at, hold_ended_at, after_the_fact
 				FROM org_work_orders WHERE org_id=$1::uuid AND id=$2::uuid FOR UPDATE`, org, in.WorkOrderID).
-				Scan(&assetID, &state, &rev, &reqMember, &appPtr, &tol, &holdOpen, &invReq, &invDoc, &completedAt, &originKind, &originID)
+				Scan(&assetID, &state, &rev, &reqMember, &appPtr, &tol, &holdOpen, &invReq, &invDoc, &completedAt, &originKind, &originID, &createdAt, &startedAt, &holdStart, &holdEnd, &afterFact)
 			if err != nil {
 				return mapPGErr(err)
 			}
@@ -811,6 +813,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 			if appPtr != nil {
 				approvedCents = *appPtr
+			}
+			if in.OccurredAt != "" && in.Action != "START" && in.Action != "START_HOLD" && in.Action != "COMPLETE" && in.Action != "RELEASE_HOLD" {
+				return app.ErrInvalid
 			}
 			switch in.Action {
 			case "QUOTE":
@@ -866,9 +871,36 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateInExecution) {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='IN_EXECUTION', hold_open=true, hold_started_at=COALESCE(hold_started_at,clock_timestamp()), started_at=COALESCE(started_at,clock_timestamp()), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID)
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, stepAfter(createdAt, afterFact, holdEnd, completedAt))
+				if err != nil {
+					return err
+				}
+				if err := startHold(ctx, tx, org, in.WorkOrderID, string(plan.WOStateInExecution), step.at); err != nil {
+					return err
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "IN_EXECUTION", "hold_open": true, "revision": rev + 1}
+			case "START_HOLD":
+				// BR-MAINT-033: the asset is handed over before the execution, or
+				// comes back after a release while a part was awaited.
+				switch plan.WorkOrderState(state) {
+				case plan.WOStateRequested, plan.WOStateQuoted, plan.WOStateApproved, plan.WOStateScheduled, plan.WOStateInExecution:
+				default:
+					return app.ErrConflict
+				}
+				if holdOpen {
+					return app.ErrConflict
+				}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, stepAfter(createdAt, afterFact, holdEnd))
+				if err != nil {
+					return err
+				}
+				if out, err = holdAnswer(ctx, tx, org, in.WorkOrderID, state, rev+1); err != nil {
+					return err
+				}
+				if err := startHold(ctx, tx, org, in.WorkOrderID, state, step.at); err != nil {
+					return err
+				}
+				out["hold_open"] = true
 			case "COMPLETE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateCompleted) {
 					return app.ErrConflict
@@ -891,23 +923,49 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if errRec != nil {
 					return app.ErrInvalid
 				}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, startedAt)
+				if err != nil {
+					return err
+				}
+				readings, missing, err := s.orderReading(ctx, tx, scope, actor, member, assetID, step, in)
+				if err != nil {
+					return err
+				}
 				linesRaw, _ := json.Marshal(in.Lines)
 				_, err = tx.Exec(ctx, `
 					UPDATE org_work_orders
-					SET state='COMPLETED', lines_json=$3::jsonb, parts_cents=$4, service_cents=$5, discount_cents=$6, paid_cents=$7, arithmetic_mismatch=$8, invoice_document_id=COALESCE($9::uuid,invoice_document_id), completed_at=clock_timestamp(), revision=revision+1
+					SET state='COMPLETED', lines_json=$3::jsonb, parts_cents=$4, service_cents=$5, discount_cents=$6, paid_cents=$7, arithmetic_mismatch=$8, invoice_document_id=COALESCE($9::uuid,invoice_document_id), completed_at=$10, completion_reading_missing=$11, revision=revision+1
 					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, linesRaw, rec.PartsCentavos, rec.ServiceCentavos, in.DiscountCents, paid, rec.ArithmeticMismatch, optText(in.InvoiceDocumentID))
-				if err == nil && originKind == "PREVENTIVE_OCCURRENCE" {
-					err = s.endServiceOfOrder(ctx, tx, scope, assetID, originID.String)
+					org, in.WorkOrderID, linesRaw, rec.PartsCentavos, rec.ServiceCentavos, in.DiscountCents, paid, rec.ArithmeticMismatch, optText(in.InvoiceDocumentID), step.at, missing)
+				if err != nil {
+					return mapPGErr(err)
 				}
-				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "COMPLETED", "parts_cents": rec.PartsCentavos, "service_cents": rec.ServiceCentavos, "arithmetic_mismatch": rec.ArithmeticMismatch, "revision": rev + 1}
+				if originKind == "PREVENTIVE_OCCURRENCE" {
+					if err := s.endServiceOfOrder(ctx, tx, scope, assetID, originID.String, step.at); err != nil {
+						return mapPGErr(err)
+					}
+				}
+				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "COMPLETED", "parts_cents": rec.PartsCentavos, "service_cents": rec.ServiceCentavos, "arithmetic_mismatch": rec.ArithmeticMismatch, "readings": readings, "revision": rev + 1}
 			case "RELEASE_HOLD":
 				if !holdOpen {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET hold_open=false, hold_ended_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID)
-				out = map[string]any{"work_order_id": in.WorkOrderID, "hold_open": false, "revision": rev + 1}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, holdStart)
+				if err != nil {
+					return err
+				}
+				readings, missing, err := s.orderReading(ctx, tx, scope, actor, member, assetID, step, in)
+				if err != nil {
+					return err
+				}
+				if out, err = holdAnswer(ctx, tx, org, in.WorkOrderID, state, rev+1); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET hold_open=false, hold_ended_at=$3, hold_reading_missing=$4, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+					org, in.WorkOrderID, step.at, missing); err != nil {
+					return mapPGErr(err)
+				}
+				out["hold_open"], out["readings"] = false, readings
 			case "CLOSE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateClosed) {
 					return app.ErrConflict
@@ -971,7 +1029,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateCancelled) || strings.TrimSpace(in.Reason) == "" {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='CANCELLED', hold_open=false, hold_ended_at=COALESCE(hold_ended_at,clock_timestamp()), reason=$3, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='CANCELLED', hold_open=false, hold_ended_at=CASE WHEN hold_open THEN clock_timestamp() ELSE hold_ended_at END, reason=$3, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.WorkOrderID, in.Reason)
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CANCELLED", "revision": rev + 1}
 			default:
@@ -1084,7 +1142,8 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 			approved = quoteCents
 		}
 		if err := tx.QueryRow(ctx, `
-			UPDATE org_work_orders SET state=$3, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6, revision=revision+1
+			UPDATE org_work_orders SET state=$3::text, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6,
+				hold_open=hold_open AND $3::text<>'REJECTED', hold_ended_at=CASE WHEN hold_open AND $3::text='REJECTED' THEN clock_timestamp() ELSE hold_ended_at END, revision=revision+1
 			WHERE org_id=$1::uuid AND id=$2::uuid
 			RETURNING id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
 			          requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`,

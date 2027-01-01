@@ -51,6 +51,7 @@ func TestDriverRequestsWorkOnceOnAnOwnIncident(t *testing.T) {
 // BR-MAINT-016: while an order about a report is open, a new request about the
 // same report joins it, whoever asks; a finished order does not hold it.
 func TestARequestAboutAReportJoinsItsOpenOrder(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	x := incidentFixture(t)
 	d := x.syncFixtureState
 	trip, started := x.startTrip(t, d)

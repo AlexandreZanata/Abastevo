@@ -381,7 +381,7 @@ All data is synthetic. Asset "Caminhão 07", usage basis `DISTANCE`, odometer M1
 | `ASSET_IDENTIFIER_TAKEN` | Error, 409 | Plate or fleet number already used by an asset that is not archived |
 | `ASSET_HAS_OPEN_OPERATIONS` | Error, 409 | Removal from service with a trip in progress or open work order |
 | `ASSIGNMENT_OVERLAP` | Error, 409 | Overlapping primary assignment |
-| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation or a block |
+| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation, a block or an open maintenance hold |
 | `METER_ALREADY_IN_SERVICE` | Error, 409 | A meter of that kind is still in service on the asset |
 | `READING_ALREADY_SUPERSEDED` | Error, 409 | The reading was already corrected or voided |
 | `SUPPLIER_DOCUMENT_TAKEN` | Error, 409 | CNPJ or CPF already used by a supplier that is not archived |

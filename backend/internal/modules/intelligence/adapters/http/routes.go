@@ -164,6 +164,8 @@ func mappedError(err error) error {
 		return orgapi.StockProductMismatch
 	case errors.Is(err, intelpg.ErrMeterRequired):
 		return orgapi.MeterRequired
+	case errors.Is(err, intelpg.ErrReadingRequired):
+		return orgapi.ReadingRequired
 	case errors.Is(err, intelpg.ErrQuoteRequired):
 		return orgapi.QuoteRequired
 	case errors.Is(err, app.ErrQuoteExpired):
@@ -430,42 +432,46 @@ func (v *assetDocSaveRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type workOrderSaveRequest struct {
-	Tyre               *app.TyreCommand         `json:"tyre"`
-	Comparison         *app.QuoteComparison     `json:"comparison,omitempty"`
-	SchemaVersion      int                      `json:"schema_version"`
-	OperationID        string                   `json:"operation_id"`
-	Revision           *int64                   `json:"revision"`
-	Action             string                   `json:"action"`
-	WorkOrderID        string                   `json:"work_order_id"`
-	AssetID            string                   `json:"asset_id"`
-	Kind               string                   `json:"kind"`
-	OriginKind         string                   `json:"origin_kind"`
-	OriginID           string                   `json:"origin_id"`
-	SupplierID         string                   `json:"supplier_id"`
-	Description        string                   `json:"description"`
-	SelectedQuoteCents *int64                   `json:"selected_quote_cents"`
-	QuoteValidUntil    string                   `json:"quote_valid_until"`
-	DirectLimitCents   *int64                   `json:"direct_limit_cents"`
-	TolerancePercent   *int                     `json:"tolerance_percent"`
-	InvoiceRequired    bool                     `json:"invoice_required"`
-	InvoiceDocumentID  string                   `json:"invoice_document_id"`
-	Lines              []app.WorkOrderLineInput `json:"lines"`
-	DiscountCents      int64                    `json:"discount_cents"`
-	PaidCents          *int64                   `json:"paid_cents"`
-	ScheduledAt        string                   `json:"scheduled_at"`
-	AfterTheFact       bool                     `json:"after_the_fact"`
-	Reason             string                   `json:"reason"`
-	ComponentID        string                   `json:"component_id"`
-	ComponentKind      string                   `json:"component_kind"`
-	SerialNumber       string                   `json:"serial_number"`
-	Position           string                   `json:"position"`
-	ComponentState     string                   `json:"component_state"`
-	MeterValue         *int64                   `json:"meter_value"`
-	PartCode           string                   `json:"part_code"`
-	PartName           string                   `json:"part_name"`
-	PartUnit           string                   `json:"part_unit"`
-	PartDeltaMilli     int64                    `json:"part_delta_milli"`
-	PartAmountCentavos int64                    `json:"part_amount_centavos"`
+	Tyre                 *app.TyreCommand         `json:"tyre"`
+	Comparison           *app.QuoteComparison     `json:"comparison,omitempty"`
+	SchemaVersion        int                      `json:"schema_version"`
+	OperationID          string                   `json:"operation_id"`
+	Revision             *int64                   `json:"revision"`
+	Action               string                   `json:"action"`
+	WorkOrderID          string                   `json:"work_order_id"`
+	AssetID              string                   `json:"asset_id"`
+	Kind                 string                   `json:"kind"`
+	OriginKind           string                   `json:"origin_kind"`
+	OriginID             string                   `json:"origin_id"`
+	SupplierID           string                   `json:"supplier_id"`
+	Description          string                   `json:"description"`
+	SelectedQuoteCents   *int64                   `json:"selected_quote_cents"`
+	QuoteValidUntil      string                   `json:"quote_valid_until"`
+	DirectLimitCents     *int64                   `json:"direct_limit_cents"`
+	TolerancePercent     *int                     `json:"tolerance_percent"`
+	InvoiceRequired      bool                     `json:"invoice_required"`
+	InvoiceDocumentID    string                   `json:"invoice_document_id"`
+	Lines                []app.WorkOrderLineInput `json:"lines"`
+	DiscountCents        int64                    `json:"discount_cents"`
+	PaidCents            *int64                   `json:"paid_cents"`
+	ScheduledAt          string                   `json:"scheduled_at"`
+	AfterTheFact         bool                     `json:"after_the_fact"`
+	Reason               string                   `json:"reason"`
+	ComponentID          string                   `json:"component_id"`
+	ComponentKind        string                   `json:"component_kind"`
+	SerialNumber         string                   `json:"serial_number"`
+	Position             string                   `json:"position"`
+	ComponentState       string                   `json:"component_state"`
+	MeterValue           *int64                   `json:"meter_value"`
+	PartCode             string                   `json:"part_code"`
+	PartName             string                   `json:"part_name"`
+	PartUnit             string                   `json:"part_unit"`
+	PartDeltaMilli       int64                    `json:"part_delta_milli"`
+	PartAmountCentavos   int64                    `json:"part_amount_centavos"`
+	OccurredAt           string                   `json:"occurred_at"`
+	ReadingOdometerM     *int64                   `json:"reading_odometer_m"`
+	ReadingHourS         *int64                   `json:"reading_hour_s"`
+	MissingReadingReason string                   `json:"missing_reading_reason"`
 }
 
 func (workOrderSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -864,6 +870,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			ComponentID: in.ComponentID, ComponentKind: in.ComponentKind, SerialNumber: in.SerialNumber,
 			Position: in.Position, ComponentState: in.ComponentState, MeterValue: in.MeterValue,
 			PartCode: in.PartCode, PartName: in.PartName, PartUnit: in.PartUnit, PartDeltaMilli: in.PartDeltaMilli, PartAmountCentavos: in.PartAmountCentavos,
+			OccurredAt: in.OccurredAt, ReadingOdometerM: in.ReadingOdometerM, ReadingHourS: in.ReadingHourS, MissingReadingReason: in.MissingReadingReason,
 		})
 		if err != nil {
 			return nil, mappedError(err)

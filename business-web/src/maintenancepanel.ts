@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { dateTime, money } from './format.js';
+import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
 import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
@@ -342,6 +342,18 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const paid = input(grid, 'paid', 'Total pago (R$)');
     return () => ({ lines: [...entries.values()].map(entry => entry()), discount: discount.value, paid: paid.value });
   }
+  // moment asks when the step happened and, for a completion or a return, what
+  // the meter showed.
+  function moment(parent: HTMLElement, metered: boolean): () => OrderFields {
+    const grid = area(parent, 'field-grid');
+    const at = input(grid, 'step-at', 'Quando aconteceu (vazio: agora)', 'datetime-local', false);
+    if (!metered) return () => ({ at: instant(at.value) });
+    const km = input(grid, 'step-km', 'Hodômetro (km)', 'text', false), hours = input(grid, 'step-hours', 'Horímetro (h)', 'text', false);
+    km.inputMode = hours.inputMode = 'decimal';
+    const unread = input(grid, 'step-unread', 'Sem leitura? Informe o motivo', 'text', false);
+    unread.maxLength = 200; unread.spellcheck = false;
+    return () => ({ at: instant(at.value), km: km.value.trim(), hours: hours.value.trim(), unread: unread.value.trim() });
+  }
   function quoteEditor(extra: HTMLElement, v: State['orders'][number]) {
     const count=select(extra,'bid-count','Propostas recebidas',{'1':'Uma proposta','2':'Comparar duas','3':'Comparar três','4':'Comparar quatro','5':'Comparar cinco','6':'Comparar seis'});
     const single=area(extra,'field-grid');
@@ -454,8 +466,13 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
         const lines = key === 'COMPLETE' ? execution(extra) : () => ({});
         const document = v.invoice || c.state.authority?.organization.dataMode === 'PILOT' ? null : input(extra, 'document', 'ID da nota fiscal que você já enviou à empresa', 'text', key === 'CLOSE' && !!v.required);
         if (key === 'CLOSE') submit.textContent += ' de ' + money(v.paid);
-        collect = () => ({ ...lines(), invoice: document?.value.trim() });
-      } else if (key === 'START') make(extra, 'p', '', 'O início do serviço deixará o veículo indisponível até a liberação.');
+        const step = key === 'COMPLETE' ? moment(extra, true) : () => ({});
+        collect = () => ({ ...lines(), ...step(), invoice: document?.value.trim() });
+      } else if (key === 'START' || key === 'START_HOLD' || key === 'RELEASE_HOLD') {
+        make(extra, 'p', '', key === 'RELEASE_HOLD' ? 'O veículo volta a ficar disponível a partir deste momento.'
+          : key === 'START' ? 'O início do serviço deixará o veículo indisponível até a liberação.' : 'O veículo fica indisponível a partir da entrega, mesmo antes do início do serviço.');
+        collect = moment(extra, key === 'RELEASE_HOLD');
+      }
     };
     action.onchange = choose; choose();
     actions.onsubmit = e => {

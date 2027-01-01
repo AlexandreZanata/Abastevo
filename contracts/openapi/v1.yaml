@@ -41052,7 +41052,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. A CREATE about an incident report that an open order of the same asset already covers creates nothing and answers that order with attached true (BR-MAINT-016). The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. A CREATE about an incident report that an open order of the same asset already covers creates nothing and answers that order with attached true (BR-MAINT-016). START and START_HOLD take the asset out of service and RELEASE_HOLD returns it. COMPLETE and RELEASE_HOLD keep the reading in the history of the meter and answer its state in readings; on an asset with a meter they need a value or missing_reading_reason, else READING_REQUIRED (422). The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -79722,6 +79722,13 @@ components:
         part_unit: {type: string}
         part_delta_milli: {type: integer}
         part_amount_centavos: {type: integer}
+        occurred_at:
+          type: string
+          format: date-time
+          description: When a START, START_HOLD, COMPLETE or RELEASE_HOLD happened; without it, now. Never in the future, before the step that it follows, or before the order unless after_the_fact.
+        reading_odometer_m: {type: integer, format: int64, minimum: 0, description: Odometer at a COMPLETE or RELEASE_HOLD.}
+        reading_hour_s: {type: integer, format: int64, minimum: 0, description: Hour meter at a COMPLETE or RELEASE_HOLD.}
+        missing_reading_reason: {type: string, maxLength: 200, description: Why nobody could read the meter. Not together with a reading.}
     EnterpriseF6WorkOrderReviewDecideRequest:
       type: object
       additionalProperties: false

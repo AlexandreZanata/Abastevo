@@ -9,6 +9,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // openService is the one open occurrence of a plan (BR-MAINT-006), locked, with
@@ -42,6 +43,8 @@ type serviceEnd struct {
 	day              time.Time
 	odometerM, hourS *int64
 	reason           string
+	// at limits the readings to a past moment; zero is now.
+	at time.Time
 }
 
 // endService closes the occurrence and opens the next one from the values of
@@ -51,7 +54,7 @@ type serviceEnd struct {
 func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, open openService, end serviceEnd) (map[string]any, error) {
 	org := scope.OrgID().String()
 	if end.odometerM == nil && open.dueM != nil || end.hourS == nil && open.dueS != nil {
-		readings, err := qintel.New(tx).LatestServiceReadings(ctx, qintel.LatestServiceReadingsParams{OrgID: org, AssetID: open.asset})
+		readings, err := qintel.New(tx).LatestServiceReadings(ctx, qintel.LatestServiceReadingsParams{OrgID: org, AssetID: open.asset, At: pgtype.Timestamptz{Time: end.at, Valid: !end.at.IsZero()}})
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +115,7 @@ func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 // endServiceOfOrder closes the service that a completed work order did, on the
 // day of the asset. A service that already ended stays as it is, so an order
 // that goes back for rework opens no other one.
-func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset, occurrence string) error {
+func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset, occurrence string, at time.Time) error {
 	org := scope.OrgID().String()
 	planID, err := qintel.New(tx).PlanOfAssetService(ctx, qintel.PlanOfAssetServiceParams{OrgID: org, AssetID: asset, OccurrenceID: occurrence})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -128,12 +131,11 @@ func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, scope kernel.O
 	if err != nil {
 		return err
 	}
-	now := time.Now().UTC()
-	unit, _, err := assetPlace(ctx, tx, org, asset, now)
+	unit, _, err := assetPlace(ctx, tx, org, asset, at)
 	if err != nil {
 		return err
 	}
-	raw, _, err := localDay(ctx, tx, org, unit, now)
+	raw, _, err := localDay(ctx, tx, org, unit, at)
 	if err != nil {
 		return err
 	}
@@ -141,6 +143,6 @@ func (s *Store) endServiceOfOrder(ctx context.Context, tx pgx.Tx, scope kernel.O
 	if err != nil {
 		return err
 	}
-	_, err = s.endService(ctx, tx, scope, open, serviceEnd{state: plan.StateDone, day: day})
+	_, err = s.endService(ctx, tx, scope, open, serviceEnd{state: plan.StateDone, day: day, at: at})
 	return err
 }

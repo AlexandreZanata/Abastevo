@@ -321,7 +321,7 @@ stateDiagram-v2
 | `REQUESTED` | `QUOTED` | Member with `maint.workorder.manage` | One valid quote selected (`QUOTE_REQUIRED`) | Review case opened | Reviewer returns it: stays `QUOTED` with the reason until the quote is revised |
 | `REQUESTED` | `APPROVED` | Member with `maint.workorder.manage` | Estimate within the direct limit (BR-MAINT-023) | Approved total set | Cancel |
 | `QUOTED` | `APPROVED` | Reviewers with `maint.workorder.review` | All required levels; not the requester or selector; current revision; quote still valid | Approved total set | Cancel before execution |
-| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; linked reports go back to the queue | A new work order |
+| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; an open hold ends; linked reports go back to the queue | A new work order |
 | `APPROVED` | `SCHEDULED` | Member with `maint.workorder.manage` | Planned start; conflicts confirmed (BR-MAINT-037) | Shown on the calendar | Back to `APPROVED` |
 | `APPROVED`, `SCHEDULED` | `IN_EXECUTION` | Member with `maint.workorder.manage` | Start instant | Hold opens; asset `IN_MAINTENANCE`; linked reports `IN_TREATMENT` | Complete with the lines actually executed |
 | `IN_EXECUTION` | `COMPLETED` | Member with `maint.workorder.manage` | Completion instant, lines, reading (BR-MAINT-026) | Linked occurrence `DONE`; resolution of reports proposed | Back to `IN_EXECUTION` with a reason, before closing |
@@ -433,6 +433,7 @@ Error codes added by this module (shared codes are in [09-architecture](../archi
 | `CHECKLIST_EXPIRED` | 409 | The run is older than its validity |
 | `TEMPLATE_SUPERSEDED` | Flag on an accepted run | The run used a version that was no longer the active one |
 | `METER_REQUIRED` | 422 | The plan has a trigger the asset cannot measure |
+| `READING_REQUIRED` | 422 | The completion or the return of an asset with a meter came without a reading and without the reason why nobody could read it |
 | `QUOTE_REQUIRED`, `QUOTE_EXPIRED` | 409 | No selected quote, or its validity day passed |
 | `OVERRUN_NOT_APPROVED` | 409 | The paid total exceeds the approved total plus tolerance |
 | `HOLD_OPEN` | 409 | The asset was not returned to operation |

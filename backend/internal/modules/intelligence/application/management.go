@@ -266,7 +266,7 @@ type SaveWorkOrderInput struct {
 	Tyre               *TyreCommand         `json:"tyre,omitempty"`
 	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	OperationID        string               `json:"operation_id"`
-	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | AMEND | COMPONENT_SAVE | PART_MOVEMENT
+	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START_HOLD | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | COMPONENT_SAVE | PART_MOVEMENT
 	WorkOrderID        string               `json:"work_order_id,omitempty"`
 	AssetID            string               `json:"asset_id,omitempty"`
 	Kind               string               `json:"kind,omitempty"`
@@ -298,6 +298,12 @@ type SaveWorkOrderInput struct {
 	PartUnit           string               `json:"part_unit,omitempty"`
 	PartDeltaMilli     int64                `json:"part_delta_milli,omitempty"`
 	PartAmountCentavos int64                `json:"part_amount_centavos,omitempty"`
+	// When a step happened, in the past or now, and the meter of that moment
+	// (BR-MAINT-026, BR-MAINT-034).
+	OccurredAt           string `json:"occurred_at,omitempty"`
+	ReadingOdometerM     *int64 `json:"reading_odometer_m,omitempty"`
+	ReadingHourS         *int64 `json:"reading_hour_s,omitempty"`
+	MissingReadingReason string `json:"missing_reading_reason,omitempty"`
 }
 
 type ReviewWorkOrderInput struct {

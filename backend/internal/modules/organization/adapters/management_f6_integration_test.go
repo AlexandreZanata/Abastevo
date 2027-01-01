@@ -41,7 +41,7 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 	stmt := `GRANT SELECT,INSERT,UPDATE ON
 		org_f6_commands, org_fuel_tanks, org_fuel_tank_movements, org_fuel_tank_reconciliations,
 		org_internal_fuelings, org_operating_cost_entries, org_asset_document_links,
-		org_maintenance_plans, org_maintenance_occurrences, org_work_orders,
+		org_maintenance_plans, org_maintenance_occurrences, org_work_orders, org_work_order_past_holds, org_work_order_quotes,
 		org_compliance_items, org_fleet_components, org_parts_stock_items, org_insurance_policies,
 		org_kpi_snapshots, org_price_comparisons, org_finding_settings, org_finding_runs, org_findings,
 		org_report_schedules, org_recurring_and_fine_costs, org_payable_statements,
@@ -304,12 +304,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 
 	// COMPLETE within tolerance -> RELEASE_HOLD -> CLOSE
 	matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "COMPLETE", "work_order_id": woID, "revision": 5,
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "COMPLETE", "work_order_id": woID, "revision": 5, "missing_reading_reason": "Synthetic display off",
 		"lines":      []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 50000}},
 		"paid_cents": 50000, "invoice_document_id": docID,
 	}, 200, "", "", nil)
 	matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
-		"schema_version": 1, "operation_id": onboardingID(t), "action": "RELEASE_HOLD", "work_order_id": woID, "revision": 6,
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "RELEASE_HOLD", "work_order_id": woID, "revision": 6, "missing_reading_reason": "Synthetic display off",
 	}, 200, "", "", nil)
 	closed := matrixCall(t, fx, router, owner, base+"/maintenance/work-orders/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "CLOSE", "work_order_id": woID, "revision": 7,

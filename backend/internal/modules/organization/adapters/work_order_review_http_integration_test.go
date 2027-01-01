@@ -87,7 +87,7 @@ func TestWorkOrderDecisionAndDocumentIsolationThroughCompanyHTTP(t *testing.T) {
 	invoice, _ := auditorStoredDocument(t, fx, router, owner)
 	complete := save("COMPLETE", 6)
 	complete["lines"] = []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 50000}}
-	complete["paid_cents"] = 50000
+	complete["paid_cents"], complete["missing_reading_reason"] = 50000, "Synthetic display off"
 	for _, id := range []string{foreign, colleague, onboardingID(t)} {
 		complete["invoice_document_id"] = id
 		call(owner, "save", complete, 404, "NOT_FOUND")
@@ -95,7 +95,9 @@ func TestWorkOrderDecisionAndDocumentIsolationThroughCompanyHTTP(t *testing.T) {
 	delete(complete, "invoice_document_id")
 	call(owner, "save", complete, 200, "")
 	call(finance, "review/decide", reject(7), 409, "CONFLICT")
-	call(owner, "save", save("RELEASE_HOLD", 7), 200, "")
+	release := save("RELEASE_HOLD", 7)
+	release["missing_reading_reason"] = "Synthetic display off"
+	call(owner, "save", release, 200, "")
 	closeOrder := save("CLOSE", 8)
 	call(owner, "save", closeOrder, 409, "INVOICE_REQUIRED")
 	closeOrder["invoice_document_id"] = foreign

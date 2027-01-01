@@ -32,14 +32,17 @@ func (MaintenanceHolds) MaintenanceHoldsDBTX(ctx context.Context, db syncapp.DBT
 		return fleetapp.HoldAnswer{}, nil
 	}
 	rows, err := db.Query(ctx, `
-		SELECT id::text, hold_started_at, hold_ended_at
-		FROM org_work_orders
-		WHERE org_id = $1::uuid
-		  AND asset_id = $2::uuid
-		  AND hold_started_at IS NOT NULL
-		  AND hold_started_at <= $3::timestamptz
-		  AND (hold_ended_at IS NULL OR $3::timestamptz < hold_ended_at)
-		ORDER BY hold_started_at, id`,
+		SELECT h.id::text, h.started_at, h.ended_at FROM (
+		  SELECT id, hold_started_at AS started_at, CASE WHEN NOT hold_open THEN hold_ended_at END AS ended_at
+		  FROM org_work_orders
+		  WHERE org_id = $1::uuid AND asset_id = $2::uuid AND hold_started_at IS NOT NULL
+		  UNION ALL
+		  SELECT work_order_id, started_at, ended_at
+		  FROM org_work_order_past_holds
+		  WHERE org_id = $1::uuid AND asset_id = $2::uuid
+		) h
+		WHERE h.started_at <= $3::timestamptz AND (h.ended_at IS NULL OR $3::timestamptz < h.ended_at)
+		ORDER BY h.started_at, h.id`,
 		scope.OrgID().String(), asset, at.UTC(),
 	)
 	if err != nil {

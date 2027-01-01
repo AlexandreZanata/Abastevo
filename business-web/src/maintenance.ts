@@ -13,7 +13,7 @@ export const LINES = { SERVICE: 'Serviço', PART: 'Peça', LABOR: 'Mão de obra'
 export const STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Orçada', APPROVED: 'Aprovada', SCHEDULED: 'Agendada',
   IN_EXECUTION: 'Em execução', COMPLETED: 'Concluída', CLOSED: 'Fechada', REJECTED: 'Recusada', CANCELLED: 'Cancelada' };
 export const ACTIONS = { QUOTE: 'Registrar orçamento', SCHEDULE: 'Confirmar agendamento', START: 'Iniciar serviço', COMPLETE: 'Concluir serviço',
-  RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
+  START_HOLD: 'Entregar veículo à oficina', RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
 export const OCCURRENCES = { RECOMPUTE: 'Recalcular', COMPLETE_OCCURRENCE: 'Registrar manutenção realizada', SKIP_OCCURRENCE: 'Dispensar esta ocorrência' };
 // A usage trigger without a reading after the last service decides nothing.
 export const USES = { DISTANCE: 'a quilometragem', HOURS: 'as horas de uso' };
@@ -24,6 +24,8 @@ export interface Fields { [key: string]: string | undefined }
 export interface OrderFields {
   bids?: Fields[]; choice?: number; quote?: string; until?: string; reason?: string; invoice?: string; supplier?: string;
   lines?: Fields[]; discount?: string; paid?: string;
+  // When the step happened, and the meter of a completion or of a return.
+  at?: string; km?: string; hours?: string; unread?: string;
 }
 
 function valid(condition: unknown): asserts condition { if (!condition) throw new ApiError('invalid'); }
@@ -218,6 +220,7 @@ export class Maintenance extends CompanyPanel<State> {
     switch (error.code) {
       case 'NOT_FOUND': return 'Registro indisponível. Para anexar uma nota, use um documento seu já armazenado nesta empresa.';
       case 'METER_REQUIRED': return 'O plano exige um medidor desse tipo em serviço no veículo.';
+      case 'READING_REQUIRED': return 'Informe a leitura do medidor ou o motivo de não ter a leitura. Se os campos não aparecem, atualize a página.';
       case 'QUOTE_REQUIRED': return 'Registre o orçamento antes de avançar.';
       case 'QUOTE_EXPIRED': return 'O orçamento venceu. Solicite outro orçamento.';
       case 'OVERRUN_NOT_APPROVED': return 'O valor pago supera a tolerância aprovada. O fechamento foi recusado.';
@@ -426,6 +429,7 @@ export class Maintenance extends CompanyPanel<State> {
       case 'COMPLETED': if (!v.hold) allowed.push('CLOSE'); allowed.push('START'); break;
     }
     if (v.hold) allowed.push('RELEASE_HOLD');
+    else if (['REQUESTED','QUOTED','APPROVED','SCHEDULED','IN_EXECUTION'].includes(v.state)) allowed.push('START_HOLD');
     return allowed;
   }
   async change(v: Order, action: Action, fields: OrderFields, operation: string) {
@@ -453,10 +457,18 @@ export class Maintenance extends CompanyPanel<State> {
         valid(label(fields.reason, 500)); payload.reason = fields.reason;
       }
       if (action === 'COMPLETE') Object.assign(payload, amounts(fields));
+      if (['START','START_HOLD','COMPLETE','RELEASE_HOLD'].includes(action) && fields.at) {
+        valid(instant(fields.at)); payload.occurred_at = fields.at;
+      }
+      if (action === 'COMPLETE' || action === 'RELEASE_HOLD') {
+        if (fields.km) payload.reading_odometer_m = scaled(fields.km, 1000);
+        if (fields.hours) payload.reading_hour_s = scaled(fields.hours, 3600);
+        if (fields.unread) { valid(!fields.km && !fields.hours && label(fields.unread, 200)); payload.missing_reading_reason = fields.unread.trim(); }
+      }
       if ((action === 'COMPLETE' || action === 'CLOSE') && fields.invoice) {
         valid(isUuid(fields.invoice)); payload.invoice_document_id = fields.invoice;
       }
-    } catch { this.message('Confira os valores, as datas e o motivo desta alteração.'); return; }
+    } catch { this.message('Confira os valores, as datas, a leitura e o motivo desta alteração.'); return; }
     await this.#submit(tab, payload, operation);
   }
   async #submit(tab: Tab, fields: Row, operation: string) {
@@ -501,7 +513,7 @@ export class Maintenance extends CompanyPanel<State> {
         }
         check(order && (!fields.asset_id || order.asset === fields.asset_id) && positive(result.revision) &&
           result.revision === Number(fields.revision ?? 0) + 1 && order.revision >= result.revision &&
-          (order.revision > result.revision || (fields.action === 'RELEASE_HOLD' ? order.hold === false && result.hold_open === false : order.state === result.state)));
+          (order.revision > result.revision || (fields.action === 'RELEASE_HOLD' || fields.action === 'START_HOLD' ? order.hold === result.hold_open && result.hold_open === (fields.action === 'START_HOLD') : order.state === result.state)));
         if (!visible) return { ...current, message: `Ordem atualizada. OS nº ${order.number} · ${STATES[order.state]} · revisão ${order.revision}. A consulta voltou à primeira página.` };
       }
       return { ...current, message: tab === 'plans' ? 'Plano atualizado. Confira a próxima ocorrência.' : 'Ordem atualizada. Confira a revisão atual.' };

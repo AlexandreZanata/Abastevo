@@ -294,6 +294,8 @@ quantity_milli
 quote_valid_until
 radius_m
 reading
+reading_hour_s
+reading_odometer_m
 reading_revision
 reason
 reason_kind

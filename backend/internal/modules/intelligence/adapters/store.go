@@ -24,6 +24,7 @@ import (
 
 var (
 	ErrMeterRequired   = errors.New("intelligence: meter required")
+	ErrReadingRequired = errors.New("intelligence: meter reading required")
 	ErrQuoteRequired   = errors.New("intelligence: quote required")
 	ErrControlDisabled = errors.New("intelligence: control is disabled")
 	ErrExportTooLarge  = errors.New("intelligence: export exceeds limit")

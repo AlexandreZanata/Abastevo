@@ -80,6 +80,9 @@ const (
 	// EMP-METER-004 (EDR-188): meter.reading.correct on the reading's asset.
 	MeterCorrectAction
 	MeterCorrectReadAction
+	// BR-MAINT-026: the value that the workshop step of a company session
+	// carries. A session records no other reading.
+	MeterServiceRecordAction
 )
 
 func MeterPolicy(action MeterAction) access.Policy {
@@ -88,7 +91,7 @@ func MeterPolicy(action MeterAction) access.Policy {
 		return Policy(true)
 	case MeterReadAction:
 		return Policy(false)
-	case MeterRecordAction:
+	case MeterRecordAction, MeterServiceRecordAction:
 		return access.Policy{Permission: "meter.reading.record", Capability: "organizations", Effect: access.OperationalWrite}
 	case MeterCorrectAction:
 		return MeterReviewPolicy(true)

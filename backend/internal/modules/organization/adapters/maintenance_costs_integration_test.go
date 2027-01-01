@@ -51,7 +51,7 @@ func TestWorkOrderLinesKeepTheInvoicedTotal(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			order := x.executed(t, asset, 100_000)
-			got := x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "work_order_id": order, "lines": []any{line(c.total)}, "paid_cents": c.paid, "discount_cents": c.discount}), 200, "")["result"].(map[string]any)
+			got := x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "missing_reading_reason": "Synthetic display off", "work_order_id": order, "lines": []any{line(c.total)}, "paid_cents": c.paid, "discount_cents": c.discount}), 200, "")["result"].(map[string]any)
 			if got["parts_cents"] != float64(c.parts) || got["arithmetic_mismatch"] != c.warns {
 				t.Fatal("completed order", got)
 			}
@@ -59,12 +59,12 @@ func TestWorkOrderLinesKeepTheInvoicedTotal(t *testing.T) {
 			if stored := listed["lines"].([]any)[0].(map[string]any)["line_total_cents"]; fmt.Sprint(stored) != fmt.Sprint(c.total) || listed["arithmetic_mismatch"] != c.warns {
 				t.Fatal("stored line", stored, listed["arithmetic_mismatch"])
 			}
-			x.ask(t, x.owner, workOrderSave, advanceCommand(t, 2, map[string]any{"action": "RELEASE_HOLD", "work_order_id": order}), 200, "")
+			x.ask(t, x.owner, workOrderSave, advanceCommand(t, 2, map[string]any{"action": "RELEASE_HOLD", "missing_reading_reason": "Synthetic display off", "work_order_id": order}), 200, "")
 			x.ask(t, x.owner, workOrderSave, advanceCommand(t, 3, map[string]any{"action": "CLOSE", "work_order_id": order}), 200, "")
 		})
 	}
 	order := x.executed(t, asset, 100_000)
-	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "work_order_id": order, "lines": []any{line(-1)}, "paid_cents": 500}), 422, "VALIDATION_FAILED")
+	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "missing_reading_reason": "Synthetic display off", "work_order_id": order, "lines": []any{line(-1)}, "paid_cents": 500}), 422, "VALIDATION_FAILED")
 }
 
 // BR-MAINT-028, BR-MAINT-029, BR-MAINT-030: an order costs nothing until it
@@ -101,9 +101,9 @@ func TestClosedWorkOrderIsOneCostOfItsUnitAndCentre(t *testing.T) {
 	before, beforeUnit := shown(whole), shown(unitOnly)
 
 	order := x.executed(t, asset, 100_000)
-	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "work_order_id": order, "paid_cents": 85_000,
+	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 1, map[string]any{"action": "COMPLETE", "missing_reading_reason": "Synthetic display off", "work_order_id": order, "paid_cents": 85_000,
 		"lines": []any{map[string]any{"kind": "PART", "quantity_milli": 1000, "unit_price_milli": 850_000}}}), 200, "")
-	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 2, map[string]any{"action": "RELEASE_HOLD", "work_order_id": order}), 200, "")
+	x.ask(t, x.owner, workOrderSave, advanceCommand(t, 2, map[string]any{"action": "RELEASE_HOLD", "missing_reading_reason": "Synthetic display off", "work_order_id": order}), 200, "")
 	plantRow(t, x.f, `UPDATE org_work_orders SET completed_at=$3 WHERE org_id=$1 AND id=$2`, x.org, order, moved.Add(-time.Hour))
 	if got := costs(order); got != "0" {
 		t.Fatal("a completed order has a cost", got)

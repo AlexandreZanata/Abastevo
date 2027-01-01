@@ -37,15 +37,16 @@ func (q *Queries) CheckWorkshopOffers(ctx context.Context, arg CheckWorkshopOffe
 
 const LatestServiceReadings = `-- name: LatestServiceReadings :many
 SELECT m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
- SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=statement_timestamp()
+ SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=COALESCE($1::timestamptz,statement_timestamp())
   AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
  ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1) r
-WHERE m.org_id=$1::text::uuid AND m.asset_id=$2::text::uuid AND m.removed_at IS NULL
+WHERE m.org_id=$2::text::uuid AND m.asset_id=$3::text::uuid AND m.removed_at IS NULL
 `
 
 type LatestServiceReadingsParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+	At      pgtype.Timestamptz `json:"at"`
+	OrgID   string             `json:"org_id"`
+	AssetID string             `json:"asset_id"`
 }
 
 type LatestServiceReadingsRow struct {
@@ -53,9 +54,9 @@ type LatestServiceReadingsRow struct {
 	Value int64  `json:"value"`
 }
 
-// The last valid value of each meter in use, in metres or seconds.
+// The last valid value of each meter in use at an instant, in metres or seconds.
 func (q *Queries) LatestServiceReadings(ctx context.Context, arg LatestServiceReadingsParams) ([]LatestServiceReadingsRow, error) {
-	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.OrgID, arg.AssetID)
+	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.At, arg.OrgID, arg.AssetID)
 	if err != nil {
 		return nil, err
 	}

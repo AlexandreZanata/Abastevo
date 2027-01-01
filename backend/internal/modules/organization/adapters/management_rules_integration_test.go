@@ -269,7 +269,7 @@ func (x payableState) repair(t *testing.T, asset, occurrence string) (order stri
 	return order, func(revision int) {
 		t.Helper()
 		save(revision, map[string]any{"action": "START", "work_order_id": order})
-		save(revision+1, map[string]any{"action": "COMPLETE", "work_order_id": order, "paid_cents": 50000, "lines": []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 500000}}})
+		save(revision+1, map[string]any{"action": "COMPLETE", "missing_reading_reason": "Synthetic display off", "work_order_id": order, "paid_cents": 50000, "lines": []any{map[string]any{"kind": "SERVICE", "quantity_milli": 1000, "unit_price_milli": 500000}}})
 	}
 }
 
@@ -332,7 +332,7 @@ func TestCompletedWorkOrderClosesItsService(t *testing.T) {
 	if got := x.occurrences(t, plan); got != want {
 		t.Fatal("rework opened another service", got)
 	}
-	x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 7, map[string]any{"action": "RELEASE_HOLD", "work_order_id": order}), 200, "")
+	x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 7, map[string]any{"action": "RELEASE_HOLD", "missing_reading_reason": "Synthetic display off", "work_order_id": order}), 200, "")
 
 	// By schedule, the next service keeps the distance and the day of the plan.
 	scheduled, open := x.servicePlan(t, "Synthetic inspection", "SCHEDULED", reading, 500000)

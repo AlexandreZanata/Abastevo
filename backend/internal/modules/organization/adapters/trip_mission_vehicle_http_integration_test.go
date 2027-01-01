@@ -29,7 +29,7 @@ func TestTripMissionVehicleChangeThroughComposedCompanyHTTP(t *testing.T) {
 	}
 	// The composed FLEET-007 assessment of the vehicle change reads open
 	// work-order holds (EMP-MAINT-005), like the production runtime role.
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders,org_work_order_past_holds,org_maintenance_plans,org_maintenance_occurrences TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	router := chi.NewRouter()

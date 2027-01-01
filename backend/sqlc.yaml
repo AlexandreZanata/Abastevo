@@ -1194,6 +1194,7 @@ sql:
       - db/migrations/000252_organization_meter_current_values.sql
       - db/migrations/000700_organization_maintenance_evaluation.sql
       - db/migrations/000701_organization_work_order_quotes.sql
+      - db/migrations/000702_organization_work_order_holds.sql
     gen:
       go:
         package: intelligence

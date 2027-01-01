@@ -32,7 +32,7 @@ func TestFleetTransfersThroughComposedCompanyHTTP(t *testing.T) {
 	_ = reservationStore(t, fx)
 	_ = meterStore(t, fx)
 	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+role+"; GRANT SELECT ON org_work_orders TO "+role+";GRANT SELECT,INSERT,UPDATE ON org_asset_transfers TO "+role+";GRANT UPDATE,DELETE ON org_asset_unit_periods,org_asset_cost_centre_periods TO "+role); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+role+"; GRANT SELECT ON org_work_orders,org_work_order_past_holds,org_maintenance_plans,org_maintenance_occurrences TO "+role+";GRANT SELECT,INSERT,UPDATE ON org_asset_transfers TO "+role+";GRANT UPDATE,DELETE ON org_asset_unit_periods,org_asset_cost_centre_periods TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	accounts := &account.Service{Clock: onboardingClock{time.Now().UTC().Truncate(time.Second)}, Store: accountpg.NewPGStore(fx.f.Admin), Hasher: accountdomain.SHA256Hasher{}, IDGen: jobs.NewUUIDv4, TokenGen: accountdomain.GenerateToken, KeyGen: accountdomain.GenerateAccountKey}

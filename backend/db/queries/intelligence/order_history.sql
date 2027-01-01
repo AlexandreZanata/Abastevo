@@ -59,9 +59,9 @@ SELECT plan_id::text FROM org_maintenance_occurrences
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=NULLIF(sqlc.arg(occurrence_id)::text,'')::uuid AND asset_id=sqlc.arg(asset_id)::text::uuid;
 
 -- name: LatestServiceReadings :many
--- The last valid value of each meter in use, in metres or seconds.
+-- The last valid value of each meter in use at an instant, in metres or seconds.
 SELECT m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
- SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=statement_timestamp()
+ SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=COALESCE(sqlc.narg(at)::timestamptz,statement_timestamp())
   AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
  ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1) r
 WHERE m.org_id=sqlc.arg(org_id)::text::uuid AND m.asset_id=sqlc.arg(asset_id)::text::uuid AND m.removed_at IS NULL;
