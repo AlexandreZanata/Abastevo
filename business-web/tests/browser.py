@@ -540,19 +540,31 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         page.locator("#notices-preferences").click()
         choices = page.locator("#notices-options")
         expect(choices).to_contain_text("Obrigatório")
-        # The optional kinds can be muted; the closure notice cannot.
-        expect(choices).to_contain_text("Achados para conferir")
-        expect(choices).to_contain_text("Reembolsos de despesas que você pagou")
-        expect(choices).to_contain_text("Adiantamentos que você recebeu")
-        expect(choices).to_contain_text("Registros devolvidos ou recusados")
-        expect(choices.locator("button")).to_have_count(5)
-        market = choices.locator("li").filter(has_text="Variações de preços da ANP")
-        market.locator("button").click()
-        expect(market).to_contain_text("Silenciado")
-        page.locator("#notices-preferences").click()
-        expect(market).to_contain_text("Voltar a receber")
-        market.locator("button").click()
-        expect(market.locator("button")).to_have_text("Silenciar")
+        closure = choices.locator("li").filter(has_text="Encerramento da empresa")
+        expect(closure).to_contain_text("Obrigatório")
+        expect(closure.locator("button")).to_have_count(0)
+        optional = (
+            "Achados para conferir",
+            "Reembolsos de despesas que você pagou",
+            "Adiantamentos que você recebeu",
+            "Registros devolvidos ou recusados",
+            "Variações de preços da ANP",
+            "Manutenções preventivas vencidas",
+            "Veículos sem leitura do medidor",
+        )
+        expect(choices.locator("button")).to_have_count(len(optional))
+        for title in optional:
+            expect(choices.get_by_role("button", name="Silenciar — " + title, exact=True)).to_have_count(1)
+        # Verify each maintenance preference independently alongside the market setting.
+        for title in ("Variações de preços da ANP", "Manutenções preventivas vencidas", "Veículos sem leitura do medidor"):
+            row = choices.locator("li").filter(has_text=title)
+            row.locator("button").click()
+            expect(row).to_contain_text("Silenciado")
+            page.locator("#notices-preferences").click()
+            expect(page.locator("#notices-status")).to_have_text("Preferências consultadas.")
+            expect(row.locator("button")).to_have_text("Voltar a receber")
+            row.locator("button").click()
+            expect(row.locator("button")).to_have_text("Silenciar")
         for suffix in ("/notifications/self/list", "/notification-preferences/self/read"):
             denied = context.request.post(root + "/memberships/" + other_member + suffix, headers=headers, data={})
             assert denied.status == 404 and not ({"notices", "preferences"} & denied.json().keys())
@@ -2123,6 +2135,31 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
         open_section(page, "maintenance")
         row.click()
 
+    # BR-MAINT-003/012. The browser has already verified the real initial
+    # reading. Give this disposable meter a week of usage, as in the service
+    # history tests. Only the fixture setup writes historical timestamps.
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        meter, opening = db.execute("""
+            SELECT m.id, s.opening_reading_id FROM org_meters m JOIN org_meter_segments s
+             ON (s.org_id,s.meter_id)=(m.org_id,m.id)
+             WHERE m.org_id=%s AND m.asset_id=%s AND m.kind='ODOMETER' AND m.removed_at IS NULL
+        """, (org, asset)).fetchone()
+        db.execute("SET LOCAL session_replication_role=replica")
+        at = "2026-09-14T15:00:00Z"
+        db.execute("UPDATE org_meters SET installed_at=%s, installed_submicro=0 WHERE org_id=%s AND id=%s", (at, org, meter))
+        db.execute("UPDATE org_meter_segments SET opened_at=%s, opened_submicro=0 WHERE org_id=%s AND opening_reading_id=%s",
+                   (at, org, opening))
+        db.execute("UPDATE org_meter_readings SET occurred_at=%s, occurred_submicro=0 WHERE org_id=%s AND id=%s", (at, org, opening))
+        db.execute("""
+            INSERT INTO org_meter_readings
+            SELECT r.* FROM org_meter_readings a, jsonb_populate_record(a, jsonb_build_object(
+                'id',gen_random_uuid(),'operation_id',gen_random_uuid(),'state','VALID',
+                'occurred_at','2026-09-21T15:00:00Z','value',12555678)) r
+            WHERE a.org_id=%s AND a.id=%s AND a.value=12345678
+        """, (org, opening))
+        db.execute("SET LOCAL session_replication_role=origin")
+        db.execute("SELECT org_meter_current_rebuild(%s)", (org,))
     open_section(page, "maintenance")
     field("load").click()
     open_section(page, "maintenance")
@@ -2131,12 +2168,12 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     open_section(page, "maintenance")
     field("new-plan").locator("summary").click()
     for key, text in {"name": "Inspeção da frota", "baseline": "2026-09-10", "date": "2026-09-20",
-                      "baseKm": "11000", "km": "11950", "distance": "1000", "leadKm": "100"}.items():
+                      "baseKm": "11575", "km": "11950", "distance": "1000", "leadKm": "100"}.items():
         open_section(page, "maintenance")
         field(key).fill(text)
     open_section(page, "maintenance")
     capture_panel_response(page, "/maintenance/plans/save", lambda: field("save").click())
-    expect(field("list")).to_contain_text("Vencendo")
+    expect(field("list").locator("button").filter(has_text="Inspeção da frota")).to_contain_text("Vencendo")
     open_section(page, "maintenance")
     field("list").locator("button").filter(has_text="Inspeção da frota").click()
     open_section(page, "maintenance")
@@ -2148,11 +2185,14 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     open_section(page, "maintenance")
     field("window-km").fill("11770")
     open_section(page, "maintenance")
-    capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
+    # The typed estimate disagrees with the actual meter. The confirmed
+    # 210 km in seven days leave 19.322 km, hence one further day.
+    recalculated = capture_panel_response(page, "/maintenance/plans/save", lambda: field("run").click())
+    assert recalculated["result"]["projected_due_day"] == "2026-09-22"
     expect(field("detail")).to_be_hidden()
     open_section(page, "maintenance")
     field("list").locator("button").filter(has_text="Inspeção da frota").click()
-    expect(field("detail")).to_contain_text("Projeção de vencimento em 22/09/2026")
+    expect(field("detail")).to_contain_text("Estimativa de vencimento pelo uso em 22/09/2026")
     open_section(page, "maintenance")
     field("new-order").locator("summary").click()
     open_section(page, "maintenance")
@@ -3109,7 +3149,10 @@ def employee_checks(browser, origin, dsn):
         target.select_option(**choice)
         expect(readings).to_contain_text("Gasto com combustível")
         expect(readings).to_contain_text("método de cálculo não disponível para este recorte")
-        expect(readings.locator("li")).to_have_count(20)
+        # IND-001 through IND-020 are direct children. Each can have a list of its own breakdowns.
+        indicators = readings.locator(":scope > li")
+        expect(indicators).to_have_count(20)
+        expect(indicators.filter(has_text="Gasto com combustível").first).to_be_visible()
     page.locator("#intel-include-pending").check()
     expect(readings).to_contain_text("0 pendentes")
     stock_checks(page, dsn, other_org, asset)
