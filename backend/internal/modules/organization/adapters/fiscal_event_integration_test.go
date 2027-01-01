@@ -155,19 +155,39 @@ func (c *eventCase) returned(t *testing.T, sale string) string {
 	return id
 }
 
-// B-BR-FIS-219. A lost reply never leads to another submission.
+// B-BR-FIS-219 and 221. A lost reply never leads to another submission, and
+// the return waits for the registration.
 func TestFiscalEventLostReply(t *testing.T) {
 	c := newEventCase(t)
 	ctx, d := t.Context(), c.document(t, "55")
 	id := c.reserve(t, d, eventEnd(event.Cancel), "")
+	// BR-FIS-009. The sale is already returned, but an event has no effect
+	// before the authority registers it: not reserved, signed or unanswered.
+	back := fiscal.EventReturn{CommandID: onboardingID(t), OperationID: id, EntryID: c.returned(t, d.sale)}
+	early := func(stage dispatch.State) {
+		t.Helper()
+		if replay, err := c.w.LinkReturn(ctx, c.p, back); replay || !errors.Is(err, app.ErrConflict) {
+			t.Error("the return was linked to an event in", stage, err)
+		}
+		if code := journalSQL(t, c.w.Store.Pool, c.p, `INSERT INTO org_fiscal_event_returns(org_id,operation_id,actor_membership_id,event_operation_id,event_revision,event_stage,event_checks,entry_id)
+			SELECT org_id,operation_id,actor_membership_id,operation_id,revision,stage,checks,$2::uuid FROM org_fiscal_event_steps WHERE operation_id=$1::uuid ORDER BY revision DESC LIMIT 1`, id, back.EntryID); code != "23514" {
+			t.Errorf("the database linked an event in %s: %q", stage, code)
+		}
+	}
+	early(dispatch.Reserved)
 	c.progress(t, c.w, id, dispatch.Signed)
+	early(dispatch.Signed)
 	c.authority.set("", true, false)
 	got := c.progress(t, c.w, id, dispatch.Uncertain)
 	if got.Checks != 0 || c.progress(t, c.other, id, dispatch.Uncertain) != got {
 		t.Fatal("looked up too early", got)
 	}
+	early(dispatch.Uncertain)
 	ageEvent(t, c.x, id)
 	got = c.progress(t, c.other, id, dispatch.Matched)
+	if replay, err := c.w.LinkReturn(ctx, c.p, back); replay || err != nil {
+		t.Fatal("the registered event was not linked", err)
+	}
 	if sends, lookups := c.authority.calls(); got.Checks != 1 || sends != 1 || lookups != 1 {
 		t.Fatal("the lookup did not resolve the lost reply", got, sends, lookups)
 	}
@@ -413,7 +433,10 @@ func TestFiscalEventAuthority(t *testing.T) {
 			r.At = r.At.Add(time.Hour)
 		},
 		"other leaf": func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) {
-			w.LeafDER = nfeTestLeafDER()
+			// It works today, so only the review can refuse it.
+			if w.LeafDER = renewedLeaf(eventTestIdentity()); !nfe.CompatibleLeaf55(w.LeafDER, time.Now()) {
+				t.Fatal("the renewed certificate must be usable")
+			}
 		},
 		"closed gate": func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) { w.Gate = nfe.EventGate{} },
 		"no policy":   func(w *fiscal.EventWorker, _ *fiscal.EventApproval, _ *fiscal.EventRequest) { w.Policy = nil },
