@@ -88,6 +88,27 @@ jobs:
           rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --component rustfmt,clippy
           rustup default ${{ env.RUST_VERSION }}
           cargo --version
+      - name: Check the market reader namespaces
+        if: matrix.part == 'rust' && runner.environment == 'github-hosted'
+        run: |
+          # The offline audit uses util-linux for a private network and mounts.
+          # On a restricted Ubuntu runner, grant userns only to this executable
+          # for the lifetime of this job's VM. Never change the host sysctl.
+          if ! unshare --user --map-root-user --net --mount -- true; then
+            test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+            sudo apparmor_parser --add <<'PROFILE'
+          abi <abi/4.0>,
+          profile abastevo-market-unshare /usr/bin/unshare flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          fi
+          # Run as the same ordinary user as the tests. Fail if either namespace
+          # cannot be created or the reader would inherit the runner's network.
+          test "$(id -u)" != 0
+          before=$(readlink /proc/self/ns/net)
+          after=$(unshare --user --map-root-user --net --mount -- readlink /proc/self/ns/net)
+          test -n "$after" && test "$before" != "$after"
       - name: Ensure distribution PyYAML for the company Caddy mirror check
         # business-web/tests/caddy.py compares the Caddyfile with its ConfigMap
         # mirror through PyYAML. Install the Ubuntu package only when absent.

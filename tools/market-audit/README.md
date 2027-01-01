@@ -289,6 +289,11 @@ ruff check . && ruff format --check .
 Without `MARKET_READER` the tests that start the real reader are skipped. The
 `rust` part of `make quick-verify` builds the reader and runs all of them when
 this folder, the importer, the reader or the IBGE table changes.
+On the GitHub-hosted Rust job, a network and mount namespace probe runs as
+the test user. When Ubuntu restricts user namespaces, the job loads a local
+AppArmor profile for `/usr/bin/unshare` on the disposable runner. It checks
+that the network namespace actually changes before running the suite. The
+runner never uses `--no-isolation` to run the audit.
 `tests/test_matrix.py` keeps the required behaviour apart from `KnownDefects`,
 which fails when a defect is fixed, so that its case moves to the required
 group. [COMPATIBILITY.md](COMPATIBILITY.md) says what to do with the next
