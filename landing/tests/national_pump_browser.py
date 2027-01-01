@@ -113,7 +113,7 @@ def test_search_hint(browser):
     for locale in ("", "en/", "es/"):
         page.goto(ORIGIN + "/" + locale)
         query = page.locator(".lp-search input[name=q]")
-        for width in (320, 463, 912, 913, 1024, 1152, 1215, 1216, 1280, 1366, 1586, 1920, 2560):
+        for width in (320, 463, 497, 498, 580, 639, 640, 912, 913, 1024, 1152, 1215, 1216, 1280, 1366, 1586, 1920, 2560):
             page.set_viewport_size({"width": width, "height": 900})
             page.evaluate("document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))")
             if width >= 912:
@@ -132,7 +132,7 @@ def test_search_hint(browser):
                 x, y, height, title, contained = measured
                 assert max(x, y) <= 1 and contained, (locale, width, measured)
                 assert 44 <= height <= 56 and title < 68, (locale, width, measured)
-            fits = query.evaluate("""field => {
+            needed, available, font = query.evaluate("""field => {
               const style = getComputedStyle(field, '::placeholder')
               const hint = document.createElement('span')
               Object.assign(hint.style, {
@@ -144,9 +144,10 @@ def test_search_hint(browser):
               const needed = hint.getBoundingClientRect().width
               hint.remove()
               const inset = getComputedStyle(field)
-              return needed <= field.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight) + 1
+              const room = field.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight)
+              return [needed, room, style.font]
             }""")
-            assert fits, (locale, width)
+            assert needed <= available + 1, (locale, width, needed, available, font)
     page.close()
 
 

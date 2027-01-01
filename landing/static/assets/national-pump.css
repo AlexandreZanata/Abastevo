@@ -68,7 +68,7 @@
   letter-spacing: -.025em;
 }
 .hero .field input { font: 500 clamp(1rem,5.05cqi,1.25rem)/1.2 "Source Sans 3",sans-serif; }
-.hero .field input::placeholder { color: #555458; opacity: 1; }
+.hero .field input::placeholder { color: #555458; opacity: 1; font-family: "Manrope", Arial, sans-serif; }
 .hero .field input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .hero .field :is(select,input):focus { outline: none; }
 .hero .field select { cursor: pointer; padding-right: 2rem; }
@@ -141,6 +141,11 @@
   .hero .lp-guest { font-size: clamp(1rem,3.1cqi,1.125rem); margin: 1em 0 1.8em; }
   .hero .lp-download a { font-size: clamp(1.08rem,3.35cqi,1.2rem); min-height: clamp(3.5rem,10cqi,3.875rem); }
   .hero .lp-download { width: 80%; gap: 1rem; }
+}
+/* Constrain the search hint independently of the input zoom threshold.
+   A wide fallback for the display face may otherwise clip the last word. */
+@container (width < 36rem) {
+  .hero .field input::placeholder { font: 700 1rem/1.2 "Source Sans 3", Arial, sans-serif; letter-spacing: normal; }
 }
 @media (min-width: 32rem) {
   .landing-home .hero .lp-lead { max-width: none; }
