@@ -15251,3 +15251,14 @@ AV-014822	add	landing	token	--mint	landing/static/assets/market.css
 AV-014823	add	landing	token	--muted	landing/static/assets/market.css
 AV-014824	add	landing	token	--pale	landing/static/assets/market.css
 AV-014825	add	landing	token	--rule	landing/static/assets/market.css
+AV-014578	retire	landing	asset	market-city-1000w.4a7d998f	landing/static/assets/art/market-city-1000w.4a7d998f.webp
+AV-014650	retire	landing	css	.fleet-trial span	landing/static/assets/market-tables.css
+AV-014826	add	landing	asset	mercado-pro-speedometer-1344w.7907e753	landing/static/assets/art/mercado-pro-speedometer-1344w.7907e753.webp
+AV-014827	add	landing	css	.fleet-short	landing/static/assets/market-tables.css
+AV-014828	add	landing	css	.fleet-trial .fleet-full	landing/static/assets/market-tables.css
+AV-014829	add	landing	css	.fleet-trial > span .fleet-icon	landing/static/assets/market-tables.css
+AV-014830	add	landing	css	.market .fleet-trial a:focus-visible	landing/static/assets/market-tables.css
+AV-014831	add	landing	css	.market .fleet-trial a:hover	landing/static/assets/market-tables.css
+AV-014832	add	landing	css	.market .fleet-trial a:hover svg	landing/static/assets/market-tables.css
+AV-014833	add	landing	css	.market-invite .fleet-brand svg	landing/static/assets/market-tables.css
+AV-014834	add	landing	token	--mint	landing/static/assets/market-tables.css

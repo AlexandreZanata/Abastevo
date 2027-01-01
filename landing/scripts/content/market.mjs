@@ -115,12 +115,13 @@ function evolution(place, rows, locale) {
 
 function invite() {
   return `<aside class="market-invite">
-    <img src="/assets/art/market-city-1000w.4a7d998f.webp" alt="" width="1000" height="724" loading="lazy">
-    <div><div class="fleet-brand"><svg class="fleet-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M2 18v-2m5 2v-6m5 6V8m5 10V3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Abastevo Mercado <span>PRO</span></div>
-      <h2>Em quais cidades a frota <span>cresce mais?</span></h2><p>Compare até cinco cidades no mapa.</p>
+    <div><div class="fleet-brand"><svg class="fleet-icon" aria-hidden="true" viewBox="0 0 40 28"><path d="M4 24v-4m10 4v-9m10 9V10m10 14V4" fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round"/></svg>Abastevo Mercado <span>PRO</span></div>
+      <h2>Em quais cidades a <br>frota <span>cresce mais?</span></h2><p>Compare até cinco cidades no mapa.</p>
       <div class="fleet-trial"><a href="/mercado/pro/">Testar Mercado Pro ${icon('arrow')}</a>
-        <span>${icon('check')}<span>10 análises grátis por mês <br>Sem cartão</span></span></div>
-    </div></aside>`;
+        <span>${icon('check')}<span>10 análises grátis<span class="fleet-full"> por mês<br></span><span class="fleet-short">/mês · </span>Sem cartão</span></span></div>
+    </div>
+    <img src="/assets/art/mercado-pro-speedometer-1344w.7907e753.webp" alt="" width="1344" height="896" loading="lazy" decoding="async">
+  </aside>`;
 }
 
 function bar(share) {

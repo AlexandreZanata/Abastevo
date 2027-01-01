@@ -1,8 +1,10 @@
 # Public fleet assets
 
-The owner supplied the original banner and the ten manufacturer marks in
-the Mercado design kit. Only the rightmost 1000 by 724 pixels of the
-banner are published as a WebP. All words and actions are HTML.
+The speedometer is an original, text-free generation based on the owner's
+second Pro reference. Publish the full frame in WebP. All actions, trial
+terms, branding and headings are HTML or inline SVG. The old city artwork
+is retired. Native dimensions and checksums live in the art manifest.
+
 The marks in `landing/static/assets/market-brands` identify the exact
 canonical names in the published ranking. These are third-party marks,
 not endorsements or part of the project's code license. Source credits

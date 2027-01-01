@@ -131,6 +131,12 @@ map fingerprint in sync with the art manifest and portal route allowlist.
 After any frontend change, sync the visual library and run
 `python3 scripts/visual_library check` before delivery.
 
+For new promotional backgrounds shown in supplied UI references, recreate
+the artwork as a high-resolution, text-free master. Keep the entire frame
+available for responsive placement. Keep the original UI out of the shipped
+asset and implement its controls, headings and copy separately. Register the
+master and local optimized derivative in the art manifest.
+
 The build bundles `static/assets/navigation.js` and `navigation.css` into the
 landing and emits their fingerprinted versions for the same-origin portal.
 When changing either, update the pinned filenames in the portal templates,

@@ -208,3 +208,10 @@ toggle its history to a table, expand vehicle types and read both sources.
 Changing the window never requests another edition. Search failure
 retains the directory. A new verified snapshot regenerates the pages,
 navigation and ranks without manual values or remote chart services.
+
+B-BR-MARKET-06. The inline Pro invitation keeps its trial terms readable
+and the same first-party destination even without the decorative image.
+Its presentation is independent of the homepage map and the Pro product.
+
+BUC-MARKET-06. Read the free monthly allowance, focus the invitation by
+keyboard or touch and open the existing Pro page from any fleet geography.

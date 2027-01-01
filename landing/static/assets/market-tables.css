@@ -1,26 +1,103 @@
 /* Public data tables and the inline invitation. Never loaded on Pro. */
+/* Inline Pro invitation. The artwork is optional and carries no copy. */
 .market-invite {
+  --mint: #7bf8b8;
   position: relative;
   isolation: isolate;
-  background: #001c15;
+  container-type: inline-size;
+  background: #000;
   color: white;
-  padding: 1.88rem 2.25rem;
-  border-radius: 21px;
+  border-radius: 25px;
   overflow: hidden;
   margin-block: 1.875rem 2.15rem;
 }
-.market-invite > img { position: absolute; right: 0; top: 0; z-index: -1; width: 46%; height: 100%; object-fit: cover; object-position: 50% 30%; mask-image: linear-gradient(90deg,transparent,#000 22%); }
-.market-invite > div { max-width: 56%; }
-.fleet-brand { display: flex; align-items: center; gap: .5em; font: 800 1rem var(--display); }
+.market-invite > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 52%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 50%;
+  mask-image: linear-gradient(90deg,transparent,black 18%);
+}
+.market-invite > div {
+  width: 56%;
+  min-height: 33.3cqi;
+  padding: clamp(1.5rem,3.1cqi,2.25rem) 0 clamp(1.5rem,3.1cqi,2.25rem) 3.1%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+}
+.fleet-brand { display: flex; align-items: center; gap: .52em; font: 800 clamp(1.1rem,2.3cqi,1.66rem)/1.1 var(--display); letter-spacing: -.03em; }
 .market-invite .fleet-icon { color: var(--mint); }
-.fleet-brand span { color: var(--mint); border: 1px solid #5cc08c; border-radius: 6px; padding: .12rem .38rem; font-size: .72rem; }
-.market .market-invite h2 { max-width: 9.9em; margin-top: 1.1rem; font-size: clamp(1.88rem,3.2vw,2.36rem); line-height: 1.09; color: white; }
+.market-invite .fleet-brand svg { width: 1.55em; height: 1.1em; }
+.fleet-brand span { color: var(--mint); border: .1em solid; border-radius: .5em; padding: .16em .53em; font-size: .63em; font-weight: 700; letter-spacing: .015em; }
+.market .market-invite h2 {
+  margin: clamp(1.25rem,2.6cqi,1.875rem) 0 0;
+  font-size: clamp(2rem,4.5cqi,3.25rem);
+  line-height: 1.06;
+  letter-spacing: -.016em;
+  color: white;
+  text-wrap: balance;
+}
 .market-invite h2 span { color: var(--mint); }
-.market .market-invite p { color: white; font-size: 1.19rem; line-height: 1.4; margin: .5rem 0 1.45rem; }
-.fleet-trial { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
-.market .fleet-trial a { background: var(--mint); color: #011d14; font-weight: 800; border-radius: 99px; min-height: 46px; padding-inline: 1.35rem; gap: .85rem; }
-.market .fleet-trial a svg { color: inherit; }
-.fleet-trial > span { display: flex; align-items: center; gap: .5rem; font-size: .94rem; line-height: 1.26; }
+.market .market-invite p { color: #f0f3f2; font: 500 clamp(1.05rem,1.94cqi,1.375rem)/1.4 var(--display); letter-spacing: .005em; margin: 1.1cqi 0 3.05cqi; }
+.fleet-trial { display: flex; align-items: center; gap: clamp(.85rem,2.15cqi,1.6rem); flex-wrap: wrap; }
+.market .fleet-trial a {
+  background: var(--mint);
+  color: #050a08;
+  font: 800 clamp(1rem,1.82cqi,1.32rem)/1.25 var(--display);
+  letter-spacing: -.02em;
+  border-radius: 16px;
+  min-height: clamp(54px,5.22cqi,60px);
+  padding: .6em 1.22em;
+  gap: .55em;
+}
+.market .fleet-trial a svg { color: inherit; stroke-width: 2.75; }
+.market .fleet-trial a:hover { background: #9affca; text-decoration: none; }
+.market .fleet-trial a:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+.fleet-trial > span { display: flex; align-items: center; gap: .65em; font: 600 clamp(.94rem,1.47cqi,1.06rem)/1.3 var(--display); letter-spacing: -.025em; }
+.fleet-trial > span .fleet-icon { width: 1.9em; height: 1.9em; }
+.fleet-short { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .market .fleet-trial a { transition: background-color .2s; }
+  .market .fleet-trial a svg { transition: transform .2s; }
+  .market .fleet-trial a:hover svg { transform: translateX(3px); }
+}
+@container (min-width: 53.01rem) and (max-width: 66rem) {
+  .market-invite > img { mask-image: linear-gradient(90deg,transparent 5%,black 24%); }
+}
+@container (max-width: 53rem) {
+  .market-invite > div { width: 58%; }
+  .market-invite > img { object-position: 80% 50%; }
+  .fleet-trial { gap: .75rem; }
+  .fleet-trial .fleet-full { display: none; }
+  .fleet-short { display: inline; }
+}
+@container (max-width: 38rem) {
+  .market-invite > div { width: 100%; padding: 1.35rem 1.25rem 0; }
+  .market-invite > img {
+    position: static;
+    display: block;
+    width: 100%;
+    height: clamp(140px,49cqi,190px);
+    object-position: 52% 47%;
+    mask-image: linear-gradient(transparent,black 26%);
+    margin-top: .5rem;
+  }
+  .fleet-brand { font-size: clamp(.98rem,4.85cqi,1.16rem); }
+  .market .market-invite h2 { margin-top: 1.15rem; letter-spacing: -.037em; font-size: clamp(1.75rem,9.1cqi,2.125rem); }
+  .market .market-invite p { font-size: clamp(.94rem,4.55cqi,1.06rem); margin: .68rem 0 1.1rem; letter-spacing: -.025em; text-wrap: balance; }
+  .market .fleet-trial a { width: 100%; min-height: 52px; font-size: 1.1rem; }
+  .fleet-trial { width: 100%; justify-content: center; gap: .85rem; }
+  .fleet-trial > span { font: 600 clamp(.875rem,4.35cqi,1rem)/1.25 'Source Sans 3',sans-serif; gap: .42em; }
+  .fleet-trial > span .fleet-icon { width: 1.42em; height: 1.42em; }
+}
+@media (max-width: 42rem) {
+  .market-invite { border-radius: 20px; }
+}
 .fleet-data { border-collapse: collapse; color: var(--ink); width: 100%; text-align: right; }
 .fleet-data :is(th,td) { padding: .6rem .8rem; border-bottom: 1px solid var(--rule); }
 .fleet-data :is(th,td):first-child { text-align: left; }
@@ -112,20 +189,9 @@
 }
 @media (max-width: 63.999rem) {
   .market-rankings { grid-template-columns: 1fr; gap: 2rem; }
-  .fleet-trial { gap: .75rem; }
-  .market-invite { padding: 1.6rem; }
   .market .fleet-locate { min-width: auto; }
 }
 @media (max-width: 47.999rem) {
-  .market-invite { padding: 1.45rem 1.2rem 0; display: flex; flex-direction: column; }
-  .market-invite > div { max-width: none; }
-  .market-invite > img { position: static; order: 2; height: clamp(10rem,53vw,15.5rem); width: calc(100% + 2.4rem); max-width: none; margin: -.2rem -1.2rem 0; mask-image: linear-gradient(transparent,black 24%); }
-  .market .market-invite p { font-size: 1.065rem; margin-bottom: 1rem; }
-  .market .market-invite h2 { font-size: clamp(1.65rem,7vw,2rem); }
-  .market .fleet-trial a { width: 100%; }
-  .fleet-trial { justify-content: center; }
-  .fleet-trial span { font-size: .9rem; }
-  .market-invite > img { object-position: 50% 24%; }
   .fleet-bases, .fleet-method { grid-template-columns: 1fr; }
   .fleet-bases > div { padding: 1.25rem 1.15rem .9rem; }
   .market .fleet-bases p, .market .fleet-method p { font-size: 1.025rem; }

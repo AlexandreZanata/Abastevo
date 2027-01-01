@@ -59,6 +59,12 @@ test('a state with an incomplete series keeps the known value, source and price 
   const entry = { route: '/mercado/mt/', lastmod: '2026-02-01', title: 'Test', headline: 'Test', description: 'Test', place };
   site.market = { month: 'janeiro de 2026', routes: { MT: entry.route }, children: new Map(), prices: new Map() };
   const html = renderMarket(site, entry, 'https://example.org', site.defaultLocale);
+  const card = html.match(/<aside class="market-invite">([\s\S]+?)<\/aside>/)[1];
+  assert.match(card, /mercado-pro-speedometer-1344w\.[a-f\d]{8}\.webp" alt="" width="1344" height="896" loading="lazy"/);
+  assert.match(card, /href="\/mercado\/pro\/">Testar Mercado Pro/);
+  assert.equal(card.match(/<a /g).length, 1);
+  assert.match(card, /10 análises grátis/);
+  assert.match(card, /Sem cartão/);
   assert.match(html, /Sem base de comparação/);
   assert.match(html, /Meses sem dados: dezembro de 2025/);
   assert.match(html, /Há poucos meses/);

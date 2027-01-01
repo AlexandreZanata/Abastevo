@@ -150,11 +150,11 @@
       "source": "Built-in image generation, 2027-01-01. Original editorial illustration of a winding road at sunset. WebP quality 82, method 6."
     },
     {
-      "name": "market-city",
-      "master": "docs/assets/landing/market-20270101/Banner-Mercado-Pro.png",
-      "nativeDimensions": "2172x724",
-      "sha256": "47a5dcb4459ad4710b8ef0eefe70d69177aebeedad7fff3b40ebd95224a3f81d",
-      "source": "Owner-supplied Mercado Pro banner. Rightmost 1000 pixels, original height and three pins. WebP quality 82, method 6."
+      "name": "mercado-pro-speedometer",
+      "master": "docs/assets/landing/market-20270101/mercado-pro-speedometer.png",
+      "nativeDimensions": "1536x1024",
+      "sha256": "bcaa122f408a3a907b06d57f86933ca36a59b7c7fc196367323273b6b8efad60",
+      "source": "Built-in image generation, 2027-01-01. New text-free dial based on the owner-provided reference. Full native frame, Lanczos resize. FFmpeg libwebp quality 78, compression level 6."
     }
   ],
   "outputs": [
@@ -322,12 +322,12 @@
       "height": 521
     },
     {
-      "role": "market-city",
-      "file": "market-city-1000w.4a7d998f.webp",
-      "sha256": "4a7d998f8b6defdb81d9a84019fa93c354720a1bc319ac2fde0809f1a93b82b8",
-      "bytes": 86738,
-      "width": 1000,
-      "height": 724
+      "role": "mercado-pro-speedometer",
+      "file": "mercado-pro-speedometer-1344w.7907e753.webp",
+      "sha256": "7907e753b43b4e6442462ba697046a612088150178a17e3ab6815ba0993002dd",
+      "bytes": 116400,
+      "width": 1344,
+      "height": 896
     }
   ],
   "export4k": {
