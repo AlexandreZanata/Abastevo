@@ -59,7 +59,7 @@
   width: 100%;
   min-width: 0;
   min-height: var(--target);
-  padding: 0 .75rem 0 var(--inset);
+  padding: 0;
   border: 0;
   background: transparent;
   color: black;
@@ -67,7 +67,10 @@
   text-align: left;
   letter-spacing: -.025em;
 }
-.hero .field input { font: 500 clamp(1rem,5.05cqi,1.25rem)/1.2 "Source Sans 3",sans-serif; }
+/* Keep the icon gutter outside the native search control. The label
+   makes the full field clickable, including the space around the icon. */
+.hero .field:has(input), .hero .field :is(select,.uf-button) { padding: 0 .75rem 0 var(--inset); }
+.hero .field input { flex: 1 1 0%; font: 500 clamp(1rem,5.05cqi,1.25rem)/1.2 "Source Sans 3",sans-serif; }
 .hero .field input::placeholder { color: #555458; opacity: 1; font-family: "Manrope", Arial, sans-serif; }
 .hero .field input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .hero .field :is(select,input):focus { outline: none; }

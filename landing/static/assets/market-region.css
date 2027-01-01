@@ -52,9 +52,6 @@
 .pager button svg { width:20px; height:20px; }
 .city-frame .no-hit { padding:22px; }
 .city-frame .no-hit button { color:var(--jade); background:none; border:0; font:650 16px var(--font-sans); text-decoration:underline; cursor:pointer; }
-@media(min-width:841px){
- .region-page .market .country-opening { padding-top:7px; }
-}
 @media(min-width:761px){
  .market .country-opening.short-name h1 { font-size:clamp(40px,4.85vw,70px); }
  .market .country-opening.mid-name h1 { font-size:clamp(37px,4.3vw,62px); }

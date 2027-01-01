@@ -17327,3 +17327,7 @@ AV-016674	retire	landing	css	.workshop .legal-page	landing/static/assets/worksho
 AV-016719	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type)	landing/static/assets/workshop.css
 AV-016720	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before	landing/static/assets/workshop.css
 AV-016567	retire	landing	css	.hub-line	landing/static/assets/workshop.css
+AV-016189	retire	landing	css	.region-page .market .country-opening	landing/static/assets/market-region.css
+AV-016485	retire	landing	css	.pro-page .mpro .mp-hero	landing/static/assets/market-explorer.css
+AV-016801	add	landing	css	.hero .field :is(select,.uf-button)	landing/static/assets/national-pump.css
+AV-016802	add	landing	css	.hero .field:has(input)	landing/static/assets/national-pump.css

@@ -356,7 +356,3 @@
  .pro-page .site-crumb a:last-of-type::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 0 1.5px 1.5px; transform:rotate(45deg); margin-left:6px; }
  .pro-page .shell>.section-list { margin-top:0; }
 }
-
-@media(min-width:841px) {
- .pro-page .mpro .mp-hero { padding-top:7px; }
-}
