@@ -382,8 +382,12 @@ These are scheduling weights. The 928 MiB ceiling keeps the two national
 builds apart and leaves space for small jobs, cancellation and lease renewal.
 A new reservation also has to fit in the available memory measured from
 the Go runtime and cgroup v2 anonymous and kernel memory, allowing reuse
-of free Go spans. Other jobs can continue. The deployment assumes the
-1 GiB envelope above. A smaller limit can keep a large job waiting.
+of free Go spans and leaving out the slab that the kernel gives back. After a
+portal rebuild that slab holds the names of some 150,000 pages. The weight of a
+national build is the peak of the whole container, so with no other reservation
+it starts without this last check: a worker at rest kept 396 MiB in production
+on 2026-12-31, and waiting for it to shrink would never end. The deployment
+assumes the 1 GiB envelope above. A smaller limit can kill a national build.
 
 A national-size build (45,700 stations, 152,000 pages, the production export
 window of 12 weeks, 299,520 prices) measured on 2026-12-24 on a loaded

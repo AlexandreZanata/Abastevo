@@ -44,7 +44,10 @@ func (b *memoryBudget) admit(kind string) (func(), bool) {
 	defer b.mu.Unlock()
 	// Check both the planned overlap and actual free capacity. Do not deduct
 	// reservations twice when another job already holds its working set.
-	if b.reserved+weight > 928<<20 || b.available() < weight {
+	// A national build weighs the peak of the whole container, what the process
+	// already holds included. Alone it starts: nothing else would free that.
+	alone := b.reserved == 0 && (kind == enterprisejobs.RefreshKind || kind == enterprisejobs.BuildKind)
+	if b.reserved+weight > 928<<20 || !alone && b.available() < weight {
 		return nil, false
 	}
 	b.reserved += weight
@@ -53,6 +56,25 @@ func (b *memoryBudget) admit(kind string) (func(), bool) {
 		b.reserved -= weight
 		b.mu.Unlock()
 	}, true
+}
+
+// unreclaimable reads a cgroup v2 memory.stat. The kernel gives file cache and
+// reclaimable slab, the names of the files seen, back under pressure.
+func unreclaimable(stat string) uint64 {
+	var anon, kernel, slab uint64
+	for line := range strings.SplitSeq(stat, "\n") {
+		k, v, _ := strings.Cut(line, " ")
+		n, _ := strconv.ParseUint(v, 10, 64)
+		switch k {
+		case "anon":
+			anon = n
+		case "kernel":
+			kernel = n
+		case "slab_reclaimable":
+			slab = n
+		}
+	}
+	return anon + kernel - min(slab, kernel)
 }
 
 // workerHeadroom reads the worker container, not the host. File cache can
@@ -72,15 +94,7 @@ func workerHeadroom() uint64 {
 			// result to the worker's independent one-GiB budget.
 			limit = maxMem
 			if stats, err := os.ReadFile(root + "memory.stat"); err == nil {
-				var usage uint64
-				for line := range strings.SplitSeq(string(stats), "\n") {
-					k, v, _ := strings.Cut(line, " ")
-					if k == "anon" || k == "kernel" {
-						n, _ := strconv.ParseUint(v, 10, 64)
-						usage += n
-					}
-				}
-				resident = max(resident, usage)
+				resident = max(resident, unreclaimable(string(stats)))
 			}
 		}
 	}
