@@ -236,7 +236,7 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
 });
 
 test('the chat notice carries the day of its last change in every policy locale', () => {
-  for (const [route, day] of [['/privacidade/', '29 de dezembro de 2026'], ['/en/privacy/', 'December 29, 2026'], ['/es/privacidad/', '29 de diciembre de 2026']]) {
+  for (const [route, day] of [['/privacidade/', '1 de janeiro de 2027'], ['/en/privacy/', 'January 1, 2027'], ['/es/privacidad/', '1 de enero de 2027']]) {
     const notice = read(route).match(/<aside id="conexao-chat"[\s\S]*?<\/aside>/)[0];
     assert.ok(notice.includes(`<p class="article-meta">${day} · `), route);
   }

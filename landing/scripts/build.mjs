@@ -111,7 +111,7 @@ function addChatNotice(html, locale) {
   const end = '</article>';
   if (!html.includes(end)) throw new Error('Missing privacy policy article');
   const label = key => escapeHtml(t(locale, 'chatPrivacy.' + key));
-  const date = escapeHtml(formatDateLong('2026-12-29', locale));
+  const date = escapeHtml(formatDateLong('2027-01-01', locale));
   const paragraphs = ['choice', 'prices', 'budget', 'access', 'revoke']
     .map(key => `        <p>${label(key)}</p>`).join('\n');
   return html.replace(end, () => `${end}
