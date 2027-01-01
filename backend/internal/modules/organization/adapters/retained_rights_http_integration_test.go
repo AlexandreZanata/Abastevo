@@ -98,7 +98,13 @@ func TestCompanyWithoutNewWorkKeepsExportHoldAndDataRequest(t *testing.T) {
 				matrixCall(t, fx, router, owner, save, governance("LEGAL_HOLD", map[string]any{"hold_active": active}), 200, "", "", nil)
 			}
 			request := governance("DSR_ROUTE", nil)
-			matrixCall(t, fx, router, owner, save, request, 200, "", "", nil)
+			company := matrixCall(t, fx, router, owner, save, request, 200, "", "", nil)
+			platform := matrixCall(t, fx, router, owner, save, governance("DSR_ROUTE", map[string]any{"responsible_context": "PLATFORM"}), 200, "", "", nil)
+			for want, answer := range map[string]map[string]any{"ORGANIZATION": company, "PLATFORM": platform} {
+				if got := answer["result"].(map[string]any)["responsible_context"]; got != want {
+					t.Fatal("who answers the data-subject request", got, want)
+				}
+			}
 			if replay := matrixCall(t, fx, router, owner, save, request, 200, "", "", nil); replay["replayed"] != true {
 				t.Fatal("the data-subject request was stored twice", replay)
 			}
