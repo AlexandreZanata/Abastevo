@@ -185,7 +185,7 @@ test('the mission reservation is one exact request, is told apart from a confirm
  agenda=[{...own('CONFIRMED'),ends_at:'2026-11-17T23:00:00Z'}];await b.c.reload();assert.equal(bookedWindow(b.c.state.selected,b.c.state.agenda),null,'another window is not this mission\'s');
  // An overlap re-reads the server and says the time is taken; nothing is retried.
  const taken=await opened({[`missions/${mission}/reservations/request`]:()=>{throw new ApiError('conflict','RESERVATION_CONFLICT');}});
- await taken.c.reserve('Entrega no cliente');assert.equal(taken.c.state.phase,'ready');assert.equal(taken.c.state.conflict,true);assert.match(taken.c.state.message,/já está reservado ou bloqueado/);assert.equal(taken.c.pendingWrite,false);
+ await taken.c.reserve('Entrega no cliente');assert.equal(taken.c.state.phase,'ready');assert.equal(taken.c.state.conflict,true);assert.match(taken.c.state.message,/já está reservado ou bloqueado/);assert.match(taken.c.state.message,/oficina.*nada foi pedido.*ordem de serviço.*“Liberar veículo”/);assert.equal(taken.c.pendingWrite,false);
  const moved=await opened({[`missions/${mission}/reservations/request`]:()=>{throw new ApiError('conflict','CONFLICT');}});
  await moved.c.reserve('Entrega no cliente');assert.match(moved.c.state.message,/A missão mudou/);
  // An answer without its reservation is not taken as success, and a mission without a vehicle sends nothing.

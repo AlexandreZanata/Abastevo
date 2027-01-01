@@ -7839,8 +7839,9 @@ Evidence.
   `fleet.reservation.manage` confirms it in the vehicle agenda. When the
   agenda just read already has a requested or confirmed reservation with the
   exact window of the mission, the board says so and offers no second request.
-  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says the
-  vehicle is taken at that time; every other answer follows B-BR-EMP-473.
+  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says that the
+  vehicle is taken at that time or is in the workshop, where only the return in
+  its work order frees it; every other answer follows B-BR-EMP-473.
 - **BUC-EMP-417 — The truck of tomorrow's delivery.** Ana planned the delivery
   of tomorrow 08:00–10:00 with FR-001 and asks for its reservation, "Entrega no
   cliente". The mission says the reservation was asked for and is not confirmed.

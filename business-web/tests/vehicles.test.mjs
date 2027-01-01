@@ -83,6 +83,10 @@ test('an open operation or a taken period keeps the vehicle and what the person 
     await c.list(); await c.open(car); await run(c);
     assert.match(c.state.message, words); assert.equal(c.state.item.id, car); assert.equal(c.state.saved, ''); assert.equal(c.retryable, false);
   }
+  // Another time never helps while the vehicle is in the workshop (BR-MAINT-032).
+  const shop = fixture(p => { if (p.endsWith('/confirm')) throw new ApiError('conflict', 'RESERVATION_CONFLICT'); });
+  await shop.c.list(); await shop.c.open(car); await shop.c.decide(booking, 'confirm', op);
+  assert.match(shop.c.state.message, /oficina.*nenhum horário serve.*ordem de serviço.*“Liberar veículo”/);
   const { c } = fixture(p => { if (p.endsWith('/deactivate')) throw new ApiError('conflict', 'CONFLICT'); });
   await c.list(); await c.open(car); await c.change('DEACTIVATE', op, { reason: 'Oficina' });
   assert.equal(c.state.item, null); assert.match(c.state.message, /mudou/);
