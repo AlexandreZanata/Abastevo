@@ -130,10 +130,11 @@
 .hero .lp-hero-art figcaption { margin-top: .7em; font-size: clamp(.8rem,3.55vw,1.05rem); line-height: 1.25; color: #4c4d51; text-align: center; }
 .hero .lp-hero-art a { text-underline-offset: .16em; }
 @container (min-width: 26rem) {
-  .hero .field-stack { grid-template-columns: minmax(0,.86fr) minmax(15rem,1fr); --gap: clamp(.7rem,2.85cqi,1.3rem); --target: clamp(3.25rem,9.9cqi,4.4rem); --inset: 10.5cqi; }
+  .hero .field-stack { grid-template-columns: minmax(0,.86fr) minmax(15.75rem,1fr); --gap: clamp(.7rem,2.85cqi,1.3rem); --target: clamp(3.25rem,9.9cqi,4.4rem); --inset: 10.5cqi; }
   .hero .field-icon { left: 2.5cqi; width: 5.8cqi; }
   .hero .field :is(select,input,.uf-button) { font-size: clamp(1rem,3.45cqi,1.55rem); }
   .hero .field input { font-size: clamp(1rem,3.51cqi,1.6rem); }
+  .hero .field input::placeholder { font-size: clamp(.9375rem,3.3cqi,1.5rem); }
   .landing-home .hero .btn-dark { margin: 0; font-size: clamp(1.1rem,3.9cqi,1.75rem); min-height: clamp(3.25rem,9.55cqi,4.25rem); }
   .hero .lp-guest { font-size: clamp(1rem,3.4cqi,1.5rem); margin: 1em 0 2em; }
   .hero .lp-download a { font-size: clamp(1.08rem,3.6cqi,1.625rem); min-height: clamp(3.5rem,10.85cqi,4.875rem); }

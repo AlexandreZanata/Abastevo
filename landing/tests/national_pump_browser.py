@@ -59,7 +59,9 @@ def test_home(browser):
         reply = week
         with page.expect_response(ORIGIN + PATH) as response:
             page.evaluate("document.dispatchEvent(new Event('abastevo:page'))")
-        response.value.body()
+        assert response.value.status == (200 if week else 503)
+        if week:
+            assert response.value.json() == week
         page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         assert page.evaluate("window.originalPump === document.querySelector('.national-pump')")
 

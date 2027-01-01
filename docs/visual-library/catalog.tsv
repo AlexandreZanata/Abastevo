@@ -16227,3 +16227,12 @@ AV-015705	add	portal	css	:scope	backend/internal/modules/enterpriseexport/portal
 AV-015706	add	portal	template	lookupLinks	backend/internal/modules/enterpriseexport/portalgen/hub_templates.go
 AV-015707	add	portal	template	publication	backend/internal/modules/enterpriseexport/portalgen/hub_templates.go
 AV-015708	add	portal	token	--pad	backend/internal/modules/enterpriseexport/portalgen/assets/lookup.css
+AV-014730	retire	landing	css	.fleet-page .site-crumb:focus-within	landing/static/assets/market.css
+AV-015709	add	admin-web	css	.admin-login .admin-control	admin-web/static/assets/admin.css
+AV-015710	add	admin-web	css	.admin-login .admin-login-copy	admin-web/static/assets/admin.css
+AV-015711	add	admin-web	css	.admin-login .field input	admin-web/static/assets/admin.css
+AV-015712	add	admin-web	css	.admin-login .field-icon	admin-web/static/assets/admin.css
+AV-015713	add	admin-web	css	.admin-login .field:focus-within	admin-web/static/assets/admin.css
+AV-015714	add	admin-web	css	.admin-login .lp-hero-art img	admin-web/static/assets/admin.css
+AV-015715	add	admin-web	css	.admin-login .shell.lp-hero	admin-web/static/assets/admin.css
+AV-014731	retire	landing	css	.fleet-page .site-crumb:has(+ .market .market-stats):not(:has(a:nth-of-type(2)))	landing/static/assets/market.css

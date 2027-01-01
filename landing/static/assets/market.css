@@ -1,13 +1,6 @@
 /* Public fleet views. Pro shares only the existing compact header rules below. */
 .fleet-page .legal-page > .shell { max-width: 80rem; padding-inline: clamp(1rem,4.45vw,4rem); }
 .fleet-page .legal-page { padding-top: clamp(1.5rem,3vw,2.6rem); }
-.fleet-page .site-crumb:has(+ .market .market-stats):not(:has(a:nth-of-type(2))) {
-  position: absolute;
-  clip-path: inset(50%);
-  height: 1px;
-  overflow: hidden;
-}
-.fleet-page .site-crumb:focus-within { clip-path: none; height: auto; position: static; }
 .market {
   --green: #006c49;
   --mint: #8ff1b8;

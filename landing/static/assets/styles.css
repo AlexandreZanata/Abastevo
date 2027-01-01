@@ -1367,7 +1367,14 @@ a.store-pill {
   .app-channels [data-channel=github] .channel-actions { margin-inline: 6%; }
 }
 @media (min-width: 64rem) {
-  .landing-home .app-channels { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .landing-home .app-channels { grid-template-columns: repeat(3,minmax(0,1fr)); row-gap: 0; }
+  /* Keep size containment off the subgrid so translated actions share a row. */
+  .landing-home .channel-card { display: grid; container-type: normal; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0,1fr); }
+  .landing-home .channel-icon { height: clamp(135px,13vw,160px); }
+  .landing-home .channel-text { font-size: clamp(1rem,1.4vw,1.0625rem); }
+  .landing-home .channel-head { container-type: inline-size; }
+  .landing-home .channel-actions { margin-top: 0; container-type: inline-size; }
+  .landing-home .channel-actions .btn-copy { align-self: center; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .landing-home .channel-card, .channel-icon img { transition: transform 250ms ease-out, box-shadow 250ms; }

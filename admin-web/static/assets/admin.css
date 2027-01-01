@@ -16,12 +16,32 @@
    the picture wider than the page. */
 .admin-login .lp-hero-art {
   align-self: center;
+  min-width: 0;
   min-height: 0;
+  margin: 0;
   aspect-ratio: 1 / 0.9;
 }
 
+.admin-login .admin-login-copy, .admin-login .admin-control {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
 .admin-login .field {
-  box-shadow: inset 0 0 0 1px var(--line-interactive);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding-inline: .9rem;
+  border-radius: .65rem;
+  border: 1px solid var(--line-interactive);
+}
+.admin-login .field-icon { display: grid; flex: 0 0 1.25rem; }
+.admin-login .field input { min-width: 0; width: 100%; min-height: 3rem; padding: 0; border: 0; color: inherit; background: transparent; }
+.admin-login .field:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.admin-login .lp-hero-art img { width: 100%; height: auto; }
+@media (min-width: 57rem) {
+  .admin-login .shell.lp-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 .admin-login .admin-form > .btn-dark {
