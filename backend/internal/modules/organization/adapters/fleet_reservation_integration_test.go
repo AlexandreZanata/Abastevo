@@ -56,10 +56,14 @@ func checklistBlockSource(t *testing.T, fx legalFixtureState) fa.ChecklistBlockP
 	if !installed {
 		return fleetpg.NoChecklistBlocks{}
 	}
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_checklist_runs,org_checklist_run_releases TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_checklist_runs,org_checklist_run_releases,org_incident_reports,org_incident_report_transitions TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
-	return maintpg.ChecklistBlocks{}
+	var reports bool
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.org_incident_reports'::regclass AND attname='blocks_asset')`).Scan(&reports); err != nil {
+		t.Fatal(err)
+	}
+	return maintpg.ChecklistBlocks{PreReportImage: !reports}
 }
 
 // exactNow is the database clock floored to the microsecond.

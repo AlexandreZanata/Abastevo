@@ -99,3 +99,12 @@ ORDER BY org_incident_reports.id LIMIT sqlc.arg(row_limit)::int;
 SELECT id::text AS id,report_type,reporter_membership_id::text AS reporter_membership_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,received_at
 FROM org_incident_reports WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND trip_id=CAST(sqlc.arg(trip_id)::text AS uuid)
 ORDER BY occurred_at,occurred_submicro,id;
+
+-- name: BlockingReports :many
+-- BR-CHECK-010: the reports of an asset that block its use at the instant, from
+-- the declared moment until the resolution or the dismissal.
+SELECT r.id::text AS id,r.occurred_at,s.recorded_at AS released_at FROM org_incident_reports r
+LEFT JOIN org_incident_report_transitions s ON(s.org_id,s.report_id)=(r.org_id,r.id) AND s.action IN('RESOLVE','DISMISS')
+WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND r.blocks_asset
+ AND r.occurred_at<=sqlc.arg(at)::timestamptz AND(s.recorded_at IS NULL OR sqlc.arg(at)::timestamptz<s.recorded_at)
+ORDER BY r.occurred_at,r.id;

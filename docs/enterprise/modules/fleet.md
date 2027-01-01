@@ -236,7 +236,7 @@ Availability is the first row that applies at the evaluated instant; the answer 
 | 1 | Lifecycle is `DRAFT`, `INACTIVE`, `DISPOSED` or `ARCHIVED` | `UNAVAILABLE` |
 | 2 | A trip `IN_PROGRESS` or `PAUSED` has the asset as main asset, or as an attached implement | `IN_USE` |
 | 3 | A maintenance hold is open ([maintenance](maintenance.md)) | `IN_MAINTENANCE` |
-| 4 | A block covers the instant, a `BLOCKING` checklist was not released, or a service of a plan marked as blocking is overdue | `BLOCKED` |
+| 4 | A block covers the instant, a `BLOCKING` checklist was not released, a damage or incident with `blocks_use` was not resolved or dismissed, or a service of a plan marked as blocking is overdue | `BLOCKED` |
 | 5 | A `CONFIRMED` reservation covers the instant | `RESERVED` |
 | 6 | None of the above | `AVAILABLE` |
 

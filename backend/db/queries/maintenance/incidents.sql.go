@@ -11,6 +11,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const blockingReports = `-- name: BlockingReports :many
+SELECT r.id::text AS id,r.occurred_at,s.recorded_at AS released_at FROM org_incident_reports r
+LEFT JOIN org_incident_report_transitions s ON(s.org_id,s.report_id)=(r.org_id,r.id) AND s.action IN('RESOLVE','DISMISS')
+WHERE r.org_id=CAST($1::text AS uuid) AND r.asset_id=CAST($2::text AS uuid) AND r.blocks_asset
+ AND r.occurred_at<=$3::timestamptz AND(s.recorded_at IS NULL OR $3::timestamptz<s.recorded_at)
+ORDER BY r.occurred_at,r.id
+`
+
+type BlockingReportsParams struct {
+	OrgID   string             `json:"org_id"`
+	AssetID string             `json:"asset_id"`
+	At      pgtype.Timestamptz `json:"at"`
+}
+
+type BlockingReportsRow struct {
+	ID         string             `json:"id"`
+	OccurredAt pgtype.Timestamptz `json:"occurred_at"`
+	ReleasedAt pgtype.Timestamptz `json:"released_at"`
+}
+
+// BR-CHECK-010: the reports of an asset that block its use at the instant, from
+// the declared moment until the resolution or the dismissal.
+func (q *Queries) BlockingReports(ctx context.Context, arg BlockingReportsParams) ([]BlockingReportsRow, error) {
+	rows, err := q.db.Query(ctx, blockingReports, arg.OrgID, arg.AssetID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlockingReportsRow
+	for rows.Next() {
+		var i BlockingReportsRow
+		if err := rows.Scan(&i.ID, &i.OccurredAt, &i.ReleasedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getIncidentReport = `-- name: GetIncidentReport :one
 SELECT id::text AS id,operation_id::text AS operation_id,payload_digest,report_type,COALESCE(incident_kind,'')::text AS incident_kind,asset_id::text AS asset_id,
  COALESCE(unit_id::text,'')::text AS unit_id,COALESCE(cost_centre_id::text,'')::text AS cost_centre_id,COALESCE(trip_id::text,'')::text AS trip_id,description,location,blocks_use,

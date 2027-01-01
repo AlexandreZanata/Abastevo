@@ -1005,6 +1005,7 @@ sql:
       - db/migrations/000255_organization_trip_checklist_gate.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000557_checklist_evidence.sql
+      - db/migrations/000705_organization_report_blocks.sql
     gen:
       go:
         package: maintenance

@@ -4867,7 +4867,7 @@ Evidence.
   At the server instant, availability is the first applying row of fleet.md
   §6.2 — `UNAVAILABLE` (lifecycle not `ACTIVE`), `IN_USE` (a trip in progress
   or paused), `IN_MAINTENANCE` (an open hold), `BLOCKED` (a block covering the
-  instant), `RESERVED` (a confirmed reservation holding the asset at the
+  instant or another cause of row 4), `RESERVED` (a confirmed reservation holding the asset at the
   instant), otherwise `AVAILABLE` — and the answer lists every applying cause
   in that order with its kind, record identifier and period (and the block
   reason kind), never a person, purpose or note. A reservation holds the asset
@@ -8146,8 +8146,10 @@ Evidence.
   It reads it again after every acknowledged release or handling step. The
   block is never inferred from a run's outcome or from a report's mark: if
   the availability read fails, the block is shown as not confirmed, never as
-  available. A report's `blocks_use` is shown as the reporter's declaration;
-  the asset block from reports is not applied by the server yet.
+  available. A report's `blocks_use` is shown as the reporter's declaration.
+  The server blocks the asset with it from the declared moment until somebody
+  else resolves or dismisses the report (cause `INCIDENT_REPORT`, BR-CHECK-010);
+  a report received before migration 000705 blocks nothing.
 - **B-BR-EMP-509 — Release and handling keep their contracts and history.**
   The release of a `BLOCKING` run (fresh `check.incident.manage`, the run
   revision read, a reason of 1..500 scalars) and the handling steps of a

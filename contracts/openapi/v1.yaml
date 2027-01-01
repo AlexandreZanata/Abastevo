@@ -31984,7 +31984,7 @@ paths:
         identifier and period (no person, purpose or note). missing_sources names the sources that could not be
         consulted; until maintenance holds exist, MAINTENANCE_HOLD, so the answer never claims their absence (trips
         are the ACTIVE_USE source since EMP-TRIP-002). BLOCKED also comes from a BLOCKING checklist run (kind
-        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002) and, while it lasts, from an overdue service of a
+        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002), from a damage or incident report with blocks_use (kind INCIDENT_REPORT, from its declared moment until somebody else resolves or dismisses it; BR-CHECK-010) and, while it lasts, from an overdue service of a
         maintenance plan that the organization marked as blocking (kind MAINTENANCE_OVERDUE; BR-MAINT-013). Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server
         rechecks current fleet.asset.read and same-organization membership; a SELF grant covers an asset assigned to
         the member at the server instant (EMP-FLEET-006). Responses are private no-store.
@@ -55999,6 +55999,7 @@ components:
           - MAINTENANCE_HOLD
           - BLOCK
           - CHECKLIST_RUN
+          - INCIDENT_REPORT
           - MAINTENANCE_OVERDUE
           - RESERVATION
         lifecycle_state:

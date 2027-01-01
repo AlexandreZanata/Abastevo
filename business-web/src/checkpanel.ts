@@ -6,7 +6,7 @@ import { CONDITION, type CheckSource, type CheckState, type ReportAction, type R
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
 // status. The asset block shown is the availability read, never inferred.
-const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio manual', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante', MAINTENANCE_OVERDUE: 'Manutenção preventiva vencida' };
+const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio manual', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante', INCIDENT_REPORT: 'Ocorrência que impede o uso', MAINTENANCE_OVERDUE: 'Manutenção preventiva vencida' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 const CONTEXTS: Record<string, string> = { DEPARTURE: 'Saída', RETURN: 'Retorno', AD_HOC: 'Avulso' };
@@ -51,7 +51,7 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
   function reportFields(state: CheckState): [string, string][] {
     const r = state.report!;
     return [['Tipo', r.type === 'DAMAGE' ? 'Dano' : `Ocorrência${r.kind ? ` — ${KINDS[r.kind] ?? 'outra'}` : ''}`], ['Veículo', assetLabel(state, r.assetId)], ['Situação', reportStateLabel(r.state)], ['Revisão', String(r.revision)],
-      ['Impede o uso?', r.blocksUse ? 'Sim, segundo o relator. O bloqueio do veículo por ocorrência ainda não é aplicado pelo servidor; veja a disponibilidade abaixo.' : 'Não, segundo o relator'],
+      ['Impede o uso?', r.blocksUse ? 'Sim, segundo o relator. Veja abaixo se o veículo está bloqueado.' : 'Não, segundo o relator'],
       ['Local informado', r.location || 'Não informado'], ['Viagem', r.tripId ? 'Registrada durante uma viagem' : 'Fora de viagem'], ['Ocorrido em', when(r.occurredAt)], ['Recebido em', when(r.receivedAt)], ['Atualizado em', when(r.updatedAt)]];
   }
   function block(state: CheckState): void {

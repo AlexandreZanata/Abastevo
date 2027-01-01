@@ -799,7 +799,7 @@ func (s *AssetStore) availabilityFacts(ctx context.Context, db syncapp.DBTX, sco
 	if !checklists.Sourced {
 		missing = append(missing, app.ChecklistBlockSource)
 	}
-	facts.Checklists = append([]fleet.ChecklistBlockFact(nil), checklists.Blocks...)
+	facts.Checklists, facts.Reports = append([]fleet.ChecklistBlockFact(nil), checklists.Blocks...), append([]fleet.ReportBlockFact(nil), checklists.Reports...)
 	reservations, err := queries.AvailabilityReservations(ctx, q.AvailabilityReservationsParams{OrgID: org, AssetID: asset, At: timestamp(at)})
 	if err != nil {
 		return fleet.AvailabilityFacts{}, nil, err

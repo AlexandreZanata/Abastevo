@@ -30,8 +30,11 @@ const (
 	// ChecklistCause is a BLOCKING checklist run of the asset (BR-CHECK-010,
 	// EMP-CHECK-002): row 4, after the manual blocks.
 	ChecklistCause CauseKind = "CHECKLIST_RUN"
+	// ReportCause is an open damage or incident whose reporter said that the
+	// vehicle cannot stay in use (BR-CHECK-010): row 4, after the checklists.
+	ReportCause CauseKind = "INCIDENT_REPORT"
 	// OverdueServiceCause is an overdue service of a plan that the organization
-	// marked as blocking (BR-MAINT-013): row 4, after the checklists.
+	// marked as blocking (BR-MAINT-013): row 4, after the reports.
 	OverdueServiceCause CauseKind = "MAINTENANCE_OVERDUE"
 	ReservationCause    CauseKind = "RESERVATION"
 )
@@ -86,6 +89,14 @@ type ChecklistBlockFact struct {
 	To   *time.Time
 }
 
+// ReportBlockFact is a report that blocks the use of the asset (row 4), from
+// its declared moment until somebody else resolved or dismissed it.
+type ReportBlockFact struct {
+	ID   string
+	From time.Time
+	To   *time.Time
+}
+
 // OverdueServiceFact is an overdue service of a blocking plan (row 4), from the
 // instant at which it became overdue.
 type OverdueServiceFact struct {
@@ -111,6 +122,7 @@ type AvailabilityFacts struct {
 	Holds        []HoldFact
 	Blocks       []BlockFact
 	Checklists   []ChecklistBlockFact
+	Reports      []ReportBlockFact
 	Overdue      []OverdueServiceFact
 	Reservations []ReservationFact
 }
@@ -151,7 +163,7 @@ func Assess(f AvailabilityFacts, at, now time.Time) (Assessment, error) {
 	if f.Lifecycle != Active {
 		causes = append(causes, Cause{Availability: Unavailable, Kind: LifecycleCause, Lifecycle: f.Lifecycle})
 	}
-	var uses, holds, blocks, checklists, overdue, reservations []Cause
+	var uses, holds, blocks, checklists, reports, overdue, reservations []Cause
 	for _, use := range f.Uses {
 		if !validFactID(use.ID) || use.From.IsZero() || use.Via != "" && !validFactID(use.Via) {
 			return Assessment{}, ErrInvalid
@@ -189,6 +201,14 @@ func Assess(f AvailabilityFacts, at, now time.Time) (Assessment, error) {
 			checklists = append(checklists, Cause{Availability: Blocked, Kind: ChecklistCause, ID: run.ID, From: run.From.UTC(), To: copyEnd(run.To)})
 		}
 	}
+	for _, report := range f.Reports {
+		if !validFactID(report.ID) || report.From.IsZero() || report.To != nil && report.To.Before(report.From) {
+			return Assessment{}, ErrInvalid
+		}
+		if !at.Before(report.From) && (report.To == nil || at.Before(*report.To)) {
+			reports = append(reports, Cause{Availability: Blocked, Kind: ReportCause, ID: report.ID, From: report.From.UTC(), To: copyEnd(report.To)})
+		}
+	}
 	for _, service := range f.Overdue {
 		if !validFactID(service.ID) || service.From.IsZero() {
 			return Assessment{}, ErrInvalid
@@ -206,7 +226,7 @@ func Assess(f AvailabilityFacts, at, now time.Time) (Assessment, error) {
 			reservations = append(reservations, Cause{Availability: Reserved, Kind: ReservationCause, ID: fact.ID, From: fact.Reservation.Window.From, To: &end})
 		}
 	}
-	for _, kind := range [][]Cause{uses, holds, blocks, checklists, overdue, reservations} {
+	for _, kind := range [][]Cause{uses, holds, blocks, checklists, reports, overdue, reservations} {
 		sortCauses(kind)
 		causes = append(causes, kind...)
 	}
