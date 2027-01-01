@@ -10227,7 +10227,11 @@ operator path; it does not enable anything by itself.
   records: the pair of fuelings, the reading, the fueling, or the fueling that
   closes a consumption interval. A pair is one question also when both reasons
   hold, the same values inside the window and the same receipt (B-BR-EMP-843),
-  which makes it `HIGH`. No document keeps a fiscal access key, so only the file
+  which makes it `HIGH`. Each later fueling is asked once, beside the nearest
+  earlier one, so one invoice on many fuelings is one question for each of them
+  after the first. Two products of one vehicle inside the window share the
+  receipt of one stop and are no question (BR-FUEL-001). No document keeps a
+  fiscal access key, so only the file
   is compared. An open or a decided finding of the same type,
   subject and method is not raised again, also with two runs at once. An open
   finding that its records no longer support becomes `SUPERSEDED` with the run
@@ -10249,8 +10253,8 @@ operator path; it does not enable anything by itself.
   values and the limit in force in plain words and leaves out what it does not
   recognise. A decision needs a written justification, and a confirmation also
   what to do with the record; the server refuses it on the member's own record
-  (BR-FIND-007). A decided finding shows its follow-up and, when a later run no
-  longer finds the difference, says so.
+  (BR-FIND-007). A decided finding shows its follow-up and, while the later runs
+  do not find the difference, says so without naming a cause.
 - **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
   Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
   is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
@@ -10657,7 +10661,9 @@ operator path; it does not enable anything by itself.
   the same products are one group (BR-FUEL-036): a full fueling names its tank
   (`tank_number`), and the group is full when each of its tanks has a full
   fueling at the same reading. Until then the full ones count as partial, and a
-  vehicle without a start says `TANK_GROUP_NOT_ANCHORED`.
+  vehicle without a start says `NO_FULL_TANK` with the precise cause
+  `TANK_GROUP_NOT_ANCHORED` in `reason_detail`, a field that an older panel
+  does not read.
 - **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
   signed operation first reached the server more than the limit of days after
   it happened is stored with `LATE_ENTRY`. It keeps its real instant and its

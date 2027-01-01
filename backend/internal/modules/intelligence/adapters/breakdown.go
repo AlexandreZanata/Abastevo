@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
@@ -104,55 +105,76 @@ func withoutAccess(id, name string) app.KPIValueView {
 	return app.KPIValueView{IndicatorID: id, NamePT: name, Status: "INSUFFICIENT_DATA", InsufficiencyReason: string(intel.ReasonMethodUnsupported), Unit: "count", MethodVersion: intel.KPIVersion}
 }
 
+// heldTypes are the signed operations of the review queues that the member
+// decides (IND-015), and never another operation of the same transport. A held
+// correction or cancellation waits in the queue of the fuelings.
+func heldTypes(p app.ActivationPermissions) []string {
+	types := activationTypes(app.ActivationPermissions{Trips: p.Trips, Meters: p.Meters, Fuelings: p.Fuelings, Expenses: p.Expenses})
+	if p.Fuelings {
+		types = append(types, "fueling.correct", "fueling.cancel")
+	}
+	return types
+}
+
 // waitingValues are the queues of the company: records (IND-013), documents
-// (IND-014), offline records (IND-015) and findings (IND-019).
+// (IND-014), offline records (IND-015) and findings (IND-019). Each one counts
+// only what the member reads, and is omitted without that permission.
 func waitingValues(ctx context.Context, q *intelligence.Queries, org string, allowed app.ActivationPermissions) ([]app.KPIValueView, error) {
-	var groups []app.KPIGroupView
 	records := withoutAccess("IND-013", "Registros aguardando revisão")
-	if r := allowed.Records; r != (app.ReadableRecords{}) {
+	if r := allowed.Records; r.Trips || r.Fuelings || r.Expenses || r.WorkOrders {
 		rows, err := q.PendingRecords(ctx, intelligence.PendingRecordsParams{OrgID: org, Trips: r.Trips, Fuelings: r.Fuelings, Expenses: r.Expenses, WorkOrders: r.WorkOrders})
 		if err != nil {
 			return nil, err
 		}
+		var groups []app.KPIGroupView
 		for _, row := range rows {
 			groups = append(groups, app.KPIGroupView{Kind: row.Kind, Returned: row.Returned, Count: row.Records, OldestSeconds: row.OldestSeconds})
 		}
 		records = waiting(records.IndicatorID, records.NamePT, groups)
 	}
-	documents, err := q.UnreconciledDocuments(ctx, org)
-	if err != nil {
-		return nil, err
-	}
-	groups = nil
-	for _, row := range documents {
-		groups = append(groups, app.KPIGroupView{Kind: row.ReconciliationState, Count: row.Documents, OldestSeconds: row.OldestSeconds})
-	}
-	unreconciled := waiting("IND-014", "Documentos não conciliados", groups)
-	held := withoutAccess("IND-015", "Envios offline aguardando decisão")
-	if allowed.Trips || allowed.Meters {
-		rows, err := q.HeldOperations(ctx, intelligence.HeldOperationsParams{OrgID: org, VisibleTypes: activationTypes(allowed)})
+	documents := withoutAccess("IND-014", "Documentos não conciliados")
+	if allowed.Records.Documents {
+		rows, err := q.UnreconciledDocuments(ctx, org)
 		if err != nil {
 			return nil, err
 		}
-		groups = nil
+		var groups []app.KPIGroupView
+		for _, row := range rows {
+			groups = append(groups, app.KPIGroupView{Kind: row.ReconciliationState, Count: row.Documents, OldestSeconds: row.OldestSeconds})
+		}
+		documents = waiting(documents.IndicatorID, documents.NamePT, groups)
+	}
+	held := withoutAccess("IND-015", "Envios offline aguardando decisão")
+	if types := heldTypes(allowed); len(types) > 0 {
+		rows, err := q.HeldOperations(ctx, intelligence.HeldOperationsParams{OrgID: org, VisibleTypes: types})
+		if err != nil {
+			return nil, err
+		}
+		var groups []app.KPIGroupView
 		for _, row := range rows {
 			groups = append(groups, app.KPIGroupView{Kind: row.Code, Count: row.Items, OldestSeconds: row.OldestSeconds})
 		}
 		held = waiting(held.IndicatorID, held.NamePT, groups)
 	}
-	findings, err := q.OpenFindings(ctx, org)
-	if err != nil {
-		return nil, err
+	findings := withoutAccess("IND-019", "Achados em aberto")
+	if allowed.Records.Findings {
+		rows, err := q.OpenFindings(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		var groups []app.KPIGroupView
+		for _, row := range rows {
+			groups = append(groups, app.KPIGroupView{Kind: row.FindingType, Severity: row.Severity, Count: row.Findings, OldestSeconds: row.OldestSeconds})
+		}
+		findings = waiting(findings.IndicatorID, findings.NamePT, groups)
 	}
-	groups = nil
-	for _, row := range findings {
-		groups = append(groups, app.KPIGroupView{Kind: row.FindingType, Severity: row.Severity, Count: row.Findings, OldestSeconds: row.OldestSeconds})
-	}
-	return []app.KPIValueView{records, unreconciled, held, waiting("IND-019", "Achados em aberto", groups)}, nil
+	return []app.KPIValueView{records, documents, held, findings}, nil
 }
 
-// The answer names this many vehicles that a ratio leaves out, and counts all.
-const listedAssets = 200
+// The answer names this many vehicles that a ratio leaves out, in this many
+// bytes, and counts all. The panel reads no answer above 64 KiB, and the other
+// parts of the overview can take 50 of them.
+const listedAssets, listedBytes = 50, 7 << 10
 
 // leftOut lists the vehicles of the scope that the operating cost per
 // kilometre or per hour does not cover, with what each one misses.
@@ -175,8 +197,12 @@ func leftOut(ctx context.Context, q *intelligence.Queries, org string, w costWin
 
 func leaveOut(v *app.KPIValueView, a intelligence.MeasuredAssetsRow, reason string) {
 	v.LeftOutCount++
-	if len(v.LeftOut) < listedAssets {
-		v.LeftOut = append(v.LeftOut, app.KPIAssetView{AssetID: a.ID, Name: a.Name, Identifier: a.Identifier, Reason: reason})
+	if len(v.LeftOut) == listedAssets || len(v.LeftOut) < v.LeftOutCount-1 {
+		return // The list is full: it keeps the first ones by name.
+	}
+	listed := append(v.LeftOut, app.KPIAssetView{AssetID: a.ID, Name: a.Name, Identifier: a.Identifier, Reason: reason})
+	if raw, err := json.Marshal(listed); err == nil && len(raw) <= listedBytes {
+		v.LeftOut = listed
 	}
 }
 

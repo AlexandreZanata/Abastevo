@@ -313,7 +313,7 @@ test('BR-FIND-006, 011: a confirmation says what happens to which record, and a 
   assert.equal(new Set(followups('FT-001', pair).map(f => f.label)).size, 5);
   assert.deepEqual(followups('FT-002', { reading_id: 'r', fueling_ids: ['a'] }).map(f => f.label), ['Corrigir a leitura', 'Anular a leitura', 'Corrigir o abastecimento', 'Anular o abastecimento', 'Manter os registros como estão']);
   assert.deepEqual(followups('FT-001', {}).map(f => f.action), ['NONE']);
-  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'VOID', subject: 'fueling:a', unsupported: true }), 'próximo passo: anular o abastecimento · os registros atuais não mostram mais esta diferença');
+  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'VOID', subject: 'fueling:a', unsupported: true }), 'próximo passo: anular o abastecimento · uma análise posterior não apontou mais esta diferença');
   assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'free text', subject: '', unsupported: false }), '');
   assert.deepEqual(Object.keys(DECISIONS), ['EXPLAIN', 'CONFIRM', 'FALSE_POSITIVE', 'DISMISS']);
   const sent = [];
@@ -369,6 +369,17 @@ test('BR-KPI-006: two products are two lines and never one number', async () => 
       'GNV: sem dados suficientes — método de cálculo não disponível para este recorte'],
     ['Consumo (L/100 km): 8 L/100 km'],
   ]);
+});
+
+test('BR-KPI-006: one product that the total does not say has its own line', async () => {
+  const volume = (product, display, unit, extra) => indicator('IND-002', 'Volume por produto', 'mL', { ...extra, products: [{ product, status: 'COMPUTED', display_value: display, unit, approved_count: 1, pending_count: 0, excluded_count: 0, sample_small: false }] });
+  const none = { status: 'INSUFFICIENT_DATA', display_value: undefined, insufficiency_reason: 'METHOD_UNSUPPORTED' };
+  for (const [value, expected] of [
+    [volume('CNG', '12000', 'milli_m3', none), ['Volume por produto', 'GNV: 12 m³ · 1 aprovado']],
+    [volume('ELECTRICITY', '7500', 'Wh', none), ['Volume por produto', 'Energia elétrica: 7,5 kWh · 1 aprovado']],
+    [volume('ARLA_32', '10000', 'mL', { display_value: '0' }), ['Volume por produto', 'ARLA 32: 10 L · 1 aprovado']],
+    [volume('DIESEL_S10', '110000', 'mL', { display_value: '110000' }), ['Volume por produto: 110 L']],
+  ]) assert.deepEqual((await shown({ values: [value] })).lines, [expected]);
 });
 
 test('IND-013..015/019: what waits is divided, with the age of the oldest', async () => {

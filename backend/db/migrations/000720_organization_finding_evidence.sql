@@ -6,7 +6,8 @@
 ALTER TABLE org_findings ADD COLUMN followup_subject TEXT NOT NULL DEFAULT ''
     CHECK (followup_subject ~ '^((fueling|reading):[0-9a-f-]{36})?$');
 -- A later run that no longer finds the difference of a decided finding: a note
--- beside the decision, never a change of it.
+-- beside the decision, never a change of it. It leaves when a run finds the
+-- difference again.
 ALTER TABLE org_findings ADD COLUMN unsupported_by_run_id UUID;
 
 -- DISMISSED closes a finding without an analysis, with a written reason.

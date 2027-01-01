@@ -146,11 +146,7 @@ func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w
 // fuelIndicators gives the volume and the consumption of the scope. Each has
 // one line per product; the value itself is filled only while there is one
 // product to show, and never mixes two (BR-KPI-006).
-func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org string, w costWindow) ([]app.KPIValueView, error) {
-	rows, err := queries.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org, AssetID: w.asset, Additives: true})
-	if err != nil {
-		return nil, err
-	}
+func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org string, w costWindow, rows []intelligence.FuelMeasurementsRow) ([]app.KPIValueView, error) {
 	var purchases, fuels []intel.FuelPurchase
 	measurements := make([]intel.FuelMeasurement, 0, len(rows))
 	for _, r := range rows {
@@ -237,8 +233,14 @@ func labelSmallSamples(values []app.KPIValueView, minimum int) {
 	}
 }
 
+// everyFueling reads the fuelings of the scope whatever their day, because an
+// interval may open before the period. Two periods share one read.
+func everyFueling(ctx context.Context, queries *intelligence.Queries, org string, w costWindow) ([]intelligence.FuelMeasurementsRow, error) {
+	return queries.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org, AssetID: w.asset, Additives: true})
+}
+
 // periodValues are the indicators of the records dated inside the window.
-func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries, org string, w costWindow, includePending bool) ([]app.KPIValueView, error) {
+func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries, org string, w costWindow, includePending bool, fuelings []intelligence.FuelMeasurementsRow) ([]app.KPIValueView, error) {
 	usage, err := readObservedUsage(ctx, queries, org, w)
 	if err != nil {
 		return nil, err
@@ -247,7 +249,7 @@ func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries,
 	if err != nil {
 		return nil, err
 	}
-	fuel, err := fuelIndicators(ctx, queries, org, w)
+	fuel, err := fuelIndicators(ctx, queries, org, w, fuelings)
 	if err != nil {
 		return nil, err
 	}

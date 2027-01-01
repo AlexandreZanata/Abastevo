@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/jackc/pgx/v5"
 
 	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
@@ -283,6 +285,15 @@ func TestTheCompanyChoosesTheDaysWithoutAReading(t *testing.T) {
 		got := x.ask(t, x.owner, "/intelligence/settings/read", map[string]any{}, 200, "")["settings"].(map[string]any)
 		if err := x.schemas["EnterpriseFindingSettings"].Value.VisitJSON(got); err != nil {
 			t.Fatal("the limits violate their contract", err, got)
+		}
+		// The server always sends every limit, so the contract promises each one.
+		answer := x.schemas["EnterpriseFindingSettings"].Value
+		for _, promised := range []*openapi3.Schema{answer, answer.Properties["limits"].Value} {
+			for name := range promised.Properties {
+				if !slices.Contains(promised.Required, name) {
+					t.Fatal("the contract does not require", name)
+				}
+			}
 		}
 		return got["missing_reading_days"]
 	}

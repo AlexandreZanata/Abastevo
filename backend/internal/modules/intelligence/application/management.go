@@ -438,10 +438,11 @@ type ActivationPermissions struct {
 	Records                                                  ReadableRecords
 }
 
-// ReadableRecords are the record types that the member reads in the whole
-// organization (IND-013).
+// ReadableRecords are what the member reads in the whole organization: the
+// record types of IND-013, the documents of IND-014 and the findings of IND-019.
 type ReadableRecords struct {
 	Trips, Fuelings, Expenses, WorkOrders bool
+	Documents, Findings                   bool
 }
 
 // Pointers distinguish zero from missing authority or an unknown duration.
@@ -506,6 +507,9 @@ type ConsumptionWaiting struct {
 	SinceDay string `json:"since_day,omitempty"`
 	Fuelings int    `json:"fuelings"`
 	Reason   string `json:"reason,omitempty"`
+	// ReasonDetail is a cause that a reader of the closed list of Reason may
+	// not know. Reason then has the nearest one of the list.
+	ReasonDetail string `json:"reason_detail,omitempty"`
 }
 
 type ConsumptionVehicle struct {

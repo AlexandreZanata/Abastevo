@@ -36,6 +36,12 @@ func TestChangeComparesEachIndicatorWithItself(t *testing.T) {
 	diesel, ethanol := intel.FuelPurchase{Product: "DIESEL_S10", Unit: "L", State: "APPROVED", QuantityMilli: 80_000}, intel.FuelPurchase{Product: "ETHANOL", Unit: "L", State: "APPROVED", QuantityMilli: 50_000}
 	more := diesel
 	more.QuantityMilli = 90_000
+	gas := func(n int64) intel.FuelPurchase {
+		return intel.FuelPurchase{Product: "CNG", Unit: "M3", State: "APPROVED", QuantityMilli: n}
+	}
+	additive := func(n int64) app.KPIValueView {
+		return volumeValue([]intel.FuelPurchase{{Product: additiveProduct, Unit: "L", State: "APPROVED", QuantityMilli: n}}, nil)
+	}
 	rate := func(km int64, product string) app.KPIValueView {
 		values := consumptionValues(intel.ComputeDistanceConsumption(nil), 0, false)
 		if km > 0 {
@@ -56,6 +62,9 @@ func TestChangeComparesEachIndicatorWithItself(t *testing.T) {
 		"from nothing":            {sum(100), sum(0), []string{"IND-008 - INSUFFICIENT_DATA  ZERO_BASELINE 100 0 centavos"}},
 		"another method":          {sum(100), old, []string{"IND-008 - INSUFFICIENT_DATA  METHOD_MISMATCH 100 100 centavos"}},
 		"one product":             {volume(more), volume(diesel), []string{"IND-002 - COMPUTED 12.5  90000 80000 mL"}},
+		"only gas":                {volume(gas(12_000)), volume(gas(10_000)), []string{"IND-002 CNG COMPUTED 20.0  12000 10000 milli_m3"}},
+		"only gas, and new":       {volume(gas(12_000)), volume(), []string{"IND-002 CNG INSUFFICIENT_DATA  ZERO_BASELINE 12000 0 milli_m3"}},
+		"only the additive":       {additive(9_000), additive(10_000), []string{"IND-002 ARLA_32 COMPUTED -10.0  9000 10000 mL"}},
 		"a product that is new":   {volume(diesel, ethanol), volume(diesel), []string{"IND-002 DIESEL_S10 COMPUTED 0.0  80000 80000 mL", "IND-002 ETHANOL INSUFFICIENT_DATA  ZERO_BASELINE 50000 0 mL"}},
 		"a product that is gone":  {volume(diesel), volume(diesel, ethanol), []string{"IND-002 DIESEL_S10 COMPUTED 0.0  80000 80000 mL", "IND-002 ETHANOL COMPUTED -100.0  0 50000 mL"}},
 		"consumption":             {rate(900, "ETHANOL"), rate(1000, "ETHANOL"), []string{"IND-003 - COMPUTED -10.0  9.00 10.00 km/L"}},

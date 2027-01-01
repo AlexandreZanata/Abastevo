@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { compile, uuid, deferred, json } from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
 const {CompanyApi,ApiError}=await load('api');
@@ -16,6 +18,18 @@ function fixture(handler,who=auth()){
  const c=new FindingLimits({privatePost(p,b,s){calls.push([p,b,s]);return handler(p,b,s);}},()=>{},message=>lost.push(message));
  c.select(who);return {c,calls,lost};
 }
+// The guide and the contract each keep their own copy of the limits, and the
+// panel refuses an answer without one of them.
+test('BR-KPI-016: the guide and the contract have every limit that the panel reads',()=>{
+ const script=`import ast,json,sys
+tree=ast.parse(open(sys.argv[1]).read())
+names={}
+exec(compile(ast.Module([n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='settings'],[]),'guide','exec'),names)
+print(json.dumps(names['settings']()))`;
+ const guide=JSON.parse(execFileSync('python3',['-c',script,fileURLToPath(new URL('../scripts/guide_finance.py',import.meta.url))],{encoding:'utf8'}));
+ assert.deepEqual(Object.keys(guide.limits).sort(),Object.keys(ranges).sort());
+ assert.deepEqual(parseLimits({data_mode:'SYNTHETIC',settings:guide}).ranges,parseLimits(settings()).ranges);
+});
 test('finding limits use two exact private routes',async()=>{
  const calls=[];
  const api=new CompanyApi(async p=>{

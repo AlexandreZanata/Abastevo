@@ -196,6 +196,10 @@ func TestOverviewDividesWhatWaits(t *testing.T) {
 	held("meter.reading.record", "STALE_REVISION", 1, false)
 	held("meter.reading.record", "PERIOD_LOCKED", 20, true)
 	held("trip.track.points", "ASSET_BUSY", 20, false)
+	held("fueling.submit", "ASSET_UNAVAILABLE", 3, false)
+	held("fueling.correct", "PERIOD_LOCKED", 5, false)
+	held("fueling.cancel", "STALE_REVISION", 4, false)
+	held("expense.submit", "PERMISSION_CHANGED", 6, false)
 
 	finding := func(kind, severity, state string, days int) {
 		t.Helper()
@@ -219,7 +223,7 @@ func TestOverviewDividesWhatWaits(t *testing.T) {
 	}{
 		"IND-013": {"6", 6, []string{"EXPENSE - - 1 2", "FUELING - - 3 5", "FUELING - true 1 7", "WORK_ORDER - - 2 6"}},
 		"IND-014": {"4", 4, []string{"OVER_ALLOCATED - - 1 4", "PARTIALLY_ALLOCATED - - 1 3", "UNALLOCATED - - 2 2"}},
-		"IND-015": {"3", 8, []string{"ORPHAN_REFERENCE - - 2 8", "STALE_REVISION - - 1 1"}},
+		"IND-015": {"7", 8, []string{"ASSET_UNAVAILABLE - - 1 3", "ORPHAN_REFERENCE - - 2 8", "PERIOD_LOCKED - - 1 5", "PERMISSION_CHANGED - - 1 6", "STALE_REVISION - - 2 4"}},
 		"IND-019": {"4", 9, []string{"FT-001 HIGH - 1 1", "FT-001 MEDIUM - 2 6", "FT-002 LOW - 1 9"}},
 	} {
 		v := values[id]
@@ -229,21 +233,29 @@ func TestOverviewDividesWhatWaits(t *testing.T) {
 		}
 	}
 
-	// A supervisor works with no work order, and finance decides no offline
-	// record: the count leaves out what the person does not read.
+	// Each queue counts only what its own list would show the person: a
+	// supervisor reads no work order, document or finding, and decides the held
+	// trips and readings; finance decides the held fuelings and expenses.
 	as := func(role string) map[string]map[string]any {
 		t.Helper()
 		person := matrixNewPerson(t, x.deviceFixtureState, x.router)
 		matrixAssign(t, x.deviceFixtureState, person, role, "ORG", "ACTIVE")
 		return read(person)
 	}
-	supervisor := as("SUPERVISOR")["IND-013"]
-	sameLines(t, "records of a supervisor", groups(supervisor), "EXPENSE - - 1 2", "FUELING - - 3 5", "FUELING - true 1 7")
-	if supervisor["display_value"] != "4" {
-		t.Fatal("total of a supervisor", supervisor)
+	supervisor, finance := as("SUPERVISOR"), as("FINANCE")
+	sameLines(t, "records of a supervisor", groups(supervisor["IND-013"]), "EXPENSE - - 1 2", "FUELING - - 3 5", "FUELING - true 1 7")
+	sameLines(t, "held records of a supervisor", groups(supervisor["IND-015"]), "ORPHAN_REFERENCE - - 2 8", "STALE_REVISION - - 1 1")
+	sameLines(t, "held records of finance", groups(finance["IND-015"]), "ASSET_UNAVAILABLE - - 1 3", "PERIOD_LOCKED - - 1 5", "PERMISSION_CHANGED - - 1 6", "STALE_REVISION - - 1 4")
+	if supervisor["IND-013"]["display_value"] != "4" || supervisor["IND-015"]["display_value"] != "3" || finance["IND-015"]["display_value"] != "4" {
+		t.Fatal("totals", supervisor["IND-013"], supervisor["IND-015"], finance["IND-015"])
 	}
-	if v := as("FINANCE")["IND-015"]; v["status"] != "INSUFFICIENT_DATA" || v["groups"] != nil {
-		t.Fatal("offline records without access", v)
+	for _, id := range []string{"IND-014", "IND-019"} {
+		if v := supervisor[id]; v["status"] != "INSUFFICIENT_DATA" || v["display_value"] != nil || v["groups"] != nil || v["oldest_seconds"] != nil || v["numerator"] != float64(0) {
+			t.Error("a queue that the supervisor does not read", v)
+		}
+		if v, all := finance[id], values[id]; v["display_value"] != all["display_value"] || !slices.Equal(groups(v), groups(all)) {
+			t.Error("a queue that finance reads", v)
+		}
 	}
 }
 

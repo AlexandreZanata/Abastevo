@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,15 @@ type detection struct {
 	// only limits the run to one type and one subject key: it answers whether
 	// that difference exists and withdraws nothing.
 	onlyType, onlySubject string
+	// fuel reads the measured fuelings once for the types that need them.
+	fuel func() (measuredFuel, error)
+}
+
+// measuredFuel is every fueling that entered a tank, in the order of the
+// consumption rules, with the instant of each one.
+type measuredFuel struct {
+	when   map[string]time.Time
+	events []intel.FuelMeasurement
 }
 
 type detected struct {
@@ -64,6 +74,7 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 	} else if err != nil {
 		return 0, 0, err
 	}
+	d.fuel = sync.OnceValues(func() (measuredFuel, error) { return measurements(ctx, q, d.org) })
 	var found []detected
 	evaluated, used := []string{}, []string{}
 	for _, kind := range rules.Enabled {
@@ -120,6 +131,9 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 		}
 		raised += int(n)
 	}
+	if _, err = q.ClearUnsupportedNotes(ctx, intelligence.ClearUnsupportedNotesParams{OrgID: d.org, Supported: supported}); err != nil {
+		return 0, 0, err
+	}
 	var gone int64
 	if d.onlySubject == "" {
 		if gone, err = q.SupersedeFindings(ctx, intelligence.SupersedeFindingsParams{RunID: d.run, OrgID: d.org, Supported: supported, Evaluated: evaluated,
@@ -139,48 +153,61 @@ func repeatedFuelings(ctx context.Context, q *intelligence.Queries, d detection,
 	if err != nil {
 		return nil, false, err
 	}
-	receipts, err := q.SharedReceipts(ctx, intelligence.SharedReceiptsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected})
+	receipts, err := q.SharedReceipts(ctx, intelligence.SharedReceiptsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), WindowMinutes: rules.DuplicateWindowMinutes, RowLimit: maxDetected})
+	if err != nil {
+		return nil, false, err
+	}
+	complete := len(rows) < maxDetected && len(receipts) < maxDetected
+	var named intelligence.SharedDocumentsParams
+	for _, r := range rows {
+		named.FirstIds, named.SecondIds = append(named.FirstIds, r.FirstID), append(named.SecondIds, r.SecondID)
+	}
+	for _, r := range receipts {
+		named.FirstIds, named.SecondIds = append(named.FirstIds, r.FirstID), append(named.SecondIds, r.SecondID)
+	}
+	if len(named.FirstIds) == 0 {
+		return nil, complete, nil
+	}
+	named.OrgID = d.org
+	documents, err := q.SharedDocuments(ctx, named)
 	if err != nil {
 		return nil, false, err
 	}
 	shared := map[string][]string{}
-	for _, r := range receipts {
+	for _, r := range documents {
 		shared[r.FirstID+":"+r.SecondID] = r.DocumentIds
 	}
 	var out []detected
-	pair := func(r intelligence.RepeatedFuelingsRow, documents []string) map[string]any {
+	asked := map[string]bool{}
+	pair := func(r intelligence.RepeatedFuelingsRow) map[string]any {
+		key := r.FirstID + ":" + r.SecondID
+		asked[key] = true
 		minutes := int(r.SecondAt.Time.Sub(r.FirstAt.Time) / time.Minute)
 		evidence := map[string]any{"fueling_ids": []string{r.FirstID, r.SecondID}, "first_at": instant(r.FirstAt.Time), "product": r.Product, "quantity_milli": r.Quantity,
 			"paid_centavos": r.Paid, "minutes_between": minutes, "window_minutes": rules.DuplicateWindowMinutes}
-		if len(documents) > 0 {
-			evidence["document_ids"] = documents
+		if len(shared[key]) > 0 {
+			evidence["document_ids"] = shared[key]
 		}
-		out = append(out, detected{signal: intel.EvaluateFT001Duplicate(minutes, int(rules.DuplicateWindowMinutes), len(documents) > 0), subject: "fueling:" + r.FirstID + ":" + r.SecondID,
+		out = append(out, detected{signal: intel.EvaluateFT001Duplicate(minutes, int(rules.DuplicateWindowMinutes), len(shared[key]) > 0), subject: "fueling:" + key,
 			asset: r.AssetID, unit: r.UnitID, centre: r.CostCentreID, author: r.AuthorID, at: r.SecondAt.Time, evidence: evidence})
 		return evidence
 	}
-	asked := map[string]bool{}
 	for _, r := range rows {
-		// The nearest earlier one is the question; three equal fuelings make two.
-		if asked[r.SecondID] {
-			continue
-		}
-		asked[r.SecondID] = true
-		pair(r, shared[r.FirstID+":"+r.SecondID])
-		delete(shared, r.FirstID+":"+r.SecondID)
+		pair(r)
 	}
 	// One receipt on two fuelings is a question too, whatever their values.
-	asked = map[string]bool{}
 	for _, r := range receipts {
-		key := r.FirstID + ":" + r.SecondID
-		if documents := shared[key]; len(documents) > 0 && !asked[r.SecondID] {
-			evidence := pair(intelligence.RepeatedFuelingsRow{FirstID: r.FirstID, SecondID: r.SecondID, AssetID: r.AssetID, AuthorID: r.AuthorID, UnitID: r.UnitID, CostCentreID: r.CostCentreID,
-				FirstAt: r.FirstAt, SecondAt: r.SecondAt, Product: r.Product, Quantity: r.Quantity, Paid: r.Paid}, documents)
-			evidence["first_quantity_milli"], evidence["first_paid_centavos"] = r.FirstQuantity, r.FirstPaid
+		if asked[r.FirstID+":"+r.SecondID] {
+			continue
 		}
-		asked[r.SecondID] = true
+		evidence := pair(intelligence.RepeatedFuelingsRow{FirstID: r.FirstID, SecondID: r.SecondID, AssetID: r.AssetID, AuthorID: r.AuthorID, UnitID: r.UnitID, CostCentreID: r.CostCentreID,
+			FirstAt: r.FirstAt, SecondAt: r.SecondAt, Product: r.Product, Quantity: r.Quantity, Paid: r.Paid})
+		evidence["first_quantity_milli"], evidence["first_paid_centavos"] = r.FirstQuantity, r.FirstPaid
 	}
-	return out, len(rows) < maxDetected && len(receipts) < maxDetected, nil
+	if len(out) >= maxDetected {
+		out, complete = out[:maxDetected], false
+	}
+	return out, complete, nil
 }
 
 func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detection, _ intelligence.FindingRulesRow) ([]detected, bool, error) {
@@ -190,11 +217,11 @@ func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detectio
 	}
 	broken := map[string]bool{}
 	if slices.ContainsFunc(rows, func(r intelligence.SuspectReadingsRow) bool { return len(r.FuelingIds) > 0 }) {
-		_, events, err := measurements(ctx, q, d.org)
+		fuel, err := d.fuel()
 		if err != nil {
 			return nil, false, err
 		}
-		broken = intel.SuspectReadingsInSpans(events)
+		broken = intel.SuspectReadingsInSpans(fuel.events)
 	}
 	out := make([]detected, 0, len(rows))
 	for _, r := range rows {
@@ -245,10 +272,11 @@ func tankMismatches(ctx context.Context, q *intelligence.Queries, d detection, _
 }
 
 func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detection, rules intelligence.FindingRulesRow) ([]detected, bool, error) {
-	when, events, err := measurements(ctx, q, d.org)
+	fuel, err := d.fuel()
 	if err != nil {
 		return nil, false, err
 	}
+	when, events := fuel.when, fuel.events
 	distance, _ := intel.ClosedIntervals(events)
 	hours, _ := intel.ClosedHourIntervals(events)
 	threshold, minimum := int(rules.OutlierThresholdPercent), int(rules.MinSampleIntervals)
@@ -276,6 +304,7 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 		return nil, false, err
 	}
 	out := make([]detected, 0, len(owners))
+	between := intel.SpanFuelings(events)
 	for _, r := range owners {
 		v := outliers[r.ID]
 		unit := "METRE"
@@ -283,7 +312,7 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 			unit = "SECOND"
 		}
 		interval := []string{spans[r.ID].OpenedBy}
-		for _, m := range intel.SpanFuelings(events, spans[r.ID]) {
+		for _, m := range between(spans[r.ID]) {
 			interval = append(interval, m.ID)
 		}
 		out = append(out, detected{signal: v.Signal, subject: "interval:" + r.ID, asset: v.AssetID, unit: r.UnitID, centre: r.CostCentreID, author: r.AuthorID, at: when[r.ID],
@@ -294,12 +323,10 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 	return out, complete, nil
 }
 
-// measurements reads every fueling that entered a tank, in the order of the
-// consumption rules, with the instant of each one.
-func measurements(ctx context.Context, q *intelligence.Queries, org string) (map[string]time.Time, []intel.FuelMeasurement, error) {
+func measurements(ctx context.Context, q *intelligence.Queries, org string) (measuredFuel, error) {
 	rows, err := q.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org})
 	if err != nil {
-		return nil, nil, err
+		return measuredFuel{}, err
 	}
 	when := make(map[string]time.Time, len(rows))
 	events := make([]intel.FuelMeasurement, 0, len(rows))
@@ -311,9 +338,9 @@ func measurements(ctx context.Context, q *intelligence.Queries, org string) (map
 		}
 	}
 	if err := tankGroups(ctx, q, org, events); err != nil {
-		return nil, nil, err
+		return measuredFuel{}, err
 	}
-	return when, events, nil
+	return measuredFuel{when: when, events: events}, nil
 }
 
 // raiseNamed evaluates one type over the records that its subject key names and
