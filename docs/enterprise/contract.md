@@ -10658,7 +10658,9 @@ operator path; it does not enable anything by itself.
   the same products are one group (BR-FUEL-036): a full fueling names its tank
   (`tank_number`), and the group is full when each of its tanks has a full
   fueling at the same reading. Until then the full ones count as partial, and a
-  vehicle without a start says `TANK_GROUP_NOT_ANCHORED`.
+  vehicle without a start says `NO_FULL_TANK` with the precise cause
+  `TANK_GROUP_NOT_ANCHORED` in `reason_detail`, a field that an older panel
+  does not read.
 - **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
   signed operation first reached the server more than the limit of days after
   it happened is stored with `LATE_ENTRY`. It keeps its real instant and its

@@ -133,6 +133,9 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			}
 			vehicle := app.ConsumptionVehicle{AssetID: v.ID, Name: v.Name, Identifier: v.Identifier, Totals: totals[v.ID],
 				Waiting: app.ConsumptionWaiting{Fuelings: tail.Fuelings, Reason: string(tail.Reason)}}
+			if tail.Reason == intel.ReasonTankGroupNotAnchored {
+				vehicle.Waiting.Reason, vehicle.Waiting.ReasonDetail = string(intel.ReasonNoFullTank), string(tail.Reason)
+			}
 			if vehicle.Totals == nil {
 				vehicle.Totals = []app.ConsumptionTotal{}
 			}

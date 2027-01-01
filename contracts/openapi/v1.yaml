@@ -79984,7 +79984,7 @@ components:
     EnterpriseConsumptionReason:
       description: The first missing evidence.
       type: string
-      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, TANK_GROUP_NOT_ANCHORED, IMPORTED_MIX, IMPORTED_ORDER]
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, IMPORTED_MIX, IMPORTED_ORDER]
     EnterpriseConsumptionBasis:
       description: Usage is in metres for DISTANCE and in seconds for HOURS.
       type: string
@@ -80025,6 +80025,11 @@ components:
             since_day: {type: string, format: date, description: Present when the hour is unknown.}
             fuelings: {type: integer, minimum: 0}
             reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+            reason_detail:
+              description: >-
+                A more precise cause than reason, such as TANK_GROUP_NOT_ANCHORED beside
+                NO_FULL_TANK. Ignore a value you do not know.
+              type: string
     EnterpriseConsumptionSpan:
       type: object
       additionalProperties: false

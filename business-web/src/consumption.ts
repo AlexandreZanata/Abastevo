@@ -40,14 +40,16 @@ function parseVehicle(raw: unknown) {
   const v = record(raw), waiting = record(v.waiting);
   check(isUuid(v.asset_id) && named(v.name) && typeof v.identifier === 'string' && Array.isArray(v.totals) && amount(waiting.fuelings) &&
     (waiting.since === undefined || instant(waiting.since)) && date(waiting.since_day) && (waiting.since !== undefined || waiting.since_day === undefined) && (waiting.reason === undefined || known(REASON, waiting.reason)) &&
-    (waiting.since !== undefined || waiting.reason !== undefined || waiting.fuelings === 0));
+    (waiting.since !== undefined || waiting.reason !== undefined || waiting.fuelings === 0) && (waiting.reason_detail === undefined || named(waiting.reason_detail)));
+  // A precise cause that this panel does not know leaves the reason as it is.
+  const reason: Reason | '' = known(REASON, waiting.reason_detail) ? waiting.reason_detail : waiting.reason ?? '';
   const totals = v.totals.map(value => {
     const t = record(value);
     check(amount(t.spans) && amount(t.insufficient) && t.spans + t.insufficient > 0 && flag(t.imported));
     return { ...figures(t, t.spans > 0), spans: t.spans, insufficient: t.insufficient, imported: !!t.imported };
   });
   return { id: v.asset_id, name: v.name, identifier: v.identifier, totals,
-    waiting: { since: waiting.since ?? '', sinceDay: waiting.since_day ?? '', fuelings: waiting.fuelings, reason: waiting.reason ?? '' as const } };
+    waiting: { since: waiting.since ?? '', sinceDay: waiting.since_day ?? '', fuelings: waiting.fuelings, reason } };
 }
 function parseSpan(raw: unknown) {
   const v = record(raw);

@@ -324,11 +324,13 @@ func TestConsumptionOfATankGroupNeedsEveryTankFull(t *testing.T) {
 		return view["vehicles"].([]any)[0].(map[string]any)["waiting"].(map[string]any), view["spans"].([]any)
 	}
 	fill(1, "184190000", "80000", "51920", "FULL")
-	if waiting, spans := read(); len(spans) != 0 || waiting["reason"] != "TANK_GROUP_NOT_ANCHORED" || waiting["since"] != nil {
+	// A panel tab opened before the release accepts only the reasons it knows,
+	// so the precise cause is a field of its own.
+	if waiting, spans := read(); len(spans) != 0 || waiting["reason"] != "NO_FULL_TANK" || waiting["reason_detail"] != "TANK_GROUP_NOT_ANCHORED" || waiting["since"] != nil {
 		t.Fatal("one full tank of two", waiting, spans)
 	}
 	fill(2, "184190000", "70000", "45430", "FULL")
-	if waiting, spans := read(); len(spans) != 0 || waiting["since"] == nil || waiting["reason"] != nil {
+	if waiting, spans := read(); len(spans) != 0 || waiting["since"] == nil || waiting["reason"] != nil || waiting["reason_detail"] != nil {
 		t.Fatal("both tanks are full", waiting, spans)
 	}
 	// A full tank that names no tank, as the older application sends, is partial.

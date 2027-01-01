@@ -29,11 +29,15 @@ test('consumption needs the organization indicator permission and sends only the
  assert.equal(calls.length,2);
 });
 test('a vehicle opens its spans and keeps the list',async()=>{
- const {c,calls}=fixture(b=>b.asset_id?answer([vehicle()],[span,{...span,...empty,reason:'PENDING_REVIEW'}]):answer([vehicle(),vehicle(truck,[],{fuelings:1,reason:'TANK_GROUP_NOT_ANCHORED'})]));
+ const {c,calls}=fixture(b=>b.asset_id?answer([vehicle()],[span,{...span,...empty,reason:'PENDING_REVIEW'}]):answer([vehicle(),vehicle(truck,[],{fuelings:1,reason:'NO_FULL_TANK',reason_detail:'TANK_GROUP_NOT_ANCHORED'})]));
  await c.list();await c.open(truck+'x');assert.equal(calls.length,1);
  await c.open(car);assert.deepEqual(calls[1][1],{asset_id:car});
- assert.equal(c.state.opened,car);assert.equal(c.state.vehicles.length,2);assert.deepEqual(c.state.spans.map(s=>s.reason),['','PENDING_REVIEW']);
+ assert.equal(c.state.opened,car);assert.equal(c.state.vehicles.length,2);assert.equal(c.state.vehicles[1].waiting.reason,'TANK_GROUP_NOT_ANCHORED');assert.deepEqual(c.state.spans.map(s=>s.reason),['','PENDING_REVIEW']);
  await c.list();assert.equal(c.state.opened,'');assert.equal(c.state.spans.length,0);
+});
+test('a cause that this panel does not know keeps the reason and the list',async()=>{
+ const {c}=fixture(()=>answer([vehicle(),vehicle(truck,[],{fuelings:1,reason:'NO_FULL_TANK',reason_detail:'A_LATER_CAUSE'})]));
+ await c.list();assert.deepEqual(c.state.vehicles.map(v=>v.waiting.reason),['','NO_FULL_TANK']);
 });
 test('pages add vehicles once',async()=>{
  const {c,calls}=fixture(b=>b.cursor?answer([vehicle(truck)]):answer([vehicle()],[],car));

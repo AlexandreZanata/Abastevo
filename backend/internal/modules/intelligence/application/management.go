@@ -507,6 +507,9 @@ type ConsumptionWaiting struct {
 	SinceDay string `json:"since_day,omitempty"`
 	Fuelings int    `json:"fuelings"`
 	Reason   string `json:"reason,omitempty"`
+	// ReasonDetail is a cause that a reader of the closed list of Reason may
+	// not know. Reason then has the nearest one of the list.
+	ReasonDetail string `json:"reason_detail,omitempty"`
 }
 
 type ConsumptionVehicle struct {
