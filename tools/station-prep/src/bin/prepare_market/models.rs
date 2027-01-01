@@ -135,7 +135,7 @@ impl Labels {
         let name: String = raw.trim().nfc().collect();
         if id >= 100_000
             || name.is_empty()
-            || raw.chars().count() > 100
+            || name.chars().count() > 100
             || name
                 .chars()
                 .any(|c| c.is_control() || (c != ' ' && c.is_whitespace()))
@@ -643,6 +643,10 @@ mod tests {
             );
             assert_eq!(data.places[code].brands, [("Volkswagen".into(), 16)]);
         }
+        // The limit of a description counts its letters in that form too.
+        let long = |n| sample(&geo, &format!("MT;SORRISO;{};2000;1", "A\u{303}".repeat(n)));
+        assert!(long(100).is_ok());
+        assert!(long(101).is_err());
     }
 
     #[test]
