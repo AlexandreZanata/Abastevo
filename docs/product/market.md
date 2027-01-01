@@ -136,6 +136,12 @@ python3 tools/market-prep/release.py --dest "$candidate" verify
 python3 -m unittest discover -s tools/market-prep
 ```
 
+These commands use the Python reference, which does not count each vehicle
+type twelve months before (`previous` in `types`). Use their edition to
+investigate. The one to publish comes from the native reader, through the
+[updater](market-health.md). Without those counts the pages lose the annual
+change of each type, and the next forced check ends as `different-edition`.
+
 `release.py prepare` refuses an edition that lacks a municipality of the
 IBGE table, a UF or Brazil, or that has any other place. The message names the
 first codes. Inspect the candidate manifest, counts and gaps first. Reuse the cache
