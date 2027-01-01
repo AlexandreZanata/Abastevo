@@ -443,6 +443,38 @@ class FuelBoardRaisedDigitsTest {
         assertEquals(3, board.tiles().size)
     }
 
+    @Test fun onlyAClippedHorizontalRuleMayBeIgnoredBelowTheCents() {
+        val board = currencyBoard()
+        board.rule(248, 360, 182)
+        assertEquals(3, board.tiles().size)
+        val interior = currencyBoard()
+        interior.rule(248, 287, 182)
+        assertTrue(interior.tiles().isEmpty())
+        val short = currencyBoard()
+        short.rule(321, 360, 182)
+        assertTrue(short.tiles().isEmpty())
+    }
+
+    @Test fun aQuestionLikeGlyphRequiresARealCurrencyStackAndIndependentReading() {
+        fun marked(tail: Glyph): Board {
+            val board = currencyBoard(tail)
+            val i = board.tokens.indexOfLast { it.text == "5,38" }
+            board.tokens[i] = board.tokens[i].copy(text = "5,38?", angle = -9.5f)
+            board.tokens[i + 1] = board.tokens[i + 1].copy(text = "R$ 5,38?")
+            return board
+        }
+        val board = marked(Glyph.HIGH)
+        val tile = board.tiles().single { it.source.text == "5,38?" }
+        assertNull(tile.replacement("5,38?"))
+        assertNull(tile.replacement("5,394"))
+        assertEquals("5,384", tile.replacement("5,384")?.text)
+        for (tail in listOf(Glyph.NONE, Glyph.ASTERISK, Glyph.SQUARE, Glyph.EXTRA, Glyph.NORMAL)) {
+            assertTrue(marked(tail).tiles().none { it.source.text.endsWith('?') }, tail.name)
+        }
+        board.tokens.removeIf { it.text.startsWith("R$") }
+        assertTrue(board.tiles().none { it.source.text.endsWith('?') })
+    }
+
     private fun currencyBoard(tail: Glyph = Glyph.HIGH): Board {
         val board = Board(width = 420)
         for ((i, text) in listOf("6,38", "7,48", "5,38").withIndex()) {
@@ -502,6 +534,10 @@ class FuelBoardRaisedDigitsTest {
                 }
             }
             return token
+        }
+
+        fun rule(left: Int, right: Int, y: Int) {
+            for (i in y..y + 2) for (x in left until right) raster[i * width + x] = foreground
         }
 
         fun divider(y: Int, fragmented: Boolean = false) {

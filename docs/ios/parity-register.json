@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "d7d67d195182",
+        "change": "bd69b90ee8f2",
         "as": "pending",
-        "why": "Android now checks clipped or tilted raised price columns, rechecks apparent fours against the same ink, and skips a generic retry only after the detail strip confirms every amount and both readings agree on products. Evaluate equivalent Vision evidence and explicit-zero guards when native iOS work resumes."
+        "why": "Android verifies partial divider strokes at price crop boundaries and checks measured baselines for uncertain currency marks. Native iOS remains deferred. Verify equivalent glyph and false-positive protections before adoption."
       }
     },
     "rules-community": {
@@ -4138,6 +4138,13 @@
       "what": "Android now checks clipped or tilted raised price columns, rechecks apparent fours against the same ink, and skips a generic retry only after the detail strip confirms every amount and both readings agree on products. Evaluate equivalent Vision evidence and explicit-zero guards when native iOS work resumes.",
       "risk": "high",
       "since": "36c718726"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Android verifies partial divider strokes at price crop boundaries and checks measured baselines for uncertain currency marks. Native iOS remains deferred. Verify equivalent glyph and false-positive protections before adoption.",
+      "risk": "high",
+      "since": "2adc459d1"
     },
     {
       "unit": "rules-community",

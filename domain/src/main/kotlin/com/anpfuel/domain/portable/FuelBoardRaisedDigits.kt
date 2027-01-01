@@ -18,7 +18,7 @@ object FuelBoardRaisedDigits {
     private const val WHITE = -1
 
     private val sourcePrice = Regex("""[1-9][.,][0-9]{2}[0-9*°]?""")
-    private val columnPrice = Regex("""[1-9][.,][0-9]{2}[0-9*°'"]?""")
+    private val columnPrice = Regex("""[1-9][.,][0-9]{2}[0-9*°'"?]?""")
     private val fullPrice = Regex("""[1-9][.,][0-9]{3}""")
     private val words = Regex("""\s+""")
 
@@ -95,7 +95,8 @@ object FuelBoardRaisedDigits {
         val candidates = if (possible.size in 3..MAX_BOXES) uniqueElements(possible) else emptyList()
         val labelled = labelledColumn(candidates, captions) && candidates.all { it in admissible }
         val currency = if (labelled) currencyLines(valid, candidates) else emptyList()
-        val quoted = labelled && candidates.any { !sourcePrice.matches(it.text.trim()) } &&
+        val quoted = labelled && candidates.none { it.text.trim().endsWith('?') } &&
+            candidates.any { !sourcePrice.matches(it.text.trim()) } &&
             candidates.count { !fewerDecimals(it) } >= 2
         val column = currency.isNotEmpty() || quoted
         val amounts = if (column) possible else possible.filter { abs(it.angle) <= 8f && sourcePrice.matches(it.text.trim()) }
@@ -319,6 +320,7 @@ object FuelBoardRaisedDigits {
         val normalized: IntArray?,
         val repeatsSix: Boolean,
         val detachedDigit: Char?,
+        val measuredSlope: Double,
         val captionSide: Int = 0,
     ) {
         fun tile(mark: Char?, column: Boolean = false) = normalized?.let {
@@ -340,12 +342,20 @@ object FuelBoardRaisedDigits {
         return slope.takeIf { baselines.max() - baselines.min() <= height * 0.26 }
     }
 
+    private fun anglesAgree(a: Observation, b: Observation, column: Boolean): Boolean {
+        if (a.source.text.length == 3) return true
+        val difference = abs(a.source.angle - b.source.angle)
+        if (!column) return difference <= 4f
+        // The last raised glyph can tilt an OCR box even on a straight row.
+        return difference <= 9f || difference <= 12f && abs(a.measuredSlope - b.measuredSlope) <= 0.04
+    }
+
     private fun shareLayout(a: Observation, b: Observation, strip: Double? = null, column: Boolean = false): Boolean {
         val height = maxOf(a.capHeight, b.capHeight)
         if (minOf(a.capHeight, b.capHeight) < height * 0.8 ||
             abs(a.raisedRatio - b.raisedRatio) > 0.11 || abs(a.lift - b.lift) > 0.15 ||
             a.lightForeground != b.lightForeground ||
-            abs(a.source.angle - b.source.angle) > (if (column) 9f else 4f) && a.source.text.length != 3
+            !anglesAgree(a, b, column)
         ) return false
         val deltaX = b.left - a.left
         val deltaY = b.base - a.base
@@ -410,11 +420,17 @@ object FuelBoardRaisedDigits {
         val colors = pixels(region.left, region.top, region.width, region.height)
         val patch = Patch.create(region, colors, column) ?: return null
         val raw = patch.glyphs((h * h * 0.003).roundToInt().coerceAtLeast(4)) ?: return null
+        fun bottomRule(box: Rect) = box.bottom >= region.bottom - 2 && box.top > source.bottom - h * 0.16
+        fun clippedRule(box: Rect) = box.height <= h * 0.25 &&
+            (box.left == region.left || box.right == region.right) &&
+            box.width >= h * 0.5 && box.width >= box.height * 5
+        if (patch.requiresBottomRule && raw.none { bottomRule(it.box) && clippedRule(it.box) }) return null
         val glyphs = when {
             column -> raw.filterNot {
-                // A horizontal rule above this row can enter the enlarged top margin.
+                // A slanted horizontal divider can enter either margin.
                 val box = it.box
-                box.bottom < source.top && (
+                val edge = box.top == region.top && box.bottom < source.top || bottomRule(box)
+                edge && clippedRule(box) || box.bottom < source.top && (
                     box.width >= h * 2 && box.height < h * 0.3 && box.left == region.left && box.right == region.right ||
                         box.height <= h * 0.12 && box.top < region.top + h * 0.18
                     )
@@ -466,7 +482,7 @@ object FuelBoardRaisedDigits {
         return Observation(
             source, extent, first.left, run.base + (first.cx - source.cx) * slope, run.capHeight,
             last.height / run.capHeight.toDouble(), run.lift, patch.lightForeground, raised,
-            if (needsRetry || six || complete) patch.render(run, slope, source.cx, compact) else null, six, lastDigit,
+            if (needsRetry || six || complete) patch.render(run, slope, source.cx, compact) else null, six, lastDigit, slope,
         )
     }
 
@@ -537,7 +553,12 @@ object FuelBoardRaisedDigits {
         return Run(run, height, base, lift, slope)
     }
 
-    private class Patch(val rect: Rect, val lightForeground: Boolean, private val labels: IntArray) {
+    private class Patch(
+        val rect: Rect,
+        val lightForeground: Boolean,
+        private val labels: IntArray,
+        val requiresBottomRule: Boolean,
+    ) {
         private val width = rect.width
         private val height = rect.height
 
@@ -604,6 +625,10 @@ object FuelBoardRaisedDigits {
             val lower = longestStroke(box.height * 2 / 3 until box.height)
             // A seven can have a full top bar and a thin lower diagonal.
             if (column && upper >= box.width * 0.85 && lower >= box.width * 0.24) return true
+            // A narrow stem can be less than half a pixel shy of the ideal width.
+            if (column && maxOf(upper, lower) >= box.width * 0.5 &&
+                minOf(upper, lower) >= (box.width * 0.28).roundToInt()
+            ) return true
             return minOf(upper, lower) >= box.width * 0.28 && maxOf(upper, lower) >= box.width * 0.36
         }
 
@@ -708,12 +733,23 @@ object FuelBoardRaisedDigits {
                         if (levels[i] > threshold) light++
                     }
                 }
-                if (light.toDouble() in outside * 0.28..outside * 0.72) return null
-                val lightForeground = light * 2 < outside
+                val mixed = light.toDouble() in outside * 0.28..outside * 0.72
+                val lightForeground = if (mixed) {
+                    // A divider can dominate the bottom perimeter. Both sides must then agree
+                    // independently, and segmentation must actually find the clipped divider.
+                    if (!column) return null
+                    val left = (0 until h).count { levels[it * w] > threshold }
+                    val right = (0 until h).count { levels[it * w + w - 1] > threshold }
+                    when {
+                        maxOf(left, right) <= h * 0.12 -> true
+                        minOf(left, right) >= h * 0.88 -> false
+                        else -> return null
+                    }
+                } else light * 2 < outside
                 for (i in levels.indices) {
                     levels[i] = if ((levels[i] > threshold) == lightForeground) FOREGROUND else 0
                 }
-                return Patch(rect, lightForeground, levels)
+                return Patch(rect, lightForeground, levels, mixed)
             }
         }
     }

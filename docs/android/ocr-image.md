@@ -174,6 +174,16 @@ the only difference is a missing last digit. Count this as one observation.
 Keep competing amounts, explicit zeros, partial boards, payment conditions
 and uncertain labels on the ordinary review path.
 
+B-BR-PC02-COLUMN-RULES / BUC-PC02-COLUMN-RULES. A slanted divider
+can touch just one side of the crop, above or below the price. Ignore only
+long, thin strokes clipped at the margin, never an interior stroke or a
+currency sign. In a currency column the OCR box can tilt in the opposite
+direction to the main digits. Use their measured baselines to check the
+rows against each other. A trailing question mark may nominate the same
+pixel check only in such a column. It cannot supply a numeric value.
+Keep the three-row layout, full separator and identical prefix checks.
+Use the original decimal precision when there is no raised numeral.
+
 B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
 recognizer may omit every separator and every raised last digit. With
 no frame and no assigned price, retry only a repeated vertical stack
