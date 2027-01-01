@@ -733,3 +733,41 @@ func (q *Queries) ListOwnIncidentReports(ctx context.Context, arg ListOwnInciden
 	}
 	return items, nil
 }
+
+const reportWorkOrders = `-- name: ReportWorkOrders :many
+SELECT id::text AS id,number,state FROM org_work_orders
+WHERE org_id=CAST($1::text AS uuid) AND origin_id=CAST($2::text AS uuid) AND origin_kind='INCIDENT_REPORT'
+ORDER BY number DESC LIMIT 20
+`
+
+type ReportWorkOrdersParams struct {
+	OrgID    string `json:"org_id"`
+	ReportID string `json:"report_id"`
+}
+
+type ReportWorkOrdersRow struct {
+	ID     string      `json:"id"`
+	Number pgtype.Int8 `json:"number"`
+	State  string      `json:"state"`
+}
+
+// BR-MAINT-015: the last orders that came from a report, without amounts.
+func (q *Queries) ReportWorkOrders(ctx context.Context, arg ReportWorkOrdersParams) ([]ReportWorkOrdersRow, error) {
+	rows, err := q.db.Query(ctx, reportWorkOrders, arg.OrgID, arg.ReportID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportWorkOrdersRow
+	for rows.Next() {
+		var i ReportWorkOrdersRow
+		if err := rows.Scan(&i.ID, &i.Number, &i.State); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

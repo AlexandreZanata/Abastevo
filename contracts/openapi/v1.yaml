@@ -45803,6 +45803,37 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EnterpriseIncidentAttachment'
+        work_orders:
+          type: array
+          maxItems: 20
+          description: Work orders that came from the report, newest first. Absent when there is none.
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              work_order_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              number:
+                type: integer
+                format: int64
+                minimum: 1
+              state:
+                type: string
+                enum:
+                - DRAFT
+                - REQUESTED
+                - QUOTED
+                - APPROVED
+                - SCHEDULED
+                - IN_EXECUTION
+                - COMPLETED
+                - CLOSED
+                - REJECTED
+                - CANCELLED
+            required:
+            - work_order_id
+            - number
+            - state
         data_mode:
           type: string
           enum:

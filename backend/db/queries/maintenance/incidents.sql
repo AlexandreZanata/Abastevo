@@ -108,3 +108,9 @@ LEFT JOIN org_incident_report_transitions s ON(s.org_id,s.report_id)=(r.org_id,r
 WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.asset_id=CAST(sqlc.arg(asset_id)::text AS uuid) AND r.blocks_asset
  AND r.occurred_at<=sqlc.arg(at)::timestamptz AND(s.recorded_at IS NULL OR sqlc.arg(at)::timestamptz<s.recorded_at)
 ORDER BY r.occurred_at,r.id;
+
+-- name: ReportWorkOrders :many
+-- BR-MAINT-015: the last orders that came from a report, without amounts.
+SELECT id::text AS id,number,state FROM org_work_orders
+WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND origin_id=CAST(sqlc.arg(report_id)::text AS uuid) AND origin_kind='INCIDENT_REPORT'
+ORDER BY number DESC LIMIT 20;

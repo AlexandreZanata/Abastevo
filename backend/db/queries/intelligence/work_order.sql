@@ -37,3 +37,8 @@ SELECT w.id::text AS work_order_id, GREATEST(s.required,s.given+1)::integer AS r
  CROSS JOIN LATERAL org_approval_standing(w.org_id,'WORK_ORDER',w.id,v.version,w.selected_quote_cents,sqlc.arg(member_id)::text::uuid) s
  WHERE w.org_id=sqlc.arg(org_id)::text::uuid AND w.id::text=ANY(sqlc.arg(order_ids)::text[])
   AND w.state='QUOTED' AND w.selected_quote_cents IS NOT NULL AND (s.required>1 OR s.given>0);
+
+-- name: ReportOfOrder :one
+-- The damage or the incident from which an order came (BR-MAINT-015).
+SELECT number,origin_id::text AS report_id FROM org_work_orders
+WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(work_order_id)::text::uuid AND origin_kind='INCIDENT_REPORT' AND origin_id IS NOT NULL;

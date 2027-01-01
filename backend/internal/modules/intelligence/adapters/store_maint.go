@@ -933,6 +933,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if err := startHold(ctx, tx, org, in.WorkOrderID, string(plan.WOStateInExecution), step.at); err != nil {
 					return err
 				}
+				if err := s.treatReport(ctx, tx, scope, actor, member, in.WorkOrderID); err != nil {
+					return err
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "IN_EXECUTION", "hold_open": true, "revision": rev + 1}
 			case "START_HOLD":
 				// BR-MAINT-033: the asset is handed over before the execution, or
@@ -1229,6 +1232,25 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 		return s.appendAudit(ctx, tx, scope, actor, member, orderReviewed, "workorder", in.WorkOrderID, in.Decision)
 	})
 	return out, replayed, err
+}
+
+// treatReport moves the report of an order to IN_TREATMENT when its service
+// starts, with the order as the reason (BR-MAINT-015).
+func (s *Store) treatReport(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member, order string) error {
+	if s.Reports == nil {
+		return nil
+	}
+	origin, err := qintel.New(tx).ReportOfOrder(ctx, qintel.ReportOfOrderParams{OrgID: scope.OrgID().String(), WorkOrderID: order})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return mapPGErr(err)
+	}
+	operation, err := s.NewID()
+	if err != nil {
+		return app.ErrUnavailable
+	}
+	return s.Reports.TreatReportTx(ctx, tx, scope, actor.AccountID, member, origin.ReportID, operation, "Ordem de serviço nº "+strconv.FormatInt(origin.Number.Int64, 10)+" iniciada.")
 }
 
 const orderReviewed = "maint.workorder.reviewed"

@@ -42,6 +42,14 @@ type Store struct {
 	Authority    Authority
 	Audit        auditing.TransactionRunner
 	NewID        func() (string, error)
+	// Reports moves the damage or the incident that an order treats when its
+	// service starts (BR-MAINT-015).
+	Reports LinkedReports
+}
+
+// LinkedReports is the maintenance owner of the reports.
+type LinkedReports interface {
+	TreatReportTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member, report, operation, note string) error
 }
 
 var _ app.ManagementRepository = (*Store)(nil)

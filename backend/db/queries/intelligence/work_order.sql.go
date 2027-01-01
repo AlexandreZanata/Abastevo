@@ -7,6 +7,8 @@ package intelligence
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const LockWorkOrderEvidence = `-- name: LockWorkOrderEvidence :one
@@ -34,6 +36,29 @@ func (q *Queries) LockWorkOrderEvidence(ctx context.Context, arg LockWorkOrderEv
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const ReportOfOrder = `-- name: ReportOfOrder :one
+SELECT number,origin_id::text AS report_id FROM org_work_orders
+WHERE org_id=$1::text::uuid AND id=$2::text::uuid AND origin_kind='INCIDENT_REPORT' AND origin_id IS NOT NULL
+`
+
+type ReportOfOrderParams struct {
+	OrgID       string `json:"org_id"`
+	WorkOrderID string `json:"work_order_id"`
+}
+
+type ReportOfOrderRow struct {
+	Number   pgtype.Int8 `json:"number"`
+	ReportID string      `json:"report_id"`
+}
+
+// The damage or the incident from which an order came (BR-MAINT-015).
+func (q *Queries) ReportOfOrder(ctx context.Context, arg ReportOfOrderParams) (ReportOfOrderRow, error) {
+	row := q.db.QueryRow(ctx, ReportOfOrder, arg.OrgID, arg.WorkOrderID)
+	var i ReportOfOrderRow
+	err := row.Scan(&i.Number, &i.ReportID)
+	return i, err
 }
 
 const ReviewerIsWorkOrderOriginator = `-- name: ReviewerIsWorkOrderOriginator :one

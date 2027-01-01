@@ -1,5 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi, type Asset, type Meter } from './fleet.js';
+import { ORDER_STATES } from './format.js';
 import { latest } from './meters.js';
 import { type Authority, isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
@@ -12,8 +13,7 @@ export const KINDS = { CORRECTIVE: 'Corretiva', PREVENTIVE: 'Preventiva', INSPEC
 // New orders are corrective or preventive; an older inspection stays readable.
 export const NEW_KINDS = { CORRECTIVE: KINDS.CORRECTIVE, PREVENTIVE: KINDS.PREVENTIVE };
 export const LINES = { SERVICE: 'Serviço', PART: 'Peça', LABOR: 'Mão de obra' };
-export const STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Orçada', APPROVED: 'Aprovada', SCHEDULED: 'Agendada',
-  IN_EXECUTION: 'Em execução', COMPLETED: 'Concluída', CLOSED: 'Fechada', REJECTED: 'Recusada', CANCELLED: 'Cancelada' };
+export const STATES = ORDER_STATES;
 export const ACTIONS = { QUOTE: 'Registrar orçamento', SCHEDULE: 'Confirmar agendamento', START: 'Iniciar serviço', COMPLETE: 'Concluir serviço',
   START_HOLD: 'Entregar veículo à oficina', RELEASE_HOLD: 'Liberar veículo', CLOSE: 'Fechar e lançar despesa', CANCEL: 'Cancelar ordem', APPROVE: 'Aprovar', RETURN: 'Devolver orçamento', REJECT: 'Recusar' };
 export const OCCURRENCES = { RECOMPUTE: 'Recalcular', COMPLETE_OCCURRENCE: 'Registrar manutenção realizada', SKIP_OCCURRENCE: 'Dispensar esta ocorrência' };

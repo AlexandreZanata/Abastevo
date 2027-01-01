@@ -1,7 +1,7 @@
 import { intervalLabel, reviewBox } from './dispatchreview.js';
 import { type Authority, may } from './model.js';
-import { AVAILABILITY } from './format.js';
-import { CONDITION, type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, recurringIssues, waitingReports, reportStateLabel, runOutcomeLabel } from './checks.js';
+import { AVAILABILITY, ORDER_STATES } from './format.js';
+import { CONDITION, type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, proposesResolution, recurringIssues, waitingReports, reportStateLabel, runOutcomeLabel } from './checks.js';
 
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
@@ -52,7 +52,9 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
     const r = state.report!;
     return [['Tipo', r.type === 'DAMAGE' ? 'Dano' : `Ocorrência${r.kind ? ` — ${KINDS[r.kind] ?? 'outra'}` : ''}`], ['Veículo', assetLabel(state, r.assetId)], ['Situação', reportStateLabel(r.state)], ['Revisão', String(r.revision)],
       ['Impede o uso?', r.blocksUse ? 'Sim, segundo o relator. Veja abaixo se o veículo está bloqueado.' : 'Não, segundo o relator'],
-      ['Local informado', r.location || 'Não informado'], ['Viagem', r.tripId ? 'Registrada durante uma viagem' : 'Fora de viagem'], ['Ocorrido em', when(r.occurredAt)], ['Recebido em', when(r.receivedAt)], ['Atualizado em', when(r.updatedAt)]];
+      ['Local informado', r.location || 'Não informado'], ['Viagem', r.tripId ? 'Registrada durante uma viagem' : 'Fora de viagem'], ['Ocorrido em', when(r.occurredAt)], ['Recebido em', when(r.receivedAt)], ['Atualizado em', when(r.updatedAt)],
+      ...r.orders.map((o): [string, string] => ['Ordem de serviço', `Nº ${o.number} · ${ORDER_STATES[o.state]}`]),
+      ...(proposesResolution(r) ? [['Serviço concluído', 'Confira o veículo e registre a solução abaixo.'] as [string, string]] : [])];
   }
   function block(state: CheckState): void {
     const value = state.availability, run = state.run;
@@ -197,13 +199,14 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
       }
       el('checks-read-at').textContent = `Situação consultada no servidor em ${when(state.readAt)}.${state.stale ? ' Esta situação pode estar desatualizada; atualize o registro.' : ''}${state.conflict ? ' Uma alteração concorrente foi encontrada; estes são os dados atuais.' : ''}`;
       const key = (run ? 'run:' : 'report:') + open.id + ':' + open.revision;
-      if (key !== shown) { shown = key; input('release-reason').value = ''; input('decide-note').value = ''; }
+      const fresh = key !== shown;
+      if (fresh) { shown = key; input('release-reason').value = ''; input('decide-note').value = ''; }
       el('checks-release-form').hidden = !run || run.outcome !== 'BLOCKING';
       const actions = controller.actions();
       el('checks-decide-form').hidden = !rep || actions.length === 0;
       const action = select('decide-action'), chosen = action.value; action.replaceChildren();
       for (const a of actions) action.append(option(a, ACTIONS[a]));
-      action.value = actions.includes(chosen as ReportAction) ? chosen : actions[0] ?? '';
+      action.value = fresh && rep && proposesResolution(rep) ? 'RESOLVE' : actions.includes(chosen as ReportAction) ? chosen : actions[0] ?? '';
       const dup = select('decide-duplicate'), original = dup.value; dup.replaceChildren(option('', 'Não é duplicata'));
       for (const o of controller.duplicates()) dup.append(option(o.id, reportLine(state, o)));
       dup.value = controller.duplicates().some(o => o.id === original) ? original : '';

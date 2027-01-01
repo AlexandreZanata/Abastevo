@@ -5860,7 +5860,11 @@ Evidence.
   centre, is `FORBIDDEN`. Two handlers racing on one revision leave one
   step; the other is `CONFLICT`. The same operation and digest returns the
   stored step with `replayed=true`; another digest is
-  `OPERATION_ID_REUSED`. Nothing is ever deleted.
+  `OPERATION_ID_REUSED`. Nothing is ever deleted. Starting a work order whose
+  origin is the report writes the same `TREAT` step in the transaction of the
+  start, with the number of the order as the action and the member who started
+  it as the actor; a report already in treatment or finished does not move
+  (BR-MAINT-015).
 - **B-BR-EMP-374 — A report books no cost; minimal reads.** No report,
   link or handling step creates or changes an expense, payable, budget,
   allocation, fueling, trip, reading, availability or document state
@@ -5870,7 +5874,10 @@ Evidence.
   within the member's reach, B-BR-EMP-700) pages the
   reports by identifier with their summary; `…/{report_id}/read` (same key,
   structural coverage over the stored asset, unit and cost centre) returns
-  the report, its handling history and its linked documents' states; `POST
+  the report, its handling history, its linked documents' states and, in
+  `work_orders`, the number and state of up to twenty orders that came from
+  it, without amounts; when all of them that went ahead are completed the
+  panel proposes the resolution and the handler decides; `POST
   /v1/orgs/{org_id}/incidents/reports/mine` (`check.incident.report`, read,
   the member's own record) pages the member's own reports. AUDITOR holds
   neither key and is `FORBIDDEN` on all of them.

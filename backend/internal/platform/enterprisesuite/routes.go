@@ -468,7 +468,7 @@ func Register(router chi.Router, o Options) error {
 	// EMP-CHECK-003 (EDR-241): report handling and reads; structural grants
 	// resolve through the report's stored asset, unit and cost centre.
 	incidentStructure := &orgpg.ResourceStructure{Kind: orgpg.IncidentStructure, Pool: o.Pool}
-	incidents := &maintpg.IncidentStore{Pool: o.Pool, Authority: &orgpg.IncidentAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags, Structure: incidentStructure}, Audit: auditStore}
+	incidents := &maintpg.IncidentStore{WorkOrders: true, Pool: o.Pool, Authority: &orgpg.IncidentAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags, Structure: incidentStructure}, Audit: auditStore}
 	incidentQueue := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: maintweb.IncidentRecords{}, Now: time.Now}
 	incidentReports := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: maintweb.IncidentRecords{}, Structure: incidentStructure, Now: time.Now}
 	if err := maintweb.RegisterIncidents(router, maintapp.IncidentService{Enabled: true, Repository: incidents}, cookies, gateway, incidentQueue, incidentReports, incidentQueue); err != nil {
@@ -835,7 +835,7 @@ func Register(router chi.Router, o Options) error {
 	if err := registerDocuments(router, o, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: documentweb.DocumentRecords{}, Now: time.Now}, roles, auditStore, deviceStore, documentStorage); err != nil {
 		return err
 	}
-	intelStore := &intelpg.Store{ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
+	intelStore := &intelpg.Store{Reports: maintpg.LinkedReports{Audit: auditStore}, ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
 	intelAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: intelweb.ManagementRecords{}, Now: time.Now}
 	if err := intelweb.RegisterManagement(router, intelapp.Service{Enabled: true, Repository: intelStore, Now: time.Now, NewID: jobs.NewUUIDv4}, cookies, gateway, intelAuthorization); err != nil {
 		return err
