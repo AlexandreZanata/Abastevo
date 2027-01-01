@@ -122,6 +122,14 @@ length. CRC checks transport consistency, and SHA-256 binds the cache
 object to the manifest. The acquisition layer remains responsible for the
 trusted origin and source license.
 
+`unicode-normalization` 0.1.26 converts descriptions to NFC, as the Python
+reference does with its standard library. Rust's standard library has no
+normalization, and a local table would miss letters without notice. It brings
+`tinyvec` 1.13.3. The first is MIT or Apache-2.0, with its character tables
+under Unicode-3.0. The second is Zlib, MIT or Apache-2.0. Both are pure Rust
+without input, output or build scripts. They see one description at a time,
+once for each distinct spelling, inside the row limit above.
+
 One process reads workbooks sequentially, keeps the 13 totals and only
 the two required type distributions per place. RENAVAM tracks years for
 one municipality at a time. Descriptions use compact identifiers in

@@ -23,3 +23,5 @@ pbf-craft = "1.0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
+# NFC of the RENAVAM descriptions. Reviewed in docs/product/market-rust.md.
+unicode-normalization = "0.1.26"

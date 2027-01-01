@@ -84,9 +84,16 @@ retained by its digest, is the audit copy for spellings.
 | `JTA/SUZUKI EN125 YES`, `JTA-SUZUKI/BLVM1800R BZS` | Suzuki for these reviewed prefixes only. |
 | `SR/RANDON SR CA`, `REB/ARTESANAL` | Retain the full official description. Neither SR nor REB is a brand. |
 
+* **B-BR-MARKET-MODELS-02 · A missing description.** Convert each description
+  to NFC before comparing and adding, so two spellings that differ only in
+  that form are one description. `Sem Informação`, `Não Identificado` and
+  `Não se Aplica` mark a missing description in any case, with or without
+  accents. Its vehicles are unknown and never enter a list. The manufacture
+  year and the geographic residuals keep their exact official spelling, and
+  another one refuses the file.
+
 The exact brand codes deliberately cover only reviewed spellings. All
-unrecognized codes stay in the unknown count. `Sem Informação`, `Não
-Identificado` and `Não se Aplica` mark missing combined descriptions.
+unrecognized codes stay in the unknown count.
 The review month has 6,570,856 unassigned brands and 104,076 unassigned
 descriptions among records with known geography. A direct check in Sorriso
 sums 35,463 Honda units across the recognized codes. The exact label

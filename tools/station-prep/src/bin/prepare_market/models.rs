@@ -1,16 +1,21 @@
 //! A municipality is the unit of duplicate detection, never the whole
 //! archive. UF and BR totals are accumulated before selecting the top ten.
 use super::{
-    archive::Member, count, fleet::Fleet, Error, Failure, Geography, Inputs, Kind, Result, Source,
+    archive::Member, count, fleet::Fleet, geography::fold, Error, Failure, Geography, Inputs, Kind,
+    Result, Source,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     io::{BufRead, BufReader, Read},
+    sync::LazyLock,
 };
+use unicode_normalization::UnicodeNormalization;
 
 const RESIDUAL: [&str; 3] = ["Sem Informação", "Não Identificado", "Não se Aplica"];
+// A description is missing in any case, with or without accents.
+static MISSING: LazyLock<[String; 3]> = LazyLock::new(|| RESIDUAL.map(fold));
 const HEADER: [&str; 5] = [
     "UF",
     "Município",
@@ -126,7 +131,8 @@ impl Labels {
             return Ok(id);
         }
         let id = self.names.len();
-        let name = raw.trim();
+        // Two spellings that differ only by normal form are one description.
+        let name: String = raw.trim().nfc().collect();
         if id >= 100_000
             || name.is_empty()
             || raw.chars().count() > 100
@@ -138,7 +144,7 @@ impl Labels {
         }
         let aliases = &geo.reference.brands;
         let label = name.to_uppercase();
-        let pair = if RESIDUAL.contains(&name) {
+        let pair = if MISSING.contains(&fold(&name)) {
             (None, None)
         } else if let Some((prefix, suffix)) = label.split_once('/') {
             let code = match prefix {
@@ -581,6 +587,61 @@ mod tests {
         assert_eq!(data.places["5107925"].models.len(), 10);
         for code in ["BR", "MT"] {
             assert_eq!(data.places[code].models[0], ("VW/COMMON".into(), 8));
+        }
+    }
+
+    #[test]
+    fn a_missing_description_is_read_in_any_case_accent_or_normal_form() {
+        let geo = Geography::new().unwrap();
+        let spellings = [
+            "Sem Informação",
+            "SEM INFORMAÇÃO",
+            "sem informacao",
+            "Sem Informac\u{327}a\u{303}o",
+            "NÃO IDENTIFICADO",
+            "Nao Identificado",
+            "Na\u{303}o se aplica",
+            "NÃO SE APLICA",
+        ];
+        let mut rows = vec!["MT;SORRISO;VW/GOL;2000;5".to_owned()];
+        rows.extend(spellings.map(|label| format!("MT;SORRISO;{label};2000;2")));
+        // A description that only begins like one of them is a model.
+        rows.push("MT;SORRISO;SEM INFORMACAO 2;2000;1".into());
+        let data = sample(&geo, &rows.join("\n")).unwrap();
+        for code in ["BR", "MT", "5107925"] {
+            let rank = &data.places[code];
+            assert_eq!((rank.total, rank.unknown_models), (22, 16));
+            assert_eq!(rank.unknown_brands, 17);
+            assert_eq!(
+                rank.models,
+                [("VW/GOL".into(), 5), ("SEM INFORMACAO 2".into(), 1)]
+            );
+        }
+    }
+
+    #[test]
+    fn adds_descriptions_that_differ_only_by_normal_form() {
+        let geo = Geography::new().unwrap();
+        let data = sample(
+            &geo,
+            concat!(
+                "MT;SORRISO;VW/GÔL;2000;2\n",
+                "MT;SORRISO;VW/GO\u{302}L;2000;3\n",
+                "MT;SORRISO;VW/GOL;2000;4\n",
+                "MT;SINOP;VW/go\u{302}l;2001;7"
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            data.places["5107925"].models,
+            [("VW/GÔL".into(), 5), ("VW/GOL".into(), 4)]
+        );
+        for code in ["BR", "MT"] {
+            assert_eq!(
+                data.places[code].models,
+                [("VW/GÔL".into(), 12), ("VW/GOL".into(), 4)]
+            );
+            assert_eq!(data.places[code].brands, [("Volkswagen".into(), 16)]);
         }
     }
 

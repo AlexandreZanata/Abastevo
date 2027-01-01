@@ -246,6 +246,19 @@ def field(index, value):
     return edit_line(change)
 
 
+def missing_label(value):
+    """The rows of the missing description with another spelling of it."""
+
+    def run(body):
+        lines = [line.split(";") for line in body.split("\r\n")]
+        for cells in lines:
+            if cells[2:3] == [UNKNOWN]:
+                cells[2] = value
+        return "\r\n".join(";".join(cells) for cells in lines)
+
+    return text(run)
+
+
 def text_columns(body):
     order = (4, 2, 0, 3, 1)
     lines = [v.split(";") for v in body.split("\r\n") if v]
@@ -699,6 +712,18 @@ RENAVAM = (
         text(field(2, lambda v: f'"{v}"')),
     ),
     Case(
+        "missing-label-capitals",
+        "supported",
+        "Missing description written in capitals",
+        missing_label("SEM INFORMAÇÃO"),
+    ),
+    Case(
+        "missing-label-decomposed",
+        "supported",
+        "Missing description with decomposed accents",
+        missing_label("Sem Informac\u0327a\u0303o"),
+    ),
+    Case(
         "text-invalid-utf8",
         "reject",
         "One byte that is not UTF-8",
@@ -873,18 +898,6 @@ RENAVAM = (
 )
 
 
-def _label(change, **fields):
-    """Rows of the missing description written in another way."""
-
-    def run(body):
-        return "\r\n".join(
-            ";".join([*v[:2], change(v[2]), *v[3:]]) if len(v) == 5 else ";".join(v)
-            for v in (line.split(";") for line in body.split("\r\n"))
-        )
-
-    return text(run, **fields)
-
-
 @dataclass(frozen=True)
 class Defect:
     """A documented or required behaviour that the current reader does not have."""
@@ -903,37 +916,7 @@ class Defect:
     finds: str = ""
 
 
-def missing_label(value):
-    return _label(lambda v: value if v == UNKNOWN else v)
-
-
-DEFECTS = (
-    Defect(
-        "missing-label-capitals",
-        "Missing description written in capitals",
-        missing_label("SEM INFORMAÇÃO"),
-        now="accepted",
-        wanted="same",
-        rule="docs/product/market-models.md, unknown descriptions",
-        impact="Vehicles without a description become a ranked model.",
-        priority="P2",
-        fix="models.rs, `stream`: compare the folded description with the folded RESIDUAL list, as models.py does with accents.",
-        audit="divergence",
-        finds="missing-label-ranked",
-    ),
-    Defect(
-        "missing-label-decomposed",
-        "Missing description with decomposed accents",
-        missing_label("Sem Informac\u0327a\u0303o"),
-        now="accepted",
-        wanted="same",
-        rule="docs/product/market-models.md, NFC. The Python reference follows it",
-        impact="Vehicles without a description become a ranked model.",
-        priority="P2",
-        fix="models.rs, `stream`: normalize the description to NFC before the comparison and before the ranking, as `labels` does in models.py.",
-        audit="divergence",
-        finds="missing-label-ranked",
-    ),
-)
+# The reader has none today. `admission.DEFECTS` lists those of the importer.
+DEFECTS = ()
 GROUPS = {"fleet": FLEET, "renavam": RENAVAM}
 WINDOW = window(MONTH)
