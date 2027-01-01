@@ -304,3 +304,34 @@ test('only managers can follow and move a tyre, and a transfer refreshes its com
  assert.equal(c.state.tyre,undefined);
  await c.tyre('ABC');assert.equal(calls.length,4);
 });
+
+test('BR-MAINT-012 does not offer a date more than 3650 days after the last reading',async()=>{
+ const {serviceEstimate}=await load('maintenance');
+ const raw={start_day:'2026-10-01',end_day:'2026-10-11',from_m:'9000',to_m:'10000'};
+ assert.equal(serviceEstimate(raw,375000).due,'2036-10-08');
+ assert.equal(serviceEstimate(raw,375001),null);
+});
+
+test('a replacement meter estimates from service distance left, never the previous dial',async()=>{
+ const at='2026-10-09T10:00:00Z',meter={id:uuid(70),asset_id:asset,label:'Painel',kind:'ODOMETER'};
+ const latest={id:uuid(71),value:'600000',state:'VALID',occurred_at:at,received_at:at,entry_zone:'UTC',
+  device_offset_seconds:0,origin:'METER_INSTALLATION',author_membership_id:uuid(9),operation_id:uuid(10),
+  method:'TYPED',capture:{kind:'WEB_SESSION',id:uuid(11)}};
+ const window={start_day:'2026-10-01',end_day:'2026-10-09',from_m:'0',to_m:'600000',revision:1};
+ const plan={id,asset_id:asset,name:'Óleo',state:'ACTIVE',occurrence_id:uuid(31),occurrence_revision:4,occurrence_state:'OVERDUE',
+  due_odometer_m:194000000,blocking:true,revision:1,rebase_rule:'SCHEDULED'};
+ async function estimate(fields){
+  const {c}=fixture(p=>{
+   if(p.endsWith('/meters/list'))return {...mode,items:[meter],next_cursor:''};
+   if(p.endsWith('/latest'))return {...mode,...meter,unit:'m',installed_at:at,segments:1,opening_reading_id:latest.id,segment_id:uuid(72),latest,service_window:window};
+   return {...mode,plans:[{...plan,...fields}]};
+  });
+  await c.list('plans');
+  assert.equal(c.state.plans.length,1);
+  return c.estimate(c.state.plans[0]);
+ }
+ assert.equal((await estimate({remaining_m:-100000})).overdue,true);
+ assert.equal((await estimate({remaining_m:75000})).due,'2026-10-10');
+ assert.equal(await estimate({insufficient_triggers:['DISTANCE']}),null);
+ assert.equal((await estimate({due_odometer_m:675000})).due,'2026-10-10');
+});

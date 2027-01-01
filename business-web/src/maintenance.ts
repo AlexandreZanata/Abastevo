@@ -86,10 +86,11 @@ function parsePlan(raw: unknown) {
     (v.occurrence_revision === undefined || positive(v.occurrence_revision)) &&
     (v.due_day === undefined || day(v.due_day)) && (v.projected_due_day === undefined || day(v.projected_due_day)) &&
     (v.due_odometer_m === undefined || amount(v.due_odometer_m)) && (v.due_hour_s === undefined || amount(v.due_hour_s)) &&
+    (v.remaining_m === undefined || typeof v.remaining_m === 'number' && Number.isSafeInteger(v.remaining_m)) &&
     (v.missing_reading === undefined || typeof v.missing_reading === 'boolean') &&
     (v.insufficient_triggers === undefined || Array.isArray(v.insufficient_triggers) && v.insufficient_triggers.every(t => known(USES, t))));
   return { id: v.id, asset: v.asset_id, name: v.name, active: v.state === 'ACTIVE', occurrence: v.occurrence_id, occurrenceRevision:v.occurrence_revision, state: v.occurrence_state,
-    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, seconds: v.due_hour_s,
+    blocking: v.blocking, due: v.due_day, projected: v.projected_due_day, metres: v.due_odometer_m, remaining: v.remaining_m, seconds: v.due_hour_s,
     unknown: (v.insufficient_triggers as (keyof typeof USES)[] | undefined) ?? [], silent: v.missing_reading === true };
 }
 export function workshopOffer(v: Fields) {
@@ -175,7 +176,7 @@ export function serviceCalendar(plans: Plan[], period = ''): Slot[] {
 export type Service = 'oil' | 'inspection' | 'orders';
 // Never blend two meters, two company days that are actually the same
 // day, or a correction that reversed the measured distance.
-export function serviceEstimate(data: unknown, target: number) {
+export function serviceEstimate(data: unknown, target: number, remainingM?: number) {
   if (!data || typeof data !== 'object' || !amount(target)) return null;
   const {start_day: start, end_day: end, from_m: from, to_m: to} = record(data);
   if (!day(start) || !day(end) || start >= end ||
@@ -183,8 +184,11 @@ export function serviceEstimate(data: unknown, target: number) {
       !amount(Number(from)) || !amount(Number(to)) || Number(to) <= Number(from)) return null;
   const elapsed = (Date.parse(end)-Date.parse(start))/86400000;
   if (elapsed < 7 || elapsed > 30) return null;
-  const use = BigInt(to)-BigInt(from), remaining = BigInt(Math.max(0,target-Number(to)));
+  // The target may still be on the previous dial. Only the server knows
+  // how far the vehicle travelled across replacements and rollovers.
+  const use = BigInt(to)-BigInt(from), remaining = BigInt(Math.max(0,remainingM ?? (target-Number(to))));
   const delta = (remaining*BigInt(elapsed)+use-1n)/use;
+  if (delta > 3650n) return null;
   const when = Date.parse(end) + Number(delta)*86400000;
   if (when > Date.parse('9999-12-31')) return null;
   return {start, end, from:Number(from)/1000, to:Number(to)/1000, elapsed, due:new Date(when).toISOString().slice(0,10),
@@ -259,7 +263,8 @@ export class Maintenance extends CompanyPanel<State> {
     const owner = this.state.authority;
     type Estimate = NonNullable<ReturnType<typeof serviceEstimate>> & {meterId:string;revision:number};
     let estimate: Estimate|null = null;
-    if (!owner || !this.has('fleet.asset.read') || !this.state.plans.includes(v) || v.metres === undefined) return null;
+    if (!owner || !this.has('fleet.asset.read') || !this.state.plans.includes(v) ||
+        v.metres === undefined || v.unknown.includes('DISTANCE')) return null;
     await this.run(async (base, signal) => {
       const fleet = new FleetApi(this.api);
       let cursor = '';
@@ -272,7 +277,7 @@ export class Maintenance extends CompanyPanel<State> {
           if (meter) {
             const raw = await this.api.privatePost(base+'fleet/assets/'+v.asset+'/meters/'+meter.id+'/latest',{},signal);
             const info = latest(raw,v.asset,meter);
-            const result = serviceEstimate(raw.service_window,v.metres!);
+            const result = serviceEstimate(raw.service_window,v.metres!,v.remaining);
             if (result && info.current && !info.removed && Number(info.current.value)/1000===result.to) {
               const revision=record(raw.service_window).revision;
               if (positive(revision)) estimate={...result,meterId:meter.id,revision};
