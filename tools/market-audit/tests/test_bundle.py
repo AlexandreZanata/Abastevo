@@ -188,6 +188,7 @@ class Publishing(Case):
         for name in ("report.json", "report.md", "divergences.csv"):
             self.assertEqual(first[name], second[name])
         self.assertNotEqual(first["run.json"], second["run.json"])
+        self.assertEqual((self.out / "latest/").stat().st_mode & 0o777, 0o755)
 
     def test_a_failed_run_keeps_the_previous_report(self):
         self.verify(shared(), sources=False)
