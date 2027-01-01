@@ -1,5 +1,8 @@
 // The reviewed edition produces the public Portuguese fleet pages and their
 // accessible tables. The browser only enhances navigation and inspection.
+import { regionalPage } from './market-region.mjs';
+import { hub, next, countryNav, routeBar, stateTable, countryPrices, countryOpening } from './market-country.mjs';
+import { modelLink, renderModel } from './model-pages.mjs';
 import { escapeHtml as esc } from './markdown.mjs';
 import { breadcrumbNav, breadcrumbNode, documentHtml, formatDateLong, headHtml, homeCrumb, publisherNode } from './layouts.mjs';
 import { SEARCH_ICON, section } from './roads.mjs';
@@ -53,7 +56,7 @@ function statistics(place, latest) {
     if (!item) return cell(key, label, '—', `<small>${noComparison}</small>`);
     const arrow = item.delta === 0 ? '→' : item.delta > 0 ? '↗' : '↘';
     const pct = item.percent == null ? '— · base zero' : rate(item.percent, true);
-    return cell(key, label, signed(item.delta), `<small><span aria-hidden="true">${arrow}</span> ${pct}</small>`);
+    return cell(key, label, signed(item.delta), `<small${item.delta < 0 ? ' class="loss"' : ''}><span aria-hidden="true">${arrow}</span> ${pct}</small>`);
   };
   return `<dl class="market-stats">
     ${cell('car', 'Veículos registrados', count(place.total))}
@@ -62,10 +65,10 @@ function statistics(place, latest) {
   </dl>`;
 }
 
-function search() {
+function search(country = false) {
   return `<div class="road-search" data-market-search hidden>
     <label class="sr-only" for="localidade">Buscar cidade ou estado</label>
-    <div class="road-search-box">${SEARCH_ICON}<input type="search" id="localidade" enterkeyhint="search" aria-controls="destinos" maxlength="100" autocomplete="off" placeholder="Buscar cidade ou estado"></div>
+    <div class="road-search-box">${SEARCH_ICON}<input type="search" id="localidade" enterkeyhint="search" aria-controls="destinos" maxlength="100" autocomplete="off" placeholder="Buscar cidade ou estado">${country ? `<button class="submit-place" type="button" aria-label="Buscar localidade"><span>Buscar</span>${next}</button>` : ''}</div>
     <div class="market-results"><p class="road-search-status" role="status"></p><ul class="road-rows" id="destinos"></ul></div>
   </div>`;
 }
@@ -128,11 +131,37 @@ function bar(share) {
   return share == null ? '' : `<meter aria-hidden="true" min="0" max="100" value="${share}"></meter>`;
 }
 
+export const vehicleIcons = new Map([
+  ['Automóvel', 'car'],
+  ['Motocicleta', 'motorcycle'],
+  ['Camioneta', 'wagon'],
+  ['Motoneta', 'scooter'],
+  ['Caminhonete', 'pickup'],
+  ['Caminhão', 'truck'],
+  ['Reboque', 'trailer'],
+  ['Utilitário', 'van'],
+  ['Semi-reboque', 'semi-trailer'],
+  ['Caminhão-trator', 'tractor-unit'],
+  ['Ônibus', 'bus'],
+  ['Ciclomotor', 'moped'],
+  ['Micro-ônibus', 'minibus'],
+  ['Outros', 'other'],
+  ['Triciclo', 'tricycle'],
+  ['Trator rodas', 'wheel-tractor'],
+  ['Side-car', 'sidecar'],
+  ['Trator esteira', 'crawler'],
+  ['Quadriciclo', 'atv'],
+  ['Chassi plataforma', 'chassis'],
+  ['Bonde', 'tram'],
+]);
+
 function types(place, month) {
   const rows = place.types.map(({ name, count: n }) => {
     const key = /^(Motocicleta|Motoneta|Ciclomotor|Triciclo)/.test(name) ? 'bike' : /^Caminh|reboque/i.test(name) ? 'truck' : 'car';
     const share = place.total ? n / place.total * 100 : null;
-    return `<tr><th scope="row">${icon(key)}${esc(name)}</th><td>${count(n)}</td><td><span>${bar(share)}${rate(share)}</span></td></tr>`;
+    const file = vehicleIcons.get(name);
+    const picture = file ? `<img class="type-art" src="/assets/fleet-${file}.svg" alt="" width="24" height="24">` : icon(key);
+    return `<tr><th scope="row">${picture}${esc(name)}</th><td>${count(n)}</td><td><span>${bar(share)}${rate(share)}</span></td></tr>`;
   });
   const area = place.id === 'BR' ? 'no Brasil' : 'neste recorte';
   return `<section class="road-section fleet-types" aria-labelledby="tipos">
@@ -156,12 +185,14 @@ function badge(name) {
   return `<span class="fleet-badge" aria-hidden="true"><span${mark ? ' hidden' : ''}>${esc(name.slice(0, 1))}</span>${image}</span>`;
 }
 
-export function ranking(title, data, total, brand) {
+export function ranking(title, data, total, brand, profiles) {
   const coverage = total && data ? 100 * (total - data.unknown) / total : null;
   const rows = (data?.top ?? []).map(({ name, count: n }, i) => `<tr>
-    <th scope="row"><span class="market-rank">${i + 1}</span>${brand ? badge(name) : ''}<span>${esc(name)}</span></th>
-    <td>${count(n)}</td><td>${rate(total ? n / total * 100 : null)}</td></tr>`);
-  return `<div class="fleet-ranking"><h3>${title}</h3>
+    <th scope="row"><span class="market-rank">${i + 1}</span>${brand ? badge(name) : ''}${profiles?.has(name)
+      ? `${modelLink(profiles.get(name))}<span class="sr-only">${esc(name)}</span>` : `<span>${esc(name)}</span>`}</th>
+    <td${n === 1 ? ' class="one-vehicle"' : ''}>${count(n)}</td><td>${rate(total ? n / total * 100 : null)}</td></tr>`);
+  const heading = profiles ? `<div class="model-head" id="modelos"><h3>${title}</h3><a href="/mercado/modelos/">Ver mais modelos ${next}</a></div>` : `<h3>${title}</h3>`;
+  return `<div class="fleet-ranking${profiles ? ' profile-ranking' : ''}">${heading}
     ${rows.length ? `<table class="fleet-data"><caption class="sr-only">${title}</caption>
       <thead><tr><th><span class="market-rank">#</span>${brand ? 'Marca' : 'Modelo'}</th><th>Veículos ↓</th><th>Participação</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table>` : '<p>Sem registros identificados.</p>'}
@@ -169,7 +200,7 @@ export function ranking(title, data, total, brand) {
   </div>`;
 }
 
-function rankings(place, month) {
+function rankings(place, month, profiles) {
   const { brands, models, modelTotal: total } = place;
   const location = place.id === 'BR' ? 'Brasil' : place.id === place.uf ? place.name : place.name + ' (' + place.uf + ')';
   const breakdown = (title, data) => data ? `<p><strong>${title}</strong> · Outros ${count(data.other)} · Não identificados ${count(data.unknown)}</p>` : '';
@@ -178,7 +209,7 @@ function rankings(place, month) {
       <p>RENAVAM · ${upper(month)} · ${total == null ? 'Sem base para esta localidade' : `<strong>${count(total)} veículos</strong> com localidade identificada`}</p></div>
       <button class="fleet-locate" hidden type="button" aria-controls="localidade" aria-label="Alterar localidade, ${esc(location)}">${icon('pin')}${esc(location)}${icon('down')}</button>
     </div>
-    <div class="market-rankings">${ranking('Marcas', brands, total, true)}${ranking('Modelos e versões', models, total, false)}</div>
+    <div class="market-rankings">${ranking('Marcas', brands, total, true)}${ranking('Modelos e versões', models, total, false, profiles)}</div>
     <div class="fleet-note">${icon('info')}O ranking utiliza uma base diferente da contagem de veículos com placa.
       <a href="#metodologia">Entenda a diferença ${icon('arrow')}</a></div>
     <details class="fleet-details"><summary>Ver outros registros e critérios de identificação</summary>
@@ -244,11 +275,12 @@ function priceLinks(place, market, locale) {
 }
 
 export function renderMarket(site, entry, origin, locale) {
+  if (entry.kind === 'model') return renderModel(site, entry, origin, locale, brands);
   const { market } = site;
   const { place, route, title, headline, description } = entry;
   const country = place.id === 'BR';
   const city = place.id !== place.uf;
-  const crumbs = [homeCrumb(locale), { name: country ? 'Mercado' : 'Mercado · Brasil', route: '/mercado/' }];
+  const crumbs = [homeCrumb(locale), { name: 'Mercado', route: '/mercado/' }];
   if (!country) crumbs.push({ name: stateName(place.uf), route: market.routes[place.uf] });
   if (city) crumbs.push({ name: place.name, route });
   const url = origin + route;
@@ -260,26 +292,33 @@ export function renderMarket(site, entry, origin, locale) {
   const rows = fleetMonths(place.history);
   const modelMonth = monthText(place.modelMonth || place.month, locale);
   const share = city ? (place.uf === 'DF' ? 'do DF' : 'estadual') : 'nacional';
-  const main = `${breadcrumbNav(crumbs, locale)}
+  const trail = breadcrumbNav(crumbs, locale);
+  const regional = !country && market.regions?.has(place.uf)
+    ? regionalPage(market, place, locale, headline, rate, search(true), statistics(place, rows.at(-1))) : null;
+  const full = country || regional;
+  const main = `${full ? routeBar(trail) : trail}
     <article class="road-doc market">
-      <header class="road-head">
+      ${regional ? regional.opening + countryNav(icon('book'), place.uf) : country ? countryOpening(upper(market.month),search(true),statistics(place,rows.at(-1))) + countryNav(icon('book')) : `<header class="road-head">
         <div><h1>${esc(headline)}</h1><p>${icon('calendar')}${upper(market.month)} · Senatran${country ? '' : ` · ${rate(place.parentShare)} da frota ${share}`}</p></div>
         ${search()}
       </header>
       ${nav(place, market.children.get(place.id)?.length)}
-      ${statistics(place, rows.at(-1))}
+      ${statistics(place, rows.at(-1))}`}
       ${evolution(place, rows, locale)}
       ${invite()}
       ${types(place, market.month)}
-      ${rankings(place, modelMonth)}
-      ${directory(place, market)}
-      ${priceLinks(place, market, locale)}
+      ${rankings(place, modelMonth, market.models)}
+      ${country ? stateTable(market,rate) : regional?.directory ?? directory(place, market)}
+      ${country ? countryPrices() : priceLinks(place, market, locale)}
       ${methodology(place, entry, market.month, modelMonth, market, locale)}
     </article>`;
   return documentHtml({
     head: headHtml({ origin, route, title, description, imageAlt: 'Abastevo Mercado · Frota de veículos no Brasil',
       jsonLd: { '@context': 'https://schema.org', '@graph': graph }, locale,
-      scripts: ['/assets/market.js'], styles: ['/assets/roads.css', '/assets/market.css', '/assets/market-tables.css'] }),
-    bodyClass: 'landing-home learning-page road-page fleet-page', main, locale,
+      scripts: ['/assets/market.js', ...(full ? ['/assets/market-country.js'] : []), ...(regional ? ['/assets/market-region.js'] : [])],
+      styles: ['/assets/roads.css', '/assets/market.css', '/assets/market-tables.css',
+        ...(full ? ['/assets/market-country.css'] : []), ...(regional ? ['/assets/market-region.css'] : []), ...(market.models ? ['/assets/market-models.css'] : [])] }),
+    bodyClass: 'landing-home learning-page road-page fleet-page' + (full ? ' market-review' : '') + (regional ? ' region-page' : ''),
+    portalNav: full ? hub : '', main, locale,
   });
 }

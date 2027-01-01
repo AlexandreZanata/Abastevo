@@ -241,3 +241,5 @@
   .market .market-history tbody :is(td,th) { font-size: clamp(.8rem,3.8vw,.935rem); }
   .market .fleet-coverage { padding-inline: 0; font-size: .92rem; }
 }
+
+.fleet-data .type-art { width:24px; height:24px; max-width:none; flex:none; vertical-align:middle; margin-right:.5rem; }

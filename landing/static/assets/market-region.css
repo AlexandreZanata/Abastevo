@@ -1,0 +1,130 @@
+/* State and city extensions to the approved Mercado review. */
+.region-page .country-opening h1 { overflow-wrap:anywhere; }
+.region-page .country-opening .intro>p { text-wrap:pretty; max-width:44ch; }
+.region-page .intro p strong { color:var(--jade); font-weight:650; }
+.region-page .uf-tag { background:#def7ec; color:#00583c; display:inline-grid; place-items:center; min-width:37px; height:28px; border-radius:7px; font:800 15px/1 var(--display); letter-spacing:0; }
+.region-page .snapshot .map-link .locator { width:41%; max-width:193px; right:1%; }
+.region-page .market-stats small.loss { background:#ffefe9; color:#9a3b19; }
+.region-page .snapshot-head { letter-spacing:-.025em; }
+.region-page .state-link,.town-area .open-town { display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:var(--jade); font:750 15px/1.35 var(--display); letter-spacing:-.02em; min-height:44px; }
+.region-page .state-link:hover,.town-area .open-town:hover { text-decoration:underline; }
+.region-page .town-area .fleet-head p { font-size:18px; }
+.region-page .town-area .fleet-head { flex-wrap:wrap; gap:10px; }
+.town-layout { display:grid; grid-template-columns:minmax(0,.74fr) minmax(0,1.26fr); gap:clamp(18px,2.3vw,30px); align-items:stretch; }
+.town-layout:has(.town-map[hidden]) { display:block; }
+.town-map { background:linear-gradient(150deg,#f3fcf7,#edf7f3); padding:19px 20px 0; color:#08120c; border:1px solid #d9ebe1; border-radius:20px; display:flex; flex-direction:column; gap:13px; min-height:380px; }
+.map-title,.map-info { display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+.map-title strong,.map-info b { font:780 19px/1.3 var(--display); letter-spacing:-.035em; }
+.map-title span,.map-info span { color:#425a50; font-size:16px; line-height:1.4; }
+.town-map .mesh { flex:1; position:relative; min-height:260px; }
+.mesh svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.mesh path { stroke:#fff; stroke-width:1px; stroke-linejoin:round; cursor:pointer; vector-effect:non-scaling-stroke; }
+.mesh path.selected { fill:#1267df; stroke:#0845b8; stroke-width:1.6px; }
+.town-area[data-uf="DF"] .map-legend { display:none; }
+.town-area[data-uf="DF"] .mesh path.selected { fill:#069869; stroke:#006844; }
+.map-legend { display:flex; align-items:center; justify-content:center; gap:9px; color:#42584f; font-size:14px; }
+.map-legend i { display:block; flex:1; max-width:140px; height:8px; border-radius:8px; background:linear-gradient(90deg,#c1edd5,#95e4b9,#5ad49b,#25bb83,#0b9064,#056146); }
+.map-info { padding:15px 0 17px; border-top:1px solid #cfe3d8; min-height:88px; }
+.map-info>div { flex:1 1 160px; }
+.map-info b { display:block; margin-bottom:2px; font-size:18px; }
+.map-info span { display:block; font-size:15px; }
+.map-info .open-town { font-size:14px; }
+.map-info svg,.state-link svg { width:18px; }
+.town-tools { display:grid; grid-template-columns:minmax(0,1fr) 219px; gap:11px; margin-bottom:14px; }
+.town-query { display:flex; align-items:center; gap:10px; padding:0 14px; border:1px solid #c5cbc7; border-radius:11px; background:white; color:#333d37; }
+.town-query svg { flex:none; }
+.town-query input { font:450 17px var(--font-sans); min-width:0; background:none; color:#141c17; min-height:47px; border:0; width:100%; padding:0; }
+.town-query:focus-within,.town-tools select:focus-visible { border-color:var(--jade); box-shadow:0 0 0 3px #00754725; }
+.region-page .town-query input:focus-visible { outline:none; }
+.town-tools select { cursor:pointer; }
+.region-page .town-tools[hidden],.region-page .town-area [hidden] { display:none; }
+.region-page .city-frame th span { min-width:34px; width:auto; padding-inline:6px; height:27px; font-size:14px; flex-shrink:0; }
+.region-page .city-frame tr.active { background:#effaf4; }
+.region-page .city-frame tr.active th span { background:#d5efdf; color:#005739; }
+.region-page .city-frame th a[aria-current] { color:var(--jade); }
+.region-page .city-frame tr td.loss { color:#9a3b19; }
+.region-page .town-area .data-note { margin-top:14px; font-size:15px; }
+.pager { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; color:#49554e; font:500 16px/1.28 var(--font-sans); }
+.pager>div { display:flex; gap:8px; }
+.pager button { background:white; border:1px solid #cbd4cf; display:grid; place-items:center; border-radius:10px; width:44px; height:44px; padding:0; color:#091410; cursor:pointer; }
+.pager button:disabled { color:#94a097; border-color:#e3e9e5; cursor:default; }
+.pager button:not(:disabled):hover { background:#f0faf6; border-color:#006848; }
+.pager button svg { width:20px; height:20px; }
+.city-frame .no-hit { padding:22px; }
+.city-frame .no-hit button { color:var(--jade); background:none; border:0; font:650 16px var(--font-sans); text-decoration:underline; cursor:pointer; }
+@media(min-width:841px){
+ .region-page .market .country-opening { padding-top:7px; }
+}
+@media(min-width:761px){
+ .market .country-opening.short-name h1 { font-size:clamp(40px,4.85vw,70px); }
+ .market .country-opening.mid-name h1 { font-size:clamp(37px,4.3vw,62px); }
+ .market .country-opening.wide-name h1 { font-size:clamp(35px,3.8vw,55px); }
+ .region-page .country-opening h1 span { display:block; text-wrap:balance; }
+ .region-page .city-frame .market-list :is(td,th) { padding:14px 11px; }
+ .region-page .city-frame .market-list :is(td,th):first-child { padding-left:15px; width:42%; }
+ .region-page .city-frame .market-list :is(td,th):last-child { padding-right:42px; }
+ .region-page .city-frame .market-list a { min-height:44px; gap:10px; }
+ .region-page .city-frame .market-list th svg { right:13px; }
+ .region-page .city-frame .market-list td { white-space:nowrap; }
+ .region-page .city-frame .market-list tbody th { overflow-wrap:anywhere; }
+}
+@media(min-width:981px) and (max-width:1150px) {
+ .town-map { padding-inline:14px; }
+ .map-info .open-town { min-height:32px; }
+ .map-info { gap:4px; }
+ .town-layout { grid-template-columns:minmax(0,35%) minmax(0,1fr); }
+ .region-page .city-frame .market-list :is(th,td) { font-size:15px; padding-inline:7px; }
+ .region-page .city-frame .market-list thead th { font-size:13px; }
+}
+@media(max-width:980px) {
+ .town-layout { grid-template-columns:minmax(0,1fr); }
+ .town-map { min-height:320px; }
+ .town-map .mesh { min-height:240px; }
+ .region-page .town-area .fleet-head p { font-size:17px; }
+}
+@media(max-width:840px) {
+ .region-page .shell>.site-crumb { font-size:0; gap:0; }
+ .region-page .site-crumb :is(a:not(:last-of-type),strong) { display:none; }
+ .region-page .site-crumb a:last-of-type { display:flex; align-items:center; gap:10px; min-height:44px; margin-block:0; font:735 14px/1.25 var(--display); text-decoration:none; }
+ .region-page .site-crumb a:last-of-type:hover { text-decoration:underline; }
+ .region-page .shell>.section-list { margin-top:0; }
+ .region-page .site-crumb a:last-of-type::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 0 1.5px 1.5px; transform:rotate(45deg); margin-left:6px; }
+ .region-page .section-list { flex:none; }
+}
+@media(max-width:760px) {
+ .city-frame tbody td:nth-of-type(1)::before { content:"Veículos"; }
+ .city-frame tbody td:nth-of-type(2)::before { content:"Participação"; }
+ .city-frame tbody td:nth-of-type(3)::before { content:"Em 12 meses"; }
+ .region-page .country-opening.mid-name h1 { font-size:clamp(33px,9.65vw,49px); }
+ .region-page .country-opening.wide-name h1 { font-size:clamp(29px,8.85vw,46px); }
+ .region-page .country-opening h1 { text-wrap:balance; }
+ .region-page .uf-tag { height:24px; min-width:33px; font-size:13px; }
+ .region-page .town-area .fleet-head { gap:0; margin-bottom:16px; }
+ .region-page .town-area .state-link { margin-top:5px; }
+ .region-page .city-frame .market-list th span { margin:0; }
+ .town-map { padding:15px 15px 0; border-radius:16px; gap:10px; }
+ .map-title strong,.map-info b { font-size:17px; }
+ .map-title span,.map-info span { font-size:14px; }
+ .map-info { padding:13px 0; gap:2px 8px; min-height:74px; }
+ .map-info .open-town { min-height:44px; }
+ .map-legend { font-size:13px; }
+ .town-map .mesh { min-height:204px; }
+ .town-tools { grid-template-columns:minmax(0,1fr) 182px; }
+ .region-page .city-frame th a { min-height:44px; padding-right:22px; gap:10px; }
+ .region-page .city-frame .market-list td { font-size:15px; }
+ .region-page .city-frame .market-list tbody tr td:first-of-type { text-align:left; }
+ .pager { font-size:15px; }
+}
+@media(max-width:510px) {
+ .town-tools { grid-template-columns:minmax(0,1fr); gap:9px; }
+ .region-page .town-tools select { font-size:15px; padding-inline:14px 36px; }
+ .region-page .state-choice svg { right:14px; }
+}
+@media(max-width:365px){
+ .region-page .country-opening.short-name h1 { font-size:10.7vw; }
+ .map-info .open-town { font-size:13px; }
+ .map-title strong { font-size:16px; }
+ .region-page .town-map { padding-inline:12px; }
+ .region-page .city-frame .market-list td { font-size:14px; }
+ .region-page .city-frame tbody tr { padding:12px; }
+}

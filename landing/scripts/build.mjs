@@ -1,3 +1,4 @@
+import { addRegions } from './content/market-region.mjs';
 import { addProAssets, renderMarketPro } from './content/market-pro.mjs';
 import fs from 'node:fs';
 import qrcode from 'qrcode-generator';
@@ -33,7 +34,7 @@ import { copyChatCaptures } from './content/ai-guide.mjs';
 import { renderPortugueseLesson } from './content/reader.mjs';
 import { searchIndexes, tollsCsv } from './content/road-data.mjs';
 import { OPEN_DATA_DIR } from './content/road-routes.mjs';
-import { renderMarket } from './content/market.mjs';
+import { renderMarket, vehicleIcons } from './content/market.mjs';
 import { openDataLicense, renderRoad } from './content/roads.mjs';
 import { renderAppHighlights } from './app-highlights.mjs';
 
@@ -408,6 +409,14 @@ export function build(options = {}) {
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
         addRoadAsset(name, content);
       }
+      addRegions(site.market, file => fs.readFileSync(path.join(root, 'content/market-locators', file), 'utf8'), addRoadAsset);
+      for (const sheet of ['market-country', 'market-models', 'market-region']) {
+        addRoadAsset(sheet + '.css', fs.readFileSync(path.join(staticDir, 'assets', sheet + '.css'), 'utf8'));
+        addRoadAsset(sheet + '.js', fs.readFileSync(path.join(tmpDir, sheet + '.js'), 'utf8'));
+      }
+      for (const name of ['market-country', ...Array.from(vehicleIcons.values(), key => 'fleet-' + key)]) {
+        addRoadAsset(name + '.svg', fs.readFileSync(path.join(staticDir, 'assets', name + '.svg'), 'utf8'));
+      }
       addRoadAsset('market-places.json', JSON.stringify(site.market.search));
       addRoadAsset('market-chart.js', fs.readFileSync(path.join(tmpDir, 'market-chart.js'), 'utf8'));
       addRoadAsset('market-tables.css', fs.readFileSync(path.join(staticDir, 'assets', 'market-tables.css'), 'utf8'));
@@ -501,6 +510,7 @@ export function build(options = {}) {
       }
     }
 
+    for (const [name, bytes] of site.market?.images || []) fs.writeFileSync(path.join(outDir, 'assets', name), bytes);
     for (const asset of [...storeAssets.values(), ...helpAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // The toll base is open data (ODbL): the reviewed file as it is, the same
@@ -697,7 +707,7 @@ export function build(options = {}) {
         html = renderPage(site, entry, origin, locale, chatGuides);
       } else if (entry.kind === 'market-pro') {
         html = renderMarketPro(site, entry, origin, locale);
-      } else if (entry.kind === 'market') {
+      } else if (entry.kind === 'market' || entry.kind === 'model') {
         html = renderMarket(site, entry, origin, locale);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {
         html = renderRoad(site, entry, origin, locale);

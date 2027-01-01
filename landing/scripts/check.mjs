@@ -218,6 +218,13 @@ export function checkDist(options = {}) {
           !content.includes('Sem cartão') || !/src="\/assets\/market-pro\.[a-f0-9]{8}\.js"/.test(content)) {
         errors.push('Mercado Pro tools or trial missing');
       }
+    } else if (route.startsWith('/mercado/modelos/')) {
+      const marker = route === '/mercado/modelos/' ? 'id="model-find"' : 'id="distribuicao"';
+      if (!content.includes(marker) || (content.match(/<h1\b/g) || []).length !== 1 ||
+          !content.includes('"BreadcrumbList"') || !content.includes('/assets/social/mercado.png') ||
+          !/src="\/assets\/market-models\.[a-f0-9]{8}\.js"/.test(content)) {
+        errors.push(`${rel} lacks model data or navigation`);
+      }
     } else if (route.startsWith('/mercado/')) {
       if ((content.match(/<h1\b/g) || []).length !== 1 || !content.includes('"BreadcrumbList"') ||
           !content.includes('data-market-search') || !content.includes('class="market-history"') ||
@@ -642,12 +649,12 @@ export function checkDist(options = {}) {
   if (emittedRoutes.has('/mercado/')) {
     try {
       const index = JSON.parse(fs.readFileSync(path.join(distDir, 'mercado/routes.json'), 'utf8'));
-      const expected = new Set([...emittedRoutes].filter((route) => route.startsWith('/mercado/') && route !== '/mercado/pro/'));
+      const expected = new Set([...emittedRoutes].filter((route) => route.startsWith('/mercado/') && route !== '/mercado/pro/' && !route.startsWith('/mercado/modelos/')));
       if (index.version !== 1 || index.routes.BR !== '/mercado/' ||
           Object.values(index.routes).some((route) => !expected.delete(route)) || expected.size) {
         errors.push('Mercado route index differs from emitted pages');
       }
-      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-chart', 'js', 4], ['market-tables', 'css', 4], ['market-places', 'json', 90], ['market-feature', 'css', 4], ['market-feature', 'js', 4], ['market-pro', 'css', 6], ['market-pro', 'js', 12], ['market-account', 'js', 10], ['market-account', 'css', 6]]) {
+      for (const [prefix, ext, kib] of [['market-country', 'css', 6], ['market-region', 'css', 4], ['market-region', 'js', 4], ['market-models', 'css', 6], ['market-country', 'js', 3], ['market-models', 'js', 4], ['market', 'css', 4], ['market', 'js', 4], ['market-chart', 'js', 4], ['market-tables', 'css', 4], ['market-places', 'json', 90], ['market-feature', 'css', 4], ['market-feature', 'js', 4], ['market-pro', 'css', 6], ['market-pro', 'js', 12], ['market-account', 'js', 10], ['market-account', 'css', 6]]) {
         const name = assetNames.find((file) => file.startsWith(prefix + '.') && file.endsWith('.' + ext));
         const bytes = fs.readFileSync(path.join(assetsDir, name));
         const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);

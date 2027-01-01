@@ -114,14 +114,14 @@ ${styles.map((href) => `  <link rel="stylesheet" href="${href}">\n`).join('')}  
 ${scripts.map((src) => `  <script type="module" src="${src}"></script>\n`).join('')}${feed ? '  <link rel="alternate" type="application/atom+xml" title="Guias do abastevo" href="/guias/feed.xml">\n' : ''}</head>`;
 }
 
-export function documentHtml({ head, bodyClass, main, locale }) {
+export function documentHtml({ head, bodyClass, main, locale, portalNav = '' }) {
   return `<!DOCTYPE html>
 <html lang="${esc(locale.htmlLang)}">
 ${head}
 <body class="${bodyClass}">
   <a href="#conteudo" class="skip-link">${esc(t(locale, 'chrome.skip'))}</a>
 
-  <!-- LEARNING_HEADER -->
+  <!-- LEARNING_HEADER -->${portalNav}
 
   <main id="conteudo" class="legal-page">
     <div class="shell">

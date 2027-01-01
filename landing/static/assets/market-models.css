@@ -1,0 +1,297 @@
+/* Exact model links in the two existing ranking tables. */
+.model-head { display:flex; align-items:center; margin-bottom:14px; gap:10px; flex-wrap:wrap; justify-content:space-between; }
+.market .model-head h3 { margin:0; }
+.model-head a,.models-page :is(.catalog-nav,.profile-links a,.catalog-total a) { display:inline-flex; gap:7px; align-items:center; font:720 14px/1.35 var(--display); text-decoration:none; letter-spacing:-.018em; color:#006848; }
+.model-head a svg { width:17px; }
+#modelos { scroll-margin-top:145px; }
+.profile-ranking .model-link { color:inherit; display:flex; min-width:0; align-items:center; gap:9px; flex:1; text-decoration:none; position:relative; }
+.model-link>img { flex:none; width:76px; height:48px; object-fit:contain; }
+.model-link>span { font:760 15px/1.23 var(--display); letter-spacing:-.02em; min-width:0; overflow-wrap:anywhere; }
+.model-link>span small { display:block; font:450 14px/1.3 var(--font-sans); color:#54635c; letter-spacing:0; margin-top:3px; }
+.model-link>.model-next { display:block; width:7px; height:7px; border:solid #62776a; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin:0 7px 0 auto; flex:none; }
+.model-link>svg { margin-left:auto; color:#66736c; flex:none; }
+.profile-ranking tbody th { display:flex; align-items:center; text-align:left; padding-block:7px; }
+.profile-ranking tbody .market-rank { flex:none; width:1.65rem; }
+.profile-ranking tbody tr:has(.model-link) { cursor:pointer; position:relative; }
+.market .profile-ranking .model-link { position:static; }
+.market .profile-ranking .model-link::after { content:""; position:absolute; inset:0; }
+.profile-ranking tbody th>.market-rank+span:last-child { display:inline-block; margin-left:85px; max-width:calc(100% - 120px); }
+@media(min-width:1024px) and (max-width:1150px) { .profile-ranking tbody th>.market-rank+span:last-child { margin-left:64px; } }
+.profile-ranking tbody tr:has(.model-link):is(:focus-within,:hover) { background:#f1faf5; }
+.profile-ranking tbody tr:is(:focus-within,:hover) .model-link { color:#006848; text-decoration:none; }
+.profile-ranking .model-link:focus-visible { outline:2px solid #006848; outline-offset:3px; border-radius:6px; }
+@media(min-width:1024px){
+ .market .fleet-ranking.profile-ranking :is(tbody,thead) tr { grid-template-columns:minmax(0,1fr) 6.4rem 7rem; }
+ .market-rankings:has(.profile-ranking) { grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); }
+ .market .market-rankings:has(.profile-ranking) .fleet-ranking tbody tr { height:auto; min-height:62px; }
+ .market .profile-ranking tbody th { padding-block:6px; }
+}
+@media(min-width:1024px) and (max-width:1150px) {
+ .profile-ranking .model-link { gap:5px; }
+ .model-link>img { width:59px; }
+ .market .fleet-ranking.profile-ranking :is(tbody,thead) tr { grid-template-columns:minmax(0,1fr) 6.1rem 6.6rem; }
+ .profile-ranking tbody .market-rank { width:21px; }
+}
+@media(min-width:545px) and (max-width:1023px) {
+ .profile-ranking tbody th { display:table-cell; }
+ .profile-ranking tbody .market-rank { display:inline-block; vertical-align:middle; }
+ .profile-ranking .model-link { display:inline-flex; width:calc(100% - 2rem); vertical-align:middle; }
+}
+@media(max-width:544px){
+ .market .fleet-ranking.profile-ranking tbody tr { padding:12px; display:grid; grid-template-columns:1fr auto; column-gap:5px; row-gap:4px; position:relative; }
+ .market .fleet-ranking.profile-ranking tbody th { display:flex; padding:0; min-height:0; }
+ .profile-ranking tbody .market-rank { width:20px; font-weight:540; }
+ .profile-ranking .model-link { gap:9px; }
+ .profile-ranking .model-link img { width:73px; height:45px; }
+ .market .profile-ranking tbody tr td { margin:0; font-size:15px; padding-block:0; }
+ .market .profile-ranking tbody tr td:first-of-type { padding-left:102px; }
+ .profile-ranking tbody th>.market-rank+span:last-child { margin-left:82px; max-width:calc(100% - 102px); }
+ .market .profile-ranking tbody tr:has(.model-link) td:first-of-type::after { content:" veículos"; font-size:13px; font-weight:450; }
+ .market .profile-ranking tbody tr:has(.model-link) td.one-vehicle:first-of-type::after { content:" veículo"; }
+ .market .profile-ranking tbody tr td:last-child { padding-right:7px; }
+ .model-head a { min-height:40px; }
+ .market .model-head { margin-bottom:8px; }
+}
+@media(max-width:365px){
+ .profile-ranking .model-link img { width:55px; }
+ .market .profile-ranking tbody tr td:first-of-type { padding-left:84px; }
+ .profile-ranking tbody th>.market-rank+span:last-child { margin-left:64px; max-width:calc(100% - 84px); }
+ .market .model-head { gap:0; }
+ .model-link>span { font-size:14px; }
+ .model-head a { font-size:13px; }
+}
+/* The vehicle pages share the public header and navigation with Mercado. */
+.models-page .shell>.site-crumb { gap:5px 11px; }
+.models-page :is(.profile,.model-index) { --muted:#505b55; color:#080c09; font:420 18px/1.42 var(--font-sans); }
+.models-page :is(.profile,.model-index) [hidden] { display:none!important; }
+.models-page :is(.profile,.model-index) :is(p,h1,h2,h3,dl,dd,figure) { margin:0; }
+.models-page :is(.profile,.model-index) :is(h1,h2,h3) { font-family:var(--display); font-weight:800; line-height:1.1; letter-spacing:-.045em; color:#050705; }
+.models-page :is(.profile,.model-index) p { color:var(--muted); }
+.models-page :is(.profile,.model-index) button { cursor:pointer; }
+.models-page :is(.profile,.model-index) :is(button,a,select,input):focus-visible { outline:3px solid var(--jade); outline-offset:3px; }
+.models-page .vehicle-intro { display:grid; grid-template-columns:minmax(0,1fr) 50%; gap:4%; align-items:center; }
+.maker { display:flex; align-items:center; gap:13px; font:780 22px/1.25 var(--display); letter-spacing:-.025em; }
+.maker img { width:auto; max-width:78px; height:32px; object-fit:contain; }
+.maker img[src*="honda."] { width:72px; }
+.maker img[src*="chevrolet."] { background:#24312c; padding:7px 10px; border-radius:7px; }
+.models-page .identity h1,.models-page .model-index h1 { margin:14px 0 17px; font-size:clamp(48px,5vw,74px); letter-spacing:-.056em; line-height:1.05; text-wrap:balance; overflow-wrap:anywhere; }
+.identity p { font-size:17px; display:flex; gap:4px 12px; flex-wrap:wrap; }
+.identity p strong { color:#17231d; font-weight:640; }
+.profile-actions { margin-top:30px; display:flex; flex-wrap:wrap; gap:10px; }
+.profile-actions a,.profile .geo-more,.model-index .more-models { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:52px; padding:10px 20px; font:720 16px/1.2 var(--display); letter-spacing:-.025em; border-radius:11px; text-decoration:none; border:1px solid #bfc9c4; background:white; color:#080b09; }
+.profile-actions .dark-button { background:#050505; color:white; border-color:black; }
+.profile-actions .dark-button:hover { background:#242624; }
+.profile-actions .soft-button:hover,.profile .geo-more:hover,.model-index .more-models:hover { background:#f3f8f5; border-color:var(--jade); }
+.vehicle-frame { border-radius:24px; background:radial-gradient(ellipse at 49% 36%,#fff 1%,#f4f8f6 60%,#e7eeea 100%); position:relative; }
+.vehicle-frame .open-image { border-radius:inherit; display:flex; width:100%; aspect-ratio:1.68; align-items:center; justify-content:center; cursor:zoom-in; }
+.vehicle-frame .open-image img { display:block; width:99%; height:99%; object-fit:contain; filter:drop-shadow(1px 10px 6px #19251a1a); }
+.vehicle-frame figcaption { position:absolute; bottom:12px; left:20px; color:#5a655e; font-size:14px; pointer-events:none; }
+.open-image span,.lightbox button { display:grid; place-items:center; width:44px; height:44px; background:white; border:1px solid #d9e2dc; border-radius:50%; position:absolute; top:16px; right:16px; color:#121c16; box-shadow:0 2px 5px #05271805; }
+.open-image:hover span,.lightbox button:hover { background:#e8fcf1; }
+.profile .lightbox { padding:0; position:fixed; margin:auto; width:min(94vw,1100px); max-width:94vw; max-height:92dvh; background:#f8faf9; border:0; border-radius:22px; }
+.lightbox::backdrop { background:#010a06af; }
+.lightbox img { display:block; width:100%; object-fit:contain; height:auto; max-height:80dvh; }
+.lightbox p { padding:0 16px 18px; text-align:center; font-size:16px; }
+html:has(.lightbox[open]) { overflow:hidden; }
+.summary-title,.profile-title,.catalog-total { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; }
+.models-page .summary-title { margin:34px 0 16px; }
+.models-page .summary-title h2 { display:flex; align-items:center; gap:11px; font-size:24px; letter-spacing:-.035em; }
+.models-page .period { display:inline-flex; align-items:center; gap:9px; border-radius:20px; padding:6px 13px; color:#065b40; background:#e4f8ef; font:640 15px/1.4 var(--font-sans); }
+.models-page .period svg { width:16px; height:16px; }
+.models-page .period i { background:currentColor; width:4px; height:4px; border-radius:50%; }
+.measurements { display:grid; grid-template-columns:1.12fr 1fr 1fr; align-items:center; padding:25px 0; border:1px solid #dfe6e2; border-radius:19px; box-shadow:0 6px 24px #112c1f08; }
+.measurements>div { padding:0 clamp(22px,2.6vw,38px); }
+.measurements>div+div { border-left:1px solid #dae4df; }
+.measurements dt { font:550 17px/1.3 var(--font-sans); color:#505b56; }
+.profile .measurements dd { font:800 clamp(30px,2.85vw,42px)/1.17 var(--display); letter-spacing:-.045em; margin-top:6px; }
+.measurements>div:first-child dd { color:#006848; }
+.measurements dd span { font:520 17px var(--font-sans); letter-spacing:0; color:#56605a; }
+.models-page main .profile-section { padding-top:44px; margin-top:44px; border-top:1px solid var(--line-soft); scroll-margin-top:65px; }
+.models-page main #distribuicao { border:0; margin:0; }
+.models-page .profile-section h2 { font-size:clamp(28px,2.85vw,40px); }
+.profile .profile-title { margin-bottom:23px; }
+.profile .profile-title p { margin-top:9px; }
+.geo-tabs,.year-tabs { display:flex; background:#f1f3f2; border-radius:12px; padding:3px; flex:none; }
+:is(.geo-tabs,.year-tabs) button { background:transparent; font:715 15px var(--display); letter-spacing:-.02em; color:#435049; padding:0 18px; min-height:44px; border:0; border-radius:10px; }
+:is(.geo-tabs,.year-tabs) button[aria-pressed="true"] { color:white; background:#060706; }
+.distribution { display:grid; gap:28px; grid-template-columns:38% minmax(0,1fr); align-items:start; }
+.distribution:has(.geo-graphic[hidden]) { display:block; }
+.geo-graphic { display:grid; align-content:center; gap:10px; position:sticky; top:88px; background:#f3f8f5; border:1px solid #e5ece8; border-radius:18px; padding:16px 18px; }
+.geo-svg svg { width:100%; height:clamp(220px,20vw,288px); display:block; overflow:visible; }
+.geo-svg path { stroke:#fff; stroke-width:6; stroke-linejoin:round; cursor:pointer; }
+.geo-svg path.active { fill:#003e33; stroke:#00704b; }
+.geo-info { text-align:center; font:670 16px var(--font-sans); color:var(--jade); }
+.geo-list,.year-table { border:1px solid var(--line-soft); border-radius:15px; overflow:hidden; }
+.profile table { width:100%; border-collapse:collapse; font-size:17px; line-height:1.35; font-variant-numeric:tabular-nums; }
+.profile :is(th,td) { padding:13px 18px; text-align:right; }
+.profile thead th { font:660 14px/1.35 var(--display); background:#f4f6f5; letter-spacing:-.015em; color:#444c48; }
+.profile th:first-child { text-align:left; }
+.profile tbody tr { border-top:1px solid var(--line-soft); }
+.profile tbody th { font:720 16px/1.35 var(--display); letter-spacing:-.025em; }
+.profile .geo-list tbody th span { display:inline-block; margin-right:11px; background:#eff3f1; padding:6px 0; border-radius:6px; width:36px; text-align:center; font:720 14px/1.2 var(--font-sans); color:#34463c; }
+.profile tbody td:last-child { color:var(--jade); font-weight:700; white-space:nowrap; }
+.profile tbody tr:is(:hover,.active) { background:#effaf4; }
+.geo-list td:last-child { width:36%; }
+.geo-list .share { display:grid; grid-template-columns:minmax(0,1fr) 70px; align-items:center; }
+.geo-list meter { width:100%; height:7px; appearance:none; background:#e5efe9; border:0; border-radius:10px; overflow:hidden; }
+.geo-list meter::-webkit-meter-bar { background:transparent; border:none; height:100%; }
+.geo-list meter::-webkit-meter-optimum-value { background:#05855b; border-radius:8px; }
+.geo-list meter::-moz-meter-bar { background:#05855b; border-radius:8px; }
+.profile .geo-more,.model-index .more-models { display:flex; margin:18px auto 0; min-height:46px; font-size:15px; }
+.geo-more[aria-expanded=true] svg { transform:rotate(180deg); }
+.models-page .profile .year-note { margin-top:14px; font-size:16px; }
+.year-chart { display:flex; flex-direction:column; gap:18px; padding:21px 24px; border-radius:18px; background:#f5f8f6; }
+.year-readout { font:700 18px/1.25 var(--display); color:#005b40; min-height:24px; }
+.year-bars { display:grid; grid-template-columns:repeat(var(--years),minmax(0,1fr)); align-items:end; height:155px; gap:clamp(1px,.28vw,5px); background:repeating-linear-gradient(to top,#d4e3db 0 1px,transparent 1px 25%); }
+.year-bars button { flex:1 1 0; display:flex; align-items:end; justify-content:stretch; background:transparent; border:0; height:100%; padding:0; }
+.year-bars i { flex:1; display:block; height:var(--value); min-height:2px; background:#69cd9d; border-radius:4px 4px 0 0; }
+.year-bars button[aria-pressed=true] i { background:var(--jade); }
+.year-axis { display:flex; justify-content:space-between; font-size:15px; color:#45534c; }
+.vehicle-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; }
+.vehicle-card { text-decoration:none; border:1px solid #dee6e1; border-radius:17px; overflow:hidden; color:inherit; min-width:0; }
+.vehicle-card:hover { border-color:#75a48c; box-shadow:0 5px 12px #112b1e0c; }
+.vehicle-card img { width:100%; display:block; background:linear-gradient(165deg,#f9fbfa,#eef4f0); object-fit:contain; aspect-ratio:1.75; height:auto; }
+.vehicle-card>div { display:grid; gap:4px; padding:15px 17px 17px; position:relative; }
+.vehicle-card span { font:490 16px/1.3 var(--font-sans); color:#526159; }
+.vehicle-card strong { font:780 20px/1.28 var(--display); letter-spacing:-.034em; overflow-wrap:anywhere; }
+.vehicle-card svg { position:absolute; top:14px; right:15px; color:var(--jade); }
+.profile .model-source>div { margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:5%; }
+.profile .model-source a { color:var(--jade); }
+.profile-links a:hover,.catalog-nav:hover,.catalog-total a:hover { text-decoration:underline; }
+.model-index header { max-width:840px; }
+.models-page .model-index h1 { font-size:clamp(38px,4.5vw,65px); }
+.catalog-controls { display:grid; grid-template-columns:1fr minmax(220px,25%); gap:15px; margin:30px 0 0; }
+.catalog-controls label { display:flex; align-items:center; position:relative; }
+.catalog-controls svg { position:absolute; left:17px; pointer-events:none; }
+.catalog-controls label:last-child svg { right:15px; left:auto; }
+.catalog-controls :is(select,input) { appearance:none; width:100%; background:white; color:#17231c; font:490 18px var(--font-sans); border-radius:12px; padding:0 20px 0 48px; min-height:54px; border:1px solid #c0cbc5; }
+.catalog-controls select { padding:0 42px 0 16px; font:700 16px var(--display); cursor:pointer; }
+.catalog-total { margin:25px 0 17px; font-size:16px; color:#38473f; }
+.model-index .more-models { margin-top:28px; }
+@media(max-width:1023px){
+ .models-page .identity h1 { font-size:clamp(40px,5.4vw,53px); }
+ .profile-actions { gap:8px; }
+ .profile-actions a { padding:10px 12px; font-size:14px; min-height:48px; gap:6px; }
+ .models-page .vehicle-intro { grid-template-columns:minmax(0,1fr) 47%; gap:3%; }
+ .profile table :is(td,th) { padding-inline:12px; }
+ .geo-list td:last-child { width:auto; }
+ .geo-list .share { display:block; }
+ .geo-list meter { display:none; }
+ .vehicle-grid { gap:14px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .vehicle-card strong { font-size:18px; }
+ .profile .vehicle-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:760px){
+ .models-page .legal-page>.shell { column-gap:8px; }
+ .models-page .section-list { flex:none; }
+ .models-page .shell>.site-crumb { font-size:14px; gap:4px 6px; }
+ .models-page .shell>.site-crumb a { min-width:0; }
+ .models-page .shell>.site-crumb:has(a+a) a:first-child { font-size:0; width:0; height:0; overflow:hidden; display:none; }
+ .models-page .shell>.site-crumb:has(a+a) { font-size:0; gap:7px; }
+ .models-page .shell>.site-crumb:has(a+a) :is(strong,a) { font-size:14px; }
+ .models-page .shell>.site-crumb:has(a+a) strong { display:none; }
+ .models-page .shell>.site-crumb:has(a+a) a::before { content:'←'; font:600 19px var(--font-sans); margin-right:7px; }
+ .models-page .vehicle-intro { grid-template-columns:1fr; gap:19px; }
+ .models-page .identity { display:contents; }
+ .vehicle-intro .maker { font-size:18px; gap:10px; }
+ .vehicle-intro .maker img { height:26px; }
+ .models-page .vehicle-intro h1 { margin:-10px 0 -9px; font-size:clamp(38px,10.3vw,51px); }
+ .models-page .vehicle-intro p { font-size:15px; gap:2px 9px; }
+ .profile-actions { grid-row:5; margin:0; }
+ .profile-actions a { flex:1; min-width:max-content; font-size:clamp(13px,3.65vw,16px); padding-inline:7px; }
+ .vehicle-frame { border-radius:17px; }
+ .vehicle-frame .open-image { aspect-ratio:1.48; }
+ .vehicle-frame figcaption { bottom:8px; left:13px; font-size:12px; }
+ .open-image span,.lightbox button { width:40px; height:40px; right:9px; top:9px; }
+ .lightbox p { font-size:14px; padding-bottom:12px; }
+ .lightbox img { padding-top:26px; }
+ .models-page .summary-title { margin:27px 0 14px; gap:9px; }
+ .models-page .summary-title h2 { font-size:20px; gap:8px; }
+ .models-page .summary-title .flag { width:24px; }
+ .models-page .period { font-size:13px; padding:6px 10px; gap:6px; }
+ .summary-title .period svg { display:none; }
+ .measurements { grid-template-columns:1fr 1fr; padding:18px; gap:14px 0; border-radius:16px; }
+ .measurements>div { padding:0; }
+ .measurements>div:first-child { grid-column:1/-1; padding-bottom:12px; border-bottom:1px solid #dae4df; }
+ .measurements>div:nth-child(2) { border:0; }
+ .measurements>div:last-child { padding-left:16px; }
+ .measurements dt { font-size:15px; }
+ .profile .measurements dd { font-size:25px; margin-top:4px; }
+ .profile .measurements>div:first-child dd { font-size:34px; }
+ .measurements dd span { font-size:14px; }
+ .models-page main .profile-section { margin-top:32px; padding-top:31px; }
+ .models-page .profile-section h2 { font-size:28px; }
+ .models-page :is(.profile-section,.model-index) p { font-size:17px; }
+ .profile-title { align-items:flex-start; gap:14px; }
+ .profile .profile-title { margin-bottom:15px; }
+ .geo-tabs,.year-tabs { width:100%; }
+ .geo-tabs button,.year-tabs button { flex:1; padding:0 4px; font-size:14px; }
+ .distribution { grid-template-columns:minmax(0,1fr); gap:14px; }
+ .geo-graphic { position:static; padding:15px 10px; }
+ .geo-svg svg { height:210px; }
+ .geo-info { font-size:15px; }
+ .profile table :is(td,th) { padding:13px 9px; font-size:14px; }
+ .profile table thead th { font-size:13px; }
+ .profile .geo-list tbody th span { display:none; }
+ .profile .geo-list.city tbody th { display:flex; align-items:center; gap:6px; }
+ .profile .geo-list.city tbody th span { display:inline; font-size:12px; padding:0; margin:0; width:20px; background:none; }
+ .profile .geo-list tbody td { white-space:nowrap; }
+ .profile tbody th { overflow-wrap:anywhere; }
+ .year-chart { padding:16px 12px; gap:10px; }
+ .year-readout { font-size:16px; }
+ .year-bars { gap:min(2px,calc(35vw / var(--years))); height:130px; }
+ .year-axis { font-size:13px; }
+ .models-page .profile .year-note { font-size:15px; }
+ .profile .model-source>div { grid-template-columns:1fr; gap:16px; margin-top:16px; }
+ .profile .model-source a { width:fit-content; }
+ .vehicle-grid,.profile .vehicle-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+ .vehicle-card { border-radius:14px; }
+ .vehicle-card img { aspect-ratio:1.4; }
+ .vehicle-card>div { padding:11px; }
+ .vehicle-card strong { font-size:16px; }
+ .vehicle-card span { font-size:14px; }
+ .vehicle-card svg { display:none; }
+ .catalog-controls { grid-template-columns:minmax(0,1fr); gap:10px; margin-top:20px; }
+ .catalog-controls :is(input,select) { min-height:48px; font-size:16px; }
+ .catalog-total { gap:6px; font-size:15px; }
+ .catalog-total a { font-size:13px; }
+}
+@media(max-width:365px){
+ .profile-actions a { font-size:12.5px; }
+ .profile-actions svg { width:15px; }
+ .measurements { padding:13px; }
+ .measurements dt { font-size:14px; }
+ .measurements dd span { font-size:13px; }
+ .profile table :is(td,th) { padding-inline:6px; font-size:13px; }
+ .profile table thead th { font-size:12px; }
+ .models-page .summary-title h2 { font-size:18px; }
+ .vehicle-card span { font-size:13px; }
+ .models-page .period { font-size:12px; }
+}
+.year-axis { position:relative; min-height:22px; }
+.year-axis span { position:absolute; transform:translateX(-50%); }
+.year-axis span:first-child { transform:none; left:0!important; }
+.year-axis span:last-child:not(:first-child) { transform:none; left:auto!important; right:0; }
+.distribution.city-mode .geo-list::before { display:block; content:"Cidades com mais registros · até 10 posições"; padding:14px 18px; font-weight:660; font-size:16px; }
+.geo-svg path:focus-visible { outline:none; stroke:#061a10; stroke-width:14; }
+.geo-graphic:has(.geo-svg svg) + .geo-detail .uf tbody tr { cursor:pointer; }
+@media(min-width:1024px){.profile .vehicle-grid:has(.vehicle-card:only-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.models-page .vehicle-intro:not(:has(figure)) { grid-template-columns: minmax(0, 1fr); }
+.models-page .vehicle-intro:not(:has(figure)) .profile-actions { grid-row:auto; width:min(100%,450px); }
+@media(min-width: 980px) {
+  .models-page .vehicle-intro:not(:has(figure)) .identity { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; column-gap:2rem; }
+  .vehicle-intro:not(:has(figure)) .identity > :not(.profile-actions) { grid-column:1; }
+  .models-page .vehicle-intro:not(:has(figure)) .profile-actions { grid-column:2; grid-row:1 / 4; margin:0; }
+}
+.models-page .vehicle-card strong, .models-page .vehicle-card span { overflow-wrap: anywhere; }
+.models-page .vehicle-card div::after { content:"→"; grid-column:2; grid-row:3; color:var(--jade); align-self:center; }
+.models-page .vehicle-card div { grid-template-columns:minmax(0,1fr) auto; }
+.models-page .vehicle-card div>:is(span:first-child,strong) { grid-column:1 / -1; }
+
+.models-page .distribution:not(:has(.geo-graphic:not([hidden]))) { grid-template-columns: 1fr; }
+.profile-ranking .model-link:not(:has(img)) { padding-block: 4px; }
+@media(max-width: 767px) {
+  .market .profile-ranking tbody tr:not(:has(img)) td:first-of-type { padding-left: 20px; }
+  .market .profile-ranking tbody tr:has(.model-link) td:last-child { align-self: center; }
+}
