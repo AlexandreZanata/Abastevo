@@ -135,12 +135,12 @@ def Row.valid (r : Row) : Bool :=
        decide (r.unitRate ≠ 0)) && r.shape
 
 /-- The rate of the service tax of a city is at most 5%, and at least 2% unless the row says that the floor does not
-apply. The word ADJUSTED lowers that floor only from 2029, to 1.8%, and from 2030, to 1.6%: before 2029 there is no
-step, so it changes nothing. -/
+apply. The word ADJUSTED lowers that floor only for a row that starts in 2029, to 1.8%, or in 2030, to 1.6%: before 2029
+there is no step, and after 2030 no date is calculated, so there it changes nothing. -/
 @[rule "B-BR-FIS-157"]
 theorem a_city_rate_is_between_two_and_five_percent (r : Row) (h : r.valid = true) (iss : r.tax = "ISS") :
     r.rate ≤ 5 * onePercent ∧ (r.exempt = false →
-      (r.transition = "STATUTORY" ∨ r.since / 10000 < 2029 → 2 * onePercent ≤ r.rate) ∧
+      (r.transition = "STATUTORY" ∨ r.since / 10000 < 2029 ∨ 2030 < r.since / 10000 → 2 * onePercent ≤ r.rate) ∧
       (r.since / 10000 < 2030 → 1800000 ≤ r.rate) ∧ 1600000 ≤ r.rate) := by
   simp only [Row.valid, Row.shape, iss, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
   refine ⟨h.2.1.2, fun e => ?_⟩
@@ -148,7 +148,7 @@ theorem a_city_rate_is_between_two_and_five_percent (r : Row) (h : r.valid = tru
   by_cases a : r.transition = "ADJUSTED"
   · simp only [Row.floor, a, ite_true, step, onePercent] at x ⊢
     refine ⟨fun s => ?_, fun s => ?_, ?_⟩
-    · have : r.since / 10000 < 2029 := s.resolve_left (by decide)
+    · have : r.since / 10000 < 2029 ∨ 2030 < r.since / 10000 := s.resolve_left (by decide)
       split at x <;> (try split at x) <;> omega
     · split at x <;> (try split at x) <;> omega
     · split at x <;> (try split at x) <;> omega

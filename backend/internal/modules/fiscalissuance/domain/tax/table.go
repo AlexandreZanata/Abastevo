@@ -254,8 +254,9 @@ func (r RateRow) valid() bool {
 }
 
 // floor is 2% of LC 116/2003 art. 8-A. An adjusted rate already contains the
-// step of its year, so its floor contains it too. The steps only go down, so
-// the first day of the row has the highest floor (B-BR-FIS-157).
+// step of its year, so its floor contains it too. Up to 2030, the last year
+// that is calculated, the steps only go down, so the first day of the row has
+// the highest floor (B-BR-FIS-157).
 func (r RateRow) floor() Rate {
 	if r.Transition == Adjusted {
 		return 2 * OnePercent / 10 * Rate(tenths(r.Period.From))

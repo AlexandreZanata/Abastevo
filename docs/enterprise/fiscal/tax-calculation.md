@@ -64,9 +64,10 @@ has reviewed the engine, its vectors or this reading of the sources.
   row is exempt, an ISS row must be at least 2% and at most 5%, and a deduction
   or benefit cannot take ISS below 2% of the full price. An `ADJUSTED` row
   already contains the factor of B-BR-FIS-155, so its floor contains it too:
-  2% times the factor of its first day, 1.8% from 2029 and 1.6% from 2030.
-  Before 2029 no factor exists, so an adjusted row below 2% is refused like
-  any other. Net value subtracts
+  1.8% for a row that starts in 2029 and 1.6% for a row that starts in 2030.
+  Before 2029 no factor exists, and after 2030 no date is calculated, so an
+  adjusted row that starts in another year has the floor of 2% like any
+  other. Net value subtracts
   both discounts and withheld amounts. ISS withholding changes the net value,
   not the tax. CBS/IBS exclude ISS from their base.
 - **B-BR-FIS-158. Allocation and reconciliation.** Allocate a discount in
