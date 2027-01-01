@@ -53,9 +53,9 @@ comparison. A comparison records two to six distinct active suppliers, part
 and labour descriptions and cent amounts, time to deliver, warranty, validity,
 the selection and its explanation. The signed choice binds the selected
 supplier and exact total to the order. It creates no expense. The list shows
-the comparison attached to the latest quote revision. A later single quote
-removes the comparison from the active view. Its signed receipt still records
-the earlier offers and choice.
+the comparison attached to the latest quote revision, also after the vehicle
+is handed over or returned. A later single quote removes the comparison from
+the active view. Its signed receipt still records the earlier offers and choice.
 
 For an odometer target, the panel can read an authorized `service_window`
 from the latest meter view. The first and last eligible readings from the
@@ -110,7 +110,7 @@ installation until the workshop reconciles the records.
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
 
-The approval limits of B-BR-EMP-746 hold for the selected quote. Where they ask for more than one person, an approval that is not the last one is a step: the order stays `QUOTED` at the same revision and no work can start. The next approval is from another person, who is not the requester, the selector, an earlier approver or a substitute of one of them. The steps judge one quote: another quote starts again, and a hold of the vehicle does not. Any reviewer may return or reject the quote at any time. `approvals` says how many people are needed, which approvals exist and whether the reader may give the next one. The database refuses the last approval without the earlier ones.
+The approval limits of B-BR-EMP-746 hold for the selected quote. Where they ask for more than one person, an approval that is not the last one is a step: the order stays `QUOTED` at the same revision and no work can start. The next approval is from another person, who is not the requester, the selector, an earlier approver or a substitute of one of them. The steps judge one quote: another quote starts again, and a hold of the vehicle does not. The server of 3.1.117 writes a quote on the order only: an approval of an earlier quote counts for it only with the same supplier, total and validity day, and a hold of the vehicle starts it again. Any reviewer may return or reject the quote at any time. `approvals` says how many people are needed, which approvals exist and whether the reader may give the next one. The database refuses the last approval without the earlier ones.
 
 A new invoice reference must resolve to a stored organization document created by the attaching membership. Closing rechecks a previously attached document and retains an invoice supplied at closing. Browsing a work order grants no content capability. A reference is synthetic receipt evidence, without any assertion of fiscal validation.
 
@@ -212,7 +212,7 @@ Corrective maintenance and work orders:
 
 Unavailability and return to operation:
 
-- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)).
+- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)). Nobody knows when an open hold ends and nothing estimates it, so the period covers every later window, also months ahead, until the return is recorded (BR-MAINT-034). A reservation confirmed before the hold stays.
 - **BR-MAINT-033 — When a hold starts.** A hold starts when the work order enters `IN_EXECUTION`, or earlier when a manager hands the asset over; one work order may have several holds when the asset is released while a part is awaited.
 - **BR-MAINT-034 — Return to operation is explicit.** A hold ends only by the return command of a member with `maint.workorder.manage`, with the instant and, when the asset has a meter, a reading; completing the work order does not end the hold, and a work order with an open hold cannot be closed (`HOLD_OPEN`).
 - **BR-MAINT-035 — Unavailable time is measured.** Unavailability of an asset in a period is the sum of its hold durations in seconds inside the period; holds that overlap count once.

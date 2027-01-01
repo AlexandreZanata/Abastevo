@@ -3,6 +3,7 @@
 package adapters_test
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
@@ -146,4 +147,53 @@ func TestAssignedDriverCanOnlyRequestAndManageOwnReservation(t *testing.T) {
 		t.Fatal(v)
 	}
 	call(driver, mine+"cancel", cancel(), 200, "")
+}
+
+// BR-MAINT-032, B-BR-EMP-295: the free time that a driver reads is time that the
+// driver can ask for. A vehicle in the workshop has none until it returns.
+func TestAVehicleInTheWorkshopHasNoFreeTimeForItsDriver(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	fx := devicesFixture(t)
+	router, _ := auditorRouter(t, fx)
+	owner, driver := matrixNewPerson(t, fx, router), matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	matrixAssign(t, fx, driver, "DRIVER", "ORG", "ACTIVE")
+	asset := matrixAssignableAsset(t, fx, router, owner)
+	org := "/v1/orgs/" + fx.scope.OrgID().String()
+	call := func(who matrixPerson, path string, in map[string]any, want int, code string) map[string]any {
+		t.Helper()
+		return matrixCall(t, fx, router, who, org+path, in, want, code, "", nil)
+	}
+	write := func(fields map[string]any) map[string]any {
+		maps.Copy(fields, map[string]any{"schema_version": 1, "operation_id": onboardingID(t)})
+		return fields
+	}
+	start := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	stamp := func(offset time.Duration) string { return start.Add(offset).Format(time.RFC3339) }
+	reservations := "/fleet/assets/" + asset + "/reservations/mine/"
+	request := func(from time.Duration, want int, code string) map[string]any {
+		t.Helper()
+		return call(driver, reservations+"request", write(map[string]any{"purpose": "Synthetic arrangements", "starts_at": stamp(from), "ends_at": stamp(from + time.Hour)}), want, code)
+	}
+	// A reservation that was confirmed before the workshop stays.
+	shown := func(step string, free int) {
+		t.Helper()
+		v := call(driver, reservations+"list", map[string]any{"starts_at": stamp(0), "ends_at": stamp(4 * time.Hour)}, 200, "")
+		items := v["items"].([]any)
+		if len(v["free"].([]any)) != free || len(items) != 1 || items[0].(map[string]any)["state"] != "CONFIRMED" {
+			t.Fatal(step, v)
+		}
+	}
+	call(owner, "/fleet/assets/"+asset+"/assignments/create", write(map[string]any{"kind": "ADDITIONAL", "employee_ids": []string{driver.employee}}), 201, "")
+	booked := request(0, 200, "")["reservation_id"].(string)
+	call(owner, "/fleet/assets/"+asset+"/reservations/"+booked+"/confirm", write(map[string]any{}), 200, "")
+	shown("before", 1)
+	order := call(owner, "/maintenance/work-orders/save", write(map[string]any{"action": "CREATE", "asset_id": asset, "kind": "CORRECTIVE", "description": "Synthetic repair"}), 200, "")["result"].(map[string]any)["work_order_id"]
+	shown("an order without a hand over", 1)
+	call(owner, "/maintenance/work-orders/save", write(map[string]any{"action": "START_HOLD", "work_order_id": order, "revision": 1}), 200, "")
+	request(2*time.Hour, 409, "RESERVATION_CONFLICT")
+	shown("in the workshop", 0)
+	call(owner, "/maintenance/work-orders/save", write(map[string]any{"action": "RELEASE_HOLD", "work_order_id": order, "revision": 2, "missing_reading_reason": "Synthetic display off"}), 200, "")
+	shown("returned", 1)
+	request(2*time.Hour, 200, "")
 }

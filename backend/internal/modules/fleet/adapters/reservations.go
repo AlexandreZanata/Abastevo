@@ -293,21 +293,31 @@ func (s *AssetStore) settleDueTx(ctx context.Context, tx pgx.Tx, scope kernel.Or
 	return nil
 }
 
+// openHold answers the open maintenance hold of the asset. Nobody knows when it
+// ends, so it reaches every later window like a block without an end
+// (BR-MAINT-032).
+func (s *AssetStore) openHold(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset string, now time.Time) (*fleet.HoldFact, error) {
+	if s.MaintenanceHolds == nil {
+		return nil, nil
+	}
+	held, err := s.MaintenanceHolds.MaintenanceHoldsDBTX(ctx, tx, scope, asset, now)
+	if err != nil || len(held.Holds) == 0 {
+		return nil, err
+	}
+	return &held.Holds[0], nil
+}
+
 // windowConflict reports the earliest CONFIRMED window or block overlapping
 // the window, or the open maintenance hold of the asset, as a
-// ReservationConflict that carries only that window. Nobody knows when an open
-// hold ends, so it reaches every later window like a block without an end
-// (BR-MAINT-032).
+// ReservationConflict that carries only that window.
 func (s *AssetStore) windowConflict(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset, id string, window fleet.ReservationWindow, now time.Time) error {
 	queries, org := q.New(tx), scope.OrgID().String()
-	if s.MaintenanceHolds != nil {
-		held, err := s.MaintenanceHolds.MaintenanceHoldsDBTX(ctx, tx, scope, asset, now)
-		if err != nil {
-			return err
-		}
-		if len(held.Holds) > 0 {
-			return app.NewReservationConflict(held.Holds[0].From, nil)
-		}
+	hold, err := s.openHold(ctx, tx, scope, asset, now)
+	if err != nil {
+		return err
+	}
+	if hold != nil {
+		return app.NewReservationConflict(hold.From, nil)
 	}
 	row, err := queries.ConfirmedConflict(ctx, q.ConfirmedConflictParams{OrgID: org, AssetID: asset, ID: id, StartsAt: timestamp(window.From), EndsAt: timestamp(window.To)})
 	if err == nil {

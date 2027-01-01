@@ -157,3 +157,39 @@ func TestQuotesOfAnOrderStayAsHistory(t *testing.T) {
 		t.Fatal("a stored quote changed")
 	}
 }
+
+// BR-MAINT-021, BR-MAINT-033: the person who decides reads the proposals that
+// were compared, also when the vehicle is handed over or returned in between.
+func TestAHoldKeepsTheComparisonOfTheQuote(t *testing.T) {
+	x := payableHTTP(t)
+	var offers []any
+	for _, name := range []string{"A", "B"} {
+		shop := onboardingID(t)
+		x.ask(t, x.owner, "/fleet/suppliers/create", map[string]any{"schema_version": 1, "operation_id": shop, "kinds": []string{"WORKSHOP"}, "name": "Synthetic workshop " + name}, 201, "")
+		offers = append(offers, map[string]any{"supplier_id": shop, "parts": "Synthetic pads", "parts_cents": 60000, "service": "", "labor_cents": 0, "days": 2, "warranty_days": 90, "valid_until": "2099-03-31"})
+	}
+	shop := offers[1].(map[string]any)["supplier_id"]
+	order := x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, 0, map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic repair"}), 200, "")["result"].(map[string]any)["work_order_id"].(string)
+	shown := func(step string, who matrixPerson, path, state string) {
+		t.Helper()
+		got := x.ask(t, who, path, map[string]any{}, 200, "")["work_orders"].([]any)[0].(map[string]any)
+		comparison, _ := got["comparison"].(map[string]any)
+		offered, _ := comparison["offers"].([]any)
+		if got["state"] != state || comparison["reason"] != "Synthetic warranty" || comparison["selected"] != shop || len(offered) != 2 || comparison["revision"] != float64(2) {
+			t.Fatal(step, path, got["state"], got["comparison"])
+		}
+	}
+	const orders, reviews = "/maintenance/work-orders/list", "/maintenance/work-orders/review/list"
+	x.step(t, order, 1, "QUOTE", map[string]any{"selected_quote_cents": 60000, "supplier_id": shop, "quote_valid_until": "2099-03-31", "comparison": map[string]any{"reason": "Synthetic warranty", "offers": offers}}, 200, "")
+	shown("quoted", x.finance, reviews, "QUOTED")
+	shown("quoted", x.owner, orders, "QUOTED")
+	x.step(t, order, 2, "START_HOLD", nil, 200, "")
+	shown("handed over", x.finance, reviews, "QUOTED")
+	shown("handed over", x.owner, orders, "QUOTED")
+	x.step(t, order, 3, "RELEASE_HOLD", map[string]any{"missing_reading_reason": "Synthetic display off"}, 200, "")
+	shown("returned", x.finance, reviews, "QUOTED")
+	shown("returned", x.owner, orders, "QUOTED")
+	x.ask(t, x.finance, "/maintenance/work-orders/review/decide", advanceCommand(t, 4, map[string]any{"work_order_id": order, "decision": "APPROVE", "approved_cents": 60000, "reason": "Synthetic approval"}), 200, "")
+	x.step(t, order, 5, "START_HOLD", nil, 200, "")
+	shown("approved and handed over", x.owner, orders, "APPROVED")
+}

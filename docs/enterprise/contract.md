@@ -4828,11 +4828,13 @@ Evidence.
   whose end nobody knows yet (BR-MAINT-032), changes nothing and answers `RESERVATION_CONFLICT` (409) whose
   details carry only the conflicting window — its start and, when it has one,
   its end — never the other record's identifier, requester, employee,
-  purpose, note or kind. `REQUESTED` windows may overlap each other until one
-  is confirmed. The database enforces non-overlap with an exclusion
-  constraint and refuses a confirmation over a block; commands are serialised
-  under the organization root lock, so of two concurrent overlapping
-  confirmations exactly one commits and the other receives the winner's window.
+  purpose, note or kind. The free time that an assigned driver reads is the
+  time that this rule accepts, so a vehicle in an open hold has none.
+  `REQUESTED` windows may overlap each other until one is confirmed. The
+  database enforces non-overlap with an exclusion constraint and refuses a
+  confirmation over a block; commands are serialised under the organization
+  root lock, so of two concurrent overlapping confirmations exactly one commits
+  and the other receives the winner's window.
 - **B-BR-EMP-296 — Time-driven outcomes are derived at read time, settled by a
   job and before any reservation command.** A `REQUESTED` reservation is
   `EXPIRED` from its start; a `CONFIRMED` one is `NO_SHOW` from its no-show
@@ -7837,8 +7839,9 @@ Evidence.
   `fleet.reservation.manage` confirms it in the vehicle agenda. When the
   agenda just read already has a requested or confirmed reservation with the
   exact window of the mission, the board says so and offers no second request.
-  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says the
-  vehicle is taken at that time; every other answer follows B-BR-EMP-473.
+  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says that the
+  vehicle is taken at that time or is in the workshop, where only the return in
+  its work order frees it; every other answer follows B-BR-EMP-473.
 - **BUC-EMP-417 — The truck of tomorrow's delivery.** Ana planned the delivery
   of tomorrow 08:00–10:00 with FR-001 and asks for its reservation, "Entrega no
   cliente". The mission says the reservation was asked for and is not confirmed.
@@ -7923,9 +7926,9 @@ Evidence.
   for the mission's planned window is created, linked to the mission, with
   no reserved employee and the 60-minute no-show tolerance, after settling
   the vehicle's due outcomes; a window that has started is
-  `VALIDATION_FAILED`, an overlap with a confirmed window or a block is
-  `RESERVATION_CONFLICT` showing only that window. The mission gains a
-  `RESERVE` revision keeping its state, assignee and answer; one
+  `VALIDATION_FAILED`, an overlap with a confirmed window, a block or an open
+  maintenance hold is `RESERVATION_CONFLICT` showing only that window. The
+  mission gains a `RESERVE` revision keeping its state, assignee and answer; one
   `trip.mission.reservation_requested` audit event, the mission command and
   the fleet `REQUEST` receipts are written and the outcome job is queued.
   Confirmation and cancellation stay under `fleet.reservation.manage`. In

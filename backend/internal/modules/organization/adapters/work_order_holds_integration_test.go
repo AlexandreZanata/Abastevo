@@ -37,13 +37,17 @@ func TestTheVehicleLeavesServiceAndReturnsMoreThanOnce(t *testing.T) {
 		t.Fatal("handed over before the execution", got)
 	}
 	x.step(t, order, 2, "START_HOLD", nil, 409, "CONFLICT")
-	// An asset in the workshop takes no reservation until it returns.
+	// An asset in the workshop takes no reservation until it returns. An open hold
+	// has no end, so a window months ahead is inside it too.
+	const day = 24 * 60
 	reserve := func(want int, window string) {
-		status, got := x.send(x.owner, "/fleet/assets/"+x.vehicle.AssetID+"/reservations/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t),
-			"purpose": "Synthetic round", "starts_at": at(-60), "ends_at": at(-120)})
-		refusal, _ := got["error"].(map[string]any)
-		if status != want || want == 409 && fmt.Sprint(refusal["code"], refusal["details"]) != window {
-			t.Fatal("reservation", status, got)
+		for _, ahead := range []int{0, 1, 150} {
+			status, got := x.send(x.owner, "/fleet/assets/"+x.vehicle.AssetID+"/reservations/request", map[string]any{"schema_version": 1, "operation_id": onboardingID(t),
+				"purpose": "Synthetic round", "starts_at": at(-60 - ahead*day), "ends_at": at(-120 - ahead*day)})
+			refusal, _ := got["error"].(map[string]any)
+			if status != want || want == 409 && fmt.Sprint(refusal["code"], refusal["details"]) != window {
+				t.Fatal("reservation", ahead, status, got)
+			}
 		}
 	}
 	reserve(409, "RESERVATION_CONFLICT[map[code:STARTS_AT field:conflict_window instant:"+at(90)+"]]")
@@ -86,13 +90,24 @@ func TestTheVehicleLeavesServiceAndReturnsMoreThanOnce(t *testing.T) {
 	// An order with an open hold is not closed.
 	line := []any{map[string]any{"kind": "SERVICE", "quantity_milli": 3600, "unit_price_milli": 100000}}
 	x.step(t, order, 7, "COMPLETE", map[string]any{"lines": line, "paid_cents": 36000}, 422, "READING_REQUIRED")
-	x.step(t, order, 7, "COMPLETE", map[string]any{"lines": line, "paid_cents": 36000, "occurred_at": at(20), "reading_odometer_m": meter + 50000}, 200, "")
+	// BR-MAINT-026: the completion needs the executed lines and the paid total,
+	// which the closing posts as the cost.
+	done := map[string]any{"lines": line, "paid_cents": 36000, "occurred_at": at(20), "reading_odometer_m": meter + 50000}
+	for _, missing := range []string{"lines", "paid_cents"} {
+		less := maps.Clone(done)
+		delete(less, missing)
+		x.step(t, order, 7, "COMPLETE", less, 422, "VALIDATION_FAILED")
+	}
+	x.step(t, order, 7, "COMPLETE", map[string]any{"lines": []any{}, "paid_cents": 36000, "occurred_at": at(20), "reading_odometer_m": meter + 50000}, 422, "VALIDATION_FAILED")
+	x.step(t, order, 7, "COMPLETE", done, 200, "")
 	if got := x.value(t, `SELECT (completed_at=$3::timestamptz AND hold_open AND hold_ended_at IS NULL)::text FROM org_work_orders WHERE org_id=$1 AND id=$2`, order, at(20)); got != "true" {
 		t.Fatal("completion instant", got)
 	}
 	x.step(t, order, 8, "CLOSE", nil, 409, "HOLD_OPEN")
 	x.step(t, order, 8, "RELEASE_HOLD", map[string]any{"occurred_at": at(10), "reading_odometer_m": meter + 50000}, 200, "")
-	x.step(t, order, 9, "CLOSE", nil, 200, "")
+	if got := x.step(t, order, 9, "CLOSE", nil, 200, ""); got["recognized_expense_cents"] != float64(36000) {
+		t.Fatal("the cost of the order", got)
+	}
 	if got := x.availability(t); got != "AVAILABLE" {
 		t.Fatal("after the last return", got)
 	}

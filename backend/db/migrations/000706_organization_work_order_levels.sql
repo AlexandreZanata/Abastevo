@@ -7,10 +7,14 @@ ALTER TABLE org_approval_steps DROP CONSTRAINT org_approval_steps_source_kind_ch
 
 -- The version that the approvals judge: the revision in which the quote of now
 -- was chosen. A hold of the vehicle changes the revision of the order and not the
--- quote. An order without a kept quote (before 000701) counts its own revision.
+-- quote. The server before 000701 writes a quote on the order only, also after a
+-- return to its version, so the last kept quote counts only while it is the quote
+-- of the order. Without one, the order counts its own revision.
 CREATE FUNCTION org_work_order_quote_version(selected_org UUID,selected_order UUID) RETURNS BIGINT LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT COALESCE((SELECT q.order_revision FROM public.org_work_order_quotes q
-   WHERE (q.org_id,q.work_order_id)=(o.org_id,o.id) AND q.selected ORDER BY q.order_revision DESC LIMIT 1),o.revision)
+ SELECT COALESCE((SELECT q.order_revision FROM (
+   SELECT x.order_revision,x.supplier_id,x.total_cents,x.valid_until FROM public.org_work_order_quotes x
+   WHERE (x.org_id,x.work_order_id)=(o.org_id,o.id) AND x.selected ORDER BY x.order_revision DESC LIMIT 1) q
+  WHERE (q.supplier_id,q.total_cents,q.valid_until) IS NOT DISTINCT FROM (o.supplier_id,o.selected_quote_cents,o.quote_valid_until)),o.revision)
  FROM public.org_work_orders o WHERE (o.org_id,o.id)=(selected_org,selected_order)
 $$;
 
