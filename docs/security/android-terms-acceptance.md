@@ -56,6 +56,11 @@ its confirmation step is refined here.
   It never grants the optional training consent, never ticks it and never
   changes what the server holds. No "general advance consent" is introduced
   (B-BR-STOREPRIV-01).
+- **B-BR-STOREPRIV-01 — No general advance consent.** Accepting or revoking
+  the mandatory Terms of Use and Privacy Policy is stored in its own preference
+  record (`TermsAcceptancePrefsStore`) and never grants optional processing
+  consent (such as training data consent in `TrainingConsentStateStore`) and
+  never cancels or alters a queued offline revocation.
 - **B-BR-TA06 — Corrupt or foreign data.** An unreadable, partial, future-dated
   or blank stored record counts as no record.
 

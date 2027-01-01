@@ -1,3 +1,3 @@
 [
-{"rule": "B-BR-STOREPRIV-01", "title": "", "doc": "docs/security/android-terms-acceptance.md", "kind": "interface", "state": "open", "code": [], "tests": [], "models": [], "note": "Only B-BR-TA05 names it, as the source of \"no general advance consent\"; no document defines it."}
+{"rule": "B-BR-STOREPRIV-01", "title": "No general advance consent", "doc": "docs/security/android-terms-acceptance.md", "kind": "interface", "state": "tested", "code": ["data/src/main/kotlin/com/anpfuel/data/local/preferences/TermsAcceptancePrefsStore.kt", "data/src/main/kotlin/com/anpfuel/data/local/preferences/TrainingConsentStateStore.kt"], "tests": ["data/src/test/kotlin/com/anpfuel/data/local/preferences/TermsConsentIsolationTest.kt"], "models": [], "note": "Verified that accepting mandatory terms creates only its own record without granting optional training consent, and revoking or re-accepting terms leaves a queued offline training-consent revocation intact."}
 ]
