@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 
 type State = Maintenance['state'];
@@ -64,7 +64,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   const order = make(add, 'details', 'new-order');
   make(order, 'summary', '', 'Abrir ordem de serviço');
   const create = form(order, 'order-form'), fields = area(create, 'field-grid');
-  const kind = select(fields, 'kind', 'Tipo de manutenção', KINDS);
+  const kind = select(fields, 'kind', 'Tipo de manutenção', NEW_KINDS);
   const description = input(fields, 'description', 'Descrição do serviço'); description.maxLength = 1000;
   const tolerance = input(fields, 'tolerance', 'Tolerância sobre o valor aprovado (%)', 'number');
   tolerance.min = '0'; tolerance.max = '100'; tolerance.defaultValue = '10';

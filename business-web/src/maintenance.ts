@@ -9,6 +9,8 @@ import { supplierNames, type SupplierName } from './suppliers.js';
 export const TABS = { plans: 'maint.plan.manage', orders: 'maint.workorder.manage', review: 'maint.workorder.review' };
 export const DUE = { UPCOMING: 'Próxima', DUE: 'Vencendo', OVERDUE: 'Vencida', SKIPPED: 'Dispensada', DONE: 'Concluída' };
 export const KINDS = { CORRECTIVE: 'Corretiva', PREVENTIVE: 'Preventiva', INSPECTION: 'Inspeção' };
+// New orders are corrective or preventive; an older inspection stays readable.
+export const NEW_KINDS = { CORRECTIVE: KINDS.CORRECTIVE, PREVENTIVE: KINDS.PREVENTIVE };
 export const LINES = { SERVICE: 'Serviço', PART: 'Peça', LABOR: 'Mão de obra' };
 export const STATES = { DRAFT: 'Rascunho', REQUESTED: 'Solicitada', QUOTED: 'Orçada', APPROVED: 'Aprovada', SCHEDULED: 'Agendada',
   IN_EXECUTION: 'Em execução', COMPLETED: 'Concluída', CLOSED: 'Fechada', REJECTED: 'Recusada', CANCELLED: 'Cancelada' };
@@ -374,7 +376,7 @@ export class Maintenance extends CompanyPanel<State> {
   #offered(id?: string) { return !id || this.state.suppliers.some(v => v.id === id && !v.archived); }
   async create(asset: string, v: Fields, operation: string) {
     if (!this.#canCreate('orders', asset)) return;
-    if (!known(KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100 || !this.#offered(v.supplier)) {
+    if (!known(NEW_KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100 || !this.#offered(v.supplier)) {
       this.message('Confira o tipo, a descrição e a tolerância de 0 a 100%.'); return;
     }
     await this.#submit('orders', { action: 'CREATE', asset_id: asset, kind: v.kind, description: v.description!.trim(),

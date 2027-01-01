@@ -1196,6 +1196,7 @@ sql:
       - db/migrations/000701_organization_work_order_quotes.sql
       - db/migrations/000702_organization_work_order_holds.sql
       - db/migrations/000703_organization_fueling_in_maintenance.sql
+      - db/migrations/000704_organization_work_order_numbers.sql
     gen:
       go:
         package: intelligence

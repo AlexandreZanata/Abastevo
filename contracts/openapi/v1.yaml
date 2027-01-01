@@ -79682,7 +79682,7 @@ components:
         action: {type: string}
         work_order_id: {type: string}
         asset_id: {type: string}
-        kind: {type: string}
+        kind: {type: string, description: 'CREATE: PREVENTIVE or CORRECTIVE, the default. INSPECTION is only read on older orders.'}
         origin_kind: {type: string}
         origin_id: {type: string}
         supplier_id: {type: string}

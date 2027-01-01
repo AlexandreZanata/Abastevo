@@ -743,6 +743,10 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			if kind == "" {
 				kind = "CORRECTIVE"
 			}
+			// BR-MAINT-018: an inspection is a service of a plan, not a kind of order.
+			if kind != "CORRECTIVE" && kind != "PREVENTIVE" {
+				return app.ErrInvalid
+			}
 			originKind := in.OriginKind
 			if originKind == "" {
 				originKind = "MANUAL"
