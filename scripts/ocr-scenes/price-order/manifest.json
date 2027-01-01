@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "locale": "pt-BR",
+  "provenance": "Synthetic challenge only. Google Nano Banana via Antigravity CLI, manual visual transcription from pixels. Fictional amounts. Source JPEGs copied byte-for-byte.",
+  "samples": [
+    {
+      "file": "01.jpg",
+      "sha256": "43bf6938b7430720d07cd79c7ff6dea0480aae1ee4508fcc73f0331769409051",
+      "width": 864,
+      "height": 1152,
+      "bytes": 774654,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "totem",
+        "printed",
+        "three-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4079
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5829
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6319
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "02.jpg",
+      "sha256": "08ff9b0c254b1164597b3e7ee52c81eacd4abf0e02d9c322f7cbbe3f8c756972",
+      "width": 1152,
+      "height": 864,
+      "bytes": 798483,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "board",
+        "mixed-row-order",
+        "pix",
+        "three-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6287
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5994
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3875
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6102
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "PIX"
+    },
+    {
+      "file": "03.jpg",
+      "sha256": "061127c0583b763efb5a4fef2cd20502ef71a06470a0d7dd0d16482a8c34fdbd",
+      "width": 1152,
+      "height": 864,
+      "bytes": 701373,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "totem",
+        "night",
+        "led",
+        "three-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6219
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5879
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    }
+  ]
+}

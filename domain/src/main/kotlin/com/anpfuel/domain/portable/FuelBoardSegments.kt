@@ -55,9 +55,29 @@ object FuelBoardSegments {
         }.groupBy { it.label }
         // A missing decimal mark may be a dark display. Keep the normal crop retries in that case.
         if (aligned.size != names.size) return empty
-        val prices = aligned.mapNotNull { (label, candidates) ->
+        val readings = aligned.mapNotNull { (label, candidates) ->
             candidates.singleOrNull()?.takeUnless { it.clipped }?.let { point -> board.price(point)?.let { label to it } }
         }.toMap()
+        val prices = readings.filterValues { it.pattern == null }.mapValues { it.value.token }.toMutableMap()
+        // A reflection inside one digit can look like a second decimal point. Only the
+        // position of three or more complete displays may disambiguate it, never their prices.
+        if (prices.size >= 3 && prices.size == names.size - 1) {
+            val other = names.single { it !in prices }
+            val marks = aligned.getValue(other)
+            val reading = readings[other]
+            if (reading?.pattern?.accepts(prices.size) == true) {
+                prices[other] = reading.token
+            } else if (marks.size == 2 && marks.none { it.clipped }) {
+                val column = prices.keys.map { aligned.getValue(it).single().x }
+                val reference = column.average()
+                if (column.all { abs(it - reference) <= pitch * .04 } &&
+                    marks.any { abs(it.x - reference) > pitch * .08 }
+                ) {
+                    val mark = marks.singleOrNull { abs(it.x - reference) <= pitch * .04 }
+                    if (mark != null) board.price(mark)?.takeIf { it.pattern == null }?.let { prices[other] = it.token }
+                }
+            }
+        }
         if (prices.size < 2 || prices.values.maxOf { it.cx } - prices.values.minOf { it.cx } >= pitch * 0.65) {
             return empty
         }
@@ -68,7 +88,20 @@ object FuelBoardSegments {
                 (marks.maxOf { it.x } + pitch * 1.3).toInt().coerceAtMost(width),
                 (marks.maxOf { it.y } + pitch * 0.16).toInt().coerceAtMost(height))
         }
-        return Detection(prices.values.toList(), uncertain)
+        return Detection(names.mapNotNull(prices::get), uncertain)
+    }
+
+    private class Candidate(val token: Token, val pattern: Pattern?)
+
+    internal class Pattern(
+        private val exact: Boolean,
+        private val lit: Double,
+        private val litTotal: Double,
+        private val all: Double,
+        private val allTotal: Double,
+    ) {
+        fun accepts(otherPrices: Int) = otherPrices >= 3 && exact && lit > litTotal * .5 &&
+            allTotal > 0.0 && all >= allTotal * .74
     }
 
     private class Point(val label: Token, val x: Double, val y: Double, val size: Int, val level: Int, val clipped: Boolean)
@@ -163,6 +196,7 @@ object FuelBoardSegments {
         private var origin = 0
         private var stride = 0
         private var score = 0
+        private var dark = 0
 
         private class Fit(val x: Double, val y: Double, val shear: Double, val slope: Double, val base: Double)
 
@@ -174,6 +208,7 @@ object FuelBoardSegments {
 
         private fun stroke(x: Double, y: Double, dx: Double, dy: Double, bit: Int): Int {
             val n = lit(x, y) + lit(x - dx, y - dy) + lit(x + dx, y + dy)
+            if (n < 2) dark += 3
             score += if (n >= 2) n else -n
             return if (n >= 2) bit else 0
         }
@@ -212,7 +247,7 @@ object FuelBoardSegments {
         }
 
         /** Fit a common geometry to three complete digits, retaining competing fits. */
-        fun price(point: Point): Token? {
+        fun price(point: Point): Candidate? {
             cx = point.x
             val left = (cx - 1.15 * pitch).toInt().coerceAtLeast(0)
             val top = (point.y - 1.10 * pitch).toInt().coerceAtLeast(0)
@@ -224,6 +259,8 @@ object FuelBoardSegments {
             active = BooleanArray(patch.size) { gray(patch[it]) > point.level }
             val votes = DoubleArray(1000)
             val scores = IntArray(1000)
+            val allVotes = DoubleArray(1000)
+            val perfect = BooleanArray(1000)
             val fits = arrayOfNulls<Fit>(1000)
             var sum = 0.0
             var best = 0
@@ -247,6 +284,7 @@ object FuelBoardSegments {
                             lit(1.15, -0.75) != 0 || lit(1.15, -0.25) != 0
                         ) continue
                         score = 0
+                        dark = 0
                         val units = digit(-1.65)
                         if (units < 2) continue
                         val tenths = digit(0.65)
@@ -256,6 +294,10 @@ object FuelBoardSegments {
                         score -= 5 * (gap(-2.0) + gap(0.0) + gap(1.92) + gap(3.58) + lit(1.92, 0.0))
                         if (score < 12) continue
                         val n = units * 100 + tenths * 10 + cents
+                        // A dark segment earns one point for each dark sample. The lit score
+                        // already subtracts its stray bright samples. A perfect fit scores 63.
+                        allVotes[n] += weight[score + dark]
+                        if (score + dark == 63) perfect[n] = true
                         votes[n] += weight[score]
                         sum += weight[score]
                         if (votes[n] > votes[best]) best = n
@@ -266,12 +308,15 @@ object FuelBoardSegments {
                     }
                 }
             }
-            if (scores[best] < 28 || votes[best] < sum * 0.74 || votes[best] < 2 * weight[scores[best]]) return null
+            if (scores[best] < 28 || votes[best] < 2 * weight[scores[best]]) return null
+            val pattern = if (votes[best] >= sum * .74) null else {
+                Pattern(perfect[best], votes[best], sum, allVotes[best], allVotes.sum())
+            }
             if (!complete(fits[best] ?: return null)) return null
             return Token("${best / 100},${best / 10 % 10}${best % 10}",
                 (cx - 1.9 * stepX).roundToInt(), maxOf(point.label.bottom, (cy - stepY).roundToInt()),
                 (cx + 3.45 * stepX).roundToInt(), (cy + 0.09 * stepY).roundToInt().coerceAtMost(height),
-            ).takeIf { it.bottom > it.top }
+            ).takeIf { it.bottom > it.top }?.let { Candidate(it, pattern) }
         }
     }
 

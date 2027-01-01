@@ -1,5 +1,13 @@
 # Current delivery
 
+- **LOCAL_DONE / INTEGRATION_PENDING** for [Android price OCR](docs/android/ocr-validation.md).
+  The reader through `fa141f433` was checked on the synchronized tree
+  `41fdedb99` for the dev → main PR. 300 domain and 8 data tests,
+  test APK assembly, data lint, corpus and mobile checks passed locally.
+  The required Quick verification and protected review remain pending.
+  Check field timeouts and ambiguous displays on physical Android hardware
+  before claiming field or speed improvements. Native iOS remains deferred.
+
 - **INTEGRATED** PR #404 landed at 5d60e56f7. Release run 53161156282 failed
   in the isolated chat build. B-BR-SEO-67 requires the shared header to work
   without the unrelated Mercado template. Build chat with only its offline

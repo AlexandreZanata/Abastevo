@@ -81,4 +81,37 @@ class RealImageOcrDeviceTest {
         val result=withTimeout(45000){engine.recognize(bytes)}
         assertEquals(mapOf(FuelProduct.ETHANOL to 4320L,FuelProduct.GASOLINE_REGULAR to 6590L),result.rows.associate{it.product to it.amountMilli})
     }
+
+    @Test fun historicalPriceDocumentStopsAfterItsFirstFullFrameRead() = runBlocking {
+        val engine = MlKitImagePriceOcr(InstrumentationRegistry.getInstrumentation().targetContext)
+        assertTrue("Latin model is unavailable", engine.prepareModel())
+        val bitmap = Bitmap.createBitmap(1200, 500, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val title = Paint().apply { color = Color.BLACK; textSize = 52f; isAntiAlias = true }
+        canvas.drawText("HISTÓRICO DE PREÇOS", 40f, 88f, title)
+        canvas.drawText("ETANOL", 40f, 230f, title)
+        canvas.drawText("4,32", 760f, 230f, title)
+        canvas.drawText("GASOLINA", 40f, 360f, title)
+        canvas.drawText("6,59", 760f, 360f, title)
+        title.textSize = 36f
+        canvas.drawText("PIX", 40f, 455f, title)
+        val bytes = ByteArrayOutputStream().also {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }.toByteArray()
+        bitmap.recycle()
+
+        val analysis = withTimeout(45000) { engine.analyze(bytes, cameraDetail = false) }
+        assertEquals("the title is already decisive in the full-frame read", 1, analysis.tokens.size)
+        assertEquals(1, analysis.views.size)
+        assertNotNull("keep the detected board frame", analysis.frame)
+        val first = analysis.views.single()
+        assertTrue(first.nonOfferDocument)
+        assertTrue("preserve the payment warning", first.conditional)
+        assertTrue(first.rows.isEmpty())
+        val result = FuelBoardOcr.reconcile(analysis.views)
+        assertTrue(result.nonOfferDocument)
+        assertTrue(result.conditional)
+        assertTrue(result.rows.isEmpty())
+    }
 }

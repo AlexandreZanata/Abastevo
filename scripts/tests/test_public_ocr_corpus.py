@@ -1,10 +1,9 @@
 """Integrity checks for the public OCR evaluation inputs, independent of ML Kit."""
-from collections import Counter
 import hashlib
 import json
-from pathlib import Path
 import unittest
-
+from collections import Counter
+from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 
@@ -70,8 +69,11 @@ class PublicOcrCorpusTest(unittest.TestCase):
             for entry, sample in zip(archive, batch):
                 self.assertEqual(hashlib.sha256(archive.extractfile(entry).read()).hexdigest(), sample["sha256"])
         records = [
-            dict(file=f"{i:04}.jpg", status="recognized", input_sha256=s["sha256"],
-                 elapsed_ms=1, rows=[], orphans=[], conditional=False, view_tokens=[{"text": "private"}])
+            {
+                "file": f"{i:04}.jpg", "status": "recognized", "input_sha256": s["sha256"],
+                "elapsed_ms": 1, "rows": [], "orphans": [], "conditional": False,
+                "view_tokens": [{"text": "private"}],
+            }
             for i, s in enumerate(batch)
         ]
         result = runner["match"](batch, records)
@@ -84,3 +86,61 @@ class PublicOcrCorpusTest(unittest.TestCase):
         for sample in (dict(batch[0], file="../photo.jpg"), dict(batch[0], sha256="0"*64)):
             with self.assertRaises(ValueError):
                 runner["archive"](root, [sample])
+
+    def test_supplemental_boards_use_frozen_inputs_and_anonymous_names(self):
+        import io
+        import runpy
+        import tarfile
+
+        runner = runpy.run_path(str(SCRIPTS / "ocr-eval/device.py"))
+        hashes = {
+            row["sha256"]
+            for split in ("development", "held-out", "challenge")
+            for row in runner["inputs"](split)[1]
+        }
+        for split, count in (
+            ("stress-development", 80), ("stress-held-out", 80), ("extended", 8), ("reserve", 32),
+            ("price-order", 3), ("fractions", 24), ("fraction-check", 12), ("currency", 3),
+        ):
+            images, samples = runner["inputs"](split)
+            self.assertEqual(len(samples), count)
+            if split == "extended":
+                self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 16)
+                self.assertEqual(sum(len(s["manual_prices"]) for s in samples), 4)
+                self.assertEqual(sum(s["conditional_required"] for s in samples), 2)
+                self.assertEqual(sum(not (s["expected_rows"] or s["manual_prices"]) for s in samples), 1)
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            if split in {"price-order", "currency"}:
+                self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 9)
+                self.assertEqual(sum(s["conditional_required"] for s in samples), 1)
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            if split == "fraction-check":
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+                self.assertEqual(sum(s["scenario"] == "raised-final-digit" for s in samples), 6)
+                self.assertEqual(sum(s["scenario"] == "two-decimal-control" for s in samples), 4)
+                self.assertEqual(sum(s["scenario"] == "normal-three-decimals" for s in samples), 2)
+            if split == "fractions":
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+                self.assertEqual(sum(s["scenario"] == "raised-final-digit" for s in samples), 12)
+                self.assertEqual(sum(s["scenario"] == "two-decimal-control" for s in samples), 6)
+                self.assertEqual(sum(s["scenario"] == "normal-three-decimals" for s in samples), 4)
+                self.assertEqual(sum(s["scenario"] == "no-price" for s in samples), 2)
+            self.assertTrue(hashes.isdisjoint(row["sha256"] for row in samples))
+            hashes.update(row["sha256"] for row in samples)
+            with tarfile.open(fileobj=io.BytesIO(runner["archive"](images, samples))) as archive:
+                for index, sample in enumerate(samples):
+                    entry = archive.getmembers()[index]
+                    self.assertEqual(entry.name, f"{index:04}" + Path(sample["file"]).suffix)
+                    data = archive.extractfile(entry).read()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), sample["sha256"])
+                    self.assertEqual(sample["conditional_required"], bool(sample.get("payment_hint")))
+                    if split in {"extended", "price-order", "currency"}:
+                        self.assertEqual(sample["bytes"], len(data))
+                        if entry.name.endswith(".jpg"):
+                            self.assertIn(b"c2pa", data)
+                        else:
+                            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+                    if split in {"fractions", "fraction-check"}:
+                        self.assertEqual(sample["image"]["bytes"], len(data))
+                self.assertEqual(len(archive.getmembers()), count)
+        self.assertEqual(len(hashes), 1551)

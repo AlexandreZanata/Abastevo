@@ -13,6 +13,7 @@ import com.anpfuel.data.local.media.BoundedPhotoBitmap
 import com.anpfuel.domain.enterprise.attachment.ReceiptMoneyReading
 import com.anpfuel.domain.enterprise.attachment.ReceiptOriginal
 import com.anpfuel.domain.enterprise.attachment.ReceiptTextLine
+import com.anpfuel.domain.portable.FuelBoardAmber
 import com.anpfuel.domain.portable.FuelBoardDetail
 import com.anpfuel.domain.portable.FuelBoardDetail.Retry
 import com.anpfuel.domain.portable.FuelBoardDotMatrix
@@ -100,6 +101,11 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 val detail = if (cameraDetail) bytes else null
                 val whole = FuelBoardFraming.Frame(0, 0, width, height, 1, 0.0, false)
                 val first = read(recognizer, upright)
+                val firstView = FuelBoardOcr.associate(first)
+                if (firstView.nonOfferDocument) {
+                    val frame = FuelBoardFraming.locate(first, width, height)
+                    return@withContext Analysis(listOf(firstView), listOf(first), frame, width, height)
+                }
                 // Only aligned fuel headings trigger the inexpensive region reads. The panel decoder
                 // supplies the digits once, so repeated generic OCR of the same lamps cannot outvote it.
                 val panel = FuelBoardPanel.read(width, height, first) { x, y, w, h ->
@@ -110,8 +116,20 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     return@withContext Analysis(listOf(panel.result), listOf(panel.tokens), frame, width, height)
                 }
                 val tokens = mutableListOf(first)
-                val views = mutableListOf(FuelBoardOcr.associate(tokens[0]))
+                val views = mutableListOf(firstView)
                 var frame = FuelBoardFraming.locate(tokens[0], width, height)
+                if (frame == null && panel == null && firstView.rows.isEmpty() && !firstView.withdrawnOffers &&
+                    firstView.conflictingProducts.isEmpty() && firstView.orphans.isEmpty()
+                ) {
+                    val stacked = FuelBoardRaisedDigits.findCompact(width, height, first) { x, y, w, h ->
+                        IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
+                    }
+                    if (stacked.isNotEmpty()) {
+                        // Only the strip observed the separators. A later overview could truncate them again.
+                        val verified = readRaisedPrices(recognizer, stacked, first)?.result ?: firstView
+                        return@withContext Analysis(listOf(verified), tokens, null, width, height)
+                    }
+                }
                 suspend fun add(view: Bitmap) {
                     val read = readOwned(recognizer, view)
                     tokens += read
@@ -129,15 +147,22 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 }
                 val retryGrades = FuelBoardDetail.retryGrades(views)
                 val channels = FuelBoardDetail.channelRetries(views, tokens)
-                // Reserve one late pass only for repeated elevated glyphs, after the colour
-                // and grade strategies that need both their views have declined the frame.
+                // A crop can lose a raised digit while retaining its price prefix. Reserve a
+                // strip ahead of the second channel retry only when the original ink confirms it.
                 val raised = if (panel == null && frame != null && views.first().rows.isNotEmpty() &&
-                    channels.isEmpty() && !FuelBoardDetail.retryColoredText(views) && !retryGrades
+                    !FuelBoardDetail.retryColoredText(views) && !retryGrades
                 ) {
                     FuelBoardRaisedDigits.find(width, height, first) { x, y, w, h ->
                         IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
                     }
                 } else emptyList()
+                // A single strip can confirm all digits before another expensive generic crop.
+                // Reuse it on the normal path if any row, label or payment condition is uncertain.
+                val verified = if (raised.isNotEmpty()) readRaisedPrices(recognizer, raised, first) else null
+                if (verified != null && raised.all { it.inColumn } && raised.size == verified.observed.size &&
+                    FuelBoardOcr.confirmedFractions(views, verified.result, verified.observed) &&
+                    !FuelBoardDetail.retryUnclear(views, tokens) && !FuelBoardDetail.missingCommon(views, tokens)
+                ) return@withContext Analysis(listOf(verified.result), tokens, frame, width, height)
                 val limit = if (raised.isEmpty()) FuelBoardOcr.MAX_VIEWS else FuelBoardOcr.MAX_VIEWS - 1
                 if (frame != null && confirmedPanel != null) {
                     // The validated lamps replace the raw digits. Keep any other disputes and warnings.
@@ -146,7 +171,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     add(contrastBoard(upright, frame, Retry.INVERTED_PANEL))
                     add(wideBoard(upright, frame, Retry.WIDE_GRAY))
                 } else if (frame != null && channels.isNotEmpty()) {
-                    for (mode in channels.take(FuelBoardOcr.MAX_VIEWS - views.size)) add(contrastBoard(upright, frame, mode))
+                    for (mode in channels.take(limit - views.size)) add(contrastBoard(upright, frame, mode))
                 } else if (frame != null && FuelBoardDetail.retryColoredText(views)) {
                     add(contrastBoard(upright, frame, Retry.MIN_CHANNEL))
                     val mode = if (FuelBoardDetail.retryColoredText(views.takeLast(2))) Retry.RED else Retry.WIDE_MIN_CHANNEL
@@ -215,13 +240,21 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     }
                 }
                 val finalViews = if (raised.isNotEmpty() && views.size < FuelBoardOcr.MAX_VIEWS) {
-                    val verified = readRaisedPrices(recognizer, raised, first) ?: views.first()
                     val prefixes = raised.mapNotNull { tile ->
                         PortablePriceOcr.parseCandidates(tile.source.text.trim().take(4)).singleOrNull()?.priceMilli
                     }.toSet()
-                    FuelBoardOcr.completeFractions(views, verified, prefixes)
+                    FuelBoardOcr.completeFractions(
+                        views, verified?.result ?: views.first(), prefixes, verified?.repeatedSixes.orEmpty()
+                    )
                 } else views
-                Analysis(finalViews, tokens, frame, width, height)
+                val checked = if (panel == null && raised.isEmpty()) {
+                    val readingContext = kotlin.coroutines.coroutineContext
+                    FuelBoardAmber.verify(width, height, first, finalViews) { x, y, w, h ->
+                        readingContext.ensureActive()
+                        IntArray(w * h).also { upright.getPixels(it, 0, w, x, y, w, h) }
+                    }
+                } else finalViews
+                Analysis(checked, tokens, frame, width, height)
             } finally { upright.recycle() }
         } finally { recognizer.close() }
     }
@@ -455,7 +488,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
         recognizer: TextRecognizer,
         tiles: List<FuelBoardRaisedDigits.Tile>,
         first: List<FuelBoardOcr.Token>,
-    ): FuelBoardOcr.Result? {
+    ): RaisedReading? {
         val corrections = readStrip(recognizer, tiles.map { Triple(it.width, it.height, it.pixels) }) { index, lines, x, y ->
             val tile = tiles[index]
             val direct = lines.singleOrNull()?.let { tile.replacement(it.text) }
@@ -470,8 +503,23 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
             value?.let { tile.source to it }
         }.toMap()
         if (corrections.isEmpty()) return null
-        return FuelBoardOcr.associate(FuelBoardRaisedDigits.corrected(first, corrections))
+        val incomplete = tiles.map { it.source }.filter { it.text.length == 3 && it !in corrections }
+        val repeatedSixes = tiles.filter { it.repeatsSix }.mapNotNull { tile ->
+            val corrected = corrections[tile.source] ?: return@mapNotNull null
+            PortablePriceOcr.parseCandidates(corrected.text).singleOrNull()?.priceMilli
+        }.toSet()
+        val tokens = FuelBoardRaisedDigits.corrected(first - incomplete.toSet(), corrections)
+        val observed = corrections.values.mapNotNull { corrected ->
+            PortablePriceOcr.parseCandidates(corrected.text).singleOrNull()?.priceMilli
+        }.toSet()
+        return RaisedReading(FuelBoardOcr.associate(tokens), repeatedSixes, observed)
     }
+
+    private data class RaisedReading(
+        val result: FuelBoardOcr.Result,
+        val repeatedSixes: Set<Long>,
+        val observed: Set<Long>,
+    )
 
     /** One optional recognition, with distinct vertical bands so no row can lend a digit to its neighbour. */
     private suspend fun <T : Any> readStrip(

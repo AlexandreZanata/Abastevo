@@ -16,10 +16,20 @@ conflicting price or unsupported specification requires manual choice.
 B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. A price in a report of tax,
 measurement, withdrawn offers or historical quotes is not a current offer.
 When a reading clearly identifies such a document, a second crop without
-its heading must not revive suggestions or manual amounts. Only a title
-identifies the document: it opens its line, stands above the first price,
+its heading must not revive suggestions or manual amounts. When the first
+full reading already identifies the document, keep that frame and its
+warnings and skip further recognition passes. A withdrawn offer or a
+line-specific notice alone cannot trigger that shortcut. Only a title
+identifies the document. A top title opens its line, stands above the first price,
 is about as large as the fuel names and has no amount or percentage of its
-own. A sticker, a slogan, a small notice or a footer never removes the
+own. A two-line side title may identify a closed quote or tax breakdown
+when it stands immediately left of the first of at least three stacked
+fuel names. Both lines must match the explicit phrase and be comparable
+in size to the names. A zero in the final letter of COTAÇÃO is allowed
+only inside this phrase. A tax breakdown must also show repeated ICMS
+captions and percentages at the fuel rows. A current price heading,
+a separated caption or an amount in the title column vetoes the shortcut.
+A sticker, a slogan, a small notice or a footer never removes the
 prices of the board. When such text says that the amounts are no longer
 valid, as in "sem vigência", keep them for manual choice in every reading.
 "Preço anterior" beside an amount is about that amount only: it stays for
@@ -49,6 +59,31 @@ leaves the fuel open. Names read only under the prices need another
 reading, because a lower row with unread prices looks the same. Do not use
 color, fuel order or typical prices.
 
+B-BR-PC02-ORDER / BUC-PC02-ORDER. Separate rows on the same board can
+put the fuel name on either side of the price. A price before its name
+requires an explicit decimal and a clearly aligned, separate fuel caption
+on the same baseline, with support from another priced row. Match on
+the measured slope. Do not borrow a name from the previous row, assign a
+bare grade, cross a second offer or reuse a total or a quantity. A competing
+product or price remains subject to the usual conflict and review rules.
+Keep payment conditions and all visible fractional digits. A separate
+TOTAL DA / COMPRA caption on two lines can follow its amount or precede
+it. Exclude the aligned purchase total, even if the name above is nearer
+than one of those two words. Only join an isolated ADITIVADA to GASOLINA
+across a small extra line gap when the two words share a column and
+describe the same price row. A single vertical panel edge next to the
+qualifier is not a letter.
+
+B-BR-PC02-WRAP / BUC-PC02-WRAP. A narrowly printed caption may wrap
+between GÁS and NATURAL or between DIESEL S and its grade. Require both
+parts, the same column edge and a separate price in that row. Never
+complete a grade from a quantity, a partial number, an adjacent product
+or a different row. Below tall prices in adjacent columns, a caption
+directly under one display prevents the previous column from claiming
+that price even if the first amount is unreadable. A bare diesel caption next to an amount on its left
+does not supply the grade or turn that price into a second offer for the
+row above.
+
 B-BR-PC02-THOUSANDTHS / BUC-PC02-THOUSANDTHS. A small raised
 final digit can disappear from the text returned by the recognizer.
 On a repeated raised-digit layout, normalize the original glyphs in a
@@ -56,7 +91,111 @@ single bounded detail view. Accept a completion only for the same fuel
 and the same explicitly read two-decimal prefix. Discard duplicate
 shortened readings of that pair. Keep competing full amounts, conditions
 and ambiguous products under the existing review rules. The extra view
-counts against the four-view limit.
+counts against the four-view limit. Repeated raised ink can also be
+supported by two distinctly aligned captions on opposite sides of their
+respective prices. A degree-like mark cannot supply the digit. If the
+detail read fails to confirm a visibly incomplete prefix, withhold it
+even when the caption was already legible. Preserve an explicitly read
+third zero, as well as unrelated offers.
+
+B-BR-PC02-REPEATED-GLYPH / BUC-PC02-REPEATED-GLYPH. On a repeated
+raised-digit layout, a small 6 may look like a 5 to the recognizer.
+Use only the large, separately segmented digits of the same price as
+shape references. A strong, unambiguous match to a 6 in the prefix
+may request verification of an apparent final 5. A normalized reread
+must independently confirm the separator, prefix, final 6 and fuel.
+Keep this as one observation. Never replace a third zero, an unrelated
+digit, a competing offer or a different fuel. Retain payment warnings.
+
+In a horizontal price strip, adjacent text lines can both contain the
+same middle price. Use near-coincident, identically read element boxes
+only once. Discard an enclosing line only when all its words match the
+elements. Keep contradictory numbers, extra captions and footnotes.
+Aligned, elevated numerals can sit almost entirely above the baseline
+digits when the same geometry repeats across the strip. A wide row of
+three or more separated prices may use the median angle only if every
+baseline agrees with it. Two distant boxes alone are insufficient.
+
+B-BR-PC02-CROPPED-FRACTIONS / BUC-PC02-CROPPED-FRACTIONS. A detail
+view can clip the small third digit on several rows at once. Disregard
+those shorter votes only when at least three complete views have the
+same unambiguous fuel set, at least three distinct prices and one
+unchanged anchor row. Two rows must shorten together in a later view.
+At least one of those longer prices must be confirmed in another view.
+The overview must show all thousandths on the affected rows, with no
+other variation than truncation. Preserve any explicit third zero,
+payment distinction, competing price or uncertainty. Count only the
+full prices actually seen. A lone differing row is not this pattern.
+When three views meet these requirements and the complete overview
+survives reconciliation without a conflict, omit the fourth generic
+crop. Other unresolved prices still require the existing retries.
+
+B-BR-PC02-CURRENCY-STACK / BUC-PC02-CURRENCY-STACK. On a vertical board
+the currency marker can shift the printed digits across rows. In a
+column of at least three labelled amounts, validate the price elements
+against their enclosing currency lines and inspect the pixels above
+the cents. The small glyph may sit entirely outside the price box.
+Measure alignment from the large digits and require the raised layout
+on at least three prices before accepting the wider spacing. A detached
+OCR digit must match the actual small glyph box and the strip read.
+Never remove a currency line with any extra words or conflicting
+amounts. Do not use a footnote, label, currency symbol or isolated
+number as the final digit. Keep genuine two-decimal prices unchanged.
+
+B-BR-PC02-CURRENCY-EDGES / BUC-PC02-CURRENCY-EDGES. In the same
+three-row layout, a currency box may touch the leading edge of a price.
+Allow only the separately recognized currency symbol from a matching
+line. Keep any other touching text. Ignore small divider fragments
+clipped at the edge of the crop above the price. A raised numeral can
+sit just above the tops of the large digits. A quote alone supplies
+no value. When two plain prices agree in layout, a third matching ink
+pattern can support the layout even when its text ends in an asterisk.
+Keep the additional numeral-shape check for changing that marked price.
+A quote can nominate a glyph only in a verified vertical column.
+If a horizontal line contains such a mark, preserve it for review and
+never drop it as a duplicate of plain price boxes.
+
+B-BR-PC02-STACK-DETAIL / BUC-PC02-STACK-DETAIL. Check row captions
+along their measured angle. A small elevated digit can tilt its text box
+or leave part of the cents outside it. Measure the large digits themselves
+and avoid adjacent dividers. Accept an exact RS echo only alongside an
+independent R$ line in the same column. Without a currency line, require
+at least two full prices with the same raised layout before inspecting a
+quote. A printed asterisk remains a note. An apparent asterisk may also
+nominate a closed four if the pixels show a stem, enclosed space and a
+crossbar extending beyond the stem. Require the normalized read of that
+same price to confirm the four, separator and entire prefix.
+
+On a column with at least three distinct prices, include complete raised
+amounts in the same strip. A full reading must repeat its last digit.
+Stop before further generic retries only if the strip independently reads
+every price, both overview and crop agree on each fuel and prefix, and
+the only difference is a missing last digit. Count this as one observation.
+Keep competing amounts, explicit zeros, partial boards, payment conditions
+and uncertain labels on the ordinary review path.
+
+B-BR-PC02-COLUMN-RULES / BUC-PC02-COLUMN-RULES. A slanted divider
+can touch just one side of the crop, above or below the price. Ignore only
+long, thin strokes clipped at the margin, never an interior stroke or a
+currency sign. In a currency column the OCR box can tilt in the opposite
+direction to the main digits. Use their measured baselines to check the
+rows against each other. A trailing question mark may nominate the same
+pixel check only in such a column. It cannot supply a numeric value.
+Keep the three-row layout, full separator and identical prefix checks.
+Use the original decimal precision when there is no raised numeral.
+
+B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
+recognizer may omit every separator and every raised last digit. With
+no frame and no assigned price, retry only a repeated vertical stack
+of narrow three-digit boxes with separate right-hand fuel captions.
+Require a visible separator and raised glyph on every row. One normalized
+strip must reproduce each observed digit and read the decimal separator
+and thousandth independently. Withhold unverified rows. Never turn a
+currency sign into a diesel specification.
+
+B-BR-PC02-REVIEW / BUC-PC02-REVIEW. A board titled PRECOS EM REVISAO
+does not offer confirmed prices. A review notice in a footer, or for an
+unrelated subject, must not suppress valid rows.
 
 B-BR-PC02-GRADE / BUC-PC02-GRADE. On closely spaced rows, a separate
 S10 or S500 element already enclosed in its matching diesel caption below
@@ -153,6 +292,21 @@ If the generic reading disagrees on an uncertain display, require two
 further matching readings for that fuel. The two confirmed displays do
 not validate other prices on the same panel.
 
+B-BR-PC02-MARK / BUC-PC02-MARK. If one lamp bank contains two possible
+decimal marks, three other fully decoded rows may establish the decimal
+column. A single unclipped mark must align with that column, with the
+other clearly outside it. Keep vertical pairs of dots, conflicting
+alignments and multiple missing rows unresolved. Never transfer a price,
+a digit or a fuel grade between rows.
+
+B-BR-PC02-LAMPS / BUC-PC02-LAMPS. In a column with at least three
+independently verified displays, one more fully visible display may be
+checked against both lit and dark segments. The same amount must have
+an outright majority in the lit reading, a perfect fit to all 21 segments
+and at least 74% support after giving dark segments equal weight. Preserve
+the existing fit, boundary, amount and competing-offer checks. Do not use
+this tie-breaker on cropped rows or to resolve a doubtful decimal mark.
+
 Two well-formed lamp readings in a larger, partly unreadable LED stack
 can replace the first pass only if an independent crop confirms both
 fuel and price pairs. Keep uncertain rows under review. Reject overlapping
@@ -217,7 +371,8 @@ may retain its hyphen when the diesel caption, name and grade-plus-three-digit
 boxes agree. A trailing digit or telephone context cannot supply the price.
 Keep an isolated E next to a dashed number unassigned.
 
-When four views split evenly on a fuel, the only exception to withholding both
+After removing jointly clipped prefixes, when four views split evenly on a fuel,
+the only exception to withholding both
 is a repeated plausible one-digit-unit cents reading paired with its exact
 out-of-bounds leading-one duplicate. Require two actual observations of
 each, with no competing amount, uncertain heading or payment hint. Never
@@ -258,6 +413,23 @@ channels when three aligned prices agree. Retain a warning from either
 view. If no board can be framed even after camera detail, only try an
 enlarged overview when both empty results show the same broken display
 beside multiple fuel captions. Never relax amount validation.
+
+B-BR-PC02-AMBER / BUC-PC02-AMBER. Some vertical amber panels use
+a small raised fourth digit. In a stack of at least three fully named
+products, check matching lamp banks against the original text and the
+existing product association. Only the same unit and cents may qualify.
+Require a separate low decimal mark, aligned large digits, a distinct
+raised glyph and consistent evidence from other displays. Never replace
+an explicitly printed third decimal, resolve a conflict, introduce a fuel
+or switch a grade. Keep payment warnings and require human confirmation.
+
+A failed segment can turn one valid digit into another. If the missing
+thousandth could result from a single dark segment in another digit,
+leave the observed full amount for manual selection. Otherwise the
+verified full price can supply one observation, regardless of how many
+generic crops lost its final digit. A failed shape check leaves ordinary
+recognition unchanged. This check cannot diagnose an already broken
+display from one photograph.
 
 B-BR-PC02-SEGMENTS / BUC-PC02-SEGMENTS. A regular stack of three or
 more named rows can use its illuminated displays directly. Require aligned
@@ -571,3 +743,52 @@ non-offers, missing condition warnings, recognition failures and latency.
 A wrong price or product counts as both a miss and a false suggestion.
 A successful process alone does not establish an accuracy target.
 Use the same device and model revision when comparing versions.
+
+## Repeated seven-segment price displays
+
+B-BR-PC02-DISPLAY / BUC-PC02-DISPLAY. A posted price board with a separate
+illuminated display beside or above each named fuel can be read from the
+lit segments. Require an explicit price or refuelling heading, at least three
+aligned displays, a visible decimal mark per price, two or three fractional
+digits and a complete, unambiguous caption for each display. A printed
+condition still needs a warning. Keep withdrawn prices, competing offers,
+taxes, totals and volumes out of this shortcut. A missing lamp, clipped
+digit, stray separator, extra digit or unsure association must never be
+filled in from expected prices or fuel order. Keep the ordinary reader
+available when the panel cannot be verified. A malformed numeric token
+with a letter in a digit position can be discarded only inside a verified
+display, never to derive a digit. The shape of the lit segments alone
+provides the digits. All suggestions require review.
+
+## Supplemental evaluation
+
+Keep each set separate from the 1,309 earlier synthetic images and from
+real photos. Compare the same inputs on the same device with the same model.
+The [stress fixtures](../../scripts/ocr-eval/stress/README.md) include
+two development and two reserved layouts. Freeze the candidate before using
+the reserved split. The [extended scenes](../../scripts/ocr-scenes/extended/manifest.json)
+also include PNG inputs. The [fractional-price controls](../../scripts/ocr-eval/fractions/README.md)
+pair raised digits with ordinary decimal and non-offer examples. Use the
+same frozen reader for the first exposure and report later tuning separately.
+The [independent check](../../scripts/ocr-eval/fraction-check/README.md) changes
+the prices and product order. Keep the [currency scenes](../../scripts/ocr-scenes/currency/manifest.json)
+separate to distinguish handwritten, LED and printed digits.
+The device receives only the numbered image bytes.
+
+After installing the test APK as above, select the disposable emulator and
+run the following commands from the repository root.
+
+```sh
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py stress-development "$results/development"
+python3 scripts/ocr-eval/device.py stress-held-out "$results/held-out"
+python3 scripts/ocr-eval/device.py extended "$results/extended"
+python3 scripts/ocr-eval/device.py reserve "$results/reserve"
+python3 scripts/ocr-eval/device.py price-order "$results/price-order"
+python3 scripts/ocr-eval/device.py fractions "$results/fractions"
+python3 scripts/ocr-eval/device.py fraction-check "$results/fraction-check"
+python3 scripts/ocr-eval/device.py currency "$results/currency"
+```
+
+See the [January validation results and limits](ocr-validation.md) for the
+paired Android runs and the separate saved-text comparison.

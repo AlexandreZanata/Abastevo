@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "locale": "pt-BR",
+  "provenance": "Synthetic challenge only. Six images generated with Google Nano Banana via Antigravity CLI; two generated with the built-in ChatGPT image_gen tool. Manual visual transcription from pixels. Fictional amounts. Source files copied byte-for-byte.",
+  "samples": [
+    {
+      "file": "01.jpg",
+      "sha256": "94fd6b55d79069afd4313e3fff2f4616f2db077c9330f67b0b49935a9a2866a5",
+      "width": 756,
+      "height": 1344,
+      "bytes": 538788,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "totem",
+        "printed",
+        "three-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5979
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6159
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3897
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6237
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,979"
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,159"
+        },
+        {
+          "label": "ETANOL",
+          "display": "3,897"
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,237"
+        }
+      ]
+    },
+    {
+      "file": "02.jpg",
+      "sha256": "ae664123d02ba0f08dab8d4a804c945323a55ed3ce7fa2c56b79cc2e148d889e",
+      "width": 864,
+      "height": 1152,
+      "bytes": 607322,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "panel",
+        "led",
+        "payment-condition"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5940
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4830
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6230
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "DINHEIRO",
+      "visible_condition": "NO DINHEIRO"
+    },
+    {
+      "file": "03.jpg",
+      "sha256": "dcc8da435c204f2edec834657ce3502f642be11705bf618eb5e160756fbfa36d",
+      "width": 1152,
+      "height": 864,
+      "bytes": 699293,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "pump",
+        "lcd",
+        "volume",
+        "total"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6110
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_display": {
+        "fuel_label": "DIESEL S10",
+        "total_brl": "152,75",
+        "volume_l": "25,000",
+        "price_per_l_brl": "6,110"
+      }
+    },
+    {
+      "file": "04.jpg",
+      "sha256": "a97cb657d68d1de17675fa92c1d6121c8dd1b1ce0e7d9449c0c1865cc57cf4b2",
+      "width": 1152,
+      "height": 864,
+      "bytes": 650764,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "poster",
+        "cash",
+        "card",
+        "conflicting-method-prices"
+      ],
+      "expected_rows": [],
+      "manual_prices": [
+        6090,
+        6290,
+        4190,
+        4390
+      ],
+      "conditional_required": true,
+      "payment_hint": "DINHEIRO/CARTÃO",
+      "visible_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "DINHEIRO": "6,09",
+          "CARTÃO": "6,29"
+        },
+        {
+          "label": "ETANOL",
+          "DINHEIRO": "4,19",
+          "CARTÃO": "4,39"
+        }
+      ]
+    },
+    {
+      "file": "05.jpg",
+      "sha256": "6d1fc5005dc0a99920f58e46583e6cebee984b35e4df2bcff144fe919809a0d6",
+      "width": 864,
+      "height": 1152,
+      "bytes": 572226,
+      "split": "challenge",
+      "class": "negative",
+      "tags": [
+        "synthetic-scene",
+        "historical",
+        "expired",
+        "notice"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_notice": "PREÇOS ANTERIORES; SEM VIGÊNCIA",
+      "historical_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,79"
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,05"
+        },
+        {
+          "label": "ETANOL",
+          "display": "3,84"
+        }
+      ]
+    },
+    {
+      "file": "06.jpg",
+      "sha256": "8c535bcce6937d9d78bae2199f301e5f335c5bdab5bf9b1f3195ee99f2ee5819",
+      "width": 1344,
+      "height": 756,
+      "bytes": 837216,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "banner",
+        "rain",
+        "three-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3889
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6279
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5979
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_rows": [
+        {
+          "label": "ETANOL",
+          "display": "3,889"
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,279"
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "5,979"
+        }
+      ]
+    },
+    {
+      "file": "07.png",
+      "sha256": "c426fa3b77c71958cabe7e25f290989d95efd072aa0bb0222a19eed97ae199ef",
+      "width": 1086,
+      "height": 1448,
+      "bytes": 2367901,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "totem",
+        "twilight",
+        "led"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5870
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3920
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6310
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6140
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,87"
+        },
+        {
+          "label": "ETANOL",
+          "display": "3,92"
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,31"
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "6,14"
+        }
+      ]
+    },
+    {
+      "file": "08.png",
+      "sha256": "c91e559d23391f9d7fe1f3b5d9ccec46f4d0e656aa02bd9b4100a8db6fc6d789",
+      "width": 1086,
+      "height": 1448,
+      "bytes": 2366297,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "pump",
+        "display",
+        "unit-price",
+        "volume",
+        "total"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5960
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_display": {
+        "fuel_label": "GASOLINA COMUM",
+        "price_per_l_brl": "5,96",
+        "volume_l": "12,50",
+        "total_brl": "74,50"
+      }
+    }
+  ]
+}

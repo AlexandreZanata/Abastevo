@@ -1511,7 +1511,12 @@
       "suites": [
         "FuelBoardOcr",
         "PortableOcrAndFraming"
-      ]
+      ],
+      "reviewed": {
+        "change": "657126aedbca",
+        "as": "pending",
+        "why": "When native iOS work resumes, port the Android non-offer checks, price-first and wrapped captions, adjacent displays, raised thousandths on currency and tilted rows, border and divider checks, and dark or ambiguous LED segments. Verify manual choices, conflicts, payment warnings, exact grade and amount, and bounded retries against the shared fixtures before claiming parity."
+      }
     },
     "rules-community": {
       "android": [
@@ -3974,6 +3979,13 @@
       "what": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace.",
       "risk": "high",
       "since": "2e9ba5bf9"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "When native iOS work resumes, port the Android non-offer checks, price-first and wrapped captions, adjacent displays, raised thousandths on currency and tilted rows, border and divider checks, and dark or ambiguous LED segments. Verify manual choices, conflicts, payment warnings, exact grade and amount, and bounded retries against the shared fixtures before claiming parity.",
+      "risk": "high",
+      "since": "6bcb3762a"
     },
     {
       "unit": "rules-community",

@@ -45,3 +45,43 @@ Add `--preview` for six cases per family in a fresh output directory. Without `-
 Each case declares its family, split, seed, scenario, color palette, font, image dimensions, JPEG setting and transform. `visual_rows` contains the visible caption and amount, the disposition, and the transformed `[x, y, width, height]` ink bounds. The generated JPEG headers and the encoded SHA-256 hashes are checked against the manifest. The generator also checks unencoded raster hashes and compares offer maps against the current corpus and Android v1 catalog. It rejects out-of-frame and overlapping ink, missing glyphs and rows below the contrast or ink-height floor. The minimum amount height records the smallest glyph line, including a raised thousandth or an unavailable-price dash. Unavailable-price dashes have no numeric readability threshold. The mean JPEG size is bounded at 65 KB. All data follows the repository license described in [`corpus/LICENSE.txt`](corpus/LICENSE.txt).
 
 Perceptual screening compares every development JPEG to every held-out JPEG. Each image is decoded to grayscale, then sampled for an 8×8 low-frequency DCT pHash and a 64-bit horizontal difference hash. The summary reports all cross-split pairs with pHash distance at most six. A pair is flagged as a near duplicate at pHash distance at most four and difference-hash distance at most eight. Low-frequency fingerprints surface visually similar layouts and supplement the exact image and offer-map identity checks.
+
+## Supplemental price and caption layouts
+
+Freeze the reader before inspecting the [32 reserved synthetic boards](reserve/README.md).
+Score the [three Nano Banana scenes](../ocr-scenes/price-order/manifest.json) separately.
+Their [prompts](../ocr-scenes/price-order/prompts.md) describe the requested layouts.
+The expected amounts come from the rendered images.
+
+Follow the [Android evaluation setup](../../docs/android/ocr-image.md#supplemental-evaluation)
+and run these splits against each version on the same disposable emulator.
+
+```sh
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py reserve "$results/reserve"
+python3 scripts/ocr-eval/device.py price-order "$results/order"
+```
+
+The runner checks the input hashes and removes the view text before saving scores.
+Count exact fuel and price matches, missed offers, incorrect suggestions, extra
+unassigned amounts, missing payment warnings and timeouts separately.
+
+## Final-digit challenges
+
+Keep these sets separate from each other and from the original scenes.
+The [fractional-price controls](fractions/README.md) contain 24 boards.
+The [independent check](fraction-check/README.md) includes 12 more boards
+with different prices and product orders. Its 42 expected pairs include 21
+raised thousandths and 21 matched controls. The [currency scenes](../ocr-scenes/currency/manifest.json)
+contain nine offers on a chalkboard, a PIX-only LED panel and three printed
+columns. See the [original prompt](../ocr-scenes/currency/prompts.md).
+
+Freeze each reader before using a new set. Keep the first measurement,
+including timeouts, even if the same set is later used to improve the reader.
+
+```sh
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py fractions "$results/fractions"
+python3 scripts/ocr-eval/device.py fraction-check "$results/fraction-check"
+python3 scripts/ocr-eval/device.py currency "$results/currency"
+```

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "locale": "pt-BR",
+  "provenance": "Synthetic challenge only. Google Nano Banana via Antigravity CLI, manual visual transcription from pixels. Fictional amounts. Source JPEGs copied byte-for-byte.",
+  "samples": [
+    {
+      "file": "01.jpg",
+      "sha256": "da5047d29c8338487ed88b1caa2168beca21045e801800e34e79c7915b21f1a2",
+      "width": 1152,
+      "height": 864,
+      "bytes": 709993,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "chalkboard",
+        "currency",
+        "raised-last-digit"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4138
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5967
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6284
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    },
+    {
+      "file": "02.jpg",
+      "sha256": "60f252c966f955540ae80a42729d6ff6da55ab7518a0ea7a54d4a59338334029",
+      "width": 864,
+      "height": 1152,
+      "bytes": 738104,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "panel",
+        "amber-led",
+        "pix",
+        "raised-last-digit"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6205
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3995
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5999
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "PIX"
+    },
+    {
+      "file": "03.jpg",
+      "sha256": "37d43645d1b73a070a046c88b2464de0856ba5472823eef09fc6a9793ecff1ef",
+      "width": 1152,
+      "height": 864,
+      "bytes": 606703,
+      "split": "challenge",
+      "class": "offers",
+      "tags": [
+        "synthetic-scene",
+        "printed",
+        "horizontal",
+        "currency",
+        "two-decimal"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5910
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6080
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4290
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null
+    }
+  ]
+}
