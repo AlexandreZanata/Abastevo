@@ -283,6 +283,7 @@ def verify(screenshots=None, intercept=None, capture=None):
         q("#ops-route-owner").fill(uid(821))
         q("#ops-route-read").click()
         expect(q("#ops-route-form")).to_contain_text("Distância calculada no app")
+        expect(q("#ops-route-distance")).to_have_attribute("placeholder", "")
         q("#ops-visit-read").click()
         expect(q("#ops-desk .ops-result")).to_contain_text("3 de 3 pontos")
         q("#ops-route-form button[type=submit]").click()
@@ -292,6 +293,7 @@ def verify(screenshots=None, intercept=None, capture=None):
         expect(q("#ops-route-owner")).to_have_value(uid(100))
         expect(q("#ops-route-revision")).to_have_value("")
         expect(q("#ops-route-origin")).to_have_value("")
+        expect(q("#ops-route-distance")).to_have_attribute("placeholder", "Não informada")
         # The answer to a new fence is lost: what was typed stays and a second press creates no second one.
         q("#ops-geofences details summary").click()
         q("#ops-fence-kind").select_option("POLYGON")
