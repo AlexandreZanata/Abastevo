@@ -123,7 +123,7 @@ history. Counts are never moved by similarity of names.
 | January 2027 edition, with months of two calendar years | accepted | `one new-year` |
 | January is the only month on the 2027 page | accepted | `one year-page-first-month` |
 | December is complete and the 2027 page does not exist | accepted | `one year-page-absent` |
-| December is complete and the 2027 page exists without a month | refused from February on. `--month 2026-12` still works | `one year-page-empty` |
+| December is complete and the 2027 page exists without a month | accepted. A page with files and no known month is refused, `contract-changed` | `one year-page-empty` |
 | The tab or the address keeps the year before | tab ignored, address to review | `one tab-other-month`, `one new-year-old-address` |
 
 The annual base of January 2027 is January 2026. No type changes its definition

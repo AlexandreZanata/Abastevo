@@ -22,6 +22,11 @@ source rows, credentials, local paths or arbitrary server responses.
   shorter than its announced length is asked for again, up to three attempts,
   for a listing as for a file. After the third the result is `unreachable` with
   exit 3. It is never reported as a change of the source.
+- **B-BR-MARKET-HEALTH-03 — A new year page without a file is not published.**
+  The page of a year after the newest RENAVAM month counts as absent while it
+  does not exist or has no workbook link. December then needs only the older
+  page. A page with workbook links and no month that the reader knows is a new
+  layout and stops the check, and so does an empty page of a year in the window.
 
 ## BUC-MARKET-HEALTH — refresh and recover
 
@@ -119,8 +124,10 @@ Admission takes the newest already closed month. A disagreement between the
 [annual pages](market-import.md#source-profile-fleet-v1) and the
 [RENAVAM inventory](market-models.md) blocks automatic selection. Check
 the latest listed month on both sites, then all 13 municipal/state pairs,
-then the month-specific ZIP and control. During a year boundary a missing
-next-year page can be pending while the newest RENAVAM month is December.
+then the month-specific ZIP and control. During a year boundary the next-year
+page is `pending` while the newest RENAVAM month is December, with `http-404`
+when it does not exist and `no-months` when it has no file yet. The updater
+first asks for that page in February, when January is the last closed month.
 The alert threshold is three or more calendar months behind the check month.
 This is an operational choice based on observed lag. The 2026 inventory
 included August and September additions on October 9 and October on

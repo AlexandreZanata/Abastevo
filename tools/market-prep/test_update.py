@@ -87,6 +87,84 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual((issue.exit, str(issue)), (code, reason))
 
 
+class YearBoundaryTests(unittest.TestCase):
+    """December 2026 is complete and the page of 2027 is being prepared."""
+
+    EMPTY = "<html><body><h1>Frota de Veículos - 2027</h1><p>Em breve</p></body></html>"
+    HEADING = "<p>Frota Nacional (Janeiro de 2027)</p>"
+    LINK = '<p><a href="/transportes/f.xlsx">Frota por UF e Tipo de Veículo</a></p>'
+
+    def listings(self, page, newest="2026-12", today=date(2027, 2, 10)):
+        """Every page has the 12 months of its year, except the one of 2027."""
+
+        def fetch(url):
+            year = url[-4:]
+            if year == "2027":
+                return page.encode()
+            return "".join(
+                self.HEADING.replace("2027", year).replace("Janeiro", month)
+                + "".join(
+                    f'<p><a href="/transportes/{i}.xlsx">{label}</a></p>'
+                    for i, label in enumerate(
+                        (
+                            "Frota por UF e Tipo de Veículo",
+                            "Frota por Município e Tipo",
+                            "Quantidade de Veículos por UF Município e Combustível",
+                        )
+                    )
+                )
+                for month in fleet.MONTHS
+            ).encode()
+
+        checks = []
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("sources.fleet.fetch", fetch),
+            patch("sources.models.discover", return_value={newest: {"url": ""}}),
+        ):
+            try:
+                found = sources.listings(Path(folder), checks, today, None, False)
+                return sources.select(*found, today)[0], checks
+            except sources.Failure as exc:
+                return str(exc), checks
+
+    def test_december_does_not_wait_for_the_first_file_of_january(self):
+        for page in (self.EMPTY, self.HEADING):
+            with self.subTest(page):
+                period, checks = self.listings(page)
+                self.assertEqual(period, "2026-12")
+                self.assertEqual(
+                    checks[-1],
+                    {
+                        "kind": "senatran-list",
+                        "month": "2027",
+                        "status": "pending",
+                        "reason": "no-months",
+                    },
+                )
+
+    def test_files_under_a_heading_that_nobody_knows_are_a_new_layout(self):
+        for page in (self.LINK, "<p>Frota 01/2027</p>" + self.LINK):
+            with self.subTest(page):
+                reason, checks = self.listings(page)
+                self.assertEqual(reason, "contract-changed")
+                self.assertEqual(checks[-1]["status"], "error")
+
+    def test_an_empty_page_of_a_year_in_the_window_stops_the_check(self):
+        reason, checks = self.listings(self.EMPTY, "2027-01")
+        self.assertEqual(reason, "no-months")
+        self.assertEqual(checks[-1]["status"], "error")
+
+    def test_the_first_file_of_january_waits_for_both_catalogs(self):
+        reason, _ = self.listings(self.HEADING + self.LINK)
+        self.assertEqual(reason, "different-months")
+
+    def test_in_january_the_new_page_is_not_even_requested(self):
+        period, checks = self.listings("<![", today=date(2027, 1, 5))
+        self.assertEqual(period, "2026-12")
+        self.assertEqual([c["month"] for c in checks[1:]], ["2025", "2026"])
+
+
 class Response(io.BytesIO):
     def __init__(self, payload):
         super().__init__(payload)

@@ -284,13 +284,16 @@ def listings(cache, checks, today, month, offline):
     for year in sorted(years):
 
         def fetch_year(y=year):
-            return fleet.catalog(cache / "fleet", y, offline)
+            try:
+                return fleet.catalog(cache / "fleet", y, offline)
+            except fleet.Unpublished as exc:
+                raise Failure("no-months") from exc
 
         try:
             annual.update(listing("senatran-list", year, fetch_year))
         except Failure as exc:
-            # At the year boundary, January may have no annual page yet.
-            if year > int(end[:4]) and str(exc) == "http-404":
+            # At the year boundary, January may have no annual page or no file yet.
+            if year > int(end[:4]) and str(exc) in ("http-404", "no-months"):
                 checks[-1].update(status="pending")
                 continue
             raise

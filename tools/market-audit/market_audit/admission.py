@@ -310,6 +310,14 @@ ADMISSION = (
         finds="2026-12 with 28 files",
     ),
     Case(
+        "year-page-empty",
+        "supported",
+        "December is complete and the page of the new year has no month yet",
+        new_year(lambda: b"<html><body><p>Em breve</p></body></html>"),
+        "accepted",
+        finds="2026-12 with 28 files",
+    ),
+    Case(
         "year-page-first-month",
         "supported",
         "January is the only month on the page of the new year",
@@ -391,17 +399,6 @@ ADMISSION = (
 # Known defects of this layer. `cases.DEFECTS` lists those of the reader.
 
 DEFECTS = (
-    Defect(
-        "year-page-empty",
-        "December is complete and the page of the new year has no month yet",
-        new_year(lambda: b"<html><body><p>Em breve</p></body></html>"),
-        now="contract-changed",
-        wanted="accepted",
-        rule="docs/product/market-health.md, year boundary",
-        impact="December waits for January, or for the operator's --month.",
-        priority="P3",
-        fix="sources.py, `listings`: read a page without any month section as an absent page while the older page is complete.",
-    ),
     Defect(
         "forced-run-hides-a-difference",
         "The same sources give an edition that is not the one being served",

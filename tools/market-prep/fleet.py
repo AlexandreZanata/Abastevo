@@ -259,10 +259,15 @@ def official(url):
     return url
 
 
+class Unpublished(ValueError):
+    """An annual page that exists and has no file yet."""
+
+
 class AnnualCatalog(HTMLParser):
     def __init__(self):
         super().__init__()
         self.resources = {}
+        self.files = False
         self.month = None
         self.text = []
         self.href = None
@@ -271,6 +276,7 @@ class AnnualCatalog(HTMLParser):
         if tag in ("p", "a"):
             self.text = []
             self.href = dict(attrs).get("href")
+            self.files |= ".xlsx" in (self.href or "").lower()
 
     def handle_data(self, data):
         self.text.append(data)
@@ -299,6 +305,8 @@ def discover(html):
     parser.feed(html)
     parser.close()
     if not parser.resources:
+        if not parser.files:
+            raise Unpublished("no file in this annual page")
         raise ValueError("no Senatran fleet links found")
     return parser.resources
 
