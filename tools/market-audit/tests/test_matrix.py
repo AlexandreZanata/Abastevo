@@ -1,7 +1,10 @@
 """BUC-MARKET-AUDIT-MATRIX. Known defects run apart from the required behaviour."""
 
+import contextlib
+import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -10,7 +13,16 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from support import HOME, INVENTED, READER, Case, needs_namespaces, needs_reader
+from support import (
+    HOME,
+    INVENTED,
+    READER,
+    Case,
+    needs_namespaces,
+    needs_reader,
+    september,
+    snapshot,
+)
 from test_replay import Replay
 
 from market_audit import admission, cases, matrix, replay, synthetic
@@ -159,6 +171,54 @@ class Matrix(Case):
         )
         self.assertEqual(code, 2)
         self.assertFalse(Path(self.out).exists())
+
+
+@needs_reader
+class Unattended(Case):
+    """The daily run of the importer with the real reader, which nobody watches."""
+
+    def daily(self, case):
+        """One run of a candidate for October while September is being served."""
+        update = synthetic.importer("update")
+        (self.root / "files").mkdir()
+        shutil.copytree(september() / "edition", self.root / "current")
+        before = snapshot(self.root / "current")
+        args = ["--binary", READER, "--health", str(self.root / "health.json")]
+        for name in ("cache", "current", "candidate"):
+            args += [f"--{name}", str(self.root / name)]
+        inputs = case.make().inputs(self.root / "files")
+        with (
+            unittest.mock.patch.object(update.sources, "collect", return_value=inputs),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = update.main(args)
+        self.assertEqual(snapshot(self.root / "current"), before)
+        return code, json.loads((self.root / "health.json").read_bytes())
+
+    def test_a_refusal_keeps_the_serving_edition_and_says_why(self):
+        for name, month in (
+            ("coverage-previous-month", "2026-09"),
+            ("coverage-year-ago", "2025-10"),
+            ("title-two-periods", "2026-10"),
+            ("month-repeated", "2026-10"),
+            ("place-becomes-zero", "2026-06"),
+            ("control-grand-total-wrong", "2026-10"),
+        ):
+            with self.subTest(name):
+                self.setUp()
+                case = next(c for c in (*cases.FLEET, *cases.RENAVAM) if c.name == name)
+                code, receipt = self.daily(case)
+                self.assertEqual(
+                    (code, receipt["status"], receipt["reason"]),
+                    (1, "drift", case.reader),
+                )
+                where = {"kind": case.kind, "month": month}
+                self.assertEqual(
+                    receipt["sources"],
+                    [where | {"status": "error", "reason": case.reader}],
+                )
+                self.assertFalse((self.root / "candidate").exists())
+                self.assertFalse((self.root / "cache/inputs.json").exists())
 
 
 PROCESS = ("killed", "killed-while-writing", "concurrent", "disk-full")
