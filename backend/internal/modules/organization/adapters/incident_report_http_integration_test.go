@@ -14,6 +14,7 @@ import (
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 // incidentLogin opens a company session for an existing device person.
@@ -63,6 +64,9 @@ func TestIncidentReportsThroughComposedCompanyHTTP(t *testing.T) {
 	x := handlingFixture(t)
 	fx := x.deviceFixtureState
 	linkGrants(t, fx)
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders TO "+pgx.Identifier{x.f.RuntimeRole}.Sanitize()); err != nil {
+		t.Fatal(err)
+	}
 	router := chi.NewRouter()
 	runtimeAccounts := *x.accounts
 	runtimeAccounts.Store = accountpg.NewPGStore(x.f.Runtime)

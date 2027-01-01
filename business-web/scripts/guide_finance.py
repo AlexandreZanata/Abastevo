@@ -21,7 +21,7 @@ def settings():
                   tank_tolerance_percent=(5, 0, 20), outlier_threshold_percent=(20, 10, 50),
                   doc_quantity_tolerance_percent=(1, 0, 5), doc_date_tolerance_days=(1, 0, 7),
                   price_threshold_percent=(5, 1, 30), price_min_diff_cents=(1000, 0, 50000),
-                  late_entry_days=(7, 0, 90))
+                  late_entry_days=(7, 0, 90), missing_reading_days=(30, 7, 90))
     return dict(revision=0, reference_source="COMMUNITY", enabled_types=[f"FT-{i:03}" for i in range(1, 7)],
                 limits={key: dict(min=low, max=high) for key, (_, low, high) in fields.items()},
                 **{key: value[0] for key, value in fields.items()})

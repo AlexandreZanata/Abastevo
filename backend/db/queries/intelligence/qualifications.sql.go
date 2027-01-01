@@ -120,10 +120,40 @@ func (q *Queries) QualificationForLoad(ctx context.Context, arg QualificationFor
 	return i, err
 }
 
+const SkipCompliance = `-- name: SkipCompliance :one
+UPDATE org_compliance_items c SET state='SKIPPED',skip_reason=$1::text,revision=c.revision+1,updated_at=clock_timestamp()
+WHERE c.org_id=$2::text::uuid AND c.id=$3::text::uuid AND c.revision=$4::bigint AND c.state NOT IN('SKIPPED','DONE')
+  AND (c.subject_kind='ASSET' OR org_driver_licence_control(c.org_id))
+  AND NOT EXISTS(SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
+    AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')
+RETURNING c.revision
+`
+
+type SkipComplianceParams struct {
+	Reason   string `json:"reason"`
+	OrgID    string `json:"org_id"`
+	ID       string `json:"id"`
+	Revision int64  `json:"revision"`
+}
+
+// BR-MAINT-038: an open expiry that stopped applying. An item that a later
+// expiry renewed is already DONE.
+func (q *Queries) SkipCompliance(ctx context.Context, arg SkipComplianceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, SkipCompliance,
+		arg.Reason,
+		arg.OrgID,
+		arg.ID,
+		arg.Revision,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const VisibleCompliance = `-- name: VisibleCompliance :many
 SELECT c.id::text AS id, c.subject_kind, c.subject_id::text AS subject_id, c.item_kind,
        c.expiry_day::text AS expiry_day, c.lead_days, c.state, COALESCE(c.document_id::text,'')::text AS document_id,
-       c.licence_category, c.revision,
+       c.licence_category, c.skip_reason, c.revision,
        (statement_timestamp() AT TIME ZONE COALESCE(u.time_zone,o.time_zone))::date::text AS today,
        EXISTS(SELECT 1 FROM org_compliance_items n WHERE (n.org_id,n.subject_kind,n.subject_id,n.item_kind)=(c.org_id,c.subject_kind,c.subject_id,c.item_kind)
          AND n.expiry_day>c.expiry_day AND n.state<>'SKIPPED')::boolean AS renewed
@@ -149,6 +179,7 @@ type VisibleComplianceRow struct {
 	State           string `json:"state"`
 	DocumentID      string `json:"document_id"`
 	LicenceCategory string `json:"licence_category"`
+	SkipReason      string `json:"skip_reason"`
 	Revision        int64  `json:"revision"`
 	Today           string `json:"today"`
 	Renewed         bool   `json:"renewed"`
@@ -175,6 +206,7 @@ func (q *Queries) VisibleCompliance(ctx context.Context, orgID string) ([]Visibl
 			&i.State,
 			&i.DocumentID,
 			&i.LicenceCategory,
+			&i.SkipReason,
 			&i.Revision,
 			&i.Today,
 			&i.Renewed,

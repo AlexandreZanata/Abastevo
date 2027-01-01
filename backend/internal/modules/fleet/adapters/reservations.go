@@ -294,8 +294,21 @@ func (s *AssetStore) settleDueTx(ctx context.Context, tx pgx.Tx, scope kernel.Or
 }
 
 // windowConflict reports the earliest CONFIRMED window or block overlapping
-// the window, as a ReservationConflict that carries only that window.
-func windowConflict(ctx context.Context, queries *q.Queries, org, asset, id string, window fleet.ReservationWindow) error {
+// the window, or the open maintenance hold of the asset, as a
+// ReservationConflict that carries only that window. Nobody knows when an open
+// hold ends, so it reaches every later window like a block without an end
+// (BR-MAINT-032).
+func (s *AssetStore) windowConflict(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, asset, id string, window fleet.ReservationWindow, now time.Time) error {
+	queries, org := q.New(tx), scope.OrgID().String()
+	if s.MaintenanceHolds != nil {
+		held, err := s.MaintenanceHolds.MaintenanceHoldsDBTX(ctx, tx, scope, asset, now)
+		if err != nil {
+			return err
+		}
+		if len(held.Holds) > 0 {
+			return app.NewReservationConflict(held.Holds[0].From, nil)
+		}
+	}
 	row, err := queries.ConfirmedConflict(ctx, q.ConfirmedConflictParams{OrgID: org, AssetID: asset, ID: id, StartsAt: timestamp(window.From), EndsAt: timestamp(window.To)})
 	if err == nil {
 		from, ferr := allocationTime(row.StartsAt)
@@ -359,7 +372,7 @@ func (s *AssetStore) requestReservation(ctx context.Context, scope kernel.OrgSco
 		}
 		// UC-FLEET-06: a request is also checked against confirmed windows
 		// and blocks; REQUESTED windows may overlap each other.
-		if err := windowConflict(ctx, queries, org, v.AssetID, id, window); err != nil {
+		if err := s.windowConflict(ctx, tx, scope, v.AssetID, id, window, now); err != nil {
 			return "", "", err
 		}
 		r := fleet.Reservation{State: fleet.ReservationRequested, Window: window, Tolerance: fleet.DefaultNoShowTolerance}
@@ -431,7 +444,7 @@ func (s *AssetStore) actOnReservation(ctx context.Context, scope kernel.OrgScope
 			return "", "", fleet.ErrReservationEnded
 		}
 		if command.Command() == fleet.ConfirmReservation {
-			if err := windowConflict(ctx, queries, org, v.AssetID, v.ReservationID, r.Window); err != nil {
+			if err := s.windowConflict(ctx, tx, scope, v.AssetID, v.ReservationID, r.Window, now); err != nil {
 				return "", "", err
 			}
 			n, err := queries.ConfirmReservationRow(ctx, q.ConfirmReservationRowParams{ConfirmOperationID: v.OperationID, ConfirmedBy: actor.AccountID, OrgID: org, ID: v.ReservationID, Revision: row.Revision})
@@ -746,6 +759,7 @@ func (s *AssetStore) availabilityFacts(ctx context.Context, db syncapp.DBTX, sco
 		missing = append(missing, app.MaintenanceHoldSource)
 	}
 	facts.Uses, facts.Holds = append([]fleet.UseFact(nil), uses.Uses...), append([]fleet.HoldFact(nil), holds.Holds...)
+	facts.Overdue = append([]fleet.OverdueServiceFact(nil), holds.Overdue...)
 	// EMP-FLEET-011 (§6.2 row 2): an attached implement is in use through
 	// the trips of the powered asset it is attached to at the instant.
 	if fleet.Kind(stored.Kind) == fleet.Implement {
@@ -785,7 +799,7 @@ func (s *AssetStore) availabilityFacts(ctx context.Context, db syncapp.DBTX, sco
 	if !checklists.Sourced {
 		missing = append(missing, app.ChecklistBlockSource)
 	}
-	facts.Checklists = append([]fleet.ChecklistBlockFact(nil), checklists.Blocks...)
+	facts.Checklists, facts.Reports = append([]fleet.ChecklistBlockFact(nil), checklists.Blocks...), append([]fleet.ReportBlockFact(nil), checklists.Reports...)
 	reservations, err := queries.AvailabilityReservations(ctx, q.AvailabilityReservationsParams{OrgID: org, AssetID: asset, At: timestamp(at)})
 	if err != nil {
 		return fleet.AvailabilityFacts{}, nil, err
@@ -913,7 +927,7 @@ func (s *AssetStore) RequestMissionReservationTx(ctx context.Context, tx pgx.Tx,
 	if err := s.settleDueTx(ctx, tx, scope, in.AssetID, now); err != nil {
 		return err
 	}
-	if err := windowConflict(ctx, queries, org, in.AssetID, in.ID, window); err != nil {
+	if err := s.windowConflict(ctx, tx, scope, in.AssetID, in.ID, window, now); err != nil {
 		return err
 	}
 	if err := queries.InsertMissionReservation(ctx, q.InsertMissionReservationParams{OrgID: org, ID: in.ID, AssetID: in.AssetID, Purpose: in.Purpose, StartsAt: timestamp(window.From),

@@ -48,6 +48,62 @@ func TestDriverRequestsWorkOnceOnAnOwnIncident(t *testing.T) {
 	call(other, "status", read, 404, "NOT_FOUND")
 }
 
+// BR-MAINT-016: while an order about a report is open, a new request about the
+// same report joins it, whoever asks; a finished order does not hold it.
+func TestARequestAboutAReportJoinsItsOpenOrder(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	x := incidentFixture(t)
+	d := x.syncFixtureState
+	trip, started := x.startTrip(t, d)
+	op := x.reportOp(t, d, damagePayload(x.vehicle.AssetID, trip), started.Add(time.Minute), nil)
+	ack, err := x.process(t, d, op)
+	x.reportAccepted(t, op, ack, err)
+	fx := d.deviceFixtureState
+	router, _ := auditorRouter(t, fx)
+	driver := incidentLogin(t, d.person, router)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	base := "/v1/orgs/" + fx.scope.OrgID().String() + "/maintenance/"
+	call := func(who matrixPerson, path string, body map[string]any) map[string]any {
+		t.Helper()
+		return matrixCall(t, fx, router, who, base+path, body, 200, "", "", nil)
+	}
+	ask := func(asset string) map[string]any {
+		return call(owner, "work-orders/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "CREATE", "asset_id": asset,
+			"kind": "CORRECTIVE", "description": "Synthetic noise again", "origin_kind": "INCIDENT_REPORT", "origin_id": reportOf(op)})["result"].(map[string]any)
+	}
+	mine := func() map[string]any {
+		return call(driver, "requests/mine/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "incident_id": reportOf(op)})
+	}
+	orders := func() int {
+		return len(call(owner, "work-orders/list", map[string]any{})["work_orders"].([]any))
+	}
+	// Two managers ask at the same instant: one order.
+	answers := make(chan map[string]any, 2)
+	for range 2 {
+		go func() { answers <- ask(x.vehicle.AssetID) }()
+	}
+	first, second := <-answers, <-answers
+	if first["number"] != second["number"] || first["attached"] == second["attached"] || orders() != 1 {
+		t.Fatal("two orders about one report", first, second, orders())
+	}
+	// The driver who reported it joins the order of the manager.
+	if v := mine(); v["number"] != first["number"] || v["state"] != "REQUESTED" || orders() != 1 {
+		t.Fatal("the driver opened another order", v, orders())
+	}
+	if other := ask(matrixAssignableAsset(t, fx, router, owner)); other["number"] == first["number"] {
+		t.Fatal("an order of another asset joined", other)
+	}
+	// A finished order no longer covers the report.
+	call(owner, "work-orders/save", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "action": "CANCEL", "work_order_id": first["work_order_id"], "revision": 1, "reason": "Synthetic mistake"})
+	if v := mine(); v["number"] == first["number"] || v["state"] != "REQUESTED" || orders() != 3 {
+		t.Fatal("a cancelled order still covered the report", v, orders())
+	}
+	if v := ask(x.vehicle.AssetID); v["attached"] != true || orders() != 3 {
+		t.Fatal("the manager opened another order", v, orders())
+	}
+}
+
 func TestAssignedDriverCanOnlyRequestAndManageOwnReservation(t *testing.T) {
 	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	fx := devicesFixture(t)

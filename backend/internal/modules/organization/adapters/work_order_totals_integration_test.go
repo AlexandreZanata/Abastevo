@@ -6,7 +6,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/csv"
+	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	intelligencepg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
@@ -95,5 +98,62 @@ func TestCompletePackageLeavesAnUnknownPaidTotalEmpty(t *testing.T) {
 		if !known || row[paid] != want {
 			t.Errorf("paid total %q, want %q", row[paid], want)
 		}
+	}
+}
+
+// BR-MAINT-021: every quote of an order stays as it was given, the one that an
+// earlier server stored on the order too, and exactly one is under approval.
+func TestQuotesOfAnOrderStayAsHistory(t *testing.T) {
+	x := payableHTTP(t)
+	var shops []string
+	for _, name := range []string{"A", "B"} {
+		shop := onboardingID(t)
+		x.ask(t, x.owner, "/fleet/suppliers/create", map[string]any{"schema_version": 1, "operation_id": shop, "kinds": []string{"WORKSHOP"}, "name": "Synthetic workshop " + name}, 201, "")
+		shops = append(shops, shop)
+	}
+	order := onboardingID(t)
+	plantRow(t, x.f, `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id,supplier_id,selected_quote_cents,quote_valid_until,revision)
+ VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair','QUOTED',$4,$5,70000,'2099-01-31',2)`, x.org, order, x.vehicle.AssetID, x.owner.member, shops[0])
+	quote := func(revision int, fields map[string]any) {
+		maps.Copy(fields, map[string]any{"action": "QUOTE", "work_order_id": order})
+		x.ask(t, x.owner, "/maintenance/work-orders/save", advanceCommand(t, revision, fields), 200, "")
+	}
+	offer := func(shop string, parts int) map[string]any {
+		return map[string]any{"supplier_id": shop, "parts": "Synthetic pads", "parts_cents": parts, "service": "", "labor_cents": 0, "days": 2, "warranty_days": 90, "valid_until": "2099-03-31"}
+	}
+	history := func(path string) (out []string) {
+		got := x.ask(t, x.owner, path, map[string]any{}, 200, "")
+		if err := x.schemas["EnterpriseF6WorkOrderList"].Value.VisitJSON(got); err != nil {
+			t.Fatal("orders violate their contract", err)
+		}
+		quotes, _ := got["work_orders"].([]any)[0].(map[string]any)["quotes"].([]any)
+		for _, raw := range quotes {
+			q := raw.(map[string]any)
+			at, known := q["recorded_at"]
+			if known && !strings.HasPrefix(at.(string), "20") {
+				t.Fatal("instant", at)
+			}
+			out = append(out, fmt.Sprintf("%v %v %v %v %v %v %v", q["revision"], q["selected"], q["supplier_id"] == shops[0], q["total_cents"], q["valid_until"], known, q["offer"] != nil))
+		}
+		return out
+	}
+	const orders = "/maintenance/work-orders/list"
+	quote(2, map[string]any{"selected_quote_cents": 65000, "supplier_id": shops[1]})
+	if got := history(orders); !slices.Equal(got, []string{"3 true false 65000 <nil> true false", "2 false true 70000 2099-01-31 false false"}) {
+		t.Fatal("the quote of the earlier server was lost", got)
+	}
+	quote(3, map[string]any{"selected_quote_cents": 60000, "supplier_id": shops[0], "quote_valid_until": "2099-03-31",
+		"comparison": map[string]any{"reason": "Synthetic price", "offers": []any{offer(shops[1], 61000), offer(shops[0], 60000)}}})
+	want := []string{"4 false false 61000 2099-03-31 true true", "4 true true 60000 2099-03-31 true true", "3 false false 65000 <nil> true false", "2 false true 70000 2099-01-31 false false"}
+	for _, path := range []string{orders, "/maintenance/work-orders/review/list"} {
+		if got := history(path); !slices.Equal(got, want) {
+			t.Fatal(path, got)
+		}
+	}
+	if got := x.ask(t, x.owner, "/maintenance/requests/mine", map[string]any{}, 200, "")["requests"].([]any)[0].(map[string]any); got["id"] != order || got["quotes"] != nil {
+		t.Fatal("the own requests show the other proposals", got)
+	}
+	if err := supplierAdminExec(t, x.f.Admin, x.org, `UPDATE org_work_order_quotes SET total_cents=1 WHERE org_id=$1`, x.org); err == nil {
+		t.Fatal("a stored quote changed")
 	}
 }

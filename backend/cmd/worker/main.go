@@ -1341,6 +1341,7 @@ func run() error {
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		trackingSilenceSchedule(cfg.EnterpriseEnabled),
 		findingDetectionSchedule(cfg.EnterpriseEnabled),
+		serviceEvaluationSchedule(cfg.EnterpriseEnabled),
 		findingEscalationSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		tenureEndSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled),
 		reportSchedule(cfg.EnterpriseEnabled && cfg.EnterpriseScheduledWorkEnabled && cfg.R2 != nil),

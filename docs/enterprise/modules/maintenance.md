@@ -110,6 +110,8 @@ installation until the workshop reconciles the records.
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
 
+The approval limits of B-BR-EMP-746 hold for the selected quote. Where they ask for more than one person, an approval that is not the last one is a step: the order stays `QUOTED` at the same revision and no work can start. The next approval is from another person, who is not the requester, the selector, an earlier approver or a substitute of one of them. The steps judge one quote: another quote starts again, and a hold of the vehicle does not. Any reviewer may return or reject the quote at any time. `approvals` says how many people are needed, which approvals exist and whether the reader may give the next one. The database refuses the last approval without the earlier ones.
+
 A new invoice reference must resolve to a stored organization document created by the attaching membership. Closing rechecks a previously attached document and retains an invoice supplied at closing. Browsing a work order grants no content capability. A reference is synthetic receipt evidence, without any assertion of fiscal validation.
 
 ## 1. Purpose
@@ -321,7 +323,7 @@ stateDiagram-v2
 | `REQUESTED` | `QUOTED` | Member with `maint.workorder.manage` | One valid quote selected (`QUOTE_REQUIRED`) | Review case opened | Reviewer returns it: stays `QUOTED` with the reason until the quote is revised |
 | `REQUESTED` | `APPROVED` | Member with `maint.workorder.manage` | Estimate within the direct limit (BR-MAINT-023) | Approved total set | Cancel |
 | `QUOTED` | `APPROVED` | Reviewers with `maint.workorder.review` | All required levels; not the requester or selector; current revision; quote still valid | Approved total set | Cancel before execution |
-| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; linked reports go back to the queue | A new work order |
+| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; an open hold ends; linked reports go back to the queue | A new work order |
 | `APPROVED` | `SCHEDULED` | Member with `maint.workorder.manage` | Planned start; conflicts confirmed (BR-MAINT-037) | Shown on the calendar | Back to `APPROVED` |
 | `APPROVED`, `SCHEDULED` | `IN_EXECUTION` | Member with `maint.workorder.manage` | Start instant | Hold opens; asset `IN_MAINTENANCE`; linked reports `IN_TREATMENT` | Complete with the lines actually executed |
 | `IN_EXECUTION` | `COMPLETED` | Member with `maint.workorder.manage` | Completion instant, lines, reading (BR-MAINT-026) | Linked occurrence `DONE`; resolution of reports proposed | Back to `IN_EXECUTION` with a reason, before closing |
@@ -406,7 +408,7 @@ Inputs and validations:
 | Baseline | Local day plus meter values at that instant | Not in the future; readings must exist or be recorded with it |
 | Line quantity | Milli-units of the line's unit; labour in seconds | `> 0`, at most 10⁹ |
 | Unit price, hourly rate | Milli-BRL per unit or per hour | `≥ 0`, at most 10⁶ (BR-MONEY-010) |
-| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; `paid_cents + discount_cents = Σ line totals`, else warning `ARITHMETIC_MISMATCH` |
+| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; a line total as invoiced against `line_expected`, and `paid_cents + discount_cents` against `Σ line totals`, each within 1 centavo (BR-MONEY-005), else warning `ARITHMETIC_MISMATCH` |
 | Note, description, reason | Text | 140, 1 000 and 500 characters at most (BR-CHECK-015) |
 
 Formulas (integer arithmetic; `round_half_up` as in BR-MONEY-005):
@@ -433,6 +435,7 @@ Error codes added by this module (shared codes are in [09-architecture](../archi
 | `CHECKLIST_EXPIRED` | 409 | The run is older than its validity |
 | `TEMPLATE_SUPERSEDED` | Flag on an accepted run | The run used a version that was no longer the active one |
 | `METER_REQUIRED` | 422 | The plan has a trigger the asset cannot measure |
+| `READING_REQUIRED` | 422 | The completion or the return of an asset with a meter came without a reading and without the reason why nobody could read it |
 | `QUOTE_REQUIRED`, `QUOTE_EXPIRED` | 409 | No selected quote, or its validity day passed |
 | `OVERRUN_NOT_APPROVED` | 409 | The paid total exceeds the approved total plus tolerance |
 | `HOLD_OPEN` | 409 | The asset was not returned to operation |

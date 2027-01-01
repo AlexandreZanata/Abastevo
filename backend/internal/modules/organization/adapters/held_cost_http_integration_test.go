@@ -374,3 +374,40 @@ func TestHeldCostsInsideTheSuspensionGraceAreDecidedAfterReactivation(t *testing
 		t.Fatalf("accepted grace facts: %+v %+v", a, b)
 	}
 }
+
+// BR-MAINT-036: a fueling declared while the vehicle is in the workshop is
+// kept for the company, for every hold of the order, and a fueling before or
+// after the hold enters as usual.
+func TestAFuelingOfAVehicleInTheWorkshopWaitsForTheCompany(t *testing.T) {
+	x := heldCostHTTP(t)
+	d, org := x.syncFixtureState, x.scope.OrgID().String()
+	deliver := func(at time.Time, reading, result, code string) (protocol.Operation, string) {
+		t.Helper()
+		op := x.op(t, d, at, tank("", reading))
+		ack := x.signed.dispatch(t, op, 200)
+		if ack.Result() != result || ack.Code() != code {
+			t.Fatal("fueling", reading, ack.Result(), ack.Code())
+		}
+		return op, ack.Snapshot().ReviewItemID
+	}
+	deliver(x.declaredNow(t), "184190000", protocol.Accepted, "")
+	order, start := onboardingID(t), x.declaredNow(t)
+	plantRow(t, x.f, `INSERT INTO org_work_orders(org_id,id,operation_id,asset_id,kind,description,state,requester_membership_id,hold_open,hold_started_at)
+ VALUES($1,$2,$2,$3,'CORRECTIVE','Synthetic repair','IN_EXECUTION',$4,true,$5)`, org, order, x.vehicle.AssetID, d.source.MembershipID, start)
+	inside := x.declaredNow(t)
+	held, item := deliver(inside, "184191000", protocol.AcceptedForReview, "ASSET_UNAVAILABLE")
+	if f := x.facts(t, held); f != (heldFacts{Held: 1}) {
+		t.Fatalf("held fueling facts: %+v", f)
+	}
+	// The hold ended and another one begins later.
+	end := x.declaredNow(t)
+	plantRow(t, x.f, `INSERT INTO org_work_order_past_holds(org_id,work_order_id,position,asset_id,started_at,ended_at) VALUES($1,$2,1,$3,$4,$5)`, org, order, x.vehicle.AssetID, start, end)
+	plantRow(t, x.f, `UPDATE org_work_orders SET hold_started_at=$3,revision=revision+1 WHERE org_id=$1 AND id=$2`, org, order, end.Add(time.Hour))
+	deliver(inside, "184191000", protocol.AcceptedForReview, "ASSET_UNAVAILABLE")
+	deliver(x.declaredNow(t), "184192000", protocol.Accepted, "")
+	// The company accepts it: one fueling, one reading, one expense.
+	x.call(t, x.owner, x.fuels+"/"+item+"/resolve", heldDecision(t, "ACCEPT", ""), 200, "")
+	if f := x.facts(t, held); f.Fuelings != 1 || f.Expenses != 1 || f.Readings != 1 {
+		t.Fatalf("accepted fueling facts: %+v", f)
+	}
+}

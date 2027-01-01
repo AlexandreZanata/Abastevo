@@ -502,6 +502,7 @@ kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c api -- \
   `unknown kind`, so they can park as dead and page. Acknowledge
   `coins-sweep`, `account-erasure-survivors`, `alerts-evaluate`,
   `alerts-dispatch`, `org-finding-escalation`, `org-asset-tenure-end`, `org-report-schedule`,
+  `org-maintenance-evaluation`,
   `source-health` and `account-export-build`: the scheduled kinds are queued again by the next
   release, and an export request left open reads as `FAILED` after one hour and
   no longer blocks a new one. Keep `coins-visit` and replay it once a worker

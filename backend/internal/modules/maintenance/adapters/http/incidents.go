@@ -206,6 +206,13 @@ func projectReport(v app.ReportView) (map[string]any, error) {
 	}
 	out = withText(out, v.Description, v.Location)
 	out["history"], out["attachments"], out["data_mode"] = history, attachments, "SYNTHETIC"
+	if len(v.Orders) > 0 {
+		orders := make([]map[string]any, len(v.Orders))
+		for i, o := range v.Orders {
+			orders[i] = map[string]any{"work_order_id": o.ID, "number": o.Number, "state": o.State}
+		}
+		out["work_orders"] = orders
+	}
 	return out, nil
 }
 

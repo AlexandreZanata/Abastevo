@@ -37,15 +37,16 @@ func (q *Queries) CheckWorkshopOffers(ctx context.Context, arg CheckWorkshopOffe
 
 const LatestServiceReadings = `-- name: LatestServiceReadings :many
 SELECT m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
- SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=statement_timestamp()
+ SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=COALESCE($1::timestamptz,statement_timestamp())
   AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
  ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1) r
-WHERE m.org_id=$1::text::uuid AND m.asset_id=$2::text::uuid AND m.removed_at IS NULL
+WHERE m.org_id=$2::text::uuid AND m.asset_id=$3::text::uuid AND m.removed_at IS NULL
 `
 
 type LatestServiceReadingsParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+	At      pgtype.Timestamptz `json:"at"`
+	OrgID   string             `json:"org_id"`
+	AssetID string             `json:"asset_id"`
 }
 
 type LatestServiceReadingsRow struct {
@@ -53,9 +54,9 @@ type LatestServiceReadingsRow struct {
 	Value int64  `json:"value"`
 }
 
-// The last valid value of each meter in use, in metres or seconds.
+// The last valid value of each meter in use at an instant, in metres or seconds.
 func (q *Queries) LatestServiceReadings(ctx context.Context, arg LatestServiceReadingsParams) ([]LatestServiceReadingsRow, error) {
-	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.OrgID, arg.AssetID)
+	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.At, arg.OrgID, arg.AssetID)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +175,15 @@ SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands
  w.parts_cents,w.service_cents,w.discount_cents,w.paid_cents,w.arithmetic_mismatch,
  COALESCE(w.expense_id::text,'')::text AS expense_id,w.hold_open,w.after_the_fact,
  w.revision,w.lines_json,w.reason,w.invoice_required,COALESCE(w.invoice_document_id::text,'')::text AS invoice_document_id,
- COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at
+ COALESCE(w.supplier_id::text,'')::text AS supplier_id,w.created_at,
+ (w.origin_kind='PREVENTIVE_OCCURRENCE' AND w.state NOT IN ('CLOSED','REJECTED','CANCELLED') AND EXISTS (SELECT 1 FROM org_maintenance_occurrences c
+  WHERE (c.org_id,c.id)=(w.org_id,w.origin_id) AND c.recalculated_at>w.created_at))::boolean AS occurrence_recalculated,
+ -- BR-MAINT-021: the selected quote is the one of the last decision; the others are history.
+ CASE WHEN $1::boolean THEN '' ELSE COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+   'revision',h.order_revision,'selected',h.selected AND h.order_revision=h.last_revision,'supplier_id',h.supplier_id,'total_cents',h.total_cents,
+   'valid_until',h.valid_until,'offer',h.offer,'recorded_at',CASE WHEN h.recorded_by IS NOT NULL THEN h.recorded_at END)) ORDER BY h.order_revision DESC,h.position)
+  FROM (SELECT x.org_id, x.work_order_id, x.order_revision, x.position, x.selected, x.supplier_id, x.total_cents, x.valid_until, x.offer, x.recorded_by, x.recorded_at,max(x.order_revision) OVER () AS last_revision FROM org_work_order_quotes x WHERE x.org_id=w.org_id AND x.work_order_id=w.id
+   ORDER BY x.order_revision DESC,x.position LIMIT 60) h)::text,'') END::text AS quotes
 FROM org_work_orders w JOIN organizations o USING (org_id)
 WHERE w.org_id= $2::text::uuid
  AND (NOT $1::boolean OR w.requester_membership_id= $3::text::uuid)
@@ -206,36 +215,38 @@ type WorkOrderHistoryParams struct {
 }
 
 type WorkOrderHistoryRow struct {
-	Comparison         string             `json:"comparison"`
-	ID                 string             `json:"id"`
-	Number             pgtype.Int8        `json:"number"`
-	AssetID            string             `json:"asset_id"`
-	Kind               string             `json:"kind"`
-	OriginKind         string             `json:"origin_kind"`
-	OriginID           string             `json:"origin_id"`
-	Description        string             `json:"description"`
-	State              string             `json:"state"`
-	RequesterID        string             `json:"requester_id"`
-	ReviewerID         string             `json:"reviewer_id"`
-	SelectedQuoteCents pgtype.Int8        `json:"selected_quote_cents"`
-	QuoteValidUntil    pgtype.Date        `json:"quote_valid_until"`
-	ApprovedCents      pgtype.Int8        `json:"approved_cents"`
-	TolerancePercent   int32              `json:"tolerance_percent"`
-	PartsCents         int64              `json:"parts_cents"`
-	ServiceCents       int64              `json:"service_cents"`
-	DiscountCents      int64              `json:"discount_cents"`
-	PaidCents          pgtype.Int8        `json:"paid_cents"`
-	ArithmeticMismatch bool               `json:"arithmetic_mismatch"`
-	ExpenseID          string             `json:"expense_id"`
-	HoldOpen           bool               `json:"hold_open"`
-	AfterTheFact       bool               `json:"after_the_fact"`
-	Revision           int64              `json:"revision"`
-	LinesJson          []byte             `json:"lines_json"`
-	Reason             string             `json:"reason"`
-	InvoiceRequired    bool               `json:"invoice_required"`
-	InvoiceDocumentID  string             `json:"invoice_document_id"`
-	SupplierID         string             `json:"supplier_id"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	Comparison             string             `json:"comparison"`
+	ID                     string             `json:"id"`
+	Number                 pgtype.Int8        `json:"number"`
+	AssetID                string             `json:"asset_id"`
+	Kind                   string             `json:"kind"`
+	OriginKind             string             `json:"origin_kind"`
+	OriginID               string             `json:"origin_id"`
+	Description            string             `json:"description"`
+	State                  string             `json:"state"`
+	RequesterID            string             `json:"requester_id"`
+	ReviewerID             string             `json:"reviewer_id"`
+	SelectedQuoteCents     pgtype.Int8        `json:"selected_quote_cents"`
+	QuoteValidUntil        pgtype.Date        `json:"quote_valid_until"`
+	ApprovedCents          pgtype.Int8        `json:"approved_cents"`
+	TolerancePercent       int32              `json:"tolerance_percent"`
+	PartsCents             int64              `json:"parts_cents"`
+	ServiceCents           int64              `json:"service_cents"`
+	DiscountCents          int64              `json:"discount_cents"`
+	PaidCents              pgtype.Int8        `json:"paid_cents"`
+	ArithmeticMismatch     bool               `json:"arithmetic_mismatch"`
+	ExpenseID              string             `json:"expense_id"`
+	HoldOpen               bool               `json:"hold_open"`
+	AfterTheFact           bool               `json:"after_the_fact"`
+	Revision               int64              `json:"revision"`
+	LinesJson              []byte             `json:"lines_json"`
+	Reason                 string             `json:"reason"`
+	InvoiceRequired        bool               `json:"invoice_required"`
+	InvoiceDocumentID      string             `json:"invoice_document_id"`
+	SupplierID             string             `json:"supplier_id"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	OccurrenceRecalculated bool               `json:"occurrence_recalculated"`
+	Quotes                 string             `json:"quotes"`
 }
 
 // A later single-supplier quote supersedes the active comparison too.
@@ -293,6 +304,8 @@ func (q *Queries) WorkOrderHistory(ctx context.Context, arg WorkOrderHistoryPara
 			&i.InvoiceDocumentID,
 			&i.SupplierID,
 			&i.CreatedAt,
+			&i.OccurrenceRecalculated,
+			&i.Quotes,
 		); err != nil {
 			return nil, err
 		}

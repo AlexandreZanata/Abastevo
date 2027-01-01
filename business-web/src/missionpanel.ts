@@ -7,7 +7,7 @@ import { type BoardState, type Mission, type MissionSource, type MissionState, t
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
 // server's own vocabulary; unknown values are never echoed as status.
-const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
+const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante', INCIDENT_REPORT: 'Ocorrência que impede o uso', MAINTENANCE_OVERDUE: 'Manutenção preventiva vencida' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const RESERVATIONS: Record<string, string> = { REQUESTED: 'Solicitada', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Expirada' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };

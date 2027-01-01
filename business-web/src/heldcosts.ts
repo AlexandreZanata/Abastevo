@@ -15,7 +15,7 @@ export const QUEUES = {
 export type Queue = keyof typeof QUEUES;
 export const FACTS = { 'fueling.submit': 'Abastecimento', 'fueling.correct': 'Correção de abastecimento', 'fueling.cancel': 'Cancelamento de abastecimento', 'expense.submit': 'Despesa avulsa' };
 export const REASONS = { ACCESS_ENDED_BEFORE_RECEIPT: 'O acesso da pessoa terminou antes do envio', PERMISSION_CHANGED: 'O acesso da pessoa ao veículo mudou',
-  ASSET_UNAVAILABLE: 'O veículo já tinha sido baixado', ORG_SUSPENDED_GRACE: 'A empresa estava suspensa', PLAN_CHANGED: 'O plano da empresa mudou',
+  ASSET_UNAVAILABLE: 'O veículo já tinha sido baixado ou estava na oficina', ORG_SUSPENDED_GRACE: 'A empresa estava suspensa', PLAN_CHANGED: 'O plano da empresa mudou',
   ORPHAN_REFERENCE: 'A viagem informada não foi encontrada', STALE_REVISION: 'O abastecimento mudou antes do envio', PERIOD_LOCKED: 'O período financeiro estava fechado' };
 export const BLOCKED = { HELD_CHANGE: 'Uma correção ou um cancelamento retido não pode ser aplicado depois. Recuse com um motivo; o original continua no histórico.',
   IDENTITY_TAKEN: 'Este registro já existe na empresa. Recuse para não contar o custo duas vezes.',

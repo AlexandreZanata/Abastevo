@@ -1011,6 +1011,7 @@ sql:
       - db/migrations/000255_organization_trip_checklist_gate.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000557_checklist_evidence.sql
+      - db/migrations/000705_organization_report_blocks.sql
     gen:
       go:
         package: maintenance
@@ -1204,6 +1205,16 @@ sql:
       - db/migrations/000342_organization_asset_tenures.sql
       - db/migrations/000723_organization_asset_tenure_alerts.sql
       - db/migrations/000561_fueling_tank_declaration.sql
+      - db/migrations/000252_organization_meter_current_values.sql
+      - db/migrations/000349_organization_approval_levels.sql
+      - db/migrations/000350_organization_partial_approval.sql
+      - db/migrations/000700_organization_maintenance_evaluation.sql
+      - db/migrations/000701_organization_work_order_quotes.sql
+      - db/migrations/000702_organization_work_order_holds.sql
+      - db/migrations/000703_organization_fueling_in_maintenance.sql
+      - db/migrations/000704_organization_work_order_numbers.sql
+      - db/migrations/000706_organization_work_order_levels.sql
+      - db/migrations/000707_organization_missing_reading_days.sql
     gen:
       go:
         package: intelligence

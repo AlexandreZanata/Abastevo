@@ -279,7 +279,7 @@ GRANT SELECT, INSERT ON TABLE public.org_checklist_template_versions TO :"runtim
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_checklist_templates TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_closure_requests TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";
@@ -494,6 +494,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_vehicle_trackers TO :"runtime_r
 GRANT SELECT, INSERT ON TABLE public.org_voluntary_price_publications TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_webhook_deliveries TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_webhook_endpoints TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_work_order_past_holds TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_work_order_quotes TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_work_orders TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.organizations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_attributions TO :"runtime_role";

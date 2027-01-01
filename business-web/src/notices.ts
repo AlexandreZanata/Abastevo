@@ -19,7 +19,9 @@ const ready = 'rpt.report.ready';
 const paused = 'rpt.schedule.paused';
 const skipped = 'rpt.schedule.skipped';
 const complete = 'rpt.full_export.requested';
-const KINDS = { [closure]: 'Encerramento da empresa', [suspension]: 'Suspensão da empresa', [locked]: 'Convites cancelados por códigos errados', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [held]: 'Término previsto de veículos de terceiros', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa' };
+const serviceOverdue = 'maint.service.overdue';
+const readingMissing = 'maint.reading.missing';
+const KINDS = { [closure]: 'Encerramento da empresa', [suspension]: 'Suspensão da empresa', [locked]: 'Convites cancelados por códigos errados', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados', [overdue]: 'Achados sem responsável', [held]: 'Término previsto de veículos de terceiros', [ready]: 'Relatórios agendados prontos', [paused]: 'Agendamentos de relatório pausados', [skipped]: 'Relatórios agendados não entregues', [complete]: 'Exportação completa da empresa', [serviceOverdue]: 'Manutenções preventivas vencidas', [readingMissing]: 'Veículos sem leitura do medidor' };
 const MANDATORY: string[] = [closure, suspension, locked, delegated, complete];
 const REPORTS = { PERIOD_SUMMARY: 'Resumo do período', TRIP_LOGBOOK: 'Diário de viagens', FUELING_STATEMENT: 'Extrato de abastecimentos' };
 const ADVANCE = {
@@ -66,6 +68,11 @@ function notice(raw: unknown) {
     check(Object.keys(params).length === 1 && typeof reached === 'string' && /^[1-9]\d{0,8}$/.test(reached));
     text = reached + (reached === '1' ? ' veículo ou equipamento de terceiros chegou' : ' veículos ou equipamentos de terceiros chegaram') +
       ' ao término previsto. Confira a posse em Veículos.';
+  } else if (v.kind === serviceOverdue || v.kind === readingMissing) {
+    const services = params.count;
+    check(Object.keys(params).length === 1 && typeof services === 'string' && /^[1-9]\d{0,8}$/.test(services));
+    text = v.kind === serviceOverdue ? (services === '1' ? '1 manutenção preventiva venceu.' : services + ' manutenções preventivas venceram.') + ' Confira em Manutenção.' :
+      (services === '1' ? '1 plano de manutenção depende' : services + ' planos de manutenção dependem') + ' de um veículo sem leitura do medidor além do prazo da empresa. Confira em Manutenção.';
   } else if (v.kind === ready || v.kind === paused) {
     check(Object.keys(params).length === 1 && known(REPORTS, params.report));
     text = v.kind === ready ? 'O relatório agendado ' + REPORTS[params.report] + ' está pronto. Baixe em Exportações em até 24 horas.' :

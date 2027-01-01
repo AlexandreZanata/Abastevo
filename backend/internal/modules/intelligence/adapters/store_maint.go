@@ -14,6 +14,11 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
+	permission "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
+	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
+	reviewpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/adapters"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
+	reviewdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -21,6 +26,7 @@ import (
 
 type ServiceMeter interface {
 	ServiceWindowTx(context.Context, pgx.Tx, kernel.OrgScope, fleet.FleetActor, string, string, string) (fleet.ServiceWindow, error)
+	RecordEmbedded(context.Context, syncapp.DBTX, kernel.OrgScope, fleet.MeterSource, string, fleet.MeterReadingCommand) (fleet.MeterReadingResult, bool, error)
 }
 
 // complianceSubjects is the table of each kind of compliance subject.
@@ -41,48 +47,11 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 		comp  []app.ComplianceView
 	}
 	v, err := withOrgReadTx(ctx, s, scope, actor, member, org, app.PlanPolicy(false), false, func(tx pgx.Tx) (out, error) {
-		rows, err := tx.Query(ctx, `
-			SELECT p.id::text, p.asset_id::text, p.name, p.rebase_rule, p.blocking, p.state, p.revision,
-			       COALESCE(o.id::text,''), COALESCE(o.revision,0), COALESCE(o.state,''), o.due_odometer_m, o.due_hour_s, o.due_day,
-			       o.remaining_m, o.remaining_s, o.days_to_due, o.projected_due_day, COALESCE(o.deciding_trigger,''), COALESCE(o.reading_revision,0)
-			FROM org_maintenance_plans p
-			LEFT JOIN LATERAL (
-			  SELECT * FROM org_maintenance_occurrences o WHERE o.org_id=p.org_id AND o.plan_id=p.id ORDER BY o.sequence DESC LIMIT 1
-			) o ON true
-			WHERE p.org_id=$1::uuid AND ($2::text='' OR p.asset_id=$2::uuid)
-			ORDER BY p.created_at, p.id`, org, assetID)
-		if err != nil {
-			return out{}, err
-		}
 		var res out
-		for rows.Next() {
-			var p app.PlanView
-			var dueDay, projDay pgtype.Date
-			var remM, remS, dueM, dueS *int64
-			var daysTo *int32
-			if err := rows.Scan(&p.ID, &p.AssetID, &p.Name, &p.RebaseRule, &p.Blocking, &p.State, &p.Revision,
-				&p.OccurrenceID, &p.OccurrenceRevision, &p.OccurrenceState, &dueM, &dueS, &dueDay, &remM, &remS, &daysTo, &projDay, &p.DecidingTrigger, &p.ReadingRevision); err != nil {
-				rows.Close()
-				return out{}, err
-			}
-			p.DueOdometerM, p.DueHourS, p.RemainingM, p.RemainingS = dueM, dueS, remM, remS
-			if daysTo != nil {
-				d := int(*daysTo)
-				p.DaysToDue = &d
-			}
-			if dueDay.Valid {
-				p.DueDay = dueDay.Time.Format("2006-01-02")
-			}
-			if projDay.Valid {
-				p.ProjectedDueDay = projDay.Time.Format("2006-01-02")
-			}
-			res.plans = append(res.plans, p)
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
+		var err error
+		if res.plans, err = s.plans(ctx, tx, scope, assetID); err != nil {
 			return out{}, err
 		}
-		rows.Close()
 		items, err := qintel.New(tx).VisibleCompliance(ctx, org)
 		if err != nil {
 			return out{}, err
@@ -94,7 +63,7 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			res.comp = append(res.comp, app.ComplianceView{
 				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
 				ExpiryDay: c.ExpiryDay, LeadDays: int(c.LeadDays), State: c.State, DocumentID: c.DocumentID,
-				LicenceCategory: c.LicenceCategory, Revision: c.Revision,
+				LicenceCategory: c.LicenceCategory, SkipReason: c.SkipReason, Revision: c.Revision,
 			})
 		}
 		return res, nil
@@ -209,9 +178,15 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				BaselineOdometerM:  in.BaselineOdometerM,
 				BaselineHourS:      in.BaselineHourS,
 			}
-			evalRes, err := plan.Evaluate(plan.PlanEvalInput{Plan: spec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS})
-			if err != nil {
+			// The values of the request only have to be valid; the state comes
+			// from the meter history below (BR-MAINT-003).
+			if _, err := plan.Evaluate(plan.PlanEvalInput{Plan: spec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS}); err != nil {
 				return app.ErrInvalid
+			}
+			var dueDay *time.Time
+			if spec.TimeIntervalDays != nil || spec.TimeIntervalMonths != nil {
+				d := plan.AddIntervalDay(baseDay, spec.TimeIntervalMonths, spec.TimeIntervalDays)
+				dueDay = &d
 			}
 			rebase := "ACTUAL"
 			if in.RebaseRule == "SCHEDULED" {
@@ -236,12 +211,16 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_maintenance_occurrences(org_id,id,plan_id,asset_id,sequence,state,due_odometer_m,due_hour_s,due_day,remaining_m,remaining_s,days_to_due,deciding_trigger,reading_revision)
-				VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,1,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-				org, occID, planID, in.AssetID, string(evalRes.State), dueOdo, dueHour, evalRes.DueDay, evalRes.RemainingM, evalRes.RemainingS, evalRes.DaysToDue, string(evalRes.DecidingTrigger), in.ReadingRevision); err != nil {
+				INSERT INTO org_maintenance_occurrences(org_id,id,plan_id,asset_id,sequence,state,due_odometer_m,due_hour_s,due_day)
+				VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,1,'UPCOMING',$5,$6,$7)`,
+				org, occID, planID, in.AssetID, dueOdo, dueHour, dueDay); err != nil {
 				return mapPGErr(err)
 			}
-			out = map[string]any{"plan_id": planID, "occurrence_id": occID, "state": string(evalRes.State), "deciding_trigger": string(evalRes.DecidingTrigger)}
+			state, err := s.refreshService(ctx, tx, scope, planID, serviceCreated)
+			if err != nil {
+				return err
+			}
+			out = map[string]any{"plan_id": planID, "occurrence_id": occID, "state": string(state.State), "deciding_trigger": string(state.DecidingTrigger)}
 		case "RECOMPUTE", "COMPLETE_OCCURRENCE", "SKIP_OCCURRENCE":
 			if !validUUID(in.PlanID) {
 				return app.ErrInvalid
@@ -276,33 +255,20 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				}
 			}
 			if in.Action == "RECOMPUTE" {
-				var winDay *time.Time
 				if in.WindowStartDay != "" {
-					wd, err := parseDay(in.WindowStartDay)
-					if err != nil {
+					if _, err := parseDay(in.WindowStartDay); err != nil {
 						return app.ErrInvalid
 					}
-					winDay = &wd
 				}
-				evalRes, err := plan.Evaluate(plan.PlanEvalInput{
-					Plan: open.spec, EvalDay: evalDay, CurrentOdoM: in.CurrentOdometerM, CurrentHourS: in.CurrentHourS, OccurrenceDueDay: open.dueDay,
-					WindowStartDay: winDay, WindowStartOdoM: in.WindowStartOdoM,
-				})
+				state, err := s.refreshService(ctx, tx, scope, in.PlanID, serviceAsked)
 				if err != nil {
-					return app.ErrInvalid
-				}
-				if _, err := tx.Exec(ctx, `
-					UPDATE org_maintenance_occurrences
-					SET state=$3, remaining_m=$4, remaining_s=$5, days_to_due=$6, projected_due_day=$7, deciding_trigger=$8, reading_revision=$9, revision=revision+1, updated_at=clock_timestamp()
-					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, open.id, string(evalRes.State), evalRes.RemainingM, evalRes.RemainingS, evalRes.DaysToDue, evalRes.ProjectedDueDay, string(evalRes.DecidingTrigger), in.ReadingRevision); err != nil {
-					return mapPGErr(err)
+					return err
 				}
 				proj := ""
-				if evalRes.ProjectedDueDay != nil {
-					proj = evalRes.ProjectedDueDay.Format("2006-01-02")
+				if state.ProjectedDueDay != nil {
+					proj = state.ProjectedDueDay.Format(time.DateOnly)
 				}
-				out = map[string]any{"occurrence_id": open.id, "state": string(evalRes.State), "projected_due_day": proj, "deciding_trigger": string(evalRes.DecidingTrigger)}
+				out = map[string]any{"occurrence_id": open.id, "state": string(state.State), "projected_due_day": proj, "deciding_trigger": string(state.DecidingTrigger)}
 			} else {
 				end := serviceEnd{state: plan.StateDone, day: evalDay, odometerM: in.CurrentOdometerM, hourS: in.CurrentHourS, reason: in.Reason}
 				if in.Action == "SKIP_OCCURRENCE" {
@@ -311,7 +277,7 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 					}
 					end.state = plan.StateSkipped
 				}
-				if out, err = s.endService(ctx, tx, org, open, end); err != nil {
+				if out, err = s.endService(ctx, tx, scope, open, end); err != nil {
 					return err
 				}
 			}
@@ -374,6 +340,8 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			lead := in.LeadDays
 			if lead <= 0 {
 				lead = 30
+			} else if lead > 180 {
+				return app.ErrInvalid
 			}
 			evalDay := time.Now().UTC()
 			if in.EvalDay != "" {
@@ -400,6 +368,20 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			out = map[string]any{"compliance_item_id": id, "state": string(st)}
+		case "COMPLIANCE_SKIP":
+			if !validUUID(in.ComplianceItemID) || in.OccurrenceRevision < 1 || strings.TrimSpace(in.Reason) == "" {
+				return app.ErrInvalid
+			}
+			if err := requireRecords(ctx, tx, org, complianceRecords, in.ComplianceItemID); err != nil {
+				return err
+			}
+			revision, err := qintel.New(tx).SkipCompliance(ctx, qintel.SkipComplianceParams{OrgID: org, ID: in.ComplianceItemID, Revision: in.OccurrenceRevision, Reason: strings.TrimSpace(in.Reason)})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return app.ErrConflict
+			} else if err != nil {
+				return mapPGErr(err)
+			}
+			out = map[string]any{"compliance_item_id": in.ComplianceItemID, "state": string(plan.StateSkipped), "revision": revision}
 		case "INSURANCE_SAVE":
 			id := in.PolicyID
 			if id == "" {
@@ -545,6 +527,27 @@ func workOrderSelectors(ctx context.Context, tx pgx.Tx, org string, ids []string
 	return selectors, nil
 }
 
+// orderApprovals says who is missing on the quote of each order that waits for
+// more than one person (BR-MAINT-022, B-BR-EMP-749).
+func orderApprovals(ctx context.Context, tx pgx.Tx, org, member string, ids []string) (map[string]*review.Approvals, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := qintel.New(tx).WorkOrderApprovals(ctx, qintel.WorkOrderApprovalsParams{OrgID: org, MemberID: member, OrderIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*review.Approvals, len(rows))
+	for _, row := range rows {
+		a := &review.Approvals{Required: int(row.Required), OpenToYou: !row.Mine}
+		if json.Unmarshal(row.Given, &a.Given) != nil {
+			return nil, app.ErrUnavailable
+		}
+		out[row.WorkOrderID] = a
+	}
+	return out, nil
+}
+
 func lockWorkOrderInvoice(ctx context.Context, tx pgx.Tx, org, member, attached, requested string) error {
 	if requested == "" {
 		requested = attached
@@ -597,11 +600,14 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 				return nil, app.ErrUnavailable
 			}
 			w := app.WorkOrderView{ID: v.ID, Number: v.Number.Int64, CreatedAt: v.CreatedAt.Time.UTC(), AssetID: v.AssetID, Kind: v.Kind, OriginKind: v.OriginKind, OriginID: v.OriginID, Description: v.Description, State: v.State,
-				RequesterID: v.RequesterID, ReviewerID: v.ReviewerID, SelectedQuoteCents: money(v.SelectedQuoteCents), ApprovedCents: money(v.ApprovedCents), TolerancePercent: int(v.TolerancePercent), PartsCents: v.PartsCents, ServiceCents: v.ServiceCents, DiscountCents: v.DiscountCents, PaidCents: money(v.PaidCents), ArithmeticMismatch: v.ArithmeticMismatch, ExpenseID: v.ExpenseID, HoldOpen: v.HoldOpen, AfterTheFact: v.AfterTheFact, Revision: v.Revision, Reason: v.Reason, InvoiceRequired: v.InvoiceRequired, InvoiceDocumentID: v.InvoiceDocumentID, SupplierID: v.SupplierID}
+				RequesterID: v.RequesterID, ReviewerID: v.ReviewerID, SelectedQuoteCents: money(v.SelectedQuoteCents), ApprovedCents: money(v.ApprovedCents), TolerancePercent: int(v.TolerancePercent), PartsCents: v.PartsCents, ServiceCents: v.ServiceCents, DiscountCents: v.DiscountCents, PaidCents: money(v.PaidCents), ArithmeticMismatch: v.ArithmeticMismatch, ExpenseID: v.ExpenseID, HoldOpen: v.HoldOpen, AfterTheFact: v.AfterTheFact, Revision: v.Revision, Reason: v.Reason, InvoiceRequired: v.InvoiceRequired, InvoiceDocumentID: v.InvoiceDocumentID, SupplierID: v.SupplierID, OccurrenceRecalculated: v.OccurrenceRecalculated}
 			if v.Comparison != "" && !mineOnly {
 				if json.Unmarshal([]byte(v.Comparison), &w.Comparison) != nil {
 					return nil, app.ErrUnavailable
 				}
+			}
+			if v.Quotes != "" && json.Unmarshal([]byte(v.Quotes), &w.Quotes) != nil {
+				return nil, app.ErrUnavailable
 			}
 			if v.QuoteValidUntil.Valid {
 				w.QuoteValidUntil = v.QuoteValidUntil.Time.Format(time.DateOnly)
@@ -621,16 +627,48 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 		if err != nil {
 			return nil, err
 		}
+		var approvals map[string]*review.Approvals
+		if !mineOnly {
+			if approvals, err = orderApprovals(ctx, tx, org, member, quoted); err != nil {
+				return nil, err
+			}
+		}
 		for i := range out {
 			w := &out[i]
 			w.SelectorID = selectors[w.ID]
 			w.QuoteRequired = w.State == "REQUESTED" || w.State == "QUOTED" && w.SelectorID == ""
+			if a := approvals[w.ID]; a != nil && !w.QuoteRequired {
+				a.OpenToYou = a.OpenToYou && member != w.RequesterID && member != w.SelectorID
+				w.Approvals = a
+			}
 			if mineOnly {
 				w.SelectorID = ""
 			}
 		}
 		return out, nil
 	})
+}
+
+// orderQuotes are the quotes of one decision: the compared proposals, with the
+// chosen one marked, or the single quote of the request.
+func orderQuotes(in app.SaveWorkOrderInput, supplier string, until pgtype.Date) ([]qintel.RecordQuoteParams, error) {
+	if in.Comparison == nil {
+		return []qintel.RecordQuoteParams{{Selected: true, SupplierID: supplier, TotalCents: *in.SelectedQuoteCents, ValidUntil: until}}, nil
+	}
+	out := make([]qintel.RecordQuoteParams, len(in.Comparison.Offers))
+	for k, offer := range in.Comparison.Offers {
+		day, err := parseDay(offer.ValidUntil)
+		if err != nil {
+			return nil, app.ErrInvalid
+		}
+		raw, err := json.Marshal(offer)
+		if err != nil {
+			return nil, app.ErrUnavailable
+		}
+		out[k] = qintel.RecordQuoteParams{Selected: offer.SupplierID == in.SupplierID, SupplierID: offer.SupplierID,
+			TotalCents: offer.PartsCents + offer.LaborCents, ValidUntil: pgtype.Date{Time: day, Valid: true}, Offer: raw}
+	}
+	return out, nil
 }
 
 func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.SaveWorkOrderInput) (map[string]any, bool, error) {
@@ -756,6 +794,10 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			if kind == "" {
 				kind = "CORRECTIVE"
 			}
+			// BR-MAINT-018: an inspection is a service of a plan, not a kind of order.
+			if kind != "CORRECTIVE" && kind != "PREVENTIVE" {
+				return app.ErrInvalid
+			}
 			originKind := in.OriginKind
 			if originKind == "" {
 				originKind = "MANUAL"
@@ -767,6 +809,21 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 				if err := requireRecords(ctx, tx, org, origins, in.OriginID); err != nil {
 					return err
+				}
+			}
+			// BR-MAINT-016: the lock lets two requests about one report see each other.
+			if originKind == "INCIDENT_REPORT" && in.OriginID != "" {
+				queries := qintel.New(tx)
+				if err := queries.LockReportedDefect(ctx, qintel.LockReportedDefectParams{OrgID: org, IncidentID: in.OriginID}); err != nil {
+					return mapPGErr(err)
+				}
+				open, err := queries.OpenOrderOfReport(ctx, qintel.OpenOrderOfReportParams{OrgID: org, IncidentID: in.OriginID, AssetID: in.AssetID})
+				if err == nil {
+					out = map[string]any{"work_order_id": open.ID, "number": open.Number, "state": open.State, "revision": open.Revision, "attached": true}
+					break
+				}
+				if !errors.Is(err, pgx.ErrNoRows) {
+					return mapPGErr(err)
 				}
 			}
 			tol := 10
@@ -794,15 +851,15 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			var rev, approvedCents int64
 			var appPtr *int64
 			var tol int
-			var holdOpen, invReq bool
+			var holdOpen, invReq, afterFact bool
 			var invDoc pgtype.Text
-			var completedAt pgtype.Timestamptz
+			var createdAt, startedAt, completedAt, holdStart, holdEnd pgtype.Timestamptz
 			var originID pgtype.Text
 			var originKind string
 			err := tx.QueryRow(ctx, `
-				SELECT asset_id::text, state, revision, requester_membership_id::text, approved_cents, tolerance_percent, hold_open, invoice_required, COALESCE(invoice_document_id::text,''), completed_at, origin_kind, COALESCE(origin_id::text,'')
+				SELECT asset_id::text, state, revision, requester_membership_id::text, approved_cents, tolerance_percent, hold_open, invoice_required, COALESCE(invoice_document_id::text,''), completed_at, origin_kind, COALESCE(origin_id::text,''), created_at, started_at, hold_started_at, hold_ended_at, after_the_fact
 				FROM org_work_orders WHERE org_id=$1::uuid AND id=$2::uuid FOR UPDATE`, org, in.WorkOrderID).
-				Scan(&assetID, &state, &rev, &reqMember, &appPtr, &tol, &holdOpen, &invReq, &invDoc, &completedAt, &originKind, &originID)
+				Scan(&assetID, &state, &rev, &reqMember, &appPtr, &tol, &holdOpen, &invReq, &invDoc, &completedAt, &originKind, &originID, &createdAt, &startedAt, &holdStart, &holdEnd, &afterFact)
 			if err != nil {
 				return mapPGErr(err)
 			}
@@ -811,6 +868,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 			if appPtr != nil {
 				approvedCents = *appPtr
+			}
+			if in.OccurredAt != "" && in.Action != "START" && in.Action != "START_HOLD" && in.Action != "COMPLETE" && in.Action != "RELEASE_HOLD" {
+				return app.ErrInvalid
 			}
 			switch in.Action {
 			case "QUOTE":
@@ -823,16 +883,33 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateQuoted) {
 					return app.ErrConflict
 				}
-				var validDay any
+				var validDay pgtype.Date
 				if in.QuoteValidUntil != "" {
 					d, err := parseDay(in.QuoteValidUntil)
 					if err != nil {
 						return app.ErrInvalid
 					}
-					validDay = d
+					validDay = pgtype.Date{Time: d, Valid: true}
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='QUOTED', reviewer_membership_id=NULL, reason='', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, *in.SelectedQuoteCents, validDay, optText(in.SupplierID))
+				queries := qintel.New(tx)
+				if err := queries.KeepEarlierQuote(ctx, qintel.KeepEarlierQuoteParams{OrgID: org, WorkOrderID: in.WorkOrderID}); err != nil {
+					return mapPGErr(err)
+				}
+				var supplier string
+				if err := tx.QueryRow(ctx, `UPDATE org_work_orders SET state='QUOTED', reviewer_membership_id=NULL, reason='', selected_quote_cents=$3, quote_valid_until=$4, supplier_id=COALESCE($5::uuid,supplier_id), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid RETURNING COALESCE(supplier_id::text,'')`,
+					org, in.WorkOrderID, *in.SelectedQuoteCents, validDay, optText(in.SupplierID)).Scan(&supplier); err != nil {
+					return mapPGErr(err)
+				}
+				quotes, errQuotes := orderQuotes(in, supplier, validDay)
+				if errQuotes != nil {
+					return errQuotes
+				}
+				for k, quote := range quotes {
+					quote.OrgID, quote.WorkOrderID, quote.OrderRevision, quote.Position, quote.MemberID = org, in.WorkOrderID, rev+1, int16(k+1), member
+					if err := queries.RecordQuote(ctx, quote); err != nil {
+						return mapPGErr(err)
+					}
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "QUOTED", "revision": rev + 1}
 			case "APPROVE_DIRECT":
 				// BR-MAINT-023 defaults to zero (disabled). A client never
@@ -849,9 +926,39 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateInExecution) {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='IN_EXECUTION', hold_open=true, hold_started_at=COALESCE(hold_started_at,clock_timestamp()), started_at=COALESCE(started_at,clock_timestamp()), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID)
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, stepAfter(createdAt, afterFact, holdEnd, completedAt))
+				if err != nil {
+					return err
+				}
+				if err := startHold(ctx, tx, org, in.WorkOrderID, string(plan.WOStateInExecution), step.at); err != nil {
+					return err
+				}
+				if err := s.treatReport(ctx, tx, scope, actor, member, in.WorkOrderID); err != nil {
+					return err
+				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "IN_EXECUTION", "hold_open": true, "revision": rev + 1}
+			case "START_HOLD":
+				// BR-MAINT-033: the asset is handed over before the execution, or
+				// comes back after a release while a part was awaited.
+				switch plan.WorkOrderState(state) {
+				case plan.WOStateRequested, plan.WOStateQuoted, plan.WOStateApproved, plan.WOStateScheduled, plan.WOStateInExecution:
+				default:
+					return app.ErrConflict
+				}
+				if holdOpen {
+					return app.ErrConflict
+				}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, stepAfter(createdAt, afterFact, holdEnd))
+				if err != nil {
+					return err
+				}
+				if out, err = holdAnswer(ctx, tx, org, in.WorkOrderID, state, rev+1); err != nil {
+					return err
+				}
+				if err := startHold(ctx, tx, org, in.WorkOrderID, state, step.at); err != nil {
+					return err
+				}
+				out["hold_open"] = true
 			case "COMPLETE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateCompleted) {
 					return app.ErrConflict
@@ -864,7 +971,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 				var lines []plan.WorkOrderLine
 				for _, l := range in.Lines {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
 				}
 				paid := int64(0)
 				if in.PaidCents != nil {
@@ -874,23 +981,49 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if errRec != nil {
 					return app.ErrInvalid
 				}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, startedAt)
+				if err != nil {
+					return err
+				}
+				readings, missing, err := s.orderReading(ctx, tx, scope, actor, member, assetID, step, in)
+				if err != nil {
+					return err
+				}
 				linesRaw, _ := json.Marshal(in.Lines)
 				_, err = tx.Exec(ctx, `
 					UPDATE org_work_orders
-					SET state='COMPLETED', lines_json=$3::jsonb, parts_cents=$4, service_cents=$5, discount_cents=$6, paid_cents=$7, arithmetic_mismatch=$8, invoice_document_id=COALESCE($9::uuid,invoice_document_id), completed_at=clock_timestamp(), revision=revision+1
+					SET state='COMPLETED', lines_json=$3::jsonb, parts_cents=$4, service_cents=$5, discount_cents=$6, paid_cents=$7, arithmetic_mismatch=$8, invoice_document_id=COALESCE($9::uuid,invoice_document_id), completed_at=$10, completion_reading_missing=$11, revision=revision+1
 					WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID, linesRaw, rec.PartsCentavos, rec.ServiceCentavos, in.DiscountCents, paid, rec.ArithmeticMismatch, optText(in.InvoiceDocumentID))
-				if err == nil && originKind == "PREVENTIVE_OCCURRENCE" {
-					err = s.endServiceOfOrder(ctx, tx, org, assetID, originID.String)
+					org, in.WorkOrderID, linesRaw, rec.PartsCentavos, rec.ServiceCentavos, in.DiscountCents, paid, rec.ArithmeticMismatch, optText(in.InvoiceDocumentID), step.at, missing)
+				if err != nil {
+					return mapPGErr(err)
 				}
-				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "COMPLETED", "parts_cents": rec.PartsCentavos, "service_cents": rec.ServiceCentavos, "arithmetic_mismatch": rec.ArithmeticMismatch, "revision": rev + 1}
+				if originKind == "PREVENTIVE_OCCURRENCE" {
+					if err := s.endServiceOfOrder(ctx, tx, scope, assetID, originID.String, step.at); err != nil {
+						return mapPGErr(err)
+					}
+				}
+				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "COMPLETED", "parts_cents": rec.PartsCentavos, "service_cents": rec.ServiceCentavos, "arithmetic_mismatch": rec.ArithmeticMismatch, "readings": readings, "revision": rev + 1}
 			case "RELEASE_HOLD":
 				if !holdOpen {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET hold_open=false, hold_ended_at=clock_timestamp(), revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
-					org, in.WorkOrderID)
-				out = map[string]any{"work_order_id": in.WorkOrderID, "hold_open": false, "revision": rev + 1}
+				step, err := orderMoment(ctx, tx, org, assetID, in.OccurredAt, holdStart)
+				if err != nil {
+					return err
+				}
+				readings, missing, err := s.orderReading(ctx, tx, scope, actor, member, assetID, step, in)
+				if err != nil {
+					return err
+				}
+				if out, err = holdAnswer(ctx, tx, org, in.WorkOrderID, state, rev+1); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE org_work_orders SET hold_open=false, hold_ended_at=$3, hold_reading_missing=$4, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+					org, in.WorkOrderID, step.at, missing); err != nil {
+					return mapPGErr(err)
+				}
+				out["hold_open"], out["readings"] = false, readings
 			case "CLOSE":
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateClosed) {
 					return app.ErrConflict
@@ -914,7 +1047,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				var decoded []app.WorkOrderLineInput
 				_ = json.Unmarshal(linesRaw, &decoded)
 				for _, l := range decoded {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
 				}
 				rec, errRec := plan.EvaluateWorkOrder(lines, approvedCents, tol, discountCents, paidCents)
 				if errRec != nil {
@@ -927,7 +1060,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if completedAt.Valid {
 					compTime = completedAt.Time.UTC()
 				}
-				unit, _, err := assetPlace(ctx, tx, org, assetID, compTime)
+				unit, centre, err := assetPlace(ctx, tx, org, assetID, compTime)
 				if err != nil {
 					return err
 				}
@@ -944,9 +1077,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return mapPGErr(err)
 				}
 				if _, err := tx.Exec(ctx, `
-					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
-					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,'MAINTENANCE',true,$5,$5,$6::date,$7,'APPROVED')`,
-					org, expID, in.WorkOrderID, assetID, paidCents, day, compTime); err != nil {
+					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,unit_id,cost_centre_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
+					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,'MAINTENANCE',true,$7,$7,$8::date,$9,'APPROVED')`,
+					org, expID, in.WorkOrderID, assetID, optText(unit), optText(centre), paidCents, day, compTime); err != nil {
 					return mapPGErr(err)
 				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CLOSED", "expense_id": expID, "recognized_expense_cents": paidCents, "revision": rev + 1}
@@ -954,7 +1087,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if !plan.CanTransitionWorkOrder(plan.WorkOrderState(state), plan.WOStateCancelled) || strings.TrimSpace(in.Reason) == "" {
 					return app.ErrConflict
 				}
-				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='CANCELLED', hold_open=false, hold_ended_at=COALESCE(hold_ended_at,clock_timestamp()), reason=$3, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
+				_, err = tx.Exec(ctx, `UPDATE org_work_orders SET state='CANCELLED', hold_open=false, hold_ended_at=CASE WHEN hold_open THEN clock_timestamp() ELSE hold_ended_at END, reason=$3, revision=revision+1 WHERE org_id=$1::uuid AND id=$2::uuid`,
 					org, in.WorkOrderID, in.Reason)
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CANCELLED", "revision": rev + 1}
 			default:
@@ -1064,25 +1197,97 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 		}
 		var approved *int64
 		if nextState == plan.WOStateApproved {
+			last, err := s.approveQuote(ctx, tx, scope, actor, member, reqMember, selector, *quoteCents, in)
+			if err != nil {
+				return err
+			}
+			if !last {
+				if err := scanWorkOrder(tx.QueryRow(ctx, `SELECT `+workOrderAnswer+` FROM org_work_orders WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.WorkOrderID), &out); err != nil {
+					return mapPGErr(err)
+				}
+				approvals, err := orderApprovals(ctx, tx, org, member, []string{in.WorkOrderID})
+				if err != nil {
+					return err
+				}
+				out.Approvals = approvals[in.WorkOrderID]
+				return commandSave(ctx, tx, org, "maint.wo.review", in.OperationID, in.WorkOrderID, reqHash, out)
+			}
 			approved = quoteCents
 		}
-		if err := tx.QueryRow(ctx, `
-			UPDATE org_work_orders SET state=$3, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6, revision=revision+1
+		if err := scanWorkOrder(tx.QueryRow(ctx, `
+			UPDATE org_work_orders SET state=$3::text, reviewer_membership_id=$4::uuid, approved_cents=COALESCE($5,approved_cents), reason=$6,
+				hold_open=hold_open AND $3::text<>'REJECTED', hold_ended_at=CASE WHEN hold_open AND $3::text='REJECTED' THEN clock_timestamp() ELSE hold_ended_at END, revision=revision+1
 			WHERE org_id=$1::uuid AND id=$2::uuid
-			RETURNING id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
-			          requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`,
-			org, in.WorkOrderID, nextState, member, approved, in.Reason).
-			Scan(&out.ID, &out.Number, &out.AssetID, &out.Kind, &out.OriginKind, &out.OriginID, &out.Description, &out.State,
-				&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision, &out.Reason, &out.InvoiceRequired); err != nil {
+			RETURNING `+workOrderAnswer,
+			org, in.WorkOrderID, nextState, member, approved, in.Reason), &out); err != nil {
 			return mapPGErr(err)
 		}
 		out.QuoteRequired = nextState == plan.WOStateQuoted
 		if err := commandSave(ctx, tx, org, "maint.wo.review", in.OperationID, in.WorkOrderID, reqHash, out); err != nil {
 			return err
 		}
-		return s.appendAudit(ctx, tx, scope, actor, member, "maint.workorder.reviewed", "workorder", in.WorkOrderID, in.Decision)
+		if nextState == plan.WOStateApproved {
+			return nil // approveQuote recorded it
+		}
+		return s.appendAudit(ctx, tx, scope, actor, member, orderReviewed, "workorder", in.WorkOrderID, in.Decision)
 	})
 	return out, replayed, err
+}
+
+// treatReport moves the report of an order to IN_TREATMENT when its service
+// starts, with the order as the reason (BR-MAINT-015).
+func (s *Store) treatReport(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member, order string) error {
+	if s.Reports == nil {
+		return nil
+	}
+	origin, err := qintel.New(tx).ReportOfOrder(ctx, qintel.ReportOfOrderParams{OrgID: scope.OrgID().String(), WorkOrderID: order})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return mapPGErr(err)
+	}
+	operation, err := s.NewID()
+	if err != nil {
+		return app.ErrUnavailable
+	}
+	return s.Reports.TreatReportTx(ctx, tx, scope, actor.AccountID, member, origin.ReportID, operation, "Ordem de serviço nº "+strconv.FormatInt(origin.Number.Int64, 10)+" iniciada.")
+}
+
+const orderReviewed = "maint.workorder.reviewed"
+
+// workOrderAnswer are the columns of the answer of a decision.
+const workOrderAnswer = `id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
+	requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,approved_cents,tolerance_percent,revision,reason,invoice_required`
+
+func scanWorkOrder(row pgx.Row, out *app.WorkOrderView) error {
+	return row.Scan(&out.ID, &out.Number, &out.AssetID, &out.Kind, &out.OriginKind, &out.OriginID, &out.Description, &out.State,
+		&out.RequesterID, &out.ReviewerID, &out.SelectedQuoteCents, &out.ApprovedCents, &out.TolerancePercent, &out.Revision, &out.Reason, &out.InvoiceRequired)
+}
+
+// approveQuote gives one approval of the selected quote by the engine of every
+// cost (EDR-012, BR-REV-008). False keeps the order waiting for another person,
+// who has no part in the order nor in an earlier approval of this quote.
+func (s *Store) approveQuote(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, member, requester, selector string, amount int64, in app.ReviewWorkOrderInput) (bool, error) {
+	version, err := qintel.New(tx).WorkOrderQuoteVersion(ctx, qintel.WorkOrderQuoteVersionParams{OrgID: scope.OrgID().String(), WorkOrderID: in.WorkOrderID})
+	if err != nil {
+		return false, mapPGErr(err)
+	}
+	source := review.ApprovalSource{Kind: review.WorkOrderApproval, ID: in.WorkOrderID, Revision: version, Sequence: version + 1, Amount: amount}
+	allowed, err := reviewpg.Levels{}.AllowedTx(ctx, tx, scope, source, func(people []string) (bool, error) {
+		return accesspg.SettleDelegationsTx(ctx, tx, scope, in.WorkOrderID, append(people, requester, selector)...)
+	})
+	if err != nil {
+		return false, mapPGErr(err)
+	}
+	operation, err := s.recordAudit(ctx, tx, scope, actor, orderReviewed, "workorder", in.WorkOrderID, in.Decision)
+	if err != nil {
+		return false, err
+	}
+	last, err := reviewpg.Levels{}.ApproveTx(ctx, tx, scope, source, member, operation, in.Reason, []byte("{}"), allowed)
+	if errors.Is(err, reviewdomain.ErrSelfApproval) || errors.Is(err, permission.ErrPermissionDenied) {
+		return false, plan.ErrSelfApproval
+	}
+	return last, mapPGErr(err)
 }
 
 var _ = errors.Is

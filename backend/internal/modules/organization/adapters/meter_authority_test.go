@@ -48,7 +48,7 @@ func TestMeterAuthorityRejectsWrongChannelAndBorrowedWebBeforeSQL(t *testing.T) 
 			t.Fatal("malformed source reached authority", err)
 		}
 	}
-	for _, action := range []fleet.MeterAction{fleet.MeterInstallAction, fleet.MeterReadAction} {
+	for _, action := range []fleet.MeterAction{fleet.MeterInstallAction, fleet.MeterReadAction, fleet.MeterServiceRecordAction} {
 		if err := guard.CheckMeterTx(t.Context(), meterNoProofQueries{}, scope, web, member, asset, action); !errors.Is(err, fleet.ErrUnavailable) {
 			t.Fatal("borrowed web query object impersonated current company transaction", err)
 		}
@@ -57,10 +57,10 @@ func TestMeterAuthorityRejectsWrongChannelAndBorrowedWebBeforeSQL(t *testing.T) 
 	if device.Validate(scope) != nil {
 		t.Fatal("invalid named source-shape fixture")
 	}
-	for _, action := range []fleet.MeterAction{fleet.MeterInstallAction, fleet.MeterRecordAction, fleet.MeterReadAction, fleet.MeterAction(255)} {
+	for _, action := range []fleet.MeterAction{fleet.MeterInstallAction, fleet.MeterRecordAction, fleet.MeterReadAction, fleet.MeterServiceRecordAction, fleet.MeterAction(255)} {
 		t.Run("device action "+string(rune('0'+action)), func(t *testing.T) {
 			want := fleet.ErrUnavailable
-			if action == fleet.MeterInstallAction {
+			if action == fleet.MeterInstallAction || action == fleet.MeterServiceRecordAction {
 				want = fleet.ErrUnauthenticated
 			}
 			if err := guard.CheckMeterTx(t.Context(), meterNoProofQueries{}, scope, device, member, asset, action); !errors.Is(err, want) {

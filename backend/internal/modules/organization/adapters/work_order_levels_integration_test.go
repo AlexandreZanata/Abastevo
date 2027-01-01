@@ -1,0 +1,129 @@
+//go:build integration
+
+package adapters_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// BR-MAINT-022, BR-REV-008, EDR-012: the quote of a work order follows the
+// approval limits of the company. An approval that is not the last one keeps the
+// order waiting; another person gives the next one; a new quote starts again.
+func TestAQuoteAboveTheLimitNeedsAnotherPerson(t *testing.T) {
+	x := payableHTTP(t)
+	worker := func(role string) matrixPerson {
+		t.Helper()
+		v := matrixNewPerson(t, x.deviceFixtureState, x.router)
+		matrixAssign(t, x.deviceFixtureState, v, role, "ORG", "ACTIVE")
+		return v
+	}
+	admin, first, second := worker("ADMIN"), worker("FINANCE"), worker("FINANCE")
+	substitute := matrixNewPerson(t, x.deviceFixtureState, x.router)
+	var source string
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_role_assignments WHERE org_id=$1 AND membership_id=$2 AND role='FINANCE'`, x.org, first.member).Scan(&source); err != nil {
+		t.Fatal(err)
+	}
+	if status, out := x.send(first, "/delegations/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "assignment_id": source, "membership_id": substitute.member, "role": "FINANCE", "scope": "ORG", "target_id": x.org,
+		"valid_to": time.Now().UTC().Add(time.Hour).Format(time.RFC3339), "reason": "Synthetic holiday"}); status != 201 {
+		t.Fatal("delegation", status, out)
+	}
+	plantRow(t, x.f, `INSERT INTO org_approval_policies(org_id,revision,second_centavos,operation_id,changed_by) VALUES($1,1,100000,gen_random_uuid(),$2)`, x.org, x.owner.member)
+	save := func(who matrixPerson, fields map[string]any, want int) map[string]any {
+		t.Helper()
+		fields["schema_version"], fields["operation_id"] = 1, onboardingID(t)
+		status, out := x.send(who, "/maintenance/work-orders/save", fields)
+		if status != want {
+			t.Fatal(fields["action"], status, out)
+		}
+		result, _ := out["result"].(map[string]any)
+		return result
+	}
+	quoted := func(cents int64) string {
+		t.Helper()
+		id := save(x.owner, map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "kind": "CORRECTIVE", "description": "Synthetic engine repair"}, 200)["work_order_id"].(string)
+		save(admin, map[string]any{"action": "QUOTE", "work_order_id": id, "revision": 1, "selected_quote_cents": cents}, 200)
+		return id
+	}
+	decide := func(who matrixPerson, id string, revision, cents int64, operation string) (int, map[string]any) {
+		t.Helper()
+		return x.send(who, "/maintenance/work-orders/review/decide", map[string]any{"schema_version": 1, "operation_id": operation, "work_order_id": id, "revision": revision,
+			"decision": "APPROVE", "approved_cents": cents, "reason": "Synthetic approval"})
+	}
+	code := func(out map[string]any) any { e, _ := out["error"].(map[string]any); return e["code"] }
+	waits := func(step string, who matrixPerson, id string, given int, open bool) map[string]any {
+		t.Helper()
+		_, out := x.send(who, "/maintenance/work-orders/review/list", map[string]any{"work_order_id": id})
+		orders, _ := out["work_orders"].([]any)
+		if len(orders) != 1 {
+			t.Fatal(step, out)
+		}
+		order := orders[0].(map[string]any)
+		approvals, _ := order["approvals"].(map[string]any)
+		if order["state"] != "QUOTED" || approvals == nil || approvals["required"] != float64(2) || len(approvals["given"].([]any)) != given || approvals["open_to_you"] != open {
+			t.Fatal(step, order["state"], approvals)
+		}
+		return order
+	}
+
+	small := quoted(99_999)
+	if status, out := decide(first, small, 2, 99_999, onboardingID(t)); status != 200 || out["work_order"].(map[string]any)["state"] != "APPROVED" || out["work_order"].(map[string]any)["approvals"] != nil {
+		t.Fatal("one person below the limit", status, out)
+	}
+
+	order := quoted(100_000)
+	waits("nobody approved", first, order, 0, true)
+	waits("the requester", x.owner, order, 0, false)
+	waits("the selector", admin, order, 0, false)
+	// An application image from before the steps cannot approve alone.
+	_, err := x.f.Admin.Exec(t.Context(), `UPDATE org_work_orders SET state='APPROVED',approved_cents=selected_quote_cents,reviewer_membership_id=$2,revision=revision+1 WHERE id=$1`, order, first.member)
+	var refused *pgconn.PgError
+	if !errors.As(err, &refused) || refused.Code != "23514" || refused.ConstraintName != "org_approval_levels" {
+		t.Fatal("an older image approved alone", err)
+	}
+	operation := onboardingID(t)
+	for _, replayed := range []bool{false, true} {
+		status, out := decide(first, order, 2, 100_000, operation)
+		answer, _ := out["work_order"].(map[string]any)
+		if status != 200 || out["replayed"] != replayed || answer["state"] != "QUOTED" || answer["revision"] != float64(2) || answer["approved_cents"] != nil || answer["approvals"] == nil {
+			t.Fatal("the first approval", replayed, status, out)
+		}
+	}
+	waits("one approved", first, order, 1, false)
+	x.says(t, "EnterpriseF6WorkOrderList", "/maintenance/work-orders/review/list", map[string]any{"work_order_id": order})
+	given := waits("one approved, the other reads", second, order, 1, true)["approvals"].(map[string]any)["given"].([]any)[0].(map[string]any)
+	if given["reason"] != "Synthetic approval" || given["recorded_at"] == "" {
+		t.Fatal("the approval has no moment or reason", given)
+	}
+	save(x.owner, map[string]any{"action": "START", "work_order_id": order, "revision": 2}, 409)
+	for name, who := range map[string]matrixPerson{"the same person": first, "the substitute of the first": substitute, "the requester": x.owner, "the selector": admin} {
+		if status, out := decide(who, order, 2, 100_000, onboardingID(t)); status != 409 || code(out) != "SELF_APPROVAL" {
+			t.Fatal(name, status, out)
+		}
+	}
+	// A hold of the vehicle changes the order and not the quote.
+	save(x.owner, map[string]any{"action": "START_HOLD", "work_order_id": order, "revision": 2}, 200)
+	waits("the vehicle stopped", second, order, 1, true)
+	status, out := decide(second, order, 3, 100_000, onboardingID(t))
+	if answer, _ := out["work_order"].(map[string]any); status != 200 || answer["state"] != "APPROVED" || answer["approved_cents"] != float64(100_000) || answer["approvals"] != nil {
+		t.Fatal("the second person", status, out)
+	}
+
+	again := quoted(150_000)
+	if status, out := decide(first, again, 2, 150_000, onboardingID(t)); status != 200 {
+		t.Fatal(status, out)
+	}
+	save(admin, map[string]any{"action": "QUOTE", "work_order_id": again, "revision": 2, "selected_quote_cents": int64(160_000)}, 200)
+	waits("a new quote", first, again, 0, true)
+	if status, out := decide(second, again, 3, 160_000, onboardingID(t)); status != 200 || out["work_order"].(map[string]any)["state"] != "QUOTED" {
+		t.Fatal("the new quote needs two people again", status, out)
+	}
+	// Anyone who reviews the order may return it at any time.
+	if status, out := x.send(first, "/maintenance/work-orders/review/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "work_order_id": again, "revision": 3,
+		"decision": "RETURN", "reason": "Synthetic return"}); status != 200 || out["work_order"].(map[string]any)["quote_required"] != true {
+		t.Fatal("return", status, out)
+	}
+}

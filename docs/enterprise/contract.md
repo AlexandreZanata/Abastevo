@@ -4824,7 +4824,8 @@ Evidence.
 - **B-BR-EMP-295 — Confirmed windows never overlap; a conflict reveals only
   the window.** A request or a confirmation whose window overlaps a
   `CONFIRMED` reservation of the asset, or a block of the asset whose period
-  overlaps it, changes nothing and answers `RESERVATION_CONFLICT` (409) whose
+  overlaps it, or that comes while the asset is in an open maintenance hold,
+  whose end nobody knows yet (BR-MAINT-032), changes nothing and answers `RESERVATION_CONFLICT` (409) whose
   details carry only the conflicting window — its start and, when it has one,
   its end — never the other record's identifier, requester, employee,
   purpose, note or kind. `REQUESTED` windows may overlap each other until one
@@ -4868,7 +4869,7 @@ Evidence.
   At the server instant, availability is the first applying row of fleet.md
   §6.2 — `UNAVAILABLE` (lifecycle not `ACTIVE`), `IN_USE` (a trip in progress
   or paused), `IN_MAINTENANCE` (an open hold), `BLOCKED` (a block covering the
-  instant), `RESERVED` (a confirmed reservation holding the asset at the
+  instant or another cause of row 4), `RESERVED` (a confirmed reservation holding the asset at the
   instant), otherwise `AVAILABLE` — and the answer lists every applying cause
   in that order with its kind, record identifier and period (and the block
   reason kind), never a person, purpose or note. A reservation holds the asset
@@ -5886,7 +5887,11 @@ Evidence.
   centre, is `FORBIDDEN`. Two handlers racing on one revision leave one
   step; the other is `CONFLICT`. The same operation and digest returns the
   stored step with `replayed=true`; another digest is
-  `OPERATION_ID_REUSED`. Nothing is ever deleted.
+  `OPERATION_ID_REUSED`. Nothing is ever deleted. Starting a work order whose
+  origin is the report writes the same `TREAT` step in the transaction of the
+  start, with the number of the order as the action and the member who started
+  it as the actor; a report already in treatment or finished does not move
+  (BR-MAINT-015).
 - **B-BR-EMP-374 — A report books no cost; minimal reads.** No report,
   link or handling step creates or changes an expense, payable, budget,
   allocation, fueling, trip, reading, availability or document state
@@ -5896,7 +5901,10 @@ Evidence.
   within the member's reach, B-BR-EMP-700) pages the
   reports by identifier with their summary; `…/{report_id}/read` (same key,
   structural coverage over the stored asset, unit and cost centre) returns
-  the report, its handling history and its linked documents' states; `POST
+  the report, its handling history, its linked documents' states and, in
+  `work_orders`, the number and state of up to twenty orders that came from
+  it, without amounts; when all of them that went ahead are completed the
+  panel proposes the resolution and the handler decides; `POST
   /v1/orgs/{org_id}/incidents/reports/mine` (`check.incident.report`, read,
   the member's own record) pages the member's own reports. AUDITOR holds
   neither key and is `FORBIDDEN` on all of them.
@@ -8178,8 +8186,10 @@ Evidence.
   It reads it again after every acknowledged release or handling step. The
   block is never inferred from a run's outcome or from a report's mark: if
   the availability read fails, the block is shown as not confirmed, never as
-  available. A report's `blocks_use` is shown as the reporter's declaration;
-  the asset block from reports is not applied by the server yet.
+  available. A report's `blocks_use` is shown as the reporter's declaration.
+  The server blocks the asset with it from the declared moment until somebody
+  else resolves or dismisses the report (cause `INCIDENT_REPORT`, BR-CHECK-010);
+  a report received before migration 000705 blocks nothing.
 - **B-BR-EMP-509 — Release and handling keep their contracts and history.**
   The release of a `BLOCKING` run (fresh `check.incident.manage`, the run
   revision read, a reason of 1..500 scalars) and the handling steps of a
@@ -9656,9 +9666,9 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-571 — Management and intelligence permission catalog (`org-permissions-v7`, `EDR-375`).** Preserves every `v6` cell and all 13 fixed roles (`DATA_MANAGER`, `STATION_*` denied on ordinary company routes) and activates 11 F6 routed keys (`stock.tank.manage`, `stock.movement.record`, `maint.plan.manage`, `maint.workorder.manage`, `maint.workorder.review`, `maint.request.create` with `DRIVER`/`OPERATIONS_STAFF` `SELF` scope `S`, `kpi.dashboard.read`, `find.finding.read`, `find.finding.resolve`, `audit.event.read`, `org.group.manage` fresh-auth), yielding `44` routed permissions (`440` matrix cells: `174` allowed, `266` denied) and `195` routed endpoints (`37` `AUDITOR` positive reads/own consent/export request, `158` denied `FORBIDDEN`).
 - **B-BR-EMP-572 — Exact internal tank moving-average valuation (`EMP-STOCK-001/002/004`, `VAL-32`).** Each active tank binds to one product and compatible unit (`L`, `M3`, `KWH`); receipts, dispenses, transfers, adjustments, and reconciliations serialize row locks on `org_fuel_tanks` (`MOVING_AVG_UNIT_V1`, `BigInt` `HALF_UP` rounding), reject incompatible products (`422 STOCK_PRODUCT_MISMATCH`) and non-negative overdrafts (`409 STOCK_INSUFFICIENT`), exhaust exact residual cents when stock hits zero, and conserve value across transfers while requiring reasons on reconciliations/adjustments. An overdrawn tank is corrected by a measurement or an adjustment before a receipt or a transfer puts fuel in it (`422 VALIDATION_FAILED`). `ADJUST`, and `RECONCILE` with `apply_adjustment`, change the balance of a tank: besides `stock.movement.record` they need `stock.tank.manage` (`OWNER`, `ADMIN`, `FLEET_MANAGER`), and the refusal names it (`403 FORBIDDEN`). A measurement that changes no balance needs only `stock.movement.record`. `RECEIPT` names its `amount_centavos` and `RECONCILE` its `measured_milli`; an absent one is not zero and is refused (`422 VALIDATION_FAILED`), as is a missing or non-positive quantity.
 - **B-BR-EMP-573 — Single-count cost recognition across fuel stock (`EMP-STOCK-003/005`, `VAL-32`).** Fuel stock receipts change tank quantity and valuation with zero operating expense; dispensing to an active asset atomically creates one append-only movement, one `org_internal_fuelings` record, and one `org_operating_cost_entries` row (`INTERNAL_STOCK_DISPENSE`, category `FUEL`), preventing double-counting purchase plus usage. The document of a receipt is a document of the company (`404 NOT_FOUND`). The internal fueling and its cost belong to the local day of the unit that the asset had at that instant, or of the company without one (BR-TIME-004), and a day of a locked month is refused (`409 PERIOD_LOCKED`).
-- **B-BR-EMP-574 — Multi-dimension preventive maintenance & projected due dates (`EMP-MAINT-001/002`, `VAL-31`).** Plans require an in-service odometer or hour meter (`org_meters.removed_at IS NULL`, else `422 METER_REQUIRED`) when distance or hour triggers are configured; evaluation computes `UPCOMING`/`DUE`/`OVERDUE` from the earliest trigger, supports `ACTUAL` vs `SCHEDULED` rebase, keeps at most one open occurrence per plan, and projects ceiling due dates upon corrected readings, only from readings 7 to 30 days apart (BR-MAINT-012). Completing the work order of an occurrence closes it and opens the next one from the day and the last valid readings of the vehicle (BR-MAINT-010); a skip always counts from its own moment (BR-MAINT-011).
-- **B-BR-EMP-575 — Asset expiries, corrective requests and work-order lifecycle (`EMP-MAINT-003/004/006`, `EMP-FLEET-010`).** Asset document links record declared expiry days without copying content; corrective requests (`maint.request.create` `S` on own requests) advance through quotes, SoD review (`409 SELF_APPROVAL`, `409 QUOTE_EXPIRED`), scheduling, execution, invoice checks (`409 INVOICE_REQUIRED`), tolerance overrun guards (`409 OVERRUN_NOT_APPROVED`), closed finance period checks (`LOCKED` on `org_finance_periods`), and one-time `WORK_ORDER` posting to `org_operating_cost_entries`. The origin of a work order is a stored record of the company for `PREVENTIVE_OCCURRENCE`, `INCIDENT_REPORT` and `CHECKLIST_RUN` (`404 NOT_FOUND`); `MANUAL` and `DRIVER_REQUEST` name no record (`422 VALIDATION_FAILED`). The cost belongs to the local day of the completion instant in the time zone of the asset's unit (BR-MAINT-030), and the month of that day decides the lock.
-- **B-BR-EMP-576 — Live maintenance availability holds (`EMP-MAINT-005`).** Starting or holding an active work order places the asset in live `IN_MAINTENANCE` with zero `missing_sources` on `/fleet/assets/{asset_id}/availability/read`; explicit hold release restores `AVAILABLE` while merging overlapping unavailability intervals second-for-second.
+- **B-BR-EMP-574 — Multi-dimension preventive maintenance & projected due dates (`EMP-MAINT-001/002`, `VAL-31`).** Plans require an in-service odometer or hour meter (`org_meters.removed_at IS NULL`, else `422 METER_REQUIRED`) when distance or hour triggers are configured; evaluation computes `UPCOMING`/`DUE`/`OVERDUE` from the earliest trigger, supports `ACTUAL` vs `SCHEDULED` rebase, keeps at most one open occurrence per plan, and projects ceiling due dates upon corrected readings, only from readings 7 to 30 days apart (BR-MAINT-012). The use since the last service is the cumulative usage of the meter history across replaced and reset meters, from the end of the local day of that service (BR-MAINT-003); the current values that a request sends only have to be valid. A usage trigger without a valid reading after the service decides nothing and is listed in `insufficient_triggers` (BR-MAINT-009). `org-maintenance-evaluation` compares every ten minutes the revision of the meters and the local day of each asset with the ones of the stored state, stores what changed in both directions with the revision that caused it, and the list computes a stale state for its own answer (BR-MAINT-007). A state that goes back withdraws the alert, and the work order that came from it is kept and answers `occurrence_recalculated` (BR-MAINT-008). The job tells the members with `maint.plan.manage` for the whole company, once for each period, how many services became overdue (`maint.service.overdue`) and how many count by use on an asset without a reading for 30 days, or for the `missing_reading_days` from 7 to 90 that the company chose in `intelligence/settings/save` (`maint.reading.missing`); a notice already delivered stays in the inbox, and the plan list, to which it points, shows the alerts that stand now. Completing the work order of an occurrence closes it and opens the next one from the day and the last valid readings of the vehicle (BR-MAINT-010); a skip always counts from its own moment (BR-MAINT-011).
+- **B-BR-EMP-575 — Asset expiries, corrective requests and work-order lifecycle (`EMP-MAINT-003/004/006`, `EMP-FLEET-010`).** Asset document links record declared expiry days without copying content; corrective requests (`maint.request.create` `S` on own requests) advance through quotes, SoD review (`409 SELF_APPROVAL`, `409 QUOTE_EXPIRED`), scheduling, execution, invoice checks (`409 INVOICE_REQUIRED`), tolerance overrun guards (`409 OVERRUN_NOT_APPROVED`), closed finance period checks (`LOCKED` on `org_finance_periods`), and one-time `WORK_ORDER` posting to `org_operating_cost_entries`. The origin of a work order is a stored record of the company for `PREVENTIVE_OCCURRENCE`, `INCIDENT_REPORT` and `CHECKLIST_RUN` (`404 NOT_FOUND`); `MANUAL` and `DRIVER_REQUEST` name no record (`422 VALIDATION_FAILED`). A new order is `PREVENTIVE` or `CORRECTIVE`, and its number follows the last one of its own organization; orders from before keep their number and kind (BR-MAINT-018). The cost belongs to the local day of the completion instant in the time zone of the asset's unit, carries the unit and the cost centre that the asset had at that instant (BR-MAINT-030), and the month of that day decides the lock. A line may carry `line_total_cents`, the total that the invoice states: it is the total of the line, and a difference above one centavo only warns (BR-MAINT-020). `START`, `START_HOLD`, `COMPLETE` and `RELEASE_HOLD` take `occurred_at` (now without it; never in the future, before the step that they follow, or before the order unless `after_the_fact`). `START_HOLD` hands the asset over before the execution or again after a release, and every hold of the order stays in the history; a rejection or a cancellation ends the open one. `COMPLETE` and `RELEASE_HOLD` store the reading in the history of the meter with origin `MAINTENANCE`; an asset with a meter in service needs a value or `missing_reading_reason` (`422 READING_REQUIRED`).
+- **B-BR-EMP-576 — Live maintenance availability holds (`EMP-MAINT-005`).** Starting or holding an active work order places the asset in live `IN_MAINTENANCE` with zero `missing_sources` on `/fleet/assets/{asset_id}/availability/read`; explicit hold release restores `AVAILABLE` while merging overlapping unavailability intervals second-for-second. An overdue service of a plan that the organization marked as blocking makes the asset `BLOCKED` with the cause `MAINTENANCE_OVERDUE` from the instant at which the evaluation found it overdue until it is done, skipped or no longer overdue (BR-MAINT-013); without the mark it blocks nothing.
 - **B-BR-EMP-577 — Document & driver licence expiry controls (`EMP-MAINT-007`).** Driver licence compliance items cannot be written while `DRIVER_LICENCE_CONTROL` is disabled (`409 CONTROL_DISABLED`); asset compliance and enabled driver licence items show the state of BR-MAINT-038: `UPCOMING`, `DUE`, `OVERDUE`, `DONE` when an item of the same subject and kind with a later expiry day exists, or `SKIPPED`. The list answers the state of the current day where the vehicle or the employee is (its unit, else the company zone), whatever the day of the record; a renewed item leaves the counts that the driver sees. The subject and the document of an item are records of the company (`404 NOT_FOUND`), and an unreadable evaluation day is refused (`422 VALIDATION_FAILED`).
 - **B-BR-EMP-578 — Components, parts stock & insurance extensions (`EMP-MAINT-010..012`).** Tracks asset components (serial/position/mileage install/remove history), moving-average workshop parts stock linked to work orders, and fleet insurance policies/incident claim states without embedding financial ledgers inside policy records. The assets, work order, component, policy and incident report that a command names are records of the company (`404 NOT_FOUND`); a component change that sends a stale `revision` changes nothing (`409 CONFLICT`).
 - **B-BR-EMP-579 — Ratio-of-sums fleet KPI registry (`EMP-KPI-001..004`, `EMP-FUEL-009/010`, `VAL-10`, `VAL-11`, `VAL-20`).** Evaluates all 20 indicators (`IND-001..020`, `kpi-v1`) using exact integer ratio-of-sums arithmetic (`km/L`, `L/100km`, `L/h`, cost/km, cost/h, availability `1dp`), counts for each vehicle only the time in service inside the period and, in it, the merged stops (maintenance holds and blocks), answers `NO_AVAILABILITY_HISTORY` when no stop of a vehicle in service was recorded in the period, returns explicit `INSUFFICIENT_DATA` reasons instead of zeroes on missing denominators or unsupported `CNG`/mixed-fuel groups, labels `< 3` samples `small_sample`, separates pending counts, and allocates closed intervals to trips proportionally (`AllocateIntervalToTrips`).
@@ -9994,6 +10004,7 @@ operator path; it does not enable anything by itself.
   (`ORG_SUSPENDED_GRACE`), after the plan lost the capability
   (`PLAN_CHANGED`), after the author's rights changed
   (`PERMISSION_CHANGED`), declared at or after the asset's disposal
+  or, for a fueling, during a maintenance hold of the asset
   (`ASSET_UNAVAILABLE`), and naming a trip that is not stored
   (`ORPHAN_REFERENCE`). A held cost has no reading, expense, budget use or
   review entry, and it reserves its identity.
@@ -10269,7 +10280,9 @@ operator path; it does not enable anything by itself.
   offers only what a detector uses today (FT-001..FT-004, and the smallest
   sample of BR-KPI-016) and keeps the other
   stored values as they are. Who also holds `find.finding.resolve` checks a
-  period from the same screen (B-BR-EMP-664).
+  period from the same screen (B-BR-EMP-664). The same screen holds the days
+  without a meter reading of BR-MAINT-009 (`missing_reading_days`, 30 until the
+  company chooses from 7 to 90); a client that does not send it keeps it.
 - **B-BR-EMP-671 — The migration job leaves the login with the list of its
   release.** Each migration commits together with what the generated inventory
   (`backend/db/roles/runtime-grants.sql`) gives `abastevo_runtime` on the
@@ -10669,8 +10682,8 @@ operator path; it does not enable anything by itself.
   name, and gets no way to change them.
 - **B-BR-EMP-746 — Set the approval limits (BR-REV-008).** Whoever holds
   `org.settings.manage` over the whole organization may say from which amount a
-  fueling or an expense needs a second approval, and from which higher amount a
-  third. The amount itself is inside the limit. A company without limits keeps
+  fueling, an expense or the selected quote of a work order needs a second
+  approval, and from which higher amount a third. The amount itself is inside the limit. A company without limits keeps
   `approval_levels_default`, which holds for every amount and is never lowered
   by a limit. Each version of the limits is kept. The person sends the version
   they saw, and a change made in between answers a conflict. A third limit
@@ -10691,8 +10704,8 @@ operator path; it does not enable anything by itself.
   one the limits ask when a person approves, so a change also reaches the
   records under review. A version that somebody already approved always needs
   one more person to close, even without a limit. For an expense the company
-  share is compared, and for a fueling the amount paid. A trip has no amount
-  and keeps one approval. The rule holds in the database: an application image
+  share is compared, for a fueling the amount paid and for a work order the
+  selected quote. A trip has no amount and keeps one approval. The rule holds in the database: an application image
   that does not know the steps cannot close alone what needs two people.
 - **B-BR-EMP-749 — Show who is missing.** The detail of a pending cost says how
   many people must approve, which approvals this version has, with date, reason

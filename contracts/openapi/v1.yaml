@@ -31984,7 +31984,8 @@ paths:
         identifier and period (no person, purpose or note). missing_sources names the sources that could not be
         consulted; until maintenance holds exist, MAINTENANCE_HOLD, so the answer never claims their absence (trips
         are the ACTIVE_USE source since EMP-TRIP-002). BLOCKED also comes from a BLOCKING checklist run (kind
-        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002). Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server
+        CHECKLIST_RUN, from its declared completion until its release; EMP-CHECK-002), from a damage or incident report with blocks_use (kind INCIDENT_REPORT, from its declared moment until somebody else resolves or dismisses it; BR-CHECK-010) and, while it lasts, from an overdue service of a
+        maintenance plan that the organization marked as blocking (kind MAINTENANCE_OVERDUE; BR-MAINT-013). Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server
         rechecks current fleet.asset.read and same-organization membership; a SELF grant covers an asset assigned to
         the member at the server instant (EMP-FLEET-006). Responses are private no-store.
       security:
@@ -40826,7 +40827,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansList
       summary: List preventive maintenance plans and compliance expiry items
-      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED.
+      description: Lists preventive maintenance plans, open occurrences, and expiry items under maint.plan.manage. The state of an expiry item is the one of the current day in the unit of the vehicle or employee (UPCOMING, DUE or OVERDUE), DONE when an item of the same subject and kind expires later, or SKIPPED. The state of an open occurrence is computed on the current day in the unit of the vehicle from the valid readings of its meters, never from a value of a request. `insufficient_triggers` names the usage triggers (DISTANCE, HOURS) without a valid reading after the last service, which decide nothing, and `missing_reading` is true after 30 days without a reading. `projected_due_day` is an estimate from the last reading.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -40878,7 +40879,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseMaintenancePlansSave
       summary: Save preventive plan, compliance item, or insurance policy
-      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
+      description: Saves preventive plans, occurrence transitions, document/licence compliance expiries, and fleet insurance under fresh maint.plan.manage. The current meter values and the evaluation day of a request only have to be valid, because the state comes from the meter history of the vehicle and its local day. In COMPLETE_OCCURRENCE and SKIP_OCCURRENCE they are the values and the day of the service. Every asset, employee, document, policy and incident report that the command names is a record of the organization; an unknown one is not found and nothing is stored.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41055,7 +41056,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion in the unit of the asset, whose month cannot be locked.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. A CREATE about an incident report that an open order of the same asset already covers creates nothing and answers that order with attached true (BR-MAINT-016). START and START_HOLD take the asset out of service and RELEASE_HOLD returns it. COMPLETE and RELEASE_HOLD keep the reading in the history of the meter and answer its state in readings; on an asset with a meter they need a value or missing_reading_reason, else READING_REQUIRED (422). The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41167,7 +41168,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersReviewDecide
       summary: Approve, return, or reject a work order quote
-      description: Requires fresh maint.workorder.review. A reviewer must differ from the requester and quote selector. Approval requires the current selected amount. A returned quote needs a new selection. Rejection requires a reason and a requested or quoted order.
+      description: Requires fresh maint.workorder.review. A reviewer must differ from the requester and quote selector. Approval requires the current selected amount. A returned quote needs a new selection. Rejection requires a reason and a requested or quoted order. Where the approval limits of the company ask for more than one person, an approval that is not the last one keeps the order QUOTED at the same revision and answers with approvals. The next one is from another person, and a new quote starts again.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41227,7 +41228,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseDriverRequestStatus
       summary: Read the workshop status of one own trip incident
-      description: Read only the reporting membership’s incident and its corresponding work order number, state and hold. No price, supplier or other driver data.
+      description: Read only the reporting membership’s incident and the number, state and hold of the work order that covers it, either the open one of any requester or the last own one (BR-MAINT-016). No price, supplier or other driver data.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41285,7 +41286,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseDriverRequestCreate
       summary: Request service for an own trip incident
-      description: Creates one corrective REQUESTED order from an open signed report. The asset and description come from the report. Retries return the order already linked to it.
+      description: Creates one corrective REQUESTED order from an open signed report. The asset and description come from the report. Retries, and a report that an open order of any requester already covers, return that order (BR-MAINT-016).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -45812,6 +45813,37 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EnterpriseIncidentAttachment'
+        work_orders:
+          type: array
+          maxItems: 20
+          description: Work orders that came from the report, newest first. Absent when there is none.
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              work_order_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              number:
+                type: integer
+                format: int64
+                minimum: 1
+              state:
+                type: string
+                enum:
+                - DRAFT
+                - REQUESTED
+                - QUOTED
+                - APPROVED
+                - SCHEDULED
+                - IN_EXECUTION
+                - COMPLETED
+                - CLOSED
+                - REJECTED
+                - CANCELLED
+            required:
+            - work_order_id
+            - number
+            - state
         data_mode:
           type: string
           enum:
@@ -56145,6 +56177,8 @@ components:
           - MAINTENANCE_HOLD
           - BLOCK
           - CHECKLIST_RUN
+          - INCIDENT_REPORT
+          - MAINTENANCE_OVERDUE
           - RESERVATION
         lifecycle_state:
           type: string
@@ -79665,7 +79699,7 @@ components:
         subject_id: {type: string}
         item_kind: {type: string}
         expiry_day: {type: string}
-        lead_days: {type: integer}
+        lead_days: {type: integer, maximum: 180}
         document_id: {type: string}
         licence_category: {type: string}
         licence_enabled: {type: boolean}
@@ -79676,6 +79710,9 @@ components:
         asset_ids: {type: array, items: {type: string}}
         incident_report_id: {type: string}
         claim_state: {type: string}
+        compliance_item_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: For COMPLIANCE_SKIP, the tracked expiry that stopped applying. Requires its revision and a reason. An expiry that was skipped or renewed answers a conflict.
     EnterpriseF6AssetDocSaveRequest:
       type: object
       additionalProperties: false
@@ -79717,19 +79754,34 @@ components:
           type: array
           minItems: 2
           maxItems: 6
-          items:
-            type: object
-            additionalProperties: false
-            required: [supplier_id, parts, parts_cents, service, labor_cents, days, warranty_days, valid_until]
-            properties:
-              supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-              parts: {type: string, maxLength: 500}
-              parts_cents: {type: integer, minimum: 0, maximum: 1000000000000}
-              service: {type: string, maxLength: 500}
-              labor_cents: {type: integer, minimum: 0, maximum: 1000000000000}
-              days: {type: integer, minimum: 0, maximum: 3650}
-              warranty_days: {type: integer, minimum: 0, maximum: 36500}
-              valid_until: {type: string, format: date}
+          items: {$ref: '#/components/schemas/EnterpriseF6WorkshopOffer'}
+    EnterpriseF6WorkshopOffer:
+      type: object
+      description: One compared proposal of a workshop, with its parts, its labour and their exact values.
+      additionalProperties: false
+      required: [supplier_id, parts, parts_cents, service, labor_cents, days, warranty_days, valid_until]
+      properties:
+        supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        parts: {type: string, maxLength: 500}
+        parts_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+        service: {type: string, maxLength: 500}
+        labor_cents: {type: integer, minimum: 0, maximum: 1000000000000}
+        days: {type: integer, minimum: 0, maximum: 3650}
+        warranty_days: {type: integer, minimum: 0, maximum: 36500}
+        valid_until: {type: string, format: date}
+    EnterpriseF6WorkOrderQuote:
+      type: object
+      description: One quote as it was given (BR-MAINT-021). It never changes. selected marks the only quote under approval and the others are history; recorded_at is missing in a quote that the order already had before the history existed.
+      additionalProperties: false
+      required: [revision, selected, total_cents]
+      properties:
+        revision: {type: integer, minimum: 1}
+        selected: {type: boolean}
+        supplier_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        total_cents: {type: integer, minimum: 0}
+        valid_until: {type: string, format: date}
+        recorded_at: {type: string, format: date-time}
+        offer: {$ref: '#/components/schemas/EnterpriseF6WorkshopOffer'}
     EnterpriseF6WorkOrderList:
       type: object
       additionalProperties: false
@@ -79810,6 +79862,17 @@ components:
         after_the_fact: {type: boolean}
         revision: {type: integer, minimum: 1}
         lines: {type: array, items: {type: object}}
+        quotes:
+          type: array
+          maxItems: 60
+          description: The last quotes of the order, the newest decision first. Never returned in the own requests of a member.
+          items: {$ref: '#/components/schemas/EnterpriseF6WorkOrderQuote'}
+        occurrence_recalculated:
+          type: boolean
+          description: True while the order is open and the preventive occurrence from which it came went back to an earlier state after the order was created (BR-MAINT-008). The order is kept.
+        approvals:
+          description: Present while the selected quote waits for more than one person by the approval limits of the company (BR-MAINT-022). Never returned in the own requests of a member.
+          allOf: [{$ref: '#/components/schemas/EnterpriseReviewApprovals'}]
     EnterpriseF6WorkOrderSaveRequest:
       type: object
       additionalProperties: false
@@ -79830,7 +79893,7 @@ components:
         action: {type: string}
         work_order_id: {type: string}
         asset_id: {type: string}
-        kind: {type: string}
+        kind: {type: string, description: 'CREATE: PREVENTIVE or CORRECTIVE, the default. INSPECTION is only read on older orders.'}
         origin_kind: {type: string}
         origin_id: {type: string}
         supplier_id: {type: string}
@@ -79841,7 +79904,17 @@ components:
         tolerance_percent: {type: integer}
         invoice_required: {type: boolean}
         invoice_document_id: {type: string}
-        lines: {type: array, items: {type: object}}
+        lines:
+          type: array
+          description: For COMPLETE. line_total_cents is the total that the invoice states for the line; without it the total is quantity times unit price, half up. A difference above one centavo only sets arithmetic_mismatch.
+          items:
+            type: object
+            properties:
+              kind: {type: string, enum: [PART, SERVICE, LABOR]}
+              quantity_milli: {type: integer, format: int64, minimum: 1, description: Seconds for LABOR.}
+              unit_price_milli: {type: integer, format: int64, minimum: 0}
+              line_total_cents: {type: integer, format: int64, minimum: 0}
+              description: {type: string}
         discount_cents: {type: integer}
         paid_cents: {type: integer}
         scheduled_at: {type: string}
@@ -79860,6 +79933,13 @@ components:
         part_unit: {type: string}
         part_delta_milli: {type: integer}
         part_amount_centavos: {type: integer}
+        occurred_at:
+          type: string
+          format: date-time
+          description: When a START, START_HOLD, COMPLETE or RELEASE_HOLD happened; without it, now. Never in the future, before the step that it follows, or before the order unless after_the_fact.
+        reading_odometer_m: {type: integer, format: int64, minimum: 0, description: Odometer at a COMPLETE or RELEASE_HOLD.}
+        reading_hour_s: {type: integer, format: int64, minimum: 0, description: Hour meter at a COMPLETE or RELEASE_HOLD.}
+        missing_reading_reason: {type: string, maxLength: 200, description: Why nobody could read the meter. Not together with a reading.}
     EnterpriseF6WorkOrderReviewDecideRequest:
       type: object
       additionalProperties: false
@@ -80040,7 +80120,7 @@ components:
     EnterpriseFindingSettings:
       type: object
       additionalProperties: false
-      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days]
+      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, missing_reading_days]
       properties:
         revision: {type: integer, format: int64, minimum: 0}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
@@ -80055,10 +80135,11 @@ components:
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Days after which a received fueling is stored with LATE_ENTRY.}
         min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Closed consumption intervals below which a ratio is labelled small and is no baseline.}
+        missing_reading_days: {type: integer, minimum: 7, maximum: 90, description: Days without a meter reading after which the managers of a maintenance plan by use are told.}
         limits:
           type: object
           additionalProperties: false
-          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days]
+          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days, missing_reading_days]
           properties:
             duplicate_window_minutes: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             max_speed_kmh: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
@@ -80070,6 +80151,7 @@ components:
             price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             late_entry_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             min_sample_intervals: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            missing_reading_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -80088,6 +80170,7 @@ components:
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Absent keeps the stored value.}
         min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Absent keeps the stored value.}
+        missing_reading_days: {type: integer, minimum: 7, maximum: 90, description: Absent keeps the stored value.}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
         enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:

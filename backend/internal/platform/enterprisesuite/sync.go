@@ -131,9 +131,10 @@ func registerIntake(router chi.Router, o Options, devices *member.DeviceStore, m
 		return err
 	}
 	// B-BR-EMP-637: late work, changed rights and a disposed asset keep the
-	// signed cost for one company decision.
+	// signed cost for one company decision. So does a fueling of an asset in the
+	// workshop (BR-MAINT-036).
 	costKeeper := heldpg.Keeper{NewID: jobs.NewUUIDv4}
-	if fuelingHandler, err = fuelpg.WithHeldCosts(fuelingHandler, costKeeper); err != nil {
+	if fuelingHandler, err = fuelpg.WithHeldCosts(fuelingHandler, costKeeper, maintpg.MaintenanceHolds{}); err != nil {
 		return err
 	}
 	if expenseHandler, err = expensepg.WithHeldCosts(expenseHandler, costKeeper); err != nil {

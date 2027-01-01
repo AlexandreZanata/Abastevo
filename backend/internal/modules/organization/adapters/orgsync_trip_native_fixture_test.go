@@ -45,7 +45,7 @@ func nativeTripReviewGrants(t *testing.T, x tripState) {
 	t.Helper()
 	tripReviewGrants(t, x.f)
 	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT (org_id,asset_id,id,hold_started_at,hold_ended_at) ON public.org_work_orders TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT (org_id,asset_id,id,hold_open,hold_started_at,hold_ended_at) ON public.org_work_orders TO "+role+";GRANT SELECT ON public.org_work_order_past_holds,public.org_maintenance_plans,public.org_maintenance_occurrences TO "+role); err != nil {
 		t.Fatal(err)
 	}
 }

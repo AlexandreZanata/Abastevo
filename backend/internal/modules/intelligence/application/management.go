@@ -8,6 +8,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 )
 
 type TankView struct {
@@ -109,7 +110,11 @@ type PlanView struct {
 	ProjectedDueDay    string `json:"projected_due_day,omitempty"`
 	DecidingTrigger    string `json:"deciding_trigger,omitempty"`
 	ReadingRevision    int64  `json:"reading_revision,omitempty"`
-	Revision           int64  `json:"revision"`
+	// InsufficientTriggers are the usage triggers (DISTANCE, HOURS) whose use
+	// since the last service is not known, so the others decide (BR-MAINT-009).
+	InsufficientTriggers []string `json:"insufficient_triggers,omitempty"`
+	MissingReading       bool     `json:"missing_reading,omitempty"`
+	Revision             int64    `json:"revision"`
 }
 
 type ComplianceView struct {
@@ -122,16 +127,20 @@ type ComplianceView struct {
 	State           string `json:"state"`
 	DocumentID      string `json:"document_id,omitempty"`
 	LicenceCategory string `json:"licence_category,omitempty"`
-	Revision        int64  `json:"revision"`
+	// SkipReason says why the expiry stopped applying (BR-MAINT-038).
+	SkipReason string `json:"skip_reason,omitempty"`
+	Revision   int64  `json:"revision"`
 }
 
 type SavePlanInput struct {
+	// The item that stops applying and, in OccurrenceRevision, its revision.
+	ComplianceItemID   string         `json:"compliance_item_id,omitempty"`
 	OccurrenceID       string         `json:"occurrence_id,omitempty"`
 	OccurrenceRevision int64          `json:"occurrence_revision,omitempty"`
 	ServiceMeterID     string         `json:"service_meter_id,omitempty"`
 	Qualification      *Qualification `json:"qualification,omitempty"`
 	OperationID        string         `json:"operation_id"`
-	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
+	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_SKIP | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
 	PlanID             string         `json:"plan_id,omitempty"`
 	AssetID            string         `json:"asset_id,omitempty"`
 	Name               string         `json:"name,omitempty"`
@@ -196,6 +205,8 @@ type WorkOrderLineInput struct {
 	Kind           string `json:"kind"` // PART | SERVICE | LABOR
 	QuantityMilli  int64  `json:"quantity_milli"`
 	UnitPriceMilli int64  `json:"unit_price_milli"`
+	// LineTotalCents is the total that the invoice states for the line.
+	LineTotalCents *int64 `json:"line_total_cents,omitempty"`
 	Description    string `json:"description,omitempty"`
 }
 
@@ -237,13 +248,33 @@ type WorkOrderView struct {
 	AfterTheFact       bool                 `json:"after_the_fact"`
 	Revision           int64                `json:"revision"`
 	Lines              []WorkOrderLineInput `json:"lines,omitempty"`
+	// OccurrenceRecalculated says that the service from which this order came
+	// went back to an earlier state after it (BR-MAINT-008).
+	OccurrenceRecalculated bool `json:"occurrence_recalculated,omitempty"`
+	// Quotes are the last 60 quotes of the order, newest decision first.
+	Quotes []WorkOrderQuote `json:"quotes,omitempty"`
+	// Approvals says who is missing while the quote waits for more than one
+	// person (BR-MAINT-022, B-BR-EMP-749).
+	Approvals *review.Approvals `json:"approvals,omitempty"`
+}
+
+// WorkOrderQuote is one quote as it was given. Selected marks the only quote
+// under approval; the others are history (BR-MAINT-021).
+type WorkOrderQuote struct {
+	Revision   int64          `json:"revision"`
+	Selected   bool           `json:"selected"`
+	SupplierID string         `json:"supplier_id,omitempty"`
+	TotalCents int64          `json:"total_cents"`
+	ValidUntil string         `json:"valid_until,omitempty"`
+	RecordedAt time.Time      `json:"recorded_at,omitzero"`
+	Offer      *WorkshopOffer `json:"offer,omitempty"`
 }
 
 type SaveWorkOrderInput struct {
 	Tyre               *TyreCommand         `json:"tyre,omitempty"`
 	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	OperationID        string               `json:"operation_id"`
-	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | AMEND | COMPONENT_SAVE | PART_MOVEMENT
+	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START_HOLD | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | COMPONENT_SAVE | PART_MOVEMENT
 	WorkOrderID        string               `json:"work_order_id,omitempty"`
 	AssetID            string               `json:"asset_id,omitempty"`
 	Kind               string               `json:"kind,omitempty"`
@@ -275,6 +306,12 @@ type SaveWorkOrderInput struct {
 	PartUnit           string               `json:"part_unit,omitempty"`
 	PartDeltaMilli     int64                `json:"part_delta_milli,omitempty"`
 	PartAmountCentavos int64                `json:"part_amount_centavos,omitempty"`
+	// When a step happened, in the past or now, and the meter of that moment
+	// (BR-MAINT-026, BR-MAINT-034).
+	OccurredAt           string `json:"occurred_at,omitempty"`
+	ReadingOdometerM     *int64 `json:"reading_odometer_m,omitempty"`
+	ReadingHourS         *int64 `json:"reading_hour_s,omitempty"`
+	MissingReadingReason string `json:"missing_reading_reason,omitempty"`
 }
 
 type ReviewWorkOrderInput struct {
@@ -582,9 +619,10 @@ type FindingSettingsInput struct {
 	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
-	// Absent keeps the stored value: earlier clients do not send it.
+	// Absent keeps the stored value: earlier clients do not send them.
 	LateEntryDays      *int `json:"late_entry_days,omitempty"`
 	MinSampleIntervals *int `json:"min_sample_intervals,omitempty"`
+	MissingReadingDays *int `json:"missing_reading_days,omitempty"`
 }
 
 type AuditEventView struct {

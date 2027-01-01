@@ -334,8 +334,12 @@ func (s *MeterStore) ListAssetMeters(ctx context.Context, scope kernel.OrgScope,
 	return page, nil
 }
 func (s *MeterStore) RecordEmbedded(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, source app.MeterSource, member string, command app.MeterReadingCommand) (app.MeterReadingResult, bool, error) {
-	db = syncapp.Borrow(db)
 	source = source.Clone()
+	retained, action := db, app.MeterRecordAction
+	if source.Web != nil {
+		action = app.MeterServiceRecordAction
+	}
+	db = syncapp.Borrow(db)
 	if source.Validate(scope) != nil || !validID(member) {
 		return app.MeterReadingResult{}, false, app.ErrUnauthenticated
 	}
@@ -343,13 +347,16 @@ func (s *MeterStore) RecordEmbedded(ctx context.Context, db syncapp.DBTX, scope 
 	if err != nil {
 		return app.MeterReadingResult{}, false, err
 	}
+	if source.Web != nil && v.Origin != meter.Maintenance {
+		return app.MeterReadingResult{}, false, app.ErrUnauthenticated
+	}
 	if db == nil || s == nil || s.Authority == nil {
 		return app.MeterReadingResult{}, false, app.ErrUnavailable
 	}
 	if err := database.ValidateOrgDBTX(ctx, db, scope); err != nil {
 		return app.MeterReadingResult{}, false, app.ErrUnavailable
 	}
-	if err := s.check(ctx, db, scope, source, member, v.AssetID, app.MeterRecordAction); err != nil {
+	if err := s.check(ctx, retained, scope, source, member, v.AssetID, action); err != nil {
 		return app.MeterReadingResult{}, false, meterError(ctx, err)
 	}
 	queries := q.New(db)
@@ -390,7 +397,7 @@ func (s *MeterStore) RecordEmbedded(ctx context.Context, db syncapp.DBTX, scope 
 	if err != nil {
 		return app.MeterReadingResult{}, false, meterError(ctx, err)
 	}
-	if err := s.check(ctx, db, scope, source, member, v.AssetID, app.MeterRecordAction); err != nil {
+	if err := s.check(ctx, retained, scope, source, member, v.AssetID, action); err != nil {
 		return app.MeterReadingResult{}, false, meterError(ctx, err)
 	}
 	return app.MeterReadingResult{Reading: reading}, replay, nil

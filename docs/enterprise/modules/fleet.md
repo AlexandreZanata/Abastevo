@@ -236,7 +236,7 @@ Availability is the first row that applies at the evaluated instant; the answer 
 | 1 | Lifecycle is `DRAFT`, `INACTIVE`, `DISPOSED` or `ARCHIVED` | `UNAVAILABLE` |
 | 2 | A trip `IN_PROGRESS` or `PAUSED` has the asset as main asset, or as an attached implement | `IN_USE` |
 | 3 | A maintenance hold is open ([maintenance](maintenance.md)) | `IN_MAINTENANCE` |
-| 4 | A block covers the instant | `BLOCKED` |
+| 4 | A block covers the instant, a `BLOCKING` checklist was not released, a damage or incident with `blocks_use` was not resolved or dismissed, or a service of a plan marked as blocking is overdue | `BLOCKED` |
 | 5 | A `CONFIRMED` reservation covers the instant | `RESERVED` |
 | 6 | None of the above | `AVAILABLE` |
 
@@ -381,7 +381,7 @@ All data is synthetic. Asset "Caminhão 07", usage basis `DISTANCE`, odometer M1
 | `ASSET_IDENTIFIER_TAKEN` | Error, 409 | Plate or fleet number already used by an asset that is not archived |
 | `ASSET_HAS_OPEN_OPERATIONS` | Error, 409 | Removal from service with a trip in progress or open work order |
 | `ASSIGNMENT_OVERLAP` | Error, 409 | Overlapping primary assignment |
-| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation or a block |
+| `RESERVATION_CONFLICT` | Error, 409 | Overlap with a confirmed reservation, a block or an open maintenance hold |
 | `METER_ALREADY_IN_SERVICE` | Error, 409 | A meter of that kind is still in service on the asset |
 | `READING_ALREADY_SUPERSEDED` | Error, 409 | The reading was already corrected or voided |
 | `SUPPLIER_DOCUMENT_TAKEN` | Error, 409 | CNPJ or CPF already used by a supplier that is not archived |

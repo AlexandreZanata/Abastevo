@@ -3,6 +3,7 @@ package enterprisesuite
 import (
 	"time"
 
+	fleetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/adapters"
 	intelpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/adapters"
 	intelapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
@@ -23,7 +24,7 @@ func FindingHandlers(o Options) ([]jobs.Handler, error) {
 	if o.Pool == nil {
 		return nil, intelapp.ErrUnavailable
 	}
-	roles, err := assignedRoles(intelpg.FindingNoticeKind().Permission)
+	roles, err := rolesWith(intelpg.FindingNoticeKind().Permission)
 	if err != nil {
 		return nil, err
 	}
@@ -32,6 +33,46 @@ func FindingHandlers(o Options) ([]jobs.Handler, error) {
 		return nil, err
 	}
 	return []jobs.Handler{intelpg.FindingDetector{Pool: o.Pool, Audit: trail, Notices: inbox, Roles: roles, NewID: jobs.NewUUIDv4, Now: time.Now}}, nil
+}
+
+// rolesWith are the roles that hold a permission in the scope of their
+// assignment.
+func rolesWith(permission string) ([]string, error) {
+	catalog := access.SystemCatalog()
+	var roles []string
+	for _, role := range catalog.Roles() {
+		rule, err := catalog.Lookup(role.Key, access.Permission(permission))
+		if err != nil {
+			return nil, err
+		}
+		if rule.Coverage() == access.AssignedScope {
+			roles = append(roles, string(role.Key))
+		}
+	}
+	return roles, nil
+}
+
+// MaintenanceHandlers composes the evaluation of the preventive services
+// (UC-MAINT-02, UC-MAINT-07). It reads the meters of the fleet through the same
+// port as the panel and never acts for a session.
+func MaintenanceHandlers(o Options) ([]jobs.Handler, error) {
+	if !o.Enabled {
+		return nil, nil
+	}
+	if o.Pool == nil {
+		return nil, intelapp.ErrUnavailable
+	}
+	kinds := intelpg.ServiceNoticeKinds()
+	roles, err := rolesWith(kinds[0].Permission)
+	if err != nil {
+		return nil, err
+	}
+	inbox, trail, err := findingPorts(o, kinds...)
+	if err != nil {
+		return nil, err
+	}
+	store := &intelpg.Store{Pool: o.Pool, Usage: &fleetpg.MeterStore{Pool: o.Pool}, NewID: jobs.NewUUIDv4}
+	return []jobs.Handler{intelpg.ServiceEvaluator{Store: store, Audit: trail, Notices: inbox, Roles: roles}}, nil
 }
 
 // FindingEscalationHandlers composes the daily escalation of the findings that
@@ -62,7 +103,7 @@ func TenureEndHandlers(o Options) ([]jobs.Handler, error) {
 	if o.Pool == nil {
 		return nil, intelapp.ErrUnavailable
 	}
-	roles, err := assignedRoles(intelpg.TenureEndNoticeKind().Permission)
+	roles, err := rolesWith(intelpg.TenureEndNoticeKind().Permission)
 	if err != nil {
 		return nil, err
 	}
@@ -73,26 +114,9 @@ func TenureEndHandlers(o Options) ([]jobs.Handler, error) {
 	return []jobs.Handler{intelpg.TenureEndTeller{Pool: o.Pool, Audit: trail, Notices: inbox, Roles: roles, NewID: jobs.NewUUIDv4, Now: time.Now}}, nil
 }
 
-// assignedRoles are the roles that hold a permission over what they are
-// assigned to.
-func assignedRoles(permission string) ([]string, error) {
-	catalog := access.SystemCatalog()
-	var roles []string
-	for _, role := range catalog.Roles() {
-		rule, err := catalog.Lookup(role.Key, access.Permission(permission))
-		if err != nil {
-			return nil, err
-		}
-		if rule.Coverage() == access.AssignedScope {
-			roles = append(roles, string(role.Key))
-		}
-	}
-	return roles, nil
-}
-
-// findingPorts is the inbox of one notice kind and the audit of this module.
-func findingPorts(o Options, kind notify.Kind) (*notifypg.Store, *auditpg.Store, error) {
-	kinds, err := notify.NewCatalog([]notify.Kind{kind})
+// findingPorts is the inbox of some notice kinds and the audit of this module.
+func findingPorts(o Options, known ...notify.Kind) (*notifypg.Store, *auditpg.Store, error) {
+	kinds, err := notify.NewCatalog(known)
 	if err != nil {
 		return nil, nil, err
 	}
