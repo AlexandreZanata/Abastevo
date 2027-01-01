@@ -540,16 +540,24 @@ type FindingView struct {
 	FollowupAction  string          `json:"followup_action,omitempty"`
 	RunID           string          `json:"run_id,omitempty"`
 	SupersededByRun string          `json:"superseded_by_run_id,omitempty"`
-	Revision        int64           `json:"revision"`
-	CreatedAt       string          `json:"created_at"`
+	// FollowupSubject is the record that a confirmation sends to correction.
+	FollowupSubject string `json:"followup_subject,omitempty"`
+	// UnsupportedByRun is the later run that no longer found the difference of
+	// a decided finding.
+	UnsupportedByRun string `json:"unsupported_by_run_id,omitempty"`
+	Revision         int64  `json:"revision"`
+	CreatedAt        string `json:"created_at"`
 }
 
 type DecideFindingInput struct {
-	OperationID             string `json:"operation_id"`
-	Action                  string `json:"action"` // TAKE | RELEASE | CONFIRM | EXPLAIN | FALSE_POSITIVE | RAISE_OR_DETECT | REPROCESS | BENCHMARK
-	FindingID               string `json:"finding_id,omitempty"`
-	Reason                  string `json:"reason,omitempty"`
-	FollowupAction          string `json:"followup_action,omitempty"`
+	OperationID    string `json:"operation_id"`
+	Action         string `json:"action"` // TAKE | RELEASE | CONFIRM | EXPLAIN | FALSE_POSITIVE | DISMISS | RAISE_OR_DETECT | REPROCESS | BENCHMARK
+	FindingID      string `json:"finding_id,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+	FollowupAction string `json:"followup_action,omitempty"`
+	// FollowupSubject names the record of the evidence that the follow-up is
+	// about, as "fueling:<id>" or "reading:<id>".
+	FollowupSubject         string `json:"followup_subject,omitempty"`
 	Revision                *int64 `json:"revision,omitempty"`
 	PeriodStart             string `json:"period_start,omitempty"`
 	PeriodEnd               string `json:"period_end,omitempty"`
@@ -575,7 +583,8 @@ type FindingSettingsInput struct {
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
 	// Absent keeps the stored value: earlier clients do not send it.
-	LateEntryDays *int `json:"late_entry_days,omitempty"`
+	LateEntryDays      *int `json:"late_entry_days,omitempty"`
+	MinSampleIntervals *int `json:"min_sample_intervals,omitempty"`
 }
 
 type AuditEventView struct {

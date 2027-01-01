@@ -1175,6 +1175,7 @@ sql:
       - db/migrations/000227_organization_trip_missions.sql
       - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000245_organization_fueling_document_links.sql
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000279_organization_fueling_review_decisions.sql
@@ -1191,6 +1192,8 @@ sql:
       - db/migrations/000410_organization_scheduled_work.sql
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000344_organization_driver_profiles.sql
+      - db/migrations/000366_organization_receipt_matches.sql
+      - db/migrations/000720_organization_finding_evidence.sql
     gen:
       go:
         package: intelligence

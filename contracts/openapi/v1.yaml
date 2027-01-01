@@ -41534,7 +41534,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsList
       summary: List operational intelligence findings
-      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow.
+      description: Lists operational anomaly findings with non-proof notice under find.finding.read. The ones that wait for a decision come first, from HIGH to LOW and each from the newest; the decided ones follow. A decided one may name its follow-up (followup_action, followup_subject) and the run that no longer found its difference (unsupported_by_run_id).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41640,7 +41640,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseIntelligenceFindingsDecide
       summary: Claim, resolve, raise, reprocess, or benchmark findings
-      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding.
+      description: Executes finding detection runs and lifecycle resolution decisions under fresh find.finding.resolve. The author of the record and the employee it concerns get SELF_APPROVAL when they take or decide its finding. CONFIRM names a follow-up, and no decision changes a record.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -79850,17 +79850,18 @@ components:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
-        action: {type: string}
+        action: {type: string, description: 'TAKE, RELEASE, CONFIRM, EXPLAIN, FALSE_POSITIVE, DISMISS, REPROCESS, RAISE_OR_DETECT or BENCHMARK.'}
         finding_id: {type: string}
-        reason: {type: string}
-        followup_action: {type: string}
+        reason: {type: string, description: 'Required by CONFIRM, EXPLAIN, FALSE_POSITIVE and DISMISS.'}
+        followup_action: {type: string, description: 'AMEND, VOID or NONE. Required by CONFIRM and ignored by the other actions. It changes no record by itself.'}
+        followup_subject: {type: string, maxLength: 64, description: 'The record of AMEND or VOID, as fueling:<id> or reading:<id>, out of the evidence of the finding. Absent names the only record it has.'}
         period_start: {type: string}
         period_end: {type: string}
         synthetic_signal_kind: {type: string}
         asset_id: {type: string}
-        subject_key: {type: string}
+        subject_key: {type: string, description: 'For RAISE_OR_DETECT, the records to check: fueling:<id>:<id> (FT-001), reading:<id> (FT-002), fueling:<id> (FT-003) or interval:<id> (FT-004). Nothing is raised when the rule finds no difference (422).'}
         author_membership_id: {type: string}
-        severity: {type: string}
+        severity: {type: string, description: 'Accepted and ignored. The severity comes from the rule of the type.'}
         benchmark_synthetic_count: {type: integer}
     EnterpriseFindingLimit:
       type: object
@@ -79886,6 +79887,7 @@ components:
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Days after which a received fueling is stored with LATE_ENTRY.}
+        min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Closed consumption intervals below which a ratio is labelled small and is no baseline.}
         limits:
           type: object
           additionalProperties: false
@@ -79900,6 +79902,7 @@ components:
             price_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             late_entry_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            min_sample_intervals: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -79917,6 +79920,7 @@ components:
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
         late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Absent keeps the stored value.}
+        min_sample_intervals: {type: integer, minimum: 2, maximum: 10, description: Absent keeps the stored value.}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
         enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:

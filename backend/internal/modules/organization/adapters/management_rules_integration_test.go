@@ -388,7 +388,11 @@ func TestFindingIsNotDecidedByTheEmployeeItConcerns(t *testing.T) {
 	}
 	decide := func(t *testing.T, who matrixPerson, finding, action string, revision, status int, code string) {
 		t.Helper()
-		x.ask(t, who, "/intelligence/findings/decide", advanceCommand(t, revision, map[string]any{"action": action, "finding_id": finding, "reason": "Synthetic review"}), status, code)
+		body := map[string]any{"action": action, "finding_id": finding, "reason": "Synthetic review"}
+		if action == "CONFIRM" {
+			body["followup_action"] = "NONE"
+		}
+		x.ask(t, who, "/intelligence/findings/decide", advanceCommand(t, revision, body), status, code)
 	}
 	author := x.value(t, `SELECT author_membership_id::text FROM org_fuelings WHERE org_id=$1 AND id=$2`, fueling)
 	for name, evidence := range map[string]string{

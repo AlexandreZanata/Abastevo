@@ -2,12 +2,12 @@ import { mountFleetPlanning } from './fleetplanningpanel.js';
 import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
 import { type Activation, type FindingItem, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
-import { DECISIONS, evidenceLine, FINDING_TYPES, isDecision, SEVERITY, undecided } from './findings.js';
+import { decisionLine, DECISIONS, evidenceLine, FINDING_TYPES, followups, isDecision, SEVERITY, undecided } from './findings.js';
 import { basisLine, detailLines, divided, INSUFFICIENCY, leftOutLines, waitingSince } from './kpidetails.js';
 import { count, duration, dateTime, kpiValue, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
-const FINDING_STATES: Record<string, string> = { OPEN: 'Aberto', IN_REVIEW: 'Em análise', CONFIRMED: 'Confirmado', EXPLAINED: 'Justificado', FALSE_POSITIVE: 'Descartado (falso positivo)', SUPERSEDED: 'Substituído por nova execução' };
+const FINDING_STATES: Record<string, string> = { OPEN: 'Aberto', IN_REVIEW: 'Em análise', CONFIRMED: 'Confirmado', EXPLAINED: 'Justificado', FALSE_POSITIVE: 'Descartado (falso positivo)', DISMISSED: 'Encerrado sem análise', SUPERSEDED: 'Substituído por nova execução' };
 const DUE: Record<string, string> = { UPCOMING: 'Próximo', DUE: 'Vencendo', OVERDUE: 'Vencido', DONE: 'Realizado' };
 const TRIGGERS: Record<string, string> = { DISTANCE: 'por quilometragem', HOURS: 'por horas de uso', TIME: 'por prazo', NONE: 'sem gatilho definido' };
 const WO_KINDS: Record<string, string> = { CORRECTIVE: 'Corretiva', PREVENTIVE: 'Preventiva', INSPECTION: 'Inspeção' };
@@ -55,7 +55,7 @@ export function kpiLine(k: KpiValueItem): string {
   const name = k.namePt || 'Indicador', part = divided(k);
   if (part !== null) return name + part;
   const parts = [k.status === 'COMPUTED'
-    ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`
+    ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra pequena)' : ''}`
     : `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`];
   if (k.pendingCentavos !== undefined) {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' aprovado' : ' aprovados'));
@@ -63,6 +63,8 @@ export function kpiLine(k: KpiValueItem): string {
   } else if (['IND-003', 'IND-004', 'IND-005', 'IND-006', 'IND-007'].includes(k.indicatorId) && k.approvedCount > 0) {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' intervalo fechado' : ' intervalos fechados'));
   }
+  if (k.indicatorId === 'IND-012' && k.approvedCount > 0) parts.push(k.approvedCount + (k.approvedCount === 1 ? ' veículo ou máquina' : ' veículos e máquinas'));
+  if (['IND-009', 'IND-010'].includes(k.indicatorId) && k.approvedCount > 0) parts.push(k.approvedCount + (k.approvedCount === 1 ? ' período com leituras' : ' períodos com leituras'));
   if (k.excludedCount > 0) parts.push(k.excludedCount + (k.excludedCount === 1 ? ' excluído' : ' excluídos'));
   if (k.parts?.oldest !== undefined) parts.push(`mais antigo ${waitingSince(k.parts.oldest)}`);
   return parts.join(' · ');
@@ -145,7 +147,31 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     option.textContent = name;
     decision.append(option);
   }
+  const box = doc.createElement('div'), nextLabel = doc.createElement('label'), next = doc.createElement('select');
+  next.id = nextLabel.htmlFor = 'intel-finding-next';
+  nextLabel.textContent = 'O que fazer com o registro';
+  box.hidden = true;
+  box.append(nextLabel, next);
+  decision.parentElement?.after(box);
+  // Only a confirmation says what happens to the record.
+  const offerNext = (): void => {
+    const item = controller.state.findings.find(f => f.id === finding.value), confirming = decision.value === 'CONFIRM';
+    box.hidden = !confirming;
+    next.required = confirming;
+    const placeholder = doc.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Selecione';
+    next.replaceChildren(placeholder, ...(item && confirming ? followups(item.findingType, item.evidence) : []).map((f, i) => {
+      const option = doc.createElement('option');
+      option.value = String(i);
+      option.textContent = f.label;
+      return option;
+    }));
+  };
+  for (const control of [finding, decision]) control.addEventListener('change', offerNext);
   const line = (f: FindingItem): string => { const text = evidenceLine(f.findingType, f.evidence); return text && ` · ${text}`; };
+
+  const decided = (f: FindingItem): string => { const text = decisionLine(f.findingType, f.evidence, f.followup); return text && ` · ${text}`; };
 
   function render(state: IntelligenceState): void {
     const root = el('intel-panel');
@@ -213,7 +239,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     basis.textContent = state.basis ? basisLine(state.basis) : '';
     basis.hidden = !state.basis;
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
-      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
+      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}${decided(f)}`));
     const waiting = access.detect ? state.findings.filter(f => undecided(f.state)) : [];
     el('intel-finding-decide').hidden = waiting.length === 0;
     const picked = finding.value;
@@ -224,6 +250,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       return option;
     }));
     if (waiting.some(f => f.id === picked)) finding.value = picked;
+    else offerNext();
     const maintenance = [
       ...state.plans.map(p => `Plano preventivo: ${p.name || 'sem nome'} · ${DUE[p.occurrenceState] ?? 'Próximo'} ${TRIGGERS[p.decidingTrigger] ?? ''}`.trim() + (p.blocking ? ' · impede o uso quando vencido' : '')),
       ...state.workOrders.map(w => `OS nº ${w.number}: ${WO_KINDS[w.kind] ?? 'Manutenção'} · ${WO_STATES[w.state] ?? 'Situação não confirmada'}${w.description ? ` · ${w.description}` : ''}${w.holdOpen ? ' · veículo indisponível' : ''}`),
@@ -254,9 +281,10 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     ev.preventDefault();
     const reason = el<HTMLTextAreaElement>('intel-finding-reason'), written = reason.value.trim();
     const item = controller.state.findings.find(f => f.id === finding.value && undecided(f.state));
-    if (!item || !written || !isDecision(decision.value)) return;
+    const chosen = decision.value === 'CONFIRM' && next.value !== '' ? followups(item?.findingType ?? '', item?.evidence ?? {})[Number(next.value)] : undefined;
+    if (!item || !written || !isDecision(decision.value) || decision.value === 'CONFIRM' && !chosen) return;
     reason.value = '';
-    void controller.resolveFinding(browser.crypto.randomUUID(), item.id, item.revision, decision.value, written);
+    void controller.resolveFinding(browser.crypto.randomUUID(), item.id, item.revision, decision.value, written, chosen);
   });
   el('intel-tank-form').addEventListener('submit', ev => {
     ev.preventDefault();

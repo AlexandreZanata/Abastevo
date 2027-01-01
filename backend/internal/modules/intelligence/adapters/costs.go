@@ -189,6 +189,22 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 	return values, nil
 }
 
+// labelSmallSamples marks every rate with fewer observations than the company
+// asks for: closed intervals, or stretches between two readings (BR-KPI-016).
+func labelSmallSamples(values []app.KPIValueView, minimum int) {
+	for i := range values {
+		v := &values[i]
+		switch v.IndicatorID {
+		case "IND-003", "IND-004", "IND-005", "IND-006", "IND-007", "IND-009", "IND-010":
+			v.SampleSmall = v.Status == "COMPUTED" && v.ApprovedCount < minimum
+			for j := range v.Products {
+				p := &v.Products[j]
+				p.SampleSmall = p.Status == "COMPUTED" && p.ApprovedCount < minimum
+			}
+		}
+	}
+}
+
 // periodValues are the indicators of the records dated inside the window.
 func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries, org string, w costWindow, includePending bool) ([]app.KPIValueView, error) {
 	usage, err := readObservedUsage(ctx, queries, org, w)
@@ -212,5 +228,11 @@ func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries,
 		totals["ALL"].value("IND-008", "Custo operacional total", includePending),
 		totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", includePending),
 	}
-	return append(append(values, fuel...), rates...), nil
+	minimum, err := queries.MinimumSample(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	fuel = append(fuel, rates...)
+	labelSmallSamples(fuel, int(minimum))
+	return append(values, fuel...), nil
 }

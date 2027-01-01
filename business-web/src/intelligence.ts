@@ -1,4 +1,4 @@
-import { type FindingDecision } from './findings.js';
+import { type FindingDecision, type Followup } from './findings.js';
 import { type Basis, type KpiParts, parseBasis, parseParts, type Period } from './kpidetails.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
@@ -56,6 +56,7 @@ export interface FindingItem {
   nonProofNote: string;
   revision: number;
   evidence: Record<string, unknown>;
+  followup: { action: string; subject: string; unsupported: boolean };
 }
 
 export interface AuditEventItem {
@@ -281,6 +282,7 @@ export class IntelligenceApi implements IntelligenceSource {
           nonProofNote: String(r.non_proof_note ?? ''),
           revision: Number(r.revision ?? 1),
           evidence: record(r.evidence) ?? {},
+          followup: { action: String(r.followup_action ?? ''), subject: String(r.followup_subject ?? ''), unsupported: Boolean(r.unsupported_by_run_id) },
         };
       }),
     };
@@ -577,9 +579,10 @@ export class IntelligenceController {
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' }));
   }
 
-  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string): Promise<void> {
+  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string, next?: Followup): Promise<void> {
     await this.#command('Registrando decisão sobre achado…', 'Decisão sobre o achado registrada.',
-      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason }));
+      orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason,
+        ...(action === 'CONFIRM' && next && { followup_action: next.action, ...(next.subject && { followup_subject: next.subject }) }) }));
   }
 
   async createTank(operationId: string, name: string, product: string, unit: string, capacityMilli: number): Promise<void> {

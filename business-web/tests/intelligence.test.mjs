@@ -140,7 +140,7 @@ test('an expired session hands control back; a late read after a scope change is
 
 test('KPI and audit lines use pt-BR values and labels, never raw codes or units', () => {
   assert.equal(kpiLine({ namePt: 'Gasto com combustível', status: 'COMPUTED', displayValue: '24000', unit: 'centavos', sampleSmall: false, insufficiencyReason: '' }), 'Gasto com combustível: R$ 240,00');
-  assert.equal(kpiLine({ namePt: 'Volume por produto', status: 'COMPUTED', displayValue: '60000', unit: 'mL', sampleSmall: true, insufficiencyReason: '' }), 'Volume por produto: 60 L (amostra reduzida)');
+  assert.equal(kpiLine({ namePt: 'Volume por produto', status: 'COMPUTED', displayValue: '60000', unit: 'mL', sampleSmall: true, insufficiencyReason: '' }), 'Volume por produto: 60 L (amostra pequena)');
   const insufficient = kpiLine({ namePt: 'Consumo (km/L)', status: 'INSUFFICIENT_DATA', displayValue: '', unit: 'km/L', sampleSmall: false, insufficiencyReason: 'NO_CLOSED_INTERVAL' });
   assert.match(insufficient, /sem dados suficientes — ainda não há intervalo fechado/);
   assert.doesNotMatch(insufficient, /NO_CLOSED_INTERVAL|INSUFFICIENT/);
@@ -292,6 +292,52 @@ test('a finding shows the compared values in plain words and leaves unknown data
   assert.equal(isDecision('CONFIRM') && !isDecision('toString'), true);
 });
 
+test('BR-FIND-002: a finding shows the limit that was applied and what it put in doubt', async () => {
+  const { evidenceLine } = await load('findings');
+  const said = (type, e) => evidenceLine(type, e).replace(/[\u00a0\u202f]/g, ' ');
+  assert.match(said('FT-001', { minutes_between: 13, window_minutes: 30 }), /^13 min entre eles, com limite de 30 min$/);
+  assert.equal(said('FT-001', { document_ids: ['d'], product: 'DIESEL_S10', quantity_milli: 40002, paid_centavos: 40002, first_quantity_milli: 30001, first_paid_centavos: 30001, minutes_between: 90, window_minutes: 30 }),
+    'o mesmo comprovante nos dois registros · um com 30,001 L e R$ 300,01, outro com 40,002 L e R$ 400,02 · 90 min entre eles');
+  assert.equal(said('FT-002', { meter_kind: 'ODOMETER', value: 185900000, previous_value: 185000000, next_value: 185950000, flags: ['IMPLAUSIBLE_RATE'], limit_per_hour: 150000, invalidates: ['CONSUMPTION_INTERVAL', 'TRIP_DISTANCE', '<b>'] }),
+    'leitura de 185.900 km · anterior de 185.000 km · seguinte de 185.950 km · uso acima do plausível no intervalo · limite de 150 km por hora · um intervalo de consumo ficou sem resultado · uma viagem aprovada usa esta leitura');
+  assert.match(said('FT-002', { meter_kind: 'HOUR_METER', value: 7200, flags: ['IMPLAUSIBLE_RATE'], limit_per_hour: 3600 }), /limite de 1 hora de uso por hora$/);
+  assert.match(said('FT-003', { product: 'ETHANOL', quantity_milli: 300000, capacity_milli: 275000, limit_milli: 288750, product_accepted: true }), /comportam 275 L, com folga até 288,75 L$/);
+  assert.match(said('FT-004', { usage: 500000, quantity_milli: 200000, baseline_usage: 3600000, baseline_quantity_milli: 1050000, baseline_spans: 6, threshold_percent: 20 }), /limite de 20% de diferença$/);
+});
+
+test('BR-FIND-006, 011: a confirmation says what happens to which record, and a decided finding keeps its note', async () => {
+  const { followups, decisionLine, DECISIONS } = await load('findings');
+  const { IntelligenceApi, IntelligenceController } = await load('intelligence');
+  const pair = { fueling_ids: ['a', 'b'], first_at: '2026-12-10T16:42:00Z', occurred_at: '2026-12-10T16:55:00Z' };
+  assert.deepEqual(followups('FT-001', pair).map(f => [f.action, f.subject]), [['AMEND', 'fueling:a'], ['VOID', 'fueling:a'], ['AMEND', 'fueling:b'], ['VOID', 'fueling:b'], ['NONE', '']]);
+  assert.equal(new Set(followups('FT-001', pair).map(f => f.label)).size, 5);
+  assert.deepEqual(followups('FT-002', { reading_id: 'r', fueling_ids: ['a'] }).map(f => f.label), ['Corrigir a leitura', 'Anular a leitura', 'Corrigir o abastecimento', 'Anular o abastecimento', 'Manter os registros como estão']);
+  assert.deepEqual(followups('FT-001', {}).map(f => f.action), ['NONE']);
+  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'VOID', subject: 'fueling:a', unsupported: true }), 'próximo passo: anular o abastecimento · os registros atuais não mostram mais esta diferença');
+  assert.equal(decisionLine('FT-003', { fueling_ids: ['a'] }, { action: 'free text', subject: '', unsupported: false }), '');
+  assert.deepEqual(Object.keys(DECISIONS), ['EXPLAIN', 'CONFIRM', 'FALSE_POSITIVE', 'DISMISS']);
+  const sent = [];
+  const api = new IntelligenceApi({ privatePost: async (path, payload) => { sent.push([path, payload]); return path.endsWith('/list') ? { findings: [{ id: 'f', finding_type: 'FT-003', state: 'CONFIRMED', followup_action: 'VOID', followup_subject: 'fueling:a', unsupported_by_run_id: 'run' }, { id: 'g' }] } : {}; } });
+  assert.deepEqual((await api.listFindings('org')).findings.map(f => f.followup), [{ action: 'VOID', subject: 'fueling:a', unsupported: true }, { action: '', subject: '', unsupported: false }]);
+  const controller = new IntelligenceController(api, () => {});
+  controller.select({ organization: { id: 'org', name: 'A', membershipId: 'm', state: 'ACTIVE' }, permissions: ['find.finding.read', 'find.finding.resolve'] });
+  await controller.refresh();
+  const last = () => { const all = sent.filter(([path]) => path.endsWith('/decide')); return all[all.length - 1][1]; };
+  await controller.resolveFinding('op', 'f', 1, 'CONFIRM', 'motivo', followups('FT-001', pair)[3]);
+  assert.equal(last().followup_action, 'VOID'); assert.equal(last().followup_subject, 'fueling:b');
+  await controller.resolveFinding('op', 'f', 1, 'CONFIRM', 'motivo', followups('FT-001', pair)[4]);
+  assert.equal(last().followup_action, 'NONE'); assert.equal('followup_subject' in last(), false);
+  await controller.resolveFinding('op', 'f', 1, 'DISMISS', 'motivo', followups('FT-001', pair)[3]);
+  assert.equal('followup_action' in last(), false);
+});
+
+test('BR-KPI-016: every ratio says how many observations it has', () => {
+  const line = (indicatorId, n, sampleSmall) => kpiLine({ indicatorId, namePt: 'X', status: 'COMPUTED', displayValue: '10', unit: '%', approvedCount: n, excludedCount: 0, insufficiencyReason: '', sampleSmall });
+  assert.match(line('IND-003', 2, true), /\(amostra pequena\) · 2 intervalos fechados$/);
+  assert.match(line('IND-009', 1, true), /\(amostra pequena\) · 1 período com leituras$/);
+  assert.match(line('IND-012', 3, false), /^X: 10% · 3 veículos e máquinas$|^X: 10 % · 3 veículos e máquinas$/);
+});
+
 const plain = text => text.replace(/[\u00a0\u202f]/g, ' ');
 const indicator = (id, name, unit, extra) => ({ indicator_id: id, name_pt: name, unit, status: 'COMPUTED', display_value: '0', numerator: 0, denominator: 0,
   approved_count: 0, pending_count: 0, excluded_count: 0, sample_small: false, method_version: 'v1', ...extra });
@@ -319,7 +365,7 @@ test('BR-KPI-006: two products are two lines and never one number', async () => 
   ] });
   assert.deepEqual(lines, [
     ['Volume por produto', 'ARLA 32: 10 L · 1 aprovado', 'GNV: 12,345 m³ · 2 aprovados · 1 pendente', 'Energia elétrica: 7,5 kWh · 1 aprovado · 1 excluído'],
-    ['Consumo (km/L) por produto', 'Diesel S10: 10 km/L (amostra reduzida) · 1 intervalo fechado · 2 excluídos: houve mais de um combustível no mesmo tanque (2)',
+    ['Consumo (km/L) por produto', 'Diesel S10: 10 km/L (amostra pequena) · 1 intervalo fechado · 2 excluídos: houve mais de um combustível no mesmo tanque (2)',
       'GNV: sem dados suficientes — método de cálculo não disponível para este recorte'],
     ['Consumo (L/100 km): 8 L/100 km'],
   ]);

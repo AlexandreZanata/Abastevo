@@ -9632,7 +9632,7 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-580 — Shared Go and Kotlin F6 domain parity.** `contracts/testdata/enterprise/{stock,maintenance,intelligence}/*.psv` bind identical exact results across Go (`fuelstock/domain`, `maintenance/domain/plan`, `intelligence/domain`) and Android Kotlin (`EnterpriseFuelStock`, `EnterpriseMaintenanceCalculator`, `EnterpriseKpiCalculator`).
 - **B-BR-EMP-581 — Non-judgmental price comparisons (`EMP-KPI-005`, `VAL-15`).** `EvaluatePriceComparison` (`price-comparison-v1`) isolates comparable sources (`OFFICIAL`, `COMMUNITY`, `ANNOUNCED`, `NEGOTIATED`), refuses mismatched payment conditions (`CONDITION_MISMATCH`), stale references, or low station coverage, and never emits `"prejuízo"`/`"economia"` claim wording.
 - **B-BR-EMP-582 — Bounded findings detection and reprocessing (`EMP-FIND-001..003/005`).** Thresholded detectors (`FT-001..006`) enforce bounded configuration ranges, create at most one open finding per `(finding_type, subject_key, method_version)`, and reprocessing runs (`org_finding_runs`) supersede only undecided findings (`SUPERSEDED`) while leaving terminal decisions intact.
-- **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Neither the author of the record nor the employee it concerns (the one responsible for a fueling, or the member of a reading) takes or decides the finding (`409 SELF_APPROVAL`), also under another membership of the same person; the queue lists first the findings that wait for a decision and, in them, `HIGH`, `MEDIUM` and `LOW`, each from the newest; decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`).
+- **B-BR-EMP-583 — Findings workflow & self-resolve separation (`EMP-FIND-004`).** Neither the author of the record nor the employee it concerns (the one responsible for a fueling, or the member of a reading) takes or decides the finding (`409 SELF_APPROVAL`), also under another membership of the same person; the queue lists first the findings that wait for a decision and, in them, `HIGH`, `MEDIUM` and `LOW`, each from the newest; decided findings (`CONFIRMED`, `EXPLAINED`, `FALSE_POSITIVE`, `DISMISSED`) require justification and reject subsequent mutations (`409 FINDING_CLOSED`). A confirmation also names its follow-up, `AMEND`, `VOID` or `NONE`, and with the first two the record of the evidence it is about (`422 VALIDATION_FAILED`); no decision changes a record.
 - **B-BR-EMP-584 — Recurring/fine costs, payable statements & accounting views (`EMP-EXP-007`, `EMP-FIN-005/006`).** Records recurring/fine obligations (`INTERNAL_STOCK_DISPENSE`/`WORK_ORDER`/`FINE_OR_RECURRING`), groups payables into statements (`CARD_STATEMENT`, `SUPPLIER_INVOICE`), and exports separate `COMPETENCE` and `CASH` accounting CSVs (`fin.accounting_competence.csv`, `fin.accounting_cash.csv`). A recurring cost or fine names an asset of the company (`404 NOT_FOUND`) and the month of its own reporting day in the company's time zone (BR-TIME-004; `422 VALIDATION_FAILED`), which is not locked (`409 PERIOD_LOCKED`); it needs no second person. A statement names recorded payables of the company (`404 NOT_FOUND`), stays `OPEN` and records no payment (`422 VALIDATION_FAILED` for `SETTLE`): a payable is paid through its own commands.
 - **B-BR-EMP-585 — Standard-library PDF, scheduled & full ZIP reports (`EMP-RPT-003..005`).** Generates deterministic `%PDF-1.4` reports (`rpt.trip_logbook.pdf`, `rpt.fueling_statement.pdf`, `rpt.period_summary.pdf`) without unreviewed PDF packages (`CX-10`), manages recurring schedules (`org_report_schedules`), and produces SHA-256-manifested `org.full_export.zip` bundles enforcing ceiling limits (`422 EXPORT_TOO_LARGE`). The logbook lists the 200 most recent `COMPLETED` trips with an approval recorded at or before `as_of`; an amendment that is not approved keeps the trip (BR-AMD-002). Every page carries the BR-RPT-015 notice, and a report takes as many pages as its lines need. The complete package streams every audit event recorded at or before `as_of`, oldest first; tanks, work orders and findings keep no history, so they are the state at `generated_at`. An absent value is an empty cell, never 0. The manifest states the `content_basis` of each table, and a package above a ceiling is refused whole, never shortened. The logbook, the statement and the package take no filter: any parameter is `VALIDATION_FAILED`.
 - **B-BR-EMP-586 — Scoped audit trail viewer (`EMP-RPT-006`).** `/audit/events/list` filters organization audit events under `audit.event.read` (`OWNER`, `ADMIN`, `AUDITOR`) without exposing credentials, document contents, or location coordinates. Each entry says who acted (B-BR-EMP-868, 869).
@@ -10176,7 +10176,10 @@ operator path; it does not enable anything by itself.
   under its own scope, and one company's failure never stops the others.
 - **B-BR-EMP-662 — One question per difference.** The subject key names the
   records: the pair of fuelings, the reading, the fueling, or the fueling that
-  closes a consumption interval. An open or a decided finding of the same type,
+  closes a consumption interval. A pair is one question also when both reasons
+  hold, the same values inside the window and the same receipt (B-BR-EMP-843),
+  which makes it `HIGH`. No document keeps a fiscal access key, so only the file
+  is compared. An open or a decided finding of the same type,
   subject and method is not raised again, also with two runs at once. An open
   finding that its records no longer support becomes `SUPERSEDED` with the run
   that saw it; a decided one keeps its outcome. A run raises at most 500 of one
@@ -10189,11 +10192,16 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-664 — A run asked by a person.** `REPROCESS` runs the same rules
   over the period asked (one month when absent, 400 days at most) and answers
   how many findings it raised and withdrew. Only this run withdraws findings
-  recorded by hand, which name no instant.
+  recorded by hand before this rule, which name no instant. `RAISE_OR_DETECT`
+  runs the rule of one type over the records that its subject names: it raises
+  what the rule finds, with the severity of the catalogue, and refuses the rest
+  (`422 VALIDATION_FAILED`). Each run stores its method version and limits.
 - **B-BR-EMP-665 — The panel shows and decides.** The list states the compared
-  values in plain words and leaves out what it does not recognise. A decision
-  needs a written justification; the server refuses it on the member's own
-  record (BR-FIND-007).
+  values and the limit in force in plain words and leaves out what it does not
+  recognise. A decision needs a written justification, and a confirmation also
+  what to do with the record; the server refuses it on the member's own record
+  (BR-FIND-007). A decided finding shows its follow-up and, when a later run no
+  longer finds the difference, says so.
 - **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
   Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
   is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
@@ -10223,7 +10231,8 @@ operator path; it does not enable anything by itself.
   one and the enabled types (BR-FIND-010); before any change they are the
   documented defaults at revision 0. Saving names the revision that was read,
   and a stale one conflicts. An unknown or repeated type is refused. The panel
-  offers only what a detector uses today (FT-001..FT-004) and keeps the other
+  offers only what a detector uses today (FT-001..FT-004, and the smallest
+  sample of BR-KPI-016) and keeps the other
   stored values as they are. Who also holds `find.finding.resolve` checks a
   period from the same screen (B-BR-EMP-664).
 - **B-BR-EMP-671 — The migration job leaves the login with the list of its

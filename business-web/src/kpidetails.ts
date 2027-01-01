@@ -76,7 +76,7 @@ export const basisLine = (b: Basis): string => [
 ].join(' · ');
 export const waitingSince = (seconds: number): string => seconds < 86400 ? 'há menos de 1 dia' : `há ${counted(Math.floor(seconds / 86400), 'dia', 'dias')}`;
 
-const small = (yes: boolean): string => yes ? ' (amostra reduzida)' : '';
+const small = (yes: boolean): string => yes ? ' (amostra pequena)' : '';
 const excludedLine = (p: ProductLine): string => {
   const reasons = p.excludedBy.map(([code, n]) => Object.hasOwn(REASON, code) ? `${REASON[code as keyof typeof REASON]} (${count(n)})` : '').filter(Boolean);
   return p.excluded > 0 ? counted(p.excluded, 'excluído', 'excluídos') + (reasons.length ? `: ${reasons.join('; ')}` : '') : '';
