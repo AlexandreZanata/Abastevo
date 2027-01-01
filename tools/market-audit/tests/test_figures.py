@@ -142,6 +142,22 @@ class National(unittest.TestCase):
         )
         self.assertEqual({len(r) for r in national["rows"]}, {7})
 
+    def test_a_name_outside_a_list_has_the_limit_of_that_list(self):
+        def change(a, b):
+            for places, name, last in ((a, "Velha", 700), (b, "Nova", 600)):
+                counts = {name: 90_000, "Fim": last}
+                places["BR"]["brands"] |= {
+                    "top": [
+                        {"name": k, "count": n, "percent": 0} for k, n in counts.items()
+                    ],
+                    "other": 500,
+                }
+
+        found = rows(self.compared(change), "national-break")
+        notes = {r["type"]: r["note"] for r in found}
+        self.assertEqual(notes["Nova"], "outside the list, at most 700")
+        self.assertEqual(notes["Velha"], "outside the list, at most 600")
+
     def test_a_renavam_month_is_repeated_only_when_every_place_is_equal(self):
         def keep(chosen):
             def change(a, b):
@@ -251,6 +267,17 @@ class Lists(unittest.TestCase):
                     if (r["code"], r["type"]) == ("MT", "brands")
                 ]
                 self.assertEqual(found, wanted)
+
+    def test_a_name_outside_a_short_list_has_no_vehicle(self):
+        def forgotten(places, _):
+            places["MT"]["brands"]["top"] = places["MT"]["brands"]["top"][:2]
+            places[CITY]["brands"]["top"] = [
+                {"name": "Outra", "count": 1, "percent": 0}
+            ]
+
+        found = rows(judge(forgotten), "larger-than-parent")
+        found = [(r["expected"], r["observed"]) for r in found if r["type"] == "brands"]
+        self.assertIn((0, 1), found)
 
 
 class Runs(Tools):
