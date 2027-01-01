@@ -14,6 +14,11 @@ Distinguish confirmed drift from an unavailable upstream and a local fault.
 Describe each listing and file in a private health receipt without exposing
 source rows, credentials, local paths or arbitrary server responses.
 
+- **B-BR-MARKET-HEALTH-01 — Every run leaves its own receipt.** A run that
+  holds the cache lock writes `running` before it reads anything, and its result
+  at the end. An error that nobody foresaw is a result too. The receipt of an
+  earlier run never stays as the answer of a later one.
+
 ## BUC-MARKET-HEALTH — refresh and recover
 
 A scheduled run acquires official inputs under one cache lock. Recheck the
@@ -64,7 +69,9 @@ cat "$work/health.md"
 * `--health` writes a small JSON status plus a list of per-source outcomes,
   periods, methods, byte counts, revisions and digests. Optional `--report`
   renders operator-facing Markdown. Standard output carries just the summary.
-  A lock conflict or invalid destination can leave no new receipt. Compare
+  Both files say `running` from the start of a run. A receipt that still says so
+  after the process ended is from a run that was killed or lost its disk. A lock
+  conflict or invalid destination leaves the files as they were. Compare
   `checkedAt`, the process exit and the candidate digest before review.
 * `--force` runs the native reader even on matched inputs and retains the
   matching edition's review date. Use it after any reader, reference table or
@@ -101,7 +108,7 @@ uses persistent inputs and a read-only copy of the serving edition.
 | --- | --- | --- |
 | 0 | `unchanged` matches the serving inputs, or `prepared` identifies the candidate SHA. `reused` means a pending edition already matches. | The canary closes its own open drift issue on recovery. Review a changed candidate separately. |
 | 1 | `drift` signals a broken listing, missing period, unexpected file or failed reconciliation. | The canary opens or updates one bot-owned **Mercado source drift** issue. Compare the failing resource and period with the last accepted receipt. |
-| 2 | `failed` signals a local setup, storage, lock, executable or cache problem. | Check the host and last job result. Preserve the active issue and previous accepted edition. |
+| 2 | `failed` signals a local setup, storage, lock, executable or cache problem. `interrupted` is SIGINT or SIGTERM, such as the time limit of the service. `internal-error` is an error that the program did not foresee. | Check the host and last job result. Preserve the active issue and previous accepted edition. For `internal-error` the journal has the kind of error and the line of code, without its text. |
 | 3 | `transient` indicates transport failure, timeout, HTTP 408, 429 or 5xx after retries. | Retry the job after service recovery. A failed network check neither opens nor closes a drift issue. |
 
 Admission takes the newest already closed month. A disagreement between the
@@ -134,6 +141,7 @@ The independent daily cold run always obtains the full files.
 | `invalid_schema`, `invalid_input` | The March 2026 city tab says March 2025. August added spaces in the UF title. There are repeated municipal headers, subtotal and percentage tables, and different type abbreviations. | Check the workbook title and catalog, the single worksheet, all 21 vehicle types and the secondary percentage table boundary. In RENAVAM verify the ZIP member, UTF-8, delimiter, five header names, integer quantity and manufacture-year meaning. A new layout requires a fixture and an explicitly tested parser change. |
 | `invalid_location`, `duplicate` | Renamed or truncated municipalities, a new IBGE code or changed residual labels can collapse keys. | Compare UF and city against official geography. Review explicit mappings in `reference.json`. Never use fuzzy matching or discard a row. |
 | `invalid_count`, `mismatch`, `incomplete-output`, `invalid-edition` | A partial or duplicated file may have valid syntax. The plated and RENAVAM universes also differ legitimately. | Reconcile each plated type through UF and Brazil, and every assigned city and unassigned RENAVAM bucket against item 03. Preserve the two denominators independently. |
+| `invalid-receipt`, `invalid-current`, `invalid-candidate` | A file that an earlier run or a person left here is damaged. | Nothing is wrong upstream. Quarantine the named folder and repeat the check. |
 | `stale`, `future-month`, `regression` | Publishing delay, rollback, host clock error or wrong labels. | Compare UTC date and all catalog headings with the serving month. Never schedule the last known month as a workaround. |
 
 Preserve the failing digest and previous receipt. Reproduce with a minimal

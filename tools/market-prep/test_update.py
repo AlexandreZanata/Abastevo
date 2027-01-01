@@ -2,10 +2,13 @@
 
 import io
 import json
+import signal
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
+from contextlib import redirect_stderr
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -69,6 +72,15 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(sources.failure(exc).exit, expected)
         self.assertEqual(sources.failure(URLError("network")).exit, 3)
         self.assertEqual(sources.failure(PermissionError("private path")).exit, 2)
+        for error, code, reason in [
+            (AttributeError("private row"), 2, "internal-error"),
+            (KeyboardInterrupt(), 2, "interrupted"),
+            # html.parser and json on a page that is not what it was.
+            (AssertionError("unknown keyword"), 1, "contract-changed"),
+            (RecursionError(), 1, "contract-changed"),
+        ]:
+            issue = sources.failure(error)
+            self.assertEqual((issue.exit, str(issue)), (code, reason))
 
 
 class Response(io.BytesIO):
@@ -291,6 +303,129 @@ class UpdateTests(unittest.TestCase):
             previous = self.health.read_bytes()
             self.assertEqual(2, update.main(self.argv))
             self.assertEqual(previous, self.health.read_bytes())
+
+    def test_an_unforeseen_error_replaces_the_receipt_of_the_day_before(self):
+        self.health.write_text('{"status":"prepared"}')
+        report = self.health.with_suffix(".md")
+        report.write_text("Result **prepared**")
+        errors = io.StringIO()
+        for where in ("sources.collect", "update.native", "release.assemble"):
+            with (
+                self.subTest(where),
+                patch("sources.collect", return_value=self.inputs),
+                patch("update.native", return_value=({}, {})),
+                patch(where, side_effect=AttributeError("PRIVATE")),
+                redirect_stderr(errors),
+            ):
+                code = update.main([*self.argv, "--force", "--report", str(report)])
+                self.assertEqual(code, 2)
+                status = json.loads(self.health.read_bytes())
+                self.assertEqual(status["status"], "failed")
+                self.assertEqual(status["reason"], "internal-error")
+                self.assertIn("Result **failed**", report.read_text())
+                self.assertEqual(self.previous, self.initial.read_bytes())
+        self.assertRegex(errors.getvalue(), r"AttributeError at update\.py:\d+")
+        self.assertNotIn("PRIVATE", errors.getvalue() + self.health.read_text())
+
+    def test_a_catalog_entry_without_an_address_leaves_a_receipt(self):
+        self.health.write_text('{"status":"prepared"}')
+        package = {"id": sources.models.PACKAGE, "license_id": "other-pd"}
+        body = {"success": True, "result": {**package, "resources": [{"url": None}]}}
+        with patch(
+            "sources.models.download",
+            side_effect=lambda _, target, __: target.write(json.dumps(body).encode()),
+        ):
+            self.assertEqual(update.main(self.argv), 1)
+        status = json.loads(self.health.read_bytes())
+        self.assertEqual(
+            (status["status"], status["reason"]), ("drift", "contract-changed")
+        )
+        (row,) = status["sources"]
+        self.assertEqual((row["kind"], row["status"]), ("renavam-list", "error"))
+        self.assertEqual(self.previous, self.initial.read_bytes())
+
+    def test_an_error_inside_a_listing_or_a_file_names_it_in_the_report(self):
+        annual, inventory = catalogs()
+        report = self.health.with_suffix(".md")
+        argv = [*self.argv[2:], "--report", str(report)]
+        for where, kind in (
+            ("sources.models.discover", "renavam-list"),
+            ("sources.fleet.catalog", "senatran-list"),
+            ("sources.acquire", "city"),
+        ):
+            with (
+                self.subTest(where),
+                patch("sources.models.discover", return_value=inventory),
+                patch("sources.fleet.catalog", return_value=annual),
+                patch(
+                    "sources.select", return_value=sources.select(*catalogs(), TODAY)
+                ),
+                patch(where, side_effect=AttributeError("PRIVATE")),
+                redirect_stderr(io.StringIO()) as errors,
+            ):
+                self.assertEqual(update.main(argv), 2)
+                rows = json.loads(self.health.read_bytes())["sources"]
+                self.assertIn(
+                    (kind, "error", "internal-error"),
+                    [(r["kind"], r["status"], r.get("reason")) for r in rows],
+                )
+                self.assertRegex(report.read_text(), rf"{kind} .* internal-error")
+                self.assertRegex(errors.getvalue(), r"AttributeError at sources\.py")
+                self.assertNotIn("PRIVATE", self.health.read_text())
+
+    def test_a_damaged_local_receipt_is_not_a_change_of_the_source(self):
+        annual, inventory = catalogs()
+        self.cache.mkdir()
+        for damaged in ("[]", "{", '{"sources":[7]}', '{"sources":null}'):
+            (self.cache / "inputs.json").write_text(damaged)
+            with (
+                self.subTest(damaged),
+                patch("sources.listings", return_value=(annual, inventory)),
+                patch(
+                    "sources.select", return_value=sources.select(*catalogs(), TODAY)
+                ),
+            ):
+                self.assertEqual(update.main(self.argv), 2)
+                status = json.loads(self.health.read_bytes())
+                self.assertEqual(status["reason"], "invalid-receipt")
+
+    def test_a_run_that_is_stopped_leaves_its_own_receipt(self):
+        code = (
+            "import signal, sys, time, sources, update\n"
+            # A task in the background starts with the interruption ignored.
+            "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+            "def collect(*a, **k): print('up', flush=True); time.sleep(60)\n"
+            "sources.collect = collect\n"
+            "update.entry()"
+        )
+        for number, status, reason in (
+            (signal.SIGTERM, "failed", "interrupted"),
+            (signal.SIGINT, "failed", "interrupted"),
+            (signal.SIGKILL, "running", None),
+        ):
+            self.health.write_text('{"status":"prepared"}')
+            with (
+                self.subTest(number.name),
+                subprocess.Popen(
+                    [sys.executable, "-c", code, *self.argv],
+                    cwd=Path(__file__).parent,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                ) as child,
+            ):
+                self.assertEqual(child.stdout.readline(), b"up\n")
+                running = json.loads(self.health.read_bytes())
+                self.assertEqual(running["status"], "running")
+                child.send_signal(number)
+                _, errors = child.communicate(timeout=30)
+                found = json.loads(self.health.read_bytes())
+                self.assertEqual(found["status"], status, errors)
+                self.assertEqual(found.get("reason"), reason)
+                self.assertEqual(found["checkedAt"], running["checkedAt"])
+                self.assertNotIn(b"Traceback", errors)
+                if reason:
+                    self.assertEqual(child.returncode, 2)
+                self.assertEqual(self.previous, self.initial.read_bytes())
 
     def test_native_rejection_identifies_the_file_without_forwarding_the_error_text(
         self,

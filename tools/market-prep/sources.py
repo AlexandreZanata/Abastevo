@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
+from subprocess import SubprocessError
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
@@ -30,18 +31,19 @@ class Failure(Exception):
         self.month = month
 
 
-SOURCE_ERRORS = (
-    Failure,
-    OSError,
-    HTTPException,
-    ValueError,
-    TypeError,
-    IndexError,
+# A page or file with another form, also as json and html.parser report it.
+CHANGED = (
     KeyError,
+    TypeError,
+    ValueError,
+    IndexError,
+    AssertionError,
+    RecursionError,
 )
 
 
 def failure(exc):
+    """The reason of any error. One that nobody foresaw is a reason too."""
     if isinstance(exc, Failure):
         return exc
     if isinstance(exc, HTTPError):
@@ -50,9 +52,15 @@ def failure(exc):
         )
     if isinstance(exc, (URLError, ConnectionError, TimeoutError, HTTPException)):
         return Failure("unreachable", 3)
-    if isinstance(exc, (KeyError, TypeError, ValueError, IndexError)):
+    if isinstance(exc, CHANGED):
         return Failure("contract-changed")
-    return Failure("local-error", 2)
+    if isinstance(exc, (OSError, EOFError, SubprocessError)):
+        return Failure("local-error", 2)
+    if isinstance(exc, KeyboardInterrupt):
+        return Failure("interrupted", 2)
+    issue = Failure("internal-error", 2)
+    issue.__cause__ = exc
+    return issue
 
 
 def select(annual, inventory, today, current=None, month=None):
@@ -251,11 +259,11 @@ def listings(cache, checks, today, month, offline):
         return annual, inventory
 
     def listing(kind, year, loader):
-        step = {"kind": kind, "month": str(year) if year else ""}
+        step = {"kind": kind, "month": str(year) if year else "", "status": "running"}
         checks.append(step)
         try:
             data = loader()
-        except SOURCE_ERRORS as exc:
+        except Exception as exc:
             issue = failure(exc)
             step.update(status="error", reason=str(issue))
             raise issue from exc
@@ -293,7 +301,10 @@ def collect(
 ):
     annual, inventory = listings(cache, checks, today, month, offline)
     end, files = select(annual, inventory, today, current, month)
-    before = previous_files(cache, files)
+    try:
+        before = previous_files(cache, files)
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise Failure("invalid-receipt", 2) from exc
 
     def load(item):
         key = item["month"], item["kind"]
@@ -309,7 +320,7 @@ def collect(
             if known and known.get("sha256") != data["sha256"]:
                 status["revision"] = "changed"
             return status, data
-        except SOURCE_ERRORS as exc:
+        except Exception as exc:  # noqa: BLE001 - the report names this file
             issue = failure(exc)
             status.update(status="error", reason=str(issue))
             return status, issue

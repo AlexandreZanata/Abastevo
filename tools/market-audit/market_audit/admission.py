@@ -236,12 +236,11 @@ def outcome(case):
     sources = importer("sources")
     try:
         return "accepted", case.make()
-    except Problem:
-        return "network", "a socket was requested"
-    except sources.SOURCE_ERRORS as exc:
-        return str(sources.failure(exc)), ""
-    except (ArithmeticError, AssertionError, AttributeError, RecursionError) as exc:
-        return "traceback", type(exc).__name__
+    except Exception as exc:  # noqa: BLE001 - the importer has a reason for any error
+        issue = sources.failure(exc)
+        if isinstance(issue.__cause__, Problem):
+            return "network", "a socket was requested"
+        return str(issue), ""
 
 
 BYTES = b"PK first"
@@ -371,6 +370,13 @@ ADMISSION = (
         redirected,
         "contract-changed",
     ),
+    Case(
+        "malformed-listing-traceback",
+        "reject",
+        "One catalog entry has a null address",
+        broken_listing,
+        "contract-changed",
+    ),
 )
 
 
@@ -398,17 +404,6 @@ DEFECTS = (
         impact="A dropped download opens a drift issue instead of a new attempt.",
         priority="P2",
         fix="sources.py, `transfer`: raise a transport failure for a body shorter than Content-Length, inside the loop of three attempts.",
-    ),
-    Defect(
-        "malformed-listing-traceback",
-        "One catalog entry has a null address",
-        broken_listing,
-        now="traceback",
-        wanted="contract-changed",
-        rule="docs/product/market-health.md, exit 1 with a health report",
-        impact="No new receipt. The one of the day before still says prepared.",
-        priority="P2",
-        fix="models.py, `discover`: check the type of each field, or add AttributeError to SOURCE_ERRORS, so that a health report is always written.",
     ),
     Defect(
         "forced-run-hides-a-difference",

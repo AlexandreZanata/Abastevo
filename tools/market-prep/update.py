@@ -4,9 +4,11 @@ import argparse
 import gzip
 import json
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import traceback
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -196,6 +198,23 @@ def markdown(health):
     return "\n".join(lines).encode()
 
 
+def record(args, health):
+    args.health.parent.mkdir(parents=True, exist_ok=True)
+    release.replace(args.health, release.encode(health))
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        release.replace(args.report, markdown(health))
+
+
+def origin(exc):
+    """The kind and place of an error. Its text can quote a source row or a path."""
+    here = Path(__file__).parent
+    frames = traceback.extract_tb(exc.__traceback__)
+    own = [f for f in frames if Path(f.filename).parent == here]
+    where = (own or frames)[-1]
+    return f"{type(exc).__name__} at {Path(where.filename).name}:{where.lineno}"
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("cache", "current", "candidate", "binary", "health", "report"):
@@ -217,7 +236,12 @@ def main(argv=None):
     if args.month and not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", args.month):
         cli.error("expected YYYY-MM")
     now = datetime.now(timezone.utc)
-    health = {"version": 1, "checkedAt": now.isoformat(), "sources": []}
+    health = {
+        "version": 1,
+        "checkedAt": now.isoformat(),
+        "status": "running",
+        "sources": [],
+    }
     code = 0
     try:
         if not isolated(args):
@@ -226,14 +250,14 @@ def main(argv=None):
             )
             return 2
         with release.exclusive(args.cache):
+            # A run that is killed leaves this, never the result of an earlier one.
+            record(args, health)
             try:
                 run(args, health, now.date())
-            except (
-                *sources.SOURCE_ERRORS,
-                subprocess.SubprocessError,
-                EOFError,
-            ) as exc:
+            except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - for the receipt
                 issue = sources.failure(exc)
+                if str(issue) == "internal-error":
+                    print("Unexpected", origin(issue.__cause__), file=sys.stderr)
                 code = issue.exit
                 health.update(
                     status={1: "drift", 2: "failed", 3: "transient"}[code],
@@ -252,11 +276,7 @@ def main(argv=None):
                         target = {"kind": issue.kind, "month": issue.month}
                         health["sources"].append(target)
                     target.update(status="error", reason=str(issue))
-            args.health.parent.mkdir(parents=True, exist_ok=True)
-            release.replace(args.health, release.encode(health))
-            if args.report:
-                args.report.parent.mkdir(parents=True, exist_ok=True)
-                release.replace(args.report, markdown(health))
+            record(args, health)
     except OSError as exc:
         print(
             "Mercado preparation already running"
@@ -271,5 +291,12 @@ def main(argv=None):
     return code
 
 
-if __name__ == "__main__":
+def entry():
+    # systemd stops a check that is late with SIGTERM. Treat it as Ctrl+C, so that
+    # the reader and the temporary files go too and the receipt tells the reason.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(main())
+
+
+if __name__ == "__main__":
+    entry()

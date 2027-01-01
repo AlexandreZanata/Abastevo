@@ -242,6 +242,8 @@ def resources(raw, html=False):
         entries = package["resources"]
     result = {}
     for item in entries:
+        if not isinstance(item["url"], str):
+            raise TypeError("RENAVAM entry without an address")
         if item["url"].endswith(".rar"):  # Some legacy RAR entries say ZIP in CKAN.
             continue
         match = RESOURCE.fullmatch(item["url"])

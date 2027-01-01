@@ -35,7 +35,7 @@ one() { python3 audit.py matrix --reader "$reader" --output "$work/reports/$1" -
 | A past month left the catalog | refused, `missing-link` | `one past-month-unlisted` |
 | The catalogs go back | refused, `regression` | `one month-going-back` |
 | No new month for three months | refused, `stale` | `one catalog-old` |
-| A catalog entry without an address | crashes without a receipt | `one malformed-listing-traceback` |
+| A catalog entry without an address | refused, `contract-changed` | `one malformed-listing-traceback` |
 
 Evidence to accept: both catalogs name the same closed month, each file has an
 official address with that month in its name, and `verify` passes. Waiting is
