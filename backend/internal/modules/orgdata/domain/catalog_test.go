@@ -49,7 +49,7 @@ func TestDatasetReviewsAreExactAndCurrent(t *testing.T) {
 	}
 }
 
-func TestDatasetBindsOnlyOfficialExportInputs(t *testing.T) {
+func briefCatalog() (domain.Definition, enterpriseexport.Manifest) {
 	digest := func(seed string) string { return "sha256:" + strings.Repeat(seed, 64) }
 	definition := domain.Definition{
 		Key: "regional-prices", DisplayName: "Synthetic regional dataset", Revision: 1,
@@ -68,6 +68,11 @@ func TestDatasetBindsOnlyOfficialExportInputs(t *testing.T) {
 		Files: []enterpriseexport.FileDigest{{Name: "stations.jsonl", SHA256: definition.Registry.Digest},
 			{Name: "revisions.jsonl", SHA256: digest("4")}, {Name: "prices.jsonl", SHA256: digest("5")}},
 	}
+	return definition, manifest
+}
+
+func TestDatasetBindsOnlyOfficialExportInputs(t *testing.T) {
+	definition, manifest := briefCatalog()
 	if err := definition.MatchManifest(manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +82,37 @@ func TestDatasetBindsOnlyOfficialExportInputs(t *testing.T) {
 		t.Fatalf("mixed editorial source admitted: %v", err)
 	}
 	foreign := manifest
-	foreign.ContentSHA256 = digest("6")
+	foreign.ContentSHA256 = "sha256:" + strings.Repeat("6", 64)
 	if err := definition.MatchManifest(foreign); !errors.Is(err, domain.ErrSourceBinding) {
 		t.Fatalf("foreign snapshot admitted: %v", err)
+	}
+}
+
+func TestRegionalBriefKeepsGapsAndRejectsMixedRevisions(t *testing.T) {
+	d, m := briefCatalog()
+	pin := &m.Sources.Official[0]
+	pin.SurveyStart = "2026-01-01"
+	pin.SurveyEnd = "2026-01-07"
+	pin.PublishedAt = "2026-01-08T12:00:00Z"
+	pin.SourceURL = "https://anp.example.invalid/revision"
+	r := []domain.Review{{Pin: d.Registry, State: domain.Approved, LicenseRef: "synthetic", Attribution: "fixture"}, {Pin: d.Prices, State: domain.Approved, LicenseRef: "synthetic", Attribution: "fixture"}}
+	snapshot := enterpriseexport.Snapshot{Revisions: []enterpriseexport.Revision{enterpriseexport.Revision(*pin)},
+		Stations: []enterpriseexport.Station{
+			{StationID: "a", State: "MT", MunicipalityCode: "5103403"},
+			{StationID: "b", State: "MT"},
+			{StationID: "c", State: "SP", MunicipalityCode: "3509502"},
+			{StationID: "d", State: "MT", MunicipalityCode: "5100250", OperationStatus: "revoked"},
+		},
+		Prices: []enterpriseexport.Price{
+			{StationID: "a", RevisionID: "previous", AmountMilliBRL: 5200, FuelProduct: "ETHANOL", Unit: "L", Currency: "BRL", CollectedOn: pin.SurveyEnd},
+			{StationID: "b", RevisionID: d.OfficialRevision, AmountMilliBRL: 5300, FuelProduct: "ETHANOL", Unit: "L", Currency: "BRL", CollectedOn: pin.SurveyEnd},
+		}}
+	b, err := domain.BuildBrief(d, r, m, snapshot)
+	if err != nil || len(b.Rows) != 2 || len(b.MunicipalitiesWithoutObservations) != 1 || b.MunicipalitiesWithoutObservations[0] != "5103403" || b.StationsWithoutMunicipality != 1 || b.NationalCoverage.SourceObservations != 1 {
+		t.Fatalf("coverage: %+v %v", b, err)
+	}
+	snapshot.Revisions[0].SurveyEnd = "2026-01-06"
+	if _, err = domain.BuildBrief(d, r, m, snapshot); !errors.Is(err, domain.ErrSourceBinding) {
+		t.Fatal("changed period", err)
 	}
 }

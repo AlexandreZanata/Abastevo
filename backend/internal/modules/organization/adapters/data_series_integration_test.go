@@ -132,6 +132,9 @@ VALUES($1,$2,'Synthetic state observations','MT',5,'abastevo-metrics-v1',$3,$4,$
 	if _, err := preparation.Prepare(ctx, env.pool, dataset, 1, paths[0]); !errors.Is(err, enterpriseexport.ErrUnverifiedSnapshot) {
 		t.Fatal("an altered official artifact was accepted", err)
 	}
+	if _, err := preparation.RegionalBrief(ctx, env.pool, dataset, 1, paths[0]); !errors.Is(err, enterpriseexport.ErrUnverifiedSnapshot) {
+		t.Fatal("an altered artifact produced a brief", err)
+	}
 	if err := os.WriteFile(file, good, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +145,33 @@ VALUES($1,$2,'Synthetic state observations','MT',5,'abastevo-metrics-v1',$3,$4,$
 		}
 		if other, err := preparation.Prepare(ctx, env.pool, dataset, int64(i+1), path); err != nil || hash != other {
 			t.Fatalf("matching preparation was not idempotent: %v", err)
+		}
+	}
+	for i, path := range paths {
+		brief, err := preparation.RegionalBrief(ctx, env.pool, dataset, int64(i+1), path)
+		if err != nil || brief.State != "MT" || brief.Revision != manifests[i].Sources.Official[0].RevisionID ||
+			brief.SourceDigest != manifests[i].Sources.Official[0].SourceChecksum || brief.Method != "abastevo-metrics-v1" ||
+			brief.SourceURL != "https://source.example.invalid/prices" || brief.Attribution != "Fonte: ANP" || len(brief.Rows) != 6 {
+			t.Fatalf("brief %d lost context: %+v %v", i, brief, err)
+		}
+		found := false
+		for _, row := range brief.Rows {
+			if row.Fuel == "ETHANOL" && (row.Prices != nil || row.Status != "INSUFFICIENT_SAMPLE") {
+				t.Fatal("a thin fuel leaked prices", row)
+			}
+			if row.Fuel != "GASOLINE_REGULAR" || row.Level != "municipality" {
+				continue
+			}
+			found = true
+			if row.Code != "5103403" || row.Stations != 5-i || row.Observations != 5-i ||
+				i == 0 && (row.Prices == nil || row.Prices.Minimum != 5800 || row.Prices.Maximum != 6200 || row.Prices.Spread != 400 || row.Prices.DisplaySpread != "R$ 0,400") ||
+				i == 1 && (row.Prices != nil || row.Status != "INSUFFICIENT_SAMPLE") {
+				t.Fatalf("a foreign station or suppressed price entered the municipality: %+v", row)
+			}
+		}
+		raw, marshalErr := json.Marshal(brief)
+		if !found || marshalErr != nil || bytes.Contains(raw, []byte(marketProbe)) || bytes.Contains(raw, []byte("station_id")) {
+			t.Fatal("the brief lost coverage or exposed a directory entry")
 		}
 	}
 	// A pending commercial admission stays held even when a reviewed plan
@@ -163,6 +193,9 @@ VALUES($1,3,'Synthetic pending state observations','MT',5,'abastevo-metrics-v1',
 	}
 	if _, err := preparation.Prepare(ctx, env.pool, dataset, 3, pendingPath); !errors.Is(err, domain.ErrRightsPending) {
 		t.Fatalf("valid public artifact bypassed pending redistribution rights: %v", err)
+	}
+	if _, err := preparation.RegionalBrief(ctx, env.pool, dataset, 3, pendingPath); !errors.Is(err, domain.ErrRightsPending) {
+		t.Fatalf("pending source produced a brief: %v", err)
 	}
 	var materialized bool
 	if err := fx.f.Admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM enterprise_regional_series WHERE dataset_key=$1 AND dataset_revision=3)`,
@@ -268,6 +301,9 @@ VALUES('data','synthetic',1,$1,1,'synthetic-scope'),('data','synthetic',1,$1,2,'
 	if err := fx.f.Admin.QueryRow(ctx, `SELECT calls,EXISTS (SELECT 1 FROM org_data_request_receipts WHERE org_id=$1 AND request_id=$2)
  FROM org_data_usage_terms WHERE org_id=$1`, org, waitingRequest).Scan(&used, &recorded); err != nil || used != 2 || recorded {
 		t.Fatalf("refused Data requests moved usage: calls=%d recorded=%t err=%v", used, recorded, err)
+	}
+	if _, err := preparation.RegionalBrief(ctx, env.pool, dataset, 1, paths[0]); !errors.Is(err, domain.ErrRightsPending) {
+		t.Fatalf("withdrawn source produced a brief: %v", err)
 	}
 	usage := datapg.UsageStore{Pool: env.pool, Plans: env.meter.Plans, Flags: env.flags, Authority: env.auth, Enabled: true}
 	view, err := usage.ReadUsage(ctx, fx.scope, fx.actor, fx.member, data.DatasetAfter{}, 20)

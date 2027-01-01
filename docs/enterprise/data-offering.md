@@ -26,6 +26,17 @@ decision.
 
 ## Offered artifact
 
+**B-BR-ESP-03 — A single regional survey sample.** The internal
+`preparation.RegionalBrief` preview applies [source admission](source-admission.md#rights-policy)
+and computes the three geographic levels from one survey revision. The local
+directory limits municipality membership even if a foreign row carries the
+same municipality code. Counts remain visible below the minimum, but the
+price range is withheld. The preview reports the national exclusion counts,
+the municipalities with no observations and the state directory entries
+without municipality identity. It makes no comparison between periods.
+No route, purchase, license grant or customer delivery follows from this
+internal preparation step.
+
 A periodic **Regional Fuel Price Brief**, derived only from the admitted public
 snapshot and the ESP-04 metrics:
 

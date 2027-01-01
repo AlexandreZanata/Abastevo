@@ -73,27 +73,9 @@ func (s Series) Validate(threshold int) error {
 // preparer. It takes the admitted region and revision before computing metrics
 // and keeps only approved aggregate fields.
 func PrepareSeries(definition Definition, manifest enterpriseexport.Manifest, snapshot enterpriseexport.Snapshot) (Series, error) {
-	if err := definition.MatchManifest(manifest); err != nil {
+	revision, err := pinnedRevision(definition, manifest, snapshot)
+	if err != nil {
 		return Series{}, err
-	}
-	var revision enterpriseexport.Revision
-	var pin enterpriseexport.RevisionPin
-	for _, candidate := range snapshot.Revisions {
-		if candidate.RevisionID == definition.OfficialRevision {
-			if revision.RevisionID != "" {
-				return Series{}, ErrSourceBinding
-			}
-			revision = candidate
-		}
-	}
-	for _, candidate := range manifest.Sources.Official {
-		if candidate.RevisionID == definition.OfficialRevision {
-			pin = candidate
-			break
-		}
-	}
-	if revision.RevisionID == "" || enterpriseexport.RevisionPin(revision) != pin {
-		return Series{}, ErrSourceBinding
 	}
 	published, err := time.Parse(time.RFC3339, revision.PublishedAt)
 	if err != nil {
@@ -138,4 +120,30 @@ func PrepareSeries(definition Definition, manifest enterpriseexport.Manifest, sn
 		return Series{}, err
 	}
 	return output, nil
+}
+
+func pinnedRevision(definition Definition, manifest enterpriseexport.Manifest, snapshot enterpriseexport.Snapshot) (enterpriseexport.Revision, error) {
+	if err := definition.MatchManifest(manifest); err != nil {
+		return enterpriseexport.Revision{}, err
+	}
+	var revision enterpriseexport.Revision
+	var pin enterpriseexport.RevisionPin
+	for _, candidate := range snapshot.Revisions {
+		if candidate.RevisionID == definition.OfficialRevision {
+			if revision.RevisionID != "" {
+				return enterpriseexport.Revision{}, ErrSourceBinding
+			}
+			revision = candidate
+		}
+	}
+	for _, candidate := range manifest.Sources.Official {
+		if candidate.RevisionID == definition.OfficialRevision {
+			pin = candidate
+			break
+		}
+	}
+	if revision.RevisionID == "" || enterpriseexport.RevisionPin(revision) != pin {
+		return enterpriseexport.Revision{}, ErrSourceBinding
+	}
+	return revision, nil
 }

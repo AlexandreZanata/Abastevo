@@ -9,6 +9,12 @@ are recorded as unknown, never inferred from a page label or an existing parser.
 
 ## Rights policy
 
+**B-BR-ESP-02 — Regional source admission.** A regional preview requires
+the current approvals of the exact registry and price digests, attribution
+and the verified official Core snapshot. A newer withdrawal, pending rights,
+an extra section or a mismatched survey revision blocks preparation.
+The preview checks the decisions again before returning any figures.
+
 The owner approved the use of the four ANP open datasets below for attributed
 public and commercial services on 2026-11-21 (EDR-394). Each deployed paid
 regional input still needs a recorded approval for its exact artifact digest.
