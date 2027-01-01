@@ -3,7 +3,7 @@
 
 `contracts/rules/*.json` has one row for every rule that the documents define.
 A row says what kind of rule it is and what holds it: a Lean proof whose cases
-the product replays, a test, or nothing yet.
+the product replays, a test, or nothing yet. A line that is no rule says so.
 
   sync     add the rules that are new in the documents, as open, and rewrite
            contracts/lean/Abastevo/All.lean
@@ -41,6 +41,7 @@ STATES = {
     "proved": "a Lean theorem, and its cases run against the code",
     "tested": "a test of the product fails when the rule breaks",
     "open": "nothing in the register holds it yet",
+    "statement": "no rule: a number, a scope, a gate or a record that nothing could test",
 }
 FIELDS = {"rule", "title", "doc", "kind", "state", "code", "tests", "models", "note"}
 
@@ -174,7 +175,14 @@ def check(*shelves):
         for reference in row["code"] + row["tests"]:
             if reason := missing(reference, cache):
                 say(reason)
-        if row["state"] != "open" and not row["tests"]:
+        if row["state"] == "statement":
+            if not row["note"].strip():
+                say("a statement needs a note with its reason")
+            if row["code"] or row["tests"] or row["models"]:
+                say("a statement has no code, test or model: such a row is a rule")
+            if row["kind"] != "operation":
+                say("only an operation row can be a statement: a decision, data or a screen can be tested")
+        elif row["state"] != "open" and not row["tests"]:
             say(f"{row['state']} without a test")
         if row["state"] == "proved":
             if rule not in proofs:
@@ -203,8 +211,10 @@ def check(*shelves):
     for problem in problems:
         print(f"ERROR {problem}", file=sys.stderr)
     if not problems:
-        print(f"{len(rows)} rules registered; " + ", ".join(
-            f"{count} {state}" for state, count in sorted(collections.Counter(r["state"] for r in rows.values()).items())))
+        states = collections.Counter(r["state"] for r in rows.values())
+        apart = states.pop("statement", 0)
+        print(f"{states.total()} rules registered; " + ", ".join(f"{count} {state}" for state, count in sorted(states.items()))
+              + (f"; {apart} lines that are no rule" if apart else ""))
     return 1 if problems else 0
 
 
@@ -230,7 +240,8 @@ def report():
     for rule, row in rows.items():
         for key in (family(rule), "TOTAL"):
             table[key][row["state"]] += 1
-            table[key][row["kind"]] += 1
+            if row["state"] != "statement":
+                table[key][row["kind"]] += 1
     print(f"{'family':<20}" + "".join(f"{name:>11}" for name in [*STATES, *KINDS]))
     for name in sorted(table, key=lambda key: (key == "TOTAL", key)):
         print(f"{name:<20}" + "".join(f"{table[name][column]:>11}" for column in [*STATES, *KINDS]))
