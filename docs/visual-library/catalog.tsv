@@ -14889,3 +14889,68 @@ AV-014543	add	portal	element	nav	backend/internal/modules/enterpriseexport/porta
 AV-014544	add	portal	element	nav.footer-col-precos	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
 AV-014545	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/site-footer.html	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.html
 AV-014546	add	portal	css	.footer .footer-states li	backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css
+AV-007769	move	landing	css	.guide-feature h3	landing/static/assets/home-pair.css
+AV-007770	move	landing	css	.guide-feature img	landing/static/assets/home-pair.css
+AV-007771	retire	landing	css	.guide-feature p	landing/static/assets/styles.css
+AV-007772	retire	landing	css	.guide-feature:hover h3	landing/static/assets/styles.css
+AV-007804	retire	landing	css	.home-guides .home-rows li:first-child a	landing/static/assets/styles.css
+AV-007805	move	landing	css	.home-head	landing/static/assets/home-pair.css
+AV-007806	move	landing	css	.home-icon	landing/static/assets/home-pair.css
+AV-007808	retire	landing	css	.home-row-copy	landing/static/assets/styles.css
+AV-007809	retire	landing	css	.home-row-copy span	landing/static/assets/styles.css
+AV-007810	move	landing	css	.home-rows strong	landing/static/assets/home-pair.css
+AV-007811	move	landing	css	.home-rows	landing/static/assets/home-pair.css
+AV-007812	move	landing	css	.home-rows .home-arrow	landing/static/assets/home-pair.css
+AV-007813	move	landing	css	.home-rows a:hover	landing/static/assets/home-pair.css
+AV-007814	move	landing	css	.home-rows li + li	landing/static/assets/home-pair.css
+AV-007815	move	landing	css	.home-pair	landing/static/assets/home-pair.css
+AV-007818	retire	landing	css	.home-tools .home-split	landing/static/assets/styles.css
+AV-007819	retire	landing	css	.home-wide	landing/static/assets/styles.css
+AV-007923	move	landing	css	.landing-home .guide-feature	landing/static/assets/home-pair.css
+AV-007929	move	landing	css	.landing-home main .home-pair section	landing/static/assets/home-pair.css
+AV-007930	move	landing	css	.landing-home .home-head a	landing/static/assets/home-pair.css
+AV-007931	move	landing	css	.home-head a:hover	landing/static/assets/home-pair.css
+AV-007932	move	landing	css	.home-rows a	landing/static/assets/home-pair.css
+AV-007934	move	landing	css	.landing-home main .home-pair .home-tools	landing/static/assets/home-pair.css
+AV-007978	retire	landing	css	.landing-home .quick-compare h3 a	landing/static/assets/styles.css
+AV-008236	move	landing	css	.quick-compare	landing/static/assets/home-pair.css
+AV-008237	retire	landing	css	.quick-compare > p	landing/static/assets/styles.css
+AV-008238	move	landing	css	.quick-compare h3	landing/static/assets/home-pair.css
+AV-008239	move	landing	css	.quick-fields	landing/static/assets/home-pair.css
+AV-008240	move	landing	css	.quick-fields input	landing/static/assets/home-pair.css
+AV-008241	move	landing	css	.quick-fields label	landing/static/assets/home-pair.css
+AV-008242	move	landing	css	.quick-result	landing/static/assets/home-pair.css
+AV-008243	move	landing	css	.quick-result span	landing/static/assets/home-pair.css
+AV-008244	move	landing	css	.quick-result strong	landing/static/assets/home-pair.css
+AV-009361	move	landing	renderer	homeRows	landing/scripts/content/layouts.mjs
+AV-009367	retire	landing	renderer	renderHomeTools.items	landing/scripts/content/layouts.mjs
+AV-014547	add	landing	asset	guide-road-1144w.702aa975	landing/static/assets/art/guide-road-1144w.702aa975.webp
+AV-014548	add	landing	asset	guide-road-600w.a778f968	landing/static/assets/art/guide-road-600w.a778f968.webp
+AV-014549	add	landing	css	.guide-feature	landing/static/assets/home-pair.css
+AV-014550	add	landing	css	.guide-feature .home-more	landing/static/assets/home-pair.css
+AV-014551	add	landing	css	.guide-feature::before	landing/static/assets/home-pair.css
+AV-014552	add	landing	css	.guide-feature:hover img	landing/static/assets/home-pair.css
+AV-014553	add	landing	css	.home-head a	landing/static/assets/home-pair.css
+AV-014554	add	landing	css	.home-head a .home-arrow	landing/static/assets/home-pair.css
+AV-014555	add	landing	css	.home-pair .home-arrow	landing/static/assets/home-pair.css
+AV-014556	add	landing	css	.home-pair a	landing/static/assets/home-pair.css
+AV-014557	add	landing	css	.home-pair a:hover .home-arrow	landing/static/assets/home-pair.css
+AV-014558	add	landing	css	.home-rows li	landing/static/assets/home-pair.css
+AV-014559	add	landing	css	.home-tools .home-icon	landing/static/assets/home-pair.css
+AV-014560	add	landing	css	.home-tools .home-rows li:first-child	landing/static/assets/home-pair.css
+AV-014561	add	landing	css	.landing-home .home-head .h2	landing/static/assets/home-pair.css
+AV-014562	add	landing	css	.landing-home .home-tools :focus-visible	landing/static/assets/home-pair.css
+AV-014563	add	landing	css	.quick-compare h3 a:hover	landing/static/assets/home-pair.css
+AV-014564	add	landing	css	.quick-fields input:focus	landing/static/assets/home-pair.css
+AV-014565	add	landing	css	.quick-fields input[aria-invalid="true"]	landing/static/assets/home-pair.css
+AV-014566	add	landing	css	.quick-meter	landing/static/assets/home-pair.css
+AV-014567	add	landing	css	.quick-meter b	landing/static/assets/home-pair.css
+AV-014568	add	landing	css	.quick-meter b::before	landing/static/assets/home-pair.css
+AV-014569	add	landing	css	.quick-meter span	landing/static/assets/home-pair.css
+AV-014570	add	landing	css	.quick-result svg	landing/static/assets/home-pair.css
+AV-014571	add	landing	css	[data-invalid-price] .quick-result	landing/static/assets/home-pair.css
+AV-014572	add	landing	css	[data-invalid-price] .quick-result svg	landing/static/assets/home-pair.css
+AV-014573	add	landing	renderer	guideIcons	landing/scripts/content/layouts.mjs
+AV-014574	add	landing	token	--divider	landing/static/assets/home-pair.css
+AV-014575	add	landing	token	--link	landing/static/assets/home-pair.css
+AV-014576	add	landing	token	--pad	landing/static/assets/home-pair.css

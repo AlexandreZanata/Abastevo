@@ -230,28 +230,16 @@
       "read": "Ler guia",
       "cards": {
         "etanol-ou-gasolina": {
-          "title": "Etanol ou gasolina?\nQuando usar a regra dos 70%",
-          "summary": "Compare o preço por litro e o consumo do seu carro para decidir qual combustível compensa."
+          "title": "A regra dos 70%"
         },
         "como-e-formado-o-preco-da-gasolina": {
-          "title": "Como é formado o preço da gasolina?",
-          "summary": "Conheça as cinco parcelas que compõem o preço na bomba."
-        },
-        "icms-sobre-combustiveis": {
-          "title": "Como funciona o ICMS sobre combustíveis?",
-          "summary": "Entenda a cobrança por litro e o caso do etanol hidratado."
+          "title": "Preço da gasolina"
         },
         "como-economizar-combustivel": {
-          "title": "Como economizar combustível no dia a dia",
-          "summary": "O que muda com a direção, a calibragem e a manutenção."
+          "title": "Como economizar combustível"
         },
         "combustivel-adulterado": {
-          "title": "Como identificar combustível adulterado",
-          "summary": "Saiba quais testes pedir e onde denunciar."
-        },
-        "direitos-do-consumidor-no-posto": {
-          "title": "Seus direitos no posto de combustível",
-          "summary": "Veja o que conferir na bomba, no pagamento e na nota fiscal."
+          "title": "Combustível adulterado"
         }
       }
     },
@@ -263,33 +251,22 @@
         "gasoline": "Gasolina",
         "exampleEthanol": "R$ 4,19",
         "exampleGasoline": "R$ 6,29",
-        "ethanolWins": "O etanol tende a compensar",
-        "gasolineWins": "A gasolina tende a compensar",
-        "tie": "Os dois praticamente empatam",
+        "ethanolWins": "Etanol tende a compensar",
+        "gasolineWins": "Gasolina tende a compensar",
+        "tie": "Valores equivalentes pela regra dos 70%",
         "ratio": "Custa {percent} do preço da gasolina.",
         "invalid": "Informe os dois preços para comparar.",
         "more": "Usar o consumo do meu carro"
       },
       "cards": {
         "custo-de-viagem": {
-          "title": "Custo da viagem",
-          "summary": "Some combustível e pedágios e divida o custo por pessoa."
+          "title": "Custo da viagem"
         },
         "calculadora-de-frete": {
-          "title": "Cálculo de frete",
-          "summary": "Piso mínimo da ANTT mais o pedágio, por carga e eixos."
+          "title": "Cálculo de frete"
         },
         "consumo-medio": {
-          "title": "Consumo médio",
-          "summary": "Calcule km/l, litros por 100 km e custo por quilômetro."
-        },
-        "custo-por-km": {
-          "title": "Custo por km",
-          "summary": "Compare um carro a combustão com um elétrico."
-        },
-        "encher-o-tanque": {
-          "title": "Quanto custa encher o tanque?",
-          "summary": "Veja quantos litros faltam, o preço e a autonomia estimada."
+          "title": "Consumo médio"
         }
       }
     }

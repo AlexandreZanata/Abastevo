@@ -404,6 +404,7 @@ export function build(options = {}) {
     for (const [name, list] of Object.entries(searchIndexes(site.roads))) addRoadAsset(name, JSON.stringify(list));
     for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
     addRoadAsset('national-pump.js', fs.readFileSync(path.join(tmpDir, 'national-pump.js'), 'utf8'));
+    addRoadAsset('home-pair.css', fs.readFileSync(path.join(staticDir, 'assets', 'home-pair.css'), 'utf8'));
     addRoadAsset('national-pump.css', fs.readFileSync(path.join(staticDir, 'assets', 'national-pump.css'), 'utf8'));
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
@@ -732,6 +733,7 @@ export function build(options = {}) {
 
       if (entry.chrome === 'home' || entry.kind === 'locale-home') {
         html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/national-pump.css">
+  <link rel="stylesheet" href="/assets/home-pair.css">
   <script type="module" src="/assets/national-pump.js"></script>
 </head>`);
       }

@@ -230,28 +230,16 @@
       "read": "Leer guía",
       "cards": {
         "etanol-ou-gasolina": {
-          "title": "¿Etanol o gasolina?\nCuándo usar la regla del 70%",
-          "summary": "Compara el precio por litro y el consumo de tu coche para saber qué combustible conviene."
+          "title": "La regla del 70%"
         },
         "como-e-formado-o-preco-da-gasolina": {
-          "title": "¿Cómo se forma el precio de la gasolina?",
-          "summary": "Conoce las cinco partes que componen el precio en el surtidor."
-        },
-        "icms-sobre-combustiveis": {
-          "title": "¿Cómo funciona el ICMS sobre combustibles?",
-          "summary": "Entiende el cobro por litro y el caso del etanol hidratado."
+          "title": "Precio de la gasolina"
         },
         "como-economizar-combustivel": {
-          "title": "Cómo ahorrar combustible en el día a día",
-          "summary": "Qué cambia con la conducción, la presión y el mantenimiento."
+          "title": "Cómo ahorrar combustible"
         },
         "combustivel-adulterado": {
-          "title": "Cómo identificar combustible adulterado",
-          "summary": "Averigua qué pruebas pedir y dónde denunciar."
-        },
-        "direitos-do-consumidor-no-posto": {
-          "title": "Tus derechos en la estación de servicio",
-          "summary": "Mira qué revisar en el surtidor, en el pago y en el comprobante."
+          "title": "Combustible adulterado"
         }
       }
     },
@@ -263,33 +251,22 @@
         "gasoline": "Gasolina",
         "exampleEthanol": "R$ 4,19",
         "exampleGasoline": "R$ 6,29",
-        "ethanolWins": "El etanol tiende a convenir",
-        "gasolineWins": "La gasolina tiende a convenir",
-        "tie": "Los dos casi empatan",
+        "ethanolWins": "Suele convenir el etanol",
+        "gasolineWins": "Suele convenir la gasolina",
+        "tie": "Valores equivalentes según la regla del 70%",
         "ratio": "Cuesta el {percent} del precio de la gasolina.",
         "invalid": "Indica los dos precios para comparar.",
         "more": "Usar el consumo de mi coche"
       },
       "cards": {
         "custo-de-viagem": {
-          "title": "Costo del viaje",
-          "summary": "Suma combustible y peajes y divide el costo por persona."
+          "title": "Costo del viaje"
         },
         "calculadora-de-frete": {
-          "title": "Cálculo de flete",
-          "summary": "Piso mínimo de la ANTT más el peaje, por carga y ejes."
+          "title": "Cálculo de flete"
         },
         "consumo-medio": {
-          "title": "Consumo medio",
-          "summary": "Calcula km/l, litros por 100 km y costo por kilómetro."
-        },
-        "custo-por-km": {
-          "title": "Costo por km",
-          "summary": "Compara un coche de combustión con uno eléctrico."
-        },
-        "encher-o-tanque": {
-          "title": "¿Cuánto cuesta llenar el tanque?",
-          "summary": "Mira cuántos litros faltan, el precio y la autonomía estimada."
+          "title": "Consumo medio"
         }
       }
     }

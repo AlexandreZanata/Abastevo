@@ -625,6 +625,7 @@ export function checkDist(options = {}) {
 
   // Road-cost pages: their own stylesheet, modules and on-demand lists.
   const roadBudgets = [
+    [/^home-pair\.[a-f0-9]{8}\.css$/, 3],
     [/^national-pump\.[a-f0-9]{8}\.css$/, 3], [/^national-pump\.[a-f0-9]{8}\.js$/, 3],
     [/^roads\.[a-f0-9]{8}\.css$/, 6], [/^road-lib\.[a-f0-9]{8}\.js$/, 4], [/^road-pages\.[a-f0-9]{8}\.js$/, 4],
     [/^road-tools\.[a-f0-9]{8}\.js$/, 8], [/^road-(?:tolls|vehicles|oils|freight)\.[a-f0-9]{8}\.json$/, 120],

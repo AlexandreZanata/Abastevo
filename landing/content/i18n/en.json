@@ -230,28 +230,16 @@
       "read": "Read guide",
       "cards": {
         "etanol-ou-gasolina": {
-          "title": "Ethanol or gasoline?\nWhen to use the 70% rule",
-          "summary": "Compare the price per liter and your car’s fuel economy to decide which fuel pays off."
+          "title": "The 70% rule"
         },
         "como-e-formado-o-preco-da-gasolina": {
-          "title": "How is the gasoline price formed?",
-          "summary": "Meet the five parts that make up the price at the pump."
-        },
-        "icms-sobre-combustiveis": {
-          "title": "How does ICMS tax on fuel work?",
-          "summary": "Understand the per-liter charge and the case of hydrous ethanol."
+          "title": "Gasoline prices"
         },
         "como-economizar-combustivel": {
-          "title": "How to save fuel day to day",
-          "summary": "What changes with driving, tire pressure and maintenance."
+          "title": "How to save fuel"
         },
         "combustivel-adulterado": {
-          "title": "How to spot adulterated fuel",
-          "summary": "Know which tests to ask for and where to report."
-        },
-        "direitos-do-consumidor-no-posto": {
-          "title": "Your rights at the fuel station",
-          "summary": "See what to check at the pump, at payment and on the receipt."
+          "title": "Adulterated fuel"
         }
       }
     },
@@ -265,31 +253,20 @@
         "exampleGasoline": "R$6.29",
         "ethanolWins": "Ethanol tends to pay off",
         "gasolineWins": "Gasoline tends to pay off",
-        "tie": "The two are practically even",
+        "tie": "Equivalent under the 70% rule",
         "ratio": "It costs {percent} of the gasoline price.",
         "invalid": "Enter both prices to compare.",
         "more": "Use my car’s fuel economy"
       },
       "cards": {
         "custo-de-viagem": {
-          "title": "Trip cost",
-          "summary": "Add fuel and tolls and split the cost per person."
+          "title": "Trip cost"
         },
         "calculadora-de-frete": {
-          "title": "Freight cost",
-          "summary": "ANTT's minimum rate plus tolls, by cargo and axles."
+          "title": "Freight cost"
         },
         "consumo-medio": {
-          "title": "Fuel economy",
-          "summary": "Work out km/l, liters per 100 km and cost per kilometer."
-        },
-        "custo-por-km": {
-          "title": "Cost per km",
-          "summary": "Compare a combustion car with an electric one."
-        },
-        "encher-o-tanque": {
-          "title": "How much to fill the tank?",
-          "summary": "See how many liters are missing, the price and the estimated range."
+          "title": "Fuel economy"
         }
       }
     }

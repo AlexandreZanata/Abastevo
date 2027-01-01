@@ -141,6 +141,13 @@
       "nativeDimensions": "930x544",
       "sha256": "88bdbfc9fd150d7cd7bbb5a17d02e667221a8ed755ff6feb83ec2fc6698c6e7a",
       "source": "Owner-supplied Guias-Desktop illustration isolated with a feathered alpha mask. WebP quality 90, method 6."
+    },
+    {
+      "name": "guide-road",
+      "master": "docs/assets/landing/guide-road-20270101/road.png",
+      "nativeDimensions": "1859x846",
+      "sha256": "6d39a77894b71b4a0ed776dfa428b3d85ea4f8928aa2f8f730c9e1c2baffdbf9",
+      "source": "Built-in image generation, 2027-01-01. Original editorial illustration of a winding road at sunset. WebP quality 82, method 6."
     }
   ],
   "outputs": [
@@ -290,6 +297,22 @@
       "bytes": 37662,
       "width": 930,
       "height": 544
+    },
+    {
+      "role": "guide-road",
+      "file": "guide-road-600w.a778f968.webp",
+      "sha256": "a778f968631e838fc2d95ba0784acf31489c24d3fdaedaf480490b2422e8bacb",
+      "bytes": 31660,
+      "width": 600,
+      "height": 273
+    },
+    {
+      "role": "guide-road",
+      "file": "guide-road-1144w.702aa975.webp",
+      "sha256": "702aa975459ebc6f140ac89a9a634acb36a2cfb3b07fa4c748e74539c3ee0031",
+      "bytes": 114468,
+      "width": 1144,
+      "height": 521
     }
   ],
   "export4k": {

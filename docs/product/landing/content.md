@@ -649,3 +649,13 @@ of LH08–LH11. The rules and the data contract are in
 - **Acceptance:** the full lists are in the HTML and work without JavaScript;
   search, tables and forms work at 390 and 1440 CSS pixels and with the
   keyboard; `tests/roads.test.mjs`.
+
+### Home guides and quick fuel comparison
+
+The home shows one linked 70% guide, three more guides and three tool
+shortcuts. Full indexes and individual calculators retain their routes.
+The shortcut uses illustrative per-litre inputs in local format. Its
+heuristic compares the unrounded price ratio against exactly 70%. The
+full calculator keeps its own tie tolerance and vehicle consumption inputs.
+Invalid or empty entries clear the verdict and the fill. Only the meter
+is capped at 100%. No field value leaves the page.

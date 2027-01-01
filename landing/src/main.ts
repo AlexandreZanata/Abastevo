@@ -406,20 +406,19 @@ function setupStatePicker(): void {
   sync();
 }
 
-/**
- * Home shortcut for the 70% rule. It mirrors compareEthanolGasoline in tools.ts
- * (a test keeps both equal); the full calculator adds the car's own economy.
- */
+// The shortcut uses exact 70% parity. The full calculator also takes
+// consumption inputs and allows a half-point tie band.
+function quickPrice(raw: string): number {
+  const text = raw.trim().replace(/^R\$\s*/, '');
+  return /^\d{1,2}([.,]\d{0,3})?$/.test(text) ? Number(text.replace(',', '.')) : 0;
+}
+
 function quickCompare(ethanol: string, gasoline: string): { choice: 'ethanol' | 'gasoline' | 'tie'; percent: number } | null {
-  const price = (raw: string): number => {
-    const text = raw.replace(/R\$|\s/g, '');
-    return /^\d{1,2}([.,]\d{0,3})?$/.test(text) ? Number(text.replace(',', '.')) : 0;
-  };
-  const e = price(ethanol);
-  const g = price(gasoline);
+  const e = quickPrice(ethanol);
+  const g = quickPrice(gasoline);
   if (e <= 0 || g <= 0) return null;
   const ratio = e / g;
-  const choice = Math.abs(ratio - 0.7) < 0.005 ? 'tie' : ratio < 0.7 ? 'ethanol' : 'gasoline';
+  const choice = Math.abs(ratio - 0.7) < 1e-12 ? 'tie' : ratio < 0.7 ? 'ethanol' : 'gasoline';
   return { choice, percent: ratio * 100 };
 }
 
@@ -429,18 +428,29 @@ function setupQuickCompare(): void {
   const gasoline = box?.querySelector<HTMLInputElement>('input[name="gasolina"]');
   const verdict = box?.querySelector<HTMLElement>('[data-quick-verdict]');
   const ratio = box?.querySelector<HTMLElement>('[data-quick-ratio]');
-  if (!box || !ethanol || !gasoline || !verdict || !ratio) return;
+  if (!box || !ethanol || !gasoline || !verdict || !ratio || box.hasAttribute('data-ready')) return;
+  box.dataset['ready'] = '';
+  const decimal = box.dataset['decimal'] ?? ',';
   const update = (): void => {
     const result = quickCompare(ethanol.value, gasoline.value);
+    const percent = result ? result.percent.toFixed(1).replace('.', decimal) + '%' : '';
     verdict.textContent = (result ? box.dataset[result.choice] : box.dataset['invalid']) ?? '';
-    const percent = result?.percent.toFixed(1).replace('.', box.dataset['decimal'] ?? ',');
-    ratio.textContent = percent ? (box.dataset['ratio'] ?? '').replace('{percent}', `${percent}%`) : '';
+    ratio.textContent = percent;
+    ratio.title = result ? (box.dataset['ratio'] ?? '').replace('{percent}', percent) : '';
+    box.toggleAttribute('data-invalid-price', !result);
+    box.style.setProperty('--fill', Math.min(result?.percent ?? 0, 100) + '%');
+    for (const field of [ethanol, gasoline]) field.setAttribute('aria-invalid', String(!quickPrice(field.value)));
   };
   for (const input of [ethanol, gasoline]) {
     input.readOnly = false;
     input.addEventListener('input', update);
     input.addEventListener('focus', () => input.select());
+    input.addEventListener('blur', () => {
+      const price = quickPrice(input.value);
+      if (price) input.value = 'R$ ' + price.toFixed(Math.round(price * 1000) % 10 ? 3 : 2).replace('.', decimal);
+    });
   }
+  update();
 }
 
 /**
@@ -857,6 +867,7 @@ init();
 
 // The calculators swap page content in place and ask for it to be enhanced.
 document.addEventListener?.('abastevo:page', () => {
+  setupQuickCompare();
   setupStatePicker();
   setupPageShare();
   setupCaptureZoom();

@@ -50,9 +50,18 @@ test('state list carries its regions and stays complete without JavaScript', () 
 test('home shows popular guides and tools that resolve to built pages', () => {
   const site = loadSite(root);
   const guides = home.match(/<section id="guias-populares"[\s\S]*?<\/section>/)[0];
-  for (const entry of site.popularGuides) assert.ok(guides.includes(`href="${entry.route}"`), `popular ${entry.route}`);
+  const guideIndex = fs.readFileSync(path.join(outDir, 'guias/index.html'), 'utf8');
+  for (const entry of site.popularGuides) assert.ok(guideIndex.includes(`href="${entry.route}"`), `popular ${entry.route}`);
+  for (const slug of ['etanol-ou-gasolina', 'como-e-formado-o-preco-da-gasolina', 'como-economizar-combustivel', 'combustivel-adulterado']) {
+    assert.ok(guides.includes(`href="/guias/${slug}/"`));
+  }
   const toolsSection = home.match(/<section id="ferramentas"[\s\S]*?<\/section>/)[0];
-  for (const tool of site.tools) assert.ok(toolsSection.includes(`href="${tool.route}"`), `tool ${tool.route}`);
+  const toolsIndex = fs.readFileSync(path.join(outDir, 'ferramentas/index.html'), 'utf8');
+  for (const tool of site.tools) assert.ok(toolsIndex.includes(`href="${tool.route}"`), `tool ${tool.route}`);
+  assert.equal(toolsSection.match(/<li>/g).length, 3);
+  for (const slug of ['etanol-ou-gasolina', 'custo-de-viagem', 'calculadora-de-frete', 'consumo-medio']) {
+    assert.ok(toolsSection.includes(`href="/ferramentas/${slug}/"`));
+  }
   for (const href of [...guides.matchAll(/href="(\/[^"]+)"/g), ...toolsSection.matchAll(/href="(\/[^"]+)"/g)].map((m) => m[1])) {
     assert.ok(fs.existsSync(path.join(outDir, href.slice(1), 'index.html')), `home link ${href} resolves`);
   }
@@ -67,14 +76,14 @@ test('the home offers both products and keeps the retired blocks out', () => {
   assert.doesNotMatch(home, /id="dados-abertos"|#dados-abertos|class="persona|Feito para quem abastece/);
 });
 
-test('popular guides lead with one photo and list the rest with short home copy', () => {
+test('popular guides lead with one photo and list three shortcuts', () => {
   const section = home.match(/<section id="guias-populares"[\s\S]*?<\/section>/)[0];
   const feature = section.match(/<a class="guide-feature" href="([^"]+)">[\s\S]*?<\/a>/);
   assert.equal(feature[1], '/guias/etanol-ou-gasolina/');
-  assert.match(feature[0], /Etanol ou gasolina\?<br>Quando usar a regra dos 70%/);
-  const photo = feature[0].match(/<img src="\/(assets\/art\/guide-pumps-[^"]+)"[^>]*alt=""/);
+  assert.match(feature[0], /A regra dos 70%/);
+  const photo = feature[0].match(/<img src="\/(assets\/art\/guide-road-[^"]+)"[^>]*alt=""/);
   assert.ok(photo && fs.existsSync(path.join(outDir, photo[1])), 'the decorative photo ships');
-  assert.equal([...section.matchAll(/<li>/g)].length, loadSite(root).popularGuides.length - 1);
+  assert.equal([...section.matchAll(/<li>/g)].length, 3);
 });
 
 test('every landing page carries the shared footer hubs, with the forum link', () => {
