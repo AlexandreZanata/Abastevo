@@ -10,7 +10,7 @@ import time
 import unittest
 
 from support import HOME, READER, changed, needs_reader, shared
-from test_checks import move, source
+from test_checks import MONTH, move, source
 from test_replay import Replay
 
 from market_audit.synthetic import Corpus
@@ -120,6 +120,7 @@ class Battery(Tools):
         code = self.with_inputs(reader, "--runs", 1, "--warmup", 0)
         self.assertEqual(code, 3)
         self.assertEqual(self.classes(), {"one-run"})
+        self.assertEqual(self.report()["verdict"], "incomplete")
 
     def test_a_stopped_run_is_not_a_measurement(self):
         body = f"""
@@ -540,6 +541,10 @@ class Agreement(Tools):
                 )
                 self.assertEqual(code, 1, self.stderr)
                 self.assertEqual(self.classes(), {label})
+                if label in ("history-differs", "types-differ"):
+                    wanted = {"history": "2026-02", "types": MONTH}
+                    wanted = wanted.get(title, "2025-10")
+                    self.assertEqual({r["month"] for r in self.rows()}, {wanted})
 
     def test_what_the_reader_has_and_the_edition_does_not(self):
         real = self.root / "real"

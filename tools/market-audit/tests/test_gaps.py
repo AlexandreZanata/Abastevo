@@ -362,6 +362,27 @@ class Compared(Case):
         self.assertEqual(found.pop(MONTH)[0], "new")
         self.assertEqual(found, dict.fromkeys(months[:-1], ("compared", "equal")))
 
+    def test_a_brand_that_leaves_the_list_of_a_city_has_no_size(self):
+        """Its count outside the list is unknown, so it cannot be put in order."""
+        gone = {}
+
+        def left(places, _):
+            top = places[CITY]["brands"]["top"]
+            gone.update(top.pop())
+            places[CITY]["brands"]["other"] += gone["count"]
+
+        before = Edition(shared() / "edition")
+        after = copy.deepcopy(before)
+        left(after.places, after.manifest)
+        view = Comparison(before, after, None, Geography(shared() / "ibge.json"))
+        view.run()
+        found = [r for r in rows(view.report, "count-revision") if r["code"] == CITY]
+        self.assertEqual(
+            [(r["type"], r["expected"], r["observed"]) for r in found],
+            [(f"brands: {gone['name']}", gone["count"], None)],
+        )
+        self.assertEqual(view.revisions, [])
+
     def test_types_of_the_earlier_edition_need_the_same_total(self):
         """Equal files, no copy of them, and one total that is not the same."""
 
@@ -389,10 +410,24 @@ class Measure(Case):
         "runpy.run_path(sys.argv[0], run_name='__main__')"
     )
 
-    def start(self, *command, slow=False):
+    # Some hosts do not let one process read the counters of another.
+    HIDDEN = (
+        "import builtins, runpy, sys; real = open\n"
+        "def hidden(name, *args, **options):\n"
+        "    if str(name).endswith('/io'): raise PermissionError(13, 'hidden')\n"
+        "    return real(name, *args, **options)\n"
+        "builtins.open = hidden; del sys.argv[0]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+
+    def start(self, *command, before=""):
         code = HOME / "market_audit/measure.py"
         ends = (self.root / "out", self.root / "err")
-        first = ("-c", self.SLOW) if slow else ()
+        first = ("-c", before) if before else ()
+        # A job in the background starts with this signal ignored, and a new
+        # process inherits that. With a handler here, the helper has the default.
+        old = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
         return subprocess.Popen(
             [sys.executable, *first, code, "60", *ends, *command],
             stdin=subprocess.PIPE,
@@ -410,6 +445,14 @@ class Measure(Case):
         self.assertGreaterEqual(found["bytesWritten"], 70_000)
         self.assertLess(found["bytesWritten"], 80_000)
 
+    def test_a_counter_that_cannot_be_read_is_not_zero(self):
+        with self.start("/bin/true", before=self.HIDDEN) as run:
+            found = json.loads(run.stdout.read())
+        self.assertEqual(found["exit"], 0)
+        names = ("bytesRead", "bytesFromDisk", "bytesWritten")
+        self.assertEqual([found[name] for name in names], [None] * 3)
+        self.assertGreater(found["peakRssKiB"], 0)
+
     def test_an_interrupted_measurement_stops_the_command(self):
         for slow in (False, True):
             with self.subTest(slow=slow):
@@ -419,7 +462,7 @@ class Measure(Case):
     def interrupt(self, slow):
         seen = self.root / "out"
         script = "echo $$; exec sleep 60"
-        with self.start("/bin/sh", "-c", script, slow=slow) as run:
+        with self.start("/bin/sh", "-c", script, before=slow and self.SLOW) as run:
             while not seen.exists() or not seen.read_text():
                 self.assertIsNone(run.poll())
                 time.sleep(0.02)
@@ -582,7 +625,23 @@ class Reader(Replay):
                 self.setUp()
                 self.assertEqual(self.replay(shared(), reader=self.stub(body)), 3)
                 self.assertEqual(self.classes(), {label})
+                self.assertEqual(self.report()["verdict"], "incomplete")
                 self.assertEqual(self.report()["tables"][0]["rows"][0][1], ended)
+
+    def test_only_one_output_is_kept_during_the_runs(self):
+        """An output has some 8 MB, and nobody limits the number of runs."""
+        seen = self.root / "seen"
+        reader = self.stub(
+            f"""
+            with open({str(seen)!r}, "a") as handle:
+                print(len(list(output.parent.parent.glob("*/output"))), file=handle)
+            output.mkdir()
+            for name in ("fleet.json", "models.json"):
+                (output / name).write_text("{{}}")
+            """
+        )
+        self.replay(shared(), reader=reader)
+        self.assertEqual(seen.read_text().split(), ["0", "1", "1"])
 
     def test_what_could_not_be_compared_is_still_counted(self):
         """A check with a row and no item would look as if nobody had asked."""

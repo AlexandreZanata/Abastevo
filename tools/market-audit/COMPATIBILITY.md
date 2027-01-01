@@ -145,7 +145,7 @@ by 4,857. Read by manufacture year, the original rows show two separate changes:
 | Movement of the RENAVAM file | Jul to Aug | Aug to Sep | Sep to Oct |
 |---|---|---|---|
 | Vehicles made in 2026 | +499,489 | +491,413 | +321,906 |
-| Rows without a place | +29,389 | +7,256 | −331,557 |
+| Vehicles without a place | +29,389 | +7,256 | −331,557 |
 | Belo Horizonte, made in 2026 | +57,331 | +51,087 | +10,640 |
 
 About 170,000 new vehicles are fewer than the usual pace, close to the distance

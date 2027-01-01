@@ -57,6 +57,10 @@ class Series(Case):
             world.revise("2026-04", CITY, i, 0)
         rows = self.doubtful("series-coverage", "sudden-zero", world=world)
         self.assertEqual([(r["code"], r["month"]) for r in rows], [(CITY, "2026-04")])
+        before = str(sum(world.counts("2026-03", CITY)))
+        self.assertEqual(
+            [(r["expected"], r["observed"]) for r in rows], [(before, "0")]
+        )
 
     def test_a_whole_uf_that_becomes_zero(self):
         """The Rust reader accepts it. The Python reference does not build it."""
@@ -197,18 +201,25 @@ class Series(Case):
         )
 
     def test_a_residual_that_changes(self):
-        world = World()
-        plain = world.unplaced
-        files = {}
-        world.residual, world.unplaced = 90, lambda: [90] + [0] * 20
-        for kind, rows in (
-            ("city", world.city_rows("2026-07")),
-            ("state", world.state_rows("2026-07")),
-        ):
-            files["2026-07", kind] = workbook(rows)
-        world.residual, world.unplaced = 4, plain
-        rows = self.doubtful("residual-series", "residual-changed", files=files)
-        self.assertEqual({r["month"] for r in rows}, {"2026-07", "2026-08"})
+        """A month without the row has zero vehicles without a municipality."""
+        for usual, count in ((4, 90), (4, 0), (0, 1)):
+            with self.subTest(count):
+                world = World()
+                plain = world.unplaced
+                world.residual = count
+                world.unplaced = lambda n=count: [n] + [0] * 20
+                files = {
+                    ("2026-07", "city"): workbook(world.city_rows("2026-07")),
+                    ("2026-07", "state"): workbook(world.state_rows("2026-07")),
+                }
+                world.residual, world.unplaced = usual, plain
+                rows = self.doubtful(
+                    "residual-series", "residual-changed", files=files, world=world
+                )
+                found = [(r["month"], r["expected"], r["observed"]) for r in rows]
+                a, b = str(usual), str(count)
+                self.assertEqual(found, [("2026-07", a, b), ("2026-08", b, a)])
+                shutil.rmtree(self.root / "series")
 
     def test_a_label_with_a_hidden_character(self):
         def mutate(places, _):

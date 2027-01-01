@@ -761,7 +761,6 @@ class Comparison:
                 "before": x,
                 "after": y,
                 "revision": y - x,
-                "movement": y - x,
                 "relative": relative(x, y),
             }
             for month, _, code, kind, x, y in self.revisions

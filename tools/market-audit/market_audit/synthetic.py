@@ -430,13 +430,14 @@ class Corpus:
             totals = {k: p["total"] for k, p in places.items()}
             history.append(totals)
             for kind in ("city", "state"):
-                cities = sum(len(k) == 7 for k in places) + bool(self.world.residual)
+                unplaced = places["BR"]["unassigned"]
+                cities = sum(len(k) == 7 for k in places) + bool(unplaced)
                 sources.append(
                     records[period, kind]
                     | {
                         "rows": cities if kind == "city" else 28,
                         "total": totals["BR"],
-                        "unassigned": places["BR"]["unassigned"],
+                        "unassigned": unplaced,
                         "rejected": 0,
                     }
                 )

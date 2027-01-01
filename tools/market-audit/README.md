@@ -80,8 +80,9 @@ schedules or edits anything. The importer is described in
   dependencies and a private target folder, from the root of the repository.
 * `unshare` with user namespaces, so that the reader runs without a network.
   Without it, `replay` and `matrix` stop unless `--no-isolation` is given, and
-  the report then says so. `matrix` also uses `prlimit` and `mount`. The three
-  are programs of util-linux (GPL-2.0-or-later). They are called, not linked or
+  the report then says so. `matrix` also uses `prlimit`, `mount` and `setpriv`,
+  which ends a reader together with the audit that started it. The four are
+  programs of util-linux (GPL-2.0-or-later). They are called, not linked or
   distributed.
 * `ruff` (MIT) only to develop the tool.
 
@@ -223,6 +224,7 @@ has no movement when one of its municipalities has no count in the earlier month
 | `code-added` | A municipality that the earlier edition does not have. The note names a removed code with the same history. |
 | `silent-replacement`, `republished` | Other bytes for a past month, under the same address or under a new one. |
 | `address-moved` | The same bytes under a new address. Only a note. |
+| `spelling-only` | Another spelling of the same place, in the edition or in its official file. Only a note. |
 | `rules-changed`, `denominator-changed` | The rules of the edition, or of its RENAVAM source, are not the same. |
 | `not-comparable`, `types-not-comparable` | The two editions share no month, or the original files needed for the types are missing. Always `unverified`. |
 
@@ -247,9 +249,11 @@ These classes are `unverified` and lead to exit 3. They never count as a pass.
 |---|---|
 | `no-percentage-table`, `no-regional-subtotals`, `region-missing` | An official figure that the check needs is not in the workbook. |
 | `ambiguous-label` | A label that several places could have. |
+| `source-missing`, `source-digest` | No given folder has the file, or its bytes are not those of the edition. |
 | `source-changed` | A source file changed between its integrity check and its reading. |
 | `unreadable-layout` | This tool cannot read a file that the edition lists. |
 | `reader-not-run`, `reader-failed`, `case-not-run` | The reader did not start, or ended without a documented reason. |
+| `reader-timeout`, `reader-killed` | The reader was stopped at its limit of time, or by the system. |
 | `one-run`, `not-compared` | Only one run, or a run without an edition to compare. |
 
 ## Limits

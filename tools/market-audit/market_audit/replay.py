@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,7 @@ REFUSALS = {
 }
 WORD = re.compile(r"[a-z_-]{1,40}")
 ENVIRONMENT = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)  # each one ends the work
 ISOLATION = ["unshare", "--user", "--map-root-user", "--net", "--"]
 
 

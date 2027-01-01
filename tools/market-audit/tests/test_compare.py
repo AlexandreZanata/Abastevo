@@ -61,6 +61,7 @@ class Compared(Case):
         self.assertIn((CITY, "Automóvel", "3"), found)
         self.assertNotIn(OTHER, {r["code"] for r in rows})
         self.assertIn("silent-replacement", self.classes())
+        self.assertNotIn("coverage-gained", self.classes())
 
     def test_types_stay_unverified_without_the_two_files(self):
         world = World()
@@ -71,6 +72,8 @@ class Compared(Case):
         self.assertEqual(self.compare(september(), after, sources=False), 3)
         self.assertNotIn("count-revision", self.classes())
         self.assertIn("types-not-comparable", self.classes())
+        self.assert_failed("types", "unverified")
+        self.assertEqual(self.report()["verdict"], "incomplete")
         self.assertEqual(self.compare(september(), after), 1)
         found = {
             (r["code"], r["type"], r["difference"])

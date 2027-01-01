@@ -2,15 +2,18 @@
 
 import json
 import os
+import signal
+import subprocess
+import sys
 import time
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from support import READER, Case, needs_namespaces, needs_reader
+from support import HOME, READER, Case, needs_namespaces, needs_reader
 from test_replay import Replay
 
-from market_audit import admission, cases, matrix
+from market_audit import admission, cases, matrix, synthetic
 from market_audit.report import Problem
 
 REQUIRED = {
@@ -117,6 +120,20 @@ class Matrix(Case):
         with unittest.mock.patch.dict(cases.GROUPS, {"fleet": (wrong,)}):
             self.assertEqual(self.matrix("fleet"), 1)
         self.assertEqual(self.result(), {"wrong": "DIFFERENT"})
+        self.assertEqual(self.classes(), {"unexpected-behaviour"})
+
+    def test_an_accepted_file_with_other_numbers_is_named(self):
+        def more():
+            world = synthetic.World()
+            first = world.counts(cases.MONTH, world.codes[0])[0]
+            world.revise(cases.MONTH, world.codes[0], 0, first + 1)
+            return cases.of(world, models=True)
+
+        other = cases.Case("other", "supported", "x", more, "same")
+        with unittest.mock.patch.dict(cases.GROUPS, {"fleet": (other,)}):
+            self.assertEqual(self.matrix("fleet"), 1)
+        (row,) = self.report()["tables"][0]["rows"]
+        self.assertEqual(row[3:], ["other numbers", "pass", "DIFFERENT"])
 
     def test_one_case_is_found_in_any_group(self):
         """A known defect stays a divergence when it is asked for by name."""
@@ -174,6 +191,99 @@ class Process(Replay):
         code = self.cases("time.sleep(300)\n", "--timeout", 1)
         self.assertIn(code, (1, 3))
         self.assertLess(time.monotonic() - started, 90)
+        self.assert_none_left()
+
+    # A reader that answers alone, and afterwards writes until somebody stops it.
+    ENDLESS = """
+    if "alone" in output.parts:
+        output.mkdir()
+        for name in ("fleet.json", "models.json"):
+            (output / name).write_text("{}")
+        sys.exit()
+    while True:
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "fleet.json").write_text("{}")
+        time.sleep(0.01)
+    """
+
+    # A busy computer can deliver a signal at the start number `left` of a reader.
+    SIGNAL = (
+        "import os, subprocess, sys; sys.path.insert(0, sys.argv[1])\n"
+        "number, left = int(sys.argv[2]), [int(sys.argv[3])]\n"
+        "real = subprocess.Popen._execute_child\n"
+        "def start(self, command, *rest):\n"
+        "    real(self, command, *rest)\n"
+        "    text = str(command)\n"
+        "    left[0] -= '--inputs' in text and 'measure.py' not in text\n"
+        "    if left[0] == 0: os.kill(os.getpid(), number)\n"
+        "subprocess.Popen._execute_child = start\n"
+        "from market_audit import cli\n"
+        "sys.argv = ['audit.py', *sys.argv[4:]]; sys.exit(cli.entry())"
+    )
+
+    def alone(self, name, *first):
+        """One case in its own process, with a private folder for its files."""
+        self.work = self.root / "work"
+        self.work.mkdir()
+        command = [sys.executable, *(first or [HOME / "audit.py"]), "matrix"]
+        command += ["--reader", self.stub(self.ENDLESS), "--output", self.out]
+        command += ["--case", name, "--work", self.work]
+        return subprocess.Popen(
+            [str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+
+    def readers(self):
+        """The folders of the readers of this test that still run, by process."""
+        found = {}
+        for path in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                command = path.read_bytes().decode().split("\0")
+            except OSError:
+                continue
+            if "--inputs" in command and str(self.root / "reader") in command:
+                found[int(path.parent.name)] = command[-2]
+        return found
+
+    def assert_none_left(self, seconds=20):
+        limit = time.monotonic() + seconds
+        while (found := self.readers()) and time.monotonic() < limit:
+            time.sleep(0.02)
+        for pid in found:
+            os.kill(pid, signal.SIGKILL)
+        self.assertEqual(found, {})
+
+    def test_a_signal_at_the_start_of_a_reader_leaves_nothing(self):
+        for name, start, number in (
+            ("concurrent", 1, signal.SIGINT),
+            ("concurrent", 3, signal.SIGTERM),
+            ("killed", 1, signal.SIGHUP),
+            ("killed-while-writing", 1, signal.SIGTERM),
+        ):
+            with self.subTest(name, start=start):
+                self.setUp()
+                first = ("-c", self.SIGNAL, HOME, int(number), start)
+                with self.alone(name, *first) as child:
+                    _, err = child.communicate(timeout=60)
+                self.assertEqual(child.returncode, 130, err)
+                self.assertEqual(json.loads(err)["class"], "interrupted")
+                self.assert_none_left(0)
+                self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_a_reader_ends_with_the_audit_that_started_it(self):
+        """After SIGKILL nobody removes the folder, but no reader may stay behind."""
+        for name in PROCESS:
+            for number in (signal.SIGTERM, signal.SIGKILL):
+                with self.subTest(name, signal=number.name):
+                    self.setUp()
+                    with self.alone(name) as child:
+                        while all("alone" in v for v in self.readers().values()):
+                            self.assertIsNone(child.poll())
+                            time.sleep(0.01)
+                        child.send_signal(number)
+                    self.assert_none_left()
+                    if number != signal.SIGKILL:
+                        self.assertEqual(child.returncode, 130)
+                        self.assertEqual(list(self.work.iterdir()), [])
 
     def test_a_reader_without_output_gives_a_result_for_every_case(self):
         self.assertEqual(self.cases("pass\n", names=["new-year", "repeat"]), 1)
@@ -203,6 +313,7 @@ class KnownDefects(Case):
             "defects",
         )
         self.assertEqual(self.call(*args), 1)
+        self.assertEqual(self.classes(), {"known-defect"})
         notes = {r["type"]: r["note"] for r in self.rows()}
         wanted = {d.name for d in (*cases.DEFECTS, *admission.DEFECTS)}
         self.assertEqual(set(notes), wanted)

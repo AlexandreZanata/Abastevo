@@ -194,6 +194,14 @@ EDITION = {
         *("place-shape", "invalid-place"),
         lambda p, m: p[CITY]["history"].update({"2024-01": 1}),
     ),
+    "types that nobody can read": (
+        *("place-shape", "invalid-place"),
+        lambda p, m: p[CITY].update(types=None),
+    ),
+    "a negative count in one past month": (
+        *("place-shape", "invalid-place"),
+        lambda p, m: p[CITY]["history"].update({"2026-03": -1}),
+    ),
     "annual base by type": (
         *("type-sum", "base-types-differ-from-total"),
         lambda p, m: p[CITY]["types"][0].update(previous=0),
@@ -604,6 +612,15 @@ class Sheets(Case):
             with self.subTest(change.__name__):
                 self.assertEqual(self.check(self.state_rows(change)), code)
                 self.assertEqual(self.classes(), {label})
+
+    def test_a_second_title_with_another_cell(self):
+        """The first cell says where the second table starts."""
+
+        def change(rows):
+            next(r for r in rows if "Tabela 2" in str(r[0])).append("dados finais")
+
+        self.assertEqual(self.check(self.state_rows(change)), 3)
+        self.assertEqual(self.classes(), {"title-changed"})
 
     def test_a_missing_or_partial_percentage_table_is_unverified(self):
         def no_table(rows):

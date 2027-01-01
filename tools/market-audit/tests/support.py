@@ -7,13 +7,14 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from functools import cache
+from functools import cache, wraps
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parents[1]
@@ -22,7 +23,51 @@ sys.path.insert(0, str(HOME))
 from market_audit import cli, synthetic
 from market_audit.edition import Edition, Sources
 from market_audit.places import Geography
+from market_audit.report import Report
 from market_audit.verify import verify
+
+
+def documented():
+    """The statuses that the tables of README.md allow for each class."""
+    text = (HOME / "README.md").read_text(encoding="utf-8")
+    found = {}
+    for title, status in (
+        ("| Class | Condition |", "review"),
+        ("| Class of `compare` |", "review"),
+        ("| Class | What is missing |", "unverified"),
+    ):
+        for line in text.split(title)[1].split("\n\n")[0].splitlines():
+            if line.startswith("| `"):
+                for label in re.findall("`([a-z-]+)`", line.split("|")[1]):
+                    found[label] = {status}
+    # The text of these rows gives them another status.
+    found["name-style"] = {"review", "info"}
+    found["address-moved"] = found["spelling-only"] = {"info"}
+    found["not-comparable"] = found["types-not-comparable"] = {"unverified"}
+    return found
+
+
+DOCUMENTED = documented()
+
+
+def checked(row):
+    """A question, missing evidence and a proven difference are three things.
+
+    Two of them end with exit 3, so a test that reads only the exit cannot tell
+    them apart. Here every row of every test keeps its documented status.
+    """
+
+    @wraps(row)
+    def same(report, *given, **fields):
+        row(report, *given, **fields)
+        label, status = (report.rows[-1][name] for name in ("class", "status"))
+        if status not in DOCUMENTED.get(label, {status}):
+            raise AssertionError(f"{label} is {status} in a report")
+
+    return same
+
+
+Report.row = checked(Report.row)
 
 READER = os.environ.get("MARKET_READER")
 needs_reader = unittest.skipUnless(

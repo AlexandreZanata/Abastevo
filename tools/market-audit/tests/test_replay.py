@@ -78,6 +78,8 @@ class Stub(Replay):
         code = self.replay(shared(), reader=reader, extra=("--timeout", 1))
         self.assertEqual(code, 3)
         self.assertIn("reader-timeout", self.classes())
+        self.assert_failed("reader-exit", "unverified")
+        self.assertEqual(self.report()["verdict"], "incomplete")
 
     def test_reader_has_no_network_and_a_minimal_environment(self):
         reader = self.stub(

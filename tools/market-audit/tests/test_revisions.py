@@ -568,6 +568,7 @@ class Revised(Case):
             any(
                 r["check"] == "movement"
                 and r["class"] == "types-not-comparable"
+                and r["status"] == "unverified"
                 and r.get("code") == CITY
                 for r in cmp_obj.report.rows
             )

@@ -18,13 +18,12 @@ from market_audit.compare import compare
 from market_audit.edition import MONTH, SHA, Edition, Sources
 from market_audit.matrix import NAMES, Bench
 from market_audit.places import IBGE, Geography
-from market_audit.replay import OUTPUTS, Battery, Inputs, Reader, host
+from market_audit.replay import OUTPUTS, SIGNALS, Battery, Inputs, Reader, host
 from market_audit.report import EXIT, Problem, encode, grid
 from market_audit.verify import verify
 
 FIGURES = ("areas", "total")
 INTERRUPTED = 130
-SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 def figure(text):
