@@ -12,7 +12,7 @@
 -- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
 -- migration creates starts closed: the migration job of its release grants it
 -- (B-BR-EMP-671).
--- Schema version: 000770. Relations: 605 granted, 19 without access.
+-- Schema version: 000770. Relations: 609 granted, 19 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;

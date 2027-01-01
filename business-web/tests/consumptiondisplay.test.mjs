@@ -86,7 +86,7 @@ test('BR-ORG-039: a finding compares in the same unit, and an unknown choice kee
 });
 test('BR-ORG-039: the list and the choice of the findings use the unit too', async () => {
   const nodes = new Map(), element = id => nodes.get(id) ?? (nodes.set(id, new Node()), nodes.get(id));
-  const finding = { id: uuid(8), findingType: 'FT-004', severity: 'MEDIUM', state: 'OPEN', title: '', nonProofNote: '', revision: 1,
+  const finding = { id: uuid(8), findingType: 'FT-004', severity: 'MEDIUM', state: 'OPEN', title: '', nonProofNote: '', revision: 1, followup: { action: '', subject: '', unsupported: false },
     evidence: { usage: 500000, quantity_milli: 200000, usage_unit: 'METRE' } };
   const source = new Proxy({ async listFindings() { return { findings: [finding] }; } },
     { get: (kept, name) => kept[name] ?? (async () => { throw new Error('not in this test'); }) });
