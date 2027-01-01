@@ -169,6 +169,9 @@ main { min-width:0; width:100%; }
 .record-fields dd { margin: 0; overflow-wrap: anywhere; }
 .delivery-card { margin-top: 30px; border-radius: 18px; padding: clamp(20px, 4vw, 35px); background: var(--subtle); }
 .delivery-card p { line-height: 1.6; }
+#delivery-scan { margin: 20px 0; break-inside: avoid; }
+#delivery-qr { display: block; width: min(100%, 252px); height: auto; image-rendering: pixelated; }
+#delivery-scan figcaption { max-width: 50ch; margin-top: 10px; line-height: 1.5; }
 .delivery-card label { margin-top: 20px; }
 .delivery-card > button { margin-top: 12px; }
 @media (max-width: 600px) { .field-grid { grid-template-columns: 1fr; } .record-fields { grid-template-columns: 1fr; gap: 6px; } .record-fields dd { margin-bottom: 10px; } }

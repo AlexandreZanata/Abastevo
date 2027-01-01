@@ -1110,10 +1110,18 @@ def setup_checks(browser, origin, dsn):
     page.locator("#invitation-role").select_option("DRIVER:SELF")
     page.locator("#invitation-issue").click()
     expect(page.locator("#invitation-delivery")).to_be_visible()
+    qr = page.locator("#delivery-qr")
+    expect(qr).to_be_visible()
+    assert qr.evaluate("""c => {
+        const pixel = (x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[0];
+        return c.width >= 174 && c.width === c.height && pixel(0, 0) === 255 && pixel(25, 25) === 0;
+    }""")
     code = page.locator("#delivery-code").input_value()
     assert code.startswith("AIN1.") and code not in page.url
     page.locator("#delivery-close").click()
     expect(page.locator("#delivery-code")).to_have_value("")
+    expect(qr).to_be_hidden()
+    assert qr.evaluate("c => c.width === 0 && c.height === 0")
     with browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True) as recipient:
         user = create_account("pilotdrv")
         proof = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": user["account_key"], "purpose": "company_web"})

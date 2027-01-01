@@ -59340,6 +59340,12 @@ components:
         qr_payload:
           type: string
           format: uri
+        qr_modules:
+          description: Row-major binary QR modules of qr_payload, including its white quiet zone. Only returned at first handover. Never cache, persist or log.
+          type: string
+          minLength: 841
+          maxLength: 34225
+          pattern: '^[01]+$'
       example:
         code: AIN1.7b0e2a54-0000-4000-8000-000000000901.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
         link: https://company.example.invalid/empresas/#invitation=AIN1.7b0e2a54-0000-4000-8000-000000000901.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA

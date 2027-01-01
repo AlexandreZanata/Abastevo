@@ -16,6 +16,7 @@ import (
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/go-chi/chi/v5"
+	qr "github.com/skip2/go-qrcode"
 	"net/url"
 	"strings"
 	"time"
@@ -182,7 +183,24 @@ func RegisterInvitations(router chi.Router, service app.InvitationService, cooki
 		body := map[string]any{"invitation": v, "replayed": result.Replayed}
 		if result.Code != "" {
 			link := strings.TrimSuffix(gateway.Origin, "/") + "/empresas/#invitation=" + url.QueryEscape(result.Code)
-			body["delivery"] = map[string]string{"code": result.Code, "link": link, "qr_payload": link}
+			delivery := map[string]string{"code": result.Code, "link": link, "qr_payload": link}
+			// Render only at handover, in the same private response as the
+			// code. Never send the fragment to an image service or store it.
+			// A QR encoding failure must not lose an already issued code.
+			if symbol, err := qr.New(link, qr.Medium); err == nil {
+				var modules strings.Builder
+				for _, line := range symbol.Bitmap() {
+					for _, dark := range line {
+						if dark {
+							modules.WriteByte('1')
+						} else {
+							modules.WriteByte('0')
+						}
+					}
+				}
+				delivery["qr_modules"] = modules.String()
+			}
+			body["delivery"] = delivery
 		}
 		return body, nil
 	}

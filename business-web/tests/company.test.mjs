@@ -135,3 +135,18 @@ test('location is asked for only with a notice already in force', async () => {
   assert.deepEqual(later.writes()[0][1], { schema_version: 1, operation_id: op, revision: 4, policy: 'OFF' });
   assert.throws(() => parsePolicy({ ...read, policy: 'ALWAYS' }));
 });
+
+test('BR-GPS-016: an explicit stationary limit follows the policy, zero disables it', async () => {
+  const read = { ...mode, revision: 2, policy: 'EXPECTED', notice_version: 'notice', notice_in_force_at: '2026-12-01T10:00:00Z', effective_at: null, in_force: { policy: 'EXPECTED', revision: 2 } };
+  assert.equal(parsePolicy(read).stationaryHours, 4);
+  assert.equal(parsePolicy({ ...read, stationary_hours: 0 }).stationaryHours, 0);
+  const { c, writes } = fixture(TrackingPolicy, { 'tracking/policy/read': read, 'tracking/policy/change': { ...mode, revision: 3, policy: 'EXPECTED', replayed: false } });
+  await c.load();
+  for (const value of [-1, 0.5, 13, null]) {
+    assert.throws(() => parsePolicy({ ...read, stationary_hours: value }));
+    await c.save('EXPECTED', 'notice', read.notice_in_force_at, op, value);
+  }
+  assert.equal(writes().length, 0);
+  await c.save('EXPECTED', 'notice', read.notice_in_force_at, op, 0);
+  assert.equal(writes()[0][1].stationary_hours, 0);
+});

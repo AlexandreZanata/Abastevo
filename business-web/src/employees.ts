@@ -6,7 +6,7 @@ import { waitMessage } from './forms.js';
 export interface Employee { id: string; state: string; accessState: string; displayName: string; registrationNumber: string; profileRevision: number; homeUnitId: string; workEmail: string; workPhone: string; jobTitle: string }
 export interface Invitation { id: string; employeeId: string; membershipId: string; issuerMembershipId: string; state: string; revision: number; grants: InvitationGrant[]; expiresAt: string; validityDays: number; failedAttempts: number; cause?: string }
 export interface Admission { invitationId: string; membershipId: string; accountAlias: string; state: string; revision: number; deadline: string }
-export interface Delivery { code: string; link: string }
+export interface Delivery { code: string; link: string; qrModules?: string }
 export interface Page<T> { items: T[]; nextCursor: string }
 export interface DirectoryQuery {
   search?: string; job_title?: string; without_job?: boolean; access_state?: string; home_unit_id?: string;
@@ -86,7 +86,11 @@ export class EmployeeAccessApi implements AccessSource {
     if (raw.delivery === undefined) return { invitation, delivery: null };
     const v = record(raw.delivery);
     if (!text(v.code, 256) || !v.code.startsWith('AIN1.') || !text(v.link, 2048) || !v.link.endsWith('#invitation=' + encodeURIComponent(v.code))) throw new ApiError('unavailable');
-    return { invitation, delivery: { code: v.code, link: v.link } };
+    const qr = v.qr_modules;
+    if (qr === undefined) return { invitation, delivery: { code: v.code, link: v.link } };
+    if (v.qr_payload !== v.link || typeof qr !== 'string' || qr.length > 34225 || qr.length < 841 ||
+        !/^[01]+$/.test(qr) || Math.sqrt(qr.length) % 4 !== 1) throw new ApiError('unavailable');
+    return { invitation, delivery: { code: v.code, link: v.link, qrModules: qr } };
   }
   async issue(org: string, body: unknown, signal: AbortSignal): Promise<{ invitation: Invitation; delivery: Delivery | null }> { return this.#delivery(await this.api.privatePost(this.#path(org, 'invitations/issue'), body, signal)); }
   async invitationAction(org: string, id: string, action: string, body: unknown, signal: AbortSignal): Promise<{ invitation: Invitation; delivery: Delivery | null }> {
