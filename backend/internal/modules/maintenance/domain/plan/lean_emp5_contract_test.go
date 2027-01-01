@@ -28,28 +28,70 @@ func TestLeanEmp5ServiceRebase(t *testing.T) {
 	})
 }
 
+type leanPace struct {
+	Left int64
+	Days int
+	Used int64
+}
+
 // The vehicle is on day 100, 40 000 km after its last service.
-func TestLeanEmp5ServiceDay(t *testing.T) {
-	type in struct {
-		Left int64
-		Days int
-		Used int64
+func (c leanPace) estimate(t *testing.T) *time.Time {
+	baseline, lead, odometer := int64(0), int64(1), int64(40_000_000)
+	interval, window, start := odometer+c.Left, odometer-c.Used, leanDay(100-c.Days)
+	got, err := Evaluate(PlanEvalInput{EvalDay: leanDay(100), CurrentOdoM: &odometer, WindowStartDay: &start,
+		WindowStartOdoM: &window,
+		Plan: PlanSpec{DistanceIntervalM: &interval, DistanceLeadM: &lead, BaselineOdometerM: &baseline,
+			BaselineDay: leanDay(0)}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	leancontract.Replay(t, "emp5/service-day", func(c in) *int {
-		baseline, lead, odometer := int64(0), int64(1), int64(40_000_000)
-		interval, window, start := odometer+c.Left, odometer-c.Used, leanDay(100-c.Days)
-		got, err := Evaluate(PlanEvalInput{EvalDay: leanDay(100), CurrentOdoM: &odometer, WindowStartDay: &start,
-			WindowStartOdoM: &window,
-			Plan: PlanSpec{DistanceIntervalM: &interval, DistanceLeadM: &lead, BaselineOdometerM: &baseline,
-				BaselineDay: leanDay(0)}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.ProjectedDueDay == nil {
-			return nil
-		}
-		days := int(got.ProjectedDueDay.Sub(leanDay(100)) / (24 * time.Hour))
-		return &days
+	return got.ProjectedDueDay
+}
+
+func leanDaysAhead(day *time.Time) *int {
+	if day == nil {
+		return nil
+	}
+	days := int(day.Sub(leanDay(100)) / (24 * time.Hour))
+	return &days
+}
+
+func TestLeanEmp5ServiceDay(t *testing.T) {
+	leancontract.Replay(t, "emp5/service-day", func(c leanPace) *int { return leanDaysAhead(c.estimate(t)) })
+}
+
+func TestLeanEmp5ServiceAnnounced(t *testing.T) {
+	leancontract.Replay(t, "emp5/service-announced", func(c leanPace) *int {
+		return leanDaysAhead(AnnouncedDay(c.estimate(t), leanDay(100)))
+	})
+}
+
+func leanKnown(v int64, known bool) *int64 {
+	if !known {
+		return nil
+	}
+	return &v
+}
+
+func TestLeanEmp5ServiceCarried(t *testing.T) {
+	type in struct {
+		Due, Start int64
+		Moved      *int64
+		Last       int64
+	}
+	leancontract.Replay(t, "emp5/service-carried", func(c in) *int64 {
+		return leanKnown(ServiceUsage{From: c.Start, Moved: c.Moved, LastDay: leanDay(100)}.Carried(c.Due, c.Last))
+	})
+}
+
+func TestLeanEmp5ServiceScale(t *testing.T) {
+	type in struct {
+		Before, After int64
+		Moved         *int64
+		Service       int64
+	}
+	leancontract.Replay(t, "emp5/service-scale", func(c in) *int64 {
+		return leanKnown(MeterDay{Before: c.Before, After: c.After, Moved: c.Moved}.Scale(c.Service))
 	})
 }
 

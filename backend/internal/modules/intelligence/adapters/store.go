@@ -10,6 +10,8 @@ import (
 	"errors"
 	"time"
 
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -37,7 +39,7 @@ type Authority interface {
 
 type Store struct {
 	ServiceMeter ServiceMeter
-	Usage        TyreUsage
+	Usage        MeterUsage
 	Pool         *pgxpool.Pool
 	Authority    Authority
 	Audit        auditing.TransactionRunner
@@ -45,6 +47,12 @@ type Store struct {
 	// Reports moves the damage or the incident that an order treats when its
 	// service starts (BR-MAINT-015).
 	Reports LinkedReports
+}
+
+// MeterUsage is the history of the meters, owned by the fleet.
+type MeterUsage interface {
+	TyreUsage
+	MeterHistoryTx(context.Context, pgx.Tx, kernel.OrgScope, string, meter.Kind) (fleet.MeterHistory, error)
 }
 
 // LinkedReports is the maintenance owner of the reports.

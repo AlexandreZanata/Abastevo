@@ -83,9 +83,10 @@ A dismissal starts a new interval on that day. Recomputing preserves
 the current deadline, including dates published by earlier clients.
 Completing the work order of an occurrence closes it on the day of the
 vehicle, and an order that returns for rework opens no other service. When
-the command brings no reading, the last valid one of the vehicle in use
-starts the next interval; the previous deadline does so only for a vehicle
-without readings.
+the command brings no reading, the last valid one of the vehicle up to the
+moment of the service starts the next interval; the previous deadline does so
+only for a vehicle without readings. A fixed deadline that passed before the
+odometer in use started is answered as zero.
 
 Individual tyres require explicit activation by a workshop manager outside
 the pilot. Commands identify the serial, work order, vehicle, position and
@@ -177,16 +178,16 @@ Preventive maintenance (`MAINT`):
 
 - **BR-MAINT-001 — Three triggers, whichever comes first.** A plan has at least one of a distance interval in metres, a time interval in calendar months or days, and an hour interval in seconds; its occurrence is evaluated on every trigger it has and the earliest one decides.
 - **BR-MAINT-002 — A trigger needs its meter.** A distance trigger needs an odometer on the asset and an hour trigger needs an hour meter; a plan with a trigger the asset cannot measure is refused with `METER_REQUIRED`.
-- **BR-MAINT-003 — Usage comes from the meter history.** Distance and hours since the baseline are the cumulative usage between the baseline instant and now, taken from the usage query of [fleet](fleet.md), never the subtraction of two raw readings, so a replaced or reset meter does not break a plan.
+- **BR-MAINT-003 — Usage comes from the meter history.** Distance and hours since the baseline are the cumulative usage between the baseline instant and now, taken from the usage query of [fleet](fleet.md), never the subtraction of two raw readings, so a replaced or reset meter does not break a plan. The baseline value belongs to the meter on which the service was read, also when that meter was replaced later on the same day; when that meter left with a value that nobody read, the use is unknown (BR-MAINT-009).
 - **BR-MAINT-004 — The occurrence state is computed.** An occurrence is `UPCOMING` while every trigger has more remaining than its lead, `DUE` when a trigger's remaining is within its lead (the due value included), and `OVERDUE` when a trigger passed its due value.
 - **BR-MAINT-005 — Time triggers use local calendar days.** The due day is the baseline day plus the interval in the time zone of the asset's unit; adding months keeps the day of the month and clamps to the last day of a shorter month; `OVERDUE` starts on the day after the due day (BR-TIME-004).
 - **BR-MAINT-006 — One open occurrence per plan.** An `ACTIVE` plan has exactly one occurrence in `UPCOMING`, `DUE` or `OVERDUE`; `DONE` and `SKIPPED` occurrences are history.
 - **BR-MAINT-007 — Recomputed when readings change.** A new reading, a corrected or voided reading and a meter replacement each cause the asset's open occurrences to be recomputed; the result depends only on the readings that are valid now, never on the order in which events arrived.
 - **BR-MAINT-008 — A correction moves states both ways.** A recomputation may take an occurrence from `OVERDUE` or `DUE` back to an earlier state; the alert is withdrawn, the change records the reading revision that caused it, and a work order already created from the occurrence is kept and flagged, never cancelled automatically.
 - **BR-MAINT-009 — Unknown usage is not zero.** A usage trigger with no valid reading after the baseline is `INSUFFICIENT_DATA` and the other triggers decide; an asset with a usage trigger and no reading for 30 days (default, configurable 7 to 90) raises a missing-reading alert (BR-TRUTH-003).
-- **BR-MAINT-010 — Completion closes the occurrence.** An occurrence becomes `DONE` when its work order is `COMPLETED`, or when a manager records a service done elsewhere, with the completion day and meter values; the next occurrence starts from those actual values (`ACTUAL`, default) or from the previous due values (`SCHEDULED`), as the plan states.
+- **BR-MAINT-010 — Completion closes the occurrence.** An occurrence becomes `DONE` when its work order is `COMPLETED`, or when a manager records a service done elsewhere, with the completion day and meter values; the next occurrence starts from those actual values (`ACTUAL`, default) or from the previous due values (`SCHEDULED`), as the plan states. Without typed meter values, a service takes the last valid reading up to its moment, also of a meter that was replaced since. When the meter was replaced, the previous due value goes to the scale of the new one, so that the same use is left; when a gap makes that unknown, the next occurrence starts from the actual values.
 - **BR-MAINT-011 — Skipping is explicit.** `SKIPPED` needs a reason and `maint.plan.manage`; the next occurrence starts from the values at the moment of the skip.
-- **BR-MAINT-012 — A projection is an estimate.** The projected due day of a usage trigger is the latest reading day plus the remaining usage divided by the average daily usage of the 30 days before that reading, rounded up; it is always labelled as an estimate, and with fewer than two valid readings at least 7 days apart in that window no projection is shown (BR-TRUTH-004).
+- **BR-MAINT-012 — A projection is an estimate.** The projected due day of a usage trigger is the latest reading day plus the remaining usage divided by the average daily usage of the 30 days before that reading, rounded up; it is always labelled as an estimate, and with fewer than two valid readings at least 7 days apart in that window, or with a day more than 3 650 days after that reading, no projection is shown (BR-TRUTH-004).
 - **BR-MAINT-013 — Overdue alerts; it blocks only by choice.** An `OVERDUE` occurrence raises an alert and blocks nothing by default; when the organization marks the plan as blocking, the asset is `BLOCKED` while the occurrence is `OVERDUE`.
 
 Corrective maintenance and work orders:
@@ -419,7 +420,7 @@ remaining       = interval − used
 state(trigger)  = OVERDUE if used > interval; DUE if remaining ≤ lead; else UPCOMING
 due_day         = add_interval(baseline_day, interval);  DUE from due_day − lead_days;  OVERDUE from due_day + 1
 state           = the most advanced state among the plan's triggers
-projected_day   = latest_reading_day + ceil(remaining / avg_daily_usage)          # estimate, BR-MAINT-012
+projected_day   = latest_reading_day + ceil(remaining / avg_daily_usage)          # estimate of at most 3 650 days, BR-MAINT-012
 line_expected   = round_half_up(quantity_milli × unit_price_milli / 10 000)       # parts, priced services
 labour_expected = round_half_up(duration_s × hourly_rate_milli / 36 000)          # labour by time
 overrun_ceiling = approved_cents + floor(approved_cents × tolerance_percent / 100)

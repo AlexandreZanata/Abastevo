@@ -6,6 +6,9 @@ import (
 	"time"
 
 	qintel "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/intelligence"
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
 	"github.com/jackc/pgx/v5"
@@ -43,18 +46,56 @@ type serviceEnd struct {
 	day              time.Time
 	odometerM, hourS *int64
 	reason           string
-	// at limits the readings to a past moment; zero is now.
+	// at is the moment of the service; zero is the end of the day, or now.
 	at time.Time
+}
+
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
+// scheduledDue is the due value of the occurrence on the scale of the meter that
+// the asset had at the service which ends it: a replaced or reset meter moves
+// the value, and the schedule stays (BR-MAINT-003). It is unknown after a gap.
+func scheduledDue(history fleet.MeterHistory, open qintel.OpenServicesRow, service, due int64, day, now time.Time, done int64) (int64, bool, error) {
+	zone := companyZone(open.Zone)
+	end := serviceOn(day, zone, done)
+	to := earlier(end.end, now)
+	since, err := sinceService(history, due, serviceOn(open.ServiceDay.Time, zone, service), to, zone)
+	if err != nil || since.last == nil {
+		return due, true, err
+	}
+	carried, known := since.use.Carried(due, since.last.Value)
+	if !known {
+		return 0, false, nil
+	}
+	scale, known, err := scaleOf(history, end, to)
+	return carried + scale, known, err
 }
 
 // endService closes the occurrence and opens the next one from the values of
 // that moment (BR-MAINT-010, BR-MAINT-011). Without a reading in the command
-// it is the last valid one of the asset, and the due value only when the asset
-// has none.
+// it is the last valid one of the asset by then, and the due value only when the
+// asset has none.
 func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, open openService, end serviceEnd) (map[string]any, error) {
 	org := scope.OrgID().String()
+	before, err := qintel.New(tx).OpenServices(ctx, qintel.OpenServicesParams{OrgID: org, PlanID: open.plan, RowLimit: 1})
+	if err != nil {
+		return nil, err
+	}
+	if len(before) == 0 {
+		return nil, app.ErrNotFound
+	}
+	last := before[0].EvaluatedAt.Time.UTC().Add(clockAhead)
 	if end.odometerM == nil && open.dueM != nil || end.hourS == nil && open.dueS != nil {
-		readings, err := qintel.New(tx).LatestServiceReadings(ctx, qintel.LatestServiceReadingsParams{OrgID: org, AssetID: open.asset, At: pgtype.Timestamptz{Time: end.at, Valid: !end.at.IsZero()}})
+		at := end.at
+		if at.IsZero() {
+			at = earlier(serviceOn(end.day, companyZone(before[0].Zone), 0).end, last)
+		}
+		readings, err := qintel.New(tx).LatestServiceReadings(ctx, qintel.LatestServiceReadingsParams{OrgID: org, AssetID: open.asset, At: pgtype.Timestamptz{Time: at, Valid: true}})
 		if err != nil {
 			return nil, err
 		}
@@ -84,17 +125,41 @@ func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 	} else if rule == plan.RebaseScheduled && open.dueDay != nil {
 		from = *open.dueDay
 	}
-	target := func(interval, due, done *int64) *int64 {
+	meters := s.metersOf(tx, scope, open.asset)
+	target := func(kind meter.Kind, interval, due, service, done *int64) (*int64, error) {
 		if interval == nil || due == nil {
-			return nil
+			return nil, nil
 		}
 		if done == nil {
 			done = due
 		}
-		v := plan.RebaseNextMeter(*due, *done, *interval, rule)
-		return &v
+		scheduled, rule := *due, rule
+		if rule == plan.RebaseScheduled {
+			history, err := meters.history(ctx, kind)
+			if err != nil {
+				return nil, err
+			}
+			var known bool
+			if scheduled, known, err = scheduledDue(history, before[0], *service, *due, end.day, last, *done); err != nil {
+				return nil, err
+			}
+			if !known {
+				// The due value has no place on the new meter, so the next
+				// interval starts at the service itself.
+				rule = plan.RebaseActual
+			}
+		}
+		v := plan.RebaseNextMeter(scheduled, *done, *interval, rule)
+		return &v, nil
 	}
-	dueM, dueS := target(open.spec.DistanceIntervalM, open.dueM, end.odometerM), target(open.spec.HourIntervalS, open.dueS, end.hourS)
+	dueM, err := target(meter.Odometer, open.spec.DistanceIntervalM, open.dueM, wide(before[0].ServiceOdometerM), end.odometerM)
+	if err != nil {
+		return nil, err
+	}
+	dueS, err := target(meter.HourMeter, open.spec.HourIntervalS, open.dueS, wide(before[0].ServiceHourS), end.hourS)
+	if err != nil {
+		return nil, err
+	}
 	var dueDay *time.Time
 	if open.spec.TimeIntervalDays != nil || open.spec.TimeIntervalMonths != nil {
 		d := plan.AddIntervalDay(from, open.spec.TimeIntervalMonths, open.spec.TimeIntervalDays)
@@ -109,7 +174,7 @@ func (s *Store) endService(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 	if _, err := s.refreshService(ctx, tx, scope, open.plan, serviceCreated); err != nil {
 		return nil, err
 	}
-	return map[string]any{"closed_occurrence_id": open.id, "closed_state": string(end.state), "next_occurrence_id": next, "next_due_odometer_m": dueM, "next_due_hour_s": dueS}, nil
+	return map[string]any{"closed_occurrence_id": open.id, "closed_state": string(end.state), "next_occurrence_id": next, "next_due_odometer_m": dueValue(dueM), "next_due_hour_s": dueValue(dueS)}, nil
 }
 
 // endServiceOfOrder closes the service that a completed work order did, on the

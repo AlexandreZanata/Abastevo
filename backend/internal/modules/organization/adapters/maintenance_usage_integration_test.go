@@ -61,12 +61,32 @@ func (x payableState) voids(t *testing.T, reading string) {
 }
 
 // since moves the history of the odometer to an opening reading long ago.
-func (x payableState) since(t *testing.T, days int) {
+func (x payableState) since(t *testing.T, days int) { t.Helper(); x.opened(t, float64(days)) }
+
+func (x payableState) opened(t *testing.T, daysAgo float64) {
 	t.Helper()
-	at := time.Now().UTC().AddDate(0, 0, -days).Truncate(time.Microsecond)
+	at := time.Now().UTC().Add(-time.Duration(daysAgo * 24 * float64(time.Hour))).Truncate(time.Microsecond)
 	plantRow(t, x.f, `UPDATE org_meter_readings r SET occurred_at=$3,occurred_submicro=0 FROM org_meter_segments s WHERE (s.org_id,s.opening_reading_id)=(r.org_id,r.id) AND r.org_id=$1 AND s.meter_id IN (SELECT id FROM org_meters WHERE org_id=$1 AND asset_id=$2)`, x.org, x.vehicle.AssetID, at)
 	plantRow(t, x.f, `UPDATE org_meter_segments SET opened_at=$3,opened_submicro=0 WHERE org_id=$1 AND meter_id IN (SELECT id FROM org_meters WHERE org_id=$1 AND asset_id=$2)`, x.org, x.vehicle.AssetID, at)
 	plantRow(t, x.f, `UPDATE org_meters SET installed_at=$3,installed_submicro=0 WHERE org_id=$1 AND asset_id=$2`, x.org, x.vehicle.AssetID, at)
+}
+
+// swaps replaces the odometer some days ago: the old one ends at a value, which
+// was read on it just before, and the new one starts at zero.
+func (x payableState) swaps(t *testing.T, value int64, daysAgo float64) {
+	t.Helper()
+	last := x.reads(t, value, daysAgo+0.0001)
+	old, fresh, opening, segment := x.value(t, `SELECT id::text FROM org_meters WHERE org_id=$1 AND asset_id=$2 AND kind='ODOMETER' AND removed_at IS NULL`, x.vehicle.AssetID), onboardingID(t), onboardingID(t), onboardingID(t)
+	at := time.Now().UTC().Add(-time.Duration(daysAgo * 24 * float64(time.Hour))).Truncate(time.Microsecond)
+	plantRow(t, x.f, `UPDATE org_meters SET removed_at=$3,removal_operation_id=gen_random_uuid() WHERE org_id=$1 AND id=$2`, x.org, old, at)
+	plantRow(t, x.f, `INSERT INTO org_meters SELECT c.* FROM org_meters a,jsonb_populate_record(a,jsonb_build_object('id',$3::text,'installed_at',$4::timestamptz,'removed_at',NULL,'removal_operation_id',NULL)) c WHERE a.org_id=$1 AND a.id=$2`, x.org, old, fresh, at)
+	plantRow(t, x.f, `INSERT INTO org_meter_readings SELECT c.* FROM org_meter_readings a,
+  jsonb_populate_record(a,jsonb_build_object('id',$4::text,'operation_id',$4::text,'meter_id',$3::text,'segment_id',$5::text,'value',0,'occurred_at',$6::timestamptz,'occurred_submicro',0,'state','VALID')) c
+  WHERE a.org_id=$1 AND a.id=(SELECT id FROM org_meter_readings WHERE org_id=$1 AND meter_id=$2 LIMIT 1)`, x.org, old, fresh, opening, segment, at)
+	plantRow(t, x.f, `INSERT INTO org_meter_segments SELECT c.* FROM org_meter_segments a,
+  jsonb_populate_record(a,jsonb_build_object('id',$5::text,'meter_id',$3::text,'opening_reading_id',$4::text,'opened_at',$6::timestamptz)) c WHERE a.org_id=$1 AND a.meter_id=$2`, x.org, old, fresh, opening, segment, at)
+	plantRow(t, x.f, `UPDATE org_meter_segments SET closed_at=$3,closing_kind='REMOVAL',closing_value=$5,closing_reading_id=$4,closing_previous_reading_id=$4,closing_implied_usage=0,closing_operation_id=gen_random_uuid() WHERE org_id=$1 AND meter_id=$2`, x.org, old, at, last, value)
+	x.projected(t)
 }
 
 func (x payableState) plan(t *testing.T, fields map[string]any) (plan, occurrence, state string) {
@@ -148,17 +168,7 @@ func TestServiceStateComesFromTheMeterHistory(t *testing.T) {
 		t.Fatal("a value of the request moved the state", got)
 	}
 	// The odometer breaks at 193 500 000 m yesterday and the new one starts at 0.
-	last := x.reads(t, 193500000, 1.1)
-	old, fresh, opening, segment := x.value(t, `SELECT id::text FROM org_meters WHERE org_id=$1 AND asset_id=$2 AND kind='ODOMETER' AND removed_at IS NULL`, x.vehicle.AssetID), onboardingID(t), onboardingID(t), onboardingID(t)
-	at := time.Now().UTC().AddDate(0, 0, -1).Truncate(time.Microsecond)
-	plantRow(t, x.f, `UPDATE org_meters SET removed_at=$3,removal_operation_id=gen_random_uuid() WHERE org_id=$1 AND id=$2`, x.org, old, at)
-	plantRow(t, x.f, `INSERT INTO org_meters SELECT c.* FROM org_meters a,jsonb_populate_record(a,jsonb_build_object('id',$3::text,'installed_at',$4::timestamptz,'removed_at',NULL,'removal_operation_id',NULL)) c WHERE a.org_id=$1 AND a.id=$2`, x.org, old, fresh, at)
-	plantRow(t, x.f, `INSERT INTO org_meter_readings SELECT c.* FROM org_meter_readings a,
-  jsonb_populate_record(a,jsonb_build_object('id',$4::text,'operation_id',$4::text,'meter_id',$3::text,'segment_id',$5::text,'value',0,'occurred_at',$6::timestamptz,'occurred_submicro',0,'state','VALID')) c
-  WHERE a.org_id=$1 AND a.id=(SELECT id FROM org_meter_readings WHERE org_id=$1 AND meter_id=$2 LIMIT 1)`, x.org, old, fresh, opening, segment, at)
-	plantRow(t, x.f, `INSERT INTO org_meter_segments SELECT c.* FROM org_meter_segments a,
-  jsonb_populate_record(a,jsonb_build_object('id',$5::text,'meter_id',$3::text,'opening_reading_id',$4::text,'opened_at',$6::timestamptz)) c WHERE a.org_id=$1 AND a.meter_id=$2`, x.org, old, fresh, opening, segment, at)
-	plantRow(t, x.f, `UPDATE org_meter_segments SET closed_at=$3,closing_kind='REMOVAL',closing_value=193500000,closing_reading_id=$4,closing_previous_reading_id=$4,closing_implied_usage=0,closing_operation_id=gen_random_uuid() WHERE org_id=$1 AND meter_id=$2`, x.org, old, at, last)
+	x.swaps(t, 193500000, 1)
 	x.reads(t, 700000, 0.01)
 	if got := x.listed(t, plan); got["occurrence_state"] != "OVERDUE" || got["remaining_m"] != float64(-200000) {
 		t.Fatal("use across a replaced odometer", got)
@@ -247,7 +257,7 @@ func TestThirtyDaysWithoutAReadingAreTold(t *testing.T) {
 		t.Fatal("told after 29 days", got)
 	}
 	plantRow(t, x.f, `UPDATE org_meter_readings SET occurred_at=occurred_at-interval '1 day' WHERE org_id=$1 AND value=184000000`, x.org)
-	plantRow(t, x.f, `UPDATE org_maintenance_occurrences SET evaluated_day=evaluated_day-1 WHERE org_id=$1`, x.org)
+	plantRow(t, x.f, `UPDATE org_maintenance_occurrences SET evaluated_day=evaluated_day-1,reading_day=reading_day-1 WHERE org_id=$1`, x.org)
 	w.run(t)
 	w.run(t)
 	if got := w.told(t, "maint.reading.missing") + "|" + w.told(t, "maint.service.overdue"); got != "1|" {
