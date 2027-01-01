@@ -67,6 +67,10 @@ const (
 	ProjectionMaxDays = 30
 )
 
+// ProjectionAheadDays is how far after its reading an estimate is still shown,
+// the longest interval that a plan may have by time.
+const ProjectionAheadDays = 3650
+
 type PlanSpec struct {
 	DistanceIntervalM  *int64
 	DistanceLeadM      *int64
@@ -231,7 +235,17 @@ func Evaluate(in PlanEvalInput) (PlanEvalResult, error) {
 	return out, nil
 }
 
-// RebaseNextMeter returns the next due value under ACTUAL vs SCHEDULED rebase (BR-MAINT-006).
+// AnnouncedDay is the estimate that a company sees. An asset that hardly moves
+// would reach its service after centuries, which announces nothing (BR-MAINT-012).
+func AnnouncedDay(estimate *time.Time, reading time.Time) *time.Time {
+	if estimate == nil || estimate.After(reading.AddDate(0, 0, ProjectionAheadDays)) {
+		return nil
+	}
+	return estimate
+}
+
+// RebaseNextMeter returns the next due value under ACTUAL vs SCHEDULED rebase
+// (BR-MAINT-010). Both values are on the scale of the meter at the service.
 func RebaseNextMeter(scheduledDue, completedMeter, interval int64, rule RebaseRule) int64 {
 	if rule == RebaseScheduled {
 		return scheduledDue + interval

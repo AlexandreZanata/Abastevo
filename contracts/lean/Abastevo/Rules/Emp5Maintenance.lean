@@ -1,10 +1,10 @@
 import Abastevo.Rules.AccessApi
 import Abastevo.Rules.FuelingsMaintenance
 
-/-! Maintenance (`docs/enterprise/contract.md`, B-BR-EMP-574 to 577 and 579, and BR-MAINT-005, 010, 012, 035 and 038 of
-`docs/enterprise/modules/maintenance.md`): the next service, the day that the kilometres announce, who approves a
-repair, the time that a vehicle was stopped and the state of an expiry. The triggers, the quote and the states of a work
-order are the ones of `FuelingsMaintenance`. -/
+/-! Maintenance (`docs/enterprise/contract.md`, B-BR-EMP-574 to 577 and 579, and BR-MAINT-003, 005, 010, 012, 035 and 038 of
+`docs/enterprise/modules/maintenance.md`): the next service and the scale of its meter, the day that the kilometres
+announce, who approves a repair, the time that a vehicle was stopped and the state of an expiry. The triggers, the quote
+and the states of a work order are the ones of `FuelingsMaintenance`. -/
 
 namespace Abastevo.Emp5Maintenance
 
@@ -38,6 +38,75 @@ theorem a_fixed_schedule_never_drifts (interval due : Int) (services : List Int)
 @[rule "B-BR-EMP-574" "BR-MAINT-010"]
 theorem the_real_service_starts_a_whole_interval (interval due last : Int) (services : List Int) :
     dues false interval due (services ++ [last]) = last + interval := by simp [dues, next]
+
+/-! A meter that was replaced or reset goes on from another value, so the same use has two scales. -/
+
+/-- `Carried`: a due value of the meter of the last service on the scale of the meter of now. That one showed `start` at
+the last service and `moved` is the use since then; `last` is what the meter shows now. `none` after a gap. -/
+def carried (due start : Int) (moved : Option Int) (last : Int) : Option Int := moved.map fun m => due - (start + m - last)
+
+/-- A replaced meter leaves the same use until the service, and the same meter leaves the same due value. -/
+@[rule "BR-MAINT-003" "BR-MAINT-010"]
+theorem a_replaced_meter_leaves_the_same_use (due start moved last d : Int) (h : carried due start (some moved) last = some d) :
+    d - last = due - (start + moved) ∧ (last = start + moved → d = due) := by
+  simp only [carried, Option.map_some, Option.some.injEq] at h
+  omega
+
+/-- A fixed schedule goes on across a replaced meter: what is left grows by exactly one interval. -/
+@[rule "BR-MAINT-003" "BR-MAINT-010"]
+theorem a_fixed_schedule_goes_on_after_a_replaced_meter (due start moved last done interval d : Int)
+    (h : carried due start (some moved) last = some d) :
+    next true d done interval - last = due - (start + moved) + interval := by
+  have := (a_replaced_meter_leaves_the_same_use _ _ _ _ _ h).1
+  simp only [next, ite_true]
+  omega
+
+/-- How far a value is from a range. -/
+def apart (v low high : Int) : Int := max (max (low - v) (v - high)) 0
+
+/-- `Scale`: what a value of the end of the day of a service needs to be on the scale on which the service was read.
+`before` and `after` are the last readings before the day and up to its end, and `moved` is the use between them. -/
+def scale (before after : Int) (moved : Option Int) (service : Int) : Option Int :=
+  match moved with
+  | none => if apart service after after ≤ apart service before before then some 0 else none
+  | some m =>
+    if apart service before (before + m) < apart service (after - m) after then some (before + m - after) else some 0
+
+/-- A meter that nobody replaced has one scale, whatever the value of the service. -/
+@[rule "BR-MAINT-003"]
+theorem one_meter_has_one_scale (before moved service : Int) : scale before (before + moved) (some moved) service = some 0 := by
+  simp only [scale]
+  split
+  · simp only [Option.some.injEq]; omega
+  · rfl
+
+/-- A service read on the meter that left that day keeps the scale of that meter, and the use after it is then counted
+from a value of that meter. -/
+@[rule "BR-MAINT-003"]
+theorem a_service_before_the_replacement_keeps_its_meter (before after moved service : Int)
+    (old : before ≤ service ∧ service ≤ before + moved) (new : service < after - moved ∨ after < service) :
+    ∃ d, scale before after (some moved) service = some d ∧ after + d = before + moved := by
+  refine ⟨before + moved - after, ?_, by omega⟩
+  simp only [scale]
+  split
+  · rfl
+  · rename_i far; unfold apart at far; omega
+
+/-- A service read on the meter that entered that day needs no other scale. -/
+@[rule "BR-MAINT-003"]
+theorem a_service_after_the_replacement_uses_the_new_meter (before after moved service : Int)
+    (new : after - moved ≤ service ∧ service ≤ after) : scale before after (some moved) service = some 0 := by
+  simp only [scale]
+  split
+  · rename_i near; unfold apart at near; omega
+  · rfl
+
+/-- After a gap on that day the use is unknown unless the service was read near the meter that stayed. -/
+@[rule "BR-MAINT-003" "BR-MAINT-009"]
+theorem a_gap_on_the_day_of_the_service_is_not_zero (before after service : Int) :
+    scale before after none service = none ↔ apart service before before < apart service after after := by
+  simp only [scale]
+  split <;> simp <;> omega
 
 /-- The days until the kilometres that are left are used, at the pace of the window: `none` without a pace, and with
 readings less than 7 or more than 30 days apart. -/
@@ -91,6 +160,15 @@ theorem more_use_never_delays_the_day (left days used more a b : Int) (up : 0 �
     have v : a * used ≤ a * (used + more) := Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
     have w : (left - more) * days ≤ left * days := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
     omega
+
+/-- `AnnouncedDay`: an estimate of more than ten years, the longest interval by time, announces nothing. -/
+def announced (left days used : Int) : Option Int := (projected left days used).filter (· ≤ 3650)
+
+/-- A vehicle that hardly moves announces no day, and every other estimate is shown as it is. -/
+@[rule "BR-MAINT-012"]
+theorem no_day_is_announced_beyond_ten_years (left days used d : Int) :
+    announced left days used = some d ↔ projected left days used = some d ∧ d ≤ 3650 := by
+  simp only [announced, Option.filter_eq_some_iff, decide_eq_true_eq]
 
 /-! ### The day of the next service (BR-MAINT-005) -/
 
@@ -526,6 +604,39 @@ def projectionCases : Array Json := Id.run do
           (match projected left days used with | none => .null | some d => toJson d))
   return out
 
+def optional : Option Int → Json | none => .null | some d => toJson d
+
+/-- Estimates around ten years, and a vehicle that moved one kilometre in a month. -/
+def announcedCases : Array Json := Id.run do
+  let mut out := #[]
+  for (left, days, used) in ([(300, 30, 100), (365, 10, 1), (366, 10, 1), (521, 7, 1), (522, 7, 1), (1042, 7, 2), (1043, 7, 2),
+      (121000, 30, 1000), (122000, 30, 1000), (9999000, 30, 1000), (99999000, 30, 1000), (1000000000000, 30, 1),
+      (0, 30, 1000), (121000, 6, 1000), (121000, 30, 0)] : List (Int × Int × Int)) do
+    out := out.push (vector (Json.mkObj [("left", toJson left), ("days", toJson days), ("used", toJson used)])
+      (optional (announced left days used)))
+  return out
+
+/-- A due value of 20 000 after use on the same meter, on one that was replaced, on one that was reset and after a gap. -/
+def carriedCases : Array Json := Id.run do
+  let mut out := #[]
+  for due in ([20000, 0] : List Int) do
+    for (start, moved, last) in ([(10000, some 9000, 19000), (10000, some 9000, 600), (10000, some 9000, 0), (10000, some 0, 10000),
+        (10000, some 0, 0), (9000, some 12000, 400), (10000, none, 600)] : List (Int × Option Int × Int)) do
+      out := out.push (vector (Json.mkObj [("due", toJson due), ("start", toJson start), ("moved", optional moved),
+        ("last", toJson last)]) (optional (carried due start moved last)))
+  return out
+
+/-- A day with one meter, with a new one that starts at zero, with one whose values overlap and with a gap. -/
+def scaleCases : Array Json := Id.run do
+  let mut out := #[]
+  for (before, after, moved) in ([(10000, 10300, some 300), (10000, 100, some 300), (10000, 0, some 300), (10000, 10000, some 0),
+      (100, 9000, some 300), (1000, 1100, some 300), (10000, 100, none), (100, 9000, none), (10000, 10000, none)]
+      : List (Int × Int × Option Int)) do
+    for service in ([0, 50, 100, 150, 1000, 1200, 5049, 5050, 5051, 9000, 9999, 10000, 10200, 10300, 10301] : List Int) do
+      out := out.push (vector (Json.mkObj [("before", toJson before), ("after", toJson after), ("moved", optional moved),
+        ("service", toJson service)]) (optional (scale before after moved service)))
+  return out
+
 def holdCases : Array Json := Id.run do
   let mut out := #[]
   let lists : List (List Hold) := [[], [(10, 20)], [(10, 20), (10, 20)], [(10, 20), (20, 30)], [(10, 20), (21, 30)],
@@ -581,6 +692,9 @@ def serviceCases : Array Json := Id.run do
 def vectors : List Vectors :=
   [⟨"emp5/service-rebase", ["B-BR-EMP-574", "BR-MAINT-010"], rebaseCases⟩,
     ⟨"emp5/service-day", ["B-BR-EMP-574", "BR-MAINT-012"], projectionCases⟩,
+    ⟨"emp5/service-announced", ["BR-MAINT-012"], announcedCases⟩,
+    ⟨"emp5/service-carried", ["BR-MAINT-003", "BR-MAINT-010"], carriedCases⟩,
+    ⟨"emp5/service-scale", ["BR-MAINT-003", "BR-MAINT-009"], scaleCases⟩,
     ⟨"emp5/service-interval", ["BR-MAINT-005"], intervalCases⟩,
     ⟨"emp5/expiry-state", ["B-BR-EMP-577", "BR-MAINT-038"], expiryCases⟩,
     ⟨"emp5/stopped-time", ["B-BR-EMP-576"], holdCases⟩,
