@@ -7,9 +7,9 @@ ALTER TABLE org_approval_steps DROP CONSTRAINT org_approval_steps_source_kind_ch
 
 -- The version that the approvals judge: the revision in which the quote of now
 -- was chosen. A hold of the vehicle changes the revision of the order and not the
--- quote. The server before 000701 writes a quote on the order only, also after a
--- return to its version, so the last kept quote counts only while it is the quote
--- of the order. Without one, the order counts its own revision.
+-- quote. Migration 000701 also records selections by an older server.
+-- An order that predates that migration may have no matching history.
+-- In that case use its own revision.
 CREATE FUNCTION org_work_order_quote_version(selected_org UUID,selected_order UUID) RETURNS BIGINT LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT COALESCE((SELECT q.order_revision FROM (
    SELECT x.order_revision,x.supplier_id,x.total_cents,x.valid_until FROM public.org_work_order_quotes x

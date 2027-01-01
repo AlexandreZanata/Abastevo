@@ -148,7 +148,7 @@ func TestAnApprovalDoesNotCountForAQuoteOfTheEarlierServer(t *testing.T) {
 	for name, later := range map[string]struct {
 		cents int64
 		until any
-	}{"another total": {9_000_000, "2099-01-31"}, "another validity": {100_000, "2099-02-28"}, "no validity": {100_000, nil}} {
+	}{"another total": {9_000_000, "2099-01-31"}, "another validity": {100_000, "2099-02-28"}, "no validity": {100_000, nil}, "same terms selected again": {100_000, "2099-01-31"}} {
 		order := x.ask(t, x.owner, save, advanceCommand(t, 0, map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic engine repair"}), 200, "")["result"].(map[string]any)["work_order_id"].(string)
 		x.ask(t, admin, save, advanceCommand(t, 1, map[string]any{"action": "QUOTE", "work_order_id": order, "selected_quote_cents": 100_000, "quote_valid_until": "2099-01-31"}), 200, "")
 		if got := approve(first, order, 2, 100_000); got["state"] != "QUOTED" {
@@ -168,6 +168,12 @@ func TestAnApprovalDoesNotCountForAQuoteOfTheEarlierServer(t *testing.T) {
 			}
 		}
 		listed := x.ask(t, first, "/maintenance/work-orders/review/list", map[string]any{"work_order_id": order}, 200, "")["work_orders"].([]any)[0].(map[string]any)
+		quotes, _ := listed["quotes"].([]any)
+		if len(quotes) != 2 || quotes[0].(map[string]any)["revision"] != float64(3) ||
+			quotes[0].(map[string]any)["selected"] != true || quotes[0].(map[string]any)["total_cents"] != float64(later.cents) ||
+			quotes[1].(map[string]any)["selected"] != false {
+			t.Error(name, "the current quote is missing from the history", quotes)
+		}
 		if a := listed["approvals"].(map[string]any); a["required"] != float64(2) || len(a["given"].([]any)) != 0 || a["open_to_you"] != true {
 			t.Error(name, "an approval of the quote before it", a)
 		}

@@ -30,3 +30,21 @@ CREATE POLICY org_work_order_quotes_scope ON org_work_order_quotes
  USING (org_id=NULLIF(current_setting('anpfuel.org_id',true),'')::uuid)
  WITH CHECK (org_id=NULLIF(current_setting('anpfuel.org_id',true),'')::uuid);
 REVOKE ALL ON org_work_order_quotes FROM PUBLIC;
+
+-- A rolled-back server saves the selection command after updating the order,
+-- without writing the history. Preserve that revision even if the terms match
+-- a previous quote. The current server has already stored all its offers.
+CREATE FUNCTION org_keep_legacy_quote() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ INSERT INTO public.org_work_order_quotes(org_id,work_order_id,order_revision,position,selected,supplier_id,total_cents,valid_until)
+ SELECT w.org_id,w.id,w.revision,1,true,w.supplier_id,w.selected_quote_cents,w.quote_valid_until
+ FROM public.org_work_orders w
+ WHERE (w.org_id,w.id)=(NEW.org_id,NEW.entity_id) AND w.state='QUOTED'
+  AND w.revision::text=NEW.result_json->>'revision' AND w.selected_quote_cents IS NOT NULL
+  AND NOT EXISTS(SELECT 1 FROM public.org_work_order_quotes q
+   WHERE (q.org_id,q.work_order_id,q.order_revision)=(w.org_id,w.id,w.revision));
+ RETURN NEW;
+END $$;
+CREATE TRIGGER org_keep_legacy_quote AFTER INSERT ON org_f6_commands FOR EACH ROW
+ WHEN (NEW.scope_kind='maint.wo.save' AND NEW.result_json ? 'selector_membership_id' AND NOT NEW.result_json ? 'hold_open')
+ EXECUTE FUNCTION org_keep_legacy_quote();
