@@ -79495,7 +79495,7 @@ components:
         subject_id: {type: string}
         item_kind: {type: string}
         expiry_day: {type: string}
-        lead_days: {type: integer}
+        lead_days: {type: integer, maximum: 180}
         document_id: {type: string}
         licence_category: {type: string}
         licence_enabled: {type: boolean}
@@ -79506,6 +79506,9 @@ components:
         asset_ids: {type: array, items: {type: string}}
         incident_report_id: {type: string}
         claim_state: {type: string}
+        compliance_item_id:
+          allOf: [{$ref: '#/components/schemas/EnterpriseUUID'}]
+          description: For COMPLIANCE_SKIP, the tracked expiry that stopped applying. Requires its revision and a reason. An expiry that was skipped or renewed answers a conflict.
     EnterpriseF6AssetDocSaveRequest:
       type: object
       additionalProperties: false

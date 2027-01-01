@@ -345,6 +345,7 @@ func (v *planListRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type planSaveRequest struct {
+	ComplianceItemID   string             `json:"compliance_item_id,omitempty"`
 	OccurrenceID       string             `json:"occurrence_id,omitempty"`
 	ServiceMeterID     string             `json:"service_meter_id,omitempty"`
 	Qualification      *app.Qualification `json:"qualification,omitempty"`
@@ -808,11 +809,11 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			return nil, mappedError(err)
 		}
 		var occurrenceRevision int64
-		if in.OccurrenceID != "" && in.Revision != nil {
+		if (in.OccurrenceID != "" || in.ComplianceItemID != "") && in.Revision != nil {
 			occurrenceRevision = *in.Revision
 		}
 		res, replayed, err := service.SavePlan(ctx, p.Scope, actor, p.MembershipID, app.SavePlanInput{
-			OccurrenceID: in.OccurrenceID, OccurrenceRevision: occurrenceRevision, ServiceMeterID: in.ServiceMeterID,
+			ComplianceItemID: in.ComplianceItemID, OccurrenceID: in.OccurrenceID, OccurrenceRevision: occurrenceRevision, ServiceMeterID: in.ServiceMeterID,
 			Qualification: in.Qualification, OperationID: in.OperationID, Action: in.Action, PlanID: in.PlanID, AssetID: in.AssetID, Name: in.Name,
 			DistanceIntervalM: in.DistanceIntervalM, DistanceLeadM: in.DistanceLeadM, HourIntervalS: in.HourIntervalS, HourLeadS: in.HourLeadS,
 			TimeIntervalDays: in.TimeIntervalDays, TimeIntervalMonths: in.TimeIntervalMonths, TimeLeadDays: in.TimeLeadDays,

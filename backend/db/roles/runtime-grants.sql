@@ -278,7 +278,7 @@ GRANT SELECT, INSERT ON TABLE public.org_checklist_template_versions TO :"runtim
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_checklist_templates TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_closure_requests TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_consolidation_grants TO :"runtime_role";

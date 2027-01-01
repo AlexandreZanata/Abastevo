@@ -63,7 +63,7 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 			res.comp = append(res.comp, app.ComplianceView{
 				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
 				ExpiryDay: c.ExpiryDay, LeadDays: int(c.LeadDays), State: c.State, DocumentID: c.DocumentID,
-				LicenceCategory: c.LicenceCategory, Revision: c.Revision,
+				LicenceCategory: c.LicenceCategory, SkipReason: c.SkipReason, Revision: c.Revision,
 			})
 		}
 		return res, nil
@@ -340,6 +340,8 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			lead := in.LeadDays
 			if lead <= 0 {
 				lead = 30
+			} else if lead > 180 {
+				return app.ErrInvalid
 			}
 			evalDay := time.Now().UTC()
 			if in.EvalDay != "" {
@@ -366,6 +368,20 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 				return mapPGErr(err)
 			}
 			out = map[string]any{"compliance_item_id": id, "state": string(st)}
+		case "COMPLIANCE_SKIP":
+			if !validUUID(in.ComplianceItemID) || in.OccurrenceRevision < 1 || strings.TrimSpace(in.Reason) == "" {
+				return app.ErrInvalid
+			}
+			if err := requireRecords(ctx, tx, org, complianceRecords, in.ComplianceItemID); err != nil {
+				return err
+			}
+			revision, err := qintel.New(tx).SkipCompliance(ctx, qintel.SkipComplianceParams{OrgID: org, ID: in.ComplianceItemID, Revision: in.OccurrenceRevision, Reason: strings.TrimSpace(in.Reason)})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return app.ErrConflict
+			} else if err != nil {
+				return mapPGErr(err)
+			}
+			out = map[string]any{"compliance_item_id": in.ComplianceItemID, "state": string(plan.StateSkipped), "revision": revision}
 		case "INSURANCE_SAVE":
 			id := in.PolicyID
 			if id == "" {

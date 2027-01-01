@@ -127,16 +127,20 @@ type ComplianceView struct {
 	State           string `json:"state"`
 	DocumentID      string `json:"document_id,omitempty"`
 	LicenceCategory string `json:"licence_category,omitempty"`
-	Revision        int64  `json:"revision"`
+	// SkipReason says why the expiry stopped applying (BR-MAINT-038).
+	SkipReason string `json:"skip_reason,omitempty"`
+	Revision   int64  `json:"revision"`
 }
 
 type SavePlanInput struct {
+	// The item that stops applying and, in OccurrenceRevision, its revision.
+	ComplianceItemID   string         `json:"compliance_item_id,omitempty"`
 	OccurrenceID       string         `json:"occurrence_id,omitempty"`
 	OccurrenceRevision int64          `json:"occurrence_revision,omitempty"`
 	ServiceMeterID     string         `json:"service_meter_id,omitempty"`
 	Qualification      *Qualification `json:"qualification,omitempty"`
 	OperationID        string         `json:"operation_id"`
-	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
+	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_SKIP | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
 	PlanID             string         `json:"plan_id,omitempty"`
 	AssetID            string         `json:"asset_id,omitempty"`
 	Name               string         `json:"name,omitempty"`

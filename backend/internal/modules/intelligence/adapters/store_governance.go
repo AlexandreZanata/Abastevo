@@ -38,6 +38,7 @@ const (
 	incidentRecords   recordTable = "org_incident_reports"
 	checklistRecords  recordTable = "org_checklist_runs"
 	occurrenceRecords recordTable = "org_maintenance_occurrences"
+	complianceRecords recordTable = "org_compliance_items"
 	workOrderRecords  recordTable = "org_work_orders"
 	componentRecords  recordTable = "org_fleet_components"
 	insuranceRecords  recordTable = "org_insurance_policies"
