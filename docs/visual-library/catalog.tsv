@@ -15262,3 +15262,516 @@ AV-014831	add	landing	css	.market .fleet-trial a:hover	landing/static/assets/mar
 AV-014832	add	landing	css	.market .fleet-trial a:hover svg	landing/static/assets/market-tables.css
 AV-014833	add	landing	css	.market-invite .fleet-brand svg	landing/static/assets/market-tables.css
 AV-014834	add	landing	token	--mint	landing/static/assets/market-tables.css
+AV-012462	move	portal	css	.landing-home .market-feature	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012463	move	portal	css	.landing-home .mf-links a:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012465	move	portal	css	.mf-total strong	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012466	move	portal	css	.mf-links svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012467	move	portal	css	.landing-home .mf-links a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012618	move	portal	css	.landing-home .market-feature h2	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012619	move	portal	css	.landing-home .market-feature p	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012620	move	portal	css	.landing-home .market-feature small	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012621	move	portal	css	.mf-brand	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012622	move	portal	css	.landing-home .mf-links	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012623	move	portal	css	.landing-home .mf-links a	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012624	move	portal	css	.mf-title	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012625	move	portal	css	.mf-panel	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012626	move	portal	css	.mf-brand span	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012627	move	portal	css	.mf-brand svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012628	move	portal	css	.mf-map	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012629	move	portal	css	.mf-source	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012630	move	portal	css	.mf-total	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014389	move	portal	css	.market-feature .mf-stage[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014390	move	portal	css	.market-feature [hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014391	move	portal	css	.market-feature h2 span	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014392	move	portal	css	.mf-copy	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014393	move	portal	css	.mf-copy small	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014394	move	portal	css	.mf-copy small svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014395	move	portal	css	.mf-df	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014396	move	portal	css	.mf-df:hover	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014397	move	portal	css	.mf-explorer	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014398	move	portal	css	.mf-leader	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014399	move	portal	css	.mf-lights ellipse	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014400	move	portal	css	.mf-links	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014401	move	portal	css	.mf-links a	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014402	move	portal	css	.mf-over[href]	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014403	move	portal	css	.mf-pin path	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014404	move	portal	css	.mf-shadow	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014405	move	portal	css	.mf-stage	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014406	move	portal	css	.mf-surface	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014407	move	portal	css	.mf-tip	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014408	move	portal	css	.mf-title svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014409	move	portal	css	.mf-tools	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014410	move	portal	css	.mf-tools button	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014411	move	portal	css	.mf-tools button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014412	move	portal	css	.mf-tools select	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014414	move	portal	css	.mf-tools:has(span[hidden] + button[hidden]) select	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014415	move	portal	css	.mf-total :is([data-direction=flat], [data-direction=none]) b	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014416	move	portal	css	.mf-total [data-direction=down] b	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014419	move	portal	css	.mf-total [data-direction=none] b	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014421	move	portal	css	.mf-total b	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014423	move	portal	css	@keyframes mf-lift	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014424	move	portal	css	from	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014426	move	portal	element	section.market-feature	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-014433	move	portal	token	--mint	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-012631	move	portal	css	.mf-total > span	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014413	move	portal	css	.mf-tools > span	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014417	move	portal	css	.mf-total [data-direction=down] svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014420	move	portal	css	.mf-total [data-direction=none] svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014422	move	portal	css	.mf-total b svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014434	move	portal	css	.mf-short	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014435	move	portal	css	.mf-total [data-direction=up] svg	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014436	move	portal	css	.mf-wide	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014437	move	portal	css	.mf-pin	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014479	move	portal	css	.market-feature .mf-copy	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014480	move	portal	css	.market-feature .mf-df	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014481	move	portal	css	.market-feature .mf-panel	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014482	move	portal	css	.market-feature .mf-stage	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014483	move	portal	css	.market-feature .mf-tools .mf-choice	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014484	move	portal	css	.market-feature .mf-tools select	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014485	move	portal	css	.mf-choice svg:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014486	move	portal	css	.mf-panel .mf-source	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014487	move	portal	css	.mf-panel .mf-title	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014488	move	portal	css	.mf-panel .mf-tools:not([hidden])	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014489	move	portal	css	.mf-panel .mf-total	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014490	move	portal	css	.mf-panel .mf-total [data-direction=none]	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014491	move	portal	css	.mf-panel .mf-total b	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014492	move	portal	css	.mf-panel .mf-total strong	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014493	move	portal	css	.mf-panel > [aria-live]	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014494	move	portal	css	.mf-tools .mf-hint	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014495	move	portal	css	.mf-tools .mf-hint .mf-click	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014496	move	portal	css	.mf-tools .mf-hint .mf-wide	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014497	move	portal	css	.mf-tools select:focus-visible ~ .mf-choice	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014498	move	portal	css	.mf-tools select:is(:hover,:focus-visible) ~ .mf-choice	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014499	move	portal	css	.mf-tools:has(button:not([hidden])) .mf-choice svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.css
+AV-014835	add	landing	renderer	mountPriceOverview	landing/static/assets/price-overview.js
+AV-014836	add	landing	renderer	mountPriceOverview.all	landing/static/assets/price-overview.js
+AV-014837	add	landing	renderer	mountPriceOverview.line	landing/static/assets/price-overview.js
+AV-014838	add	landing	renderer	mountPriceOverview.line.el	landing/static/assets/price-overview.js
+AV-014839	add	landing	renderer	mountPriceOverview.q	landing/static/assets/price-overview.js
+AV-014840	add	landing	renderer	mountPriceOverview.refresh	landing/static/assets/price-overview.js
+AV-014841	add	landing	renderer	mountPriceOverview.refresh.row	landing/static/assets/price-overview.js
+AV-014842	add	landing	renderer	mountPriceOverview.renderQuick	landing/static/assets/price-overview.js
+AV-014843	add	landing	renderer	mountPriceOverview.renderRanking	landing/static/assets/price-overview.js
+AV-014844	add	landing	renderer	mountPriceOverview.showAll	landing/static/assets/price-overview.js
+AV-014845	add	landing	renderer	mountPriceOverview.showRegion	landing/static/assets/price-overview.js
+AV-014846	add	landing	renderer	mountPriceOverview.statePrices	landing/static/assets/price-overview.js
+AV-014847	add	landing	renderer	mountPriceOverview.toggle	landing/static/assets/price-overview.js
+AV-014848	add	portal	css	#all-ufs	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014849	add	portal	css	#state-list .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014850	add	portal	css	#state-list .uf	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014851	add	portal	css	#state-list a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014852	add	portal	css	#state-list a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014853	add	portal	css	#state-list b	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014854	add	portal	css	#state-list li	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014855	add	portal	css	.actions	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014856	add	portal	css	.actions .primary	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014857	add	portal	css	.actions .primary:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014858	add	portal	css	.actions .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014859	add	portal	css	.actions a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014860	add	portal	css	.actions a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014861	add	portal	css	.actions a:last-child .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014862	add	portal	css	.app-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014863	add	portal	css	.blue	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014864	add	portal	css	.card-title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014865	add	portal	css	.card-title .flag	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014866	add	portal	css	.card-title .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014867	add	portal	css	.card-title a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014868	add	portal	css	.card-title a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014869	add	portal	css	.choices	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014870	add	portal	css	.choices input:checked+span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014871	add	portal	css	.choices input:focus-visible+span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014872	add	portal	css	.choices label	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014873	add	portal	css	.choices label span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014874	add	portal	css	.choices label:hover span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014875	add	portal	css	.city-action svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014876	add	portal	css	.city-controls	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014877	add	portal	css	.city-controls .app-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014878	add	portal	css	.city-search	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014879	add	portal	css	.city-search svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014880	add	portal	css	.cyan	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014881	add	portal	css	.extend	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014882	add	portal	css	.extend:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014883	add	portal	css	.extend[aria-expanded=true] svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014884	add	portal	css	.fleet-link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014885	add	portal	css	.fleet-link:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014886	add	portal	css	.fuel-icon	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014887	add	portal	css	.fuel-icon svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014888	add	portal	css	.fuel-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014889	add	portal	css	.fuel-name small	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014890	add	portal	css	.fuels .fuel-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014891	add	portal	css	.fuels [data-field=count]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014892	add	portal	css	.fuels [data-field=high]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014893	add	portal	css	.fuels [data-field=low]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014894	add	portal	css	.fuels [data-field=mean]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014895	add	portal	css	.fuels tbody tr:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014896	add	portal	css	.fuels tbody tr:not([hidden])	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014897	add	portal	css	.fuels td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014898	add	portal	css	.fuels td:not([data-field=mean])	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014899	add	portal	css	.fuels td[data-field=count]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014900	add	portal	css	.fuels td[data-field=count]:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014901	add	portal	css	.fuels td[data-field=high]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014902	add	portal	css	.fuels td[data-field=high]:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014903	add	portal	css	.fuels td[data-field=low]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014904	add	portal	css	.fuels td[data-field=low]:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014905	add	portal	css	.fuels td[data-field=mean]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014906	add	portal	css	.fuels th button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014907	add	portal	css	.fuels th button svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014908	add	portal	css	.fuels th button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014909	add	portal	css	.fuels th[aria-sort=descending] button:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014910	add	portal	css	.fuels th[aria-sort] button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014911	add	portal	css	.fuels th[aria-sort] button:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014912	add	portal	css	.fuels th[aria-sort] svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014913	add	portal	css	.fuels thead th:not(:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014914	add	portal	css	.fuels thead tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014915	add	portal	css	.fuels tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014916	add	portal	css	.fuels tr[data-key]:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014917	add	portal	css	.green	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014918	add	portal	css	.hub .prices .choices input	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014919	add	portal	css	.hub .prices .city-controls .city-search input	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014920	add	portal	css	.hub .prices .city-controls select	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014921	add	portal	css	.hub .prices .city-search input	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014922	add	portal	css	.hub .prices .form-row	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014923	add	portal	css	.hub .prices .form-row .finder	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014924	add	portal	css	.hub .prices .form-row input	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014925	add	portal	css	.hub .prices .form-row input:focus	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014926	add	portal	css	.hub .prices .form-row label	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014927	add	portal	css	.hub .prices .form-row select	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014928	add	portal	css	.hub .prices .form-row select:focus	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014929	add	portal	css	.hub .prices .form-row>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014930	add	portal	css	.hub .prices .fuels	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014931	add	portal	css	.hub .prices .fuels .endicon	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014932	add	portal	css	.hub .prices .fuels :is(td,th)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014933	add	portal	css	.hub .prices .fuels :is(td,th):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014934	add	portal	css	.hub .prices .fuels :is(td,th):last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014935	add	portal	css	.hub .prices .fuels tbody	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014936	add	portal	css	.hub .prices .fuels tbody tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014937	add	portal	css	.hub .prices .fuels tbody tr td:not([data-field=mean])	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014938	add	portal	css	.hub .prices .fuels tbody tr td[data-field=count]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014939	add	portal	css	.hub .prices .fuels tbody tr td[data-field=low]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014940	add	portal	css	.hub .prices .fuels tbody tr td[data-field=mean]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014941	add	portal	css	.hub .prices .fuels tbody tr:not([hidden])	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014942	add	portal	css	.hub .prices .fuels td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014943	add	portal	css	.hub .prices .fuels td a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014944	add	portal	css	.hub .prices .fuels td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014945	add	portal	css	.hub .prices .fuels td:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014946	add	portal	css	.hub .prices .fuels th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014947	add	portal	css	.hub .prices .fuels th button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014948	add	portal	css	.hub .prices .fuels thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014949	add	portal	css	.hub .prices .fuels thead th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014950	add	portal	css	.hub .prices .fuels tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014951	add	portal	css	.hub .prices .opening	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014952	add	portal	css	.hub .prices .ranking-wrap .station-legal-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014953	add	portal	css	.hub .prices .ranking-wrap :is(table,tbody)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014954	add	portal	css	.hub .prices .ranking-wrap :is(td,th)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014955	add	portal	css	.hub .prices .ranking-wrap a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014956	add	portal	css	.hub .prices .ranking-wrap td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014957	add	portal	css	.hub .prices .ranking-wrap td .tag	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014958	add	portal	css	.hub .prices .ranking-wrap td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014959	add	portal	css	.hub .prices .ranking-wrap td:nth-child(2)>span.muted:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014960	add	portal	css	.hub .prices .ranking-wrap thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014961	add	portal	css	.hub .prices .ranking-wrap thead tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014962	add	portal	css	.hub .prices .ranking-wrap tr :is(th,td):nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014963	add	portal	css	.hub .prices .ranking-wrap tr :is(th,td):nth-child(6)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014964	add	portal	css	.hub .prices .ranking-wrap tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014965	add	portal	css	.hub .prices .ranking-wrap tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014966	add	portal	css	.hub .prices .ranking-wrap tr td:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014967	add	portal	css	.hub .prices .ranking-wrap tr td:not(.num)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014968	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(1)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014969	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014970	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(2)>span.muted	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014971	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(3)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014972	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014973	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(5)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014974	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(6)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014975	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(6):not(:has(.tag))	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014976	add	portal	css	.hub .prices .ranking-wrap tr td:nth-child(7)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014977	add	portal	css	.hub .prices .ranking-wrap tr th:nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014978	add	portal	css	.hub .prices .region select	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014979	add	portal	css	.hub .prices .region select:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014980	add	portal	css	.hub .prices .station-table	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014981	add	portal	css	.hub .prices .station-table table	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014982	add	portal	css	.hub .prices .station-table tbody	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014983	add	portal	css	.hub .prices .station-table tbody td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014984	add	portal	css	.hub .prices .station-table thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014985	add	portal	css	.hub .prices .station-table thead tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014986	add	portal	css	.hub .prices .station-table tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014987	add	portal	css	.hub .prices .station-table tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014988	add	portal	css	.hub .prices .station-table tr td:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014989	add	portal	css	.hub .prices .station-table tr td:not(.num)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014990	add	portal	css	.hub .prices .station-table tr td:nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014991	add	portal	css	.hub .prices .station-table tr td:nth-child(3)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014992	add	portal	css	.hub .prices .station-table tr td:nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014993	add	portal	css	.hub .prices .station-table:has(table[hidden])	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014994	add	portal	css	.hub .prices .stats table	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014995	add	portal	css	.hub .prices .stats tbody	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014996	add	portal	css	.hub .prices .stats tbody tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014997	add	portal	css	.hub .prices .stats tbody tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014998	add	portal	css	.hub .prices .stats tbody tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-014999	add	portal	css	.hub .prices .stats tbody tr td:not(:first-child):before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015000	add	portal	css	.hub .prices .stats thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015001	add	portal	css	.hub .prices .table-frame .fuels :is(th,td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015002	add	portal	css	.hub .prices .table-frame .fuels thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015003	add	portal	css	.hub .prices .table-frame :is(td,th)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015004	add	portal	css	.hub .prices .table-frame :is(th,td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015005	add	portal	css	.hub .prices .table-frame :is(th,td):last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015006	add	portal	css	.hub .prices .table-frame td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015007	add	portal	css	.hub .prices .table-frame th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015008	add	portal	css	.hub .prices .table-frame tr:hover td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015009	add	portal	css	.hub .prices .table-frame tr:last-child td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015010	add	portal	css	.hub .prices .town-frame .city-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015011	add	portal	css	.hub .prices .town-frame :is(th,td)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015012	add	portal	css	.hub .prices .town-frame tbody tr .average	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015013	add	portal	css	.hub .prices .town-frame tbody tr .city-n	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015014	add	portal	css	.hub .prices .town-frame tbody tr .high	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015015	add	portal	css	.hub .prices .town-frame tbody tr :is(.low,.average,.high)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015016	add	portal	css	.hub .prices .town-frame tbody tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015017	add	portal	css	.hub .prices .town-frame tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015018	add	portal	css	.hub .prices .town-frame tr td:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015019	add	portal	css	.hub .prices h2	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015020	add	portal	css	.hub .prices table[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015021	add	portal	css	.hub .prices tr[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015022	add	portal	css	.hub .prices-market .market-feature .mf-stage[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015023	add	portal	css	.hub .prices-market .market-feature .mf-tools .mf-choice[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015024	add	portal	css	.hub .prices-market .market-feature .mf-tools .mf-click[hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015025	add	portal	css	.hub .prices-market .market-feature .mf-tools select	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015026	add	portal	css	.hub .towns .table-frame td.average	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015027	add	portal	css	.hub .towns .town-frame table	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015028	add	portal	css	.hub .towns .town-frame tbody	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015029	add	portal	css	.hub-precos .app-invite	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015030	add	portal	css	.links-under	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015031	add	portal	css	.links-under a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015032	add	portal	css	.links-under a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015033	add	portal	css	.method	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015034	add	portal	css	.method .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015035	add	portal	css	.no-sample	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015036	add	portal	css	.no-sample a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015037	add	portal	css	.no-sample a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015038	add	portal	css	.no-sample small	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015039	add	portal	css	.no-sample summary	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015040	add	portal	css	.no-sample>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015041	add	portal	css	.no-sample>div>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015042	add	portal	css	.no-sample[open] summary svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015043	add	portal	css	.orange	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015044	add	portal	css	.parity	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015045	add	portal	css	.parity a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015046	add	portal	css	.parity a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015047	add	portal	css	.period	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015048	add	portal	css	.period i	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015049	add	portal	css	.period svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015050	add	portal	css	.pink	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015051	add	portal	css	.portal-nav a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015052	add	portal	css	.portal-nav-inner	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015053	add	portal	css	.price-face	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015054	add	portal	css	.price-face img	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015055	add	portal	css	.price-face span:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015056	add	portal	css	.price-face span:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015057	add	portal	css	.price-face strong	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015058	add	portal	css	.price-face strong small	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015059	add	portal	css	.price-face strong.no-average	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015060	add	portal	css	.price-face>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015061	add	portal	css	.prices #state-limits	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015062	add	portal	css	.prices #state-list	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015063	add	portal	css	.prices #state-list li:nth-child(n+10)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015064	add	portal	css	.prices #state-list.all li:nth-child(n+10)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015065	add	portal	css	.prices .block	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015066	add	portal	css	.prices .finder>.sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015067	add	portal	css	.prices .fuels tr[data-key]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015068	add	portal	css	.prices .hero-copy	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015069	add	portal	css	.prices .hero-copy b	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015070	add	portal	css	.prices .hero-copy h1 br	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015071	add	portal	css	.prices .hero-copy h1 br:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015072	add	portal	css	.prices .hero-copy h1#title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015073	add	portal	css	.prices .hero-copy h1#title br	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015074	add	portal	css	.prices .hero-copy h1#title.long	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015075	add	portal	css	.prices .hero-copy h1#title.long br	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015076	add	portal	css	.prices .hero-copy p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015077	add	portal	css	.prices .method	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015078	add	portal	css	.prices .method h3	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015079	add	portal	css	.prices .method p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015080	add	portal	css	.prices .more-detail	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015081	add	portal	css	.prices .more-detail .table-wrap	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015082	add	portal	css	.prices .more-detail summary	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015083	add	portal	css	.prices .more-detail summary:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015084	add	portal	css	.prices .more-detail summary:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015085	add	portal	css	.prices .more-detail table th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015086	add	portal	css	.prices .more-detail[open] summary:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015087	add	portal	css	.prices .opening	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015088	add	portal	css	.prices .parity a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015089	add	portal	css	.prices .parity h3	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015090	add	portal	css	.prices .parity p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015091	add	portal	css	.prices .price-face .no-average	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015092	add	portal	css	.prices .ranking .station-legal-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015093	add	portal	css	.prices .ranking-wrap .num	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015094	add	portal	css	.prices .ranking-wrap tbody td:nth-child(2)>a:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015095	add	portal	css	.prices .ranking-wrap td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015096	add	portal	css	.prices .section-row p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015097	add	portal	css	.prices .station-table .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015098	add	portal	css	.prices .station-table .station-legal-name	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015099	add	portal	css	.prices .station-table :is(td,th):last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015100	add	portal	css	.prices .station-table a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015101	add	portal	css	.prices .station-table a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015102	add	portal	css	.prices .station-table tbody td:first-child > a:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015103	add	portal	css	.prices .station-table td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015104	add	portal	css	.prices .station-table th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015105	add	portal	css	.prices .station-table tr td .frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015106	add	portal	css	.prices .station-table tr td a.frequency-link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015107	add	portal	css	.prices .station-table tr td:nth-child(3)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015108	add	portal	css	.prices .stats caption	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015109	add	portal	css	.prices .stats p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015110	add	portal	css	.prices .stats summary	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015111	add	portal	css	.prices .stats table thead th	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015112	add	portal	css	.prices .stats table tr td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015113	add	portal	css	.prices .stats tbody tr td:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015114	add	portal	css	.prices .sum-bottom	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015115	add	portal	css	.prices .summary .stats	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015116	add	portal	css	.prices .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015117	add	portal	css	.prices .town-icon	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015118	add	portal	css	.prices .towns .city-name>a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015119	add	portal	css	.prices [data-prices-status]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015120	add	portal	css	.prices [hidden]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015121	add	portal	css	.prices [id]	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015122	add	portal	css	.prices button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015123	add	portal	css	.prices h1#title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015124	add	portal	css	.prices h1#title.long	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015125	add	portal	css	.prices h3	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015126	add	portal	css	.prices p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015127	add	portal	css	.prices p.intro	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015128	add	portal	css	.prices p.missing	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015129	add	portal	css	.prices ul	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015130	add	portal	css	.prices-market	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015131	add	portal	css	.prices-market .market-feature	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015132	add	portal	css	.prices-market .market-feature .mf-links a:not(:hover):last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015133	add	portal	css	.prices-market .market-feature :focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015134	add	portal	css	.prices-ready .fallback	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015135	add	portal	css	.quick	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015136	add	portal	css	.quick .spread	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015137	add	portal	css	.quick .spread b	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015138	add	portal	css	.quick .spread span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015139	add	portal	css	.quick .spread>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015140	add	portal	css	.quick .spread>div:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015141	add	portal	css	.ranking [data-ranking]>p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015142	add	portal	css	.ranking td a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015143	add	portal	css	.ranking td a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015144	add	portal	css	.ranking-wrap .tag	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015145	add	portal	css	.ranking-wrap :is(th,td):first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015146	add	portal	css	.ranking-wrap :is(th,td):nth-child(2)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015147	add	portal	css	.ranking-wrap :is(th,td):nth-child(4)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015148	add	portal	css	.ranking-wrap td:nth-child(2) br	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015149	add	portal	css	.ranking-wrap td:nth-child(2)>span.muted	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015150	add	portal	css	.ranking-wrap thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015151	add	portal	css	.ranking-wrap tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015152	add	portal	css	.ranking-wrap tr:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015153	add	portal	css	.region	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015154	add	portal	css	.region svg	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015155	add	portal	css	.region svg:first-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015156	add	portal	css	.region svg:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015157	add	portal	css	.resources	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015158	add	portal	css	.resources details	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015159	add	portal	css	.resources details a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015160	add	portal	css	.resources details a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015161	add	portal	css	.resources details div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015162	add	portal	css	.resources details[open] .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015163	add	portal	css	.resources details[open] a .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015164	add	portal	css	.resources summary	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015165	add	portal	css	.resources summary::-webkit-details-marker	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015166	add	portal	css	.section-row	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015167	add	portal	css	.spread	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015168	add	portal	css	.spread b	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015169	add	portal	css	.spread span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015170	add	portal	css	.spread>div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015171	add	portal	css	.spread>div+div	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015172	add	portal	css	.state-shape	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015173	add	portal	css	.station-table thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015174	add	portal	css	.station-table tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015175	add	portal	css	.sum-bottom	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015176	add	portal	css	.sum-bottom .sym	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015177	add	portal	css	.sum-bottom a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015178	add	portal	css	.sum-bottom a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015179	add	portal	css	.sum-bottom span	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015180	add	portal	css	.table-frame	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015181	add	portal	css	.town-frame tbody tr	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015182	add	portal	css	.town-frame tbody tr:last-child	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015183	add	portal	css	.town-frame thead	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015184	add	portal	css	.town-frame tr .city-action	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015185	add	portal	css	.town-frame tr .small-sample	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015186	add	portal	css	.towns #city-status	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015187	add	portal	css	.towns .average:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015188	add	portal	css	.towns .city-action	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015189	add	portal	css	.towns .city-action button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015190	add	portal	css	.towns .city-action button:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015191	add	portal	css	.towns .city-n:after	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015192	add	portal	css	.towns .city-name a	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015193	add	portal	css	.towns .city-name a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015194	add	portal	css	.towns .high:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015195	add	portal	css	.towns .low:before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015196	add	portal	css	.towns .no-sample p	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015197	add	portal	css	.towns .section-row	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015198	add	portal	css	.towns .small-sample	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015199	add	portal	css	.towns .table-frame td	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015200	add	portal	css	.towns :is(.low,.average,.high):before	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015201	add	portal	css	.violet	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015202	add	portal	css	.yellow	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015203	add	portal	css	:nth-child(4))	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015204	add	portal	css	:scope	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015205	add	portal	css	[data-ranking].limited tbody tr:nth-child(n+6)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015206	add	portal	css	body.hub .prices .resources h2	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015207	add	portal	css	body.hub-precos .prices	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015208	add	portal	css	body:not(.prices-ready) .city-controls	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015209	add	portal	css	body:not(.prices-ready) .explorer	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015210	add	portal	css	body:not(.prices-ready) .fuels th button	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015211	add	portal	css	body:not(.prices-ready) .prices #state-list li:nth-child(n+10)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015212	add	portal	css	body:not(.prices-ready) .town-frame	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015213	add	portal	css	body:not(.prices-ready) :is(.region,.choices,.extend)	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015214	add	portal	element	#market-heading	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015215	add	portal	element	#mf-aura	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015216	add	portal	element	#mf-edge	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015217	add	portal	element	#mf-face	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015218	add	portal	element	#mf-grain	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015219	add	portal	element	#mf-jade	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015220	add	portal	element	#mf-land	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015221	add	portal	element	#mf-picked	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015222	add	portal	element	#mf-rim	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015223	add	portal	element	#abastevo-mercado	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015224	add	portal	element	#cidades	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015225	add	portal	element	#city-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015226	add	portal	element	#city-period	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015227	add	portal	element	#city-results	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015228	add	portal	element	#city-search	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015229	add	portal	element	#city-status	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015230	add	portal	element	#conteudo	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015231	add	portal	element	#estados	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015232	add	portal	element	#explorar-precos	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015233	add	portal	element	#fonte	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015234	add	portal	element	#fuel-rank	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015235	add	portal	element	#fuel-state	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015236	add	portal	element	#menores	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015237	add	portal	element	#more-cities	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015238	add	portal	element	#prices-caption	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015239	add	portal	element	#prices-fuel	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015240	add	portal	element	#prices-order	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015241	add	portal	element	#prices-q	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015242	add	portal	element	#prices-suggestions	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015243	add	portal	element	#rank-title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015244	add	portal	element	#region	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015245	add	portal	element	#regional-link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015246	add	portal	element	#resumo	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015247	add	portal	element	#state-help	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015248	add	portal	element	#state-limits	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015249	add	portal	element	#state-list	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015250	add	portal	element	#state-more	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015251	add	portal	element	#state-title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015252	add	portal	element	#summary-caption	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015253	add	portal	element	#title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015254	add	portal	element	#town-title	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015255	add	portal	element	section	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015256	add	portal	element	section.explorer.block	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015257	add	portal	element	section.opening	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015258	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/market-feature.html	backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html
+AV-015259	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/price-overview.html	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.html
+AV-015260	add	portal	template	priceFleet	backend/internal/modules/enterpriseexport/portalgen/price_overview.go
+AV-015261	add	portal	token	--display	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015262	add	portal	token	--green-light	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015263	add	portal	token	--hair	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015264	add	portal	token	--jade	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015265	add	portal	token	--link	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css
+AV-015266	add	portal	token	--quiet	backend/internal/modules/enterpriseexport/portalgen/assets/price-overview.css

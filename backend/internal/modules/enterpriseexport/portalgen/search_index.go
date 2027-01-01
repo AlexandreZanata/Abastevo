@@ -403,7 +403,7 @@ const GeneratorRevision = "2026-12-30-citable-price-pages"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {
-	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate + footerTemplate
+	return priceTemplate + priceFleetTemplate() + templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate + footerTemplate
 }
 
 // GenerationKey identifies every non-data input of a generation: generator
@@ -418,6 +418,7 @@ func GenerationKey(opts Options) (string, error) {
 	}
 	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%t\x00%t\x00%d\x00%d\x00", GeneratorRevision, opts.SiteURL, strings.TrimRight(opts.LandingURL, "/"), opts.Indexable, opts.OfficialOnly, opts.MaxPages, opts.MaxBytes)
 	if len(opts.MarketRoutes) > 0 {
+		hash.Write([]byte(fleetEdition))
 		if err := json.NewEncoder(hash).Encode(opts.MarketRoutes); err != nil {
 			return "", err
 		}

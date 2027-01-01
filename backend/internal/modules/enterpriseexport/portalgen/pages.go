@@ -148,7 +148,7 @@ func (g *generator) generatePrecos(summaries []analytics.Summary, rankings []ana
 			Title: "Preços por região", HeadTitle: head, Description: composeDescription(parts...),
 			Active: "precos", Crumbs: []crumb{{Label: "Preços", Current: true}}, LastMod: g.dataDate, Survey: g.rowsSurvey(national),
 		}),
-		National: national, Rankings: views, States: stateLinks(summaries, states), FuelHubs: g.orderedFuelHubs(),
+		Overview: g.makeOverview("BR", national, nil), National: national, Rankings: views, States: stateLinks(summaries, states), FuelHubs: g.orderedFuelHubs(),
 		SearchRelease: g.searchRelease, SearchFuels: g.searchFuels,
 	}
 	pt := g.locales[defaultPortalLocale]
@@ -261,7 +261,7 @@ func (g *generator) generateStates(summaries []analytics.Summary, rankings []ana
 			g.forumRegionModule(uf, ""),
 			g.priceGuides(" em "+ufName(uf), codes),
 		}
-		data := statePage{pageBase: base, UF: uf, Name: ufName(uf), Summaries: stateSummaries, Rankings: views, Municipalities: links, NoDataCities: noData}
+		data := statePage{pageBase: base, Overview: g.makeOverview(uf, stateSummaries, links), SearchRelease: g.searchRelease, UF: uf, Name: ufName(uf), Summaries: stateSummaries, Rankings: views, Municipalities: links, NoDataCities: noData}
 		data.MarketHref = g.exchangeRoutes(uf, base.Route, hasData)
 		pt := g.locales[defaultPortalLocale]
 		data.Answer = g.openingAnswer(pt, pt.inState(uf), stateSummaries, 0, false)

@@ -40,8 +40,20 @@ func portalStyles() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return bytes.Join([][]byte{css, inviteCSS, footerCSS}, []byte("\n")), nil
+	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS}, []byte("\n")), nil
 }
+
+//go:embed assets/market-feature.html
+var sharedFleet string
+
+//go:embed assets/price-overview.html
+var priceTemplate string
+
+//go:embed assets/market-feature.css
+var fleetCSS []byte
+
+//go:embed assets/price-overview.css
+var overviewCSS []byte
 
 //go:embed assets/portal.css
 var embeddedAssets embed.FS
@@ -322,6 +334,7 @@ type consultarPage struct {
 }
 
 type precosPage struct {
+	Overview   *priceOverview
 	MarketHref string
 	pageBase
 	FuelHubs      []fuelHubLink
@@ -337,7 +350,9 @@ type precosPage struct {
 }
 
 type statePage struct {
-	MarketHref string
+	Overview      *priceOverview
+	SearchRelease string
+	MarketHref    string
 	pageBase
 	NoDataCities   []municipalityLink
 	UF             string
@@ -443,6 +458,10 @@ type observation struct {
 
 type generator struct {
 	priceRoutes, marketRoutes map[string]string
+	priceStates               []stateLink
+	priceFigures              map[string]map[string]summaryRow
+	fleetMonth                string
+	fleetOptions              []fleetOption
 
 	opts             Options
 	outDir           string
@@ -604,7 +623,7 @@ func Generate(opts Options) (Result, error) {
 	g.languageGroups = map[string][]languageLink{}
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
-		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
+		"priceData": jsonPriceData, "brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
 		"msg":              portalLocale.text,
 		"frequencyLabel":   func(r *gasolineFrequency) string { return r.label(g.locales[defaultPortalLocale]) },
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
@@ -816,6 +835,9 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
+		return Result{}, err
+	}
+	if err := g.prepareOverview(latestSummaries, stateStations); err != nil {
 		return Result{}, err
 	}
 	if err := g.generatePrecos(latestSummaries, latestRankings, stations, stateStations); err != nil {

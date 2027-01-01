@@ -350,16 +350,6 @@ export function build(options = {}) {
     const jsHash = computeHash(jsContent);
     const fingerprintedJsName = `main.${jsHash}.js`;
 
-    const searchSourcePath = path.join(tmpDir, 'search.js');
-    let searchContent = null;
-    let searchHash = null;
-    let fingerprintedSearchName = null;
-    if (fs.existsSync(searchSourcePath)) {
-      searchContent = fs.readFileSync(searchSourcePath);
-      searchHash = computeHash(searchContent);
-      fingerprintedSearchName = `search.${searchHash}.js`;
-    }
-
     const contributorsSourcePath = path.join(tmpDir, 'contributors.js');
     let contributorsContent = null;
     let fingerprintedContributorsName = null;
@@ -414,7 +404,7 @@ export function build(options = {}) {
         return './' + roadAssets.get(name).name;
       });
       for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css', 'market-feature.css', 'market-feature.js']) {
-        const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
+        const dir = name.endsWith('.js') ? tmpDir : name === 'market-feature.css' ? sharedAssets : path.join(staticDir, 'assets');
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
         addRoadAsset(name, content);
       }
@@ -449,6 +439,26 @@ export function build(options = {}) {
     if (!fs.existsSync(cssPath)) {
       throw new Error('static/assets/styles.css not found');
     }
+    const searchSourcePath = path.join(tmpDir, 'search.js');
+    let searchContent = null;
+    let searchHash = null;
+    let fingerprintedSearchName = null;
+    if (fs.existsSync(searchSourcePath)) {
+      searchContent = fs.readFileSync(searchSourcePath);
+      // The portal consumes a single fingerprinted ES module. Use the
+      // same compiled interaction and mesh as this specific home release.
+      const overview = fs.readFileSync(path.join(staticDir, 'assets', 'price-overview.js'), 'utf8');
+      const feature = roadAssets.get('market-feature.js')?.content.replace(/export\s*\{\s*\};?\s*$/, '') || '';
+      const mesh = roadAssets.get('market-geo-BR.json')?.name;
+      const init = mesh ? `if (document.querySelector('.prices-market')) {
+        document.querySelector('.prices-market .market-feature').dataset.mesh = '/assets/${mesh}';
+        ${feature}
+      }` : '';
+      searchContent = Buffer.concat([searchContent, Buffer.from('\n' + overview + '\n' + init)]);
+      searchHash = computeHash(searchContent);
+      fingerprintedSearchName = `search.${searchHash}.js`;
+    }
+
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
     const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
     const cssContent = Buffer.concat([fs.readFileSync(cssPath), fs.readFileSync(path.join(sharedAssets, 'app-invite.css')),

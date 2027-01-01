@@ -70,45 +70,7 @@ const hubTemplates = `
 {{template "foot" .}}{{end}}
 
 {{define "precos"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <div class="page-head">
-    <div>
-      <h1>Preços por combustível</h1>
-      {{if .Answer}}<p class="lead" data-answer>{{.Answer}}</p>{{else}}<p>Compare os preços encontrados nos postos pesquisados pela ANP.</p>{{end}}
-    </div>
-  </div>
-  <div class="head-controls">
-    <div class="head-filters">
-      {{if .States}}<details class="picker" name="hub-picker"><summary><span class="ico ico-pin" aria-hidden="true"></span><span class="search-label">Região: </span>Brasil</summary><ul><li><a href="/precos/" aria-current="page">Brasil</a></li>{{range .States}}<li><a href="{{.Href}}">{{.Name}} ({{.Code}})</a></li>{{end}}</ul></details>{{end}}
-      {{if .Period}}<p class="chip"><span class="ico ico-calendar" aria-hidden="true"></span><span class="search-label">Pesquisa de </span>{{surveyLabel}}</p>{{end}}
-    </div>
-    <a class="quiet-link" href="/metodologia/#media-da-amostra">Como calculamos a média</a>
-  </div>
-  <h2>Resumo nacional</h2>
-  {{template "priceSummary" (summaryTable .National .Period)}}
-  <p class="note-inline"><span class="ico ico-info" aria-hidden="true"></span><span>Cálculo do Abastevo com dados da ANP, em R$ por litro salvo indicação. Os preços podem ter mudado desde a coleta, e a amostra não cobre todos os postos.</span></p>
-  <p class="arrow-row">{{if .MarketHref}}<a class="arrow-link" href="{{.MarketHref}}">Ver a frota do Brasil no Abastevo Mercado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .SearchFuels}}<a class="arrow-link" href="#explorar-precos">Ver preços posto a posto <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}{{if .States}}<a class="arrow-link" href="#estados">Comparar por estado <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
-  {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
-    <h2 id="explorar-precos">Explorar preços por combustível</h2>
-    <div class="form-row">
-      <div><label for="prices-fuel">Combustível</label><select id="prices-fuel" data-prices-fuel>{{range .SearchFuels}}<option value="{{.Code}}">{{.Label}} ({{.Count}} postos)</option>{{end}}</select></div>
-      <div><label for="prices-order">Ordem</label><select id="prices-order" data-prices-order><option value="asc">Menor preço primeiro</option><option value="desc">Maior preço primeiro</option></select></div>
-      <div class="finder"><label for="prices-q">Posto, CNPJ, cidade ou estado</label><input id="prices-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="prices-suggestions" placeholder="Ex.: Sorriso, Paraná ou Ipiranga"><ul id="prices-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
-    </div>
-    <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-prices-status role="status" aria-live="polite">A busca interativa requer JavaScript; os resumos acima funcionam sem ela.</p>
-    <div class="table-wrap" data-prices-results role="region" aria-labelledby="prices-caption"><table data-prices-table hidden><caption id="prices-caption">Preço de cada posto na pesquisa ANP mais recente; não é preço ao vivo</caption><thead><tr><th scope="col">Posto</th><th scope="col">Cidade/UF</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th></tr></thead><tbody data-prices-body></tbody></table></div>
-  </section>{{end}}
-  {{if .FuelHubs}}<h2>Preço por combustível</h2>
-  <ul class="rows">{{range .FuelHubs}}<li><a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a><span class="row-meta">{{brl .Min}} a {{brl .Max}} por {{unitShort .Unit}} na amostra nacional</span></li>{{end}}{{if .ParityHref}}<li><a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a><span class="row-meta">Relação entre as médias da amostra</span></li>{{end}}{{if .BulletinHref}}<li><a href="{{.BulletinHref}}">Boletim da gasolina por estado</a><span class="row-meta">Cidade com a menor e com a maior média em cada estado</span></li>{{end}}</ul>{{end}}
-  <h2 id="estados">Estados</h2>
-  {{if .States}}{{template "stateRows" .States}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem resumo estadual.</strong></div></div>{{end}}
-  <h2>Menores preços encontrados na amostra</h2>
-  {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div></div>{{end}}
-  {{template "modules" .}}
-  <p>Resumo derivado; não é uma estatística oficial da ANP nem um preço ao vivo.</p>
-  {{template "priceSource" .}}
-</main>
+{{template "priceOverview" .}}
 {{template "foot" .}}{{end}}
 
 {{define "fiscalizacao"}}{{template "head" .}}{{template "crumbs" .}}

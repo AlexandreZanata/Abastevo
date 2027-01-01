@@ -84,6 +84,7 @@ var (
 // root-relatively when the landing shares the portal origin. Any other
 // root-relative link must resolve to an artifact file.
 var LandingRoutes = map[string]bool{
+	"/mercado/pro/": true, "/assets/art/ai-pump-384w.5bfb52fc.webp": true,
 	"/assets/fonts/manrope-latin-wght.a30ddcd3.woff2":       true,
 	"/assets/fonts/source-sans-3-latin-wght.19143dca.woff2": true,
 	"/assets/language-picker.0b779891.css":                  true, "/assets/language-picker.0a6803bb.js": true,

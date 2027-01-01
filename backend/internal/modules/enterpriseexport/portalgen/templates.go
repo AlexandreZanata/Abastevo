@@ -57,7 +57,7 @@ const templates = `
   <meta property="article:modified_time" content="{{.ArticleModified}}">
   {{end}}{{end}}{{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}  {{if .CSSURL}}<link rel="stylesheet" href="{{.CSSURL}}">{{end}}
 </head>
-<body{{with .Hub}} class="hub hub-{{.}}"{{end}}>
+<body{{if .Hub}} class="hub hub-{{.Hub}}"{{else if eq .IndexFacts.Family "state"}} class="hub hub-precos"{{end}}>
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
@@ -312,22 +312,7 @@ const templates = `
 </div>{{else}}<div class="notice"><strong>Sem postos nesta amostra.</strong></div>{{end}}{{end}}
 
 {{define "state"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Preços em {{.Name}} ({{.UF}})</h1>
-  {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
-  <p class="{{if .Answer}}muted{{else}}lead{{end}}">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>{{if .MarketHref}}
-  <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
-  <h2>Resumo por combustível</h2>
-  {{template "summary" (summaryTable .Summaries .Period)}}
-  {{template "parityLine" .Parity}}
-  {{template "comparison" .Comparison}}
-  {{if .Rankings}}<h2>Menores preços encontrados na amostra</h2>{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="notice"><strong>Sem ranking estadual.</strong></div>{{end}}
-  <h2>Municípios</h2>
-  {{if .Municipalities}}<div class="grid cards">{{range .Municipalities}}<article class="card"><h3><a href="{{.Href}}">{{.Name}}</a></h3><p>{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra</p>{{if .Insufficient}}<p><span class="tag tag-warn">Amostra insuficiente (mínimo 5)</span></p>{{end}}</article>{{end}}</div>{{else}}<div class="notice"><strong>Sem municípios com resumo.</strong></div>{{end}}
-  {{if .NoDataCities}}<section class="link-module"><h2>Cidades sem preço na pesquisa ANP mais recente</h2><p class="muted">Postos cadastrados na ANP, sem observação nesta pesquisa; a ausência não significa preço zero.</p><ul class="link-list">{{range .NoDataCities}}<li><a href="{{.Href}}">Postos em {{.Name}}</a> <span class="muted">{{.Stations}} {{plural .Stations "posto" "postos"}}</span></li>{{end}}</ul></section>{{end}}
-  {{template "modules" .}}
-  {{template "priceSource" .}}
-</main>
+{{template "priceOverview" .}}
 {{template "foot" .}}{{end}}
 
 {{define "municipality"}}{{template "head" .}}{{template "crumbs" .}}

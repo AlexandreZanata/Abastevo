@@ -421,6 +421,7 @@ function place(row: { mn?: string; u?: string }): string {
 }
 
 interface FinderOptions {
+  fixedArea?: SearchScope | null;
   stations: boolean;
   locale?: PortalSearchLocale;
   onChange: () => void;
@@ -509,7 +510,7 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
     } catch {
       return;
     }
-    const next: typeof items = placeSuggestions(value, index.municipalities, scope && scope.kind === 'city' ? null : scope, MAX_SUGGESTIONS, options.locale)
+    const next: typeof items = placeSuggestions(value, index.municipalities, options.fixedArea ?? (scope?.kind === 'city' ? null : scope), MAX_SUGGESTIONS, options.locale)
       .filter(() => !(scope && scope.kind === 'city'))
       .map((suggestion) => ({
         label: suggestion.label,
@@ -1140,7 +1141,9 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
   };
   let ticket = 0;
   const locale = portalSearchLocale(section);
-  const finder = setupFinder(section, doc, store, { stations: false, locale, onChange: () => void render() });
+  const uf = section.dataset.uf;
+  const fixedArea: SearchScope | null = uf && VALID_UFS.has(uf) ? { kind: 'uf', uf, label: UF_NAMES[uf] } : null;
+  const finder = setupFinder(section, doc, store, { stations: false, locale, fixedArea, onChange: () => void render() });
   if (!finder) return;
 
   const render = async (): Promise<void> => {
@@ -1152,7 +1155,7 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
       const shard = await store.prices(fuel.value);
       if (id !== ticket) return;
       const descending = order.value === 'desc';
-      const rows = filterPrices(shard.rows, finder.query(), finder.scope(), descending ? 'desc' : 'asc');
+      const rows = filterPrices(shard.rows, finder.query(), finder.scope() ?? fixedArea, descending ? 'desc' : 'asc');
       body.replaceChildren(...rows.slice(0, MAX_TABLE_ROWS).map((row) => {
         const tr = doc.createElement('tr');
         const name = doc.createElement('td');
@@ -1170,10 +1173,10 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
         const option = fuel.selectedOptions.item(0);
         const label = option?.dataset.fuelLabel ?? shard.label;
         const unit = option?.dataset.fuelUnit ?? unitLabel(shard.unit);
-        status.textContent = priceStatus(locale, label, unit, rows.length, descending, finder.scope());
+        status.textContent = priceStatus(locale, label, unit, rows.length, descending, finder.scope() ?? fixedArea);
         return;
       }
-      const where = finder.scope() ? ` em ${finder.scope()?.label}` : ' no Brasil';
+      const where = finder.scope() ? ` em ${finder.scope()?.label}` : fixedArea ? ' ' + (section.dataset.place ?? 'em ' + fixedArea.uf) : ' no Brasil';
       status.textContent = rows.length === 0
         ? `Nenhum preço de ${shard.label} encontrado${where}.`
         : `${shard.label} por ${unitLabel(shard.unit)}${where}: ${rows.length} ${plural(rows.length, 'posto', 'postos')}, ${order.value === 'desc' ? 'maior' : 'menor'} preço primeiro${rows.length > MAX_TABLE_ROWS ? ` (mostrando ${MAX_TABLE_ROWS})` : ''}.`;
@@ -1183,6 +1186,14 @@ function setupPrices(section: HTMLElement, doc: Document, store: SearchStore): v
       status.textContent = locale?.copy.unavailable ?? 'Preços indisponíveis nesta publicação.';
     }
   };
+  if (fixedArea) section.addEventListener('pick-city', (event) => {
+    const city = (event as CustomEvent<SearchScope>).detail;
+    if (!fixedArea || city?.kind !== 'city' || city.uf !== fixedArea.uf) return;
+    finder.dismiss();
+    finder.setQuery('');
+    finder.setScope(city);
+    void render();
+  });
   fuel.addEventListener('change', () => void render());
   order.addEventListener('change', () => void render());
   void render();

@@ -37,6 +37,8 @@ function init(card: HTMLElement) {
   const total = card.querySelector('.mf-total strong')!;
   const change = card.querySelector<HTMLElement>('.mf-total span')!;
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const overview = card.closest<HTMLElement>('.prices-market');
+  const detail = card.querySelector<HTMLAnchorElement>('.mf-links a:last-child')!;
   let current = 'BR';
 
   function preview(id?: string) {
@@ -53,6 +55,7 @@ function init(card: HTMLElement) {
     preview();
     if (current === id || !options.has(id)) return;
     current = select.value = id;
+    if (overview) detail.href = id === 'BR' ? '/mercado/' : '/mercado/' + id.toLowerCase() + '/';
     compact.textContent = id === 'BR' ? options.get(id)!.text : id;
     const data = options.get(id)!.dataset;
     title.textContent = data.title!;
@@ -83,6 +86,7 @@ function init(card: HTMLElement) {
     if (!event.persisted && desktop.matches) select.value = current;
   });
   select.value = current;
+  if (overview?.dataset.start) choose(overview.dataset.start);
   select.addEventListener('change', () => choose(select.value));
   reset.addEventListener('click', () => {
     select.focus({ preventScroll: true });
@@ -100,6 +104,17 @@ function init(card: HTMLElement) {
           || box[2] <= 0 || box[3] <= 0 || rows.length !== 27 || new Set(rows.map(row => row.id)).size !== 27
           || Object.keys(paths).length !== 27 || options.size !== 28) throw new Error('Invalid edition');
       map.setAttribute('viewBox', box.join(' '));
+      const shape = document.querySelector<SVGSVGElement>('.prices .state-shape');
+      if (shape && overview?.dataset.start && paths[overview.dataset.start]) {
+        const outline = paths[overview.dataset.start];
+        const coords = [...outline.matchAll(/(\d+),(\d+)/g)];
+        const x = coords.map(match => Number(match[1]));
+        const y = coords.map(match => Number(match[2]));
+        if (x.length && /^M[0-9,MZ ]+Z$/.test(outline)) {
+          shape.setAttribute('viewBox', [Math.min(...x), Math.min(...y), Math.max(...x)-Math.min(...x), Math.max(...y)-Math.min(...y)].join(' '));
+          shape.querySelector('path')!.setAttribute('d', outline);
+        }
+      }
       // Draw the small Federal District last at its shared edge with Goiás.
       for (const { id, total, count, name } of rows.sort((a, b) => Number(a.id === 'DF') - Number(b.id === 'DF'))) {
         const option = options.get(id);
@@ -143,6 +158,7 @@ function init(card: HTMLElement) {
       void load();
     }, { rootMargin: '500px' });
     observer.observe(card);
+    if (overview) observer.observe(document.querySelector('.prices .opening')!);
   }
 }
 
