@@ -13,7 +13,7 @@ from pathlib import Path
 from support import HOME, INVENTED, READER, Case, needs_namespaces, needs_reader
 from test_replay import Replay
 
-from market_audit import admission, cases, matrix, synthetic
+from market_audit import admission, cases, matrix, replay, synthetic
 from market_audit.report import Problem
 
 REQUIRED = {
@@ -70,6 +70,9 @@ class List(unittest.TestCase):
         for group in ("fleet", "renavam"):
             for case in matrix.Bench.cases(group):
                 self.assertNotIn(case.make().files, inputs.values(), case.name)
+
+    def test_every_refusal_of_the_importer_is_known_here(self):
+        self.assertEqual(replay.REFUSALS, synthetic.importer("update").DRIFT)
 
     def test_every_defect_has_a_proposed_correction(self):
         for defect in matrix.Bench.cases("defects"):

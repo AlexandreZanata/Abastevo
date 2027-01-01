@@ -26,6 +26,7 @@ DRIFT = {
     "invalid_archive",
     "duplicate",
     "mismatch",
+    "missing_place",
 }
 FIELDS = ("kind", "month", "sha256", "url", "id")
 

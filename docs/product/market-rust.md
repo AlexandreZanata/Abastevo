@@ -55,8 +55,10 @@ Exit status 1 carries a single JSON diagnostic on stderr. Inspect `kind`
 and `month` for the affected source, or `inputs` with an empty month for
 manifest/output problems. Error codes distinguish invalid_input,
 invalid_digest, invalid_archive, invalid_schema, invalid_location,
-invalid_count, duplicate, mismatch, output_exists and io. The diagnostic
-does not contain the failing row, a local filename or a URL.
+invalid_count, duplicate, mismatch, missing_place, output_exists and io.
+The [incident table](market-health.md#format-changes-and-recovery) says what
+each one means. The diagnostic does not contain the failing row, a local
+filename or a URL.
 
 ## Limits and changes in source format
 

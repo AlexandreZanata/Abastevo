@@ -14,6 +14,16 @@ Use the repository's seven-character IBGE code, matching only an unambiguous
 state plus normalized name or an explicit versioned alias. Municipalities
 without ANP observations stay eligible. Never estimate a missing month.
 
+* **B-BR-MARKET-INGEST-01 · Comparable months.** The month before and the same
+  month one year before must have a count for exactly the municipalities of
+  the current month, or no files at all. Otherwise the UF and Brazil would
+  show a movement that did not happen, so the edition is refused with
+  `missing_place` and the month without the municipality. Only a municipality
+  that IBGE created after the compared month could be an exception. The
+  [IBGE table](../../backend/internal/platform/municipalities/ibge-municipalities.json)
+  has no creation dates, so that edition is refused too. Accepting it needs
+  the IBGE date in the table first, then a change of this rule.
+
 ## BUC-MARKET-IMPORT — prepare a local review
 
 Discover municipal and state workbooks in the annual catalog. Download only
@@ -119,9 +129,10 @@ deployment. An unpublished current month, a missing member of a published
 pair or removal of a previously verified month aborts preparation. A historical
 month entirely absent from the catalog and previously unseen yields a gap.
 A municipality first appearing during the series has nulls before its first
-observation. Preserve the last reviewed release on failure and investigate the
-reported month, file or geography. Verify changed source hashes before
-preparing [the local edition](market.md).
+observation, and the edition waits while one of the compared months is among
+them (B-BR-MARKET-INGEST-01). Preserve the last reviewed release on failure
+and investigate the reported month, file or geography. Verify changed source
+hashes before preparing [the local edition](market.md).
 
 The cache holds content-addressed raw workbooks, validated monthly summaries
 and `receipts.json` with source URLs, SHA-256, acquisition timestamps, parsing

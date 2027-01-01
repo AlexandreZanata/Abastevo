@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 
 type Counts = [u64; 21];
 type Table = HashMap<String, Counts>;
+type History = [Option<u64>; 13];
 
 struct Types<'a> {
     labels: &'a [String; 21],
@@ -32,7 +33,7 @@ pub struct Place<'a> {
     types: Types<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     annual_types: Option<Types<'a>>,
-    history: [Option<u64>; 13],
+    history: History,
 }
 
 #[derive(Serialize)]
@@ -204,12 +205,39 @@ fn reconcile(
     Ok(residual)
 }
 
+// A monthly and an annual variation need the same municipalities on both
+// sides. The IBGE table has no creation dates, so a new code has no exception.
+fn comparable(
+    history: &HashMap<String, History>,
+    geo: &Geography,
+) -> std::result::Result<(), (usize, Error)> {
+    let cities: Vec<_> = history
+        .iter()
+        .filter(|(code, _)| geo.cities.contains_key(*code))
+        .map(|(_, months)| months)
+        .collect();
+    for base in [0, 11] {
+        if cities.iter().all(|months| months[base].is_none()) {
+            continue;
+        }
+        for (absent, present) in [(base, 12), (12, base)] {
+            if cities
+                .iter()
+                .any(|months| months[absent].is_none() && months[present].is_some())
+            {
+                return Err((absent, Error::MissingPlace));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn prepare<'a>(
     inputs: &'a Inputs,
     geo: &'a Geography,
 ) -> std::result::Result<Fleet<'a>, Failure> {
     let mut sources = Vec::new();
-    let mut history: HashMap<String, [Option<u64>; 13]> = HashMap::new();
+    let mut history: HashMap<String, History> = HashMap::new();
     let mut annual = Table::new();
     let mut current = Table::new();
     let mut unassigned = 0;
@@ -237,6 +265,11 @@ pub fn prepare<'a>(
         } else if index == 12 {
             current = cities;
         }
+    }
+    if let Err((index, error)) = comparable(&history, geo) {
+        return Err(inputs
+            .get(&inputs.months[index], Kind::City)?
+            .failure(error));
     }
     let mut places = BTreeMap::new();
     for (code, counts) in current {
@@ -335,5 +368,41 @@ mod tests {
         );
         assert_eq!(reconcile(&mut cities, states, &geo, Some(63)).unwrap(), 21);
         assert!(!cities.contains_key("unknown-SP"));
+    }
+
+    fn series(rows: [(&str, History); 2]) -> HashMap<String, History> {
+        let mut history = HashMap::from(rows.map(|(code, months)| (code.to_owned(), months)));
+        // UFs and Brazil have a count in every observed month.
+        history.insert("BR".into(), [Some(9000); 13]);
+        history
+    }
+
+    #[test]
+    fn a_variation_needs_the_same_municipalities_on_both_sides() {
+        let geo = Geography::new().unwrap();
+        let full: History = std::array::from_fn(|i| Some(100 + i as u64));
+        let other = full.map(|n| n.map(|n| 2 * n));
+        let without = |absent: &[usize]| {
+            let mut months = other;
+            for &month in absent {
+                months[month] = None;
+            }
+            comparable(&series([("5107925", full), ("5107909", months)]), &geo)
+        };
+        assert_eq!(without(&[]), Ok(()));
+        for month in [0, 11, 12] {
+            assert_eq!(without(&[month]), Err((month, Error::MissingPlace)));
+        }
+        // No variation uses the months between them.
+        assert_eq!(without(&[1, 5, 10]), Ok(()));
+        // A month without files has no variation either.
+        let mut gap = full;
+        gap[0] = None;
+        gap[11] = None;
+        let twice = gap.map(|n| n.map(|n| 2 * n));
+        assert_eq!(
+            comparable(&series([("5107925", gap), ("5107909", twice)]), &geo),
+            Ok(())
+        );
     }
 }

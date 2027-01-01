@@ -28,6 +28,7 @@ enum Error {
     InvalidArchive,
     Duplicate,
     Mismatch,
+    MissingPlace,
     OutputExists,
     Io,
 }

@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -307,6 +308,42 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(status["reason"], "invalid_schema")
             self.assertNotIn("private", self.health.read_text())
             self.assertEqual(self.previous, self.initial.read_bytes())
+
+    def test_every_refusal_of_the_reader_leaves_a_receipt_and_the_serving_edition(self):
+        source = (
+            Path(__file__).resolve().parents[1]
+            / "station-prep/src/bin/prepare_market/main.rs"
+        ).read_text()
+        names = re.search(r"enum Error \{(.*?)\}", source, re.DOTALL)[1]
+        codes = {
+            re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+            for name in re.findall(r"\w+", names)
+        }
+        # These two are faults of this host, not of a source.
+        self.assertEqual(update.DRIFT, codes - {"output_exists", "io"})
+        for code in sorted(update.DRIFT):
+            with (
+                self.subTest(code),
+                patch("subprocess.run") as run,
+                patch("sources.collect", return_value=self.inputs),
+            ):
+                self.inputs["sources"][0]["sha256"] = "2" * 64
+                words = {"error": code, "month": MONTH, "kind": "city"}
+                run.return_value.returncode = 1
+                run.return_value.stderr = json.dumps(words).encode()
+                self.assertEqual(1, update.main(self.argv))
+                receipt = json.loads(self.health.read_bytes())
+                self.assertEqual(
+                    ("drift", code), (receipt["status"], receipt["reason"])
+                )
+                self.assertIn(
+                    {"kind": "city", "month": MONTH, "status": "error", "reason": code},
+                    receipt["sources"],
+                )
+                self.assertEqual(
+                    self.previous, (self.current / "manifest.json").read_bytes()
+                )
+                self.assertEqual(self.previous, self.initial.read_bytes())
 
 
 class CanaryTests(unittest.TestCase):

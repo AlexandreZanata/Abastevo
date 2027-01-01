@@ -507,6 +507,29 @@ FLEET = (
         rows("city", lambda r: remove_place(r)),
         "mismatch",
     ),
+    *(
+        Case(
+            f"coverage-{name}",
+            "reject",
+            f"Municipality absent from both workbooks of {title}",
+            missing_place(month),
+            "missing_place",
+            "city",
+        )
+        for name, title, month in (
+            ("previous-month", "the month before", "2026-09"),
+            ("year-ago", "the same month one year before", "2025-10"),
+        )
+    ),
+    Case(
+        "coverage-other-month",
+        "review",
+        "Municipality absent from both workbooks of a month that no variation uses",
+        missing_place("2026-04"),
+        "accepted",
+        audit="review",
+        finds="place-without-observation",
+    ),
     Case(
         "place-becomes-zero",
         "review",
@@ -885,32 +908,6 @@ def missing_label(value):
 
 
 DEFECTS = (
-    Defect(
-        "coverage-previous-month",
-        "Municipality absent from both workbooks of the comparison month",
-        missing_place("2026-09"),
-        now="accepted",
-        wanted="refused",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="UF and Brazil publish a growth that did not happen.",
-        priority="P1",
-        fix="fleet.rs, `prepare`: compare the municipalities of the month before with those of the current one, and refuse the edition with its own code when one is absent.",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
-    Defect(
-        "coverage-year-ago",
-        "Municipality absent from both workbooks of the same month one year before",
-        missing_place("2025-10"),
-        now="accepted",
-        wanted="refused",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="UF and Brazil publish an annual growth that did not happen.",
-        priority="P1",
-        fix="fleet.rs, `prepare`: the same rule for the annual base. A new code with an IBGE date is the only exception.",
-        audit="review",
-        finds="variation-with-another-coverage",
-    ),
     Defect(
         "missing-label-capitals",
         "Missing description written in capitals",

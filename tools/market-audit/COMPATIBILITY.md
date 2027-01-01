@@ -91,7 +91,8 @@ for the editions already prepared, and `verify` on the new one.
 |---|---|---|
 | A past month has no files | the scheduled path refuses, the reader leaves it empty | `one past-month-unlisted`, `one month-missing` |
 | Only one of the two files | refused | `one month-half-missing` |
-| A municipality left both files of the month before, or of one year before | **accepted, with a false growth of the UF and of Brazil.** `verify` asks for a review | `one coverage-previous-month`, `one coverage-year-ago` |
+| A municipality left both files of the month before, or of one year before | refused, `missing_place` | `one coverage-previous-month`, `one coverage-year-ago` |
+| A municipality left both files of another month | accepted, the month stays empty. `verify` asks for a review | `one coverage-other-month` |
 | Every count of a month repeats the month before | accepted | `one month-repeated` |
 | RENAVAM repeats the files of the month before | accepted | `python3 -m unittest discover -s tests -k test_the_renavam_files_of_the_earlier_month_under_a_new_name` |
 
@@ -113,7 +114,9 @@ Evidence to accept: the IBGE publication with the new code and its date, the sam
 code in both Senatran files, a decision about the past months, and the UF total
 unchanged by the substitution. A new municipality starts without a past. Its
 first months must be empty, not zero, and the older municipality keeps its own
-history. Counts are never moved by similarity of names.
+history. The table has no creation dates, so the reader refuses the edition with
+`missing_place` while the month before, or the same month one year before, does
+not have the new municipality. Counts are never moved by similarity of names.
 
 ## The change of year
 
