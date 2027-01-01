@@ -121,7 +121,7 @@ Shared enum values:
 ### BR-005 — Search Requires Imported Data
 **GIVEN** the local database has zero imported `SurveyWeek` records  
 **WHEN** the user opens the prices of a place\
-**THEN** the app shows no price, asks for a survey week and opens the week picker, where a week is downloaded (BR-018)\
+**THEN** the app shows no ANP price and asks for a survey week, with a button to the week picker, where a week is downloaded (BR-018)\
 **AND** the search for a state or a city still answers from the catalog on the phone, with no price ([B-BR-MEX-07](vehicles-and-occurrences.md))\
 **AND** must not execute an empty FTS query
 
