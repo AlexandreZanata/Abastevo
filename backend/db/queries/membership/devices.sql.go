@@ -317,7 +317,7 @@ func (q *Queries) InsertDeviceCommand(ctx context.Context, arg InsertDeviceComma
 }
 
 const lateIntakeEnrollment = `-- name: LateIntakeEnrollment :one
-SELECT e.state,e.revocation_class,e.source_type,e.enrolled_at,e.revoked_at,m.state AS membership_state,m.ended_at,
+SELECT e.state,e.revocation_class,e.source_type,e.enrolled_at,e.revoked_at,m.state AS membership_state,m.ended_at,m.suspended_at,
  EXISTS(SELECT 1 FROM org_device_enrollments x WHERE x.org_id=e.org_id AND x.key_id=e.key_id AND x.state='REVOKED' AND x.revocation_class='LOST_OR_COMPROMISED') AS barred
 FROM org_device_enrollments e JOIN org_memberships m ON(m.org_id,m.id)=(e.org_id,e.membership_id)
 WHERE e.org_id=CAST($1::text AS uuid) AND e.id=CAST($2::text AS uuid)
@@ -345,6 +345,7 @@ type LateIntakeEnrollmentRow struct {
 	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
 	MembershipState string             `json:"membership_state"`
 	EndedAt         pgtype.Timestamptz `json:"ended_at"`
+	SuspendedAt     pgtype.Timestamptz `json:"suspended_at"`
 	Barred          bool               `json:"barred"`
 }
 
@@ -369,6 +370,7 @@ func (q *Queries) LateIntakeEnrollment(ctx context.Context, arg LateIntakeEnroll
 		&i.RevokedAt,
 		&i.MembershipState,
 		&i.EndedAt,
+		&i.SuspendedAt,
 		&i.Barred,
 	)
 	return i, err

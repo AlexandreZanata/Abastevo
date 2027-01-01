@@ -42,8 +42,9 @@ func (s *DeviceStore) CheckLateIntakeDeviceTx(ctx context.Context, tx pgx.Tx, sc
 // CheckLateIntakeDeviceDBTX keeps the normal intake lock order (account →
 // personal proof → capability snapshot → root → exact period) and grants no
 // membership, role, record or receipt authority. Only a period revoked
-// ACCESS_ENDED whose key was never revoked LOST_OR_COMPROMISED in this
-// organization is a late source (B-BR-EMP-302, EDR-199).
+// ACCESS_ENDED, or the enrolled one of a suspended member, whose key was never
+// revoked LOST_OR_COMPROMISED in this organization is a late source
+// (BR-OFFL-011, B-BR-EMP-302, EDR-199).
 func (s *DeviceStore) CheckLateIntakeDeviceDBTX(ctx context.Context, tx database.OrgDBTX, scope kernel.OrgScope, a app.DeviceActor, member, enrollment string) (app.LateIntakeDevice, time.Time, error) {
 	if !s.ready() {
 		return app.LateIntakeDevice{}, time.Time{}, app.ErrRegisterUnavailable
@@ -127,29 +128,45 @@ func (s *DeviceStore) lateIntake(ctx context.Context, tx database.OrgDBTX, scope
 	if row.Barred || row.RevocationClass == string(d.LostOrCompromised) {
 		return app.LateIntakeDevice{}, app.ErrDeviceRevoked
 	}
-	// A still-enrolled period is current, never late.
-	if row.State != string(d.DeviceRevoked) || row.RevocationClass != string(d.AccessEnded) {
-		return app.LateIntakeDevice{}, app.ErrEmployeeNotFound
-	}
 	enrolled, e := deviceStamp(row.EnrolledAt)
 	if e != nil {
 		return app.LateIntakeDevice{}, e
 	}
-	revoked, e := deviceStamp(row.RevokedAt)
-	if e != nil {
-		return app.LateIntakeDevice{}, e
-	}
-	out := app.LateIntakeDevice{End: app.LateEndDevice, EndedAt: revoked}
-	switch row.SourceType {
-	case "COMMAND":
-	case "MEMBERSHIP":
-		ended, e := deviceStamp(row.EndedAt)
-		if e != nil || row.MembershipState != string(d.MembershipEnded) || ended.After(revoked) {
+	var out app.LateIntakeDevice
+	switch {
+	case row.State == string(d.DeviceEnrolled) && row.MembershipState == string(d.MembershipSuspended) && row.SuspendedAt.Valid:
+		// The suspension below is the end.
+	case row.State != string(d.DeviceRevoked) || row.RevocationClass != string(d.AccessEnded):
+		// A still-enrolled period is current, never late.
+		return app.LateIntakeDevice{}, app.ErrEmployeeNotFound
+	default:
+		revoked, e := deviceStamp(row.RevokedAt)
+		if e != nil {
+			return app.LateIntakeDevice{}, e
+		}
+		switch row.SourceType {
+		case "COMMAND":
+			out = app.LateIntakeDevice{End: app.LateEndDevice, EndedAt: revoked}
+		case "MEMBERSHIP":
+			ended, e := deviceStamp(row.EndedAt)
+			if e != nil || row.MembershipState != string(d.MembershipEnded) || ended.After(revoked) {
+				return app.LateIntakeDevice{}, app.ErrRegisterUnavailable
+			}
+			out = app.LateIntakeDevice{End: app.LateEndMembership, EndedAt: ended}
+		default:
 			return app.LateIntakeDevice{}, app.ErrRegisterUnavailable
 		}
-		out = app.LateIntakeDevice{End: app.LateEndMembership, EndedAt: ended}
-	default:
-		return app.LateIntakeDevice{}, app.ErrRegisterUnavailable
+	}
+	// The access of a suspended member stopped at the suspension, whatever
+	// ended it later.
+	if row.SuspendedAt.Valid {
+		suspended, e := deviceStamp(row.SuspendedAt)
+		if e != nil {
+			return app.LateIntakeDevice{}, e
+		}
+		if out.EndedAt.IsZero() || suspended.Before(out.EndedAt) {
+			out = app.LateIntakeDevice{End: app.LateEndMembership, EndedAt: suspended}
+		}
 	}
 	if out.EndedAt.Before(enrolled) || out.Validate() != nil {
 		return app.LateIntakeDevice{}, app.ErrRegisterUnavailable

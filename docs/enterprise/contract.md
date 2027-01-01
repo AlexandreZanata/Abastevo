@@ -5097,6 +5097,7 @@ Evidence.
 - **B-BR-EMP-302 — Intake-only late source.** A device whose exact
   enrollment period was revoked `ACCESS_ENDED` — by the end of its membership
   (EMP-IDN-010) or by an `ACCESS_ENDED` revocation command (EMP-IDN-015) —
+  or whose member is suspended while it stays enrolled (BR-OFFL-011)
   keeps an intake-only source for operations sealed to that period, through
   the existing signed route only. The source needs current personal proof
   (active, non-managed account, live family and token, signing key bound to
@@ -5107,11 +5108,13 @@ Evidence.
   read: every current route, including the signed review-results read, keeps
   refusing the ended member. A key revoked `LOST_OR_COMPROMISED` is refused as
   a whole with `DEVICE_REVOKED` before any claim, receipt, audit or fact; an
-  unknown, foreign or still-enrolled period keeps its existing refusal.
+  unknown or foreign period, and the enrolled one of an active member, keep
+  their existing refusal.
 - **B-BR-EMP-303 — Server history decides; device time is evidence.** The
   access end instant E is the membership's `ended_at` when the enrollment was
-  revoked by the membership end, else the enrollment's `revoked_at`. The
-  window W is `policies.intake_window_days` of the settings version in force
+  revoked by the membership end, else the enrollment's `revoked_at`. For a
+  suspended member E is `suspended_at`, which a return clears and a later end
+  or revocation keeps, because the access stopped there. The window W is `policies.intake_window_days` of the settings version in force
   at E (latest `effective_at ≤ E`, ties by revision), 15 days when no version
   exists; a later settings change neither reopens nor shortens it. Receipt R
   is the database clock of the final acknowledgement. When R > E + W × 86 400

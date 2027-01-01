@@ -60,7 +60,7 @@ RETURNING occurred_at;
 -- EMP-OFFL-009: the exact owned period of the signing key, its end evidence and
 -- whether the key was ever revoked LOST_OR_COMPROMISED in this organization.
 -- name: LateIntakeEnrollment :one
-SELECT e.state,e.revocation_class,e.source_type,e.enrolled_at,e.revoked_at,m.state AS membership_state,m.ended_at,
+SELECT e.state,e.revocation_class,e.source_type,e.enrolled_at,e.revoked_at,m.state AS membership_state,m.ended_at,m.suspended_at,
  EXISTS(SELECT 1 FROM org_device_enrollments x WHERE x.org_id=e.org_id AND x.key_id=e.key_id AND x.state='REVOKED' AND x.revocation_class='LOST_OR_COMPROMISED') AS barred
 FROM org_device_enrollments e JOIN org_memberships m ON(m.org_id,m.id)=(e.org_id,e.membership_id)
 WHERE e.org_id=CAST(@org_id::text AS uuid) AND e.id=CAST(@enrollment_id::text AS uuid)
