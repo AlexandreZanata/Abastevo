@@ -187,10 +187,12 @@
   },
   {
    "permission": "doc.document.allocate",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Private document metadata, content and processing routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/documents/{document_id}/allocations/create",
+   "routes": [
+    "POST /v1/orgs/{org_id}/documents/{document_id}/allocations/create"
+   ],
+   "reason": ""
   },
   {
    "permission": "doc.document.attach",
@@ -206,10 +208,13 @@
   },
   {
    "permission": "doc.document.confer",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Private document metadata, content and processing routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/documents/{document_id}/amount/record",
+   "routes": [
+    "POST /v1/orgs/{org_id}/documents/{document_id}/amount/record",
+    "POST /v1/orgs/{org_id}/documents/{document_id}/balance/read"
+   ],
+   "reason": ""
   },
   {
    "permission": "doc.document.read",
