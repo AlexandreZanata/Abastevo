@@ -160,9 +160,13 @@ counts, timestamps and failure flags without account or address identifiers.
   end the session for good. A family that a cloud device names stays with the
   device.
 - Sign-in nonces (`account-oidc-nonces`): 7 days after their use.
-- Answers of backoffice commands (`admin-command-answers`): `admin_idempotency`
+- **B-BR-ADM-12 — Answers of backoffice commands** (`admin-command-answers`).
+  For the replayable mutations of [ADM-12](../product/admin-tiers.md),
+  `admin_idempotency`
   keeps the answer of each command, so that a repeated request does not run
-  twice (B-BR-ADM-12). Only its own session can ask again, so the row leaves 24
+  twice. An interrupted transaction leaves no answer. Within the same session,
+  changing the command or request under a used key conflicts. Only that session
+  can replay its answer, so the row leaves 24
   hours after that session expired, 500 per batch, oldest first. The sessions and
   the audit stay.
 - Documents of station requests: private PDFs under `claims/`, deleted 24 h

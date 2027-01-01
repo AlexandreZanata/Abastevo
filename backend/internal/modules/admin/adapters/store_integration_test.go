@@ -714,3 +714,76 @@ func TestAudit_ADM10_AppendOnly(t *testing.T) {
 		t.Fatal("audit DELETE accepted")
 	}
 }
+
+// Identical concurrent submissions may follow an interrupted first attempt.
+// Only committed results may be replayed, and only by the originating session.
+func TestCommandAnswers_ADM12_ConcurrentRetryAndIsolation(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	login := func(seed byte, ip string) string {
+		t.Helper()
+		result, err := store.Login(ctx, acceptedStoreInput(syntheticKey(seed), now, ip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := store.Authenticate(ctx, result.Token, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session.ID
+	}
+	m := app.Mutation{SessionID: login('g', "198.51.100.51"), Action: "admin.test", TargetType: "synthetic", Reason: "synthetic mutation reason", Key: "33333333-3333-4333-8333-333333333333", RequestHash: strings.Repeat("c", 64), Now: now}
+	aborted := errors.New("fixture interrupted")
+	if _, err := store.mutate(ctx, m, func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+		return app.MutationResult{}, nil, aborted
+	}); !errors.Is(err, aborted) {
+		t.Fatalf("interrupted mutation: %v", err)
+	}
+	const workers = 6
+	type attempt struct {
+		result app.MutationResult
+		err    error
+	}
+	start := make(chan struct{})
+	done := make(chan attempt, workers)
+	const firstBody = `{"fixture":1}`
+	for range workers {
+		go func() {
+			<-start
+			out, err := store.mutate(ctx, m, func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+				return app.MutationResult{Status: 201, Body: []byte(firstBody)}, nil, nil
+			})
+			done <- attempt{out, err}
+		}()
+	}
+	close(start)
+	first := 0
+	for range workers {
+		a := <-done
+		if a.err != nil || a.result.Status != 201 || string(a.result.Body) != firstBody {
+			t.Errorf("answer %+v", a)
+		}
+		if !a.result.Replayed {
+			first++
+		}
+	}
+	if first != 1 {
+		t.Errorf("got %d first answers", first)
+	}
+	other := m
+	other.SessionID = login('h', "198.51.100.52")
+	const secondBody = `{"fixture":2}`
+	out, err := store.mutate(ctx, other, func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+		return app.MutationResult{Status: 200, Body: []byte(secondBody)}, nil, nil
+	})
+	if err != nil || out.Replayed || string(out.Body) != secondBody {
+		t.Errorf("other session %+v: %v", out, err)
+	}
+	var audits int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM admin_audit_events WHERE action='admin.test'").Scan(&audits); err != nil || audits != 2 {
+		t.Fatalf("mutation audit=%d err=%v", audits, err)
+	}
+}
