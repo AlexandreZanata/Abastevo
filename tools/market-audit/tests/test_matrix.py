@@ -107,6 +107,14 @@ class Matrix(Case):
     def test_fleet_workbooks(self):
         self.assertEqual(self.matrix("fleet"), 0, self.stdout)
         self.assertEqual(len(self.result()), len(cases.FLEET))
+        (table,) = self.report()["tables"]
+        said = {row[0]: row[3:5] for row in table["rows"]}
+        for name, *words in (
+            ("baseline", "same numbers", "pass"),
+            ("title-two-periods", "same numbers", "divergence · other-period"),
+            ("header-in-the-middle", "invalid_location · city", "—"),
+        ):
+            self.assertEqual(said[name], words)
 
     def test_renavam_files(self):
         self.assertEqual(self.matrix("renavam"), 0, self.stdout)
@@ -335,6 +343,10 @@ class KnownDefects(Case):
         self.assertEqual(set(notes), wanted)
         for name, note in notes.items():
             self.assertTrue(note.startswith("reproduced"), f"{name}: {note}")
+        group, proposals = self.report()["tables"]
+        self.assertEqual({row[0] for row in group["rows"]}, wanted)
+        self.assertEqual(proposals["title"], "Proposed corrections")
+        self.assertEqual({row[1] for row in proposals["rows"]}, wanted)
 
 
 if __name__ == "__main__":
