@@ -30,6 +30,21 @@ type OpenWork interface {
 	OpenWorkKeysTx(context.Context, pgx.Tx, kernel.OrgScope, string) ([]string, error)
 }
 
+// OpenWorks is the open work of every module that has some (BR-IDN-028).
+type OpenWorks []OpenWork
+
+func (w OpenWorks) OpenWorkKeysTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, membership string) ([]string, error) {
+	var keys []string
+	for _, module := range w {
+		more, err := module.OpenWorkKeysTx(ctx, tx, scope, membership)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, more...)
+	}
+	return keys, nil
+}
+
 type OffboardingAuthority interface {
 	CheckOffboardingTx(context.Context, pgx.Tx, kernel.OrgScope, EmployeeActor, string, bool, bool) error
 }

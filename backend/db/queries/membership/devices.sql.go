@@ -378,9 +378,11 @@ func (q *Queries) LateIntakeEnrollment(ctx context.Context, arg LateIntakeEnroll
 
 const listDeviceRows = `-- name: ListDeviceRows :many
 SELECT org_id::text AS org_id,id::text AS id,membership_id::text AS membership_id,key_id::text AS key_id,
- contributor_id::text AS contributor_id,fingerprint,label,state,revision,enrollment_limit,enrolled_at,last_sync_at,revoked_at,revocation_class,
+ contributor_id::text AS contributor_id,fingerprint,label,state,revision,enrollment_limit,enrolled_at,(
+  SELECT GREATEST(o.claimed_at,e.enrolled_at) FROM org_sync_operations o WHERE (o.org_id,o.enrollment_id)=(e.org_id,e.id) ORDER BY o.claimed_at DESC LIMIT 1
+ )::timestamptz AS last_sync_at,revoked_at,revocation_class,
  source_type,COALESCE(source_id::text,'')::text AS source_id,source_revision,created_operation_id::text AS created_operation_id
-FROM org_device_enrollments WHERE org_id=CAST($1::text AS uuid) AND membership_id=CAST($2::text AS uuid)
+FROM org_device_enrollments e WHERE org_id=CAST($1::text AS uuid) AND membership_id=CAST($2::text AS uuid)
  AND($3::text='' OR id>NULLIF($3::text,'')::uuid)ORDER BY id LIMIT $4::integer
 `
 
@@ -412,6 +414,9 @@ type ListDeviceRowsRow struct {
 	CreatedOperationID string             `json:"created_operation_id"`
 }
 
+// BR-IDN-039: the last sync is the latest record that the intake claimed from
+// the device. Empty: nothing arrived. A server clock that went back never puts
+// it before the enrolment.
 func (q *Queries) ListDeviceRows(ctx context.Context, arg ListDeviceRowsParams) ([]ListDeviceRowsRow, error) {
 	rows, err := q.db.Query(ctx, listDeviceRows,
 		arg.OrgID,

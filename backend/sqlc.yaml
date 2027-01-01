@@ -85,6 +85,7 @@ sql:
       - db/migrations/000192_employee_rehire_commands.sql
       - db/migrations/000193_employee_merge.sql
       - db/migrations/000194_organization_devices.sql
+      - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000200_invitation_erasure_corrections.sql
       - db/migrations/000344_organization_driver_profiles.sql
       - db/migrations/000741_membership_suspension_intake.sql

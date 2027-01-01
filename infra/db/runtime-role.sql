@@ -12,7 +12,7 @@
 -- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
 -- migration creates starts closed: the migration job of its release grants it
 -- (B-BR-EMP-671).
--- Schema version: 000741. Relations: 606 granted, 19 without access.
+-- Schema version: 000743. Relations: 606 granted, 19 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -31,8 +31,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000741' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000741 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000743' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000743 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);

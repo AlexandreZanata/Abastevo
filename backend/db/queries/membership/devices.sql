@@ -37,10 +37,15 @@ FROM org_device_enrollments WHERE org_id=CAST(@org_id::text AS uuid) AND key_id=
  AND(membership_id=CAST(@membership_id::text AS uuid) OR(state='REVOKED' AND revocation_class='LOST_OR_COMPROMISED'))
 ORDER BY(revocation_class='LOST_OR_COMPROMISED')DESC,enrolled_at DESC,id LIMIT 1;
 -- name: ListDeviceRows :many
+-- BR-IDN-039: the last sync is the latest record that the intake claimed from
+-- the device. Empty: nothing arrived. A server clock that went back never puts
+-- it before the enrolment.
 SELECT org_id::text AS org_id,id::text AS id,membership_id::text AS membership_id,key_id::text AS key_id,
- contributor_id::text AS contributor_id,fingerprint,label,state,revision,enrollment_limit,enrolled_at,last_sync_at,revoked_at,revocation_class,
+ contributor_id::text AS contributor_id,fingerprint,label,state,revision,enrollment_limit,enrolled_at,(
+  SELECT GREATEST(o.claimed_at,e.enrolled_at) FROM org_sync_operations o WHERE (o.org_id,o.enrollment_id)=(e.org_id,e.id) ORDER BY o.claimed_at DESC LIMIT 1
+ )::timestamptz AS last_sync_at,revoked_at,revocation_class,
  source_type,COALESCE(source_id::text,'')::text AS source_id,source_revision,created_operation_id::text AS created_operation_id
-FROM org_device_enrollments WHERE org_id=CAST(@org_id::text AS uuid) AND membership_id=CAST(@membership_id::text AS uuid)
+FROM org_device_enrollments e WHERE org_id=CAST(@org_id::text AS uuid) AND membership_id=CAST(@membership_id::text AS uuid)
  AND(@after_id::text='' OR id>NULLIF(@after_id::text,'')::uuid)ORDER BY id LIMIT @row_limit::integer;
 -- name: CountEnrolled :one
 SELECT count(*)::bigint AS enrolled FROM org_device_enrollments WHERE org_id=CAST(@org_id::text AS uuid) AND membership_id=CAST(@membership_id::text AS uuid) AND state='ENROLLED';

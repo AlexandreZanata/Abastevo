@@ -452,6 +452,24 @@ func (f *Fixture) GrantOffboardingCommands(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	// BR-IDN-028: the other work of the person, of each module that has some.
+	f.grantRead(t, "org_asset_assignments", "org_delegations", "org_fuelings", "org_fueling_review_entries", "org_expenses", "org_expense_review_entries", "org_trip_review_entries")
+}
+
+// grantRead skips a table that the embedded migrations do not have yet.
+func (f *Fixture) grantRead(t *testing.T, tables ...string) {
+	t.Helper()
+	for _, table := range tables {
+		var installed bool
+		if e := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.'||$1) IS NOT NULL`, table).Scan(&installed); e != nil {
+			t.Fatal(e)
+		}
+		if installed {
+			if _, e := f.Admin.Exec(t.Context(), "GRANT SELECT ON "+table+" TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
 }
 
 // GrantRehireCommands provisions only the disposable ordinary test role.
@@ -499,6 +517,8 @@ func (f *Fixture) GrantDeviceCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// BR-IDN-039: the last record that arrived from each device.
+	f.grantRead(t, "org_sync_operations")
 }
 
 // GrantFleetUsage provisions only the columns read by the installed current

@@ -128,10 +128,15 @@ func TestTripMembershipEndContractShapes(t *testing.T) {
 	doc := loadSpec(t)
 	item := doc.Components.Schemas["EnterpriseHandoverItem"].Value
 	for key, ok := range map[string]bool{
-		"TRIP:7b0e2a54-0000-4000-8000-000000008701":      true,
-		"TEAM_LINK:7b0e2a54-0000-4000-8000-000000008701": true,
-		"SETTING:billing:primary":                        true,
-		"TRIPS:7b0e2a54-0000-4000-8000-000000008701":     false,
+		"TRIP:7b0e2a54-0000-4000-8000-000000008701":             true,
+		"TEAM_LINK:7b0e2a54-0000-4000-8000-000000008701":        true,
+		"ASSET:7b0e2a54-0000-4000-8000-000000008701":            true,
+		"DELEGATION:7b0e2a54-0000-4000-8000-000000008701":       true,
+		"FUELING_RETURNED:7b0e2a54-0000-4000-8000-000000008701": true,
+		"EXPENSE_RETURNED:7b0e2a54-0000-4000-8000-000000008701": true,
+		"TRIP_RETURNED:7b0e2a54-0000-4000-8000-000000008701":    true,
+		"SETTING:billing:primary":                               true,
+		"TRIPS:7b0e2a54-0000-4000-8000-000000008701":            false,
 		"TRIP:": false,
 		"TRIP:7b0e2a54-0000-4000-8000-000000008701:x": false,
 	} {

@@ -7026,6 +7026,12 @@ Evidence.
   trip in progress of that membership unflagged or flags anything else as a
   trip. The flag stays readable after the end. Another member's trips and
   another organization's trips are never listed.
+  The same review lists the other work of the person (BR-IDN-028), each at
+  revision 1 and at most 40 of a kind: an assigned asset (`ASSET`), a
+  delegation that was given or received and is not over (`DELEGATION`), and a
+  fueling, an expense or a trip whose latest decision sent it back
+  (`FUELING_RETURNED`, `EXPENSE_RETURNED`, `TRIP_RETURNED`). A review waits for
+  a permission, never for one person; the designated reviewer is a `SETTING`.
 - **B-BR-EMP-405 — Offboarding never closes, hands over or deletes the
   trip.** The trip stays `IN_PROGRESS` with every stored fact unchanged
   (rows remain insert-only; a delete is refused) and keeps holding its asset.

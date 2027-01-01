@@ -57232,7 +57232,7 @@ components:
         key:
           type: string
           maxLength: 100
-          pattern: ^(SETTING:(review_fallback|platform_notices|data_protection|billing):(primary|substitute)|TEAM_LINK:[a-f0-9-]{36}|TRIP:[a-f0-9-]{36})$
+          pattern: ^(SETTING:(review_fallback|platform_notices|data_protection|billing):(primary|substitute)|(TEAM_LINK|TRIP|ASSET|DELEGATION|FUELING_RETURNED|EXPENSE_RETURNED|TRIP_RETURNED):[a-f0-9-]{36})$
         source_revision:
           type: integer
           format: int64
@@ -77525,8 +77525,11 @@ components:
           type: string
           format: date-time
         last_sync_at:
-          type: 'null'
-          description: No successful-sync timestamp projection is installed; registration/check time is never represented as successful sync.
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: In the device list of the panel, when the company received the last record of the device (BR-IDN-039); null when nothing arrived. Enrolment and check times are never shown as a sync. The signed routes of the phone always answer null.
         revoked_at:
           anyOf:
           - type: string
