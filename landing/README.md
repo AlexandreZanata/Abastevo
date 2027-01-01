@@ -188,6 +188,14 @@ The published home page uses two fixed Play campaigns in all three languages.
 The hero button uses `home_hero` and the Android card uses `home_app`.
 Each indexable guide, calculator and tutorial, including their hubs, offers
 one direct Play link with the campaign `guide`, `calculator` or `tutorial`.
+On a calculator, a desktop QR code contains the exact same URL as its
+button, including the campaign. The build writes a single fingerprinted SVG.
+The existing browser QR profiles stop at 134 bytes, below the 141-byte
+calculator URL. The build therefore uses `qrcode-generator` 2.0.4 (MIT),
+pinned with integrity in the lockfile. It has no runtime dependencies or
+installation scripts. The review found no advisories in `npm audit`. Only the
+validated listing URL enters the encoder, and no encoder ships to the browser.
+
 These links work without JavaScript. Each Play referrer carries the campaign
 with source `abastevo_site` and medium `web`. It omits
 the referring URL, search terms, calculator inputs and identifiers. Keep
@@ -205,7 +213,7 @@ manually. Never share the current browser URL, calculator values or results.
 
 - Essential content and navigation work without JavaScript; scripts only
   enhance. No inline scripts, no framework, no runtime dependency, no remote
-  fonts or CDNs. TypeScript `7.0.2` is the only dev dependency.
+  fonts or CDNs. TypeScript, resvg and the QR encoder run only at build or test time.
 - Assets are content-hashed and immutable; HTML revalidates.
 - Render untrusted data with `textContent`. Calculator inputs never leave the
   browser, with two exceptions the page states next to the form: the chosen

@@ -45,8 +45,11 @@
       "body": "Consulta la encuesta semanal de la ANP y los precios de las estaciones de servicio encuestadas en tu ciudad sin crear una cuenta."
     },
     "calculator": {
-      "title": "¿Cuánto cuesta llenar el tanque?",
-      "body": "Añade un vehículo gratis en Abastevo y estima el costo según la capacidad del tanque y los precios de tu ciudad."
+      "title": "Compara precios antes de viajar",
+      "body": "Encuentra estaciones de servicio en el mapa y mira cómo llegar.",
+      "scan": "Escanea para descargar",
+      "download": "Descargar en Google Play",
+      "map": "Mapa de Abastevo con estaciones de gasolina común en Sorriso."
     },
     "tutorial": {
       "title": "Pruébalo en Abastevo",

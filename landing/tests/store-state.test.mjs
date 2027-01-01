@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, validateStoreState } from '../scripts/build.mjs';
 import { listHtmlPages } from '../scripts/check.mjs';
+import qrcode from 'qrcode-generator';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -153,10 +154,29 @@ test('published guides, calculators and lessons link to Play once without sharin
           assert.match(links[0][2], /rel="noopener"/);
           // The tutorial hub offers the app under its subject list.
           const hub = family === 'tutorial' && file === 'index.html';
-          const labels = hub
-            ? ['Get it on Google Play', 'Descargar en Google Play', 'Baixar no Google Play']
-            : ['View on Google Play', 'Ver en Google Play', 'Ver na Google Play'];
-          assert.ok(main.includes(labels[dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2]), dir + '/' + file);
+          const language = dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2;
+          const labels = {
+            hub: ['Get it on Google Play', 'Descargar en Google Play', 'Baixar no Google Play'],
+            calculator: ['Get it on Google Play', 'Descargar en Google Play', 'Baixar na Google Play'],
+            other: ['View on Google Play', 'Ver en Google Play', 'Ver na Google Play'],
+          };
+          const label = hub ? labels.hub : family === 'calculator' ? labels.calculator : labels.other;
+          assert.ok(main.includes(label[language]), dir + '/' + file);
+          if (family === 'calculator') {
+            const card = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/)[0];
+            assert.ok(card.includes(['Compare prices before you travel', 'Compara precios antes de viajar', 'Compare preços antes de viajar'][language]));
+            assert.ok(card.includes(['Scan to download', 'Escanea para descargar', 'Escaneie para baixar'][language]));
+            assert.match(card, /map-01-stations-on-map-360w\.webp\?v=[a-f0-9]{8}/);
+            assert.match(card, /© OpenStreetMap/);
+            const qr = card.match(/src="(\/assets\/play-calculator\.[a-f0-9]{8}\.svg)"/);
+            assert.ok(qr, dir + '/' + file);
+            const expected = qrcode(0, 'M');
+            expected.addData(links[0][1].replaceAll('&amp;', '&'));
+            expected.make();
+            assert.equal(fs.readFileSync(path.join(outDir, qr[1]), 'utf8'), expected.createSvgTag(2));
+          } else {
+            assert.doesNotMatch(main, /play-calculator\./);
+          }
           if (hub) assert.doesNotMatch(main, /class="app-invite"/, 'one invitation on the hub');
           const cta = main.indexOf(hub ? 'class="hub-play"' : 'class="app-invite"');
           assert.ok(cta > main.indexOf('</h1>'), `${dir}/${file} invites after the title: ${cta} ${main.indexOf('</h1>')}`);
@@ -179,6 +199,7 @@ test('prelaunch keeps lessons, guides and calculators independent of the store',
   const outDir = fs.mkdtempSync(path.join(root, '.test-dist-store-before-'));
   try {
     build({ projectRoot: root, outDir, storeState: 'prelaunch' });
+    assert.ok(!fs.readdirSync(path.join(outDir, 'assets')).some(file => file.startsWith('play-calculator.')));
     for (const dir of ['como-usar/escolher-cidade', 'en/guides', 'es/herramientas', 'ferramentas/consumo-medio']) {
       assert.doesNotMatch(fs.readFileSync(path.join(outDir, dir, 'index.html'), 'utf8'), /app-invite|play\.google\.com/);
     }

@@ -45,8 +45,11 @@
       "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
     },
     "calculator": {
-      "title": "How much does a full tank cost?",
-      "body": "Add one vehicle for free in Abastevo and estimate the cost using your tank capacity and local prices."
+      "title": "Compare prices before you travel",
+      "body": "Find stations on the map and get directions.",
+      "scan": "Scan to download",
+      "download": "Get it on Google Play",
+      "map": "Abastevo map showing stations selling regular gasoline in Sorriso."
     },
     "tutorial": {
       "title": "Try it in Abastevo",

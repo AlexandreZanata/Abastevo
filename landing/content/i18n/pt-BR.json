@@ -45,8 +45,11 @@
       "body": "Consulte a pesquisa semanal da ANP e veja os preços dos postos pesquisados na sua cidade, sem criar conta."
     },
     "calculator": {
-      "title": "Quanto custa encher seu tanque?",
-      "body": "Cadastre um veículo grátis no Abastevo e estime o custo com a capacidade do tanque e os preços da sua cidade."
+      "title": "Compare preços antes de viajar",
+      "body": "Encontre postos no mapa e veja como chegar até eles.",
+      "scan": "Escaneie para baixar",
+      "download": "Baixar na Google Play",
+      "map": "Mapa do Abastevo com postos de gasolina comum em Sorriso."
     },
     "tutorial": {
       "title": "Experimente no Abastevo",

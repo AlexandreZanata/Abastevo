@@ -14611,3 +14611,19 @@ AV-014370	add	landing	css	.ai-sample figcaption span:first-child	landing/static/
 AV-014371	add	landing	css	.ai-sample figcaption span:last-child	landing/static/assets/styles.css
 AV-014372	add	landing	css	.ai-sample output img	landing/static/assets/styles.css
 AV-014373	add	landing	css	.ai-sample small svg	landing/static/assets/styles.css
+AV-009295	move	landing	renderer	renderCalculatorInvite	landing/scripts/build.mjs
+AV-014374	add	landing	css	.app-invite .invite-info p	landing/static/assets/styles.css
+AV-014375	add	landing	css	.app-invite a.invite-play	landing/static/assets/styles.css
+AV-014376	add	landing	css	.app-invite a.invite-play:hover	landing/static/assets/styles.css
+AV-014377	add	landing	css	.invite-cover	landing/static/assets/styles.css
+AV-014378	add	landing	css	.invite-cover a.invite-credit	landing/static/assets/styles.css
+AV-014379	add	landing	css	.invite-cover span	landing/static/assets/styles.css
+AV-014380	add	landing	css	.invite-cover span img	landing/static/assets/styles.css
+AV-014381	add	landing	css	.invite-cover strong	landing/static/assets/styles.css
+AV-014382	add	landing	css	.invite-info	landing/static/assets/styles.css
+AV-014383	add	landing	css	.invite-info img	landing/static/assets/styles.css
+AV-014384	add	landing	css	.invite-info p > span	landing/static/assets/styles.css
+AV-014385	add	landing	css	.invite-info span span	landing/static/assets/styles.css
+AV-014386	add	landing	css	.invite-phone	landing/static/assets/styles.css
+AV-014387	add	landing	css	.invite-phone img	landing/static/assets/styles.css
+AV-014388	add	landing	renderer	writeCalculatorPlay	landing/scripts/build.mjs

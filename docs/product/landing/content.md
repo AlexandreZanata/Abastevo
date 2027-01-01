@@ -94,6 +94,15 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
 - The app has paid features. A page says so in the present and repeats that no
   payment changes the trust of a price.
 
+### Calculator download card
+
+- **B-BR-WEB-03.** Only published calculators and their hub offer the map
+  card. Encode the same verified Play URL and fixed calculator campaign in
+  a local QR image at build time. Never include the page or form values.
+- **BUC-WEB-03.** A desktop reader scans the code beside the description.
+  On a phone the description fills the row. Both readers can use the same
+  Play link without JavaScript. The result and sharing controls stay separate.
+
 ### Navigation and anonymous counts
 
 - **B-BR-WEB-01.** Keep the HTML, canonical links, focus, browser history and
