@@ -30,6 +30,7 @@ type search struct {
 
 // surveyPage is what the ANP page says about each week, by its Sunday.
 type surveyPage struct {
+	links  []source.WeekLinks
 	weeks  map[string][]source.WeekLinks
 	newest surveyWeek // the last one with a station file
 	err    error      // why the page cannot be read
@@ -141,6 +142,7 @@ func (s *search) readPage(ctx context.Context) {
 		s.warn(ctx, "official.listing-unreadable", "the usual file names are tried instead", "error", jobs.SafeError(err))
 		return
 	}
+	s.page.links = links
 	s.page.weeks = map[string][]source.WeekLinks{}
 	for _, block := range links {
 		// ANP has typed Monday to Sunday above a normal week, and a wrong year

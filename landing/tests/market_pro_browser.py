@@ -220,9 +220,16 @@ def run(page, directory):
         expect(page.locator("#conta")).to_be_in_viewport()
         assert page.goto("/mercado/").ok
         capture(".market-series", "chart")
-        selector = page.locator(".market-series select")
-        selector.select_option(index=0)
-        assert page.locator("circle.selected").first.get_attribute("cx") == "0"
+        period = page.locator(".fleet-controls select")
+        period.select_option("4")
+        chart = page.locator(".market-series")
+        expect(chart.locator("circle")).to_have_count(4)
+        chart.press("Home")
+        expect(chart).to_have_attribute("aria-valuenow", "1")
+        expect(chart.locator("circle.selected")).to_have_attribute("cx", "0")
+        chart.press("End")
+        expect(chart).to_have_attribute("aria-valuenow", "4")
+        expect(chart.locator("circle.selected")).to_have_attribute("cx", "1000")
     assert not errors, errors
 
 

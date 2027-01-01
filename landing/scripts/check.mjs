@@ -625,6 +625,8 @@ export function checkDist(options = {}) {
 
   // Road-cost pages: their own stylesheet, modules and on-demand lists.
   const roadBudgets = [
+    [/^home-pair\.[a-f0-9]{8}\.css$/, 3],
+    [/^national-pump\.[a-f0-9]{8}\.css$/, 3], [/^national-pump\.[a-f0-9]{8}\.js$/, 3],
     [/^roads\.[a-f0-9]{8}\.css$/, 6], [/^road-lib\.[a-f0-9]{8}\.js$/, 4], [/^road-pages\.[a-f0-9]{8}\.js$/, 4],
     [/^road-tools\.[a-f0-9]{8}\.js$/, 8], [/^road-(?:tolls|vehicles|oils|freight)\.[a-f0-9]{8}\.json$/, 120],
   ];
@@ -645,7 +647,7 @@ export function checkDist(options = {}) {
           Object.values(index.routes).some((route) => !expected.delete(route)) || expected.size) {
         errors.push('Mercado route index differs from emitted pages');
       }
-      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-places', 'json', 90], ['market-pro', 'css', 6], ['market-pro', 'js', 12], ['market-account', 'js', 10], ['market-account', 'css', 6]]) {
+      for (const [prefix, ext, kib] of [['market', 'css', 4], ['market', 'js', 4], ['market-chart', 'js', 4], ['market-tables', 'css', 4], ['market-places', 'json', 90], ['market-feature', 'css', 4], ['market-feature', 'js', 4], ['market-pro', 'css', 6], ['market-pro', 'js', 12], ['market-account', 'js', 10], ['market-account', 'css', 6]]) {
         const name = assetNames.find((file) => file.startsWith(prefix + '.') && file.endsWith('.' + ext));
         const bytes = fs.readFileSync(path.join(assetsDir, name));
         const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);

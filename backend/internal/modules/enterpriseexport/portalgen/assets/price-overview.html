@@ -1,0 +1,217 @@
+{{define "priceOverview"}}{{$page := .}}{{$view := .Overview}}{{$state := ne $view.UF "BR"}}
+<main id="conteudo" class="wrap prices" data-area="{{$view.UF}}" data-figures="{{priceData $view.Figures}}">
+  <section class="opening" aria-labelledby="title">
+    <div class="hero-copy">
+      {{if surveyLabel}}<span class="period">{{template "priceCalendar"}} Pesquisa ANP <i></i> {{surveyLabel}}</span>{{end}}
+      <h1 id="title"{{if gt (len $view.Name) 13}} class="long"{{end}}>{{if $state}}Preços {{$view.Preposition}} <br>{{$view.Name}}{{else}}Preços dos <br>combustíveis{{end}}</h1>
+      {{if .Answer}}<p class="survey-answer search-label" data-answer>{{.Answer}}</p>{{end}}
+      <p>{{if $state}}{{if $view.Count}}A ANP pesquisou <b>{{group $view.Count}} {{plural $view.Count "posto" "postos"}}</b>{{if eq $view.UF "DF"}} no Distrito Federal{{else}} em {{len $view.Towns}} {{plural (len $view.Towns) "município" "municípios"}}{{end}}. Compare os valores por combustível e encontre os menores preços da semana.{{else}}Não há preços nesta pesquisa. Consulte os municípios com postos cadastrados.{{end}}{{else}}Compare os preços da semana no Brasil, no seu estado e nos postos da sua cidade.{{end}}</p>
+      <div class="actions">{{if $view.Search}}<a class="primary" href="#explorar-precos">{{template "priceSearch"}}Buscar por posto</a>{{end}}{{if $state}}<a href="#cidades">Ver por cidade{{template "priceArrow"}}</a>{{else}}<a href="#estados">Comparar estados{{template "priceArrow"}}</a>{{end}}</div>
+    </div>
+    {{if $view.Quick}}<div class="quick">
+      <div class="card-title">{{if $state}}<svg class="state-shape" width="36" height="32" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1a9 9 0 0 1 9 9c0 5-9 13-9 13S3 15 3 10a9 9 0 0 1 9-9m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8" fill-rule="evenodd"/></svg>{{if eq $view.UF "DF"}}Média no DF{{else}}Média estadual{{end}}{{else}}{{template "priceFlag"}}Média nacional{{end}}<a href="#fonte" aria-label="Fonte e metodologia">{{template "priceInfo"}}</a></div>
+      <div class="choices" role="radiogroup" aria-label="Combustível em destaque">{{range $i,$row := $view.Quick}}<label><input name="quick" value="{{.Key}}" type="radio"{{if not $i}} checked{{end}}><span>{{.Short}}</span></label>{{end}}</div>
+      {{with index $view.Quick 0}}<div class="quick-content" aria-live="polite" aria-atomic="true">
+        <div class="price-face"><div><span>{{.Fuel}}</span><strong{{if not .HasMean}} class="no-average"{{end}}>{{if .HasMean}}{{brl .Mean}}{{else}}Sem média{{end}} <small{{if not .HasMean}} hidden{{end}}>/L</small></strong><span>{{group .Stations}} {{plural .Stations "posto" "postos"}} na amostra</span></div>{{if $page.HasLanding}}<img width="384" height="384" alt="" src="{{$page.Landing}}/assets/art/ai-pump-384w.5bfb52fc.webp">{{end}}</div>
+        <div class="spread"><div><span>Menor preço</span><b>{{brl .Min}}</b></div><div><span>Maior preço</span><b>{{brl .Max}}</b></div>{{if $state}}<div><span>Média Brasil</span><b class="national-figure">{{.National}}</b></div>{{end}}</div>
+      </div>{{end}}
+    </div>{{end}}
+  </section>
+  {{template "regionalSummary" .}}
+  {{if $state}}{{template "priceTowns" .}}{{end}}
+  {{if $view.Search}}<section class="explorer block" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" {{if $state}}data-uf="{{$view.UF}}" data-place="{{$view.Place}}"{{end}} aria-labelledby="explorar-precos">
+    <h2 id="explorar-precos">Preços por posto</h2>
+    <p class="intro">{{if $state}}Valores coletados {{$view.Place}}. Selecione uma cidade nas sugestões para filtrar os postos.{{else}}Consulte o preço registrado no dia da coleta. A pesquisa não inclui todos os postos.{{end}}</p>
+    <div class="form-row">
+      <div class="finder"><label for="prices-q">Buscar posto, CNPJ, cidade{{if not $state}} ou estado{{end}}</label>{{template "priceSearch"}}<input id="prices-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="prices-suggestions" placeholder="{{if $state}}Cidade ou nome do posto{{else}}Ex. Sorriso, Paraná ou Ipiranga{{end}}"><ul id="prices-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
+      <div><label for="prices-fuel">Combustível</label><select id="prices-fuel" data-prices-fuel>{{range $view.Search}}<option value="{{.Code}}">{{.Label}}</option>{{end}}</select></div>
+      <div><label for="prices-order">Ordem</label><select id="prices-order" data-prices-order><option value="asc">Menor preço</option><option value="desc">Maior preço</option></select></div>
+    </div>
+    <div class="scope-chip" data-finder-scope hidden></div>
+    <p class="muted" data-prices-status role="status" aria-live="polite">A busca interativa requer JavaScript, os resumos acima funcionam sem ela.</p>
+    <div class="table-frame station-table" data-prices-results role="region" aria-labelledby="prices-caption"><table data-prices-table hidden><caption class="search-label" id="prices-caption">Preço de cada posto na pesquisa ANP mais recente, sem atualização ao vivo</caption><thead><tr><th scope="col">Posto</th><th scope="col">Cidade / UF</th><th scope="col" class="num">Preço</th><th scope="col">Data da coleta</th></tr></thead><tbody data-prices-body></tbody></table></div>
+  </section>{{end}}
+  {{if not $state}}{{template "priceStates" .}}{{end}}
+  {{if .Rankings}}<section class="block ranking" id="menores" aria-labelledby="rank-title">
+    <div class="section-row"><div><h2 id="rank-title">Menores preços da semana</h2><p>Menores preços encontrados na amostra {{$view.Place}}.</p></div>
+    <label class="region">{{template "pricePump"}}<select id="fuel-rank" aria-label="Combustível do ranking">{{range .Rankings}}<option value="{{.Code}}">{{fuelLabel .Code}}</option>{{end}}</select>{{template "priceDown"}}</label></div>
+    {{range .Rankings}}<div data-ranking="{{.Code}}">{{template "overviewRanking" .}}<button type="button" class="extend" aria-expanded="false" data-total="{{len .Rows}}">Ver mais postos {{template "priceDown"}}</button></div>{{end}}
+  </section>{{else}}<p>Sem ranking para esta amostra.</p>{{end}}
+  {{template "surveyMethod" .}}
+  <div class="resources">
+    {{if not $state}}{{if .FuelHubs}}<details><summary>Preço por combustível{{template "priceDown"}}</summary><div>{{range .FuelHubs}}<a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a>{{end}}</div></details>{{end}}{{end}}
+    {{range .Modules}}{{if .Links}}<section><details><summary><h2>{{.Title}}</h2>{{template "priceDown"}}</summary><div>{{range .Links}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</div></details></section>{{end}}{{end}}
+  </div>
+  {{with $view.Fleet}}<div id="abastevo-mercado" class="landing-home prices-market" data-start="{{.ID}}">{{template "priceFleet" .}}</div>{{else}}{{if .MarketHref}}<a class="fleet-link" href="{{.MarketHref}}">Ver a frota {{$view.Place}} no Abastevo Mercado</a>{{end}}{{end}}
+  {{with playInvite .}}{{template "appInvite" .}}{{end}}
+</main>{{end}}
+
+{{define "priceFuels"}}{{range .Rows}}<option value="{{.Key}}">{{.Fuel}}</option>{{end}}{{end}}
+{{define "priceStates"}}
+<section class="block by-state" id="estados" aria-labelledby="state-title"><div class="section-row">
+  <div><h2 id="state-title">Preços por estado</h2><p id="state-help">Compare as médias da pesquisa por estado e no Distrito Federal.</p></div>
+  {{if .Overview.Rows}}<label class="region">{{template "pricePump"}}<select id="fuel-state" aria-label="Combustível para comparar estados">{{template "priceFuels" .Overview}}</select>{{template "priceDown"}}</label>{{end}}</div>
+  <ul id="state-list">{{range .States}}<li data-uf="{{.Code}}"><a href="{{.Href}}"><span class="uf">{{.Code}}</span><span>{{.Name}}{{if eq $.Route "/consultar/"}}<small>{{group .Stations}} {{plural .Stations "posto" "postos"}} na amostra</small>{{end}}</span><b>{{.Stations}} {{plural .Stations "posto" "postos"}}</b>{{template "priceRight"}}</a></li>{{end}}</ul>
+  <p id="state-limits" hidden>O traço indica que não há média publicada para essa combinação de estado e combustível.</p>
+  <div class="links-under"><a id="state-more" href="#resumo">Ver comparação detalhada {{template "priceArrow"}}</a>{{if .ParityHref}}<a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a>{{end}}{{if .BulletinHref}}<a href="{{.BulletinHref}}">Boletim da gasolina por estado</a>{{end}}</div>
+</section>{{end}}
+
+{{define "priceTowns"}}<section class="block towns" id="cidades" aria-labelledby="town-title" data-towns="{{priceData .Overview.Towns}}">
+  <div class="section-row"><div><h2 id="town-title">Preços por cidade</h2><p id="city-period">Municípios com preços na amostra.</p></div>
+    {{if .Overview.Rows}}<div class="city-controls">
+      <label class="city-search">{{template "priceSearch"}}<input type="search" autocomplete="off" id="city-search" aria-label="Buscar cidade" placeholder="Buscar cidade" maxlength="80"></label>
+      <label class="region"><span class="town-icon" aria-hidden="true"></span><select id="city-fuel" aria-label="Combustível por cidade">{{template "priceFuels" .Overview}}</select>{{template "priceDown"}}</label>
+    </div>{{end}}
+  </div>
+  <div class="table-frame town-frame" hidden><table><caption class="search-label">Preços da amostra por cidade e combustível</caption><thead><tr><th scope="col">Cidade</th><th scope="col">Postos</th><th scope="col">Menor preço</th><th scope="col">Média</th><th scope="col">Maior preço</th><th scope="col">Postos por cidade</th></tr></thead><tbody id="city-results"></tbody></table></div>
+  <p id="city-status" role="status"></p><button type="button" class="extend" id="more-cities" hidden>Ver mais cidades</button>
+  <ul class="fallback">{{range .Municipalities}}<li><a href="{{.Href}}">{{.Name}}</a> · {{.Stations}} {{plural .Stations "posto" "postos"}}{{if .Insufficient}} · Amostra insuficiente (mínimo 5){{end}}</li>{{end}}</ul>
+  {{if .NoDataCities}}<details class="no-sample"><summary>Municípios sem preço na pesquisa ({{len .NoDataCities}}) {{template "priceDown"}}</summary><p>Postos cadastrados na ANP, sem observação nesta pesquisa. A ausência não significa preço zero.</p><div>{{range .NoDataCities}}<div><a href="{{.Href}}">Postos em {{.Name}}</a><small>{{.Stations}} {{plural .Stations "posto" "postos"}}</small></div>{{end}}</div></details>{{end}}
+</section>{{end}}
+
+{{define "overviewRanking"}}<h3 class="fallback">{{.Title}}</h3>
+<p class="muted">{{.Population}} {{plural .Population "posto" "postos"}} na amostra.{{if .Truncated}} Exibindo os primeiros; empates no corte: {{.TiesAtCutoff}}.{{end}}</p>
+{{if .Rows}}<div class="table-frame ranking-wrap">
+  <table>
+    <caption class="search-label">Menores preços encontrados nesta amostra e período; não é preço ao vivo</caption>
+    <thead><tr><th scope="col">#</th><th scope="col">Posto</th><th scope="col">Local</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th><th scope="col">Empates</th></tr></thead>
+    <tbody>
+      {{range .Rows}}<tr>
+        <td>{{.Position}}</td>
+        <td><a href="/postos/{{.StationID}}/">{{.Name}}</a>{{if .LegalName}}{{template "nameBreak"}}<small class="station-legal-name muted">{{.LegalName}}</small>{{end}}<br><span class="muted">{{.CNPJ}}</span></td>
+        <td>{{or .Place "localização não informada"}}<br><small class="muted">{{.Status}}</small></td>
+        <td class="num">{{brl .Amount}}</td><td>{{.Collected}}</td>
+        <td>{{if gt .TieCount 1}}<span class="tag">{{.TieCount}} no mesmo preço</span>{{else}}—{{end}}</td>
+      </tr>{{end}}
+    </tbody>
+  </table>
+</div>{{else}}<div class="notice"><strong>Sem postos nesta amostra.</strong></div>{{end}}{{end}}
+{{define "priceFlag"}}<svg class="flag" width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" fill="#00994d" rx="4"/><path fill="#ffe400" d="m2 10 12-8 12 8-12 8Z"/><circle cx="14" cy="10" r="5.05" fill="#153885"/><path stroke="white" stroke-width="1.2" fill="none" d="M9.3 8.45q5.3-.4 9.3 3.1"/></svg>{{end}}
+{{define "priceSearch"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>{{end}}
+{{define "priceArrow"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>{{end}}
+{{define "priceDown"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>{{end}}
+{{define "pricePump"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21h13M4 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M4 10h9m0 3h2a2 2 0 0 1 2 2v2a2.1 2.1 0 1 0 4.2 0V9l-4-4M19 7v2.8a1.5 1.5 0 0 0 2.2 1.2"/></svg>{{end}}
+{{define "priceCalendar"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>{{end}}
+{{define "priceInfo"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.2M12 7.8v.1"/></svg>{{end}}
+{{define "priceRight"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>{{end}}
+{{define "priceSwitch"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4l-4 4m4-4 4 4m6-4v16l-4-4m4 4 4-4"/></svg>{{end}}
+{{define "pricePin"}}<svg class="sym" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>{{end}}
+{{define "priceFuelIcon"}}{{/* Shared Android vectors from docs/assets/fuel-icons. */}}
+{{if eq . "cng"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#00838F"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#00838F"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#00838F" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#00838F"/>
+  <path d="M18.82 19.8C19.06 23.03 23.58 24.89 23.58 29.82A5.33 5.58 0 0 1 12.92 29.82C12.92 27.4 14.13 25.86 15.26 24.65C15.58 26.02 16.23 26.83 17.12 27.07C16.71 24.33 17.28 21.66 18.82 19.8Z" fill="#FFFFFF"/>
+  <path d="M18.33 28.21C18.57 29.66 20.67 30.31 20.67 32.33A2.42 2.42 0 0 1 15.83 32.33C15.83 30.63 17.52 29.9 18.33 28.21Z" fill="#00838F"/>
+</svg>
+{{else if eq . "diesel_s10"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#7143EA"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#7143EA"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#7143EA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#7143EA"/>
+  <path d="M12.96 20.3H23.54A1.37 1.37 0 0 1 24.91 21.67V22.12A1.37 1.37 0 0 1 23.54 23.49H12.96A1.37 1.37 0 0 1 11.59 22.12V21.67A1.37 1.37 0 0 1 12.96 20.3Z" fill="#FFFFFF"/>
+  <path d="M13.69 22.76H22.81C23.73 22.76 24.45 23.49 24.45 24.41V31.89C24.45 32.53 23.91 33.08 23.27 33.08H13.23C12.59 33.08 12.04 32.53 12.04 31.89V24.41C12.04 23.49 12.77 22.76 13.69 22.76Z" fill="#FFFFFF"/>
+  <path d="M13.32 32.62H14.69A0.73 0.73 0 0 1 15.42 33.35V34.17A0.73 0.73 0 0 1 14.69 34.9H13.32A0.73 0.73 0 0 1 12.59 34.17V33.35A0.73 0.73 0 0 1 13.32 32.62Z" fill="#FFFFFF"/>
+  <path d="M21.81 32.62H23.18A0.73 0.73 0 0 1 23.91 33.35V34.17A0.73 0.73 0 0 1 23.18 34.9H21.81A0.73 0.73 0 0 1 21.08 34.17V33.35A0.73 0.73 0 0 1 21.81 32.62Z" fill="#FFFFFF"/>
+  <path d="M10.68 24.41H10.68A0.64 0.64 0 0 1 11.31 25.05V27.23A0.64 0.64 0 0 1 10.68 27.87H10.68A0.64 0.64 0 0 1 10.04 27.23V25.05A0.64 0.64 0 0 1 10.68 24.41Z" fill="#FFFFFF"/>
+  <path d="M25.82 24.41H25.82A0.64 0.64 0 0 1 26.46 25.05V27.23A0.64 0.64 0 0 1 25.82 27.87H25.82A0.64 0.64 0 0 1 25.19 27.23V25.05A0.64 0.64 0 0 1 25.82 24.41Z" fill="#FFFFFF"/>
+  <path d="M14.33 23.95H22.17A0.82 0.82 0 0 1 22.99 24.77V26.87A0.82 0.82 0 0 1 22.17 27.69H14.33A0.82 0.82 0 0 1 13.5 26.87V24.77A0.82 0.82 0 0 1 14.33 23.95Z" fill="#7143EA"/>
+  <path d="M13.69 30.06A0.82 0.82 0 1 0 15.33 30.06A0.82 0.82 0 1 0 13.69 30.06Z" fill="#7143EA"/>
+  <path d="M21.17 30.06A0.82 0.82 0 1 0 22.81 30.06A0.82 0.82 0 1 0 21.17 30.06Z" fill="#7143EA"/>
+  <path d="M16.79 29.43H19.71M16.79 30.88H19.71" fill="none" stroke="#7143EA" stroke-width="0.78" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{{else if eq . "diesel_s500"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#1565D8"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#1565D8"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#1565D8" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#1565D8"/>
+  <path d="M12.94 20.1H19.59A0.89 0.89 0 0 1 20.49 20.99V20.99A0.89 0.89 0 0 1 19.59 21.89H12.94A0.89 0.89 0 0 1 12.04 20.99V20.99A0.89 0.89 0 0 1 12.94 20.1Z" fill="#FFFFFF"/>
+  <path d="M13.23 21.29H19.09L20.58 26.06H25.05C26.25 26.06 27.04 26.9 27.04 28.05V31.23H13.23Z" fill="#FFFFFF"/>
+  <path d="M14.92 22.58C14.92 22.29 15.12 22.09 15.42 22.09H17.5C17.75 22.09 17.95 22.24 18 22.48L18.95 26.06H14.92Z" fill="#1565D8"/>
+  <path d="M22.77 26.26V23.23C22.77 22.73 23.17 22.34 23.66 22.34C24.16 22.34 24.56 22.73 24.56 23.23V26.26Z" fill="#FFFFFF"/>
+  <path d="M8.32 30.33A5.51 5.51 0 1 0 19.34 30.33A5.51 5.51 0 1 0 8.32 30.33Z" fill="#1565D8"/>
+  <path d="M9.06 30.33A4.77 4.77 0 1 0 18.6 30.33A4.77 4.77 0 1 0 9.06 30.33Z" fill="#FFFFFF"/>
+  <path d="M12.02 30.33A1.81 1.81 0 1 0 15.64 30.33A1.81 1.81 0 1 0 12.02 30.33Z" fill="#1565D8"/>
+  <path d="M20.93 32.22A3.63 3.63 0 1 0 28.18 32.22A3.63 3.63 0 1 0 20.93 32.22Z" fill="#1565D8"/>
+  <path d="M21.68 32.22A2.88 2.88 0 1 0 27.44 32.22A2.88 2.88 0 1 0 21.68 32.22Z" fill="#FFFFFF"/>
+  <path d="M23.46 32.22A1.09 1.09 0 1 0 25.65 32.22A1.09 1.09 0 1 0 23.46 32.22Z" fill="#1565D8"/>
+</svg>
+{{else if eq . "ethanol"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#1B8A3B"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#1B8A3B"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#1B8A3B" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#1B8A3B"/>
+  <path d="M25.52 19.98C17.43 19.9 12.4 23.2 12.4 28.39C12.4 31.37 14.52 33.34 17.27 33.34C22.77 33.34 25.6 28.07 25.52 19.98Z" fill="#FFFFFF"/>
+  <path d="M11.77 34.51C13.81 30.59 16.64 27.76 20.57 25.56" fill="none" stroke="#FFFFFF" stroke-width="1.49" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.75 30.43C16.33 28.46 18.21 26.89 20.57 25.56" fill="none" stroke="#1B8A3B" stroke-width="1.34" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{{else if eq . "gasoline_premium"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#B97900"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#B97900"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#B97900" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#B97900"/>
+  <path d="M18.25 20.1C18.25 20.1 12.87 25.93 12.87 29.72A5.38 5.38 0 0 0 23.63 29.72C23.63 25.93 18.25 20.1 18.25 20.1Z" fill="#FFFFFF"/>
+  <path d="M18.25 26.71C18.52 28.5 19.23 29.21 21.03 29.49C19.23 29.77 18.52 30.48 18.25 32.27C17.97 30.48 17.26 29.77 15.46 29.49C17.26 29.21 17.97 28.5 18.25 26.71Z" fill="#B97900"/>
+</svg>
+{{else if eq . "gasoline_premium_grade"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#CB1D62"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#CB1D62"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#CB1D62" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#CB1D62"/>
+  <path d="M11.99 31.31L10.75 23.97C10.67 23.31 11.33 22.9 11.82 23.31L14.71 25.54L17.59 21.17C17.92 20.68 18.58 20.68 18.91 21.17L21.79 25.54L24.68 23.31C25.17 22.9 25.83 23.31 25.75 23.97L24.51 31.31Z" fill="#FFFFFF"/>
+  <path d="M12.89 32.55H23.61A0.91 0.91 0 0 1 24.51 33.45V33.53A0.91 0.91 0 0 1 23.61 34.44H12.89A0.91 0.91 0 0 1 11.99 33.53V33.45A0.91 0.91 0 0 1 12.89 32.55Z" fill="#FFFFFF"/>
+</svg>
+{{else if eq . "gasoline_regular"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M6.5 41V8.1A4.6 4.6 0 0 1 11.1 3.5H25.4A4.6 4.6 0 0 1 30 8.1V41Z" fill="#E8590C"/>
+  <path d="M5.95 39.6H30.55A2.45 2.45 0 0 1 33 42.05V42.05A2.45 2.45 0 0 1 30.55 44.5H5.95A2.45 2.45 0 0 1 3.5 42.05V42.05A2.45 2.45 0 0 1 5.95 39.6Z" fill="#E8590C"/>
+  <path d="M12.95 7.5H23.55A2.2 2.2 0 0 1 25.75 9.7V13.5A2.2 2.2 0 0 1 23.55 15.7H12.95A2.2 2.2 0 0 1 10.75 13.5V9.7A2.2 2.2 0 0 1 12.95 7.5Z" fill="#FFFFFF"/>
+  <path d="M30 24.5H31.75A2.9 2.9 0 0 1 34.65 27.4V34.4A3.6 3.6 0 0 0 41.85 34.4V17.8" fill="none" stroke="#E8590C" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.3 7.6C33.6 7 33.5 5.9 34.1 5.2C34.7 4.5 35.8 4.4 36.5 5L41.6 9.5C42.6 10.4 43.2 11.6 43.2 13V19.4C43.2 20.4 42.4 21.2 41.4 21.2H39.6C37.2 21.2 35.3 19.3 35.3 16.9V13.2C35.3 12.3 35.8 11.5 36.6 11.1L37.3 10.7Z" fill="#E8590C"/>
+  <path d="M18.25 20.1C18.25 20.1 12.87 25.93 12.87 29.72A5.38 5.38 0 0 0 23.63 29.72C23.63 25.93 18.25 20.1 18.25 20.1Z" fill="#FFFFFF"/>
+</svg>
+{{else if eq . "lpg_p13"}}<svg class="app-fuel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <path d="M12.6 5.3C12.6 4.3 13.4 3.5 14.4 3.5H33.6C34.6 3.5 35.4 4.3 35.4 5.3C35.4 6.3 34.6 7.1 33.6 7.1H33.3V14H29.7V7.1H26.1V8.7H27.4A1.3 1.3 0 0 1 27.4 11.3H26.1V14H21.9V11.3H20.6A1.3 1.3 0 0 1 20.6 8.7H21.9V7.1H18.3V14H14.7V7.1H14.4C13.4 7.1 12.6 6.3 12.6 5.3Z" fill="#D92D20"/>
+  <path d="M16.5 13H31.5C38.4 13 42.5 17.2 42.5 23.6V31.2H5.5V23.6C5.5 17.2 9.6 13 16.5 13Z" fill="#D92D20"/>
+  <path d="M5.5 33.6H42.5C42.2 38.4 38.4 41.4 32.8 41.4H15.2C9.6 41.4 5.8 38.4 5.5 33.6Z" fill="#D92D20"/>
+  <path d="M13.5 40H34.5V42.6C34.5 43.7 33.6 44.6 32.5 44.6H15.5C14.4 44.6 13.5 43.7 13.5 42.6Z" fill="#D92D20"/>
+  <path d="M24.42 16.44C24.6 18.87 28.01 20.27 28.01 23.98A4.01 4.2 0 0 1 19.98 23.98C19.98 22.15 20.9 21 21.75 20.09C21.99 21.12 22.48 21.73 23.14 21.91C22.84 19.84 23.27 17.84 24.42 16.44Z" fill="#FFFFFF"/>
+</svg>
+{{else}}{{template "pricePump"}}{{end}}{{end}}
+
+{{define "regionalSummary"}}{{$view := .Overview}}{{$state := ne $view.UF "BR"}}
+  {{if $view.Rows}}
+  <section class="block summary" id="resumo" aria-label="Resumo por combustível">
+    <div class="section-row"><div><h2>Resumo por combustível</h2><p>{{if $state}}Preços registrados {{$view.Place}} na semana da pesquisa.{{else}}Valores em reais por unidade, com base na pesquisa da ANP.{{end}}</p></div>
+      <label class="region">{{template "pricePin"}}<select id="region" aria-label="Região do resumo"><option value="BR">Brasil</option>{{range $view.States}}<option value="{{.Code}}"{{if eq .Code $view.UF}} selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}</select>{{template "priceDown"}}</label>
+    </div>
+    <div class="table-frame summary-frame"><table class="fuels"><caption class="search-label" id="summary-caption" aria-live="polite">Resumo por combustível {{$view.Place}}</caption>
+      <thead><tr><th scope="col"><button data-sort="label">Combustível{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="count">Postos{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="low">Menor preço{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="mean">Média{{template "priceSwitch"}}</button></th>
+        <th scope="col" class="num"><button data-sort="high">Maior preço{{template "priceSwitch"}}</button></th>
+        <th scope="col"><span class="search-label">Abrir</span></th></tr></thead>
+      <tbody>{{range $view.Rows}}<tr data-key="{{.Key}}"{{if .FuelHref}} data-href="{{.FuelHref}}"{{end}}>
+        <td><a class="fuel-name"{{if .FuelHref}} href="{{.FuelHref}}"{{end}}>{{template "priceFuelIcon" .Icon}}<span>{{.Fuel}}<small>por {{unitShort .Unit}}</small></span></a></td>
+        <td class="num" data-field="count">{{group .Stations}}</td><td class="num" data-field="low">{{brl .Min}}</td><td class="num" data-field="mean">{{if .HasMean}}{{brl .Mean}}{{else}}—{{end}}</td><td class="num" data-field="high">{{brl .Max}}</td><td class="endicon">{{template "priceRight"}}</td></tr>{{end}}</tbody>
+    </table></div>
+    <p class="missing" hidden>O traço indica que a pesquisa não publicou uma média para essa amostra.</p>
+    <div class="sum-bottom"><span>{{template "priceInfo"}}Os valores podem ter mudado desde a coleta.</span>{{if $state}}<a id="regional-link" href="/precos/#resumo">Ver resumo nacional {{template "priceArrow"}}</a>{{else}}<a id="regional-link" href="#fonte">Como calculamos a média {{template "priceDown"}}</a>{{end}}</div>
+    <details class="more-detail"><summary>Observações e dispersão da amostra</summary>{{if $state}}{{template "summary" (summaryTable .Summaries .Period)}}{{else}}{{template "summary" (summaryTable .National .Period)}}{{end}}</details>
+    {{if $state}}{{template "parityLine" .Parity}}{{with .Comparison}}<details class="stats"><summary>Comparar com a pesquisa anterior</summary>{{template "comparison" .}}</details>{{end}}{{end}}
+  </section>{{end}}
+{{end}}
+
+{{define "surveyMethod"}}
+  <section id="fonte" class="block"><h2>Fonte e metodologia</h2>
+    <div class="method"><div><h3>Pesquisa da ANP</h3>{{template "priceSource" .}}</div><div><h3>Como interpretar os preços</h3><p>O Abastevo calcula a média dos preços da amostra. Ela pode diferir da média oficial da ANP. Os valores refletem a data da coleta e podem ter mudado.</p></div></div>
+    <div class="links-under"><a href="/metodologia/#media-da-amostra">Entender o cálculo {{template "priceArrow"}}</a></div>
+  </section>
+{{end}}

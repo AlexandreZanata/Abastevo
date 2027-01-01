@@ -84,12 +84,18 @@ var (
 // root-relatively when the landing shares the portal origin. Any other
 // root-relative link must resolve to an artifact file.
 var LandingRoutes = map[string]bool{
+	forumScreen: true,
+	"/assets/art/check-scene-320w.6e3aa11c.webp": true, "/assets/art/check-scene-640w.4b352fbf.webp": true,
+	"/assets/art/consult-scene-320w.b69b6813.webp": true, "/assets/art/consult-scene-640w.84bfa461.webp": true,
+	"/mercado/pro/": true, "/assets/art/ai-pump-384w.5bfb52fc.webp": true,
 	"/assets/fonts/manrope-latin-wght.a30ddcd3.woff2":       true,
 	"/assets/fonts/source-sans-3-latin-wght.19143dca.woff2": true,
 	"/assets/language-picker.0b779891.css":                  true, "/assets/language-picker.0a6803bb.js": true,
 	"/assets/navigation.20813bbe.css": true, "/assets/navigation.04319bdd.js": true,
 	"/favicon.ico": true,
+	"/assets/art/invite-map-930w.a13d62ce.webp":  true,
 	"/assets/art/guide-pumps-480w.bdc1b4e4.webp": true, "/assets/art/guide-pumps-789w.4fb88e58.webp": true,
+	"/assets/brand/abastevo-logo.svg": true, "/assets/brand/abastevo-wordmark.svg": true,
 	"/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
 	"/": true, "/en/": true, "/es/": true, "/en/guides/": true, "/es/guias/": true, "/en/tools/": true, "/es/herramientas/": true,
 	"/en/about/": true, "/es/sobre/": true, "/en/editorial-policy/": true, "/es/politica-editorial/": true, "/como-usar/": true, "/guias/": true, "/privacidade/": true,

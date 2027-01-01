@@ -34,6 +34,19 @@ coverage, national and municipal balances and visual output. Reapplying the
 same release must be deterministic. Failure and concurrent preparation leave
 the previous edition readable. Restore a retained manifest to roll back.
 
+## Public homepage map
+
+B-BR-MARKET-04. The Portuguese homepage reports official stock for Brazil
+and each UF from one edition. Use the same annual comparison as the public
+pages. A missing comparison, a zero base and a stable month are distinct.
+Only enable the map for a matching national mesh and 27 matching totals.
+The local selection never requests location, sends a query or spends a use.
+
+BUC-MARKET-04. A reader starts at Brazil, chooses a state on the map or in
+the list, then returns to Brazil. Hover only previews the name. A failed
+map preserves the list. Without scripts the national summary and both links
+remain available. Without a published edition the whole section is absent.
+
 ## Explore with a free account
 
 [Mercado Pro](market-pro.md) adds a no-card trial and a professional
@@ -180,3 +193,25 @@ python3 tools/market-prep/release.py restore "$previous/manifest.json"
 python3 tools/market-prep/release.py verify
 bash scripts/preview-market.sh
 ```
+
+## Public fleet explorer
+
+B-BR-MARKET-05. The headline and stock changes describe the published
+month even when the reader explores earlier months. Plot elapsed calendar
+months, break at gaps and use the same window in the accessible table.
+The two independent distributions have their own denominators. Only
+compare aligned periods and territories. A logo identifies an exact
+canonical brand, never a rank, vehicle category or market share.
+
+BUC-MARKET-05. Find a locality, inspect a month by touch or keyboard,
+toggle its history to a table, expand vehicle types and read both sources.
+Changing the window never requests another edition. Search failure
+retains the directory. A new verified snapshot regenerates the pages,
+navigation and ranks without manual values or remote chart services.
+
+B-BR-MARKET-06. The inline Pro invitation keeps its trial terms readable
+and the same first-party destination even without the decorative image.
+Its presentation is independent of the homepage map and the Pro product.
+
+BUC-MARKET-06. Read the free monthly allowance, focus the invitation by
+keyboard or touch and open the existing Pro page from any fleet geography.

@@ -16,7 +16,9 @@ test('progressive enhancement: optional interaction elements exist with HTML fal
     const indexHtml = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
 
     // 1. Copy button has data-copy-target pointing to real anchor #btn-github
-    assert.match(indexHtml, /<button[^>]*data-copy-target="#btn-github"[^>]*>Copiar link<\/button>/);
+    assert.match(indexHtml, /<button[^>]*data-copy-target="#btn-github"[^>]*hidden><span class="copy-tip">Copiar link<\/span><svg/);
+    assert.match(indexHtml, /role="status" data-copy-status/);
+    assert.match(indexHtml, /<input [^>]*data-copy-manual[^>]*readonly[^>]*hidden/);
     assert.match(indexHtml, /id="btn-github"/);
 
     // 2. Back to top button has data-back-to-top and hidden attribute (graceful fallback: doesn't show without JS)

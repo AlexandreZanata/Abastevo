@@ -68,21 +68,8 @@ func methodologyIndex(title string, labels [6]string) docIndex {
 	return index
 }
 
-// The forum photo is the landing's own artwork. Categories about vehicles,
-// rules or charging get the drawn fallback instead of an unrelated picture.
+// Original annual report artwork.
 const (
 	forumPhotoSmall = "/assets/art/guide-pumps-480w.bdc1b4e4.webp"
 	forumPhotoLarge = "/assets/art/guide-pumps-789w.4fb88e58.webp"
 )
-
-var forumPhotoCategories = map[string]bool{"FUELS": true, "DRIVER_ECONOMY": true, "ABASTEVO_DATA": true}
-
-type forumImage struct{ Src, Srcset string }
-
-func (g *generator) forumImage(category string) *forumImage {
-	if g.opts.LandingURL == "" || !forumPhotoCategories[category] {
-		return nil
-	}
-	small, large := g.landingPrefix+forumPhotoSmall, g.landingPrefix+forumPhotoLarge
-	return &forumImage{Src: large, Srcset: small + " 480w, " + large + " 789w"}
-}

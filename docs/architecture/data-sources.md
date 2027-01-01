@@ -34,7 +34,8 @@ any `-`, `_` or `.` separator and unpadded days. The backend worker imports
 only the station file that the listing page links under each week, whatever its
 name, and tries the two shapes above when the page does not help
 ([rules](../backend/anp-ingestion.md#weekly-survey-finding-the-week)); it never
-fetches the summary (municipal aggregates, no station rows). There is no fixed
+queues a summary as a station file. The [national retail display](../backend/anp-ingestion.md#weekly-national-retail-display)
+reads a separate Brazil table from the same listing. There is no fixed
 permanent URL: the listing page is the index.
 
 ## Discovery strategy (for SyncJob)

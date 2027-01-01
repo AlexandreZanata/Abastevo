@@ -43,6 +43,11 @@ def intercept(route):
     url = urlparse(req.url)
     assert ORIGIN == url.scheme + '://' + url.netloc
     path = url.path
+    if path == '/dados/anp/medias-nacionais.json':
+        # This public worker output is served separately from the landing dist.
+        assert req.method == 'GET' and not url.query
+        route.fulfill(status=404, content_type='application/json', body='{}')
+        return
     if not path.startswith('/v1/'):
         rel = path.lstrip('/') + ('index.html' if path.endswith('/') else '')
         file = DIST / rel

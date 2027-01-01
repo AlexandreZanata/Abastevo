@@ -459,13 +459,14 @@ func (g *generator) forumRelated(post *forumPost) []moduleLink {
 type forumListItem struct {
 	Title, Route, Day, Excerpt, CategoryName, CategoryRoute string
 	DayShort                                                string
-	Image                                                   *forumImage
+	Image                                                   *forumCoverView
 }
 
-func forumListItems(posts []*forumPost) []forumListItem {
+func (g *generator) forumListItems(posts []*forumPost) []forumListItem {
 	items := make([]forumListItem, 0, len(posts))
 	for _, post := range posts {
 		items = append(items, forumListItem{
+			Image: g.forumListImage(post, defaultPortalLocale),
 			Title: post.Row.Title, Route: post.Route, Day: post.PublishedDay,
 			DayShort: compactDay(post.Published.In(forumZone())),
 			Excerpt:  strings.TrimSpace(post.Row.Excerpt), CategoryName: post.Category.Name, CategoryRoute: post.Category.Route,
@@ -493,21 +494,7 @@ type forumHubPage struct {
 	Categories []forumCategoryLink
 	Total      int
 	AppHref    string
-	// Posts is split for the hub: one featured, a short list beside it and
-	// the earlier ones below.
-	Featured   *forumListItem
-	More, Rest []forumListItem
-}
-
-const forumBeside = 4
-
-// splitHub lays the posts out without repeating any of them.
-func splitHub[T any](items []T) (featured *T, more, rest []T) {
-	if len(items) == 0 {
-		return nil, nil, nil
-	}
-	cut := min(1+forumBeside, len(items))
-	return &items[0], items[1:cut], items[cut:]
+	Journal    *journalView
 }
 
 type forumCategoryPage struct {
@@ -569,17 +556,17 @@ func (g *generator) generateForumHub() error {
 			Title: forumBrand, HeadTitle: forumBrand + ": publicações sobre combustíveis e mobilidade",
 			Description: description, Active: "forum", Crumbs: []crumb{{Label: "Fórum", Current: true}}, LastMod: g.forum.LastMod,
 		}),
-		Posts: forumListItems(g.forum.Posts[:min(forumHubLatest, total)]), Categories: categories, Total: total,
+		Posts: g.forumListItems(g.forum.Posts[:min(forumHubLatest, total)]), Categories: categories, Total: total,
 		AppHref: g.forumLandingHref("/#aplicativo"),
-	}
-	data.Featured, data.More, data.Rest = splitHub(data.Posts)
-	if data.Featured != nil {
-		data.Featured.Image = g.forumImage(g.forum.Posts[0].Category.Code)
 	}
 	data.Modules = []linkModule{g.hubModule("/forum/")}
 	data.FeedHref = g.forumFeedHref()
 	var err error
 	if data.pageBase, err = g.collectionBase(data.pageBase, forumCollection(data.Posts)); err != nil {
+		return err
+	}
+	p := localizedPortal{generator: g, portalLocale: g.locales[defaultPortalLocale]}
+	if data.Journal, err = p.journal(data.pageBase, data.AppHref); err != nil {
 		return err
 	}
 	return g.writeRoute("forumHub", data)
@@ -600,7 +587,7 @@ func (g *generator) generateForumCategory(category *forumCategory) error {
 			LastMod: category.LastMod,
 		}),
 		Category: category, Name: category.Name, Summary: category.Description, Total: total,
-		Posts: forumListItems(category.Posts[:min(forumCategoryListCap, total)]), Truncated: total > forumCategoryListCap,
+		Posts: g.forumListItems(category.Posts[:min(forumCategoryListCap, total)]), Truncated: total > forumCategoryListCap,
 	}
 	data.Modules = []linkModule{{Title: "Outras categorias do fórum", Links: g.forumCategoryLinks(category)}}
 	data.FeedHref = g.forumFeedHref()

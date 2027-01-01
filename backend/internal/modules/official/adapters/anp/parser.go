@@ -87,55 +87,11 @@ type stationSheet struct {
 // sheet with the same station header is read; sheets without one are ignored. A
 // file whose form is not certain gives a FormError and no row.
 func (p Parser) ParseSheet(data []byte, sheetHint string, yield func(Row) error) (Sheet, error) {
-	zr, err := p.openZip(data)
+	book, err := p.workbook(data, sheetHint)
 	if err != nil {
 		return Sheet{}, err
 	}
-	files := map[string][]byte{}
-	read := func(name string) ([]byte, error) {
-		if raw, ok := files[name]; ok {
-			return raw, nil
-		}
-		for _, f := range zr.File {
-			if f.Name != name {
-				continue
-			}
-			raw, err := readCapped(f, p.Limits.MaxUncompressedBytes)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %s: %v", ErrMalformed, name, err)
-			}
-			if int64(len(raw)) > p.Limits.MaxUncompressedBytes {
-				return nil, fmt.Errorf("%w: %s content", ErrTooLarge, name)
-			}
-			files[name] = raw
-			return raw, nil
-		}
-		return nil, fmt.Errorf("%w: missing part %s", ErrMalformed, name)
-	}
-	sheets, date1904, err := workbookSheets(read)
-	if err != nil {
-		return Sheet{}, err
-	}
-	if len(sheets) > p.Limits.MaxSheets {
-		return Sheet{}, fmt.Errorf("%w: sheets", ErrTooLarge)
-	}
-	if len(sheets) == 0 {
-		return Sheet{}, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
-	}
-	shared := &stringTable{left: p.Limits.MaxUncompressedBytes}
-	for _, f := range zr.File {
-		if f.Name != "xl/sharedStrings.xml" {
-			continue
-		}
-		raw, err := read(f.Name)
-		if err != nil {
-			return Sheet{}, err
-		}
-		shared.texts, err = sharedStrings(raw, p.Limits)
-		if err != nil {
-			return Sheet{}, err
-		}
-	}
+	sheets, date1904, shared, read := book.sheets, book.date1904, book.shared, book.read
 	if at := slices.IndexFunc(sheets, func(s sheetRef) bool { return s.Name == sheetHint }); at > 0 {
 		sheets = slices.Insert(slices.Delete(slices.Clone(sheets), at, at+1), 0, sheets[at])
 	}
@@ -336,7 +292,7 @@ func (s stationSheet) stream(shared *stringTable, date1904 bool, lim Limits, row
 			switch {
 			case c.isErr:
 				text = ErrorMark + text
-			case date1904 && c.number && key == anpsource.CollectedOn:
+			case date1904 && c.number && (key == anpsource.CollectedOn || key == "first_day" || key == "last_day"):
 				text = from1904(text)
 			}
 			if strings.TrimSpace(text) != "" {
@@ -363,4 +319,64 @@ func from1904(serial string) string {
 		return serial
 	}
 	return strconv.Itoa(days + days1904)
+}
+
+type workbook struct {
+	sheets   []sheetRef
+	date1904 bool
+	shared   *stringTable
+	read     func(string) ([]byte, error)
+}
+
+func (p Parser) workbook(data []byte, sheetHint string) (*workbook, error) {
+	zr, err := p.openZip(data)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{}
+	read := func(name string) ([]byte, error) {
+		if raw, ok := files[name]; ok {
+			return raw, nil
+		}
+		for _, f := range zr.File {
+			if f.Name != name {
+				continue
+			}
+			raw, err := readCapped(f, p.Limits.MaxUncompressedBytes)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s: %v", ErrMalformed, name, err)
+			}
+			if int64(len(raw)) > p.Limits.MaxUncompressedBytes {
+				return nil, fmt.Errorf("%w: %s content", ErrTooLarge, name)
+			}
+			files[name] = raw
+			return raw, nil
+		}
+		return nil, fmt.Errorf("%w: missing part %s", ErrMalformed, name)
+	}
+	sheets, date1904, err := workbookSheets(read)
+	if err != nil {
+		return nil, err
+	}
+	if len(sheets) > p.Limits.MaxSheets {
+		return nil, fmt.Errorf("%w: sheets", ErrTooLarge)
+	}
+	if len(sheets) == 0 {
+		return nil, fmt.Errorf("%w: %q", ErrMissingSheet, sheetHint)
+	}
+	shared := &stringTable{left: p.Limits.MaxUncompressedBytes}
+	for _, f := range zr.File {
+		if f.Name != "xl/sharedStrings.xml" {
+			continue
+		}
+		raw, err := read(f.Name)
+		if err != nil {
+			return nil, err
+		}
+		shared.texts, err = sharedStrings(raw, p.Limits)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &workbook{sheets, date1904, shared, read}, nil
 }

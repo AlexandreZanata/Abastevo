@@ -27,7 +27,7 @@ test('essential content and links are present in static HTML without JS', () => 
     ]) {
       const home = fs.readFileSync(path.join(tmpOut, locale, 'index.html'), 'utf8');
       assert.ok(home.includes('<h1 class="lp-title">' + slogan + '</h1>'));
-      const copy = home.match(/class="btn-copy"[^>]*aria-label="([^"]+)"[^>]*>([^<]+)</);
+      const copy = home.match(/class="btn-copy"[^>]*aria-label="([^"]+)"[^>]*><span class="copy-tip">([^<]+)</);
       assert.ok(copy[1].startsWith(copy[2]), 'The accessible name should start with the visible copy action');
       const description = home.match(/<meta name="description" content="([^"]+)"/)[1];
       assert.ok(description.includes(unit) && description.includes('ANP'));
@@ -49,7 +49,21 @@ test('essential content and links are present in static HTML without JS', () => 
     const heroSection = indexHtml.match(/<section class="hero">[\s\S]*?<\/section>/)[0];
     assert.match(heroSection, /<form class="lp-search" action="\/consultar\/" method="get"/);
     assert.match(heroSection, /name="uf"[\s\S]*name="q"/);
-    assert.match(heroSection, /assets\/art\/hero-mark\.[a-f0-9]{8}\.svg/);
+    assert.equal(heroSection.match(/<form /g).length, 1);
+    assert.match(heroSection, /<option value="">Estado<\/option>/);
+    assert.match(heroSection, /Grátis, sem conta e sem localização/);
+    assert.doesNotMatch(heroSection, /class="kicker"|Pesquise no site|hero-mark/);
+    const pump = heroSection.match(/<svg class="national-pump"[\s\S]*?<\/svg>/)[0];
+    assert.ok(Buffer.byteLength(pump) <= 40 * 1024);
+    assert.doesNotMatch(pump, /<image|<script|data:image|href="[^#]/);
+    assert.equal(pump.match(/data-display=/g).length, 3);
+    assert.doesNotMatch(pump, /<filter|feGaussianBlur/);
+    const ids = [...pump.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(new Set(ids).size, ids.length, 'unique paint servers');
+    for (const [, ref] of pump.matchAll(/(?:href="|url\()#([\w-]+)/g)) {
+      assert.ok(ids.includes(ref), 'unresolved vector reference ' + ref);
+    }
+    assert.match(heroSection, /Médias da ANP temporariamente indisponíveis/);
     assert.doesNotMatch(heroSection, /Posto Exemplo|R\$ X,XX|comparison-container/);
     assert.match(indexHtml, /assets\/app\/fuel-prices-01-anp-average-cards-720w\.webp/);
     assert.match(indexHtml, /na semana de 8 a 14 de novembro de 2026/);

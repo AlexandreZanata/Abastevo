@@ -235,6 +235,29 @@ test('AI guide has local navigation, reviewed translations and the bounded chat 
   }
 });
 
+test('AI sample pairs each monthly total with its local calculation and ships only the decorative WebP', () => {
+  for (const [route, badge, privacy, decimal] of [
+    ['/ia/', 'Dados fictícios', 'Esta simulação não envia dados ao chat.', ','],
+    ['/en/ai/', 'Fictional data', 'This simulation sends no data to your chat.', '.'],
+    ['/es/ia/', 'Datos ficticios', 'Esta simulación no envía datos al chat.', ','],
+  ]) {
+    const card = read(route).match(/<figure class="ai-sample">[\s\S]*?<\/figure>/)[0];
+    assert.ok(card.includes(badge) && card.includes(privacy), route);
+    assert.doesNotMatch(card, /Preço de exemplo|Example price|Precio de ejemplo/);
+    assert.equal(card.match(/<output\b/g).length, 1);
+    assert.match(card, /<output aria-live="polite"/);
+    assert.deepEqual([...card.matchAll(/name="litres" value="(\d+)"( checked)?/g)].map(m => [m[1], !!m[2]]),
+      [['40', false], ['80', true], ['120', false]]);
+    const pairs = [...card.matchAll(/data-litres="(\d+)">([\s\S]*?)<\/span>/g)];
+    assert.deepEqual(pairs.map(([, n, pair]) => [n, visibleText(pair).trim()]),
+      [['40', '251.60'], ['80', '503.20'], ['120', '754.80']].map(([n, value]) =>
+        [n, `R$ ${value.replace('.', decimal)} ${n} L × R$ 6${decimal}29/L`]), route);
+    const pump = card.match(/<img src="(\/assets\/art\/ai-pump-384w\.[0-9a-f]{8}\.webp)" width="384" height="384" alt="" decoding="async"/);
+    assert.ok(pump && fs.existsSync(path.join(outDir, pump[1])), route);
+    assert.ok(!fs.existsSync(path.join(outDir, 'assets/art/ai-pump.png')));
+  }
+});
+
 test('the chat notice carries the day of its last change in every policy locale', () => {
   for (const [route, day] of [['/privacidade/', '1 de janeiro de 2027'], ['/en/privacy/', 'January 1, 2027'], ['/es/privacidad/', '1 de enero de 2027']]) {
     const notice = read(route).match(/<aside id="conexao-chat"[\s\S]*?<\/aside>/)[0];

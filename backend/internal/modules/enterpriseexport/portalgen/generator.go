@@ -23,6 +23,47 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 )
 
+//go:embed assets/site-footer.html
+var footerTemplate string
+
+//go:embed assets/site-footer.css
+var footerCSS []byte
+
+//go:embed assets/app-invite.html
+var inviteTemplate string
+
+//go:embed assets/app-invite.css
+var inviteCSS []byte
+
+func portalStyles() ([]byte, error) {
+	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	if err != nil {
+		return nil, err
+	}
+	return bytes.Join([][]byte{css, inviteCSS, footerCSS, fleetCSS, overviewCSS, journalCSS, lookupCSS}, []byte("\n")), nil
+}
+
+//go:embed assets/journal.html
+var journalTemplate string
+
+//go:embed assets/journal.css
+var journalCSS []byte
+
+//go:embed assets/market-feature.html
+var sharedFleet string
+
+//go:embed assets/lookup.css
+var lookupCSS []byte
+
+//go:embed assets/price-overview.html
+var priceTemplate string
+
+//go:embed assets/market-feature.css
+var fleetCSS []byte
+
+//go:embed assets/price-overview.css
+var overviewCSS []byte
+
 //go:embed assets/portal.css
 var embeddedAssets embed.FS
 
@@ -171,14 +212,19 @@ func (b pageBase) page() pageBase { return b }
 type routedPage interface{ page() pageBase }
 
 type playInvitation struct {
-	Title, Body, Action, Href string
+	Title, ShortTitle, Body, ShortBody, Action, Detail, Benefit, Href string
+}
+
+// Portable exports must not navigate into the live site.
+func (g *generator) publicSite() bool {
+	const origin = "https://abastevo.com.br"
+	return g.siteURL == origin && g.opts.LandingURL == origin && !g.opts.OfficialOnly
 }
 
 // The shared public site ships the verified listing. Portable exports and
 // previews do not inherit the site's store link. Never forward a data route.
 func (g *generator) playInvite(view routedPage) *playInvitation {
-	const origin = "https://abastevo.com.br"
-	if g.siteURL != origin || g.opts.LandingURL != origin || g.opts.OfficialOnly {
+	if !g.publicSite() {
 		return nil
 	}
 	page := view.page()
@@ -188,6 +234,8 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 	locale := g.locales[page.Language]
 	var family string
 	switch {
+	case page.Route == "/consultar/" || page.Route == "/fiscalizacao/":
+		family = "prices"
 	case page.Family == familyStation:
 		family = "station"
 	case strings.HasPrefix(page.Route, locale.route("prices", "", "", "")):
@@ -195,13 +243,24 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 	default:
 		return nil
 	}
-	referrer := "utm_source=abastevo_site&utm_medium=web&utm_campaign=" + family
-	return &playInvitation{
-		Title:  locale.text("play." + family + ".title"),
-		Body:   locale.text("play." + family + ".body"),
-		Action: locale.text("play.action"),
-		Href:   "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
+	campaign := family
+	if page.Route == "/consultar/" || page.Route == "/fiscalizacao/" {
+		campaign = strings.Trim(page.Route, "/")
 	}
+	return &playInvitation{
+		Title:      locale.text("play." + family + ".title"),
+		Body:       locale.text("play." + family + ".body"),
+		ShortTitle: locale.text("play." + family + ".shortTitle"),
+		ShortBody:  locale.text("play." + family + ".shortBody"),
+		Benefit:    locale.text("play." + family + ".benefit"),
+		Detail:     locale.text("play.detail"),
+		Action:     locale.text("play.action"),
+		Href:       playURL(campaign),
+	}
+}
+
+func playURL(family string) string {
+	return "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape("utm_source=abastevo_site&utm_medium=web&utm_campaign="+family)
 }
 
 // crumbTrail is the visible breadcrumb (B-BR-SEO-77) with its accessible name.
@@ -284,6 +343,8 @@ type municipalityLink struct {
 }
 
 type consultarPage struct {
+	Overview                 *priceOverview
+	ParityHref, BulletinHref string
 	pageBase
 	SearchFuels   []searchFuel
 	States        []stateLink
@@ -293,6 +354,7 @@ type consultarPage struct {
 }
 
 type precosPage struct {
+	Overview   *priceOverview
 	MarketHref string
 	pageBase
 	FuelHubs      []fuelHubLink
@@ -308,7 +370,9 @@ type precosPage struct {
 }
 
 type statePage struct {
-	MarketHref string
+	Overview      *priceOverview
+	SearchRelease string
+	MarketHref    string
 	pageBase
 	NoDataCities   []municipalityLink
 	UF             string
@@ -414,6 +478,10 @@ type observation struct {
 
 type generator struct {
 	priceRoutes, marketRoutes map[string]string
+	priceStates               []stateLink
+	priceFigures              map[string]map[string]summaryRow
+	fleetMonth                string
+	fleetOptions              []fleetOption
 
 	opts             Options
 	outDir           string
@@ -575,11 +643,12 @@ func Generate(opts Options) (Result, error) {
 	g.languageGroups = map[string][]languageLink{}
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
-		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
+		"calendarDate": calendarDate, "sourceDate": sourceDate, "priceData": jsonPriceData, "brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
 		"msg":              portalLocale.text,
 		"frequencyLabel":   func(r *gasolineFrequency) string { return r.label(g.locales[defaultPortalLocale]) },
 		"stationFrequency": func(r *gasolineFrequency) *gasolineFrequencyView { return r.view(g.locales[defaultPortalLocale]) },
 		"playInvite":       g.playInvite,
+		"publicSite":       g.publicSite,
 		"tabTitle":         tabTitle,
 		"crumbTrail":       func(label string, items []crumb) crumbTrail { return crumbTrail{Label: label, Items: items} },
 		"group":            func(n int) string { return groupThousands(int64(n)) },
@@ -783,6 +852,9 @@ func Generate(opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if err := g.generateDownloads(len(latestSummaries), downloadFiles, manifestLink, release); err != nil {
+		return Result{}, err
+	}
+	if err := g.prepareOverview(latestSummaries, stateStations); err != nil {
 		return Result{}, err
 	}
 	if err := g.generateConsultar(latestSummaries, stateStations, searchStates, searchRelease); err != nil {
@@ -1152,7 +1224,7 @@ func (g *generator) copySearchScript(path string) error {
 }
 
 func (g *generator) copyAssets() error {
-	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	css, err := portalStyles()
 	if err != nil {
 		return err
 	}
