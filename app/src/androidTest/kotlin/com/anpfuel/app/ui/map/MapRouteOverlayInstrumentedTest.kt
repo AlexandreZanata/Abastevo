@@ -40,6 +40,7 @@ class MapRouteOverlayInstrumentedTest {
     @get:Rule val compose = createComposeRule()
     private val station = RoutePoint(-15.6, -56.1, "Synthetic station")
     private val route = mutableStateOf(NativeRouteUi(destination = station, stationSelected = true))
+    private val guidance = mutableStateOf(GuidanceUiState())
     private val opened = mutableListOf<String>()
 
     private fun render(dark: Boolean, fontScale: Float, open: (String) -> Unit) {
@@ -57,7 +58,7 @@ class MapRouteOverlayInstrumentedTest {
                 ) {
                     Box(Modifier.size(320.dp, 540.dp)) {
                         MapRouteOverlay(
-                            route = route.value, guidance = GuidanceUiState(),
+                            route = route.value, guidance = guidance.value,
                             onCurrentOrigin = {}, onEdit = {}, onDownloads = {}, onStart = {}, onClose = {},
                             onInsetChanged = {}, onGuidanceViewport = { _, _ -> }, onCameraAction = {},
                             onVoiceMuted = {}, loadManeuvers = { emptyList() },
@@ -110,6 +111,42 @@ class MapRouteOverlayInstrumentedTest {
             route.value = route.value.copy(tripPreview = true, stationSelected = false)
         }
         compose.onNodeWithTag("map-route-external").assertDoesNotExist()
+    }
+
+    @Test fun privateLegRequiresConfirmationAndQuickStopsDoNotConfirmArrival() {
+        val permit = object : com.anpfuel.application.usecase.map.PrivateGuidancePermit {
+            var stops = 0
+            var arrivals = 0
+            override fun current() = true
+            override suspend fun verify() = true
+            override suspend fun recalculated(at: java.time.Instant, metres: Long, seconds: Int) = true
+            override suspend fun quickStop(): Boolean { stops++; return true }
+            override suspend fun confirmArrival(): Boolean { arrivals++; return true }
+        }
+        val origin = RoutePoint(-15.61, -56.11, "Start")
+        val leg = PrivateRouteLeg(permit, station, emptySet())
+        route.value = NativeRouteUi(origin = origin, destination = station, tripPreview = true, privateLeg = leg,
+            preview = NativeRoutePreview(1800.0, 230, listOf(origin, station), emptyList(), false))
+        render(dark = true, fontScale = 1f) { error("A private stop cannot leave the app") }
+        compose.onNodeWithTag("map-route-external").assertDoesNotExist()
+        compose.onNodeWithTag("guidance-start").performScrollTo().assertHasClickAction()
+        compose.runOnIdle { guidance.value = GuidanceUiState(active = true, privateLegId = leg.id) }
+        compose.onNodeWithTag("trip-confirm-arrival").assertDoesNotExist()
+        compose.onNodeWithTag("trip-mark-stop").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(1, permit.stops)
+            guidance.value = GuidanceUiState(arrived = true, privateLegId = "other")
+        }
+        compose.onNodeWithTag("trip-confirm-arrival").assertDoesNotExist()
+        compose.runOnIdle { guidance.value = GuidanceUiState(arrived = true, privateLegId = leg.id) }
+        val arrived = compose.onNodeWithTag("trip-confirm-arrival").performScrollTo().assertHasClickAction()
+        compose.runOnIdle { assertEquals(0, permit.arrivals) }
+        arrived.performClick()
+        compose.runOnIdle {
+            assertEquals(1, permit.arrivals)
+            assertEquals(1, permit.stops)
+            assertEquals(emptyList<String>(), opened)
+        }
     }
 
     private fun showTurns(count: Int, fontScale: Float) {

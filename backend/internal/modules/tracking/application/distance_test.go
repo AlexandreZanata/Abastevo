@@ -346,6 +346,50 @@ func TestComposeDistancesKeepsTheSourcesApart(t *testing.T) {
 	}
 }
 
+// VAL-29: planned route distance stands beside odometer and GPS without mixing
+// sources or depending on recorded-track permission.
+func TestComposeDistancesShowsPlannedRouteBesideOdometerAndGPS(t *testing.T) {
+	session := policyID(90)
+	planned := int64(42_300)
+	facts := app.DistanceFacts{
+		Trip:                  distanceTrip(trip.Completed, true),
+		SessionID:             session,
+		Summary:               preciseSummary(44_100),
+		PlannedDistanceMetres: &planned,
+	}
+	view, err := app.ComposeDistances(facts, measured(44_000), domain.DefaultThresholds())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Planned != (domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceOK, Metres: 42_300}) {
+		t.Fatalf("planned distance not preserved: %+v", view.Planned)
+	}
+	if view.Odometer.Source.Metres != 44_000 || view.GPS.Source.Metres != 44_100 || view.Travelled.Basis != domain.BasisOdometer {
+		t.Fatalf("measured sources altered by planned distance: odo=%+v gps=%+v travelled=%+v", view.Odometer.Source, view.GPS.Source, view.Travelled)
+	}
+	if view.Estimate != (domain.DistanceSource{Kind: domain.KindEstimate, Status: domain.SourceInsufficient, Reason: domain.ReasonNoRouteCompute}) {
+		t.Fatalf("estimate unexpectedly populated: %+v", view.Estimate)
+	}
+	withheldView, err := app.ComposeDistances(app.DistanceFacts{
+		Trip:                  distanceTrip(trip.Completed, true),
+		Withheld:              true,
+		PlannedDistanceMetres: &planned,
+	}, measured(44_000), domain.DefaultThresholds())
+	if err != nil || withheldView.GPS.Source.Status != domain.SourceWithheld || withheldView.Planned.Metres != 42_300 || withheldView.Planned.Status != domain.SourceOK {
+		t.Fatalf("planned distance lost when GPS track withheld: %+v err=%v", withheldView, err)
+	}
+	for name, bad := range map[string]int64{"negative": -1, "over max": domain.MaxDistanceMetres + 1} {
+		v := bad
+		if _, err := app.ComposeDistances(app.DistanceFacts{
+			Trip:                  distanceTrip(trip.Completed, true),
+			Withheld:              true,
+			PlannedDistanceMetres: &v,
+		}, measured(44_000), domain.DefaultThresholds()); !errors.Is(err, app.ErrUnavailable) {
+			t.Fatalf("invalid planned distance %s was accepted: %v", name, err)
+		}
+	}
+}
+
 type distanceRepository struct {
 	calls   int
 	scope   kernel.OrgScope

@@ -51,6 +51,7 @@ class TripViewModel @Inject constructor(
     activity: EnterpriseDeliveryActivity,
     private val tracking: TrackingServiceLauncher,
     private val fieldReader: TripFieldReader,
+    private val directions: TripGuideFactory? = null,
 ) : ViewModel() {
     /** Without the tracking service (screens built outside the Hilt graph): tracking writes still work, nothing listens. */
     constructor(flow: TripFlow, network: NetworkConnectivityGateway, fence: EnterpriseSessionFence, activity: EnterpriseDeliveryActivity,
@@ -83,6 +84,28 @@ class TripViewModel @Inject constructor(
     enum class FieldStatus { IDLE, READING, FAILED }
     private val fieldStatusFlow = MutableStateFlow(FieldStatus.IDLE)
     val fieldStatus = fieldStatusFlow.asStateFlow()
+
+    internal fun stopPermit(
+        snapshot: FieldView,
+        plan: com.anpfuel.domain.enterprise.route.EnterpriseRoutePlan,
+        sequence: Int,
+    ): com.anpfuel.application.enterprise.route.GuidedTripStop? {
+        val view = state.value
+        val open = view.openTrip ?: return null
+        if (open.trip.state != com.anpfuel.domain.enterprise.trip.TripLocalState.IN_PROGRESS ||
+            !matchesField(snapshot, view) || snapshot.epoch != fence.epoch) return null
+        val route = RouteHandover.resolve(snapshot.value.held, snapshot.value.plan ?: return null,
+            open.routeDeclarations(), open.start)
+        if (route.active != plan || route.next?.sequence != sequence || route.next?.point == null) return null
+        return directions?.issue(snapshot.context, open.trip.tripId, snapshot.epoch, plan, sequence)
+    }
+
+    private fun endDirectionsIfStopped(tripId: String) {
+        val current = state.value
+        val selected = current.context ?: return
+        if (current.trips.firstOrNull { it.trip.tripId == tripId }?.trip?.state !=
+            com.anpfuel.domain.enterprise.trip.TripLocalState.IN_PROGRESS) directions?.end(selected, tripId)
+    }
 
     fun refreshField(renderedEpoch: Long, generation: Long) {
         if (isCurrent(renderedEpoch, generation) && connected.value && requestFor(state.value) != null &&
@@ -184,6 +207,7 @@ class TripViewModel @Inject constructor(
     fun finish(tripId: String, final: TripCapture, renderedEpoch: Long, generation: Long, returnRunId: String? = null) =
         action(renderedEpoch, generation) {
             flow.finish(tripId, final, renderedEpoch, generation, returnRunId)
+            endDirectionsIfStopped(tripId)
             // The session ended with the finish (B-BR-EMP-499): release the listener now instead of at the next watchdog tick.
             state.value.tracking?.session(tripId)?.takeIf { it.state == TrackingSessionState.ENDED }?.let { tracking.release(it.sessionId) }
         }
@@ -203,6 +227,7 @@ class TripViewModel @Inject constructor(
     fun lifecycle(tripId: String, command: TripCommand, reason: String?, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation) {
             flow.lifecycle(tripId, command, reason, renderedEpoch, generation)
+            endDirectionsIfStopped(tripId)
             // EMP-GPS-010: a pause suspended or a cancellation ended the session; release the listener now, not at the next
             // watchdog tick (nothing is recorded meanwhile either way). A resume never restarts it (B-BR-EMP-547).
             if (command != TripCommand.RESUME) state.value.tracking?.session(tripId)?.takeIf { it.state != TrackingSessionState.RECORDING }

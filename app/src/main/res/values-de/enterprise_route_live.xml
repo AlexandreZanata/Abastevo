@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">Noch kein verwertbares Standortsignal; die Fahrt bleibt aktiv.</string>
     <string name="enterprise_route_degraded_voice_unavailable">Sprachführung nicht verfügbar; visuelle Hinweise bleiben aktiv.</string>
     <string name="enterprise_route_attribution">© OpenStreetMap-Mitwirkende</string>
+    <string name="enterprise_route_guide">Fahrtnavigation starten</string>
+    <string name="enterprise_route_entry_notice">Neue Zeit- und Entfernungsschätzungen kommen ins Fahrtenbuch. Ankünfte manuell bestätigen. Die Standortaufzeichnung bleibt getrennt.</string>
+    <string name="enterprise_route_quick_stop">Halt markieren</string>
+    <string name="enterprise_route_stop_saved">Halt gespeichert</string>
+    <string name="enterprise_route_entry_failed">Eintrag nicht gespeichert</string>
+    <string name="enterprise_route_complete_notice">Ergänzen Sie die Notizen zu den Halten vor Fahrtende im geparkten Fahrzeug.</string>
+    <string name="enterprise_route_stop_pending">Offener Halt • %1$s</string>
+    <string name="enterprise_route_complete">Halt ergänzen</string>
+    <string name="enterprise_route_detail">Details zum Halt • %1$s</string>
+    <string name="enterprise_route_estimate">Neue Schätzung bis Halt %1$d • %2$d m · %3$d s</string>
 </resources>

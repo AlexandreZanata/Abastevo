@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import androidx.core.util.Consumer
+import com.anpfuel.app.location.asMapPosition
 import com.anpfuel.domain.routing.RoutePoint
 import io.mockk.every
 import io.mockk.mockk
@@ -64,14 +65,14 @@ class RouteCurrentFixTest {
     }
 
     @Test fun `recent map position is usable immediately without requesting GPS`() = runTest {
-        assertEquals(origin, findCurrentRoutePoint(context, origin.label) { fix() })
+        assertEquals(origin, findCurrentRoutePoint(context, origin.label) { fix().asMapPosition() })
         verify(exactly = 0) { manager.getProviders(any()) }
     }
 
     @Test fun `expired map and inaccurate GPS fixes fall back to the fused cache`() = runTest {
         every { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } returns fix(accuracy = 300f)
         every { manager.getLastKnownLocation("fused") } returns fix(sampledAt = now - 1)
-        assertEquals(origin, findCurrentRoutePoint(context, origin.label) { fix(sampledAt = now - 16_000_000_000L) })
+        assertEquals(origin, findCurrentRoutePoint(context, origin.label) { fix(sampledAt = now - 16_000_000_000L).asMapPosition() })
         assertTrue(requests.isEmpty())
     }
 
@@ -92,7 +93,7 @@ class RouteCurrentFixTest {
     }
 
     @Test fun `timeout cancels both lookups and does not route from an old position`() = runTest {
-        val lookup = async { findCurrentRoutePoint(context, origin.label) { fix(sampledAt = 1) } }
+        val lookup = async { findCurrentRoutePoint(context, origin.label) { fix(sampledAt = 1).asMapPosition() } }
         runCurrent()
         advanceTimeBy(15_001)
         assertNull(lookup.await())

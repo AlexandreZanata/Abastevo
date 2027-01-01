@@ -53,7 +53,7 @@ func trackingGrants(t *testing.T, fx legalFixtureState) {
 	}
 	if _, err := fx.f.Admin.Exec(t.Context(), `GRANT SELECT,INSERT ON org_tracking_purge_receipts,org_tracking_geofence_events,org_tracking_alerts TO `+role+`;
  GRANT SELECT,INSERT,UPDATE ON org_tracking_live_positions,org_tracking_geofence_states TO `+role+`;
- GRANT SELECT ON org_tracking_settings,org_tracking_geofences TO `+role+`;
+ GRANT SELECT ON org_tracking_settings,org_tracking_geofences,org_route_plans TO `+role+`;
  GRANT USAGE ON SEQUENCE org_tracking_live_revision_seq TO `+role); err != nil {
 		t.Fatal(err)
 	}

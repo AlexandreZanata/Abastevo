@@ -115,26 +115,90 @@ pass "no test-injection hooks in release sources"
 if grep -rn "ACCESS_BACKGROUND_LOCATION" "$ROOT/app/src/main" "$ROOT/data/src/main" 2>/dev/null; then
     fail "background location permission found in shipped sources"
 fi
-if grep -rn "requestLocationUpdates\|requestUpdates(" "$ROOT/data/src/main" "$ROOT/app/src/main" 2>/dev/null | grep -v "app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceService.kt" | grep -v "app/src/main/kotlin/com/anpfuel/app/ui/map/TripRecordingService.kt" | grep -v "app/src/main/kotlin/com/anpfuel/app/ui/driver/work/DriverGpsService.kt" | grep -v "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/OrganizationTrackingService.kt"; then
-    fail "continuous location polling found outside the permitted location foreground services (one-shot only elsewhere)"
-fi
-guidance="$ROOT/app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceService.kt"
-if grep -nE 'requestLocationUpdates|requestUpdates\(' "$guidance" | grep -Ev '^[0-9]+:[[:space:]]*LocationManagerCompat\.requestLocationUpdates\(manager, LocationManager\.(FUSED|GPS)_PROVIDER, request, active, Looper\.getMainLooper\(\)\)$'; then
-    fail "unexpected continuous location source in GuidanceService"
-fi
-if ! grep -Fq 'val request = LocationRequestCompat.Builder(1_000L)' "$guidance" ||
-   ! grep -Fq '.setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)' "$guidance"; then
-    fail "GuidanceService must request one-second high-accuracy location updates"
-fi
+# Pin both the only physical subscription source and its foreground-only callers.
+python3 - "$ROOT" <<'PYLOC' || fail "unexpected continuous location source, consumer, precision or cadence"
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+app = root / "app/src/main/kotlin/com/anpfuel/app"
+provider = app / "location/AndroidPositionSource.kt"
+owner = app / "location/ForegroundLocations.kt"
+wiring = app / "AnpFuelApplication.kt"
+guidance = app / "ui/map/GuidanceService.kt"
+tracking = app / "ui/enterprise/tracking/OrganizationTrackingService.kt"
+personal = [app / "ui/map/TripRecordingService.kt", app / "ui/driver/work/DriverGpsService.kt"]
+
+
+def require(condition, where):
+    if not condition:
+        raise SystemExit(f"Location policy violated in {where}")
+
+
+for base in (root / "app/src/main", root / "data/src/main"):
+    for path in base.rglob("*"):
+        if path.suffix not in {".kt", ".java"}:
+            continue
+        code = path.read_text()
+        if path != provider:
+            require(not re.search(r"requestLocationUpdates|requestUpdates\s*\(", code), path)
+        if path not in (provider, owner, *personal):
+            require(not re.search(r"\b(?:AndroidPositionSource|PositionSource|PositionMode)\b", code), path)
+        if path not in (guidance, wiring, owner):
+            require(not re.search(r"\bForegroundLocations\b", code), path)
+
+source = provider.read_text()
+calls = [line.strip() for line in source.splitlines() if re.search(r"requestLocationUpdates|requestUpdates\s*\(", line)]
+require(calls == [
+    "LocationManagerCompat.requestLocationUpdates(service, selected, request, listener, Looper.getMainLooper())",
+    "LocationManagerCompat.requestLocationUpdates(service, LocationManager.GPS_PROVIDER, request, listener, Looper.getMainLooper())",
+], provider)
+for line in (
+    "mode != PositionMode.COARSE -> LocationManager.GPS_PROVIDER",
+    "Build.VERSION.SDK_INT >= 31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER) ->",
+    "LocationManager.FUSED_PROVIDER",
+    "else -> LocationManager.NETWORK_PROVIDER",
+    "var selected = provider(service, mode)",
+    "if (mode == PositionMode.GUIDE && Build.VERSION.SDK_INT >= 31 && service.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {",
+    "selected = LocationManager.FUSED_PROVIDER",
+    "if (mode != PositionMode.GUIDE || selected == LocationManager.GPS_PROVIDER) throw error",
+    "val priority = if (mode == PositionMode.COARSE) LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY",
+    "else LocationRequestCompat.QUALITY_HIGH_ACCURACY",
+    "val request = LocationRequestCompat.Builder(mode.intervalMillis)",
+    ".setMinUpdateIntervalMillis(mode.intervalMillis).setQuality(priority).build()",
+):
+    require(sum(row.strip() == line for row in source.splitlines()) == 1, provider)
+require(len(re.findall(r"\bselected\s*=(?!=)", source)) == 2, provider)
+leases = owner.read_text()
+for fragment in (
+    "GUIDE(1_000), SHARED(1_000), RECORD(AppLocationLeases.RECORD_MILLIS), COARSE(5_000), PERSONAL(2_000)",
+    "acquire(LocationConsumer.GUIDANCE, Client(PositionMode.GUIDE, status, accept))",
+    "acquire(LocationConsumer.TRACKING, Client(if (precise) PositionMode.RECORD else PositionMode.COARSE, {}, accept))",
+    "if (consumers.size == 2) PositionMode.SHARED else client.mode",
+    "sample.elapsedRealtimeNanos - previous < client.mode.intervalMillis * 1_000_000L",
+):
+    require(leases.count(fragment) == 1, owner)
+bridge = wiring.read_text()
+for statement in (
+    "const val RECORD_MILLIS = TrackingSamplingPolicy.REQUEST_MILLIS",
+    "private val book = LocationLeaseCoordinator()",
+    "private val positions by lazy { ForegroundLocations.forApp(application) }",
+    "positions.record(precise) { point ->",
+    "OrganizationTrackingHost.Installed(trackingRuntime, trackingService, enterpriseQueueSource, AppRecordingSource(this))",
+):
+    require(bridge.count(statement) == 1, wiring)
+require(bridge.count(".record(") == 1 and ".guide(" not in bridge, wiring)
+for path in personal:
+    code = path.read_text()
+    require(code.count("positions.listen(PositionMode.PERSONAL,") == 1 and code.count(".listen(") == 1, path)
+require(guidance.read_text().count("positions.guide(") == 1, guidance)
+if tracking.exists():
+    require(tracking.read_text().count("positions.record(precise = precision == LocationPermission.PRECISE)") == 1, tracking)
+PYLOC
 guidance_block=$(awk '/GuidanceService/ {found=1} found {print} found && /\/>/ {exit}' "$ROOT/app/src/main/AndroidManifest.xml")
 if ! grep -q 'android:exported="false"' <<<"$guidance_block" || ! grep -q 'foregroundServiceType="location"' <<<"$guidance_block"; then
     fail "GuidanceService must stay a non-exported location foreground service"
-fi
-if grep -rn "requestLocationUpdates" "$ROOT/app/src/main/kotlin/com/anpfuel/app/ui/map/TripRecordingService.kt" 2>/dev/null | grep -v "GPS_PROVIDER, 2000L" | grep -v "removeUpdates"; then
-    fail "unexpected continuous location source in TripRecordingService"
-fi
-if grep -rn "requestLocationUpdates" "$ROOT/app/src/main/kotlin/com/anpfuel/app/ui/driver/work/DriverGpsService.kt" 2>/dev/null | grep -v "GPS_PROVIDER, 2000L" | grep -v "removeUpdates"; then
-    fail "unexpected continuous location source in DriverGpsService"
 fi
 driver_gps_block=$(awk '/DriverGpsService/ {found=1} found {print} found && /\/>/ {exit}' "$ROOT/app/src/main/AndroidManifest.xml")
 if ! grep -q 'foregroundServiceType="location"' <<<"$driver_gps_block"; then
@@ -151,14 +215,8 @@ tracking="$ROOT/app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/Organ
 tracking_block=$(awk '/OrganizationTrackingService"/ {found=1} found {print} found && /\/>/ {exit}' "$ROOT/app/src/main/AndroidManifest.xml")
 if [[ -n "$tracking_block" || -f "$tracking" ]]; then
     [[ -f "$tracking" ]] || fail "OrganizationTrackingService is declared without its pinned source"
-    if grep -nE 'requestLocationUpdates|requestUpdates\(' "$tracking" | grep -Ev '^[0-9]+:[[:space:]]*LocationManagerCompat\.requestLocationUpdates\(manager, provider, request, listener, Looper\.getMainLooper\(\)\)$'; then
-        fail "unexpected continuous location source in OrganizationTrackingService"
-    fi
     sampling="$ROOT/domain/src/main/kotlin/com/anpfuel/domain/enterprise/tracking/TrackingBuffer.kt"
-    if ! grep -Fq 'val provider = if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)' "$tracking" ||
-       ! grep -Fxq '        val interval = if (precision == LocationPermission.PRECISE) TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L' "$tracking" ||
-       ! grep -Fxq '        val request = LocationRequestCompat.Builder(interval).setMinUpdateIntervalMillis(interval)' "$tracking" ||
-       ! grep -Fxq '    const val REQUEST_MILLIS = 3_000L' "$sampling" ||
+    if ! grep -Fxq '    const val REQUEST_MILLIS = 3_000L' "$sampling" ||
        ! grep -Fxq '    const val ROUTINE_MILLIS = REQUEST_MILLIS' "$sampling"; then
         fail "OrganizationTrackingService must request three-second GPS (precise) or five-second fused/network (approximate) updates"
     fi

@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.driver.work
 
+import com.anpfuel.app.location.AndroidPositionSource
+import com.anpfuel.app.location.PositionMode
+import com.anpfuel.app.location.PositionSample
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,18 +11,14 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
 import android.os.Handler
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.anpfuel.application.portable.AuthSessionStore
-import com.anpfuel.data.repository.DriverLocalStore
+import com.anpfuel.application.usecase.driver.DriverWork
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import java.lang.ref.WeakReference
@@ -33,12 +32,12 @@ import kotlinx.coroutines.launch
 /** DRV-21 explicit optional GPS while a manual shift is active. Never auto-starts. */
 @AndroidEntryPoint
 class DriverGpsService : Service() {
-    @Inject lateinit var store: DriverLocalStore
+    @Inject lateinit var store: DriverWork
     @Inject lateinit var sessions: AuthSessionStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var manager: LocationManager? = null
-    private var listener: LocationListener? = null
-    private var last: Location? = null
+    private val positions by lazy { AndroidPositionSource(applicationContext) }
+    private var positionLease: AutoCloseable? = null
+    private var last: PositionSample? = null
     private var currentStartId = 0
     private val lifecycle by lazy {
         DriverGpsLifecycle(
@@ -71,8 +70,7 @@ class DriverGpsService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             finish(startId); return
         }
-        val lm = getSystemService(LocationManager::class.java) ?: run { finish(startId); return }
-        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) { finish(startId); return }
+        if (!positions.available(PositionMode.PERSONAL)) { finish(startId); return }
         scope.launch {
             val owner = sessions.load()?.accountId ?: "local"
             try {
@@ -85,31 +83,25 @@ class DriverGpsService : Service() {
     }
 
     private fun attachLocation() {
-        val lm = getSystemService(LocationManager::class.java) ?: error("location-manager-unavailable")
         last = null
-        val active = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                if (!lifecycle.addMetres(0.0)) { finish(currentStartId); return }
-                if (location.accuracy > 50f) return
-                val previous = last
-                if (previous != null && !lifecycle.addMetres(previous.distanceTo(location).toDouble())) {
-                    finish(currentStartId); return
-                }
-                last = location
+        positionLease = positions.listen(PositionMode.PERSONAL, { enabled ->
+            if (!enabled) finish(currentStartId)
+        }) { location ->
+            if (!lifecycle.addMetres(0.0)) { finish(currentStartId); return@listen }
+            if ((location.accuracy ?: return@listen) !in 0f..50f) return@listen
+            val previous = last
+            if (previous != null && !lifecycle.addMetres(positions.distanceMetres(previous, location))) {
+                finish(currentStartId)
+                return@listen
             }
-            override fun onProviderDisabled(provider: String) { finish(currentStartId) }
-            @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-        }
-        listener = active; manager = lm
-        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, active, Looper.getMainLooper())
+            last = location
+        } ?: error("location-manager-unavailable")
     }
 
     private fun detachLocation() {
-        val active = listener
-        listener = null
+        positionLease?.close()
+        positionLease = null
         last = null
-        try { if (active != null) manager?.removeUpdates(active) } catch (_: SecurityException) { }
-        manager = null
     }
 
     private fun finish(startId: Int) {

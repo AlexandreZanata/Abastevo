@@ -10,22 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.location.Location
-import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
 import android.os.BatteryManager
-import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import androidx.core.location.LocationCompat
-import androidx.core.location.LocationListenerCompat
-import androidx.core.location.LocationManagerCompat
-import androidx.core.location.LocationRequestCompat
 import com.anpfuel.app.BuildConfig
 import com.anpfuel.app.R
 import com.anpfuel.application.enterprise.EnterpriseContextGateway
@@ -65,7 +58,14 @@ import kotlinx.coroutines.launch
 
 /** The process's installed tracking dependencies; the application (or a device test) installs them once. */
 object OrganizationTrackingHost {
+    /** A recording can only ask for its own permission level and release its own listener. */
+    interface Positions {
+        fun canRecord(precise: Boolean): Boolean
+        fun record(precise: Boolean, accept: (TrackingFixSample) -> Unit): AutoCloseable?
+    }
+
     class Installed(val runtime: TrackingRuntime, val service: EnterpriseTrackingService, val source: EnterpriseQueueSource,
+        val positions: Positions,
         /** EMP-GPS-003: one delivery of the partition after batches were sealed (the ordinary queue). */
         val deliver: suspend (EnterpriseQueueAccountLease, EnterprisePartition) -> Unit = { _, _ -> }) {
         /** Bound to one foreground listener, including when the same tracking session is resumed. */
@@ -82,10 +82,10 @@ object OrganizationTrackingHost {
     }
 }
 
-/** The Android platform of the collector: the one LocationManager subscription of this service. */
+/** The collector grants a separate lease only while the company authorization remains live. */
 internal class AndroidTrackingPlatform(private val context: Context, private val live: () -> Boolean = { true }) : TrackingPlatform {
-    private val manager: LocationManager? = context.getSystemService(LocationManager::class.java)
-    private var active: LocationListenerCompat? = null
+    private val positions = OrganizationTrackingHost.installed?.positions
+    private var active: AutoCloseable? = null
 
     override fun permission(): LocationPermission = when {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED -> LocationPermission.PRECISE
@@ -98,25 +98,18 @@ internal class AndroidTrackingPlatform(private val context: Context, private val
     override fun bootId(): String = "boot-" + Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
     override fun attach(precision: LocationPermission, sink: (TrackingFixSample) -> Unit): Boolean {
-        val manager = manager ?: return false
         if (!live() || active != null || precision == LocationPermission.NONE) return false
-        val provider = if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)
-        val interval = if (precision == LocationPermission.PRECISE) TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L
-        val request = LocationRequestCompat.Builder(interval).setMinUpdateIntervalMillis(interval)
-            .setQuality(if (precision == LocationPermission.PRECISE) LocationRequestCompat.QUALITY_HIGH_ACCURACY else LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
-            .build()
-        val listener = LocationListenerCompat { location -> if (live()) sink(sample(location)) }
-        active = listener
-        return try {
-            LocationManagerCompat.requestLocationUpdates(manager, provider, request, listener, Looper.getMainLooper())
-            true
-        } catch (_: SecurityException) { active = null; false } catch (_: IllegalArgumentException) { active = null; false }
+        val positions = positions ?: return false
+        active = positions.record(precise = precision == LocationPermission.PRECISE) { point ->
+            if (live()) sink(point)
+        } ?: return false
+        return true
     }
 
     override fun detach() {
-        val listener = active ?: return
+        val lease = active ?: return
         active = null
-        try { manager?.let { LocationManagerCompat.removeUpdates(it, listener) } } catch (_: SecurityException) { }
+        lease.close()
     }
 
     override fun wallMillis(): Long = System.currentTimeMillis()
@@ -129,22 +122,8 @@ internal class AndroidTrackingPlatform(private val context: Context, private val
         return level in 0 until TrackingSamplingPolicy.ECONOMY_BATTERY_PERCENT && !battery.isCharging
     }
 
-    override fun providerEnabled(precision: LocationPermission): Boolean {
-        val manager = manager ?: return false
-        if (!LocationManagerCompat.isLocationEnabled(manager)) return false
-        return try { manager.isProviderEnabled(if (precision == LocationPermission.PRECISE) LocationManager.GPS_PROVIDER else coarseProvider(manager)) }
-        catch (_: IllegalArgumentException) { false }
-    }
-
-    private fun coarseProvider(manager: LocationManager): String =
-        if (Build.VERSION.SDK_INT >= 31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER)) LocationManager.FUSED_PROVIDER
-        else LocationManager.NETWORK_PROVIDER
-
-    private fun sample(location: Location) = TrackingFixSample(
-        location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else null,
-        if (location.hasSpeed()) location.speed else null, if (location.hasBearing()) location.bearing else null,
-        location.time, location.elapsedRealtimeNanos / 1_000_000, LocationCompat.isMock(location),
-    )
+    override fun providerEnabled(precision: LocationPermission): Boolean =
+        precision != LocationPermission.NONE && positions?.canRecord(precise = precision == LocationPermission.PRECISE) == true
 }
 
 /** The tracking notification channel and the visibility check of BR-GPS-004. */

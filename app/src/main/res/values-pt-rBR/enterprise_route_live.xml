@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">Sem leitura de posição utilizável no momento; a viagem continua ativa.</string>
     <string name="enterprise_route_degraded_voice_unavailable">Orientação por voz indisponível; instruções visuais continuam.</string>
     <string name="enterprise_route_attribution">© Colaboradores do OpenStreetMap</string>
+    <string name="enterprise_route_guide">Iniciar navegação da viagem</string>
+    <string name="enterprise_route_entry_notice">As novas estimativas de tempo e distância vão para o diário desta viagem. Você confirma as chegadas. A gravação de localização continua separada.</string>
+    <string name="enterprise_route_quick_stop">Marcar parada</string>
+    <string name="enterprise_route_stop_saved">Parada salva</string>
+    <string name="enterprise_route_entry_failed">Registro não salvo</string>
+    <string name="enterprise_route_complete_notice">Complete as anotações das paradas com o veículo estacionado, antes de encerrar a viagem.</string>
+    <string name="enterprise_route_stop_pending">Parada pendente • %1$s</string>
+    <string name="enterprise_route_complete">Completar parada</string>
+    <string name="enterprise_route_detail">Detalhes da parada • %1$s</string>
+    <string name="enterprise_route_estimate">Nova estimativa até a parada %1$d • %2$d m · %3$d s</string>
 </resources>

@@ -365,8 +365,10 @@ class ComapsMapEngine(
         return believed ?: lastViewport ?: currentCenter()?.let { MapCamera(it.latitude, it.longitude, 13) }
     }
 
-    override fun lastMapLocation(): Location? =
-        organicMaps?.locationHelper?.savedLocation?.let { Location(it) }
+    override fun lastMapLocation(): MapPosition? =
+        organicMaps?.locationHelper?.savedLocation?.let {
+            MapPosition(it.latitude, it.longitude, it.accuracy.takeIf { _ -> it.hasAccuracy() }, it.elapsedRealtimeNanos)
+        }
 
     override fun recenter(): Boolean {
         if (!initialized) return false

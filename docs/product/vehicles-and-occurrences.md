@@ -158,11 +158,29 @@ activation remain outside this request.
   Reuse OPT-A refresh/persistence work and preserve loaded pagination windows.
   Master exploration is public: rankings and official-record access do not gain
   a paid gate merely because vehicle/cloud work shares this execution batch.
+  A manual refresh walks the previously opened pages using the new cursors.
+  A shorter result can close the window earlier. The screen replaces the window
+  only after every refreshed page matches the new revision. On failure the
+  previous results stay visible with a retry action.
 - **B-BR-MEX-19 — Performance evidence:** measure cold/warm startup, keystroke to
   results including debounce, cache/SQL/network components, first useful content,
   scrolling, memory and requests/session on pinned data/configuration. Freeze
   budgets before optimization; no unmeasured "instant", battery or capacity
   promise. A query-plan test for an old catalog does not validate new joins.
+  The reproducible debug guard is `scripts/android/exploration_performance.py`.
+  Use a fresh API 36 Google APIs x86_64 Pixel 6 emulator (2 cores, 2048 MiB
+  requested, increased to 2560 MiB by emulator 37.3.10, SwiftShader, animations
+  off, airplane mode). Keep the packaged 5,571-city
+  catalog and the seeded June 7–13, 2026 home. Do not use a phone with user data.
+  The fixed limits for that configuration are 12 s cold and 6 s warm to first
+  draw, 3 s from entering Curitiba to a visible match including the 300 ms
+  debounce, 250 ms for a local FTS read, 5 s to the first official record,
+  250 ms p95 scroll frame, 500 MiB process PSS, and 500 ms to verify a cached
+  page. A 20-row public page and its coverage travel over emulator loopback
+  in at most 2 s per request. One manual refresh after loading a second page
+  must total exactly six HTTP requests, three conditional cache hits. These
+  are regression ceilings for the synthetic session, not production latency,
+  carrier performance or the separate cached Home acceptance target.
 - **B-BR-MEX-20 — Scope holds:** no D receipts/business portal/private proof intake,
   iOS, trip/GPS tracking, income/payroll/fleet/tax service, sales activation or
   production rollout. Native/device and runtime acceptance obey their current

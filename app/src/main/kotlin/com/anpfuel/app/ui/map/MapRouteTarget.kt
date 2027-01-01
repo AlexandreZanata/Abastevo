@@ -18,12 +18,37 @@ import kotlin.reflect.KMutableProperty0
 /** Local route handoffs. Address matches require user selection. */
 sealed interface MapRouteTarget {
     data class Point(val point: RoutePoint) : MapRouteTarget
-    data class TripStop(val point: RoutePoint, val avoid: Set<RoadAvoidance>) : MapRouteTarget {
+    data class TripStop(
+        val point: RoutePoint,
+        val avoid: Set<RoadAvoidance>,
+        val leg: PrivateRouteLeg? = null,
+    ) : MapRouteTarget {
         override fun toString(): String = "TripStop(redacted)"
     }
     data class Address(val query: String, val publicStation: Boolean = false) : MapRouteTarget
 
     companion object {
+        /** The map receives only narrowly scoped actions, never a trip, a queue or an account. */
+        fun guidedStop(
+            point: RoutePoint,
+            avoid: Set<RoadAvoidance>,
+            isActive: () -> Boolean,
+            checkGrant: suspend () -> Boolean,
+            arrived: suspend () -> Boolean,
+            stop: suspend () -> Boolean,
+            estimate: suspend (java.time.Instant, Long, Int) -> Boolean,
+        ): TripStop {
+            val permit = object : com.anpfuel.application.usecase.map.PrivateGuidancePermit {
+                override fun current() = isActive()
+                override suspend fun verify() = checkGrant()
+                override suspend fun confirmArrival() = arrived()
+                override suspend fun quickStop() = stop()
+                override suspend fun recalculated(at: java.time.Instant, metres: Long, seconds: Int) =
+                    estimate(at, metres, seconds)
+            }
+            return TripStop(point, avoid, PrivateRouteLeg(permit, point, avoid))
+        }
+
         /** The query [fromStationQuery] reads back as a [Point]. */
         fun pointQuery(point: GeoCoordinates): String = "${point.latitude},${point.longitude}"
 

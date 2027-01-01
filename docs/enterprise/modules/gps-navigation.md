@@ -2,7 +2,14 @@
 
 Module codes `GPS` and `ROUTE`.
 
-Evidence. The Android app already has an offline map, search and car routing behind an Abastevo-owned port (`maps/engine/src/main/kotlin/com/anpfuel/maps/engine/MapEngine.kt`, `ComapsRoutePlanner.kt`; [ADR-022](../../decisions/022-comaps-derived-native-map-engine.md)), `IMPLEMENTED`: a route accepts up to 100 intermediate points and four avoidances (`domain/src/main/kotlin/com/anpfuel/domain/routing/NativeRoute.kt`), and the planner selects the car router only — no truck profile was found. Turn-by-turn guidance runs in a location foreground service with one-second updates, offline voice and recalculation inside the native core (`app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceService.kt`, `LocalGuidanceVoice.kt`), `IMPLEMENTED`; it is not aware of an organization trip, so it is `PARTIAL` for this module. A personal track recorder exists (`app/src/main/kotlin/com/anpfuel/app/ui/map/TripRecordingService.kt`), `IMPLEMENTED`: it is local only and refuses to start while guidance is active, so guidance and recording are mutually exclusive today. The individual driver suite counts distance without storing coordinates (`app/src/main/kotlin/com/anpfuel/app/ui/driver/work/DriverGpsService.kt`), with lifecycle obligations still open ([DRV-21](../../product/driver-suite/gps-lifecycle.md)), `PARTIAL`. The manifest declares fine and coarse location, `FOREGROUND_SERVICE_LOCATION` and `POST_NOTIFICATIONS`, no background location and no boot receiver (`app/src/main/AndroidManifest.xml`); a static guard forbids `ACCESS_BACKGROUND_LOCATION` and continuous location outside those three services ([scripts/check-mobile.sh](../../../scripts/check-mobile.sh), section 5), `IMPLEMENTED`. No hand-off to an external maps app exists in the map flow (`docs/product/map/reports-routing-guidance.md`, B-BR-MAP23-04). Address lookup uses public Nominatim at one request per second (`data/src/main/kotlin/com/anpfuel/data/remote/NominatimClient.kt`), `IMPLEMENTED`. On the server there is no tracking table, routing, geofence or web map: `PROPOSED`. Whether two location foreground services can run together acceptably on target devices, and any battery figure, are `UNVERIFIED` until the spike EMP-GOV-006.
+The Android app has offline search, car routing and spoken guidance behind
+[the native map port](../../decisions/022-comaps-derived-native-map-engine.md).
+It supports up to 100 intermediate points and four road avoidances. Height,
+weight and cargo remain outside the car profile. Company recording and the
+private route logbook are separate features. The Android manifest grants no
+background location permission or boot-start receiver. The public map, the
+personal recorder and the individual driver suite keep their own purposes
+and access rules. Battery and radio performance require separate measurements.
 
 ## 1. Purpose
 
@@ -36,7 +43,7 @@ The owner accepted that opening an external maps app could be an explicitly limi
 
 | Step | Phase and task | What the driver gets | Depends on | Explicit limits |
 |---|---|---|---|---|
-| Phase 1 | F4, EMP-ROUTE-004 | "Navegar" on the trip screen opens the existing route preview and guidance for the trip's destination or next stop | EMP-TRIP-005 only; works with tracking off | Guidance is not trip-aware: arrival, reroutes and remaining distance are not written to the trip. Tracking and guidance are independent consumers, each with its own location subscription; the battery cost of both together is measured in EMP-GOV-006 |
+| Phase 1 | F4, EMP-ROUTE-004 | "Navegar" on the trip screen opens the existing route preview and guidance for the trip's destination or next stop | EMP-TRIP-005 only; works with tracking off | Guidance is not trip-aware: arrival, reroutes and remaining distance are not written to the trip. Tracking and guidance hold separate leases on a shared location source. The battery cost is measured in EMP-GOV-006 |
 | Phase 2 | F5, EMP-ROUTE-005 then EMP-ROUTE-006 | Route preview from the route plan; guidance that carries the trip and stop; arrival proposed as a logbook event; reroutes recorded | EMP-ROUTE-003 (route plans), EMP-GPS-002 (tracking service), EMP-GOV-007 (map decision) | One location owner with consumer leases replaces the two subscriptions, as the existing rule B-BR-DRV-10 already asks for the driver suite |
 | Phase 2 completion | F5, EMP-ROUTE-007, EMP-ROUTE-009, EMP-ROUTE-010 | Driving mode, degraded and offline behaviour, replacement drill | EMP-ROUTE-006 | — |
 | Later | No committed phase | Server-side routing through the adapter slot, externally sourced truck routing, deviation alerts | Decision EMP-GOV-007 and a measured need | Not promised |
@@ -182,7 +189,7 @@ The four distances of a trip (planned, engine estimate, GPS, odometer) are four 
 
 **UC-ROUTE-03 — Navigate from a trip, phase 1.** Actor: driver with a trip `IN_PROGRESS`. Main flow: tap "Navegar" on the trip screen → the existing route preview opens for the destination or next stop → the driver starts guidance as in the public app → spoken instructions and recalculation work offline. Alternatives: the trip has no destination with coordinates → the driver searches or picks a place first; guidance cannot start (permission, GPS off, notifications blocked) → the existing guidance messages apply and the trip continues. Result: the driver is guided; the trip records nothing about it; tracking, if recording, is unaffected.
 
-**UC-ROUTE-04 — Navigate trip-aware.** Actor: driver, phase 2. Preconditions: route plan on the trip. Main flow: start guidance from the route preview → guidance holds a lease on the shared location owner → on arrival at a stop the app proposes "Cheguei" → the driver confirms → the arrival event enters the logbook → guidance continues to the next stop. Alternatives: off route → the engine recalculates and the trip records it (BR-ROUTE-016); the manager revised the plan → the driver is offered the new revision at the next stop; the trip is paused or ended → guidance ends; tracking not recording → guidance works and sends nothing (BR-ROUTE-015). Result: navigation events tied to the trip, with no double location subscription.
+**UC-ROUTE-04 — Navigate trip-aware.** Actor: driver, phase 2. Preconditions: route plan on the trip. Main flow: start guidance from the route preview → guidance holds a lease on the shared location owner → on arrival at a stop the app proposes "Cheguei" → the driver confirms → the arrival event enters the logbook → the driver opens the next stop from the updated trip. Alternatives: off route → the engine recalculates and the trip records it (BR-ROUTE-016); the manager revised the plan → the driver is offered the new revision at the next stop; the trip is paused or ended → guidance ends; tracking not recording → guidance sends no positions (BR-ROUTE-015). Result: navigation events tied to the trip, with no double location subscription.
 
 **UC-ROUTE-05 — Act while driving and complete at a stop.** Actor: driver. Main flow: while moving the driver taps one quick action (for example "Parada" or "Ocorrência") → a minimal event is stored → when the vehicle stops the app offers to complete it with details, photo or receipt. Alternatives: no location available → the app cannot tell movement from rest and shows detailed entry with a reminder to use it only when stopped; the event is never completed → the trip closing lists it. Result: nothing important is lost and nothing long is typed while moving.
 
@@ -642,3 +649,36 @@ the reference when connectivity or the confirmed trip context is lost. Stops
 with coordinates open a transient native preview with the plan's avoidance
 options; text-only stops remain instructions
 on the trip screen.
+
+### Android trip guidance and stop completion
+
+The phase 1 address search remains a private local preview. A phase 2 start
+requires a separate tap on the next stop of the retained plan. The driver must
+own the accepted start and an active trip in the selected synthetic context.
+The Android feature switch applies. Distributed builds also renew the signed
+field clearance. A pause, finish, lock, background transition, account change,
+replaced enrollment or expired clearance invalidates the leg. The app checks
+the trip before each write and every fifteen seconds while guiding. The
+service checks the active grant on fixes and on its two-second watchdog.
+
+The service receives only a short-lived single-use handle bound to the signed-in
+owner. It cannot recover a private route after process death. A private
+destination is absent from the notification, saved state and recovery file.
+The map can propose an arrival, but only the confirmation button writes it.
+Recalculation writes the first usable estimate of the replacement road with
+the plan revision, stop, timestamp, metres and seconds. A transient deviation
+or failed reroute does not count. Quick stops create timestamped declarations.
+While stopped, the driver can complete one with a linked note before finishing.
+Both the finish form and the closing conference list outstanding declarations.
+These events use the normal protected trip queue. None contains a GPS sample.
+
+The process owner in `ForegroundLocations` gives guidance and authorized
+recording independent leases. The Android adapter requests one-second fixes
+for guidance. While precise recording shares them, its consumer receives at
+most one sample in three seconds. Recording on its own requests GPS every
+three seconds. Approximate recording uses a separate five-second fused or
+network mode and refuses a simultaneous precision upgrade. Switching modes
+retires the previous listener and discards late callbacks. The personal
+recorders request their own two-second GPS stream through the same adapter.
+The mobile gate checks the foreground callers, precision and cadence. Its
+mutation tests include an unauthorized subscription from a preview.

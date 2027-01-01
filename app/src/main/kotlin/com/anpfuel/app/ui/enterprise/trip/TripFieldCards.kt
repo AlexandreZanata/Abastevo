@@ -28,6 +28,8 @@ internal fun TripFieldCards(
     canReview: Boolean,
     onLog: ((TripLogbookType, String) -> Unit)?,
     busy: Boolean = false,
+    permit: (com.anpfuel.domain.enterprise.route.EnterpriseRoutePlan, Int) ->
+        com.anpfuel.application.enterprise.route.GuidedTripStop? = { _, _ -> null },
     onNavigate: (MapRouteTarget) -> Unit,
 ) {
     reference.plan?.let { incoming ->
@@ -71,10 +73,16 @@ internal fun TripFieldCards(
             }) else null,
             onNavigateStop = { stop ->
                 stop.point?.let { point ->
-                    onNavigate(MapRouteTarget.TripStop(RoutePoint(
+                    val destination = RoutePoint(
                         point.latE7 / 10_000_000.0, point.lonE7 / 10_000_000.0, stop.label,
                         approximateEntrance = false,
-                    ), avoid))
+                    )
+                    val grant = if (stop.sequence == next?.sequence && tripState == TripLocalState.IN_PROGRESS)
+                        permit(plan, stop.sequence)
+                    else null
+                    onNavigate(if (grant == null) MapRouteTarget.TripStop(destination, avoid)
+                    else MapRouteTarget.guidedStop(destination, avoid, grant::current, grant::verify,
+                        grant::confirmArrival, grant::quickStop, grant::recalculated))
                 }
             },
         )

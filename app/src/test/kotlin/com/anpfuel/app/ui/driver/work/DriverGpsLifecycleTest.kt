@@ -1,6 +1,6 @@
 package com.anpfuel.app.ui.driver.work
 
-import com.anpfuel.data.local.entity.DriverGpsObservationEntity
+import com.anpfuel.application.usecase.driver.DriverGpsObservationRecord
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -17,7 +17,7 @@ class DriverGpsLifecycleTest {
         var failWrite = false
         var failAttach = false
         var finalWrite: CompletableDeferred<Unit>? = null
-        val rows = mutableMapOf<String, DriverGpsObservationEntity>()
+        val rows = mutableMapOf<String, DriverGpsObservationRecord>()
         val lifecycle = DriverGpsLifecycle(
             currentOwner = { owner }, eligible = { _, _ -> eligible },
             persist = { row ->

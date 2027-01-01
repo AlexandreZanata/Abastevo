@@ -14,6 +14,31 @@ import org.junit.jupiter.api.Assertions.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeRouteViewModelTest {
+    @Test fun replacementPlannerReceivesTheSameRequestWithoutCallingTheDisplayEngine() = runTest {
+        val map = mockk<MapEngine>(relaxed = true)
+        val requests = mutableListOf<NativeRouteRequest>()
+        var cancelled = 0
+        val replacement = object : NativeRoutePlanner {
+            override fun buildRoute(request: NativeRouteRequest, onResult: (NativeRouteResult) -> Unit): Boolean {
+                requests += request
+                onResult(NativeRouteResult.Ready(preview))
+                return true
+            }
+
+            override fun cancelRoute() { cancelled++ }
+        }
+        val vm = NativeRouteViewModel(map, SavedStateHandle(), routePlanner = replacement)
+        vm.restorePlan(listOf(start, end), setOf(RoadAvoidance.TOLL))
+        vm.build("pt")
+        assertEquals(vm.request("pt"), requests.single())
+        assertEquals(preview, vm.ui.value.preview)
+        val before = cancelled
+        vm.cancel()
+        assertTrue(cancelled > before)
+        verify(exactly = 0) { map.buildRoute(any(), any()) }
+        verify(exactly = 0) { map.cancelRoute() }
+    }
+
     @Test fun `home card keeps the destination when location is denied or granted across restoration`() = runTest {
         for (granted in listOf(false, true)) for (recreate in listOf(false, true)) {
             val engine = mockk<MapEngine>(relaxed = true)

@@ -148,7 +148,7 @@ class EnterpriseTrackingServiceDeviceTest {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         for (permission in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS))
             automation.grantRuntimePermission(context.packageName, permission)
-        OrganizationTrackingHost.installed = OrganizationTrackingHost.Installed(runtime, tracking, source)
+        OrganizationTrackingHost.installed = OrganizationTrackingHost.Installed(runtime, tracking, source, com.anpfuel.app.AppRecordingSource(context))
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
     }
 

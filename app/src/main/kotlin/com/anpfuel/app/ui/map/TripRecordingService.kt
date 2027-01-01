@@ -1,5 +1,8 @@
 package com.anpfuel.app.ui.map
 
+import com.anpfuel.app.location.AndroidPositionSource
+import com.anpfuel.app.location.PositionMode
+import com.anpfuel.app.location.PositionSample
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,13 +12,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
-import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -63,8 +61,8 @@ class TripRecordingService : Service() {
     @Inject lateinit var owners: SavedOwnerResolver
     @Inject lateinit var accountEvents: InboxArrivals
 
-    private var listener: LocationListener? = null
-    private var manager: LocationManager? = null
+    private val positions by lazy { AndroidPositionSource(applicationContext) }
+    private var positionLease: AutoCloseable? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var started = false
     private var ending = false
@@ -112,8 +110,7 @@ class TripRecordingService : Service() {
             return fail("notification-blocked")
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return fail("no-permission")
-        val locationManager = getSystemService(LocationManager::class.java) ?: return fail("gps-off")
-        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return fail("gps-off")
+        if (!positions.available(PositionMode.PERSONAL)) return fail("gps-off")
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return fail("notification-blocked")
@@ -137,40 +134,25 @@ class TripRecordingService : Service() {
                 fail("recording-exists")
                 return@launch
             }
-            subscribe(locationManager)
+            subscribe()
         }
     }
 
-    private fun subscribe(locationManager: LocationManager) {
-        manager = locationManager
-        val active = object : LocationListener {
-            override fun onLocationChanged(location: Location) = onFix(location)
-            override fun onProviderDisabled(provider: String) {
-                TripRecordingServiceState.update { it.copy(error = "gps-off") }
-            }
-            override fun onProviderEnabled(provider: String) {
-                TripRecordingServiceState.update { it.copy(error = null) }
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-        }
-        listener = active
-        try {
-            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, active, Looper.getMainLooper())
-            TripRecordingServiceState.update { TripRecordingUiState(active = true) }
-        } catch (_: SecurityException) {
-            fail("no-permission")
-        }
+    private fun subscribe() {
+        positionLease = positions.listen(PositionMode.PERSONAL, { enabled ->
+            TripRecordingServiceState.update { it.copy(error = if (enabled) null else "gps-off") }
+        }, ::onFix) ?: return fail("no-permission")
+        TripRecordingServiceState.update { TripRecordingUiState(active = true) }
     }
 
-    private fun onFix(location: Location) {
+    private fun onFix(location: PositionSample) {
         if (ending) return
         val now = SystemClock.elapsedRealtimeNanos()
         val fix = NavigationFix(
             location.latitude, location.longitude,
-            if (location.hasAccuracy()) location.accuracy else Float.NaN,
+            location.accuracy ?: Float.NaN,
             location.time, location.elapsedRealtimeNanos,
-            if (location.hasAltitude()) location.altitude else 0.0,
+            location.altitude ?: 0.0,
         )
         scope.launch {
             try {
@@ -189,8 +171,8 @@ class TripRecordingService : Service() {
     }
 
     private fun stopGps() {
-        runCatching { listener?.let { manager?.removeUpdates(it) } }
-        listener = null
+        positionLease?.close()
+        positionLease = null
     }
 
     private fun finish(save: Boolean, expectedId: String?, full: Boolean = false) {

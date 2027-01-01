@@ -1,5 +1,7 @@
 package com.anpfuel.app.ui.map
 
+import com.anpfuel.app.location.ForegroundLocations
+import com.anpfuel.app.location.PositionSample
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,8 +11,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -18,9 +18,6 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.core.location.LocationListenerCompat
-import androidx.core.location.LocationManagerCompat
-import androidx.core.location.LocationRequestCompat
 import com.anpfuel.app.R
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.guidance.GuidanceRun
@@ -50,18 +47,19 @@ import kotlinx.coroutines.launch
 class GuidanceService : Service() {
     @Inject lateinit var engine: MapEngine
     @Inject lateinit var sessions: AuthSessionStore
-    @Inject lateinit var mapRepository: com.anpfuel.data.map.MapPackageRepository
+    @Inject lateinit var mapRepository: com.anpfuel.application.usecase.map.MapGenerationLease
     @Inject lateinit var mapStore: com.anpfuel.data.map.MapPackageStore
 
     private lateinit var recovery: GuidanceRecoveryStore
     private lateinit var voice: LocalGuidanceVoice
     private var run: GuidanceRun? = null
+    private var privateLeg: PendingDirections.Claim? = null
     private var activeOwner = ""
     private var activeRequest: NativeRouteRequest? = null
     private var leasedGeneration: String? = null
     private val leaseEpoch = java.util.concurrent.atomic.AtomicInteger()
-    private var locationManager: LocationManager? = null
-    private var listener: LocationListenerCompat? = null
+    private val positions by lazy { ForegroundLocations.forApp(this) }
+    private var positionLease: AutoCloseable? = null
     private var pendingFixNanos = 0L
     private var pendingFix: Job? = null
     private var lastFixNanos: Long = 0L
@@ -70,6 +68,11 @@ class GuidanceService : Service() {
         override fun run() {
             val current = this@GuidanceService.run ?: return
             if (!current.checkOwner()) {
+                stopGuidance("owner-changed")
+                stopSelf()
+                return
+            }
+            if (privateLeg?.valid?.invoke() == false) {
                 stopGuidance("owner-changed")
                 stopSelf()
                 return
@@ -123,12 +126,14 @@ class GuidanceService : Service() {
             ACTION_START -> {
                 if (run != null) return START_NOT_STICKY
                 val owner = currentOwner()
-                if (!guidanceOwnerReady(intent.getStringExtra("owner"), owner)) {
+                val transient = intent.hasExtra("private-leg")
+                privateLeg = if (transient) pending.consume(intent.getStringExtra("private-leg").orEmpty(), owner) else null
+                if (transient && privateLeg == null || !transient && !guidanceOwnerReady(intent.getStringExtra("owner"), owner)) {
                     GuidanceServiceState.update { GuidanceUiState(error = "start-refused") }
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                val request = intent.toRouteRequest() ?: run {
+                val request = privateLeg?.request ?: intent.toRouteRequest() ?: run {
                     GuidanceServiceState.update { it.copy(active = false, starting = false, error = "invalid") }
                     stopSelf()
                     return START_NOT_STICKY
@@ -161,13 +166,7 @@ class GuidanceService : Service() {
             stopSelf()
             return
         }
-        val manager = getSystemService(LocationManager::class.java) ?: run {
-            GuidanceServiceState.update { it.copy(active = false, starting = false, error = "gps-off") }
-            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-            stopSelf()
-            return
-        }
-        if (!runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
+        if (!positions.canGuide()) {
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "gps-off") }
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
@@ -270,7 +269,8 @@ class GuidanceService : Service() {
             stopSelf()
             return
         }
-        if (!recovery.save(owner, request)) {
+        if (privateLeg != null) recovery.clear()
+        if (privateLeg == null && !recovery.save(owner, request)) {
             stopGuidance("storage-failed")
             GuidanceServiceState.update { it.copy(active = false, starting = false, error = "storage-failed") }
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
@@ -281,7 +281,8 @@ class GuidanceService : Service() {
         GuidanceServiceState.update {
             it.copy(
                 active = true, starting = false, arrived = false, owner = owner,
-                destinationLabel = request.points.last().label, error = null,
+                destinationLabel = if (privateLeg == null) request.points.last().label else "",
+                privateLegId = privateLeg?.legId, error = null,
                 rerouteFailed = false, resumeAvailable = false,
             )
         }
@@ -305,7 +306,7 @@ class GuidanceService : Service() {
         val stopPending = PendingIntent.getService(this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.map23_notification_title))
-            .setContentText(request.points.lastOrNull()?.label ?: "")
+            .setContentText(if (privateLeg == null) request.points.lastOrNull()?.label.orEmpty() else "")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.map23_stop_action), stopPending)
@@ -318,57 +319,36 @@ class GuidanceService : Service() {
     }
 
     private fun startLocationUpdates() {
-        val manager = getSystemService(LocationManager::class.java) ?: throw SecurityException("location unavailable")
-        locationManager = manager
-        val active = object : LocationListenerCompat {
-            override fun onLocationChanged(location: Location) {
-                if (listener === this) onFix(location)
-            }
-            override fun onProviderDisabled(provider: String) {
-                if (listener === this) signalLost()
-            }
-            // Only a fresh sample may end the lost state.
-            override fun onProviderEnabled(provider: String) = Unit
-        }
-        val request = LocationRequestCompat.Builder(1_000L)
-            .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
-            .build()
-        listener = active
-        if (Build.VERSION.SDK_INT >= 31 && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
-            try {
-                LocationManagerCompat.requestLocationUpdates(manager, LocationManager.FUSED_PROVIDER, request, active, Looper.getMainLooper())
-                return
-            } catch (_: IllegalArgumentException) {
-                // The provider can disappear between enumeration and registration.
-            }
-        }
-        LocationManagerCompat.requestLocationUpdates(manager, LocationManager.GPS_PROVIDER, request, active, Looper.getMainLooper())
+        positionLease = positions.guide({ enabled -> if (!enabled) signalLost() }) { location -> onFix(location) }
+            ?: throw SecurityException("location unavailable")
     }
 
     private fun stopLocationUpdates() {
         pendingFix?.cancel()
         pendingFix = null
-        val previous = listener ?: return
-        listener = null
-        val manager = locationManager ?: return
-        locationManager = null
-        runCatching { LocationManagerCompat.removeUpdates(manager, previous) }
+        positionLease?.close()
+        positionLease = null
     }
 
-    private fun onFix(location: Location) {
+    private fun onFix(location: PositionSample) {
         val current = run ?: return
+        if (privateLeg?.valid?.invoke() == false) {
+            stopGuidance("owner-changed")
+            stopSelf()
+            return
+        }
         pendingFix?.cancel()
         val nowNanos = SystemClock.elapsedRealtimeNanos()
         val fix = NavigationFix(
             latitude = location.latitude,
             longitude = location.longitude,
-            accuracyMeters = if (location.hasAccuracy()) location.accuracy else Float.NaN,
+            accuracyMeters = location.accuracy ?: Float.NaN,
             timeMillis = location.time,
             elapsedRealtimeNanos = location.elapsedRealtimeNanos,
-            altitudeMeters = if (location.hasAltitude()) location.altitude else 0.0,
-            speedMetersPerSecond = if (location.hasSpeed()) location.speed else 0f,
-            bearingDegrees = if (location.hasBearing()) location.bearing else 0f,
-            hasBearing = location.hasBearing(),
+            altitudeMeters = location.altitude ?: 0.0,
+            speedMetersPerSecond = location.speed ?: 0f,
+            bearingDegrees = location.bearing ?: 0f,
+            hasBearing = location.bearing != null,
         )
         // accept() checks the owner before validating the sample and releases
         // all resources synchronously if the session no longer matches.
@@ -403,7 +383,7 @@ class GuidanceService : Service() {
                 signalLost()
                 return@launch
             }
-            applyFeed(fix, feed, location.hasSpeed())
+            applyFeed(fix, feed, location.speed != null)
         }
     }
 
@@ -433,7 +413,9 @@ class GuidanceService : Service() {
 
     private fun stopGuidance(reason: String) {
         mainHandler.removeCallbacks(watchSignal)
-        val destination = activeRequest?.points?.lastOrNull()?.label.orEmpty()
+        val leg = privateLeg
+        privateLeg = null
+        val destination = if (leg == null) activeRequest?.points?.lastOrNull()?.label.orEmpty() else ""
         runCatching { voice.stop() }
         runCatching { stopLocationUpdates() }
         val current = run
@@ -451,6 +433,7 @@ class GuidanceService : Service() {
         GuidanceServiceState.update {
             GuidanceUiState(
                 arrived = reason == "arrived",
+                privateLegId = leg?.legId?.takeIf { reason == "arrived" },
                 destinationLabel = destination.takeIf { reason == "arrived" }.orEmpty(),
                 error = reason.takeUnless { it in setOf("explicit-stop", "owner-changed", "arrived") },
             )
@@ -476,6 +459,7 @@ class GuidanceService : Service() {
     }
 
     companion object {
+        internal val pending = PendingDirections { SystemClock.elapsedRealtime() }
         const val ACTION_START = "com.anpfuel.action.GUIDANCE_START"
         const val ACTION_STOP = "com.anpfuel.action.GUIDANCE_STOP"
         private const val ACTION_VOICE = "com.anpfuel.action.GUIDANCE_VOICE"
@@ -491,6 +475,9 @@ class GuidanceService : Service() {
                 .putExtra("lon", request.points.map { it.longitude }.toDoubleArray())
                 .putExtra("label", ArrayList(request.points.map { it.label.take(512) }))
         }
+
+        internal fun privateStartIntent(context: Context, key: String): Intent =
+            Intent(context, GuidanceService::class.java).setAction(ACTION_START).putExtra("private-leg", key)
 
         fun voiceIntent(context: Context, muted: Boolean): Intent =
             Intent(context, GuidanceService::class.java).setAction(ACTION_VOICE).putExtra("muted", muted)

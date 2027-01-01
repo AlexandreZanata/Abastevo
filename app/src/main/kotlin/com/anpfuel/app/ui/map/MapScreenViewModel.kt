@@ -3,7 +3,7 @@ package com.anpfuel.app.ui.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anpfuel.application.usecase.price.GetShownSurveyWeekUseCase
-import com.anpfuel.data.map.MapPackageRepository
+import com.anpfuel.application.usecase.map.OfflineMaps
 import com.anpfuel.data.map.MapPackageStore
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import com.anpfuel.domain.repository.VehicleRepository
@@ -55,7 +55,7 @@ data class MapRegionSuggestion(val region: MapRegionUi, val bytes: Long?)
 @HiltViewModel
 class MapScreenViewModel @Inject constructor(
     private val store: MapPackageStore,
-    private val repository: MapPackageRepository?,
+    private val repository: OfflineMaps?,
     private val userPreferences: UserPreferencesRepository?,
     private val vehicles: VehicleRepository?,
     private val regions: MapRegionServices?,
@@ -64,7 +64,7 @@ class MapScreenViewModel @Inject constructor(
 
     constructor(
         store: MapPackageStore,
-        repository: MapPackageRepository? = null,
+        repository: OfflineMaps? = null,
         regions: MapRegionServices? = null,
     ) : this(store, repository, null, null, regions)
 

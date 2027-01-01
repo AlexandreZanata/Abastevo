@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">Aucune position exploitable pour le moment ; le trajet reste actif.</string>
     <string name="enterprise_route_degraded_voice_unavailable">Guidage vocal indisponible ; les indications visuelles continuent.</string>
     <string name="enterprise_route_attribution">© Contributeurs OpenStreetMap</string>
+    <string name="enterprise_route_guide">Démarrer le guidage</string>
+    <string name="enterprise_route_entry_notice">Les nouvelles estimations de durée et de distance figurent dans le journal du trajet. Confirmez les arrivées. La position est enregistrée séparément.</string>
+    <string name="enterprise_route_quick_stop">Marquer un arrêt</string>
+    <string name="enterprise_route_stop_saved">Arrêt enregistré</string>
+    <string name="enterprise_route_entry_failed">Entrée non enregistrée</string>
+    <string name="enterprise_route_complete_notice">Complétez les notes des arrêts une fois stationné, avant de terminer le trajet.</string>
+    <string name="enterprise_route_stop_pending">Arrêt en attente • %1$s</string>
+    <string name="enterprise_route_complete">Compléter cet arrêt</string>
+    <string name="enterprise_route_detail">Détails de l’arrêt • %1$s</string>
+    <string name="enterprise_route_estimate">Nouvelle estimation pour l’arrêt %1$d • %2$d m · %3$d s</string>
 </resources>

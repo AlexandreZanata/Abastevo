@@ -91,6 +91,7 @@ import com.anpfuel.domain.enterprise.trip.TripNavigation
 import com.anpfuel.domain.enterprise.trip.TripEvidence
 import com.anpfuel.domain.enterprise.trip.TripLocalFailure
 import com.anpfuel.domain.enterprise.trip.TripLocalState
+import com.anpfuel.domain.enterprise.route.TripGuideJournal
 import com.anpfuel.domain.enterprise.trip.TripLogbookType
 import com.anpfuel.domain.enterprise.trip.TripOperationFact
 import com.anpfuel.domain.enterprise.trip.TripRecordView
@@ -361,6 +362,26 @@ internal fun TripPanel(
                         missionTitle = open.missionId?.let { id -> state.missions?.missions?.firstOrNull { it.missionId == id }?.item?.title },
                         extra = {
                             tripExtra(open)
+                            if (state.context?.offersNewWork == true && open.trip.state == TripLocalState.IN_PROGRESS) {
+                                val pending = TripGuideJournal.pending(open.trip.tripId, open.events)
+                                if (pending.isNotEmpty()) {
+                                    Text(stringResource(R.string.enterprise_route_complete_notice), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                pending.forEach { stop ->
+                                    var detail by remember(open.trip.tripId, stop.eventId) { mutableStateOf("") }
+                                    val note = runCatching { TripGuideJournal.complete(stop.eventId, detail) }.getOrNull()
+                                    OutlinedTextField(
+                                        value = detail, onValueChange = { detail = it.take(220) }, singleLine = true,
+                                        label = { Text(stringResource(R.string.enterprise_route_stop_pending, formatted(stop.declared.occurredAt))) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Button(
+                                        onClick = { if (note != null) onLog(open.trip.tripId, TripLogbookType.NOTE, note) },
+                                        enabled = !state.busy && note != null,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("trip-complete-stop"),
+                                    ) { Text(stringResource(R.string.enterprise_route_complete)) }
+                                }
+                            }
                             // EMP-ROUTE-004: the destination of the mission this trip's own start names, never another trip's.
                             onNavigate?.let { TripNavigationAction(TripNavigation.forTrip(state.trips, state.missions, open.trip.tripId), state.busy, it) }
                         })
@@ -468,6 +489,14 @@ internal fun routeEntryLabel(type: TripLogbookType, text: String?): RouteEntryLa
 
 @Composable
 private fun eventDescription(fact: TripOperationFact.Event): String {
+    if (fact.type == TripLogbookType.STOP && fact.text == TripGuideJournal.quickStop)
+        return stringResource(R.string.enterprise_route_quick_stop)
+    if (fact.type == TripLogbookType.NOTE) {
+        TripGuideJournal.completedDetail(fact.text)?.let { return stringResource(R.string.enterprise_route_detail, it) }
+        TripGuideJournal.estimate(fact.text)?.let { estimate ->
+            return stringResource(R.string.enterprise_route_estimate, estimate.sequence, estimate.metres, estimate.seconds)
+        }
+    }
     val route = routeEntryLabel(fact.type, fact.text)
     return when {
         route == null -> listOfNotNull(stringResource(eventText(fact.type)), fact.text).joinToString(": ")
@@ -630,7 +659,12 @@ private fun LazyListScope.tripDetail(view: TripView, connected: Boolean, busy: B
     view.finish?.let { item(key = "record-finish") { Record(it, stringResource(R.string.enterprise_trips_record_finish), "finish", busy, photos, onPhoto) } }
     view.submission?.let { item(key = "record-submission") { Record(it, stringResource(R.string.enterprise_trips_record_submission), "submission") } }
     // EMP-TRIP-020: the closing conference of a finished trip, before and after it is marked ready (B-BR-EMP-522..526).
-    if (closing != null && view.trip.state == TripLocalState.FINISHED) item(key = "detail-closing") { ClosingConference(closing) }
+    if (closing != null && view.trip.state == TripLocalState.FINISHED) item(key = "detail-closing") {
+        TripGuideJournal.pending(view.trip.tripId, view.events).forEach { stop ->
+            Notice(stringResource(R.string.enterprise_route_stop_pending, formatted(stop.declared.occurredAt)))
+        }
+        ClosingConference(closing)
+    }
     item(key = "detail-actions") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (view.trip.open && state.context?.offersFinish == true) {
@@ -803,6 +837,11 @@ private fun FinishForm(view: TripView, assets: MyAssetsViewState, busy: Boolean,
     var capture by remember(view.trip.tripId) { mutableStateOf<TripCapture?>(null) }
     TripCard(Modifier.testTag("enterprise-trip-finish-form")) {
         Text(stringResource(R.string.enterprise_trips_finish), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        val pending = TripGuideJournal.pending(view.trip.tripId, view.events)
+        if (pending.isNotEmpty()) Notice(stringResource(R.string.enterprise_route_complete_notice))
+        pending.forEach { stop ->
+            Text(stringResource(R.string.enterprise_route_stop_pending, formatted(stop.declared.occurredAt)))
+        }
         ReadingEntry(meters, R.string.enterprise_trips_final_value) { capture = it }
         val flags = capture?.let { warnings(view.trip.tripId, it) }.orEmpty()
         if (ReadingFlag.READING_BELOW_PREVIOUS in flags) Notice(stringResource(R.string.enterprise_trips_warning_below), Modifier.testTag("enterprise-trip-warning"))

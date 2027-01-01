@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.anpfuel.data.map.RouteEntranceRepository
+import com.anpfuel.application.usecase.map.ResolveRouteEntrance
 import com.anpfuel.domain.routing.*
 import com.anpfuel.maps.engine.GuidanceCameraAction
 import com.anpfuel.maps.engine.MapEngine
@@ -36,6 +36,7 @@ data class NativeRouteUi(
     val searching: Boolean = false, val results: List<MapSearchResult> = emptyList(),
     val noResults: Boolean = false,
     val tripPreview: Boolean = false,
+    val privateLeg: PrivateRouteLeg? = null,
     val stationSelected: Boolean = false,
     val checkingEntrance: Boolean = false,
     val previousRoute: PreviousRoute? = null,
@@ -53,7 +54,8 @@ data class NativeRouteUi(
 class NativeRouteViewModel @Inject constructor(
     private val engine: MapEngine,
     private val saved: SavedStateHandle,
-    private val entrances: RouteEntranceRepository? = null,
+    private val entrances: ResolveRouteEntrance? = null,
+    private val routePlanner: NativeRoutePlanner = engine,
 ) : ViewModel() {
     private val state = MutableStateFlow(NativeRouteUi())
     val ui = state.asStateFlow()
@@ -117,6 +119,7 @@ class NativeRouteViewModel @Inject constructor(
         stationUuid: String? = null,
         community: Boolean = false,
         transientAddress: Boolean = false,
+        privateLeg: PrivateRouteLeg? = null,
     ) {
         this.transientAddress = transientAddress
         invalidate()
@@ -129,6 +132,7 @@ class NativeRouteViewModel @Inject constructor(
                 origin = null, destination = target, stops = emptyList(),
                 avoid = tripAvoid ?: if (it.tripPreview) emptySet() else it.avoid,
                 tripPreview = tripAvoid != null,
+                privateLeg = privateLeg?.takeIf { tripAvoid != null && target != null },
                 stationSelected = station,
                 checkingEntrance = station && repository != null,
                 error = if (destination != null && target == null) "invalid" else null,
@@ -257,7 +261,7 @@ class NativeRouteViewModel @Inject constructor(
         val token=generation
         state.update { it.copy(building=true) }
         deadline=viewModelScope.launch { delay(90_000);if(token==generation && state.value.building) { invalidate(); fail("timeout") } }
-        val accepted=engine.buildRoute(request) { result ->
+        val accepted=routePlanner.buildRoute(request) { result ->
             if(token!=generation) return@buildRoute
             deadline?.cancel()
             when(result) {
@@ -345,7 +349,7 @@ class NativeRouteViewModel @Inject constructor(
             entranceJob?.cancel()
             entranceJob = null
         }
-        if (!engine.isGuiding()) engine.cancelRoute()
+        if (!engine.isGuiding()) routePlanner.cancelRoute()
         state.update {
             it.copy(
                 building = false, findingOrigin = false, preview = null, error = null, missingMaps = emptyList(),

@@ -87,10 +87,11 @@ type SummaryFacts struct {
 // unless the GPS source is withheld, its session and latest summary.
 type DistanceFacts struct {
 	private
-	Trip      tripapp.Record
-	Withheld  bool
-	SessionID string
-	Summary   *SummaryFacts
+	Trip                  tripapp.Record
+	Withheld              bool
+	SessionID             string
+	Summary               *SummaryFacts
+	PlannedDistanceMetres *int64
 }
 
 // TrackDistance is the GPS source with its evidence.
@@ -252,8 +253,8 @@ func TrackOf(facts DistanceFacts) (TrackDistance, error) {
 	return out, nil
 }
 
-// ComposeDistances evaluates the four sources of one trip; the planned
-// distance and the engine estimate have no owner yet (B-BR-EMP-491).
+// ComposeDistances evaluates the four sources of one trip; the engine
+// estimate has no owner yet (B-BR-EMP-491, VAL-29).
 func ComposeDistances(facts DistanceFacts, odometer OdometerDistance, thresholds domain.Thresholds) (DistanceView, error) {
 	if !canonicalID(facts.Trip.ID) || odometer.AssetID != facts.Trip.AssetID {
 		return DistanceView{}, ErrUnavailable
@@ -263,6 +264,12 @@ func ComposeDistances(facts DistanceFacts, odometer OdometerDistance, thresholds
 		return DistanceView{}, err
 	}
 	planned := domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceInsufficient, Reason: domain.ReasonNoRoutePlan}
+	if facts.PlannedDistanceMetres != nil {
+		if *facts.PlannedDistanceMetres < 0 || *facts.PlannedDistanceMetres > domain.MaxDistanceMetres {
+			return DistanceView{}, ErrUnavailable
+		}
+		planned = domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceOK, Metres: *facts.PlannedDistanceMetres}
+	}
 	estimate := domain.DistanceSource{Kind: domain.KindEstimate, Status: domain.SourceInsufficient, Reason: domain.ReasonNoRouteCompute}
 	evaluated, err := domain.EvaluateDistances(odometer.Source, track.Source, planned, estimate, thresholds)
 	if err != nil {

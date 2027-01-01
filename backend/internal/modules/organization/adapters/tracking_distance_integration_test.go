@@ -438,3 +438,70 @@ func TestTripDistanceAndReadingCorrectionSerialiseInBothOrders(t *testing.T) {
 		})
 	}
 }
+
+// VAL-29 on real PostGIS: planned route distance stands beside odometer and GPS
+// without mixing sources, follows the latest revision, and remains visible when
+// recorded-track permission withholds the GPS source.
+func TestTripDistancesIncludePlannedRouteDistanceWithoutMixingSources(t *testing.T) {
+	x := trackingFixture(t)
+	processingGrants(t, x)
+	router := trackRouter(t, x)
+	fx := x.deviceFixtureState
+	x.inForce(t)
+	store := x.distanceStore(t)
+	owner := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, owner, "OWNER", "ORG", "ACTIVE")
+	finance := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, finance, "FINANCE", "ORG", "ACTIVE")
+
+	insertPlan := func(revision int, distanceM int64) {
+		t.Helper()
+		tx, err := x.f.Admin.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(context.Background())
+		if _, err := tx.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,true)`, x.scope.OrgID().String()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(t.Context(), `INSERT INTO org_route_plans(org_id,id,owner_kind,owner_id,revision,waypoints,planned_distance_m,planned_distance_source)
+ VALUES($1,$2,'TRIP',$3,$4,'[{"lat_e7":-254284000,"lon_e7":-492733000},{"lat_e7":-255000000,"lon_e7":-493000000}]'::jsonb,$5,'ENGINE')`,
+			x.scope.OrgID().String(), onboardingID(t), x.trip, revision, distanceM); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	insertPlan(1, 42_300)
+	_, gps := x.trackAndProcess(t, func() { x.finishWith(t, x.at(4010), startReading+44_000) })
+
+	view, err := readDistances(t.Context(), store, x.scope, owner, x.trip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Planned != (domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceOK, Metres: 42_300}) {
+		t.Fatalf("planned distance mismatch: %+v", view.Planned)
+	}
+	if view.Odometer.Source.Metres != 44_000 || view.GPS.Source.Metres != gps || view.Travelled.Basis != domain.BasisOdometer {
+		t.Fatalf("measured sources altered by planned route: odo=%+v gps=%+v travelled=%+v", view.Odometer.Source, view.GPS.Source, view.Travelled)
+	}
+
+	withheld, err := readDistances(t.Context(), store, x.scope, finance, x.trip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withheld.GPS.Source.Status != domain.SourceWithheld || withheld.Planned != (domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceOK, Metres: 42_300}) {
+		t.Fatalf("planned route not served when GPS withheld: %+v %+v", withheld.GPS.Source, withheld.Planned)
+	}
+
+	insertPlan(2, 43_500)
+	updated, err := readDistances(t.Context(), store, x.scope, owner, x.trip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Planned != (domain.DistanceSource{Kind: domain.KindPlanned, Status: domain.SourceOK, Metres: 43_500}) {
+		t.Fatalf("latest route plan revision not served: %+v", updated.Planned)
+	}
+}

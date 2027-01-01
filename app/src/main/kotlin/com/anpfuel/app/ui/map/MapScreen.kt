@@ -44,6 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -201,8 +204,14 @@ fun MapScreen(
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
+    val directionsScope = rememberCoroutineScope()
     fun buildFromCurrentLocation() {
-        planner?.buildFromCurrentLocation(routeLanguage, context, currentPositionLabel)
+        val activePlanner = planner ?: return
+        if (activePlanner.ui.value.privateLeg?.permit?.current() == false) {
+            activePlanner.fail("no-permission")
+            return
+        }
+        activePlanner.buildFromCurrentLocation(routeLanguage, context, currentPositionLabel)
     }
 
     val originPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -216,10 +225,62 @@ fun MapScreen(
     }
 
     fun chooseCurrentOrigin() {
-        if (granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-            buildFromCurrentLocation()
-        } else {
-            originPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        val activePlanner = planner ?: return
+        val leg = activePlanner.ui.value.privateLeg
+        directionsScope.launch {
+            val authorized = leg?.permit?.verify() != false
+            if (!routeOnMap || activePlanner.ui.value.privateLeg !== leg) return@launch
+            if (!authorized) activePlanner.fail("no-permission")
+            else if (granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                buildFromCurrentLocation()
+            } else {
+                originPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+        }
+    }
+
+    var validatingStop by remember { mutableStateOf(false) }
+
+    fun beginGuidance(request: NativeRouteRequest) {
+        val activePlanner = planner ?: return
+        val route = activePlanner.ui.value
+        if (!route.tripPreview) {
+            guidance.start(request)
+            return
+        }
+        val leg = route.privateLeg ?: return
+        if (validatingStop || !leg.matches(request)) return
+        validatingStop = true
+        directionsScope.launch {
+            try {
+                val verified = leg.permit.verify()
+                if (activePlanner.ui.value.privateLeg !== leg || request != activePlanner.request(routeLanguage)) return@launch
+                if (!verified || !guidance.startPrivate(request, leg)) {
+                    GuidanceServiceState.update { if (it.active || it.starting) it else GuidanceUiState(error = "start-refused") }
+                }
+            } finally {
+                validatingStop = false
+            }
+        }
+    }
+
+    // No positions or visited streets cross this boundary. A new estimate is recorded only once.
+    LaunchedEffect(guidanceUi.active, guidanceUi.privateLegId, routeUi.privateLeg) {
+        val leg = routeUi.privateLeg ?: return@LaunchedEffect
+        if (!guidanceUi.active || guidanceUi.privateLegId != leg.id) return@LaunchedEffect
+        launch {
+            while (true) {
+                delay(15_000)
+                if (!leg.permit.verify()) {
+                    if (GuidanceServiceState.current().privateLegId == leg.id) guidance.stop()
+                    break
+                }
+            }
+        }
+        guidance.serviceState.collect { state ->
+            if (!leg.observe(state, java.time.Instant.now())) {
+                if (GuidanceServiceState.current().privateLegId == leg.id) guidance.stop()
+            }
         }
     }
 
@@ -233,14 +294,14 @@ fun MapScreen(
                 Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS) ->
                     GuidanceServiceState.update { it.copy(error = "notification-blocked") }
                 else -> {
-                    guidance.start(request)
+                    beginGuidance(request)
                 }
             }
         }
     }
 
     fun startGuidance() {
-        if (planner?.ui?.value?.tripPreview == true) return
+        if (routeUi.tripPreview && routeUi.privateLeg == null) return
         val request = planner?.request(routeLanguage) ?: return
         val permissions = buildList {
             if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
@@ -251,7 +312,7 @@ fun MapScreen(
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        if (permissions.isEmpty()) guidance.start(request)
+        if (permissions.isEmpty()) beginGuidance(request)
         else {
             pendingStart = request
             guidancePermission.launch(permissions.toTypedArray())
@@ -267,7 +328,19 @@ fun MapScreen(
         routeOnMap = false
     }
 
-    fun openPoint(point: RoutePoint, tripAvoid: Set<RoadAvoidance>? = null, stationUuid: String? = null) {
+    if (routeUi.tripPreview) {
+        com.anpfuel.app.ui.auth.SecureAccountWindow()
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+            closeRoute()
+        }
+    }
+
+    fun openPoint(
+        point: RoutePoint,
+        tripAvoid: Set<RoadAvoidance>? = null,
+        stationUuid: String? = null,
+        privateLeg: PrivateRouteLeg? = null,
+    ) {
         val activePlanner = planner ?: return
         guidance.clearInactiveStatus()
         val privateAddress = (addressTarget as? MapRouteTarget.Address)?.publicStation == false
@@ -276,6 +349,7 @@ fun MapScreen(
             point, tripAvoid, stationUuid,
             community = ui.source == MapPriceSource.COMMUNITY,
             transientAddress = privateAddress,
+            privateLeg = privateLeg,
         )
         discovery?.clearSelection()
         sheet?.clear()
@@ -310,7 +384,7 @@ fun MapScreen(
                 Toast.makeText(context, context.getString(R.string.map_route_stop_first), Toast.LENGTH_SHORT).show()
             } else when (routeTarget) {
                 is MapRouteTarget.Point -> openPoint(routeTarget.point)
-                is MapRouteTarget.TripStop -> openPoint(routeTarget.point, routeTarget.avoid)
+                is MapRouteTarget.TripStop -> openPoint(routeTarget.point, routeTarget.avoid, privateLeg = routeTarget.leg)
                 is MapRouteTarget.Address -> {
                     guidance.clearInactiveStatus()
                     planner.prepareDestination(null)
@@ -326,8 +400,12 @@ fun MapScreen(
 
     DisposableEffect(planner) {
         onDispose {
-            if (planner?.ui?.value?.tripPreview == true) planner.cancel()
-            else planner?.cancelOriginLookup()
+            if (planner?.ui?.value?.tripPreview == true) {
+                val leg = planner.ui.value.privateLeg
+                if (leg != null && GuidanceServiceState.current().privateLegId == leg.id) guidance.stop()
+                routeTolls?.onRoute(null, "", "")
+                planner.cancel()
+            } else planner?.cancelOriginLookup()
         }
     }
     BackHandler(enabled = (routeOnMap || guidanceUi.arrived) && !guidanceUi.active && !showRoute) { closeRoute() }
@@ -343,8 +421,9 @@ fun MapScreen(
         showRoute = true
     }
 
-    LaunchedEffect(routeTolls, routeUi.preview) {
-        routeTolls?.onRoute(routeUi.preview, routeUi.origin?.label.orEmpty(), routeUi.destination?.label.orEmpty())
+    LaunchedEffect(routeTolls, routeUi.preview, routeUi.tripPreview) {
+        if (routeUi.tripPreview) routeTolls?.onRoute(routeUi.preview, "", "")
+        else routeTolls?.onRoute(routeUi.preview, routeUi.origin?.label.orEmpty(), routeUi.destination?.label.orEmpty())
         if (routeUi.preview == null) showTolls = false
     }
     LaunchedEffect(discovery, tollUi.tolls) { discovery?.setRouteTolls(tollUi.tolls?.outbound.orEmpty()) }
@@ -537,7 +616,7 @@ fun MapScreen(
         if (mapReady && !startupFailed && routeVisible) {
             MapRouteOverlay(
                 route = routeUi,
-                guidance = guidanceUi,
+                guidance = if (validatingStop) guidanceUi.copy(starting = true) else guidanceUi,
                 onCurrentOrigin = ::chooseCurrentOrigin,
                 onEdit = {
                     planner?.cancelOriginLookup()

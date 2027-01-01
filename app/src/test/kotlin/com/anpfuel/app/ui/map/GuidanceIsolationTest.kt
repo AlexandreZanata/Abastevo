@@ -57,7 +57,7 @@ class GuidanceIsolationTest {
 
         val service = code("$map/GuidanceService.kt")
         val given = Regex("""@Inject lateinit var \w+: ([\w.]+)""").findAll(service).map { it.groupValues[1].substringAfterLast('.') }.toList()
-        assertEquals(listOf("MapEngine", "AuthSessionStore", "MapPackageRepository", "MapPackageStore"), given)
+        assertEquals(listOf("MapEngine", "AuthSessionStore", "MapGenerationLease", "MapPackageStore"), given)
         // The packages of the map are only held while they are in use, and never asked for over the network from here.
         assertEquals(
             setOf("acquireGenerationLease", "releaseGenerationLease"),

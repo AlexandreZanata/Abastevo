@@ -5,6 +5,13 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.anpfuel.app.locale.AppLocaleHolder
 import com.anpfuel.app.locale.AppLocales
+import com.anpfuel.app.location.ForegroundLocations
+import com.anpfuel.app.location.LocationConsumer
+import com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost
+import com.anpfuel.application.enterprise.tracking.TrackingFixSample
+import com.anpfuel.domain.enterprise.route.LocationConsumer as LeaseOwner
+import com.anpfuel.domain.enterprise.route.LocationLeaseCoordinator
+import com.anpfuel.domain.enterprise.tracking.TrackingSamplingPolicy
 import com.anpfuel.data.worker.SyncWorkScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -76,7 +83,7 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         }
         // EMP-GPS-002 (EDR-323): the tracking service is not a Hilt entry point; it reads these installed dependencies.
         com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost.installed =
-            com.anpfuel.app.ui.enterprise.tracking.OrganizationTrackingHost.Installed(trackingRuntime, trackingService, enterpriseQueueSource) {
+            OrganizationTrackingHost.Installed(trackingRuntime, trackingService, enterpriseQueueSource, AppRecordingSource(this)) {
                 account, partition -> enterpriseQueueService.dispatch(account, partition)
             }
         com.anpfuel.data.worker.TrainingConsentRevocationWorker.schedule(this)
@@ -128,4 +135,43 @@ class AnpFuelApplication : Application(), Configuration.Provider {
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
             .build()
+}
+
+/** The two services share a lease book. Its adapter exposes no company types to the map or device provider. */
+internal class AppLocationLeases {
+    private val book = LocationLeaseCoordinator()
+    private val LocationConsumer.owner get() = when (this) {
+        LocationConsumer.GUIDANCE -> LeaseOwner.GUIDANCE
+        LocationConsumer.TRACKING -> LeaseOwner.TRACKING
+    }
+    val activeConsumers get() = book.activeConsumers.map {
+        when (it) {
+            LeaseOwner.GUIDANCE -> LocationConsumer.GUIDANCE
+            LeaseOwner.TRACKING -> LocationConsumer.TRACKING
+        }
+    }
+    fun acquire(consumer: LocationConsumer): List<LocationConsumer> {
+        book.acquire(consumer.owner)
+        return activeConsumers
+    }
+    fun release(consumer: LocationConsumer) = book.release(consumer.owner).stopHardwareSubscription
+
+    companion object {
+        const val RECORD_MILLIS = TrackingSamplingPolicy.REQUEST_MILLIS
+    }
+}
+
+/** Install just the recording capability. It cannot request navigation, replay a fix or access a personal store. */
+internal class AppRecordingSource(context: android.content.Context) : OrganizationTrackingHost.Positions {
+    private val application = context.applicationContext
+    private val positions by lazy { ForegroundLocations.forApp(application) }
+
+    override fun canRecord(precise: Boolean) = positions.canRecord(precise)
+    override fun record(precise: Boolean, accept: (TrackingFixSample) -> Unit): AutoCloseable? =
+        positions.record(precise) { point ->
+            accept(TrackingFixSample(
+                point.latitude, point.longitude, point.accuracy, point.speed, point.bearing,
+                point.time, point.elapsedRealtimeNanos / 1_000_000, point.mock,
+            ))
+        }
 }

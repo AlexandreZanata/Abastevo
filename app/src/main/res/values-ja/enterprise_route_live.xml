@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">有効な位置情報がありませんが、運行は継続できます。</string>
     <string name="enterprise_route_degraded_voice_unavailable">音声案内が利用できません。画面表示を続行します。</string>
     <string name="enterprise_route_attribution">© OpenStreetMap contributors</string>
+    <string name="enterprise_route_guide">運行の案内を開始</string>
+    <string name="enterprise_route_entry_notice">新しい所要時間と距離の見積もりを運行日誌に保存します。到着は手動で確認してください。位置情報の記録は別に管理されます。</string>
+    <string name="enterprise_route_quick_stop">停車を記録</string>
+    <string name="enterprise_route_stop_saved">停車を保存しました</string>
+    <string name="enterprise_route_entry_failed">記録を保存できませんでした</string>
+    <string name="enterprise_route_complete_notice">運行を終了する前に、安全な場所に駐車して停車の記録を完成させてください。</string>
+    <string name="enterprise_route_stop_pending">未記入の停車 • %1$s</string>
+    <string name="enterprise_route_complete">停車の詳細を保存</string>
+    <string name="enterprise_route_detail">停車の詳細 • %1$s</string>
+    <string name="enterprise_route_estimate">停車地点%1$dまでの新しい見積もり • %2$d m · %3$d 秒</string>
 </resources>

@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">No usable location fix yet; trip remains active.</string>
     <string name="enterprise_route_degraded_voice_unavailable">Voice guidance unavailable; visual instructions continue.</string>
     <string name="enterprise_route_attribution">© OpenStreetMap contributors</string>
+    <string name="enterprise_route_guide">Start trip guidance</string>
+    <string name="enterprise_route_entry_notice">New time and distance estimates go to this trip’s logbook. Confirm arrivals yourself. Location recording stays separate.</string>
+    <string name="enterprise_route_quick_stop">Mark a stop</string>
+    <string name="enterprise_route_stop_saved">Stop saved</string>
+    <string name="enterprise_route_entry_failed">Entry not saved</string>
+    <string name="enterprise_route_complete_notice">Complete the stop notes while parked, before finishing this trip.</string>
+    <string name="enterprise_route_stop_pending">Pending stop • %1$s</string>
+    <string name="enterprise_route_complete">Complete stop</string>
+    <string name="enterprise_route_detail">Stop details • %1$s</string>
+    <string name="enterprise_route_estimate">New estimate to stop %1$d • %2$d m · %3$d s</string>
 </resources>

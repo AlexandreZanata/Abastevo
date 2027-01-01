@@ -1,5 +1,9 @@
 package com.anpfuel.app.debug
 
+import com.anpfuel.app.location.LocationPermissionHandler
+import com.anpfuel.application.usecase.location.ResolveDeviceLocationUseCase
+import com.anpfuel.application.usecase.location.SearchMunicipalityUseCase
+import com.anpfuel.application.usecase.location.SelectLocationUseCase
 import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.data.repository.DriverLocalStore
@@ -17,4 +21,8 @@ interface InstrumentedDbEntryPoint {
     fun database(): AnpFuelDatabase
     fun driverStore(): DriverLocalStore
     fun sessions(): AuthSessionStore
+    fun selectLocation(): SelectLocationUseCase
+    fun resolveLocation(): ResolveDeviceLocationUseCase
+    fun locationPermissions(): LocationPermissionHandler
+    fun citySearch(): SearchMunicipalityUseCase
 }

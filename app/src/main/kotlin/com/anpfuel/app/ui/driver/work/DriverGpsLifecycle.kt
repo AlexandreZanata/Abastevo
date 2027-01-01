@@ -1,6 +1,6 @@
 package com.anpfuel.app.ui.driver.work
 
-import com.anpfuel.data.local.entity.DriverGpsObservationEntity
+import com.anpfuel.application.usecase.driver.DriverGpsObservationRecord
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.withLock
 internal class DriverGpsLifecycle(
     private val currentOwner: () -> String,
     private val eligible: suspend (String, String) -> Boolean,
-    private val persist: suspend (DriverGpsObservationEntity) -> Unit,
+    private val persist: suspend (DriverGpsObservationRecord) -> Unit,
     private val attach: () -> Unit,
     private val detach: () -> Unit,
 ) {
@@ -56,7 +56,7 @@ internal class DriverGpsLifecycle(
         detach()
     }
 
-    private fun observation(value: Recording, now: Long) = DriverGpsObservationEntity(
+    private fun observation(value: Recording, now: Long) = DriverGpsObservationRecord(
         value.owner, "android", value.id, value.shift, value.started, now,
         value.metres?.toLong(), false, true, value.started,
     )

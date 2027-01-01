@@ -391,7 +391,7 @@ class EnterpriseTripPresentationDeviceTest {
         scrollTo("enterprise-trip-report")
         compose.onNodeWithTag("enterprise-trip-report").performClick()
         compose.onNodeWithTag("enterprise-incident-DAMAGE").performScrollTo().performClick()
-        compose.onNodeWithText("informações de saúde", substring = true).assertExists()
+        compose.onNodeWithText("dados de saúde", substring = true).assertExists()
         compose.onNodeWithTag("enterprise-incident-description").performScrollTo().performTextInput("Risco superficial na porta")
         compose.onNodeWithTag("enterprise-incident-save").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("enterprise-incident-yes").performScrollTo().performClick()
@@ -420,6 +420,34 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-trip-finish").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-drive-pause").assertIsEnabled().performClick()
         assertEquals(Triple(id(10), TripCommand.PAUSE, null), calls.lifecycle.single())
+    }
+
+    @Test fun aParkedDriverCanCompleteTheExactQuickStopAndClosingListsUnfinishedStops() {
+        val marker = com.anpfuel.domain.enterprise.route.TripGuideJournal
+        val quick = TripOperations.event(envelope(200, "2026-11-15T13:00:00Z"), id(210), id(10),
+            "STOP", marker.quickStop, id(100))
+        fun page(finished: Boolean, detail: EnterpriseOperation = note): TripViewState {
+            val trip = book(finished = finished, submitted = false)
+            val entries = listOf(start, quick, detail, finish).filter { it.operationId in trip.operationIds }
+                .associate { it.operationId to EnterpriseQueueEntry(it) }
+            return state(TripPresentation.view(trip, entries), open = id(10)).copy(relatedEnabled = true)
+        }
+        val (calls, update) = render(page(false))
+        scrollTo("trip-complete-stop")
+        compose.onNodeWithTag("trip-complete-stop").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Descarga concluída")
+        compose.onNodeWithTag("trip-complete-stop").performScrollTo().assertIsEnabled().performClick()
+        val detail = marker.complete(id(210), "Descarga concluída")
+        assertEquals(Triple(id(10), TripLogbookType.NOTE, detail), calls.logs.single())
+        update(page(true))
+        scrollTo("enterprise-trip-closing")
+        compose.onNodeWithText("Parada pendente", substring = true).performScrollTo().assertIsDisplayed()
+        val completed = TripOperations.event(envelope(201, "2026-11-15T13:30:00Z"), id(211), id(10),
+            "NOTE", detail, id(100))
+        update(page(true, completed))
+        scrollTo("enterprise-trip-closing")
+        compose.onNodeWithTag("enterprise-trip-closing").assertExists()
+        compose.onNodeWithText("Parada pendente", substring = true).assertDoesNotExist()
     }
 
     @Test fun eventsFinishAndReadyAreOfferedOnlyInTheirLocalState() {

@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">暂无可用定位信号，但行程仍保持有效。</string>
     <string name="enterprise_route_degraded_voice_unavailable">语音播报不可用，将继续显示屏幕指引。</string>
     <string name="enterprise_route_attribution">© OpenStreetMap 贡献者</string>
+    <string name="enterprise_route_guide">开始行程导航</string>
+    <string name="enterprise_route_entry_notice">新的时间和距离估算会写入行程日志。到达后需手动确认。位置记录由单独的功能控制。</string>
+    <string name="enterprise_route_quick_stop">标记停车</string>
+    <string name="enterprise_route_stop_saved">停车已保存</string>
+    <string name="enterprise_route_entry_failed">记录未保存</string>
+    <string name="enterprise_route_complete_notice">请在结束行程前将车辆停稳并补充停车记录。</string>
+    <string name="enterprise_route_stop_pending">待补充的停车记录 • %1$s</string>
+    <string name="enterprise_route_complete">补充停车记录</string>
+    <string name="enterprise_route_detail">停车详情 • %1$s</string>
+    <string name="enterprise_route_estimate">到站点 %1$d 的新估算 • %2$d 米 · %3$d 秒</string>
 </resources>

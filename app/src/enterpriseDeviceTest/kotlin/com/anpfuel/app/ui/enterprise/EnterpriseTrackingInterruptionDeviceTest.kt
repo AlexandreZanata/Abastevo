@@ -155,7 +155,7 @@ class EnterpriseTrackingInterruptionDeviceTest {
             automation.grantRuntimePermission(context.packageName, permission)
         if (InstrumentationRegistry.getArguments().getString("enterpriseAccuracy") != "approximate")
             automation.grantRuntimePermission(context.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
-        OrganizationTrackingHost.installed = OrganizationTrackingHost.Installed(runtime, tracking, source)
+        OrganizationTrackingHost.installed = OrganizationTrackingHost.Installed(runtime, tracking, source, com.anpfuel.app.AppRecordingSource(context))
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
     }
 

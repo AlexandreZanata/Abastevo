@@ -1,10 +1,19 @@
 package com.anpfuel.maps.engine
 
 import android.content.Context
-import android.location.Location
 import android.view.View
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+
+/** A transient device fix, never an SDK or platform location. */
+class MapPosition(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracy: Float?,
+    val elapsedRealtimeNanos: Long,
+) {
+    override fun toString() = "MapPosition(redacted)"
+}
 
 data class MapSearchResult(
     val name: String,
@@ -110,7 +119,7 @@ interface MapEngine : com.anpfuel.domain.routing.NativeRoutePlanner {
     fun startMyLocation(onFix: (MapCenter) -> Unit): Boolean = false
     fun stopMyLocation() = Unit
     /** The foreground map’s last sample, including its original time and accuracy. */
-    fun lastMapLocation(): Location? = null
+    fun lastMapLocation(): MapPosition? = null
     fun isRenderingReady(): Boolean = isInitialized()
     fun isInitialized(): Boolean
     fun reloadMaps(): Boolean = false

@@ -101,6 +101,37 @@ func latestSummary(ctx context.Context, tx pgx.Tx, org, trip string, facts *app.
 	return nil
 }
 
+// latestPlannedDistance reads the latest planned distance stored on the trip's
+// own route plan (or its linked mission's plan when the trip has none, VAL-29).
+// It never reveals recorded track points.
+func latestPlannedDistance(ctx context.Context, tx pgx.Tx, org, trip string, facts *app.DistanceFacts) error {
+	var metres *int64
+	err := tx.QueryRow(ctx, `SELECT planned_distance_m FROM org_route_plans
+ WHERE org_id=$1 AND owner_kind='TRIP' AND owner_id=$2
+ ORDER BY revision DESC LIMIT 1`, org, trip).Scan(&metres)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var missionID string
+		mErr := tx.QueryRow(ctx, `SELECT mission_id::text FROM org_trip_mission_links WHERE org_id=$1 AND trip_id=$2`, org, trip).Scan(&missionID)
+		if errors.Is(mErr, pgx.ErrNoRows) {
+			return nil
+		}
+		if mErr != nil {
+			return mErr
+		}
+		err = tx.QueryRow(ctx, `SELECT planned_distance_m FROM org_route_plans
+ WHERE org_id=$1 AND owner_kind='MISSION' AND owner_id=$2
+ ORDER BY revision DESC LIMIT 1`, org, missionID).Scan(&metres)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+	}
+	if err != nil {
+		return err
+	}
+	facts.PlannedDistanceMetres = metres
+	return nil
+}
+
 func (s *DistanceStore) ReadDistances(ctx context.Context, scope kernel.OrgScope, actor app.TrackActor, request app.DistanceRequest) (app.DistanceView, error) {
 	if s == nil || s.Pool == nil || absent(s.Authority) || absent(s.Trips) || absent(s.Meters) || absent(s.Access) || s.NewID == nil || scope.Validate() != nil {
 		return app.DistanceView{}, app.ErrUnavailable
@@ -129,6 +160,9 @@ func (s *DistanceStore) ReadDistances(ctx context.Context, scope kernel.OrgScope
 			return err
 		}
 		facts.Trip = record
+		if err := latestPlannedDistance(ctx, tx, scope.OrgID().String(), request.TripID, &facts); err != nil {
+			return err
+		}
 		if facts.Withheld {
 			return nil
 		}

@@ -145,9 +145,18 @@ fi
 printf 'package ok\n' > "$SKELETON/domain/src/main/kotlin/com/anpfuel/domain/portable/Bad.kt"
 cp contracts/testdata/compat/money-portable-v1.json "$SKELETON/contracts/testdata/compat/"
 MAP_SOURCES=app/src/main/kotlin/com/anpfuel/app/ui/map
+LOCATION_SOURCES=app/src/main/kotlin/com/anpfuel/app/location
+DRIVER_SOURCES=app/src/main/kotlin/com/anpfuel/app/ui/driver/work
+PROVIDER="$LOCATION_SOURCES/AndroidPositionSource.kt"
+LEASES="$LOCATION_SOURCES/ForegroundLocations.kt"
+WIRING=app/src/main/kotlin/com/anpfuel/app/AnpFuelApplication.kt
+mkdir -p "$SKELETON/$LOCATION_SOURCES" "$SKELETON/$DRIVER_SOURCES"
+cp "$PROVIDER" "$LEASES" "$SKELETON/$LOCATION_SOURCES/"
+cp "$WIRING" "$SKELETON/$WIRING"
+cp "$DRIVER_SOURCES/DriverGpsService.kt" "$SKELETON/$DRIVER_SOURCES/"
 mkdir -p "$SKELETON/$MAP_SOURCES" "$SKELETON/data/src/main"
 cp app/src/main/AndroidManifest.xml "$SKELETON/app/src/main/AndroidManifest.xml"
-cp "$MAP_SOURCES/GuidanceService.kt" "$MAP_SOURCES/RouteCurrentFix.kt" "$SKELETON/$MAP_SOURCES/"
+cp "$MAP_SOURCES/GuidanceService.kt" "$MAP_SOURCES/RouteCurrentFix.kt" "$MAP_SOURCES/TripRecordingService.kt" "$SKELETON/$MAP_SOURCES/"
 # The manifest declares the EMP-GPS-002 tracking service, so the skeleton carries its pinned sources too.
 TRACKING_SOURCES=app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking
 COLLECTOR=application/src/main/kotlin/com/anpfuel/application/enterprise/tracking/TrackingCollector.kt
@@ -163,23 +172,37 @@ printf '\nmanager.requestLocationUpdates(provider, listener)\n' >> "$SKELETON/$M
 assert_fail "continuous location subscription in route preview refused" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
 cp "$MAP_SOURCES/RouteCurrentFix.kt" "$SKELETON/$MAP_SOURCES/"
-sed 's/requestLocationUpdates(manager, LocationManager.FUSED_PROVIDER/requestLocationUpdates(manager, LocationManager.NETWORK_PROVIDER/' \
-    "$MAP_SOURCES/GuidanceService.kt" > "$SKELETON/$MAP_SOURCES/GuidanceService.kt"
-assert_fail "unapproved continuous provider in foreground guidance refused" \
-    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-sed 's/LocationRequestCompat.Builder(1_000L)/LocationRequestCompat.Builder(100L)/' \
-    "$MAP_SOURCES/GuidanceService.kt" > "$SKELETON/$MAP_SOURCES/GuidanceService.kt"
-assert_fail "unexpected guidance interval refused" \
-    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-cp "$MAP_SOURCES/GuidanceService.kt" "$SKELETON/$MAP_SOURCES/"
-# EMP-GPS-002 (EDR-323): the organization tracking service is the only fourth continuous subscription, pinned, explicit
-# and never sticky; the background permission and boot receivers stay refused.
+assert_location_mutation() {
+    local name="$1" file="$2" mutation="$3"
+    sed "$mutation" "$file" > "$SKELETON/$file"
+    if cmp -s "$file" "$SKELETON/$file"; then
+        echo "FAIL: mutation did not change $file: $name" >&2
+        FAIL=$((FAIL + 1))
+    else
+        assert_fail "$name" env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+    fi
+    cp "$file" "$SKELETON/$file"
+}
+assert_location_mutation "unapproved continuous provider in foreground guidance refused" "$PROVIDER" \
+    's/selected = LocationManager.FUSED_PROVIDER/selected = LocationManager.NETWORK_PROVIDER/'
+assert_location_mutation "unexpected guidance interval refused" "$LEASES" 's/GUIDE(1_000)/GUIDE(100)/'
+assert_location_mutation "unexpected shared cadence refused" "$LEASES" 's/SHARED(1_000)/SHARED(100)/'
+assert_location_mutation "unexpected personal cadence refused" "$LEASES" 's/PERSONAL(2_000)/PERSONAL(1_000)/'
+assert_location_mutation "unexpected shared recording rate refused" "$LEASES" 's/previous < client.mode.intervalMillis/previous < 10L/'
+assert_location_mutation "guidance must request precise updates" "$PROVIDER" 's/QUALITY_HIGH_ACCURACY/QUALITY_LOW_POWER/'
+assert_location_mutation "coarse positions cannot ask for GPS" "$PROVIDER" 's/mode != PositionMode.COARSE/mode == PositionMode.COARSE/'
+assert_location_mutation "recording adapter cannot escalate precision" "$WIRING" 's/positions.record(precise)/positions.record(true)/'
+assert_location_mutation "recording must inherit the tracking policy" "$WIRING" 's/RECORD_MILLIS = TrackingSamplingPolicy.REQUEST_MILLIS/RECORD_MILLIS = 500L/'
+assert_location_mutation "tracking must preserve its authorized precision" "$TRACKING_SOURCES/OrganizationTrackingService.kt" \
+    's/positions.record(precise = precision == LocationPermission.PRECISE)/positions.record(precise = true)/'
+printf '\nForegroundLocations.forApp(this).guide({}, {})\n' >> "$SKELETON/$MAP_SOURCES/RouteCurrentFix.kt"
+assert_fail "a preview cannot borrow a foreground lease" env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+cp "$MAP_SOURCES/RouteCurrentFix.kt" "$SKELETON/$MAP_SOURCES/"
+# EMP-GPS-002: only the explicit, non-sticky service can request the recording lease.
 assert_pass "explicit organization tracking service accepted" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-sed 's/LocationManagerCompat.requestLocationUpdates(manager, provider, request, listener, Looper.getMainLooper())/LocationManagerCompat.requestLocationUpdates(manager, LocationManager.PASSIVE_PROVIDER, request, listener, Looper.getMainLooper())/' \
-    "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
-assert_fail "unpinned tracking subscription refused" \
-    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
+assert_location_mutation "unpinned tracking subscription refused" "$PROVIDER" \
+    's/requestLocationUpdates(service, selected, request/requestLocationUpdates(service, LocationManager.PASSIVE_PROVIDER, request/'
 sed 's/return START_NOT_STICKY/return START_STICKY/' \
     "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
 assert_fail "sticky tracking service refused" \
@@ -191,15 +214,8 @@ sed 's/ROUTINE_MILLIS = REQUEST_MILLIS/ROUTINE_MILLIS = 500L/' "$POLICY" > "$SKE
 assert_fail "unexpected recording cadence refused" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
 cp "$POLICY" "$SKELETON/$POLICY"
-sed 's/TrackingSamplingPolicy.REQUEST_MILLIS else 5_000L/TrackingSamplingPolicy.REQUEST_MILLIS else 500L/' \
-    "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
-assert_fail "unexpected coarse tracking interval refused" \
-    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-sed 's/LocationRequestCompat.Builder(interval)/LocationRequestCompat.Builder(500L)/' \
-    "$TRACKING_SOURCES/OrganizationTrackingService.kt" > "$SKELETON/$TRACKING_SOURCES/OrganizationTrackingService.kt"
-assert_fail "unexpected tracking interval refused" \
-    env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only
-cp "$TRACKING_SOURCES/OrganizationTrackingService.kt" "$SKELETON/$TRACKING_SOURCES/"
+assert_location_mutation "unexpected coarse tracking interval refused" "$LEASES" 's/COARSE(5_000)/COARSE(500)/'
+assert_location_mutation "unexpected tracking interval refused" "$PROVIDER" 's/LocationRequestCompat.Builder(mode.intervalMillis)/LocationRequestCompat.Builder(500L)/'
 sed 's/val granted = gate.consume(partition, sessionId)/val granted = true/' "$COLLECTOR" > "$SKELETON/$COLLECTOR"
 assert_fail "tracking start without the visible grant refused" \
     env MOBILE_ROOT="$SKELETON" bash "$ROOT/scripts/check-mobile.sh" --static-only

@@ -45,15 +45,27 @@ class GuidanceViewModel @Inject constructor(
 
     fun start(request: NativeRouteRequest): Boolean = startFor(currentOwner(), request)
 
-    private fun startFor(owner: String, request: NativeRouteRequest): Boolean {
+    internal fun startPrivate(request: NativeRouteRequest, leg: PrivateRouteLeg): Boolean {
+        if (!leg.matches(request) || !leg.permit.current()) return false
+        return startFor(currentOwner(), request, leg)
+    }
+
+    private fun startFor(owner: String, request: NativeRouteRequest, leg: PrivateRouteLeg? = null): Boolean {
         if (!guidanceOwnerReady(owner, currentOwner())) return false
         if (GuidanceServiceState.current().let { it.active || it.starting }) return false
         return try {
             request.validate()
-            GuidanceServiceState.update { GuidanceUiState(starting = true, destinationLabel = request.points.last().label) }
-            val intent = GuidanceService.startIntent(appContext, owner, request)
+            GuidanceServiceState.update {
+                GuidanceUiState(starting = true, destinationLabel = if (leg == null) request.points.last().label else "",
+                    privateLegId = leg?.id)
+            }
+            val intent = if (leg == null) GuidanceService.startIntent(appContext, owner, request) else {
+                val key = GuidanceService.pending.issue(owner, request, leg)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ GuidanceService.pending.clear(key) }, 15_000L)
+                GuidanceService.privateStartIntent(appContext, key)
+            }
             ContextCompat.startForegroundService(appContext, intent)
-            refreshResume()
+            if (leg == null) refreshResume() else mutableResume.value = null
             true
         } catch (_: Exception) {
             GuidanceServiceState.update { GuidanceUiState(error = "start-refused") }

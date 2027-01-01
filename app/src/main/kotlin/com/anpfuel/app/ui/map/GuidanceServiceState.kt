@@ -35,6 +35,7 @@ data class GuidanceUiState(
     val cameraZoom: Int = 15,
     /** Device-only interaction hint. Never persisted or sent with an organization event. */
     val speedCmPerSecond: Int? = null,
+    val privateLegId: String? = null,
 ) {
     val instructionsPaused: Boolean get() = gpsLost || gpsPoor || recalculating || rerouteFailed
 }

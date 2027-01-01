@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.driver
 
+import com.anpfuel.data.repository.LocalDriverWork
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -63,7 +64,7 @@ class DriverGpsServiceTest {
         try {
             database.vehicleDao().upsert(driverTestVehicle(vehicle))
             if (!hadPermission) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
-            val vm = DriverWorkViewModel(store, sessions, context).also { models.add(it) }
+            val vm = DriverWorkViewModel(LocalDriverWork(store), sessions, context).also { models.add(it) }
             onMain { vm.load(vehicle) }
             awaitState(vm) { !it.loading && !it.shiftBlocked }
             onMain { vm.start(vehicle, "100") }
@@ -96,7 +97,7 @@ class DriverGpsServiceTest {
             val third = awaitObservation(secondId)
             ensureTimeAdvances(third.fromAtMillis)
             onMain { vm.viewModelScope.cancel() }
-            val recovered = DriverWorkViewModel(store, sessions, context).also { models.add(it) }
+            val recovered = DriverWorkViewModel(LocalDriverWork(store), sessions, context).also { models.add(it) }
             onMain { recovered.load(vehicle) }
             awaitState(recovered) { it.shift?.state == "RECOVERY_REQUIRED" }
             val stoppedAtRecovery = awaitObservation(secondId, final = true)

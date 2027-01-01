@@ -51,6 +51,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +108,26 @@ internal fun MapRouteOverlay(
     tolls: @Composable () -> Unit = {},
 ) {
     val density = LocalDensity.current
+    val controls = route.privateLeg?.takeIf { it.id == guidance.privateLegId }
+    val sessionScope = rememberCoroutineScope()
+    var saving by remember(controls) { mutableStateOf(false) }
+    var failed by remember(controls) { mutableStateOf(false) }
+    var stopSaved by remember(controls) { mutableStateOf(false) }
+    val markStop: (() -> Unit)? = controls?.let { leg ->
+        {
+            if (!saving) {
+                saving = true
+                sessionScope.launch {
+                    try {
+                        stopSaved = leg.permit.quickStop()
+                        failed = !stopSaved
+                        delay(1_500)
+                        stopSaved = false
+                    } finally { saving = false }
+                }
+            }
+        }
+    }
     val safeInsets = WindowInsets.safeDrawing
     val direction = LocalLayoutDirection.current
     var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
@@ -166,7 +189,7 @@ internal fun MapRouteOverlay(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = 6.dp,
                 ) {
-                    ActiveGuidancePanel(guidance, preview, onClose, onVoiceMuted, compact = true) {
+                    ActiveGuidancePanel(guidance, preview, onClose, onVoiceMuted, markStop, saving, stopSaved, failed, compact = true) {
                         guidanceSteps = loadManeuvers()
                     }
                 }
@@ -238,7 +261,7 @@ internal fun MapRouteOverlay(
             shadowElevation = 6.dp,
         ) {
             if (guidance.active) {
-                ActiveGuidancePanel(guidance, preview, onClose, onVoiceMuted) { guidanceSteps = loadManeuvers() }
+                ActiveGuidancePanel(guidance, preview, onClose, onVoiceMuted, markStop, saving, stopSaved, failed) { guidanceSteps = loadManeuvers() }
             } else Column(
                 Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,8 +286,31 @@ internal fun MapRouteOverlay(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 when {
-                    guidance.arrived -> Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.action_dismiss))
+                    guidance.arrived -> {
+                        if (controls != null) {
+                            Text(stringResource(R.string.enterprise_route_arrival_prompt, route.destination?.label.orEmpty()))
+                            Button(
+                                onClick = {
+                                    if (!saving) {
+                                        saving = true
+                                        sessionScope.launch {
+                                            try {
+                                                failed = !controls.permit.confirmArrival()
+                                                if (!failed) onClose()
+                                            } finally { saving = false }
+                                        }
+                                    }
+                                },
+                                enabled = !saving && controls.permit.current(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("trip-confirm-arrival"),
+                            ) { Text(stringResource(R.string.enterprise_route_arrival_confirm)) }
+                            if (failed) Text(stringResource(R.string.enterprise_route_entry_failed), color = MaterialTheme.colorScheme.error)
+                            OutlinedButton(onClick = onClose, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.action_dismiss))
+                            }
+                        } else Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.action_dismiss))
+                        }
                     }
                     else -> {
                         val failure = guidance.error ?: route.error
@@ -293,9 +339,10 @@ internal fun MapRouteOverlay(
                         }
                         if (preview?.warnings == true) Text(stringResource(R.string.map22_warnings))
                         if (preview != null && !guidance.starting) tolls()
-                        if (preview != null && !guidance.starting && !route.tripPreview) {
+                        if (preview != null && !guidance.starting && (!route.tripPreview || route.privateLeg != null)) {
+                            if (route.tripPreview) Text(stringResource(R.string.enterprise_route_entry_notice))
                             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().testTag("guidance-start")) {
-                                Text(stringResource(R.string.map23_start))
+                                Text(stringResource(if (route.tripPreview) R.string.enterprise_route_guide else R.string.map23_start))
                             }
                         }
                         if (!guidance.starting) {
@@ -489,6 +536,10 @@ private fun ActiveGuidancePanel(
     preview: NativeRoutePreview?,
     onStop: () -> Unit,
     onVoiceMuted: (Boolean) -> Unit,
+    markStop: (() -> Unit)?,
+    saving: Boolean,
+    saved: Boolean,
+    failed: Boolean,
     compact: Boolean = LocalConfiguration.current.screenHeightDp < 440,
     onManeuvers: () -> Unit,
 ) {
@@ -543,6 +594,16 @@ private fun ActiveGuidancePanel(
                 Icons.AutoMirrored.Filled.List, R.string.map_route_steps, "guidance-maneuvers",
                 enabled = !paused && progress != null, onClick = onManeuvers,
             )
+        }
+        if (markStop != null) {
+            OutlinedButton(onClick = markStop, enabled = !saving,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("trip-mark-stop")) {
+                Text(stringResource(when {
+                    failed -> R.string.enterprise_route_entry_failed
+                    saved -> R.string.enterprise_route_stop_saved
+                    else -> R.string.enterprise_route_quick_stop
+                }))
+            }
         }
         if (!compact) Button(onClick = onStop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("guidance-stop")) {
             Text(stringResource(R.string.map23_stop))

@@ -15,4 +15,14 @@
     <string name="enterprise_route_degraded_no_fix">Нет пригодного сигнала геопозиции; поездка остаётся активной.</string>
     <string name="enterprise_route_degraded_voice_unavailable">Голосовые подсказки недоступны; визуальное ведение продолжается.</string>
     <string name="enterprise_route_attribution">© Участники OpenStreetMap</string>
+    <string name="enterprise_route_guide">Начать навигацию</string>
+    <string name="enterprise_route_entry_notice">Новые оценки времени и расстояния сохраняются в журнале поездки. Прибытие подтверждается вручную. Запись местоположения ведётся отдельно.</string>
+    <string name="enterprise_route_quick_stop">Отметить остановку</string>
+    <string name="enterprise_route_stop_saved">Остановка сохранена</string>
+    <string name="enterprise_route_entry_failed">Запись не сохранена</string>
+    <string name="enterprise_route_complete_notice">Дополните записи об остановках на парковке до завершения поездки.</string>
+    <string name="enterprise_route_stop_pending">Остановка без описания • %1$s</string>
+    <string name="enterprise_route_complete">Добавить описание</string>
+    <string name="enterprise_route_detail">Сведения об остановке • %1$s</string>
+    <string name="enterprise_route_estimate">Новая оценка до остановки %1$d • %2$d м · %3$d с</string>
 </resources>
