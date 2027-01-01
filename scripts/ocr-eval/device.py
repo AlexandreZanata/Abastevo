@@ -5,13 +5,12 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import re
 import runpy
 import secrets
 import subprocess
 import tarfile
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "com.anpfuel.data.test"
@@ -26,6 +25,8 @@ SPLITS = {
     "stress-development": ("ocr-eval/corpus/stress", "development", 80),
     "stress-held-out": ("ocr-eval/corpus/stress", "held-out", 80),
     "extended": ("ocr-scenes/extended", "challenge", 8),
+    "reserve": ("ocr-eval/corpus/reserve", "held-out", 32),
+    "price-order": ("ocr-scenes/price-order", "challenge", 3),
 }
 
 

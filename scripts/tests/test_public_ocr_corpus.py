@@ -1,10 +1,9 @@
 """Integrity checks for the public OCR evaluation inputs, independent of ML Kit."""
-from collections import Counter
 import hashlib
 import json
-from pathlib import Path
 import unittest
-
+from collections import Counter
+from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 
@@ -70,8 +69,11 @@ class PublicOcrCorpusTest(unittest.TestCase):
             for entry, sample in zip(archive, batch):
                 self.assertEqual(hashlib.sha256(archive.extractfile(entry).read()).hexdigest(), sample["sha256"])
         records = [
-            dict(file=f"{i:04}.jpg", status="recognized", input_sha256=s["sha256"],
-                 elapsed_ms=1, rows=[], orphans=[], conditional=False, view_tokens=[{"text": "private"}])
+            {
+                "file": f"{i:04}.jpg", "status": "recognized", "input_sha256": s["sha256"],
+                "elapsed_ms": 1, "rows": [], "orphans": [], "conditional": False,
+                "view_tokens": [{"text": "private"}],
+            }
             for i, s in enumerate(batch)
         ]
         result = runner["match"](batch, records)
@@ -96,7 +98,10 @@ class PublicOcrCorpusTest(unittest.TestCase):
             for split in ("development", "held-out", "challenge")
             for row in runner["inputs"](split)[1]
         }
-        for split, count in (("stress-development", 80), ("stress-held-out", 80), ("extended", 8)):
+        for split, count in (
+            ("stress-development", 80), ("stress-held-out", 80), ("extended", 8), ("reserve", 32),
+            ("price-order", 3),
+        ):
             images, samples = runner["inputs"](split)
             self.assertEqual(len(samples), count)
             if split == "extended":
@@ -104,6 +109,10 @@ class PublicOcrCorpusTest(unittest.TestCase):
                 self.assertEqual(sum(len(s["manual_prices"]) for s in samples), 4)
                 self.assertEqual(sum(s["conditional_required"] for s in samples), 2)
                 self.assertEqual(sum(not (s["expected_rows"] or s["manual_prices"]) for s in samples), 1)
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            if split == "price-order":
+                self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 9)
+                self.assertEqual(sum(s["conditional_required"] for s in samples), 1)
                 self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
             self.assertTrue(hashes.isdisjoint(row["sha256"] for row in samples))
             hashes.update(row["sha256"] for row in samples)
@@ -114,11 +123,11 @@ class PublicOcrCorpusTest(unittest.TestCase):
                     data = archive.extractfile(entry).read()
                     self.assertEqual(hashlib.sha256(data).hexdigest(), sample["sha256"])
                     self.assertEqual(sample["conditional_required"], bool(sample.get("payment_hint")))
-                    if split == "extended":
+                    if split in {"extended", "price-order"}:
                         self.assertEqual(sample["bytes"], len(data))
                         if entry.name.endswith(".jpg"):
                             self.assertIn(b"c2pa", data)
                         else:
                             self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
                 self.assertEqual(len(archive.getmembers()), count)
-        self.assertEqual(len(hashes), 1477)
+        self.assertEqual(len(hashes), 1512)

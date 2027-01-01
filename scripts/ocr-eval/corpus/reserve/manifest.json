@@ -1,0 +1,1874 @@
+{
+  "schema_version": 1,
+  "corpus": "reserved-brazilian-fuel-board-alignment-v1",
+  "purpose": "Reserved synthetic OCR evaluation for mixed row alignment and rotated captions",
+  "preview": false,
+  "provenance": {
+    "method": "Deterministic Pillow raster drawing with installed local fonts",
+    "training_data": false,
+    "human_or_station_data": false
+  },
+  "summary": {
+    "images": 32,
+    "image_bytes": 2962337,
+    "held_out": 32,
+    "negative": 4,
+    "ambiguous": 2
+  },
+  "samples": [
+    {
+      "id": "reserve-001",
+      "file": "reserve-001.jpg",
+      "sha256": "7303feb140a2dff7a311f724d48170d0336b23cf19d09abe0bd425dc8c1879b3",
+      "seed": "919dc1ad2592281b",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "CNG",
+          "milli_brl": 4058
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 5881
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4320
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6698
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GNV",
+          "display": "4,058",
+          "disposition": "offer",
+          "milli_brl": 4058
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "5,881",
+          "disposition": "offer",
+          "milli_brl": 5881
+        },
+        {
+          "label": "ETANOL",
+          "display": "4,320",
+          "disposition": "offer",
+          "milli_brl": 4320
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,698",
+          "disposition": "offer",
+          "milli_brl": 6698
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 101859
+      }
+    },
+    {
+      "id": "reserve-002",
+      "file": "reserve-002.jpg",
+      "sha256": "2fde8ec93f3209f2e445de39ccfdad3f837de19dcc67604de00d7bd87d86a7f7",
+      "seed": "3ee0a4a2e561d45a",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3643
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6616
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6139
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6170
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "ETANOL",
+          "display": "3,643",
+          "disposition": "offer",
+          "milli_brl": 3643
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "6,616",
+          "disposition": "offer",
+          "milli_brl": 6616
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,139",
+          "disposition": "offer",
+          "milli_brl": 6139
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,170",
+          "disposition": "offer",
+          "milli_brl": 6170
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 99796
+      }
+    },
+    {
+      "id": "reserve-003",
+      "file": "reserve-003.jpg",
+      "sha256": "15992e547ceaf5578b0a979a7f104c57be48cbd423b6ed1f7f1684040c81bcba",
+      "seed": "42064d90fc91906f",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4183
+        },
+        {
+          "fuel": "CNG",
+          "milli_brl": 4215
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6050
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5425
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "ETANOL",
+          "display": "4,183",
+          "disposition": "offer",
+          "milli_brl": 4183
+        },
+        {
+          "label": "GNV",
+          "display": "4,215",
+          "disposition": "offer",
+          "milli_brl": 4215
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,050",
+          "disposition": "offer",
+          "milli_brl": 6050
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "5,425",
+          "disposition": "offer",
+          "milli_brl": 5425
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 91688
+      }
+    },
+    {
+      "id": "reserve-004",
+      "file": "reserve-004.jpg",
+      "sha256": "540204b9a4a96c1dadc1c22bd1794c98a3ff9bb11ef3c274bac96be50d2c7569",
+      "seed": "2e53c383d90993a7",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5965
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6092
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S500",
+          "display": "5,965",
+          "disposition": "offer",
+          "milli_brl": 5965
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,092",
+          "disposition": "offer",
+          "milli_brl": 6092
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 65874
+      }
+    },
+    {
+      "id": "reserve-005",
+      "file": "reserve-005.jpg",
+      "sha256": "bcd15aaa8cc695ec93839488ba3706c9c482603fa7d471c9c47a308f6ebb70bf",
+      "seed": "6ad3717020caa2a8",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6182
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 8187
+        },
+        {
+          "fuel": "CNG",
+          "milli_brl": 4490
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,182",
+          "disposition": "offer",
+          "milli_brl": 6182
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "8,187",
+          "disposition": "offer",
+          "milli_brl": 8187
+        },
+        {
+          "label": "GNV",
+          "display": "4,490",
+          "disposition": "offer",
+          "milli_brl": 4490
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 102236
+      }
+    },
+    {
+      "id": "reserve-006",
+      "file": "reserve-006.jpg",
+      "sha256": "ce57c9901753093b9b2c886f769a4ace7b5dbf16978b6a6a156e08c4a5b414a0",
+      "seed": "cde099ecff9fa72a",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6292
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7687
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6648
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5950
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,292",
+          "disposition": "offer",
+          "milli_brl": 6292
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,687",
+          "disposition": "offer",
+          "milli_brl": 7687
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "6,648",
+          "disposition": "offer",
+          "milli_brl": 6648
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "5,950",
+          "disposition": "offer",
+          "milli_brl": 5950
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 106215
+      }
+    },
+    {
+      "id": "reserve-007",
+      "file": "reserve-007.jpg",
+      "sha256": "15a47eabd12949512a2d35d98351aa252a2603d482b6354824bce2bd5eca643e",
+      "seed": "54c9348b9172e3db",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5908
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6699
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S500",
+          "display": "5,908",
+          "disposition": "offer",
+          "milli_brl": 5908
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,699",
+          "disposition": "offer",
+          "milli_brl": 6699
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 86479
+      }
+    },
+    {
+      "id": "reserve-008",
+      "file": "reserve-008.jpg",
+      "sha256": "9be6a4dfa2e618fe80d6f8f71ce85c66c55cb1b6a77c9311590f2f2d473c9b03",
+      "seed": "19212b69a474cc19",
+      "split": "held-out",
+      "layout": "alternating",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "alternating",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7050
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6075
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5396
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,050",
+          "disposition": "offer",
+          "milli_brl": 7050
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,075",
+          "disposition": "offer",
+          "milli_brl": 6075
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "5,396",
+          "disposition": "offer",
+          "milli_brl": 5396
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 101088
+      }
+    },
+    {
+      "id": "reserve-009",
+      "file": "reserve-009.jpg",
+      "sha256": "0cfc0e3134925fc67378a0e674dbe57d0ceaaaf20aac81f7dd502159b716726b",
+      "seed": "d8d73e3f02d22272",
+      "split": "held-out",
+      "layout": "all-inverted",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "all-inverted",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6059
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6787
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7607
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5433
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S500",
+          "display": "6,059",
+          "disposition": "offer",
+          "milli_brl": 6059
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6,787",
+          "disposition": "offer",
+          "milli_brl": 6787
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,607",
+          "disposition": "offer",
+          "milli_brl": 7607
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,433",
+          "disposition": "offer",
+          "milli_brl": 5433
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 113548
+      }
+    },
+    {
+      "id": "reserve-010",
+      "file": "reserve-010.jpg",
+      "sha256": "36b91a334a1ee98cedb6248f781d34541bd3836f594af967dc065ccad12e2fba",
+      "seed": "1c7af2f052f0f796",
+      "split": "held-out",
+      "layout": "all-inverted",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "all-inverted",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6085
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6423
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5649
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S500",
+          "display": "6,085",
+          "disposition": "offer",
+          "milli_brl": 6085
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "6,423",
+          "disposition": "offer",
+          "milli_brl": 6423
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,649",
+          "disposition": "offer",
+          "milli_brl": 5649
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 101939
+      }
+    },
+    {
+      "id": "reserve-011",
+      "file": "reserve-011.jpg",
+      "sha256": "192aaf996674e9b8d38c4c04553378fb3db9208b83e280e126d9f5868a08086a",
+      "seed": "0671edf4d8eea737",
+      "split": "held-out",
+      "layout": "all-inverted",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "all-inverted",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "CNG",
+          "milli_brl": 4935
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7637
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GNV",
+          "display": "4,935",
+          "disposition": "offer",
+          "milli_brl": 4935
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,637",
+          "disposition": "offer",
+          "milli_brl": 7637
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 74689
+      }
+    },
+    {
+      "id": "reserve-012",
+      "file": "reserve-012.jpg",
+      "sha256": "63337eb1b0a91950727958ee5a7570ad29bd1c3e8cf7ebcfc73ecca739d90fa6",
+      "seed": "d5c01867621bf401",
+      "split": "held-out",
+      "layout": "all-inverted",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "all-inverted",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5865
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7807
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5665
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S500",
+          "display": "5,865",
+          "disposition": "offer",
+          "milli_brl": 5865
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,807",
+          "disposition": "offer",
+          "milli_brl": 7807
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "5,665",
+          "disposition": "offer",
+          "milli_brl": 5665
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 95693
+      }
+    },
+    {
+      "id": "reserve-013",
+      "file": "reserve-013.jpg",
+      "sha256": "fb30626c89235b0b9fce7d07898e3b971c9535a9f8774ad51256e7db0c5f802f",
+      "seed": "44982ad68e410e66",
+      "split": "held-out",
+      "layout": "currency",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "currency",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6072
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5643
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "R$ 6,072",
+          "disposition": "offer",
+          "milli_brl": 6072
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "5.643",
+          "disposition": "offer",
+          "milli_brl": 5643
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 81083
+      }
+    },
+    {
+      "id": "reserve-014",
+      "file": "reserve-014.jpg",
+      "sha256": "f2e134b5baac290d1d155386e9cc0a7a8b70a0b4c3e35e936483bde8f3c18c96",
+      "seed": "f092f75b3f5651e8",
+      "split": "held-out",
+      "layout": "currency",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "currency",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "CNG",
+          "milli_brl": 4692
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6065
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3714
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6081
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GNV",
+          "display": "R$ 4,692",
+          "disposition": "offer",
+          "milli_brl": 4692
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "6.065",
+          "disposition": "offer",
+          "milli_brl": 6065
+        },
+        {
+          "label": "ETANOL",
+          "display": "R$ 3,714",
+          "disposition": "offer",
+          "milli_brl": 3714
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6.081",
+          "disposition": "offer",
+          "milli_brl": 6081
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 94632
+      }
+    },
+    {
+      "id": "reserve-015",
+      "file": "reserve-015.jpg",
+      "sha256": "c1096aa0d6097ebcf4d9c43c8f76e7d875a5f287352d646902a1ac273783083b",
+      "seed": "862562eda7e9adf4",
+      "split": "held-out",
+      "layout": "currency",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "currency",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6083
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7016
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "R$ 6,083",
+          "disposition": "offer",
+          "milli_brl": 6083
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7.016",
+          "disposition": "offer",
+          "milli_brl": 7016
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 76255
+      }
+    },
+    {
+      "id": "reserve-016",
+      "file": "reserve-016.jpg",
+      "sha256": "6f820a7da21aff21c2cc109defe45d6381ad426efdd01dd8403e3a330e5f28b7",
+      "seed": "39657297eca9b465",
+      "split": "held-out",
+      "layout": "currency",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "currency",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3311
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7904
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6331
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 5931
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "ETANOL",
+          "display": "R$ 3,311",
+          "disposition": "offer",
+          "milli_brl": 3311
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7.904",
+          "disposition": "offer",
+          "milli_brl": 7904
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "R$ 6,331",
+          "disposition": "offer",
+          "milli_brl": 6331
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "5.931",
+          "disposition": "offer",
+          "milli_brl": 5931
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 109283
+      }
+    },
+    {
+      "id": "reserve-017",
+      "file": "reserve-017.jpg",
+      "sha256": "8b608b359bcb88c0cf0de484882a24e362b1c4220e5c963bc38284614d7a6837",
+      "seed": "91eccb5dabf096fb",
+      "split": "held-out",
+      "layout": "same-line-condition",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "same-line-condition",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption",
+        "payment-condition"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "CNG",
+          "milli_brl": 5156
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4785
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5671
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "SOMENTE PIX",
+      "visible_context": {
+        "title": "ABASTECIMENTO • OFERTA CONDICIONADA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GNV • SOMENTE PIX",
+          "display": "5,156",
+          "disposition": "offer",
+          "milli_brl": 5156
+        },
+        {
+          "label": "ETANOL",
+          "display": "4,785",
+          "disposition": "offer",
+          "milli_brl": 4785
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "5,671",
+          "disposition": "offer",
+          "milli_brl": 5671
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 109848
+      }
+    },
+    {
+      "id": "reserve-018",
+      "file": "reserve-018.jpg",
+      "sha256": "fc289c5a928a28fbeb08ab31f609ed932d13214fb3ea9c1ebb6b62bd5f842dda",
+      "seed": "ea92e4284e683398",
+      "split": "held-out",
+      "layout": "same-line-condition",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "same-line-condition",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption",
+        "payment-condition"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 6097
+        },
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6334
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "NO DINHEIRO",
+      "visible_context": {
+        "title": "ABASTECIMENTO • OFERTA CONDICIONADA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S10 • NO DINHEIRO",
+          "display": "6,097",
+          "disposition": "offer",
+          "milli_brl": 6097
+        },
+        {
+          "label": "DIESEL S500",
+          "display": "6,334",
+          "disposition": "offer",
+          "milli_brl": 6334
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 105915
+      }
+    },
+    {
+      "id": "reserve-019",
+      "file": "reserve-019.jpg",
+      "sha256": "5ed0dd33cefdc48610a2bf0c4dbe1b080da931df9e30df3560657c4fe3483ceb",
+      "seed": "8374d5d209dea033",
+      "split": "held-out",
+      "layout": "same-line-condition",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "same-line-condition",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption",
+        "payment-condition"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 5945
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7620
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "PREÇO NO DÉBITO",
+      "visible_context": {
+        "title": "ABASTECIMENTO • OFERTA CONDICIONADA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA ADITIVADA • PREÇO NO DÉBITO",
+          "display": "5,945",
+          "disposition": "offer",
+          "milli_brl": 5945
+        },
+        {
+          "label": "GASOLINA PODIUM",
+          "display": "7,620",
+          "disposition": "offer",
+          "milli_brl": 7620
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 92196
+      }
+    },
+    {
+      "id": "reserve-020",
+      "file": "reserve-020.jpg",
+      "sha256": "0d5350af9221a27f4198d8f9ea5f5ed7e2b3b1995bc5f0d646f5188f12c79a0a",
+      "seed": "0543db681527daba",
+      "split": "held-out",
+      "layout": "same-line-condition",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "same-line-condition",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption",
+        "payment-condition"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_PREMIUM_GRADE",
+          "milli_brl": 7202
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 5733
+        },
+        {
+          "fuel": "CNG",
+          "milli_brl": 3962
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": true,
+      "payment_hint": "APP DA REDE",
+      "visible_context": {
+        "title": "ABASTECIMENTO • OFERTA CONDICIONADA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA PODIUM • APP DA REDE",
+          "display": "7,202",
+          "disposition": "offer",
+          "milli_brl": 7202
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "5,733",
+          "disposition": "offer",
+          "milli_brl": 5733
+        },
+        {
+          "label": "GNV",
+          "display": "3,962",
+          "disposition": "offer",
+          "milli_brl": 3962
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 106360
+      }
+    },
+    {
+      "id": "reserve-021",
+      "file": "reserve-021.jpg",
+      "sha256": "8b9511ff4326c6c4f200a88d70b3068270a15b79d255d29c409c7562a83f5b03",
+      "seed": "73c144ee8f8ba345",
+      "split": "held-out",
+      "layout": "broken-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "broken-caption",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3314
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5978
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "ETANOL\n",
+          "display": "3,314",
+          "disposition": "offer",
+          "milli_brl": 3314
+        },
+        {
+          "label": "DIESEL\nS10",
+          "display": "5,978",
+          "disposition": "offer",
+          "milli_brl": 5978
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 73552
+      }
+    },
+    {
+      "id": "reserve-022",
+      "file": "reserve-022.jpg",
+      "sha256": "c0cf6e52e3fe41ebc84f1c9fd306afb157d4fd6dbe941b4d955228c8612e7b53",
+      "seed": "95df6a4e72fd3c46",
+      "split": "held-out",
+      "layout": "broken-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "broken-caption",
+        "offers",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "DIESEL_S500",
+          "milli_brl": 6551
+        },
+        {
+          "fuel": "CNG",
+          "milli_brl": 4232
+        },
+        {
+          "fuel": "GASOLINE_PREMIUM",
+          "milli_brl": 6230
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS NA BOMBA",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL\nS500",
+          "display": "6,551",
+          "disposition": "offer",
+          "milli_brl": 6551
+        },
+        {
+          "label": "GNV\n",
+          "display": "4,232",
+          "disposition": "offer",
+          "milli_brl": 4232
+        },
+        {
+          "label": "GASOLINA\nADITIVADA",
+          "display": "6,230",
+          "disposition": "offer",
+          "milli_brl": 6230
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 89688
+      }
+    },
+    {
+      "id": "reserve-023",
+      "file": "reserve-023.jpg",
+      "sha256": "d69987a8b0bb056681b453d5cd7613d0e430c971175a0f8feceb286aa97f91c7",
+      "seed": "a34e4edcc3d11584",
+      "split": "held-out",
+      "layout": "vertical-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "vertical-caption",
+        "offers",
+        "horizontal-prices",
+        "vertical-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6086
+        },
+        {
+          "fuel": "DIESEL_S10",
+          "milli_brl": 5890
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PAINEL DE COMBUSTÍVEIS",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,086",
+          "disposition": "offer",
+          "milli_brl": 6086
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "5,890",
+          "disposition": "offer",
+          "milli_brl": 5890
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 80611
+      }
+    },
+    {
+      "id": "reserve-024",
+      "file": "reserve-024.jpg",
+      "sha256": "6dcb7530179c0111fa7039db405421ebfb66749b6a4a56ad11d0303c737d7427",
+      "seed": "cd1cdb796eb3859a",
+      "split": "held-out",
+      "layout": "vertical-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "vertical-caption",
+        "offers",
+        "horizontal-prices",
+        "vertical-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 4150
+        },
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6051
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PAINEL DE COMBUSTÍVEIS",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "ETANOL",
+          "display": "4,150",
+          "disposition": "offer",
+          "milli_brl": 4150
+        },
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,051",
+          "disposition": "offer",
+          "milli_brl": 6051
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 81363
+      }
+    },
+    {
+      "id": "reserve-025",
+      "file": "reserve-025.jpg",
+      "sha256": "9ce97ce414c18e10a3544c728012cda1529b8b129d0677cf05d9bd565deed89a",
+      "seed": "93de132833755510",
+      "split": "held-out",
+      "layout": "ambiguous-grade",
+      "class": "ambiguous",
+      "tags": [
+        "held-out",
+        "ambiguous-grade",
+        "ambiguous",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [
+        6126,
+        6910
+      ],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "GASOLINA — TIPO A CONFIRMAR",
+        "footer": "PREÇOS PARA CONFERÊNCIA MANUAL"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA",
+          "display": "6,126",
+          "disposition": "manual",
+          "milli_brl": 6126
+        },
+        {
+          "label": "GASOLINA",
+          "display": "R$ 6.910",
+          "disposition": "manual",
+          "milli_brl": 6910
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 89920
+      }
+    },
+    {
+      "id": "reserve-026",
+      "file": "reserve-026.jpg",
+      "sha256": "4d313fceee24aed6e9f4d3ec5549767bee6cd8dfe10a1458cde2d98b74085413",
+      "seed": "702cee90a14bd283",
+      "split": "held-out",
+      "layout": "ambiguous-grade",
+      "class": "ambiguous",
+      "tags": [
+        "held-out",
+        "ambiguous-grade",
+        "ambiguous",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [
+        6281,
+        6822
+      ],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "GASOLINA — TIPO A CONFIRMAR",
+        "footer": "PREÇOS PARA CONFERÊNCIA MANUAL"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA",
+          "display": "6,281",
+          "disposition": "manual",
+          "milli_brl": 6281
+        },
+        {
+          "label": "GASOLINA",
+          "display": "R$ 6.822",
+          "disposition": "manual",
+          "milli_brl": 6822
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 78439
+      }
+    },
+    {
+      "id": "reserve-027",
+      "file": "reserve-027.jpg",
+      "sha256": "38cd9e4450a47a5926ec2cc34d7a1cb13bddd235c0c78a03b5e65cf9948bf3be",
+      "seed": "ef9ac631ebcc6120",
+      "split": "held-out",
+      "layout": "historical",
+      "class": "hard-negative",
+      "tags": [
+        "held-out",
+        "historical",
+        "hard-negative",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "COTAÇÃO ENCERRADA • 2025",
+        "footer": "PREÇOS ANTERIORES — SEM VALIDADE"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "R$ 7,505",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "ETANOL",
+          "display": "6,684",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "R$ 5,707",
+          "disposition": "non-offer",
+          "milli_brl": null
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 104348
+      }
+    },
+    {
+      "id": "reserve-028",
+      "file": "reserve-028.jpg",
+      "sha256": "096004073416f885e6dfabe25e877753a130ef954b5fc2198bc34705b15bec48",
+      "seed": "613e10b5f68bd5e7",
+      "split": "held-out",
+      "layout": "tax-alert",
+      "class": "hard-negative",
+      "tags": [
+        "held-out",
+        "tax-alert",
+        "hard-negative",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "COMPOSIÇÃO DE TRIBUTOS",
+        "footer": "ICMS • ESTIMATIVA EM PERCENTUAL"
+      },
+      "visual_rows": [
+        {
+          "label": "ICMS GASOLINA",
+          "display": "12,82%",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "ICMS ETANOL",
+          "display": "15,28%",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "ICMS DIESEL",
+          "display": "18,29%",
+          "disposition": "non-offer",
+          "milli_brl": null
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 92675
+      }
+    },
+    {
+      "id": "reserve-029",
+      "file": "reserve-029.jpg",
+      "sha256": "56ffe6e84a9810785e6eaa969f30b6e1d385ca9a39b64697d18546ad699a5209",
+      "seed": "fad28d9c1ff52c3d",
+      "split": "held-out",
+      "layout": "sold-out-alert",
+      "class": "hard-negative",
+      "tags": [
+        "held-out",
+        "sold-out-alert",
+        "hard-negative",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PRODUTO INDISPONÍVEL",
+        "footer": "SEM ESTOQUE • NÃO ABASTECER"
+      },
+      "visual_rows": [
+        {
+          "label": "DIESEL S10",
+          "display": "INDISPONÍVEL",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "GASOLINA ADITIVADA",
+          "display": "INDISPONÍVEL",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "GNV",
+          "display": "INDISPONÍVEL",
+          "disposition": "non-offer",
+          "milli_brl": null
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 101002
+      }
+    },
+    {
+      "id": "reserve-030",
+      "file": "reserve-030.jpg",
+      "sha256": "2b7506c4be3d4fbfb54fed9594269cc7b01714add4a3b85d3c75ebf902822d51",
+      "seed": "c8180ef06fd87311",
+      "split": "held-out",
+      "layout": "unclear-validity",
+      "class": "hard-negative",
+      "tags": [
+        "held-out",
+        "unclear-validity",
+        "hard-negative",
+        "horizontal-prices",
+        "horizontal-caption"
+      ],
+      "expected_rows": [],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PREÇOS EM REVISÃO",
+        "footer": "AGUARDE NOVA TABELA • VALOR NÃO CONFIRMADO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "R$ 3,955",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "ETANOL",
+          "display": "8,979",
+          "disposition": "non-offer",
+          "milli_brl": null
+        },
+        {
+          "label": "DIESEL S10",
+          "display": "R$ 3,736",
+          "disposition": "non-offer",
+          "milli_brl": null
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 90012
+      }
+    },
+    {
+      "id": "reserve-031",
+      "file": "reserve-031.jpg",
+      "sha256": "1b42df8d8db3dd916ff571643d76ff0496dee3e9e4f5ee942176085939c6c5d6",
+      "seed": "510724e9fbe6f7b0",
+      "split": "held-out",
+      "layout": "vertical-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "vertical-caption",
+        "offers",
+        "horizontal-prices",
+        "vertical-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "GASOLINE_REGULAR",
+          "milli_brl": 6289
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3339
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PAINEL DE COMBUSTÍVEIS",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GASOLINA COMUM",
+          "display": "6,289",
+          "disposition": "offer",
+          "milli_brl": 6289
+        },
+        {
+          "label": "ETANOL",
+          "display": "3,339",
+          "disposition": "offer",
+          "milli_brl": 3339
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 84517
+      }
+    },
+    {
+      "id": "reserve-032",
+      "file": "reserve-032.jpg",
+      "sha256": "f5e2ab40180b90d163c8e75c0b2cf12d2284276f3f0217b2a112de24dedda665",
+      "seed": "440d2b8be82a89a0",
+      "split": "held-out",
+      "layout": "vertical-caption",
+      "class": "offers",
+      "tags": [
+        "held-out",
+        "vertical-caption",
+        "offers",
+        "horizontal-prices",
+        "vertical-caption"
+      ],
+      "expected_rows": [
+        {
+          "fuel": "CNG",
+          "milli_brl": 4118
+        },
+        {
+          "fuel": "ETHANOL",
+          "milli_brl": 3663
+        }
+      ],
+      "manual_prices": [],
+      "conditional_required": false,
+      "payment_hint": null,
+      "visible_context": {
+        "title": "PAINEL DE COMBUSTÍVEIS",
+        "footer": "VALORES EM R$ / LITRO"
+      },
+      "visual_rows": [
+        {
+          "label": "GNV",
+          "display": "4,118",
+          "disposition": "offer",
+          "milli_brl": 4118
+        },
+        {
+          "label": "ETANOL",
+          "display": "3,663",
+          "disposition": "offer",
+          "milli_brl": 3663
+        }
+      ],
+      "image": {
+        "width": 1200,
+        "height": 860,
+        "bytes": 79534
+      }
+    }
+  ]
+}
