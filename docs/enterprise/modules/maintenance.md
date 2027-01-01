@@ -212,7 +212,7 @@ Corrective maintenance and work orders:
 
 Unavailability and return to operation:
 
-- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)).
+- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)). Nobody knows when an open hold ends and nothing estimates it, so the period covers every later window, also months ahead, until the return is recorded (BR-MAINT-034). A reservation confirmed before the hold stays.
 - **BR-MAINT-033 — When a hold starts.** A hold starts when the work order enters `IN_EXECUTION`, or earlier when a manager hands the asset over; one work order may have several holds when the asset is released while a part is awaited.
 - **BR-MAINT-034 — Return to operation is explicit.** A hold ends only by the return command of a member with `maint.workorder.manage`, with the instant and, when the asset has a meter, a reading; completing the work order does not end the hold, and a work order with an open hold cannot be closed (`HOLD_OPEN`).
 - **BR-MAINT-035 — Unavailable time is measured.** Unavailability of an asset in a period is the sum of its hold durations in seconds inside the period; holds that overlap count once.

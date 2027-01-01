@@ -31244,7 +31244,7 @@ paths:
       - enterprise-fleet
       operationId: enterpriseDriverReservations
       summary: Find free periods and own requests on an assigned vehicle
-      description: Up to 48 hours. Only the current assignment permits access. Available windows exclude confirmed bookings and blocks. No other member or booking information is returned.
+      description: Up to 48 hours. Only the current assignment permits access. Available windows exclude confirmed bookings and blocks, and a vehicle in an open maintenance hold has none. No other member or booking information is returned.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -31453,7 +31453,8 @@ paths:
       description: EMP-FLEET-007. Requests a reservation of an ACTIVE asset for a half-open whole-microsecond window
         [starts_at, ends_at) starting after the server instant, with a purpose and optionally one ACTIVE employee
         record of the organization; confirm true creates it CONFIRMED. Due time-driven outcomes of the asset are
-        settled first; a window overlapping a CONFIRMED reservation or a block refuses with RESERVATION_CONFLICT
+        settled first; a window overlapping a CONFIRMED reservation or a block, or any window while the asset is in an
+        open maintenance hold, refuses with RESERVATION_CONFLICT
         whose details carry only the conflicting window (field conflict_window, codes STARTS_AT and ENDS_AT with an
         instant), also against a concurrent command. The no-show tolerance is the 60-minute default. A non-ACTIVE
         asset or employee or a window not in the future is VALIDATION_FAILED; a foreign asset or employee is
@@ -31537,7 +31538,8 @@ paths:
       summary: Confirm a requested reservation
       description: EMP-FLEET-007. Confirms a reservation of the asset that is REQUESTED at the server instant (its start has
         not passed); one that is EXPIRED, CONFIRMED or ended otherwise is CONFLICT with no effect. A window
-        overlapping a CONFIRMED reservation or a block refuses with RESERVATION_CONFLICT revealing only that window;
+        overlapping a CONFIRMED reservation or a block, or any window while the asset is in an open maintenance hold,
+        refuses with RESERVATION_CONFLICT revealing only that window;
         of two concurrent overlapping confirmations exactly one commits. A confirmation carries no reason. Dedicated
         company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
         fleet.reservation.manage (org-permissions-v5) with fresh company proof, the existing organizations C1
@@ -38200,8 +38202,8 @@ paths:
         mission gains a RESERVE revision keeping its state, assignee, answer and plan; one trip.mission.reservation_requested
         audit event, the mission command receipt and the fleet REQUEST receipt are written and the outcome job is queued.
         A mission without a vehicle or a window that has already started is VALIDATION_FAILED; a stale revision, a DRAFT,
-        IN_PROGRESS or terminal mission is CONFLICT; an overlap with a confirmed reservation or a block is
-        RESERVATION_CONFLICT carrying only that window; an unknown or another organization's mission is NOT_FOUND.
+        IN_PROGRESS or terminal mission is CONFLICT; an overlap with a confirmed reservation, a block or an open
+        maintenance hold is RESERVATION_CONFLICT carrying only that window; an unknown or another organization's mission is NOT_FOUND.
         Confirmation and cancellation stay on the fleet reservation routes under fleet.reservation.manage. The mission's
         linked trip start consumes the confirmed reservation once (FULFILLED), and the start of a reserved employee does
         the same with the employee's own reservation of that vehicle; a no-show is released once by the outcome

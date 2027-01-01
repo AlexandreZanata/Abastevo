@@ -315,8 +315,8 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       const row = node('li', ''), info = node('div', '');
       info.append(node('strong', assetLabel(asset))); row.append(info); results.append(row);
       if (!agenda || !counts) { info.append(node('p', 'Agenda indisponível. Consulte novamente.')); continue; }
-      const { reservations, blocks, requests, partial } = counts;
-      const facts = [reservations ? reservations === 1 ? '1 reserva confirmada' : reservations + ' reservas confirmadas' : '', blocks ? blocks === 1 ? '1 bloqueio' : blocks + ' bloqueios' : '',
+      const { reservations, blocks, requests, workshop, partial } = counts;
+      const facts = [workshop ? 'Na oficina, sem volta registrada' : '', reservations ? reservations === 1 ? '1 reserva confirmada' : reservations + ' reservas confirmadas' : '', blocks ? blocks === 1 ? '1 bloqueio' : blocks + ' bloqueios' : '',
         requests ? requests === 1 ? '1 pedido pendente' : requests + ' pedidos pendentes' : ''].filter(Boolean);
       info.append(node('p', (facts.join(' · ') || (partial ? 'Sem confirmação' : 'Sem conflito nas agendas consultadas')) +
         (partial ? ' · Consulta parcial' : '')));

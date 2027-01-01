@@ -289,12 +289,24 @@ test('dispatch compares only selected vehicles, with half-open intervals, incomp
  assert.equal(s.calls.length,count);
  await c.compare([vehicle,spare],from,to);
  const [first,next]=c.state.comparison.rows;
- assert.deepEqual(first.counts,{reservations:1,requests:0,blocks:0,partial:true});
- assert.deepEqual(next.counts,{reservations:0,requests:1,blocks:1,partial:true});
+ assert.deepEqual(first.counts,{reservations:1,requests:0,blocks:0,workshop:false,partial:true});
+ assert.deepEqual(next.counts,{reservations:0,requests:1,blocks:1,workshop:false,partial:true});
  assert.equal(s.calls.length,count+6);
  assert.doesNotMatch(JSON.stringify(c.state),/PRIVATE-/);
  assert.equal(c.state.agenda,null);
  await c.load();assert.equal(c.state.comparison,null);
+});
+test('BR-MAINT-032 a vehicle in the workshop is in conflict with every later period, and a return ends that',async()=>{
+ const hold={availability:'IN_MAINTENANCE',kind:'MAINTENANCE_HOLD',record_id:uuid(90),valid_from:'2026-11-16T08:00:00Z'};
+ let causes=[hold];
+ const {c}=board({
+  [`fleet/assets/${spare}/availability/read`]:()=>({asset_id:spare,availability:causes.length?'IN_MAINTENANCE':'AVAILABLE',causes,missing_sources:[],evaluated_at:at}),
+  [`fleet/assets/${spare}/reservations/list`]:()=>({items:[],next_cursor:''}),[`fleet/assets/${spare}/blocks/list`]:()=>({items:[],next_cursor:''})});
+ c.open(authority);await c.load();
+ const counts=async()=>{await c.compare([spare],'2027-05-17T12:00:00Z','2027-05-17T13:00:00Z');return c.state.comparison.rows[0].counts;};
+ const quiet={reservations:0,requests:0,blocks:0,partial:false};
+ assert.deepEqual(await counts(),{...quiet,workshop:true});
+ causes=[];assert.deepEqual(await counts(),{...quiet,workshop:false});
 });
 test('dispatch treats unavailable as unknown and discards partial results on denial or company switch',async()=>{
  const range=['2026-11-17T12:00:00Z','2026-11-17T13:00:00Z'];

@@ -280,6 +280,7 @@ flowchart LR
 its date for the current meter segment only. Distinguish that offline copy
 from unsent readings. An online schedule for an assigned vehicle shows
 available intervals and the driver's own requests for the selected local day.
+A vehicle in the workshop has no available interval until its return.
 The driver can request a free interval and cancel their own reservation
 after confirmation. Approval stays with the dispatcher. Refresh before
 relying on availability. Another employee's identity and purpose stay private.

@@ -41,6 +41,8 @@ function conflicts(agenda: Agenda, from: string, to: string) {
     reservations: matching.filter(r => r.state === 'CONFIRMED').length,
     requests: matching.filter(r => r.state === 'REQUESTED').length,
     blocks: blocked.length,
+    // An open hold has no known end, so the server refuses every later window.
+    workshop: agenda.availability.causes.some(c => c.kind === 'MAINTENANCE_HOLD'),
     partial: agenda.more || agenda.availability.missing.length > 0 ||
       matching.some(r => !['REQUESTED','CONFIRMED','CANCELLED','EXPIRED','FULFILLED','NO_SHOW'].includes(r.state)),
   };

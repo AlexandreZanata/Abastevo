@@ -66,6 +66,14 @@ func (s *AssetStore) DriverSchedule(ctx context.Context, scope kernel.OrgScope, 
 			}
 			out.Items = append(out.Items, app.DriverReservation{ID: row.ID, Start: facts.Window.From, End: facts.Window.To, State: state})
 		}
+		// The free time is what windowConflict accepts.
+		hold, err := s.openHold(ctx, tx, scope, asset, now)
+		if err != nil {
+			return err
+		}
+		if hold != nil {
+			return authorize()
+		}
 		busy, err := db.DriverBusyWindows(ctx, q.DriverBusyWindowsParams{OrgID: org, AssetID: asset, StartsAt: timestamp(window.From), EndsAt: timestamp(window.To), Evaluated: timestamp(now)})
 		if err != nil {
 			return err
