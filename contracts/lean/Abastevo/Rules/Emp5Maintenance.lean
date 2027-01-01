@@ -65,7 +65,8 @@ theorem a_fixed_schedule_goes_on_after_a_replaced_meter (due start moved last do
 def apart (v low high : Int) : Int := max (max (low - v) (v - high)) 0
 
 /-- `Scale`: what a value of the end of the day of a service needs to be on the scale on which the service was read.
-`before` and `after` are the last readings before the day and up to its end, and `moved` is the use between them. -/
+`before` is the last reading before the day, or the first one of all, `after` the last one up to its end, and `moved` the
+use between them. -/
 def scale (before after : Int) (moved : Option Int) (service : Int) : Option Int :=
   match moved with
   | none => if apart service after after ≤ apart service before before then some 0 else none

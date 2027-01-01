@@ -31,17 +31,24 @@ func TestAnOdometerReplacedOnTheDayOfTheService(t *testing.T) {
 	for name, c := range map[string]struct {
 		service int64
 		gap     bool
+		first   bool
 		want    string
 	}{
-		"after the service":                         {193480000, false, "OVERDUE -5.02e+06 <nil>"},
-		"before the service":                        {20000, false, "OVERDUE -4.98e+06 <nil>"},
-		"after the service and nobody read the old": {193480000, true, "UPCOMING <nil> [DISTANCE]"},
-		"before the service and nobody read it":     {20000, true, "OVERDUE -4.98e+06 <nil>"},
+		"after the service":                         {193480000, false, false, "OVERDUE -5.02e+06 <nil>"},
+		"before the service":                        {20000, false, false, "OVERDUE -4.98e+06 <nil>"},
+		"after the service and nobody read the old": {193480000, true, false, "UPCOMING <nil> [DISTANCE]"},
+		"before the service and nobody read it":     {20000, true, false, "OVERDUE -4.98e+06 <nil>"},
+		"after the service on the first day":        {193480000, false, true, "OVERDUE -5.02e+06 <nil>"},
+		"before the service on the first day":       {20000, false, true, "OVERDUE -4.98e+06 <nil>"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := payableHTTP(t)
-			x.since(t, 90)
-			x.reads(t, 193000000, 22)
+			if c.first {
+				x.opened(t, ago(t, 20, 8))
+			} else {
+				x.since(t, 90)
+				x.reads(t, 193000000, 22)
+			}
 			x.reads(t, 193480000, ago(t, 20, 9))
 			x.swaps(t, 193500000, ago(t, 20, 15))
 			if c.gap {

@@ -61,9 +61,11 @@ func (x payableState) voids(t *testing.T, reading string) {
 }
 
 // since moves the history of the odometer to an opening reading long ago.
-func (x payableState) since(t *testing.T, days int) {
+func (x payableState) since(t *testing.T, days int) { t.Helper(); x.opened(t, float64(days)) }
+
+func (x payableState) opened(t *testing.T, daysAgo float64) {
 	t.Helper()
-	at := time.Now().UTC().AddDate(0, 0, -days).Truncate(time.Microsecond)
+	at := time.Now().UTC().Add(-time.Duration(daysAgo * 24 * float64(time.Hour))).Truncate(time.Microsecond)
 	plantRow(t, x.f, `UPDATE org_meter_readings r SET occurred_at=$3,occurred_submicro=0 FROM org_meter_segments s WHERE (s.org_id,s.opening_reading_id)=(r.org_id,r.id) AND r.org_id=$1 AND s.meter_id IN (SELECT id FROM org_meters WHERE org_id=$1 AND asset_id=$2)`, x.org, x.vehicle.AssetID, at)
 	plantRow(t, x.f, `UPDATE org_meter_segments SET opened_at=$3,opened_submicro=0 WHERE org_id=$1 AND meter_id IN (SELECT id FROM org_meters WHERE org_id=$1 AND asset_id=$2)`, x.org, x.vehicle.AssetID, at)
 	plantRow(t, x.f, `UPDATE org_meters SET installed_at=$3,installed_submicro=0 WHERE org_id=$1 AND asset_id=$2`, x.org, x.vehicle.AssetID, at)

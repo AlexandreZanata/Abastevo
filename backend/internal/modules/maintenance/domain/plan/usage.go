@@ -59,8 +59,8 @@ func (u ServiceUsage) Carried(due, last int64) (int64, bool) {
 }
 
 // MeterDay is what the meter history knows about the day of a service: the last
-// reading before it, the last one up to its end and the use between them, nil
-// after a gap. A meter that was replaced or reset on that day has two scales.
+// reading before it, or the first one of all when there is none, the last one up
+// to its end and the use between them, nil after a gap. A meter that was replaced or reset on that day has two scales.
 type MeterDay struct {
 	Before, After int64
 	Moved         *int64

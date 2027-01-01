@@ -274,13 +274,21 @@ func scaleOf(history fleet.MeterHistory, at serviceMoment, to time.Time) (int64,
 	if from.After(until) {
 		from = until
 	}
-	found, err := history.Ranges([]fleet.MeterWindow{{From: from, To: until}})
-	if err != nil || found[0].Start == nil || found[0].End == nil {
-		return 0, true, err
+	found, err := history.Ranges([]fleet.MeterWindow{{From: from, To: until}, {From: from, To: until, ObservedOnly: true}})
+	if err != nil {
+		return 0, false, err
 	}
-	day := plan.MeterDay{Before: found[0].Start.Value, After: found[0].End.Value}
-	if found[0].Known() {
-		day.Moved = &found[0].Usage
+	use := found[0]
+	if use.Start == nil {
+		// The first meter of the asset entered on that day.
+		use = found[1]
+	}
+	if use.Start == nil || use.End == nil {
+		return 0, true, nil
+	}
+	day := plan.MeterDay{Before: use.Start.Value, After: use.End.Value}
+	if use.Known() {
+		day.Moved = &use.Usage
 	}
 	scale, known := day.Scale(at.value)
 	return scale, known, nil
