@@ -10,6 +10,7 @@ import sys
 import tempfile
 import textwrap
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr
 from datetime import date
@@ -758,6 +759,39 @@ class UpdateTests(unittest.TestCase):
                 if reason:
                     self.assertEqual(child.returncode, 2)
                 self.assertEqual(self.previous, self.initial.read_bytes())
+
+    def test_a_download_that_hangs_does_not_hold_the_receipt_of_a_stopped_run(self):
+        """systemd waits 30 seconds before SIGKILL and a silent server takes 90."""
+        code = (
+            "import time, fleet, sources, update, release\n"
+            "book = fleet.BASE_URL + 'file.xlsx'\n"
+            "item = {'kind': 'city', 'month': '2026-10', 'url': book}\n"
+            "sources.listings = lambda *a: ({}, {})\n"
+            "sources.select = lambda *a: ('2026-10', [item] * 9)\n"
+            "def hang(*a, **k): print('up', flush=True); time.sleep(600)\n"
+            "sources.acquire = hang\n"
+            "update.entry()"
+        )
+        self.health.write_text('{"status":"prepared"}')
+        with subprocess.Popen(
+            [sys.executable, "-c", code, *self.argv],
+            cwd=Path(__file__).parent,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as child:
+            try:
+                self.assertEqual(child.stdout.readline(), b"up\n")
+                child.send_signal(signal.SIGTERM)
+                deadline = time.monotonic() + 10
+                status = {"status": "running"}
+                while status["status"] == "running" and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    status = json.loads(self.health.read_bytes())
+            finally:
+                child.kill()
+        self.assertEqual(
+            (status["status"], status.get("reason")), ("failed", "interrupted")
+        )
 
     def test_native_rejection_identifies_the_file_without_forwarding_the_error_text(
         self,

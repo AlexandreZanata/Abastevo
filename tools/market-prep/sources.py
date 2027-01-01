@@ -335,10 +335,14 @@ def collect(
             return status, issue
 
     inputs, failures = [], []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    pool = ThreadPoolExecutor(max_workers=3)
+    try:
         for status, result in pool.map(load, files):
             checks.append(status)
             (failures if isinstance(result, Failure) else inputs).append(result)
+    finally:
+        # A stopped run writes its receipt now, not after a download that hangs.
+        pool.shutdown(wait=False, cancel_futures=True)
     if failures:
         raise min(failures, key=lambda e: e.exit)
     return {
