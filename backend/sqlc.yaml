@@ -1607,6 +1607,7 @@ sql:
       - db/migrations/000249_organization_trip_reservation_links.sql
       - db/migrations/000556_tracking_scale.sql
       - db/migrations/000562_tracking_alert_cases.sql
+      - db/migrations/000772_tracking_stationary_guard.sql
     gen:
       go:
         package: tracking

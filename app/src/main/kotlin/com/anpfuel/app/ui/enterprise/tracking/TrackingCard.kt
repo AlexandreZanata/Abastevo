@@ -78,6 +78,7 @@ internal fun trackingCauseText(cause: TrackingCause): Int? = when (cause) {
     TrackingCause.OWNER_CHANGED -> R.string.enterprise_tracking_cause_owner_changed
     TrackingCause.PERMISSION_REVOKED -> R.string.enterprise_tracking_cause_permission_revoked
     TrackingCause.PRECISION_REDUCED -> R.string.enterprise_tracking_approximate
+    TrackingCause.LONG_STATIONARY -> R.string.enterprise_tracking_cause_stationary
     TrackingCause.NOT_STARTED -> null
     else -> R.string.enterprise_tracking_cause_other
 }

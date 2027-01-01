@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">Aucun lot accepté pour le moment</string>
     <string name="enterprise_tracking_receipts">Acceptés %1$d · En attente %2$d · Non acceptés %3$d</string>
     <string name="enterprise_tracking_send_queue">Envoyer les éléments autorisés de l’entreprise</string>
+    <string name="enterprise_tracking_cause_stationary">Suivi suspendu après un long arrêt. Ouvrez le trajet pour reprendre.</string>
 </resources>

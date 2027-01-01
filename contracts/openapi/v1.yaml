@@ -36272,7 +36272,9 @@ paths:
               limit: 50
       responses:
         '200':
-          description: Live positions and alerts in scope.
+          description: >-
+            Live positions and alerts in scope. With without_tracking=true, a separate audited page of
+            missing recordings in items and the next_trip_id cursor (empty at the end). No coordinates or driver identity.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -49092,6 +49094,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Only with OPTIONAL or EXPECTED. Zero disables the phone guard. Omission retains the previous value, initially four.
         schema_version:
           type: integer
           enum:
@@ -49186,6 +49193,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Hours of immobility before the phone suspends recording. Zero disables the guard. Absence means four hours.
         revision:
           type: integer
           minimum: 0
@@ -49270,6 +49282,12 @@ components:
       type: object
       additionalProperties: false
       properties:
+        without_tracking:
+          type: boolean
+          description: >-
+            For live readers only. Requires page_after and skip_alerts=true, excludes watch and revision deltas.
+            Returns in-progress EXPECTED trips lacking an active recording. Each item has only trip_id,
+            asset_label, unit_label and reason. Absence of an attempt is NOT_STARTED.
         page_after:
           type: string
           description: Empty for the first stable roster page, then the previous next_trip_id.
@@ -49585,6 +49603,11 @@ components:
       description: The tracking policy in force for the requesting member (EMP-GPS-002); the notice only while
         tracking is OPTIONAL or EXPECTED. No member, session, notice text or location.
       properties:
+        stationary_hours:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Hours of immobility before the phone suspends recording. Zero disables the guard. Absence means four hours.
         revision:
           type: integer
           minimum: 0

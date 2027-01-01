@@ -152,6 +152,45 @@ func TestTrackingPolicyPoliciesAreTheSettingsPolicies(t *testing.T) {
 }
 
 // B-BR-EMP-467/468: the command shape, the notice rule and the digest.
+func TestTrackingStationaryHoursAreBoundToTheCommand(t *testing.T) {
+	scope := policyScope(t, 1)
+	in := enabled("EXPECTED")
+	legacy, err := app.NewPolicyCommand(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{legacy.Digest(scope): true}
+	for _, hours := range []int16{-1, 0, 1, 4, 12, 13} {
+		value := hours
+		in.StationaryHours = &value
+		command, err := app.NewPolicyCommand(in)
+		if hours < 0 || hours > 12 {
+			if !errors.Is(err, app.ErrMalformed) {
+				t.Fatal("invalid limit accepted", hours)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		value = -1
+		digest := command.Digest(scope)
+		snapshot, err := command.Snapshot()
+		if err != nil || snapshot.StationaryHours == nil || *snapshot.StationaryHours != hours || digest == "" || seen[digest] {
+			t.Fatal("limit not bound to command", hours)
+		}
+		seen[digest] = true
+		*snapshot.StationaryHours = -1
+		if command.Digest(scope) != digest {
+			t.Fatal("mutable policy limit")
+		}
+	}
+	disabled := int16(0)
+	if _, err := app.NewPolicyCommand(app.PolicyCommandInput{OperationID: policyID(30), Policy: "OFF", StationaryHours: &disabled}); !errors.Is(err, app.ErrMalformed) {
+		t.Fatal("OFF accepted an explicit limit")
+	}
+}
+
 func TestTrackingPolicyCommandShapeNoticeAndDigest(t *testing.T) {
 	off := app.PolicyCommandInput{OperationID: policyID(31), ExpectedRevision: 2, Policy: "OFF"}
 	far := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)

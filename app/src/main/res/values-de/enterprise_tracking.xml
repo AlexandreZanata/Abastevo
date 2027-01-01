@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">Noch kein Paket angenommen</string>
     <string name="enterprise_tracking_receipts">Angenommen %1$d · Ausstehend %2$d · Nicht angenommen %3$d</string>
     <string name="enterprise_tracking_send_queue">Freigegebene Firmendaten senden</string>
+    <string name="enterprise_tracking_cause_stationary">Ortung nach längerem Halt pausiert. Zum Fortsetzen die Fahrt öffnen.</string>
 </resources>

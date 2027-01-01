@@ -110,6 +110,7 @@ type PolicyCommandInput struct {
 	Policy           string
 	NoticeVersion    *string
 	NoticeInForceAt  *time.Time
+	StationaryHours  *int16
 }
 
 // PolicyCommand is a validated, immutable change.
@@ -139,6 +140,9 @@ func NewPolicyCommand(in PolicyCommandInput) (PolicyCommand, error) {
 	if in.NoticeInForceAt != nil && !validPolicyInstant(*in.NoticeInForceAt) {
 		return PolicyCommand{}, ErrMalformed
 	}
+	if h := in.StationaryHours; h != nil && (*h < 0 || *h > 12 || policy == domain.PolicyOff) {
+		return PolicyCommand{}, ErrMalformed
+	}
 	if policy == domain.PolicyOff {
 		switch {
 		case in.NoticeVersion != nil:
@@ -161,6 +165,7 @@ func NewPolicyCommand(in PolicyCommandInput) (PolicyCommand, error) {
 
 func (in PolicyCommandInput) copy() PolicyCommandInput {
 	in.NoticeVersion = copyPointer(in.NoticeVersion)
+	in.StationaryHours = copyPointer(in.StationaryHours)
 	if in.NoticeInForceAt != nil {
 		at := in.NoticeInForceAt.UTC()
 		in.NoticeInForceAt = &at
@@ -190,7 +195,12 @@ func (c PolicyCommand) Digest(scope kernel.OrgScope) string {
 	if v.NoticeInForceAt != nil {
 		at = v.NoticeInForceAt.UTC().Format(time.RFC3339Nano)
 	}
-	raw, err := json.Marshal([]any{"tracking.policy.change.v1", scope.OrgID().String(), v.OperationID, v.ExpectedRevision, v.Policy, v.NoticeVersion, at})
+	values := []any{"tracking.policy.change.v1", scope.OrgID().String(), v.OperationID, v.ExpectedRevision, v.Policy, v.NoticeVersion, at}
+	// Preserve the digest of commands already queued or acknowledged.
+	if v.StationaryHours != nil {
+		values = append(values, *v.StationaryHours)
+	}
+	raw, err := json.Marshal(values)
 	if err != nil {
 		return ""
 	}
@@ -210,6 +220,7 @@ type PolicyAck struct {
 
 // PolicyView is the stored and effective tracking policy.
 type PolicyView struct {
+	StationaryHours int16
 	private
 	Revision        int64
 	Policy          domain.Policy
@@ -224,6 +235,7 @@ type PolicyView struct {
 // (EMP-GPS-002): OFF at revision 0 when nothing was recorded, OFF until a
 // notice is in force, and the notice only while the policy is enabled.
 type PolicyInForce struct {
+	StationaryHours int16
 	private
 	Revision      int64
 	Policy        domain.Policy
@@ -332,6 +344,9 @@ func validView(v PolicyView) bool {
 	if _, err := domain.ParsePolicy(string(v.InForce)); err != nil {
 		return false
 	}
+	if v.StationaryHours < 0 || v.StationaryHours > 12 {
+		return false
+	}
 	enabled := v.Policy != domain.PolicyOff
 	if v.Revision == 0 {
 		return !enabled && v.NoticeVersion == "" && v.NoticeInForce == nil && v.EffectiveAt == nil && v.InForce == domain.PolicyOff && v.InForceRevision == 0
@@ -391,5 +406,5 @@ func validInForce(v PolicyInForce) bool {
 	if v.Policy == domain.PolicyOff {
 		return v.NoticeVersion == "" && v.NoticeInForce == nil
 	}
-	return v.Revision >= 1 && noticeVersion.MatchString(v.NoticeVersion) && v.NoticeInForce != nil && validPolicyInstant(*v.NoticeInForce)
+	return v.StationaryHours >= 0 && v.StationaryHours <= 12 && v.Revision >= 1 && noticeVersion.MatchString(v.NoticeVersion) && v.NoticeInForce != nil && validPolicyInstant(*v.NoticeInForce)
 }

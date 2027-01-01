@@ -58,4 +58,5 @@
     <string name="enterprise_tracking_unconfirmed">Нет принятых пакетов</string>
     <string name="enterprise_tracking_receipts">Принято %1$d · Ожидание %2$d · Не принято %3$d</string>
     <string name="enterprise_tracking_send_queue">Отправить доступные данные компании</string>
+    <string name="enterprise_tracking_cause_stationary">Отслеживание приостановлено после долгой остановки. Откройте поездку, чтобы продолжить.</string>
 </resources>

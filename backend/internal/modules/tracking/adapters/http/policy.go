@@ -104,6 +104,7 @@ func (v *policyReadRequest) UnmarshalJSON(raw []byte) error {
 
 // policyChangeRequest carries no session, member, coordinate or notice text.
 type policyChangeRequest struct {
+	StationaryHours *int16  `json:"stationary_hours"`
 	SchemaVersion   int     `json:"schema_version"`
 	OperationID     string  `json:"operation_id"`
 	Revision        *int64  `json:"revision"`
@@ -191,8 +192,12 @@ func RegisterPolicy(router chi.Router, service app.PolicyService, cookies compan
 		if err != nil {
 			return nil, policyMapped(err)
 		}
-		return map[string]any{"revision": v.Revision, "policy": v.Policy, "notice_version": nullableText(v.NoticeVersion), "notice_in_force_at": optionalInstant(v.NoticeInForce),
-			"effective_at": optionalInstant(v.EffectiveAt), "in_force": map[string]any{"policy": v.InForce, "revision": v.InForceRevision}, "data_mode": "SYNTHETIC"}, nil
+		body := map[string]any{"revision": v.Revision, "policy": v.Policy, "notice_version": nullableText(v.NoticeVersion), "notice_in_force_at": optionalInstant(v.NoticeInForce),
+			"effective_at": optionalInstant(v.EffectiveAt), "in_force": map[string]any{"policy": v.InForce, "revision": v.InForceRevision}, "data_mode": "SYNTHETIC"}
+		if v.Policy != "OFF" && v.Revision > 0 && v.StationaryHours != 4 {
+			body["stationary_hours"] = v.StationaryHours
+		}
+		return body, nil
 	}); err != nil {
 		return err
 	}
@@ -208,8 +213,12 @@ func RegisterPolicy(router chi.Router, service app.PolicyService, cookies compan
 		if err != nil {
 			return nil, policyMapped(err)
 		}
-		return map[string]any{"revision": v.Revision, "policy": v.Policy, "notice_version": nullableText(v.NoticeVersion), "notice_in_force_at": optionalInstant(v.NoticeInForce),
-			"data_mode": "SYNTHETIC"}, nil
+		body := map[string]any{"revision": v.Revision, "policy": v.Policy, "notice_version": nullableText(v.NoticeVersion), "notice_in_force_at": optionalInstant(v.NoticeInForce),
+			"data_mode": "SYNTHETIC"}
+		if v.Policy != "OFF" && v.Revision > 0 && v.StationaryHours != 4 {
+			body["stationary_hours"] = v.StationaryHours
+		}
+		return body, nil
 	}); err != nil {
 		return err
 	}
@@ -223,7 +232,7 @@ func RegisterPolicy(router chi.Router, service app.PolicyService, cookies compan
 		if input.SchemaVersion != 1 {
 			return nil, orgapi.Malformed
 		}
-		in := app.PolicyCommandInput{OperationID: input.OperationID, Policy: input.Policy, NoticeVersion: input.NoticeVersion}
+		in := app.PolicyCommandInput{StationaryHours: input.StationaryHours, OperationID: input.OperationID, Policy: input.Policy, NoticeVersion: input.NoticeVersion}
 		if input.Revision != nil {
 			in.ExpectedRevision = *input.Revision
 		}

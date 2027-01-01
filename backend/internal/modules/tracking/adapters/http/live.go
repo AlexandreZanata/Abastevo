@@ -74,11 +74,12 @@ func (v *liveReadRequest) UnmarshalJSON(raw []byte) error {
 }
 
 type liveListRequest struct {
-	SkipAlerts    bool     `json:"skip_alerts"`
-	AlertRevision string   `json:"alert_revision"`
-	KnownAlertIDs []string `json:"known_alert_ids"`
-	PageAfter     *string  `json:"page_after"`
-	Watch         []struct {
+	WithoutTracking bool     `json:"without_tracking"`
+	SkipAlerts      bool     `json:"skip_alerts"`
+	AlertRevision   string   `json:"alert_revision"`
+	KnownAlertIDs   []string `json:"known_alert_ids"`
+	PageAfter       *string  `json:"page_after"`
+	Watch           []struct {
 		TripID   string `json:"trip_id"`
 		Revision int64  `json:"revision"`
 	} `json:"watch"`
@@ -198,7 +199,7 @@ func RegisterLive(router chi.Router, service app.LiveService, cookies company.Ha
 		if err != nil {
 			return nil, trackMapped(err)
 		}
-		req := app.LiveListRequest{Limit: app.MaxLivePage, PageAfter: in.PageAfter}
+		req := app.LiveListRequest{WithoutTracking: in.WithoutTracking, Limit: app.MaxLivePage, PageAfter: in.PageAfter}
 		if in.Watch != nil {
 			req.Watch = make([]app.WatchTrip, len(in.Watch))
 			for i, item := range in.Watch {
@@ -227,6 +228,10 @@ func RegisterLive(router chi.Router, service app.LiveService, cookies company.Ha
 		}
 		items := make([]map[string]any, 0, len(view.Items))
 		for _, it := range view.Items {
+			if req.WithoutTracking {
+				items = append(items, map[string]any{"trip_id": it.TripID, "unit_label": it.UnitName, "asset_label": it.AssetLabel, "reason": it.MissingReason})
+				continue
+			}
 			items = append(items, projectLiveItem(it))
 		}
 		alerts := make([]map[string]any, 0, len(view.Alerts))

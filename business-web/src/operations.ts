@@ -152,7 +152,21 @@ interface PositionPage extends AlertWindow {
   nextTripId?: string;
   removed?: string[];
 }
+export const missingReasons = {
+  NOT_STARTED: 'Gravação não iniciada', PERMISSION_DENIED: 'Permissão de localização negada',
+  NOTIFICATION_BLOCKED: 'Notificação bloqueada', TRIP_PAUSED: 'Gravação pausada durante a viagem',
+  LONG_STATIONARY: 'Pausa automática por imobilidade', PERMISSION_REVOKED: 'Permissão de localização retirada',
+  PROCESS_STOPPED: 'Aplicativo interrompido', DEVICE_RESTARTED: 'Dispositivo reiniciado',
+  STOPPED_BY_DRIVER: 'Gravação parada pelo motorista', OWNER_CHANGED: 'Responsável alterado',
+  DEVICE_REVOKED: 'Dispositivo desvinculado', MEMBERSHIP_ENDED: 'Vínculo encerrado',
+};
+interface WithoutTrackingPage {
+  items: { tripId: string; assetLabel: string; unitLabel: string; reason: keyof typeof missingReasons }[];
+  nextTripId: string;
+}
+
 export interface OperationsSource {
+  listWithoutTracking?(org: string, after: string, signal?: AbortSignal): Promise<WithoutTrackingPage>;
   cases?: AlertCases;
   readLive?(orgId: string, tripId: string): Promise<LiveItem>;
   listLive(orgId: string, sinceRevision: number, query?: PositionQuery): Promise<PositionPage>;
@@ -233,7 +247,8 @@ function parseLiveItem(row:unknown, sinceRevision: number): LiveItem {
   const source: LiveItem['source'] = r.source === 'VEHICLE_GPS' || r.source === 'PHONE' ? r.source : undefined;
   return {
     assetId: isUuid(r.asset_id) ? r.asset_id : undefined, tripId: asStr(r.trip_id), sessionId: asStr(r.session_id), sessionState: asStr(r.session_state),
-    tripState: asStr(r.trip_state), statusNote: asStr(r.status_note), unitId: asStr(r.unit_id),
+    tripState: asStr(r.trip_state), unitId: asStr(r.unit_id),
+    statusNote: r.session_state === 'SUSPENDED' && r.trip_state === 'IN_PROGRESS' ? 'rastreamento suspenso' : asStr(r.status_note),
     unitName: asStr(r.unit_name), assetLabel: asStr(r.asset_label), driverName: asStr(r.driver_name),
     freshness: (fr === 'CURRENT' || fr === 'STALE' ? fr : 'NO_SIGNAL') as LiveItem['freshness'],
     source, latE7: r.lat_e7 == null ? null : degree(r.lat_e7, 90), lonE7: r.lon_e7 == null ? null : degree(r.lon_e7, 180), accuracyM: measurement(r.accuracy_m, 10_000),
@@ -307,6 +322,26 @@ export class OperationsApi implements OperationsSource {
     const item = parseLiveItem(await this.api.privatePost(`/v1/orgs/${orgId}/trips/${tripId}/location/live/read`, {}),0);
     if (item.tripId !== tripId) throw new ApiError('unavailable');
     return item;
+  }
+
+  async listWithoutTracking(org: string, after: string, signal?: AbortSignal): Promise<WithoutTrackingPage> {
+    if (after && !isUuid(after)) throw new ApiError('unavailable');
+    const raw = record(await this.api.privatePost(`/v1/orgs/${org}/tracking/live/list`, {
+      without_tracking: true, page_after: after, limit: 20, skip_alerts: true,
+    }, signal));
+    if (!Array.isArray(raw.items) || raw.items.length > 20) throw new ApiError('unavailable');
+    let previous = after;
+    const items = raw.items.map(value => {
+      const row = record(value);
+      if (Object.keys(row).length !== 4 || !isUuid(row.trip_id) || row.trip_id <= previous ||
+          typeof row.asset_label !== 'string' || typeof row.unit_label !== 'string' ||
+          typeof row.reason !== 'string' || !Object.hasOwn(missingReasons, row.reason)) throw new ApiError('unavailable');
+      previous = row.trip_id;
+      return { tripId: row.trip_id, assetLabel: row.asset_label, unitLabel: row.unit_label, reason: row.reason as keyof typeof missingReasons };
+    });
+    const next = raw.next_trip_id;
+    if (next !== '' && (!items.length || next !== previous)) throw new ApiError('unavailable');
+    return { items, nextTripId: next };
   }
 
   async listLive(orgId: string, sinceRevision: number, query: PositionQuery = {}): Promise<PositionPage> {
@@ -452,6 +487,25 @@ export class OperationsController {
   };
   private generation = 0;
   private replayRequest?: AbortController;
+  private missingRequest?: AbortController;
+
+  // A separate, audited snapshot. It never creates a map marker or changes the live cursor.
+  async withoutTracking(after: string): Promise<WithoutTrackingPage | undefined> {
+    const owner = this.state.authority;
+    if (!owner?.permissions?.includes('gps.location.read_live') || !this.state.confirmed || !this.source.listWithoutTracking) return;
+    this.missingRequest?.abort();
+    const request = this.missingRequest = new AbortController();
+    try {
+      const result = await this.source.listWithoutTracking(owner.organization.id, after, request.signal);
+      if (this.state.authority === owner && !request.signal.aborted && this.state.confirmed) return result;
+    } catch (err) {
+      if (request.signal.aborted || this.state.authority !== owner) return;
+      if (err instanceof ApiError && ['denied', 'unauthenticated', 'fresh'].includes(err.kind)) {
+        this.generation++; this.polling = false;
+        this.#failed(err); this.onRender(this.state);
+      } else throw err;
+    }
+  }
   private polling = false;
   private pages = 1;
   private snapshotAt = 0;
@@ -546,6 +600,7 @@ export class OperationsController {
   }
 
   select(authority?: Authority): void {
+    this.missingRequest?.abort();
     this.replayRequest?.abort();
     this.generation++; this.polling = false; this.pages = 1;
     this.snapshotAt = this.retryAt = this.limitedUntil = this.attempts = 0; this.paused = false; this.nextTripId = undefined;
@@ -558,6 +613,7 @@ export class OperationsController {
   }
 
   clear(): void {
+    this.missingRequest?.abort();
     this.replayRequest?.abort();
     this.generation++; this.polling = false;
     this.state = { phase: 'closed', message: '', authority: null, viewMode: 'MAP', liveItems: [], alerts: [], geofences: [], geofenceEvents: [], selectedTripId: '', replay: null, replayCursorIndex: 0, routePlan: null, maxRevision: 0, confirmed: false };
@@ -721,6 +777,7 @@ export class OperationsController {
   }
 
   #failed(err: unknown) {
+    this.missingRequest?.abort();
     this.paused = err instanceof ApiError && ['denied','unauthenticated','fresh'].includes(err.kind);
     this.nextTripId = undefined;
     if (err instanceof ApiError && (err.noAnswer || err.retryAfter > 0 || err.kind === 'limited')) {

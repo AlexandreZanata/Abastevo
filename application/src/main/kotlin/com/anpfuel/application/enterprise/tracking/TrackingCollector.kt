@@ -6,6 +6,7 @@ import com.anpfuel.application.enterprise.queue.EnterpriseQueueSource
 import com.anpfuel.application.enterprise.tracking.EnterpriseTrackingService.Dispatch
 import com.anpfuel.domain.enterprise.EnterpriseDeviceClock
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.tracking.StationaryGuard
 import com.anpfuel.domain.enterprise.tracking.LocationPermission
 import com.anpfuel.domain.enterprise.tracking.TrackingBatching
 import com.anpfuel.domain.enterprise.tracking.TrackingCause
@@ -108,7 +109,7 @@ class TrackingCollector(
     private class Delivery(val owner: Binding, val account: EnterpriseQueueAccountLease, val action: Dispatch)
     @Volatile private var deliveries: Channel<Delivery>? = null
     private class Binding(val partition: EnterprisePartition, val sessionId: String, val tripId: String, val identity: com.anpfuel.application.enterprise.EnterpriseLocalIdentity,
-        val membershipId: String, val enrollmentId: String, val precision: LocationPermission,
+        val membershipId: String, val enrollmentId: String, val precision: LocationPermission, val stationary: StationaryGuard,
         /** EMP-GPS-015: the organization's name from the visible start and the instant listening began. */
         val organizationName: String? = null, val since: Instant = Instant.EPOCH) {
         // The subscription changes on a watchdog tick. Its grant can fall sooner and rises only on a new start.
@@ -166,7 +167,7 @@ class TrackingCollector(
         // Precision may only fall between a start and the next one (EDR-275): never collect finer than the session's.
         val precision = if (collecting.precision == LocationPermission.APPROXIMATE) LocationPermission.APPROXIMATE else permission
         val next = Binding(partition, sessionId, collecting.tripId, account.identity, attempt.enrollment.target.membershipId,
-            attempt.enrollment.enrollmentId, precision, organizationName?.take(120), Instant.ofEpochMilli(platform.wallMillis()))
+            attempt.enrollment.enrollmentId, precision, StationaryGuard(collecting.stationaryHours), organizationName?.take(120), Instant.ofEpochMilli(platform.wallMillis()))
         binding = next
         if (!platform.attach(precision) { onFix(next, it) }) {
             binding = null
@@ -280,6 +281,16 @@ class TrackingCollector(
         mutable.value = mutable.value.copy(recorded = recorded, economy = economy, precision = precision,
             gap = if (closesGap) null else mutable.value.gap)
         publishActivity()
+        if (closesGap && current.stationary.due(observation)) {
+            // Stop even when the queue cannot save. The checkpoint remains available for recovery.
+            try {
+                if (stopIfRequired(account, current)) return@withLock
+                service.suspendStationary(account, current.partition, current.sessionId)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Never continue collection after the limit. */ }
+            finally { detachLocked(TrackingCause.LONG_STATIONARY) }
+            return@withLock
+        }
         val work = deliveries ?: return@withLock
         if (outcome != TrackingObservationOutcome.RECORDED) return@withLock
         val now = clock()
@@ -397,7 +408,7 @@ class TrackingCollector(
                 // One listener at a time: the precise subscription is replaced by the approximate one.
                 platform.detach()
                 val reduced = Binding(current.partition, current.sessionId, current.tripId, current.identity, current.membershipId,
-                    current.enrollmentId, LocationPermission.APPROXIMATE, current.organizationName, current.since)
+                    current.enrollmentId, LocationPermission.APPROXIMATE, StationaryGuard(collecting.stationaryHours), current.organizationName, current.since)
                 binding = reduced
                 if (!platform.attach(LocationPermission.APPROXIMATE) { onFix(reduced, it) }) {
                     // EMP-GPS-010 (B-BR-EMP-544): the approximate listener was refused: interrupted, never left recording unseen.
@@ -415,7 +426,7 @@ class TrackingCollector(
             val precision = binding?.precision ?: current.precision
             val opened = service.checkGap(account, current.partition, current.sessionId, platform.providerEnabled(precision),
                 Instant.ofEpochMilli(platform.wallMillis()), platform.bootId())
-            if (opened != null) { mutable.value = mutable.value.copy(gap = opened.reason); publishActivity() }
+            if (opened != null) { binding?.stationary?.reset(); mutable.value = mutable.value.copy(gap = opened.reason); publishActivity() }
             val action = service.prepareDispatch(account, current.partition, current.sessionId, clock(), live = false)
             if (action != Dispatch.IDLE) ready(Delivery(binding ?: return false, account, action))
             true
