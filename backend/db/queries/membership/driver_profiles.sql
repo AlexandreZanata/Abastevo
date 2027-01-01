@@ -22,6 +22,12 @@ UPDATE org_driver_profiles SET licence_categories= @licence_categories::text[],l
  revision=revision+1,operation_id=CAST(@operation_id::text AS uuid)
 WHERE org_id=CAST(@org_id::text AS uuid) AND employee_id=CAST(@employee_id::text AS uuid) AND revision= @expected_revision::bigint;
 
+-- name: LockExpiredDriverProfiles :execrows
+-- The company, only when something is due there. What is being saved about the
+-- person ends before the lock is given, and the deletion reads it.
+SELECT o.org_id FROM organizations o WHERE o.org_id=CAST(@org_id::text AS uuid) AND EXISTS(SELECT 1 FROM org_driver_profiles d
+ WHERE d.org_id=o.org_id AND org_driver_licence_expired(d.org_id,d.employee_id,d.created_at,clock_timestamp())) FOR UPDATE OF o;
+
 -- name: DeleteExpiredDriverProfiles :execrows
 -- BR-IDN-040: one person, or the whole company with an empty employee.
 DELETE FROM org_driver_profiles d WHERE d.org_id=CAST(@org_id::text AS uuid) AND (@employee_id::text='' OR d.employee_id=CAST(NULLIF(@employee_id::text,'') AS uuid))

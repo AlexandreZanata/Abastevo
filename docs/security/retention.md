@@ -139,10 +139,12 @@ counts, timestamps and failure flags without account or address identifiers.
   Account/family deletion also cascades. Login prunes that account's invalid
   rows before enforcing its separate ten-company-session limit.
 - Driver licence data of a company (`company-driver-licences`): the daily job
-  deletes the categories and the last valid day 90 days after the last access
-  of the person ended (BR-IDN-040). Reads stop showing them at that instant. A
-  legal hold on the person, or one without an exact target, keeps them, and the
-  database refuses to delete any other profile.
+  deletes the categories and the last valid day 90 days after the last
+  membership of the person ended (BR-IDN-040, B-BR-EMP-693). Reads stop showing
+  them at that instant. Somebody who never had an access keeps them, also when
+  an invitation ended unused. Merged records count as one person. A legal hold on
+  the person, or one without an exact target, keeps them, and the database
+  refuses to delete any other profile.
 - Account email code verifiers: purge up to 500 per minute after the
   10-minute verification lifetime and 24-hour purge grace.
 - Account recovery audit: purge up to 500 rows per minute, oldest first,

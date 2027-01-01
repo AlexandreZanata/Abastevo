@@ -13,7 +13,9 @@ import (
 
 // PurgeDriverLicences deletes the licence data of who lost the access 90 days
 // ago, in every company (BR-IDN-040). The database refuses any other deletion.
-// One company's failure never holds back the others.
+// The choice is made again under the lock of the company, so a hold, a new
+// access or a merge that is being saved meanwhile keeps the data. One company's
+// failure never holds back the others.
 func PurgeDriverLicences(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	rows, err := pool.Query(ctx, `SELECT org_id::text FROM org_platform_index ORDER BY org_id`)
 	if err != nil {
@@ -34,7 +36,11 @@ func PurgeDriverLicences(ctx context.Context, pool *pgxpool.Pool) (int64, error)
 		scope, err := kernel.NewOrgScope(org)
 		if err == nil {
 			err = database.WithOrgTx(ctx, pool, scope, func(tx pgx.Tx) error {
-				purged, err := q.New(tx).DeleteExpiredDriverProfiles(ctx, q.DeleteExpiredDriverProfilesParams{OrgID: raw})
+				queries := q.New(tx)
+				if due, err := queries.LockExpiredDriverProfiles(ctx, raw); err != nil || due == 0 {
+					return err
+				}
+				purged, err := queries.DeleteExpiredDriverProfiles(ctx, q.DeleteExpiredDriverProfilesParams{OrgID: raw})
 				total += purged
 				return err
 			})

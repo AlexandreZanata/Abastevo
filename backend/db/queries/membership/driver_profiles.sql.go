@@ -135,3 +135,18 @@ func (q *Queries) InsertDriverProfile(ctx context.Context, arg InsertDriverProfi
 	)
 	return err
 }
+
+const lockExpiredDriverProfiles = `-- name: LockExpiredDriverProfiles :execrows
+SELECT o.org_id FROM organizations o WHERE o.org_id=CAST($1::text AS uuid) AND EXISTS(SELECT 1 FROM org_driver_profiles d
+ WHERE d.org_id=o.org_id AND org_driver_licence_expired(d.org_id,d.employee_id,d.created_at,clock_timestamp())) FOR UPDATE OF o
+`
+
+// The company, only when something is due there. What is being saved about the
+// person ends before the lock is given, and the deletion reads it.
+func (q *Queries) LockExpiredDriverProfiles(ctx context.Context, orgID string) (int64, error) {
+	result, err := q.db.Exec(ctx, lockExpiredDriverProfiles, orgID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
