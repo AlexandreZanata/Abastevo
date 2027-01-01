@@ -41052,7 +41052,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. A CREATE about an incident report that an open order of the same asset already covers creates nothing and answers that order with attached true (BR-MAINT-016). The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41224,7 +41224,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseDriverRequestStatus
       summary: Read the workshop status of one own trip incident
-      description: Read only the reporting membership’s incident and its corresponding work order number, state and hold. No price, supplier or other driver data.
+      description: Read only the reporting membership’s incident and the number, state and hold of the work order that covers it, either the open one of any requester or the last own one (BR-MAINT-016). No price, supplier or other driver data.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -41282,7 +41282,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseDriverRequestCreate
       summary: Request service for an own trip incident
-      description: Creates one corrective REQUESTED order from an open signed report. The asset and description come from the report. Retries return the order already linked to it.
+      description: Creates one corrective REQUESTED order from an open signed report. The asset and description come from the report. Retries, and a report that an open order of any requester already covers, return that order (BR-MAINT-016).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:

@@ -729,6 +729,21 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return err
 				}
 			}
+			// BR-MAINT-016: the lock lets two requests about one report see each other.
+			if originKind == "INCIDENT_REPORT" && in.OriginID != "" {
+				queries := qintel.New(tx)
+				if err := queries.LockReportedDefect(ctx, qintel.LockReportedDefectParams{OrgID: org, IncidentID: in.OriginID}); err != nil {
+					return mapPGErr(err)
+				}
+				open, err := queries.OpenOrderOfReport(ctx, qintel.OpenOrderOfReportParams{OrgID: org, IncidentID: in.OriginID, AssetID: in.AssetID})
+				if err == nil {
+					out = map[string]any{"work_order_id": open.ID, "number": open.Number, "state": open.State, "revision": open.Revision, "attached": true}
+					break
+				}
+				if !errors.Is(err, pgx.ErrNoRows) {
+					return mapPGErr(err)
+				}
+			}
 			tol := 10
 			if in.TolerancePercent != nil {
 				tol = *in.TolerancePercent
