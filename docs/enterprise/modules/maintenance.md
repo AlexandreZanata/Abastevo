@@ -53,9 +53,9 @@ comparison. A comparison records two to six distinct active suppliers, part
 and labour descriptions and cent amounts, time to deliver, warranty, validity,
 the selection and its explanation. The signed choice binds the selected
 supplier and exact total to the order. It creates no expense. The list shows
-the comparison attached to the latest quote revision. A later single quote
-removes the comparison from the active view. Its signed receipt still records
-the earlier offers and choice.
+the comparison attached to the latest quote revision, also after the vehicle
+is handed over or returned. A later single quote removes the comparison from
+the active view. Its signed receipt still records the earlier offers and choice.
 
 For an odometer target, the panel can read an authorized `service_window`
 from the latest meter view. The first and last eligible readings from the

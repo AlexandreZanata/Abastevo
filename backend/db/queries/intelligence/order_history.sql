@@ -1,8 +1,9 @@
 -- name: WorkOrderHistory :many
--- A later single-supplier quote supersedes the active comparison too.
+-- A later single-supplier quote supersedes the active comparison too. A hold of
+-- the vehicle carries the selector to its revision and is not a quote.
 SELECT COALESCE((SELECT (c.result_json->'comparison')::text FROM org_f6_commands c
  WHERE (c.org_id,c.entity_id)=(w.org_id,w.id) AND c.scope_kind='maint.wo.save'
- AND c.result_json ? 'selector_membership_id' AND NOT sqlc.arg(mine_only)::boolean
+ AND c.result_json ? 'selector_membership_id' AND NOT c.result_json ? 'hold_open' AND NOT sqlc.arg(mine_only)::boolean
  ORDER BY (c.result_json->>'revision')::bigint DESC NULLS LAST,c.created_at DESC,c.operation_id DESC LIMIT 1),'')::text AS comparison,
  w.id::text AS id,w.number,w.asset_id::text AS asset_id,w.kind,w.origin_kind,
  COALESCE(w.origin_id::text,'')::text AS origin_id,w.description,w.state,
