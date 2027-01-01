@@ -1,5 +1,13 @@
 # Current delivery
 
+- **INTEGRATION_PENDING** on dev in [PR #404](https://github.com/AlexandreZanata/Abastevo/pull/404).
+  The public home, Mercado, AI guide, app cards, public footer, prices,
+  forum and lookup changes are integrated locally at 58c64cd97.
+  Landing (412 tests), portal generation, weekly ANP adapter and browser
+  checks passed on the feature revisions. The combined visual catalog
+  validates with 15,511 entries. Verify the current PR checks, signed
+  release and public routes before claiming deployment. The offline
+  research library is independent of the web release.
 - **INTEGRATION_PENDING** on dev in [PR #394](https://github.com/AlexandreZanata/Abastevo/pull/394).
   [Mercado](docs/product/market.md) at `8bb4eac4c` passed local map checks for
   Brazil and all 27 UFs. The isolated browser, erasure, account export and
