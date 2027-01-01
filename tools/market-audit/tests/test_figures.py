@@ -321,6 +321,10 @@ class Statuses(unittest.TestCase):
         self.assertIn(
             f"\n| {heading} | expected | observed | difference | relative |\n", text
         )
+        lines = text[text.index(f"| {heading}") :].splitlines()
+        self.assertEqual(
+            {line.count(" | ") for line in lines if "---" not in line}, {11}
+        )
         classes = json.loads(files["report.json"])["classes"]
         self.assertEqual(classes, {"synthetic": 6})
 

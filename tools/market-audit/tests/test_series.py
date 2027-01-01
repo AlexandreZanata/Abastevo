@@ -202,7 +202,7 @@ class Series(Case):
 
     def test_a_residual_that_changes(self):
         """A month without the row has zero vehicles without a municipality."""
-        for count in (90, 0):
+        for usual, count in ((4, 90), (4, 0), (0, 1)):
             with self.subTest(count):
                 world = World()
                 plain = world.unplaced
@@ -212,11 +212,13 @@ class Series(Case):
                     ("2026-07", "city"): workbook(world.city_rows("2026-07")),
                     ("2026-07", "state"): workbook(world.state_rows("2026-07")),
                 }
-                world.residual, world.unplaced = 4, plain
-                rows = self.doubtful("residual-series", "residual-changed", files=files)
+                world.residual, world.unplaced = usual, plain
+                rows = self.doubtful(
+                    "residual-series", "residual-changed", files=files, world=world
+                )
                 found = [(r["month"], r["expected"], r["observed"]) for r in rows]
-                n = str(count)
-                self.assertEqual(found, [("2026-07", "4", n), ("2026-08", n, "4")])
+                a, b = str(usual), str(count)
+                self.assertEqual(found, [("2026-07", a, b), ("2026-08", b, a)])
                 shutil.rmtree(self.root / "series")
 
     def test_a_label_with_a_hidden_character(self):
