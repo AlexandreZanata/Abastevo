@@ -50,7 +50,7 @@ func (a CurrentAuthority) CheckDocumentTx(ctx context.Context, tx pgx.Tx, scope 
 	if a.Source == nil || a.Now == nil || tx == nil {
 		return access.ErrUnavailable
 	}
-	if policy != app.AttachPolicy() && policy != app.ContentPolicy() && policy != app.LinkReadPolicy() {
+	if policy != app.AttachPolicy() && policy != app.ContentPolicy() && policy != app.LinkReadPolicy() && policy != app.ConferPolicy() && policy != app.AllocatePolicy() && policy != app.BalancePolicy() {
 		return access.ErrUnavailable
 	}
 	if actor.Validate() != nil {

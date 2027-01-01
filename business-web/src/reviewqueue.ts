@@ -127,6 +127,10 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   async retry(): Promise<void> {
     if (this.state.phase === 'failed' && this.#retry) await this.run(this.#retry, this.#writing);
   }
+  protected finishBalance(message: string): void {
+    this.#writing = false;
+    this.show({ phase: 'ready', message });
+  }
   protected async run(work: Work, writing = false): Promise<void> {
     const { authority } = this.state;
     if (!authority || this.state.phase === 'loading') return;
@@ -300,11 +304,76 @@ const LARGEST_SIDE = 3000;
 const recordOf = (detail: WithReceipts | null): string => detail ? [detail.id, ...detail.attachments.map(a => a.id)].join(':') : '';
 type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts>; matches?: ReceiptMatch[] };
 
+type DocumentBalance = { revision: number; total: string; allocated: string; remaining: string };
+const parseBalance = (raw: unknown): DocumentBalance => {
+  const b = record(raw);
+  const amount = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9]\d{0,11}|1000000000000)$/.test(v);
+  check(positive(b.revision) && b.revision <= 1001 && amount(b.total_centavos) && amount(b.allocated_centavos) && amount(b.remaining_centavos));
+  const total = b.total_centavos, allocated = b.allocated_centavos, remaining = b.remaining_centavos;
+  check(BigInt(total) === BigInt(allocated) + BigInt(remaining) && (b.revision === 1) === (allocated === '0'));
+  check(b.state === (allocated === '0' ? 'UNALLOCATED' : remaining === '0' ? 'RECONCILED' : 'PARTIALLY_ALLOCATED'));
+  return { revision: b.revision, total, allocated, remaining };
+};
+function receiptCents(value: string): string | null {
+  const match = /^(0|[1-9]\d{0,10})(?:[,.](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const cents = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
+  return cents <= 1000000000000n ? String(cents) : null;
+}
 export abstract class ReceiptQueue<Item extends RecordRef, Detail extends WithReceipts> extends ReviewQueue<Item, Detail> {
   private readonly documents: CheckPanelApi;
   constructor(api: CompanyTransport & ContentTransport, render: (state: QueueState<Item, Detail>) => void, sessionLost: (message: string) => void) {
     super(api, render, sessionLost);
     this.documents = new CheckPanelApi(api);
+  }
+  #loaded?: { detail: Detail; id: string; balance: DocumentBalance | null };
+  override clear(): void { this.#loaded = undefined; super.clear(); }
+  canConfer(id: string): boolean {
+    return this.audience === 'review' && this.state.authority?.permissions?.includes('doc.document.confer') === true &&
+      this.state.detail?.attachments.some(a => a.id === id && a.storage === 'STORED') === true;
+  }
+  balance(id: string): DocumentBalance | null | undefined {
+    const prior = this.#loaded;
+    return prior && prior.id === id && prior.detail === this.state.detail && this.canConfer(id) ? prior.balance : undefined;
+  }
+  async readBalance(id: string): Promise<void> {
+    const detail = this.state.detail;
+    if (this.locked || !detail || !this.canConfer(id)) return;
+    this.#loaded = undefined;
+    await this.run(async (org, signal) => {
+      const reply = await this.api.privatePost('/v1/orgs/' + org + '/documents/' + id + '/balance/read', {}, signal);
+      if (signal.aborted || this.state.detail !== detail || !this.canConfer(id)) return;
+      this.#loaded = { id, detail, balance: reply.balance === null ? null : parseBalance(reply.balance) };
+      this.show({ phase: 'ready', message: reply.balance === null ? 'O total deste comprovante ainda não foi informado.' : 'Saldo do comprovante atualizado.' });
+    });
+  }
+  async recordTotal(id: string, value: string, allocate = false): Promise<void> {
+    const detail = this.state.detail, before = this.balance(id);
+    if (this.locked || !detail || before === undefined || (before !== null) !== allocate) return;
+    if (allocate && !this.state.authority?.permissions?.includes('doc.document.allocate')) return;
+    const cents = receiptCents(value);
+    if (cents === null || (before && (cents === '0' || BigInt(cents) > BigInt(before.remaining)))) {
+      this.show({ message: 'Confira o valor em reais e use até duas casas decimais.' }); return;
+    }
+    const tail = before ? 'allocations/create' : 'amount/record';
+    const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), total_centavos: before?.total ?? cents,
+      ...(before && { revision: before.revision, line_centavos: cents, target: { kind: this.resource === 'fuelings' ? 'FUELING' : 'EXPENSE', id: detail.id } }) });
+    await this.run(async (org, signal) => {
+      try {
+        const reply = await this.api.privatePost('/v1/orgs/' + org + '/documents/' + id + '/' + tail, body, signal);
+        if (signal.aborted) return;
+        const balance = parseBalance(reply);
+        check(typeof reply.replayed === 'boolean' && balance.total === body.total_centavos && balance.revision === (before?.revision ?? 0) + 1);
+        check(BigInt(balance.allocated) === (before ? BigInt(before.allocated) + BigInt(cents) : 0n));
+        this.#loaded = { id, detail, balance };
+        this.finishBalance(before ? 'Valor distribuído no lançamento.' : 'Total do comprovante registrado. Nenhuma despesa foi criada.');
+      } catch (error) {
+        if (signal.aborted) return;
+        if (!(error instanceof ApiError) || error.kind !== 'conflict') throw error;
+        this.#loaded = undefined;
+        this.finishBalance('O comprovante mudou. Consulte o saldo atualizado antes de continuar.');
+      }
+    }, true);
   }
   canDownload(id: string): boolean {
     return this.state.authority?.permissions?.includes('doc.document.view_content') === true &&
@@ -469,6 +538,42 @@ export function reviewElements(doc: Document, prefix: string) {
         see.type = 'button'; see.className = 'button-quiet'; see.disabled = controller.locked;
         see.addEventListener('click', () => { void view(attachment.id, i + 1); });
         const action = node('p', ''); action.className = 'state-actions'; action.append(see, button); li.append(action);
+      }
+      if (controller.canConfer(attachment.id)) {
+        const id = attachment.id, balance = controller.balance(id);
+        const actions = node('div', ''); actions.className = 'state-actions';
+        const refresh = node('button', balance === undefined ? 'Consultar conciliação' : 'Atualizar saldo');
+        refresh.className = 'button-quiet'; refresh.type = 'button'; refresh.disabled = controller.locked;
+        refresh.setAttribute('aria-label', refresh.textContent + ' do comprovante ' + (i + 1));
+        refresh.addEventListener('click', () => { void controller.readBalance(id); });
+        actions.append(refresh); li.append(actions);
+        if (balance) li.append(node('p', 'Total ' + money(balance.total) + ' · Distribuído ' + money(balance.allocated) + ' · Saldo ' + money(balance.remaining)));
+        const allocate = !!balance && balance.remaining !== '0' && controller.state.authority?.permissions?.includes('doc.document.allocate') === true;
+        if (balance === null || allocate) {
+          const box = node('div', ''); box.className = 'inline-form state-actions';
+          const label = node('label', allocate ? 'Valor para este lançamento (R$)' : 'Total do comprovante (R$)');
+          const amount = node('input', ''); amount.inputMode = 'decimal'; amount.maxLength = 14;
+          amount.disabled = controller.locked; amount.autocomplete = 'off'; amount.placeholder = '0,00';
+          label.append(amount);
+          const accept = node('button', 'Conferir valor'); accept.type = 'button'; accept.className = 'button-primary'; accept.disabled = controller.locked;
+          const help = node('p', allocate ? 'A distribuição não cria outra despesa.' : 'Confira o total da compra. Depois de salvo, ele não pode ser alterado aqui.');
+          help.className = 'field-help'; help.setAttribute('role', 'status');
+          let checked: string | null = null;
+          amount.addEventListener('input', () => { checked = null; accept.textContent = 'Conferir valor'; amount.removeAttribute('aria-invalid'); });
+          accept.addEventListener('click', () => {
+            if (controller.balance(id) !== balance || controller.locked) return;
+            const cents = receiptCents(amount.value);
+            if (cents === null || (balance && (cents === '0' || BigInt(cents) > BigInt(balance.remaining)))) {
+              amount.setAttribute('aria-invalid', 'true'); help.textContent = balance ? 'Informe um valor positivo dentro do saldo.' : 'Informe o total com até duas casas decimais.'; amount.focus(); return;
+            }
+            if (checked !== cents) {
+              checked = cents; accept.textContent = (allocate ? 'Distribuir ' : 'Registrar ') + money(cents);
+              help.textContent = 'Confira o valor e confirme para salvar.'; return;
+            }
+            void controller.recordTotal(id, amount.value, allocate);
+          });
+          box.append(label, accept); li.append(box, help);
+        }
       }
       el('attachments').append(li);
     }

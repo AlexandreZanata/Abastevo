@@ -578,3 +578,54 @@ test('B-BR-EMP-843: the same receipt on another cost is read exactly, and an old
   }
   for (const wrong of [[], null, {}, [match, match]]) assert.throws(() => parseFuel({ ...first, receipt_matches: wrong }, id));
 });
+
+test('a receipt total needs confer authority, stays separate from a cost and retries once under the same key', async () => {
+  const calls = [];
+  const make = permissions => {
+    const c = new FuelReviews({
+      async privatePost(path, body) {
+        if (path === base + id + '/review/read') return first;
+        if (path.endsWith('/balance/read')) return { balance: null };
+        calls.push({ path, body });
+        if (calls.length === 1) throw new ApiError('unavailable');
+        return { total_centavos: '97350', allocated_centavos: '0', remaining_centavos: '97350', revision: 1, state: 'UNALLOCATED', replayed: true };
+      },
+    }, () => {}, () => {});
+    c.select(authority(permissions));
+    return c;
+  };
+  const denied = make(['fuel.fueling.review', 'doc.document.view_content']);
+  await denied.open(id);
+  await denied.readBalance(receipt);
+  await denied.recordTotal(receipt, '973,50');
+  assert.equal(calls.length, 0);
+  const c = make(['fuel.fueling.review', 'doc.document.confer']);
+  await c.open(id);
+  assert.equal(c.canConfer(uuid(20)), false);
+  await c.readBalance(receipt);
+  for (const invalid of ['-1', '1e4', '01,01', '1,234', '10000000000,01']) await c.recordTotal(receipt, invalid);
+  assert.equal(calls.length, 0);
+  await c.recordTotal(receipt, '973,50');
+  assert.equal(c.retryable, true);
+  await c.retry();
+  assert.deepEqual(calls[1], calls[0]);
+  assert.equal(calls[0].path, '/v1/orgs/' + org + '/documents/' + receipt + '/amount/record');
+  assert.deepEqual({ ...calls[0].body, operation_id: '' }, { schema_version: 1, operation_id: '', total_centavos: '97350' });
+  assert.equal(c.balance(receipt).remaining, '97350');
+  assert.equal(c.locked, false);
+  await c.recordTotal(receipt, '973,50');
+  assert.equal(calls.length, 2);
+  c.clear();
+  assert.equal(c.balance(receipt), undefined);
+});
+
+test('the company transport admits only the three exact balance paths, never document content', async () => {
+  const api = new CompanyApi(() => assert.fail());
+  const prefix = '/v1/orgs/' + org + '/documents/' + receipt + '/';
+  for (const path of ['balance/read', 'amount/record', 'allocations/create']) {
+    await assert.rejects(api.privatePost(prefix + path, {}), e => e.kind === 'unauthenticated');
+  }
+  for (const path of ['balance/read/', 'amount/record?admin=1', 'allocations/delete', 'content/read', 'content/access']) {
+    await assert.rejects(api.privatePost(prefix + path, {}), e => e.kind === 'denied');
+  }
+});

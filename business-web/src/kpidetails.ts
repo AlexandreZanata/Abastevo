@@ -2,13 +2,13 @@ import { type KpiValueItem } from './intelligence.js';
 import { ApiError } from './api.js';
 import { FINDING_TYPES, SEVERITY } from './findings.js';
 import { REASON } from './consumption.js';
-import { count, counted, dateTime, kpiValue, product } from './format.js';
+import { count, counted, dateTime, exactMoney, kpiValue, product } from './format.js';
 import { isUuid, record } from './model.js';
 
 // The parts of an indicator. Each one is optional: an older server sends none,
 // and a part of another shape is refused with the whole answer.
 export interface ProductLine { product: string; status: string; reason: string; display: string; unit: string; approved: number; pending: number; excluded: number; excludedBy: [string, number][]; sampleSmall: boolean }
-export interface GroupLine { kind: string; severity: string; returned: boolean; count: number; oldest: number }
+export interface GroupLine { kind: string; severity: string; returned: boolean; count: number; oldest: number; total?: string; missing?: number }
 export interface LeftOut { id: string; name: string; identifier: string; reason: string }
 export interface Change { indicatorId: string; product: string; status: string; reason: string; percent: string; current: string; previous: string; unit: string; sampleSmall: boolean }
 export interface KpiParts { products: ProductLine[]; groups: GroupLine[]; oldest?: number; leftOut: LeftOut[]; leftOutCount: number; changes: Change[] }
@@ -50,7 +50,13 @@ export function parseParts(r: Record<string, unknown>): KpiParts {
       return { product: text(p.product), status: figure(p.status, display, reason), reason, display, unit: text(p.unit), approved: number(p.approved_count), pending: number(p.pending_count),
         excluded: number(p.excluded_count), excludedBy: Object.entries(p.excluded_by === undefined ? {} : record(p.excluded_by)).map(([code, n]) => [code, number(n)]), sampleSmall: flag(p.sample_small) };
     }),
-    groups: list(r.groups, g => ({ kind: text(g.kind), severity: text(g.severity), returned: flag(g.returned), count: number(g.count), oldest: number(g.oldest_seconds) })),
+    groups: list(r.groups, g => {
+      const row = { kind: text(g.kind), severity: text(g.severity), returned: flag(g.returned), count: number(g.count), oldest: number(g.oldest_seconds) };
+      if (g.total_centavos === undefined && g.missing_totals === undefined) return row;
+      const total = text(g.total_centavos), missing = number(g.missing_totals);
+      if (!/^(0|[1-9][0-9]{0,31})$/.test(total) || missing > row.count || (missing === row.count && total !== '0')) return invalid();
+      return { ...row, total, missing };
+    }),
     oldest: r.oldest_seconds === undefined ? undefined : number(r.oldest_seconds),
     leftOut: list(r.left_out, a => ({ id: isUuid(a.asset_id) ? a.asset_id : invalid(), name: text(a.name), identifier: text(a.identifier), reason: text(a.reason) })),
     leftOutCount: number(r.left_out_count),
@@ -100,7 +106,12 @@ export function detailLines(k: KpiValueItem, names: ReadonlyMap<string, string>)
   ].filter(Boolean).join(' · '));
   const groups = parts.groups.map(g => {
     const name = k.indicatorId === 'IND-019' ? [FINDING_TYPES[g.kind] ?? 'Achado para conferência', SEVERITY[g.severity]?.toLowerCase() ?? ''].filter(Boolean).join(', ') : GROUPS[g.kind] ?? 'Outro motivo';
-    return `${name}${g.returned ? ', aguardando correção' : ''}: ${count(g.count)} · mais antigo ${waitingSince(g.oldest)}`;
+    const details = [`${name}${g.returned ? ', aguardando correção' : ''}: ${count(g.count)}`];
+    if (k.indicatorId === 'IND-014' && g.total !== undefined && g.missing !== undefined) {
+      if (g.missing < g.count) details.push(`${exactMoney(BigInt(g.total))} em valores informados`);
+      if (g.missing > 0) details.push(`${count(g.missing)} sem valor informado`);
+    }
+    return [...details, `mais antigo ${waitingSince(g.oldest)}`].join(' · ');
   });
   const changes = parts.changes.map(c => {
     const name = [names.get(c.indicatorId) ?? 'Indicador', c.product && product(c.product)].filter(Boolean).join(', ');

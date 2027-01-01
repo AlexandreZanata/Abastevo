@@ -263,15 +263,23 @@ func (q *Queries) PendingRecords(ctx context.Context, arg PendingRecordsParams) 
 }
 
 const UnreconciledDocuments = `-- name: UnreconciledDocuments :many
-SELECT d.reconciliation_state,count(*)::bigint AS documents,GREATEST(floor(extract(epoch FROM statement_timestamp()-min(d.created_at))),0)::bigint AS oldest_seconds
-FROM org_documents d WHERE d.org_id=$1::text::uuid AND d.storage_state='STORED'
- AND d.reconciliation_state IN('UNALLOCATED','PARTIALLY_ALLOCATED','OVER_ALLOCATED')
-GROUP BY d.reconciliation_state ORDER BY d.reconciliation_state
+SELECT COALESCE(b.reconciliation_state,d.reconciliation_state)::text AS reconciliation_state,
+ count(*)::bigint AS documents, count(*) FILTER(WHERE b.total_centavos IS NULL)::bigint AS missing_totals,
+ COALESCE(sum(b.total_centavos),0)::text AS total_centavos,
+ GREATEST(floor(extract(epoch FROM statement_timestamp()-min(d.created_at))),0)::bigint AS oldest_seconds
+FROM org_documents d
+LEFT JOIN LATERAL (SELECT x.reconciliation_state,x.total_centavos FROM org_document_balances x
+ WHERE x.org_id=d.org_id AND x.document_id=d.id ORDER BY x.revision DESC LIMIT 1) b ON true
+WHERE d.org_id=$1::text::uuid AND d.storage_state='STORED'
+ AND COALESCE(b.reconciliation_state,d.reconciliation_state) IN('UNALLOCATED','PARTIALLY_ALLOCATED','OVER_ALLOCATED')
+GROUP BY 1 ORDER BY 1
 `
 
 type UnreconciledDocumentsRow struct {
 	ReconciliationState string `json:"reconciliation_state"`
 	Documents           int64  `json:"documents"`
+	MissingTotals       int64  `json:"missing_totals"`
+	TotalCentavos       string `json:"total_centavos"`
 	OldestSeconds       int64  `json:"oldest_seconds"`
 }
 
@@ -285,7 +293,13 @@ func (q *Queries) UnreconciledDocuments(ctx context.Context, orgID string) ([]Un
 	var items []UnreconciledDocumentsRow
 	for rows.Next() {
 		var i UnreconciledDocumentsRow
-		if err := rows.Scan(&i.ReconciliationState, &i.Documents, &i.OldestSeconds); err != nil {
+		if err := rows.Scan(
+			&i.ReconciliationState,
+			&i.Documents,
+			&i.MissingTotals,
+			&i.TotalCentavos,
+			&i.OldestSeconds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

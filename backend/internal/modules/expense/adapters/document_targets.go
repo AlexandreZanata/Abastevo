@@ -48,3 +48,16 @@ func (ExpenseDocumentTargets) ResolveDocumentTargetTx(ctx context.Context, tx pg
 	}
 	return documentapp.ResolvedTarget{Binding: documentapp.BindExpense, AuthoredBy: author}, nil
 }
+
+// FuelingExpenseTx resolves only the existing cost of this fueling. A
+// receipt allocation cannot introduce a second expense for the same fuel.
+func (ExpenseDocumentTargets) FuelingExpenseTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string) (string, error) {
+	if tx == nil || database.ValidateOrgTx(ctx, tx, scope) != nil {
+		return "", documentapp.ErrUnavailable
+	}
+	found, err := q.New(tx).ExpenseIDByOrigin(ctx, q.ExpenseIDByOriginParams{OrgID: scope.OrgID().String(), OriginKind: "FUELING", SourceID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", documentapp.ErrNotFound
+	}
+	return found, err
+}

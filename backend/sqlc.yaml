@@ -854,6 +854,7 @@ sql:
       - db/migrations/000230_organization_incident_reports.sql
       - db/migrations/000245_organization_fueling_document_links.sql
       - db/migrations/000257_organization_expense_document_links.sql
+      - db/migrations/000800_document_balances.sql
     gen:
       go:
         package: document
@@ -1232,6 +1233,7 @@ sql:
       - db/migrations/000706_organization_work_order_levels.sql
       - db/migrations/000707_organization_missing_reading_days.sql
       - db/migrations/000774_fueling_reference_snapshot.sql
+      - db/migrations/000800_document_balances.sql
     gen:
       go:
         package: intelligence

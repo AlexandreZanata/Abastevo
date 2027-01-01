@@ -161,7 +161,8 @@ UNION ALL
 SELECT 21, row_number() OVER (ORDER BY created_at,id),
        ARRAY[COALESCE(id::text,''), COALESCE(kind::text,''), COALESCE(storage_state::text,''),
              COALESCE(extraction_state::text,''), COALESCE(structure_state::text,''),
-             COALESCE(conference_state::text,''), COALESCE(reconciliation_state::text,''),
+             COALESCE(conference_state::text,''), COALESCE((SELECT b.reconciliation_state FROM org_document_balances b
+              WHERE b.org_id=org_documents.org_id AND b.document_id=org_documents.id ORDER BY b.revision DESC LIMIT 1),reconciliation_state::text,''),
              COALESCE(fiscal_state::text,''),
              COALESCE(to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'')]::text[]
 FROM org_documents WHERE org_id=$2::text::uuid

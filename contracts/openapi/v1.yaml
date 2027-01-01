@@ -39851,6 +39851,197 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/documents/{document_id}/balance/read:
+    post:
+      tags:
+      - enterprise-documents
+      operationId: enterpriseDocumentBalanceRead
+      summary: Read the current synthetic document balance
+      description: A null balance means that the total has never been recorded. No attachment or cost identifiers are returned.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: doc.document.confer
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Private document selector. Foreign and missing documents remain hidden; a selector is not
+          proof of authorization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDocumentBalanceReadRequest'
+            example: {}
+      responses:
+        '200':
+          description: Current total and allocation status, or null.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDocumentBalanceResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/documents/{document_id}/amount/record:
+    post:
+      tags:
+      - enterprise-documents
+      operationId: enterpriseDocumentAmountRecord
+      summary: Record the first declared total of a stored receipt
+      description: Record the declared total once. This operation neither approves the document nor recognizes a cost.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: doc.document.confer
+        write: true
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Private document selector. Foreign and missing documents remain hidden; a selector is not
+          proof of authorization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDocumentAmountRecordRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000020901
+              total_centavos: '97350'
+      responses:
+        '201':
+          description: Recorded balance or the original answer to an exact replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDocumentBalance'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/documents/{document_id}/allocations/create:
+    post:
+      tags:
+      - enterprise-documents
+      operationId: enterpriseDocumentAllocationCreate
+      summary: Allocate one part of a stored receipt to a linked cost
+      description: Require the exact outstanding revision, a current read of the referenced record and an existing receipt link. Fueling resolves to its one expense. No deployed role currently grants doc.document.allocate.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: doc.document.allocate
+        write: true
+        fresh: false
+        require_revision: true
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Private document selector. Foreign and missing documents remain hidden; a selector is not
+          proof of authorization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDocumentAllocationCreateRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000020901
+              total_centavos: '97350'
+              revision: 1
+              line_centavos: '60000'
+              target:
+                kind: FUELING
+                id: 7b0e2a54-0000-4000-8000-000000020902
+      responses:
+        '201':
+          description: Recorded balance or the original answer to an exact replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDocumentBalance'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/documents/{document_id}/links/create:
     post:
       tags:
@@ -41452,7 +41643,10 @@ paths:
             basis has the optional period_start and period_end, time_zone, computed_at and, for a
             comparison, previous_start and previous_end. Optional parts of a value are products,
             one line per product and unit with excluded_by reason; groups, the parts of a count
-            with kind, severity, returned, count and oldest_seconds; oldest_seconds; left_out and
+            with kind, severity, returned, count and oldest_seconds. For IND-014 each group
+            can also include total_centavos (decimal string, sum of known document totals)
+            and missing_totals (integer, omitted when zero). Documents without a total
+            remain counted. Other fields include oldest_seconds, left_out and
             left_out_count, the assets that a cost per km or hour does not cover with their reason;
             and changes, the change of each indicator against the previous period.
             IND-016 uses the configured reference_source for approved fuelings in scope.
@@ -79476,6 +79670,106 @@ components:
       example:
         kind: METER_READING
         id: 7b0e2a54-0000-4000-8000-000000020902
+    EnterpriseDocumentAmountRecordRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, total_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        total_centavos:
+          $ref: '#/components/schemas/EnterpriseDocumentCentavos'
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000020901
+        total_centavos: '97350'
+    EnterpriseDocumentAllocationCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, total_centavos, revision, line_centavos, target]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        total_centavos:
+          $ref: '#/components/schemas/EnterpriseDocumentCentavos'
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        line_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        target:
+          type: object
+          additionalProperties: false
+          required: [kind, id]
+          properties:
+            kind:
+              type: string
+              enum: [EXPENSE, FUELING]
+            id:
+              $ref: '#/components/schemas/EnterpriseUUID'
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000020901
+        total_centavos: '97350'
+        revision: 1
+        line_centavos: '60000'
+        target:
+          kind: FUELING
+          id: 7b0e2a54-0000-4000-8000-000000020902
+    EnterpriseDocumentBalanceReadRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+      example: {}
+    EnterpriseDocumentBalanceResult:
+      type: object
+      additionalProperties: false
+      required: [balance]
+      properties:
+        balance:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseDocumentBalance'
+          - type: 'null'
+      example:
+        balance: null
+    EnterpriseDocumentCentavos:
+      type: string
+      pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseDocumentBalance:
+      type: object
+      additionalProperties: false
+      required: [revision, state, total_centavos, allocated_centavos, remaining_centavos, replayed]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 1001
+        state:
+          type: string
+          enum: [UNALLOCATED, PARTIALLY_ALLOCATED, RECONCILED]
+        total_centavos:
+          $ref: '#/components/schemas/EnterpriseDocumentCentavos'
+        allocated_centavos:
+          $ref: '#/components/schemas/EnterpriseDocumentCentavos'
+        remaining_centavos:
+          $ref: '#/components/schemas/EnterpriseDocumentCentavos'
+        replayed:
+          type: boolean
+      example:
+        revision: 2
+        state: PARTIALLY_ALLOCATED
+        total_centavos: '97350'
+        allocated_centavos: '60000'
+        remaining_centavos: '37350'
+        replayed: false
     EnterpriseDocumentLinkCreateRequest:
       type: object
       additionalProperties: false

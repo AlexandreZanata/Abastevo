@@ -197,6 +197,12 @@ Every scenario is written as Given, When, Then. Amounts are integer centavos, qu
 
 ### VAL-12 — A document allocation above the document total
 
+The executable scenario uses a stored synthetic receipt. It exercises
+transaction rollback, key replay, forgotten totals, tenant isolation and
+the race under a fixture-only allocation authority. The normal company
+API separately proves the denial of this unassigned permission. No real
+fiscal intake or issuance is authorized by the scenario.
+
 - **Given** one fiscal document of A with a total of 97 350 centavos and no allocation (`UNALLOCATED`).
 - **When** Diego allocates 60 000 to a fueling, then 30 000 to an expense, then tries 8 000 to a second expense; then two requests allocate the remaining 7 350 at the same moment.
 - **Then** after the first two the document is `PARTIALLY_ALLOCATED` with `60 000 + 30 000 = 90 000` allocated and 7 350 left; the third is refused, because `90 000 + 8 000 = 98 000 > 97 350`, and writes nothing; of the two racing requests exactly one succeeds, the document becomes `RECONCILED` with exactly 97 350 allocated, and the loser receives `CONFLICT`. The document never reaches `OVER_ALLOCATED` through an allocation command.

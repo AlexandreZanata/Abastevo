@@ -80,6 +80,22 @@ Upload and safety workers consume scoped declarations. Completed storage and cha
 
 ## 10. Data, formulas and examples
 
+The company receipt controls in expense and fueling review use the synthetic
+document boundary. A member with `doc.document.confer` can consult the
+balance and confirm an initial declared amount. A missing total is distinct
+from zero. The first declaration is immutable. It changes neither conference
+approval, fiscal status nor the recognized expense.
+
+An allocation requires `doc.document.allocate`, an existing receipt link,
+the current revision, matching declared total and current read authority
+over the linked expense or fueling. A fueling resolves to its single projected
+expense. The journal records the original answer under the actor and
+operation key, rejects duplicate costs and commits with its audit. The
+[permission matrix](../permissions.md) still assigns allocation to no role.
+Only the VAL-12 synthetic fixture supplies this authority. The pilot excludes
+these routes. A correction process and itemized fiscal allocation still
+require the corresponding review workflow.
+
 Use integer centavos and exact source quantities. For a document of 97 350 centavos, allocations of 60 000 and 30 000 leave 7 350. An attempted 8 000 is refused. Of two racing requests for the remaining 7 350 only one commits. Size, digest and media checks follow BR-PRIV-020. Original bytes stay private and immutable until the reviewed retention workflow disposes of them.
 
 ## 11. Screens

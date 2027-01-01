@@ -149,7 +149,7 @@ func (DocumentRecords) Check(_ context.Context, scope kernel.OrgScope, subject a
 		if facts.ID != root || facts.AuthoredBy != subject.MembershipID() {
 			return access.ErrUnavailable
 		}
-	case app.ContentPolicy():
+	case app.ContentPolicy(), app.ConferPolicy(), app.AllocatePolicy(), app.BalancePolicy():
 		if facts.ID == root {
 			return access.ErrUnavailable
 		}
@@ -252,6 +252,9 @@ func Register(router chi.Router, service app.Service, cookies company.Handler, g
 		return map[string]any{"document_id": id, "data_mode": app.DataMode, "media_type": original.MIME, "bytes": len(original.Bytes),
 			"content_base64": base64.StdEncoding.EncodeToString(original.Bytes)}, nil
 	}); err != nil {
+		return err
+	}
+	if err := registerBalances(owned, entry, service, authorization); err != nil {
 		return err
 	}
 	if err := registerLinks(owned, entry, service, authorization); err != nil {

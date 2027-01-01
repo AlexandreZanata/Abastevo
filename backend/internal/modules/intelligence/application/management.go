@@ -405,6 +405,8 @@ type KPIProductView struct {
 // KPIGroupView is one part of a count. Returned records wait for their author
 // and are not in the count of the value (IND-013).
 type KPIGroupView struct {
+	TotalCentavos string `json:"total_centavos,omitempty"`
+	MissingTotals int64  `json:"missing_totals,omitempty"`
 	Kind          string `json:"kind"`
 	Severity      string `json:"severity,omitempty"`
 	Returned      bool   `json:"returned,omitempty"`

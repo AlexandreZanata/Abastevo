@@ -140,7 +140,7 @@ func waitingValues(ctx context.Context, q *intelligence.Queries, org string, all
 		}
 		var groups []app.KPIGroupView
 		for _, row := range rows {
-			groups = append(groups, app.KPIGroupView{Kind: row.ReconciliationState, Count: row.Documents, OldestSeconds: row.OldestSeconds})
+			groups = append(groups, app.KPIGroupView{Kind: row.ReconciliationState, Count: row.Documents, OldestSeconds: row.OldestSeconds, TotalCentavos: row.TotalCentavos, MissingTotals: row.MissingTotals})
 		}
 		documents = waiting(documents.IndicatorID, documents.NamePT, groups)
 	}

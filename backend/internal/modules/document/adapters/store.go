@@ -49,7 +49,7 @@ var _ app.Repository = (*Store)(nil)
 // AuditDefinitions registers the document upload vocabulary. Content access
 // keeps the orgmedia sensitive-access actions (EMP-PRIV-005).
 func AuditDefinitions() []audit.Definition {
-	definitions := []audit.Definition{{Action: createdAction, TargetType: targetType}, {Action: storedAction, TargetType: targetType}, {Action: linkedAction, TargetType: targetType}}
+	definitions := []audit.Definition{{Action: createdAction, TargetType: targetType}, {Action: storedAction, TargetType: targetType}, {Action: linkedAction, TargetType: targetType}, {Action: balanceAction, TargetType: targetType}}
 	return append(definitions, safetyDefinitions()...)
 }
 

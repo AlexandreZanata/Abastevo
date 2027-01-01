@@ -24,12 +24,25 @@ class ExpenseSession(Reviews):
         super().__init__()
         self.mine = mine
         self.permissions = ["exp.expense.read", "exp.expense.record"] if mine else [
-            "exp.expense.review", "doc.document.view_content", "fleet.asset.read"]
+            "exp.expense.review", "doc.document.view_content", "doc.document.confer", "fleet.asset.read"]
         if mine:
             self.companies[0]["membership_id"] = MEMBERSHIP
         self.history = history
+        self.balance = None
+        self.balance_operation = None
 
     def answer(self, path, body, csrf):
+        if path == BASE + f"documents/{STORED}/balance/read":
+            assert not self.mine and not body
+            return 200, dict(balance=self.balance)
+        if path == BASE + f"documents/{STORED}/amount/record":
+            assert not self.mine and self.balance is None
+            assert body["operation_id"] not in self.operations and body["total_centavos"] == "6010"
+            assert self.balance_operation is None
+            self.balance_operation = body["operation_id"]
+            self.balance = dict(revision=1, total_centavos="6010", remaining_centavos="6010",
+                                allocated_centavos="0", state="UNALLOCATED", replayed=False)
+            return 201, self.balance
         if not path.startswith(BASE + "expenses/"):
             status, response = super().answer(path, body, csrf)
             if self.mine and status == 200:
@@ -78,6 +91,27 @@ def exercise(browser, origin, screenshots):
     review.locator("#expenses-list button").press("Enter")
     expect(review.locator("#expenses-heading")).to_be_focused()
     expect(review.locator("#expenses-fields")).to_contain_text("60,10")
+    review.get_by_role("button", name="Consultar conciliação do comprovante 1").click()
+    amount = review.get_by_label("Total do comprovante (R$)")
+    original_size = review.viewport_size
+    for width in (390, 1440):
+        review.set_viewport_size({"width": width, "height": 1150})
+        expect(amount).to_be_visible()
+        confirm = review.get_by_role("button", name="Conferir valor")
+        assert confirm.bounding_box()["height"] >= 44
+        assert review.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if screenshots:
+            review.locator("#expenses-attachments").screenshot(path=screenshots / f"balance-{width}.png")
+    review.set_viewport_size(original_size)
+    amount.fill("60,105")
+    review.get_by_role("button", name="Conferir valor").click()
+    expect(amount).to_have_attribute("aria-invalid", "true")
+    amount.fill("60,10")
+    review.get_by_role("button", name="Conferir valor").click()
+    assert manager.balance is None
+    review.get_by_role("button", name="Registrar R$ 60,10").click()
+    expect(review.locator("#expenses-attachments")).to_contain_text("Saldo R$ 60,10")
+    expect(review.get_by_label("Valor para este lançamento (R$)")).to_have_count(0)
     with review.expect_download() as download:
         review.get_by_role("button", name="Baixar comprovante 1").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
@@ -129,6 +163,8 @@ def exercise(browser, origin, screenshots):
     expect(own.locator("#expenses-history")).to_contain_text("60,10")
     expect(own.locator("#expenses-history")).to_contain_text("21,50")
     assert len(manager.operations) == 4 and len(employee.operations) == 1
+    assert manager.balance_operation and manager.balance_operation not in manager.operations
+    assert employee.balance_operation is None
     for page in [own, review]:
         page.locator("#organization-select").select_option(SECOND)
         page.locator("#organization-open").click()

@@ -476,3 +476,17 @@ test('FT-006 shows the source, matched units, difference and thresholds without 
   assert.equal(evidenceLine('FT-006', { ...evidence, reference_source: '__proto__' }), '');
   assert.equal(evidenceLine('FT-006', { ...evidence, reference_unit_milli: 0 }), '');
 });
+
+test('IND-014 separates exact known totals from missing totals and handles legacy servers', async () => {
+  const { lines } = await shown({ values: [
+    indicator('IND-014', 'Documentos não conciliados', 'count', { display_value: '6', groups: [
+      { kind: 'UNALLOCATED', count: 3, oldest_seconds: 1, total_centavos: '97350', missing_totals: 1 },
+      { kind: 'PARTIALLY_ALLOCATED', count: 2, oldest_seconds: 1, total_centavos: '0', missing_totals: 2 },
+      { kind: 'OVER_ALLOCATED', count: 1, oldest_seconds: 1, total_centavos: '0', missing_totals: 0 },
+    ] }),
+  ] });
+  assert.match(lines[0][1], /R\$\s973,50 em valores informados · 1 sem valor informado/);
+  assert.match(lines[0][2], /2 sem valor informado/);
+  assert.doesNotMatch(lines[0][2], /R\$/);
+  assert.match(lines[0][3], /R\$\s0,00 em valores informados/);
+});
