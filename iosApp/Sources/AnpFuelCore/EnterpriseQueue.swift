@@ -151,6 +151,8 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public let reviewWarningAccepted: Bool?
     var trackingJournal: EnterpriseTrackingJournal?
     public internal(set) var submissionOperationIds: [String]?
+    /// The route plan that the driver follows; absent in snapshots written before it was kept (BR-ROUTE-006).
+    public internal(set) var routePlan: EnterpriseRoutePlan?
 
     public var isOpen: Bool { localState == .running || localState == .paused }
 
@@ -172,6 +174,7 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
         self.authorMembershipId = authorMembershipId
         self.reviewWarningAccepted = reviewWarningAccepted
         self.submissionOperationIds = nil
+        self.routePlan = nil
     }
 }
 

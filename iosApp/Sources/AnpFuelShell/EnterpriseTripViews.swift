@@ -261,9 +261,10 @@ struct EnterpriseTripDetailView: View {
             }
         }
         if isOpen {
-            if let field = enterprise.tripFieldState(tripId: trip.id)?.field {
-                EnterpriseTripFieldCards(field: field)
-            }
+            EnterpriseTripFieldCards(
+                field: enterprise.tripFieldState(tripId: trip.id)?.field, route: enterprise.tripRoute(tripId: trip.id),
+                accept: enterprise.allowsTripSubmission && enterprise.offersNewWork ? { accept($0) } : nil
+            )
             EnterpriseTripAuthorizationSection(enterprise: enterprise, tripId: trip.id)
         }
         EnterpriseTripDestinationAction(
@@ -276,6 +277,14 @@ struct EnterpriseTripDetailView: View {
         }
         if let error {
             Text(error).enterpriseError()
+        }
+    }
+
+    private func accept(_ plan: EnterpriseRoutePlan) {
+        error = nil
+        switch enterprise.acceptRoutePlan(plan, tripId: tripId, expectedPartition: partition) {
+        case .success: saved = .record
+        case .failure(let failure): error = failure.message
         }
     }
 
@@ -325,7 +334,11 @@ private struct EnterpriseTripRecordCard: View {
         case .finish: return String(localized: "android.enterprise_trips_record_finish")
         case .submission: return String(localized: "android.enterprise_trips_record_submission")
         case .incident(let fact): return EnterpriseTripLabels.incident(fact.report.kind)
-        case .event(let fact): return joined(EnterpriseTripLabels.event(fact.type), fact.text)
+        case .event(let fact):
+            if fact.type == .note, let revision = fact.text.flatMap(EnterpriseRouteHandover.acknowledgedRevision) {
+                return String(format: String(localized: "android.enterprise_work_journal_ack"), locale: Locale.current, revision)
+            }
+            return joined(EnterpriseTripLabels.event(fact.type), fact.text)
         case .lifecycle(let fact): return joined(EnterpriseTripLifecycleLabels.record(fact.action), entry.item?.transitionReason)
         }
     }

@@ -10,6 +10,7 @@ public struct EnterpriseHubSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @State private var route: EnterpriseNavigationRequest?
+    @State private var isGuiding = false
 
     public var body: some View {
         NavigationStack {
@@ -31,6 +32,8 @@ public struct EnterpriseHubSheetView: View {
         .onAppear { viewModel.enterprise.watchConnection() }
         .onDisappear { viewModel.enterprise.stopWatchingConnection() }
         .environment(\.enterpriseNavigator, { route = $0 })
+        .environment(\.enterpriseGuiding, isGuiding)
+        .onReceive(viewModel.navigation.$hasSession) { isGuiding = $0 }
         .fullScreenCover(item: $route) { EnterpriseNavigationCover(viewModel: viewModel, request: $0) }
         .onChange(of: familyId) { _, _ in route = nil }
     }

@@ -408,11 +408,9 @@ private fun durationEstimateText(value: EnergyEstimate<Long>, locale: Locale): S
 private fun formatPercent(basisPoints: Long, locale: Locale): String =
     formatDecimal(BigDecimal.valueOf(basisPoints).movePointLeft(2), locale, 2)
 
-private fun formatDuration(seconds: Long?, locale: Locale): String {
-    if (seconds == null || seconds <= 0) return NumberFormat.getIntegerInstance(locale).format(0)
-    val minutes = (seconds + 59) / 60
-    return NumberFormat.getIntegerInstance(locale).format(minutes)
-}
+/** B-BR-MAP28-02: a time that the engine did not give is not zero minutes. */
+internal fun formatDuration(seconds: Long?, locale: Locale): String =
+    if (seconds == null) "?" else NumberFormat.getIntegerInstance(locale).format((seconds + 59) / 60)
 
 private fun formatDecimal(value: BigDecimal, locale: Locale, fractionDigits: Int): String =
     NumberFormat.getNumberInstance(locale).apply {
@@ -420,7 +418,7 @@ private fun formatDecimal(value: BigDecimal, locale: Locale, fractionDigits: Int
         maximumFractionDigits = fractionDigits
     }.format(value.setScale(fractionDigits, RoundingMode.HALF_UP))
 
-private fun moneyText(value: EnergyEstimate<Long>, locale: Locale): String = when (value) {
+internal fun moneyText(value: EnergyEstimate<Long>, locale: Locale): String = when (value) {
     is EnergyEstimate.Known -> {
         val formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")).apply {
             currency = Currency.getInstance("BRL")

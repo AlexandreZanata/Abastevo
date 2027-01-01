@@ -41837,49 +41837,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Describe the vehicle only. Leave out names, documents and health information."
+            "value": "Describe what happened to the vehicle or the load. Do not give health information about people."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Descreva apenas o veículo. Não inclua nomes, documentos ou informações de saúde."
+            "value": "Descreva o que aconteceu com o veículo ou a carga. Não informe dados de saúde de pessoas."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Describe solo el vehículo. Omite nombres, documentos y datos de salud."
+            "value": "Describe lo que pasó con el vehículo o la carga. No indiques datos de salud de personas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beschreiben Sie nur das Fahrzeug. Lassen Sie Namen, Dokumente und Gesundheitsdaten weg."
+            "value": "Beschreiben Sie, was mit dem Fahrzeug oder der Ladung passiert ist. Geben Sie keine Gesundheitsdaten von Personen an."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Décrivez uniquement le véhicule. Évitez les noms, les documents et les données de santé."
+            "value": "Décrivez ce qui est arrivé au véhicule ou au chargement. N’indiquez pas de données de santé de personnes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "車両についてのみ説明してください。氏名、書類、健康情報は含めないでください。"
+            "value": "車両または積荷に何が起きたかを説明してください。人の健康情報は書かないでください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Опишите только транспортное средство. Не указывайте имена, документы и сведения о здоровье."
+            "value": "Опишите, что произошло с транспортным средством или грузом. Не указывайте данные о здоровье людей."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅描述车辆情况。请勿填写姓名、证件或健康信息。"
+            "value": "请描述车辆或货物发生的情况。请勿填写人员的健康信息。"
           }
         }
       }
@@ -49135,6 +49135,59 @@
       },
       "comment": "Android resource: enterprise_role_unknown"
     },
+    "android.enterprise_route_apply_revision": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply revision"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar revisão"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar revisión"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revision anwenden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer la révision"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リビジョンを適用"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить ревизию"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用修订"
+          }
+        }
+      }
+    },
     "android.enterprise_route_card_title": {
       "extractionState": "manual",
       "localizations": {
@@ -49343,6 +49396,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "此导航不会记录到行程中，也不会发送你的位置。"
+          }
+        }
+      }
+    },
+    "android.enterprise_route_pending_revision": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New route plan revision %1$lld available; apply when stopped."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova revisão %1$lld do plano de rota disponível; aplique quando parar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva revisión %1$lld del plan disponible; aplíquela al detenerse."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Planrevision %1$lld verfügbar; im Stillstand anwenden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle révision %1$lld du plan disponible ; appliquez à l’arrêt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいルート計画リビジョン %1$lld があります。停車後に適用できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступна новая ревизия плана %1$lld; примените после остановки."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有新版路线计划 %1$lld；请停车后应用。"
           }
         }
       }
@@ -58869,6 +58975,218 @@
           "stringUnit": {
             "state": "translated",
             "value": "此读数显示自出发以来的变化异常。你仍可保存。"
+          }
+        }
+      }
+    },
+    "android.enterprise_work_journal_ack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route revision %1$lld confirmed"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisão %1$lld do roteiro confirmada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisión %1$lld del itinerario confirmada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routenfassung %1$lld bestätigt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$lld de l’itinéraire confirmée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "経路の第%1$lld版を確認済み"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редакция маршрута %1$lld подтверждена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认路线版本 %1$lld"
+          }
+        }
+      }
+    },
+    "android.enterprise_work_route_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved route · check for changes when connected"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roteiro salvo · confira mudanças ao reconectar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruta guardada · revisa los cambios al reconectar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route gespeichert · nach der Verbindung prüfen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itinéraire enregistré · vérifiez les changements à la reconnexion"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存した経路 · 再接続時に変更を確認"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут сохранён · проверьте обновления после подключения"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存路线 · 重新连接后检查更改"
+          }
+        }
+      }
+    },
+    "android.enterprise_work_route_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip details could not be refreshed. Try again when connected."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível atualizar os dados da viagem. Confira a conexão e tente de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron actualizar los datos del viaje. Comprueba la conexión y reintenta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Fahrtdaten konnten nicht aktualisiert werden. Prüfen Sie die Verbindung und versuchen Sie es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’actualiser le trajet. Vérifiez la connexion et réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "運行情報を更新できませんでした。接続を確認して再試行してください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить данные поездки. Проверьте соединение и повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新行程信息。请检查网络连接后重试。"
+          }
+        }
+      }
+    },
+    "android.enterprise_work_speed_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed unavailable. Stop guidance when parked to review the route."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidade indisponível. Ao estacionar, encerre a navegação para revisar a rota."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidad no disponible. Al estacionar, termina la navegación para revisar la ruta."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschwindigkeit fehlt. Beenden Sie zum Prüfen die Navigation im Stand."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse indisponible. À l’arrêt, terminez la navigation pour revoir l’itinéraire."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度不明。駐車してナビを終了するとルートを確認できます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скорость недоступна. После парковки завершите навигацию для проверки маршрута."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度不可用。停车后结束导航以查看路线。"
           }
         }
       }
@@ -117735,49 +118053,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified representation"
+            "value": "Verified company representative"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representação verificada"
+            "value": "Representante da empresa verificado"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representación verificada"
+            "value": "Representante de la empresa verificado"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geprüfte Vertretung"
+            "value": "Geprüfter Vertreter des Unternehmens"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Représentation vérifiée"
+            "value": "Représentant de l’entreprise vérifié"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "代表権確認済み"
+            "value": "会社の代表者を確認済み"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Представительство проверено"
+            "value": "Проверенный представитель компании"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代表资格已验证"
+            "value": "企业代表已验证"
           }
         }
       },
@@ -176123,49 +176441,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live availability, reservation and guaranteed power are not available."
+            "value": "There is no live availability or reservation. Power and arrival are not guaranteed."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disponibilidade ao vivo, reserva e potência garantida não estão disponíveis."
+            "value": "Não há disponibilidade ao vivo nem reserva. A potência e a chegada não são garantidas."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La disponibilidad en vivo, la reserva y la potencia garantizada no están disponibles."
+            "value": "No hay disponibilidad en vivo ni reserva. La potencia y la llegada no están garantizadas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Verfügbarkeit, Reservierung und garantierte Leistung sind nicht verfügbar."
+            "value": "Es gibt keine Live-Verfügbarkeit und keine Reservierung. Leistung und Ankunft sind nicht garantiert."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La disponibilité en direct, la réservation et la puissance garantie ne sont pas disponibles."
+            "value": "Il n’y a ni disponibilité en direct ni réservation. La puissance et l’arrivée ne sont pas garanties."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リアルタイム空き状況・予約・保証電力は利用できません。"
+            "value": "リアルタイムの空き状況と予約には対応していません。出力と到着は保証されません。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные о занятости, бронирование и гарантированная мощность недоступны."
+            "value": "Нет данных о занятости и бронирования. Мощность и прибытие не гарантируются."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不提供实时可用性、预约或保证功率。"
+            "value": "不提供实时可用性和预约。不保证功率和到达。"
           }
         }
       }

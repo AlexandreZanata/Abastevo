@@ -6,15 +6,19 @@ import os
 import pathlib
 import re
 import unittest
+import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ANDROID = ("app", "application", "data", "domain", "maps/engine")
 
 
+# A text comes first: the type "*/*" of a file picker begins no comment.
+COMMENT = re.compile(r'''(""".*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/|(?<!:)//[^\n]*''', re.S)
+
+
 def code(path):
     """The source without its comments."""
-    text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
-    return re.sub(r"(?m)(?<!:)//.*$", "", text)
+    return COMMENT.sub(lambda found: found.group(1) or "", path.read_text(encoding="utf-8"))
 
 
 def sources(*folders, suffix=".kt"):
@@ -295,6 +299,301 @@ class CommunityOrderTest(unittest.TestCase):
         coins = code(ROOT / self.SHELL / "CommunityCoinsViews.swift")
         body = coins[coins.index("struct CommunityCoinsSection: View {"):].split("var body: some View {", 1)[1]
         self.assertEqual("hero", body.split()[0])
+
+
+class WordsOfTheRulesTest(unittest.TestCase):
+    """BR-CLAIM-034, BR-CHECK-015 and B-BR-MAP28-02: the words that a rule asks for, in every language of both phones."""
+
+    SHELL = "iosApp/Sources/AnpFuelShell"
+    LANGUAGES = {"en": "values", "pt-BR": "values-pt-rBR", "es": "values-es", "de": "values-de", "fr": "values-fr",
+                 "ja": "values-ja", "ru": "values-ru", "zh-Hans": "values-zh-rCN"}
+
+    def texts(self, name, file="strings.xml"):
+        """The text of a resource in the eight languages, after asking that the iPhone has the same words."""
+        android = {language: ElementTree.parse(ROOT / f"app/src/main/res/{folder}/{file}").find(f"string[@name='{name}']").text
+                   for language, folder in self.LANGUAGES.items()}
+        catalog = json.loads((ROOT / self.SHELL / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        iphone = {language: entry["stringUnit"]["value"] for language, entry in catalog[f"android.{name}"]["localizations"].items()}
+        self.assertEqual(android, iphone)
+        return android
+
+    def rule(self, document, name):
+        """The first sentence between quotes in the text of a rule."""
+        text = (ROOT / document).read_text(encoding="utf-8")
+        return re.search(rf'(?m)^- \*\*{name} [^"\n]*"([^"]+)"', text)[1]
+
+    def assert_says(self, texts, words):
+        self.assertEqual(texts.keys(), words.keys())
+        for language, expected in words.items():
+            for word in expected:
+                self.assertIn(word, texts[language].lower(), language)
+
+    def test_the_badge_names_the_representative_and_nothing_else(self):
+        badge = self.texts("station_profile_verified")
+        self.assertEqual(self.rule("docs/enterprise/modules/station-claims.md", "BR-CLAIM-034"), badge["pt-BR"])
+        self.assert_says(badge, {"en": ["company representative"], "pt-BR": ["representante da empresa"], "es": ["representante de la empresa"],
+                                 "de": ["vertreter des unternehmens"], "fr": ["représentant de l’entreprise"], "ja": ["会社の代表者"],
+                                 "ru": ["представитель компании"], "zh-Hans": ["企业代表"]})
+        # One text for every station: no screen builds another one, with a plan, a fuel or a price in it.
+        drawn = {name: re.findall(r".*R\.string\.station_profile_verified\b.*", text) for name, text in android().items()
+                 if "R.string.station_profile_verified" in text}
+        self.assertEqual({"app/src/main/kotlin/com/anpfuel/app/ui/stationprofile/StationProfileScreen.kt",
+                          "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"}, set(drawn))
+        for name, lines in drawn.items():
+            self.assertEqual(1, len(lines), name)
+            self.assertRegex(code(ROOT / name), r"is ProfileBadge\.Verified(?:\) \{\s*Text\(stringResource\(| -> )R\.string\.station_profile_verified\b")
+        iphone = {name: text for name, text in sources(self.SHELL, suffix=".swift").items() if "android.station_profile_verified" in text}
+        self.assertEqual({f"{self.SHELL}/StationBusinessProfileViews.swift", f"{self.SHELL}/StationPageViews.swift"}, set(iphone))
+        for name, text in iphone.items():
+            self.assertEqual(1, text.count("android.station_profile_verified"), name)
+            self.assertRegex(text, r'(?:profile\.verifiedRepresentation \?|if isVerified \{ Text\() ?String\(localized: "android\.station_profile_verified"\)')
+
+    def test_the_description_of_an_incident_has_its_sentence_right_above(self):
+        sentence = self.texts("enterprise_incident_privacy", "enterprise_trips.xml")
+        self.assertEqual(self.rule("docs/enterprise/modules/maintenance.md", "BR-CHECK-015"), sentence["pt-BR"])
+        self.assert_says(sentence, {"en": ["vehicle", "load", "health"], "pt-BR": ["veículo", "carga", "saúde"], "es": ["vehículo", "carga", "salud"],
+                                    "de": ["fahrzeug", "ladung", "gesundheit"], "fr": ["véhicule", "chargement", "santé"], "ja": ["車両", "積荷", "健康"],
+                                    "ru": ["транспортным средством", "грузом", "здоровье"], "zh-Hans": ["车辆", "货物", "健康"]})
+        form = code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripIncident.kt")
+        self.assertRegex(form, r"Text\(stringResource\(R\.string\.enterprise_incident_privacy\)[^\n]*\n\s*OutlinedTextField\(description,")
+        iphone = code(ROOT / self.SHELL / "EnterpriseTripViews.swift")
+        self.assertRegex(iphone, r'Text\(String\(localized: "android\.enterprise_incident_privacy"\)\)[^\n]*\n\s*FormField\(String\(localized: "android\.enterprise_incident_description"\)')
+
+    def test_an_electric_trip_says_what_it_does_not_promise(self):
+        self.assert_says(self.texts("ev_no_live"), {
+            "en": ["live availability", "reservation", "power and arrival are not guaranteed"],
+            "pt-BR": ["disponibilidade ao vivo", "reserva", "a potência e a chegada não são garantidas"],
+            "es": ["disponibilidad en vivo", "reserva", "la potencia y la llegada no están garantizadas"],
+            "de": ["live-verfügbarkeit", "reservierung", "leistung und ankunft sind nicht garantiert"],
+            "fr": ["disponibilité en direct", "réservation", "la puissance et l’arrivée ne sont pas garanties"],
+            "ja": ["リアルタイムの空き状況", "予約", "出力と到着は保証されません"],
+            "ru": ["занятости", "бронирования", "мощность и прибытие не гарантируются"],
+            "zh-Hans": ["实时可用性", "预约", "不保证功率和到达"]})
+        above = {language: ElementTree.parse(ROOT / f"app/src/main/res/{folder}/strings.xml").find("string[@name='ev_assumptions']").text
+                 for language, folder in self.LANGUAGES.items()}
+        catalog = json.loads((ROOT / self.SHELL / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        iphone = {language: entry["stringUnit"]["value"] for language, entry in catalog["ev.trip.assumptions"]["localizations"].items()}
+        roads = {"en": ["traffic", "elevation"], "pt-BR": ["trânsito", "elevação"], "es": ["tráfico", "elevación"], "de": ["verkehr", "höhenlage"],
+                 "fr": ["trafic", "relief"], "ja": ["交通", "標高"], "ru": ["проб", "рельеф"], "zh-Hans": ["交通", "海拔"]}
+        self.assert_says(above, roads)
+        self.assert_says(iphone, roads | {"pt-BR": ["trânsito", "relevo"], "es": ["tráfico", "desnivel"], "de": ["verkehr", "steigungen"]})
+        section = code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripSection.kt")
+        # Under every plan, and not behind a condition: four spaces are the first level of the function.
+        plan = re.search(r"private fun PlanContent\(.*?\n\) \{\n(.*?)\n\}\n", section, re.S)[1]
+        self.assertRegex(plan, r"(?m)^ {4}Text\(stringResource\(R\.string\.ev_no_live\)")
+        self.assertRegex(section, r"(?m)^ {8}Text\(stringResource\(R\.string\.ev_assumptions\)")
+        page = code(ROOT / self.SHELL / "EvCatalogViews.swift")
+        notes = re.search(r"private func planNotes\(.*?\n        Group \{\n(.*?)\n        \}\n", page, re.S)[1]
+        self.assertRegex(notes, r'(?m)^ {12}Text\(String\(localized: "android\.ev_no_live"\)\)')
+        self.assertRegex(page, r"(?m)^ {8}planNotes\(plan\)")
+        self.assertRegex(page, r'(?m)^ {12}Text\(String\(localized: "ev\.trip\.assumptions"\)\)')
+        # What the result has to show, known or not.
+        for name in ("route", "stop", "arrival_soc", "target_soc", "charge_energy", "charge_time", "charge_cost", "tariff", "power", "final_arrival",
+                     "alternative", "alternative_arrival", "no_alternative", "operation_unknown", "provenance_static", "provenance_community",
+                     "access_unknown", "hours_unknown", "report_unknown"):
+            self.assertRegex(section, rf"R\.string\.ev_{name}\b")
+            self.assertIn(f'"android.ev_{name}"', page)
+
+
+def android_text(name):
+    """A text of Android in each of its languages."""
+    line = re.compile(rf'<string name="{name}"[^>]*>(.*?)</string>', re.S)
+    found = {path.parent.name: text.group(1) for path in sorted((ROOT / "app/src/main/res").glob("values*/*.xml"))
+             if (text := line.search(path.read_text(encoding="utf-8")))}
+    if len(found) != 8:
+        raise AssertionError(f"{name} is in {sorted(found)}")
+    return found
+
+
+class SourceOfThePricesTest(unittest.TestCase):
+    """BR-009: a screen with prices of the survey names the ANP, and the settings open its official page."""
+
+    LINK = "AnpSourceLink"
+    ANDROID = {
+        "home/HomeScreen.kt": "home_source_anp", "home/HomeSavings.kt": "home_savings_source", "home/SavingsSheet.kt": "home_savings_source",
+        "history/HistoryScreen.kt": LINK, "stations/StationsScreen.kt": LINK, "stations/StationDetailSheet.kt": LINK,
+        "stations/StationPageScreen.kt": "station_detail_anp_title", "stations/StationComparisonSheet.kt": "anp_comparison_source",
+        "map/StationPanel.kt": LINK, "map/MapControlsCard.kt": "map_source_anp", "master/MasterExploreScreen.kt": "master_explore_survey_note",
+        "notifications/WeeklyNoticeSheet.kt": "radar_official_heading", "notifications/PriceRadarUi.kt": "radar_intro",
+        "roadcost/RouteTollsSection.kt": "road_fuel_basis", "roadcost/TripCalculatorScreen.kt": "road_prefilled",
+    }
+    # What the screens above draw inside them, under their own line.
+    PARTS = {"home/HomeDiscoveryCards.kt", "stations/PersonalDiscounts.kt", "components/FuelPriceCard.kt", "components/StationPriceRow.kt"}
+    IPHONE = {
+        "ExploreTabViews.swift": "home_source_anp", "HomeSavingsCard.swift": "home_savings_source", "PriceHistoryViews.swift": LINK,
+        "StationsPageView.swift": LINK, "StationPageViews.swift": "station_detail_anp_title", "StationComparisonSheet.swift": "anp_comparison_source",
+        "MapStationPanels.swift": "prices_anp_attribution", "MapPanelLook.swift": "map_source_anp", "WeeklyNoticeSheet.swift": "radar_official_heading",
+        "PriceRadarViews.swift": "radar_intro", "RouteTollsSection.swift": "road_fuel_basis", "TripCalculatorViews.swift": "road_prefilled",
+    }
+    UI = "app/src/main/kotlin/com/anpfuel/app/ui"
+
+    def test_every_android_screen_with_these_prices_names_the_source(self):
+        files = {name.removeprefix(self.UI + "/"): text for name, text in sources(self.UI).items()}
+        for name, text in self.ANDROID.items():
+            with self.subTest(name):
+                self.assertIn("AnpSourceLink()" if text == self.LINK else f"R.string.{text}", files[name])
+        drawn = {name for name, text in files.items() if "@Composable" in text and re.search(r"\b(?:Average|Station)PriceUiModel\b", text)}
+        self.assertEqual(set(), drawn - self.ANDROID.keys() - self.PARTS)
+        self.assertIn("R.string.prices_anp_attribution", files["components/AnpSourceLink.kt"])
+
+    def test_every_iphone_screen_with_these_prices_names_the_source(self):
+        for name, text in self.IPHONE.items():
+            with self.subTest(name):
+                self.assertRegex(code(ROOT / "iosApp/Sources/AnpFuelShell" / name), r"\bAnpSourceLink\(" if text == self.LINK else rf'"android\.{text}"')
+
+    def test_the_words_name_the_anp_in_every_language(self):
+        iphone = json.loads((ROOT / "iosApp/Sources/AnpFuelShell/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        for name in sorted({"prices_anp_attribution", *self.ANDROID.values()} - {self.LINK}):
+            for language, text in android_text(name).items():
+                with self.subTest(name, language=language):
+                    self.assertRegex(text, r"(?<![A-Za-z])ANP(?![A-Za-z])")
+            if name in self.IPHONE.values():
+                words = iphone["android." + name]["localizations"]
+                self.assertEqual([], [language for language, text in words.items() if "ANP" not in json.dumps(text)])
+
+    def test_the_settings_open_the_official_page(self):
+        page = "https://www.gov.br/anp/"
+        self.assertEqual(set(), {url for url in android_text("anp_official_url").values() if not url.startswith(page)})
+        settings = code(ROOT / self.UI / "settings/SettingsScreen.kt")
+        row = settings[settings.index("R.string.settings_anp_attribution_link"):][:500]
+        self.assertRegex(row, r"(?s)onClick = \{.*ACTION_VIEW.*R\.string\.anp_official_url")
+        self.assertIn(f'anpOfficialSourceUrl = "{page}', code(ROOT / "iosApp/Sources/AnpFuelCore/DomainModels.swift"))
+        self.assertRegex(code(ROOT / "iosApp/Sources/AnpFuelShell/SettingsPageViews.swift"),
+                         r'(?s)settings_anp_attribution_link".{0,400}anpOfficialSourceUrl|anpOfficialSourceUrl.{0,400}settings_anp_attribution_link"')
+
+
+class RouteOfACompanyTripTest(unittest.TestCase):
+    """BR-ROUTE-009 and BR-ROUTE-023, for the server, the panel and Android. The iPhone asks Apple Maps for its routes."""
+
+    ROUTES = re.compile(r"(?i)\b(?:osrm|valhalla|graphhopper|openrouteservice|brouter|mapbox|tomtom|maps\.googleapis|routes\.googleapis)\b")
+    # The server finds the address of a station of the public directory, never of a company.
+    PLACES = re.compile(r"(?i)\b(?:nominatim|geocod\w*)\b")
+    COMPANY = ("app/src/main/kotlin/com/anpfuel/app/ui/enterprise", "application/src/main/kotlin/com/anpfuel/application/enterprise",
+               "data/src/main/kotlin/com/anpfuel/data/enterprise", "domain/src/main/kotlin/com/anpfuel/domain/enterprise")
+
+    def test_the_server_computes_no_route(self):
+        found = {name: text for name, text in sources("backend/internal", "backend/cmd", suffix=".go").items() if not name.endswith("_test.go")}
+        self.assertEqual({}, {name: names for name, text in found.items() if (names := self.ROUTES.findall(text))})
+        tracking = {name: text for name, text in found.items() if name.startswith("backend/internal/modules/tracking/")}
+        self.assertEqual([], [name for name, text in tracking.items() if '"net/http"' in text and "/adapters/http/" not in name])
+        command = tracking["backend/internal/modules/tracking/application/route_plan.go"]
+        for field in ("EngineID", "MapDataVersion", "DistanceMetres", "DurationSeconds", "Line", "ComputedAt"):
+            self.assertRegex(command, rf"\b{field}:\s+c\.Computation\.{field},")
+
+    def test_android_asks_only_its_own_engine(self):
+        planners = {name for name, text in android().items() if re.search(r"\boverride fun buildRoute\(", text)}
+        self.assertTrue(planners)
+        self.assertEqual(set(), {name for name in planners if not name.startswith("maps/engine/")})
+
+    def test_every_map_shows_openstreetmap(self):
+        screens = {name for name, text in android().items() if re.search(r"(?<!fun )(?<!\w)MapHost\(", text) and not name.startswith("maps/engine/")}
+        ui = "app/src/main/kotlin/com/anpfuel/app/"
+        # The graph keeps one map alive under the map page, which draws its own controls over it.
+        self.assertEqual({ui + "navigation/AnpNavGraph.kt", ui + "ui/map/MapScreen.kt"}, screens)
+        # Straight in the page, under no condition.
+        page = code(ROOT / ui / "ui/map/MapBottomControls.kt")
+        self.assertRegex(page, r'\n {8}Surface\(\n {12}modifier = Modifier\.padding\(start = 12\.dp\)\.testTag\("map-attribution"\)')
+        self.assertIn("R.string.map_attribution", page)
+        self.assertIn("MapBottomControls(", code(ROOT / ui / "ui/map/MapScreen.kt"))
+        trip = code(ROOT / ui / "ui/enterprise/trip/TripRouteCard.kt")
+        self.assertRegex(trip, r"\n {8}Text\(\n {12}text = stringResource\(R\.string\.enterprise_route_attribution\)")
+        for name in ("map_attribution", "enterprise_route_attribution"):
+            self.assertEqual([], [language for language, text in android_text(name).items() if "OpenStreetMap" not in text])
+        self.assertIn("© OpenStreetMap contributors", code(ROOT / "business-web/src/mapport.ts"))
+
+    def test_the_code_of_a_company_knows_no_other_service(self):
+        files = {**sources(*self.COMPANY), **sources("business-web/src", suffix=".ts"),
+                 **sources("backend/internal/modules/tracking", "backend/internal/modules/orgsync", suffix=".go")}
+        hosts = {name: found for name, text in files.items() if not name.endswith("_test.go")
+                 if (found := set(re.findall(r"(?:https?|wss?)://([\w-]+(?:\.[\w-]+)+)", text)))}
+        self.assertEqual({self.COMPANY[0] + "/EnterprisePanelBrowser.kt": {"abastevo.com.br"},
+                          "business-web/src/googleidentity.ts": {"accounts.google.com"}}, hosts)
+        self.assertEqual({}, {name: names for name, text in files.items() if (names := self.ROUTES.findall(text) + self.PLACES.findall(text))})
+
+
+class GamesForTiredEyesTest(unittest.TestCase):
+    """B-BR-GAME-06: large touch places, words under icons, nothing by colour alone and one clock only."""
+
+    ANDROID = "app/src/main/kotlin/com/anpfuel/app/games"
+    IPHONE = "iosApp/Sources/AnpFuelShell"
+
+    def test_every_button_of_android_has_48_dp(self):
+        sizes = {}
+        for name, text in sources(self.ANDROID).items():
+            for touch in re.finditer(r"\.(?:clickable|toggleable|selectable)\(", text):
+                start = text.rindex("Modifier.", 0, touch.start())
+                while text.endswith("else ", 0, start):
+                    start = text.rindex("Modifier.", 0, start)
+                size = re.findall(r"\.(?:size|height|heightIn)\(((?:[^()]|\([^()]*\))*)\)", text[start:touch.start()])
+                sizes.setdefault(name.rsplit("/", 1)[1], []).append(min((int(n) for part in size for n in re.findall(r"(\d+)\.dp", part)), default=0))
+        # The sign on the truck is a place of the drawing: CargoGameTableTest measures it.
+        self.assertEqual({"CargoScreen.kt": [48], "CargoTruck.kt": [0], "GameChrome.kt": [48, 68, 64, 56]}, sizes)
+
+    def test_every_button_under_the_table_has_a_word(self):
+        for folder, suffix, word in ((self.ANDROID, ".kt", r"(?:\n\s*)?stringResource\(R\.string\.\w+\)"),
+                                     (self.IPHONE, ".swift", r"(?:\n\s*)?label: GameText\.(?:plain|format)\(")):
+            buttons = [(name, text[call.end():][:120]) for name, text in sources(folder, suffix=suffix).items()
+                       for call in re.finditer(r"(?<!class )(?<!struct )\bGameActionItem\(", text)]
+            self.assertGreater(len(buttons), 14)
+            self.assertEqual([], [(name, text) for name, text in buttons if not re.match(word, text)])
+        self.assertRegex(code(ROOT / self.ANDROID / "GameChrome.kt"), r"(?s)Icon\(action\.icon.{0,200}Text\(\s*action\.label,")
+        self.assertRegex(code(ROOT / self.IPHONE / "GameChrome.swift"), r"AbIcon\(item\.icon[^\n]*\n\s*label\n")
+
+    def test_a_button_that_is_off_has_an_outline_too(self):
+        self.assertRegex(code(ROOT / self.ANDROID / "GameChrome.kt"), r"if \(action\.enabled\) Modifier else Modifier\.border\(1\.5\.dp")
+        self.assertRegex(code(ROOT / self.IPHONE / "GameChrome.swift"), r"if !item\.enabled \{ shape\.strokeBorder\(")
+
+    def test_a_mark_is_a_line_a_dot_or_a_number(self):
+        drawn = re.compile(r"\b(?:drawPath|drawCircle|drawRoundRect|line|stroke|fill|strokeBorder|border|Text|FittedText|words\.draw)\(")
+        for folder, suffix in ((self.ANDROID, ".kt"), (self.IPHONE, ".swift")):
+            marks = [(name, text[:use.start()].rsplit("\n\n", 1)[-1][-260:]) for name, text in sources(folder, suffix=suffix).items()
+                     for use in re.finditer(r"\bGameColors\.[Mm]ark\b", text)]
+            self.assertGreater(len(marks), 8)
+            self.assertEqual([], [(name, before) for name, before in marks if not drawn.search(before)])
+
+    def test_only_carga_certa_has_a_clock_and_it_begins_calm(self):
+        clock = re.compile(r"(?i)\b(?:ticks?|interval|deadline|countdown|timeleft)\b")
+        rules = {**sources("domain/src/main/kotlin/com/anpfuel/domain/games"), **sources("iosApp/Sources/AnpFuelCore", suffix=".swift")}
+        game = re.compile(r"/(Cargo|Checkers|Domino|Solitaire|Tiles)Game\w*\.(?:kt|swift)$")
+        found = {(kind.group(1), name.rsplit(".", 1)[1]): bool(clock.search(text)) for name, text in sorted(rules.items()) if (kind := game.search(name))}
+        self.assertEqual({(kind, suffix) for kind in ("Cargo", "Checkers", "Domino", "Solitaire", "Tiles") for suffix in ("kt", "swift")}, found.keys())
+        timed = {game.search(name).group(1) for name, text in rules.items() if game.search(name) and clock.search(text)}
+        self.assertEqual({"Cargo"}, timed)
+        self.assertRegex(code(ROOT / self.ANDROID / "GamesStore.kt"), r"val pace: CargoPace = CargoPace\.CALM")
+
+
+class SavedPlacesTest(unittest.TestCase):
+    """B-BR-MAP25-06: the saved places open without the location, with large actions, and only a plan opens as a plan."""
+
+    UI = ROOT / "app/src/main/kotlin/com/anpfuel/app"
+
+    def test_the_map_opens_them_whatever_the_phone_allows(self):
+        controls = code(self.UI / "ui/map/MapControlsCard.kt")
+        self.assertRegex(controls, r'(?s)if \(onOpenSaved != null\) \{\s*OutlinedButton\(\s*onClick = onOpenSaved,.{0,260}testTag\("map-open-saved"\)')
+        self.assertNotRegex(controls, r"(?i)permission|denied|granted")
+        self.assertRegex(code(self.UI / "ui/map/MapScreen.kt"), r"\n\s*onOpenSaved = onOpenSaved,")
+        graph = code(self.UI / "navigation/AnpNavGraph.kt")
+        self.assertRegex(graph, r"\n\s*onOpenSaved = \{ navController\.navigate\(Routes\.MAP_SAVED\)")
+        # The page itself asks for the location only to record a trip.
+        page = code(self.UI / "ui/map/SavedScreen.kt")
+        self.assertEqual(1, page.count("permissions.launch("))
+        self.assertRegex(page, r'(?s)permissions\.launch\(.{0,500}testTag\("saved-record-start"\)')
+
+    def test_every_action_of_the_list_has_48_dp(self):
+        page = code(self.UI / "ui/map/SavedScreen.kt")
+        rows = page[page.index("LazyColumn("):page.index('testTag("saved-back")') + 40]
+        self.assertIn("items(ui.trips", rows)
+        buttons = re.split(r"(?<!\w)(?:Outlined|Text)?Button\(", rows)[1:]
+        self.assertGreater(len(buttons), 10)
+        self.assertEqual([], [text[:80] for text in buttons if "heightIn(min = 48.dp)" not in text.split("Text(")[0]])
+        self.assertGreater(rows.count("FlowRow("), 3)
+
+    def test_only_a_route_plan_offers_to_open(self):
+        page = code(self.UI / "ui/map/SavedScreen.kt")
+        self.assertEqual(1, page.count("onOpenTrip(trip.id)"))
+        self.assertRegex(page, r"(?s)if \(trip\.kind == SavedTripKind\.ROUTE_PLAN\) \{\s*TextButton\(\s*onClick = \{ onOpenTrip\(trip\.id\) \}")
+        self.assertRegex(code(ROOT / "iosApp/Sources/AnpFuelShell/NavigationCoordinator.swift"),
+                         r"init\?\(plan: SavedMapTrip\) \{\s*guard plan\.kind == \.routePlan,")
 
 
 class AppleExitTest(unittest.TestCase):

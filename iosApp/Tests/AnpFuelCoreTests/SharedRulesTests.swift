@@ -86,6 +86,10 @@ final class SharedRulesTests: XCTestCase {
             return "\(AccountInput.isEmail(typed(input)))"
         case "account-key":
             return "\(AccountInput.isAccountKey(typed(input)))"
+        case "github-login":
+            return "\(ProjectContributorWire.validLogin(typed(input)))"
+        case "gist-id":
+            return "\(ProjectContributorWire.validGist(typed(input)))"
         case "invitation":
             return "\(EnterpriseCompanyWire.isInvitationCodeComplete(typed(input)));\(EnterpriseCompanyWire.normalizeInvitationCode(typed(input)))"
         case "driver-money":

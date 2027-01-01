@@ -64,12 +64,7 @@
         "AnpFuelShell/OpenPages",
         "AnpFuelShell/CardPage",
         "AnpFuelCore/PageStack"
-      ],
-      "reviewed": {
-        "change": "3c63ad3514ad",
-        "as": "pending",
-        "why": "Pass only the local guidance activity and speed to the driver view, without disclosing the navigation owner, destination or progress. Suppress detailed actions while moving or awaiting a reliable speed."
-      }
+      ]
     },
     "design": {
       "android": [
@@ -98,12 +93,7 @@
         "AnpFuelShell/AppNotice",
         "AnpFuelShell/HomeStatusViews",
         "AnpFuelShell/StationListViews"
-      ],
-      "reviewed": {
-        "change": "ef03e37dcdb9",
-        "as": "equivalent",
-        "why": "The iPhone app ships the same new fuel icons, written from the same drawing by scripts/assets/build-app-icons.py."
-      }
+      ]
     },
     "home": {
       "android": [
@@ -371,12 +361,7 @@
         "PortableOcrAndFraming",
         "PortablePhotoFlow"
       ],
-      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
-      "reviewed": {
-        "change": "0a7d8b4f6bc9",
-        "as": "pending",
-        "why": "The no-station-nearby notice is a tinted card with a title and a line of help Add the optional per-photo checkbox to eligible camera reviews only. Reset it on retake and restore pending submissions without changing the saved choice."
-      }
+      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio."
     },
     "my-contributions": {
       "android": [
@@ -556,7 +541,12 @@
         "EvTripPlanning",
         "TankFillUseCase"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "4ffe3e94313e",
+        "as": "equivalent",
+        "why": "NavigationDestination(plan:) already opens only a saved route plan, never a recorded or imported track."
+      }
     },
     "navigation": {
       "android": [
@@ -569,12 +559,7 @@
         "AnpFuelShell/ActiveNavigationLocation",
         "AnpFuelShell/ActiveDriveView",
         "AnpFuelShell/NavigationCoordinator"
-      ],
-      "reviewed": {
-        "change": "bf8d2e3eb6f0",
-        "as": "pending",
-        "why": "Use available guidance speed locally to limit editing even when the company does not track the trip."
-      }
+      ]
     },
     "map-downloads": {
       "android": [
@@ -633,7 +618,12 @@
         "EvCatalog",
         "EvTripPlanning"
       ],
-      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes."
+      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes.",
+      "reviewed": {
+        "change": "33a0e906b176",
+        "as": "equivalent",
+        "why": "An unknown road time is never written as zero minutes: the iPhone shows the distance alone."
+      }
     },
     "charging-community": {
       "android": [
@@ -842,12 +832,7 @@
         "AccountAccess",
         "AccountDataExport"
       ],
-      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta.",
-      "reviewed": {
-        "change": "792640291227",
-        "as": "pending",
-        "why": "Add the AI guide and browser connection portal in Manage account, with the guide in the language of the app. Explain optional access, how to find the key and what to do without a saved copy. Never send account data to the browser."
-      }
+      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta."
     },
     "sign-in": {
       "android": [
@@ -868,12 +853,7 @@
         "PortableAuthFlow",
         "AccountAccess"
       ],
-      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação.",
-      "reviewed": {
-        "change": "8f156c84e24a",
-        "as": "different",
-        "why": "The warning before an account is deleted names the store of each phone: Google Play on Android, the App Store on the iPhone (premium.delete_warning)."
-      }
+      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação."
     },
     "premium": {
       "android": [
@@ -937,12 +917,7 @@
         "AccountDataExport",
         "PublishedDocuments"
       ],
-      "acceptance": "Exportação parcial, revogação e exclusão.",
-      "reviewed": {
-        "change": "f2f56e881fd1",
-        "as": "pending",
-        "why": "Reflect version 2 on the iPhone privacy screen, including the separate photo choice, withdrawal and account requirement. Remove the obsolete training-unavailable message when implementing this flow."
-      }
+      "acceptance": "Exportação parcial, revogação e exclusão."
     },
     "settings": {
       "android": [
@@ -1099,12 +1074,7 @@
         "EnterpriseTrackingDelivery",
         "EnterpriseTransport"
       ],
-      "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho.",
-      "reviewed": {
-        "change": "61cddbd3d49e",
-        "as": "pending",
-        "why": "Open a trip or checklist from an assigned vehicle in the selected company. Bind trip, report, reservation, advance and checklist photo actions to the selected employee and discard the editor on identity changes."
-      }
+      "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho."
     },
     "company-invitation": {
       "android": [
@@ -1160,12 +1130,7 @@
         "EnterpriseTripLifecycle",
         "EnterpriseRoutePlan"
       ],
-      "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento.",
-      "reviewed": {
-        "change": "9bc963956766",
-        "as": "pending",
-        "why": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back. Show the return inspection and workshop request, compare and confirm route revisions and delivery windows, and distinguish manual arrivals and skips."
-      }
+      "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento."
     },
     "company-tracking": {
       "android": [
@@ -1173,12 +1138,7 @@
       ],
       "ios": [
         "AnpFuelShell/EnterpriseTrackingView"
-      ],
-      "reviewed": {
-        "change": "754a4123f076",
-        "as": "pending",
-        "why": "Show recording age and accuracy, discard reasons, unbatched capacity and overflow, delivery receipts and an action to send eligible company items. Bind the active indicator to the selected trip and company. Bind the company recording indicator and its stop action to the active listener, including after interruption and restart."
-      }
+      ]
     },
     "company-checklists": {
       "android": [
@@ -1194,12 +1154,7 @@
       "suites": [
         "EnterpriseReturnChecklist"
       ],
-      "acceptance": "Saída, retorno e foto obrigatória com recibo.",
-      "reviewed": {
-        "change": "8cbb47c23d1d",
-        "as": "pending",
-        "why": "Show answered and outstanding checklist counts, nonconformities and direct navigation to required or failed items. Capture protected JPEGs per failed item and compare the linked return inspection with departure."
-      }
+      "acceptance": "Saída, retorno e foto obrigatória com recibo."
     },
     "company-fuelings": {
       "android": [
@@ -1215,12 +1170,7 @@
       "suites": [
         "EnterpriseFueling"
       ],
-      "acceptance": "Autorização, registro, correção e cancelamento.",
-      "reviewed": {
-        "change": "08840f12b53b",
-        "as": "pending",
-        "why": "Offer compatible tanks by product and unit and ask for an explanation above capacity."
-      }
+      "acceptance": "Autorização, registro, correção e cancelamento."
     },
     "company-expenses": {
       "android": [
@@ -1253,12 +1203,7 @@
       "suites": [
         "EnterpriseReimbursement"
       ],
-      "acceptance": "Pagamento parcial e total, histórico e troca de empresa.",
-      "reviewed": {
-        "change": "21d733452028",
-        "as": "pending",
-        "why": "List personal advances, costs, decisions and reversals and submit settlement proposals for separate review."
-      }
+      "acceptance": "Pagamento parcial e total, histórico e troca de empresa."
     },
     "company-assets": {
       "android": [
@@ -1273,12 +1218,7 @@
       "suites": [
         "EnterpriseFieldRecord"
       ],
-      "acceptance": "Ativos vinculados, medidor e fila.",
-      "reviewed": {
-        "change": "56672de27ace",
-        "as": "pending",
-        "why": "Display the current meter reading, tanks and free local intervals. Let the assignee request and cancel a reservation."
-      }
+      "acceptance": "Ativos vinculados, medidor e fila."
     },
     "company-notices": {
       "android": [
@@ -1345,12 +1285,7 @@
         "FirstSurveyDownload",
         "AmountHeadline",
         "StationComparison"
-      ],
-      "reviewed": {
-        "change": "1276627d1e0c",
-        "as": "equivalent",
-        "why": "The iPhone keeps the last file of a week whole, so a corrected ANP file already replaces the values (AnpDownloadStore.save, BR-003, ADR-040). Android also keeps a row that the new file no longer has."
-      }
+      ]
     },
     "rules-savings": {
       "android": [
@@ -1367,12 +1302,7 @@
       "suites": [
         "CitySavingsRule",
         "DetourSavings"
-      ],
-      "reviewed": {
-        "change": "b2735ea6bd34",
-        "as": "not for iOS",
-        "why": "The iPhone has no button for the nearest best price (BR-028), so its 2 % limit has no place there."
-      }
+      ]
     },
     "rules-engagement": {
       "android": [
@@ -1523,12 +1453,7 @@
         "StationPageState",
         "StationRepresentation",
         "StationScreenRules"
-      ],
-      "reviewed": {
-        "change": "c2196869ba91",
-        "as": "equivalent",
-        "why": "The iPhone reads the status and the code of a refusal in one place and already told them apart (PublicReadError.refused), so only the screen of station-profile changed."
-      }
+      ]
     },
     "rules-contribution": {
       "android": [
@@ -1568,12 +1493,7 @@
         "PortablePhoto",
         "PortablePhotoFlow",
         "PortableOutboxAndSync"
-      ],
-      "reviewed": {
-        "change": "fd322cabcd49",
-        "as": "pending",
-        "why": "Keep the signed OCR evaluation revision with a new photo through durable retries. Never infer authorization for queued or historical uploads."
-      }
+      ]
     },
     "rules-price-board": {
       "android": [
@@ -1591,12 +1511,7 @@
       "suites": [
         "FuelBoardOcr",
         "PortableOcrAndFraming"
-      ],
-      "reviewed": {
-        "change": "1aee851add78",
-        "as": "pending",
-        "why": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace."
-      }
+      ]
     },
     "rules-community": {
       "android": [
@@ -1672,12 +1587,7 @@
         "ForumLive",
         "ForumSending",
         "ForumTopicCheck"
-      ],
-      "reviewed": {
-        "change": "19217c48159d",
-        "as": "equivalent",
-        "why": "ForumSafeLinks of AnpFuelCore refuses a fragment too, and now also another port, a host without a dot and more than 2048 characters"
-      }
+      ]
     },
     "rules-safety": {
       "android": [
@@ -1753,12 +1663,7 @@
       "suites": [
         "TrainingConsent",
         "PublishedDocuments"
-      ],
-      "reviewed": {
-        "change": "ffb0cc7d1049",
-        "as": "pending",
-        "why": "Validate the explicit OCR_EVALUATION purpose and current account binding. Enforce local opt-out immediately, synchronize withdrawal and reject stale revisions."
-      }
+      ]
     },
     "rules-premium": {
       "android": [
@@ -2175,12 +2080,7 @@
         "EnterpriseCompanyNotice",
         "EnterpriseCompanyReport",
         "EnterpriseEntry"
-      ],
-      "reviewed": {
-        "change": "e60f59f15c02",
-        "as": "pending",
-        "why": "Read equipment on the private reference feed and authenticate own workshop requests, reservations and advance proposals with replay-safe operation identifiers. The Android signer interface delegates non-GPS operations to unchanged identity-v1 signing. The GPS continuation is tracked in rules-company-sync."
-      }
+      ]
     },
     "rules-company-trips": {
       "android": [
@@ -2204,12 +2104,7 @@
         "EnterpriseMission",
         "EnterpriseTripLifecycle",
         "EnterpriseRoutePlan"
-      ],
-      "reviewed": {
-        "change": "bbae49f53513",
-        "as": "pending",
-        "why": "Match driver-only mission windows, conflicts, search by partial date and fleet number, triage, comparable meter intervals, continuity, pause evidence, stop timing and closing evidence in Android Journey. Ask for a reply only while the company still offers new work, and forget hidden refusals. Protect the cached itinerary, identify each delivery, attach confirmations to the exact plan revision and warn about heavy vehicle limits."
-      }
+      ]
     },
     "rules-company-tracking": {
       "android": [
@@ -2229,12 +2124,7 @@
         "EnterpriseTrackingPolicy",
         "EnterpriseTrackingSampler",
         "EnterpriseTrackingSession"
-      ],
-      "reviewed": {
-        "change": "09fd97e1d3ed",
-        "as": "pending",
-        "why": "Match Android collector lifecycle across session changes, device interruptions, restarts and recovery. Send the first precise fix promptly and moving fixes every three seconds where the company asks for it, honoring economy, vault pressure, retry delays and driver stop. Verify on iPhone before acceptance. Scope GPS authorization to the current account, company, membership and employee and expire by both wall and elapsed time."
-      }
+      ]
     },
     "rules-company-fuelings": {
       "android": [
@@ -2251,12 +2141,7 @@
       ],
       "suites": [
         "EnterpriseFueling"
-      ],
-      "reviewed": {
-        "change": "dfdc23b8757c",
-        "as": "pending",
-        "why": "Check tank compatibility and preserve the selected number and capacity explanation in the signed record."
-      }
+      ]
     },
     "rules-company-expenses": {
       "android": [
@@ -2274,12 +2159,7 @@
       "suites": [
         "EnterpriseExpenseReview",
         "EnterpriseReimbursement"
-      ],
-      "reviewed": {
-        "change": "feb02363ad24",
-        "as": "pending",
-        "why": "Bind the checklist item attachment to its queued operation and drop the unsent file when the answer changes."
-      }
+      ]
     },
     "rules-company-records": {
       "android": [
@@ -2300,12 +2180,7 @@
         "EnterpriseChecklistRun",
         "EnterpriseFieldRecord",
         "EnterpriseReturnChecklist"
-      ],
-      "reviewed": {
-        "change": "5d40377acd4d",
-        "as": "pending",
-        "why": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet. Android asks an older server again without the tanks; the iPhone never asks for them."
-      }
+      ]
     },
     "rules-company-sync": {
       "android": [
@@ -2334,12 +2209,7 @@
         "EnterpriseQueue",
         "EnterpriseReviewResults",
         "EnterpriseTransport"
-      ],
-      "reviewed": {
-        "change": "088689696b2a",
-        "as": "pending",
-        "why": "Use an optional, in-memory, one-use SIGN continuation on GPS-only deliveries with device, organization, contributor and enrollment guards. Respect existing retry deadlines. Spread reconnect attempts after a shared server delay while preserving the one-use GPS proof continuation."
-      }
+      ]
     },
     "android-wiring": {
       "android": [
@@ -3660,7 +3530,6 @@
         "enterprise_work_returned",
         "enterprise_work_reversed",
         "enterprise_work_route_reload",
-        "enterprise_work_route_unavailable",
         "enterprise_work_scheduled",
         "enterprise_work_send_repair",
         "enterprise_work_settlement",
@@ -3799,7 +3668,7 @@
     {
       "unit": "company-trips",
       "state": "pending",
-      "what": "Show the return inspection and workshop request, compare and confirm route revisions and delivery windows, and distinguish manual arrivals and skips.",
+      "what": "Show the return inspection and workshop request, what changed between two route revisions and the delivery windows, and distinguish manual arrivals and skips.",
       "risk": "high",
       "since": "e89346412",
       "texts": [
@@ -3811,7 +3680,6 @@
         "enterprise_work_duration",
         "enterprise_work_gps_denied",
         "enterprise_work_hazard",
-        "enterprise_work_journal_ack",
         "enterprise_work_journal_arrival",
         "enterprise_work_journal_skip",
         "enterprise_work_limits",
@@ -3823,17 +3691,15 @@
         "enterprise_work_route_ack",
         "enterprise_work_route_detail",
         "enterprise_work_route_diff",
-        "enterprise_work_route_offline",
         "enterprise_work_route_options",
         "enterprise_work_skip",
-        "enterprise_work_speed_missing",
         "enterprise_work_unknown"
       ]
     },
     {
       "unit": "company-trips",
       "state": "pending",
-      "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back. Show the return inspection and workshop request, compare and confirm route revisions and delivery windows, and distinguish manual arrivals and skips.",
+      "what": "Add the driver agenda, overlapping mission links, filtered trip history, action queue and selected trip summary with evidence shortcuts and data quality notices. A refused start or finish can be hidden, and a hidden refusal does not come back. Show the return inspection and workshop request, what changed between two route revisions and the delivery windows, and distinguish manual arrivals and skips.",
       "risk": "high",
       "since": "2e9ba5bf9"
     },
@@ -4240,7 +4106,7 @@
     {
       "unit": "rules-company-trips",
       "state": "pending",
-      "what": "Protect the cached itinerary, identify each delivery, attach confirmations to the exact plan revision and warn about heavy vehicle limits.",
+      "what": "Identify each delivery and warn about heavy vehicle limits.",
       "risk": "high",
       "since": "e89346412"
     },

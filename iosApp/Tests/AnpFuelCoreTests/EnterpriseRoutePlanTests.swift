@@ -94,6 +94,111 @@ final class EnterpriseRoutePlanTests: XCTestCase {
         XCTAssertFalse("\(EnterpriseTripDestination.search("Rua Um, 100"))".contains("Rua"))
     }
 
+    // MARK: BR-ROUTE-006
+
+    private let ownPlan = "7b0e2a54-0000-4000-8000-000000000204"
+    private let member = "7b0e2a54-0000-4000-8000-000000000205"
+    private let account = "7b0e2a54-0000-4000-8000-000000000206"
+    private let device = "7b0e2a54-0000-4000-8000-000000000207"
+
+    private func company(mission: String? = nil) throws -> EnterprisePartitionSnapshot {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: account, origin: "https://api.example.test", organizationId: device))
+        var held = EnterprisePartitionSnapshot(partition: partition, membershipId: member)
+        held.trips = [trip(mission: mission)]
+        return held
+    }
+
+    private func revision(_ number: Int, label: String = "Filial") throws -> EnterpriseRoutePlan {
+        try plan(["id": ownPlan, "revision": number, "owner_kind": "TRIP", "owner_id": tripId], stops: [base(), gate(["label": label])])
+    }
+
+    /// The signed note of the driver, and what the server answered to it.
+    private func accept(_ plan: EnterpriseRoutePlan, in held: inout EnterprisePartitionSnapshot, _ status: EnterpriseQueueStatus,
+                        operation: String) throws {
+        let text = EnterpriseRouteHandover.acknowledgement(plan)
+        let declared = EnterpriseTimeDeclaration(occurredAt: "2026-12-15T10:20:30Z", entryZone: "UTC", deviceOffsetSeconds: 0)
+        let sealed = try EnterpriseOperationBuilder.recordTripEvent(
+            envelope: EnterpriseEnvelope(partition: held.partition, membershipId: member, enrollmentId: device, operationId: operation,
+                                         declared: declared),
+            eventId: operation, tripId: tripId, type: "NOTE", text: text, startOperationId: nil
+        )
+        var item = EnterpriseQueueItem(operation: sealed, kind: .tripEvent, summary: "", createdAtMillis: 2)
+        item.status = status
+        held.queue.append(item)
+        try held.trips[0].recordEvent(EnterpriseTripEventFact(operationId: operation, eventId: operation, type: .note, text: text,
+                                                             declaredAtMillis: 2))
+    }
+
+    func testATripInProgressKeepsItsPlanUntilTheDriverAcceptsTheNewOne() throws {
+        var held = try company()
+        let first = try revision(1)
+        let second = try revision(2, label: "Filial nova")
+        XCTAssertNil(held.routeHandover(tripId: tripId, incoming: nil))
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: first), EnterpriseRouteHandover(active: first, pending: nil))
+
+        held.keepRoutePlan(first, tripId: tripId)
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: first), EnterpriseRouteHandover(active: first, pending: nil))
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: second), EnterpriseRouteHandover(active: first, pending: second))
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: nil), EnterpriseRouteHandover(active: first, pending: nil))
+
+        // A refused note and the note of another revision accept nothing.
+        try accept(second, in: &held, .rejected, operation: "7b0e2a54-0000-4000-8000-000000000211")
+        try accept(first, in: &held, .pending, operation: "7b0e2a54-0000-4000-8000-000000000212")
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: second)?.active, first)
+        try accept(second, in: &held, .pending, operation: "7b0e2a54-0000-4000-8000-000000000213")
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: second), EnterpriseRouteHandover(active: second, pending: nil))
+
+        // A late answer with the older revision does not bring it back, and a third one waits again.
+        held.keepRoutePlan(second, tripId: tripId)
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: first), EnterpriseRouteHandover(active: second, pending: nil))
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: try revision(3))?.pending?.revision, 3)
+        XCTAssertFalse("\(String(describing: held.routeHandover(tripId: tripId, incoming: first)))".contains("Filial"))
+    }
+
+    func testTheKeptPlanSurvivesARestartAndLeavesWithTheTrip() throws {
+        var held = try company()
+        let first = try revision(1)
+        held.keepRoutePlan(first, tripId: tripId)
+        let reopened = try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: JSONEncoder().encode(held))
+        XCTAssertEqual(reopened, held)
+        XCTAssertEqual(reopened.routeHandover(tripId: tripId, incoming: try revision(2))?.active, first)
+
+        // A copy written before the plan was kept still opens.
+        let old = try JSONEncoder().encode(company())
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("routePlan"))
+        XCTAssertNil(try JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: old).trips.first?.routePlan)
+
+        XCTAssertNil(held.routeHandover(tripId: missionId, incoming: first), "another trip never takes this plan")
+        held.trips[0].finishOperationId = device
+        XCTAssertNil(held.routeHandover(tripId: tripId, incoming: first))
+        held.keepRoutePlan(first, tripId: tripId)
+        XCTAssertNil(held.trips[0].routePlan)
+    }
+
+    func testAPlanOfTheTripWaitsBehindTheOneOfItsOwnMission() throws {
+        let mission = try plan()
+        let own = try revision(1)
+        var held = try company(mission: missionId)
+        held.keepRoutePlan(mission, tripId: tripId)
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: own), EnterpriseRouteHandover(active: mission, pending: own))
+        held.keepRoutePlan(own, tripId: tripId)
+        XCTAssertEqual(held.routeHandover(tripId: tripId, incoming: mission), EnterpriseRouteHandover(active: own, pending: nil))
+
+        // Without the link to that mission the kept plan belongs to something else.
+        var other = try company(mission: nil)
+        other.keepRoutePlan(mission, tripId: tripId)
+        XCTAssertEqual(other.routeHandover(tripId: tripId, incoming: own), EnterpriseRouteHandover(active: own, pending: nil))
+    }
+
+    func testOnlyTheNoteOfTheAppNamesAnAcceptedRevision() throws {
+        XCTAssertEqual(EnterpriseRouteHandover.acknowledgement(try revision(7)), "ROUTE/\(ownPlan)/7/ACK")
+        XCTAssertEqual(EnterpriseRouteHandover.acknowledgedRevision("ROUTE/\(ownPlan)/7/ACK"), 7)
+        for text in ["ROUTE/\(ownPlan)/0/ACK", "ROUTE/\(ownPlan)/07/ACK", "ROUTE/\(ownPlan)/7/ACK/", "ROUTE/plan/7/ACK",
+                     "ROUTE/\(ownPlan)/7/SKIP/2/MANUAL", "STOP/\(ownPlan)/7/ACK", "ROUTE/\(ownPlan)/-1/ACK", "Rota 7", ""] {
+            XCTAssertNil(EnterpriseRouteHandover.acknowledgedRevision(text), text)
+        }
+    }
+
     private func trip(mission: String?) -> EnterpriseTripRecord {
         EnterpriseTripRecord(id: tripId, assetId: placeId, assetLabel: "12", startOperationId: placeId, startedAtMillis: 1, startMeterId: nil,
                              missionId: mission)

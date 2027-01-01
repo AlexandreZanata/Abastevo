@@ -172,9 +172,10 @@ public enum ProjectContributorWire {
         return value.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 }
     }
 
+    /// CTB-04: 1 to 64 hexadecimal characters, as the server takes it.
     public static func validGist(_ value: String) -> Bool {
-        let forbidden = CharacterSet.whitespacesAndNewlines.union(.controlCharacters).union(CharacterSet(charactersIn: "/?#"))
-        return (1...128).contains(value.utf8.count) && value.rangeOfCharacter(from: forbidden) == nil
+        (1...64).contains(value.utf8.count) &&
+            value.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
     }
 
     static func validCode(_ value: String) -> Bool {
