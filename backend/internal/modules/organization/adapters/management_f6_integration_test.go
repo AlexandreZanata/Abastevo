@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -928,6 +929,104 @@ func TestStockRefusesAnAbsentAmountOrMeasurement(t *testing.T) {
 	if got := stored(); got != "0 0 3 1" {
 		t.Fatal("explicit zeros", got)
 	}
+}
+
+// B-BR-EMP-572: an overdrawn tank is measured before fuel enters it, so an empty
+// tank never keeps value, and a command that waited for another one of the same
+// tank counts with what that one left.
+func TestStockCommandsKeepTheTankExact(t *testing.T) {
+	x := payableHTTP(t)
+	tank := func(name string) string {
+		return x.ask(t, x.owner, "/stock/tanks/save", advanceCommand(t, 0, map[string]any{"name": name, "product": "DIESEL_S10", "unit": "L", "capacity_milli": 5000000, "allow_negative": true}), 200, "")["tank"].(map[string]any)["id"].(string)
+	}
+	// A tank is of one product, in the unit of that product.
+	for product, unit := range map[string]string{"ETHANOL": "L", "CNG": "M3", "ELECTRIC_DC": "KWH"} {
+		save := func(more map[string]any, status int, code string) map[string]any {
+			body := advanceCommand(t, 0, map[string]any{"name": "Synthetic " + product, "product": product, "capacity_milli": 5000000})
+			maps.Copy(body, more)
+			return x.ask(t, x.owner, "/stock/tanks/save", body, status, code)
+		}
+		for _, wrong := range []string{"L", "M3", "KWH"} {
+			if wrong != unit {
+				save(map[string]any{"unit": wrong}, 422, "VALIDATION_FAILED")
+			}
+		}
+		if got := save(nil, 200, "")["tank"].(map[string]any); got["product"] != product || got["unit"] != unit {
+			t.Fatal("unit of the tank", got)
+		}
+	}
+	source, other := tank("Synthetic source"), tank("Synthetic destination")
+	command := func(tank, kind string, fields map[string]any) map[string]any {
+		body := advanceCommand(t, 0, fields)
+		body["tank_id"], body["product"], body["kind"], body["asset_id"] = tank, "DIESEL_S10", kind, x.vehicle.AssetID
+		return body
+	}
+	record := func(tank, kind string, fields map[string]any, status int, code string) {
+		t.Helper()
+		x.ask(t, x.owner, "/stock/movements/record", command(tank, kind, fields), status, code)
+	}
+	holds := func(tank, want string) {
+		t.Helper()
+		if got := x.value(t, `SELECT concat_ws(' ',quantity_milli,value_centavos) FROM org_fuel_tanks WHERE org_id=$1 AND id=$2`, tank); got != want {
+			t.Fatalf("the tank holds %s, want %s", got, want)
+		}
+	}
+	record(source, "RECEIPT", map[string]any{"quantity_milli": 10000, "amount_centavos": 6000}, 200, "")
+	record(other, "RECEIPT", map[string]any{"quantity_milli": 1000, "amount_centavos": 700}, 200, "")
+	record(other, "DISPENSE", map[string]any{"quantity_milli": 6000}, 200, "")
+	holds(other, "-5000 0")
+	move := map[string]any{"counterpart_tank_id": other, "quantity_milli": 5000}
+	record(source, "TRANSFER", move, 422, "VALIDATION_FAILED")
+	record(other, "RECEIPT", map[string]any{"quantity_milli": 5000, "amount_centavos": 3000}, 422, "VALIDATION_FAILED")
+	record(other, "RECONCILE", map[string]any{"measured_milli": 0, "apply_adjustment": true, "reason": "Synthetic measurement"}, 200, "")
+	holds(other, "0 0")
+	record(source, "TRANSFER", move, 200, "")
+	holds(source, "5000 3000")
+	holds(other, "5000 3000")
+
+	// Another command of the same tank commits while this one waits for its row.
+	behind := func(tank, change string, body map[string]any) int {
+		t.Helper()
+		tx, err := x.f.Admin.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+		// Without the trigger only the row of the tank is locked, not the company.
+		if _, err := tx.Exec(t.Context(), `SET LOCAL session_replication_role=replica`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(t.Context(), `UPDATE org_fuel_tanks SET `+change+`,revision=revision+1 WHERE org_id=$1 AND id=$2`, x.org, tank); err != nil {
+			t.Fatal(err)
+		}
+		status := make(chan int, 1)
+		go func() {
+			status <- matrixCallStatus(t, x.deviceFixtureState, x.router, x.owner, x.base+"/stock/movements/record", body)
+		}()
+		// Every login is watched, because the runtime role of a run can be another one.
+		for waiting, until := false, time.Now().Add(time.Minute); !waiting; time.Sleep(5 * time.Millisecond) {
+			if err := x.f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND $1=ANY(pg_blocking_pids(pid)))`, int(tx.Conn().PgConn().PID())).Scan(&waiting); err != nil {
+				t.Fatal(err)
+			}
+			if len(status) > 0 || time.Now().After(until) {
+				t.Fatal("the command did not wait for the tank")
+			}
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return <-status
+	}
+	if got := behind(source, "quantity_milli=1000,value_centavos=600", command(source, "TRANSFER", move)); got != 409 {
+		t.Fatal("a transfer counted with fuel that had left", got)
+	}
+	holds(source, "1000 600")
+	holds(other, "5000 3000")
+	if got := behind(other, "quantity_milli=7000,value_centavos=4000", command(source, "TRANSFER", map[string]any{"counterpart_tank_id": other, "quantity_milli": 1000})); got != 200 {
+		t.Fatal("transfer after another command of the destination", got)
+	}
+	holds(source, "0 0")
+	holds(other, "8000 4600")
 }
 
 // BR-TIME-004, BR-MAINT-030: the cost of a closed work order and of an internal

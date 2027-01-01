@@ -41,6 +41,7 @@ def dispense (t : Tank) (product : Nat) (quantity : Int) : Except Refusal (Tank 
 def transfer (a b : Tank) (product : Nat) (quantity : Int) : Except Refusal (Tank × Tank × Nat) :=
   if a.product ≠ b.product ∨ a.unit ≠ b.unit ∨ product ≠ a.product then .error .product
   else if quantity ≤ 0 ∨ a.quantity ≤ 0 ∨ a.quantity < quantity then .error .insufficient
+  else if b.quantity < 0 then .error .input
   else
     let moved := slice a.quantity.toNat a.value quantity.toNat
     if maxQuantity < b.quantity + quantity ∨ maxValue < b.value + moved then .error .input
@@ -134,25 +135,28 @@ theorem dispense_ok (t u : Tank) (p cost : Nat) (q : Int) (h : dispense t p q = 
           · rfl
 
 theorem transfer_ok (a b a' b' : Tank) (p moved : Nat) (q : Int) (h : transfer a b p q = .ok (a', b', moved)) :
-    p = a.product ∧ a.product = b.product ∧ a.unit = b.unit ∧ 0 < q ∧ q ≤ a.quantity ∧ moved ≤ a.value ∧
+    p = a.product ∧ a.product = b.product ∧ a.unit = b.unit ∧ 0 < q ∧ q ≤ a.quantity ∧ 0 ≤ b.quantity ∧
+      moved ≤ a.value ∧
       (a.quantity = q → moved = a.value) ∧
       a' = { a with quantity := a.quantity - q, value := a.value - moved } ∧
       b' = { b with quantity := b.quantity + q, value := b.value + moved } := by
   unfold transfer at h
   split at h
   · simp at h
-  · split at h
-    · simp at h
-    · dsimp only at h
-      split at h
-      · simp at h
-      · rename_i same enough _
-        simp only [Except.ok.injEq, Prod.mk.injEq] at h
-        obtain ⟨e, f, is⟩ := h
-        rw [is] at e f
-        refine ⟨by omega, by omega, by omega, by omega, by omega, ?_, ?_, e.symm, f.symm⟩
-        · rw [← is]; exact slice_le _ _ _
-        · intro all; rw [← is, all]; simp [slice]
+  split at h
+  · simp at h
+  split at h
+  · simp at h
+  dsimp only at h
+  split at h
+  · simp at h
+  rename_i same enough owes _
+  simp only [Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨e, f, is⟩ := h
+  rw [is] at e f
+  refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, ?_, ?_, e.symm, f.symm⟩
+  · rw [← is]; exact slice_le _ _ _
+  · intro all; rw [← is, all]; simp [slice]
 
 theorem adjust_ok (t u : Tank) (lost : Nat) (d : Int) (r : Bool) (h : adjust t d r = .ok (u, lost)) :
     r = true ∧ d ≠ 0 ∧ lost ≤ t.value ∧ (t.overdraft = false → 0 ≤ t.quantity + d) ∧
@@ -208,7 +212,7 @@ theorem send_keeps (y : Yard) (c : Command) :
     | error r => simp [Yard.refuse]
     | ok out =>
       obtain ⟨t, u, moved⟩ := out
-      obtain ⟨_, _, _, _, _, le, _, rfl, rfl⟩ := transfer_ok _ _ _ _ _ _ _ h
+      obtain ⟨_, _, _, _, _, _, le, _, rfl, rfl⟩ := transfer_ok _ _ _ _ _ _ _ h
       cases s <;> simp [Yard.put, Yard.tank] at le ⊢ <;> omega
   | adjust s d r =>
     simp only [send]
@@ -221,7 +225,7 @@ theorem send_keeps (y : Yard) (c : Command) :
 
 /-- After any commands, in any order, every centavo paid for fuel is still in a tank, is the cost of a vehicle, or was
 written off by a correction. A transfer moves value and creates none. -/
-@[rule "B-BR-EMP-573"]
+@[rule "B-BR-EMP-572", rule "B-BR-EMP-573"]
 theorem every_centavo_of_the_yard_is_in_one_place (commands : List Command) (y : Yard) :
     let end_ := commands.foldl send y
     end_.a.value + end_.b.value + end_.consumed + end_.writtenOff + y.paid =
@@ -245,8 +249,8 @@ theorem only_a_fill_is_a_cost (y : Yard) (c : Command) (h : ∀ s p q, c ≠ .di
   | transfer s p q => simp only [send]; split <;> cases s <;> simp [Yard.refuse, Yard.put]
   | adjust s d r => simp only [send]; split <;> cases s <;> simp [Yard.refuse, Yard.put]
 
-/-- A tank that may not be overdrawn: it is never below zero, and an empty one holds no centavo. -/
-def Sound (t : Tank) : Prop := t.overdraft = false ∧ 0 ≤ t.quantity ∧ (t.quantity = 0 → t.value = 0)
+/-- Only a tank that may be overdrawn is ever below zero, and neither an empty nor an overdrawn one holds a centavo. -/
+def Sound (t : Tank) : Prop := (t.overdraft = false → 0 ≤ t.quantity) ∧ (t.quantity ≤ 0 → t.value = 0)
 
 theorem send_sound (y : Yard) (c : Command) (ha : Sound y.a) (hb : Sound y.b) :
     Sound (send y c).a ∧ Sound (send y c).b := by
@@ -260,8 +264,7 @@ theorem send_sound (y : Yard) (c : Command) (ha : Sound y.a) (hb : Sound y.b) :
     | error r => exact ⟨ha, hb⟩
     | ok t =>
       obtain ⟨_, pos, _, rfl⟩ := receive_ok _ _ _ _ _ h
-      obtain ⟨o, low, _⟩ := tank s
-      exact put s _ ⟨o, by simp only; omega, by simp only; omega⟩
+      exact put s _ ⟨fun _ => by simp only; omega, by simp only; omega⟩
   | dispense s p q =>
     simp only [send]
     cases h : dispense (y.tank s) p q with
@@ -269,23 +272,20 @@ theorem send_sound (y : Yard) (c : Command) (ha : Sound y.a) (hb : Sound y.b) :
     | ok out =>
       obtain ⟨t, cost⟩ := out
       obtain ⟨_, _, _, _, enough, all, rfl⟩ := dispense_ok _ _ _ _ _ h
-      obtain ⟨o, low, _⟩ := tank s
-      have := enough o
-      exact put s _ ⟨o, by simp only; omega, by simp only; intro z; have := all (by omega); omega⟩
+      exact put s _ ⟨fun o => by have := enough o; simp only; omega,
+        by simp only; intro z; have := all (by omega); omega⟩
   | transfer s p q =>
     simp only [send]
     cases h : transfer (y.tank s) (y.tank !s) p q with
     | error r => exact ⟨ha, hb⟩
     | ok out =>
       obtain ⟨t, u, moved⟩ := out
-      obtain ⟨_, _, _, pos, enough, _, all, rfl, rfl⟩ := transfer_ok _ _ _ _ _ _ _ h
-      obtain ⟨o, low, _⟩ := tank s
-      obtain ⟨o', low', _⟩ := tank !s
+      obtain ⟨_, _, _, pos, enough, low, _, all, rfl, rfl⟩ := transfer_ok _ _ _ _ _ _ _ h
       have x : Sound { y.tank s with quantity := (y.tank s).quantity - q, value := (y.tank s).value - moved } :=
-        ⟨o, by simp only; omega, by simp only; intro z; have := all (by omega); omega⟩
+        ⟨fun _ => by simp only; omega, by simp only; intro z; have := all (by omega); omega⟩
       have z : Sound { y.tank (!s) with
           quantity := (y.tank !s).quantity + q, value := (y.tank !s).value + moved } :=
-        ⟨o', by simp only; omega, by simp only; omega⟩
+        ⟨fun _ => by simp only; omega, by simp only; omega⟩
       cases s <;> exact ⟨by assumption, by assumption⟩
   | adjust s d r =>
     simp only [send]
@@ -294,32 +294,34 @@ theorem send_sound (y : Yard) (c : Command) (ha : Sound y.a) (hb : Sound y.b) :
     | ok out =>
       obtain ⟨t, lost⟩ := out
       obtain ⟨_, _, _, enough, all, rfl⟩ := adjust_ok _ _ _ _ _ h
-      obtain ⟨o, low, zero⟩ := tank s
-      have := enough o
-      refine put s _ ⟨o, by simp only; omega, ?_⟩
+      obtain ⟨_, zero⟩ := tank s
+      refine put s _ ⟨fun o => by have := enough o; simp only; omega, ?_⟩
       simp only; intro z
       by_cases pos : 0 < (y.tank s).quantity
       · have := all pos (by omega); omega
       · have := zero (by omega); omega
 
-/-- A tank without permission to be overdrawn is never below zero, and it never keeps a centavo once it is empty:
-the last litre takes the exact rest, whatever the roundings before it. -/
+/-- A tank without permission to be overdrawn is never below zero, and no tank keeps a centavo once it is empty: the
+last litre takes the exact rest, whatever the roundings before it, and an overdrawn tank is measured before fuel
+enters it. -/
+@[rule "B-BR-EMP-572"]
 theorem an_empty_tank_keeps_no_centavo (commands : List Command) (y : Yard) (ha : Sound y.a) (hb : Sound y.b) :
     Sound (commands.foldl send y).a ∧ Sound (commands.foldl send y).b := by
   induction commands generalizing y with
   | nil => exact ⟨ha, hb⟩
   | cons c rest ih => obtain ⟨x, z⟩ := send_sound y c ha hb; exact ih _ x z
 
-/-- The one gap of the rule: a tank that may be overdrawn and is refilled by a transfer up to exactly zero keeps the
-value that came with the fuel. It is not a property to rely on; it shows why the theorem above asks for `Sound`,
-and why no theorem here carries B-BR-EMP-572. -/
-theorem a_transfer_into_an_overdrawn_tank_leaves_money_in_an_empty_one :
-    ((send { a := { quantity := 10000, value := 6000 }, b := { quantity := -5000, value := 0, overdraft := true } }
-      (.transfer false 1 5000)).b).quantity = 0 ∧
-    ((send { a := { quantity := 10000, value := 6000 }, b := { quantity := -5000, value := 0, overdraft := true } }
-      (.transfer false 1 5000)).b).value = 3000 := by decide +kernel
+/-- An overdrawn tank takes fuel neither from another tank nor from a purchase: with five litres missing, five litres
+worth thirty reais would leave it empty and still worth thirty reais. A correction with a reason comes first. -/
+theorem an_overdrawn_tank_is_measured_before_fuel_enters :
+    let y : Yard :=
+      { a := { quantity := 10000, value := 6000 }, b := { quantity := -5000, value := 0, overdraft := true } }
+    send y (.transfer false 1 5000) = y.refuse .input ∧ send y (.receive true 1 5000 3000) = y.refuse .input ∧
+      ((send (send y (.adjust true 5000 true)) (.transfer false 1 5000)).b.quantity,
+        (send (send y (.adjust true 5000 true)) (.transfer false 1 5000)).b.value) = (5000, 3000) := by decide +kernel
 
 /-- Fuel of another product never enters or leaves a tank, and a correction without a reason is refused. -/
+@[rule "B-BR-EMP-572"]
 theorem a_wrong_product_or_a_silent_correction_changes_nothing (y : Yard) (c : Command) :
     (match c with
       | .receive s p _ _ | .dispense s p _ => p ≠ (y.tank s).product
@@ -482,7 +484,8 @@ def yardCases : Array Json :=
       (half, empty, [.adjust false (-2) true]),
       (odd, { empty with product := 2 }, [.transfer false 1 1, .transfer false 2 1]),
       (odd, { empty with unit := 2 }, [.transfer false 1 1]),
-      (full, owing, [.transfer false 1 5, .transfer false 1 5]),
+      (full, owing, [.transfer false 1 5, .receive true 1 5 7, .adjust true 5 true, .transfer false 1 5]),
+      (full, { owing with product := 2 }, [.transfer false 1 5]),
       (odd, { quantity := 999999999, value := 0 }, [.transfer false 1 2, .transfer false 1 1]),
       (odd, { quantity := 1, value := 999999999999 }, [.transfer false 1 1])]
   (((singles full).map fun c => yardCase full empty [c]) ++ ((singles odd).map fun c => yardCase odd empty [c]) ++
