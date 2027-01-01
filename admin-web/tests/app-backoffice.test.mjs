@@ -75,7 +75,7 @@ test('a representation changed by who left draws and asks for nothing', async ()
       return input.includes('/station-representations/') ? new Promise((resolve) => { release = () => resolve(jsonResponse(200, {})); }) : jsonResponse(200, { items: [], next_cursor: '' });
     });
     const list = page.byId('representations-list');
-    list.querySelector('input').value = 'Pedido do próprio representante';
+    for (const input of list.querySelectorAll('input')) input.value = 'Pedido do próprio representante';
     await press(list, 'Suspender');
     if (leave === 'another page') page.window.popTo('/admin/support/');
     else page.byId('logout-button').click();
@@ -292,7 +292,7 @@ test('moderation names every reason and state, and shows what people wrote about
 const station = { id: id(3), name: 'Posto Modelo', uf: 'MT' };
 const request = { id: id(4), station, cnpj: '11222333000181', role: 'administrator', state: 'in_review', documents: 1, documents_until: '2026-12-23T12:00:00Z', competing: true, created_at: '2026-12-22T12:00:00Z', updated_at: '2026-12-22T12:00:00Z' };
 const requestDetail = {
-  claim: { id: id(4), station, address: { street: 'Rua A', number: '10' }, role: 'administrator', scopes: ['profile.edit'], state: 'in_review', requested_cnpj: '11222333000181', registered_cnpj: '11222333000181', created_at: request.created_at },
+  claim: { id: id(4), station, address: { street: 'Rua A', number: '10' }, role: 'administrator', scopes: ['profile.edit'], state: 'in_review', requested_cnpj: '11222333000181', registered_cnpj: '11222333000181', created_at: request.created_at, snapshot: 'a1' },
   requester: { account_id: id(5), alias: 'dono-do-posto', status: 'active', since: '2026-01-01T00:00:00Z' },
   documents: [{ id: id(6), kind: 'scan', state: 'AVAILABLE', bytes: 1_048_576, created_at: request.created_at, expires_at: request.documents_until }, { id: id(7), kind: 'mandate', state: 'EXPIRED', bytes: 5, created_at: request.created_at, expires_at: request.created_at }],
   history: [], competing: [], representations: [], allowed: ['approved', 'needs_information', 'denied'],
@@ -327,9 +327,43 @@ test('a station request opens its document and is approved only with the three c
   page.byId('count-station-claims').hidden = false;
   await press(detail, 'Aprovar');
   assert.equal(page.byId('count-station-claims').hidden, true, 'the menu number follows (BO-112)');
-  assert.deepEqual(sent[1], [`/v1/admin/station-claims/${id(4)}/decide`, { decision: 'approved', checks: { identity: true, authority: true, registry: true }, reason: 'Conferido com o contrato social' }]);
+  assert.deepEqual(sent[1], [`/v1/admin/station-claims/${id(4)}/decide`, { decision: 'approved', checks: { identity: true, authority: true, registry: true }, reason: 'Conferido com o contrato social', snapshot: 'a1' }]);
   assert.deepEqual(revoked, ['blob:fixture'], 'the document leaves the page with the request');
   assert.equal(page.byId('claims-case').children.length, 0);
+});
+
+// BR-CLAIM-015.
+test('a request that changed while it was read says so and stays open', async () => {
+  const page = await open('/admin/stations/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, input.startsWith('/v1/admin/station-claims?') ? { items: [request], next_cursor: '' } : requestDetail);
+    return jsonResponse(409, { error: { code: 'station-claim.changed' } });
+  }, { background: ['/v1/admin/station-representations'] });
+  await press(page.byId('claims-queue-list'), 'Posto Modelo');
+  const detail = page.byId('claims-case');
+  typeReason(detail, 'Falta a procuração no documento');
+  await press(detail, 'Negar');
+  assert.match(page.byId('claims-detail-error').textContent, /mudou depois que você o abriu/);
+  assert.notEqual(detail.children.length, 0);
+});
+
+// BR-CLAIM-020.
+test('a suspension asks for the text that the person reads', async () => {
+  const person = { id: id(8), station, alias: 'Alfa', role: 'manager', cnpj: '', status: 'active', valid_from: '2026-12-22T10:00:00Z', reason: '' };
+  const sent = [];
+  const page = await open('/admin/stations/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, { items: input.includes('representations') ? [person] : [], next_cursor: '' });
+    sent.push([input, JSON.parse(init.body)]);
+    return jsonResponse(200, {});
+  });
+  const list = page.byId('representations-list');
+  const [reason, message] = list.querySelectorAll('input');
+  reason.value = 'Denúncia conferida pela equipe';
+  await press(list, 'Suspender');
+  assert.equal(sent.length, 0);
+  assert.match(page.byId('representations-error').textContent, /texto que a pessoa vai ler/);
+  message.value = ' Suspensa: escreva para contestar. ';
+  await press(list, 'Suspender');
+  assert.deepEqual(sent, [[`/v1/admin/station-representations/${id(8)}/state`, { action: 'suspend', reason: 'Denúncia conferida pela equipe', message: 'Suspensa: escreva para contestar.' }]]);
 });
 
 test('a decided request keeps its documents closed and says so', async () => {

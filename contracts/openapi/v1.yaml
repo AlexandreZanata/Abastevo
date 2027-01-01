@@ -16689,8 +16689,8 @@ paths:
       summary: Approve, deny or ask for more information
       description: >
         Approval needs the three checks, a document that is still available, an active
-        account and the same registered company (B-BR-BO-33). The person who asked reads the
-        reason.
+        account and the same registered company (B-BR-BO-33), and everything as the reviewer
+        read it (BR-CLAIM-015). The person who asked reads the reason.
       operationId: adminStationClaimDecide
       parameters:
       - name: id
@@ -65467,7 +65467,7 @@ components:
     AdminStationClaimFacts:
       type: object
       additionalProperties: false
-      required: [id, station, address, role, scopes, state, requested_cnpj, registered_cnpj, created_at, updated_at]
+      required: [id, station, address, role, scopes, state, requested_cnpj, registered_cnpj, created_at, updated_at, snapshot]
       properties:
         id: {type: string, format: uuid}
         station: {$ref: '#/components/schemas/AdminStationLabel'}
@@ -65479,6 +65479,7 @@ components:
         registered_cnpj: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        snapshot: {type: string, description: 'Names what this answer shows: the request, both companies and the open documents. A decision sends it back (BR-CLAIM-015).'}
     AdminStationClaimRequester:
       type: object
       additionalProperties: false
@@ -65553,6 +65554,7 @@ components:
             identity: {type: boolean}
             authority: {type: boolean}
             registry: {type: boolean}
+        snapshot: {type: string, description: 'The `snapshot` of the request that the reviewer read. An approval needs it; another one is `409` `station-claim.changed`.'}
         reason: {type: string, minLength: 10, maxLength: 500}
     AdminStationClaimDecided:
       type: object
@@ -65575,7 +65577,8 @@ components:
       required: [action, reason]
       properties:
         action: {type: string, enum: [suspend, reactivate, end]}
-        reason: {type: string, minLength: 10, maxLength: 500}
+        reason: {type: string, minLength: 10, maxLength: 500, description: Internal; only the back office reads it.}
+        message: {type: string, maxLength: 500, description: 'What the person reads: why it stopped and how to contest it. A suspension needs it (BR-CLAIM-020).'}
     AdminStationRepresentationChanged:
       type: object
       additionalProperties: false
@@ -66978,8 +66981,9 @@ components:
           format: date-time
     ClaimProof:
       description: >
-        Private proof receipt (P30-T04): id, lifecycle state and
-        expiry only — never bytes, keys or personal data.
+        Private proof receipt (P30-T04): id, lifecycle state,
+        kind, size, time received and expiry only — never content,
+        keys or personal data.
       type: object
       required: [id, status, expires_at]
       properties:
@@ -66989,6 +66993,9 @@ components:
         status:
           type: string
           enum: [received, verified, rejected, expired, deleted]
+        kind: {type: string, enum: [authorization, mandate, scan]}
+        bytes: {type: integer, minimum: 1}
+        received_at: {type: string, format: date-time}
         expires_at:
           type: string
           format: date-time
@@ -67628,8 +67635,9 @@ components:
       description: >
         Private claim with its active declaration (P30-T03,
         B-BR-P03/P04): id, station, role, scopes, state, version,
-        exportable declaration and expiry only — never another
-        owner's data and never a grant.
+        exportable declaration and expiry, the status of its
+        representation and what was received — never another
+        owner's data.
       type: object
       required: [id, station_id, role, state, version, declaration_state, declaration_id, declaration, expires_at, review_message]
       properties:
@@ -67648,7 +67656,15 @@ components:
         version:
           type: integer
           minimum: 1
-        review_message: {type: string, description: 'Reason of the latest review decision; empty before one and outside the status read.'}
+        review_message: {type: string, description: 'Why the representation is suspended or ended, or else the reason of the latest review decision; empty before one and outside the status read.'}
+        representation_status:
+          type: string
+          enum: [active, suspended, revoked, expired]
+          description: The representation that this request gave. Absent before one and outside the status read.
+        documents:
+          type: array
+          description: What was received for this request, newest first. Absent outside the status read.
+          items: {$ref: '#/components/schemas/ClaimProof'}
         declaration_state:
           type: string
           enum: [active, superseded, consumed, expired]

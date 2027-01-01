@@ -1110,6 +1110,8 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'moderation.action-refused': 'Esta decisão não vale para este tipo de conteúdo.',
   'moderation.target-state': 'O conteúdo mudou e não aceita mais esta decisão. Abra o caso de novo.',
   'station-claim.checks-required': 'Marque as três conferências antes de aprovar.',
+  'station-claim.changed': 'O pedido mudou depois que você o abriu. Abra de novo e confira os documentos antes de decidir.',
+  'station-claim.message-required': 'Escreva o texto que a pessoa vai ler sobre a suspensão.',
   'station-claim.closed': 'Este pedido já foi decidido ou cancelado. Atualize a lista.',
   'station-claim.no-document': 'O pedido não tem mais um documento disponível. Peça o envio de novo.',
   'station-claim.account-inactive': 'A conta de quem pediu não está ativa.',

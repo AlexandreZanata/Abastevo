@@ -12,7 +12,7 @@
 -- and any TRUNCATE, DDL or SECURITY DEFINER access. An object that a later
 -- migration creates starts closed: the migration job of its release grants it
 -- (B-BR-EMP-671).
--- Schema version: 000698. Relations: 605 granted, 19 without access.
+-- Schema version: 000740. Relations: 606 granted, 19 without access.
 -- Sequences: 9. Explicit functions: 14.
 
 BEGIN;
@@ -31,8 +31,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000698' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000698 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000740' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000740 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -698,6 +698,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.source_checks TO :"runtime_
 GRANT SELECT ON TABLE public.source_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.staff_assignments TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_announced_prices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.station_claim_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.station_correction_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_corrections TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.station_operator_revisions TO :"runtime_role";

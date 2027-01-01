@@ -517,6 +517,7 @@ sql:
       - db/migrations/000038_claim_proofs.sql
       - db/migrations/000039_claim_decisions_grants.sql
       - db/migrations/000336_station_request_review.sql
+      - db/migrations/000740_station_claim_events.sql
     gen:
       go:
         package: stationprofile

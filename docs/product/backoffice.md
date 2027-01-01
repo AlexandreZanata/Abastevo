@@ -186,11 +186,17 @@ only.
   registered CNPJ as when the request was made. The registered CNPJ is the
   active one of the official station registry. It creates one narrow grant,
   records the company as the station's operator and shows the public badge.
+  The decision sends back the `snapshot` of the request that the reviewer
+  read. When another document arrived, one left, a company changed or the
+  request took another step, it is refused with `409` `station-claim.changed`
+  and the reviewer reads again (BR-CLAIM-015).
 - **BO-34** Denial and requests for more information need a reason that the
   person who asked will read. Internal notes stay in the audit.
 - **BO-35** Nobody decides a request of the app account linked to them.
 - **BO-36** A representation can be suspended, reactivated or ended with a
-  reason. It takes effect on the next check of the station surface. Ended is
+  reason, which stays in the back office. A suspension also needs a text for
+  the person, with why and how to contest, which their request shows while it
+  lasts (BR-CLAIM-020). It takes effect on the next check of the station surface. Ended is
   final. A new
   request never lifts a suspension: the suspended representation is
   reactivated or ended first.

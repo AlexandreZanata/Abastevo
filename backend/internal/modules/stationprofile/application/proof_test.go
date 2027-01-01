@@ -499,6 +499,10 @@ func (f *fakeProofStore) moveProof(id, from, to string) int64 {
 	return 1
 }
 
+func (f *fakeProofStore) NoteReceived(context.Context, string) error { return nil }
+
+func (f *fakeProofStore) EraseUnusedChallenges(context.Context, int) (int64, error) { return 0, nil }
+
 func (f *fakeProofStore) BumpAttempts(_ context.Context, declarationID string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -513,4 +517,14 @@ func (f *fakeProofStore) ConsumeDeclaration(context.Context, string) (int64, err
 
 func (f *fakeProofStore) ExpireDeclaration(context.Context, string) (int64, error) { return 1, nil }
 
-func (a *claimStoreAdapter) ReviewMessage(context.Context, string) (string, error) { return "", nil }
+func (a *claimStoreAdapter) ReviewOutcome(context.Context, string) (string, string, error) {
+	return "", "", nil
+}
+
+func (a *claimStoreAdapter) ClaimDocuments(context.Context, string) ([]ClaimDocument, error) {
+	return nil, nil
+}
+
+func (a *claimStoreAdapter) CancelClaim(ctx context.Context, id, expected string) (int64, error) {
+	return a.claims.CancelClaim(ctx, id, expected)
+}

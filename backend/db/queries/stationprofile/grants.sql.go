@@ -188,9 +188,14 @@ func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (Creat
 }
 
 const endAccountGrants = `-- name: EndAccountGrants :execrows
-UPDATE representation_grants
-SET status = 'revoked', status_reason = 'account deleted', status_changed_at = now(), valid_to = now()
-WHERE account_id = $1 AND status IN ('active', 'suspended')
+WITH ended AS (
+    UPDATE representation_grants
+    SET status = 'revoked', status_reason = 'account deleted', status_message = '', status_changed_at = now(), valid_to = now()
+    WHERE representation_grants.account_id = $1 AND representation_grants.status IN ('active', 'suspended')
+    RETURNING representation_grants.id, representation_grants.claim_id
+)
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT ended.claim_id, 'SYSTEM', 'claim.authority.revoked', ended.id, 'account-deleted' FROM ended
 `
 
 func (q *Queries) EndAccountGrants(ctx context.Context, accountID pgtype.UUID) (int64, error) {
@@ -226,17 +231,6 @@ func (q *Queries) HasSuspendedGrant(ctx context.Context, arg HasSuspendedGrantPa
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
-}
-
-const latestReviewMessage = `-- name: LatestReviewMessage :one
-SELECT reason FROM claim_decisions WHERE claim_id = $1 ORDER BY decided_at DESC, id DESC LIMIT 1
-`
-
-func (q *Queries) LatestReviewMessage(ctx context.Context, claimID pgtype.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, latestReviewMessage, claimID)
-	var reason string
-	err := row.Scan(&reason)
-	return reason, err
 }
 
 const lockClaim = `-- name: LockClaim :one
@@ -338,21 +332,51 @@ func (q *Queries) RepresentationCandidates(ctx context.Context, arg Representati
 	return items, nil
 }
 
+const reviewOutcome = `-- name: ReviewOutcome :one
+SELECT COALESCE(g.status, '')::text AS representation_status,
+    COALESCE(NULLIF(CASE WHEN g.status IN ('suspended', 'revoked') THEN g.status_message ELSE '' END, ''),
+        (SELECT d.reason FROM claim_decisions d WHERE d.claim_id = c.id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1), '')::text AS message
+FROM profile_claims c
+LEFT JOIN representation_grants g ON g.claim_id = c.id
+WHERE c.id = $1
+ORDER BY g.valid_from DESC NULLS LAST, g.id LIMIT 1
+`
+
+type ReviewOutcomeRow struct {
+	RepresentationStatus string `json:"representation_status"`
+	Message              string `json:"message"`
+}
+
+// What the person reads now: why the representation stopped, or else the reason
+// of the latest decision (BR-CLAIM-018, BR-CLAIM-020).
+func (q *Queries) ReviewOutcome(ctx context.Context, claimID pgtype.UUID) (ReviewOutcomeRow, error) {
+	row := q.db.QueryRow(ctx, reviewOutcome, claimID)
+	var i ReviewOutcomeRow
+	err := row.Scan(&i.RepresentationStatus, &i.Message)
+	return i, err
+}
+
 const setGrantStatus = `-- name: SetGrantStatus :exec
 UPDATE representation_grants
-SET status = $1, status_reason = $2, status_changed_at = now(),
+SET status = $1, status_reason = $2, status_message = $3, status_changed_at = now(),
     valid_to = CASE WHEN $1::text = 'revoked' THEN now() ELSE valid_to END
-WHERE id = $3
+WHERE id = $4
 `
 
 type SetGrantStatusParams struct {
-	Status string      `json:"status"`
-	Reason string      `json:"reason"`
-	ID     pgtype.UUID `json:"id"`
+	Status  string      `json:"status"`
+	Reason  string      `json:"reason"`
+	Message string      `json:"message"`
+	ID      pgtype.UUID `json:"id"`
 }
 
 // An ended representation keeps the moment it stopped.
 func (q *Queries) SetGrantStatus(ctx context.Context, arg SetGrantStatusParams) error {
-	_, err := q.db.Exec(ctx, setGrantStatus, arg.Status, arg.Reason, arg.ID)
+	_, err := q.db.Exec(ctx, setGrantStatus,
+		arg.Status,
+		arg.Reason,
+		arg.Message,
+		arg.ID,
+	)
 	return err
 }
