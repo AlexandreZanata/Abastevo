@@ -29,7 +29,7 @@ type nationalEdition struct {
 
 var errIncomplete = errors.New("invalid or incomplete ANP national retail summary")
 
-func nationalPrices(week source.WeekLinks, rows []anp.Row) (map[string]int64, error) {
+func readNationalRetailPrices(week source.WeekLinks, rows []anp.Row) (map[string]int64, error) {
 	if !anp.IsSurveyWeek(week.Start, week.End) {
 		return nil, errIncomplete
 	}
@@ -164,7 +164,7 @@ func readNational(ctx context.Context, fetch source.Fetcher, address string, wee
 	if err != nil {
 		return nationalEdition{}, errIncomplete
 	}
-	prices, err := nationalPrices(week, rows)
+	prices, err := readNationalRetailPrices(week, rows)
 	if err != nil {
 		return nationalEdition{}, err
 	}

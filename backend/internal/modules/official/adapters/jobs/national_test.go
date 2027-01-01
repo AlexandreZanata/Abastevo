@@ -20,11 +20,11 @@ func TestNationalPricesRequireOneCompleteWeek(t *testing.T) {
 	for _, name := range []string{"GASOLINA COMUM", "ETANOL HIDRATADO", "OLEO DIESEL B S10", "OLEO DIESEL", "GASOLINA ADITIVADA"} {
 		rows = append(rows, anp.Row{Cells: map[string]string{"product": name, "country": "BRASIL", "first_day": "27/12/2026", "last_day": "2027-01-02", "unit": "R$/L", "average": "10.125", "stations": "12"}})
 	}
-	if got, err := nationalPrices(week, rows); err != nil || got["DIESEL_S10"] != 10125 || len(got) != 3 {
+	if got, err := readNationalRetailPrices(week, rows); err != nil || got["DIESEL_S10"] != 10125 || len(got) != 3 {
 		t.Fatal(got, err)
 	}
 	for _, bad := range [][]anp.Row{rows[:2], append(rows, rows[1])} {
-		if _, err := nationalPrices(week, bad); err == nil {
+		if _, err := readNationalRetailPrices(week, bad); err == nil {
 			t.Fatal("incomplete or duplicate")
 		}
 	}
@@ -32,7 +32,7 @@ func TestNationalPricesRequireOneCompleteWeek(t *testing.T) {
 		cell := rows[0].Cells
 		old := cell[k]
 		cell[k] = v
-		if _, err := nationalPrices(week, rows); err == nil {
+		if _, err := readNationalRetailPrices(week, rows); err == nil {
 			t.Fatal(k)
 		}
 		cell[k] = old
