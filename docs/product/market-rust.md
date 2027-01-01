@@ -56,7 +56,7 @@ and `month` for the affected source, or `inputs` with an empty month for
 manifest/output problems. Error codes distinguish invalid_input,
 invalid_digest, invalid_archive, invalid_schema, invalid_location,
 invalid_count, duplicate, mismatch, missing_place, unexpected_title,
-output_exists and io.
+repeated_month, sudden_zero, output_exists and io.
 The [incident table](market-health.md#format-changes-and-recovery) says what
 each one means. The diagnostic does not contain the failing row, a local
 filename or a URL.

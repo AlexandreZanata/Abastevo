@@ -23,6 +23,7 @@ from market_audit.synthetic import (
     address,
     archive,
     model_member,
+    shift,
     window,
     workbook,
 )
@@ -277,19 +278,30 @@ def missing_place(month):
     return make
 
 
-def zero_place():
-    world = World()
-    for i in range(21):
-        world.revise("2026-06", CITY, i, 0)
-    return of(world, ["2026-06"])
+def zero_place(before=None):
+    """One month without any vehicle. `before` is the fleet of the other months."""
+
+    def make():
+        world = World()
+        for month in window(MONTH) if before is not None else ():
+            for i in range(21):
+                world.revise(month, CITY, i, 0 if i else before)
+        for i in range(21):
+            world.revise("2026-06", CITY, i, 0)
+        return of(world, window(MONTH), models=True)
+
+    return make
 
 
-def repeated_month():
-    world = World()
-    for code in world.codes:
-        for i, n in enumerate(world.counts("2026-09", code)):
-            world.revise(MONTH, code, i, n)
-    return of(world, models=True)
+def repeated_month(month):
+    def make():
+        world = World()
+        for code in world.codes:
+            for i, n in enumerate(world.counts(shift(month, -1), code)):
+                world.revise(month, code, i, n)
+        return of(world, [month], models=True)
+
+    return make
 
 
 def smaller_fleet():
@@ -555,21 +567,43 @@ FLEET = (
     ),
     Case(
         "place-becomes-zero",
-        "review",
+        "reject",
         "Municipality with 21 zeros in one month",
-        zero_place,
+        zero_place(),
+        "sudden_zero",
+        "city",
+    ),
+    Case(
+        "place-very-small-becomes-zero",
+        "review",
+        "Municipality with ten vehicles, then none",
+        zero_place(before=10),
         "accepted",
         audit="review",
         finds="sudden-zero",
     ),
     Case(
-        "month-repeated",
-        "review",
-        "September numbers with the October title",
-        repeated_month,
+        "place-stays-zero",
+        "supported",
+        "Municipality without vehicles in all 13 months",
+        zero_place(before=0),
         "accepted",
-        audit="review",
-        finds="repeated-month",
+    ),
+    Case(
+        "month-repeated",
+        "reject",
+        "September numbers with the October title",
+        repeated_month(MONTH),
+        "repeated_month",
+        "city",
+    ),
+    Case(
+        "month-repeated-past",
+        "reject",
+        "February numbers with the March title",
+        repeated_month("2026-03"),
+        "repeated_month",
+        "city",
     ),
     Case(
         "smaller-fleet",

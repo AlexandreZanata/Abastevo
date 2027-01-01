@@ -314,6 +314,8 @@ class World:
     # RENAVAM has its own universe: a few vehicles fewer than the plated fleet.
     def renavam(self, month, code):
         total = sum(self.counts(month, code)) - 5
+        if total < 20:
+            return [("VW/GOL 1.0", "2010", max(total, 0))]
         parts = [
             ("VW/GOL 1.0", "2010", total // 3),
             ("VW/GOL 1.0", "2011", total // 6),
@@ -341,8 +343,9 @@ class World:
         for code in self.codes:
             uf = state_names()[catalog()[code]["u"]].upper()
             total = sum(n for *_, n in self.renavam(month, code))
-            rows.append([uf, self.label(code), "GASOLINA", total - 9])
-            rows.append([uf, self.label(code), "DIESEL", 9])
+            diesel = min(total, 9)
+            rows.append([uf, self.label(code), "GASOLINA", total - diesel])
+            rows.append([uf, self.label(code), "DIESEL", diesel])
         rows.append([UNKNOWN, UNKNOWN, "GASOLINA", 11])
         rows.append(["Não se Aplica", "Não se Aplica", "GASOLINA", 1])
         return rows

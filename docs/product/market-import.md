@@ -29,6 +29,22 @@ without ANP observations stay eligible. Never estimate a missing month.
   `invalid_schema`. Any other word between them, such as a second month or
   “parcial”, is `unexpected_title`, because the counts may be of another
   period or of a part of the country.
+* **B-BR-MARKET-INGEST-03 · A month is not a copy.** When every municipality
+  has the same total as in the last month before it, the file is an old one
+  with a new title. The edition is refused with `repeated_month`. Some equal
+  totals are usual: 63 to 102 municipalities in each official month from July
+  2025 to October 2026.
+* **B-BR-MARKET-INGEST-04 · A sudden zero.** A municipality with more than ten
+  vehicles does not go to zero in one month. It is a failure of coverage until
+  a person says otherwise, so the edition is refused with `sudden_zero`.
+  Neither the reader nor the updater has a place to record such an answer: a
+  real case needs a reviewed change of this rule. Two zeros are accepted: in a
+  municipality that already had none, and after ten vehicles or fewer, where
+  the next official zero can be real. The [auditor](../../tools/market-audit/README.md)
+  still asks for a review of the second. In those 16 months no municipality
+  had zero, and the smallest count was 6. A zero in the first month of the
+  window has nothing before it, and only the auditor points at the growth that
+  follows.
 
 ## BUC-MARKET-IMPORT — prepare a local review
 

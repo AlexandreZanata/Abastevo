@@ -30,6 +30,8 @@ enum Error {
     Mismatch,
     MissingPlace,
     UnexpectedTitle,
+    RepeatedMonth,
+    SuddenZero,
     OutputExists,
     Io,
 }

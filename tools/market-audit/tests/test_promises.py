@@ -509,7 +509,7 @@ class Judgement(Case):
             (
                 "verdict",
                 "fleet",
-                C("b", "review", "x", cases.repeated_month, "accepted", audit="pass"),
+                C("b", "review", "x", cases.gap("2026-04"), "accepted", audit="pass"),
             ),
             (
                 "class",
@@ -518,7 +518,7 @@ class Judgement(Case):
                     "c",
                     "review",
                     "x",
-                    cases.repeated_month,
+                    cases.gap("2026-04"),
                     "accepted",
                     audit="review",
                     finds="sudden-zero",

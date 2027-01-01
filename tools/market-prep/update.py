@@ -28,6 +28,8 @@ DRIFT = {
     "mismatch",
     "missing_place",
     "unexpected_title",
+    "repeated_month",
+    "sudden_zero",
 }
 FIELDS = ("kind", "month", "sha256", "url", "id")
 

@@ -45,6 +45,8 @@ pub struct Fleet<'a> {
 }
 
 const REGIONS: [&str; 5] = ["NORTE", "NORDESTE", "CENTROOESTE", "SUDESTE", "SUL"];
+// Up to this count the next official zero can be real.
+const VERY_SMALL: u64 = 10;
 const STATE: &str = "GRANDESREGIOESEUNIDADESDAFEDERACAO";
 
 struct Layout {
@@ -219,8 +221,10 @@ fn reconcile(
     Ok(residual)
 }
 
-// A monthly and an annual variation need the same municipalities on both
-// sides. The IBGE table has no creation dates, so a new code has no exception.
+// What no single file shows. A monthly and an annual variation need the same
+// municipalities on both sides, and the IBGE table has no creation dates, so a
+// new code has no exception. A month is not a copy of the one before it, and
+// a municipality does not lose every vehicle in one month.
 fn comparable(
     history: &HashMap<String, History>,
     geo: &Geography,
@@ -241,6 +245,25 @@ fn comparable(
             {
                 return Err((absent, Error::MissingPlace));
             }
+        }
+    }
+    for month in 1..13 {
+        // Each count beside the last one before it, also across a gap.
+        let pairs: Vec<(u64, u64)> = cities
+            .iter()
+            .filter_map(|months| {
+                let before = months[..month].iter().rev().flatten().next()?;
+                Some((*before, months[month]?))
+            })
+            .collect();
+        if !pairs.is_empty() && pairs.iter().all(|(before, now)| before == now) {
+            return Err((month, Error::RepeatedMonth));
+        }
+        if pairs
+            .iter()
+            .any(|&(before, now)| now == 0 && before > VERY_SMALL)
+        {
+            return Err((month, Error::SuddenZero));
         }
     }
     Ok(())
@@ -459,6 +482,64 @@ mod tests {
         assert_eq!(
             comparable(&series([("5107925", gap), ("5107909", twice)]), &geo),
             Ok(())
+        );
+    }
+
+    #[test]
+    fn a_month_that_repeats_every_municipality_is_refused() {
+        let geo = Geography::new().unwrap();
+        let full: History = std::array::from_fn(|i| Some(100 + i as u64));
+        let other = full.map(|n| n.map(|n| 2 * n));
+        for month in 1..13 {
+            let (mut a, mut b) = (full, other);
+            a[month] = a[month - 1];
+            // One municipality without a change is usual.
+            let usual = series([("5107925", a), ("5107909", b)]);
+            assert_eq!(comparable(&usual, &geo), Ok(()));
+            b[month] = b[month - 1];
+            let repeated = series([("5107925", a), ("5107909", b)]);
+            assert_eq!(
+                comparable(&repeated, &geo),
+                Err((month, Error::RepeatedMonth))
+            );
+        }
+        // The last month with files counts, also after a gap.
+        let (mut a, mut b) = (full, other);
+        for months in [&mut a, &mut b] {
+            months[5] = None;
+            months[6] = months[4];
+        }
+        assert_eq!(
+            comparable(&series([("5107925", a), ("5107909", b)]), &geo),
+            Err((6, Error::RepeatedMonth))
+        );
+    }
+
+    #[test]
+    fn a_zero_is_real_only_in_a_very_small_place_or_after_a_zero() {
+        let geo = Geography::new().unwrap();
+        let full: History = std::array::from_fn(|i| Some(100 + i as u64));
+        let place = |before: u64, month: usize| {
+            let mut months: History = [Some(before); 13];
+            months[month] = Some(0);
+            comparable(&series([("5107925", full), ("5107909", months)]), &geo)
+        };
+        for month in 1..13 {
+            assert_eq!(place(VERY_SMALL, month), Ok(()));
+            assert_eq!(
+                place(VERY_SMALL + 1, month),
+                Err((month, Error::SuddenZero))
+            );
+        }
+        // A place without vehicles in the whole window.
+        assert_eq!(place(0, 12), Ok(()));
+        // A month without the place does not excuse the zero.
+        let mut months: History = [Some(50); 13];
+        months[5] = None;
+        months[6] = Some(0);
+        assert_eq!(
+            comparable(&series([("5107925", full), ("5107909", months)]), &geo),
+            Err((6, Error::SuddenZero))
         );
     }
 }
