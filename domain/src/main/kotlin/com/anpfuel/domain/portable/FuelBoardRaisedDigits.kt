@@ -18,6 +18,7 @@ object FuelBoardRaisedDigits {
     private const val WHITE = -1
 
     private val sourcePrice = Regex("""[1-9][.,][0-9]{2}[0-9*°]?""")
+    private val columnPrice = Regex("""[1-9][.,][0-9]{2}[0-9*°'"]?""")
     private val fullPrice = Regex("""[1-9][.,][0-9]{3}""")
     private val words = Regex("""\s+""")
 
@@ -79,18 +80,25 @@ object FuelBoardRaisedDigits {
                 it.right in it.left + 1..width && it.bottom in it.top + 1..height &&
                 it.text.length in 1..256 && it.angle.isFinite()
         }.distinct()
-        val amounts = valid.filter {
-            it.text.length <= 12 && sourcePrice.matches(it.text.trim()) &&
+        val possible = valid.filter {
+            it.text.length <= 12 && columnPrice.matches(it.text.trim()) &&
                 it.height in 22..240 && it.right - it.left <= it.height * 3.5 && abs(it.angle) <= 8f
         }
-        if (amounts.size !in 2..MAX_BOXES || amounts.none(::fewerDecimals)) {
-            return emptyList()
-        }
+        if (possible.size < 2 || possible.none(::fewerDecimals)) return emptyList()
         val captions = valid.filter { '.' !in it.text && ',' !in it.text && FuelBoardOcr.isFuelLabel(it.text) }
         if (captions.size < 2) return emptyList()
 
         // Reuse the board's tax, quantity and other non-price context checks.
         val admissible = FuelBoardOcr.priceBoardTokens(valid).toSet()
+        // A quote may be a raised digit in a currency column. Elsewhere it can be a footnote.
+        val candidates = if (possible.size in 3..MAX_BOXES) uniqueElements(possible) else emptyList()
+        val currency = if (labelledColumn(candidates, captions) && candidates.all { it in admissible }) {
+            valid.filter { currencyEcho(it, valid) in candidates }
+        } else emptyList()
+        val column = currency.isNotEmpty()
+        val amounts = if (column) possible else possible.filter { sourcePrice.matches(it.text.trim()) }
+        if (amounts.size !in 2..MAX_BOXES || amounts.none(::fewerDecimals)) return emptyList()
+        val distinctAmounts = if (column) candidates else uniqueElements(amounts)
         val repeatedLines = valid.filter { line ->
             if (captionEcho(line, valid) != null) return@filter true
             val parts = line.text.trim().split(words)
@@ -101,10 +109,9 @@ object FuelBoardRaisedDigits {
             }).sortedBy { it.left }
             children.map { it.text.trim() } == parts
         }.toSet()
-        val distinctAmounts = uniqueElements(amounts)
-        val ignored = repeatedLines + (amounts.toSet() - distinctAmounts.toSet())
+        val ignored = repeatedLines + (amounts.toSet() - distinctAmounts.toSet()) + currency
         val observations = distinctAmounts.filter { it in admissible }.mapNotNull { source ->
-            observe(source, width, height, fewerDecimals(source), valid, ignored, pixels)?.let { observation ->
+            observe(source, width, height, fewerDecimals(source), valid, ignored, pixels, column)?.let { observation ->
                 val sides = captions.filter { abs(it.cy - source.cy) <= source.height * 0.6 }.mapNotNull {
                     when {
                         it.left - source.right in 0..6 * source.height -> 1
@@ -115,19 +122,21 @@ object FuelBoardRaisedDigits {
                 observation.copy(captionSide = sides.distinct().singleOrNull() ?: 0)
             }
         }
-        val plain = observations.filter { !it.source.text.trim().endsWith('*') }
+        val (markers, plain) = observations.partition { it.source.text.trim().endsWith('*') }
         val strip = stripSlope(plain)
-        val families = plain.map { anchor -> plain.filter { it == anchor || shareLayout(anchor, it, strip) } }
+        fun fits(marker: Observation, group: List<Observation>) = group.all { shareLayout(marker, it, column = column) }
+        val families = plain.map { anchor -> plain.filter { it == anchor || shareLayout(anchor, it, strip, column) } }
             .distinct().filter { group ->
-                group.size >= 2 && group.indices.all { i ->
-                    (i + 1 until group.size).all { j -> shareLayout(group[i], group[j], strip) }
+                // With two plain prices, a third matching shape can verify the column but not the marked value.
+                group.size >= 2 && (!column || group.size >= 3 || markers.any { fits(it, group) }) && group.indices.all { i ->
+                    (i + 1 until group.size).all { j -> shareLayout(group[i], group[j], strip, column) }
                 }
             }
         val votes = families.maxOfOrNull { it.size } ?: return emptyList()
         val family = families.singleOrNull { it.size == votes } ?: return emptyList()
         val retries = family.mapNotNull { it.tile(null) }.toMutableList()
-        for (mark in observations.filter { it.source.text.trim().endsWith('*') }) {
-            if (family.any { !shareLayout(mark, it) }) continue
+        for (mark in markers) {
+            if (!fits(mark, family)) continue
             // A recognized footnote marker needs the shape of an already read numeral as well.
             val support = family.filter { !fewerDecimals(it.source) && mark.shape.matches(it.shape) }
                 .map { it.source.text.trim().last() }.distinct().singleOrNull() ?: continue
@@ -170,11 +179,13 @@ object FuelBoardRaisedDigits {
     /** Drop only exact parent echoes, keeping contradictory lines and any extra words for the parser. */
     fun corrected(raw: List<Token>, changes: Map<Token, Token>): List<Token> {
         if (changes.isEmpty() || raw.size > MAX_TOKENS) return raw
-        val amounts = raw.filter { sourcePrice.matches(it.text.trim()) }.distinct()
+        val amounts = raw.filter { columnPrice.matches(it.text.trim()) }.distinct()
         val covered = amounts.filter { amount -> changes.keys.any { sameElement(amount, it) } }.toSet()
         return raw.mapNotNull { line ->
             changes[line]?.let { return@mapNotNull it }
-            if (line in covered || captionEcho(line, raw) in changes) return@mapNotNull null
+            if (line in covered || captionEcho(line, raw) in changes || currencyEcho(line, raw) in covered) {
+                return@mapNotNull null
+            }
             val parts = line.text.trim().split(words)
             if (parts.size !in 2..MAX_BOXES || parts.any { !sourcePrice.matches(it) }) return@mapNotNull line
             val children = uniqueElements(amounts.filter { box ->
@@ -212,6 +223,28 @@ object FuelBoardRaisedDigits {
         return source.takeIf { raw.any { it.text == suffix && enclosed(it) && it.left >= source.right } }
     }
 
+    /** Require both children within a currency line, preserving other amounts and payment text. */
+    private fun currencyEcho(line: Token, raw: List<Token>): Token? {
+        if (!line.text.startsWith("R$ ") || line.text.length > 16) return null
+        val price = line.text.substring(3).trim()
+        if (!columnPrice.matches(price)) return null
+        fun enclosed(t: Token) = t.left >= line.left - 2 && t.right <= line.right + 2 &&
+            t.top >= line.top - 2 && t.bottom <= line.bottom + 2
+        val source = raw.singleOrNull { it.text == price && enclosed(it) } ?: return null
+        return source.takeIf { raw.any { it.text == "R$" && enclosed(it) && it.right <= source.left } }
+    }
+
+    private fun labelledColumn(amounts: List<Token>, captions: List<Token>): Boolean {
+        if (amounts.size < 3 || amounts.maxOf { it.left } - amounts.minOf { it.left } > amounts.maxOf { it.height } * 1.6) {
+            return false
+        }
+        if (amounts.sortedBy { it.cy }.zipWithNext().any { (a, b) -> a.bottom >= b.top }) return false
+        return amounts.all { amount ->
+            captions.any { it.right < amount.left && abs(it.cy - amount.cy) <= amount.height * 0.65 &&
+                amount.left - it.right <= amount.height * 10 }
+        }
+    }
+
     private fun fewerDecimals(token: Token): Boolean {
         val text = token.text.trim()
         return text.length <= 4 || !text.last().isDigit()
@@ -245,9 +278,10 @@ object FuelBoardRaisedDigits {
         val shape: Shape,
         val normalized: IntArray?,
         val repeatsSix: Boolean,
+        val detachedDigit: Char?,
         val captionSide: Int = 0,
     ) {
-        fun tile(mark: Char?) = normalized?.let { Tile(source, TILE_WIDTH, TILE_HEIGHT, it, extent, mark, repeatsSix) }
+        fun tile(mark: Char?) = normalized?.let { Tile(source, TILE_WIDTH, TILE_HEIGHT, it, extent, mark ?: detachedDigit, repeatsSix) }
     }
 
     /** An end box can have a noisy angle. Require the measured baselines of the entire strip to agree. */
@@ -264,14 +298,16 @@ object FuelBoardRaisedDigits {
         return slope.takeIf { baselines.max() - baselines.min() <= height * 0.26 }
     }
 
-    private fun shareLayout(a: Observation, b: Observation, strip: Double? = null): Boolean {
+    private fun shareLayout(a: Observation, b: Observation, strip: Double? = null, column: Boolean = false): Boolean {
         val height = maxOf(a.capHeight, b.capHeight)
         if (minOf(a.capHeight, b.capHeight) < height * 0.8 ||
             abs(a.raisedRatio - b.raisedRatio) > 0.11 || abs(a.lift - b.lift) > 0.15 ||
-            a.lightForeground != b.lightForeground || abs(a.source.angle - b.source.angle) > 4f && a.source.text.length != 3
+            a.lightForeground != b.lightForeground ||
+            abs(a.source.angle - b.source.angle) > (if (column) 9f else 4f) && a.source.text.length != 3
         ) return false
         val deltaX = b.left - a.left
         val deltaY = b.base - a.base
+        if (column) return abs(deltaX) <= height * 1.65 && abs(deltaY) in height * 1.12..height * 14.0
         val tilt = strip ?: tan(Math.toRadians((a.source.angle + b.source.angle) * 0.5))
         val stacked = abs(deltaX) <= height * 0.32 && abs(deltaY) in height * 1.12..height * 10.0
         val span = if (strip == null) 12.0 else 18.0
@@ -292,34 +328,76 @@ object FuelBoardRaisedDigits {
         tokens: List<Token>,
         repeatedLines: Set<Token>,
         pixels: (Int, Int, Int, Int) -> IntArray,
+        column: Boolean = false,
     ): Observation? {
         val h = source.height
         val compact = source.text.length == 3
         // Oversized narrow boxes often include the row separators above and below the digits.
         val tall = compact && h >= source.right - source.left
+        val above = when {
+            column -> 0.60
+            tall -> 0.04
+            compact -> 0.13
+            else -> 0.19
+        }
+        val after = when {
+            column -> 0.96
+            compact -> 0.28
+            needsRetry -> 0.67
+            else -> 0.32
+        }
         val region = Rect(
-            (source.left - (h * if (compact) 0.26 else 0.49).roundToInt()).coerceAtLeast(0),
-            (source.top - (h * if (tall) 0.04 else if (compact) 0.13 else 0.19).roundToInt()).coerceAtLeast(0),
-            (source.right + (h * if (compact) 0.28 else if (needsRetry) 0.67 else 0.32).roundToInt()).coerceAtMost(width),
+            (source.left - (h * if (column) 0.68 else if (compact) 0.26 else 0.49).roundToInt()).coerceAtLeast(0),
+            (source.top - (h * above).roundToInt()).coerceAtLeast(0),
+            (source.right + (h * after).roundToInt()).coerceAtMost(width),
             (source.bottom + (h * if (tall) 0.04 else if (compact) 0.18 else 0.14).roundToInt()).coerceAtMost(height),
         )
         if (region.width * region.height > MAX_RECT_PIXELS) return null
-        val patch = Patch.create(region, pixels(region.left, region.top, region.width, region.height)) ?: return null
+        val colors = pixels(region.left, region.top, region.width, region.height)
+        val patch = Patch.create(region, colors, column) ?: return null
         val raw = patch.glyphs((h * h * 0.003).roundToInt().coerceAtLeast(4)) ?: return null
-        val glyphs = if (!compact) raw else raw.filterNot {
-            it.box.width >= h * 0.68 && it.box.top > source.bottom - h * 0.14 && it.box.bottom == region.bottom
+        val glyphs = when {
+            column -> raw.filterNot {
+                // A horizontal rule above this row can enter the enlarged top margin.
+                val box = it.box
+                box.bottom < source.top && (
+                    box.width >= h * 2 && box.height < h * 0.3 && box.left == region.left && box.right == region.right ||
+                        box.height <= h * 0.12 && box.top < region.top + h * 0.18
+                    )
+            }
+            compact -> raw.filterNot {
+                it.box.width >= h * 0.68 && it.box.top > source.bottom - h * 0.14 && it.box.bottom == region.bottom
+            }
+            else -> raw
         }
-        val slope = tan(Math.toRadians(source.angle.toDouble()))
-        val runs = glyphs.windowed(5).mapNotNull { run -> candidate(source, patch, glyphs, run, slope) }.ifEmpty {
+        val angleSlope = tan(Math.toRadians(source.angle.toDouble()))
+        val runs = glyphs.windowed(5).mapNotNull { run -> candidate(source, patch, glyphs, run, angleSlope, column) }.ifEmpty {
             // Touching cents can form a single wide component. Keep their ink together for the reread.
-            glyphs.windowed(4).mapNotNull { run -> candidate(source, patch, glyphs, run, slope) }
+            glyphs.windowed(4).mapNotNull { run -> candidate(source, patch, glyphs, run, angleSlope, column) }
         }
         val run = runs.singleOrNull() ?: return null
+        val slope = run.slope
         val first = run.glyphs.first().box
         val last = run.glyphs.last().box
         val bounds = Rect(first.left, run.glyphs.minOf { it.box.top }, run.glyphs.maxOf { it.box.right },
             run.glyphs.maxOf { it.box.bottom })
-        if (tokens.any { it != source && it !in repeatedLines && interferes(it, bounds, run.capHeight, compact) }) return null
+        fun currencySign(token: Token) = column && token.text == "R$" &&
+            token.right <= bounds.left + run.capHeight * 0.08 && repeatedLines.any { line ->
+                token.left >= line.left - 2 && token.top >= line.top - 2 && token.bottom <= line.bottom + 2 &&
+                    currencyEcho(line, tokens) == source
+            }
+        val overlaps = tokens.filter {
+            it != source && it !in repeatedLines && interferes(it, bounds, run.capHeight, compact) && !currencySign(it)
+        }
+        val detached = if (overlaps.isEmpty()) null else {
+            if (!column || source.text.trim().endsWith('*')) return null
+            val digit = overlaps.singleOrNull() ?: return null
+            val margin = run.capHeight * 0.20
+            if (abs(digit.left - last.left) > margin || abs(digit.right - last.right) > margin ||
+                abs(digit.top - last.top) > margin || abs(digit.bottom - last.bottom) > margin
+            ) return null
+            digit.text.singleOrNull()?.takeIf { it in '0'..'9' } ?: return null
+        }
         val extent = source.copy(
             left = minOf(source.left, bounds.left),
             top = minOf(source.top, bounds.top),
@@ -331,7 +409,7 @@ object FuelBoardRaisedDigits {
         return Observation(
             source, extent, first.left, run.base + (first.cx - source.cx) * slope, run.capHeight,
             last.height / run.capHeight.toDouble(), run.lift, patch.lightForeground, raised,
-            if (needsRetry || six) patch.render(run, slope, source.cx, compact) else null, six,
+            if (needsRetry || six) patch.render(run, slope, source.cx, compact) else null, six, detached,
         )
     }
 
@@ -339,14 +417,15 @@ object FuelBoardRaisedDigits {
         other.right > bounds.left - capHeight * 0.09 && other.left < bounds.right + capHeight * (if (compact) 0.07 else 0.23) &&
             other.cy in bounds.top - capHeight * 0.08..bounds.bottom + capHeight * 0.03
 
-    private data class Run(val glyphs: List<Glyph>, val capHeight: Int, val base: Double, val lift: Double)
+    private data class Run(val glyphs: List<Glyph>, val capHeight: Int, val base: Double, val lift: Double, val slope: Double)
 
     private fun candidate(
         source: Token,
         patch: Patch,
         glyphs: List<Glyph>,
         run: List<Glyph>,
-        slope: Double,
+        angleSlope: Double,
+        column: Boolean,
     ): Run? {
         val compact = source.text.length == 3
         val first = run.first().box
@@ -356,20 +435,23 @@ object FuelBoardRaisedDigits {
         val raised = run.last().box
         val main = listOf(first) + cents
         val height = main.map { it.height }.sorted()[1]
+        // The small digit can pull the OCR angle away from the baseline of the large digits.
+        val slope = if (column) (third.bottom - first.bottom) / (third.cx - first.cx) else angleSlope
+        if (column && (!slope.isFinite() || abs(slope) > 0.18 || abs(slope - angleSlope) > 0.19)) return null
         fun baseline(box: Rect) = box.bottom - (box.cx - source.cx) * slope
         val baselines = main.map(::baseline).sorted()
         val base = baselines[1]
-        if (height.toDouble() !in source.height * 0.53..source.height * 1.08 ||
+        if (height.toDouble() !in source.height * (if (column) 0.46 else 0.53)..source.height * 1.08 ||
             main.any { it.height.toDouble() !in height * 0.84..height * 1.16 } ||
             main.any {
                 val widths = if (cents.size == 1 && it == third) 1.1..1.8 else if (compact) 0.22..1.05 else 0.25..1.05
                 it.width.toDouble() / height !in widths
             } ||
             baselines.last() - baselines.first() > height * 0.18 ||
-            (source.left - first.left).toDouble() !in -height * 0.22..source.height * 0.45 ||
+            (source.left - first.left).toDouble() !in -height * 0.22..source.height * (if (column) 0.62 else 0.45) ||
             source.right - third.right < -height * 0.17 || source.right - raised.right > height * 0.28 ||
             (!fewerDecimals(source) && raised.right - source.right > height * 0.12) ||
-            first.top < source.top - height * 0.14 || abs(base - source.bottom) > height * 0.42
+            first.top < source.top - height * 0.14 || abs(base - source.bottom) > height * (if (column) 0.5 else 0.42)
         ) return null
         val minWidth = if (compact) 0.055 else 0.07
         if (separator.height.toDouble() !in height * 0.10..height * 0.61 || separator.width.toDouble() !in height * minWidth..height * 0.39 ||
@@ -377,12 +459,16 @@ object FuelBoardRaisedDigits {
         ) return null
         val lift = (base - baseline(raised)) / height
         val minHeight = if (compact) 0.34 else 0.43
-        if (raised.height.toDouble() !in height * minHeight..height * 0.76 || lift !in 0.26..0.95 ||
+        if (raised.height.toDouble() !in height * minHeight..height * 0.76 || lift !in 0.26..(if (column) 1.04 else 0.95) ||
             raised.width.toDouble() !in raised.height * 0.35..raised.height * 0.91 ||
             !patch.digitShape(run.last())
         ) return null
         for ((a, b) in run.zipWithNext()) {
-            val spacing = if (a.box == separator || b.box == separator) 0.42 else 0.24
+            val spacing = when {
+                a.box == separator || b.box == separator -> 0.42
+                column && b.box == raised -> 0.36
+                else -> 0.24
+            }
             if ((b.box.left - a.box.right).toDouble() !in -height * 0.11..height * spacing) return null
         }
         val crop = patch.rect
@@ -391,7 +477,7 @@ object FuelBoardRaisedDigits {
             glyphs.any { it !in run && it.box.right > first.left - height * 0.22 &&
                 it.box.left < raised.right + height * (if (compact) 0.07 else 0.28) }
         ) return null
-        return Run(run, height, base, lift)
+        return Run(run, height, base, lift, slope)
     }
 
     private class Patch(val rect: Rect, val lightForeground: Boolean, private val labels: IntArray) {
@@ -513,7 +599,7 @@ object FuelBoardRaisedDigits {
         companion object {
             private const val FOREGROUND = 1
 
-            fun create(rect: Rect, colors: IntArray): Patch? {
+            fun create(rect: Rect, colors: IntArray, column: Boolean): Patch? {
                 if (colors.size != rect.width * rect.height) return null
                 val levels = IntArray(colors.size)
                 val histogram = IntArray(256)
@@ -557,7 +643,8 @@ object FuelBoardRaisedDigits {
                 val w = rect.width
                 val h = rect.height
                 for (i in levels.indices) {
-                    if (i < w || i >= (h - 1) * w || i % w == 0 || i % w == w - 1) {
+                    // The expanded column crop may begin on the divider between two prices.
+                    if ((!column && i < w) || i >= (h - 1) * w || i % w == 0 || i % w == w - 1) {
                         outside++
                         if (levels[i] > threshold) light++
                     }

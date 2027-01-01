@@ -130,6 +130,31 @@ When three views meet these requirements and the complete overview
 survives reconciliation without a conflict, omit the fourth generic
 crop. Other unresolved prices still require the existing retries.
 
+B-BR-PC02-CURRENCY-STACK / BUC-PC02-CURRENCY-STACK. On a vertical board
+the currency marker can shift the printed digits across rows. In a
+column of at least three labelled amounts, validate the price elements
+against their enclosing currency lines and inspect the pixels above
+the cents. The small glyph may sit entirely outside the price box.
+Measure alignment from the large digits and require the raised layout
+on at least three prices before accepting the wider spacing. A detached
+OCR digit must match the actual small glyph box and the strip read.
+Never remove a currency line with any extra words or conflicting
+amounts. Do not use a footnote, label, currency symbol or isolated
+number as the final digit. Keep genuine two-decimal prices unchanged.
+
+B-BR-PC02-CURRENCY-EDGES / BUC-PC02-CURRENCY-EDGES. In the same
+three-row layout, a currency box may touch the leading edge of a price.
+Allow only the separately recognized currency symbol from a matching
+line. Keep any other touching text. Ignore small divider fragments
+clipped at the edge of the crop above the price. A raised numeral can
+sit just above the tops of the large digits. A quote alone supplies
+no value. When two plain prices agree in layout, a third matching ink
+pattern can support the layout even when its text ends in an asterisk.
+Keep the additional numeral-shape check for changing that marked price.
+A quote can nominate a glyph only in a verified currency column.
+If a horizontal line contains such a mark, preserve it for review and
+never drop it as a duplicate of plain price boxes.
+
 B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
 recognizer may omit every separator and every raised last digit. With
 no frame and no assigned price, retry only a repeated vertical stack
@@ -699,6 +724,9 @@ the reserved split. The [extended scenes](../../scripts/ocr-scenes/extended/mani
 also include PNG inputs. The [fractional-price controls](../../scripts/ocr-eval/fractions/README.md)
 pair raised digits with ordinary decimal and non-offer examples. Use the
 same frozen reader for the first exposure and report later tuning separately.
+The [independent check](../../scripts/ocr-eval/fraction-check/README.md) changes
+the prices and product order. Keep the [currency scenes](../../scripts/ocr-scenes/currency/manifest.json)
+separate to distinguish handwritten, LED and printed digits.
 The device receives only the numbered image bytes.
 
 After installing the test APK as above, select the disposable emulator and
@@ -712,4 +740,6 @@ python3 scripts/ocr-eval/device.py extended "$results/extended"
 python3 scripts/ocr-eval/device.py reserve "$results/reserve"
 python3 scripts/ocr-eval/device.py price-order "$results/price-order"
 python3 scripts/ocr-eval/device.py fractions "$results/fractions"
+python3 scripts/ocr-eval/device.py fraction-check "$results/fraction-check"
+python3 scripts/ocr-eval/device.py currency "$results/currency"
 ```

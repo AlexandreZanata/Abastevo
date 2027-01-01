@@ -277,7 +277,109 @@ class FuelBoardRaisedDigitsTest {
         assertTrue(board.tiles().isEmpty())
     }
 
-    private enum class Glyph { SIX, HIGH, RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
+    @Test fun aQuotationMarkInAnotherColumnCannotMakeAnAmbiguousLineDisappear() {
+        for (suffix in listOf("'", "\"")) {
+            val board = Board(width = 550)
+            val first = board.price("6,38", 35, 72, headingAbove = true)
+            board.price("7,48$suffix", 205, 72, headingAbove = true)
+            board.price("5,33", 375, 72, headingAbove = true)
+            val line = Token("6,38 7,48$suffix 5,33", 35, 71, 495, 112)
+            board.tokens += line
+            val updated = FuelBoardRaisedDigits.corrected(board.tokens, mapOf(first to first.copy(text = "6,384")))
+            assertTrue(line in updated)
+            assertTrue(board.tiles().isEmpty())
+        }
+    }
+
+    @Test fun aCurrencyStackReadsHighGlyphsAcrossOffsetsAndRemovesOnlyExactEchoes() {
+        val board = currencyBoard()
+        val tiles = board.tiles()
+        assertEquals(3, tiles.size)
+        val top = tiles.single { it.source.text == "6,38" }
+        assertEquals("6,384", top.replacement("6.384")?.text)
+        assertNull(top.replacement("6,387"))
+        val price = requireNotNull(top.replacement("6,384"))
+        val extras = listOf(Token("R$ 6,39", 165, 50, 342, 88), Token("PIX R$ 6,38", 165, 50, 342, 88))
+        val corrected = FuelBoardRaisedDigits.corrected(board.tokens + extras, mapOf(top.source to price))
+        assertTrue(corrected.none { it.text == "R$ 6,38" })
+        assertTrue(top.source !in corrected && price in corrected && extras.all { it in corrected })
+        assertTrue(corrected.any { it.text == "R$ 5,38" })
+    }
+
+    @Test fun aCurrencyStackCannotUseAReplacedCurrencyLineOrAStrayNumber() {
+        for (tail in listOf(Glyph.ASTERISK, Glyph.NONE, Glyph.NORMAL, Glyph.EXTRA)) {
+            assertTrue(currencyBoard(tail).tiles().isEmpty(), tail.name)
+        }
+        val bad = currencyBoard()
+        bad.tokens += Token("2", 332, 31, 347, 52)
+        assertTrue(bad.tiles().none { it.source.text == "6,38" })
+        val competing = currencyBoard()
+        competing.tokens += Token("R$ 6,89", 165, 50, 342, 88)
+        assertTrue(competing.tiles().none { it.source.text == "6,38" })
+    }
+
+    @Test fun aThinDividerAboveThePriceIsNotPartOfTheRaisedDigit() {
+        val board = currencyBoard()
+        board.divider(120)
+        assertEquals(3, board.tiles().size)
+    }
+
+    @Test fun aTouchingCurrencyBoxMustBelongToAnExactParentLine() {
+        val board = currencyBoard()
+        val sign = board.tokens.indexOfFirst { it.text == "R$" }
+        val currency = board.tokens[sign].copy(right = 232)
+        board.tokens[sign] = currency
+        assertEquals(3, board.tiles().size)
+        board.tokens.removeIf { it.text == "R$ 6,38" }
+        assertTrue(board.tiles().none { it.source.text == "6,38" })
+        board.tokens[sign - 1] = currency.copy(text = "9")
+        assertTrue(board.tiles().none { it.source.text == "6,38" })
+    }
+
+    @Test fun clippedDividerFragmentsAboveRaisedGlyphsAreNotDigits() {
+        val board = currencyBoard()
+        board.divider(119, fragmented = true)
+        assertEquals(3, board.tiles().size)
+    }
+
+    @Test fun aColumnCanPrintTheLastDigitEntirelyAboveTheLargeDigits() {
+        val board = currencyBoard(Glyph.HIGHER)
+        val last = board.tokens.indexOfLast { it.text == "5,38" }
+        board.tokens[last] = board.tokens[last].copy(text = "5,38\"")
+        board.tokens[last + 1] = board.tokens[last + 1].copy(text = "R$ 5,38\"")
+        assertEquals(3, board.tiles().size)
+        val tile = board.tiles().last()
+        assertEquals("5,384", tile.replacement("5.384")?.text)
+        assertNull(tile.replacement("5,38"))
+    }
+
+    @Test fun anUnverifiedStarCanNeverSupplyTheThirdDecimal() {
+        val board = currencyBoard()
+        val i = board.tokens.indexOfLast { it.text == "5,38" }
+        board.tokens[i] = board.tokens[i].copy(text = "5,38*")
+        board.tokens[i + 1] = board.tokens[i + 1].copy(text = "R$ 5,38*")
+        assertEquals(listOf("6,38", "7,48"), board.tiles().map { it.source.text })
+    }
+
+    private fun currencyBoard(tail: Glyph = Glyph.HIGH): Board {
+        val board = Board(width = 420)
+        for ((i, text) in listOf("6,38", "7,48", "5,38").withIndex()) {
+            val y = 50 + 92 * i
+            val x = if (i == 1) 198 else 232
+            val source = board.price(text, x, y, if (i == 2) tail else Glyph.HIGH)
+            val label = listOf("GASOLINA", "ETANOL", "DIESEL S10")[i]
+            board.tokens[board.tokens.lastIndex - 1] = Token(label, 8, y + 4, 142, y + 29)
+            board.tokens[board.tokens.lastIndex] = source.copy(top = y, angle = if (i == 2) -6f else 0f)
+            if (i != 1) {
+                board.tokens += Token("R$ $text", 165, y, source.right, y + 38)
+                board.tokens += Token("R$", 165, y, 204, y + 38)
+            }
+        }
+        board.tokens += Token("4", 332, 32, 347, 53)
+        return board
+    }
+
+    private enum class Glyph { SIX, HIGH, HIGHER, RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
 
     private class Board(invert: Boolean = false, private val width: Int = 360) {
         private val height = 320
@@ -298,6 +400,7 @@ class FuelBoardRaisedDigitsTest {
             draw(DIGITS.getValue(text[3]), left + 70, top, 5)
             when (tail) {
                 Glyph.SIX -> draw(DIGITS.getValue('6'), left + 100, top - 3, 3)
+                Glyph.HIGHER -> draw(DIGITS.getValue('4'), left + 100, top - 21, 3)
                 Glyph.HIGH -> draw(DIGITS.getValue('4'), left + 100, top - 18, 3)
                 Glyph.RAISED -> draw(DIGITS.getValue('4'), left + 100, top - 3, 3)
                 Glyph.NORMAL -> draw(DIGITS.getValue('4'), left + 100, top, 5)
@@ -313,6 +416,12 @@ class FuelBoardRaisedDigitsTest {
                 }
             }
             return token
+        }
+
+        fun divider(y: Int, fragmented: Boolean = false) {
+            for (i in y..y + 2) for (x in 0 until width) {
+                if (!fragmented || x % 20 < 16) raster[i * width + x] = foreground
+            }
         }
 
         fun joinCents(left: Int, top: Int) {

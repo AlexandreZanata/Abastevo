@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "87d9b6fbbd90",
+        "change": "dc4a52198e24",
         "as": "pending",
-        "why": "Verify jointly clipped fractions before skipping a fourth crop. Match repeated sixes against the original price and normalized strip, coalesce overlapping price elements and check wide strips against the median slope. Run the fractional-price controls and compare latency, exact pairs and payment warnings."
+        "why": "Verify exact currency echoes and independent strip confirmation of raised digits across labelled rows. Check divider fragments and currency boxes touching a price. Preserve conflicts, explicit zeroes and ambiguous horizontal quotations for manual choice."
       }
     },
     "rules-community": {
@@ -4124,6 +4124,13 @@
       "what": "Verify jointly clipped fractions before skipping a fourth crop. Match repeated sixes against the original price and normalized strip, coalesce overlapping price elements and check wide strips against the median slope. Run the fractional-price controls and compare latency, exact pairs and payment warnings.",
       "risk": "high",
       "since": "4c79fbf78"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Verify exact currency echoes and independent strip confirmation of raised digits across labelled rows. Check divider fragments and currency boxes touching a price. Preserve conflicts, explicit zeroes and ambiguous horizontal quotations for manual choice.",
+      "risk": "high",
+      "since": "22db31f58"
     },
     {
       "unit": "rules-community",
