@@ -14627,3 +14627,80 @@ AV-014385	add	landing	css	.invite-info span span	landing/static/assets/styles.cs
 AV-014386	add	landing	css	.invite-phone	landing/static/assets/styles.css
 AV-014387	add	landing	css	.invite-phone img	landing/static/assets/styles.css
 AV-014388	add	landing	renderer	writeCalculatorPlay	landing/scripts/build.mjs
+AV-012462	move	landing	css	.landing-home .market-feature	landing/static/assets/market-feature.css
+AV-012463	move	landing	css	.landing-home .mf-links a:first-child	landing/static/assets/market-feature.css
+AV-012464	retire	landing	css	.landing-home .market-feature figure	landing/static/assets/styles.css
+AV-012465	move	landing	css	.mf-total strong	landing/static/assets/market-feature.css
+AV-012466	move	landing	css	.mf-links svg	landing/static/assets/market-feature.css
+AV-012467	move	landing	css	.landing-home .mf-links a:hover	landing/static/assets/market-feature.css
+AV-012618	move	landing	css	.landing-home .market-feature h2	landing/static/assets/market-feature.css
+AV-012619	move	landing	css	.landing-home .market-feature p	landing/static/assets/market-feature.css
+AV-012620	move	landing	css	.landing-home .market-feature small	landing/static/assets/market-feature.css
+AV-012621	move	landing	css	.mf-brand	landing/static/assets/market-feature.css
+AV-012622	move	landing	css	.landing-home .mf-links	landing/static/assets/market-feature.css
+AV-012623	move	landing	css	.landing-home .mf-links a	landing/static/assets/market-feature.css
+AV-012624	move	landing	css	.mf-title	landing/static/assets/market-feature.css
+AV-012625	move	landing	css	.mf-panel	landing/static/assets/market-feature.css
+AV-012626	move	landing	css	.mf-brand span	landing/static/assets/market-feature.css
+AV-012627	move	landing	css	.mf-brand svg	landing/static/assets/market-feature.css
+AV-012628	move	landing	css	.mf-map	landing/static/assets/market-feature.css
+AV-012629	move	landing	css	.mf-source	landing/static/assets/market-feature.css
+AV-012630	move	landing	css	.mf-total	landing/static/assets/market-feature.css
+AV-012631	move	landing	css	.mf-total span	landing/static/assets/market-feature.css
+AV-012632	retire	landing	renderer	marketFeature.bars	landing/scripts/content/market-feature.mjs
+AV-012633	retire	landing	renderer	marketFeature.growth	landing/scripts/content/market-feature.mjs
+AV-014389	add	landing	css	.market-feature .mf-stage[hidden]	landing/static/assets/market-feature.css
+AV-014390	add	landing	css	.market-feature [hidden]	landing/static/assets/market-feature.css
+AV-014391	add	landing	css	.market-feature h2 span	landing/static/assets/market-feature.css
+AV-014392	add	landing	css	.mf-copy	landing/static/assets/market-feature.css
+AV-014393	add	landing	css	.mf-copy small	landing/static/assets/market-feature.css
+AV-014394	add	landing	css	.mf-copy small svg	landing/static/assets/market-feature.css
+AV-014395	add	landing	css	.mf-df	landing/static/assets/market-feature.css
+AV-014396	add	landing	css	.mf-df:hover	landing/static/assets/market-feature.css
+AV-014397	add	landing	css	.mf-explorer	landing/static/assets/market-feature.css
+AV-014398	add	landing	css	.mf-leader	landing/static/assets/market-feature.css
+AV-014399	add	landing	css	.mf-lights ellipse	landing/static/assets/market-feature.css
+AV-014400	add	landing	css	.mf-links	landing/static/assets/market-feature.css
+AV-014401	add	landing	css	.mf-links a	landing/static/assets/market-feature.css
+AV-014402	add	landing	css	.mf-over[href]	landing/static/assets/market-feature.css
+AV-014403	add	landing	css	.mf-pin path	landing/static/assets/market-feature.css
+AV-014404	add	landing	css	.mf-shadow	landing/static/assets/market-feature.css
+AV-014405	add	landing	css	.mf-stage	landing/static/assets/market-feature.css
+AV-014406	add	landing	css	.mf-surface	landing/static/assets/market-feature.css
+AV-014407	add	landing	css	.mf-tip	landing/static/assets/market-feature.css
+AV-014408	add	landing	css	.mf-title svg	landing/static/assets/market-feature.css
+AV-014409	add	landing	css	.mf-tools	landing/static/assets/market-feature.css
+AV-014410	add	landing	css	.mf-tools button	landing/static/assets/market-feature.css
+AV-014411	add	landing	css	.mf-tools button:hover	landing/static/assets/market-feature.css
+AV-014412	add	landing	css	.mf-tools select	landing/static/assets/market-feature.css
+AV-014413	add	landing	css	.mf-tools span	landing/static/assets/market-feature.css
+AV-014414	add	landing	css	.mf-tools:has(span[hidden] + button[hidden]) select	landing/static/assets/market-feature.css
+AV-014415	add	landing	css	.mf-total :is([data-direction=flat], [data-direction=none]) b	landing/static/assets/market-feature.css
+AV-014416	add	landing	css	.mf-total [data-direction=down] b	landing/static/assets/market-feature.css
+AV-014417	add	landing	css	.mf-total [data-direction=down] b::before	landing/static/assets/market-feature.css
+AV-014418	add	landing	css	.mf-total [data-direction=flat] b::before	landing/static/assets/market-feature.css
+AV-014419	add	landing	css	.mf-total [data-direction=none] b	landing/static/assets/market-feature.css
+AV-014420	add	landing	css	.mf-total [data-direction=none] b::before	landing/static/assets/market-feature.css
+AV-014421	add	landing	css	.mf-total b	landing/static/assets/market-feature.css
+AV-014422	add	landing	css	.mf-total b::before	landing/static/assets/market-feature.css
+AV-014423	add	landing	css	@keyframes mf-lift	landing/static/assets/market-feature.css
+AV-014424	add	landing	css	from	landing/static/assets/market-feature.css
+AV-014425	add	landing	renderer	marketFeature.options	landing/scripts/content/market-feature.mjs
+AV-014426	add	landing	renderer	relief	landing/scripts/content/market-feature.mjs
+AV-014427	add	landing	renderer	init	landing/src/market-feature.ts
+AV-014428	add	landing	renderer	init.choose	landing/src/market-feature.ts
+AV-014429	add	landing	renderer	init.load	landing/src/market-feature.ts
+AV-014430	add	landing	renderer	init.load.light	landing/src/market-feature.ts
+AV-014431	add	landing	renderer	init.load.path	landing/src/market-feature.ts
+AV-014432	add	landing	renderer	init.preview	landing/src/market-feature.ts
+AV-014433	add	landing	token	--mint	landing/static/assets/market-feature.css
+AV-012631	move	landing	css	.mf-total > span	landing/static/assets/market-feature.css
+AV-014413	move	landing	css	.mf-tools > span	landing/static/assets/market-feature.css
+AV-014417	move	landing	css	.mf-total [data-direction=down] svg	landing/static/assets/market-feature.css
+AV-014418	retire	landing	css	.mf-total [data-direction=flat] b::before	landing/static/assets/market-feature.css
+AV-014420	move	landing	css	.mf-total [data-direction=none] svg	landing/static/assets/market-feature.css
+AV-014422	move	landing	css	.mf-total b svg	landing/static/assets/market-feature.css
+AV-014434	add	landing	css	.mf-short	landing/static/assets/market-feature.css
+AV-014435	add	landing	css	.mf-total [data-direction=up] svg	landing/static/assets/market-feature.css
+AV-014436	add	landing	css	.mf-wide	landing/static/assets/market-feature.css
+AV-014437	add	landing	css	.mf-pin	landing/static/assets/market-feature.css

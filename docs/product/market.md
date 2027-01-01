@@ -34,6 +34,19 @@ coverage, national and municipal balances and visual output. Reapplying the
 same release must be deterministic. Failure and concurrent preparation leave
 the previous edition readable. Restore a retained manifest to roll back.
 
+## Public homepage map
+
+B-BR-MARKET-04. The Portuguese homepage reports official stock for Brazil
+and each UF from one edition. Use the same annual comparison as the public
+pages. A missing comparison, a zero base and a stable month are distinct.
+Only enable the map for a matching national mesh and 27 matching totals.
+The local selection never requests location, sends a query or spends a use.
+
+BUC-MARKET-04. A reader starts at Brazil, chooses a state on the map or in
+the list, then returns to Brazil. Hover only previews the name. A failed
+map preserves the list. Without scripts the national summary and both links
+remain available. Without a published edition the whole section is absent.
+
 ## Explore with a free account
 
 [Mercado Pro](market-pro.md) adds a no-card trial and a professional

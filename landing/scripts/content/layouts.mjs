@@ -1104,7 +1104,7 @@ export function renderHomeMain(template, site, locale, storeState) {
     .replace(/<!-- HOME_FISCAL -->([\s\S]*?)<!-- \/HOME_FISCAL -->/, (_, link) => site.registry.has('/fiscal/') ? link : '')
     .replace('<!-- HOME_MARKET -->', () => {
       if (!site.market || locale.prefix) return '';
-      return marketFeature(site.market, CARD_ARROW);
+      return marketFeature(site.market, CARD_ARROW, locale);
     })
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))

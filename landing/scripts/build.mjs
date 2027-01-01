@@ -413,7 +413,7 @@ export function build(options = {}) {
         addRoadAsset(name, content);
         return './' + roadAssets.get(name).name;
       });
-      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css']) {
+      for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css', 'market-feature.css', 'market-feature.js']) {
         const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
         addRoadAsset(name, content);
@@ -730,6 +730,12 @@ export function build(options = {}) {
         '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/brand/favicon.svg?v=2" media="(prefers-color-scheme: light)">',
       ].join('\n  '));
 
+      // The Portuguese feature uses only the public national mesh, never the Pro client.
+      if (destRel === 'index.html' && site.market) {
+        html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/market-feature.css">
+  <script type="module" src="/assets/market-feature.js"></script>
+</head>`);
+      }
       // Asset reference rewrites
       if (html.includes('/assets/styles.css')) html = html.replace('</title>', '</title>\n' + fontHints);
       if (destRel === 'fiscal/index.html') {

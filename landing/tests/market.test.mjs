@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { addMarketPages, priceDestination, priceRoutes } from '../scripts/content/market-data.mjs';
 import { loadSite } from '../scripts/content/site.mjs';
+import { fleetSummary, marketFeature } from '../scripts/content/market-feature.mjs';
 import { historyChart, percent, renderMarket } from '../scripts/content/market.mjs';
 
 test('a price link needs the matching exported geography, including after rollback', () => {
@@ -65,4 +66,32 @@ test('a state with an incomplete series keeps the known value, source and price 
   assert.match(html, /&lt;script&gt;test/);
   assert.match(html, /href="\/consultar\/"/);
   assert.doesNotMatch(html, /NaN|Infinity|<script>test|<polyline/);
+});
+
+test('the home distinguishes no comparison, zero base, stability, decline and growth', () => {
+  const sample = annual => fleetSummary({ id: 'DF', total: 1234, annual }, { prefix: '' });
+  assert.deepEqual(sample(null), {
+    title: 'Frota registrada no Distrito Federal', total: '1.234', change: 'Sem dados para comparação', direction: 'none',
+  });
+  assert.equal(sample({ delta: 1234, percent: null }).change, 'Base zero · sem percentual');
+  for (const [delta, rate, direction, change] of [
+    [-14, -1.12, 'down', '−1,12%'], [0, 0, 'flat', '0%'], [34, 2.8333, 'up', '+2,83%'],
+  ]) {
+    const summary = sample({ delta, percent: rate });
+    assert.equal(summary.direction, direction);
+    assert.equal(summary.change, change);
+  }
+});
+
+test('the homepage selector and static Brazil summary belong to the published edition', () => {
+  const root = new URL('../', import.meta.url).pathname;
+  const { market, defaultLocale } = loadSite(root, { marketDir: path.resolve(root, '../backend/internal/modules/market/snapshot/data') });
+  const html = marketFeature(market, '', defaultLocale);
+  assert.ok(html.includes('Senatran · ' + market.month));
+  assert.ok(html.includes('>' + market.places.BR.total.toLocaleString('pt-BR') + '</strong>'));
+  assert.equal(market.children.get('BR').length, 27);
+  const options = [...html.matchAll(/<option value="(\w+)"[^>]+data-count="(\d+)"/g)];
+  const expected = [market.places.BR, ...market.children.get('BR')];
+  assert.deepEqual(options.map(([, id, count]) => [id, Number(count)]), expected.map(place => [place.id, place.total]));
+  assert.doesNotMatch(html, /market-pro\.js|market-cities|mf-graphic/);
 });

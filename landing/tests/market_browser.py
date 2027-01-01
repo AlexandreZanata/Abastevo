@@ -5,6 +5,7 @@ import os
 import shutil
 from pathlib import Path
 
+from market_feature_browser import check_homepage
 from playwright.sync_api import expect, sync_playwright
 
 ROUTES = {
@@ -184,6 +185,7 @@ if __name__ == "__main__":
         check_layout(page, args.capture)
         print("Layouts, touch targets, zoom and large states passed", flush=True)
         journey(page)
+        check_homepage(browser, origin)
         print("Home, price portal, API, 404 and history passed", flush=True)
         find(page)
         if args.runtime_prices:
