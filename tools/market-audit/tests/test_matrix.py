@@ -9,6 +9,7 @@ import time
 import unittest
 import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
 
 from support import HOME, READER, Case, needs_namespaces, needs_reader
 from test_replay import Replay
@@ -268,6 +269,21 @@ class Process(Replay):
                 self.assertEqual(json.loads(err)["class"], "interrupted")
                 self.assert_none_left(0)
                 self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_a_signal_before_the_block_stops_the_reader_at_once(self):
+        """Otherwise it writes until the audit ends, also into a removed folder."""
+        bench = SimpleNamespace(reader=SimpleNamespace(prefix=[]))
+        child = matrix.started(bench, ["sleep", "60"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.addCleanup(child.listen)
+        with (
+            unittest.mock.patch.object(child, "listen", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+            child,
+        ):
+            self.fail("the block may not begin")
+        self.assertEqual(child.returncode, -signal.SIGKILL)
 
     def test_a_reader_ends_with_the_audit_that_started_it(self):
         """After SIGKILL nobody removes the folder, but no reader may stay behind."""
