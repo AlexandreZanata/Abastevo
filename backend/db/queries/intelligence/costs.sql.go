@@ -11,6 +11,84 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ConsumptionAssetTrips = `-- name: ConsumptionAssetTrips :many
+SELECT t.id::text AS trip_id,
+ t.occurred_at AS started_at,
+ f.occurred_at AS finished_at,
+ COALESCE(m.kind,'')::text AS meter_kind,
+ COALESCE(sr.value,0)::bigint AS start_value,
+ COALESCE(er.value,0)::bigint AS end_value,
+ (t.meter_id IS NOT NULL AND f.meter_id=t.meter_id AND t.segment_id IS NOT NULL AND f.segment_id=t.segment_id
+  AND t.reading_id IS NOT NULL AND f.reading_id IS NOT NULL
+  AND sr.id IS NOT NULL AND er.id IS NOT NULL
+  AND org_meter_reading_state(t.org_id,t.meter_id,t.reading_id)='VALID'
+  AND org_meter_reading_state(f.org_id,f.meter_id,f.reading_id)='VALID'
+  AND er.value>=sr.value)::boolean AS readings_valid
+FROM org_trips t
+JOIN org_trip_finishes f ON (f.org_id,f.trip_id)=(t.org_id,t.id)
+LEFT JOIN org_meters m ON (m.org_id,m.id)=(t.org_id,t.meter_id)
+LEFT JOIN org_meter_readings sr ON (sr.org_id,sr.meter_id,sr.id)=(t.org_id,t.meter_id,t.reading_id)
+LEFT JOIN org_meter_readings er ON (er.org_id,er.meter_id,er.id)=(f.org_id,f.meter_id,f.reading_id)
+WHERE t.org_id=$1::text::uuid
+ AND t.asset_id=$2::text::uuid
+ AND t.state='COMPLETED'
+ AND t.occurred_at<$3::timestamptz
+ AND f.occurred_at>$4::timestamptz
+ORDER BY t.occurred_at,t.id
+`
+
+type ConsumptionAssetTripsParams struct {
+	OrgID       string             `json:"org_id"`
+	AssetID     string             `json:"asset_id"`
+	WindowEnd   pgtype.Timestamptz `json:"window_end"`
+	WindowStart pgtype.Timestamptz `json:"window_start"`
+}
+
+type ConsumptionAssetTripsRow struct {
+	TripID        string             `json:"trip_id"`
+	StartedAt     pgtype.Timestamptz `json:"started_at"`
+	FinishedAt    pgtype.Timestamptz `json:"finished_at"`
+	MeterKind     string             `json:"meter_kind"`
+	StartValue    int64              `json:"start_value"`
+	EndValue      int64              `json:"end_value"`
+	ReadingsValid bool               `json:"readings_valid"`
+}
+
+// BR-FUEL-037 (SCR-FUEL-08): completed non-cancelled trips overlapping the
+// requested span window for one asset, with valid same-meter usage when known.
+func (q *Queries) ConsumptionAssetTrips(ctx context.Context, arg ConsumptionAssetTripsParams) ([]ConsumptionAssetTripsRow, error) {
+	rows, err := q.db.Query(ctx, ConsumptionAssetTrips,
+		arg.OrgID,
+		arg.AssetID,
+		arg.WindowEnd,
+		arg.WindowStart,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConsumptionAssetTripsRow
+	for rows.Next() {
+		var i ConsumptionAssetTripsRow
+		if err := rows.Scan(
+			&i.TripID,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.MeterKind,
+			&i.StartValue,
+			&i.EndValue,
+			&i.ReadingsValid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ConsumptionVehicles = `-- name: ConsumptionVehicles :many
 SELECT a.id::text AS id,a.name,COALESCE(NULLIF(a.plate,''),a.fleet_number)::text AS identifier
 FROM org_assets a

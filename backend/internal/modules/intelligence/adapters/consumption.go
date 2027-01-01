@@ -15,6 +15,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -146,9 +147,130 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 		if q.AssetID != "" {
 			out.Spans = consumptionSpanViews(spans, when)
+			if err := allocateConsumptionToTrips(ctx, queries, org, q.AssetID, out.Spans); err != nil {
+				return out, err
+			}
 		}
 		return out, nil
 	})
+}
+
+const (
+	tripAllocatedLabel = "alocado"
+	tripAllocated      = "ALLOCATED"
+	tripInsufficient   = "INSUFFICIENT_DATA"
+)
+
+// allocateConsumptionToTrips adds BR-FUEL-037 attributions to each computed
+// span of one asset. Imported spans and spans without exact instants are not
+// allocated. Touching trips are attributed by the largest-remainder rule
+// (BR-MONEY-007) and missing evidence keeps every touching trip insufficient.
+func allocateConsumptionToTrips(ctx context.Context, queries *intelligence.Queries, org, asset string, views []app.ConsumptionSpanView) error {
+	var start, end time.Time
+	for _, v := range views {
+		if v.Imported || v.OpenedAt.IsZero() || v.ClosedAt.IsZero() {
+			continue
+		}
+		if start.IsZero() || v.OpenedAt.Before(start) {
+			start = v.OpenedAt
+		}
+		if end.IsZero() || v.ClosedAt.After(end) {
+			end = v.ClosedAt
+		}
+	}
+	if start.IsZero() || !end.After(start) {
+		return nil
+	}
+	rows, err := queries.ConsumptionAssetTrips(ctx, intelligence.ConsumptionAssetTripsParams{OrgID: org, AssetID: asset,
+		WindowStart: pgtype.Timestamptz{Time: start, Valid: true}, WindowEnd: pgtype.Timestamptz{Time: end, Valid: true}})
+	if err != nil {
+		return err
+	}
+	applyTripAllocations(views, rows)
+	return nil
+}
+
+func applyTripAllocations(views []app.ConsumptionSpanView, trips []intelligence.ConsumptionAssetTripsRow) {
+	for i := range views {
+		v := &views[i]
+		if v.Imported || v.OpenedAt.IsZero() || v.ClosedAt.IsZero() {
+			continue
+		}
+		var touching []intelligence.ConsumptionAssetTripsRow
+		for _, t := range trips {
+			if t.StartedAt.Time.Before(v.ClosedAt) && t.FinishedAt.Time.After(v.OpenedAt) {
+				touching = append(touching, t)
+			}
+		}
+		if len(touching) == 0 {
+			continue
+		}
+		if v.Reason != "" {
+			for _, t := range touching {
+				v.TripAllocations = append(v.TripAllocations, app.ConsumptionTripAllocation{TripID: t.TripID, Status: tripInsufficient, Reason: v.Reason})
+			}
+			continue
+		}
+		expected := "ODOMETER"
+		if v.Basis == "HOURS" {
+			expected = "HOUR_METER"
+		}
+		shares := make([]intel.TripShareInput, 0, len(touching))
+		usages := make([]int64, len(touching))
+		reasons := make([]string, len(touching))
+		var totalUsage int64
+		failed := false
+		for ti, t := range touching {
+			reason := ""
+			if t.MeterKind != expected {
+				reason = "METHOD_UNSUPPORTED"
+			} else if !t.ReadingsValid || t.EndValue <= t.StartValue {
+				reason = "READING_MISSING"
+			}
+			if reason != "" {
+				failed = true
+				reasons[ti] = reason
+				continue
+			}
+			usages[ti] = t.EndValue - t.StartValue
+			totalUsage += usages[ti]
+			shares = append(shares, intel.TripShareInput{TripID: t.TripID, DistanceM: usages[ti]})
+		}
+		if !failed && totalUsage > v.Usage {
+			failed = true
+			for ti := range touching {
+				reasons[ti] = "METHOD_UNSUPPORTED"
+			}
+		}
+		if failed {
+			for ti, t := range touching {
+				reason := reasons[ti]
+				if reason == "" {
+					reason = "READING_MISSING"
+				}
+				v.TripAllocations = append(v.TripAllocations, app.ConsumptionTripAllocation{TripID: t.TripID, Status: tripInsufficient, Reason: reason})
+			}
+			continue
+		}
+		parts, unassigned, err := intel.AllocateIntervalToTrips(v.QuantityMilli, v.CostCentavos, v.Usage, shares)
+		if err != nil {
+			for _, t := range touching {
+				v.TripAllocations = append(v.TripAllocations, app.ConsumptionTripAllocation{TripID: t.TripID, Status: tripInsufficient, Reason: "METHOD_UNSUPPORTED"})
+			}
+			continue
+		}
+		for pi, part := range parts {
+			if part.TripID == "UNASSIGNED" {
+				continue
+			}
+			v.TripAllocations = append(v.TripAllocations, app.ConsumptionTripAllocation{TripID: part.TripID, Label: tripAllocatedLabel, Status: tripAllocated,
+				Usage: usages[pi], QuantityMilli: part.QuantityMilli, CostCentavos: part.CostCentavos})
+		}
+		if unassigned.TripID == "UNASSIGNED" && v.Usage-totalUsage > 0 {
+			v.UnassignedAllocation = &app.ConsumptionTripAllocation{Label: tripAllocatedLabel, Status: tripAllocated,
+				Usage: v.Usage - totalUsage, QuantityMilli: unassigned.QuantityMilli, CostCentavos: unassigned.CostCentavos}
+		}
+	}
 }
 
 func consumptionBasis(hours bool) string {

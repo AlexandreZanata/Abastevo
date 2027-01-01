@@ -64,6 +64,14 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
       make(row, 'p', '', s.reason ? `Sem consumo: ${REASON[s.reason]}.`
         : `${rate(s, state.authority?.consumptionPer100)} · ${usage(s)} com ${quantity(s.quantity, 'L')} e ${money(s.cost)} em ${plural(s.fuelings, 'abastecimento', 'abastecimentos')}`);
       make(row, 'p', '', `Medidor de ${reading(hours, s.from)} a ${reading(hours, s.to)}`, 'field-help');
+      for (const a of s.allocations) {
+        if (a.status === 'ALLOCATED') make(row, 'p', '', `Viagem ${a.tripId} — ${a.label}: ${usage({ ...s, usage: a.usage })} · ${quantity(a.quantity, 'L')} · ${money(a.cost)}`, 'field-help');
+        else make(row, 'p', '', `Viagem ${a.tripId} — sem dados suficientes: ${(REASON as Record<string, string>)[a.reason] ?? a.reason}`, 'field-help');
+      }
+      if (s.unassigned) {
+        const a = s.unassigned;
+        make(row, 'p', '', `Sem viagem atribuída — ${a.label}: ${usage({ ...s, usage: a.usage })} · ${quantity(a.quantity, 'L')} · ${money(a.cost)}`, 'field-help');
+      }
     }
     caption.focus();
   }

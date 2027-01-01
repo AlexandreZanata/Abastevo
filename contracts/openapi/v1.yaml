@@ -80564,6 +80564,25 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         fuelings: {type: integer, minimum: 1}
         reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+        trip_allocations:
+          type: array
+          maxItems: 100
+          description: Attributed trips touching the interval, by largest remainder (BR-FUEL-037). Labelled allocated, never measured.
+          items: {$ref: '#/components/schemas/EnterpriseConsumptionTripAllocation'}
+        unassigned_allocation:
+          $ref: '#/components/schemas/EnterpriseConsumptionTripAllocation'
+    EnterpriseConsumptionTripAllocation:
+      type: object
+      additionalProperties: false
+      required: [label, status, usage, quantity_milli, cost_centavos]
+      properties:
+        trip_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        label: {type: string, enum: ['', alocado], description: "'alocado' for an allocated attribution; empty when insufficient data."}
+        status: {type: string, enum: [ALLOCATED, INSUFFICIENT_DATA]}
+        reason: {type: string, description: Reason when the trip touches an interval without enough data.}
+        usage: {type: integer, format: int64, minimum: 0}
+        quantity_milli: {type: integer, format: int64, minimum: 0}
+        cost_centavos: {type: integer, format: int64, minimum: 0}
     EnterpriseConsumptionMonth:
       type: object
       additionalProperties: false

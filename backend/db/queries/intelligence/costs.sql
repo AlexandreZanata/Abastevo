@@ -91,6 +91,33 @@ WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR 
   OR EXISTS(SELECT 1 FROM org_imported_fuelings i WHERE (i.org_id,i.asset_id)=(a.org_id,a.id)))
 ORDER BY a.name COLLATE "C",a.id LIMIT sqlc.arg(row_limit)::int;
 
+-- name: ConsumptionAssetTrips :many
+-- BR-FUEL-037 (SCR-FUEL-08): completed non-cancelled trips overlapping the
+-- requested span window for one asset, with valid same-meter usage when known.
+SELECT t.id::text AS trip_id,
+ t.occurred_at AS started_at,
+ f.occurred_at AS finished_at,
+ COALESCE(m.kind,'')::text AS meter_kind,
+ COALESCE(sr.value,0)::bigint AS start_value,
+ COALESCE(er.value,0)::bigint AS end_value,
+ (t.meter_id IS NOT NULL AND f.meter_id=t.meter_id AND t.segment_id IS NOT NULL AND f.segment_id=t.segment_id
+  AND t.reading_id IS NOT NULL AND f.reading_id IS NOT NULL
+  AND sr.id IS NOT NULL AND er.id IS NOT NULL
+  AND org_meter_reading_state(t.org_id,t.meter_id,t.reading_id)='VALID'
+  AND org_meter_reading_state(f.org_id,f.meter_id,f.reading_id)='VALID'
+  AND er.value>=sr.value)::boolean AS readings_valid
+FROM org_trips t
+JOIN org_trip_finishes f ON (f.org_id,f.trip_id)=(t.org_id,t.id)
+LEFT JOIN org_meters m ON (m.org_id,m.id)=(t.org_id,t.meter_id)
+LEFT JOIN org_meter_readings sr ON (sr.org_id,sr.meter_id,sr.id)=(t.org_id,t.meter_id,t.reading_id)
+LEFT JOIN org_meter_readings er ON (er.org_id,er.meter_id,er.id)=(f.org_id,f.meter_id,f.reading_id)
+WHERE t.org_id=sqlc.arg(org_id)::text::uuid
+ AND t.asset_id=sqlc.arg(asset_id)::text::uuid
+ AND t.state='COMPLETED'
+ AND t.occurred_at<sqlc.arg(window_end)::timestamptz
+ AND f.occurred_at>sqlc.arg(window_start)::timestamptz
+ORDER BY t.occurred_at,t.id;
+
 -- name: CostParts :many
 -- B-BR-EMP-802: the parts by vehicle of the splits known at the cutoff. A split
 -- counts only while the approval that it divided is the last review entry.

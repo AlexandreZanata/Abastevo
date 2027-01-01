@@ -540,6 +540,18 @@ type ConsumptionVehicle struct {
 	Waiting    ConsumptionWaiting `json:"waiting"`
 }
 
+// ConsumptionTripAllocation attributes part of a consumption interval to a trip
+// using BR-MONEY-007 largest-remainder division (BR-FUEL-037). Never labelled "measured".
+type ConsumptionTripAllocation struct {
+	TripID        string `json:"trip_id,omitempty"`
+	Label         string `json:"label"`
+	Status        string `json:"status"`
+	Reason        string `json:"reason,omitempty"`
+	Usage         int64  `json:"usage"`
+	QuantityMilli int64  `json:"quantity_milli"`
+	CostCentavos  int64  `json:"cost_centavos"`
+}
+
 type ConsumptionSpanView struct {
 	Basis          string    `json:"basis"`
 	Product        string    `json:"product"`
@@ -556,11 +568,13 @@ type ConsumptionSpanView struct {
 	// Imported says that some fueling of the span was declared in a sheet. A
 	// day replaces the hour of an end that has none, and an imported closing
 	// fueling is named by its batch and line instead of a fueling record.
-	Imported       bool   `json:"imported,omitempty"`
-	OpenedDay      string `json:"opened_day,omitempty"`
-	ClosedDay      string `json:"closed_day,omitempty"`
-	ClosedByImport string `json:"closed_by_import_id,omitempty"`
-	ClosedByLine   int32  `json:"closed_by_line,omitempty"`
+	Imported             bool                        `json:"imported,omitempty"`
+	OpenedDay            string                      `json:"opened_day,omitempty"`
+	ClosedDay            string                      `json:"closed_day,omitempty"`
+	ClosedByImport       string                      `json:"closed_by_import_id,omitempty"`
+	ClosedByLine         int32                       `json:"closed_by_line,omitempty"`
+	TripAllocations      []ConsumptionTripAllocation `json:"trip_allocations,omitempty"`
+	UnassignedAllocation *ConsumptionTripAllocation  `json:"unassigned_allocation,omitempty"`
 }
 
 // ConsumptionMonth is the fuel cost of one month: approved records and imported

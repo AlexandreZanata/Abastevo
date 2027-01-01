@@ -51,17 +51,35 @@ function parseVehicle(raw: unknown) {
   return { id: v.asset_id, name: v.name, identifier: v.identifier, totals,
     waiting: { since: waiting.since ?? '', sinceDay: waiting.since_day ?? '', fuelings: waiting.fuelings, reason } };
 }
+function parseAllocation(raw: unknown, tripRequired: boolean) {
+  const v = record(raw);
+  check(typeof v.label === 'string' && (v.status === 'ALLOCATED' || v.status === 'INSUFFICIENT_DATA') && amount(v.usage) && amount(v.quantity_milli) && amount(v.cost_centavos));
+  if (tripRequired) check(isUuid(v.trip_id));
+  else check(v.trip_id === undefined && v.status === 'ALLOCATED');
+  if (v.status === 'ALLOCATED') {
+    check(v.label === 'alocado' && v.reason === undefined);
+    return { tripId: v.trip_id as string | undefined, label: v.label, status: v.status, reason: '' as Reason | '', usage: v.usage, quantity: v.quantity_milli, cost: v.cost_centavos };
+  }
+  check(v.label === '' && known(REASON, v.reason) && v.usage === 0 && v.quantity_milli === 0 && v.cost_centavos === 0);
+  return { tripId: v.trip_id as string, label: v.label, status: v.status, reason: v.reason as Reason, usage: v.usage, quantity: v.quantity_milli, cost: v.cost_centavos };
+}
 function parseSpan(raw: unknown) {
   const v = record(raw);
   // What closed the span is a fueling record or a line of a batch, never both.
   check(instant(v.opened_at) && instant(v.closed_at) && flag(v.imported) && date(v.opened_day) && date(v.closed_day) && (v.closed_by_import_id === undefined
     ? isUuid(v.closed_by_fueling_id) && v.closed_by_line === undefined && v.closed_day === undefined
     : isUuid(v.closed_by_import_id) && amount(v.closed_by_line) && v.closed_by_fueling_id === undefined && v.imported) && (v.opened_day === undefined || v.imported) && amount(v.opening_reading) && amount(v.closing_reading) &&
-    amount(v.fuelings) && v.fuelings > 0 && (v.reason === undefined || known(REASON, v.reason)));
+    amount(v.fuelings) && v.fuelings > 0 && (v.reason === undefined || known(REASON, v.reason)) &&
+    (v.trip_allocations === undefined || Array.isArray(v.trip_allocations)) && (v.trip_allocations === undefined || v.trip_allocations.length <= 100));
   const reason: Reason | '' = v.reason ?? '';
   const figure = figures(v, !reason);
   check(reason || v.closing_reading - v.opening_reading === figure.usage);
-  return { ...figure, imported: !!v.imported, opened: v.opened_at, closed: v.closed_at, openedDay: v.opened_day ?? '', closedDay: v.closed_day ?? '', from: v.opening_reading, to: v.closing_reading, fuelings: v.fuelings, reason };
+  const allocations = (v.trip_allocations ?? []).map(item => parseAllocation(item, true));
+  const unassigned = v.unassigned_allocation === undefined ? undefined : parseAllocation(v.unassigned_allocation, false);
+  if (reason) check(allocations.every(a => a.status === 'INSUFFICIENT_DATA') && unassigned === undefined);
+  else check(allocations.every(a => reason === '' && (a.status === 'ALLOCATED' || a.reason === 'READING_MISSING' || a.reason === 'METHOD_UNSUPPORTED')));
+  return { ...figure, imported: !!v.imported, opened: v.opened_at, closed: v.closed_at, openedDay: v.opened_day ?? '', closedDay: v.closed_day ?? '', from: v.opening_reading, to: v.closing_reading,
+    fuelings: v.fuelings, reason, allocations, unassigned };
 }
 // Approved records and imported history are two amounts and are never added.
 function parseMonth(raw: unknown) {
