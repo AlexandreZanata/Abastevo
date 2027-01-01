@@ -20,6 +20,9 @@ const (
 	ReasonGrantExpired  = "grant-expired"
 	ReasonRouteUnpinned = "route-unpinned"
 
+	ReasonReadingExpired = "reading-expired"
+	ReasonReadingAhead   = "reading-ahead"
+
 	StatusAvailable   = "AVAILABLE"
 	StatusUnavailable = "UNAVAILABLE"
 	StatusUnknown     = "UNKNOWN"
@@ -54,6 +57,8 @@ type Config struct {
 	CredentialEnv  string
 	Scope          string
 	GrantExpiresAt time.Time
+	// StatusFreshFor is how long a reading of this source stays current.
+	StatusFreshFor time.Duration
 }
 
 // ConfigError names the refused field. It never carries secrets.
@@ -174,6 +179,9 @@ func Validate(c Config) error {
 	if c.GrantExpiresAt.IsZero() {
 		return &ConfigError{Field: "grant_expires_at"}
 	}
+	if c.StatusFreshFor <= 0 {
+		return &ConfigError{Field: "status_fresh_for"}
+	}
 	return nil
 }
 
@@ -264,7 +272,9 @@ func (cl *Client) call(ctx context.Context, operation, locationID string) (Respo
 }
 
 // Status reads one typed location state. UNKNOWN is returned as-is,
-// never upgraded; faults refuse without data.
+// never upgraded; faults refuse without data. A reading that is no longer
+// current, or that says a later time than this clock, answers UNKNOWN with
+// its own time (B-BR-EV-15).
 func (cl *Client) Status(ctx context.Context, locationID string) (StatusResult, error) {
 	resp, err := cl.call(ctx, "STATUS", locationID)
 	if err != nil {
@@ -274,6 +284,16 @@ func (cl *Client) Status(ctx context.Context, locationID string) (StatusResult, 
 	case StatusAvailable, StatusUnavailable:
 		if resp.ObservedAt.IsZero() {
 			return StatusResult{}, &ProviderError{Kind: KindInvalidState}
+		}
+		current := time.Now()
+		if cl.now != nil {
+			current = cl.now()
+		}
+		if resp.ObservedAt.After(current) {
+			return StatusResult{State: StatusUnknown, ObservedAt: resp.ObservedAt, Reason: ReasonReadingAhead}, nil
+		}
+		if !resp.ObservedAt.Add(cl.cfg.StatusFreshFor).After(current) {
+			return StatusResult{State: StatusUnknown, ObservedAt: resp.ObservedAt, Reason: ReasonReadingExpired}, nil
 		}
 		return StatusResult{State: resp.Status, ObservedAt: resp.ObservedAt}, nil
 	case StatusUnknown:

@@ -67585,7 +67585,7 @@ components:
         district: {type: string, maxLength: 80}
         postal_code: {type: string, pattern: '^[0-9]{8}$'}
         municipality_code: {type: string, pattern: '^[0-9]{7}$'}
-        state: {type: string, pattern: '^[A-Z]{2}$'}
+        state: {type: string, enum: [AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO]}
         status:
           type: string
           enum: [active, temporarily_closed, permanently_closed]

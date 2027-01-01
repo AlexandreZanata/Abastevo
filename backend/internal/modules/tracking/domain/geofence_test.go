@@ -69,6 +69,26 @@ func TestGeofenceSpecValidation(t *testing.T) {
 	if err := badRadius.Validate(); !errors.Is(err, ErrGeofenceInvalidGeometry) {
 		t.Fatalf("radius 50001 accepted: %v", err)
 	}
+	for _, metres := range []int32{50, 50_000} {
+		edge := validCircle
+		edge.RadiusMetres = metres
+		if err := edge.Validate(); err != nil {
+			t.Fatalf("radius %d refused: %v", metres, err)
+		}
+	}
+
+	// B-BR-EMP-567: a polygon has 3 to 100 corners.
+	for corners, want := range map[int]error{2: ErrGeofenceInvalidGeometry, 3: nil, 100: nil, 101: ErrGeofenceInvalidGeometry} {
+		ring := square
+		ring.Vertices = nil
+		for i := range corners {
+			turn := 2 * math.Pi * float64(i) / float64(corners)
+			ring.Vertices = append(ring.Vertices, Point{Lat: -235500000 + int32(1e5*math.Sin(turn)), Lon: -466300000 + int32(1e5*math.Cos(turn))})
+		}
+		if err := ring.Validate(); !errors.Is(err, want) {
+			t.Errorf("%d corners: %v, want %v", corners, err, want)
+		}
+	}
 }
 
 func TestEvaluateGeofenceVAL30AndQualityAndLateSuppression(t *testing.T) {

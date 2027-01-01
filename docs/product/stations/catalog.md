@@ -129,6 +129,8 @@ their own validators land.
   bucket (for example `same_municipality`, `within_1km`); raw contributor GPS
   is never stored or published (P16). Name/brand/address are normalized,
   length-bounded, escaped on output and checked against the station context.
+  Postal and municipality codes are digits in their exact length, and the state
+  is one that exists.
   An optional note is at most 280 scalar values and rejects URLs, e-mail
   addresses, phone numbers and CPF/CNPJ-like personal identifiers.
 - **COR-05 — Consensus and review.** Consensus counts distinct accounts and
