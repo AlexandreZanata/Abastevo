@@ -139,6 +139,9 @@ func TestDriverLicenceEndsNinetyDaysAfterTheAccess(t *testing.T) {
 	hold(held.employee, "EMPLOYEES", false)
 	// A company that registers the licence after the period gets a new one.
 	change(held.employee, 0)
+	// B-BR-EMP-693: a tab that saw the previous licence must not be able
+	// to clear the replacement after the expired profile was deleted.
+	matrixCall(t, fx, router, owner, "/v1/orgs/"+org+"/employees/"+held.employee+"/driver-profile/change", driverProfileCommand(t, 1, ""), 409, "CONFLICT", "", nil)
 	if !shown(held.employee) {
 		t.Fatal("new licence data is hidden")
 	}

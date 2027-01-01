@@ -10442,7 +10442,9 @@ operator path; it does not enable anything by itself.
   category or a day. The facts also end by themselves 90 days after the last
   membership of a person who had an access ended, or after they were first
   registered when that is later (schedule §10.1): the read stops showing them at
-  that instant and the daily job deletes the row. A person who never had an
+  that instant and the daily job deletes the row. Recreating a profile uses a
+  fresh revision so an old command cannot clear the new facts.
+  A person who never had an
   access keeps them: an invitation that nobody used starts no period, it only
   makes a running one later. Merged records are one person (BR-IDN-035): the
   access of any of them keeps the facts of all. A legal hold on one of these

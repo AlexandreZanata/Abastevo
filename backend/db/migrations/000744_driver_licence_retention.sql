@@ -42,3 +42,19 @@ END $$;
 DROP TRIGGER org_driver_profile_keep ON org_driver_profiles;
 CREATE TRIGGER org_driver_profile_keep BEFORE TRUNCATE ON org_driver_profiles FOR EACH STATEMENT EXECUTE FUNCTION org_identity_keep_history();
 CREATE TRIGGER org_driver_profile_expire BEFORE DELETE ON org_driver_profiles FOR EACH ROW EXECUTE FUNCTION org_driver_profile_expire();
+
+-- B-BR-EMP-693. Each successful write reserves one immutable audit event
+-- before saving the profile. Reuse that count across expiry without retaining
+-- licence facts. This also protects writes by the previous server. The
+-- existing write trigger first checks revision 1 and locks the organization.
+CREATE INDEX org_driver_profile_events ON org_audit_events(org_id,target_id)
+ WHERE target_type='employee' AND action IN ('idn.driver_profile.changed','idn.driver_profile.removed');
+CREATE FUNCTION org_next_driver_profile_revision() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ SELECT greatest(NEW.revision,count(*)) INTO NEW.revision
+ FROM public.org_audit_events a WHERE (a.org_id,a.target_id)=(NEW.org_id,NEW.employee_id)
+ AND a.target_type='employee' AND a.action IN ('idn.driver_profile.changed','idn.driver_profile.removed');
+ RETURN NEW;
+END $$;
+CREATE TRIGGER org_driver_profile_write_revision BEFORE INSERT ON org_driver_profiles
+ FOR EACH ROW EXECUTE FUNCTION org_next_driver_profile_revision();
