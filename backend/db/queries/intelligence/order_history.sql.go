@@ -36,11 +36,16 @@ func (q *Queries) CheckWorkshopOffers(ctx context.Context, arg CheckWorkshopOffe
 }
 
 const LatestServiceReadings = `-- name: LatestServiceReadings :many
-SELECT m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
- SELECT x.value FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=COALESCE($1::timestamptz,statement_timestamp())
-  AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
- ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1) r
-WHERE m.org_id=$2::text::uuid AND m.asset_id=$3::text::uuid AND m.removed_at IS NULL
+SELECT DISTINCT ON (m.kind) m.kind,r.value FROM org_meters m CROSS JOIN LATERAL (
+ (SELECT true AS by_then,x.value,x.occurred_at,x.occurred_submicro FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id AND x.occurred_at<=$1::timestamptz
+   AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
+  ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1)
+ UNION ALL
+ (SELECT false,x.value,x.occurred_at,x.occurred_submicro FROM org_meter_readings x WHERE x.org_id=m.org_id AND x.meter_id=m.id
+   AND org_meter_reading_state(x.org_id,x.meter_id,x.id)='VALID'
+  ORDER BY x.occurred_at DESC,x.occurred_submicro DESC,x.received_at DESC,x.id DESC LIMIT 1)) r
+WHERE m.org_id=$2::text::uuid AND m.asset_id=$3::text::uuid
+ORDER BY m.kind,r.by_then DESC,r.occurred_at DESC,r.occurred_submicro DESC,m.installed_at DESC,m.id
 `
 
 type LatestServiceReadingsParams struct {
@@ -54,7 +59,9 @@ type LatestServiceReadingsRow struct {
 	Value int64  `json:"value"`
 }
 
-// The last valid value of each meter in use at an instant, in metres or seconds.
+// The value of each kind of meter at an instant, in metres or seconds: the last
+// valid reading up to it, also of a meter that was replaced since, or the last
+// one of all when nobody had read the asset by then.
 func (q *Queries) LatestServiceReadings(ctx context.Context, arg LatestServiceReadingsParams) ([]LatestServiceReadingsRow, error) {
 	rows, err := q.db.Query(ctx, LatestServiceReadings, arg.At, arg.OrgID, arg.AssetID)
 	if err != nil {

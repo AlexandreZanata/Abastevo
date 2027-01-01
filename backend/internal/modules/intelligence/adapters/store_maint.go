@@ -40,25 +40,41 @@ func parseDay(raw string) (time.Time, error) {
 	return time.Parse("2006-01-02", strings.TrimSpace(raw))
 }
 
+// planList is the answer of ListPlans, or the services that it has to read first.
+type planList struct {
+	plans  []app.PlanView
+	comp   []app.ComplianceView
+	unread []qintel.OpenServicesRow
+}
+
+// ListPlans proves the authority under the lock of the company, which stops its
+// writes. So the meters that changed are read between two short proofs.
 func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member, assetID string) ([]app.PlanView, []app.ComplianceView, error) {
-	org := scope.OrgID().String()
-	type out struct {
-		plans []app.PlanView
-		comp  []app.ComplianceView
+	v, err := s.listPlans(ctx, scope, actor, member, assetID, nil)
+	if err == nil && len(v.unread) > 0 {
+		var read map[string]*serviceState
+		if read, err = s.readServices(ctx, scope, v.unread); err == nil {
+			v, err = s.listPlans(ctx, scope, actor, member, assetID, read)
+		}
 	}
-	v, err := withOrgReadTx(ctx, s, scope, actor, member, org, app.PlanPolicy(false), false, func(tx pgx.Tx) (out, error) {
-		var res out
+	return v.plans, v.comp, err
+}
+
+func (s *Store) listPlans(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member, assetID string, read map[string]*serviceState) (planList, error) {
+	org := scope.OrgID().String()
+	return withOrgReadTx(ctx, s, scope, actor, member, org, app.PlanPolicy(false), false, func(tx pgx.Tx) (planList, error) {
+		var res planList
 		var err error
-		if res.plans, err = s.plans(ctx, tx, scope, assetID); err != nil {
-			return out{}, err
+		if res.plans, res.unread, err = s.plans(ctx, tx, scope, assetID, read); err != nil || len(res.unread) > 0 {
+			return res, err
 		}
 		items, err := qintel.New(tx).VisibleCompliance(ctx, org)
 		if err != nil {
-			return out{}, err
+			return planList{}, err
 		}
 		for _, c := range items {
 			if c.State, err = expiryState(c); err != nil {
-				return out{}, err
+				return planList{}, err
 			}
 			res.comp = append(res.comp, app.ComplianceView{
 				ID: c.ID, SubjectKind: c.SubjectKind, SubjectID: c.SubjectID, ItemKind: c.ItemKind,
@@ -68,7 +84,6 @@ func (s *Store) ListPlans(ctx context.Context, scope kernel.OrgScope, actor app.
 		}
 		return res, nil
 	})
-	return v.plans, v.comp, err
 }
 
 // expiryState is the state of an expiry on the day of its place. The stored one
