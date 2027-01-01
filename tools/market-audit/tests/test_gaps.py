@@ -451,12 +451,21 @@ class Measure(Case):
             "if str(name).endswith('/io') and name != '/proc/self/io'",
         )
         data = self.root / "input"
-        data.write_bytes(b"x" * 70000)
-        with self.start("/bin/cat", data, before=private) as run:
+        data.write_bytes(b"x" * 70_000)
+        # Exercise read and write explicitly. A file copy utility can transfer
+        # the contents without issuing those system calls on the runner.
+        copy = (
+            "import os, sys; fd = os.open(sys.argv[1], os.O_RDONLY); "
+            "os.write(1, os.read(fd, 70000)); os.close(fd)"
+        )
+        with self.start(
+            sys.executable, "-ISB", "-c", copy, data, before=private
+        ) as run:
             found = json.loads(run.stdout.read())
         self.assertEqual((run.returncode, found["exit"]), (0, 0))
-        self.assertEqual(found["bytesWritten"], 70000)
-        self.assertGreaterEqual(found["bytesRead"], 70000)
+        self.assertEqual((self.root / "out").read_bytes(), data.read_bytes())
+        self.assertEqual(found["bytesWritten"], 70_000)
+        self.assertGreaterEqual(found["bytesRead"], 70_000)
         self.assertGreaterEqual(found["bytesFromDisk"], 0)
 
     def test_the_helpers_own_read_is_excluded_from_the_delta(self):
