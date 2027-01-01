@@ -194,6 +194,7 @@ object FuelBoardOcr {
      * The detail strip contains the original glyphs at a common baseline. It
      * may complete an amount once, never add a second vote or change its fuel.
      * A different full price remains a competing reading for reconciliation.
+     * An observed elevated digit cannot be silently replaced by a zero.
      */
     fun completeFractions(
         views: List<Result>,
@@ -219,15 +220,28 @@ object FuelBoardOcr {
             amount in raisedPrefixes && amount % 10 == 0L && plausible(amount) &&
                 views.none { amount in it.explicitThousandths } && first.rows.none { it.amountMilli == amount }
         }.toSet()
-        if (completed.isEmpty() && gaps.isEmpty()) return views
+        // Repetition of the same truncated prefix does not confirm a final zero.
+        val incomplete = first.rows.map { it.amountMilli }.filter { amount ->
+            amount in raisedPrefixes && amount % 10 == 0L && amount !in detailed.explicitThousandths &&
+                views.none { amount in it.explicitThousandths }
+        }.toSet()
+        if (completed.isEmpty() && gaps.isEmpty() && incomplete.isEmpty()) return views
         for (amount in gaps) {
             val row = views.flatMap { it.rows }.filter { it.amountMilli == amount }.distinct().singleOrNull() ?: continue
             if (row.product in detailed.conflictingProducts || views.any { row.product in it.conflictingProducts }) continue
+            val sameFuel = detailed.rows.singleOrNull { it.product == row.product }
+            if (sameFuel != null) {
+                if (sameFuel.amountMilli in (amount + 1)..(amount + 9) &&
+                    detailed.rows.none { it != sameFuel && it.amountMilli == sameFuel.amountMilli }
+                ) completed[row] = sameFuel
+                continue
+            }
             val value = detailed.orphans.singleOrNull { it in (amount + 1)..(amount + 9) && plausible(it) } ?: continue
             if (value !in first.orphans && detailed.rows.none { it.amountMilli == value }) {
                 completed[row] = row.copy(amountMilli = value)
             }
         }
+        val withheld = gaps + incomplete
         val emitted = mutableSetOf<Row>()
         return views.map { view ->
             view.copy(
@@ -235,14 +249,14 @@ object FuelBoardOcr {
                     when {
                         row.amountMilli in view.explicitThousandths -> row
                         row in completed -> if (emitted.add(row)) completed[row] else null
-                        row.amountMilli in gaps -> null
+                        row.amountMilli in withheld -> null
                         else -> row
                     }
                 },
-                orphans = view.orphans.filterNot { it in gaps && it !in view.explicitThousandths },
-                unresolved = view.unresolved || view.rows.any { it.amountMilli in gaps && it !in completed },
+                orphans = view.orphans.filterNot { it in withheld && it !in view.explicitThousandths },
+                unresolved = view.unresolved || view.rows.any { it.amountMilli in withheld && it !in completed },
                 explicitCommonPrice = view.explicitCommonPrice?.takeUnless { price ->
-                    price in gaps || price !in view.explicitThousandths &&
+                    price in withheld || price !in view.explicitThousandths &&
                         completed.keys.any { it.product == FuelProduct.DIESEL_S500 && it.amountMilli == price }
                 },
             )
@@ -352,7 +366,7 @@ object FuelBoardOcr {
     // quantity and total are scoped to their own amounts by filterBoardAmounts.
     private const val LINE_START = """^[^A-Z0-9]*(?:(?:TABELA|LISTA|RELATORIO)\s+DE\s+)?"""
     private val nonOfferTitle = Regex(
-        LINE_START + """(?:(?:OFERTAS?|COTACAO|PROMOCAO)\s+ENCERRADAS?|PRECOS\s+ANTERIORES|""" +
+        LINE_START + """(?:(?:OFERTAS?|COTACAO|PROMOCAO)\s+ENCERRADAS?|PRECOS\s+(?:ANTERIORES|EM\s+REVISAO)|""" +
             """HISTORICO\s+DE\s+PRECOS|(?:PRECOS|VALORES)\s+SEM\s+VIGENCIA|PRODUTOS\s+INDISPONIVEIS|""" +
             """(?:COMPOSICAO|CARGA)\s+(?:TRIBUTARIA|DE\s+(?:IMPOSTOS|TRIBUTOS))|""" +
             """(?:LAUDO|CONTROLE)\s+DE\s+QUALIDADE|VOLUME\s+MEDIDO|MEDICAO\s+DE\s+VOLUME)\b""",
@@ -395,7 +409,7 @@ object FuelBoardOcr {
         if (rows.size !in 3..7) return false
         val first = rows.first()
         val size = rows.map { it.height }.sorted()[rows.size / 2]
-        if (minOf(start.height, end.height) < size * .55 || abs(start.cy - first.cy) > size * 1.3 ||
+        if (minOf(start.height, end.height) < size * 0.55 || abs(start.cy - first.cy) > size * 1.3 ||
             end.bottom >= rows[1].top || first.left - maxOf(start.right, end.right) !in 0..size * 2 ||
             rows.any { abs(it.left - first.left) > size } || words.any {
                 it.right <= first.left && (price.containsMatchIn(it.text) || '%' in it.text)
@@ -451,7 +465,11 @@ object FuelBoardOcr {
             .filter { it.text.length <= 256 && it.right > it.left && it.bottom > it.top }
             .distinct()
         val words = FuelBoardLabels.join(unpackGradedLines(valid)).map { token ->
-            val text = repairLabelWords(token.text.replace(spacedDecimal, "$1").replace(perLitre, "")
+            val caption = when (normalize(token.text)) {
+                "|ADITIVADA", "ADITIVADA|" -> token.text.trim('|')
+                else -> token.text
+            }
+            val text = repairLabelWords(caption.replace(spacedDecimal, "$1").replace(perLitre, "")
                 .replace(gluedSpec, "$1 $2"))
                 .replace(superscript) { SUPERSCRIPTS.indexOf(it.value.single()).toString() }
             // A fuzzy brand is useful vocabulary, but cannot identify a fuel on its own.
@@ -463,7 +481,7 @@ object FuelBoardOcr {
             ) return@map token
             token.copy(text = text)
         }.distinct()
-        return qualifyGasolineCaption(words)
+        return qualifyGasolineCaption(FuelBoardRows.wrap(words))
     }
 
     private fun gasolineIcon(logo: Token, words: List<Token>) = words.any { icon ->
@@ -594,6 +612,7 @@ object FuelBoardOcr {
                 ?: return inside(headings).isEmpty() && !named(value)
             return besideSticker(word, value) && inside(fuels + amounts).none { it.left >= word.right && it.right <= value.left }
         }
+        val purchaseTotals = FuelBoardRows.purchaseTotals(headings, tokens, fuels, amounts)
         fun hasNonPriceContext(value: Token): Boolean {
             if (value.text.none { it.isDigit() }) return false
             if (excluded.any { it !in stickers && encloses(it, value) }) return true
@@ -603,7 +622,8 @@ object FuelBoardOcr {
             // A small raised digit always follows its price. Without it 4,356 would become 4,35.
             val whole = if (value.text.length != 1) null else amounts.firstOrNull { raisedDigit(it, listOf(value)) != null }
             val amount = whole ?: value
-            return stickers.any { encloses(it, amount) && ownedOnLine(it, amount) } || underHeading(amount)
+            return stickers.any { encloses(it, amount) && ownedOnLine(it, amount) } || underHeading(amount) ||
+                amount in purchaseTotals
         }
         val clean = if (excluded.isEmpty() && suffixes.isEmpty()) tokens else tokens.filterNot(::hasNonPriceContext)
         // The isolated "500" in "S 500" is a diesel grade, never an LED price of 5.00.
@@ -667,7 +687,7 @@ object FuelBoardOcr {
      * along the text baseline. Use recognizer angles first. If unavailable, two
      * independent full lines must agree through their own name and amount boxes.
      */
-    private fun boardSlope(tokens: List<Token>): Double {
+    internal fun boardSlope(tokens: List<Token>): Double {
         val reported = tokens.map { it.angle.toDouble() }.filter {
             abs(it) in FuelBoardFraming.MIN_SKEW_DEGREES..FuelBoardFraming.MAX_SKEW_DEGREES
         }
@@ -821,7 +841,16 @@ object FuelBoardOcr {
             var box=token
             if (!text.contains("ADITIV") && !text.contains("S10") && !text.contains("S500") && !text.contains("COMUM")) {
                 val suffix = (labelTokens + commonCaptions).filter { other ->
-                    other!=token && other.top>=token.top+token.height*0.35 && other.top-token.bottom <= token.height*0.65 &&
+                    // A larger gap needs one price centered between the lines. Two separate
+                    // gasoline offers can use GASOLINA and ADITIVADA as independent headings.
+                    val stackedAdditive = text == "GASOLINA" && other.top - token.bottom > token.height * 0.65 &&
+                        normalize(other.text) == "ADITIVADA" && abs(other.cx - token.cx) <= token.height &&
+                        other.height in token.height / 2..token.height * 2 && tokens.any { value ->
+                            FuelBoardRows.explicitPrice(value) && value.height >= token.height &&
+                                abs(value.cy - (token.cy + other.cy) / 2 - slope * (value.cx - token.cx)) <= token.height * 0.55
+                        }
+                    val gap = if (stackedAdditive) 0.75 else 0.65
+                    other!=token && other.top>=token.top+token.height*0.35 && other.top-token.bottom <= token.height*gap &&
                         abs(other.cx-token.cx)<=max(other.right-other.left,token.right-token.left)*0.7 &&
                         !(text.startsWith("GASOLINA") && (dieselGradeTops[other] ?: Int.MIN_VALUE) > token.bottom) &&
                         normalize(other.text).let { n ->
@@ -923,8 +952,14 @@ object FuelBoardOcr {
         var unresolved = anchors.any { (_, fuel) -> fuel == null }
         // A separate icon and its own price belong to the next row, even when the name is unreadable.
         val markers = tokens.filter { normalize(it.text.trim()) in rowIcons }
+        val damaged = invalidHeadings.filter { normalize(it.text).startsWith("DIESEL") } +
+            tokens.filter { it.text.length == 5 && normalize(it.text) == "ALCOO" }
         fun separateRow(label: Token, value: Token): Boolean =
-            markers.any { marker ->
+            damaged.any { other ->
+                val h = maxOf(other.height, value.height)
+                other.top > label.bottom && abs(other.cy - value.cy - slope * (other.cx - value.cx)) < h * 0.55 &&
+                    (encloses(other, value) || maxOf(other.left - value.right, value.left - other.right) in 0..6 * h)
+            } || markers.any { marker ->
                 marker.top > label.bottom && marker.right <= value.left && abs(marker.cy - value.cy) < value.height * 0.5 &&
                     tokens.any { parent -> parent != value && encloses(parent, value) && encloses(parent, marker) }
             }
@@ -939,6 +974,17 @@ object FuelBoardOcr {
                         !price.containsMatchIn(other.text) && abs(other.angle - label.angle) <= 5 &&
                         abs(other.cy - label.cy - slope * (other.cx - label.cx)) <= max(label.height, other.height) * 0.65
                 }
+        // Broken price strips can fall through to the row reader. A caption under the
+        // previous display cannot claim the amount above another column's caption.
+        fun neighboringColumn(label: Token, value: Token): Boolean =
+            label.right < value.left && label.top >= value.bottom - label.height * 0.25 &&
+                anchors.any { (other, product) ->
+                    product != null && other.left > label.right && !price.containsMatchIn(other.text) &&
+                        abs(other.cx - value.cx) <= value.height * 0.5 &&
+                        other.top - value.bottom in -other.height / 3..other.height &&
+                        abs(other.cy - label.cy) < max(other.height, label.height) * 0.6
+                }
+        val leading = leadingPrices(tokens, anchors, values, slope)
         fun rank(value: Token, candidates: List<Pair<Token, FuelProduct?>>) = candidates.mapNotNull { (label, fuel) ->
                 val h = max(label.height, value.height).toDouble()
                 val inline = label == value
@@ -956,7 +1002,9 @@ object FuelBoardOcr {
                     }
                 val score = when {
                     inline -> 0.0
-                    sameRow && !nearerHeading(label, value, candidates) -> rowOffset + (value.left-label.right).coerceAtLeast(0) / (h*20)
+                    leading[value] == label -> rowOffset
+                    sameRow && !nearerHeading(label, value, candidates) && !neighboringColumn(label, value) ->
+                        rowOffset + (value.left - label.right).coerceAtLeast(0) / (h * 20)
                     below && !separateRow(label, value) -> 1.0 + (value.top-label.bottom).coerceAtLeast(0) / h + abs(label.cx-value.cx)/(h*10)
                     else -> null
                 }
@@ -982,7 +1030,10 @@ object FuelBoardOcr {
                 continue
             }
             // A damaged diesel grade fused to digits cannot be used as an adjacent gasoline price.
-            val ranked = if (damagedDieselLine.matches(normalize(value.text.trim()))) emptyList() else rank(value, priced)
+            val bareOnRight = leading[value]?.let { normalize(it.text.trim()) == "DIESEL" } == true
+            val ranked = if (bareOnRight || damagedDieselLine.matches(normalize(value.text.trim()))) {
+                emptyList()
+            } else rank(value, priced)
             val best = ranked.firstOrNull()
             if (best == null) {
                 // Without a nearby label there is no reason to interpret a three-digit code as money.
@@ -1058,6 +1109,48 @@ object FuelBoardOcr {
                 soldOut.isEmpty() && genericDiesel.size == 1 && it !in genericDiesel && FuelProduct.DIESEL_S500 !in uncertainMatches
             })
         return if (strip == null) result else completeStrip(result, strip)
+    }
+
+    private val joinedGrade = Regex("""DIESELS[ -]?(?:10|500)""")
+
+    /** Prices and captions can alternate sides. Require two independent rows before changing direction. */
+    private fun leadingPrices(
+        tokens: List<Token>,
+        anchors: List<Pair<Token, FuelProduct?>>,
+        values: List<Pair<Token, Long>>,
+        slope: Double,
+    ): Map<Token, Token> {
+        if (values.size !in 2..24 || anchors.size !in 2..48) return emptyMap()
+        fun aligned(a: Token, b: Token): Boolean =
+            abs(b.cy - a.cy - slope * (b.cx - a.cx)) <= max(a.height, b.height) * 0.55
+        val names = anchors.filter { (t, fuel) ->
+            fuel != null && !price.containsMatchIn(t.text) && normalize(t.text.trim()).let {
+                sideCaption.containsMatchIn(it) || joinedGrade.matches(it)
+            }
+        }
+        if (names.size < 2 || names.maxOf { it.first.left } < values.minOf { it.first.right }) return emptyMap()
+        val rows = values.mapNotNull { (value, amount) ->
+            if (!plausible(amount) || !FuelBoardRows.explicitPrice(value)) return@mapNotNull null
+            if (values.any { (other, _) -> other != value && aligned(value, other) }) return@mapNotNull null
+            val nearby = names.filter { (label, _) -> aligned(label, value) }
+            if (nearby.isEmpty() || nearby.map { it.second }.distinct().size != 1) return@mapNotNull null
+            val name = nearby.maxBy { it.first.text.length }.first
+            if (name.right <= value.left) return@mapNotNull value to name
+            val h = max(value.height, name.height)
+            if (name.left - value.right !in 0..6 * h ||
+                tokens.any { token ->
+                    token.cx < name.left && aligned(value, token) && normalize(token.text).let {
+                        nonPriceHeading.containsMatchIn(it) || notice.containsMatchIn(it)
+                    }
+                }
+            ) return@mapNotNull null
+            value to name
+        }
+        return rows.filter { (value, name) ->
+            name.left >= value.right && rows.any { (other, _) ->
+                abs(other.cy - value.cy - slope * (other.cx - value.cx)) > max(other.height, value.height)
+            }
+        }.toMap()
     }
 
     /** Keep the vertical reading, and fill only gaps supported by an independent column heading. */

@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "26d4ea68ba68",
+        "change": "a515e5540b56",
         "as": "pending",
-        "why": "Port adjacent and overhead price displays, dark segments and decimal column checks, and the non-offer veto for top and two-line side headings. Verify exact pairs, review warnings and latency on the shared datasets."
+        "why": "Port leading prices, wrapped names, adjacent columns, two-line purchase totals, review notices and raised-digit strips including compact displays. Withhold unverified thousandths and compare latency, exact pairs and payment warnings on the reserve and price-order fixtures."
       }
     },
     "rules-community": {
@@ -4110,6 +4110,13 @@
       "what": "Port adjacent and overhead price displays, dark segments and decimal column checks, and the non-offer veto for top and two-line side headings. Verify exact pairs, review warnings and latency on the shared datasets.",
       "risk": "high",
       "since": "a8d82c812"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Port leading prices, wrapped names, adjacent columns, two-line purchase totals, review notices and raised-digit strips including compact displays. Withhold unverified thousandths and compare latency, exact pairs and payment warnings on the reserve and price-order fixtures.",
+      "risk": "high",
+      "since": "b9650349c"
     },
     {
       "unit": "rules-community",

@@ -147,6 +147,70 @@ class FuelBoardRaisedDigitsTest {
         assertTrue(FuelBoardRaisedDigits.find(360, 320, board.tokens) { _, _, _, _ -> intArrayOf() }.isEmpty())
     }
 
+    @Test fun oppositeCaptionsCanSupportARepeatedElevatedDigitButScatteredHeadingsCannot() {
+        val board = Board()
+        val left = board.price("6,38°", 24, 55)
+        val right = board.price("7,48", 196, 152)
+        board.tokens[0] = Token("GASOLINA", 209, 64, 312, 85)
+        val tiles = board.tiles()
+        assertEquals(setOf(left, right), tiles.map { it.source }.toSet())
+        assertEquals("6,382", tiles.first { it.source == left }.replacement("6,382")?.text)
+        board.tokens[0] = board.tokens[0].copy(top = 105, bottom = 127)
+        assertTrue(board.tiles().isEmpty())
+    }
+
+    @Test fun onlyAnExactEnclosingElementEchoCanBeRemovedWithItsPrice() {
+        val board = Board()
+        val left = board.price("6,38", 36, 52)
+        val right = board.price("7,48", 36, 136)
+        val caption = Token("ADITIVADA", 204, 59, 314, 89)
+        val line = Token("6,38 ADITIVADA", 36, 50, 316, 93)
+        board.tokens += listOf(caption, line)
+        assertEquals(setOf(left, right), board.tiles().map { it.source }.toSet())
+        val fixed = left.copy(text = "6,384")
+        val update = FuelBoardRaisedDigits.corrected(board.tokens, mapOf(left to fixed))
+        assertTrue(line !in update && caption in update && fixed in update)
+        board.tokens += line.copy(text = "6,38 DEBITO")
+        assertTrue(board.tiles().isEmpty())
+    }
+
+    @Test fun touchingCentsStayTogetherAndRequireBothOriginalDigitsOnTheReread() {
+        val board = Board()
+        val price = board.price("6,38", 34, 55)
+        board.joinCents(34, 55)
+        board.price("7,48", 35, 147)
+        val tile = board.tiles().single { it.source == price }
+        assertEquals("6,384", tile.replacement("6.384")?.text)
+        assertNull(tile.replacement("6,344"))
+        assertNull(tile.replacement("6,34"))
+    }
+
+    @Test fun compactStacksRequireAllSeparatorsAndRaisedMarksInThePixels() {
+        fun stacked(last: Glyph = Glyph.RAISED, skip: Boolean = false): Board {
+            val board = Board()
+            for ((index, y) in listOf(52, 148, 242).withIndex()) {
+                val amount = if (index == 1) "7,48" else "6,38"
+                val price = board.price(amount, 36, y, if (index == 2) last else Glyph.RAISED)
+                val heading = listOf("ETANOL", "GASOLINA", "DIESEL S10")[index]
+                board.tokens[board.tokens.lastIndex - 1] = Token(heading, 209, y + 4, 330, y + 34)
+                board.tokens[board.tokens.lastIndex] = price.copy(text = amount.replace(",", ""),
+                    left = 48, right = 138, top = y - 13, bottom = y + 47)
+                if (skip && index == 0) board.eraseSeparator(36, y)
+            }
+            return board
+        }
+        val board = stacked()
+        val tiles = board.compact()
+        assertEquals(3, tiles.size)
+        assertEquals("6,384", tiles.first().replacement("6.384")?.text)
+        assertNull(tiles.first().replacement("6384"))
+        assertNull(tiles.first().replacement("6,394"))
+        assertTrue(stacked(Glyph.NONE).compact().isEmpty())
+        assertTrue(stacked(skip = true).compact().isEmpty())
+        board.tokens.removeAt(0)
+        assertTrue(board.compact().isEmpty())
+    }
+
     private enum class Glyph { RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
 
     private class Board(invert: Boolean = false) {
@@ -183,6 +247,10 @@ class FuelBoardRaisedDigitsTest {
             return token
         }
 
+        fun joinCents(left: Int, top: Int) {
+            draw(listOf("#######"), left + 64, top + 8, 1)
+        }
+
         private fun draw(shape: List<String>, left: Int, top: Int, scale: Int) {
             for ((i, row) in shape.withIndex()) {
                 for ((j, color) in row.withIndex()) {
@@ -192,6 +260,14 @@ class FuelBoardRaisedDigitsTest {
                     }
                 }
             }
+        }
+
+        fun eraseSeparator(left: Int, top: Int) {
+            for (y in 27..38) for (x in 28..35) raster[(top + y) * width + left + x] = BLACK
+        }
+
+        fun compact() = FuelBoardRaisedDigits.findCompact(width, height, tokens) { x, y, w, h ->
+            IntArray(w * h) { raster[(y + it / w) * width + x + it % w] }
         }
 
         fun tiles() = FuelBoardRaisedDigits.find(width, height, tokens) { x, y, w, h ->

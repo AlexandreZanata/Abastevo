@@ -59,6 +59,31 @@ leaves the fuel open. Names read only under the prices need another
 reading, because a lower row with unread prices looks the same. Do not use
 color, fuel order or typical prices.
 
+B-BR-PC02-ORDER / BUC-PC02-ORDER. Separate rows on the same board can
+put the fuel name on either side of the price. A price before its name
+requires an explicit decimal and a clearly aligned, separate fuel caption
+on the same baseline, with support from another priced row. Match on
+the measured slope. Do not borrow a name from the previous row, assign a
+bare grade, cross a second offer or reuse a total or a quantity. A competing
+product or price remains subject to the usual conflict and review rules.
+Keep payment conditions and all visible fractional digits. A separate
+TOTAL DA / COMPRA caption on two lines can follow its amount or precede
+it. Exclude the aligned purchase total, even if the name above is nearer
+than one of those two words. Only join an isolated ADITIVADA to GASOLINA
+across a small extra line gap when the two words share a column and
+describe the same price row. A single vertical panel edge next to the
+qualifier is not a letter.
+
+B-BR-PC02-WRAP / BUC-PC02-WRAP. A narrowly printed caption may wrap
+between GÁS and NATURAL or between DIESEL S and its grade. Require both
+parts, the same column edge and a separate price in that row. Never
+complete a grade from a quantity, a partial number, an adjacent product
+or a different row. Below tall prices in adjacent columns, a caption
+directly under one display prevents the previous column from claiming
+that price even if the first amount is unreadable. A bare diesel caption next to an amount on its left
+does not supply the grade or turn that price into a second offer for the
+row above.
+
 B-BR-PC02-THOUSANDTHS / BUC-PC02-THOUSANDTHS. A small raised
 final digit can disappear from the text returned by the recognizer.
 On a repeated raised-digit layout, normalize the original glyphs in a
@@ -66,7 +91,25 @@ single bounded detail view. Accept a completion only for the same fuel
 and the same explicitly read two-decimal prefix. Discard duplicate
 shortened readings of that pair. Keep competing full amounts, conditions
 and ambiguous products under the existing review rules. The extra view
-counts against the four-view limit.
+counts against the four-view limit. Repeated raised ink can also be
+supported by two distinctly aligned captions on opposite sides of their
+respective prices. A degree-like mark cannot supply the digit. If the
+detail read fails to confirm a visibly incomplete prefix, withhold it
+even when the caption was already legible. Preserve an explicitly read
+third zero, as well as unrelated offers.
+
+B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
+recognizer may omit every separator and every raised last digit. With
+no frame and no assigned price, retry only a repeated vertical stack
+of narrow three-digit boxes with separate right-hand fuel captions.
+Require a visible separator and raised glyph on every row. One normalized
+strip must reproduce each observed digit and read the decimal separator
+and thousandth independently. Withhold unverified rows. Never turn a
+currency sign into a diesel specification.
+
+B-BR-PC02-REVIEW / BUC-PC02-REVIEW. A board titled PRECOS EM REVISAO
+does not offer confirmed prices. A review notice in a footer, or for an
+unrelated subject, must not suppress valid rows.
 
 B-BR-PC02-GRADE / BUC-PC02-GRADE. On closely spaced rows, a separate
 S10 or S500 element already enclosed in its matching diesel caption below
