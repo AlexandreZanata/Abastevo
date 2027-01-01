@@ -2,10 +2,9 @@ package adapters
 
 import (
 	"context"
-	"errors"
-	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
-	"github.com/jackc/pgx/v5"
 	"time"
+
+	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -195,11 +194,13 @@ func (f *TripAuthority) FieldGPSTx(ctx context.Context, db syncapp.DBTX, scope k
 		return false, fleet.ErrUnavailable
 	}
 	decision, e := q.New(db).LatestFieldGPS(ctx, scope.OrgID().String())
-	if errors.Is(e, pgx.ErrNoRows) {
-		return true, nil
-	}
 	if e != nil {
 		return false, fleet.ErrUnavailable
+	}
+	// B-BR-EMP-554 also applies to buffered fixes from a legacy session.
+	// Only an explicit synthetic declaration permits the fixture fallback.
+	if !decision.Synthetic || decision.PolicyRevision == 0 {
+		return decision.Synthetic, nil
 	}
 	return decision.Allowed && decision.PolicyRevision == revision && !first.Before(decision.IssuedAt.Time) && last.Before(decision.ExpiresAt.Time), nil
 }

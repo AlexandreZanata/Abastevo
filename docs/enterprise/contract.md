@@ -9508,6 +9508,11 @@ replaced by an agent.
   notice and terms in force) is unchanged; its per-organization activation for
   real employees waits on this gate's device evidence or on a new explicit
   owner decision recorded as an EDR that names the accepted risk.
+  The server requires an immutable synthetic declaration. A missing declaration
+  or a pilot means OFF even with a previous policy or a field clearance.
+  The database refuses new enabled policies, batches, live coordinates and
+  telematics receipts in that case. Turning tracking off and deleting expired
+  points remain possible. Historical policy versions stay intact.
 - **B-BR-EMP-555 — A gate record states what was run and what is owed.** The
   record names the tested revision, the exact commands, top-level and named
   test counts, every failure with its rerun (a failure seen only under load is

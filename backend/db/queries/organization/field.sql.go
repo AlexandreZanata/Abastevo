@@ -12,7 +12,10 @@ import (
 )
 
 const latestFieldGPS = `-- name: LatestFieldGPS :one
-WITH latest AS (
+WITH declaration AS (
+ SELECT EXISTS(SELECT 1 FROM org_onboarding_commands
+  WHERE org_id=CAST($1::text AS uuid) AND kind='CREATED' AND terms_kind='SYNTHETIC') AS synthetic
+), latest AS (
  SELECT policy_revision,issued_at,expires_at FROM org_field_gps_decisions
  WHERE org_id=CAST($1::text AS uuid)
  ORDER BY revision DESC LIMIT 1
@@ -21,14 +24,15 @@ WITH latest AS (
  WHERE org_id=CAST($1::text AS uuid) AND effective_at<=clock_timestamp()
  ORDER BY revision DESC LIMIT 1
 )
-SELECT l.issued_at,l.expires_at,l.policy_revision,
- COALESCE(l.policy_revision=p.revision AND p.policy<>'OFF' AND p.notice_in_force_at<=clock_timestamp()
+SELECT d.synthetic,l.issued_at,l.expires_at,COALESCE(l.policy_revision,0)::bigint AS policy_revision,
+ COALESCE(d.synthetic AND l.policy_revision=p.revision AND p.policy<>'OFF' AND p.notice_in_force_at<=clock_timestamp()
   AND l.expires_at>clock_timestamp(),false)::boolean AS allowed,
  LEAST(l.expires_at,clock_timestamp()+interval '5 minutes')::timestamptz AS lease_end
-FROM latest l LEFT JOIN current_policy p ON true
+FROM declaration d LEFT JOIN latest l ON true LEFT JOIN current_policy p ON true
 `
 
 type LatestFieldGPSRow struct {
+	Synthetic      bool               `json:"synthetic"`
 	IssuedAt       pgtype.Timestamptz `json:"issued_at"`
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 	PolicyRevision int64              `json:"policy_revision"`
@@ -42,6 +46,7 @@ func (q *Queries) LatestFieldGPS(ctx context.Context, orgID string) (LatestField
 	row := q.db.QueryRow(ctx, latestFieldGPS, orgID)
 	var i LatestFieldGPSRow
 	err := row.Scan(
+		&i.Synthetic,
 		&i.IssuedAt,
 		&i.ExpiresAt,
 		&i.PolicyRevision,
