@@ -268,7 +268,8 @@ theorem an_incomplete_offer_is_never_the_cheapest (offers : List Offer) :
 /-! ### The live status of a charger (B-BR-EV-15)
 
 A reading counts from its own second until the age that the contract with the operator accepts. Before and after that
-the charger is unknown, not free or busy. -/
+the charger is unknown, not free or busy. The theorems carry no rule: the rule also asks for a source of each
+equipment, and the client asks for a whole place. -/
 
 inductive Status | available | unavailable | unknown | other
   deriving DecidableEq, Repr
@@ -316,7 +317,6 @@ def live (now : Nat) (o : Operator) : Live :=
 
 /-- A charger is shown as available only when an operator with a credential, a current grant and a reviewed route said
 so, without a fault, in a reading that is not of the future and has not passed the accepted age. -/
-@[rule "B-BR-EV-15"]
 theorem available_needs_an_authorised_current_reading (now : Nat) (o : Operator) (h : live now o = .shown .available) :
     o.credential = true ∧ now < o.expires ∧ o.route = true ∧ o.fault = none ∧ o.status = .available ∧
       ∃ t, o.read = some t ∧ t ≤ now ∧ now < t + o.fresh := by
@@ -333,7 +333,6 @@ theorem available_needs_an_authorised_current_reading (now : Nat) (o : Operator)
 
 /-- An outage, an expired grant, a status that nobody knows, an old reading or one of the future never becomes a status
 that is shown as live. -/
-@[rule "B-BR-EV-15"]
 theorem trouble_is_never_a_live_status (now : Nat) (o : Operator) (s : Status)
     (h : o.fault ≠ none ∨ o.expires ≤ now ∨ o.status = .unknown ∨ o.status = .other ∨
       ∃ t, o.read = some t ∧ (now < t ∨ t + o.fresh ≤ now)) (k : live now o = .shown s) :
