@@ -4,6 +4,7 @@ import com.anpfuel.domain.portable.FuelBoardOcr.Row
 import com.anpfuel.domain.portable.FuelBoardOcr.Token
 import com.anpfuel.domain.valueobject.FuelProduct
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -98,6 +99,66 @@ class FuelBoardOrderTest {
         val other = detail.copy(rows = listOf(first, exact.copy(product = FuelProduct.DIESEL_S10)))
         val rejected = FuelBoardOcr.completeFractions(views, other, setOf(5740))
         assertEquals(listOf(first), FuelBoardOcr.reconcile(rejected).rows)
+    }
+
+    @Test fun aCropThatDropsSeveralThousandthsCannotOutvoteTheCompleteBoard() {
+        val third = Row(FuelProduct.DIESEL_S10, 6125)
+        val full = FuelBoardOcr.Result(listOf(first, second.copy(amountMilli = 5748), third), false, false)
+        val clipped = full.copy(rows = listOf(first, second, third.copy(amountMilli = 6120)))
+        val partial = full.copy(rows = listOf(first, full.rows[1], clipped.rows[2]))
+        val views = listOf(full, clipped, partial, clipped)
+        assertTrue(FuelBoardOcr.needsAnotherView(views.take(2)))
+        assertFalse(FuelBoardOcr.needsAnotherView(views.take(3)))
+        assertTrue(FuelBoardOcr.needsAnotherView(listOf(full, clipped, clipped)))
+        assertTrue(FuelBoardOcr.needsAnotherView(listOf(full, partial, partial)))
+        assertEquals(full.rows, FuelBoardOcr.reconcile(views).rows)
+        assertEquals(clipped.rows, FuelBoardOcr.reconcile(listOf(full, clipped, clipped)).rows)
+        assertEquals(partial.rows, FuelBoardOcr.reconcile(listOf(full, partial, partial)).rows)
+        assertEquals(clipped.rows, FuelBoardOcr.reconcile(listOf(clipped, full, clipped)).rows)
+        for (other in listOf(
+            partial.copy(explicitThousandths = setOf(6120)),
+            partial.copy(conditional = true),
+            partial.copy(unresolved = true),
+            partial.copy(orphans = listOf(4440L)),
+            partial.copy(rows = partial.rows.drop(1)),
+            partial.copy(rows = listOf(first, full.rows[1], third.copy(amountMilli = 6127))),
+            partial.copy(rows = listOf(first, full.rows[1], third.copy(product = FuelProduct.DIESEL_S500))),
+        )) {
+            assertTrue(FuelBoardOcr.needsAnotherView(listOf(full, clipped, other)))
+            val output = FuelBoardOcr.reconcile(listOf(full, clipped, other, clipped))
+            assertTrue(third !in output.rows, other.toString())
+            assertEquals(other.conditional, output.conditional)
+        }
+    }
+
+    @Test fun bothShapeAndStripMustVerifyARepeatedSixBeforeAContraryFiveCanBeRetired() {
+        val six = first.copy(amountMilli = 3666)
+        val five = first.copy(amountMilli = 3665)
+        val short = first.copy(amountMilli = 3660)
+        fun view(row: Row) = FuelBoardOcr.Result(listOf(row, second), true, false)
+        val exact = view(six)
+        val wrong = view(five)
+        val partial = view(short)
+        val views = listOf(wrong, wrong, partial)
+        val resolved = FuelBoardOcr.completeFractions(views, exact, setOf(3660), setOf(3666))
+        assertEquals(listOf(six), resolved.flatMap { it.rows }.filter { it.product == six.product })
+        assertTrue(FuelBoardOcr.reconcile(resolved).conditional)
+        assertEquals(listOf(six, second).toSet(), FuelBoardOcr.reconcile(resolved).rows.toSet())
+        assertEquals(five, FuelBoardOcr.reconcile(FuelBoardOcr.completeFractions(views, exact, setOf(3660))).rows.first())
+        val shortFirst = listOf(partial, wrong, wrong)
+        assertTrue(six in FuelBoardOcr.reconcile(
+            FuelBoardOcr.completeFractions(shortFirst, exact, setOf(3660), setOf(3666))).rows)
+        for (detail in listOf(wrong, view(six.copy(amountMilli = 3766)), view(six.copy(product = FuelProduct.DIESEL_S10)),
+            exact.copy(conflictingProducts = setOf(six.product)))) {
+            val result = FuelBoardOcr.completeFractions(views, detail, setOf(3660), setOf(3666))
+            assertTrue(six !in FuelBoardOcr.reconcile(result).rows)
+        }
+        for (rival in listOf(partial.copy(explicitThousandths = setOf(3660)), view(six.copy(amountMilli = 3667)),
+            partial.copy(conflictingProducts = setOf(six.product)), partial.copy(orphans = listOf(3665L)),
+            view(six.copy(product = FuelProduct.DIESEL_S10)))) {
+            val result = FuelBoardOcr.completeFractions(listOf(wrong, rival, wrong), exact, setOf(3660), setOf(3666))
+            assertTrue(six !in FuelBoardOcr.reconcile(result).rows)
+        }
     }
 
     @Test fun aTwoLinePurchaseTotalDoesNotCompeteWithTheFuelAboveIt() {

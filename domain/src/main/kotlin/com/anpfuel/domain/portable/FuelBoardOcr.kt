@@ -93,12 +93,14 @@ object FuelBoardOcr {
         val doubted = views.flatMap { it.conflictingProducts }.toSet()
         val competing = views.flatMap { it.competingAmounts.entries }
             .groupBy({ it.key }, { it.value }).mapValues { (_, sets) -> sets.flatten().toSet() }
-        val assigned = views.flatMap { it.rows }.groupingBy { it }.eachCount()
+        val truncated = jointlyShortened(views)
+        val assigned = views.flatMap { it.rows }.filterNot { it in truncated }.groupingBy { it }.eachCount()
         val conflicts = mutableSetOf<FuelProduct>()
         var unresolved = views.any { it.unresolved }
         for (fuel in (views.flatMap { it.rows }.map { it.product } + doubted).distinct()) {
-            val votes = views.mapNotNull { view -> view.rows.singleOrNull { it.product == fuel }?.amountMilli }
-                .groupingBy { it }.eachCount()
+            val votes = views.mapNotNull { view ->
+                view.rows.singleOrNull { it.product == fuel && it !in truncated }?.amountMilli
+            }.groupingBy { it }.eachCount()
             val winner = votes.maxByOrNull { it.value }?.takeIf { top -> votes.count { it.value == top.value } == 1 }
                 ?: if (fuel !in doubted && votes.size == 2 &&
                     votes.values.all { it == 2 } && views.none { it.conditional || fuel in it.competingAmounts }
@@ -165,6 +167,37 @@ object FuelBoardOcr {
             reviewAmounts(manual.distinct(), views, disputed), conflicts, disputed)
     }
 
+    /** Two rows shortened in the same crop are evidence of clipping, never a vote for zero. */
+    private fun jointlyShortened(views: List<Result>): Set<Row> {
+        val first = views.first().rows
+        if (views.size < 3 || first.size < 3 || first.map { it.product }.distinct().size != first.size ||
+            first.map { it.amountMilli / 10 }.distinct().size != first.size ||
+            views.any { view ->
+                view.rows.size != first.size || view.conditional || view.unresolved || view.orphans.isNotEmpty() ||
+                    view.competingAmounts.isNotEmpty() || view.conflictingProducts.isNotEmpty() ||
+                    view.previousAmounts.isNotEmpty() || view.unreadBrands.isNotEmpty() || view.onlyPartialColumns
+            }
+        ) return emptySet()
+        val shortened = mutableSetOf<Row>()
+        var together = false
+        for (view in views.drop(1)) {
+            var count = 0
+            for (row in first) {
+                val other = view.rows.singleOrNull { it.product == row.product } ?: return emptySet()
+                if (other == row) continue
+                if (other.amountMilli % 10L != 0L || other.amountMilli in view.explicitThousandths ||
+                    row.amountMilli !in other.amountMilli + 1..other.amountMilli + 9
+                ) return emptySet()
+                count++
+                shortened += other
+            }
+            if (count >= 2) together = true
+        }
+        if (!together || shortened.size == first.size) return emptySet()
+        val confirmed = shortened.any { short -> views.drop(1).any { view -> short !in view.rows } }
+        return if (confirmed) shortened else emptySet()
+    }
+
     /** Rank only the overflow of the manual list, after all automatic decisions are final. */
     private fun reviewAmounts(
         amounts: List<Long>,
@@ -190,19 +223,52 @@ object FuelBoardOcr {
         amounts.sortedBy { amount -> amount % 10 == 0L && amounts.any { it in amount + 1..amount + 9 } }.take(MAX_ORPHANS)
     }
 
+    /** A shape match and its independent strip read must agree on the same fuel and prefix. */
+    private fun confirmRepeatedSixes(views: List<Result>, strip: Result, matches: Set<Long>): List<Result> {
+        val accepted = strip.rows.filter { exact ->
+            val amount = exact.amountMilli
+            if (amount !in matches || amount % 10L != 6L || !plausible(amount)) return@filter false
+            val prefix = amount - 6
+            fun samePrice(row: Row) = row.amountMilli / 10 == amount / 10
+            val source = views.first().rows.singleOrNull { it.product == exact.product } ?: return@filter false
+            if (source.amountMilli != prefix && source.amountMilli != amount - 1) return@filter false
+            (views + strip).none { view ->
+                view.withdrawnOffers || prefix in view.explicitThousandths || exact.product in view.conflictingProducts ||
+                    exact.product in view.competingAmounts || view.orphans.any { it / 10 == amount / 10 } ||
+                    view.rows.any { row ->
+                        if (row.product != exact.product) samePrice(row)
+                        else row.amountMilli != prefix && row.amountMilli != amount - 1 && row != exact
+                    }
+            }
+        }.associateBy { it.product }
+        if (accepted.isEmpty()) return views
+        return views.mapIndexed { index, view ->
+            view.copy(rows = view.rows.mapNotNull { row ->
+                val confirmed = accepted[row.product]
+                when {
+                    confirmed == null -> row
+                    index == 0 -> confirmed
+                    else -> null
+                }
+            })
+        }
+    }
+
     /**
      * The detail strip contains the original glyphs at a common baseline. It
      * may complete an amount once, never add a second vote or change its fuel.
-     * A different full price remains a competing reading for reconciliation.
+     * Only a verified repeated 6 can retire a misread 5. Other full prices remain competing readings.
      * An observed elevated digit cannot be silently replaced by a zero.
      */
     fun completeFractions(
-        views: List<Result>,
+        original: List<Result>,
         detailed: Result,
         raisedPrefixes: Set<Long> = emptySet(),
+        repeatedSixes: Set<Long> = emptySet(),
     ): List<Result> {
-        require(views.size in 1 until MAX_VIEWS)
-        if (detailed.nonOfferDocument || views.any { it.nonOfferDocument }) return views
+        require(original.size in 1 until MAX_VIEWS)
+        if (detailed.nonOfferDocument || original.any { it.nonOfferDocument }) return original
+        val views = if (repeatedSixes.isEmpty()) original else confirmRepeatedSixes(original, detailed, repeatedSixes)
         val first = views.first()
         val completed = mutableMapOf<Row, Row>()
         for (row in first.rows) {
@@ -313,7 +379,12 @@ object FuelBoardOcr {
         if (views.size >= MAX_VIEWS) return false
         val settled = reconcile(views)
         val rows = settled.rows.toSet()
-        if (rows.isEmpty() || settled.conflictingProducts.isNotEmpty() || views.any { it.rows.toSet() != rows }) return true
+        if (rows.isEmpty() || settled.conflictingProducts.isNotEmpty()) return true
+        if (views.any { it.rows.toSet() != rows }) {
+            // Three complete views can already prove the remaining differences are clipped prefixes.
+            return views.size < 3 || settled.unresolved || rows != views.first().rows.toSet() ||
+                jointlyShortened(views).isEmpty()
+        }
         if (views.size < 3 && views.any { it.namesBelow || it.unreadBrands.isNotEmpty() }) return true
         return needsLabelDetail(views)
     }

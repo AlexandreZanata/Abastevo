@@ -98,6 +98,38 @@ detail read fails to confirm a visibly incomplete prefix, withhold it
 even when the caption was already legible. Preserve an explicitly read
 third zero, as well as unrelated offers.
 
+B-BR-PC02-REPEATED-GLYPH / BUC-PC02-REPEATED-GLYPH. On a repeated
+raised-digit layout, a small 6 may look like a 5 to the recognizer.
+Use only the large, separately segmented digits of the same price as
+shape references. A strong, unambiguous match to a 6 in the prefix
+may request verification of an apparent final 5. A normalized reread
+must independently confirm the separator, prefix, final 6 and fuel.
+Keep this as one observation. Never replace a third zero, an unrelated
+digit, a competing offer or a different fuel. Retain payment warnings.
+
+In a horizontal price strip, adjacent text lines can both contain the
+same middle price. Use near-coincident, identically read element boxes
+only once. Discard an enclosing line only when all its words match the
+elements. Keep contradictory numbers, extra captions and footnotes.
+Aligned, elevated numerals can sit almost entirely above the baseline
+digits when the same geometry repeats across the strip. A wide row of
+three or more separated prices may use the median angle only if every
+baseline agrees with it. Two distant boxes alone are insufficient.
+
+B-BR-PC02-CROPPED-FRACTIONS / BUC-PC02-CROPPED-FRACTIONS. A detail
+view can clip the small third digit on several rows at once. Disregard
+those shorter votes only when at least three complete views have the
+same unambiguous fuel set, at least three distinct prices and one
+unchanged anchor row. Two rows must shorten together in a later view.
+At least one of those longer prices must be confirmed in another view.
+The overview must show all thousandths on the affected rows, with no
+other variation than truncation. Preserve any explicit third zero,
+payment distinction, competing price or uncertainty. Count only the
+full prices actually seen. A lone differing row is not this pattern.
+When three views meet these requirements and the complete overview
+survives reconciliation without a conflict, omit the fourth generic
+crop. Other unresolved prices still require the existing retries.
+
 B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
 recognizer may omit every separator and every raised last digit. With
 no frame and no assigned price, retry only a repeated vertical stack
@@ -285,7 +317,8 @@ may retain its hyphen when the diesel caption, name and grade-plus-three-digit
 boxes agree. A trailing digit or telephone context cannot supply the price.
 Keep an isolated E next to a dashed number unassigned.
 
-When four views split evenly on a fuel, the only exception to withholding both
+After removing jointly clipped prefixes, when four views split evenly on a fuel,
+the only exception to withholding both
 is a repeated plausible one-digit-unit cents reading paired with its exact
 out-of-bounds leading-one duplicate. Require two actual observations of
 each, with no competing amount, uncertain heading or payment hint. Never
@@ -663,7 +696,10 @@ real photos. Compare the same inputs on the same device with the same model.
 The [stress fixtures](../../scripts/ocr-eval/stress/README.md) include
 two development and two reserved layouts. Freeze the candidate before using
 the reserved split. The [extended scenes](../../scripts/ocr-scenes/extended/manifest.json)
-also include PNG inputs. The device receives only the numbered image bytes.
+also include PNG inputs. The [fractional-price controls](../../scripts/ocr-eval/fractions/README.md)
+pair raised digits with ordinary decimal and non-offer examples. Use the
+same frozen reader for the first exposure and report later tuning separately.
+The device receives only the numbered image bytes.
 
 After installing the test APK as above, select the disposable emulator and
 run the following commands from the repository root.
@@ -673,4 +709,7 @@ results=$(mktemp -d)
 python3 scripts/ocr-eval/device.py stress-development "$results/development"
 python3 scripts/ocr-eval/device.py stress-held-out "$results/held-out"
 python3 scripts/ocr-eval/device.py extended "$results/extended"
+python3 scripts/ocr-eval/device.py reserve "$results/reserve"
+python3 scripts/ocr-eval/device.py price-order "$results/price-order"
+python3 scripts/ocr-eval/device.py fractions "$results/fractions"
 ```

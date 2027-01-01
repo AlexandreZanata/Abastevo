@@ -211,10 +211,75 @@ class FuelBoardRaisedDigitsTest {
         assertTrue(board.compact().isEmpty())
     }
 
-    private enum class Glyph { RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
+    @Test fun anApparentFiveMustBeRereadWhenItMatchesALargeSixInItsOwnPrice() {
+        val board = Board()
+        val first = board.price("3,665", 36, 52, Glyph.SIX)
+        board.price("7,48", 36, 136)
+        val tile = board.tiles().single { it.source == first }
+        assertEquals("3,666", tile.replacement("3.666")?.text)
+        assertNull(tile.replacement("3,665"))
+        assertNull(tile.replacement("3,676"))
+        assertNull(tile.replacement("3,667"))
+        assertNull(tile.replacement("3,66"))
+    }
 
-    private class Board(invert: Boolean = false) {
-        private val width = 360
+    @Test fun aLargerSixElsewhereCannotChangeAFullPriceOrItsExplicitZero() {
+        for (amount in listOf("3,385", "3,660", "3,668", "3,666")) {
+            val board = Board()
+            val price = board.price(amount, 36, 52, Glyph.SIX)
+            board.price("6,48", 36, 136)
+            assertTrue(board.tiles().none { it.source == price })
+        }
+        val different = Board()
+        val price = different.price("6,385", 36, 52)
+        different.price("5,48", 36, 136)
+        assertTrue(different.tiles().none { it.source == price })
+    }
+
+    @Test fun aHighRepeatedSuperscriptCanTouchTheTopOfTheLargeDigits() {
+        val board = Board()
+        val a = board.price("6,38", 24, 55, Glyph.HIGH, headingAbove = true)
+        val b = board.price("7,48", 177, 55, Glyph.HIGH, headingAbove = true)
+        assertEquals(setOf(a, b), board.tiles().map { it.source }.toSet())
+    }
+
+    @Test fun aWideStripWithOneSkewedBoxUsesTheCommonBaselineForAllFivePrices() {
+        val board = Board(width = 780)
+        val elements = listOf("6,38", "7,48", "5,33", "3,78", "7,43").mapIndexed { i, price ->
+            board.price(price, 18 + 145 * i, 72, headingAbove = true)
+        }
+        val end = elements.last().copy(angle = 3.6f)
+        board.tokens[board.tokens.lastIndex] = end
+        assertEquals((elements.dropLast(1) + end).toSet(), board.tiles().map { it.source }.toSet())
+
+        val remote = Board(width = 780)
+        remote.price("6,38", 18, 72, headingAbove = true)
+        remote.price("7,48", 598, 72, headingAbove = true)
+        assertTrue(remote.tiles().isEmpty())
+    }
+
+    @Test fun overlappingLineElementsAreVerifiedOnceAndNeverSilenceConflictingText() {
+        val board = Board()
+        val first = board.price("6,38", 24, 55, headingAbove = true)
+        val second = board.price("7,48", 177, 55, headingAbove = true)
+        val echo = second.copy(left = 185, right = 274, top = 58, bottom = 95)
+        val parent = Token("6,38 7,48", 24, 54, 280, 96)
+        board.tokens += listOf(parent, echo)
+        val tiles = board.tiles()
+        assertEquals(2, tiles.size)
+        val fixed = second.copy(text = "7,484")
+        val updated = FuelBoardRaisedDigits.corrected(board.tokens, mapOf(second to fixed))
+        assertEquals(listOf(first, fixed), updated.filter { ',' in it.text })
+        val extra = listOf(echo.copy(text = "7,49"), parent.copy(text = "PIX 6,38 7,48"))
+        val opposed = FuelBoardRaisedDigits.corrected(board.tokens + extra, mapOf(second to fixed))
+        assertTrue(extra.all { it in opposed })
+        board.tokens += extra
+        assertTrue(board.tiles().isEmpty())
+    }
+
+    private enum class Glyph { SIX, HIGH, RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
+
+    private class Board(invert: Boolean = false, private val width: Int = 360) {
         private val height = 320
         private val foreground = if (invert) BLACK else WHITE
         private val raster = IntArray(width * height) { if (invert) WHITE else BLACK }
@@ -222,7 +287,8 @@ class FuelBoardRaisedDigitsTest {
 
         fun price(text: String, left: Int, top: Int, tail: Glyph = Glyph.RAISED,
             heading: String = if (tokens.isEmpty()) "GASOLINA" else "DIESEL S10", headingAbove: Boolean = false): Token {
-            val token = Token(text, left, top, left + if (text.length == 5) 124 else 101, top + 38)
+            val token = Token(text, left, top - if (tail == Glyph.HIGH) 18 else 0,
+                left + if (text.length == 5) 124 else 101, top + 38)
             tokens += if (headingAbove) Token(heading, left, top - 26, left + 110, top - 17)
                 else Token(heading, (left - 35).coerceAtLeast(0), top + 7, left - 8, top + 22)
             tokens += token
@@ -231,6 +297,8 @@ class FuelBoardRaisedDigitsTest {
             draw(DIGITS.getValue(text[2]), left + 41, top, 5)
             draw(DIGITS.getValue(text[3]), left + 70, top, 5)
             when (tail) {
+                Glyph.SIX -> draw(DIGITS.getValue('6'), left + 100, top - 3, 3)
+                Glyph.HIGH -> draw(DIGITS.getValue('4'), left + 100, top - 18, 3)
                 Glyph.RAISED -> draw(DIGITS.getValue('4'), left + 100, top - 3, 3)
                 Glyph.NORMAL -> draw(DIGITS.getValue('4'), left + 100, top, 5)
                 Glyph.NONE -> Unit

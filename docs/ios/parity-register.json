@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "a515e5540b56",
+        "change": "87d9b6fbbd90",
         "as": "pending",
-        "why": "Port leading prices, wrapped names, adjacent columns, two-line purchase totals, review notices and raised-digit strips including compact displays. Withhold unverified thousandths and compare latency, exact pairs and payment warnings on the reserve and price-order fixtures."
+        "why": "Verify jointly clipped fractions before skipping a fourth crop. Match repeated sixes against the original price and normalized strip, coalesce overlapping price elements and check wide strips against the median slope. Run the fractional-price controls and compare latency, exact pairs and payment warnings."
       }
     },
     "rules-community": {
@@ -4117,6 +4117,13 @@
       "what": "Port leading prices, wrapped names, adjacent columns, two-line purchase totals, review notices and raised-digit strips including compact displays. Withhold unverified thousandths and compare latency, exact pairs and payment warnings on the reserve and price-order fixtures.",
       "risk": "high",
       "since": "b9650349c"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Verify jointly clipped fractions before skipping a fourth crop. Match repeated sixes against the original price and normalized strip, coalesce overlapping price elements and check wide strips against the median slope. Run the fractional-price controls and compare latency, exact pairs and payment warnings.",
+      "risk": "high",
+      "since": "4c79fbf78"
     },
     {
       "unit": "rules-community",
