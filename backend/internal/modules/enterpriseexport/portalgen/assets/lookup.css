@@ -1,0 +1,309 @@
+@scope (html:has(main.lookup)) to (.site-footer, header) {
+:scope{scroll-padding-top:84px}
+.section-switch{display:none}
+.lookup :is(p,li,ul,h3){max-width:none}
+.hub main.lookup{padding-bottom:54px}
+.lookup-hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:6%;align-items:center;padding-bottom:clamp(30px,3vw,54px)}
+.lookup-hero .scene{display:block;width:100%;max-width:412px;height:auto;justify-self:center}
+.lookup .lead-copy{min-width:0}
+.hub .lookup h1{font-size:clamp(48px,4.7vw,68px);font-weight:800;letter-spacing:-.056em;margin:18px 0 14px;line-height:1.05}
+.lead-copy>p:not([data-address-hint]){color:var(--quiet);font-size:clamp(19px,1.52vw,22px);line-height:1.42;text-wrap:pretty;max-width:46ch}
+.lookup .period{margin:0;gap:9px}
+.lookup button:disabled{cursor:default}
+.lookup-form{margin:0}
+.lookup .primary-search{position:relative;display:flex;align-items:center;gap:0;padding:6px 6px 6px 18px;background:white;border:1px solid #b7c0bc;border-radius:15px;box-shadow:0 3px 14px #091a1208;margin:26px 0 0}
+.lookup .primary-search:focus-within{box-shadow:0 0 0 3px #00754716;border-color:var(--jade)}
+.lookup .primary-search>.ico{position:static;flex:none;width:23px;height:23px;color:#1c2923;transform:none}
+.hub .lookup #portal-q{background:none;font:460 19px var(--font-sans);border:0;flex:1;min-width:0;padding:0 10px 0 13px;outline:none;box-shadow:none;min-height:50px}
+.lookup input::-webkit-search-cancel-button{display:none}
+.lookup .primary-search .button,.lookup .fiscal-search .button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;border-radius:10px;font:720 16px var(--font-display);padding:0 21px;letter-spacing:-.025em;background:#000;color:white;border:0;margin:0}
+.lookup .primary-search .button:hover,.lookup .fiscal-search .button:hover{background:#272727}
+.lookup .button .ico{width:20px;height:20px}
+.lookup .primary-search .search-clear{position:static;transform:none;display:grid;place-items:center;flex:none;margin-right:5px;min-height:44px;width:40px;border:none;background:transparent}
+.lookup [data-address-hint]{margin:12px 0 0 1px;color:#555f5a;font-size:16px;line-height:1.4}
+.lookup .suggestions{inset:auto 0 auto 0;top:calc(100% + 7px);max-height:min(42vh,370px);background:white;border-radius:14px;padding:6px;border:1px solid var(--hair);box-shadow:0 14px 38px #0a251920;z-index:20}
+.lookup .suggestion{display:grid;grid-template-columns:1fr;gap:3px;padding:11px 14px;line-height:1.25;border:0;border-radius:9px;overflow-wrap:anywhere}
+.lookup .suggestion.active,.lookup .suggestion:hover{background:#eaf9f1;color:var(--jade)}
+.lookup .scope-chip{margin:0 0 16px;background:#e7f9ef;color:#064e38;border:0;font-weight:600;border-radius:12px;padding-inline:16px}
+.lookup .scope-chip button{color:var(--jade);font-weight:640}
+.lookup [data-address-controls]{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.lookup [data-address-controls]>p:first-child{width:min(100%,450px)}
+.lookup [data-address-controls] p.muted{max-width:34ch;line-height:1.35;margin-top:21px}
+.lookup [data-address-controls] input,.lookup .results-controls select{width:100%;border-radius:11px;min-height:48px}
+.hub .lookup .results-head{margin:30px 0 10px}
+.hub .lookup .results-head h2{font-size:clamp(26px,2.25vw,34px);overflow-wrap:anywhere}
+.lookup [data-finder-count]:not(:empty){font:650 16px var(--font-sans);color:var(--jade);display:block;margin:7px 0 0}
+.lookup .results-controls{position:relative;display:flex;align-items:center;gap:12px}
+.lookup .selected-fuel{position:absolute;left:10px;width:30px;pointer-events:none;z-index:1}
+.lookup .results-controls select{font:650 16px var(--font-sans);padding:0 12px}
+.lookup .results-controls select:first-of-type{padding-left:46px}
+.lookup [data-finder-status]:not(:empty){margin:14px 0 22px;font-size:17px;line-height:1.4}
+.lookup .station-results:not(:empty){margin:16px 0 30px;border:1px solid var(--hair);border-radius:16px;overflow:hidden}
+.lookup .station-results>li{padding:16px 20px;margin:0;border:0;border-bottom:1px solid var(--hair)}
+.lookup .station-results>li:last-child{border-bottom:0}
+.lookup .station-results .station-row>a{font:760 18px/1.25 var(--font-display);letter-spacing:-.025em}
+.lookup .station-row .row-meta{line-height:1.4;text-align:left}
+.lookup .station-results .station-row:hover{background:#f6fcf9}
+.lookup .station-results .row-price{color:var(--jade)}
+.lookup .station-results:has(.link-button){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.lookup .station-results li:has(.link-button){padding:0}
+.lookup .station-results .link-button{display:flex;width:100%;text-align:left;padding:12px;color:var(--jade);text-decoration:none;min-height:54px}
+.lookup .station-results .link-button:hover{background:#eef8f4}
+.hub .lookup .show-all{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;border:1px solid #bfcac4;border-radius:10px;margin:-10px 0 32px}
+.lookup #state-list small{display:block;font:430 15px/1.3 var(--font-sans);color:var(--quiet);margin-top:3px}
+.lookup #state-list a{font-size:18px;gap:13px;padding:16px 0;font-weight:670}
+.lookup #state-list .uf{height:40px;width:43px;font-size:14px;border-radius:10px}
+.lookup #state-list b{font-size:17px;font-weight:720;color:var(--jade)}
+.lookup .link-module{padding:42px 0;border-top:1px solid var(--hair);margin:0}
+.lookup .link-list{columns:initial;display:grid;grid-template-columns:repeat(3,1fr);column-gap:28px;margin-top:22px}
+.lookup .link-list li{margin:0;padding:0}
+.lookup .link-list a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;border-bottom:1px solid var(--hair);min-height:56px;font:650 17px/1.3 var(--font-sans)}
+.lookup .link-list a:hover{color:var(--jade)}
+.lookup .app-invite{margin-top:12px}
+.lookup.fiscalizacao .lookup-hero{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4%;padding:0 0 34px}
+.lookup.fiscalizacao .scene{max-width:330px}
+.lookup .counters{padding:23px 0;display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 44px;border-block:1px solid var(--hair)}
+.counters>div{display:flex;flex-direction:column-reverse;gap:5px;justify-content:flex-end;padding-left:clamp(18px,3vw,45px);border-left:1px solid var(--hair)}
+.counters>div:first-child{border:0;padding-left:0}
+.counters dd{font:800 clamp(32px,2.84vw,42px)/1.15 var(--font-display);letter-spacing:-.045em;margin:0;font-variant-numeric:tabular-nums}
+.counters>div:first-child dd{color:var(--jade)}
+.counters dt{font:520 17px/1.3 var(--font-sans);color:#454e49}
+.hub .lookup .lookup-filters .section-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 20px}
+.lookup [data-fiscal-clear]{font:640 16px var(--font-sans);color:var(--jade);background:transparent;min-height:44px;border:none;padding:0;text-decoration:underline;text-underline-offset:4px}
+.lookup [data-fiscal-clear]:disabled{color:#747a77;text-decoration:none}
+.lookup .fiscal-search{display:grid;grid-template-columns:1.45fr 1fr 1fr auto;align-items:end;gap:14px;margin:0}
+.lookup .fiscal-search>*{min-width:0}
+.lookup .fiscal-search label{display:block;margin:0 0 8px;font:730 15px/1.25 var(--font-display);letter-spacing:-.015em}
+.hub .lookup .fiscal-search :is(input,select,button){width:100%;min-height:52px;border-radius:11px}
+.hub .lookup .fiscal-search :is(input,select){font:490 17px/1.2 var(--font-sans);padding:0 14px;border:1px solid #c1c9c4}
+.hub .lookup .fiscal-search input{padding-left:46px}
+.hub .lookup select{cursor:pointer}
+.hub .lookup .fiscal-search select:disabled{background:#f5f6f5;color:#6a716c}
+.lookup .fiscal-search .field-icon{display:block;position:relative}
+.lookup .field-icon .ico{width:21px;height:21px;left:15px}
+.lookup-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.lookup-filters>*{grid-column:1/-1;min-width:0}
+.lookup-filters .scope-chip{margin:14px 0 0;width:max-content;max-width:100%}
+.lookup #record-tools{grid-column:2;grid-row:4;display:flex;align-items:center;gap:13px;margin:22px 0 16px}
+.lookup #record-tools label{font:630 16px var(--font-sans);margin:0}
+.hub .lookup #record-tools select{min-height:44px;max-width:218px;padding:0 12px;border-radius:10px;font:580 16px var(--font-sans);text-overflow:ellipsis}
+.lookup [data-fiscal-status]{grid-column:1;grid-row:4;margin:21px 10px 15px 0;font-size:16px;line-height:1.3;color:#48514c}
+.lookup .records{table-layout:fixed;width:100%;margin:0}
+.records th:nth-child(1){width:38%}
+.records th:nth-child(2){width:28%}
+.records th:nth-child(3){width:14%}
+.records th:nth-child(4){width:16%}
+.records th:last-child{width:4%}
+.lookup .records tbody tr{cursor:pointer}
+.records .company a{font:760 16px/1.3 var(--font-display);letter-spacing:-.02em;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+.records small{font:430 15px/1.3 var(--font-sans);color:#58615d;display:block;margin-top:4px;overflow-wrap:anywhere}
+.records .legal{font-size:14px}
+.records .phase{color:#24312c;font-weight:600;line-height:1.2;display:block}
+.records .cost{font-weight:690;font-variant-numeric:tabular-nums;white-space:nowrap}
+.records .due{font-variant-numeric:tabular-nums;color:#404a44}
+.records .go span{font:400 26px/1 var(--font-sans);color:#4f5853}
+.empty-records{padding:30px 0;border-block:1px solid var(--hair)}
+.lookup .pager{display:flex;align-items:center;justify-content:space-between;margin:18px 0}
+.lookup .pager button{display:flex;align-items:center;gap:10px;background:white;padding:9px 16px;border:1px solid #bcc8c2;border-radius:10px;min-height:44px;font:700 15px var(--font-display)}
+.lookup .pager #prev span{transform:rotate(180deg)}
+.pager button:disabled{opacity:.5}
+.lookup .reading-note{display:flex;align-items:start;gap:14px;margin:34px 0 48px;padding:22px 25px;border-radius:17px;background:#f2f7f4;line-height:1.4}
+.reading-note>.ico{width:23px;height:23px;flex:none;color:var(--jade)}
+.reading-note strong{font:760 19px var(--font-display)}
+.reading-note p,.origins p{margin-top:9px;font-size:17px;line-height:1.45;color:#454e49}
+.lookup details summary{cursor:pointer;font-weight:660}
+.reading-note summary,.origins summary{margin-top:12px;color:var(--jade)}
+.origins .source-url{overflow-wrap:anywhere}
+.lookup .origins .links-under{justify-content:start;gap:24px}
+.fiscalizacao .publication{--pad:clamp(16px,2vw,24px);margin-top:18px;border:1px solid #dbe4df;border-radius:16px;background:#f7faf8}
+.publication summary{display:flex;align-items:center;gap:11px;list-style:none;margin:0;min-height:48px;font:700 16px/1.35 var(--font-sans)}
+.publication summary::-webkit-details-marker{display:none}
+.publication summary:focus-visible{outline:3px solid var(--jade);outline-offset:2px;border-radius:8px}
+.publication summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 auto;border:solid var(--jade);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.publication[open]>summary::after,.publication-ids[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+.fiscalizacao .publication>summary{padding:17px var(--pad);color:#101b16;font:750 18px/1.35 var(--font-display);letter-spacing:-.025em;border-radius:15px}
+.publication>summary svg{flex:none;color:var(--jade)}
+.publication>summary:hover{color:var(--jade);background:#eef6f1}
+#detalhes-publicacao{margin:0 var(--pad);border-top:1px solid #dbe4df;scroll-margin-top:80px}
+.publication dl,.publication dd{margin:0}
+.publication .publication-dates{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 12px;line-height:1.35}
+.publication-dates>div+div{padding-left:var(--pad);border-left:1px solid #d6e0da}
+.publication dt{color:#495951;font:520 15px/1.4 var(--font-sans)}
+.publication-dates dd{margin-top:4px;font:720 19px/1.35 var(--font-display);letter-spacing:-.025em}
+.publication p{font-size:16px;color:#45524b}
+.publication-ids{margin:17px 0 3px;border-top:1px solid #dbe4df}
+.publication-ids summary:hover{text-decoration:underline}
+.publication-ids dl{display:grid;gap:14px;padding:6px 0 18px}
+.publication-ids dl>div{display:grid;align-items:baseline;grid-template-columns:155px minmax(0,1fr);gap:6px}
+.publication-ids dt{font-weight:640}
+.publication-ids code{display:block;font:14px/1.5 ui-monospace,monospace;color:#24352d;overflow-wrap:anywhere;user-select:all}
+@media(max-width:820px){
+ .publication .publication-dates{grid-template-columns:1fr;gap:14px;margin-top:16px}
+ .publication-dates>div+div{padding:0;border:0}
+ .publication-dates dd{font-size:17px;margin-top:1px}
+ .publication-ids dl>div{grid-template-columns:minmax(0,1fr);gap:4px}
+ .publication-ids code{font-size:13px}
+ .fiscalizacao .publication>summary{font-size:16px;gap:9px}
+}
+@media(max-width:1060px){
+ .lookup-hero{gap:3%}
+ .lookup .counters dt{font-size:16px}
+ .lookup .fiscal-search{gap:10px;grid-template-columns:1.3fr 1fr 1fr auto}
+ .lookup .fiscal-search .button{padding-inline:15px}
+ .lookup .records th:nth-child(1){width:34%}
+ .records th:nth-child(4){width:20%}
+ .lookup #state-list a{gap:9px;font-size:16px}
+ .lookup #state-list small{font-size:14px}
+ .lookup #state-list b{font-size:16px}
+}
+@media(max-width:900px){
+ .lookup .fiscal-search{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .lookup .counters>div{padding-left:16px;padding-right:12px}
+ .lookup .counters>div:first-child{padding-left:0}
+ .lookup .counters>div:last-child{padding-right:0}
+ .lookup .counters dd{font-size:30px}
+ .lookup #record-tools label{display:none}
+ .lookup .link-list{grid-template-columns:1fr 1fr}
+ .lookup .primary-search .button .ico{display:none}
+ .lookup .primary-search .button{padding:0 16px}
+ .hub .lookup #portal-q{font-size:16px}
+ .lookup .primary-search{padding-left:12px}
+ .lookup .primary-search>.ico{width:19px;height:19px}
+ .lookup .primary-search .search-clear{width:28px}
+ .lookup .station-results:has(.link-button){grid-template-columns:1fr 1fr}
+ .lookup .lookup-hero{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}
+ .lookup .fiscalizacao h1{font-size:46px}
+}
+@media(max-width:767px){
+ .lookup .block,.lookup .link-module{padding-block:32px}
+ .lookup .lookup-hero,.lookup.fiscalizacao .lookup-hero{grid-template-columns:minmax(0,1fr) 28%;padding-bottom:28px;gap:10px}
+ .lookup .scene{width:100%;max-width:195px;align-self:center}
+ .hub .lookup h1{font-size:clamp(39px,6.4vw,48px);margin:14px 0 10px}
+ .lookup .period{font-size:14px;gap:6px}
+ .lead-copy>p:not([data-address-hint]){font-size:18px}
+ .hub .lookup .results-head{display:block}
+ .lookup .results-controls{margin-top:16px;gap:8px}
+ .lookup .results-controls select{min-width:0;padding-inline:8px;font-size:15px}
+ .lookup .results-controls select:first-of-type{padding-left:35px;flex:1.4}
+ .lookup .results-controls select:last-child{flex:1}
+ .lookup .selected-fuel{width:25px;left:6px}
+ .lookup [data-address-controls]{gap:6px}
+ .lookup [data-address-controls] p.muted{font-size:15px;max-width:none;margin-top:2px}
+ .lookup [data-address-controls]>p:first-child{width:100%}
+ .lookup .station-results>li.station-row{padding:16px}
+ .lookup .station-results .station-row>a{font-size:16px}
+ .lookup .station-results .station-row>.row-price{font-size:18px}
+ .lookup .counters{grid-template-columns:1fr 1fr;gap:20px 0;margin-bottom:27px;padding:18px 0}
+ .lookup .counters>div:nth-child(odd){padding-left:0;border:0}
+ .lookup .counters dt{font-size:15px}
+ .lookup .lookup-filters .section-head{gap:6px;margin-bottom:14px}
+ .hub .lookup #buscar-registros{font-size:27px}
+ .lookup .lookup-filters [data-fiscal-clear]{font-size:15px}
+ .lookup [data-fiscal-status]{font-size:15px}
+ .lookup #record-tools select{max-width:170px}
+ .lookup .records,.lookup .records tbody{display:block;width:100%}
+ .lookup .records thead{display:none}
+ .lookup .records tr{display:grid;grid-template-columns:1fr 1fr;gap:11px;position:relative;border-bottom:1px solid var(--hair);padding:16px}
+ .lookup .records tr:last-child{border:0}
+ .hub .lookup .records tbody tr td{display:block;min-width:0;white-space:normal;border:0;padding:0;background:none;font-size:16px;line-height:1.33}
+ .hub .lookup .records .company,.hub .lookup .records .situation{grid-column:1/-1;text-align:left;padding-right:22px}
+ .lookup .records .go{position:absolute;top:13px;right:14px}
+ .lookup .records .phase{font-size:15px}
+ .records .due:before,.records .cost:before{display:block;content:attr(data-label);font-size:14px;font-weight:450;color:#555}
+ .lookup .pager button{font-size:14px;gap:5px;padding:8px 12px}
+ .lookup .pager{font-size:15px}
+ .lookup .reading-note{padding:19px;gap:10px;margin-bottom:32px}
+ .lookup .link-list{grid-template-columns:1fr;margin-top:12px}
+ .lookup .link-list a{min-height:50px}
+}
+@media(max-width:610px){
+ .lookup .lookup-hero,.lookup.fiscalizacao .lookup-hero{grid-template-columns:1fr auto;gap:0 6px}
+ .lookup .lead-copy{display:contents}
+ .lead-copy .period{grid-column:1/-1;justify-self:start;margin-bottom:15px}
+ .hub .lookup h1{font-size:clamp(36px,8.6vw,46px);margin:0;align-self:center;text-wrap:balance}
+ .lookup .lookup-hero .scene{grid-column:2;grid-row:2;width:clamp(100px,30vw,152px)}
+ .lookup .lead-copy>p,.lookup .primary-search{grid-column:1/-1}
+ .lookup .lead-copy>p:not([data-address-hint]){margin-top:13px;font-size:17px;line-height:1.38}
+ .lookup .primary-search{margin-top:18px;padding:4px 4px 4px 12px;border-radius:12px}
+ .hub .lookup #portal-q{padding:0 6px 0 8px;min-height:46px;font-size:16px}
+ .lookup .primary-search .button{min-height:44px;padding:0 15px;font-size:15px}
+ .lookup .primary-search .search-clear{margin-right:3px}
+ .lookup [data-address-hint]{font-size:15px;margin-top:10px}
+ .lookup #state-list a{font-size:17px;gap:10px;padding:14px 0}
+ .lookup #state-list .uf{width:39px;height:37px}
+ .lookup .station-results:has(.link-button){grid-template-columns:1fr}
+ .lookup .fiscal-search{gap:12px}
+ .lookup .fiscal-search>*:first-child,.lookup .fiscal-search .button{grid-column:1/-1}
+ .hub .lookup .fiscal-search :is(select,input,button){min-height:48px;font-size:16px}
+ .hub .lookup .fiscal-search select{padding:0 8px;text-overflow:ellipsis}
+ .hub .lookup .fiscal-search label{font-size:14px}
+ .lookup #record-tools{grid-row:auto;grid-column:1/-1;justify-content:space-between;gap:5px;margin:18px 0 0}
+ .lookup #record-tools label{display:block;font-size:15px}
+ .hub .lookup #record-tools select{width:53%;max-width:53%;font-size:15px;padding:0 6px}
+ .lookup [data-fiscal-status]{grid-column:1/-1;grid-row:auto;margin:15px 0}
+ .lookup .pager button{padding:7px 10px}
+ .lookup .pager button .ico{display:none}
+ .lookup .reading-note{padding:16px}
+ .lookup .origins .links-under{gap:2px 16px}
+}
+@media(max-width:365px){
+ .hub .lookup h1{font-size:32px}
+ .lookup .period{font-size:13px}
+ .hub .lookup #buscar-registros{font-size:22px}
+ .lookup .counters dt{font-size:14px}
+ .lookup #state-list a{font-size:16px;gap:8px}
+ .lookup #state-list b{font-size:15px}
+ .lookup #state-list small{font-size:13px}
+ .lookup .primary-search .button{padding:0 10px}
+ .lookup .primary-search .ico-search{display:none}
+ .lookup .primary-search{padding-left:4px}
+ .lookup .pager{font-size:13px}
+}
+.section-switch{display:none}
+@media(max-width:680px){
+ .hub:has(.section-switch)>.portal-nav{display:none}
+ .hub .crumb-row{display:flex;align-items:center;justify-content:space-between;padding:4px 18px;border-bottom:1px solid #e3e6e5}
+ .section-switch{display:block;position:relative;z-index:30}
+ .section-switch summary{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:44px;font:700 14px var(--font-display);list-style:none}
+ .section-switch summary::-webkit-details-marker{display:none}
+ .section-switch[open] summary svg{transform:rotate(180deg)}
+ .section-switch nav{position:absolute;right:0;top:100%;display:grid;width:210px;padding:8px;background:#fff;border:1px solid #dfe5e1;border-radius:13px;box-shadow:0 16px 36px #10291d21}
+ .section-switch nav a{display:flex;align-items:center;padding:0 14px;color:black;min-height:44px;text-decoration:none;border-radius:8px;font:650 15px var(--font-display)}
+ .section-switch nav a:hover{background:#f4f6f5}
+ .section-switch a[aria-current]{background:#e4f8ed;color:#005e3f}
+}
+.lookup #record-view{grid-row:5}
+.lookup .lead-copy p.period{font-size:16px;color:#00593f;line-height:1.45;margin-top:0}
+.section-switch .ico-chevron-down{display:inline-block;width:8px;height:8px;margin:-4px 4px 0;transform:rotate(45deg);background:none;mask:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;font-size:0}
+.section-switch[open] .ico-chevron-down{transform:rotate(225deg);margin-top:3px}
+.lookup .region .selected-fuel{left:12px;position:absolute}
+.lookup .region:has(.selected-fuel) svg:first-child{display:none}
+.hub .lookup .region:has(.selected-fuel) select{padding-left:48px}
+@media(max-width:767px){
+ .lookup .lead-copy p.period{font-size:14px}
+ .lookup .station-results .station-row .row-meta{grid-column:1/-1;max-width:100%;line-height:1.45}
+ .lookup .station-results .station-row{grid-template-areas:"name name arrow" "legal legal arrow" "meta meta meta" "price price price";grid-template-columns:1fr auto auto;row-gap:4px}
+ .lookup .station-results .station-row .row-price{justify-self:start;text-align:left}
+ .lookup .station-results .station-row .station-legal-name{font-size:14px}
+}
+@media(max-width:610px){
+ .lookup #record-view{grid-row:auto}
+ .lookup .lead-copy p.period{margin-bottom:15px}
+}
+@media(max-width:767px){
+ .hub .lookup .records tbody tr td.company:first-child{padding-left:0;padding-right:22px}
+ .hub .lookup .records tbody tr td.go:last-child{padding-right:0}
+ .lookup .records .company a,.lookup .station-results .station-row>a{font-weight:780;text-align:left}
+}
+
+.lookup [hidden]{display:none!important}
+.section-switch nav .portal-nav-inner{display:grid;width:auto;overflow:visible;gap:0;margin:0;padding:0}
+.lookup .selected-fuel{height:auto}
+.lookup #record-tools label{white-space:nowrap}
+@media(max-width:720px){.lookup #record-tools label{white-space:normal}}
+.lookup .lookup-hero:not(:has(.scene)){grid-template-columns:1fr}
+.lookup .reading-note p{margin:5px 0}
+.lookup .publication summary{list-style:none}
+.lookup .publication dd{overflow-wrap:anywhere}
+.lookup .publication code{user-select:text}
+}

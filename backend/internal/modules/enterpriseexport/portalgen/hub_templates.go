@@ -22,26 +22,30 @@ const hubTemplates = `
 
 {{define "stateRows"}}<ul class="rows rows-columns">{{range .}}<li><a href="{{.Href}}">{{.Name}} ({{.Code}})</a><span class="row-meta">{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra · {{.Fuels}} combustíveis/unidades</span></li>{{end}}</ul>{{end}}
 
+{{define "lookupLinks"}}
+  {{range .Modules}}{{if .Links}}<section class="link-module"><h2>{{.Title}}</h2>
+    <ul class="link-list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}<span aria-hidden="true" class="ico ico-arrow"></span></a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul>
+  </section>{{end}}{{end}}
+  {{with playInvite .}}{{template "appInvite" .}}{{end}}
+{{end}}
+
 {{define "consultar"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <div class="page-head">
-    <div>
-      <h1>Consultar preços de combustíveis</h1>
-      <p>Busque por posto, CNPJ, cidade ou estado.</p>
-    </div>
-  </div>
-  <form class="finder-form" data-portal-finder data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" action="/consultar/" method="get" role="search">
-    <label class="search-label" for="portal-q">Buscar posto, CNPJ, cidade ou estado</label>
-    <div class="finder search-box">
+<main id="conteudo" class="wrap prices lookup consultar" data-area="BR" data-figures="{{priceData .Overview.Figures}}">
+  <form class="lookup-form" data-portal-finder data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" action="/consultar/" method="get" role="search">
+    <div class="lookup-hero"><div class="lead-copy">
+      {{if surveyLabel}}<span class="period">{{template "priceCalendar"}} Pesquisa ANP <i></i> {{surveyLabel}}</span>{{end}}
+      <h1>Consultar preços</h1><p>Encontre postos e compare os preços dos combustíveis na sua região.</p>
+      <label class="search-label" for="portal-q">Buscar posto, CNPJ, cidade ou estado</label>
+    <div class="finder primary-search">
       <span class="ico ico-search" aria-hidden="true"></span>
-      <input id="portal-q" name="q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="portal-suggestions" placeholder="Ex.: Shell, 04.218.406/0001-04, Sorriso ou Mato Grosso">
+      <input id="portal-q" name="q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="portal-suggestions" placeholder="Posto, CNPJ, cidade ou estado" inputmode="search" enterkeyhint="search" aria-label="Buscar por posto, CNPJ, cidade ou estado">
       <button class="search-clear" type="button" data-finder-clear aria-label="Limpar busca" hidden><span class="ico ico-close" aria-hidden="true"></span></button>
-      <button class="button" type="submit">Buscar</button>
+      <button class="button" type="submit">Buscar <span class="ico ico-arrow" aria-hidden="true"></span></button>
       <ul id="portal-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul>
     </div>
-    <p class="survey-line"><span><span class="ico ico-calendar" aria-hidden="true"></span>{{if .Period}}Pesquisa ANP · {{surveyLabel}}{{else}}Sem pesquisa publicada{{end}}</span><span>Os preços podem ter mudado desde a coleta.</span></p>
+    <p class="muted" data-address-hint hidden>Escolha uma cidade para buscar também por rua, bairro ou rodovia.</p>
+    </div>{{if publicSite}}<img alt="" class="scene" fetchpriority="high" height="480" sizes="(max-width: 680px) 130px, (max-width: 1000px) 34vw, 390px" src="/assets/art/consult-scene-640w.84bfa461.webp" srcset="/assets/art/consult-scene-320w.b69b6813.webp 320w,/assets/art/consult-scene-640w.84bfa461.webp 640w" width="640"/>{{end}}</div>
     <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-address-hint hidden>Escolha uma cidade para filtrar por rua, bairro ou rodovia.</p>
     <div data-address-controls hidden>
       <p><label for="portal-address">Endereço do posto</label>
         <input id="portal-address" data-address-input type="search" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="address-privacy" placeholder="Ex. Av. Brasil, 120 ou BR-101"></p>
@@ -49,7 +53,7 @@ const hubTemplates = `
       <button type="button" class="link-button" data-address-suggest hidden></button>
     </div>
     <div class="section-head results-head" data-finder-head hidden>
-      <h2><span data-finder-title></span><span class="count" data-finder-count></span></h2>
+      <h2 tabindex="-1"><span data-finder-title></span><span class="count" data-finder-count></span></h2>
       <div class="results-controls">
         <select data-finder-fuel aria-label="Combustível">{{range .SearchFuels}}<option value="{{.Code}}">{{.Label}}</option>{{end}}</select>
         <select data-finder-order aria-label="Ordem"><option value="asc">Menor preço</option><option value="desc">Maior preço</option><option value="name">Nome do posto</option></select>
@@ -60,12 +64,10 @@ const hubTemplates = `
     <button class="show-all" type="button" data-finder-all hidden></button>
   </form>
   <noscript><p class="muted">A busca interativa requer JavaScript. Use a navegação por estado abaixo.</p></noscript>
-  <h2>Estados com resumo</h2>
-  {{if .States}}{{template "stateRows" .States}}{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem preços nesta publicação.</strong><p>A pesquisa mais recente não tem observações publicadas.</p></div></div>{{end}}
-  <h2>Resumo nacional</h2>
-  {{template "priceSummary" (summaryTable .National .Period)}}
-  {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p></div>
+  {{if .States}}{{template "priceStates" .}}{{else}}<div class="note">Sem preços nesta publicação.</div>{{end}}
+  {{template "regionalSummary" .}}
+  {{template "surveyMethod" .}}
+  {{template "lookupLinks" .}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -73,42 +75,68 @@ const hubTemplates = `
 {{template "priceOverview" .}}
 {{template "foot" .}}{{end}}
 
-{{define "fiscalizacao"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <div class="page-head ruled">
-    <div>
-      <h1>Fiscalização da ANP</h1>
-      <p>Consulte as multas registradas pela ANP e a situação de cada processo.</p>
-    </div>
-    {{if .HasData}}<p class="chip page-head-aside"><span class="ico ico-calendar" aria-hidden="true"></span>Edição {{.Manifest.Edition}}</p>{{end}}
+{{define "publication"}}
+<details class="publication">
+  <summary><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>Detalhes da publicação</summary>
+  <div id="detalhes-publicacao">{{with .Manifest}}
+    <dl class="publication-dates">
+      <div><dt>Período dos dados</dt><dd>{{if .SourcePeriod}}{{if calendarDate .SourcePeriod}}<time datetime="{{.SourcePeriod}}">{{.SourcePeriod}}</time>{{else}}{{.SourcePeriod}}{{end}}{{else}}Não informado{{end}}</dd></div>
+      <div><dt>Extração da ANP</dt><dd>{{if calendarDate .SourceClockValue}}<time datetime="{{.SourceClockValue}}">{{sourceDate .SourceClockValue .SourceClockPrecision}}</time>{{else}}{{sourceDate .SourceClockValue .SourceClockPrecision}}{{end}}</dd></div>
+      <div><dt>Análise dos vínculos</dt><dd>{{if calendarDate .AssociationDecisionDay}}<time datetime="{{.AssociationDecisionDay}}">{{sourceDate .AssociationDecisionDay "DAY"}}</time>{{else}}{{sourceDate .AssociationDecisionDay "DAY"}}{{end}}</dd></div>
+    </dl>
+    {{if eq .AssociationScope "CURRENT_COMPANY_ONLY"}}<p>Para vincular cada multa a um posto, o Abastevo considerou apenas a empresa cadastrada na data da análise.</p>{{end}}
+    <details class="publication-ids"><summary>Dados técnicos</summary><dl>
+       <div><dt>Revisão</dt><dd><code>{{.RevisionID}}</code></dd></div>
+       <div><dt>Lease</dt><dd><code>{{.LeaseID}}</code></dd></div>
+       <div><dt>Checksum da fonte</dt><dd><code>{{.SourceChecksum}}</code></dd></div>
+       <div><dt>Política de vínculo</dt><dd><code>{{.AssociationPolicy}}/{{.AssociationScope}}</code></dd></div>
+    </dl>{{end}}
+    <p data-citation>{{template "anpFinesSource"}}, edição {{.Manifest.Edition}}. Organização: Abastevo.{{template "citationAddress" .}}</p>
+    </details>
   </div>
+</details>{{end}}
+
+{{define "fiscalizacao"}}{{template "head" .}}{{template "crumbs" .}}
+<main id="conteudo" class="wrap prices lookup fiscalizacao">
+  <div class="lookup-hero"><div class="lead-copy">
+    {{if .HasData}}<p class="period"><span class="ico ico-calendar" aria-hidden="true"></span>Edição {{.Manifest.Edition}}</p>{{end}}
+    <h1>Fiscalização da ANP</h1><p>Consulte as multas aplicadas pela ANP e veja a situação de cada processo.</p>
+  </div>{{if publicSite}}<img alt="" class="scene" fetchpriority="high" height="480" sizes="(max-width: 680px) 130px, (max-width: 1000px) 34vw, 390px" src="/assets/art/check-scene-640w.4b352fbf.webp" srcset="/assets/art/check-scene-320w.6e3aa11c.webp 320w,/assets/art/check-scene-640w.4b352fbf.webp 640w" width="640"/>{{end}}</div>
   {{if .HasData}}
-  <dl class="stat-strip">
+  <dl class="counters">
     <div><dt>Registros na edição</dt><dd>{{group .Total}}</dd></div>
     <div><dt>Com posto identificado</dt><dd>{{group .Linked}}</dd></div>
-    <div><dt>Sem vínculo confirmado</dt><dd>{{group .Unmatched}}</dd><dd class="stat-detail">Sem correspondência, outra filial ou sucessão em análise; nenhum posto é exibido.</dd></div>
-    <div><dt>Vínculos ambíguos</dt><dd>{{group .Ambiguous}}</dd><dd class="stat-detail">Mais de um posto possível; nenhum é exibido.</dd></div>
+    <div><dt>Sem vínculo confirmado</dt><dd>{{group .Unmatched}}</dd></div>
+    <div><dt>Vínculos ambíguos</dt><dd>{{group .Ambiguous}}</dd></div>
   </dl>
-  {{if and .SearchRelease (eq .Page 1)}}<section class="explorer" data-portal-fiscal data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="buscar-registros">
+  {{if and .SearchRelease (eq .Page 1)}}<section class="lookup-filters" data-portal-fiscal data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="buscar-registros">
     <div class="section-head"><h2 id="buscar-registros">Buscar registros</h2><button class="quiet-link" type="button" data-fiscal-clear>Limpar filtros</button></div>
     <form class="fiscal-search" data-fiscal-form role="search">
-      <div class="finder"><label for="fiscal-q">Posto ou CNPJ</label><span class="field-icon"><span class="ico ico-search" aria-hidden="true"></span><input id="fiscal-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fiscal-suggestions" placeholder="Nome ou CNPJ"></span><ul id="fiscal-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
+      <div class="finder"><label for="fiscal-q">Posto ou CNPJ</label><span class="field-icon"><span class="ico ico-search" aria-hidden="true"></span><input id="fiscal-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fiscal-suggestions" placeholder="Nome do posto ou CNPJ"></span><ul id="fiscal-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
       <div><label for="fiscal-state">Estado</label><select id="fiscal-state" data-fiscal-state disabled><option value="">Carregando estados…</option></select></div>
       <div><label for="fiscal-city">Cidade</label><select id="fiscal-city" data-fiscal-city disabled><option value="">Selecione um estado primeiro</option></select></div>
-      <button class="button" type="submit">Buscar</button>
+      <button class="button" type="submit"><span class="ico ico-search" aria-hidden="true"></span>Buscar</button>
     </form>
     <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-fiscal-status role="status" aria-live="polite">A busca interativa requer JavaScript; a lista paginada abaixo funciona sem ela.</p>
-    <ul class="rows station-list fiscal-results" data-fiscal-results aria-label="Registros encontrados"></ul>
-    <button class="button button-secondary" type="button" data-fiscal-more hidden>Mostrar mais registros</button>
+    <div id="record-tools" hidden><label for="status-filter">Situação do processo</label><select id="status-filter"><option value="">Todas as situações</option></select></div>
+    <p class="muted" data-fiscal-status role="status" aria-live="polite">Consulte a lista completa abaixo ou use os filtros com o JavaScript ativado.</p>
+    <div id="record-view" hidden>
+      <div class="table-frame"><table aria-label="Multas registradas pela ANP" class="records"><thead><tr>
+        <th scope="col">Posto ou CNPJ</th><th scope="col">Situação do processo</th><th scope="col">Vencimento</th><th scope="col" class="num">Valor da multa</th><th scope="col"><span class="search-label">Detalhes</span></th>
+      </tr></thead><tbody data-fiscal-results></tbody></table></div>
+      <p class="empty-records" hidden>Nenhum registro encontrado. A ausência de registros não equivale a uma certidão negativa.</p>
+      <nav class="pager" aria-label="Páginas de resultados"><button id="prev" type="button"><span class="ico ico-arrow" aria-hidden="true"></span>Anterior</button><span id="page-number"></span><button id="next" type="button">Próxima<span class="ico ico-arrow" aria-hidden="true"></span></button></nav>
+    </div>
   </section>{{end}}
-  <div class="note">
+  <div class="reading-note">
     <span class="ico ico-info" aria-hidden="true"></span>
     <div>
-      <strong>Como interpretar uma multa</strong>
+      <strong>Como interpretar os registros</strong>
       <p>Uma multa pode estar em recurso. O registro, por si só, não comprova adulteração nem interdição atual.</p>
-      <details><summary>O que o registro não mostra</summary><p>O status é o texto da fonte. Uma multa ou ação não prova adulteração, interdição atual ou culpa definitiva. Ausência de registro não é certidão negativa. A data de vencimento não é a data da ocorrência nem prova de propriedade. O vínculo é a decisão de empresa atual na data indicada, não um histórico de propriedade.</p></details>
-      <a class="arrow-link" href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos" target="_blank" rel="noopener">Ver fonte da ANP <span class="ico ico-external" aria-hidden="true"></span></a>
+      <details><summary>O que o registro não mostra</summary><p>O status é o texto da fonte. Uma multa ou ação não prova adulteração, interdição atual ou culpa definitiva. Ausência de registro não é certidão negativa. A data de vencimento não é a data da ocorrência nem prova de propriedade. O vínculo é a decisão de empresa atual na data indicada, não um histórico de propriedade.</p>
+        <p>Sem vínculo confirmado. Sem correspondência, outra filial ou sucessão em análise. Nenhum posto é exibido.</p>
+        <p>Vínculos ambíguos. Mais de um posto possível. Nenhum é exibido.</p>
+      </details>
     </div>
   </div>
   <section data-fiscal-directory>
@@ -127,9 +155,13 @@ const hubTemplates = `
     </table></div>{{else}}<div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Sem registros oficiais nesta edição.</strong></div></div>{{end}}
     <p class="arrow-row">{{if .PrevHref}}<a class="arrow-link" href="{{.PrevHref}}">Página anterior</a>{{end}}{{if .NextHref}}<a class="arrow-link" href="{{.NextHref}}">Próxima página <span class="ico ico-arrow" aria-hidden="true"></span></a>{{end}}</p>
   </section>
-  {{template "modules" .}}
-  <div class="source"><p data-citation>{{template "anpFinesSource"}}, edição {{.Manifest.Edition}}. Organização: Abastevo.{{template "citationAddress" .}}</p><p class="muted">Período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
-  <div class="links"><a href="/metodologia/">Metodologia e fontes</a>{{if .OfficialOnly}}{{else}}<a href="/consultar/">Consultar preços</a>{{end}}</div>
+  <section class="block origins" id="fonte"><h2>Fonte e metodologia</h2>
+    <p>Agência Nacional do Petróleo, Gás Natural e Biocombustíveis (ANP) · Multas aplicadas · Edição {{.Manifest.Edition}}</p>
+    <p>O Abastevo exibe o nome e a localização de um posto apenas quando há vínculo confirmado. O vencimento indica o prazo de pagamento da multa.</p>
+    <div class="links-under"><a href="https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos" target="_blank" rel="noopener">Ver fonte da ANP <span class="ico ico-external" aria-hidden="true"></span></a><a href="/metodologia/">Entender a metodologia <span class="ico ico-arrow" aria-hidden="true"></span></a></div>
+    {{template "publication" .}}
+  </section>
+  {{template "lookupLinks" .}}
   {{else}}
   <div class="note"><span class="ico ico-info" aria-hidden="true"></span><div><strong>Fiscalização ainda não disponível</strong><p>Este recorte depende da aceitação do fluxo oficial de fiscalização e da associação segura ao posto. Até lá, nenhum registro é exibido.</p><p>O adaptador oficial existe como contrato local, mas o fluxo ao vivo, a cobertura completa e a associação segura ao posto ainda não foram aceitos. Publicar uma lista parcial ou inventar registros seria pior do que dizer “ainda não disponível”.</p></div></div>
   <h2>O que será exibido quando o recorte for aceito</h2>

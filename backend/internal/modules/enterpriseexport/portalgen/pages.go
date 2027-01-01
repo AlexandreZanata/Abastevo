@@ -118,6 +118,7 @@ func (g *generator) generateConsultar(summaries []analytics.Summary, states map[
 		States: stateLinks(summaries, states), National: g.summaryRows(summaries, analytics.LevelNational, "BR", false),
 		SearchStates: searchStates, SearchRelease: release, SearchFuels: g.searchFuels,
 	}
+	data.Overview = g.makeOverview("BR", data.National, nil)
 	data.Modules = []linkModule{g.hubModule("/consultar/")}
 	var err error
 	if data.pageBase, err = g.collectionBase(data.pageBase, stateItems(data.States)); err != nil {

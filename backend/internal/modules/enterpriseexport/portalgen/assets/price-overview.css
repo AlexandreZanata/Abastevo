@@ -1,4 +1,4 @@
-@scope (html:has(body.hub-precos main.prices)) to (.prices-market, .app-invite, .site-footer, header) {
+@scope (html:has(main.prices)) to (.prices-market, .app-invite, .site-footer, header) {
 :scope{--jade:#006848;--green-light:#e9fbf2;--quiet:#56595c;--hair:#e1e5e3}
 .prices [id]{scroll-margin-top:82px}
 body.hub-precos .prices{padding-bottom:0}

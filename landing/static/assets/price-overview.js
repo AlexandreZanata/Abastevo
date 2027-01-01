@@ -24,6 +24,28 @@ function mountPriceOverview(root) {
     q('.spread div:nth-child(2) b').textContent = fuel.high;
   }
   all('input[name=quick]').forEach((input) => input.addEventListener('change', renderQuick));
+  if (root.classList.contains('consultar')) {
+    const input = q('#portal-q');
+    const narrow = matchMedia('(max-width:600px)');
+    const hint = () => { input.placeholder = narrow.matches ? 'Posto, CNPJ ou cidade' : 'Posto, CNPJ, cidade ou estado'; };
+    narrow.addEventListener('change', hint);
+    hint();
+    for (const select of all('[data-finder-fuel], #fuel-state')) {
+      let icon;
+      const updateIcon = () => {
+        const key = select.id === 'fuel-state' ? select.value : Object.keys(data).find(k => data[k].code === select.value);
+        const source = all('.fuels tr[data-key]').find(row => row.dataset.key === key)?.querySelector('.app-fuel');
+        icon?.remove();
+        if (!source) return;
+        icon = source.cloneNode(true);
+        icon.classList.add('selected-fuel');
+        select.before(icon);
+      };
+      select.addEventListener('change', updateIcon);
+      window.addEventListener('pageshow', updateIcon);
+      updateIcon();
+    }
+  }
   const table = q('.fuels tbody');
   const region = q('#region');
   let sortKey = '',
@@ -114,6 +136,12 @@ function mountPriceOverview(root) {
       const s = d[li.dataset.uf],
         value = s?.mean || '—';
       li.querySelector('b').textContent = value;
+      const sample = li.querySelector('small');
+      if (sample) {
+        sample.textContent = s?.count
+          ? pretty.format(s.count) + (s.count === 1 ? ' posto na amostra' : ' postos na amostra')
+          : 'Sem coleta';
+      }
       if (value === '—') gap = true;
     });
     q('#state-limits').hidden = !gap;
