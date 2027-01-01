@@ -2,7 +2,9 @@
 
 Module code `CLAIM`.
 
-Evidence. The representation design exists and is frozen: [STATION_PROFILE_REPRESENTATION](../../product/stations/profile-representation.md) (B-BR-P01–P16, BUC-P01–P10) and [STATION_PROFILE_CONTRACT_FREEZE](../../product/stations/profile-contract.md) (`DOCUMENTED`). Code exists in `backend/internal/modules/stationprofile/` with migrations `backend/db/migrations/000036_station_profiles.sql` to `000039_claim_decisions_grants.sql` (`PARTIAL`). The public read `GET /v1/stations/{station_id}/profile` is served (`IMPLEMENTED`). The claim, proof and management routes are registered behind `privateProfileUnavailable` in `backend/cmd/api/profile_containment.go`, which always answers 503 `profile.integration-pending` and has no flag; proof storage is not wired (`Bytes: nil` in `backend/cmd/api/main.go`). `ReviewClaim` in `backend/internal/modules/stationprofile/application/review.go` is called only by tests, and no query changes `representation_grants.status` after the insert, so suspension, revocation and expiry are `DOCUMENTED` only. A grant belongs to one account (unique index on `(account_id, station_id)` for active rows). The reviewer procedure is [profile-review](../../operations/moderation-profiles.md) (`DOCUMENTED`); the staff role `station_reviewer` is listed in `contracts/admin/staff-roles-v2.json` and grants nothing yet (`PARTIAL`). The catalog has suggestion and correction intake (`backend/internal/modules/directory/adapters/intake/`, `backend/internal/modules/directory/adapters/correction/`, `IMPLEMENTED`) and no merge operation. Android claim screens exist in `app/src/main/kotlin/com/anpfuel/app/ui/stationprofile/` with no navigation to them (`PARTIAL`). Organization-held authority, station teams, contest cases, lifecycle jobs and review tooling are `PROPOSED`. Implementation is held by Stage D (FUTURE_EVIDENCE_BUSINESS_PLAN, CX-05).
+The [representation design](../../product/stations/profile-representation.md) and [contract freeze](../../product/stations/profile-contract.md) still govern the station profile. The public profile and the existing **account** request path are separate from the proposed **organization** holder. [BO-37](../../product/backoffice.md) controls account requests and documents. Its switch defaults off, requires private storage, and the route checks both the device signature and the same account's session. The existing personal review process does not approve an organization. Neither this switch nor enterprise enablement opens organization representation.
+
+The [organization use case](../../../backend/internal/modules/stationprofile/application/organization_claims.go) executes the [decision rules](../../../backend/internal/modules/stationprofile/domain/representation/) in isolation. The only store is a [PostGIS test fixture](../../../backend/internal/modules/stationprofile/adapters/organization_claims_integration_test.go). The serving API, release migrations, public badges and existing personal grants do not use it. There is no production scheduler, reviewer queue or organization document ingestion for these rules.
 
 ## 1. Purpose
 
@@ -16,7 +18,7 @@ Users: organization owners and administrators (claim), station administrators (t
 
 **Base kept unchanged.** This module extends `stationprofile`; it does not replace it. B-BR-P01–P16 and the contract freeze remain the rules: one claim per station and operator revision, the bound declaration ceremony (256-bit challenge, 30-minute declaration, at most 5 proof attempts), PDF proof with original bytes preserved, human decision, the wire-frozen claim and grant states, the scopes `profile.edit`, `reply.official`, `invite.propose`, `revoke.request`, the retention periods and the rule that representation gives no community power.
 
-**What this plan adds.** Each item needs EMP-CLAIM-001 before it exists:
+**What this plan adds.** Each item needs EMP-CLAIM-001 before it can enter service:
 
 | Addition | Why | Changes to the existing text |
 |---|---|---|
@@ -31,7 +33,15 @@ Users: organization owners and administrators (claim), station administrators (t
 
 **Phasing.** Basic (F7): everything above. Later: automated triage of signature and registry checks once the open verifier decisions of the freeze (`[OPEN/P31-T01]`, `[OPEN/P31-T02]`) are closed. Out of scope: automatic approval, any paid shortcut in review, a second claim system, editing the catalog, and ownership or property claims.
 
-**Gates.** Nothing here is built while the Stage D hold stands. The hold is lifted for this scope only by the recorded override (EMP-GOV-015, OPT-D00, OQ-07). Legal-entity verification of the organization ([organizations](organizations.md), phase F7) comes before an organization claim.
+**Gates.** The Stage D hold bars production composition, migration and rollout. Isolated testing does not satisfy or remove that hold. The hold is lifted for this scope only by the recorded override (EMP-GOV-015, OPT-D00, OQ-07). Legal-entity verification of the organization ([organizations](organizations.md), phase F7) comes before an organization claim.
+
+### Isolated execution boundary
+
+The caller supplies command references. A store must resolve the session, staff role, active memberships, current legal-entity and operator revisions, all live holders (including personal grants), independently checked proof and current clock inside the transaction. Missing or stale authority denies station access. A declaration identifier references the separately bound ceremony. The test fixture uses synthetic documents, opaque identities and verifier outcomes. A new signature verifier, certificate store and external registry access are outside the fixture.
+
+A decision compares the reviewed snapshot of all competing claims before committing the complete set. In VAL-17 each losing claim keeps its own decision and appeal right, recorded in the same transaction as the winning approval (BR-CLAIM-016). Contests disclose no other claimant. A successful denial or revocation appeal creates a separate draft. Restoring a suspension also requires a fresh independent check. A team assignment covers one station and delegates never outlive the authorizing assignment. Station closure or loss of verification stops access immediately. The deadlines in §6.4 escalate the review, while a human records the revocation decision.
+
+The fixture serializes the entire small synthetic data set, adds a partial unique index for live holders and rolls back failed audit writes. It is deliberately absent after regular migrations. A future production store must use scoped station and quota locks, signed session resolution, independent evidence and retention services, and durable private notifications. EMP-GOV-015, EMP-CLAIM-001, the approved environment and named staff remain prerequisites. Existing personal grants with no recorded expiry continue to block competing representation until a valid decision.
 
 ## 3. Entities and ownership
 
@@ -125,7 +135,7 @@ Public meaning, catalog and governance:
 - **BR-CLAIM-034 — Badge meaning.** The badge text is "Representante da empresa verificado"; it is shown only while an authority is `ACTIVE` and applicable, means that representation was reviewed and nothing else, is identical for every plan, and never states or suggests fuel quality, a price guarantee, ANP endorsement or property title.
 - **BR-CLAIM-035 — Catalog corrections go through catalog governance.** A representative asks for name, address, location, operator or duplicate corrections through the directory suggestion and correction intake; an authority gives no power to overwrite official sources, edit other people's contributions or remove criticism (BR-SRC-002).
 - **BR-CLAIM-036 — Retention follows the freeze.** Claim evidence keeps the periods of the [contract freeze](../../product/stations/profile-contract.md#retention-backup-and-privacy) listed in §10.5, with the holder mapped to the organization; a member's departure neither shortens nor extends them (LV-12).
-- **BR-CLAIM-037 — Contained until the override.** No claim, proof, management or review route is enabled and no migration of this module is applied before the scoped Stage D override is recorded (EMP-GOV-015) and EMP-CLAIM-001 is accepted; the hard-wired containment is removed by a reviewed change to the API composition, never by a flag (CX-05).
+- **BR-CLAIM-037 — Contained until the override.** No organization representation claim, proof, management or review route is enabled and no migration of this module is applied before the scoped Stage D override is recorded (EMP-GOV-015) and EMP-CLAIM-001 is accepted; the hard-wired containment is removed by a reviewed change to the API composition, never by a flag (CX-05).
 - **BR-CLAIM-038 — Every transition is audited.** Each claim, decision, authority, contest and team change writes an audit event with actor, target and reason category; claim submission, proof upload, relinquishment and team changes need fresh authentication (BR-AUD-001, BR-AUTH-010).
 
 ## 5. Use cases
