@@ -40,6 +40,14 @@ test('developer-web builds cleanly with strict CSP hygiene and OpenAPI parity', 
   // Verify zero external CDN scripts/styles and zero inline <script> blocks (strict CSP).
   for (const rel of required.filter((r) => r.endsWith('.html'))) {
     const html = fs.readFileSync(path.join(DIST, rel), 'utf8');
+    const trails = [...html.matchAll(/<nav class="site-crumb"[^>]*>(.*?)<\/nav>/g)];
+    assert.equal(trails.length, 1, rel);
+    const trail = trails[0][1];
+    assert.ok(trail.startsWith('<a href="https://abastevo.com.br/">Início</a> / '), rel);
+    assert.equal(trail.includes('<a href="/developers/">Abastevo API</a> / '), rel !== 'index.html', rel);
+    assert.match(trail, /<strong aria-current="page">[^<]+<\/strong>$/, rel);
+    assert.equal((html.match(/<h1\b/g) || []).length, 1, rel);
+    assert.ok(html.indexOf(trails[0][0]) < html.indexOf('<h1'), rel);
     assert.doesNotMatch(html, /<script(?![^>]*src="\/developers\/assets\/)[^>]*>/i, `inline or external script in ${rel}`);
     assert.doesNotMatch(html, /https:\/\/(?:cdn|unpkg|fonts\.googleapis)/i, `external CDN reference in ${rel}`);
   }

@@ -1437,6 +1437,7 @@ a.store-pill {
   --brand-blue: var(--accent);
 }
 :is(.learning-page, .legal-document) .legal-page { flex: 1; padding-block: 1.6rem clamp(3.5rem, 7vw, 6rem); }
+/* chrome:crumb */
 /* B-BR-SEO-78: one distance from the breadcrumb to the page. What follows the
    breadcrumb brings no space of its own above it. */
 .legal-page .site-crumb { margin-bottom: 1.8rem; }
@@ -1445,6 +1446,7 @@ a.store-pill {
   :is(.learning-page, .legal-document) .legal-page { padding-top: .9rem; }
   .legal-page .site-crumb { margin-bottom: 1.25rem; }
 }
+/* /chrome:crumb */
 :is(.learning-page, .legal-document) .legal-article { max-width: 52rem; }
 .learning-hub .legal-article { max-width: none; }
 :is(.learning-page, .legal-document) .legal-article h1 { max-width: 52rem; margin-bottom: 1.25rem; font-size: clamp(2.25rem, 1.5rem + 2.5vw, 3.5rem); line-height: 1.08; letter-spacing: -0.04em; }

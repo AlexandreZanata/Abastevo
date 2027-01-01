@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { breadcrumbNav, homeCrumb } from '../../landing/scripts/content/layouts.mjs';
 import { publicFooter, publicSite } from '../../landing/scripts/site-footer.mjs';
 import { collection, requestExample } from './collection.mjs';
 import path from 'node:path';
@@ -38,7 +39,9 @@ function writeAsset(name, bytes) {
   versions.set(name, crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8));
 }
 
-const SITE_FOOTER = publicFooter(publicSite(), 'pt-BR', '/developers/assets/brand');
+const site = publicSite();
+const locale = site.localeByCode.get('pt-BR');
+const SITE_FOOTER = publicFooter(site, 'pt-BR', '/developers/assets/brand');
 const SITE_HEADER = siteHeader({ origin: SITE_ORIGIN, brand: '/developers/assets/brand' })
   .replaceAll(`href="${PORTAL_URL}"`, 'href="/developers/" aria-current="true"');
 
@@ -67,6 +70,12 @@ const PAGES = [
 ];
 
 function layout({ title, description, active, body, noindex = false, scripts = [], styles = [], frame = '' }) {
+  const overview = { name: 'Abastevo API', route: '/developers/' };
+  const trail = [{ ...homeCrumb(locale), route: SITE_ORIGIN + '/' }, overview];
+  if (active !== 'home') {
+    const page = PAGES.find(([, , id]) => active === id);
+    trail.push({ name: page?.[1] || title });
+  }
   const robots = noindex
     ? '<meta name="robots" content="noindex, nofollow" />'
     : '<meta name="robots" content="index, follow" />';
@@ -101,7 +110,8 @@ function layout({ title, description, active, body, noindex = false, scripts = [
       <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
     </div>
   </div>
-${frame}  <main id="conteudo" class="shell">
+${frame}  <main id="conteudo" class="shell legal-page">
+    ${breadcrumbNav(trail, locale)}
 ${body}
   </main>
   ${SITE_FOOTER}
@@ -116,7 +126,7 @@ fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
 for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
   if (file !== 'reference.js') writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
-writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }) +
+writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page', 'crumb'] }) +
   fs.readFileSync(path.join(REPO_ROOT, 'backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css'), 'utf8'));
 for (const name of PORTAL_FILES) writeAsset(name, portalFile(name));
 for (const { file, bytes } of siteFonts()) write(path.join('assets', 'fonts', file), bytes);
@@ -208,8 +218,7 @@ write(
     body: `
     <section class="hero">
       <div>
-        <p class="kicker">Abastevo Developers</p>
-        <h1 class="lp-title">Dados de postos e preços da ANP para o seu sistema</h1>
+        <h1>Dados de postos e preços da ANP para o seu sistema</h1>
         <p class="lp-lead">Com a Abastevo API, seu servidor consulta postos, compara preços semanais e calcula custos de viagem e frete. Experimente com dados de teste antes de criar uma conta.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/developers/playground/">Testar sem chave</a>
@@ -337,6 +346,10 @@ write(
     active: 'docs',
     scripts: ['examples.js'],
     body: `
+    <header class="docs-title">
+      <h1>Documentação Abastevo API</h1>
+      <p class="muted">Da primeira chamada no servidor à sincronização do cadastro. Para ver todos os parâmetros, abra a <a href="/developers/reference/">referência de rotas</a>.</p>
+    </header>
     <div class="docs-layout">
       <aside class="sidebar" aria-label="Índice da documentação">
         <details class="faq-item" id="docs-index">
@@ -372,9 +385,6 @@ write(
         </details>
       </aside>
       <article>
-        <h1>Documentação Abastevo API</h1>
-        <p class="muted">Da primeira chamada no servidor à sincronização do cadastro. Para ver todos os parâmetros, abra a <a href="/developers/reference/">referência de rotas</a>.</p>
-
         ${firstCall(escapeText)}
 
         <section id="paginacao">

@@ -44,3 +44,14 @@ station. The proceeding and payment due date must come from the same exported
 record. The static directory remains available on script or data failure.
 The publication disclosure preserves the source period, extraction precision,
 association day and the full selectable provenance identifiers.
+
+### Developer navigation
+
+B-BR-SEO-78. Each developer document, including the console entry, uses
+the shared breadcrumb with an absolute home link and a local API overview
+link on child pages. Keep the current page as text. Public titles align
+with the breadcrumb and header even when the docs sidebar collapses.
+
+BUC-SEO-78. Open each of the nine routes on desktop and phone, follow
+the links to the API and main site, and check the documentation index,
+the API playground and the console without changing authentication.
