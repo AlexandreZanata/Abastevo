@@ -1,6 +1,16 @@
 # Current delivery
 
-- **INTEGRATION_PENDING** on dev in [PR #404](https://github.com/AlexandreZanata/Abastevo/pull/404).
+- **INTEGRATED** PR #404 landed at 5d60e56f7. Release run 53161156282 failed
+  in the isolated chat build. B-BR-SEO-67 requires the shared header to work
+  without the unrelated Mercado template. Build chat with only its offline
+  inputs and verify its header and CSS against a complete checkout.
+  **LOCAL_DONE / INTEGRATION_PENDING** on dev. Reproduced the missing template
+  with the pinned Node container. The fix reads it only for the feature.
+  Offline Docker produced byte-identical HTML and CSS. All six chat and
+  eight Mercado tests passed. A fresh protected merge and signed rollout
+  must succeed before the internet-facing release is considered deployed.
+
+- **INTEGRATED** in [PR #404](https://github.com/AlexandreZanata/Abastevo/pull/404).
   The public home, Mercado, AI guide, app cards, public footer, prices,
   forum and lookup changes are integrated locally at 58c64cd97.
   After CI on 5c9aa46ce, 049858d38 passed the official jobs suite with
