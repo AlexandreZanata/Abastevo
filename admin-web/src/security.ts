@@ -44,6 +44,7 @@ export class SecurityView {
 
   leave(): void {
     ++this.generation;
+    this.busy = false;
     this.enrolling = false;
     this.input('security-key').value = '';
     this.input('security-secret').value = '';
@@ -132,7 +133,8 @@ export class SecurityView {
     return node<HTMLInputElement>(id);
   }
 
-  // One command at a time, and a late answer never paints on another view.
+  // One command at a time, and a late answer never paints on another view nor
+  // frees the command of a later visit.
   private async run(command: (current: () => boolean) => Promise<void>): Promise<void> {
     if (this.busy) return;
     const ticket = this.generation;
@@ -144,7 +146,7 @@ export class SecurityView {
     } catch (failure) {
       if (current() && !isUnauthorized(failure)) node('security-error').textContent = errorMessage(failure);
     } finally {
-      this.busy = false;
+      if (current()) this.busy = false;
     }
   }
 }

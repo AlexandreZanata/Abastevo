@@ -127,6 +127,11 @@ func (fx meterIntakeHTTPFixture) endPeriod(t *testing.T) time.Time {
 // incomplete fueling is refused instead of held, and nothing is readable.
 func TestLateIntakeSignedRouteHoldsAndRefusesThroughTheDefaultRuntime(t *testing.T) {
 	fx := meterIntakeHTTP(t)
+	// The receipt of a signed fueling keeps the late limit (B-BR-EMP-743). The
+	// role of this fixture is made by hand; the real one may read the setting.
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_finding_settings TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
+		t.Fatal(err)
+	}
 	accepted := fx.operation(t, "7", nil)
 	if ack := fx.dispatch(t, accepted, 200); ack.Result() != protocol.Accepted {
 		t.Fatal("current reading not accepted before the end")

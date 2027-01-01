@@ -610,7 +610,18 @@ func TestOverviewAndRetention(t *testing.T) {
 	if n, err := w.OpenIncidents(ctx); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	w.exec("UPDATE defense_incidents SET opened_at = now() - interval '182 days', closed_at = now() - interval '181 days', close_reason = 'quiet'")
+	// B-BR-DEF-15: an incident stays 180 days after its end, and one without an
+	// end stays whatever its age.
+	for _, younger := range []string{"opened_at = now() - interval '400 days'", "closed_at = now() - interval '179 days 23 hours', close_reason = 'quiet'"} {
+		w.exec("UPDATE defense_incidents SET " + younger)
+		w.must(w.Purge(ctx))
+		var kept int
+		w.must(w.Pool.QueryRow(ctx, "SELECT count(*) FROM defense_incidents").Scan(&kept))
+		if kept != 1 {
+			t.Fatalf("the purge took an incident with %s", younger)
+		}
+	}
+	w.exec("UPDATE defense_incidents SET closed_at = now() - interval '180 days 1 hour'")
 	w.exec("UPDATE defense_instances SET reported_at = now() - interval '2 days'")
 	w.exec("INSERT INTO defense_ai_spending (provider, day) VALUES ('old', now()::date - 500)")
 	w.must(w.Purge(ctx))

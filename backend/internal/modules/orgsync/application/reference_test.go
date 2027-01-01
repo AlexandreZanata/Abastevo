@@ -1,6 +1,7 @@
 package application_test
 
 import (
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -88,6 +89,34 @@ func TestReferenceCursorIsSignedAndBound(t *testing.T) {
 	}
 	if _, err := app.SignReferenceCursor(secret[:8], cursor); err == nil {
 		t.Fatal("cursor signed with a short key")
+	}
+}
+
+// B-BR-EMP-338: the cursor says whether its copy has the equipment. Without
+// the mark it keeps the bytes of before, so a phone that never asks for the
+// equipment can go back to the previous server version.
+func TestReferenceCursorSaysWhetherTheCopyHasTheEquipment(t *testing.T) {
+	secret := []byte(strings.Repeat("k", 32))
+	cursor := app.ReferenceCursor{OrgID: "7b0e2a54-0000-4000-8000-000000000001", MembershipID: "7b0e2a54-0000-4000-8000-000000000002", EnrollmentID: "7b0e2a54-0000-4000-8000-000000000003", Epoch: "7b0e2a54-0000-4000-8000-000000000004", Revision: 7}
+	plain, err := app.SignReferenceCursor(secret, cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _, _ := strings.Cut(plain, ".")
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
+	if err != nil || string(raw) != `{"v":1,"o":"7b0e2a54-0000-4000-8000-000000000001","m":"7b0e2a54-0000-4000-8000-000000000002","e":"7b0e2a54-0000-4000-8000-000000000003","p":"7b0e2a54-0000-4000-8000-000000000004","r":7}` {
+		t.Fatal("the cursor without the mark changed its bytes", string(raw), err)
+	}
+	if opened, err := app.OpenReferenceCursor(secret, plain); err != nil || opened.Equipment {
+		t.Fatal("a cursor in the field was taken as complete", err)
+	}
+	cursor.Equipment = true
+	marked, err := app.SignReferenceCursor(secret, cursor)
+	if err != nil || marked == plain {
+		t.Fatal("the mark is not in the cursor", err)
+	}
+	if opened, err := app.OpenReferenceCursor(secret, marked); err != nil || opened != cursor {
+		t.Fatal("the mark did not round-trip", err)
 	}
 }
 

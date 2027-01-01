@@ -91,6 +91,7 @@ export class CompaniesView {
 
   reset(): void {
     this.commands.reset();
+    this.pilots.reset();
     this.filter = { state: '', name: '' };
     node<HTMLSelectElement>('companies-state').value = '';
     node<HTMLInputElement>('companies-name').value = '';
