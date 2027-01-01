@@ -30,10 +30,10 @@ without ANP observations stay eligible. Never estimate a missing month.
   “parcial”, is `unexpected_title`, because the counts may be of another
   period or of a part of the country.
 * **B-BR-MARKET-INGEST-03 · A month is not a copy.** When every municipality
-  has the same total as in the last month before it, the file is an old one
-  with a new title. The edition is refused with `repeated_month`. Some equal
-  totals are usual: 63 to 102 municipalities in each official month from July
-  2025 to October 2026.
+  has the same total as in an earlier month of the window, the file is an old
+  one with a new title. The edition is refused with `repeated_month`. Some
+  equal totals are usual: 63 to 102 municipalities from each official month to
+  the next, from July 2025 to October 2026.
 * **B-BR-MARKET-INGEST-04 · A sudden zero.** A municipality with more than ten
   vehicles does not go to zero in one month. It is a failure of coverage until
   a person says otherwise, so the edition is refused with `sudden_zero`.

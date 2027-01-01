@@ -293,11 +293,13 @@ def zero_place(before=None):
     return make
 
 
-def repeated_month(month):
+def repeated_month(month, back=1):
+    """The numbers of an earlier month in the files of this one."""
+
     def make():
         world = World()
         for code in world.codes:
-            for i, n in enumerate(world.counts(shift(month, -1), code)):
+            for i, n in enumerate(world.counts(shift(month, -back), code)):
                 world.revise(month, code, i, n)
         return of(world, [month], models=True)
 
@@ -602,6 +604,14 @@ FLEET = (
         "reject",
         "February numbers with the March title",
         repeated_month("2026-03"),
+        "repeated_month",
+        "city",
+    ),
+    Case(
+        "month-repeated-older",
+        "reject",
+        "August numbers with the October title",
+        repeated_month(MONTH, back=2),
         "repeated_month",
         "city",
     ),

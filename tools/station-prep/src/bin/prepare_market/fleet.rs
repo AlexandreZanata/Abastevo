@@ -223,8 +223,8 @@ fn reconcile(
 
 // What no single file shows. A monthly and an annual variation need the same
 // municipalities on both sides, and the IBGE table has no creation dates, so a
-// new code has no exception. A month is not a copy of the one before it, and
-// a municipality does not lose every vehicle in one month.
+// new code has no exception. A month is not a copy of an earlier one, and a
+// municipality does not lose every vehicle in one month.
 fn comparable(
     history: &HashMap<String, History>,
     geo: &Geography,
@@ -248,21 +248,20 @@ fn comparable(
         }
     }
     for month in 1..13 {
-        // Each count beside the last one before it, also across a gap.
-        let pairs: Vec<(u64, u64)> = cities
-            .iter()
-            .filter_map(|months| {
-                let before = months[..month].iter().rev().flatten().next()?;
-                Some((*before, months[month]?))
-            })
-            .collect();
-        if !pairs.is_empty() && pairs.iter().all(|(before, now)| before == now) {
-            return Err((month, Error::RepeatedMonth));
+        for earlier in 0..month {
+            let mut pairs = cities
+                .iter()
+                .filter_map(|months| months[earlier].zip(months[month]))
+                .peekable();
+            if pairs.peek().is_some() && pairs.all(|(before, now)| before == now) {
+                return Err((month, Error::RepeatedMonth));
+            }
         }
-        if pairs
-            .iter()
-            .any(|&(before, now)| now == 0 && before > VERY_SMALL)
-        {
+        // The zero is beside the last count before it, also across a gap.
+        if cities.iter().any(|months| {
+            let before = months[..month].iter().rev().flatten().next();
+            months[month] == Some(0) && before.is_some_and(|&n| n > VERY_SMALL)
+        }) {
             return Err((month, Error::SuddenZero));
         }
     }
@@ -503,16 +502,18 @@ mod tests {
                 Err((month, Error::RepeatedMonth))
             );
         }
-        // The last month with files counts, also after a gap.
-        let (mut a, mut b) = (full, other);
-        for months in [&mut a, &mut b] {
-            months[5] = None;
-            months[6] = months[4];
+        // Any earlier month of the window counts, with or without a gap.
+        for (gap, month, earlier) in [(5, 6, 4), (3, 6, 4), (5, 12, 0)] {
+            let (mut a, mut b) = (full, other);
+            for months in [&mut a, &mut b] {
+                months[gap] = None;
+                months[month] = months[earlier];
+            }
+            assert_eq!(
+                comparable(&series([("5107925", a), ("5107909", b)]), &geo),
+                Err((month, Error::RepeatedMonth))
+            );
         }
-        assert_eq!(
-            comparable(&series([("5107925", a), ("5107909", b)]), &geo),
-            Err((6, Error::RepeatedMonth))
-        );
     }
 
     #[test]

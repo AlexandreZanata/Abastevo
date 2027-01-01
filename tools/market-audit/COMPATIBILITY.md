@@ -93,7 +93,7 @@ for the editions already prepared, and `verify` on the new one.
 | Only one of the two files | refused | `one month-half-missing` |
 | A municipality left both files of the month before, or of one year before | refused, `missing_place` | `one coverage-previous-month`, `one coverage-year-ago` |
 | A municipality left both files of another month | accepted, the month stays empty. `verify` asks for a review | `one coverage-other-month` |
-| Every count of a month repeats the month before | refused, `repeated_month` | `one month-repeated`, `one month-repeated-past` |
+| Every count of a month repeats an earlier month of the window | refused, `repeated_month` | `one month-repeated`, `one month-repeated-past`, `one month-repeated-older` |
 | A municipality with more than ten vehicles has only zeros in one month | refused, `sudden_zero` | `one place-becomes-zero` |
 | A municipality with ten vehicles or fewer has only zeros in one month | accepted. `verify` asks for a review | `one place-very-small-becomes-zero` |
 | RENAVAM repeats the files of the month before | accepted | `python3 -m unittest discover -s tests -k test_the_renavam_files_of_the_earlier_month_under_a_new_name` |
