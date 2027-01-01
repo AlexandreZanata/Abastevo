@@ -8,10 +8,11 @@ import com.anpfuel.application.port.NetworkConnectivityGateway
 import com.anpfuel.application.usecase.privacy.AccountArchive
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.portable.DeletionPreviewOrganization
 import com.anpfuel.application.portable.GoogleSignInGateway
 import com.anpfuel.application.portable.GoogleSignInResult
 import com.anpfuel.application.usecase.coins.CoinsAccount
-import com.anpfuel.data.repository.OwnerLocalErasure
+import com.anpfuel.application.usecase.auth.OwnerErasure
 import com.anpfuel.domain.account.GoogleNonce
 import com.anpfuel.domain.account.PublicName
 import com.anpfuel.domain.coins.CoinsProgram
@@ -133,7 +134,7 @@ sealed interface AuthNavigation {
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authFlow: AuthFlow,
-    private val ownerErasure: OwnerLocalErasure,
+    private val ownerErasure: OwnerErasure,
     private val credentialState: GoogleCredentialState? = null,
     private val protectionPrompt: AuthProtectionPrompt? = null,
     private val deviceWork: EnterpriseDeviceWorkGateway? = null,
@@ -154,9 +155,21 @@ class AuthViewModel @Inject constructor(
     private var online = false
     private var signOutTurn = 0
 
+    /** BR-IDN-043: preview state shown inside the account deletion confirmation dialog. */
+    sealed interface DeletionPreviewState {
+        data object Loading : DeletionPreviewState
+        data class Failed(val error: AuthUiError) : DeletionPreviewState
+        data class Ready(val organizations: List<DeletionPreviewOrganization>) : DeletionPreviewState {
+            val hasLastOwner: Boolean get() = organizations.any { it.lastOwner }
+        }
+    }
+
     /** B-BR-AUTH-START-01: the first account snapshot must be able to clear every prompt immediately. */
     private val _deletionQuestion = MutableStateFlow<DeletionQuestion?>(null)
     internal val deletionQuestion = _deletionQuestion.asStateFlow()
+    private val _deletionPreview = MutableStateFlow<DeletionPreviewState>(DeletionPreviewState.Loading)
+    internal val deletionPreview = _deletionPreview.asStateFlow()
+    private var previewJob: Job? = null
     private var walletJob: Job? = null
     private val _coinsToErase = MutableStateFlow(false)
     /** The deletion also ends an Abastevo Coins wallet, and says so before the person confirms. */
@@ -698,6 +711,7 @@ class AuthViewModel @Inject constructor(
         if (_deletionQuestion.value != null || _signOutQuestion.value != null) return
         val question = DeletionQuestion(owner)
         _deletionQuestion.value = question
+        loadDeletionPreview(question)
         val account = coins ?: return
         fun hasWallet(view: CoinsWalletView?) = CoinsProgram.of(signedIn = true, wallet = view, missions = null).hasWallet
         _coinsToErase.value = hasWallet(account.lastKnown())
@@ -716,12 +730,40 @@ class AuthViewModel @Inject constructor(
     private val AuthUiState.canLeaveAccount: Boolean
         get() = step == AuthStep.AUTHENTICATED || step == AuthStep.OFFLINE_ACCOUNT
 
+    internal fun retryDeletionPreview(question: DeletionQuestion) {
+        if (_deletionQuestion.value !== question) return
+        loadDeletionPreview(question)
+    }
+
+    private fun loadDeletionPreview(question: DeletionQuestion) {
+        previewJob?.cancel()
+        _deletionPreview.value = DeletionPreviewState.Loading
+        previewJob = viewModelScope.launch {
+            val result = onIo { authFlow.previewDeletion(question.accountId) }
+            if (_deletionQuestion.value !== question) return@launch
+            when (result) {
+                is AuthApiResult.Ok -> _deletionPreview.value = DeletionPreviewState.Ready(result.value)
+                is AuthApiResult.Err -> {
+                    if (result.verdict == AuthFlow.OTHER_ACCOUNT) {
+                        closeDeletionQuestion()
+                        reloadAfterAccountChange()
+                        return@launch
+                    }
+                    _deletionPreview.value = DeletionPreviewState.Failed(mapError(result))
+                }
+            }
+        }
+    }
+
     internal fun dismissDeletion(question: DeletionQuestion) {
         if (_deletionQuestion.value === question) closeDeletionQuestion()
     }
 
     private fun closeDeletionQuestion() {
         _deletionQuestion.value = null
+        previewJob?.cancel()
+        previewJob = null
+        _deletionPreview.value = DeletionPreviewState.Loading
         walletJob?.cancel()
         walletJob = null
         _coinsToErase.value = false
@@ -729,7 +771,9 @@ class AuthViewModel @Inject constructor(
 
     internal fun onDeleteAccount(question: DeletionQuestion) {
         val snapshot = _uiState.value
+        val preview = _deletionPreview.value
         if (_deletionQuestion.value !== question || !snapshot.canLeaveAccount) return
+        if (preview !is DeletionPreviewState.Ready || preview.hasLastOwner) return
         closeDeletionQuestion()
         val accountId = question.accountId
         if (snapshot.accountId != accountId) return

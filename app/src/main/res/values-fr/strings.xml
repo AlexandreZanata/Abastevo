@@ -712,6 +712,15 @@
     <string name="auth_delete_copy">Votre compte sera supprimé et cet appareil déconnecté. Les prix signalés restent anonymes.</string>
     <string name="auth_delete_subscription_note">Supprimer le compte ne met pas fin à la facturation de l’abonnement. Si vous êtes abonné à Premium via Google Play, résiliez-le là-bas avant de supprimer le compte.</string>
     <string name="auth_delete_confirm">Oui, supprimer</string>
+    <string name="auth_delete_preview_loading">Vérification des appartenances aux entreprises…</string>
+    <string name="auth_delete_preview_error">Impossible de vérifier les appartenances aux entreprises avant la suppression. Réessayez.</string>
+    <string name="auth_delete_preview_retry">Réessayer</string>
+    <string name="auth_delete_orgs_title">Entreprises concernées</string>
+    <string name="auth_delete_retains_employee">Dossier employé</string>
+    <string name="auth_delete_retains_business">Archives de l\'entreprise</string>
+    <string name="auth_delete_org_item">%1$s — conserve : %2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s (seul propriétaire) — conserve : %2$s</string>
+    <string name="auth_delete_last_owner_blocked">Transférez la propriété ou fermez l\'entreprise avant de supprimer votre compte.</string>
     <string name="auth_pending_provider">En attente de %1$s…</string>
     <string name="auth_logged_in">Connecté</string>
     <string name="auth_account_row">Compte</string>

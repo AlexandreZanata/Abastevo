@@ -712,6 +712,15 @@
     <string name="auth_delete_copy">アカウントが削除され、この端末からログアウトします。投稿した価格は匿名のまま残ります。</string>
     <string name="auth_delete_subscription_note">アカウントを削除してもサブスクリプションの請求は止まりません。Google PlayでPremiumに登録している場合は、削除する前にGoogle Playで解約してください。</string>
     <string name="auth_delete_confirm">削除する</string>
+    <string name="auth_delete_preview_loading">所属企業を確認しています…</string>
+    <string name="auth_delete_preview_error">削除前に所属企業を確認できませんでした。もう一度お試しください。</string>
+    <string name="auth_delete_preview_retry">再試行</string>
+    <string name="auth_delete_orgs_title">影響を受ける企業</string>
+    <string name="auth_delete_retains_employee">従業員記録</string>
+    <string name="auth_delete_retains_business">業務記録</string>
+    <string name="auth_delete_org_item">%1$s — 保持: %2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s (唯一のオーナー) — 保持: %2$s</string>
+    <string name="auth_delete_last_owner_blocked">アカウントを削除する前に、所有権を移譲するか企業を閉鎖してください。</string>
     <string name="auth_pending_provider">%1$sを待っています…</string>
     <string name="auth_logged_in">ログイン済み</string>
     <string name="auth_account_row">アカウント</string>

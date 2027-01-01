@@ -449,6 +449,47 @@ class AuthFlow(private val ports: AuthPorts) {
         }
     }
 
+    /** BR-IDN-043: fetches all affected organizations before confirmation; fails closed on any error or cycle. */
+    fun previewDeletion(expectedAccountId: String): AuthApiResult<List<DeletionPreviewOrganization>> = ports.lock.withLock {
+        if (expectedAccountId.isBlank()) return@withLock AuthApiResult.Err(CLIENT_INVALID)
+        if (ports.store.load()?.accountId != expectedAccountId) return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
+        val session = when (val renewed = refreshSession()) {
+            is AuthApiResult.Err -> return@withLock renewed
+            is AuthApiResult.Ok -> renewed.value ?: return@withLock AuthApiResult.Err(CLIENT_INVALID)
+        }
+        if (session.accountId != expectedAccountId) return@withLock AuthApiResult.Err(OTHER_ACCOUNT)
+        val all = mutableListOf<DeletionPreviewOrganization>()
+        val seenOrgIds = mutableSetOf<String>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor = ""
+        var pages = 0
+        while (true) {
+            if (++pages > MAX_DELETION_PREVIEW_PAGES) {
+                return@withLock AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+            }
+            val page = when (val res = ports.api.previewDeletion(session, cursor)) {
+                is AuthApiResult.Err -> {
+                    noteErasure(session, res)
+                    return@withLock res
+                }
+                is AuthApiResult.Ok -> res.value
+            }
+            for (org in page.organizations) {
+                if (org.organizationId.isBlank() || !seenOrgIds.add(org.organizationId)) {
+                    return@withLock AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+                }
+                all.add(org)
+            }
+            val next = page.nextAfterOrgId
+            if (next.isEmpty()) break
+            if (!seenCursors.add(next) || next == cursor) {
+                return@withLock AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+            }
+            cursor = next
+        }
+        return@withLock AuthApiResult.Ok(all)
+    }
+
     /** Preserve recovery credentials until deletion succeeds or authority is denied. */
     fun deleteAccount(): AuthApiResult<Unit> = deleteAccount(ports.store.load()?.accountId.orEmpty())
 
@@ -549,8 +590,24 @@ interface AuthAccountApi {
         idToken: String,
         nonce: String,
     ): AuthApiResult<Unit>
+    fun previewDeletion(session: PortableAuth.Session, afterOrgId: String = ""): AuthApiResult<DeletionPreviewPage> =
+        AuthApiResult.Err(PortableAuth.UNAVAILABLE)
     fun deleteAccount(session: PortableAuth.Session): AuthApiResult<Unit>
 }
+
+private const val MAX_DELETION_PREVIEW_PAGES = 50
+
+data class DeletionPreviewOrganization(
+    val organizationId: String,
+    val name: String,
+    val lastOwner: Boolean,
+    val retains: List<String>,
+)
+
+data class DeletionPreviewPage(
+    val organizations: List<DeletionPreviewOrganization>,
+    val nextAfterOrgId: String,
+)
 
 data class IssuedAccountKey(
     val session: PortableAuth.Session,

@@ -689,6 +689,15 @@
     <string name="auth_delete_copy">This removes your account and signs you out on this device. Prices you reported stay anonymous.</string>
     <string name="auth_delete_subscription_note">Deleting the account does not stop subscription billing. If you subscribed to Premium on Google Play, cancel it there before deleting.</string>
     <string name="auth_delete_confirm">Yes, delete</string>
+    <string name="auth_delete_preview_loading">Checking company memberships…</string>
+    <string name="auth_delete_preview_error">Could not check company memberships before deletion. Try again.</string>
+    <string name="auth_delete_preview_retry">Try again</string>
+    <string name="auth_delete_orgs_title">Affected companies</string>
+    <string name="auth_delete_retains_employee">Employee record</string>
+    <string name="auth_delete_retains_business">Business records</string>
+    <string name="auth_delete_org_item">%1$s — retains: %2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s (sole owner) — retains: %2$s</string>
+    <string name="auth_delete_last_owner_blocked">Transfer ownership or close the company before deleting your account.</string>
     <string name="auth_pending_provider">Waiting for %1$s…</string>
     <string name="auth_logged_in">Signed in</string>
     <string name="auth_account_row">Account</string>

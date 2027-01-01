@@ -339,6 +339,89 @@ func (s *AccountContextStore) ReadAccountContext(ctx context.Context, actor app.
 	return result, nil
 }
 
+// PreviewExit lists the caller's active and suspended personal memberships and
+// whether deleting the account would leave each organization without an owner
+// (BR-IDN-043). It is advisory only; account deletion rechecks and locks every
+// organization in its own transaction.
+func (s *AccountContextStore) PreviewExit(ctx context.Context, accountID string, limit int, after string) ([]kernel.ExitOrganization, string, error) {
+	if s == nil || s.Pool == nil {
+		return nil, "", app.ErrUnavailable
+	}
+	if id, e := kernel.ParseOrgID(accountID); e != nil || id.String() != accountID {
+		return nil, "", d.ErrInvalid
+	}
+	if limit < 1 || limit > 50 {
+		return nil, "", d.ErrInvalid
+	}
+	if after != "" {
+		if id, e := kernel.ParseOrgID(after); e != nil || id.String() != after {
+			return nil, "", d.ErrInvalid
+		}
+	}
+	out := []kernel.ExitOrganization{}
+	nextAfter := ""
+	verifyAccount := func(tx pgx.Tx) error {
+		row, e := q.New(tx).ShareLegalAccount(ctx, accountID)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return app.ErrUnauthenticated
+		}
+		if e != nil {
+			return e
+		}
+		if row.Status != "active" || row.ManagedOrg != "" || row.DeletionPending {
+			return app.ErrUnauthenticated
+		}
+		return nil
+	}
+	e := database.WithOrgBootstrapTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if e := verifyAccount(tx); e != nil {
+			return e
+		}
+		if _, e := tx.Exec(ctx, `SELECT set_config('anpfuel.account_context',$1,true)`, accountID); e != nil {
+			return e
+		}
+		refs, e := q.New(tx).AccountExitMemberships(ctx, q.AccountExitMembershipsParams{
+			AccountID:  accountID,
+			AfterOrgID: after,
+			RowLimit:   int32(limit + 1),
+		})
+		if e != nil {
+			return e
+		}
+		if _, e = tx.Exec(ctx, `SELECT set_config('anpfuel.account_context','',true)`); e != nil {
+			return e
+		}
+		if len(refs) > limit {
+			nextAfter = refs[limit-1].OrgID
+			refs = refs[:limit]
+		}
+		for _, ref := range refs {
+			scope, e := contextScope(ctx, tx, ref.OrgID)
+			if e != nil {
+				return e
+			}
+			notice, e := q.New(tx).AccountExitNotice(ctx, q.AccountExitNoticeParams{
+				OrgID:        scope.OrgID().String(),
+				MembershipID: ref.MembershipID,
+				AccountID:    accountID,
+			})
+			if e != nil {
+				return e
+			}
+			out = append(out, kernel.ExitOrganization{
+				ID:        scope.OrgID().String(),
+				Name:      notice.DisplayName,
+				LastOwner: notice.LastOwner,
+			})
+		}
+		return verifyAccount(tx)
+	})
+	if e != nil {
+		return nil, "", contextError(e)
+	}
+	return out, nextAfter, nil
+}
+
 // PilotLookup reads only the immutable declaration within the current RLS scope.
 // It conveys no permission or capability. Authentication still belongs to each endpoint.
 // An accepted pilot declaration never changes, so a confirmed one is remembered

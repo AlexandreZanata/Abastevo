@@ -285,6 +285,32 @@ class AccountHttpApiTest {
     }
 
     @Test
+    fun previewDeletionParsesOrganizationsAndRejectsIncompleteRows() {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"organizations":[{"organization_id":"203426b6-7ccb-4f63-b0d9-a3afcc525f52","name":"Fleet","last_owner":true,"retains":["EMPLOYEE_RECORD","BUSINESS_RECORDS"]}],"next_after_org_id":"203426b6-7ccb-4f63-b0d9-a3afcc525f52"}""",
+            ),
+        )
+        val ok = api.previewDeletion(session(), "")
+        check(ok is AuthApiResult.Ok)
+        assertEquals(1, ok.value.organizations.size)
+        assertEquals("Fleet", ok.value.organizations[0].name)
+        assertEquals(true, ok.value.organizations[0].lastOwner)
+        assertEquals(listOf("EMPLOYEE_RECORD", "BUSINESS_RECORDS"), ok.value.organizations[0].retains)
+        assertEquals("203426b6-7ccb-4f63-b0d9-a3afcc525f52", ok.value.nextAfterOrgId)
+        val req = server.takeRequest()
+        assertEquals("/v1/accounts/deletion/preview", req.path)
+
+        // Malformed row missing retains fails closed.
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"organizations":[{"organization_id":"203426b6-7ccb-4f63-b0d9-a3afcc525f52","name":"Fleet","last_owner":false,"retains":[]}],"next_after_org_id":""}""",
+            ),
+        )
+        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), api.previewDeletion(session(), "203426b6-7ccb-4f63-b0d9-a3afcc525f52"))
+    }
+
+    @Test
     fun keyVerdictsPassThroughVerbatim() {
         server.enqueue(
             MockResponse().setResponseCode(409)

@@ -61,6 +61,7 @@ private class FakeApi : AuthAccountApi {
     var keyLoginCalls: Int = 0
     var loginAccount: String = "account-1"
     var deletionSession: PortableAuth.Session? = null
+    var previewHandler: ((PortableAuth.Session, String) -> AuthApiResult<DeletionPreviewPage>)? = null
     var revocations: Int = 0
 
     private fun session(): PortableAuth.Session {
@@ -101,6 +102,11 @@ private class FakeApi : AuthAccountApi {
         lastLinkedNonce = nonce
         verdict?.let { return AuthApiResult.Err(it) }
         return AuthApiResult.Ok(Unit)
+    }
+
+    override fun previewDeletion(session: PortableAuth.Session, afterOrgId: String): AuthApiResult<DeletionPreviewPage> {
+        previewHandler?.let { return it(session, afterOrgId) }
+        return AuthApiResult.Ok(DeletionPreviewPage(emptyList(), ""))
     }
 
     override fun deleteAccount(session: PortableAuth.Session): AuthApiResult<Unit> {
@@ -689,5 +695,33 @@ class PortableAuthFlowTest {
         assertEquals(List(4) { "account-1" }, gone)
 
         assertEquals(AuthApiResult.Ok(Unit), signedIn(live, FakeApi()) { error("disk") }.deleteAccount())
+    }
+
+    @Test
+    fun `deletion preview pages all organizations and fails closed on cycles or errors`() {
+        val org1 = DeletionPreviewOrganization("11111111-1111-4111-8111-111111111111", "Alpha", false, listOf("EMPLOYEE_RECORD"))
+        val org2 = DeletionPreviewOrganization("22222222-2222-4222-8222-222222222222", "Beta", true, listOf("EMPLOYEE_RECORD", "BUSINESS_RECORDS"))
+        val api = FakeApi()
+        val f = flow(api = api)
+        f.loginWithKey("key-for-ana123")
+        api.previewHandler = { _, after ->
+            when (after) {
+                "" -> AuthApiResult.Ok(DeletionPreviewPage(listOf(org1), org1.organizationId))
+                org1.organizationId -> AuthApiResult.Ok(DeletionPreviewPage(listOf(org2), ""))
+                else -> error("unexpected cursor $after")
+            }
+        }
+        assertEquals(AuthApiResult.Ok(listOf(org1, org2)), f.previewDeletion("account-1"))
+
+        // Cursor cycle fails closed.
+        api.previewHandler = { _, _ -> AuthApiResult.Ok(DeletionPreviewPage(listOf(org1), org1.organizationId)) }
+        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), f.previewDeletion("account-1"))
+
+        // Partial page failure fails closed (never returns page 1 alone).
+        api.previewHandler = { _, after ->
+            if (after == "") AuthApiResult.Ok(DeletionPreviewPage(listOf(org1), org1.organizationId))
+            else AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        }
+        assertEquals(AuthApiResult.Err(PortableAuth.UNAVAILABLE), f.previewDeletion("account-1"))
     }
 }

@@ -262,6 +262,8 @@ internal fun SignedInAccountContent(
     deletion?.takeIf { it.accountId == state.accountId }?.let { question ->
         ConfirmAccountDeletion(
             coins = viewModel.coinsToErase.collectAsStateWithLifecycle().value,
+            preview = viewModel.deletionPreview.collectAsStateWithLifecycle().value,
+            onRetryPreview = { viewModel.retryDeletionPreview(question) },
             onDismiss = { viewModel.dismissDeletion(question) },
             onConfirm = { viewModel.onDeleteAccount(question) },
         )

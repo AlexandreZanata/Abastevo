@@ -712,6 +712,15 @@
     <string name="auth_delete_copy">此操作将删除账户并退出此设备。您报告的价格仍保持匿名。</string>
     <string name="auth_delete_subscription_note">删除账户不会停止订阅扣费。如果您通过 Google Play 订阅了 Premium，请先在 Google Play 取消订阅，再删除账户。</string>
     <string name="auth_delete_confirm">确认删除</string>
+    <string name="auth_delete_preview_loading">正在检查所属公司…</string>
+    <string name="auth_delete_preview_error">删除前无法检查所属公司，请重试。</string>
+    <string name="auth_delete_preview_retry">重试</string>
+    <string name="auth_delete_orgs_title">受影响的公司</string>
+    <string name="auth_delete_retains_employee">员工记录</string>
+    <string name="auth_delete_retains_business">业务记录</string>
+    <string name="auth_delete_org_item">%1$s — 保留：%2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s（唯一所有者）— 保留：%2$s</string>
+    <string name="auth_delete_last_owner_blocked">请先转移所有权或关闭公司，再删除账户。</string>
     <string name="auth_pending_provider">正在等待%1$s…</string>
     <string name="auth_logged_in">已登录</string>
     <string name="auth_account_row">账户</string>

@@ -3,6 +3,7 @@ package com.anpfuel.app.ui.auth
 import app.cash.turbine.test
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
+import com.anpfuel.application.portable.DeletionPreviewOrganization
 import com.anpfuel.application.portable.GoogleLogin
 import com.anpfuel.application.portable.GoogleSignInGateway
 import com.anpfuel.application.portable.GoogleSignInResult
@@ -48,6 +49,7 @@ class AuthViewModelTest {
         every { authFlow.rehydrate() } returns AuthFlow.AuthState.LoggedOut
         every { authFlow.currentKey() } returns null
         every { authFlow.profile() } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        every { authFlow.previewDeletion(any()) } returns AuthApiResult.Ok(emptyList())
         viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
         viewModel.ioDispatcher = dispatcher
     }
@@ -258,8 +260,9 @@ class AuthViewModelTest {
         assertEquals(AuthUiError.SecureStorage, state.error)
     }
 
-    private fun askForDeletion(): AuthViewModel.DeletionQuestion {
+    private fun kotlinx.coroutines.test.TestScope.askForDeletion(): AuthViewModel.DeletionQuestion {
         viewModel.onDeletionAsked(viewModel.uiState.value.accountId)
+        advanceUntilIdle()
         return checkNotNull(viewModel.deletionQuestion.value)
     }
 
@@ -671,5 +674,31 @@ class AuthViewModelTest {
         viewModel.onDeleteAccount(askForDeletion())
         advanceUntilIdle()
         coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
+    }
+
+    @Test
+    fun deletionPreviewBlocksLastOwnerAndFailedPreview() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        advanceUntilIdle()
+        val org = DeletionPreviewOrganization(
+            organizationId = "203426b6-7ccb-4f63-b0d9-a3afcc525f52",
+            name = "Fleet",
+            lastOwner = true,
+            retains = listOf("EMPLOYEE_RECORD", "BUSINESS_RECORDS"),
+        )
+        every { authFlow.previewDeletion("account-1") } returns AuthApiResult.Ok(listOf(org))
+        val blocked = askForDeletion()
+        viewModel.onDeleteAccount(blocked)
+        advanceUntilIdle()
+        verify(exactly = 0) { authFlow.deleteAccount(any()) }
+        assertEquals(AuthViewModel.DeletionPreviewState.Ready(listOf(org)), viewModel.deletionPreview.value)
+        viewModel.dismissDeletion(blocked)
+
+        every { authFlow.previewDeletion("account-1") } returns AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        val failed = askForDeletion()
+        viewModel.onDeleteAccount(failed)
+        advanceUntilIdle()
+        verify(exactly = 0) { authFlow.deleteAccount(any()) }
+        assertEquals(AuthViewModel.DeletionPreviewState.Failed(AuthUiError.Offline), viewModel.deletionPreview.value)
     }
 }

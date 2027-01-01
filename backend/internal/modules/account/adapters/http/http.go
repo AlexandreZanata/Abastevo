@@ -23,6 +23,7 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
@@ -76,6 +77,7 @@ type Handler struct {
 	CreationBudget ClientBudget
 	CodeBudget     ClientBudget
 	RecoveryBudget ClientBudget
+	PreviewExit    func(ctx context.Context, accountID string, limit int, afterOrgID string) ([]kernel.ExitOrganization, string, error)
 }
 
 // RegisterRoutes mounts the additive account paths.
@@ -96,6 +98,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/v1/accounts/providers/link-native", h.linkGoogleNative)
 	r.Post("/v1/accounts/providers/unlink", h.unlinkProvider)
 	r.Post("/v1/accounts/providers/list", h.listProviders)
+	r.Post("/v1/accounts/deletion/preview", h.previewDeletion)
 	r.Post("/v1/accounts/deletion", h.deleteAccount)
 	r.Post("/v1/accounts/bindings/bind", h.bindContributor)
 	r.Post("/v1/accounts/bindings/unbind", h.unbindContributor)
@@ -588,6 +591,69 @@ func bindingJSONOf(b domain.ContributorBinding) bindingJSON {
 		KeyFingerprint: b.KeyFingerprint,
 		BoundAt:        time.Unix(b.BoundAt, 0).UTC().Format(time.RFC3339),
 	}
+}
+
+// previewDeletion lists the caller's active and suspended organizations and
+// what each retains before account deletion confirmation (BR-IDN-043). It is
+// advisory only; deletion still enforces locking ownership checks.
+func (h Handler) previewDeletion(w http.ResponseWriter, r *http.Request) {
+	var dto struct {
+		FamilyID    string `json:"family_id"`
+		AccessToken string `json:"access_token"`
+		AfterOrgID  string `json:"after_org_id"`
+	}
+	if err := read(r, &dto); err != nil || dto.FamilyID == "" || dto.AccessToken == "" {
+		bad(w, r)
+		return
+	}
+	if dto.AfterOrgID != "" {
+		if id, err := kernel.ParseOrgID(dto.AfterOrgID); err != nil || id.String() != dto.AfterOrgID {
+			bad(w, r)
+			return
+		}
+	}
+	accountID, err := h.Service.ValidateAccess(r.Context(), dto.FamilyID, dto.AccessToken)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	if h.PreviewExit == nil {
+		fail(w, r, domain.ErrEnterprisePolicyUnavailable)
+		return
+	}
+	orgs, nextAfter, err := h.PreviewExit(r.Context(), accountID, 50, dto.AfterOrgID)
+	if err != nil {
+		fail(w, r, domain.ErrEnterprisePolicyUnavailable)
+		return
+	}
+	recheckID, err := h.Service.ValidateAccess(r.Context(), dto.FamilyID, dto.AccessToken)
+	if err != nil || recheckID != accountID {
+		if err != nil {
+			fail(w, r, err)
+		} else {
+			fail(w, r, domain.ErrSessionInvalid)
+		}
+		return
+	}
+	type previewOrgJSON struct {
+		OrganizationID string   `json:"organization_id"`
+		Name           string   `json:"name"`
+		LastOwner      bool     `json:"last_owner"`
+		Retains        []string `json:"retains"`
+	}
+	items := make([]previewOrgJSON, 0, len(orgs))
+	for _, o := range orgs {
+		items = append(items, previewOrgJSON{
+			OrganizationID: o.ID,
+			Name:           o.Name,
+			LastOwner:      o.LastOwner,
+			Retains:        []string{"EMPLOYEE_RECORD", "BUSINESS_RECORDS"},
+		})
+	}
+	write(w, r, http.StatusOK, map[string]any{
+		"organizations":     items,
+		"next_after_org_id": nextAfter,
+	})
 }
 
 // deleteAccount erases the session-owned account (P13-T04A rights

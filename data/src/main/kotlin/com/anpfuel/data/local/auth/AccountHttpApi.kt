@@ -4,6 +4,8 @@ import com.anpfuel.application.portable.AuthAccountApi
 import com.anpfuel.application.portable.AuthApiResult
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.ConsumeOk
+import com.anpfuel.application.portable.DeletionPreviewOrganization
+import com.anpfuel.application.portable.DeletionPreviewPage
 import com.anpfuel.application.portable.GoogleLogin
 import com.anpfuel.application.portable.IssuedAccountKey
 import com.anpfuel.application.portable.KeyLogin
@@ -185,6 +187,45 @@ class AccountHttpApi(
         }
     }
 
+    override fun previewDeletion(session: PortableAuth.Session, afterOrgId: String): AuthApiResult<DeletionPreviewPage> {
+        val body = JSONObject()
+            .put("family_id", session.familyId)
+            .put("access_token", session.accessToken)
+        if (afterOrgId.isNotEmpty()) body.put("after_org_id", afterOrgId)
+        val res = post(DELETE_PREVIEW_PATH, body)
+        return when (res) {
+            is HttpResult.Err -> res.refusal()
+            is HttpResult.Ok -> parseDeletionPreview(res.body)?.let { AuthApiResult.Ok(it) }
+                ?: AuthApiResult.Err(PortableAuth.UNAVAILABLE)
+        }
+    }
+
+    private fun parseDeletionPreview(body: JSONObject): DeletionPreviewPage? {
+        return try {
+            val array = body.getJSONArray("organizations")
+            val next = body.getString("next_after_org_id")
+            val items = ArrayList<DeletionPreviewOrganization>(array.length())
+            for (i in 0 until array.length()) {
+                val row = array.getJSONObject(i)
+                val id = row.getString("organization_id")
+                val name = row.getString("name")
+                val lastOwner = row.getBoolean("last_owner")
+                val retainsJson = row.getJSONArray("retains")
+                val retains = ArrayList<String>(retainsJson.length())
+                for (j in 0 until retainsJson.length()) {
+                    val category = retainsJson.getString(j)
+                    if (category.isBlank()) return null
+                    retains.add(category)
+                }
+                if (id.isBlank() || retains.isEmpty()) return null
+                items.add(DeletionPreviewOrganization(id, name, lastOwner, retains))
+            }
+            DeletionPreviewPage(items, next)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override fun deleteAccount(session: PortableAuth.Session): AuthApiResult<Unit> {
         val res = post(
             DELETE_PATH,
@@ -340,6 +381,7 @@ class AccountHttpApi(
     }
 
     companion object {
+        private const val DELETE_PREVIEW_PATH = "/v1/accounts/deletion/preview"
         private const val DELETE_PATH = "/v1/accounts/deletion"
         private val RENEWALS = setOf("revendas_renewal", "pauta_renewal")
         private const val MAX_RESPONSE_BYTES = 64L * 1024L

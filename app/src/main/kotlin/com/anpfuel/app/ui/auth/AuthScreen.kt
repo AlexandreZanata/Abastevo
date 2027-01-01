@@ -527,16 +527,90 @@ internal fun AuthError(state: AuthUiState, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun ConfirmAccountDeletion(coins: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmAccountDeletion(
+    coins: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    preview: AuthViewModel.DeletionPreviewState = AuthViewModel.DeletionPreviewState.Ready(emptyList()),
+    onRetryPreview: () -> Unit = {},
+) {
+    val canConfirm = preview is AuthViewModel.DeletionPreviewState.Ready && !preview.hasLastOwner
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.auth_delete_title)) },
         text = {
-            val copy = listOfNotNull(R.string.auth_delete_copy, R.string.coins_delete_note.takeIf { coins }).map { stringResource(it) }.joinToString(" ")
-            // The store goes on charging after the account ends (B-BR-STORE-09).
-            Text(copy + "\n\n" + stringResource(R.string.auth_delete_subscription_note))
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val copy = listOfNotNull(R.string.auth_delete_copy, R.string.coins_delete_note.takeIf { coins }).map { stringResource(it) }.joinToString(" ")
+                // The store goes on charging after the account ends (B-BR-STORE-09).
+                Text(copy + "\n\n" + stringResource(R.string.auth_delete_subscription_note))
+                when (preview) {
+                    AuthViewModel.DeletionPreviewState.Loading -> {
+                        Text(
+                            stringResource(R.string.auth_delete_preview_loading),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    is AuthViewModel.DeletionPreviewState.Failed -> {
+                        Text(
+                            stringResource(R.string.auth_delete_preview_error),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedButton(onClick = onRetryPreview) {
+                            Text(stringResource(R.string.auth_delete_preview_retry))
+                        }
+                    }
+                    is AuthViewModel.DeletionPreviewState.Ready -> {
+                        if (preview.organizations.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.auth_delete_orgs_title),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            val employeeLabel = stringResource(R.string.auth_delete_retains_employee)
+                            val businessLabel = stringResource(R.string.auth_delete_retains_business)
+                            preview.organizations.forEach { org ->
+                                val retains = org.retains.joinToString(", ") { category ->
+                                    when (category) {
+                                        "EMPLOYEE_RECORD" -> employeeLabel
+                                        "BUSINESS_RECORDS" -> businessLabel
+                                        else -> category
+                                    }
+                                }
+                                val displayName = org.name.ifBlank { org.organizationId }
+                                Text(
+                                    text = if (org.lastOwner) {
+                                        stringResource(R.string.auth_delete_org_last_owner_item, displayName, retains)
+                                    } else {
+                                        stringResource(R.string.auth_delete_org_item, displayName, retains)
+                                    },
+                                    color = if (org.lastOwner) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            if (preview.hasLastOwner) {
+                                Text(
+                                    stringResource(R.string.auth_delete_last_owner_blocked),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
-        confirmButton = { TextButton(onConfirm) { Text(stringResource(R.string.auth_delete_confirm)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_back)) } },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = canConfirm) {
+                Text(stringResource(R.string.auth_delete_confirm))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_back))
+            }
+        },
     )
 }

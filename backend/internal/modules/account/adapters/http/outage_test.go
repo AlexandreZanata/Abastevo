@@ -31,6 +31,7 @@ func TestDatabaseOutageNeverLooksLikeARefusedSession(t *testing.T) {
 		"/v1/accounts/sessions/revoke":  deleteBody(sess),
 		"/v1/accounts/providers/list":   deleteBody(sess),
 		"/v1/accounts/bindings/list":    deleteBody(sess),
+		"/v1/accounts/deletion/preview": deleteBody(sess),
 		"/v1/accounts/deletion":         deleteBody(sess),
 	} {
 		rec := f.call(t, "POST", path, body)

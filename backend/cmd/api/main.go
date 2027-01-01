@@ -105,6 +105,7 @@ import (
 	officialread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/read"
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	orgaudit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	orgexportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	pautaadmin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pautaaffiliate/adapters/http"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
@@ -786,6 +787,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Created: func(r *http.Request) { traffic.AccountCreated(r); defense.accountMade(r) }, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 		RecoveryBudget: accountRecoveryBudget.Spend,
+		PreviewExit:    (&orgpg.AccountContextStore{Pool: pool.Underlying()}).PreviewExit,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
 	// every export transfer is unavailable. No export format is admitted yet.

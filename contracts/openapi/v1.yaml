@@ -10501,6 +10501,82 @@ paths:
           $ref: '#/components/responses/Gone'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/accounts/deletion/preview:
+    post:
+      summary: List organizations affected by deleting the caller's FREE account.
+      operationId: previewAccountDeletion
+      tags: [accounts]
+      security: []
+      description: >
+        Advisory pre-deletion notice (BR-IDN-043). Returns up to 50 active or
+        suspended personal-account memberships per page, what record categories
+        each organization retains, and whether deleting the account would leave
+        that organization without an owner. Authoritative ownership checks and
+        locks still run inside POST /v1/accounts/deletion. Never returns
+        employee or membership identifiers.
+      requestBody:
+        required: true
+        description: Live family plus its current access token and optional pagination cursor.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [family_id, access_token]
+              additionalProperties: false
+              properties:
+                family_id:
+                  type: string
+                  format: uuid
+                  example: aac027be-d331-40e4-8d63-52ec3b8d2f41
+                access_token:
+                  type: string
+                  example: tok-access
+                after_org_id:
+                  type: string
+                  format: uuid
+                  description: Optional cursor returned as next_after_org_id from the previous page.
+      responses:
+        '200':
+          description: Page of affected organizations and retention notices.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: 'no-store'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizations, next_after_org_id]
+                properties:
+                  organizations:
+                    type: array
+                    items:
+                      type: object
+                      required: [organization_id, name, last_owner, retains]
+                      properties:
+                        organization_id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        last_owner:
+                          type: boolean
+                        retains:
+                          type: array
+                          items:
+                            type: string
+                            enum: [EMPLOYEE_RECORD, BUSINESS_RECORDS]
+                  next_after_org_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/deletion:
     post:
       summary: Delete the caller's FREE account.

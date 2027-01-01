@@ -35,7 +35,7 @@ func TestAccountAuthorizationInventoryCoversProductionRouter(t *testing.T) {
 		"sessions/refresh": anonymous, "sessions/revoke": session,
 		"profile": session, "profile/name": session, "recovery-email": fresh,
 		"providers/login": anonymous, "providers/link": fresh, "providers/link-native": fresh,
-		"providers/unlink": session, "providers/list": session, "deletion": session,
+		"providers/unlink": session, "providers/list": session, "deletion": session, "deletion/preview": session,
 		"exports": session, "exports/status": session, "exports/download": session,
 		"bindings/bind": session, "bindings/unbind": session, "bindings/list": session,
 	}

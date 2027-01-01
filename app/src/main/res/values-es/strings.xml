@@ -712,6 +712,15 @@
     <string name="auth_delete_copy">Esto elimina tu cuenta y cierra la sesión en este dispositivo. Los precios que reportaste permanecen anónimos.</string>
     <string name="auth_delete_subscription_note">Eliminar la cuenta no detiene el cobro de la suscripción. Si te suscribiste a Premium en Google Play, cancélala allí antes de eliminar la cuenta.</string>
     <string name="auth_delete_confirm">Sí, eliminar</string>
+    <string name="auth_delete_preview_loading">Verificando vínculos con empresas…</string>
+    <string name="auth_delete_preview_error">No se pudieron verificar los vínculos con empresas antes de eliminar la cuenta. Inténtalo de nuevo.</string>
+    <string name="auth_delete_preview_retry">Reintentar</string>
+    <string name="auth_delete_orgs_title">Empresas afectadas</string>
+    <string name="auth_delete_retains_employee">Registro de empleado</string>
+    <string name="auth_delete_retains_business">Registros empresariales</string>
+    <string name="auth_delete_org_item">%1$s — conserva: %2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s (único propietario) — conserva: %2$s</string>
+    <string name="auth_delete_last_owner_blocked">Transfiere la propiedad o cierra la empresa antes de eliminar tu cuenta.</string>
     <string name="auth_pending_provider">Esperando a %1$s…</string>
     <string name="auth_logged_in">Sesión iniciada</string>
     <string name="auth_account_row">Cuenta</string>

@@ -712,6 +712,15 @@
     <string name="auth_delete_copy">Аккаунт будет удалён, вход на этом устройстве завершён. Сообщённые цены останутся анонимными.</string>
     <string name="auth_delete_subscription_note">Удаление аккаунта не прекращает оплату подписки. Если вы оформили Premium через Google Play, сначала отмените подписку там, а затем удаляйте аккаунт.</string>
     <string name="auth_delete_confirm">Да, удалить</string>
+    <string name="auth_delete_preview_loading">Проверка связей с компаниями…</string>
+    <string name="auth_delete_preview_error">Не удалось проверить связи с компаниями перед удалением. Попробуйте ещё раз.</string>
+    <string name="auth_delete_preview_retry">Повторить</string>
+    <string name="auth_delete_orgs_title">Затронутые компании</string>
+    <string name="auth_delete_retains_employee">Запись сотрудника</string>
+    <string name="auth_delete_retains_business">Деловые записи</string>
+    <string name="auth_delete_org_item">%1$s — сохраняет: %2$s</string>
+    <string name="auth_delete_org_last_owner_item">%1$s (единственный владелец) — сохраняет: %2$s</string>
+    <string name="auth_delete_last_owner_blocked">Передайте право собственности или закройте компанию перед удалением аккаунта.</string>
     <string name="auth_pending_provider">Ожидание %1$s…</string>
     <string name="auth_logged_in">Вход выполнен</string>
     <string name="auth_account_row">Аккаунт</string>
