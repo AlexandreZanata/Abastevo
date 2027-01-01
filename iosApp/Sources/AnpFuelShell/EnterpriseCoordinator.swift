@@ -1031,8 +1031,7 @@ public final class EnterpriseCoordinator: ObservableObject {
                                             summary: String(localized: "enterprise.queue.trip_finish", defaultValue: "Trip end · \(trip.assetLabel)"), createdAtMillis: now),
                         partition: current.partition) { snapshot in
                 if let index = snapshot.trips.firstIndex(where: { $0.id == trip.id }) {
-                    snapshot.trips[index].finishOperationId = operation.operationId
-                    snapshot.trips[index].finishedAtMillis = now
+                    snapshot.trips[index].recordFinish(operationId: operation.operationId, declaredAtMillis: now)
                 }
             }
             return .success(())
