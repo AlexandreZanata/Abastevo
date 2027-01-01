@@ -141,7 +141,7 @@ fn title(text: &str, month: &str, geo: &Geography, city: bool) -> Result<()> {
         (&period[..3], ",SEGUNDOASGRANDESREGIOESEUNIDADESDAFEDERACAO")
     };
     let mut text = fold(text);
-    text.retain(|c| !matches!(c, '–' | '—'));
+    text.retain(|c| !matches!(c, '\u{2010}'..='\u{2015}' | '\u{2212}'));
     let words = text
         .strip_prefix("FROTADEVEICULOS,PORTIPOECOMPLACA")
         .and_then(|rest| rest.strip_suffix(&format!("{period}/{}", &month[..4])))
@@ -417,7 +417,10 @@ mod tests {
         assert_eq!(check(state, "MAR/2026", false), Ok(()));
         // Spaces, capitals and the kind of dash do not change a title.
         assert_eq!(check(state, "mar / 2026", false), Ok(()));
-        assert_eq!(check(&city.replace('-', "–"), "MARÇO/2026", true), Ok(()));
+        for dash in ["", "–", "—", "\u{2011}", "\u{2212}"] {
+            let text = city.replace('-', dash);
+            assert_eq!(check(&text, "MARÇO/2026", true), Ok(()), "{dash}");
+        }
         for (text, end, is_city) in [
             (city, "FEVEREIRO/2026", true),
             (city, "MARÇO/2025", true),
@@ -432,10 +435,12 @@ mod tests {
             );
         }
         let partial = city.replace("Municípios", "Municípios (parcial)");
+        let before = city.replace("segundo", "dados parciais, segundo");
         for (text, end, is_city) in [
             (city, "FEVEREIRO/2026 e MARÇO/2026", true),
             (state, "FEV/2026 a MAR/2026", false),
             (partial.as_str(), "MARÇO/2026", true),
+            (before.as_str(), "MARÇO/2026", true),
             // The table of the other workbook.
             (state, "MARÇO/2026", true),
             (city, "MAR/2026", false),
