@@ -91,9 +91,10 @@ cat "$work/health.md"
   periods, methods, byte counts, revisions and digests. Optional `--report`
   renders operator-facing Markdown. Standard output carries just the summary.
   Both files say `running` from the start of a run. A receipt that still says so
-  after the process ended is from a run that was killed. When they cannot be
-  written, as on a full disk, both are removed. A lock conflict or invalid
-  destination leaves them as they were. Compare
+  after the process ended is from a run that was killed. A file that cannot be
+  written, as on a full disk, is removed and the other one says `local-error`.
+  So does a cache that cannot be opened. A lock conflict or invalid destination
+  leaves them as they were. Compare
   `checkedAt`, the process exit and the candidate digest before review.
 * `--force` runs the native reader even on matched inputs and retains the
   matching edition's review date. Use it after any reader, reference table or

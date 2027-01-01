@@ -10,6 +10,7 @@ import sys
 import tempfile
 import traceback
 import zlib
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -204,15 +205,18 @@ def record(args, health):
     files = {args.health: release.encode(health)}
     if args.report:
         files[args.report] = markdown(health)
-    try:
-        for path, payload in files.items():
+    problem = None
+    for path, payload in files.items():
+        try:
             path.parent.mkdir(parents=True, exist_ok=True)
             release.replace(path, payload)
-    except OSError:
-        # A full disk can still lose the result of an earlier run.
-        for path in files:
-            path.unlink(missing_ok=True)
-        raise
+        except OSError as exc:
+            problem = exc
+            # A full disk can still lose the result of an earlier run.
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
+    if problem:
+        raise problem
 
 
 def origin(exc):
@@ -286,13 +290,15 @@ def main(argv=None):
                         health["sources"].append(target)
                     target.update(status="error", reason=str(issue))
             record(args, health)
-    except OSError as exc:
-        print(
-            "Mercado preparation already running"
-            if isinstance(exc, BlockingIOError)
-            else "Cannot write Mercado status",
-            file=sys.stderr,
-        )
+    except BlockingIOError:
+        print("Mercado preparation already running", file=sys.stderr)
+        return 2
+    except OSError:
+        # The cache or a receipt cannot be written. Say it in the other files.
+        health.update(status="failed", reason="local-error")
+        with suppress(OSError):
+            record(args, health)
+        print("Cannot write Mercado status", file=sys.stderr)
         return 2
     print(
         json.dumps({k: v for k, v in health.items() if k != "sources"}, sort_keys=True)

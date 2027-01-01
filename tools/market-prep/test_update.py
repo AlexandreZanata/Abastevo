@@ -675,6 +675,34 @@ class UpdateTests(unittest.TestCase):
             for name in (self.health, report):
                 self.assertNotIn("prepared", name.read_text() if name.exists() else "")
 
+    def test_a_cache_that_cannot_be_opened_leaves_its_own_receipt(self):
+        report = self.health.with_suffix(".md")
+        for name in (self.health, report):
+            name.write_text("prepared")
+        self.cache.write_text("a file where the folder should be")
+        with redirect_stderr(io.StringIO()) as errors:
+            code = update.main([*self.argv, "--report", str(report)])
+        self.assertEqual(code, 2)
+        status = json.loads(self.health.read_bytes())
+        self.assertEqual(
+            (status["status"], status["reason"]), ("failed", "local-error")
+        )
+        self.assertIn("Result **failed**", report.read_text())
+        self.assertNotIn(str(self.cache), errors.getvalue() + self.health.read_text())
+        self.assertEqual(self.previous, self.initial.read_bytes())
+
+    def test_a_report_that_cannot_be_written_does_not_cost_the_receipt(self):
+        report = self.cache.with_name("report")
+        report.mkdir()
+        self.health.write_text('{"status":"prepared"}')
+        with redirect_stderr(io.StringIO()):
+            code = update.main([*self.argv, "--report", str(report)])
+        self.assertEqual(code, 2)
+        status = json.loads(self.health.read_bytes())
+        self.assertEqual(
+            (status["status"], status["reason"]), ("failed", "local-error")
+        )
+
     def test_a_run_that_is_stopped_leaves_its_own_receipt(self):
         code = (
             "import signal, sys, time, sources, update\n"
