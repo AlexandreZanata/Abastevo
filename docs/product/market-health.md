@@ -32,6 +32,11 @@ source rows, credentials, local paths or arbitrary server responses.
   nothing else. `release.py` holds the rule for the scheduled check and for the
   edition that a person prepares. A new municipality enters with its IBGE code
   in that table first.
+- **B-BR-MARKET-HEALTH-05 — The same sources give the same edition.** A forced
+  run over the serving month and sources must produce the content that is being
+  served, byte by byte before compression. Another content means that the reader,
+  its tables and the service disagree. The check fails with `different-edition`
+  and leaves the serving edition and the candidate as they were.
 
 ## BUC-MARKET-HEALTH — refresh and recover
 
@@ -89,7 +94,10 @@ cat "$work/health.md"
   `checkedAt`, the process exit and the candidate digest before review.
 * `--force` runs the native reader even on matched inputs and retains the
   matching edition's review date. Use it after any reader, reference table or
-  release schema change. `--refresh` ignores all HTTP validators. It cannot
+  release schema change. With the sources of the serving edition it ends as
+  `different-edition` when the change alters what is published. When that is
+  intended, prepare the new edition without `--current` in an empty candidate
+  folder, compare it with the serving one and review it as a new edition. `--refresh` ignores all HTTP validators. It cannot
   be combined with `--offline`. Use both `--force --refresh` for a complete
   online investigation.
 * `--offline` replays the last accepted inventory by digest, even if a failed
@@ -122,7 +130,7 @@ uses persistent inputs and a read-only copy of the serving edition.
 | --- | --- | --- |
 | 0 | `unchanged` matches the serving inputs, or `prepared` identifies the candidate SHA. `reused` means a pending edition already matches. | The canary closes its own open drift issue on recovery. Review a changed candidate separately. |
 | 1 | `drift` signals a broken listing, missing period, unexpected file or failed reconciliation. | The canary opens or updates one bot-owned **Mercado source drift** issue. Compare the failing resource and period with the last accepted receipt. |
-| 2 | `failed` signals a local setup, storage, lock, executable or cache problem. `interrupted` is SIGINT or SIGTERM, such as the time limit of the service. `internal-error` is an error that the program did not foresee. | Check the host and last job result. Preserve the active issue and previous accepted edition. For `internal-error` the journal has the kind of error and the line of code, without its text. |
+| 2 | `failed` signals a local setup, storage, lock, executable or cache problem. `interrupted` is SIGINT or SIGTERM, such as the time limit of the service. `internal-error` is an error that the program did not foresee. `different-edition` is a reader that no longer gives the serving edition from its own sources. | Check the host and last job result. Preserve the active issue and previous accepted edition. For `different-edition` look at the last changes of the reader, `reference.json` and the IBGE table, not at the source. For `internal-error` the journal has the kind of error and the line of code, without its text. |
 | 3 | `transient` indicates transport failure, timeout, a connection cut in the middle of a body, HTTP 408, 429 or 5xx after retries. | Retry the job after service recovery. A failed network check neither opens nor closes a drift issue. |
 
 Admission takes the newest already closed month. A disagreement between the

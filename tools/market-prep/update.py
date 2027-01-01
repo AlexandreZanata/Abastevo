@@ -167,6 +167,10 @@ def run(args, health, today):
             raise
         except (KeyError, ValueError, TypeError, IndexError) as exc:
             raise sources.Failure("invalid-edition") from exc
+        if same and release.content(data, meta) != release.unpack(
+            args.current, current
+        ):
+            raise sources.Failure("different-edition", 2)
         release.publish(args.candidate, data, meta)
         sha = json.loads(models.read_small(args.candidate / "manifest.json"))["sha256"]
         health.update(status="prepared", sha256=sha)

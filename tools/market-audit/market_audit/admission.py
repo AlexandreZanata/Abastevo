@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from market_audit.cases import HTML, MONTH, Case, Defect
+from market_audit.cases import HTML, MONTH, Case
 from market_audit.report import Problem
 from market_audit.synthetic import MONTHS as PERIODS
 from market_audit.synthetic import Corpus, address, importer, shift, window
@@ -204,10 +204,7 @@ def another_edition():
             patch.object(update.release, "assemble", lambda *_: (serving, meta)),
         ):
             update.run(args, health, TODAY)
-        serving_sha = json.loads((args.current / "manifest.json").read_bytes())
-        if health["changed"] or health["sha256"] == serving_sha["sha256"]:
-            raise update.sources.Failure("different-edition")
-        return f"{health['status']}, changed {health['changed']}, another digest"
+        return f"{health['status']}, changed {health['changed']}"
 
 
 def incomplete_edition():
@@ -390,6 +387,13 @@ ADMISSION = (
         "contract-changed",
     ),
     Case(
+        "forced-run-hides-a-difference",
+        "reject",
+        "The same sources give an edition that is not the one being served",
+        another_edition,
+        "different-edition",
+    ),
+    Case(
         "manual-path-without-coverage",
         "reject",
         "The manual release of an edition without most municipalities",
@@ -399,18 +403,6 @@ ADMISSION = (
 )
 
 
-# Known defects of this layer. `cases.DEFECTS` lists those of the reader.
-
-DEFECTS = (
-    Defect(
-        "forced-run-hides-a-difference",
-        "The same sources give an edition that is not the one being served",
-        another_edition,
-        now="accepted",
-        wanted="different-edition",
-        rule="docs/product/market-health.md, daily native validation",
-        impact="The daily check says changed false when reader and service disagree.",
-        priority="P2",
-        fix="update.py, `run`: with the same month and sources, compare the new digest with the serving one and fail when they differ.",
-    ),
-)
+# Known defects of this layer, as `cases.Defect`. `cases.DEFECTS` has those of the
+# reader.
+DEFECTS = ()

@@ -297,9 +297,12 @@ def replace(target, payload):
             Path(temp.name).unlink(missing_ok=True)
 
 
-def read(dest, manifest=None):
-    if manifest is None:
-        manifest = json.loads((dest / "manifest.json").read_bytes())
+def content(data, metadata):
+    """The bytes of an edition before compression, which is not the same everywhere."""
+    return encode({**data, "metadata": metadata})
+
+
+def unpack(dest, manifest):
     digest = manifest["sha256"]
     require(
         manifest["version"] == 1 and re.fullmatch("[0-9a-f]{64}", digest),
@@ -313,7 +316,13 @@ def read(dest, manifest=None):
     with gzip.open(target) as f:
         raw = f.read(32 << 20)
         require(len(raw) < 32 << 20, "edition too large")
-    data = json.loads(raw)
+    return raw
+
+
+def read(dest, manifest=None):
+    if manifest is None:
+        manifest = json.loads((dest / "manifest.json").read_bytes())
+    data = json.loads(unpack(dest, manifest))
     require(
         data["metadata"] == {k: v for k, v in manifest.items() if k != "sha256"},
         "edition metadata mismatch",
@@ -332,9 +341,7 @@ def restore(dest, manifest):
 
 def publish(dest, data, metadata):
     with exclusive(dest):
-        payload = gzip.compress(
-            encode({**data, "metadata": metadata}), compresslevel=9, mtime=0
-        )
+        payload = gzip.compress(content(data, metadata), compresslevel=9, mtime=0)
         # RFC 1952 OS byte. Python 3.11-12 may inherit Unix (3) from zlib
         # while 3.13 uses 255. Pin the existing Unix archive convention.
         payload = payload[:9] + bytes([3]) + payload[10:]

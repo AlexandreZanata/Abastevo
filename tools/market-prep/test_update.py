@@ -434,8 +434,53 @@ class UpdateTests(unittest.TestCase):
             )
             self.assertEqual(self.previous, self.initial.read_bytes())
 
+    def test_a_forced_run_fails_when_the_same_sources_give_another_edition(self):
+        def forced(places, **other):
+            with (
+                patch("sources.collect", return_value=self.inputs),
+                patch("update.native", return_value=({}, {})),
+                patch(
+                    "release.assemble",
+                    return_value=({"places": places}, dict(self.metadata, **other)),
+                ),
+            ):
+                code = update.main([*self.argv, "--force"])
+            return code, json.loads(self.health.read_bytes())
+
+        for places, other in (({"BR": {"total": 1}}, {}), ({}, {"areas": 7})):
+            with self.subTest(places=places, other=other):
+                code, status = forced(places, **other)
+                self.assertEqual(code, 2)
+                self.assertEqual(status["status"], "failed")
+                self.assertEqual(status["reason"], "different-edition")
+                self.assertNotIn("sha256", status)
+                self.assertFalse((self.cache / "inputs.json").exists())
+                self.assertEqual(self.previous, self.initial.read_bytes())
+                self.assertEqual(
+                    self.previous, (self.current / "manifest.json").read_bytes()
+                )
+                self.assertEqual(1, len(list(self.candidate.glob("*.gz"))))
+        code, status = forced({})
+        self.assertEqual((code, status["status"]), (0, "prepared"))
+
+    def test_another_compressor_is_not_another_edition(self):
+        """A runner with another zlib packs the same content in other bytes."""
+        compress = release.gzip.compress
+        with (
+            patch("sources.collect", return_value=self.inputs),
+            patch("update.native", return_value=({}, {})),
+            patch("release.assemble", return_value=({"places": {}}, self.metadata)),
+            patch(
+                "release.gzip.compress",
+                lambda raw, **options: compress(raw, **options | {"compresslevel": 0}),
+            ),
+        ):
+            self.assertEqual(update.main([*self.argv, "--force"]), 0)
+        self.assertNotEqual(self.previous, self.initial.read_bytes())
+        self.assertEqual(release.read(self.candidate), release.read(self.current))
+
     def test_force_preserves_review_date_and_replays_pending_correction(self):
-        prepared = {"places": {"BR": {}}}
+        prepared = {"places": {}}
         with (
             patch("sources.collect", return_value=self.inputs),
             patch("update.native", return_value=({}, {})) as run,
