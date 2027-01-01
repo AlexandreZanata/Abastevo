@@ -1,10 +1,19 @@
 package http
 
 import (
+	"bytes"
+	"errors"
+	"math"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 )
 
 func TestCashRecordStrictBody(t *testing.T) {
@@ -85,5 +94,39 @@ func TestCashReadStrictBodies(t *testing.T) {
 				t.Errorf("%s accepted invalid body %d", tc.name, i)
 			}
 		}
+	}
+}
+
+// The longest position of a month still fits the key that the gateway stores.
+func TestCashCursorHoldsTheLongestPosition(t *testing.T) {
+	const most = "-9223372036854775808"
+	at := time.Date(2026, 12, 31, 23, 59, 59, 999999000, time.UTC)
+	id := "7b0e2a54-0000-4000-8000-000000002311"
+	company, err := kernel.ParseOrgID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := kernel.NewOrgScope(company)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := cashCursor(orgapi.Gateway{Origin: "https://empresas.test", CursorSecret: bytes.Repeat([]byte{7}, 32)},
+		app.Principal{Scope: scope, Member: id, Actor: org.CompanyActor{AccountID: id}}, "cash/read", "2026-12")
+	full := app.CashPosition{AsOf: at, Before: at, BeforeDay: "2026-12-31", ID: id, Revision: 1 << 53, Totals: app.CashTotals{
+		FinancialIncome: most, FinancialExpense: most, Receivable: most, Payable: most, Inflow: most, Outflow: most, Net: most, Unmatched: math.MaxInt64,
+		Balance: &app.CashBalance{EntryID: id, Day: "2026-12-31", Opening: math.MinInt64, Closing: most}}}
+	bare := app.CashPosition{AsOf: at, Before: at, ID: id, Revision: 1, Totals: app.CashTotals{Receivable: "0", Payable: "0", Inflow: "0", Outflow: "0", Net: "0"}}
+	for name, want := range map[string]app.CashPosition{"every total": full, "no opening": bare} {
+		page := app.CashPage{More: true, Next: want}
+		if err := cursor.seal(&page); err != nil || len(page.Cursor) > 2048 {
+			t.Fatal(name, err, len(page.Cursor))
+		}
+		if got, err := cursor.open(page.Cursor); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: %+v, %v", name, got, err)
+		}
+	}
+	cursor.gateway.CursorSecret = nil
+	if err := cursor.seal(&app.CashPage{More: true, Next: bare}); !errors.Is(err, app.ErrUnavailable) {
+		t.Fatal("a cursor that the server cannot write is not a fault of the request:", err)
 	}
 }

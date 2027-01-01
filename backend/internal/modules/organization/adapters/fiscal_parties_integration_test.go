@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	cap "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -468,15 +469,43 @@ func TestFiscalPartyServicePreview(t *testing.T) {
 
 // B-BR-FIS-034 and 236. Without a subscription nothing is recorded, but the
 // request of a person can still be answered.
+// B-BR-FIS-236: reading and erasing go on without the Fiscal subscription,
+// without the company plan and while the company is suspended. Saving stops.
 func TestFiscalPartyWithoutSubscription(t *testing.T) {
-	x := expenseSplitFixture(t)
-	id := x.party(t, nil)
-	x.router, _ = checkoutRouter(t, x, x.f.RuntimePool(t, 4), fiscalCheckoutConfig(false))
-	x.call(t, x.owner, partySavePath, partyCommand(t, id, 1, nil), 403, "ENTITLEMENT_REQUIRED", "")
-	x.call(t, x.owner, partyReadPath, productBody{"party_id": id}, 200, "", "")
-	x.call(t, x.owner, partyErasePath, partyErasure(t, id, 1), 200, "", "")
-	var n int
-	if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_party_details WHERE org_id=@org", pgx.NamedArgs{"org": x.scope.OrgID().String()}).Scan(&n); err != nil || n != 0 {
-		t.Fatal("values left", n, err)
+	for name, c := range map[string]struct {
+		end  func(*testing.T, *splitFixture)
+		code string
+	}{
+		"fiscal subscription": {func(t *testing.T, x *splitFixture) {
+			x.router, _ = checkoutRouter(t, *x, x.f.RuntimePool(t, 4), fiscalCheckoutConfig(false))
+		}, "ENTITLEMENT_REQUIRED"},
+		"company plan": {func(t *testing.T, x *splitFixture) {
+			var revision int64
+			if err := x.f.Admin.QueryRow(t.Context(), "SELECT revision FROM org_capabilities WHERE org_id=$1 AND capability='organizations'", x.scope.OrgID().String()).Scan(&revision); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := x.flags.Set(t.Context(), x.scope, cap.Actor{AccountID: x.owner.account}, cap.Change{OperationID: onboardingID(t), Capability: "organizations", ExpectedRevision: revision}); err != nil {
+				t.Fatal(err)
+			}
+		}, "ENTITLEMENT_REQUIRED"},
+		"suspended company": {func(t *testing.T, x *splitFixture) {
+			if _, err := x.f.Admin.Exec(t.Context(), "UPDATE organizations SET state='SUSPENDED',suspension_reason='SECURITY',revision=revision+1 WHERE org_id=$1", x.scope.OrgID().String()); err != nil {
+				t.Fatal(err)
+			}
+		}, "ORG_SUSPENDED"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := expenseSplitFixture(t)
+			id, driver := x.party(t, nil), x.as(t, "DRIVER", "ORG")
+			c.end(t, &x)
+			x.call(t, x.owner, partySavePath, partyCommand(t, id, 1, nil), 403, c.code, "")
+			x.call(t, x.owner, partyReadPath, productBody{"party_id": id}, 200, "", "")
+			x.call(t, driver, partyErasePath, partyErasure(t, id, 1), 403, "FORBIDDEN", "fiscal.ledger.manage")
+			x.call(t, x.owner, partyErasePath, partyErasure(t, id, 1), 200, "", "")
+			var n int
+			if err := x.f.Admin.QueryRow(t.Context(), "SELECT count(*) FROM org_fiscal_party_details WHERE org_id=@org", pgx.NamedArgs{"org": x.scope.OrgID().String()}).Scan(&n); err != nil || n != 0 {
+				t.Fatal("values left", n, err)
+			}
+		})
 	}
 }

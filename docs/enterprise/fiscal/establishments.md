@@ -107,7 +107,8 @@ correction or period close does not prevent authorized receipt recovery.
 **B-BR-FIS-208 / BUC-FIS-208 — Scope of a signed client.** A grant can list up to
 20 establishments. It reaches those only. A grant without a list reaches only the
 default establishment, including every grant made before this rule, so a new branch
-never widens an old key. With two or more establishments the owner must send the
+never widens an old key. The key follows the default: if the company chooses it
+only after the grant, the key reaches the chosen one and no other. With two or more establishments the owner must send the
 list. A signed client never reads `ALL`. The state of an operation in another
 establishment answers `USED_ELSEWHERE`. The same answer covers a transfer
 or its reversal unless the grant reaches both establishments. Cash openings
