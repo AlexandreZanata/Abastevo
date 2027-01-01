@@ -52,6 +52,8 @@ def failure(exc):
         )
     if isinstance(exc, (URLError, ConnectionError, TimeoutError, HTTPException)):
         return Failure("unreachable", 3)
+    if isinstance(exc, release.Coverage):
+        return Failure("incomplete-output")
     if isinstance(exc, CHANGED):
         return Failure("contract-changed")
     if isinstance(exc, (OSError, EOFError, SubprocessError)):

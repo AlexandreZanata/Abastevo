@@ -29,6 +29,21 @@ def require(condition, message):
         raise ValueError(message)
 
 
+class Coverage(ValueError):
+    """The places of an edition are not those of the IBGE table."""
+
+
+def covered(places):
+    """Every municipality, the UFs and Brazil, for the scheduled and the manual path."""
+    wanted = geography.CITIES.keys() | STATES | {"BR"}
+    missing, unknown = sorted(wanted - places.keys()), sorted(places.keys() - wanted)
+    if missing or unknown:
+        raise Coverage(
+            f"{len(missing)} places of the IBGE table are missing {missing[:5]}, "
+            f"{len(unknown)} are not in it {unknown[:5]}"
+        )
+
+
 def calendar(month, size):
     end = date.fromisoformat(month + "-01")
     stop = end.year * 12 + end.month
@@ -97,9 +112,7 @@ def assemble(fleet, models, reviewed):
         "invalid review date",
     )
     places = fleet["places"]
-    require(
-        {k for k in places if len(k) == 2} == STATES | {"BR"}, "missing or unknown UF"
-    )
+    covered(places)
     require(
         models["month"] == month and places.keys() == models["places"].keys(),
         "incompatible rankings",

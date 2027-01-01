@@ -13,7 +13,6 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-import geography
 import models
 import sources
 
@@ -160,13 +159,12 @@ def run(args, health, today):
         try:
             data, meta = release.assemble(fleet, models_data, reviewed)
             del fleet, models_data
-            if (
-                meta["month"] != inputs["month"]
-                or identity(meta["sources"]) != identity(inputs["sources"])
-                or data["places"].keys()
-                != set(geography.CITIES) | set(geography.STATES) | {"BR"}
-            ):
+            if meta["month"] != inputs["month"] or identity(
+                meta["sources"]
+            ) != identity(inputs["sources"]):
                 raise sources.Failure("incomplete-output")
+        except release.Coverage:
+            raise
         except (KeyError, ValueError, TypeError, IndexError) as exc:
             raise sources.Failure("invalid-edition") from exc
         release.publish(args.candidate, data, meta)

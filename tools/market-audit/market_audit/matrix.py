@@ -150,13 +150,13 @@ class Bench:
 
     def audit(self, data, folder):
         """Assemble the accepted numbers as update.py does, then verify them."""
-        release = synthetic.importer("release")
         edition = folder / "edition"
+        reviewed = date(2027, 3, 1).isoformat()
         try:
-            content, manifest = release.assemble(*data, date(2027, 3, 1).isoformat())
+            content, manifest = synthetic.assembled(*data, reviewed)
         except (ValueError, KeyError, TypeError):
             return "not assembled", set()
-        release.publish(edition, content, manifest)
+        synthetic.importer("release").publish(edition, content, manifest)
         report = verify(
             Edition(edition), Sources([folder / "files"]), self.geography, deep=True
         )

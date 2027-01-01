@@ -19,6 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 import fleet
+import geography
 import sources
 import update
 
@@ -447,8 +448,6 @@ class UpdateTests(unittest.TestCase):
                     ),
                 ),
             ),
-            patch("geography.CITIES", {}),
-            patch("geography.STATES", {}),
         ):
             self.assertEqual(0, update.main([*self.argv, "--force"]))
             self.assertEqual(
@@ -492,6 +491,25 @@ class UpdateTests(unittest.TestCase):
             previous = self.health.read_bytes()
             self.assertEqual(2, update.main(self.argv))
             self.assertEqual(previous, self.health.read_bytes())
+
+    def test_a_lost_municipality_has_its_own_reason_in_the_receipt(self):
+        self.inputs["sources"][0]["sha256"] = "2" * 64
+        areas = [*geography.CITIES, *geography.STATES, "BR"]
+        part = {
+            "month": MONTH,
+            "months": [MONTH],
+            "places": dict.fromkeys(a for a in areas if a != "5107925"),
+        }
+        with (
+            patch("sources.collect", return_value=self.inputs),
+            patch("update.native", return_value=(part, part)),
+        ):
+            self.assertEqual(update.main(self.argv), 1)
+        status = json.loads(self.health.read_bytes())
+        self.assertEqual(
+            (status["status"], status["reason"]), ("drift", "incomplete-output")
+        )
+        self.assertEqual(self.previous, self.initial.read_bytes())
 
     def test_an_unforeseen_error_replaces_the_receipt_of_the_day_before(self):
         self.health.write_text('{"status":"prepared"}')

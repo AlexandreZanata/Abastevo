@@ -27,6 +27,11 @@ source rows, credentials, local paths or arbitrary server responses.
   does not exist or has no workbook link. December then needs only the older
   page. A page with workbook links and no month that the reader knows is a new
   layout and stops the check, and so does an empty page of a year in the window.
+- **B-BR-MARKET-HEALTH-04 — One coverage for every path.** An edition has every
+  municipality of the repository's IBGE table, the 27 UFs and Brazil, and
+  nothing else. `release.py` holds the rule for the scheduled check and for the
+  edition that a person prepares. A new municipality enters with its IBGE code
+  in that table first.
 
 ## BUC-MARKET-HEALTH — refresh and recover
 

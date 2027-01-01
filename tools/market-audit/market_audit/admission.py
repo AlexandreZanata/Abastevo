@@ -181,8 +181,7 @@ def another_edition():
     update, release = importer("update"), importer("release")
     with tempfile.TemporaryDirectory(prefix="market-admission-") as name:
         folder = Path(name)
-        corpus = Corpus()
-        corpus.edition(folder / "current")
+        Corpus().edition(folder / "current")
         serving = release.read(folder / "current")
         meta = serving["metadata"]
         inputs = {"month": meta["month"], "sources": meta["sources"]}
@@ -203,7 +202,6 @@ def another_edition():
             patch.object(update.sources, "collect", lambda *_, **__: inputs),
             patch.object(update, "native", lambda *_: ({}, {})),
             patch.object(update.release, "assemble", lambda *_: (serving, meta)),
-            patch.object(update.geography, "CITIES", corpus.world.codes),
         ):
             update.run(args, health, TODAY)
         serving_sha = json.loads((args.current / "manifest.json").read_bytes())
@@ -214,10 +212,8 @@ def another_edition():
 
 def incomplete_edition():
     """The manual path. The sample has 29 of the 5,571 municipalities."""
-    release = importer("release")
-    with tempfile.TemporaryDirectory(prefix="market-admission-") as folder:
-        Corpus().edition(Path(folder))
-        return f"{release.read(Path(folder))['metadata']['areas']} areas"
+    _, manifest = importer("release").assemble(*Corpus().parts(), "2026-12-30")
+    return f"{manifest['areas']} areas"
 
 
 def redirected():
@@ -393,6 +389,13 @@ ADMISSION = (
         broken_listing,
         "contract-changed",
     ),
+    Case(
+        "manual-path-without-coverage",
+        "reject",
+        "The manual release of an edition without most municipalities",
+        incomplete_edition,
+        "incomplete-output",
+    ),
 )
 
 
@@ -409,16 +412,5 @@ DEFECTS = (
         impact="The daily check says changed false when reader and service disagree.",
         priority="P2",
         fix="update.py, `run`: with the same month and sources, compare the new digest with the serving one and fail when they differ.",
-    ),
-    Defect(
-        "manual-path-without-coverage",
-        "The manual release accepts an edition without most municipalities",
-        incomplete_edition,
-        now="accepted",
-        wanted="contract-changed",
-        rule="docs/product/market-health.md, loss of geography",
-        impact="Only the scheduled path compares the places with the IBGE table.",
-        priority="P2",
-        fix="release.py, `assemble`: require the IBGE codes, the UFs and BR, as update.py does before it publishes.",
     ),
 )
