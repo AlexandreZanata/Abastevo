@@ -32,6 +32,7 @@ object FuelBoardPanel {
     ): Reading? {
         val panel = FuelBoardSegments.analyze(width, height, tokens, pixels)
         return resolve(tokens, panel.prices, panel.uncertain)
+            ?: FuelBoardDisplay.read(width, height, tokens, pixels)
     }
 
     /** A dot-matrix retry can only fill gaps with actual, individually decoded prices. */

@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "1aee851add78",
+        "change": "a61e58f3f15c",
         "as": "pending",
-        "why": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace."
+        "why": "Port verification of adjacent and overhead seven-segment prices, dark segment and decimal column checks, and the early non-offer document exit. Compare exact pairs, payment warnings and latency on the shared fixed datasets."
       }
     },
     "rules-community": {
@@ -4103,6 +4103,13 @@
       "what": "Port and verify column matching, the board title rule, payment warnings, stickers beside a price, damaged Podium logos and corroborated reading of raised decimals with iPhone camera pixels. An amount in doubt stays for manual choice, never without a trace.",
       "risk": "high",
       "since": "2e9ba5bf9"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Port verification of adjacent and overhead seven-segment prices, dark segment and decimal column checks, and the early non-offer document exit. Compare exact pairs, payment warnings and latency on the shared fixed datasets.",
+      "risk": "high",
+      "since": "a8d82c812"
     },
     {
       "unit": "rules-community",

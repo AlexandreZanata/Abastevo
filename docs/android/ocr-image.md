@@ -16,7 +16,10 @@ conflicting price or unsupported specification requires manual choice.
 B-BR-PC02-CONTEXT / BUC-PC02-CONTEXT. A price in a report of tax,
 measurement, withdrawn offers or historical quotes is not a current offer.
 When a reading clearly identifies such a document, a second crop without
-its heading must not revive suggestions or manual amounts. Only a title
+its heading must not revive suggestions or manual amounts. When the first
+full reading already identifies the document, keep that frame and its
+warnings and skip further recognition passes. A withdrawn offer or a
+line-specific notice alone cannot trigger that shortcut. Only a title
 identifies the document: it opens its line, stands above the first price,
 is about as large as the fuel names and has no amount or percentage of its
 own. A sticker, a slogan, a small notice or a footer never removes the
@@ -152,6 +155,21 @@ view budget without inferring a second grade from the first amount.
 If the generic reading disagrees on an uncertain display, require two
 further matching readings for that fuel. The two confirmed displays do
 not validate other prices on the same panel.
+
+B-BR-PC02-MARK / BUC-PC02-MARK. If one lamp bank contains two possible
+decimal marks, three other fully decoded rows may establish the decimal
+column. A single unclipped mark must align with that column, with the
+other clearly outside it. Keep vertical pairs of dots, conflicting
+alignments and multiple missing rows unresolved. Never transfer a price,
+a digit or a fuel grade between rows.
+
+B-BR-PC02-LAMPS / BUC-PC02-LAMPS. In a column with at least three
+independently verified displays, one more fully visible display may be
+checked against both lit and dark segments. The same amount must have
+an outright majority in the lit reading, a perfect fit to all 21 segments
+and at least 74% support after giving dark segments equal weight. Preserve
+the existing fit, boundary, amount and competing-offer checks. Do not use
+this tie-breaker on cropped rows or to resolve a doubtful decimal mark.
 
 Two well-formed lamp readings in a larger, partly unreadable LED stack
 can replace the first pass only if an independent crop confirms both
@@ -571,3 +589,38 @@ non-offers, missing condition warnings, recognition failures and latency.
 A wrong price or product counts as both a miss and a false suggestion.
 A successful process alone does not establish an accuracy target.
 Use the same device and model revision when comparing versions.
+
+## Repeated seven-segment price displays
+
+B-BR-PC02-DISPLAY / BUC-PC02-DISPLAY. A posted price board with a separate
+illuminated display beside or above each named fuel can be read from the
+lit segments. Require an explicit price or refuelling heading, at least three
+aligned displays, a visible decimal mark per price, two or three fractional
+digits and a complete, unambiguous caption for each display. A printed
+condition still needs a warning. Keep withdrawn prices, competing offers,
+taxes, totals and volumes out of this shortcut. A missing lamp, clipped
+digit, stray separator, extra digit or unsure association must never be
+filled in from expected prices or fuel order. Keep the ordinary reader
+available when the panel cannot be verified. A malformed numeric token
+with a letter in a digit position can be discarded only inside a verified
+display, never to derive a digit. The shape of the lit segments alone
+provides the digits. All suggestions require review.
+
+## Supplemental evaluation
+
+Keep each set separate from the 1,309 earlier synthetic images and from
+real photos. Compare the same inputs on the same device with the same model.
+The [stress fixtures](../../scripts/ocr-eval/stress/README.md) include
+two development and two reserved layouts. Freeze the candidate before using
+the reserved split. The [extended scenes](../../scripts/ocr-scenes/extended/manifest.json)
+also include PNG inputs. The device receives only the numbered image bytes.
+
+After installing the test APK as above, select the disposable emulator and
+run the following commands from the repository root.
+
+```sh
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py stress-development "$results/development"
+python3 scripts/ocr-eval/device.py stress-held-out "$results/held-out"
+python3 scripts/ocr-eval/device.py extended "$results/extended"
+```

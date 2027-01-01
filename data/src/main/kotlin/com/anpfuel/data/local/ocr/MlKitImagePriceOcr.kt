@@ -100,6 +100,11 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                 val detail = if (cameraDetail) bytes else null
                 val whole = FuelBoardFraming.Frame(0, 0, width, height, 1, 0.0, false)
                 val first = read(recognizer, upright)
+                val firstView = FuelBoardOcr.associate(first)
+                if (firstView.nonOfferDocument) {
+                    val frame = FuelBoardFraming.locate(first, width, height)
+                    return@withContext Analysis(listOf(firstView), listOf(first), frame, width, height)
+                }
                 // Only aligned fuel headings trigger the inexpensive region reads. The panel decoder
                 // supplies the digits once, so repeated generic OCR of the same lamps cannot outvote it.
                 val panel = FuelBoardPanel.read(width, height, first) { x, y, w, h ->
@@ -110,7 +115,7 @@ class MlKitImagePriceOcr @Inject constructor(@ApplicationContext private val con
                     return@withContext Analysis(listOf(panel.result), listOf(panel.tokens), frame, width, height)
                 }
                 val tokens = mutableListOf(first)
-                val views = mutableListOf(FuelBoardOcr.associate(tokens[0]))
+                val views = mutableListOf(firstView)
                 var frame = FuelBoardFraming.locate(tokens[0], width, height)
                 suspend fun add(view: Bitmap) {
                     val read = readOwned(recognizer, view)

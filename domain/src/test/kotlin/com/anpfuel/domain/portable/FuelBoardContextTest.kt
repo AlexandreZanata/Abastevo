@@ -28,6 +28,29 @@ class FuelBoardContextTest {
         }
     }
 
+    @Test fun aNonOfferDocumentVetoIsInvariantAcrossRedundantOfferReads() {
+        val report = FuelBoardOcr.associate(offer + heading("HISTÓRICO DE PREÇOS") + heading("PIX"))
+        val conditionalOffer = FuelBoardOcr.associate(offer + heading("PIX"))
+        assertTrue(report.nonOfferDocument)
+        assertFalse(report.withdrawnOffers)
+        assertTrue(report.conditional)
+        assertTrue(conditionalOffer.conditional)
+
+        val expected = FuelBoardOcr.reconcile(listOf(report))
+        for (views in listOf(
+            listOf(report, report),
+            listOf(report, conditionalOffer),
+            listOf(conditionalOffer, report, conditionalOffer),
+        )) {
+            val actual = FuelBoardOcr.reconcile(views)
+            assertEquals(expected, actual)
+            assertTrue(actual.nonOfferDocument)
+            assertTrue(actual.conditional)
+            assertTrue(actual.rows.isEmpty())
+            assertTrue(actual.orphans.isEmpty())
+        }
+    }
+
     @Test fun aTaxLineOrQuantityOnAReceiptDoesNotVetoItsOtherPrices() {
         for (text in listOf("Volume 12,70 L", "Total 55,90", "ICMS 2,90", "Preços de hoje", "Qualidade garantida")) {
             val result = FuelBoardOcr.associate(offer + heading(text))

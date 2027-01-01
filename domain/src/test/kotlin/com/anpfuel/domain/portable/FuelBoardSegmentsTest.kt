@@ -12,7 +12,7 @@ class FuelBoardSegmentsTest {
     private val values = listOf("6,42", "5,70", "4,93", "8,16")
     private val glyphs = listOf("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgecd", "abc", "abcdefg", "abcfg")
 
-    private enum class Scene { NORMAL, NO_DOT, COLON, LEADING_ONE, THIRD_DECIMAL, NOISE, PARTIAL, DARK_ROW }
+    private enum class Scene { NORMAL, NO_DOT, COLON, LEADING_ONE, THIRD_DECIMAL, NOISE, PARTIAL, DARK_ROW, STRAY, VERTICAL_PAIR, TWO_STRAYS }
 
     /** Draw individual horizontal and vertical lamps, independent of the decoder's fitting grid. */
     private fun read(scene: Scene): FuelBoardSegments.Detection {
@@ -46,6 +46,9 @@ class FuelBoardSegmentsTest {
             if (scene != Scene.PARTIAL || i != values.lastIndex) digit(301, base, price[3])
             if (scene != Scene.NO_DOT) bar(220, base - 3, 10, 10)
             when (scene) {
+                Scene.STRAY -> if (i == values.lastIndex) bar(235, base - 17, 10, 10)
+                Scene.TWO_STRAYS -> if (i >= 2) bar(235, base - 17, 10, 10)
+                Scene.VERTICAL_PAIR -> if (i == values.lastIndex) bar(220, base - 19, 10, 10)
                 Scene.LEADING_ONE -> digit(139, base, '1')
                 Scene.THIRD_DECIMAL -> digit(347, base, '7')
                 Scene.COLON -> bar(220, base - 40, 10, 10)
@@ -72,6 +75,25 @@ class FuelBoardSegmentsTest {
         result.prices.forEachIndexed { i, box ->
             assertTrue(box.left < 185 && box.right > 301 && box.top >= names[i].bottom && box.bottom > box.top)
         }
+    }
+
+    @Test fun threeCompleteDisplaysCanLocateTheDecimalBesideAStrayReflection() {
+        assertEquals(values, read(Scene.STRAY).prices.map { it.text })
+        assertEquals(values.dropLast(1), read(Scene.VERTICAL_PAIR).prices.map { it.text })
+        assertEquals(values.take(2), read(Scene.TWO_STRAYS).prices.map { it.text })
+    }
+
+    @Test fun checkingDarkSegmentsRequiresIndependentSupportAndTheSameWinner() {
+        fun supports(otherPrices: Int = 3, lit: Double = 62.0, complete: Double = 78.0, exact: Boolean = true) =
+            FuelBoardSegments.Pattern(exact, lit, 100.0, complete, 100.0).accepts(otherPrices)
+        assertTrue(supports())
+        assertTrue(!supports(otherPrices = 2))
+        assertTrue(!supports(exact = false))
+        assertTrue(!supports(lit = 50.0))
+        assertTrue(!supports(complete = 73.9))
+        assertTrue(!supports(lit = 31.0, complete = 99.0))
+        assertTrue(!supports(complete = 22.0))
+        assertTrue(!FuelBoardSegments.Pattern(true, 0.0, 0.0, 0.0, 0.0).accepts(3))
     }
 
     @Test fun aCompletelyUnlitRowPreventsEarlyCompletion() {
