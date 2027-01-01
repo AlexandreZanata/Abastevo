@@ -371,6 +371,17 @@ test('BR-KPI-006: two products are two lines and never one number', async () => 
   ]);
 });
 
+test('BR-KPI-006: one product that the total does not say has its own line', async () => {
+  const volume = (product, display, unit, extra) => indicator('IND-002', 'Volume por produto', 'mL', { ...extra, products: [{ product, status: 'COMPUTED', display_value: display, unit, approved_count: 1, pending_count: 0, excluded_count: 0, sample_small: false }] });
+  const none = { status: 'INSUFFICIENT_DATA', display_value: undefined, insufficiency_reason: 'METHOD_UNSUPPORTED' };
+  for (const [value, expected] of [
+    [volume('CNG', '12000', 'milli_m3', none), ['Volume por produto', 'GNV: 12 m³ · 1 aprovado']],
+    [volume('ELECTRICITY', '7500', 'Wh', none), ['Volume por produto', 'Energia elétrica: 7,5 kWh · 1 aprovado']],
+    [volume('ARLA_32', '10000', 'mL', { display_value: '0' }), ['Volume por produto', 'ARLA 32: 10 L · 1 aprovado']],
+    [volume('DIESEL_S10', '110000', 'mL', { display_value: '110000' }), ['Volume por produto: 110 L']],
+  ]) assert.deepEqual((await shown({ values: [value] })).lines, [expected]);
+});
+
 test('IND-013..015/019: what waits is divided, with the age of the oldest', async () => {
   const day = 86400;
   const { lines } = await shown({ values: [

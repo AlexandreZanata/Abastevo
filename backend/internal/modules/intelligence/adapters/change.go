@@ -32,7 +32,8 @@ func comparePrevious(ctx context.Context, tx pgx.Tx, q *intelligence.Queries, or
 }
 
 // changesOf compares one indicator, product by product once there are two of
-// them, because two products never share a figure (BR-KPI-006).
+// them, because two products never share a figure (BR-KPI-006), or when the
+// figure does not say the volume of the only one.
 func changesOf(current, previous app.KPIValueView) []app.KPIChangeView {
 	now, then := linesByProduct(current), linesByProduct(previous)
 	var products []string
@@ -44,7 +45,7 @@ func changesOf(current, previous app.KPIValueView) []app.KPIChangeView {
 		}
 	}
 	slices.Sort(products)
-	if len(products) < 2 {
+	if len(products) < 2 && !unsaidVolume(current) && !unsaidVolume(previous) {
 		products = []string{""}
 		now[""], then[""] = wholeLine(current), wholeLine(previous)
 	}
@@ -67,6 +68,12 @@ func changesOf(current, previous app.KPIValueView) []app.KPIChangeView {
 		out = append(out, change)
 	}
 	return out
+}
+
+// unsaidVolume says that the only product bought is not what the figure of the
+// volume adds up: gas, electricity or the additive alone.
+func unsaidVolume(v app.KPIValueView) bool {
+	return v.IndicatorID == "IND-002" && len(v.Products) == 1 && (v.Status != "COMPUTED" || v.Numerator != v.Products[0].Numerator)
 }
 
 func linesByProduct(v app.KPIValueView) map[string]app.KPIProductView {

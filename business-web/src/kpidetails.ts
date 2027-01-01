@@ -81,11 +81,19 @@ const excludedLine = (p: ProductLine): string => {
   const reasons = p.excludedBy.map(([code, n]) => Object.hasOwn(REASON, code) ? `${REASON[code as keyof typeof REASON]} (${count(n)})` : '').filter(Boolean);
   return p.excluded > 0 ? counted(p.excluded, 'excluído', 'excluídos') + (reasons.length ? `: ${reasons.join('; ')}` : '') : '';
 };
+// The products that need a line of their own: two or more, or the only product of
+// the volume when the value of the figure is not its volume, as with gas,
+// electricity or the additive alone (BR-KPI-006).
+function productLines(k: KpiValueItem): ProductLine[] {
+  const lines = k.parts?.products ?? [], [only] = lines;
+  const said = k.indicatorId !== 'IND-002' || k.status === 'COMPUTED' && k.displayValue === only?.display;
+  return lines.length === 1 && said ? [] : lines;
+}
 export function detailLines(k: KpiValueItem, names: ReadonlyMap<string, string>): string[] {
   const parts = k.parts;
   if (!parts) return [];
   const intervals = k.indicatorId !== 'IND-002';
-  const products = parts.products.length < 2 ? [] : parts.products.map(p => [
+  const products = productLines(k).map(p => [
     `${product(p.product)}: ${p.status === 'COMPUTED' ? kpiValue(p.display, p.unit) + small(p.sampleSmall) : `sem dados suficientes — ${INSUFFICIENCY[p.reason] ?? 'dados insuficientes no período'}`}`,
     p.approved > 0 ? counted(p.approved, ...(intervals ? ['intervalo fechado', 'intervalos fechados'] : ['aprovado', 'aprovados']) as [string, string]) : '',
     p.pending > 0 ? counted(p.pending, 'pendente', 'pendentes') : '', excludedLine(p),
@@ -113,6 +121,6 @@ export function leftOutLines(k: KpiValueItem): { title: string; lines: string[] 
 // A figure that is divided has no single number: its line is only a title, and
 // null says that the figure is whole.
 export function divided(k: KpiValueItem): string | null {
-  if (k.parts && k.parts.products.length > 1) return k.indicatorId === 'IND-002' ? '' : ' por produto';
+  if (productLines(k).length > 0) return k.indicatorId === 'IND-002' ? '' : ' por produto';
   return k.parts && k.parts.changes.length > 0 ? ' contra o período anterior' : null;
 }
