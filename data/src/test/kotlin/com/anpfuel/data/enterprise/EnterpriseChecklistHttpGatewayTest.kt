@@ -163,6 +163,13 @@ class EnterpriseChecklistHttpGatewayTest {
         val released = (answering(runRead(2)).gateway.run(context, asset, run) as EnterpriseAccessResult.Ok).value.result
         assertEquals(ChecklistOutcome.COMPLETED_WITH_ISSUES, released.outcome)
         assertEquals(Instant.parse("2026-11-15T13:00:00Z"), released.releasedAt)
+        // A return run of a finished trip also carries what the panel compares, and a run with photos lists them.
+        val change = JSONArray().put(JSONObject().put("position", 2).put("label", "Freios").put("condition", "UNKNOWN"))
+        val photos = JSONArray().put(JSONObject().put("position", 2).put("document_id", template).put("stored", true))
+        for (known in listOf(runRead(2).put("comparison", change), runRead(2).put("photos", photos))) {
+            val same = (answering(known).gateway.run(context, asset, run) as EnterpriseAccessResult.Ok).value.result
+            assertEquals(listOf(released.outcome, released.releasedAt, released.issues), listOf(same.outcome, same.releasedAt, same.issues))
+        }
         for (bad in listOf(runRead().put("released_at", "2026-11-15T13:00:00Z"), runRead(2).apply { remove("released_at") },
             runRead().put("review_required", false), runRead().put("note", "x"), runRead().put("issues", JSONArray().put(0)),
             runRead().put("revision", 3), runRead().put("recheck_outcome", "MAYBE"))) {

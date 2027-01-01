@@ -2297,9 +2297,9 @@
         "EnterpriseReturnChecklist"
       ],
       "reviewed": {
-        "change": "e7962ad43c32",
+        "change": "5d40377acd4d",
         "as": "pending",
-        "why": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet."
+        "why": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet. Android asks an older server again without the tanks; the iPhone never asks for them."
       }
     },
     "rules-company-sync": {
@@ -4301,6 +4301,13 @@
       "what": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet.",
       "risk": "low",
       "since": "96f8089d6"
+    },
+    {
+      "unit": "rules-company-records",
+      "state": "pending",
+      "what": "Project a maintenance day only from readings 7 to 30 days apart; no screen of the iPhone or of Android shows that projection yet. Android asks an older server again without the tanks; the iPhone never asks for them.",
+      "risk": "low",
+      "since": "9d1e1290b"
     },
     {
       "unit": "rules-company-sync",

@@ -422,7 +422,7 @@ public enum EnterpriseCompanyWire {
                                  "device_outcome", "recheck_outcome", "outcome", "outcome_differs", "review_required",
                                  "template_superseded", "acknowledged", "issues", "critical_issues", "data_mode"]
         guard EnterpriseValues.isId(assetId), EnterpriseValues.isId(runId),
-              Set(json.keys) == keys || Set(json.keys) == keys.union(["released_at"]),
+              keys.isSubset(of: json.keys), Set(json.keys).isSubset(of: keys.union(["released_at", "comparison", "photos"])),
               json["run_id"] as? String == runId, json["asset_id"] as? String == assetId,
               json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == expected,
               let template = json["template_id"] as? String, EnterpriseValues.isId(template),
