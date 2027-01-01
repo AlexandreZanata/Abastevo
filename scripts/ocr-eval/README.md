@@ -65,3 +65,23 @@ python3 scripts/ocr-eval/device.py price-order "$results/order"
 The runner checks the input hashes and removes the view text before saving scores.
 Count exact fuel and price matches, missed offers, incorrect suggestions, extra
 unassigned amounts, missing payment warnings and timeouts separately.
+
+## Final-digit challenges
+
+Keep these sets separate from each other and from the original scenes.
+The [fractional-price controls](fractions/README.md) contain 24 boards.
+The [independent check](fraction-check/README.md) includes 12 more boards
+with different prices and product orders. Its 42 expected pairs include 21
+raised thousandths and 21 matched controls. The [currency scenes](../ocr-scenes/currency/manifest.json)
+contain nine offers on a chalkboard, a PIX-only LED panel and three printed
+columns. See the [original prompt](../ocr-scenes/currency/prompts.md).
+
+Freeze each reader before using a new set. Keep the first measurement,
+including timeouts, even if the same set is later used to improve the reader.
+
+```sh
+results=$(mktemp -d)
+python3 scripts/ocr-eval/device.py fractions "$results/fractions"
+python3 scripts/ocr-eval/device.py fraction-check "$results/fraction-check"
+python3 scripts/ocr-eval/device.py currency "$results/currency"
+```

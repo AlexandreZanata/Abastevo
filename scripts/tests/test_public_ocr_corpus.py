@@ -100,7 +100,7 @@ class PublicOcrCorpusTest(unittest.TestCase):
         }
         for split, count in (
             ("stress-development", 80), ("stress-held-out", 80), ("extended", 8), ("reserve", 32),
-            ("price-order", 3), ("fractions", 24),
+            ("price-order", 3), ("fractions", 24), ("fraction-check", 12), ("currency", 3),
         ):
             images, samples = runner["inputs"](split)
             self.assertEqual(len(samples), count)
@@ -110,10 +110,15 @@ class PublicOcrCorpusTest(unittest.TestCase):
                 self.assertEqual(sum(s["conditional_required"] for s in samples), 2)
                 self.assertEqual(sum(not (s["expected_rows"] or s["manual_prices"]) for s in samples), 1)
                 self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
-            if split == "price-order":
+            if split in {"price-order", "currency"}:
                 self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 9)
                 self.assertEqual(sum(s["conditional_required"] for s in samples), 1)
                 self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            if split == "fraction-check":
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+                self.assertEqual(sum(s["scenario"] == "raised-final-digit" for s in samples), 6)
+                self.assertEqual(sum(s["scenario"] == "two-decimal-control" for s in samples), 4)
+                self.assertEqual(sum(s["scenario"] == "normal-three-decimals" for s in samples), 2)
             if split == "fractions":
                 self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
                 self.assertEqual(sum(s["scenario"] == "raised-final-digit" for s in samples), 12)
@@ -129,13 +134,13 @@ class PublicOcrCorpusTest(unittest.TestCase):
                     data = archive.extractfile(entry).read()
                     self.assertEqual(hashlib.sha256(data).hexdigest(), sample["sha256"])
                     self.assertEqual(sample["conditional_required"], bool(sample.get("payment_hint")))
-                    if split in {"extended", "price-order"}:
+                    if split in {"extended", "price-order", "currency"}:
                         self.assertEqual(sample["bytes"], len(data))
                         if entry.name.endswith(".jpg"):
                             self.assertIn(b"c2pa", data)
                         else:
                             self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
-                    if split == "fractions":
+                    if split in {"fractions", "fraction-check"}:
                         self.assertEqual(sample["image"]["bytes"], len(data))
                 self.assertEqual(len(archive.getmembers()), count)
-        self.assertEqual(len(hashes), 1536)
+        self.assertEqual(len(hashes), 1551)
