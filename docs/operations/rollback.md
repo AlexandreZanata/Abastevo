@@ -91,6 +91,10 @@ No command prints a secret.
    kubectl -n "$NS" rollout status "deploy/$DEPLOY" --timeout=300s
    ```
 
+   If `ANPFUEL_TRAINING_TERMS_DIGEST` holds the digest of the second version of the
+   training terms, remove the variable from both containers first: an API and a
+   worker that only know the first version stop with that value, and start without it.
+
 5. Change the landing, look at the site and let the agent go:
 
    ```sh
@@ -109,8 +113,12 @@ Then:
   [what to acknowledge](monitoring.md#dead-job-review).
 - A release before `000490` asks for no
   [second factor](backoffice-second-factor.md): the key alone opens the panel.
-- The Android and iPhone apps do not go back with the server. Those of the release
-  with `000502` ask for no route that the one before it lacks.
+- The Android and iPhone apps do not go back with the server. An app that asks an
+  older server for the vehicle list of a company asks again without the tanks and
+  keeps working. What the older server does not have stays closed until the newer
+  one returns: the driver's own reservations, maintenance requests and advances
+  answer 404, and the older server refuses a price photo sent with the
+  [evaluation choice](../security/media-location-policy.md).
 
 ## Through `main`
 
