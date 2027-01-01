@@ -67,9 +67,49 @@ export function planCommand(v: Fields) {
   else valid(!v.leadDays);
   return data;
 }
+export const PART_UNITS = {UNIT:'un.', LITRE:'L', KG:'kg', METRE:'m'};
+function parsePart(raw:unknown, code:string) {
+  const p=record(raw);
+  check(typeof p.enabled==='boolean' && p.part_code===code && amount(p.revision) &&
+    amount(p.quantity_milli) && amount(p.value_centavos) &&
+    typeof p.part_name==='string' && typeof p.part_unit==='string');
+  if (p.revision) check(p.enabled && code && label(p.part_name,160) && known(PART_UNITS,p.part_unit));
+  else check(!p.part_name && !p.part_unit && !p.quantity_milli && !p.value_centavos);
+  return {enabled:p.enabled, code, name:p.part_name, unit:p.part_unit, quantity:p.quantity_milli,
+    value:p.value_centavos, revision:p.revision};
+}
+
+// The manager confirms the amount, not an editable supplier price. The
+// server checks it against the locked balance when completing the order.
+export function stockLine(l:Fields) {
+  valid(label(l.code,64) && known(PART_UNITS,l.unit));
+  const available = positiveField(l.available,1), value = scaled(l.value,1,1e12);
+  const quantity = positiveField(l.quantity,1000,1e9);
+  valid(quantity<=available);
+  const total=(BigInt(value)*BigInt(quantity)+BigInt(available)/2n)/BigInt(available);
+  return {kind:'PART', part_code:l.code!, part_unit:l.unit, quantity_milli:quantity, line_total_cents:Number(total)};
+}
+
+function issuedParts(lines:unknown) {
+  if (lines===undefined) return [];
+  check(Array.isArray(lines));
+  return lines.flatMap(raw=>{
+    const item=record(raw);
+    if (item.part_code===undefined) return [];
+    check(item.kind==='PART' && typeof item.part_code==='string' && label(item.part_code,64) &&
+      known(PART_UNITS,item.part_unit) && positive(item.quantity_milli) && amount(item.line_total_cents));
+    return [{code:item.part_code, unit:PART_UNITS[item.part_unit], quantity:item.quantity_milli, cost:item.line_total_cents}];
+  });
+}
 export function amounts(v: OrderFields) {
   valid(v.lines?.length);
+  const issued=new Set<string>();
   const lines = v.lines.map(l => {
+    if(l.kind==='STOCK'){
+      const line=stockLine(l);
+      valid(!issued.has(line.part_code));issued.add(line.part_code);
+      return line;
+    }
     valid(known(LINES, l.kind));
     // LABOR uses seconds of work at an hourly rate.
     const quantity = positiveField(l.quantity, l.kind === 'LABOR' ? 3600 : 1000);
@@ -149,7 +189,7 @@ function parseOrder(raw: unknown) {
   // BR-MAINT-022: who is missing, while the quote waits for more than one person.
   check(v.approvals === undefined || v.state === 'QUOTED');
   const approvals = parseApprovals(v.approvals, 'IN_REVIEW');
-  return { comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
+  return { issued:issuedParts(v.lines), comparison:comparison(v.comparison), quotes: quotes(v.quotes), approvals, id: v.id, created: v.created_at, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
     mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason,
@@ -214,6 +254,7 @@ function parseTyre(raw:unknown) {
 }
 type HistoryFilter = Partial<Record<'state'|'asset_id'|'supplier_id'|'period_start'|'period_end',string>>;
 interface State {
+  part?: ReturnType<typeof parsePart>;
   tyre?: ReturnType<typeof parseTyre>;
   history: HistoryFilter; older: string;
   focus?: { asset: string; service: Service; odometer?: { km: string; at: string } };
@@ -326,7 +367,41 @@ export class Maintenance extends CompanyPanel<State> {
     check(orders.length <= 200 && new Set([...plans, ...orders].map(v => v.id)).size === rows.length);
     const older = raw.next_cursor ?? '';
     check(typeof older === 'string' && older.length <= 2048 && (!older || older !== cursor && orders.length > 0));
-    return { plans, orders, tab, history, older };
+    return { plans, orders, tab, history, older, part:undefined };
+  }
+  async part(code:string, command?:Row) {
+    if(this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || this.state.authority?.organization.dataMode==='PILOT' ||
+        (command && !this.active)) return;
+    code=code.trim();
+    if(!label(code,64)){this.message('Informe o código da peça com até 64 caracteres.'); return;}
+    await this.run(async(base,signal,received)=>{
+      const path=base+route('orders');
+      if(command){
+        const ack=await this.api.privatePost(path+'save',{...command,schema_version:1},signal);
+        check(isDataMode(ack.data_mode) && typeof ack.replayed==='boolean');
+        const result=record(ack.result);
+        check(command.action==='ENABLE_PARTS'?result.parts_enabled===true:
+          result.part_code===code && amount(result.quantity_milli) && amount(result.value_centavos));
+        received();check(!signal.aborted);
+      }
+      const response=await this.api.privatePost(path+'list',{part_code:code},signal);
+      check(isDataMode(response.data_mode));
+      const part=parsePart(response.part,code);
+      return {part,message:!part.enabled?'Controle de peças desativado.':part.revision?'Saldo de peças atualizado.':'Código livre para o primeiro recebimento.'};
+    },!!command);
+  }
+  async receivePart(fields:Fields, operation:string) {
+    const item=this.state.part;
+    if(!item?.enabled || !isUuid(operation)) return;
+    const name=item.name || fields.name?.trim(), unit=item.unit || fields.unit;
+    let quantity,value;
+    try {
+      valid(label(name,160) && known(PART_UNITS,unit));
+      quantity=positiveField(fields.quantity,1000,1e9);
+      value=scaled(fields.amount,100,1e12);
+    } catch {this.message('Confira a peça, a unidade, a quantidade e o valor total da entrada.');return;}
+    await this.part(item.code,{action:'PART_MOVEMENT',operation_id:operation,part_code:item.code,
+      part_name:name,part_unit:unit,part_delta_milli:quantity,part_amount_centavos:value});
   }
   async tyre(serial:string, command?:Row) {
     if (this.locked || !this.has(TABS.orders) || this.state.tab!=='orders' || command&&!this.active) return;

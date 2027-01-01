@@ -79744,6 +79744,7 @@ components:
         limit: {type: integer, minimum: 1, maximum: 200}
         cursor: {type: string}
         tyre_serial: {type: string, maxLength: 120, description: Exclusive manager lookup. An empty label asks for activation status.}
+        part_code: {type: string, maxLength: 64, description: Exclusive manager lookup for a stock item. An empty code asks for activation status.}
     EnterpriseF6QuoteComparison:
       type: object
       additionalProperties: false
@@ -79789,6 +79790,19 @@ components:
       additionalProperties: false
       required: [work_orders, data_mode]
       properties:
+        part:
+          type: object
+          description: An exact stock balance for the requested part. Revision zero means no item was read.
+          additionalProperties: false
+          required: [enabled, part_code, part_name, part_unit, quantity_milli, value_centavos, revision]
+          properties:
+            enabled: {type: boolean}
+            part_code: {type: string}
+            part_name: {type: string}
+            part_unit: {type: string, enum: ['', UNIT, KG, LITRE, METRE]}
+            quantity_milli: {type: integer, format: int64, minimum: 0}
+            value_centavos: {type: integer, format: int64, minimum: 0}
+            revision: {type: integer, minimum: 0}
         next_cursor: {type: string}
         tyre:
           type: object
@@ -79914,6 +79928,8 @@ components:
             properties:
               kind: {type: string, enum: [PART, SERVICE, LABOR]}
               quantity_milli: {type: integer, format: int64, minimum: 1, description: Seconds for LABOR.}
+              part_code: {type: string, maxLength: 64, description: 'For PART after ENABLE_PARTS. Use each code once, include part_unit and confirm the moving-average line_total_cents. Omit unit_price_milli. The server checks the amount at completion.'}
+              part_unit: {type: string, enum: [UNIT, KG, LITRE, METRE]}
               unit_price_milli: {type: integer, format: int64, minimum: 0}
               line_total_cents: {type: integer, format: int64, minimum: 0}
               description: {type: string}
@@ -79933,8 +79949,8 @@ components:
         part_code: {type: string}
         part_name: {type: string}
         part_unit: {type: string}
-        part_delta_milli: {type: integer}
-        part_amount_centavos: {type: integer}
+        part_delta_milli: {type: integer, minimum: 1, maximum: 1000000000, description: 'PART_MOVEMENT receives inventory. To issue a part, send a stock line with COMPLETE.'}
+        part_amount_centavos: {type: integer, minimum: 0, maximum: 1000000000000, description: Required for PART_MOVEMENT. An explicit zero records a free receipt.}
         occurred_at:
           type: string
           format: date-time

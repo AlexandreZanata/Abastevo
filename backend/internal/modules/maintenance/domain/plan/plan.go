@@ -5,6 +5,7 @@ package plan
 
 import (
 	"errors"
+	"math"
 	"math/big"
 	"sort"
 	"strings"
@@ -268,10 +269,22 @@ type WorkOrderLine struct {
 	// InvoicedCents is the line total that the invoice states. It is the total
 	// of the line; without it the total is the computed one (BR-MAINT-020).
 	InvoicedCents *int64
+	// IssuedStock marks a line valued against the locked inventory. The
+	// displayed average price has lower precision than the actual cost.
+	IssuedStock bool
 }
 
 // expectedCents is the quantity at its price, half up (BR-MONEY-005).
 func (l WorkOrderLine) expectedCents() (int64, error) {
+	if l.IssuedStock {
+		if l.Kind != LinePart || l.InvoicedCents == nil {
+			return 0, ErrInvalidInput
+		}
+		return *l.InvoicedCents, nil
+	}
+	if l.QuantityMilli <= 0 || l.UnitPriceMilli > math.MaxInt64/l.QuantityMilli {
+		return 0, ErrInvalidInput
+	}
 	switch l.Kind {
 	case LinePart, LineService:
 		return roundHalfUp(l.QuantityMilli*l.UnitPriceMilli, 10000), nil
@@ -321,6 +334,9 @@ func EvaluateWorkOrder(lines []WorkOrderLine, approvedCents int64, tolerancePct 
 			lineMismatch = lineMismatch || mismatched(*l.InvoicedCents, total)
 			total = *l.InvoicedCents
 		}
+		if total > math.MaxInt64-partsCents-serviceCents {
+			return WorkOrderReconciliation{}, ErrInvalidInput
+		}
 		if l.Kind == LinePart {
 			partsCents += total
 		} else {
@@ -328,7 +344,13 @@ func EvaluateWorkOrder(lines []WorkOrderLine, approvedCents int64, tolerancePct 
 		}
 	}
 	sumCents := partsCents + serviceCents
-	ceiling := approvedCents + (approvedCents*int64(tolerancePct))/100
+	// Divide first to keep even a large, representable ceiling exact.
+	pct := int64(tolerancePct)
+	extra := approvedCents/100*pct + approvedCents%100*pct/100
+	if extra > math.MaxInt64-approvedCents || discountCents > math.MaxInt64-paidCents {
+		return WorkOrderReconciliation{}, ErrInvalidInput
+	}
+	ceiling := approvedCents + extra
 	return WorkOrderReconciliation{
 		PartsCentavos:      partsCents,
 		ServiceCentavos:    serviceCents,

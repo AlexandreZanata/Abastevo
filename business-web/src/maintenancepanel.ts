@@ -1,7 +1,7 @@
 import { type CompanyTransport } from './api.js';
 import { dateTime, instant, money } from './format.js';
 import { controls } from './privatepanel.js';
-import { Maintenance, serviceCalendar, workshopOffer, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { Maintenance, serviceCalendar, workshopOffer, PART_UNITS, stockLine, TYRE_EVENTS, TYRE_STATES, ACTIONS, DUE, KINDS, LINES, NEW_KINDS, OCCURRENCES, USES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
 import { KIND, supplierLabel } from './suppliers.js';
 import { approvalsHelp } from './reviewqueue.js';
 
@@ -88,6 +88,58 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   const nextDays = button(calendar, 'more-days', 'Mostrar mais datas', () => { calendarLimit += 12; schedule(false); });
   let calendarLimit = 12;
   period.onchange = priority.onchange = () => { calendarLimit = 12; schedule(false); };
+  const parts = make(panel, 'details', 'parts');
+  make(parts, 'summary', '', 'Peças em estoque');
+  make(parts, 'p', '', 'Consulte o código da peça para conferir o saldo ou registrar uma entrada. A baixa acontece ao concluir o serviço.', 'field-help');
+  const findPart = form(parts, 'find-part', 'inline-form'), partCode = input(findPart, 'part-code', 'Código da peça');
+  partCode.maxLength = 64;
+  button(findPart, 'search-part', 'Consultar peça');
+  const balance = area(parts);
+  balance.setAttribute('aria-live', 'polite');
+  findPart.onsubmit = event => { event.preventDefault(); void c.part(partCode.value); };
+  partCode.oninput = () => { balance.hidden = partCode.value.trim() !== c.state.part?.code; };
+  const quantityLabel = (milli:number, unit:string) =>
+    (milli/1000).toLocaleString('pt-BR', {maximumFractionDigits:3})+' '+unit;
+  let priorPart: State['part'];
+  function drawPart(state:State) {
+    parts.hidden = state.tab !== 'orders' || !c.has(TABS.orders) || state.authority?.organization.dataMode==='PILOT';
+    if (!state.authority) {parts.open=false;partCode.value='';}
+    if (state.authority && priorPart === state.part) return;
+    balance.replaceChildren();
+    const item = priorPart = state.part;
+    if (!item) return;
+    partCode.value = item.code;
+    balance.hidden = false;
+    if (!item.enabled) {
+      make(balance,'p','','O estoque é opcional. A entrada de uma peça não cria despesa. A ordem usa o custo médio da peça quando o serviço é concluído.');
+      if (c.active) button(balance,'enable-parts','Ativar estoque de peças',()=>{
+        if (ask('Ativar o estoque de peças')) void c.part(item.code,{action:'ENABLE_PARTS',operation_id:browser.crypto.randomUUID()});
+      });
+      return;
+    }
+    make(balance,'h3','',item.code+' · '+(item.name||'Primeira entrada'));
+    if (item.revision) {
+      const unit = PART_UNITS[item.unit as keyof typeof PART_UNITS];
+      make(balance,'p','','Saldo de '+quantityLabel(item.quantity,unit)+' · '+money(item.value)+' em estoque','ops-result');
+      if(item.quantity) make(balance,'p','','Custo médio por '+unit+' · '+money(Math.round(item.value*1000/item.quantity))+' (aproximado)','field-help');
+    }
+    if (!c.active) return;
+    const receive = form(balance,'receive-part'), grid=area(receive,'field-grid');
+    const name = item.revision ? null : input(grid,'part-name','Nome da peça');
+    if(name) name.maxLength = 160;
+    const unit = item.revision ? null : select(grid,'part-unit','Unidade da quantidade',PART_UNITS);
+    const quantity = input(grid,'part-quantity','Quantidade recebida');
+    const value = input(grid,'part-value','Valor total da entrada (R$)');
+    quantity.inputMode=value.inputMode='decimal';
+    button(receive,'save-part','Registrar entrada');
+    receive.onsubmit = event => {
+      event.preventDefault();
+      if (item===c.state.part && partCode.value.trim()===item.code &&
+          ask('Receber '+quantity.value+' de '+item.code+' por R$ '+value.value)) {
+        void c.receivePart({quantity:quantity.value,amount:value.value,name:name?.value,unit:unit?.value},browser.crypto.randomUUID());
+      }
+    };
+  }
   const tyres=make(panel,'details','tyres');
   make(tyres,'summary','','Pneus · histórico e custo por km');
   const findTyre=form(tyres,'find-tyre');
@@ -338,6 +390,41 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       button(row, '', 'Remover item', () => { row.remove(); entries.delete(row); });
     };
     add(); button(parent, 'add-line', 'Adicionar item', add);
+    if (c.state.authority?.organization.dataMode !== 'PILOT') {
+      button(parent,'add-stock-part','Usar peça consultada',()=>{
+        const part=c.state.part;
+        if(!part?.enabled || !part.quantity || part.code!==partCode.value.trim()) {
+          parts.open=true;partCode.focus();
+          status.textContent='Consulte uma peça com estoque e depois escolha “Usar peça consultada” na ordem.';
+          return;
+        }
+        const row=make(group,'fieldset'),id='line-'+ ++index;
+        const unit=PART_UNITS[part.unit as keyof typeof PART_UNITS];
+        make(row,'legend','',part.code+' · '+part.name);
+        const qty=input(row,id+'-quantity','Quantidade do estoque ('+unit+')');
+        qty.inputMode='decimal';
+        const preview=make(row,'p','','','field-help');
+        preview.setAttribute('aria-live','polite');
+        const read=()=>({kind:'STOCK',code:part.code,unit:part.unit,available:String(part.quantity),value:String(part.value),quantity:qty.value});
+        const show=()=>{
+          const available='Disponível · '+quantityLabel(part.quantity,unit);
+          try {
+            const charge=stockLine(read()).line_total_cents;
+            preview.textContent=available+' · Custo desta peça na ordem: '+money(charge)+'. Inclua esse valor uma única vez no total pago.';
+            qty.setCustomValidity('');
+          } catch {
+            const error='Confira a quantidade e o saldo da peça.';
+            preview.textContent=available+(qty.value?' · '+error:'');
+            qty.setCustomValidity(qty.value?error:'');
+          }
+        };
+        qty.oninput=show;show();
+        entries.set(row,read);
+        button(row,'','Remover peça da ordem',()=>{row.remove();entries.delete(row);});
+        qty.focus();
+      });
+      make(parent,'p','','Para usar uma peça da empresa, consulte o código em “Peças em estoque” e adicione a quantidade uma vez por código.', 'field-help');
+    }
     const grid = area(parent, 'field-grid');
     const discount = input(grid, 'discount', 'Desconto (R$)', 'text', false);
     const paid = input(grid, 'paid', 'Total pago (R$)');
@@ -441,6 +528,12 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     if (v.state === 'QUOTED' && (!v.selector || v.quoteRequired)) make(detail, 'p', '', 'Registre uma nova cotação para permitir a aprovação.');
     if (v.approvals && !v.quoteRequired) make(detail, 'p', '', approvalsHelp(v.approvals));
     if (v.approved !== undefined) make(detail, 'p', '', 'Valor aprovado de ' + money(v.approved));
+    for (const line of v.issued) {
+      make(detail,'p','','Estoque · '+line.code+' · '+quantityLabel(line.quantity,line.unit)+' · '+money(line.cost));
+    }
+    if (v.issued.length && v.state==='IN_EXECUTION') {
+      make(detail,'p','','As peças baixadas anteriormente continuam na ordem. Informe apenas as novas retiradas e confira o total pago.', 'field-help');
+    }
     if (v.paid !== undefined) {
       make(detail, 'p', '', 'Peças ' + money(v.parts) + ' · Serviços ' + money(v.service) + ' · Desconto ' + money(v.discount) + ' · Total pago ' + money(v.paid));
       if (v.mismatch) make(detail, 'strong', '', 'O total pago diverge dos itens após o desconto.');
@@ -504,6 +597,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       const chosen = supplier.value, names = offered(); priorSuppliers = state.suppliers;
       options(supplier, names); supplier.value = Object.hasOwn(names, chosen) ? chosen : '';
     }
+    drawPart(state);
     drawTyre(state);
     older.hidden = !state.older;
     history.hidden = !state.authority || !state.tab || state.tab==='plans';

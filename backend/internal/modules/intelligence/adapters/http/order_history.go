@@ -12,6 +12,7 @@ import (
 )
 
 type orderHistoryRequest struct {
+	Part        *string `json:"part_code,omitempty"`
 	Tyre        *string `json:"tyre_serial,omitempty"`
 	Limit       int     `json:"limit,omitempty"`
 	Cursor      string  `json:"cursor,omitempty"`
@@ -34,9 +35,16 @@ func orderHistory(ctx context.Context, p orgapi.Principal, gateway orgapi.Gatewa
 	if e != nil {
 		return nil, mappedError(e)
 	}
-	if in.Tyre != nil {
-		if review || in.Limit != 0 || in.Cursor+in.WorkOrderID+in.AssetID+in.SupplierID+in.State+in.Start+in.End != "" {
+	if in.Tyre != nil || in.Part != nil {
+		if review || (in.Tyre != nil && in.Part != nil) || in.Limit != 0 || in.Cursor+in.WorkOrderID+in.AssetID+in.SupplierID+in.State+in.Start+in.End != "" {
 			return nil, orgapi.Malformed
+		}
+		if in.Part != nil {
+			part, err := service.Part(ctx, p.Scope, actor, p.MembershipID, *in.Part)
+			if err != nil {
+				return nil, mappedError(err)
+			}
+			return map[string]any{"part": part, "data_mode": "SYNTHETIC", "work_orders": []app.WorkOrderView{}}, nil
 		}
 		tyre, err := service.Tyre(ctx, p.Scope, actor, p.MembershipID, *in.Tyre)
 		if err != nil {

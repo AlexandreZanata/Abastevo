@@ -335,3 +335,36 @@ test('a replacement meter estimates from service distance left, never the previo
  assert.equal(await estimate({insufficient_triggers:['DISTANCE']}),null);
  assert.equal((await estimate({due_odometer_m:675000})).due,'2026-10-10');
 });
+
+test('BR-MAINT-045 only the manager can see and confirm a stock line at the exact moving average',async()=>{
+ const part={enabled:true,part_code:'F-1',part_name:'Filtro',part_unit:'UNIT',quantity_milli:3000,value_centavos:302,revision:2};
+ const {c,calls}=fixture((p,b)=>b.part_code?{...mode,part,work_orders:[]}:order({...row,state:'IN_EXECUTION'}));
+ await c.list('orders');
+ await c.part('F-1');
+ assert.deepEqual(calls.at(-1)[1],{part_code:'F-1'});
+ const slice={kind:'STOCK',code:'F-1',quantity:'1',unit:'UNIT',available:'3000',value:'302'};
+ const payload=amounts({lines:[slice],paid:'1,01'});
+ assert.deepEqual(payload.lines,[{kind:'PART',part_code:'F-1',part_unit:'UNIT',quantity_milli:1000,line_total_cents:101}]);
+ assert.equal(amounts({lines:[{...slice,quantity:'3'}],paid:'3,02'}).lines[0].line_total_cents,302);
+ for (const lines of [[slice,slice],[{...slice,quantity:'3,001'}],[{...slice,unit:'UNKNOWN'}],[{...slice,code:''}]])
+  assert.throws(()=>amounts({lines,paid:'1,01'}),{kind:'invalid'});
+ c.select(finance);assert.equal(c.state.part,undefined);
+ await c.part('F-1');assert.equal(calls.length,2);
+});
+
+test('BR-MAINT-045 no receipt retry after acknowledgement, and an empty amount is not a gift',async()=>{
+ const part={enabled:true,part_code:'F-1',part_name:'',part_unit:'',quantity_milli:0,value_centavos:0,revision:0};
+ let writes=0;
+ const {c,calls}=fixture((p,b)=>{
+  if(p.endsWith('/save')){writes++;return {...mode,replayed:false,result:{part_code:'F-1',quantity_milli:1200,value_centavos:0}};}
+  if(writes)throw new ApiError('unavailable');
+  return b.part_code?{...mode,part,work_orders:[]}:order(row);
+ });
+ await c.list('orders');await c.part('F-1');
+ const fields={name:'Filtro',unit:'UNIT',quantity:'1,2',amount:''};
+ await c.receivePart(fields,op);assert.equal(writes,0);
+ await c.receivePart({...fields,amount:'0'},op);assert.equal(writes,1);
+ assert.deepEqual(calls.at(-2)[1],{action:'PART_MOVEMENT',operation_id:op,schema_version:1,part_code:'F-1',part_name:'Filtro',
+   part_unit:'UNIT',part_delta_milli:1200,part_amount_centavos:0});
+ await c.retry();assert.equal(writes,1);assert.equal(c.retryable,false);
+});

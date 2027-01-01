@@ -269,6 +269,12 @@ Modular evolution (lighter level):
 
 **UC-MAINT-10 — Record a component or a stock part on a work order (evolution).** Actor: member with `maint.workorder.manage`, with the capability on. Main flow: on a work-order line choose the component and the position, or the stock item and quantity → on completion the component's installation is opened or closed with the asset's reading, or the part leaves stock at its average cost. Alternatives: the component is installed elsewhere → `CONFLICT`; stock quantity insufficient → `VALIDATION_FAILED`, the line can be entered as a purchased part instead. Result: component history and stock follow from work orders, with no separate entry.
 
+**Parts in the workshop panel.** A work-order manager can opt the company into stock tracking with `ENABLE_PARTS`. An exact `part_code` on the work-order list reads that company's balance instead of orders. An empty code checks whether tracking is enabled. An incoming `PART_MOVEMENT` requires a positive quantity in thousandths of the same unit and an explicit total in centavos, including zero for a free receipt. Existing receipt clients can still record incoming stock before activation. Receipts create no expense. A negative receipt cannot issue stock.
+
+For an issue, add a `PART` line to `COMPLETE` with `part_code`, `part_unit`, `quantity_milli` and the confirmed `line_total_cents`, omitting the unit price. Combine the quantity for each code in one line. The server locks the balances and computes the proportional cost, rounded half up to centavos. If the confirmed cost has changed, the entire completion fails with `CONFLICT`. Reload the balance before confirming again. Restarting a completed job keeps previously issued lines and their costs. Enter only newly consumed stock on the next completion.
+
+Include stock costs once when entering the order total. The existing paid amount and discrepancy rules still apply (BR-MAINT-028). Only `CLOSE` recognizes the expense, for the paid amount, with no additional charge for the stock lines.
+
 ## 6. States and transitions
 
 State names are the ones in [08-state-model](../state-model.md) §3. Every transition is a command with an audit event (BR-AUD-001) and names the expected current state or revision; the loser of a race receives `CONFLICT`.
@@ -494,7 +500,7 @@ Sum of lines: `59 220 + 8 990 + 18 000 = 86 210` centavos. The invoice shows a d
 | SCR-MAINT-06 | APP | Ask for maintenance | `maint.request.create` | Asset, description with the privacy hint, photos, existing open requests of the asset | Save offline, attach to an existing request | BR-MAINT-014, 016, BR-CHECK-015 | Shows open requests first so that a known problem is not asked twice. |
 | SCR-MAINT-07 | APP | See an asset's restrictions before using it | `fleet.asset.read` on assigned assets | In maintenance, blocked and why, open damages, due and overdue items, time the data was confirmed | Open the report, start a checklist | BR-MAINT-032, 036, BR-CHECK-010, BR-OFFL-016 | Stale reference data is labelled with its age. A held or blocked asset cannot be picked for a trip and the reason is shown. |
 | SCR-MAINT-08 | PANEL | Insurance policies and claim records (evolution) | `maint.plan.manage`; claims with `check.incident.manage` | Policies, covered assets, expiry, claims per incident | Register policy, renew, open and settle a claim record | BR-MAINT-041, 042 | Unavailable while the capability is off. No amount is entered here; the screen links to the expense. |
-| SCR-MAINT-09 | PANEL | Individual tyres and components, with parts stock planned separately | `maint.workorder.manage` | Components with position and usage, stock items with quantity and average cost | Register component, see history, receive and count parts | BR-MAINT-043 to 046 | Unavailable while the capability is off. Usage without readings shows "sem leitura suficiente". |
+| SCR-MAINT-09 | PANEL | Individual tyres, components and parts stock | `maint.workorder.manage` | Components with position and usage, stock items with quantity and average cost | Register component, see history, receive parts and issue them to a work order | BR-MAINT-043 to 046 | Unavailable while the capability is off. Usage without readings shows "sem leitura suficiente". |
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 

@@ -202,6 +202,8 @@ type AssetDocumentView struct {
 }
 
 type WorkOrderLineInput struct {
+	PartCode       string `json:"part_code,omitempty"`
+	PartUnit       string `json:"part_unit,omitempty"`
 	Kind           string `json:"kind"` // PART | SERVICE | LABOR
 	QuantityMilli  int64  `json:"quantity_milli"`
 	UnitPriceMilli int64  `json:"unit_price_milli"`
@@ -718,6 +720,7 @@ type ManagementRepository interface {
 
 	ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview, mineOnly bool, page OrderHistory) ([]WorkOrderView, error)
 	Tyre(ctx context.Context, scope kernel.OrgScope, actor Actor, member, serial string) (TyreHistory, error)
+	Part(ctx context.Context, scope kernel.OrgScope, actor Actor, member, code string) (PartBalance, error)
 	SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in SaveWorkOrderInput) (map[string]any, bool, error)
 	ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in ReviewWorkOrderInput) (WorkOrderView, bool, error)
 

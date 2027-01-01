@@ -632,6 +632,9 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			}
 			if mineOnly {
 				w.InvoiceDocumentID, w.SupplierID = "", ""
+				for i := range w.Lines {
+					w.Lines[i].PartCode, w.Lines[i].PartUnit = "", ""
+				}
 			}
 			if w.State == "QUOTED" {
 				quoted = append(quoted, w.ID)
@@ -781,26 +784,21 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 			}
 			out = map[string]any{"component_id": compID, "serial_number": in.SerialNumber, "state": in.ComponentState}
-		case "PART_MOVEMENT":
-			if err := requireRecords(ctx, tx, org, workOrderRecords, sent(in.WorkOrderID)...); err != nil {
+		case "ENABLE_PARTS":
+			pilot, err := qintel.New(tx).TyrePilot(ctx, org)
+			if err != nil {
 				return err
 			}
-			id, _ := s.NewID()
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_parts_stock_items(org_id,id,operation_id,code,name,unit,quantity_milli,value_centavos,work_order_id,last_movement_kind)
-				VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9::uuid,'RECEIPT')
-				ON CONFLICT(org_id,code) DO UPDATE SET
-				  quantity_milli = org_parts_stock_items.quantity_milli + EXCLUDED.quantity_milli,
-				  value_centavos = org_parts_stock_items.value_centavos + EXCLUDED.value_centavos,
-				  work_order_id = EXCLUDED.work_order_id,
-				  revision = org_parts_stock_items.revision + 1,
-				  updated_at = clock_timestamp()`,
-				org, id, in.OperationID, in.PartCode, in.PartName, in.PartUnit, in.PartDeltaMilli, in.PartAmountCentavos, optText(in.WorkOrderID)); err != nil {
-				return mapPGErr(err)
+			if pilot {
+				return ErrControlDisabled
 			}
-			var q, v int64
-			_ = tx.QueryRow(ctx, `SELECT quantity_milli,value_centavos FROM org_parts_stock_items WHERE org_id=$1::uuid AND code=$2`, org, in.PartCode).Scan(&q, &v)
-			out = map[string]any{"part_code": in.PartCode, "quantity_milli": q, "value_centavos": v}
+			out = map[string]any{"parts_enabled": true}
+		case "PART_MOVEMENT":
+			res, err := s.receivePart(ctx, tx, org, in)
+			if err != nil {
+				return err
+			}
+			out = res
 		case "", "CREATE":
 			if !validUUID(in.AssetID) || strings.TrimSpace(in.Description) == "" {
 				return app.ErrInvalid
@@ -984,9 +982,31 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if len(in.Lines) == 0 || in.PaidCents == nil {
 					return app.ErrInvalid
 				}
+				// Keep the original command immutable for retries.
+				in.Lines = append([]app.WorkOrderLineInput(nil), in.Lines...)
+				if err := issueOrderParts(ctx, tx, org, in.WorkOrderID, in.Lines); err != nil {
+					return err
+				}
+				// A restart can revise the work, but an issued part is already
+				// out of inventory. Keep the exact original line without issuing it again.
+				if completedAt.Valid {
+					previous, e := qintel.New(tx).OrderExecution(ctx, qintel.OrderExecutionParams{OrgID: org, OrderID: in.WorkOrderID})
+					if e != nil {
+						return mapPGErr(e)
+					}
+					var prior []app.WorkOrderLineInput
+					if json.Unmarshal(previous.LinesJson, &prior) != nil {
+						return app.ErrUnavailable
+					}
+					for _, line := range prior {
+						if line.PartCode != "" {
+							in.Lines = append(in.Lines, line)
+						}
+					}
+				}
 				var lines []plan.WorkOrderLine
 				for _, l := range in.Lines {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents, IssuedStock: l.PartCode != ""})
 				}
 				paid := int64(0)
 				if in.PaidCents != nil {
@@ -1053,16 +1073,17 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return app.ErrInvoiceRequired
 				}
 				var lines []plan.WorkOrderLine
-				var linesRaw []byte
-				var paidCents, discountCents int64
-				if err := tx.QueryRow(ctx, `SELECT lines_json, COALESCE(paid_cents,0), discount_cents FROM org_work_orders WHERE org_id=$1::uuid AND id=$2::uuid`, org, in.WorkOrderID).
-					Scan(&linesRaw, &paidCents, &discountCents); err != nil {
-					return mapPGErr(err)
+				execution, e := qintel.New(tx).OrderExecution(ctx, qintel.OrderExecutionParams{OrgID: org, OrderID: in.WorkOrderID})
+				if e != nil {
+					return mapPGErr(e)
 				}
+				paidCents, discountCents := execution.PaidCents, execution.DiscountCents
 				var decoded []app.WorkOrderLineInput
-				_ = json.Unmarshal(linesRaw, &decoded)
+				if json.Unmarshal(execution.LinesJson, &decoded) != nil {
+					return app.ErrUnavailable
+				}
 				for _, l := range decoded {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents, IssuedStock: l.PartCode != ""})
 				}
 				rec, errRec := plan.EvaluateWorkOrder(lines, approvedCents, tol, discountCents, paidCents)
 				if errRec != nil {

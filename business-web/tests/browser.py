@@ -2211,6 +2211,10 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     def apply(current, action, state, **values):
         open_section(page, "maintenance")
         field("action", current).select_option(action)
+        if action == "COMPLETE":
+            field("add-stock-part").click()
+            field("line-2-quantity").fill("1")
+            expect(field("detail")).to_contain_text("Custo desta peça")
         for key, text in values.items():
             open_section(page, "maintenance")
             field(key, current).fill(text)
@@ -2252,6 +2256,16 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     available = base + "/fleet/assets/" + asset + "/availability/read"
     assert context.request.post(available, headers=headers, data={}).json()["availability"] == "IN_MAINTENANCE"
     open_section(page, "maintenance")
+    # A free part still leaves stock, without changing the approved invoice.
+    field("parts").locator("summary").click()
+    field("part-code").fill("FILTER-SYN")
+    field("search-part").click()
+    field("enable-parts").click()
+    field("part-name").fill("Filtro sintético")
+    field("part-quantity").fill("2")
+    field("part-value").fill("0,00")
+    field("save-part").click()
+    expect(field("parts")).to_contain_text("Saldo de 2 un.")
     field("list").locator("button").click()
     apply(page, "COMPLETE", "Concluída", **{"line-1-quantity": "1", "line-1-price": "480,00", "paid": "480,00", "step-unread": "Painel apagado"})
     open_section(page, "maintenance")
@@ -2268,6 +2282,9 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     expect(field("action")).to_have_count(0)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("""SELECT quantity_milli, value_centavos, last_movement_kind FROM org_parts_stock_items
+            WHERE org_id=%s AND code='FILTER-SYN' AND work_order_id=%s""",
+                          (org, work_order)).fetchall() == [(1000, 0, "ISSUE")]
         assert db.execute("""SELECT company_centavos, review_state FROM org_operating_cost_entries
             WHERE org_id=%s AND asset_id=%s AND work_order_id=%s AND origin_kind='WORK_ORDER'""",
                           (org, asset, work_order)).fetchall() == [(48000, "APPROVED")]
