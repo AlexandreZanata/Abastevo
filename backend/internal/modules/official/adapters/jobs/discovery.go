@@ -49,7 +49,9 @@ var ErrSourceDrift = errors.New("discovery: the ANP source is not as expected")
 // change. Missing files (weeks not yet published) skip quietly; any other probe
 // failure fails the job for bounded retry.
 type Discovery struct {
-	Fetch *source.Fetcher
+	// NationalRoot enables the independent national summary on the public portal.
+	NationalRoot string
+	Fetch        *source.Fetcher
 	// ListingURL is the ANP page that links the files of every week.
 	ListingURL string
 	// ListingBase is the folder of the usual names, one folder per year below it.
@@ -178,7 +180,13 @@ func (d Discovery) Handle(ctx context.Context, job jobs.Job) error {
 		}
 	}
 	s := &search{Discovery: d, now: d.now(), content: map[string]string{}}
-	return s.run(ctx, weeks)
+	stationErr := s.run(ctx, weeks)
+	if d.NationalRoot != "" && s.page.err == nil {
+		if err := publishNational(ctx, d.NationalRoot, s.Fetch, s.page.links, s.now); err != nil {
+			s.warn(ctx, "official.national-unavailable", "No complete national summary was published", "error", jobs.SafeError(err))
+		}
+	}
+	return stationErr
 }
 
 // overdue reports whether a week ended more than MissingWeekGrace ago.
