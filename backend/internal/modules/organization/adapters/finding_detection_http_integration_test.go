@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,10 +26,12 @@ import (
 
 type detectionState struct {
 	expenseState
-	router chi.Router
-	owner  matrixPerson
-	base   string
-	job    jobs.Handler
+	router      chi.Router
+	owner       matrixPerson
+	base        string
+	job         jobs.Handler
+	recordClock time.Time
+	lastReading int64
 }
 
 func detectionFixture(t *testing.T) *detectionState {
@@ -50,6 +53,13 @@ func detectionFixture(t *testing.T) *detectionState {
 	x.owner = matrixNewPerson(t, fx, x.router)
 	matrixAssign(t, fx, x.owner, "OWNER", "ORG", "ACTIVE")
 	x.base = "/v1/orgs/" + x.scope.OrgID().String()
+	// The synthetic meter starts near the readings these scenarios use and was
+	// installed long before them, so the company speed detector does not count
+	// an installation jump or a reading outside the meter service interval.
+	org := x.scope.OrgID().String()
+	plantRow(t, x.f, `UPDATE org_meters SET installed_at=clock_timestamp()-interval '30 days' WHERE org_id=$1 AND id=$2`, org, x.vehicle.MeterID)
+	plantRow(t, x.f, `UPDATE org_meter_segments SET opened_at=clock_timestamp()-interval '30 days' WHERE org_id=$1 AND meter_id=$2`, org, x.vehicle.MeterID)
+	plantRow(t, x.f, `UPDATE org_meter_readings SET value=184000000, occurred_at=clock_timestamp()-interval '30 days' WHERE org_id=$1 AND meter_id=$2 AND value=0`, org, x.vehicle.MeterID)
 	return x
 }
 
@@ -68,6 +78,10 @@ func (x *detectionState) detect(t *testing.T) {
 // record sends one fueling of the vehicle, which waits for its approval.
 func (x *detectionState) record(t *testing.T, quantity, reading string) string {
 	t.Helper()
+	value, err := strconv.ParseInt(reading, 10, 64)
+	if err != nil {
+		t.Fatal("synthetic reading", err)
+	}
 	op := x.op(t, x.syncFixtureState, x.declaredNow(t), func(_, p map[string]any) {
 		p["quantity"], p["paid_total"] = quantity, quantity // R$ 10 per litre
 		p["unit_price"] = "10000"
@@ -76,9 +90,23 @@ func (x *detectionState) record(t *testing.T, quantity, reading string) string {
 	if ack, err := x.process(t, x.syncFixtureState, op); err != nil || ack.Result() != protocol.Accepted {
 		t.Fatal("fueling not accepted", err, ack.Code())
 	}
-	return op.Snapshot().Entity.ID
+	// Store realistic instants after acceptance: a synthetic odometer jump at
+	// intake time would otherwise trip the company speed detector. Readings
+	// are spaced for at most 60 km/h and start four days before this test.
+	if x.recordClock.IsZero() {
+		x.recordClock, x.lastReading = x.declaredNow(t).Add(-4*24*time.Hour), 184000000
+	}
+	gap := int64(1)
+	if value > x.lastReading {
+		gap = max(1, (value-x.lastReading)*3/50)
+	}
+	x.recordClock = x.recordClock.Add(time.Duration(gap) * time.Second)
+	x.lastReading = value
+	id := op.Snapshot().Entity.ID
+	org := x.scope.OrgID().String()
+	plantRow(t, x.f, `UPDATE org_meter_readings SET occurred_at=$3,occurred_submicro=0 WHERE org_id=$1 AND id=(SELECT reading_id FROM org_fuelings WHERE org_id=$1 AND id=$2)`, org, id, x.recordClock)
+	return id
 }
-
 func (x *detectionState) decide(t *testing.T, id, kind, reason string, revision int, notes map[string]any) {
 	t.Helper()
 	body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": revision, "decision": kind, "reason": reason}

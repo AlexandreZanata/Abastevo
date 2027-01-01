@@ -1234,6 +1234,8 @@ sql:
       - db/migrations/000707_organization_missing_reading_days.sql
       - db/migrations/000774_fueling_reference_snapshot.sql
       - db/migrations/000800_document_balances.sql
+      - db/migrations/000801_checklist_run_damages.sql
+      - db/migrations/000802_document_evidence.sql
     gen:
       go:
         package: intelligence

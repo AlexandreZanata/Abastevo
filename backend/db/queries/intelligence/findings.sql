@@ -18,7 +18,9 @@ SELECT COALESCE((SELECT min_sample_intervals FROM org_finding_settings WHERE org
 -- The instant of the record that a question names, for a run over it alone.
 SELECT occurred_at FROM org_fuelings WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(record_id)::text::uuid AND NOT sqlc.arg(reading)::boolean
 UNION ALL
-SELECT occurred_at FROM org_meter_readings WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(record_id)::text::uuid AND sqlc.arg(reading)::boolean;
+SELECT occurred_at FROM org_meter_readings WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(record_id)::text::uuid AND sqlc.arg(reading)::boolean
+UNION ALL
+SELECT occurred_at FROM org_expenses WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(record_id)::text::uuid AND NOT sqlc.arg(reading)::boolean;
 
 -- name: LastFindingRun :one
 SELECT started_at FROM org_finding_runs WHERE org_id=sqlc.arg(org_id)::text::uuid AND state='COMPLETED' ORDER BY started_at DESC LIMIT 1;
@@ -28,7 +30,9 @@ SELECT started_at FROM org_finding_runs WHERE org_id=sqlc.arg(org_id)::text::uui
 SELECT (EXISTS(SELECT 1 FROM org_fueling_review_entries e WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at>=sqlc.arg(since))
  OR EXISTS(SELECT 1 FROM org_meter_readings r WHERE r.org_id=sqlc.arg(org_id)::text::uuid AND r.received_at>=sqlc.arg(since))
  OR EXISTS(SELECT 1 FROM org_meter_reading_states s WHERE s.org_id=sqlc.arg(org_id)::text::uuid AND s.recorded_at>=sqlc.arg(since))
- OR EXISTS(SELECT 1 FROM org_document_links l WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING' AND l.created_at>=sqlc.arg(since))
+ OR EXISTS(SELECT 1 FROM org_document_links l WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind IN('FUELING','EXPENSE') AND l.created_at>=sqlc.arg(since))
+ OR EXISTS(SELECT 1 FROM org_document_evidence ev WHERE ev.org_id=sqlc.arg(org_id)::text::uuid AND ev.recorded_at>=sqlc.arg(since))
+ OR EXISTS(SELECT 1 FROM org_document_balances b WHERE b.org_id=sqlc.arg(org_id)::text::uuid AND b.created_at>=sqlc.arg(since))
  OR EXISTS(SELECT 1 FROM org_finding_settings c WHERE c.org_id=sqlc.arg(org_id)::text::uuid AND c.updated_at>=sqlc.arg(since)))::boolean AS changed;
 
 -- name: FindingWindowStart :one
@@ -39,6 +43,12 @@ SELECT GREATEST(sqlc.arg(floor)::timestamptz,LEAST(sqlc.arg(recent)::timestamptz
   WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.recorded_at>=sqlc.arg(since)),
  (SELECT min(f.occurred_at) FROM org_document_links l JOIN org_fuelings f ON (f.org_id,f.id)=(l.org_id,l.fueling_id)
   WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING' AND l.created_at>=sqlc.arg(since)),
+ (SELECT min(f.occurred_at) FROM org_document_evidence ev JOIN org_document_links l ON (l.org_id,l.document_id)=(ev.org_id,ev.document_id) AND l.target_kind='FUELING'
+  JOIN org_fuelings f ON (f.org_id,f.id)=(l.org_id,l.fueling_id)
+  WHERE ev.org_id=sqlc.arg(org_id)::text::uuid AND ev.recorded_at>=sqlc.arg(since)),
+ (SELECT min(f.occurred_at) FROM org_document_balances b JOIN org_document_links l ON (l.org_id,l.document_id)=(b.org_id,b.document_id) AND l.target_kind='FUELING'
+  JOIN org_fuelings f ON (f.org_id,f.id)=(l.org_id,l.fueling_id)
+  WHERE b.org_id=sqlc.arg(org_id)::text::uuid AND b.created_at>=sqlc.arg(since)),
  (SELECT min((d.evidence_json->>'occurred_at')::timestamptz) FROM org_findings d
   WHERE d.org_id=sqlc.arg(org_id)::text::uuid AND d.state IN('OPEN','IN_REVIEW'))))::timestamptz AS starts_at;
 
@@ -75,8 +85,16 @@ ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id DESC LIMIT sqlc.arg(row
 -- may cover every fueling of a month, so the pairs of a receipt are never
 -- listed: each later fueling walks back to the nearest one that is a question.
 WITH RECURSIVE linked AS (
- SELECT DISTINCT l.org_id,l.target_id AS fueling_id,CASE WHEN d.storage_state='STORED' THEN d.original_sha256 ELSE d.id::text END AS receipt
- FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+ SELECT DISTINCT l.org_id,l.target_id AS fueling_id,
+  CASE WHEN d.storage_state='STORED' THEN d.original_sha256 ELSE d.id::text END AS receipt
+ FROM org_document_links l
+ JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+ WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING'
+ UNION
+ SELECT DISTINCT l.org_id,l.target_id AS fueling_id,'fiscal:'||ev.fiscal_access_key AS receipt
+ FROM org_document_links l
+ JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id) AND d.storage_state='STORED'
+ JOIN org_document_evidence ev ON (ev.org_id,ev.document_id)=(d.org_id,d.id) AND ev.fiscal_access_key IS NOT NULL
  WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING'
 ),repeated AS (
  SELECT r.org_id,r.fueling_id,r.receipt FROM (SELECT linked.*,count(*) OVER(PARTITION BY linked.receipt) AS fuelings FROM linked) r WHERE r.fuelings>1
@@ -115,9 +133,13 @@ FROM (SELECT unnest(sqlc.arg(first_ids)::text[]::uuid[]) AS first_id,unnest(sqlc
 CROSS JOIN LATERAL (VALUES(p.first_id,p.second_id),(p.second_id,p.first_id)) AS side(own,other)
 JOIN org_document_links l ON (l.org_id,l.target_kind,l.target_id)=(sqlc.arg(org_id)::text::uuid,'FUELING',side.own)
 JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
+LEFT JOIN org_document_evidence ed ON (ed.org_id,ed.document_id)=(d.org_id,d.id)
 JOIN org_document_links o ON (o.org_id,o.target_kind,o.target_id)=(l.org_id,'FUELING',side.other)
 JOIN org_documents s ON (s.org_id,s.id)=(o.org_id,o.document_id)
- AND (s.id=d.id OR (s.original_sha256,s.storage_state,d.storage_state)=(d.original_sha256,'STORED','STORED'))
+LEFT JOIN org_document_evidence es ON (es.org_id,es.document_id)=(s.org_id,s.id)
+WHERE s.id=d.id
+ OR (s.original_sha256,s.storage_state,d.storage_state)=(d.original_sha256,'STORED','STORED')
+ OR (s.storage_state='STORED' AND d.storage_state='STORED' AND ed.fiscal_access_key IS NOT NULL AND ed.fiscal_access_key=es.fiscal_access_key)
 GROUP BY p.first_id,p.second_id;
 
 -- name: SuspectReadings :many
@@ -158,6 +180,113 @@ LEFT JOIN LATERAL (
  ORDER BY q.occurred_at,q.occurred_submicro,q.id LIMIT 1
 ) n ON true
 ORDER BY r.occurred_at DESC,r.id;
+
+-- name: OdometerSpeedCandidates :many
+-- FT-002 (BR-FIND-003): consecutive non-voided odometer readings in the same
+-- meter segment so the detector can apply the company's max_speed_kmh setting.
+WITH ordered AS MATERIALIZED (
+ SELECT r.org_id,r.id,r.meter_id,r.segment_id,m.asset_id,r.value,r.occurred_at,r.occurred_submicro,r.author_membership_id,r.origin,
+  COALESCE(s.state,r.state) AS current_state,COALESCE(s.flags,'{}'::text[]) AS flags
+ FROM org_meter_readings r
+ JOIN org_meters m ON (m.org_id,m.id)=(r.org_id,r.meter_id) AND m.kind='ODOMETER'
+ LEFT JOIN LATERAL (
+  SELECT x.state,x.flags FROM org_meter_reading_states x
+  WHERE (x.org_id,x.meter_id,x.reading_id)=(r.org_id,r.meter_id,r.id)
+  ORDER BY x.revision DESC LIMIT 1
+ ) s ON true
+ WHERE r.org_id=sqlc.arg(org_id)::text::uuid
+  AND COALESCE(s.state,r.state)<>'VOIDED'
+  AND r.occurred_at>=sqlc.arg(starts_at)
+  AND r.occurred_at<sqlc.arg(ends_at)
+ ORDER BY r.occurred_at DESC,r.id LIMIT sqlc.arg(row_limit)
+)
+SELECT r.id::text AS id,r.asset_id::text AS asset_id,r.value,r.occurred_at,
+ r.author_membership_id::text AS author_id,r.origin,r.flags,
+ p.id::text AS previous_id,p.value::bigint AS previous_value,p.occurred_at AS previous_at,
+ ARRAY(SELECT f.id::text FROM org_fuelings f WHERE (f.org_id,f.asset_id,f.meter_id,f.reading_id)=(r.org_id,r.asset_id,r.meter_id,r.id) ORDER BY f.id)::text[] AS fueling_ids,
+ ARRAY(SELECT t.id::text FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
+  WHERE (t.org_id,t.asset_id)=(r.org_id,r.asset_id) AND r.id IN(t.reading_id,e.reading_id) ORDER BY t.id)::text[] AS trip_ids,
+ EXISTS(SELECT 1 FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
+  CROSS JOIN LATERAL (SELECT h.state FROM org_trip_review_entries h WHERE (h.org_id,h.trip_id)=(t.org_id,t.id) ORDER BY h.sequence DESC LIMIT 1) v
+  WHERE (t.org_id,t.asset_id)=(r.org_id,r.asset_id) AND r.id IN(t.reading_id,e.reading_id) AND v.state='APPROVED') AS approved_trip
+FROM ordered r
+JOIN LATERAL (
+ SELECT q.id,q.value,q.occurred_at FROM org_meter_readings q
+ WHERE (q.org_id,q.meter_id,q.segment_id)=(r.org_id,r.meter_id,r.segment_id)
+  AND (q.occurred_at,q.occurred_submicro,q.id)<(r.occurred_at,r.occurred_submicro,r.id)
+  AND org_meter_reading_state(q.org_id,q.meter_id,q.id)='VALID'
+ ORDER BY q.occurred_at DESC,q.occurred_submicro DESC,q.id DESC LIMIT 1
+) p ON true
+WHERE r.value>=p.value AND r.occurred_at>p.occurred_at
+ORDER BY r.occurred_at DESC,r.id;
+
+-- name: DocumentFuelingComparisons :many
+-- FT-005 (BR-FIND-003): accepted fuelings and direct expenses linked to stored
+-- receipts carrying document evidence (or a single-link document balance total).
+WITH doc_counts AS (
+ SELECT l.org_id,l.document_id,count(*)::bigint AS links
+ FROM org_document_links l
+ WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind IN('FUELING','EXPENSE')
+ GROUP BY l.org_id,l.document_id
+),fuel_docs AS (
+ SELECT d.id::text AS document_id,'FUELING'::text AS target_kind,f.id::text AS target_id,
+  f.asset_id::text AS asset_id,COALESCE(f.unit_id::text,'')::text AS unit_id,
+  COALESCE(f.cost_centre_id::text,'')::text AS cost_centre_id,f.author_membership_id::text AS author_id,
+  f.occurred_at,
+  COALESCE(h.corrected_paid_centavos,f.paid_centavos)::bigint AS recorded_centavos,
+  COALESCE(ev.document_total_centavos,CASE WHEN dc.links=1 THEN bal.total_centavos END)::bigint AS document_centavos,
+  COALESCE(ev.issuer_mismatch,false)::boolean AS issuer_mismatch,
+  (ev.document_total_centavos IS NOT NULL OR (dc.links=1 AND bal.total_centavos IS NOT NULL) OR COALESCE(ev.issuer_mismatch,false))::boolean AS comparable
+ FROM org_document_links l
+ JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id) AND d.storage_state='STORED'
+ JOIN doc_counts dc ON (dc.org_id,dc.document_id)=(l.org_id,l.document_id)
+ LEFT JOIN org_document_evidence ev ON (ev.org_id,ev.document_id)=(d.org_id,d.id)
+ LEFT JOIN LATERAL (
+  SELECT b.total_centavos FROM org_document_balances b
+  WHERE (b.org_id,b.document_id)=(d.org_id,d.id) ORDER BY b.revision DESC LIMIT 1
+ ) bal ON true
+ JOIN org_fuelings f ON (f.org_id,f.id)=(l.org_id,l.fueling_id)
+ JOIN LATERAL (
+  SELECT a.state,a.corrected_paid_centavos FROM org_fueling_review_entries a
+  WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
+ ) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
+ WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='FUELING'
+  AND f.occurred_at>=sqlc.arg(starts_at) AND f.occurred_at<sqlc.arg(ends_at)
+),exp_docs AS (
+ SELECT d.id::text AS document_id,'EXPENSE'::text AS target_kind,e.id::text AS target_id,
+  e.asset_id::text AS asset_id,COALESCE(e.unit_id::text,'')::text AS unit_id,
+  COALESCE(e.cost_centre_id::text,'')::text AS cost_centre_id,e.author_membership_id::text AS author_id,
+  e.occurred_at,
+  COALESCE(h.paid_centavos,e.paid_centavos)::bigint AS recorded_centavos,
+  COALESCE(ev.document_total_centavos,CASE WHEN dc.links=1 THEN bal.total_centavos END)::bigint AS document_centavos,
+  COALESCE(ev.issuer_mismatch,false)::boolean AS issuer_mismatch,
+  (ev.document_total_centavos IS NOT NULL OR (dc.links=1 AND bal.total_centavos IS NOT NULL) OR COALESCE(ev.issuer_mismatch,false))::boolean AS comparable
+ FROM org_document_links l
+ JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id) AND d.storage_state='STORED'
+ JOIN doc_counts dc ON (dc.org_id,dc.document_id)=(l.org_id,l.document_id)
+ LEFT JOIN org_document_evidence ev ON (ev.org_id,ev.document_id)=(d.org_id,d.id)
+ LEFT JOIN LATERAL (
+  SELECT b.total_centavos FROM org_document_balances b
+  WHERE (b.org_id,b.document_id)=(d.org_id,d.id) ORDER BY b.revision DESC LIMIT 1
+ ) bal ON true
+ JOIN org_expenses e ON (e.org_id,e.id)=(l.org_id,l.expense_id) AND e.origin_kind='DIRECT'
+ LEFT JOIN LATERAL (
+  SELECT a.state,a.paid_centavos FROM org_expense_review_entries a
+  WHERE (a.org_id,a.expense_id)=(e.org_id,e.id) ORDER BY a.sequence DESC LIMIT 1
+ ) h ON true
+ WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.target_kind='EXPENSE'
+  AND COALESCE(h.state,'SUBMITTED') NOT IN('REJECTED','CANCELLED','VOIDED')
+  AND e.occurred_at>=sqlc.arg(starts_at) AND e.occurred_at<sqlc.arg(ends_at)
+)
+SELECT document_id,target_kind,target_id,asset_id,unit_id,cost_centre_id,author_id,occurred_at,
+ recorded_centavos,COALESCE(document_centavos,0)::bigint AS document_centavos,issuer_mismatch,
+ (document_centavos IS NOT NULL)::boolean AS has_total
+FROM (
+ SELECT * FROM fuel_docs WHERE comparable
+ UNION ALL
+ SELECT * FROM exp_docs WHERE comparable
+) combined
+ORDER BY occurred_at DESC,document_id,target_id LIMIT sqlc.arg(row_limit);
 
 -- name: TankMismatches :many
 -- FT-003. The fueling carries the tank warning that was in force when the

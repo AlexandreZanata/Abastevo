@@ -68,8 +68,8 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 	rules, err := q.FindingRules(ctx, d.org)
 	if errors.Is(err, pgx.ErrNoRows) {
 		cfg := intel.DefaultFindingSettings()
-		rules = intelligence.FindingRulesRow{DuplicateWindowMinutes: int32(cfg.DuplicateWindowMinutes), OutlierThresholdPercent: int32(cfg.OutlierThresholdPercent),
-			TankTolerancePercent: int32(cfg.TankTolerancePercent), MinSampleIntervals: intel.DefaultMinSample, PriceThresholdPercent: int32(cfg.PriceThresholdPercent), PriceMinDiffCents: cfg.PriceMinDiffCents, ReferenceSource: "OFFICIAL", Enabled: []string{"FT-001", "FT-002", "FT-003", "FT-004", "FT-006"}}
+		rules = intelligence.FindingRulesRow{DuplicateWindowMinutes: int32(cfg.DuplicateWindowMinutes), MaxSpeedKmh: int32(cfg.MaxSpeedKmh), OutlierThresholdPercent: int32(cfg.OutlierThresholdPercent),
+			TankTolerancePercent: int32(cfg.TankTolerancePercent), MinSampleIntervals: intel.DefaultMinSample, PriceThresholdPercent: int32(cfg.PriceThresholdPercent), PriceMinDiffCents: cfg.PriceMinDiffCents, ReferenceSource: "OFFICIAL", Enabled: []string{"FT-001", "FT-002", "FT-003", "FT-004", "FT-005", "FT-006"}}
 	} else if err != nil {
 		return 0, 0, err
 	}
@@ -91,7 +91,8 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 		}
 		detect := map[intel.FindingType]func(context.Context, *intelligence.Queries, detection, intelligence.FindingRulesRow) ([]detected, bool, error){
 			intel.FindingDuplicateFueling: repeatedFuelings, intel.FindingIncoherentReading: incoherentReadings,
-			intel.FindingTankOverCapacity: tankMismatches, intel.FindingConsumptionOutlier: consumptionOutliers, intel.FindingPriceAboveReference: priceMismatches,
+			intel.FindingTankOverCapacity: tankMismatches, intel.FindingConsumptionOutlier: consumptionOutliers,
+			intel.FindingDocumentDivergent: documentDivergences, intel.FindingPriceAboveReference: priceMismatches,
 		}[intel.FindingType(kind)]
 		if detect == nil {
 			continue
@@ -110,8 +111,9 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 		}
 	}
 	// BR-FIND-011: what this run applied, whatever the company changes later.
-	parameters, err := json.Marshal(map[string]any{"types": used, "duplicate_window_minutes": rules.DuplicateWindowMinutes, "outlier_threshold_percent": rules.OutlierThresholdPercent,
-		"min_sample_intervals": rules.MinSampleIntervals, "meter_distance_per_hour": meter.DefaultDistancePerHour,
+	parameters, err := json.Marshal(map[string]any{"types": used, "duplicate_window_minutes": rules.DuplicateWindowMinutes, "max_speed_kmh": rules.MaxSpeedKmh,
+		"outlier_threshold_percent": rules.OutlierThresholdPercent,
+		"min_sample_intervals":      rules.MinSampleIntervals, "meter_distance_per_hour": meter.DefaultDistancePerHour,
 		"reference_source": rules.ReferenceSource, "price_threshold_percent": rules.PriceThresholdPercent, "price_min_diff_cents": rules.PriceMinDiffCents})
 	if err != nil {
 		return 0, 0, app.ErrUnavailable
@@ -219,22 +221,38 @@ func repeatedFuelings(ctx context.Context, q *intelligence.Queries, d detection,
 	return out, complete, nil
 }
 
-func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detection, _ intelligence.FindingRulesRow) ([]detected, bool, error) {
+func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detection, rules intelligence.FindingRulesRow) ([]detected, bool, error) {
 	rows, err := q.SuspectReadings(ctx, intelligence.SuspectReadingsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected})
 	if err != nil {
 		return nil, false, err
 	}
+	speedRows, err := q.OdometerSpeedCandidates(ctx, intelligence.OdometerSpeedCandidatesParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected})
+	if err != nil {
+		return nil, false, err
+	}
+	maxSpeed := int(rules.MaxSpeedKmh)
+	if maxSpeed <= 0 {
+		maxSpeed = intel.DefaultFindingSettings().MaxSpeedKmh
+	}
 	broken := map[string]bool{}
-	if slices.ContainsFunc(rows, func(r intelligence.SuspectReadingsRow) bool { return len(r.FuelingIds) > 0 }) {
+	hasFuel := slices.ContainsFunc(rows, func(r intelligence.SuspectReadingsRow) bool { return len(r.FuelingIds) > 0 }) ||
+		slices.ContainsFunc(speedRows, func(r intelligence.OdometerSpeedCandidatesRow) bool { return len(r.FuelingIds) > 0 })
+	if hasFuel {
 		fuel, err := d.fuel()
 		if err != nil {
 			return nil, false, err
 		}
 		broken = intel.SuspectReadingsInSpans(fuel.events)
 	}
-	out := make([]detected, 0, len(rows))
+	out := make([]detected, 0, len(rows)+len(speedRows))
+	seen := map[string]bool{}
 	for _, r := range rows {
-		evidence := map[string]any{"reading_id": r.ID, "value": r.Value, "meter_kind": r.Kind, "flags": r.Flags, "origin": r.Origin, "fueling_ids": r.FuelingIds, "trip_ids": r.TripIds}
+		seen[r.ID] = true
+		flags := r.Flags
+		if flags == nil {
+			flags = []string{}
+		}
+		evidence := map[string]any{"reading_id": r.ID, "value": r.Value, "meter_kind": r.Kind, "flags": flags, "origin": r.Origin, "fueling_ids": r.FuelingIds, "trip_ids": r.TripIds}
 		if r.PreviousID != "" {
 			evidence["previous_reading_id"], evidence["previous_value"], evidence["previous_at"] = r.PreviousID, r.PreviousValue, instant(r.PreviousAt.Time)
 		}
@@ -243,7 +261,8 @@ func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detectio
 		}
 		// The limit of the meter rules, which decided that this reading breaks
 		// the sequence. An hour meter never runs more than the clock.
-		evidence["limit_per_hour"] = meter.DefaultDistancePerHour
+		evidence["limit_per_hour"] = int64(maxSpeed) * 1000
+		evidence["max_speed_kmh"] = maxSpeed
 		if r.Kind == string(meter.HourMeter) {
 			evidence["limit_per_hour"] = int64(3600)
 		}
@@ -257,6 +276,57 @@ func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detectio
 		evidence["invalidates"] = invalidated
 		out = append(out, detected{signal: intel.EvaluateFT002IncoherentMeter(true, 0, 0, 0, false).InvalidatingFigure(len(invalidated) > 0), subject: "reading:" + r.ID, asset: r.AssetID, author: r.AuthorID,
 			at: r.OccurredAt.Time, evidence: evidence})
+	}
+	for _, r := range speedRows {
+		if seen[r.ID] {
+			continue
+		}
+		deltaM := r.Value - r.PreviousValue
+		deltaS := int64(r.OccurredAt.Time.Sub(r.PreviousAt.Time) / time.Second)
+		signal := intel.EvaluateFT002IncoherentMeter(false, deltaM, deltaS, maxSpeed, false)
+		if !signal.Raised {
+			continue
+		}
+		flags := r.Flags
+		if flags == nil {
+			flags = []string{}
+		}
+		evidence := map[string]any{"reading_id": r.ID, "value": r.Value, "meter_kind": string(meter.Odometer), "flags": flags, "origin": r.Origin,
+			"fueling_ids": r.FuelingIds, "trip_ids": r.TripIds, "previous_reading_id": r.PreviousID, "previous_value": r.PreviousValue,
+			"previous_at": instant(r.PreviousAt.Time), "max_speed_kmh": maxSpeed, "limit_per_hour": int64(maxSpeed) * 1000}
+		invalidated := []string{}
+		if slices.ContainsFunc(r.FuelingIds, func(id string) bool { return broken[id] }) {
+			invalidated = append(invalidated, "CONSUMPTION_INTERVAL")
+		}
+		if r.ApprovedTrip {
+			invalidated = append(invalidated, "TRIP_DISTANCE")
+		}
+		evidence["invalidates"] = invalidated
+		out = append(out, detected{signal: signal.InvalidatingFigure(len(invalidated) > 0), subject: "reading:" + r.ID, asset: r.AssetID, author: r.AuthorID,
+			at: r.OccurredAt.Time, evidence: evidence})
+	}
+	complete := len(rows) < maxDetected && len(speedRows) < maxDetected
+	return out, complete, nil
+}
+
+func documentDivergences(ctx context.Context, q *intelligence.Queries, d detection, _ intelligence.FindingRulesRow) ([]detected, bool, error) {
+	rows, err := q.DocumentFuelingComparisons(ctx, intelligence.DocumentFuelingComparisonsParams{OrgID: d.org, StartsAt: at(d.from), EndsAt: at(d.to), RowLimit: maxDetected})
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]detected, 0, len(rows))
+	for _, r := range rows {
+		signal := intel.EvaluateFT005DocDivergence(r.RecordedCentavos, r.DocumentCentavos, r.IssuerMismatch)
+		if !signal.Raised {
+			continue
+		}
+		evidence := map[string]any{"document_id": r.DocumentID, "target_kind": r.TargetKind, "target_id": r.TargetID,
+			"recorded_centavos": r.RecordedCentavos, "document_centavos": r.DocumentCentavos, "issuer_mismatch": r.IssuerMismatch, "has_total": r.HasTotal}
+		if r.TargetKind == "FUELING" {
+			evidence["fueling_ids"] = []string{r.TargetID}
+		}
+		out = append(out, detected{signal: signal, subject: "document:" + r.DocumentID + ":" + r.TargetID, asset: r.AssetID, unit: r.UnitID, centre: r.CostCentreID,
+			author: r.AuthorID, at: r.OccurredAt.Time, evidence: evidence})
 	}
 	return out, len(rows) < maxDetected, nil
 }

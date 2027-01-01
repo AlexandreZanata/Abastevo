@@ -92,8 +92,8 @@ func TestFindingStoresWhatItComparedAndTheLimit(t *testing.T) {
 	if err := json.Unmarshal([]byte(x.text(t, `SELECT to_jsonb(r)::text FROM org_finding_runs r WHERE org_id=$1 ORDER BY started_at DESC LIMIT 1`)), &run); err != nil {
 		t.Fatal(err)
 	}
-	if got := run["parameters_json"].(map[string]any); run["method_version"] != "findings-v1" || run["period_start"] == nil || run["period_end"] == nil || fmt.Sprint(got["types"]) != "[FT-001 FT-002 FT-003 FT-004]" ||
-		got["duplicate_window_minutes"] != float64(30) || got["outlier_threshold_percent"] != float64(20) || got["min_sample_intervals"] != float64(3) || got["meter_distance_per_hour"] != float64(150000) {
+	if got := run["parameters_json"].(map[string]any); run["method_version"] != "findings-v1" || run["period_start"] == nil || run["period_end"] == nil || fmt.Sprint(got["types"]) != "[FT-001 FT-002 FT-003 FT-004 FT-005]" ||
+		got["duplicate_window_minutes"] != float64(30) || got["max_speed_kmh"] != float64(150) || got["outlier_threshold_percent"] != float64(20) || got["min_sample_intervals"] != float64(3) || got["meter_distance_per_hour"] != float64(150000) {
 		t.Fatal("run", run)
 	}
 }
