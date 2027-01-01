@@ -361,6 +361,57 @@
     "increase": "One person more",
     "optional": "Optional",
     "exampleShort": "E.g. {example}",
+    "workbench": {
+      "first": "Fuel",
+      "last": "calculators",
+      "portal": "Portal navigation",
+      "menu": "Sections",
+      "search": "Search",
+      "market": "Market",
+      "enforcement": "Inspections",
+      "insights": "Insights",
+      "forum": "Forum",
+      "methodology": "Methodology",
+      "lead": "Compare fuels, plan trips and find out how much it costs to drive your vehicle.",
+      "result": "Result",
+      "compare": "Compare",
+      "calculate": "Calculate",
+      "prices": "Check prices",
+      "example": "Try example",
+      "note": "Example loaded. You can edit the values.",
+      "economy": "Fuel economy",
+      "tip": "Select a car or enter both fuel economy values to personalize the comparison.",
+      "etanol-ou-gasolina": {
+        "lead": "Enter both prices per litre to compare fuels.",
+        "title": "Rule of thumb",
+        "body": "Without fuel economy data, we use 70% of the price of gasoline as a benchmark for ethanol."
+      },
+      "custo-de-viagem": {
+        "lead": "Estimate fuel and toll costs and split the total between passengers.",
+        "title": "Distance and tolls",
+        "body": "Look up a route or enter your trip details manually."
+      },
+      "calculadora-de-frete": {
+        "lead": "Estimate the freight floor based on route, cargo and axles.",
+        "title": "Minimum freight rate",
+        "body": "Choose the cities or enter the distance and check the vehicle details."
+      },
+      "consumo-medio": {
+        "lead": "Enter the distance driven and the litres needed to fill the tank.",
+        "title": "Kilometres per litre",
+        "body": "Divide the distance travelled by the litres used."
+      },
+      "custo-por-km": {
+        "lead": "Compare driving costs for combustion and electric vehicles.",
+        "title": "Combustion and electric",
+        "body": "Enter energy and fuel prices and both vehicles’ efficiency."
+      },
+      "encher-o-tanque": {
+        "lead": "Find out how much fuel you need, what it will cost and how far you can go.",
+        "title": "Fill-up cost",
+        "body": "Enter your tank capacity, current level and price per litre."
+      }
+    },
     "calcNames": {
       "etanol-ou-gasolina": "Ethanol or gasoline?",
       "custo-de-viagem": "Trip cost",

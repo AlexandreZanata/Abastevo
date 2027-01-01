@@ -1,0 +1,360 @@
+/* Shared proportions and type from the approved Mercado pages. */
+.workshop { --jade:#006949; --line-soft:#dce5e1; --secondary:#515c56; --mint:#e6f8ef; --rule:#c1cdc6; }
+.workshop .legal-page {padding-top:18px}
+.workshop .legal-page>.shell{max-width:80rem;padding-inline:clamp(16px,4vw,64px)}
+.hub-line{border-bottom:1px solid #e0e4e1}
+.hub-line nav{display:flex;gap:clamp(21px,2.5vw,36px)}
+.hub-line a,.section-list a{display:flex;align-items:center;min-height:56px;font:670 15px var(--display);color:#080908;letter-spacing:-.015em;text-decoration:none}
+.hub-line a:hover{box-shadow:inset 0 -3px #080908}
+.workshop .shell>.site-crumb{min-height:24px}
+.section-list{display:none}
+.workshop .browse{margin:0;padding:0}
+.workshop .browse-head{display:grid;align-items:center;grid-template-columns:minmax(0,54%) minmax(0,1fr);grid-template-rows:auto auto;gap:0 4%;padding:0 0 10px;border:none}
+.workshop .browse .browse-title{align-self:end;font:800 clamp(51px,4.95vw,72px)/1.036 var(--display);color:#030504;letter-spacing:-.058em;margin:0;text-wrap:initial}
+.workshop .browse-title span{display:block}
+.workshop .browse .browse-lead{align-self:start;margin:17px 0 0;font:415 clamp(18px,1.5vw,22px)/1.42 var(--font-sans);color:var(--secondary);max-width:46ch;text-wrap:pretty}
+.hero-art{grid-area:1/2/3/3;width:100%;aspect-ratio:500/263;position:relative;margin:0 auto;max-width:516px;isolation:isolate}
+.art-grid{position:absolute;inset:0;background:linear-gradient(30deg,transparent 49%,#69bb9336 50%,transparent 51%) 0 0/52px 30px,linear-gradient(-30deg,transparent 49%,#69bb9336 50%,transparent 51%) 0 0/52px 30px,#e3faef;mask-image:radial-gradient(ellipse closest-side,#000 18%,#0008 64%,transparent 100%)}
+.workshop .hero-art img{position:absolute;top:-2%;left:2.6%;width:96%;height:auto;display:block;margin:0;border:0;max-width:none;box-shadow:none;border-radius:0}
+.workshop .browse-body{display:block;margin:0;scroll-margin-top:64px}
+.workshop .browse-side{position:sticky;top:64px;z-index:35;padding:0;background:#fff;box-shadow:inset 0 -1px var(--line-soft)}
+.workshop .browse .side-title,.workshop .side-list a[aria-current]::after{display:none}
+.workshop .side-list{display:flex;justify-content:space-between;gap:12px}
+.workshop .side-list a{font:690 clamp(14px,1.13vw,16px)/1.2 var(--display);letter-spacing:-.02em;color:#434d47;min-height:64px;gap:9px;padding:0;white-space:nowrap;text-decoration:none;border-radius:0}
+.workshop .side-list a:hover{color:#050706;background:transparent;box-shadow:inset 0 -2px #bdcec4}
+.workshop .side-list a[aria-current]{background:transparent;color:var(--jade);box-shadow:inset 0 -3px currentColor;font-weight:770}
+.workshop .side-list .side-icon{width:21px;height:21px;stroke-width:1.85}
+.workshop .browse-main{padding:0;border:0}
+.workshop .calc-grid{grid-template-columns:minmax(0,1.53fr) minmax(0,1fr);gap:34px clamp(34px,4.5vw,68px);grid-template-rows:auto 1fr;grid-template-areas:"form result" "extra result";padding-top:36px}
+.workshop .calc-form-head{align-items:center;gap:10px;margin-bottom:7px}
+.workshop .browse .calc-form-head :is(h1,h2){margin:0;letter-spacing:-.048em;font:800 clamp(30px,2.68vw,40px)/1.15 var(--display);color:#040605}
+.workshop .calc-clear,.workshop .sample,.workshop .tool-actions a{display:inline-flex;align-items:center;gap:7px;color:var(--jade);font:720 15px/1.3 var(--display);letter-spacing:-.025em;cursor:pointer;border:none;background:transparent;text-decoration:none;min-height:44px;padding:0}
+.workshop .calc-clear{color:#47514c}
+.workshop .sample[hidden],.workshop .calc-clear[hidden],.workshop .sample-notice[hidden],.workshop .tutorial[hidden]{display:none}
+.workshop :is(.calc-clear,.sample,.tool-actions a):hover{color:var(--jade);text-decoration:underline;text-underline-offset:4px}
+.workshop .browse .tool-lead{margin:0 0 24px;color:#515a55;font:425 18px/1.41 var(--font-sans);text-wrap:pretty}
+.workshop .tool-form,.workshop .road-mode{gap:21px 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workshop .tool-field{gap:8px}
+.workshop .tool-field label{color:#121713;font:745 15.5px/1.35 var(--display);letter-spacing:-.02em}
+.workshop .tool-input{min-height:52px;border:1px solid var(--rule);border-radius:12px;box-shadow:0 2px 5px #022c1703;overflow:visible}
+.workshop .tool-input:hover{border-color:#739582}
+.workshop .tool-input:focus-within{outline:0;border-color:#00774e;box-shadow:0 0 0 3px #00734923}
+.workshop .tool-input:has([aria-invalid=true]){border-color:#b63025}
+.workshop .tool-input :is(input,select){font:485 17px/1.2 var(--font-sans);color:#0c0e0d;padding-inline:15px}
+.workshop .tool-input input::placeholder{color:#707b76;font-weight:420}
+.workshop .tool-input :is(.tool-affix,.tool-unit){font:560 17px var(--font-sans);color:#31473e}
+.workshop .tool-input .tool-unit{color:#606d66;font-size:16px;font-weight:455}
+.workshop .tool-input .tool-affix+input{padding-left:8px}
+.workshop .tool-input select{appearance:none;cursor:pointer;padding-right:39px;text-overflow:ellipsis}
+.workshop .tool-input{position:relative}
+.workshop .tool-input svg{pointer-events:none;color:#3e5148;position:absolute;left:14px}
+.workshop .tool-input select+svg{right:14px;left:auto}
+.workshop .has-icon :is(input,select){padding-left:43px}
+.workshop .tool-input input:focus-visible,.workshop .tool-input select:focus-visible{outline:0}
+.workshop label:has(.fuel){display:inline-flex;align-items:center;gap:8px}
+.workshop .tool-field .fuel{display:block;width:23px;height:23px;object-fit:contain;border-radius:0;margin:0;box-shadow:none}
+.workshop .tip,.workshop .field-heading,.workshop .tool-actions,.workshop [data-road-car]{grid-column:1/-1}
+.workshop .field-heading{padding-top:22px;border-top:1px solid var(--line-soft);display:flex;align-items:baseline;gap:11px;margin:4px 0 -3px}
+.workshop .field-heading strong{font:780 20px/1.25 var(--display);letter-spacing:-.031em}
+.workshop .field-heading span{font:500 15px/1.3 var(--font-sans);color:#5b665f}
+.workshop [data-road-car]{padding:0;margin:0;border:0}
+.workshop .tip,.workshop .privacy{display:flex;align-items:flex-start;gap:8px;color:var(--secondary)}
+.workshop .tip{margin-top:-7px}
+.workshop .tip svg,.workshop .privacy svg{flex:none;margin-top:1px}
+.workshop .browse :is(.tip,.privacy) p,.workshop .browse .tool-hint{margin:0;font:430 15.5px/1.35 var(--font-sans);color:var(--secondary)}
+.workshop .tool-actions{display:flex;gap:25px;flex-wrap:wrap;align-items:center;margin-top:3px}
+.workshop :is(.action,.road-button){display:inline-flex;justify-content:center;align-items:center;gap:16px;border:0;background:#050605;color:white;min-height:52px;padding:10px 23px;font:740 16px/1.25 var(--display);letter-spacing:-.02em;border-radius:12px;cursor:pointer}
+.workshop :is(.action,.road-button):hover{background:var(--jade)}
+.workshop .road-button:disabled{opacity:.7;cursor:progress}
+.workshop .browse .tool-error{font-size:15px;font-weight:530}
+.workshop .road-share input,.workshop .tool-check input,.workshop .road-modes input{accent-color:var(--jade);cursor:pointer}
+.workshop .browse .road-options{border:1px solid #c5d3cb;border-radius:13px;padding:6px;box-shadow:0 12px 22px #1b442214}
+.workshop .browse .road-options li{border-radius:8px;font-weight:580;padding:8px 10px;line-height:1.25;overflow-wrap:anywhere;cursor:pointer}
+.workshop .road-options li:is([aria-selected=true],:hover){background:#e6f8ef;color:#005238}
+.workshop .browse :is(.tool-sample,.sample-notice){margin:0 0 18px;font-size:16px;line-height:1.35;color:#035a40;background:#eaf9f1;border-radius:10px;padding:12px 15px}
+.workshop .road-mode[hidden]{display:none}
+.workshop .tool-check{gap:10px}
+.workshop .tool-check input{flex:none;width:21px;height:21px}
+.workshop .road-check .tool-hint{padding-top:4px}
+.workshop .browse .road-form-title{font-weight:765;font-size:20px;letter-spacing:-.027em}
+.workshop .result-box{border:1px solid var(--line-soft);border-radius:23px;background:#fff;box-shadow:0 9px 34px #0c291c0e;padding:clamp(19px,1.85vw,27px);min-width:0;scroll-margin-top:150px}
+.workshop .result-box:focus{outline:none}
+.workshop .result-box:focus-visible{outline:2px solid var(--jade);outline-offset:3px}
+.workshop .result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-6px 0 14px}
+.workshop .result-head h2{margin:0;display:flex;align-items:center;gap:9px;font:790 22px/1.2 var(--display);letter-spacing:-.035em;min-height:44px}
+.workshop .result-head h2 svg{color:var(--jade)}
+.workshop .sample{font-size:14px}
+.workshop .live-box{display:grid;gap:18px}
+.workshop .tutorial{display:flex;align-items:center;gap:18px;background:#e6f9ef;color:#05150f;border-radius:16px;padding:22px 19px}
+.workshop .tutorial strong{font:785 18px/1.2 var(--display);letter-spacing:-.033em;color:#064934}
+.workshop .tutorial p{font:450 16px/1.32 var(--font-sans);color:#274e40;margin:6px 0 0}
+.dial{flex:0 0 32%;max-width:116px;position:relative}
+.dial svg{width:100%;height:auto;display:block}
+.workshop .dial b{position:absolute;display:flex;bottom:-1px;left:0;right:0;justify-content:center;color:#00583c;font:800 clamp(26px,2.2vw,34px)/1 var(--display);letter-spacing:-.065em;align-items:baseline}
+.dial b span{font-size:.65em;letter-spacing:-.04em;margin-left:2px}
+.rule-symbol{display:grid;place-items:center;color:var(--jade);flex:none}
+.rule-symbol svg{width:32px;height:32px}
+.workshop .tool-result{padding:0;border-radius:0;background:transparent;min-width:0}
+.workshop .browse .tool-result .result-empty{font:475 17px/1.34 var(--font-sans);color:#39473f}
+.workshop .has-error .tool-result .result-empty{color:#99291d}
+.workshop .result-box .privacy{border-top:1px solid var(--line-soft);margin-top:18px;padding-top:18px;gap:9px}
+.workshop .privacy svg{color:#06754d}
+.workshop .browse .privacy p{font-size:15px}
+.workshop .has-value .tool-result{border-radius:15px;background:#e9f9f1;padding:19px}
+.workshop .browse .tool-result .result-caption{color:#104c35;font-size:16px}
+.workshop .browse .tool-result .result-value{font-size:clamp(26px,11.1cqi,43px);letter-spacing:-.05em;color:#00563a;line-height:1.18;margin:5px 0 9px;overflow-wrap:anywhere}
+.workshop .browse .tool-result .result-note{font-size:16px;line-height:1.38;color:#2b4b3d}
+.workshop .browse .tool-result .result-row{gap:8px;padding-block:6px;font:475 16px/1.28 var(--font-sans);font-variant-numeric:tabular-nums;flex-wrap:wrap;overflow-wrap:anywhere}
+.workshop .browse .tool-result .result-figure{margin-left:auto;white-space:normal;font-weight:700}
+.workshop .browse .tool-result :is(.result-highlight,.result-first){border-top:1px solid #c7e4d4;margin-top:15px;padding-top:15px}
+.workshop .browse .tool-result .result-highlight{font-size:18px;font-weight:680;color:#00553c}
+.workshop .tool-result .road-print{margin-top:15px}
+.workshop .calc-sections{border-bottom:1px solid var(--line-soft)}
+.workshop .calc-section{border-color:var(--line-soft)}
+.workshop .calc-section summary h2{font:750 19px/1.35 var(--display);letter-spacing:-.027em;margin:0}
+.workshop .calc-section summary:hover,.workshop .calc-section a,.workshop .calc-section details[open] summary{color:var(--jade)}
+.workshop .calc-section-body p,.workshop .calc-section-body li{font-size:17px}
+.workshop .calc-result .page-share{margin-top:22px}
+.workshop .calc-result .app-invite{margin-top:26px;margin-bottom:0}
+.workshop .calc-result .app-invite .invite-map{border:0;box-shadow:none;border-radius:0}
+.workshop .browse :is(input,button,select,summary,[id]){scroll-margin-top:155px}
+.workshop .calc-section h2{scroll-margin-top:177px}
+.workshop .browse :is(.tool-actions,.side-list,.sheet-list,.sample,.tool-step,.result-box,.section-list) :focus-visible,
+.workshop :is(.calc-clear,.sample,.side-picker,.sheet-close,.section-list summary,summary):focus-visible{outline:3px solid var(--jade);outline-offset:3px}
+.workshop .browse-side .side-list a:focus-visible{outline-offset:-3px}
+.workshop :is(.calc-nav a,.calc-form-head h1,.calc-section h2,.side-picker){scroll-margin-top:140px}
+.workshop .menu-toggle,.workshop .topbar :is(.nav-button,.pill-light,.topnav a){min-height:44px}
+.workshop .topbar{container-type:inline-size}
+@container (max-width:32rem){
+ .workshop .topbar .topbar-actions .hide-sm,.workshop .topbar .language-picker-code{display:none}
+ .workshop .topbar .language-picker summary{width:44px;padding-inline:0}
+}
+.workshop .live-box{grid-template-columns:minmax(0,1fr)}
+.workshop .calc-result .result-box{scroll-margin-top:146px}
+.workshop .road-result p,.workshop .road-facts{overflow-wrap:anywhere}
+.workshop .browse .tool-input :is(input,select){font-family:var(--font-sans)}
+.workshop .result-box.has-value:focus-visible{outline:none}
+.workshop .road-check{align-items:flex-start}
+.workshop .road-check input{margin-top:1px}
+.workshop .road-check .tool-hint{font-size:15px}
+.workshop .road-modes legend{letter-spacing:-.02em}
+.workshop .road-form .road-button,.workshop .road-freight .road-button{justify-self:start}
+.workshop .calc-sections{min-width:0}
+.workshop .road-options{overflow-wrap:anywhere}
+.workshop .road-form .road-combo:has([aria-expanded=true]){z-index:33}
+.workshop .tool-field:has([aria-invalid=true]) .tool-error{line-height:1.32}
+.workshop .browse :is(.calc-form,.tool-form) [hidden]:not([inert]){display:none}
+.workshop .field-heading{position:relative}
+.workshop .calc-form .tool-form>.tool-field{grid-column:auto}
+.workshop .calc-form .road-freight>.road-check{grid-column:1/-1}
+.workshop .calc-grid .result-box .sample{white-space:nowrap}
+@media(max-width:1180px){
+ .workshop .side-list a{font-size:14px;gap:7px}
+ .workshop .side-list .side-icon{width:19px;height:19px}
+ .workshop .calc-grid{gap:32px;grid-template-columns:minmax(0,1.46fr) minmax(0,1fr)}
+ .workshop .result-box{padding:20px}
+ .workshop .tutorial{padding:18px 15px;gap:14px}
+ .workshop .tutorial p{font-size:15.5px}
+ .workshop .result-head h2{font-size:20px}
+ .workshop .browse .browse-title{font-size:clamp(45px,5.25vw,63px)}
+ .workshop .browse-head{padding-top:10px;padding-bottom:20px}
+ .workshop .tool-form,.workshop .road-mode{gap:18px 15px}
+ .workshop .tool-field label{font-size:15px}
+}
+@media(max-width:1023px){
+ .workshop .calc-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;padding-top:27px}
+ .workshop .side-list a{font-size:14px;gap:5px;min-height:57px}
+ .workshop .side-list .side-icon{display:none}
+ .workshop .result-box{padding:17px}
+ .workshop .tutorial{gap:10px;padding:16px}
+ .workshop .result-head h2{font-size:18px;gap:6px}
+ .workshop .result-head h2 svg{width:20px}
+ .workshop .result-head{margin-bottom:10px}
+ .workshop .sample{font-size:13px;gap:4px}
+ .workshop .browse .tool-lead{font-size:17px}
+ .workshop .tool-input :is(input,select){padding-inline:10px;font-size:16px}
+ .workshop .has-icon :is(input,select){padding-left:35px}
+ .workshop .tool-input svg{left:10px;width:18px}
+ .workshop .tool-input select{padding-right:28px}
+ .workshop .tool-input select+svg{right:9px}
+ .workshop .browse .browse-lead{margin-top:13px}
+ .workshop .calc-form-head{gap:6px}
+ .workshop .browse .calc-form-head :is(h1,h2){font-size:28px}
+ .workshop .calc-clear{font-size:14px;gap:4px}
+ .workshop .calc-result .app-invite{margin-top:18px}
+}
+@media(max-width:920px){
+ .workshop .calc-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"form" "result" "extra" "app";grid-template-rows:auto;gap:28px}
+ .workshop .calc-result{display:contents}
+ .workshop .result-box{grid-area:result;padding:23px}
+ .workshop .calc-result .app-invite{grid-area:app;margin:0}
+ .workshop .calc-result .page-share{grid-column:1;grid-row:3;margin:0}
+ .workshop .calc-grid:has(.page-share){grid-template-areas:"form" "result" "share" "extra" "app"}
+ .workshop .sample{font-size:15px;gap:8px}
+ .workshop .result-head h2{font-size:22px;gap:9px}
+ .workshop .result-head{margin-bottom:15px}
+ .workshop .tutorial{gap:22px;padding:19px}
+ .workshop .dial{max-width:103px}
+ .workshop .dial b{font-size:31px}
+ .workshop .tutorial p{font-size:17px}
+ .workshop .tool-field label{font-size:16px}
+ .workshop .side-list a{font-size:13px}
+ .workshop .browse-head{grid-template-columns:54% minmax(0,1fr);gap:0 2%}
+ .workshop .browse .browse-title{font-size:5.55vw}
+ .workshop .browse .browse-lead{font-size:17px}
+ .workshop .calc-result .invite-layout p{max-width:none}
+ .workshop .browse :is(.calc-form,.tool-form) .road-check .tool-hint{font-size:15px}
+}
+@media(max-width:840px){
+ .workshop .hub-line{display:none}
+ .workshop .legal-page>.shell{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ .workshop .legal-page>.shell>article{grid-column:1/-1;min-width:0}
+ .workshop .shell>.section-list{position:relative;z-index:28;top:-10px}
+ .workshop .section-list{display:block;font:700 14px var(--display)}
+ .section-list summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:44px}
+ .section-list summary::-webkit-details-marker{display:none}
+ .section-list[open] svg{transform:rotate(180deg)}
+ .section-list nav{position:absolute;z-index:2;right:0;top:100%;background:#fff;padding:7px;border:1px solid var(--line-soft);width:min(250px,100%);border-radius:14px;box-shadow:0 12px 24px #151f181c}
+ .section-list a{min-height:44px;border-radius:8px;padding-inline:14px}
+ .section-list a:hover{background:#e7f8ef;color:var(--jade)}
+ .workshop .legal-page{padding-top:18px}
+ .workshop .browse-head{padding:0 0 17px}
+ .workshop .side-list{gap:7px}
+ .workshop .side-list a{font-size:12.5px}
+}
+@media(width < 768px){
+ .workshop .legal-page>.shell{padding-inline:clamp(16px,4.6vw,33px)}
+ .workshop .browse .browse-title{font-size:clamp(32px,6.3vw,45px)}
+ .workshop .browse .browse-lead{font-size:17px}
+ .workshop .browse-side{padding-block:8px 11px;box-shadow:none}
+ .workshop .side-picker{border-radius:13px;background:#e6f8ef;border:1px solid #c7eada;color:#005b40;gap:10px;font:770 18px/1.2 var(--display);letter-spacing:-.027em;padding-inline:14px;text-align:left}
+ .workshop .side-picker svg,.workshop .sheet-list svg{width:21px;height:21px;stroke-width:1.9px}
+ .workshop .sheet-list a[aria-current]{background:#e6f8ef;color:var(--jade)}
+ .workshop .sheet-list a{font:680 16px var(--display);letter-spacing:-.02em;padding-inline:14px}
+ .workshop .sheet-top{gap:6px}
+ .workshop .browse .sheet-title{letter-spacing:-.035em}
+ .workshop .calc-grid{padding-top:8px;gap:24px}
+ .workshop .calc-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 14px}
+ .workshop .calc-form>*{grid-column:1/-1}
+ .workshop .calc-form .calc-form-head{grid-area:1/2;margin:0;align-self:center}
+ .workshop .browse .calc-form .tool-lead{grid-area:1/1;margin:0;align-self:center;font-size:16.5px}
+ .workshop .calc-form>.tool-form,.workshop .browse .calc-form :is(.tool-sample,.sample-notice){margin:18px 0 0}
+ .workshop .calc-form-head button{font-size:14px;gap:5px}
+ .workshop .tool-input :is(input,select){font-size:17px}
+ .workshop .tool-input,.workshop .tool-input :is(input,select){min-height:48px;border-radius:11px}
+ .workshop .result-head h2{font-size:20px;gap:8px}
+ .workshop .result-box{padding:18px;border-radius:18px}
+ .workshop .result-head{margin-bottom:11px}
+ .workshop .result-box .privacy{margin-top:15px;padding-top:15px}
+ .workshop .tutorial p{font-size:16px}
+ .workshop .tutorial strong{font-size:17px}
+ .workshop .dial b{font-size:26px}
+ .workshop .browse .tool-result .result-empty{font-size:16px}
+ .workshop .field-heading{margin:3px 0 0;padding-top:19px}
+ .workshop .field-heading strong{font-size:18px}
+ .workshop .field-heading span{font-size:14px}
+ .workshop .tool-actions{gap:16px}
+ .workshop .tool-actions a{font-size:14px}
+ .workshop .calc-section summary h2{font-size:17px}
+ .workshop .calc-section summary{min-height:60px}
+ .workshop .browse .calc-section-body p,.workshop .calc-section-body li{font-size:16px}
+ .workshop .tutorial{gap:15px;padding:16px 14px}
+ .workshop .result-box .sample{font-size:14px}
+ .workshop .tip{margin-top:-4px}
+ .workshop .tool-form button.action{font-size:15px;gap:11px}
+ .workshop .browse .tool-form .tool-field label{font-size:15px}
+ .workshop .calc-form .tool-form .road-combo{grid-column:1/-1}
+ .workshop .road-form .road-button,.workshop .road-freight .road-button{justify-self:stretch}
+ .workshop .tip svg{margin-top:2px}
+ .workshop .calc-result .page-share{gap:10px}
+}
+@media(max-width:580px){
+ .workshop .browse-head{grid-template-columns:minmax(0,60%) minmax(0,1fr);gap:12px 0;padding:0 0 11px}
+ .workshop .hero-art{grid-area:1/2;width:116%;margin-left:-9%}
+ .workshop .browse .browse-title{font-size:7.78vw;line-height:1.055;align-self:center}
+ .workshop .browse .browse-lead{margin:0;grid-column:1/-1;max-width:100%;font-size:17px;line-height:1.35}
+ .workshop .tool-form,.workshop .road-mode{gap:16px 12px}
+ .workshop .tool-input .tool-affix{font-size:16px;padding-left:10px}
+ .workshop .tool-input .tool-affix+input{padding-left:5px;padding-right:4px}
+ .workshop .tool-input .tool-unit{font-size:14px;padding-right:9px;padding-left:0}
+ .workshop .tool-input :is(input,select){font-size:16px}
+ .workshop .tool-field{gap:7px}
+ .workshop .tool-input .tool-step{width:42px}
+ .workshop .browse .tool-form .tool-field label{font-size:14px}
+ .workshop .tool-field label:has(.fuel){gap:6px}
+ .workshop .tool-field .fuel{width:20px;height:20px}
+ .workshop [data-road-car]{grid-template-columns:1fr}
+ .workshop .calc-form .tool-form .tool-field:has(select){grid-column:1/-1}
+ .workshop .calc-form .tool-form[data-tool="encher-o-tanque"] .tool-field:has(select){grid-column:auto}
+ .workshop .calc-form form:not([data-tool="etanol-ou-gasolina"],[data-tool="encher-o-tanque"],[data-road-freight],.road-form){grid-template-columns:1fr}
+ .workshop .calc-form .tool-form[data-tool="encher-o-tanque"]{grid-template-columns:1fr}
+ .workshop .calc-form .tool-form .road-check,.workshop .calc-form .tool-form .road-combo{grid-column:1/-1}
+ .workshop .browse .tool-form[data-tool="etanol-ou-gasolina"] label{font-size:clamp(13px,3.54vw,15px)}
+ .workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:7px}
+ .workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field:has([aria-invalid=true]){display:flex}
+ .workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field>.tool-input{min-width:0}
+ .workshop .tool-actions .action{flex:1}
+ .workshop .tool-actions a{margin-right:4px}
+ .workshop .result-box .sample{gap:5px}
+ .workshop .tip p,.workshop .browse .tip p{font-size:15px}
+ .workshop .tool-actions{margin-top:2px}
+ .workshop .rule-symbol{display:none}
+ .workshop .privacy svg{margin-top:1px}
+ .workshop .has-value .tool-result{padding:15px}
+ .workshop .browse .tool-result .result-highlight{font-size:17px}
+ .workshop .calc-form .road-freight{grid-template-columns:1fr}
+ .workshop .road-modes{gap:0 15px}
+ .workshop .road-modes label{font-size:16px}
+ .workshop .calc-form .road-mode{grid-template-columns:minmax(0,1fr)}
+ .workshop .browse .calc-section summary h2{font-size:16px}
+ .workshop .tutorial{gap:13px}
+ .workshop .dial{max-width:94px}
+ .workshop .browse .tutorial p{font-size:15px}
+ .workshop .browse .tool-result .result-row{font-size:15.5px}
+ .workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type){display:none}
+ .workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before{content:"‹";font-size:22px;line-height:1;margin-right:7px}
+}
+@media(max-width:370px){
+ .workshop .browse .browse-title{font-size:7.65vw}
+ .workshop .side-picker{font-size:17px}
+ .workshop .browse .browse-lead{font-size:16px}
+ .workshop .tool-input :is(input,select){padding-inline:9px}
+ .workshop .tool-input select{padding-right:30px}
+ .workshop .has-icon :is(input,select){padding-left:34px}
+ .workshop .tool-form .tool-field .fuel{width:18px;height:18px}
+ .workshop .tool-form .tool-field label:has(.fuel){gap:4px}
+ .workshop .tool-actions{gap:10px}
+ .workshop .tool-actions a{margin-right:0;gap:4px;font-size:13px}
+ .workshop .tool-actions button.action{padding-inline:10px}
+ .workshop .result-head h2{font-size:17px;gap:5px}
+ .workshop .result-box .sample{font-size:13px}
+ .workshop .tutorial{gap:12px;padding:13px}
+ .workshop .tutorial strong{font-size:16px}
+ .workshop .dial b{font-size:20px}
+ .workshop .result-box{padding:15px}
+ .workshop .browse .tool-result .result-figure{max-width:100%}
+}
+@media(scripting:none){
+ .workshop .calc-result,.workshop [data-road-car]{display:none}
+ .workshop .browse-side{position:relative;top:0}
+ .workshop .calc-grid,.workshop .calc-form{display:block}
+ .workshop .calc-form-head{margin:12px 0;justify-content:start}
+ .workshop .calc-sections{margin-top:24px}
+ .workshop .browse .tool-fallback{margin:15px 0}
+ .workshop .side-list{flex-wrap:wrap;gap:2px 14px}
+ .workshop .side-list a{white-space:normal;min-height:44px}
+}
+@media print{
+ .workshop .hub-line,.workshop .browse-side,.workshop .section-list,.workshop .hero-art,.workshop .sample,.workshop .tool-actions,.workshop .privacy{display:none}
+ .workshop .calc-grid,.workshop .calc-result{display:block}
+ .workshop .result-box{box-shadow:none;border:none;padding:0}
+}
+@media(min-width:581px) and (max-width:767px){
+ .workshop .calc-form .tool-form .road-combo{grid-column:auto}
+}
+@media(max-width:360px){
+ .workshop [data-tool="etanol-ou-gasolina"] label[for^="campo-consumo"]{text-wrap:balance;max-width:11ch}
+}
+.workshop .browse .tool-input .tool-affix + input{padding-right:4px}
+.workshop .tool-input:has(.tool-unit) input{min-width:0}
+.workshop .calc-form .tool-form .tool-field.road-check{grid-column:1/-1}

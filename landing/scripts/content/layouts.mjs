@@ -1,3 +1,4 @@
+import { calculatorShell, calculatorResult, calculatorActions, symbol, fuelIcon } from './workshop.mjs';
 import { nationalPump } from './national-pump.mjs';
 import { marketFeature } from './market-feature.mjs';
 // HTML layouts for generated landing pages (guides, hubs, tools, E-E-A-T
@@ -484,13 +485,13 @@ export function renderCategory(site, entry, origin, locale) {
 // scripts can move between them without a new interface.
 
 const calcSlug = (entry) => entry.formSlug || entry.slug;
-const TOOL_SCRIPTS = ['/assets/tools.js', '/assets/road-tools.js'];
-const TOOL_STYLES = ['/assets/roads.css'];
-const ROAD_SEARCH = { 'custo-de-viagem': tripSearch, 'etanol-ou-gasolina': carPicker };
+const TOOL_SCRIPTS = ['/assets/tools.js', '/assets/road-tools.js', '/assets/workshop.js'];
+const TOOL_STYLES = ['/assets/roads.css', '/assets/workshop.css'];
+const ROAD_SEARCH = { 'custo-de-viagem': tripSearch };
 // These two ask the server for a route: their note says exactly what is sent.
 const ROAD_PRIVACY = { 'custo-de-viagem': 'chrome.toolPrivacyTrip', [FREIGHT_TOOL]: 'chrome.toolPrivacyFreight' };
 
-function calculator(site, locale, tool, entries, { headingTag, heading, current, actions = '' }) {
+function calculator(site, locale, tool, entries, { headingTag, current, actions = '' }) {
   const sourceSlug = calcSlug(tool);
   const name = t(locale, `chrome.calcNames.${sourceSlug}`);
   const items = entries.map((entry) => ({
@@ -520,17 +521,24 @@ function calculator(site, locale, tool, entries, { headingTag, heading, current,
     panel: `<div class="tool-panel" data-tool-panel>
               <div class="calc-form">
                 <div class="calc-form-head">
-                  <${headingTag} id="calculadora">${esc(heading)}</${headingTag}>
-                  <button type="button" class="calc-clear" data-tool-clear hidden>${esc(t(locale, 'chrome.clear'))}</button>
+                  <${headingTag} id="calculadora">${esc(name)}</${headingTag}>
+                  <button type="button" class="calc-clear" data-tool-clear hidden>${symbol('reset', 17)} ${esc(t(locale, 'chrome.clear'))}</button>
                 </div>
+                <p class="tool-lead">${esc(t(locale, `chrome.workbench.${sourceSlug}.lead`))}</p>
+                <p class="sample-notice" hidden>${esc(t(locale, 'chrome.workbench.note'))}</p>
                 <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>${sample}${station}
                 ${ROAD_SEARCH[sourceSlug]?.(locale) ?? ''}${sourceSlug === FREIGHT_TOOL ? freightForm(locale) : `<form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
-                  ${TOOL_FORMS[sourceSlug].map((field) => toolField(field, locale, sourceSlug)).join('\n                  ')}
+                  ${TOOL_FORMS[sourceSlug].map(field => {
+                    const picker = sourceSlug === 'etanol-ou-gasolina' && field.name === 'consumo_gasolina'
+                      ? `<div class="field-heading"><strong>${esc(t(locale, 'chrome.workbench.economy'))}</strong><span>${esc(t(locale, 'chrome.optional'))}</span></div>${carPicker(locale)}`
+                      : '';
+                    return picker + toolField(field, locale, sourceSlug);
+                  }).join('\n                  ')}
+                  ${calculatorActions(locale, sourceSlug)}
                 </form>`}
               </div>
               <div class="calc-result">
-                <div class="tool-result" data-tool-result role="status" aria-live="polite"></div>
-                <p class="tool-privacy">${esc(t(locale, ROAD_PRIVACY[sourceSlug] || 'chrome.toolPrivacy'))}</p>${actions}
+                ${calculatorResult(locale, sourceSlug, t(locale, ROAD_PRIVACY[sourceSlug] || 'chrome.toolPrivacy'))}${actions}
               </div>
               <script type="application/json" id="road-i18n">${jsonLdText(toolStrings(locale, site.roads))}</script>
             </div>`,
@@ -548,7 +556,7 @@ export function renderToolsHub(site, origin, locale) {
   const entries = isLocale ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool') : site.tools;
   const first = entries.find((entry) => calcSlug(entry) === 'etanol-ou-gasolina') || entries[0];
   const workbench = first
-    ? calculator(site, locale, first, entries, { headingTag: 'h2', heading: t(locale, `chrome.calcNames.${calcSlug(first)}`), current: 'true', actions: '\n                <!-- AFTER_CALCULATOR -->' })
+    ? calculator(site, locale, first, entries, { headingTag: 'h2', current: 'true', actions: '\n                <!-- AFTER_CALCULATOR -->' })
     : null;
   const crumbs = [homeCrumb(locale), { name: t(locale, 'chrome.tools'), route }];
   const jsonLd = {
@@ -583,9 +591,10 @@ export function renderToolsHub(site, origin, locale) {
       ? collapsible(`<h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>`, linkList(site, guideRoutes, locale))
       : '',
   ];
-  const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article browse calc" data-calc-page>
-        ${browseHead({ title: isLocale ? title : t(locale, 'chrome.calculatorsTitle'), lead: t(locale, 'chrome.calculatorsLead') })}
+  const shell = calculatorShell(site, locale, breadcrumbNav(crumbs, locale), 'h1');
+  const main = `${shell.bar}
+      <article class="legal-article browse calc" data-calc-page data-current="${first ? esc(calcSlug(first)) : ''}">
+        ${shell.heading}
         ${workbench ? `<div class="browse-body">
           ${workbench.side}
           <div class="browse-main">
@@ -606,7 +615,8 @@ export function renderToolsHub(site, origin, locale) {
       styles: TOOL_STYLES,
       dataScript: isLocale && first ? toolI18nScript(locale, calcSlug(first)) : undefined,
     }),
-    bodyClass: 'landing-home learning-page learning-hub tool-page',
+    bodyClass: 'landing-home learning-page learning-hub tool-page workshop',
+    portalNav: shell.hub,
     main,
     locale,
   });
@@ -637,7 +647,7 @@ function toolField(field, locale, sourceSlug) {
   const hintId = `${id}-dica`;
   const unitId = `${id}-unidade`;
   const described = [field.unit && unitId, field.hint && hintId, errorId].filter(Boolean).join(' ');
-  const hint = field.hint ? `\n                    <p class="tool-hint${field.showHint ? '' : ' sr-only'}" id="${hintId}">${esc(field.hint)}</p>` : '';
+  const hint = field.hint && !(sourceSlug === 'etanol-ou-gasolina' && field.name === 'consumo_gasolina') ? `\n                    <p class="tool-hint${field.showHint ? '' : ' sr-only'}" id="${hintId}">${esc(field.hint)}</p>` : '';
   const required = field.required ? ' required' : '';
   const example = messages.example
     ? t(locale, 'chrome.exampleShort', { example: messages.example })
@@ -648,7 +658,7 @@ function toolField(field, locale, sourceSlug) {
   const step = (delta, sign, key) => `<button type="button" class="tool-step" data-step="${delta}" data-step-for="${id}" aria-label="${esc(t(locale, key))}">${sign}</button>`;
   let control;
   if (field.kind === 'select') {
-    control = `<select id="${id}" name="${field.name}"${required} aria-describedby="${described}">${field.options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select>`;
+    control = `<select id="${id}" name="${field.name}"${required} aria-describedby="${described}">${field.options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select>${symbol('down', 17)}`;
   } else {
     const value = field.value ? ` value="${esc(field.value)}"` : '';
     control = `<input id="${id}" name="${field.name}" type="text" inputmode="${field.inputmode || 'decimal'}" autocomplete="off" spellcheck="false"${value}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${required} aria-describedby="${described}">`;
@@ -656,8 +666,9 @@ function toolField(field, locale, sourceSlug) {
   const box = field.stepper
     ? `<div class="tool-input tool-stepper">${step(-1, '−', 'chrome.decrease')}${control}${step(1, '+', 'chrome.increase')}</div>`
     : `<div class="tool-input">${money}${control}${unit}</div>`;
+  const fuel = sourceSlug === 'etanol-ou-gasolina' ? { gasolina: 'gasoline_regular', etanol: 'ethanol' }[field.name] : '';
   return `<div class="tool-field">
-                    <label for="${id}">${esc(field.label)}</label>
+                    <label for="${id}">${fuel ? fuelIcon(fuel) : ''}${esc(field.label)}</label>
                     ${box}${hint}
                     ${error}
                   </div>`;
@@ -705,7 +716,7 @@ export function renderTool(site, tool, origin, locale) {
     ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool')
     : site.tools;
   const workbench = calculator(site, locale, tool, entries, {
-    headingTag: 'h1', heading: tool.headline, current: 'page', actions: '\n                <!-- AFTER_CALCULATOR -->',
+    headingTag: 'h1', current: 'page', actions: '\n                <!-- AFTER_CALCULATOR -->',
   });
   const relatedGuidesList = tool.related.filter((route) => site.registry.get(route)?.kind?.endsWith('guide'));
   const relatedOther = tool.related.filter((route) => !relatedGuidesList.includes(route));
@@ -733,9 +744,10 @@ export function renderTool(site, tool, origin, locale) {
     ],
   };
   const pricesLink = `<a href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.pricesAnpLabel'))}</a>`;
-  const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article tool-article browse calc" data-calc-page>
-        ${browseHead({ tag: 'p', title: t(locale, 'chrome.calculatorsTitle'), lead: t(locale, 'chrome.calculatorsLead') })}
+  const shell = calculatorShell(site, locale, breadcrumbNav(crumbs, locale), 'p');
+  const main = `${shell.bar}
+      <article class="legal-article browse calc" data-calc-page data-current="${esc(sourceSlug)}">
+        ${shell.heading}
         <div class="browse-body">
           ${workbench.side}
           <div class="browse-main">
@@ -768,7 +780,8 @@ export function renderTool(site, tool, origin, locale) {
       canonical: !tool.stale,
       dataScript: isLocale && sourceSlug !== FREIGHT_TOOL ? toolI18nScript(locale, sourceSlug) : undefined,
     }),
-    bodyClass: 'landing-home learning-page tool-page',
+    bodyClass: 'landing-home learning-page tool-page workshop',
+    portalNav: shell.hub,
     main,
     locale,
   });

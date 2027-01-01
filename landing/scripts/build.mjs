@@ -397,6 +397,12 @@ export function build(options = {}) {
     addRoadAsset('national-pump.js', fs.readFileSync(path.join(tmpDir, 'national-pump.js'), 'utf8'));
     addRoadAsset('home-pair.css', fs.readFileSync(path.join(staticDir, 'assets', 'home-pair.css'), 'utf8'));
     addRoadAsset('national-pump.css', fs.readFileSync(path.join(staticDir, 'assets', 'national-pump.css'), 'utf8'));
+    addRoadAsset('workshop.js', fs.readFileSync(path.join(tmpDir, 'workshop.js'), 'utf8'));
+    addRoadAsset('workshop.css', fs.readFileSync(path.join(staticDir, 'assets', 'workshop.css'), 'utf8'));
+    for (const fuel of ['ethanol', 'gasoline_regular', 'diesel_s10']) {
+      const name = 'ic_fuel_' + fuel + '.svg';
+      addRoadAsset(name, fs.readFileSync(path.join(DEFAULT_ROOT, '..', 'docs/assets/fuel-icons', name), 'utf8'));
+    }
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
     if (site.market) {

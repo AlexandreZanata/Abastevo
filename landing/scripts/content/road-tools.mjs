@@ -4,6 +4,7 @@
 // scripts they stay hidden and the page explains the formula.
 
 import { escapeHtml as esc } from './markdown.mjs';
+import { symbol, fuelIcon } from './workshop.mjs';
 import { CARGO_TYPES } from './road-data.mjs';
 
 export const FREIGHT_TOOL = 'calculadora-de-frete';
@@ -19,7 +20,7 @@ const error = (id, name) => `<p class="tool-error" id="${id}-erro" data-error-fo
 function combobox(id, name, label, hint) {
   return `<div class="tool-field road-combo" data-road-combo>
                     <label for="${id}">${label}</label>
-                    <div class="tool-input"><input id="${id}" name="${name}" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-lista" aria-describedby="${id}-erro" autocomplete="off" spellcheck="false" placeholder="${hint}"></div>
+                    <div class="tool-input has-icon">${symbol(id === 'carro' ? 'car' : 'pin')}<input id="${id}" name="${name}" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-lista" aria-describedby="${id}-erro" autocomplete="off" spellcheck="false" placeholder="${hint}"></div>
                     <ul class="road-options" id="${id}-lista" role="listbox" aria-label="${label}" hidden></ul>
                     ${error(id, name)}
                   </div>`;
@@ -28,13 +29,13 @@ function combobox(id, name, label, hint) {
 function select(id, name, label, options) {
   return `<div class="tool-field">
                     <label for="${id}">${label}</label>
-                    <div class="tool-input"><select id="${id}" name="${name}">${options.map(([value, text, selected]) => `<option value="${value}"${selected ? ' selected' : ''}>${text}</option>`).join('')}</select></div>
+                    <div class="tool-input${id === 'carro-uso' ? ' has-icon' : ''}">${id === 'carro-uso' ? symbol('route') : ''}<select id="${id}" name="${name}">${options.map(([value, text, selected]) => `<option value="${value}"${selected ? ' selected' : ''}>${text}</option>`).join('')}</select>${symbol('down', 17)}</div>
                   </div>`;
 }
 
 function number(id, name, label, { unit = '', money = false, example = '', optional = '' } = {}) {
   return `<div class="tool-field">
-                    <label for="${id}">${label}</label>
+                    <label for="${id}">${id === 'frete-diesel' ? fuelIcon('diesel_s10') : ''}${label}</label>
                     <div class="tool-input">${money ? '<span class="tool-affix" aria-hidden="true">R$</span>' : ''}<input id="${id}" name="${name}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${optional || example}" aria-describedby="${unit ? `${id}-unidade ` : ''}${id}-erro">${unit ? `<span class="tool-affix tool-unit" id="${id}-unidade">${unit}</span>` : ''}</div>
                     ${error(id, name)}
                   </div>`;
@@ -66,7 +67,7 @@ export function tripSearch(locale) {
                 `;
 }
 
-/** Above the ethanol form: the official consumption of one exact version. */
+/** Within the optional economy fields: the official consumption of one exact version. */
 export function carPicker(locale) {
   const s = say(locale);
   return `<div class="tool-form road-form" data-road-car data-road-combo hidden>

@@ -585,3 +585,24 @@ test('the one-percent example flags a possible cost reversal on either side, nev
   for (const price of ['6,94', '7,06']) assert.match(outcome(price).note, /1% no rendimento/);
   for (const price of ['6,75', '6,93', '6,98', '7,02', '7,07', '7,25']) assert.doesNotMatch(outcome(price).note, /1% no rendimento/);
 });
+
+test('UC-TOOLS-07: the workbench has one responsive illustration and a hidden, opt-in example on every route', () => {
+  for (const slug of ['', ...SLUGS, 'calculadora-de-frete']) {
+    const html = page(slug);
+    assert.equal((html.match(/class="hero-art"/g) ?? []).length, 1, slug || 'hub');
+    for (const size of [350, 560, 1050, 1659]) {
+      assert.match(html, new RegExp(`ferramentas-${size}w\\.[a-f0-9]{8}\\.webp ${size}w`));
+    }
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+    assert.match(html, /class="sample" hidden>Usar exemplo/);
+    assert.match(html, /class="sample-notice" hidden/);
+    assert.match(html, /aria-labelledby="titulo-resultado"/);
+    assert.match(html, /class="section-list"/);
+    assert.match(html, /src="\/assets\/workshop\.[a-f0-9]{8}\.js"/);
+    assert.ok(html.includes('data-road-freight') || html.includes('class="tool-actions"'));
+    if (!slug || slug === 'etanol-ou-gasolina') {
+      assert.ok(html.indexOf('id="campo-etanol"') < html.indexOf('data-road-car'));
+      assert.ok(html.indexOf('data-road-car') < html.indexOf('id="campo-consumo-gasolina"'));
+    }
+  }
+});

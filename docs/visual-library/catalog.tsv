@@ -17080,3 +17080,246 @@ AV-016554	add	landing	token	--line	landing/static/assets/market-explorer.css
 AV-016555	add	landing	token	--muted	landing/static/assets/market-explorer.css
 AV-016556	add	landing	token	--soft	landing/static/assets/market-explorer.css
 AV-016557	add	landing	token	--stone	landing/static/assets/market-explorer.css
+AV-016558	add	landing	asset	ferramentas-1050w.56aec54f	landing/static/assets/art/ferramentas-1050w.56aec54f.webp
+AV-016559	add	landing	asset	ferramentas-1659w.c64aa56d	landing/static/assets/art/ferramentas-1659w.c64aa56d.webp
+AV-016560	add	landing	asset	ferramentas-350w.c68d02e2	landing/static/assets/art/ferramentas-350w.c68d02e2.webp
+AV-016561	add	landing	asset	ferramentas-560w.a2f5e714	landing/static/assets/art/ferramentas-560w.a2f5e714.webp
+AV-016562	add	landing	css	.art-grid	landing/static/assets/workshop.css
+AV-016563	add	landing	css	.dial	landing/static/assets/workshop.css
+AV-016564	add	landing	css	.dial b span	landing/static/assets/workshop.css
+AV-016565	add	landing	css	.dial svg	landing/static/assets/workshop.css
+AV-016566	add	landing	css	.hero-art	landing/static/assets/workshop.css
+AV-016567	add	landing	css	.hub-line	landing/static/assets/workshop.css
+AV-016568	add	landing	css	.hub-line a	landing/static/assets/workshop.css
+AV-016569	add	landing	css	.hub-line a:hover	landing/static/assets/workshop.css
+AV-016570	add	landing	css	.hub-line nav	landing/static/assets/workshop.css
+AV-016571	add	landing	css	.rule-symbol	landing/static/assets/workshop.css
+AV-016572	add	landing	css	.rule-symbol svg	landing/static/assets/workshop.css
+AV-016573	add	landing	css	.section-list	landing/static/assets/workshop.css
+AV-016574	add	landing	css	.section-list a	landing/static/assets/workshop.css
+AV-016575	add	landing	css	.section-list a:hover	landing/static/assets/workshop.css
+AV-016576	add	landing	css	.section-list nav	landing/static/assets/workshop.css
+AV-016577	add	landing	css	.section-list summary	landing/static/assets/workshop.css
+AV-016578	add	landing	css	.section-list summary::-webkit-details-marker	landing/static/assets/workshop.css
+AV-016579	add	landing	css	.section-list[open] svg	landing/static/assets/workshop.css
+AV-016580	add	landing	css	.workshop	landing/static/assets/workshop.css
+AV-016581	add	landing	css	.workshop .browse	landing/static/assets/workshop.css
+AV-016582	add	landing	css	.workshop .browse .browse-lead	landing/static/assets/workshop.css
+AV-016583	add	landing	css	.workshop .browse .browse-title	landing/static/assets/workshop.css
+AV-016584	add	landing	css	.workshop .browse .calc-form .tool-lead	landing/static/assets/workshop.css
+AV-016585	add	landing	css	.workshop .browse .calc-form :is(.tool-sample,.sample-notice)	landing/static/assets/workshop.css
+AV-016586	add	landing	css	.workshop .browse .calc-form-head :is(h1,h2)	landing/static/assets/workshop.css
+AV-016587	add	landing	css	.workshop .browse .calc-section summary h2	landing/static/assets/workshop.css
+AV-016588	add	landing	css	.workshop .browse .calc-section-body p	landing/static/assets/workshop.css
+AV-016589	add	landing	css	.workshop .browse .privacy p	landing/static/assets/workshop.css
+AV-016590	add	landing	css	.workshop .browse .road-form-title	landing/static/assets/workshop.css
+AV-016591	add	landing	css	.workshop .browse .road-options	landing/static/assets/workshop.css
+AV-016592	add	landing	css	.workshop .browse .road-options li	landing/static/assets/workshop.css
+AV-016593	add	landing	css	.workshop .browse .sheet-title	landing/static/assets/workshop.css
+AV-016594	add	landing	css	.workshop .browse .side-title	landing/static/assets/workshop.css
+AV-016595	add	landing	css	.workshop .browse .tip p	landing/static/assets/workshop.css
+AV-016596	add	landing	css	.workshop .browse .tool-error	landing/static/assets/workshop.css
+AV-016597	add	landing	css	.workshop .browse .tool-fallback	landing/static/assets/workshop.css
+AV-016598	add	landing	css	.workshop .browse .tool-form .tool-field label	landing/static/assets/workshop.css
+AV-016599	add	landing	css	.workshop .browse .tool-form[data-tool="etanol-ou-gasolina"] label	landing/static/assets/workshop.css
+AV-016600	add	landing	css	.workshop .browse .tool-hint	landing/static/assets/workshop.css
+AV-016601	add	landing	css	.workshop .browse .tool-input .tool-affix + input	landing/static/assets/workshop.css
+AV-016602	add	landing	css	.workshop .browse .tool-input :is(input,select)	landing/static/assets/workshop.css
+AV-016603	add	landing	css	.workshop .browse .tool-lead	landing/static/assets/workshop.css
+AV-016604	add	landing	css	.workshop .browse .tool-result .result-caption	landing/static/assets/workshop.css
+AV-016605	add	landing	css	.workshop .browse .tool-result .result-empty	landing/static/assets/workshop.css
+AV-016606	add	landing	css	.workshop .browse .tool-result .result-figure	landing/static/assets/workshop.css
+AV-016607	add	landing	css	.workshop .browse .tool-result .result-highlight	landing/static/assets/workshop.css
+AV-016608	add	landing	css	.workshop .browse .tool-result .result-note	landing/static/assets/workshop.css
+AV-016609	add	landing	css	.workshop .browse .tool-result .result-row	landing/static/assets/workshop.css
+AV-016610	add	landing	css	.workshop .browse .tool-result .result-value	landing/static/assets/workshop.css
+AV-016611	add	landing	css	.workshop .browse .tool-result :is(.result-highlight,.result-first)	landing/static/assets/workshop.css
+AV-016612	add	landing	css	.workshop .browse .tutorial p	landing/static/assets/workshop.css
+AV-016613	add	landing	css	.workshop .browse :is(.calc-form,.tool-form) .road-check .tool-hint	landing/static/assets/workshop.css
+AV-016614	add	landing	css	.workshop .browse :is(.calc-form,.tool-form) [hidden]:not([inert])	landing/static/assets/workshop.css
+AV-016615	add	landing	css	.workshop .browse :is(.tip,.privacy) p	landing/static/assets/workshop.css
+AV-016616	add	landing	css	.workshop .browse :is(.tool-actions,.side-list,.sheet-list,.sample,.tool-step,.result-box,.section-list) :focus-visible	landing/static/assets/workshop.css
+AV-016617	add	landing	css	.workshop .browse :is(.tool-sample,.sample-notice)	landing/static/assets/workshop.css
+AV-016618	add	landing	css	.workshop .browse :is(input,button,select,summary,[id])	landing/static/assets/workshop.css
+AV-016619	add	landing	css	.workshop .browse-body	landing/static/assets/workshop.css
+AV-016620	add	landing	css	.workshop .browse-head	landing/static/assets/workshop.css
+AV-016621	add	landing	css	.workshop .browse-main	landing/static/assets/workshop.css
+AV-016622	add	landing	css	.workshop .browse-side	landing/static/assets/workshop.css
+AV-016623	add	landing	css	.workshop .browse-side .side-list a:focus-visible	landing/static/assets/workshop.css
+AV-016624	add	landing	css	.workshop .browse-title span	landing/static/assets/workshop.css
+AV-016625	add	landing	css	.workshop .calc-clear	landing/static/assets/workshop.css
+AV-016626	add	landing	css	.workshop .calc-clear[hidden]	landing/static/assets/workshop.css
+AV-016627	add	landing	css	.workshop .calc-form	landing/static/assets/workshop.css
+AV-016628	add	landing	css	.workshop .calc-form .calc-form-head	landing/static/assets/workshop.css
+AV-016629	add	landing	css	.workshop .calc-form .road-freight	landing/static/assets/workshop.css
+AV-016630	add	landing	css	.workshop .calc-form .road-freight>.road-check	landing/static/assets/workshop.css
+AV-016631	add	landing	css	.workshop .calc-form .road-mode	landing/static/assets/workshop.css
+AV-016632	add	landing	css	.workshop .calc-form .tool-form .road-check	landing/static/assets/workshop.css
+AV-016633	add	landing	css	.workshop .calc-form .tool-form .road-combo	landing/static/assets/workshop.css
+AV-016634	add	landing	css	.workshop .calc-form .tool-form .tool-field.road-check	landing/static/assets/workshop.css
+AV-016635	add	landing	css	.workshop .calc-form .tool-form .tool-field:has(select)	landing/static/assets/workshop.css
+AV-016636	add	landing	css	.workshop .calc-form .tool-form>.tool-field	landing/static/assets/workshop.css
+AV-016637	add	landing	css	.workshop .calc-form .tool-form[data-tool="encher-o-tanque"]	landing/static/assets/workshop.css
+AV-016638	add	landing	css	.workshop .calc-form .tool-form[data-tool="encher-o-tanque"] .tool-field:has(select)	landing/static/assets/workshop.css
+AV-016639	add	landing	css	.workshop .calc-form form:not([data-tool="etanol-ou-gasolina"],[data-tool="encher-o-tanque"],[data-road-freight],.road-form)	landing/static/assets/workshop.css
+AV-016640	add	landing	css	.workshop .calc-form-head	landing/static/assets/workshop.css
+AV-016641	add	landing	css	.workshop .calc-form-head button	landing/static/assets/workshop.css
+AV-016642	add	landing	css	.workshop .calc-form>*	landing/static/assets/workshop.css
+AV-016643	add	landing	css	.workshop .calc-form>.tool-form	landing/static/assets/workshop.css
+AV-016644	add	landing	css	.workshop .calc-grid	landing/static/assets/workshop.css
+AV-016645	add	landing	css	.workshop .calc-grid .result-box .sample	landing/static/assets/workshop.css
+AV-016646	add	landing	css	.workshop .calc-grid:has(.page-share)	landing/static/assets/workshop.css
+AV-016647	add	landing	css	.workshop .calc-result	landing/static/assets/workshop.css
+AV-016648	add	landing	css	.workshop .calc-result .app-invite	landing/static/assets/workshop.css
+AV-016649	add	landing	css	.workshop .calc-result .app-invite .invite-map	landing/static/assets/workshop.css
+AV-016650	add	landing	css	.workshop .calc-result .invite-layout p	landing/static/assets/workshop.css
+AV-016651	add	landing	css	.workshop .calc-result .page-share	landing/static/assets/workshop.css
+AV-016652	add	landing	css	.workshop .calc-result .result-box	landing/static/assets/workshop.css
+AV-016653	add	landing	css	.workshop .calc-section	landing/static/assets/workshop.css
+AV-016654	add	landing	css	.workshop .calc-section a	landing/static/assets/workshop.css
+AV-016655	add	landing	css	.workshop .calc-section details[open] summary	landing/static/assets/workshop.css
+AV-016656	add	landing	css	.workshop .calc-section h2	landing/static/assets/workshop.css
+AV-016657	add	landing	css	.workshop .calc-section summary	landing/static/assets/workshop.css
+AV-016658	add	landing	css	.workshop .calc-section summary h2	landing/static/assets/workshop.css
+AV-016659	add	landing	css	.workshop .calc-section summary:hover	landing/static/assets/workshop.css
+AV-016660	add	landing	css	.workshop .calc-section-body li	landing/static/assets/workshop.css
+AV-016661	add	landing	css	.workshop .calc-section-body p	landing/static/assets/workshop.css
+AV-016662	add	landing	css	.workshop .calc-sections	landing/static/assets/workshop.css
+AV-016663	add	landing	css	.workshop .dial	landing/static/assets/workshop.css
+AV-016664	add	landing	css	.workshop .dial b	landing/static/assets/workshop.css
+AV-016665	add	landing	css	.workshop .field-heading	landing/static/assets/workshop.css
+AV-016666	add	landing	css	.workshop .field-heading span	landing/static/assets/workshop.css
+AV-016667	add	landing	css	.workshop .field-heading strong	landing/static/assets/workshop.css
+AV-016668	add	landing	css	.workshop .has-error .tool-result .result-empty	landing/static/assets/workshop.css
+AV-016669	add	landing	css	.workshop .has-icon :is(input,select)	landing/static/assets/workshop.css
+AV-016670	add	landing	css	.workshop .has-value .tool-result	landing/static/assets/workshop.css
+AV-016671	add	landing	css	.workshop .hero-art	landing/static/assets/workshop.css
+AV-016672	add	landing	css	.workshop .hero-art img	landing/static/assets/workshop.css
+AV-016673	add	landing	css	.workshop .hub-line	landing/static/assets/workshop.css
+AV-016674	add	landing	css	.workshop .legal-page	landing/static/assets/workshop.css
+AV-016675	add	landing	css	.workshop .legal-page>.shell	landing/static/assets/workshop.css
+AV-016676	add	landing	css	.workshop .legal-page>.shell>article	landing/static/assets/workshop.css
+AV-016677	add	landing	css	.workshop .live-box	landing/static/assets/workshop.css
+AV-016678	add	landing	css	.workshop .menu-toggle	landing/static/assets/workshop.css
+AV-016679	add	landing	css	.workshop .privacy	landing/static/assets/workshop.css
+AV-016680	add	landing	css	.workshop .privacy svg	landing/static/assets/workshop.css
+AV-016681	add	landing	css	.workshop .result-box	landing/static/assets/workshop.css
+AV-016682	add	landing	css	.workshop .result-box .privacy	landing/static/assets/workshop.css
+AV-016683	add	landing	css	.workshop .result-box .sample	landing/static/assets/workshop.css
+AV-016684	add	landing	css	.workshop .result-box.has-value:focus-visible	landing/static/assets/workshop.css
+AV-016685	add	landing	css	.workshop .result-box:focus	landing/static/assets/workshop.css
+AV-016686	add	landing	css	.workshop .result-box:focus-visible	landing/static/assets/workshop.css
+AV-016687	add	landing	css	.workshop .result-head	landing/static/assets/workshop.css
+AV-016688	add	landing	css	.workshop .result-head h2	landing/static/assets/workshop.css
+AV-016689	add	landing	css	.workshop .result-head h2 svg	landing/static/assets/workshop.css
+AV-016690	add	landing	css	.workshop .road-button:disabled	landing/static/assets/workshop.css
+AV-016691	add	landing	css	.workshop .road-check	landing/static/assets/workshop.css
+AV-016692	add	landing	css	.workshop .road-check .tool-hint	landing/static/assets/workshop.css
+AV-016693	add	landing	css	.workshop .road-check input	landing/static/assets/workshop.css
+AV-016694	add	landing	css	.workshop .road-facts	landing/static/assets/workshop.css
+AV-016695	add	landing	css	.workshop .road-form .road-button	landing/static/assets/workshop.css
+AV-016696	add	landing	css	.workshop .road-form .road-combo:has([aria-expanded=true])	landing/static/assets/workshop.css
+AV-016697	add	landing	css	.workshop .road-freight .road-button	landing/static/assets/workshop.css
+AV-016698	add	landing	css	.workshop .road-mode	landing/static/assets/workshop.css
+AV-016699	add	landing	css	.workshop .road-mode[hidden]	landing/static/assets/workshop.css
+AV-016700	add	landing	css	.workshop .road-modes	landing/static/assets/workshop.css
+AV-016701	add	landing	css	.workshop .road-modes input	landing/static/assets/workshop.css
+AV-016702	add	landing	css	.workshop .road-modes label	landing/static/assets/workshop.css
+AV-016703	add	landing	css	.workshop .road-modes legend	landing/static/assets/workshop.css
+AV-016704	add	landing	css	.workshop .road-options	landing/static/assets/workshop.css
+AV-016705	add	landing	css	.workshop .road-options li:is([aria-selected=true],:hover)	landing/static/assets/workshop.css
+AV-016706	add	landing	css	.workshop .road-result p	landing/static/assets/workshop.css
+AV-016707	add	landing	css	.workshop .road-share input	landing/static/assets/workshop.css
+AV-016708	add	landing	css	.workshop .rule-symbol	landing/static/assets/workshop.css
+AV-016709	add	landing	css	.workshop .sample	landing/static/assets/workshop.css
+AV-016710	add	landing	css	.workshop .sample-notice[hidden]	landing/static/assets/workshop.css
+AV-016711	add	landing	css	.workshop .sample[hidden]	landing/static/assets/workshop.css
+AV-016712	add	landing	css	.workshop .section-list	landing/static/assets/workshop.css
+AV-016713	add	landing	css	.workshop .sheet-list a	landing/static/assets/workshop.css
+AV-016714	add	landing	css	.workshop .sheet-list a[aria-current]	landing/static/assets/workshop.css
+AV-016715	add	landing	css	.workshop .sheet-list svg	landing/static/assets/workshop.css
+AV-016716	add	landing	css	.workshop .sheet-top	landing/static/assets/workshop.css
+AV-016717	add	landing	css	.workshop .shell>.section-list	landing/static/assets/workshop.css
+AV-016718	add	landing	css	.workshop .shell>.site-crumb	landing/static/assets/workshop.css
+AV-016719	add	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type)	landing/static/assets/workshop.css
+AV-016720	add	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before	landing/static/assets/workshop.css
+AV-016721	add	landing	css	.workshop .side-list	landing/static/assets/workshop.css
+AV-016722	add	landing	css	.workshop .side-list .side-icon	landing/static/assets/workshop.css
+AV-016723	add	landing	css	.workshop .side-list a	landing/static/assets/workshop.css
+AV-016724	add	landing	css	.workshop .side-list a:hover	landing/static/assets/workshop.css
+AV-016725	add	landing	css	.workshop .side-list a[aria-current]	landing/static/assets/workshop.css
+AV-016726	add	landing	css	.workshop .side-list a[aria-current]::after	landing/static/assets/workshop.css
+AV-016727	add	landing	css	.workshop .side-picker	landing/static/assets/workshop.css
+AV-016728	add	landing	css	.workshop .side-picker svg	landing/static/assets/workshop.css
+AV-016729	add	landing	css	.workshop .tip	landing/static/assets/workshop.css
+AV-016730	add	landing	css	.workshop .tip p	landing/static/assets/workshop.css
+AV-016731	add	landing	css	.workshop .tip svg	landing/static/assets/workshop.css
+AV-016732	add	landing	css	.workshop .tool-actions	landing/static/assets/workshop.css
+AV-016733	add	landing	css	.workshop .tool-actions .action	landing/static/assets/workshop.css
+AV-016734	add	landing	css	.workshop .tool-actions a	landing/static/assets/workshop.css
+AV-016735	add	landing	css	.workshop .tool-actions button.action	landing/static/assets/workshop.css
+AV-016736	add	landing	css	.workshop .tool-check	landing/static/assets/workshop.css
+AV-016737	add	landing	css	.workshop .tool-check input	landing/static/assets/workshop.css
+AV-016738	add	landing	css	.workshop .tool-field	landing/static/assets/workshop.css
+AV-016739	add	landing	css	.workshop .tool-field .fuel	landing/static/assets/workshop.css
+AV-016740	add	landing	css	.workshop .tool-field label	landing/static/assets/workshop.css
+AV-016741	add	landing	css	.workshop .tool-field label:has(.fuel)	landing/static/assets/workshop.css
+AV-016742	add	landing	css	.workshop .tool-field:has([aria-invalid=true]) .tool-error	landing/static/assets/workshop.css
+AV-016743	add	landing	css	.workshop .tool-form	landing/static/assets/workshop.css
+AV-016744	add	landing	css	.workshop .tool-form .tool-field .fuel	landing/static/assets/workshop.css
+AV-016745	add	landing	css	.workshop .tool-form .tool-field label:has(.fuel)	landing/static/assets/workshop.css
+AV-016746	add	landing	css	.workshop .tool-form button.action	landing/static/assets/workshop.css
+AV-016747	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field	landing/static/assets/workshop.css
+AV-016748	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field:has([aria-invalid=true])	landing/static/assets/workshop.css
+AV-016749	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field>.tool-input	landing/static/assets/workshop.css
+AV-016750	add	landing	css	.workshop .tool-input	landing/static/assets/workshop.css
+AV-016751	add	landing	css	.workshop .tool-input .tool-affix	landing/static/assets/workshop.css
+AV-016752	add	landing	css	.workshop .tool-input .tool-affix+input	landing/static/assets/workshop.css
+AV-016753	add	landing	css	.workshop .tool-input .tool-step	landing/static/assets/workshop.css
+AV-016754	add	landing	css	.workshop .tool-input .tool-unit	landing/static/assets/workshop.css
+AV-016755	add	landing	css	.workshop .tool-input :is(.tool-affix,.tool-unit)	landing/static/assets/workshop.css
+AV-016756	add	landing	css	.workshop .tool-input :is(input,select)	landing/static/assets/workshop.css
+AV-016757	add	landing	css	.workshop .tool-input input::placeholder	landing/static/assets/workshop.css
+AV-016758	add	landing	css	.workshop .tool-input input:focus-visible	landing/static/assets/workshop.css
+AV-016759	add	landing	css	.workshop .tool-input select	landing/static/assets/workshop.css
+AV-016760	add	landing	css	.workshop .tool-input select+svg	landing/static/assets/workshop.css
+AV-016761	add	landing	css	.workshop .tool-input select:focus-visible	landing/static/assets/workshop.css
+AV-016762	add	landing	css	.workshop .tool-input svg	landing/static/assets/workshop.css
+AV-016763	add	landing	css	.workshop .tool-input:focus-within	landing/static/assets/workshop.css
+AV-016764	add	landing	css	.workshop .tool-input:has(.tool-unit) input	landing/static/assets/workshop.css
+AV-016765	add	landing	css	.workshop .tool-input:has([aria-invalid=true])	landing/static/assets/workshop.css
+AV-016766	add	landing	css	.workshop .tool-input:hover	landing/static/assets/workshop.css
+AV-016767	add	landing	css	.workshop .tool-result	landing/static/assets/workshop.css
+AV-016768	add	landing	css	.workshop .tool-result .road-print	landing/static/assets/workshop.css
+AV-016769	add	landing	css	.workshop .topbar	landing/static/assets/workshop.css
+AV-016770	add	landing	css	.workshop .topbar .language-picker summary	landing/static/assets/workshop.css
+AV-016771	add	landing	css	.workshop .topbar .language-picker-code	landing/static/assets/workshop.css
+AV-016772	add	landing	css	.workshop .topbar .topbar-actions .hide-sm	landing/static/assets/workshop.css
+AV-016773	add	landing	css	.workshop .topbar :is(.nav-button,.pill-light,.topnav a)	landing/static/assets/workshop.css
+AV-016774	add	landing	css	.workshop .tutorial	landing/static/assets/workshop.css
+AV-016775	add	landing	css	.workshop .tutorial p	landing/static/assets/workshop.css
+AV-016776	add	landing	css	.workshop .tutorial strong	landing/static/assets/workshop.css
+AV-016777	add	landing	css	.workshop .tutorial[hidden]	landing/static/assets/workshop.css
+AV-016778	add	landing	css	.workshop :is(.action,.road-button)	landing/static/assets/workshop.css
+AV-016779	add	landing	css	.workshop :is(.action,.road-button):hover	landing/static/assets/workshop.css
+AV-016780	add	landing	css	.workshop :is(.calc-clear,.sample,.side-picker,.sheet-close,.section-list summary,summary):focus-visible	landing/static/assets/workshop.css
+AV-016781	add	landing	css	.workshop :is(.calc-clear,.sample,.tool-actions a):hover	landing/static/assets/workshop.css
+AV-016782	add	landing	css	.workshop :is(.calc-nav a,.calc-form-head h1,.calc-section h2,.side-picker)	landing/static/assets/workshop.css
+AV-016783	add	landing	css	.workshop [data-road-car]	landing/static/assets/workshop.css
+AV-016784	add	landing	css	.workshop [data-tool="etanol-ou-gasolina"] label[for^="campo-consumo"]	landing/static/assets/workshop.css
+AV-016785	add	landing	css	.workshop label:has(.fuel)	landing/static/assets/workshop.css
+AV-016786	add	landing	renderer	calculatorActions	landing/scripts/content/workshop.mjs
+AV-016787	add	landing	renderer	calculatorActions.tip	landing/scripts/content/workshop.mjs
+AV-016788	add	landing	renderer	calculatorResult	landing/scripts/content/workshop.mjs
+AV-016789	add	landing	renderer	calculatorShell	landing/scripts/content/workshop.mjs
+AV-016790	add	landing	renderer	calculatorShell.links	landing/scripts/content/workshop.mjs
+AV-016791	add	landing	renderer	calculatorShell.navigation	landing/scripts/content/workshop.mjs
+AV-016792	add	landing	renderer	dial	landing/scripts/content/workshop.mjs
+AV-016793	add	landing	renderer	fuelIcon	landing/scripts/content/workshop.mjs
+AV-016794	add	landing	renderer	start	landing/src/workshop.ts
+AV-016795	add	landing	renderer	start.refresh	landing/src/workshop.ts
+AV-016796	add	landing	token	--jade	landing/static/assets/workshop.css
+AV-016797	add	landing	token	--line-soft	landing/static/assets/workshop.css
+AV-016798	add	landing	token	--mint	landing/static/assets/workshop.css
+AV-016799	add	landing	token	--rule	landing/static/assets/workshop.css
+AV-016800	add	landing	token	--secondary	landing/static/assets/workshop.css

@@ -59,3 +59,8 @@ the API playground and the console without changing authentication.
 On two-column calculator pages from 64rem, center the app invitation,
 its Play link and the QR within the results column. Preserve shared
 campaign targets, the original stacked layout and all other placements.
+## B-BR-TOOLS-07 · Calculator workbench
+
+UC-TOOLS-07. A visitor can switch among calculators, see a localized rule before entering anything and explicitly try a labeled example. The tool reads existing deep links and official vehicle or trip choices before enabling examples. Typing, a selection, a prefill, validation errors and a result hide the example. Editing removes its label. Reset restores the initial UI. Examples use the same submit and validation path as manual inputs. No formula, station link or road-service policy changes.
+
+All seven routes keep real links, a single main heading, a mobile picker and the original no-script instructions. The optional official consumption search belongs next to the optional economy fields. Desktop results keep the centered station invitation. Only calculator pages request the four-size transparent illustration, workbench CSS and progressive enhancement module.
