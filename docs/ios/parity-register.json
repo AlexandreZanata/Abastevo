@@ -541,7 +541,12 @@
         "EvTripPlanning",
         "TankFillUseCase"
       ],
-      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz."
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "4ffe3e94313e",
+        "as": "equivalent",
+        "why": "NavigationDestination(plan:) already opens only a saved route plan, never a recorded or imported track."
+      }
     },
     "navigation": {
       "android": [
