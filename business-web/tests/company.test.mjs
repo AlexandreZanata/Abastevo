@@ -150,3 +150,17 @@ test('BR-GPS-016: an explicit stationary limit follows the policy, zero disables
   await c.save('EXPECTED', 'notice', read.notice_in_force_at, op, 0);
   assert.equal(writes()[0][1].stationary_hours, 0);
 });
+
+test('an isolated verification label requires a current decision and what was checked', async () => {
+  const { legalStatusText } = await load('legalpanel');
+  const decided = '2026-12-21T09:15:00Z', until = '2027-12-21T09:15:00Z';
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const review = { state: 'VERIFIED', decided, until, checked: 'Inscrição da empresa' };
+  assert.equal(legalStatusText(review, now), 'Verificado em 21/12/2026: Inscrição da empresa');
+  assert.equal(legalStatusText(review, Date.parse(until)), 'Verificação vencida');
+  assert.equal(legalStatusText({ ...review, state: 'DECLARED' }, now), 'Declarado pela empresa');
+  assert.equal(legalStatusText({ ...review, state: 'REVOKED' }, now), 'Revogado');
+  for (const bad of [{ checked: '' }, { decided: 'invalid' }, { until: 'invalid' }, { decided: until }]) {
+    assert.doesNotMatch(legalStatusText({ ...review, ...bad }, now), /Verificado em/);
+  }
+});

@@ -10,6 +10,12 @@ import (
 	base "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 )
 
+// Only a permitted member of the holder gets an actionable denial.
+type unverifiedHolder struct{}
+
+func (unverifiedHolder) Error() string { return "LEGAL_ENTITY_NOT_VERIFIED" }
+func (unverifiedHolder) Unwrap() error { return ErrDenied }
+
 // EvidenceRequest is a closed list. The claimed capacity is used to
 // minimize the initial request. Verified powers still control approval.
 type EvidenceRequest struct {
@@ -36,8 +42,11 @@ func (w workflow) openFor(c Command, memberID string) (Result, error) {
 		return Result{}, ErrMissing
 	}
 	e := w.Facts.Entities[c.Entity]
-	if !e.Verified || e.Organization == "" || e.Organization != member.Organization || e.Revision == "" || len(e.Establishment) != 14 {
+	if e.Organization == "" || e.Organization != member.Organization || e.Revision == "" || len(e.Establishment) != 14 {
 		return Result{}, ErrDenied
+	}
+	if !e.Verified {
+		return Result{}, unverifiedHolder{}
 	}
 	if c.Relation != Same && c.Relation != Branch && c.Relation != Mandate {
 		return Result{}, ErrInvalid

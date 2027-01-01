@@ -221,3 +221,16 @@ test('search reaches employee 1001 on the server, pages homonyms and cancels on 
   await searching;
   assert.deepEqual(ctrl.state.employees,[]);
 });
+
+test('a declaration alone does not verify the company for agreements', async () => {
+  const s = source({ async proposeAgreement() { throw new ApiError('conflict', 'LEGAL_ENTITY_NOT_VERIFIED'); } });
+  const ctrl = new AgreementsController(s.source, () => {});
+  const actor = authority(['agree.agreement.manage']);
+  ctrl.select(actor);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  await ctrl.propose(actor.organization.id, 's1', 'Synthetic name', '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z', [{ product: 'DIESEL_S10', unit: 'L', priceMilliBrl: 5999 }]);
+  assert.equal(ctrl.state.phase, 'failed');
+  assert.match(ctrl.state.message, /entidade legal verificada/i);
+  assert.match(ctrl.state.message, /declara/i);
+  assert.equal(ctrl.state.lastCode, '');
+});

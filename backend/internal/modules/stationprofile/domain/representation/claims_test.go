@@ -257,3 +257,19 @@ func TestMinimumEvidenceRequestFollowsRelationAndRequester(t *testing.T) {
 		}
 	}
 }
+
+func TestVerificationRefusalDoesNotRevealAnotherOrganization(t *testing.T) {
+	m := fixture(t)
+	e := m.Facts.Entities["a"]
+	e.Verified = false
+	m.Facts.Entities["a"] = e
+	if _, err := m.call("a", open(site)); err == nil || err.Error() != "LEGAL_ENTITY_NOT_VERIFIED" {
+		t.Fatal("wrong refusal for a declared entity", err)
+	}
+	m.fails("b", open(site), ErrDenied)
+	delete(m.Facts.Entities, "a")
+	m.fails("a", open(site), ErrDenied)
+	if len(m.Claims) > 0 || len(m.Audit) > 0 {
+		t.Fatal("unverified claim changed state")
+	}
+}

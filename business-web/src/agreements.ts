@@ -5,6 +5,7 @@ import { type Authority, isUuid, record } from './model.js';
 function agreementErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
+      case 'LEGAL_ENTITY_NOT_VERIFIED': return 'Este convênio exige uma entidade legal verificada. A declaração da empresa, sozinha, não confirma a verificação.';
       case 'OPERATION_ID_REUSED': return 'Identificador de operação já utilizado. Gere um novo comando.';
       case 'CONFLICT': return 'Registro alterado por outra operação. Atualize os dados e tente novamente.';
       case 'VALIDATION_FAILED': return 'Produto ou unidade fora dos termos negociados do convênio.';

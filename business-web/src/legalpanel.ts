@@ -5,6 +5,27 @@ import { controls } from './privatepanel.js';
 // A masked CPF has 14 characters too and stays as the server sent it.
 export const document14 = (v: string) => v.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, '$1.$2.$3/$4-$5');
 
+// Keep the formatter independent of route admission. The current entity
+// parser admits DECLARED and REVOKED only. A future private review summary
+// must carry its own valid decision, expiry and checked facts.
+type LegalStatus = { state: Entity['state'] } |
+  { state: 'VERIFIED'; checked: string; decided: string; until: string };
+
+export function legalStatusText(summary: LegalStatus, now: number): string {
+  if (summary.state === 'DECLARED') return 'Declarado pela empresa';
+  if (summary.state === 'REVOKED') return 'Revogado';
+  if (summary.state !== 'VERIFIED') return 'Sem verificação vigente';
+  const decided = Date.parse(summary.decided), until = Date.parse(summary.until);
+  const checked = summary.checked.trim();
+  if (!checked || [...checked].length > 280 || /[\p{Cc}\p{Cs}]/u.test(checked) ||
+      !Number.isFinite(now) || !Number.isFinite(decided) || !Number.isFinite(until) || decided > now || until <= decided) {
+    return 'Sem verificação vigente';
+  }
+  if (until <= now) return 'Verificação vencida';
+  const day = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(decided);
+  return 'Verificado em ' + day + ': ' + checked;
+}
+
 export function mountLegal(doc: Document, browser: Window, api: CompanyTransport, lost: (message: string) => void) {
   const { make, form, area, button, input, select, panel, title, heading, retry, update } = controls(doc, 'legal');
   title.textContent = 'CNPJ e estabelecimentos';
@@ -58,7 +79,7 @@ export function mountLegal(doc: Document, browser: Window, api: CompanyTransport
       button(row, '', 'Abrir', () => { void c.open(v.id); }).setAttribute('aria-label', 'Abrir ' + v.name);
     }
     detail.hidden = !item;
-    if (item) { name.textContent = item.name; facts.textContent = [HOLDER[item.kind], document14(state.full || item.identifier), item.state === 'DECLARED' ? 'Declarado pela empresa' : 'Revogado'].join(' · '); }
+    if (item) { name.textContent = item.name; facts.textContent = [HOLDER[item.kind], document14(state.full || item.identifier), legalStatusText(item, Date.now())].join(' · '); }
     reveal.hidden = !c.edits || item?.kind !== 'NATURAL_PERSON' || !!state.full; withdraw.hidden = !c.edits;
     houses.hidden = !c.houses; places.replaceChildren(); morePlaces.hidden = !state.morePlaces; extra.hidden = !c.edits;
     for (const v of state.places) {
