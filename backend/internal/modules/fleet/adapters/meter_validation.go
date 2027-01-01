@@ -51,6 +51,32 @@ func meterSeries(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, me
 	return out, nil
 }
 
+// segmentSeries is the series of the view's segment with what closed it. A
+// reset records the value read before it without a reading, so that value ends
+// the series as a valid member and no earlier reading may pass it. The final
+// reading of a removed meter is a member already, and a rollover closes at the
+// modulus, which every value is below.
+func segmentSeries(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, view app.MeterView) ([]seriesMember, error) {
+	members, err := meterSeries(ctx, db, scope, view.Reference.ID(), view.Segment.ID())
+	if err != nil || view.Period.Change != app.MeterReset || view.Period.ClosingValue == nil {
+		return members, err
+	}
+	closing := meter.Point{ID: view.Segment.ID(), Value: *view.Period.ClosingValue, OccurredAt: *view.Period.ClosedAt, ReceivedAt: *view.Period.ClosedAt}
+	return append(members, seriesMember{entry: meter.Entry{Point: closing, State: meter.Valid}}), nil
+}
+
+// fitsNeighbours reports whether the value of one member lies between the
+// closest valid members around it.
+func fitsNeighbours(members []seriesMember, id string) bool {
+	near := validNeighbours(members)[id]
+	for _, m := range members {
+		if m.entry.ID == id {
+			return (near[0] == nil || near[0].Value <= m.entry.Value) && (near[1] == nil || m.entry.Value <= near[1].Value)
+		}
+	}
+	return false
+}
+
 func seriesEntries(members []seriesMember) []meter.Entry {
 	out := make([]meter.Entry, len(members))
 	for i, m := range members {
@@ -115,7 +141,7 @@ func recordClassification(ctx context.Context, db syncapp.DBTX, scope kernel.Org
 // reevaluateSegment appends one REEVALUATION revision for every SUSPECT
 // reading whose final verdict changed.
 func reevaluateSegment(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, policy meter.Plausibility, view app.MeterView, operation string) error {
-	members, err := meterSeries(ctx, db, scope, view.Reference.ID(), view.Segment.ID())
+	members, err := segmentSeries(ctx, db, scope, view)
 	if err != nil {
 		return err
 	}

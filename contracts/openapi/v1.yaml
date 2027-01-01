@@ -33263,10 +33263,11 @@ paths:
       operationId: enterpriseMeterReadingHistory
       summary: List the reading history of a meter
       description: Dedicated current company cookie, exact Origin/CSRF and fleet.asset.read on the asset (SELF covers
-        an asset assigned to the member). Every reading of the open segment in series order (declared instant,
-        server receipt, identifier) with recorded and current state, flags, RETROACTIVE note, history revision,
-        supersession links in both directions and the reason of the latest person decision (EMP-METER-004,
-        B-BR-EMP-291). Optional current-state filter; cursors are bound to route, asset, meter, filter and limit.
+        an asset assigned to the member). Every reading of every segment in series order (declared instant, server
+        receipt, identifier), of a meter in service or removed, with its segment, recorded and current state, flags,
+        RETROACTIVE note, history revision, supersession links in both directions and the reason of the latest
+        person decision (EMP-METER-004, B-BR-EMP-291). meter describes a removed meter, which the latest route no
+        longer answers. Optional current-state filter; cursors are bound to route, asset, meter, filter and limit.
         Synthetic construction does not authorize production or real receipt retention.
       security:
       - CompanySessionCookie: []
@@ -33332,8 +33333,8 @@ paths:
       operationId: enterpriseMeterSuspectList
       summary: List the suspect readings of a meter
       description: Dedicated current company cookie, exact Origin/CSRF and meter.reading.correct covering the asset
-        (UNIT, COST_CENTRE and ASSET grants through its current allocation). The current SUSPECT readings of the
-        open segment in series order with their flags and their current valid neighbours, for a decision
+        (UNIT, COST_CENTRE and ASSET grants through its current allocation). The current SUSPECT readings of every
+        segment of a meter, in service or removed, in series order with their flags and their current valid neighbours, for a decision
         (EMP-METER-004, B-BR-EMP-291). Synthetic construction does not authorize production.
       security:
       - CompanySessionCookie: []
@@ -33399,15 +33400,17 @@ paths:
       operationId: enterpriseMeterReadingDecide
       summary: Supersede, void or confirm one meter reading
       description: Dedicated current company cookie, exact Origin/CSRF, fresh company proof, enabled capability and
-        meter.reading.correct covering the asset. One audited decision on one reading of the open segment at its
-        expected history revision (0 without history), with a reason. SUPERSEDE records a new reading (corrected
+        meter.reading.correct covering the asset. One audited decision on one reading of the open segment, or on
+        a SUSPECT reading of a closed one, at its expected history revision (0 without history), with a reason. SUPERSEDE records a new reading (corrected
         value of the stated kind, optional corrected declaration) and voids the original with a link; VOID makes it
         VOIDED; CONFIRM makes a SUSPECT reading with only IMPLAUSIBLE_RATE/FUTURE_INSTANT VALID; CONFIRM_ROLLOVER
         makes a POSSIBLE_ROLLOVER reading VALID in a new ROLLOVER segment opened at it and returns the boundary
         (EMP-METER-005; no modulus or no flag → VALIDATION_FAILED; segment anchors are not decided). Suspect neighbours
         are re-evaluated in the same transaction. VOIDED → READING_ALREADY_SUPERSEDED, installation opening or
         monotonicity confirmation → VALIDATION_FAILED, approved parent record → AMENDMENT_REQUIRED, stale revision
-        → CONFLICT. Same operation and digest returns the first result (EMP-METER-004, B-BR-EMP-286..290).
+        → CONFLICT. The value recorded at a closure bounds the readings of its segment, and a correction stays in
+        the segment of the reading it corrects. Same operation and digest returns the first result (EMP-METER-004,
+        B-BR-EMP-286..290).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -53558,12 +53561,51 @@ components:
       - id
       - value
       - occurred_at
+    EnterpriseMeterPeriod:
+      type: object
+      additionalProperties: false
+      description: One segment of a meter. closed_at, change and closing_value are null while it is open. closing_value
+        is the value recorded at the closure, the modulus for a rollover, and null for a replacement whose final
+        reading is unknown.
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        change:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESET
+          - REPLACE
+          - ROLLOVER
+          - null
+        closing_value:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]*)$
+          maxLength: 19
+      required:
+      - id
+      - opened_at
+      - closed_at
+      - change
+      - closing_value
     EnterpriseMeterHistoryItem:
       type: object
       additionalProperties: false
-      description: One reading of the open segment. state is the current state (latest history revision, else the
-        recorded classification); recorded_state is the immutable intake classification. previous_valid and next_valid
-        are the closest valid readings before and after it; the suspect list also repeats their ids.
+      description: One reading of a meter. state is the current state (latest history revision, else the recorded
+        classification); recorded_state is the immutable intake classification. previous_valid and next_valid are
+        the closest valid readings before and after it in the same segment; the suspect list also repeats their
+        ids. segment is the period of the meter in which the reading counts.
       properties:
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
@@ -53622,6 +53664,8 @@ components:
           oneOf:
           - $ref: '#/components/schemas/EnterpriseUUID'
           - type: 'null'
+        segment:
+          $ref: '#/components/schemas/EnterpriseMeterPeriod'
         occurred_at:
           type: string
           format: date-time
@@ -53704,6 +53748,8 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/EnterpriseMeterHistoryItem'
+        meter:
+          $ref: '#/components/schemas/EnterpriseMeterView'
         next_cursor:
           type: string
         evaluated_at:

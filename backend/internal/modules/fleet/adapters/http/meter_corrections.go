@@ -143,6 +143,7 @@ func projectHistoryItem(scope kernel.OrgScope, v app.MeterHistoryItem, suspects 
 	out["revision"] = v.Revision
 	out["superseded_by"], out["supersedes"], out["reason"] = nullable(v.SupersededBy), nullable(v.Supersedes), nullable(v.Reason)
 	out["previous_valid"], out["next_valid"] = projectNeighbour(v.Previous), projectNeighbour(v.Next)
+	out["segment"] = projectPeriod(v.Reading.Snapshot().Reference.Segment().ID(), v.Period)
 	if suspects {
 		id := func(n *app.MeterNeighbour) any {
 			if n == nil {
@@ -153,6 +154,17 @@ func projectHistoryItem(scope kernel.OrgScope, v app.MeterHistoryItem, suspects 
 		out["previous_reading_id"], out["next_reading_id"] = id(v.Previous), id(v.Next)
 	}
 	return out, nil
+}
+
+func projectPeriod(id string, v app.MeterPeriod) map[string]any {
+	out := map[string]any{"id": id, "opened_at": orgtime.FormatInstant(v.OpenedAt), "closed_at": nil, "change": nullable(string(v.Change)), "closing_value": nil}
+	if v.ClosedAt != nil {
+		out["closed_at"] = orgtime.FormatInstant(*v.ClosedAt)
+	}
+	if v.ClosingValue != nil {
+		out["closing_value"] = strconv.FormatInt(*v.ClosingValue, 10)
+	}
+	return out
 }
 
 func projectNeighbour(v *app.MeterNeighbour) any {
@@ -235,7 +247,13 @@ func RegisterMeterCorrections(router chi.Router, service app.MeterCorrectionServ
 					return nil, orgapi.Unavailable
 				}
 			}
-			return map[string]any{"items": items, "next_cursor": next, "evaluated_at": orgtime.FormatInstant(v.At), "data_mode": "SYNTHETIC"}, nil
+			answer := map[string]any{"items": items, "next_cursor": next, "evaluated_at": orgtime.FormatInstant(v.At), "data_mode": "SYNTHETIC"}
+			if v.Removed != nil {
+				if answer["meter"], e = projectMeter(p.Scope, *v.Removed); e != nil {
+					return nil, e
+				}
+			}
+			return answer, nil
 		}
 	}
 	history := list(MeterHistoryPath, false)

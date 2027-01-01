@@ -5022,9 +5022,10 @@ Evidence.
 
 - **B-BR-EMP-286 — One decision command per reading.** A member with
   `meter.reading.correct` covering the reading's asset decides one reading of
-  a meter's open segment through one company command naming the reading, the
-  expected current history revision of that reading (0 when it has none), a
-  decision `SUPERSEDE`, `VOID` or `CONFIRM`, and a reason (1 to 280
+  a meter's open segment, or a `SUSPECT` reading of a closed one, of a meter in
+  service or removed (BR-METER-011), through one company command naming the
+  reading, the expected current history revision of that reading (0 when it has
+  none), a decision `SUPERSEDE`, `VOID` or `CONFIRM`, and a reason (1 to 280
   characters, no control characters). A `SUPERSEDE` also states the meter
   kind and the corrected value in exact base units, and optionally a corrected
   declaration (instant, zone and offset together). The command needs fresh company proof,
@@ -5033,7 +5034,8 @@ Evidence.
   state check; a stale expected revision is `CONFLICT`; the segment's
   installation opening reading is its anchor and is refused
   `VALIDATION_FAILED` (replacement and reset belong to EMP-METER-005). A
-  reading of another organization, asset or meter is `NOT_FOUND`.
+  reading of another organization, asset or meter is `NOT_FOUND`, and so is a
+  `VALID` reading of a closed segment, which stays as the closing counted it.
 - **B-BR-EMP-287 — Supersession and void.** `SUPERSEDE` records a new
   reading with the corrected value and either the original declaration or a
   corrected one (instant, zone, offset), the deciding member as author, the
@@ -5043,6 +5045,10 @@ Evidence.
   changed otherwise; the new reading is classified by the EMP-METER-003
   validator against the series without the original, so a correction that
   still breaks monotonicity is stored `SUSPECT` and its flags are returned.
+  The corrected instant stays in the segment of the original
+  (`VALIDATION_FAILED` otherwise). In a segment closed by a reset the value
+  recorded before the reset is the last valid point of the series, so no
+  decision makes a higher reading `VALID`.
   `VOID` makes a `VALID` or `SUSPECT` reading `VOIDED` (cause `VOIDED`) with
   actor and reason. `VOIDED` is terminal; a reading is superseded at most
   once.
@@ -5072,17 +5078,24 @@ Evidence.
   changes, because no amendment consumer can apply it yet (EMP-PLAT-016 owns
   the kernel); a parent in any other review state is decided directly.
 - **B-BR-EMP-291 — History and suspect list.** The history of a meter lists
-  every reading of its open segment in series order with value, both
-  instants, origin, method, author, capture, recorded and current state,
+  every reading of every segment, of a meter in service or removed, in series
+  order with its segment (when it opened and, once closed, the instant, the
+  change and the value recorded then), value, both instants, origin, method,
+  author, capture, recorded and current state,
   flags, note, current revision, the supersession links in both directions
   and the reason of a person decision, filterable by current state, keyset
   paginated, under `fleet.asset.read` (SELF on an assigned asset included).
-  The suspect list returns the meter's `SUSPECT` readings with their flags and
-  their current valid neighbours, under `meter.reading.correct`.
+  The suspect list returns the meter's `SUSPECT` readings of every segment with
+  their flags and their current valid neighbours in the same segment, under
+  `meter.reading.correct`. The page of a removed meter also describes the meter,
+  because the latest route answers `NOT_FOUND` for it. The list of the meters of
+  an asset includes the removed ones with their last valid reading.
 - **BUC-EMP-145 — Correct a typing error.** A supervisor opens the suspect
   list, supersedes the wrong reading with the right value and a reason; the
   original stays visible as `VOIDED`, the correction becomes current, and
   readings that were suspect because of the error return to `VALID`.
+  The same holds when the odometer was reset or replaced before anyone looked:
+  the history shows both periods and the value read at the change.
 - **BUC-EMP-146 — Void a reading.** A supervisor voids a reading recorded for
   the wrong asset with a reason; it leaves the current value and usage and
   stays visible.
