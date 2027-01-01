@@ -690,6 +690,9 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 func TestFuelingIntakeDefaultRuntimeSignedTLSAcceptsAndReplays(t *testing.T) {
 	fx := meterIntakeHTTP(t)
 	fuelingGrants(t, fx.legalFixtureState)
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_work_orders,org_work_order_past_holds,org_maintenance_plans,org_maintenance_occurrences TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
+		t.Fatal(err)
+	}
 	var unit string
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_units WHERE org_id=$1`, fx.scope.OrgID().String()).Scan(&unit); err != nil {
 		t.Fatal(err)
