@@ -112,7 +112,13 @@ test('every landing page carries the shared footer hubs, with the forum link', (
     const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
     const pageFooter = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
     assert.equal(pageFooter, rel === 'index.html' ? footer : shared, `${rel} uses the shared footer`);
-    assert.equal((html.match(/href="\/forum\//g) || []).length, 1, `${rel} links /forum/ once, from the footer`);
+    assert.equal((pageFooter.match(/href="\/forum\//g) || []).length, 1, `${rel} has a single forum link in the footer`);
+    const tool = html.includes('data-calc-page');
+    for (const menu of ['hub-line', 'section-list']) {
+      const part = html.match(new RegExp(`class="${menu}"[\\s\\S]*?</nav>`))?.[0] || '';
+      if (tool) assert.equal((part.match(/href="\/forum\/"/g) || []).length, 1, `${rel} ${menu} links the forum once`);
+    }
+    assert.equal((html.match(/href="\/forum\//g) || []).length, tool ? 3 : 1, `${rel} has no other forum links`);
   }
 });
 

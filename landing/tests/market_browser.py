@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def check_layout(page, capture):
                 "document.documentElement.scrollWidth <= innerWidth"
             ), (route, width)
             assert page.locator(
-                ".road-jump a, .market-list a, .road-button, #localidade,"
+                ".road-jump a:visible, .market-list a, .road-button, #localidade,"
                 " .nav-button:visible, .topbar .pill-light:visible, .topnav a:visible"
             ).evaluate_all(
                 "els => els.every(e => e.getBoundingClientRect().height >= 44)"
@@ -71,7 +72,13 @@ def check_layout(page, capture):
     if capture:
         page.screenshot(path=capture / "zoom-200.png")
     page.goto("/mercado/mg/")
-    expect(page.locator(".market-list tbody a")).to_have_count(853)
+    source = page.request.get("/mercado/mg/").text()
+    static = source.split('class="market-list"')[1].split("</table>")[0]
+    assert len(set(re.findall(r'href="(/mercado/mg/[^/"]+/)"', static))) == 853
+    expect(page.locator(".pager span")).to_have_text("1–6 de 853 municípios")
+    expect(page.locator(".mesh path")).to_have_count(853)
+    page.locator(".pager button").last.click()
+    expect(page.locator(".pager span")).to_have_text("7–12 de 853 municípios")
     for key, area in (("brasil", "BR"), ("mt", "MT"), ("sorriso", "5107925")):
         page.goto(ROUTES[key])
         place = page.request.get("/v1/market/fleet/" + area).json()
@@ -95,7 +102,12 @@ def journey(page):
     )
     page.locator('.market-feature a[href="/mercado/"]').click()
     expect(page).to_have_url(origin + ROUTES["brasil"])
+    expect(page.locator("#state-list tbody tr")).to_have_count(6)
+    page.locator(".more-states").click()
+    expect(page.locator("#state-list tbody tr")).to_have_count(27)
     page.locator('.market-list a[href="/mercado/mt/"]').click()
+    page.locator("#town-find").fill("sorriso")
+    expect(page.locator("#map-town")).to_have_text("Sorriso")
     page.locator('.market-list a[href="/mercado/mt/sorriso/"]').click()
     expect(page).to_have_url(origin + ROUTES["sorriso"])
     api = page.request.get("/v1/market/fleet/5107925")

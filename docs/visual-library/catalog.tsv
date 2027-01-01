@@ -16236,3 +16236,1098 @@ AV-015713	add	admin-web	css	.admin-login .field:focus-within	admin-web/static/as
 AV-015714	add	admin-web	css	.admin-login .lp-hero-art img	admin-web/static/assets/admin.css
 AV-015715	add	admin-web	css	.admin-login .shell.lp-hero	admin-web/static/assets/admin.css
 AV-014731	retire	landing	css	.fleet-page .site-crumb:has(+ .market .market-stats):not(:has(a:nth-of-type(2)))	landing/static/assets/market.css
+AV-004281	retire	developer-web	css	.landing-home .hero .kicker	developer-web/static/assets/developers.css
+AV-004282	retire	developer-web	css	.landing-home .hero .lp-title	developer-web/static/assets/developers.css
+AV-015716	add	developer-web	css	.docs-layout article > section:first-child	developer-web/static/assets/developers.css
+AV-015717	add	developer-web	css	.docs-title p	developer-web/static/assets/developers.css
+AV-015718	add	developer-web	css	.landing-home:not(.portal) :is(.docs-bar-inner, main.shell)	developer-web/static/assets/developers.css
+AV-015719	add	developer-web	css	.landing-home:not(.portal) main.shell	developer-web/static/assets/developers.css
+AV-015720	add	developer-web	css	main.shell > .site-crumb + section	developer-web/static/assets/developers.css
+AV-015721	add	landing	asset	AC	landing/content/market-locators/AC.svg
+AV-015722	add	landing	asset	AL	landing/content/market-locators/AL.svg
+AV-015723	add	landing	asset	AM	landing/content/market-locators/AM.svg
+AV-015724	add	landing	asset	AP	landing/content/market-locators/AP.svg
+AV-015725	add	landing	asset	BA	landing/content/market-locators/BA.svg
+AV-015726	add	landing	asset	CE	landing/content/market-locators/CE.svg
+AV-015727	add	landing	asset	DF	landing/content/market-locators/DF.svg
+AV-015728	add	landing	asset	ES	landing/content/market-locators/ES.svg
+AV-015729	add	landing	asset	GO	landing/content/market-locators/GO.svg
+AV-015730	add	landing	asset	MA	landing/content/market-locators/MA.svg
+AV-015731	add	landing	asset	MG	landing/content/market-locators/MG.svg
+AV-015732	add	landing	asset	MS	landing/content/market-locators/MS.svg
+AV-015733	add	landing	asset	MT	landing/content/market-locators/MT.svg
+AV-015734	add	landing	asset	PA	landing/content/market-locators/PA.svg
+AV-015735	add	landing	asset	PB	landing/content/market-locators/PB.svg
+AV-015736	add	landing	asset	PE	landing/content/market-locators/PE.svg
+AV-015737	add	landing	asset	PI	landing/content/market-locators/PI.svg
+AV-015738	add	landing	asset	PR	landing/content/market-locators/PR.svg
+AV-015739	add	landing	asset	RJ	landing/content/market-locators/RJ.svg
+AV-015740	add	landing	asset	RN	landing/content/market-locators/RN.svg
+AV-015741	add	landing	asset	RO	landing/content/market-locators/RO.svg
+AV-015742	add	landing	asset	RR	landing/content/market-locators/RR.svg
+AV-015743	add	landing	asset	RS	landing/content/market-locators/RS.svg
+AV-015744	add	landing	asset	SC	landing/content/market-locators/SC.svg
+AV-015745	add	landing	asset	SE	landing/content/market-locators/SE.svg
+AV-015746	add	landing	asset	SP	landing/content/market-locators/SP.svg
+AV-015747	add	landing	asset	TO	landing/content/market-locators/TO.svg
+AV-015748	add	landing	asset	pin	landing/content/market-locators/pin.svg
+AV-015749	add	landing	asset	fleet-atv	landing/static/assets/fleet-atv.svg
+AV-015750	add	landing	asset	fleet-bus	landing/static/assets/fleet-bus.svg
+AV-015751	add	landing	asset	fleet-car	landing/static/assets/fleet-car.svg
+AV-015752	add	landing	asset	fleet-chassis	landing/static/assets/fleet-chassis.svg
+AV-015753	add	landing	asset	fleet-crawler	landing/static/assets/fleet-crawler.svg
+AV-015754	add	landing	asset	fleet-minibus	landing/static/assets/fleet-minibus.svg
+AV-015755	add	landing	asset	fleet-moped	landing/static/assets/fleet-moped.svg
+AV-015756	add	landing	asset	fleet-motorcycle	landing/static/assets/fleet-motorcycle.svg
+AV-015757	add	landing	asset	fleet-other	landing/static/assets/fleet-other.svg
+AV-015758	add	landing	asset	fleet-pickup	landing/static/assets/fleet-pickup.svg
+AV-015759	add	landing	asset	fleet-scooter	landing/static/assets/fleet-scooter.svg
+AV-015760	add	landing	asset	fleet-semi-trailer	landing/static/assets/fleet-semi-trailer.svg
+AV-015761	add	landing	asset	fleet-sidecar	landing/static/assets/fleet-sidecar.svg
+AV-015762	add	landing	asset	fleet-tractor-unit	landing/static/assets/fleet-tractor-unit.svg
+AV-015763	add	landing	asset	fleet-trailer	landing/static/assets/fleet-trailer.svg
+AV-015764	add	landing	asset	fleet-tram	landing/static/assets/fleet-tram.svg
+AV-015765	add	landing	asset	fleet-tricycle	landing/static/assets/fleet-tricycle.svg
+AV-015766	add	landing	asset	fleet-truck	landing/static/assets/fleet-truck.svg
+AV-015767	add	landing	asset	fleet-van	landing/static/assets/fleet-van.svg
+AV-015768	add	landing	asset	fleet-wagon	landing/static/assets/fleet-wagon.svg
+AV-015769	add	landing	asset	fleet-wheel-tractor	landing/static/assets/fleet-wheel-tractor.svg
+AV-015770	add	landing	asset	market-country	landing/static/assets/market-country.svg
+AV-015771	add	landing	css	.anchor-bar	landing/static/assets/market-country.css
+AV-015772	add	landing	css	.anchor-bar .full-tab	landing/static/assets/market-country.css
+AV-015773	add	landing	css	.anchor-bar .short-tab	landing/static/assets/market-country.css
+AV-015774	add	landing	css	.anchor-bar a>.fleet-icon	landing/static/assets/market-country.css
+AV-015775	add	landing	css	.country-opening .intro	landing/static/assets/market-country.css
+AV-015776	add	landing	css	.country-opening .market-results	landing/static/assets/market-country.css
+AV-015777	add	landing	css	.country-opening .market-results p	landing/static/assets/market-country.css
+AV-015778	add	landing	css	.country-opening .period	landing/static/assets/market-country.css
+AV-015779	add	landing	css	.country-opening .period i	landing/static/assets/market-country.css
+AV-015780	add	landing	css	.country-opening .period svg	landing/static/assets/market-country.css
+AV-015781	add	landing	css	.country-opening .road-rows li	landing/static/assets/market-country.css
+AV-015782	add	landing	css	.country-opening .road-rows li a	landing/static/assets/market-country.css
+AV-015783	add	landing	css	.country-opening .road-rows li span	landing/static/assets/market-country.css
+AV-015784	add	landing	css	.country-opening .road-rows li:is(:hover,:focus-within)	landing/static/assets/market-country.css
+AV-015785	add	landing	css	.country-opening .road-search-box	landing/static/assets/market-country.css
+AV-015786	add	landing	css	.country-opening .road-search-box .search-icon	landing/static/assets/market-country.css
+AV-015787	add	landing	css	.country-opening .road-search-box .submit-place	landing/static/assets/market-country.css
+AV-015788	add	landing	css	.country-opening .road-search-box .submit-place span	landing/static/assets/market-country.css
+AV-015789	add	landing	css	.country-opening .road-search-box input	landing/static/assets/market-country.css
+AV-015790	add	landing	css	.country-opening .road-search-box:focus-within	landing/static/assets/market-country.css
+AV-015791	add	landing	css	.country-opening .submit-place:hover	landing/static/assets/market-country.css
+AV-015792	add	landing	css	.country-opening :is(.submit-place,.state-choice select):focus-visible	landing/static/assets/market-country.css
+AV-015793	add	landing	css	.country-opening h1 span	landing/static/assets/market-country.css
+AV-015794	add	landing	css	.hub-line	landing/static/assets/market-country.css
+AV-015795	add	landing	css	.hub-line a	landing/static/assets/market-country.css
+AV-015796	add	landing	css	.hub-line a:hover	landing/static/assets/market-country.css
+AV-015797	add	landing	css	.hub-line a[aria-current]	landing/static/assets/market-country.css
+AV-015798	add	landing	css	.hub-line nav	landing/static/assets/market-country.css
+AV-015799	add	landing	css	.index-menu	landing/static/assets/market-country.css
+AV-015800	add	landing	css	.index-menu nav a	landing/static/assets/market-country.css
+AV-015801	add	landing	css	.market .country-opening	landing/static/assets/market-country.css
+AV-015802	add	landing	css	.market .country-opening .intro>p	landing/static/assets/market-country.css
+AV-015803	add	landing	css	.market .country-opening .road-search	landing/static/assets/market-country.css
+AV-015804	add	landing	css	.market .country-opening h1	landing/static/assets/market-country.css
+AV-015805	add	landing	css	.market .more-states:hover	landing/static/assets/market-country.css
+AV-015806	add	landing	css	.market .more-states[aria-expanded=true] svg	landing/static/assets/market-country.css
+AV-015807	add	landing	css	.market .reference-links	landing/static/assets/market-country.css
+AV-015808	add	landing	css	.market .reference-links h2#precos	landing/static/assets/market-country.css
+AV-015809	add	landing	css	.market .reference-links ul	landing/static/assets/market-country.css
+AV-015810	add	landing	css	.market .state-choice select:hover	landing/static/assets/market-country.css
+AV-015811	add	landing	css	.market .state-compare .more-states	landing/static/assets/market-country.css
+AV-015812	add	landing	css	.market .state-frame .market-list tbody tr :is(td,th)	landing/static/assets/market-country.css
+AV-015813	add	landing	css	.market .state-frame .market-list tbody tr td:last-child	landing/static/assets/market-country.css
+AV-015814	add	landing	css	.market .state-frame .market-list tbody tr td:nth-child(3)	landing/static/assets/market-country.css
+AV-015815	add	landing	css	.market .state-frame tbody td	landing/static/assets/market-country.css
+AV-015816	add	landing	css	.market .state-frame tbody th	landing/static/assets/market-country.css
+AV-015817	add	landing	css	.market-review	landing/static/assets/market-country.css
+AV-015818	add	landing	css	.market-review .anchor-bar .road-jump	landing/static/assets/market-country.css
+AV-015819	add	landing	css	.market-review .anchor-bar .road-jump a	landing/static/assets/market-country.css
+AV-015820	add	landing	css	.market-review .country-opening .road-search-box input:focus-visible	landing/static/assets/market-country.css
+AV-015821	add	landing	css	.market-review .fleet-controls button	landing/static/assets/market-country.css
+AV-015822	add	landing	css	.market-review .fleet-controls button[aria-pressed=true]	landing/static/assets/market-country.css
+AV-015823	add	landing	css	.market-review .fleet-controls label select	landing/static/assets/market-country.css
+AV-015824	add	landing	css	.market-review .fleet-data	landing/static/assets/market-country.css
+AV-015825	add	landing	css	.market-review .fleet-data tbody tr:last-child :is(th,td)	landing/static/assets/market-country.css
+AV-015826	add	landing	css	.market-review .fleet-data thead th	landing/static/assets/market-country.css
+AV-015827	add	landing	css	.market-review .fleet-head	landing/static/assets/market-country.css
+AV-015828	add	landing	css	.market-review .fleet-head p	landing/static/assets/market-country.css
+AV-015829	add	landing	css	.market-review .fleet-locate	landing/static/assets/market-country.css
+AV-015830	add	landing	css	.market-review .fleet-ranking table	landing/static/assets/market-country.css
+AV-015831	add	landing	css	.market-review .fleet-ranking tbody tr	landing/static/assets/market-country.css
+AV-015832	add	landing	css	.market-review .fleet-ranks .fleet-head	landing/static/assets/market-country.css
+AV-015833	add	landing	css	.market-review .fleet-ranks .fleet-locate	landing/static/assets/market-country.css
+AV-015834	add	landing	css	.market-review .fleet-ranks h3	landing/static/assets/market-country.css
+AV-015835	add	landing	css	.market-review .fleet-types	landing/static/assets/market-country.css
+AV-015836	add	landing	css	.market-review .fleet-types .fleet-head	landing/static/assets/market-country.css
+AV-015837	add	landing	css	.market-review .fleet-types .fleet-icon	landing/static/assets/market-country.css
+AV-015838	add	landing	css	.market-review .fleet-types table	landing/static/assets/market-country.css
+AV-015839	add	landing	css	.market-review .fleet-types tbody tr	landing/static/assets/market-country.css
+AV-015840	add	landing	css	.market-review .index-menu	landing/static/assets/market-country.css
+AV-015841	add	landing	css	.market-review .index-menu summary	landing/static/assets/market-country.css
+AV-015842	add	landing	css	.market-review .legal-page	landing/static/assets/market-country.css
+AV-015843	add	landing	css	.market-review .legal-page>.shell	landing/static/assets/market-country.css
+AV-015844	add	landing	css	.market-review .legal-page>.shell>article	landing/static/assets/market-country.css
+AV-015845	add	landing	css	.market-review .market	landing/static/assets/market-country.css
+AV-015846	add	landing	css	.market-review .market .fleet-controls	landing/static/assets/market-country.css
+AV-015847	add	landing	css	.market-review .market .fleet-controls button	landing/static/assets/market-country.css
+AV-015848	add	landing	css	.market-review .market .fleet-controls div	landing/static/assets/market-country.css
+AV-015849	add	landing	css	.market-review .market .fleet-controls label select	landing/static/assets/market-country.css
+AV-015850	add	landing	css	.market-review .market .fleet-controls select	landing/static/assets/market-country.css
+AV-015851	add	landing	css	.market-review .market .fleet-data	landing/static/assets/market-country.css
+AV-015852	add	landing	css	.market-review .market .fleet-head p	landing/static/assets/market-country.css
+AV-015853	add	landing	css	.market-review .market .fleet-history	landing/static/assets/market-country.css
+AV-015854	add	landing	css	.market-review .market .fleet-types button	landing/static/assets/market-country.css
+AV-015855	add	landing	css	.market-review .market .fleet-types table	landing/static/assets/market-country.css
+AV-015856	add	landing	css	.market-review .market .fleet-types tbody th	landing/static/assets/market-country.css
+AV-015857	add	landing	css	.market-review .market .fleet-types tbody tr	landing/static/assets/market-country.css
+AV-015858	add	landing	css	.market-review .market .fleet-types tbody tr:last-child	landing/static/assets/market-country.css
+AV-015859	add	landing	css	.market-review .market .road-jump	landing/static/assets/market-country.css
+AV-015860	add	landing	css	.market-review .market :is(.road-section,.road-source)	landing/static/assets/market-country.css
+AV-015861	add	landing	css	.market-review .market :is(.road-section,.road-source) h2	landing/static/assets/market-country.css
+AV-015862	add	landing	css	.market-review .market :is(.road-section,.road-source,.fleet-history,.market-invite)	landing/static/assets/market-country.css
+AV-015863	add	landing	css	.market-review .market :is(.state-compare,.fleet-ranks,.fleet-source)	landing/static/assets/market-country.css
+AV-015864	add	landing	css	.market-review .market-invite	landing/static/assets/market-country.css
+AV-015865	add	landing	css	.market-review .road-jump a	landing/static/assets/market-country.css
+AV-015866	add	landing	css	.market-review .road-jump a[aria-current]	landing/static/assets/market-country.css
+AV-015867	add	landing	css	.market-review .section-list	landing/static/assets/market-country.css
+AV-015868	add	landing	css	.market-review .section-list nav	landing/static/assets/market-country.css
+AV-015869	add	landing	css	.market-review .shell>.section-list	landing/static/assets/market-country.css
+AV-015870	add	landing	css	.market-review .shell>.site-crumb	landing/static/assets/market-country.css
+AV-015871	add	landing	css	.market-review .state-choice select	landing/static/assets/market-country.css
+AV-015872	add	landing	css	.reference-links a	landing/static/assets/market-country.css
+AV-015873	add	landing	css	.reference-links a svg	landing/static/assets/market-country.css
+AV-015874	add	landing	css	.reference-links li+li	landing/static/assets/market-country.css
+AV-015875	add	landing	css	.reference-links p	landing/static/assets/market-country.css
+AV-015876	add	landing	css	.section-list	landing/static/assets/market-country.css
+AV-015877	add	landing	css	.short-tab	landing/static/assets/market-country.css
+AV-015878	add	landing	css	.snapshot	landing/static/assets/market-country.css
+AV-015879	add	landing	css	.snapshot .map-link	landing/static/assets/market-country.css
+AV-015880	add	landing	css	.snapshot .map-link :is(img,.locator)	landing/static/assets/market-country.css
+AV-015881	add	landing	css	.snapshot .map-link span	landing/static/assets/market-country.css
+AV-015882	add	landing	css	.snapshot .map-link svg	landing/static/assets/market-country.css
+AV-015883	add	landing	css	.snapshot .map-link:hover :is(img,.locator)	landing/static/assets/market-country.css
+AV-015884	add	landing	css	.snapshot .map-link:hover span	landing/static/assets/market-country.css
+AV-015885	add	landing	css	.snapshot .market-stats	landing/static/assets/market-country.css
+AV-015886	add	landing	css	.snapshot .market-stats dd	landing/static/assets/market-country.css
+AV-015887	add	landing	css	.snapshot .market-stats dt	landing/static/assets/market-country.css
+AV-015888	add	landing	css	.snapshot .market-stats dt svg	landing/static/assets/market-country.css
+AV-015889	add	landing	css	.snapshot .market-stats small	landing/static/assets/market-country.css
+AV-015890	add	landing	css	.snapshot .market-stats::after	landing/static/assets/market-country.css
+AV-015891	add	landing	css	.snapshot .market-stats>div	landing/static/assets/market-country.css
+AV-015892	add	landing	css	.snapshot .market-stats>div:first-child	landing/static/assets/market-country.css
+AV-015893	add	landing	css	.snapshot .market-stats>div:first-child dd	landing/static/assets/market-country.css
+AV-015894	add	landing	css	.snapshot .market-stats>div:first-child dt	landing/static/assets/market-country.css
+AV-015895	add	landing	css	.snapshot .market-stats>div:last-child	landing/static/assets/market-country.css
+AV-015896	add	landing	css	.snapshot .market-stats>div:not(:first-child)	landing/static/assets/market-country.css
+AV-015897	add	landing	css	.snapshot .market-stats>div:nth-child(n+2)	landing/static/assets/market-country.css
+AV-015898	add	landing	css	.snapshot .market-stats>div:nth-child(n+2) dd	landing/static/assets/market-country.css
+AV-015899	add	landing	css	.snapshot-head	landing/static/assets/market-country.css
+AV-015900	add	landing	css	.snapshot-head .flag	landing/static/assets/market-country.css
+AV-015901	add	landing	css	.snapshot-head a	landing/static/assets/market-country.css
+AV-015902	add	landing	css	.snapshot-head a svg	landing/static/assets/market-country.css
+AV-015903	add	landing	css	.snapshot-head a:hover	landing/static/assets/market-country.css
+AV-015904	add	landing	css	.state-choice	landing/static/assets/market-country.css
+AV-015905	add	landing	css	.state-choice svg	landing/static/assets/market-country.css
+AV-015906	add	landing	css	.state-compare .fleet-head	landing/static/assets/market-country.css
+AV-015907	add	landing	css	.state-compare .state-choice select	landing/static/assets/market-country.css
+AV-015908	add	landing	css	.state-frame	landing/static/assets/market-country.css
+AV-015909	add	landing	css	.state-frame table	landing/static/assets/market-country.css
+AV-015910	add	landing	css	.state-frame table :is(th,td)	landing/static/assets/market-country.css
+AV-015911	add	landing	css	.state-frame table :is(th,td):last-child	landing/static/assets/market-country.css
+AV-015912	add	landing	css	.state-frame tbody	landing/static/assets/market-country.css
+AV-015913	add	landing	css	.state-frame tbody td:last-child	landing/static/assets/market-country.css
+AV-015914	add	landing	css	.state-frame tbody th	landing/static/assets/market-country.css
+AV-015915	add	landing	css	.state-frame tbody tr	landing/static/assets/market-country.css
+AV-015916	add	landing	css	.state-frame tbody tr:first-child	landing/static/assets/market-country.css
+AV-015917	add	landing	css	.state-frame tbody tr:hover	landing/static/assets/market-country.css
+AV-015918	add	landing	css	.state-frame td:before	landing/static/assets/market-country.css
+AV-015919	add	landing	css	.state-frame th a	landing/static/assets/market-country.css
+AV-015920	add	landing	css	.state-frame th a::after	landing/static/assets/market-country.css
+AV-015921	add	landing	css	.state-frame th a:focus-visible	landing/static/assets/market-country.css
+AV-015922	add	landing	css	.state-frame th span	landing/static/assets/market-country.css
+AV-015923	add	landing	css	.state-frame th svg	landing/static/assets/market-country.css
+AV-015924	add	landing	css	.state-frame th:first-child	landing/static/assets/market-country.css
+AV-015925	add	landing	css	.state-frame thead	landing/static/assets/market-country.css
+AV-015926	add	landing	css	.state-frame thead th	landing/static/assets/market-country.css
+AV-015927	add	landing	css	.state-tools	landing/static/assets/market-country.css
+AV-015928	add	landing	css	:is(.section-list,.index-menu)	landing/static/assets/market-country.css
+AV-015929	add	landing	css	:is(.section-list,.index-menu) a	landing/static/assets/market-country.css
+AV-015930	add	landing	css	:is(.section-list,.index-menu) a:is(:hover,[aria-current])	landing/static/assets/market-country.css
+AV-015931	add	landing	css	:is(.section-list,.index-menu) nav	landing/static/assets/market-country.css
+AV-015932	add	landing	css	:is(.section-list,.index-menu) summary	landing/static/assets/market-country.css
+AV-015933	add	landing	css	:is(.section-list,.index-menu) summary::-webkit-details-marker	landing/static/assets/market-country.css
+AV-015934	add	landing	css	:is(.section-list,.index-menu)[open] svg	landing/static/assets/market-country.css
+AV-015935	add	landing	css	#modelos	landing/static/assets/market-models.css
+AV-015936	add	landing	css	.catalog-controls	landing/static/assets/market-models.css
+AV-015937	add	landing	css	.catalog-controls :is(input,select)	landing/static/assets/market-models.css
+AV-015938	add	landing	css	.catalog-controls :is(select,input)	landing/static/assets/market-models.css
+AV-015939	add	landing	css	.catalog-controls label	landing/static/assets/market-models.css
+AV-015940	add	landing	css	.catalog-controls label:last-child svg	landing/static/assets/market-models.css
+AV-015941	add	landing	css	.catalog-controls select	landing/static/assets/market-models.css
+AV-015942	add	landing	css	.catalog-controls svg	landing/static/assets/market-models.css
+AV-015943	add	landing	css	.catalog-nav:hover	landing/static/assets/market-models.css
+AV-015944	add	landing	css	.catalog-total	landing/static/assets/market-models.css
+AV-015945	add	landing	css	.catalog-total a	landing/static/assets/market-models.css
+AV-015946	add	landing	css	.catalog-total a:hover	landing/static/assets/market-models.css
+AV-015947	add	landing	css	.distribution	landing/static/assets/market-models.css
+AV-015948	add	landing	css	.distribution.city-mode .geo-list::before	landing/static/assets/market-models.css
+AV-015949	add	landing	css	.distribution:has(.geo-graphic[hidden])	landing/static/assets/market-models.css
+AV-015950	add	landing	css	.geo-graphic	landing/static/assets/market-models.css
+AV-015951	add	landing	css	.geo-graphic:has(.geo-svg svg) + .geo-detail .uf tbody tr	landing/static/assets/market-models.css
+AV-015952	add	landing	css	.geo-info	landing/static/assets/market-models.css
+AV-015953	add	landing	css	.geo-list	landing/static/assets/market-models.css
+AV-015954	add	landing	css	.geo-list .share	landing/static/assets/market-models.css
+AV-015955	add	landing	css	.geo-list meter	landing/static/assets/market-models.css
+AV-015956	add	landing	css	.geo-list meter::-moz-meter-bar	landing/static/assets/market-models.css
+AV-015957	add	landing	css	.geo-list meter::-webkit-meter-bar	landing/static/assets/market-models.css
+AV-015958	add	landing	css	.geo-list meter::-webkit-meter-optimum-value	landing/static/assets/market-models.css
+AV-015959	add	landing	css	.geo-list td:last-child	landing/static/assets/market-models.css
+AV-015960	add	landing	css	.geo-more[aria-expanded=true] svg	landing/static/assets/market-models.css
+AV-015961	add	landing	css	.geo-svg path	landing/static/assets/market-models.css
+AV-015962	add	landing	css	.geo-svg path.active	landing/static/assets/market-models.css
+AV-015963	add	landing	css	.geo-svg path:focus-visible	landing/static/assets/market-models.css
+AV-015964	add	landing	css	.geo-svg svg	landing/static/assets/market-models.css
+AV-015965	add	landing	css	.geo-tabs	landing/static/assets/market-models.css
+AV-015966	add	landing	css	.geo-tabs button	landing/static/assets/market-models.css
+AV-015967	add	landing	css	.identity p	landing/static/assets/market-models.css
+AV-015968	add	landing	css	.identity p strong	landing/static/assets/market-models.css
+AV-015969	add	landing	css	.lightbox button	landing/static/assets/market-models.css
+AV-015970	add	landing	css	.lightbox button:hover	landing/static/assets/market-models.css
+AV-015971	add	landing	css	.lightbox img	landing/static/assets/market-models.css
+AV-015972	add	landing	css	.lightbox p	landing/static/assets/market-models.css
+AV-015973	add	landing	css	.lightbox::backdrop	landing/static/assets/market-models.css
+AV-015974	add	landing	css	.maker	landing/static/assets/market-models.css
+AV-015975	add	landing	css	.maker img	landing/static/assets/market-models.css
+AV-015976	add	landing	css	.maker img[src*="chevrolet."]	landing/static/assets/market-models.css
+AV-015977	add	landing	css	.maker img[src*="honda."]	landing/static/assets/market-models.css
+AV-015978	add	landing	css	.market .fleet-ranking.profile-ranking :is(tbody,thead) tr	landing/static/assets/market-models.css
+AV-015979	add	landing	css	.market .fleet-ranking.profile-ranking tbody th	landing/static/assets/market-models.css
+AV-015980	add	landing	css	.market .fleet-ranking.profile-ranking tbody tr	landing/static/assets/market-models.css
+AV-015981	add	landing	css	.market .market-rankings:has(.profile-ranking) .fleet-ranking tbody tr	landing/static/assets/market-models.css
+AV-015982	add	landing	css	.market .model-head	landing/static/assets/market-models.css
+AV-015983	add	landing	css	.market .model-head h3	landing/static/assets/market-models.css
+AV-015984	add	landing	css	.market .profile-ranking .model-link	landing/static/assets/market-models.css
+AV-015985	add	landing	css	.market .profile-ranking .model-link::after	landing/static/assets/market-models.css
+AV-015986	add	landing	css	.market .profile-ranking tbody th	landing/static/assets/market-models.css
+AV-015987	add	landing	css	.market .profile-ranking tbody tr td	landing/static/assets/market-models.css
+AV-015988	add	landing	css	.market .profile-ranking tbody tr td:first-of-type	landing/static/assets/market-models.css
+AV-015989	add	landing	css	.market .profile-ranking tbody tr td:last-child	landing/static/assets/market-models.css
+AV-015990	add	landing	css	.market .profile-ranking tbody tr:has(.model-link) td.one-vehicle:first-of-type::after	landing/static/assets/market-models.css
+AV-015991	add	landing	css	.market .profile-ranking tbody tr:has(.model-link) td:first-of-type::after	landing/static/assets/market-models.css
+AV-015992	add	landing	css	.market .profile-ranking tbody tr:has(.model-link) td:last-child	landing/static/assets/market-models.css
+AV-015993	add	landing	css	.market .profile-ranking tbody tr:not(:has(img)) td:first-of-type	landing/static/assets/market-models.css
+AV-015994	add	landing	css	.market-rankings:has(.profile-ranking)	landing/static/assets/market-models.css
+AV-015995	add	landing	css	.measurements	landing/static/assets/market-models.css
+AV-015996	add	landing	css	.measurements dd span	landing/static/assets/market-models.css
+AV-015997	add	landing	css	.measurements dt	landing/static/assets/market-models.css
+AV-015998	add	landing	css	.measurements>div	landing/static/assets/market-models.css
+AV-015999	add	landing	css	.measurements>div+div	landing/static/assets/market-models.css
+AV-016000	add	landing	css	.measurements>div:first-child	landing/static/assets/market-models.css
+AV-016001	add	landing	css	.measurements>div:first-child dd	landing/static/assets/market-models.css
+AV-016002	add	landing	css	.measurements>div:last-child	landing/static/assets/market-models.css
+AV-016003	add	landing	css	.measurements>div:nth-child(2)	landing/static/assets/market-models.css
+AV-016004	add	landing	css	.model-head	landing/static/assets/market-models.css
+AV-016005	add	landing	css	.model-head a	landing/static/assets/market-models.css
+AV-016006	add	landing	css	.model-head a svg	landing/static/assets/market-models.css
+AV-016007	add	landing	css	.model-index .more-models	landing/static/assets/market-models.css
+AV-016008	add	landing	css	.model-index .more-models:hover	landing/static/assets/market-models.css
+AV-016009	add	landing	css	.model-index header	landing/static/assets/market-models.css
+AV-016010	add	landing	css	.model-link>.model-next	landing/static/assets/market-models.css
+AV-016011	add	landing	css	.model-link>img	landing/static/assets/market-models.css
+AV-016012	add	landing	css	.model-link>span	landing/static/assets/market-models.css
+AV-016013	add	landing	css	.model-link>span small	landing/static/assets/market-models.css
+AV-016014	add	landing	css	.model-link>svg	landing/static/assets/market-models.css
+AV-016015	add	landing	css	.models-page .distribution:not(:has(.geo-graphic:not([hidden])))	landing/static/assets/market-models.css
+AV-016016	add	landing	css	.models-page .identity	landing/static/assets/market-models.css
+AV-016017	add	landing	css	.models-page .identity h1	landing/static/assets/market-models.css
+AV-016018	add	landing	css	.models-page .legal-page>.shell	landing/static/assets/market-models.css
+AV-016019	add	landing	css	.models-page .model-index h1	landing/static/assets/market-models.css
+AV-016020	add	landing	css	.models-page .period	landing/static/assets/market-models.css
+AV-016021	add	landing	css	.models-page .period i	landing/static/assets/market-models.css
+AV-016022	add	landing	css	.models-page .period svg	landing/static/assets/market-models.css
+AV-016023	add	landing	css	.models-page .profile .year-note	landing/static/assets/market-models.css
+AV-016024	add	landing	css	.models-page .profile-section h2	landing/static/assets/market-models.css
+AV-016025	add	landing	css	.models-page .section-list	landing/static/assets/market-models.css
+AV-016026	add	landing	css	.models-page .shell>.site-crumb	landing/static/assets/market-models.css
+AV-016027	add	landing	css	.models-page .shell>.site-crumb a	landing/static/assets/market-models.css
+AV-016028	add	landing	css	.models-page .shell>.site-crumb:has(a+a)	landing/static/assets/market-models.css
+AV-016029	add	landing	css	.models-page .shell>.site-crumb:has(a+a) :is(strong,a)	landing/static/assets/market-models.css
+AV-016030	add	landing	css	.models-page .shell>.site-crumb:has(a+a) a::before	landing/static/assets/market-models.css
+AV-016031	add	landing	css	.models-page .shell>.site-crumb:has(a+a) a:first-child	landing/static/assets/market-models.css
+AV-016032	add	landing	css	.models-page .shell>.site-crumb:has(a+a) strong	landing/static/assets/market-models.css
+AV-016033	add	landing	css	.models-page .summary-title	landing/static/assets/market-models.css
+AV-016034	add	landing	css	.models-page .summary-title .flag	landing/static/assets/market-models.css
+AV-016035	add	landing	css	.models-page .summary-title h2	landing/static/assets/market-models.css
+AV-016036	add	landing	css	.models-page .vehicle-card div	landing/static/assets/market-models.css
+AV-016037	add	landing	css	.models-page .vehicle-card div::after	landing/static/assets/market-models.css
+AV-016038	add	landing	css	.models-page .vehicle-card div>:is(span:first-child,strong)	landing/static/assets/market-models.css
+AV-016039	add	landing	css	.models-page .vehicle-card span	landing/static/assets/market-models.css
+AV-016040	add	landing	css	.models-page .vehicle-card strong	landing/static/assets/market-models.css
+AV-016041	add	landing	css	.models-page .vehicle-intro	landing/static/assets/market-models.css
+AV-016042	add	landing	css	.models-page .vehicle-intro h1	landing/static/assets/market-models.css
+AV-016043	add	landing	css	.models-page .vehicle-intro p	landing/static/assets/market-models.css
+AV-016044	add	landing	css	.models-page .vehicle-intro:not(:has(figure))	landing/static/assets/market-models.css
+AV-016045	add	landing	css	.models-page .vehicle-intro:not(:has(figure)) .identity	landing/static/assets/market-models.css
+AV-016046	add	landing	css	.models-page .vehicle-intro:not(:has(figure)) .profile-actions	landing/static/assets/market-models.css
+AV-016047	add	landing	css	.models-page :is(.catalog-nav,.profile-links a,.catalog-total a)	landing/static/assets/market-models.css
+AV-016048	add	landing	css	.models-page :is(.profile,.model-index)	landing/static/assets/market-models.css
+AV-016049	add	landing	css	.models-page :is(.profile,.model-index) :is(button,a,select,input):focus-visible	landing/static/assets/market-models.css
+AV-016050	add	landing	css	.models-page :is(.profile,.model-index) :is(h1,h2,h3)	landing/static/assets/market-models.css
+AV-016051	add	landing	css	.models-page :is(.profile,.model-index) :is(p,h1,h2,h3,dl,dd,figure)	landing/static/assets/market-models.css
+AV-016052	add	landing	css	.models-page :is(.profile,.model-index) [hidden]	landing/static/assets/market-models.css
+AV-016053	add	landing	css	.models-page :is(.profile,.model-index) button	landing/static/assets/market-models.css
+AV-016054	add	landing	css	.models-page :is(.profile,.model-index) p	landing/static/assets/market-models.css
+AV-016055	add	landing	css	.models-page :is(.profile-section,.model-index) p	landing/static/assets/market-models.css
+AV-016056	add	landing	css	.models-page main #distribuicao	landing/static/assets/market-models.css
+AV-016057	add	landing	css	.models-page main .profile-section	landing/static/assets/market-models.css
+AV-016058	add	landing	css	.open-image span	landing/static/assets/market-models.css
+AV-016059	add	landing	css	.open-image:hover span	landing/static/assets/market-models.css
+AV-016060	add	landing	css	.profile .geo-list tbody td	landing/static/assets/market-models.css
+AV-016061	add	landing	css	.profile .geo-list tbody th span	landing/static/assets/market-models.css
+AV-016062	add	landing	css	.profile .geo-list.city tbody th	landing/static/assets/market-models.css
+AV-016063	add	landing	css	.profile .geo-list.city tbody th span	landing/static/assets/market-models.css
+AV-016064	add	landing	css	.profile .geo-more	landing/static/assets/market-models.css
+AV-016065	add	landing	css	.profile .geo-more:hover	landing/static/assets/market-models.css
+AV-016066	add	landing	css	.profile .lightbox	landing/static/assets/market-models.css
+AV-016067	add	landing	css	.profile .measurements dd	landing/static/assets/market-models.css
+AV-016068	add	landing	css	.profile .measurements>div:first-child dd	landing/static/assets/market-models.css
+AV-016069	add	landing	css	.profile .model-source a	landing/static/assets/market-models.css
+AV-016070	add	landing	css	.profile .model-source>div	landing/static/assets/market-models.css
+AV-016071	add	landing	css	.profile .profile-title	landing/static/assets/market-models.css
+AV-016072	add	landing	css	.profile .profile-title p	landing/static/assets/market-models.css
+AV-016073	add	landing	css	.profile .vehicle-grid	landing/static/assets/market-models.css
+AV-016074	add	landing	css	.profile .vehicle-grid:has(.vehicle-card:only-child)	landing/static/assets/market-models.css
+AV-016075	add	landing	css	.profile :is(th,td)	landing/static/assets/market-models.css
+AV-016076	add	landing	css	.profile table	landing/static/assets/market-models.css
+AV-016077	add	landing	css	.profile table :is(td,th)	landing/static/assets/market-models.css
+AV-016078	add	landing	css	.profile table thead th	landing/static/assets/market-models.css
+AV-016079	add	landing	css	.profile tbody td:last-child	landing/static/assets/market-models.css
+AV-016080	add	landing	css	.profile tbody th	landing/static/assets/market-models.css
+AV-016081	add	landing	css	.profile tbody tr	landing/static/assets/market-models.css
+AV-016082	add	landing	css	.profile tbody tr:is(:hover,.active)	landing/static/assets/market-models.css
+AV-016083	add	landing	css	.profile th:first-child	landing/static/assets/market-models.css
+AV-016084	add	landing	css	.profile thead th	landing/static/assets/market-models.css
+AV-016085	add	landing	css	.profile-actions	landing/static/assets/market-models.css
+AV-016086	add	landing	css	.profile-actions .dark-button	landing/static/assets/market-models.css
+AV-016087	add	landing	css	.profile-actions .dark-button:hover	landing/static/assets/market-models.css
+AV-016088	add	landing	css	.profile-actions .soft-button:hover	landing/static/assets/market-models.css
+AV-016089	add	landing	css	.profile-actions a	landing/static/assets/market-models.css
+AV-016090	add	landing	css	.profile-actions svg	landing/static/assets/market-models.css
+AV-016091	add	landing	css	.profile-links a:hover	landing/static/assets/market-models.css
+AV-016092	add	landing	css	.profile-ranking .model-link	landing/static/assets/market-models.css
+AV-016093	add	landing	css	.profile-ranking .model-link img	landing/static/assets/market-models.css
+AV-016094	add	landing	css	.profile-ranking .model-link:focus-visible	landing/static/assets/market-models.css
+AV-016095	add	landing	css	.profile-ranking .model-link:not(:has(img))	landing/static/assets/market-models.css
+AV-016096	add	landing	css	.profile-ranking tbody .market-rank	landing/static/assets/market-models.css
+AV-016097	add	landing	css	.profile-ranking tbody th	landing/static/assets/market-models.css
+AV-016098	add	landing	css	.profile-ranking tbody th>.market-rank+span:last-child	landing/static/assets/market-models.css
+AV-016099	add	landing	css	.profile-ranking tbody tr:has(.model-link)	landing/static/assets/market-models.css
+AV-016100	add	landing	css	.profile-ranking tbody tr:has(.model-link):is(:focus-within,:hover)	landing/static/assets/market-models.css
+AV-016101	add	landing	css	.profile-ranking tbody tr:is(:focus-within,:hover) .model-link	landing/static/assets/market-models.css
+AV-016102	add	landing	css	.profile-title	landing/static/assets/market-models.css
+AV-016103	add	landing	css	.summary-title	landing/static/assets/market-models.css
+AV-016104	add	landing	css	.summary-title .period svg	landing/static/assets/market-models.css
+AV-016105	add	landing	css	.vehicle-card	landing/static/assets/market-models.css
+AV-016106	add	landing	css	.vehicle-card img	landing/static/assets/market-models.css
+AV-016107	add	landing	css	.vehicle-card span	landing/static/assets/market-models.css
+AV-016108	add	landing	css	.vehicle-card strong	landing/static/assets/market-models.css
+AV-016109	add	landing	css	.vehicle-card svg	landing/static/assets/market-models.css
+AV-016110	add	landing	css	.vehicle-card:hover	landing/static/assets/market-models.css
+AV-016111	add	landing	css	.vehicle-card>div	landing/static/assets/market-models.css
+AV-016112	add	landing	css	.vehicle-frame	landing/static/assets/market-models.css
+AV-016113	add	landing	css	.vehicle-frame .open-image	landing/static/assets/market-models.css
+AV-016114	add	landing	css	.vehicle-frame .open-image img	landing/static/assets/market-models.css
+AV-016115	add	landing	css	.vehicle-frame figcaption	landing/static/assets/market-models.css
+AV-016116	add	landing	css	.vehicle-grid	landing/static/assets/market-models.css
+AV-016117	add	landing	css	.vehicle-intro .maker	landing/static/assets/market-models.css
+AV-016118	add	landing	css	.vehicle-intro .maker img	landing/static/assets/market-models.css
+AV-016119	add	landing	css	.vehicle-intro:not(:has(figure)) .identity > :not(.profile-actions)	landing/static/assets/market-models.css
+AV-016120	add	landing	css	.year-axis	landing/static/assets/market-models.css
+AV-016121	add	landing	css	.year-axis span	landing/static/assets/market-models.css
+AV-016122	add	landing	css	.year-axis span:first-child	landing/static/assets/market-models.css
+AV-016123	add	landing	css	.year-axis span:last-child:not(:first-child)	landing/static/assets/market-models.css
+AV-016124	add	landing	css	.year-bars	landing/static/assets/market-models.css
+AV-016125	add	landing	css	.year-bars button	landing/static/assets/market-models.css
+AV-016126	add	landing	css	.year-bars button[aria-pressed=true] i	landing/static/assets/market-models.css
+AV-016127	add	landing	css	.year-bars i	landing/static/assets/market-models.css
+AV-016128	add	landing	css	.year-chart	landing/static/assets/market-models.css
+AV-016129	add	landing	css	.year-readout	landing/static/assets/market-models.css
+AV-016130	add	landing	css	.year-table	landing/static/assets/market-models.css
+AV-016131	add	landing	css	.year-tabs	landing/static/assets/market-models.css
+AV-016132	add	landing	css	.year-tabs button	landing/static/assets/market-models.css
+AV-016133	add	landing	css	:is(.geo-tabs,.year-tabs) button	landing/static/assets/market-models.css
+AV-016134	add	landing	css	:is(.geo-tabs,.year-tabs) button[aria-pressed="true"]	landing/static/assets/market-models.css
+AV-016135	add	landing	css	html:has(.lightbox[open])	landing/static/assets/market-models.css
+AV-016136	add	landing	css	.city-frame .no-hit	landing/static/assets/market-region.css
+AV-016137	add	landing	css	.city-frame .no-hit button	landing/static/assets/market-region.css
+AV-016138	add	landing	css	.city-frame tbody td:nth-of-type(1)::before	landing/static/assets/market-region.css
+AV-016139	add	landing	css	.city-frame tbody td:nth-of-type(2)::before	landing/static/assets/market-region.css
+AV-016140	add	landing	css	.city-frame tbody td:nth-of-type(3)::before	landing/static/assets/market-region.css
+AV-016141	add	landing	css	.map-info	landing/static/assets/market-region.css
+AV-016142	add	landing	css	.map-info .open-town	landing/static/assets/market-region.css
+AV-016143	add	landing	css	.map-info b	landing/static/assets/market-region.css
+AV-016144	add	landing	css	.map-info span	landing/static/assets/market-region.css
+AV-016145	add	landing	css	.map-info svg	landing/static/assets/market-region.css
+AV-016146	add	landing	css	.map-info>div	landing/static/assets/market-region.css
+AV-016147	add	landing	css	.map-legend	landing/static/assets/market-region.css
+AV-016148	add	landing	css	.map-legend i	landing/static/assets/market-region.css
+AV-016149	add	landing	css	.map-title	landing/static/assets/market-region.css
+AV-016150	add	landing	css	.map-title span	landing/static/assets/market-region.css
+AV-016151	add	landing	css	.map-title strong	landing/static/assets/market-region.css
+AV-016152	add	landing	css	.market .country-opening.mid-name h1	landing/static/assets/market-region.css
+AV-016153	add	landing	css	.market .country-opening.short-name h1	landing/static/assets/market-region.css
+AV-016154	add	landing	css	.market .country-opening.wide-name h1	landing/static/assets/market-region.css
+AV-016155	add	landing	css	.mesh path	landing/static/assets/market-region.css
+AV-016156	add	landing	css	.mesh path.selected	landing/static/assets/market-region.css
+AV-016157	add	landing	css	.mesh svg	landing/static/assets/market-region.css
+AV-016158	add	landing	css	.pager	landing/static/assets/market-region.css
+AV-016159	add	landing	css	.pager button	landing/static/assets/market-region.css
+AV-016160	add	landing	css	.pager button svg	landing/static/assets/market-region.css
+AV-016161	add	landing	css	.pager button:disabled	landing/static/assets/market-region.css
+AV-016162	add	landing	css	.pager button:not(:disabled):hover	landing/static/assets/market-region.css
+AV-016163	add	landing	css	.pager>div	landing/static/assets/market-region.css
+AV-016164	add	landing	css	.region-page .city-frame .market-list :is(td,th)	landing/static/assets/market-region.css
+AV-016165	add	landing	css	.region-page .city-frame .market-list :is(td,th):first-child	landing/static/assets/market-region.css
+AV-016166	add	landing	css	.region-page .city-frame .market-list :is(td,th):last-child	landing/static/assets/market-region.css
+AV-016167	add	landing	css	.region-page .city-frame .market-list :is(th,td)	landing/static/assets/market-region.css
+AV-016168	add	landing	css	.region-page .city-frame .market-list a	landing/static/assets/market-region.css
+AV-016169	add	landing	css	.region-page .city-frame .market-list tbody th	landing/static/assets/market-region.css
+AV-016170	add	landing	css	.region-page .city-frame .market-list tbody tr td:first-of-type	landing/static/assets/market-region.css
+AV-016171	add	landing	css	.region-page .city-frame .market-list td	landing/static/assets/market-region.css
+AV-016172	add	landing	css	.region-page .city-frame .market-list th span	landing/static/assets/market-region.css
+AV-016173	add	landing	css	.region-page .city-frame .market-list th svg	landing/static/assets/market-region.css
+AV-016174	add	landing	css	.region-page .city-frame .market-list thead th	landing/static/assets/market-region.css
+AV-016175	add	landing	css	.region-page .city-frame tbody tr	landing/static/assets/market-region.css
+AV-016176	add	landing	css	.region-page .city-frame th a	landing/static/assets/market-region.css
+AV-016177	add	landing	css	.region-page .city-frame th a[aria-current]	landing/static/assets/market-region.css
+AV-016178	add	landing	css	.region-page .city-frame th span	landing/static/assets/market-region.css
+AV-016179	add	landing	css	.region-page .city-frame tr td.loss	landing/static/assets/market-region.css
+AV-016180	add	landing	css	.region-page .city-frame tr.active	landing/static/assets/market-region.css
+AV-016181	add	landing	css	.region-page .city-frame tr.active th span	landing/static/assets/market-region.css
+AV-016182	add	landing	css	.region-page .country-opening .intro>p	landing/static/assets/market-region.css
+AV-016183	add	landing	css	.region-page .country-opening h1	landing/static/assets/market-region.css
+AV-016184	add	landing	css	.region-page .country-opening h1 span	landing/static/assets/market-region.css
+AV-016185	add	landing	css	.region-page .country-opening.mid-name h1	landing/static/assets/market-region.css
+AV-016186	add	landing	css	.region-page .country-opening.short-name h1	landing/static/assets/market-region.css
+AV-016187	add	landing	css	.region-page .country-opening.wide-name h1	landing/static/assets/market-region.css
+AV-016188	add	landing	css	.region-page .intro p strong	landing/static/assets/market-region.css
+AV-016189	add	landing	css	.region-page .market .country-opening	landing/static/assets/market-region.css
+AV-016190	add	landing	css	.region-page .market-stats small.loss	landing/static/assets/market-region.css
+AV-016191	add	landing	css	.region-page .section-list	landing/static/assets/market-region.css
+AV-016192	add	landing	css	.region-page .shell>.section-list	landing/static/assets/market-region.css
+AV-016193	add	landing	css	.region-page .shell>.site-crumb	landing/static/assets/market-region.css
+AV-016194	add	landing	css	.region-page .site-crumb :is(a:not(:last-of-type),strong)	landing/static/assets/market-region.css
+AV-016195	add	landing	css	.region-page .site-crumb a:last-of-type	landing/static/assets/market-region.css
+AV-016196	add	landing	css	.region-page .site-crumb a:last-of-type::before	landing/static/assets/market-region.css
+AV-016197	add	landing	css	.region-page .site-crumb a:last-of-type:hover	landing/static/assets/market-region.css
+AV-016198	add	landing	css	.region-page .snapshot .map-link .locator	landing/static/assets/market-region.css
+AV-016199	add	landing	css	.region-page .snapshot-head	landing/static/assets/market-region.css
+AV-016200	add	landing	css	.region-page .state-choice svg	landing/static/assets/market-region.css
+AV-016201	add	landing	css	.region-page .state-link	landing/static/assets/market-region.css
+AV-016202	add	landing	css	.region-page .state-link:hover	landing/static/assets/market-region.css
+AV-016203	add	landing	css	.region-page .town-area .data-note	landing/static/assets/market-region.css
+AV-016204	add	landing	css	.region-page .town-area .fleet-head	landing/static/assets/market-region.css
+AV-016205	add	landing	css	.region-page .town-area .fleet-head p	landing/static/assets/market-region.css
+AV-016206	add	landing	css	.region-page .town-area .state-link	landing/static/assets/market-region.css
+AV-016207	add	landing	css	.region-page .town-area [hidden]	landing/static/assets/market-region.css
+AV-016208	add	landing	css	.region-page .town-map	landing/static/assets/market-region.css
+AV-016209	add	landing	css	.region-page .town-query input:focus-visible	landing/static/assets/market-region.css
+AV-016210	add	landing	css	.region-page .town-tools select	landing/static/assets/market-region.css
+AV-016211	add	landing	css	.region-page .town-tools[hidden]	landing/static/assets/market-region.css
+AV-016212	add	landing	css	.region-page .uf-tag	landing/static/assets/market-region.css
+AV-016213	add	landing	css	.state-link svg	landing/static/assets/market-region.css
+AV-016214	add	landing	css	.town-area .open-town	landing/static/assets/market-region.css
+AV-016215	add	landing	css	.town-area .open-town:hover	landing/static/assets/market-region.css
+AV-016216	add	landing	css	.town-area[data-uf="DF"] .map-legend	landing/static/assets/market-region.css
+AV-016217	add	landing	css	.town-area[data-uf="DF"] .mesh path.selected	landing/static/assets/market-region.css
+AV-016218	add	landing	css	.town-layout	landing/static/assets/market-region.css
+AV-016219	add	landing	css	.town-layout:has(.town-map[hidden])	landing/static/assets/market-region.css
+AV-016220	add	landing	css	.town-map	landing/static/assets/market-region.css
+AV-016221	add	landing	css	.town-map .mesh	landing/static/assets/market-region.css
+AV-016222	add	landing	css	.town-query	landing/static/assets/market-region.css
+AV-016223	add	landing	css	.town-query input	landing/static/assets/market-region.css
+AV-016224	add	landing	css	.town-query svg	landing/static/assets/market-region.css
+AV-016225	add	landing	css	.town-query:focus-within	landing/static/assets/market-region.css
+AV-016226	add	landing	css	.town-tools	landing/static/assets/market-region.css
+AV-016227	add	landing	css	.town-tools select	landing/static/assets/market-region.css
+AV-016228	add	landing	css	.town-tools select:focus-visible	landing/static/assets/market-region.css
+AV-016229	add	landing	css	.fleet-data .type-art	landing/static/assets/market-tables.css
+AV-016230	add	landing	css	.landing-home:has(.topbar .language-picker) .hero .lp-hero	landing/static/assets/national-pump.css
+AV-016231	add	landing	renderer	countryNav	landing/scripts/content/market-country.mjs
+AV-016232	add	landing	renderer	countryOpening	landing/scripts/content/market-country.mjs
+AV-016233	add	landing	renderer	countryPrices	landing/scripts/content/market-country.mjs
+AV-016234	add	landing	renderer	flag	landing/scripts/content/market-country.mjs
+AV-016235	add	landing	renderer	hub	landing/scripts/content/market-country.mjs
+AV-016236	add	landing	renderer	links	landing/scripts/content/market-country.mjs
+AV-016237	add	landing	renderer	orderMenu	landing/scripts/content/market-country.mjs
+AV-016238	add	landing	renderer	pathIcon	landing/scripts/content/market-country.mjs
+AV-016239	add	landing	renderer	routeBar	landing/scripts/content/market-country.mjs
+AV-016240	add	landing	renderer	select	landing/scripts/content/market-country.mjs
+AV-016241	add	landing	renderer	stateTable	landing/scripts/content/market-country.mjs
+AV-016242	add	landing	renderer	stateTable.rows	landing/scripts/content/market-country.mjs
+AV-016243	add	landing	renderer	locator	landing/scripts/content/market-region.mjs
+AV-016244	add	landing	renderer	regionalPage	landing/scripts/content/market-region.mjs
+AV-016245	add	landing	renderer	regionalPage.directory	landing/scripts/content/market-region.mjs
+AV-016246	add	landing	renderer	regionalPage.intro	landing/scripts/content/market-region.mjs
+AV-016247	add	landing	renderer	regionalPage.opening	landing/scripts/content/market-region.mjs
+AV-016248	add	landing	renderer	regionalPage.rows	landing/scripts/content/market-region.mjs
+AV-016249	add	landing	renderer	regionalPage.stateLink	landing/scripts/content/market-region.mjs
+AV-016250	add	landing	renderer	ranking.heading	landing/scripts/content/market.mjs
+AV-016251	add	landing	renderer	types.rows.picture	landing/scripts/content/market.mjs
+AV-016252	add	landing	renderer	card	landing/scripts/content/model-pages.mjs
+AV-016253	add	landing	renderer	details	landing/scripts/content/model-pages.mjs
+AV-016254	add	landing	renderer	directory	landing/scripts/content/model-pages.mjs
+AV-016255	add	landing	renderer	directory.options	landing/scripts/content/model-pages.mjs
+AV-016256	add	landing	renderer	geography	landing/scripts/content/model-pages.mjs
+AV-016257	add	landing	renderer	geography.rows	landing/scripts/content/model-pages.mjs
+AV-016258	add	landing	renderer	heading	landing/scripts/content/model-pages.mjs
+AV-016259	add	landing	renderer	illustration	landing/scripts/content/model-pages.mjs
+AV-016260	add	landing	renderer	modelLink	landing/scripts/content/model-pages.mjs
+AV-016261	add	landing	renderer	photo	landing/scripts/content/model-pages.mjs
+AV-016262	add	landing	renderer	renderModel	landing/scripts/content/model-pages.mjs
+AV-016263	add	landing	renderer	timeline	landing/scripts/content/model-pages.mjs
+AV-016264	add	landing	renderer	draw	landing/src/market-country.ts
+AV-016265	add	landing	renderer	all	landing/src/market-models.ts
+AV-016266	add	landing	renderer	explore	landing/src/market-models.ts
+AV-016267	add	landing	renderer	explore.draw	landing/src/market-models.ts
+AV-016268	add	landing	renderer	locations	landing/src/market-models.ts
+AV-016269	add	landing	renderer	locations.draw	landing/src/market-models.ts
+AV-016270	add	landing	renderer	locations.map	landing/src/market-models.ts
+AV-016271	add	landing	renderer	locations.map.paint	landing/src/market-models.ts
+AV-016272	add	landing	renderer	locations.map.path	landing/src/market-models.ts
+AV-016273	add	landing	renderer	q	landing/src/market-models.ts
+AV-016274	add	landing	renderer	tabs	landing/src/market-models.ts
+AV-016275	add	landing	renderer	timeline	landing/src/market-models.ts
+AV-016276	add	landing	renderer	timeline.bars	landing/src/market-models.ts
+AV-016277	add	landing	renderer	timeline.button	landing/src/market-models.ts
+AV-016278	add	landing	renderer	timeline.choose	landing/src/market-models.ts
+AV-016279	add	landing	renderer	timeline.label	landing/src/market-models.ts
+AV-016280	add	landing	renderer	timeline.stamp	landing/src/market-models.ts
+AV-016281	add	landing	renderer	timeline.value	landing/src/market-models.ts
+AV-016282	add	landing	renderer	directory	landing/src/market-region.ts
+AV-016283	add	landing	renderer	directory.draw	landing/src/market-region.ts
+AV-016284	add	landing	renderer	directory.draw.path	landing/src/market-region.ts
+AV-016285	add	landing	renderer	directory.draw.svg	landing/src/market-region.ts
+AV-016286	add	landing	renderer	directory.paint	landing/src/market-region.ts
+AV-016287	add	landing	renderer	directory.show	landing/src/market-region.ts
+AV-016288	add	landing	renderer	element	landing/src/market-region.ts
+AV-016289	add	landing	renderer	makeRow	landing/src/market-region.ts
+AV-016290	add	landing	renderer	makeRow.anchor	landing/src/market-region.ts
+AV-016291	add	landing	renderer	makeRow.header	landing/src/market-region.ts
+AV-016292	add	landing	renderer	makeRow.rank	landing/src/market-region.ts
+AV-016293	add	landing	renderer	makeRow.row	landing/src/market-region.ts
+AV-016294	add	landing	token	--face	landing/static/assets/market-country.css
+AV-016295	add	landing	token	--green	landing/static/assets/market-country.css
+AV-016296	add	landing	token	--head	landing/static/assets/market-country.css
+AV-016297	add	landing	token	--jade	landing/static/assets/market-country.css
+AV-016298	add	landing	token	--line-soft	landing/static/assets/market-country.css
+AV-016299	add	landing	token	--muted	landing/static/assets/market-country.css
+AV-016300	add	landing	token	--pad	landing/static/assets/market-country.css
+AV-016301	add	landing	token	--rule	landing/static/assets/market-country.css
+AV-016302	add	landing	token	--space	landing/static/assets/market-country.css
+AV-016303	add	landing	token	--text-2	landing/static/assets/market-country.css
+AV-016304	add	landing	token	--muted	landing/static/assets/market-models.css
+AV-016305	add	landing	asset	market-arrow	landing/static/assets/market-arrow.svg
+AV-016306	add	landing	asset	market-mt	landing/static/assets/market-mt.svg
+AV-016307	add	landing	css	#comparacao form button[type=submit]:after	landing/static/assets/market-explorer.css
+AV-016308	add	landing	css	.choice	landing/static/assets/market-explorer.css
+AV-016309	add	landing	css	.choice :is(svg,img)	landing/static/assets/market-explorer.css
+AV-016310	add	landing	css	.choice img	landing/static/assets/market-explorer.css
+AV-016311	add	landing	css	.choice svg:last-child	landing/static/assets/market-explorer.css
+AV-016312	add	landing	css	.compare-header	landing/static/assets/market-explorer.css
+AV-016313	add	landing	css	.detail-title a	landing/static/assets/market-explorer.css
+AV-016314	add	landing	css	.detail-title a svg	landing/static/assets/market-explorer.css
+AV-016315	add	landing	css	.detail-title a:hover	landing/static/assets/market-explorer.css
+AV-016316	add	landing	css	.geo-label	landing/static/assets/market-explorer.css
+AV-016317	add	landing	css	.identity	landing/static/assets/market-explorer.css
+AV-016318	add	landing	css	.identity a	landing/static/assets/market-explorer.css
+AV-016319	add	landing	css	.identity a:hover	landing/static/assets/market-explorer.css
+AV-016320	add	landing	css	.identity img	landing/static/assets/market-explorer.css
+AV-016321	add	landing	css	.identity small	landing/static/assets/market-explorer.css
+AV-016322	add	landing	css	.method-grid	landing/static/assets/market-explorer.css
+AV-016323	add	landing	css	.method-grid a	landing/static/assets/market-explorer.css
+AV-016324	add	landing	css	.method-grid svg	landing/static/assets/market-explorer.css
+AV-016325	add	landing	css	.mp-action	landing/static/assets/market-explorer.css
+AV-016326	add	landing	css	.mp-detail [data-gain]	landing/static/assets/market-explorer.css
+AV-016327	add	landing	css	.mp-detail [data-loss]	landing/static/assets/market-explorer.css
+AV-016328	add	landing	css	.mp-example	landing/static/assets/market-explorer.css
+AV-016329	add	landing	css	.mp-example .sample-scene	landing/static/assets/market-explorer.css
+AV-016330	add	landing	css	.mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016331	add	landing	css	.mp-example img	landing/static/assets/market-explorer.css
+AV-016332	add	landing	css	.mp-explanation	landing/static/assets/market-explorer.css
+AV-016333	add	landing	css	.mp-explanation svg	landing/static/assets/market-explorer.css
+AV-016334	add	landing	css	.mp-filters button:after	landing/static/assets/market-explorer.css
+AV-016335	add	landing	css	.mp-list b	landing/static/assets/market-explorer.css
+AV-016336	add	landing	css	.mp-list small	landing/static/assets/market-explorer.css
+AV-016337	add	landing	css	.mp-map-head	landing/static/assets/market-explorer.css
+AV-016338	add	landing	css	.mp-map-head .count	landing/static/assets/market-explorer.css
+AV-016339	add	landing	css	.mp-map-head .count:not(:empty)	landing/static/assets/market-explorer.css
+AV-016340	add	landing	css	.mp-scroll [data-gain]	landing/static/assets/market-explorer.css
+AV-016341	add	landing	css	.mp-scroll [data-loss]	landing/static/assets/market-explorer.css
+AV-016342	add	landing	css	.mp-table	landing/static/assets/market-explorer.css
+AV-016343	add	landing	css	.pro-page #comparacao	landing/static/assets/market-explorer.css
+AV-016344	add	landing	css	.pro-page #comparacao form	landing/static/assets/market-explorer.css
+AV-016345	add	landing	css	.pro-page #comparacao form>.mp-action	landing/static/assets/market-explorer.css
+AV-016346	add	landing	css	.pro-page #conta	landing/static/assets/market-explorer.css
+AV-016347	add	landing	css	.pro-page #conta .ma-intro	landing/static/assets/market-explorer.css
+AV-016348	add	landing	css	.pro-page #conta .ma-intro h2	landing/static/assets/market-explorer.css
+AV-016349	add	landing	css	.pro-page #metodologia	landing/static/assets/market-explorer.css
+AV-016350	add	landing	css	.pro-page #regions	landing/static/assets/market-explorer.css
+AV-016351	add	landing	css	.pro-page #regions .picked	landing/static/assets/market-explorer.css
+AV-016352	add	landing	css	.pro-page #regions path	landing/static/assets/market-explorer.css
+AV-016353	add	landing	css	.pro-page #regions path:hover	landing/static/assets/market-explorer.css
+AV-016354	add	landing	css	.pro-page .choice :is(svg,img)	landing/static/assets/market-explorer.css
+AV-016355	add	landing	css	.pro-page .choice svg:last-child	landing/static/assets/market-explorer.css
+AV-016356	add	landing	css	.pro-page .choice svg[hidden]	landing/static/assets/market-explorer.css
+AV-016357	add	landing	css	.pro-page .compare-header	landing/static/assets/market-explorer.css
+AV-016358	add	landing	css	.pro-page .compare-header .period	landing/static/assets/market-explorer.css
+AV-016359	add	landing	css	.pro-page .compare-note	landing/static/assets/market-explorer.css
+AV-016360	add	landing	css	.pro-page .detail-title a	landing/static/assets/market-explorer.css
+AV-016361	add	landing	css	.pro-page .ma-intro p	landing/static/assets/market-explorer.css
+AV-016362	add	landing	css	.pro-page .ma-links	landing/static/assets/market-explorer.css
+AV-016363	add	landing	css	.pro-page .ma-links a	landing/static/assets/market-explorer.css
+AV-016364	add	landing	css	.pro-page .ma-panel	landing/static/assets/market-explorer.css
+AV-016365	add	landing	css	.pro-page .ma-panel .ma-check	landing/static/assets/market-explorer.css
+AV-016366	add	landing	css	.pro-page .ma-panel .ma-note	landing/static/assets/market-explorer.css
+AV-016367	add	landing	css	.pro-page .ma-panel .ma-tabs	landing/static/assets/market-explorer.css
+AV-016368	add	landing	css	.pro-page .ma-panel .ma-tabs button	landing/static/assets/market-explorer.css
+AV-016369	add	landing	css	.pro-page .ma-panel .ma-tabs button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016370	add	landing	css	.pro-page .ma-panel button:disabled	landing/static/assets/market-explorer.css
+AV-016371	add	landing	css	.pro-page .ma-panel button[type=submit]	landing/static/assets/market-explorer.css
+AV-016372	add	landing	css	.pro-page .ma-panel input:not([type=checkbox])	landing/static/assets/market-explorer.css
+AV-016373	add	landing	css	.pro-page .ma-panel label	landing/static/assets/market-explorer.css
+AV-016374	add	landing	css	.pro-page .ma-plan	landing/static/assets/market-explorer.css
+AV-016375	add	landing	css	.pro-page .ma-plan strong	landing/static/assets/market-explorer.css
+AV-016376	add	landing	css	.pro-page .method-grid	landing/static/assets/market-explorer.css
+AV-016377	add	landing	css	.pro-page .method-grid h3	landing/static/assets/market-explorer.css
+AV-016378	add	landing	css	.pro-page .mp-atlas	landing/static/assets/market-explorer.css
+AV-016379	add	landing	css	.pro-page .mp-brand	landing/static/assets/market-explorer.css
+AV-016380	add	landing	css	.pro-page .mp-brand b	landing/static/assets/market-explorer.css
+AV-016381	add	landing	css	.pro-page .mp-brand svg	landing/static/assets/market-explorer.css
+AV-016382	add	landing	css	.pro-page .mp-caption	landing/static/assets/market-explorer.css
+AV-016383	add	landing	css	.pro-page .mp-caption [data-scope]	landing/static/assets/market-explorer.css
+AV-016384	add	landing	css	.pro-page .mp-chips	landing/static/assets/market-explorer.css
+AV-016385	add	landing	css	.pro-page .mp-chips button	landing/static/assets/market-explorer.css
+AV-016386	add	landing	css	.pro-page .mp-chips button:focus-visible	landing/static/assets/market-explorer.css
+AV-016387	add	landing	css	.pro-page .mp-chips button:hover	landing/static/assets/market-explorer.css
+AV-016388	add	landing	css	.pro-page .mp-comparison	landing/static/assets/market-explorer.css
+AV-016389	add	landing	css	.pro-page .mp-comparison .mp-controls	landing/static/assets/market-explorer.css
+AV-016390	add	landing	css	.pro-page .mp-comparison .mp-controls select	landing/static/assets/market-explorer.css
+AV-016391	add	landing	css	.pro-page .mp-comparison>h2	landing/static/assets/market-explorer.css
+AV-016392	add	landing	css	.pro-page .mp-detail	landing/static/assets/market-explorer.css
+AV-016393	add	landing	css	.pro-page .mp-detail .detail-title	landing/static/assets/market-explorer.css
+AV-016394	add	landing	css	.pro-page .mp-detail dd	landing/static/assets/market-explorer.css
+AV-016395	add	landing	css	.pro-page .mp-detail dl	landing/static/assets/market-explorer.css
+AV-016396	add	landing	css	.pro-page .mp-detail dt	landing/static/assets/market-explorer.css
+AV-016397	add	landing	css	.pro-page .mp-detail strong	landing/static/assets/market-explorer.css
+AV-016398	add	landing	css	.pro-page .mp-detail strong:before	landing/static/assets/market-explorer.css
+AV-016399	add	landing	css	.pro-page .mp-example	landing/static/assets/market-explorer.css
+AV-016400	add	landing	css	.pro-page .mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016401	add	landing	css	.pro-page .mp-explanation p	landing/static/assets/market-explorer.css
+AV-016402	add	landing	css	.pro-page .mp-feedback:not(:empty)	landing/static/assets/market-explorer.css
+AV-016403	add	landing	css	.pro-page .mp-filters	landing/static/assets/market-explorer.css
+AV-016404	add	landing	css	.pro-page .mp-geo	landing/static/assets/market-explorer.css
+AV-016405	add	landing	css	.pro-page .mp-geo:has(#regions.zoomed)	landing/static/assets/market-explorer.css
+AV-016406	add	landing	css	.pro-page .mp-grid	landing/static/assets/market-explorer.css
+AV-016407	add	landing	css	.pro-page .mp-hero	landing/static/assets/market-explorer.css
+AV-016408	add	landing	css	.pro-page .mp-hero .mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016409	add	landing	css	.pro-page .mp-hero .mp-intro	landing/static/assets/market-explorer.css
+AV-016410	add	landing	css	.pro-page .mp-hero .mp-start>span	landing/static/assets/market-explorer.css
+AV-016411	add	landing	css	.pro-page .mp-hero h1	landing/static/assets/market-explorer.css
+AV-016412	add	landing	css	.pro-page .mp-hero h1 span	landing/static/assets/market-explorer.css
+AV-016413	add	landing	css	.pro-page .mp-hero p	landing/static/assets/market-explorer.css
+AV-016414	add	landing	css	.pro-page .mp-list	landing/static/assets/market-explorer.css
+AV-016415	add	landing	css	.pro-page .mp-list b	landing/static/assets/market-explorer.css
+AV-016416	add	landing	css	.pro-page .mp-list button	landing/static/assets/market-explorer.css
+AV-016417	add	landing	css	.pro-page .mp-list button:focus-visible	landing/static/assets/market-explorer.css
+AV-016418	add	landing	css	.pro-page .mp-list button:last-of-type	landing/static/assets/market-explorer.css
+AV-016419	add	landing	css	.pro-page .mp-list button:not([aria-pressed=true]):hover	landing/static/assets/market-explorer.css
+AV-016420	add	landing	css	.pro-page .mp-list button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016421	add	landing	css	.pro-page .mp-list p	landing/static/assets/market-explorer.css
+AV-016422	add	landing	css	.pro-page .mp-map-head	landing/static/assets/market-explorer.css
+AV-016423	add	landing	css	.pro-page .mp-map-head .count	landing/static/assets/market-explorer.css
+AV-016424	add	landing	css	.pro-page .mp-map-head .period	landing/static/assets/market-explorer.css
+AV-016425	add	landing	css	.pro-page .mp-map-head h2	landing/static/assets/market-explorer.css
+AV-016426	add	landing	css	.pro-page .mp-matches button	landing/static/assets/market-explorer.css
+AV-016427	add	landing	css	.pro-page .mp-matches p	landing/static/assets/market-explorer.css
+AV-016428	add	landing	css	.pro-page .mp-matches:not(:empty)	landing/static/assets/market-explorer.css
+AV-016429	add	landing	css	.pro-page .mp-note	landing/static/assets/market-explorer.css
+AV-016430	add	landing	css	.pro-page .mp-scale	landing/static/assets/market-explorer.css
+AV-016431	add	landing	css	.pro-page .mp-scale i	landing/static/assets/market-explorer.css
+AV-016432	add	landing	css	.pro-page .mp-scale span:first-child	landing/static/assets/market-explorer.css
+AV-016433	add	landing	css	.pro-page .mp-scale span:last-child	landing/static/assets/market-explorer.css
+AV-016434	add	landing	css	.pro-page .mp-scroll	landing/static/assets/market-explorer.css
+AV-016435	add	landing	css	.pro-page .mp-scroll .identity	landing/static/assets/market-explorer.css
+AV-016436	add	landing	css	.pro-page .mp-scroll .identity img	landing/static/assets/market-explorer.css
+AV-016437	add	landing	css	.pro-page .mp-scroll .identity small	landing/static/assets/market-explorer.css
+AV-016438	add	landing	css	.pro-page .mp-scroll :is(table,tbody,tr)	landing/static/assets/market-explorer.css
+AV-016439	add	landing	css	.pro-page .mp-scroll :is(td,th)	landing/static/assets/market-explorer.css
+AV-016440	add	landing	css	.pro-page .mp-scroll svg	landing/static/assets/market-explorer.css
+AV-016441	add	landing	css	.pro-page .mp-scroll tbody :is(td,th)	landing/static/assets/market-explorer.css
+AV-016442	add	landing	css	.pro-page .mp-scroll tbody th	landing/static/assets/market-explorer.css
+AV-016443	add	landing	css	.pro-page .mp-scroll tbody tr	landing/static/assets/market-explorer.css
+AV-016444	add	landing	css	.pro-page .mp-scroll tbody tr td	landing/static/assets/market-explorer.css
+AV-016445	add	landing	css	.pro-page .mp-scroll tbody tr td::before	landing/static/assets/market-explorer.css
+AV-016446	add	landing	css	.pro-page .mp-scroll tbody tr th	landing/static/assets/market-explorer.css
+AV-016447	add	landing	css	.pro-page .mp-scroll tbody tr th img	landing/static/assets/market-explorer.css
+AV-016448	add	landing	css	.pro-page .mp-scroll th img	landing/static/assets/market-explorer.css
+AV-016449	add	landing	css	.pro-page .mp-scroll thead	landing/static/assets/market-explorer.css
+AV-016450	add	landing	css	.pro-page .mp-scroll thead th	landing/static/assets/market-explorer.css
+AV-016451	add	landing	css	.pro-page .mp-scroll tr:hover :is(td,th)	landing/static/assets/market-explorer.css
+AV-016452	add	landing	css	.pro-page .mp-scroll tr:hover th	landing/static/assets/market-explorer.css
+AV-016453	add	landing	css	.pro-page .mp-scroll tr:last-child :is(th,td)	landing/static/assets/market-explorer.css
+AV-016454	add	landing	css	.pro-page .mp-scroll:nth-child(2) tbody tr:nth-child(-n+3) td	landing/static/assets/market-explorer.css
+AV-016455	add	landing	css	.pro-page .mp-side	landing/static/assets/market-explorer.css
+AV-016456	add	landing	css	.pro-page .mp-start	landing/static/assets/market-explorer.css
+AV-016457	add	landing	css	.pro-page .mp-start span	landing/static/assets/market-explorer.css
+AV-016458	add	landing	css	.pro-page .mp-start span .divider	landing/static/assets/market-explorer.css
+AV-016459	add	landing	css	.pro-page .mp-start span .no-card	landing/static/assets/market-explorer.css
+AV-016460	add	landing	css	.pro-page .mp-start span .terms	landing/static/assets/market-explorer.css
+AV-016461	add	landing	css	.pro-page .mp-start span svg	landing/static/assets/market-explorer.css
+AV-016462	add	landing	css	.pro-page .mp-tabs	landing/static/assets/market-explorer.css
+AV-016463	add	landing	css	.pro-page .mp-tabs button	landing/static/assets/market-explorer.css
+AV-016464	add	landing	css	.pro-page .mp-tabs button .long	landing/static/assets/market-explorer.css
+AV-016465	add	landing	css	.pro-page .mp-tabs button svg	landing/static/assets/market-explorer.css
+AV-016466	add	landing	css	.pro-page .mp-tabs button:last-child svg	landing/static/assets/market-explorer.css
+AV-016467	add	landing	css	.pro-page .mp-tabs button:not(:disabled):hover	landing/static/assets/market-explorer.css
+AV-016468	add	landing	css	.pro-page .mp-tabs button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016469	add	landing	css	.pro-page .mp-tool .choice [hidden]	landing/static/assets/market-explorer.css
+AV-016470	add	landing	css	.pro-page .mp-tool .mp-filters .mp-action	landing/static/assets/market-explorer.css
+AV-016471	add	landing	css	.pro-page .mp-tool .mp-filters button.mp-action	landing/static/assets/market-explorer.css
+AV-016472	add	landing	css	.pro-page .mp-tool .search-field input	landing/static/assets/market-explorer.css
+AV-016473	add	landing	css	.pro-page .mp-tool :is(select,input)	landing/static/assets/market-explorer.css
+AV-016474	add	landing	css	.pro-page .mp-tool :is(select,input):enabled:hover	landing/static/assets/market-explorer.css
+AV-016475	add	landing	css	.pro-page .mp-tool :is(select,input):focus	landing/static/assets/market-explorer.css
+AV-016476	add	landing	css	.pro-page .mp-tool :where(input,select,button)	landing/static/assets/market-explorer.css
+AV-016477	add	landing	css	.pro-page .mp-tool form	landing/static/assets/market-explorer.css
+AV-016478	add	landing	css	.pro-page .mp-tool input::placeholder	landing/static/assets/market-explorer.css
+AV-016479	add	landing	css	.pro-page .mp-tool label	landing/static/assets/market-explorer.css
+AV-016480	add	landing	css	.pro-page .mp-zoom	landing/static/assets/market-explorer.css
+AV-016481	add	landing	css	.pro-page .mp-zoom button	landing/static/assets/market-explorer.css
+AV-016482	add	landing	css	.pro-page .mpro	landing/static/assets/market-explorer.css
+AV-016483	add	landing	css	.pro-page .mpro .mp-action	landing/static/assets/market-explorer.css
+AV-016484	add	landing	css	.pro-page .mpro .mp-action:not(:disabled):hover	landing/static/assets/market-explorer.css
+AV-016485	add	landing	css	.pro-page .mpro .mp-hero	landing/static/assets/market-explorer.css
+AV-016486	add	landing	css	.pro-page .mpro .mp-start a	landing/static/assets/market-explorer.css
+AV-016487	add	landing	css	.pro-page .mpro :is(a,button,input,select,[tabindex]):focus-visible	landing/static/assets/market-explorer.css
+AV-016488	add	landing	css	.pro-page .mpro :where(h1,h2,h3)	landing/static/assets/market-explorer.css
+AV-016489	add	landing	css	.pro-page .mpro [hidden]	landing/static/assets/market-explorer.css
+AV-016490	add	landing	css	.pro-page .mpro button	landing/static/assets/market-explorer.css
+AV-016491	add	landing	css	.pro-page .mpro button:disabled	landing/static/assets/market-explorer.css
+AV-016492	add	landing	css	.pro-page .mpro h2	landing/static/assets/market-explorer.css
+AV-016493	add	landing	css	.pro-page .period	landing/static/assets/market-explorer.css
+AV-016494	add	landing	css	.pro-page .period i	landing/static/assets/market-explorer.css
+AV-016495	add	landing	css	.pro-page .period svg	landing/static/assets/market-explorer.css
+AV-016496	add	landing	css	.pro-page .road-source	landing/static/assets/market-explorer.css
+AV-016497	add	landing	css	.pro-page .road-source .origin	landing/static/assets/market-explorer.css
+AV-016498	add	landing	css	.pro-page .road-source a	landing/static/assets/market-explorer.css
+AV-016499	add	landing	css	.pro-page .road-source p	landing/static/assets/market-explorer.css
+AV-016500	add	landing	css	.pro-page .road-source p+p	landing/static/assets/market-explorer.css
+AV-016501	add	landing	css	.pro-page .segment-note	landing/static/assets/market-explorer.css
+AV-016502	add	landing	css	.pro-page .shell>.section-list	landing/static/assets/market-explorer.css
+AV-016503	add	landing	css	.pro-page .shell>.site-crumb	landing/static/assets/market-explorer.css
+AV-016504	add	landing	css	.pro-page .site-crumb :is(a:not(:last-of-type),strong)	landing/static/assets/market-explorer.css
+AV-016505	add	landing	css	.pro-page .site-crumb a:last-of-type	landing/static/assets/market-explorer.css
+AV-016506	add	landing	css	.pro-page .site-crumb a:last-of-type::before	landing/static/assets/market-explorer.css
+AV-016507	add	landing	css	.pro-page .tabs-line	landing/static/assets/market-explorer.css
+AV-016508	add	landing	css	.pro-page .tabs-line .help	landing/static/assets/market-explorer.css
+AV-016509	add	landing	css	.pro-page .tabs-line .help span	landing/static/assets/market-explorer.css
+AV-016510	add	landing	css	.pro-page .tabs-line .help:hover	landing/static/assets/market-explorer.css
+AV-016511	add	landing	css	.pro-page .town-tag	landing/static/assets/market-explorer.css
+AV-016512	add	landing	css	.pro-page .town-tag .fall	landing/static/assets/market-explorer.css
+AV-016513	add	landing	css	.pro-page .town-tag:hover	landing/static/assets/market-explorer.css
+AV-016514	add	landing	css	.pro-page :is(#conta,#metodologia,.tabs-line,#mapa,#comparacao)	landing/static/assets/market-explorer.css
+AV-016515	add	landing	css	.pro-page [name=type]:has(option:checked:not(:first-of-type))	landing/static/assets/market-explorer.css
+AV-016516	add	landing	css	.rank-head	landing/static/assets/market-explorer.css
+AV-016517	add	landing	css	.rank-head span:last-child	landing/static/assets/market-explorer.css
+AV-016518	add	landing	css	.search-field	landing/static/assets/market-explorer.css
+AV-016519	add	landing	css	.search-field svg	landing/static/assets/market-explorer.css
+AV-016520	add	landing	css	.town-field	landing/static/assets/market-explorer.css
+AV-016521	add	landing	css	.town-tag	landing/static/assets/market-explorer.css
+AV-016522	add	landing	css	.town-tag b	landing/static/assets/market-explorer.css
+AV-016523	add	landing	css	.town-tag svg	landing/static/assets/market-explorer.css
+AV-016524	add	landing	css	.town-tag:first-of-type	landing/static/assets/market-explorer.css
+AV-016525	add	landing	css	.town-tag:hover	landing/static/assets/market-explorer.css
+AV-016526	add	landing	css	.town-tag:nth-of-type(2)	landing/static/assets/market-explorer.css
+AV-016527	add	landing	css	.town-tag:nth-of-type(3)	landing/static/assets/market-explorer.css
+AV-016528	add	landing	css	.tool-page .calc-result .app-invite	landing/static/assets/styles.css
+AV-016529	add	landing	css	.tool-page .calc-result .invite-actions	landing/static/assets/styles.css
+AV-016530	add	landing	css	.tool-page .calc-result .invite-benefit	landing/static/assets/styles.css
+AV-016531	add	landing	css	.tool-page .calc-result .invite-benefit svg	landing/static/assets/styles.css
+AV-016532	add	landing	css	.tool-page .calc-result .invite-layout	landing/static/assets/styles.css
+AV-016533	add	landing	css	.tool-page .calc-result .invite-layout > strong	landing/static/assets/styles.css
+AV-016534	add	landing	css	.tool-page .calc-result .invite-layout p	landing/static/assets/styles.css
+AV-016535	add	landing	css	.tool-page .calc-result .invite-map	landing/static/assets/styles.css
+AV-016536	add	landing	css	.tool-page .calc-result .invite-play svg	landing/static/assets/styles.css
+AV-016537	add	landing	css	.tool-page .calc-result .invite-qr	landing/static/assets/styles.css
+AV-016538	add	landing	css	.tool-page .calc-result .invite-qr img	landing/static/assets/styles.css
+AV-016539	add	landing	css	.tool-page .calc-result .invite-qr>span	landing/static/assets/styles.css
+AV-016540	add	landing	css	.tool-page .calc-result .invite-qr>span::after	landing/static/assets/styles.css
+AV-016541	add	landing	css	.tool-page .calc-result .invite-qr>span::before	landing/static/assets/styles.css
+AV-016542	add	landing	css	.tool-page .calc-result .qr-direction	landing/static/assets/styles.css
+AV-016543	add	landing	css	.tool-page .calc-result a.invite-play	landing/static/assets/styles.css
+AV-016544	add	landing	renderer	exampleTag	landing/scripts/content/market-pro.mjs
+AV-016545	add	landing	renderer	comparison.end	landing/src/market-pro.ts
+AV-016546	add	landing	renderer	comparison.shade	landing/src/market-pro.ts
+AV-016547	add	landing	renderer	start.close	landing/src/market-pro.ts
+AV-016548	add	landing	renderer	start.selectionNote	landing/src/market-pro.ts
+AV-016549	add	landing	renderer	trend	landing/src/market-pro.ts
+AV-016550	add	landing	token	--accent	landing/static/assets/market-explorer.css
+AV-016551	add	landing	token	--deep	landing/static/assets/market-explorer.css
+AV-016552	add	landing	token	--green	landing/static/assets/market-explorer.css
+AV-016553	add	landing	token	--ink	landing/static/assets/market-explorer.css
+AV-016554	add	landing	token	--line	landing/static/assets/market-explorer.css
+AV-016555	add	landing	token	--muted	landing/static/assets/market-explorer.css
+AV-016556	add	landing	token	--soft	landing/static/assets/market-explorer.css
+AV-016557	add	landing	token	--stone	landing/static/assets/market-explorer.css
+AV-016558	add	landing	asset	ferramentas-1050w.56aec54f	landing/static/assets/art/ferramentas-1050w.56aec54f.webp
+AV-016559	add	landing	asset	ferramentas-1659w.c64aa56d	landing/static/assets/art/ferramentas-1659w.c64aa56d.webp
+AV-016560	add	landing	asset	ferramentas-350w.c68d02e2	landing/static/assets/art/ferramentas-350w.c68d02e2.webp
+AV-016561	add	landing	asset	ferramentas-560w.a2f5e714	landing/static/assets/art/ferramentas-560w.a2f5e714.webp
+AV-016562	add	landing	css	.art-grid	landing/static/assets/workshop.css
+AV-016563	add	landing	css	.dial	landing/static/assets/workshop.css
+AV-016564	add	landing	css	.dial b span	landing/static/assets/workshop.css
+AV-016565	add	landing	css	.dial svg	landing/static/assets/workshop.css
+AV-016566	add	landing	css	.hero-art	landing/static/assets/workshop.css
+AV-016567	add	landing	css	.hub-line	landing/static/assets/workshop.css
+AV-016568	add	landing	css	.hub-line a	landing/static/assets/workshop.css
+AV-016569	add	landing	css	.hub-line a:hover	landing/static/assets/workshop.css
+AV-016570	add	landing	css	.hub-line nav	landing/static/assets/workshop.css
+AV-016571	add	landing	css	.rule-symbol	landing/static/assets/workshop.css
+AV-016572	add	landing	css	.rule-symbol svg	landing/static/assets/workshop.css
+AV-016573	add	landing	css	.section-list	landing/static/assets/workshop.css
+AV-016574	add	landing	css	.section-list a	landing/static/assets/workshop.css
+AV-016575	add	landing	css	.section-list a:hover	landing/static/assets/workshop.css
+AV-016576	add	landing	css	.section-list nav	landing/static/assets/workshop.css
+AV-016577	add	landing	css	.section-list summary	landing/static/assets/workshop.css
+AV-016578	add	landing	css	.section-list summary::-webkit-details-marker	landing/static/assets/workshop.css
+AV-016579	add	landing	css	.section-list[open] svg	landing/static/assets/workshop.css
+AV-016580	add	landing	css	.workshop	landing/static/assets/workshop.css
+AV-016581	add	landing	css	.workshop .browse	landing/static/assets/workshop.css
+AV-016582	add	landing	css	.workshop .browse .browse-lead	landing/static/assets/workshop.css
+AV-016583	add	landing	css	.workshop .browse .browse-title	landing/static/assets/workshop.css
+AV-016584	add	landing	css	.workshop .browse .calc-form .tool-lead	landing/static/assets/workshop.css
+AV-016585	add	landing	css	.workshop .browse .calc-form :is(.tool-sample,.sample-notice)	landing/static/assets/workshop.css
+AV-016586	add	landing	css	.workshop .browse .calc-form-head :is(h1,h2)	landing/static/assets/workshop.css
+AV-016587	add	landing	css	.workshop .browse .calc-section summary h2	landing/static/assets/workshop.css
+AV-016588	add	landing	css	.workshop .browse .calc-section-body p	landing/static/assets/workshop.css
+AV-016589	add	landing	css	.workshop .browse .privacy p	landing/static/assets/workshop.css
+AV-016590	add	landing	css	.workshop .browse .road-form-title	landing/static/assets/workshop.css
+AV-016591	add	landing	css	.workshop .browse .road-options	landing/static/assets/workshop.css
+AV-016592	add	landing	css	.workshop .browse .road-options li	landing/static/assets/workshop.css
+AV-016593	add	landing	css	.workshop .browse .sheet-title	landing/static/assets/workshop.css
+AV-016594	add	landing	css	.workshop .browse .side-title	landing/static/assets/workshop.css
+AV-016595	add	landing	css	.workshop .browse .tip p	landing/static/assets/workshop.css
+AV-016596	add	landing	css	.workshop .browse .tool-error	landing/static/assets/workshop.css
+AV-016597	add	landing	css	.workshop .browse .tool-fallback	landing/static/assets/workshop.css
+AV-016598	add	landing	css	.workshop .browse .tool-form .tool-field label	landing/static/assets/workshop.css
+AV-016599	add	landing	css	.workshop .browse .tool-form[data-tool="etanol-ou-gasolina"] label	landing/static/assets/workshop.css
+AV-016600	add	landing	css	.workshop .browse .tool-hint	landing/static/assets/workshop.css
+AV-016601	add	landing	css	.workshop .browse .tool-input .tool-affix + input	landing/static/assets/workshop.css
+AV-016602	add	landing	css	.workshop .browse .tool-input :is(input,select)	landing/static/assets/workshop.css
+AV-016603	add	landing	css	.workshop .browse .tool-lead	landing/static/assets/workshop.css
+AV-016604	add	landing	css	.workshop .browse .tool-result .result-caption	landing/static/assets/workshop.css
+AV-016605	add	landing	css	.workshop .browse .tool-result .result-empty	landing/static/assets/workshop.css
+AV-016606	add	landing	css	.workshop .browse .tool-result .result-figure	landing/static/assets/workshop.css
+AV-016607	add	landing	css	.workshop .browse .tool-result .result-highlight	landing/static/assets/workshop.css
+AV-016608	add	landing	css	.workshop .browse .tool-result .result-note	landing/static/assets/workshop.css
+AV-016609	add	landing	css	.workshop .browse .tool-result .result-row	landing/static/assets/workshop.css
+AV-016610	add	landing	css	.workshop .browse .tool-result .result-value	landing/static/assets/workshop.css
+AV-016611	add	landing	css	.workshop .browse .tool-result :is(.result-highlight,.result-first)	landing/static/assets/workshop.css
+AV-016612	add	landing	css	.workshop .browse .tutorial p	landing/static/assets/workshop.css
+AV-016613	add	landing	css	.workshop .browse :is(.calc-form,.tool-form) .road-check .tool-hint	landing/static/assets/workshop.css
+AV-016614	add	landing	css	.workshop .browse :is(.calc-form,.tool-form) [hidden]:not([inert])	landing/static/assets/workshop.css
+AV-016615	add	landing	css	.workshop .browse :is(.tip,.privacy) p	landing/static/assets/workshop.css
+AV-016616	add	landing	css	.workshop .browse :is(.tool-actions,.side-list,.sheet-list,.sample,.tool-step,.result-box,.section-list) :focus-visible	landing/static/assets/workshop.css
+AV-016617	add	landing	css	.workshop .browse :is(.tool-sample,.sample-notice)	landing/static/assets/workshop.css
+AV-016618	add	landing	css	.workshop .browse :is(input,button,select,summary,[id])	landing/static/assets/workshop.css
+AV-016619	add	landing	css	.workshop .browse-body	landing/static/assets/workshop.css
+AV-016620	add	landing	css	.workshop .browse-head	landing/static/assets/workshop.css
+AV-016621	add	landing	css	.workshop .browse-main	landing/static/assets/workshop.css
+AV-016622	add	landing	css	.workshop .browse-side	landing/static/assets/workshop.css
+AV-016623	add	landing	css	.workshop .browse-side .side-list a:focus-visible	landing/static/assets/workshop.css
+AV-016624	add	landing	css	.workshop .browse-title span	landing/static/assets/workshop.css
+AV-016625	add	landing	css	.workshop .calc-clear	landing/static/assets/workshop.css
+AV-016626	add	landing	css	.workshop .calc-clear[hidden]	landing/static/assets/workshop.css
+AV-016627	add	landing	css	.workshop .calc-form	landing/static/assets/workshop.css
+AV-016628	add	landing	css	.workshop .calc-form .calc-form-head	landing/static/assets/workshop.css
+AV-016629	add	landing	css	.workshop .calc-form .road-freight	landing/static/assets/workshop.css
+AV-016630	add	landing	css	.workshop .calc-form .road-freight>.road-check	landing/static/assets/workshop.css
+AV-016631	add	landing	css	.workshop .calc-form .road-mode	landing/static/assets/workshop.css
+AV-016632	add	landing	css	.workshop .calc-form .tool-form .road-check	landing/static/assets/workshop.css
+AV-016633	add	landing	css	.workshop .calc-form .tool-form .road-combo	landing/static/assets/workshop.css
+AV-016634	add	landing	css	.workshop .calc-form .tool-form .tool-field.road-check	landing/static/assets/workshop.css
+AV-016635	add	landing	css	.workshop .calc-form .tool-form .tool-field:has(select)	landing/static/assets/workshop.css
+AV-016636	add	landing	css	.workshop .calc-form .tool-form>.tool-field	landing/static/assets/workshop.css
+AV-016637	add	landing	css	.workshop .calc-form .tool-form[data-tool="encher-o-tanque"]	landing/static/assets/workshop.css
+AV-016638	add	landing	css	.workshop .calc-form .tool-form[data-tool="encher-o-tanque"] .tool-field:has(select)	landing/static/assets/workshop.css
+AV-016639	add	landing	css	.workshop .calc-form form:not([data-tool="etanol-ou-gasolina"],[data-tool="encher-o-tanque"],[data-road-freight],.road-form)	landing/static/assets/workshop.css
+AV-016640	add	landing	css	.workshop .calc-form-head	landing/static/assets/workshop.css
+AV-016641	add	landing	css	.workshop .calc-form-head button	landing/static/assets/workshop.css
+AV-016642	add	landing	css	.workshop .calc-form>*	landing/static/assets/workshop.css
+AV-016643	add	landing	css	.workshop .calc-form>.tool-form	landing/static/assets/workshop.css
+AV-016644	add	landing	css	.workshop .calc-grid	landing/static/assets/workshop.css
+AV-016645	add	landing	css	.workshop .calc-grid .result-box .sample	landing/static/assets/workshop.css
+AV-016646	add	landing	css	.workshop .calc-grid:has(.page-share)	landing/static/assets/workshop.css
+AV-016647	add	landing	css	.workshop .calc-result	landing/static/assets/workshop.css
+AV-016648	add	landing	css	.workshop .calc-result .app-invite	landing/static/assets/workshop.css
+AV-016649	add	landing	css	.workshop .calc-result .app-invite .invite-map	landing/static/assets/workshop.css
+AV-016650	add	landing	css	.workshop .calc-result .invite-layout p	landing/static/assets/workshop.css
+AV-016651	add	landing	css	.workshop .calc-result .page-share	landing/static/assets/workshop.css
+AV-016652	add	landing	css	.workshop .calc-result .result-box	landing/static/assets/workshop.css
+AV-016653	add	landing	css	.workshop .calc-section	landing/static/assets/workshop.css
+AV-016654	add	landing	css	.workshop .calc-section a	landing/static/assets/workshop.css
+AV-016655	add	landing	css	.workshop .calc-section details[open] summary	landing/static/assets/workshop.css
+AV-016656	add	landing	css	.workshop .calc-section h2	landing/static/assets/workshop.css
+AV-016657	add	landing	css	.workshop .calc-section summary	landing/static/assets/workshop.css
+AV-016658	add	landing	css	.workshop .calc-section summary h2	landing/static/assets/workshop.css
+AV-016659	add	landing	css	.workshop .calc-section summary:hover	landing/static/assets/workshop.css
+AV-016660	add	landing	css	.workshop .calc-section-body li	landing/static/assets/workshop.css
+AV-016661	add	landing	css	.workshop .calc-section-body p	landing/static/assets/workshop.css
+AV-016662	add	landing	css	.workshop .calc-sections	landing/static/assets/workshop.css
+AV-016663	add	landing	css	.workshop .dial	landing/static/assets/workshop.css
+AV-016664	add	landing	css	.workshop .dial b	landing/static/assets/workshop.css
+AV-016665	add	landing	css	.workshop .field-heading	landing/static/assets/workshop.css
+AV-016666	add	landing	css	.workshop .field-heading span	landing/static/assets/workshop.css
+AV-016667	add	landing	css	.workshop .field-heading strong	landing/static/assets/workshop.css
+AV-016668	add	landing	css	.workshop .has-error .tool-result .result-empty	landing/static/assets/workshop.css
+AV-016669	add	landing	css	.workshop .has-icon :is(input,select)	landing/static/assets/workshop.css
+AV-016670	add	landing	css	.workshop .has-value .tool-result	landing/static/assets/workshop.css
+AV-016671	add	landing	css	.workshop .hero-art	landing/static/assets/workshop.css
+AV-016672	add	landing	css	.workshop .hero-art img	landing/static/assets/workshop.css
+AV-016673	add	landing	css	.workshop .hub-line	landing/static/assets/workshop.css
+AV-016674	add	landing	css	.workshop .legal-page	landing/static/assets/workshop.css
+AV-016675	add	landing	css	.workshop .legal-page>.shell	landing/static/assets/workshop.css
+AV-016676	add	landing	css	.workshop .legal-page>.shell>article	landing/static/assets/workshop.css
+AV-016677	add	landing	css	.workshop .live-box	landing/static/assets/workshop.css
+AV-016678	add	landing	css	.workshop .menu-toggle	landing/static/assets/workshop.css
+AV-016679	add	landing	css	.workshop .privacy	landing/static/assets/workshop.css
+AV-016680	add	landing	css	.workshop .privacy svg	landing/static/assets/workshop.css
+AV-016681	add	landing	css	.workshop .result-box	landing/static/assets/workshop.css
+AV-016682	add	landing	css	.workshop .result-box .privacy	landing/static/assets/workshop.css
+AV-016683	add	landing	css	.workshop .result-box .sample	landing/static/assets/workshop.css
+AV-016684	add	landing	css	.workshop .result-box.has-value:focus-visible	landing/static/assets/workshop.css
+AV-016685	add	landing	css	.workshop .result-box:focus	landing/static/assets/workshop.css
+AV-016686	add	landing	css	.workshop .result-box:focus-visible	landing/static/assets/workshop.css
+AV-016687	add	landing	css	.workshop .result-head	landing/static/assets/workshop.css
+AV-016688	add	landing	css	.workshop .result-head h2	landing/static/assets/workshop.css
+AV-016689	add	landing	css	.workshop .result-head h2 svg	landing/static/assets/workshop.css
+AV-016690	add	landing	css	.workshop .road-button:disabled	landing/static/assets/workshop.css
+AV-016691	add	landing	css	.workshop .road-check	landing/static/assets/workshop.css
+AV-016692	add	landing	css	.workshop .road-check .tool-hint	landing/static/assets/workshop.css
+AV-016693	add	landing	css	.workshop .road-check input	landing/static/assets/workshop.css
+AV-016694	add	landing	css	.workshop .road-facts	landing/static/assets/workshop.css
+AV-016695	add	landing	css	.workshop .road-form .road-button	landing/static/assets/workshop.css
+AV-016696	add	landing	css	.workshop .road-form .road-combo:has([aria-expanded=true])	landing/static/assets/workshop.css
+AV-016697	add	landing	css	.workshop .road-freight .road-button	landing/static/assets/workshop.css
+AV-016698	add	landing	css	.workshop .road-mode	landing/static/assets/workshop.css
+AV-016699	add	landing	css	.workshop .road-mode[hidden]	landing/static/assets/workshop.css
+AV-016700	add	landing	css	.workshop .road-modes	landing/static/assets/workshop.css
+AV-016701	add	landing	css	.workshop .road-modes input	landing/static/assets/workshop.css
+AV-016702	add	landing	css	.workshop .road-modes label	landing/static/assets/workshop.css
+AV-016703	add	landing	css	.workshop .road-modes legend	landing/static/assets/workshop.css
+AV-016704	add	landing	css	.workshop .road-options	landing/static/assets/workshop.css
+AV-016705	add	landing	css	.workshop .road-options li:is([aria-selected=true],:hover)	landing/static/assets/workshop.css
+AV-016706	add	landing	css	.workshop .road-result p	landing/static/assets/workshop.css
+AV-016707	add	landing	css	.workshop .road-share input	landing/static/assets/workshop.css
+AV-016708	add	landing	css	.workshop .rule-symbol	landing/static/assets/workshop.css
+AV-016709	add	landing	css	.workshop .sample	landing/static/assets/workshop.css
+AV-016710	add	landing	css	.workshop .sample-notice[hidden]	landing/static/assets/workshop.css
+AV-016711	add	landing	css	.workshop .sample[hidden]	landing/static/assets/workshop.css
+AV-016712	add	landing	css	.workshop .section-list	landing/static/assets/workshop.css
+AV-016713	add	landing	css	.workshop .sheet-list a	landing/static/assets/workshop.css
+AV-016714	add	landing	css	.workshop .sheet-list a[aria-current]	landing/static/assets/workshop.css
+AV-016715	add	landing	css	.workshop .sheet-list svg	landing/static/assets/workshop.css
+AV-016716	add	landing	css	.workshop .sheet-top	landing/static/assets/workshop.css
+AV-016717	add	landing	css	.workshop .shell>.section-list	landing/static/assets/workshop.css
+AV-016718	add	landing	css	.workshop .shell>.site-crumb	landing/static/assets/workshop.css
+AV-016719	add	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type)	landing/static/assets/workshop.css
+AV-016720	add	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before	landing/static/assets/workshop.css
+AV-016721	add	landing	css	.workshop .side-list	landing/static/assets/workshop.css
+AV-016722	add	landing	css	.workshop .side-list .side-icon	landing/static/assets/workshop.css
+AV-016723	add	landing	css	.workshop .side-list a	landing/static/assets/workshop.css
+AV-016724	add	landing	css	.workshop .side-list a:hover	landing/static/assets/workshop.css
+AV-016725	add	landing	css	.workshop .side-list a[aria-current]	landing/static/assets/workshop.css
+AV-016726	add	landing	css	.workshop .side-list a[aria-current]::after	landing/static/assets/workshop.css
+AV-016727	add	landing	css	.workshop .side-picker	landing/static/assets/workshop.css
+AV-016728	add	landing	css	.workshop .side-picker svg	landing/static/assets/workshop.css
+AV-016729	add	landing	css	.workshop .tip	landing/static/assets/workshop.css
+AV-016730	add	landing	css	.workshop .tip p	landing/static/assets/workshop.css
+AV-016731	add	landing	css	.workshop .tip svg	landing/static/assets/workshop.css
+AV-016732	add	landing	css	.workshop .tool-actions	landing/static/assets/workshop.css
+AV-016733	add	landing	css	.workshop .tool-actions .action	landing/static/assets/workshop.css
+AV-016734	add	landing	css	.workshop .tool-actions a	landing/static/assets/workshop.css
+AV-016735	add	landing	css	.workshop .tool-actions button.action	landing/static/assets/workshop.css
+AV-016736	add	landing	css	.workshop .tool-check	landing/static/assets/workshop.css
+AV-016737	add	landing	css	.workshop .tool-check input	landing/static/assets/workshop.css
+AV-016738	add	landing	css	.workshop .tool-field	landing/static/assets/workshop.css
+AV-016739	add	landing	css	.workshop .tool-field .fuel	landing/static/assets/workshop.css
+AV-016740	add	landing	css	.workshop .tool-field label	landing/static/assets/workshop.css
+AV-016741	add	landing	css	.workshop .tool-field label:has(.fuel)	landing/static/assets/workshop.css
+AV-016742	add	landing	css	.workshop .tool-field:has([aria-invalid=true]) .tool-error	landing/static/assets/workshop.css
+AV-016743	add	landing	css	.workshop .tool-form	landing/static/assets/workshop.css
+AV-016744	add	landing	css	.workshop .tool-form .tool-field .fuel	landing/static/assets/workshop.css
+AV-016745	add	landing	css	.workshop .tool-form .tool-field label:has(.fuel)	landing/static/assets/workshop.css
+AV-016746	add	landing	css	.workshop .tool-form button.action	landing/static/assets/workshop.css
+AV-016747	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field	landing/static/assets/workshop.css
+AV-016748	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field:has([aria-invalid=true])	landing/static/assets/workshop.css
+AV-016749	add	landing	css	.workshop .tool-form[data-tool="etanol-ou-gasolina"]>.tool-field>.tool-input	landing/static/assets/workshop.css
+AV-016750	add	landing	css	.workshop .tool-input	landing/static/assets/workshop.css
+AV-016751	add	landing	css	.workshop .tool-input .tool-affix	landing/static/assets/workshop.css
+AV-016752	add	landing	css	.workshop .tool-input .tool-affix+input	landing/static/assets/workshop.css
+AV-016753	add	landing	css	.workshop .tool-input .tool-step	landing/static/assets/workshop.css
+AV-016754	add	landing	css	.workshop .tool-input .tool-unit	landing/static/assets/workshop.css
+AV-016755	add	landing	css	.workshop .tool-input :is(.tool-affix,.tool-unit)	landing/static/assets/workshop.css
+AV-016756	add	landing	css	.workshop .tool-input :is(input,select)	landing/static/assets/workshop.css
+AV-016757	add	landing	css	.workshop .tool-input input::placeholder	landing/static/assets/workshop.css
+AV-016758	add	landing	css	.workshop .tool-input input:focus-visible	landing/static/assets/workshop.css
+AV-016759	add	landing	css	.workshop .tool-input select	landing/static/assets/workshop.css
+AV-016760	add	landing	css	.workshop .tool-input select+svg	landing/static/assets/workshop.css
+AV-016761	add	landing	css	.workshop .tool-input select:focus-visible	landing/static/assets/workshop.css
+AV-016762	add	landing	css	.workshop .tool-input svg	landing/static/assets/workshop.css
+AV-016763	add	landing	css	.workshop .tool-input:focus-within	landing/static/assets/workshop.css
+AV-016764	add	landing	css	.workshop .tool-input:has(.tool-unit) input	landing/static/assets/workshop.css
+AV-016765	add	landing	css	.workshop .tool-input:has([aria-invalid=true])	landing/static/assets/workshop.css
+AV-016766	add	landing	css	.workshop .tool-input:hover	landing/static/assets/workshop.css
+AV-016767	add	landing	css	.workshop .tool-result	landing/static/assets/workshop.css
+AV-016768	add	landing	css	.workshop .tool-result .road-print	landing/static/assets/workshop.css
+AV-016769	add	landing	css	.workshop .topbar	landing/static/assets/workshop.css
+AV-016770	add	landing	css	.workshop .topbar .language-picker summary	landing/static/assets/workshop.css
+AV-016771	add	landing	css	.workshop .topbar .language-picker-code	landing/static/assets/workshop.css
+AV-016772	add	landing	css	.workshop .topbar .topbar-actions .hide-sm	landing/static/assets/workshop.css
+AV-016773	add	landing	css	.workshop .topbar :is(.nav-button,.pill-light,.topnav a)	landing/static/assets/workshop.css
+AV-016774	add	landing	css	.workshop .tutorial	landing/static/assets/workshop.css
+AV-016775	add	landing	css	.workshop .tutorial p	landing/static/assets/workshop.css
+AV-016776	add	landing	css	.workshop .tutorial strong	landing/static/assets/workshop.css
+AV-016777	add	landing	css	.workshop .tutorial[hidden]	landing/static/assets/workshop.css
+AV-016778	add	landing	css	.workshop :is(.action,.road-button)	landing/static/assets/workshop.css
+AV-016779	add	landing	css	.workshop :is(.action,.road-button):hover	landing/static/assets/workshop.css
+AV-016780	add	landing	css	.workshop :is(.calc-clear,.sample,.side-picker,.sheet-close,.section-list summary,summary):focus-visible	landing/static/assets/workshop.css
+AV-016781	add	landing	css	.workshop :is(.calc-clear,.sample,.tool-actions a):hover	landing/static/assets/workshop.css
+AV-016782	add	landing	css	.workshop :is(.calc-nav a,.calc-form-head h1,.calc-section h2,.side-picker)	landing/static/assets/workshop.css
+AV-016783	add	landing	css	.workshop [data-road-car]	landing/static/assets/workshop.css
+AV-016784	add	landing	css	.workshop [data-tool="etanol-ou-gasolina"] label[for^="campo-consumo"]	landing/static/assets/workshop.css
+AV-016785	add	landing	css	.workshop label:has(.fuel)	landing/static/assets/workshop.css
+AV-016786	add	landing	renderer	calculatorActions	landing/scripts/content/workshop.mjs
+AV-016787	add	landing	renderer	calculatorActions.tip	landing/scripts/content/workshop.mjs
+AV-016788	add	landing	renderer	calculatorResult	landing/scripts/content/workshop.mjs
+AV-016789	add	landing	renderer	calculatorShell	landing/scripts/content/workshop.mjs
+AV-016790	add	landing	renderer	calculatorShell.links	landing/scripts/content/workshop.mjs
+AV-016791	add	landing	renderer	calculatorShell.navigation	landing/scripts/content/workshop.mjs
+AV-016792	add	landing	renderer	dial	landing/scripts/content/workshop.mjs
+AV-016793	add	landing	renderer	fuelIcon	landing/scripts/content/workshop.mjs
+AV-016794	add	landing	renderer	start	landing/src/workshop.ts
+AV-016795	add	landing	renderer	start.refresh	landing/src/workshop.ts
+AV-016796	add	landing	token	--jade	landing/static/assets/workshop.css
+AV-016797	add	landing	token	--line-soft	landing/static/assets/workshop.css
+AV-016798	add	landing	token	--mint	landing/static/assets/workshop.css
+AV-016799	add	landing	token	--rule	landing/static/assets/workshop.css
+AV-016800	add	landing	token	--secondary	landing/static/assets/workshop.css
+AV-016674	retire	landing	css	.workshop .legal-page	landing/static/assets/workshop.css
+AV-016719	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type)	landing/static/assets/workshop.css
+AV-016720	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before	landing/static/assets/workshop.css
+AV-016567	retire	landing	css	.hub-line	landing/static/assets/workshop.css
+AV-016189	retire	landing	css	.region-page .market .country-opening	landing/static/assets/market-region.css
+AV-016485	retire	landing	css	.pro-page .mpro .mp-hero	landing/static/assets/market-explorer.css
+AV-016801	add	landing	css	.hero .field :is(select,.uf-button)	landing/static/assets/national-pump.css
+AV-016802	add	landing	css	.hero .field:has(input)	landing/static/assets/national-pump.css

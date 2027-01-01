@@ -1,13 +1,15 @@
 /* One responsive composition. The caption has its own row on wide screens. */
 .landing-home .hero { padding-block: clamp(1rem,3.75vw,3.75rem) 1.25rem; }
-.landing-home .hero .lp-hero {
-  width: min(90%,38rem);
-  padding: 0;
-  gap: 1.75rem;
+@media (width < 57rem) {
+  .landing-home .hero .lp-hero {
+    width: min(90%,38rem);
+    padding: 0;
+    gap: 1.75rem;
+  }
 }
 .hero .lp-hero-copy { container-type: inline-size; min-width: 0; }
 .landing-home .hero .lp-title {
-  font: 800 clamp(2rem,12.35cqi,4.65rem)/.98 var(--display);
+  font: 800 clamp(2rem,12.35cqi,4rem)/.98 var(--display);
   color: black;
   letter-spacing: -.032em;
   margin-bottom: .35em;
@@ -57,7 +59,7 @@
   width: 100%;
   min-width: 0;
   min-height: var(--target);
-  padding: 0 .75rem 0 var(--inset);
+  padding: 0;
   border: 0;
   background: transparent;
   color: black;
@@ -65,8 +67,11 @@
   text-align: left;
   letter-spacing: -.025em;
 }
-.hero .field input { font: 500 clamp(1rem,5.05cqi,1.25rem)/1.2 "Source Sans 3",sans-serif; }
-.hero .field input::placeholder { color: #555458; opacity: 1; }
+/* Keep the icon gutter outside the native search control. The label
+   makes the full field clickable, including the space around the icon. */
+.hero .field:has(input), .hero .field :is(select,.uf-button) { padding: 0 .75rem 0 var(--inset); }
+.hero .field input { flex: 1 1 0%; font: 500 clamp(1rem,5.05cqi,1.25rem)/1.2 "Source Sans 3",sans-serif; }
+.hero .field input::placeholder { color: #555458; opacity: 1; font-family: "Manrope", Arial, sans-serif; }
 .hero .field input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .hero .field :is(select,input):focus { outline: none; }
 .hero .field select { cursor: pointer; padding-right: 2rem; }
@@ -129,31 +134,41 @@
 .national-pump { width: min(68%,20rem); height: auto; display: block; margin: auto; overflow: visible; font-family: var(--display); }
 .hero .lp-hero-art figcaption { margin-top: .7em; font-size: clamp(.8rem,3.55vw,1.05rem); line-height: 1.25; color: #4c4d51; text-align: center; }
 .hero .lp-hero-art a { text-underline-offset: .16em; }
-@container (min-width: 26rem) {
-  .hero .field-stack { grid-template-columns: minmax(0,.86fr) minmax(15.75rem,1fr); --gap: clamp(.7rem,2.85cqi,1.3rem); --target: clamp(3.25rem,9.9cqi,4.4rem); --inset: 10.5cqi; }
-  .hero .field-icon { left: 2.5cqi; width: 5.8cqi; }
-  .hero .field :is(select,input,.uf-button) { font-size: clamp(1rem,3.45cqi,1.55rem); }
-  .hero .field input { font-size: clamp(1rem,3.51cqi,1.6rem); }
-  .hero .field input::placeholder { font-size: clamp(.9375rem,3.3cqi,1.5rem); }
-  .landing-home .hero .btn-dark { margin: 0; font-size: clamp(1.1rem,3.9cqi,1.75rem); min-height: clamp(3.25rem,9.55cqi,4.25rem); }
-  .hero .lp-guest { font-size: clamp(1rem,3.4cqi,1.5rem); margin: 1em 0 2em; }
-  .hero .lp-download a { font-size: clamp(1.08rem,3.6cqi,1.625rem); min-height: clamp(3.5rem,10.85cqi,4.875rem); }
-  .hero .lp-download { width: 80%; gap: 3cqi; }
+@container (min-width: 28rem) {
+  .hero .field-stack { grid-template-columns: minmax(0,.86fr) minmax(16.5rem,1fr); --gap: clamp(.75rem,2.6cqi,1rem); --target: clamp(3.25rem,9cqi,3.5rem); --inset: clamp(2.8rem,9.5cqi,3.5rem); }
+  .hero .field-icon { left: 2.3cqi; width: clamp(1.6rem,5.35cqi,2rem); }
+  .hero .field :is(select,input,.uf-button) { font-size: clamp(1rem,3.25cqi,1.125rem); }
+  .hero .field input { font-size: clamp(1rem,3.25cqi,1.125rem); }
+  .hero .field input::placeholder { font-size: clamp(.9375rem,3.15cqi,1.125rem); }
+  .landing-home .hero .btn-dark { margin: 0; font-size: clamp(1.1rem,3.55cqi,1.25rem); min-height: var(--target); }
+  .hero .lp-guest { font-size: clamp(1rem,3.1cqi,1.125rem); margin: 1em 0 1.8em; }
+  .hero .lp-download a { font-size: clamp(1.08rem,3.35cqi,1.2rem); min-height: clamp(3.5rem,10cqi,3.875rem); }
+  .hero .lp-download { width: 80%; gap: 1rem; }
+}
+/* Constrain the search hint independently of the input zoom threshold.
+   A wide fallback for the display face may otherwise clip the last word. */
+@container (width < 36rem) {
+  .hero .field input::placeholder { font: 700 1rem/1.2 "Source Sans 3", Arial, sans-serif; letter-spacing: normal; }
 }
 @media (min-width: 32rem) {
   .landing-home .hero .lp-lead { max-width: none; }
 }
 @media (min-width: 57rem) {
-  .landing-home .hero { padding: clamp(3.25rem,5.9vw,5.8rem) 0 4rem; }
-  .landing-home .hero .lp-hero { width: min(88%,84rem); max-width: 84rem; grid-template-columns: minmax(0,1.29fr) minmax(0,1fr); gap: 0 6.8%; }
-  .landing-home .hero .lp-title { font-size: 12.45cqi; line-height: .98; margin-bottom: .39em; }
-  .landing-home .hero .lp-lead { max-width: none; font-size: 4.7cqi; margin-bottom: 1.33em; }
+  .landing-home .hero { padding: clamp(2.75rem,4vw,4rem) 0 3rem; }
+  .landing-home .hero .lp-hero { grid-template-columns: minmax(0,1.29fr) minmax(0,1fr); gap: 0 6.8%; }
+  .landing-home .hero .lp-title { font-size: min(11.1cqi,4rem); line-height: 1.04; margin-bottom: .39em; }
+  .landing-home .hero .lp-lead { max-width: none; font-size: min(4.25cqi,1.5rem); margin-bottom: 1.33em; }
   .hero .lp-hero-art { display: grid; grid-area: 1/2/3/3; grid-template-rows: subgrid; align-items: center; }
   .hero .lp-hero-copy { grid-area: 1/1; }
-  .national-pump { width: 93%; }
-  .hero .lp-hero-art figcaption { font-size: clamp(.875rem,1.33vw,1.35rem); }
+  .national-pump { width: 87%; }
+  .hero .lp-hero-art figcaption { font-size: clamp(.875rem,1.2vw,1rem); }
 }
 @media (min-width: 57rem) and (max-width: 64rem) {
   .hero .lp-download a { font-size: 1rem; }
   .hero .lp-guest { font-size: 1rem; margin: 1em 0 1.5em; }
+}
+
+/* The language picker uses a narrower header gutter at laptop widths. */
+@media (min-width: 64rem) and (max-width: 75.999rem) {
+  .landing-home:has(.topbar .language-picker) .hero .lp-hero { padding-inline: 1rem; }
 }

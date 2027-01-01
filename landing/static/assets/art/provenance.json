@@ -225,6 +225,13 @@
       "sha256": "7a59016e30b814792e767f4d9ce6c1c8f7188cea4ff672c3f4b597007034db14",
       "nativeDimensions": "1672x941",
       "method": "Original color editorial illustration generated with image_gen. Lanczos resize, WebP quality 83, method 5."
+    },
+    {
+      "name": "ferramentas",
+      "generator": "image_gen",
+      "generatedDate": "2027-01-01",
+      "master": "Approved calculator illustration (private master)",
+      "sha256": "cf2a3293387d01552deb02e29be6678d243c1496dea9759c9e9b21934804a6f7"
     }
   ],
   "outputs": [
@@ -638,6 +645,38 @@
       "bytes": 43568,
       "width": 1280,
       "height": 720
+    },
+    {
+      "file": "ferramentas-350w.c68d02e2.webp",
+      "width": 350,
+      "height": 200,
+      "bytes": 12062,
+      "sha256": "c68d02e2ccf126b37bf89ba91e4f1090757b7714794803d85dca9100540eb32b",
+      "role": "ferramentas"
+    },
+    {
+      "file": "ferramentas-560w.a2f5e714.webp",
+      "width": 560,
+      "height": 320,
+      "bytes": 22610,
+      "sha256": "a2f5e7148db831eff000179d563ada6ca902e4d9a90edb7ccbb0f1c24f6698ad",
+      "role": "ferramentas"
+    },
+    {
+      "file": "ferramentas-1050w.56aec54f.webp",
+      "width": 1050,
+      "height": 600,
+      "bytes": 53756,
+      "sha256": "56aec54f6660041aaa3702344a18d780fee24d23bb93185e5c586a2b53e26382",
+      "role": "ferramentas"
+    },
+    {
+      "file": "ferramentas-1659w.c64aa56d.webp",
+      "width": 1659,
+      "height": 948,
+      "bytes": 118076,
+      "sha256": "c64aa56d60c12545710df39b03713a4474d26b3cf568b410daa0b413d12c0ce1",
+      "role": "ferramentas"
     }
   ],
   "export4k": {

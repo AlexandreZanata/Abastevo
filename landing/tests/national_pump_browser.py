@@ -113,10 +113,26 @@ def test_search_hint(browser):
     for locale in ("", "en/", "es/"):
         page.goto(ORIGIN + "/" + locale)
         query = page.locator(".lp-search input[name=q]")
-        for width in (320, 463, 913, 1024, 1586):
+        for width in (320, 463, 497, 498, 580, 639, 640, 641, 675, 676, 912, 913, 1024, 1152, 1215, 1216, 1280, 1366, 1586, 1920, 2560):
             page.set_viewport_size({"width": width, "height": 900})
-            page.evaluate("document.fonts.ready")
-            fits = query.evaluate("""field => {
+            page.evaluate("document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))")
+            if width >= 912:
+                measured = page.evaluate("""() => {
+                  const box = sel => document.querySelector(sel).getBoundingClientRect()
+                  const header = box('.topbar-inner')
+                  const style = getComputedStyle(document.querySelector('.topbar-inner'))
+                  const left = header.left + parseFloat(style.paddingLeft)
+                  const right = header.right - parseFloat(style.paddingRight)
+                  const field = box('.hero .field')
+                  const controls = ['.hero h1','.lp-lead','.field-stack','.lp-download','.national-pump','.lp-hero-art figcaption']
+                  return [Math.abs(field.left - left), Math.abs(box('.lp-hero-art').right - right),
+                    field.height, parseFloat(getComputedStyle(document.querySelector('.hero h1')).fontSize),
+                    controls.every(s => box(s).left >= left - 1 && box(s).right <= right + 1)]
+                }""")
+                x, y, height, title, contained = measured
+                assert max(x, y) <= 1 and contained, (locale, width, measured)
+                assert 44 <= height <= 56 and title < 68, (locale, width, measured)
+            needed, available, font, outer = query.evaluate("""field => {
               const style = getComputedStyle(field, '::placeholder')
               const hint = document.createElement('span')
               Object.assign(hint.style, {
@@ -127,9 +143,11 @@ def test_search_hint(browser):
               document.body.appendChild(hint)
               const needed = hint.getBoundingClientRect().width
               hint.remove()
-              return needed <= field.clientWidth
+              const inset = getComputedStyle(field)
+              const room = field.clientWidth - parseFloat(inset.paddingLeft) - parseFloat(inset.paddingRight)
+              return [needed, room, style.font, field.parentElement.clientWidth]
             }""")
-            assert fits, (locale, width)
+            assert needed <= available + 1, (locale, width, needed, available, font, outer)
     page.close()
 
 

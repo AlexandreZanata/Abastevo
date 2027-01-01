@@ -153,7 +153,8 @@ test('multilingual build: reviewed pages, hubs, sitemap, head and switcher', () 
 
     const tool = read(outDir, 'en/tools/ethanol-or-gasoline-calculator/index.html');
     assert.ok(tool.includes('Gasoline price'));
-    assert.ok(tool.includes('data-tool-clear hidden>Clear</button>'));
+    assert.match(tool, /data-tool-clear hidden><svg aria-hidden="true"[^>]*><path [^>]+\/><\/svg> Clear<\/button>/);
+    assert.match(tool, /class="sample" hidden>Try example /);
     assert.ok(tool.includes('The math runs in your browser.'));
     assert.ok(!tool.includes('Preço da gasolina'));
     assert.ok(tool.includes('data-tool="etanol-ou-gasolina"'), 'calculator keeps its pt-BR form id');

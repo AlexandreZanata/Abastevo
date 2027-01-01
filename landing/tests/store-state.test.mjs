@@ -181,6 +181,7 @@ test('published guides, calculators and lessons link to Play once without sharin
           if (family === 'calculator') {
             const card = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/)[0];
             assert.ok(card.includes(['Compare prices before you travel', 'Compara precios antes de viajar', 'Compare preços antes de viajar'][language]));
+            assert.ok(card.includes('<span class="qr-direction"> →</span>'));
             assert.ok(card.includes(['Scan to download', 'Escanea para descargar', 'Escaneie para baixar'][language]));
             const qr = card.match(/src="(\/assets\/play-calculator\.[a-f0-9]{8}\.svg)"/);
             assert.ok(qr, dir + '/' + file);

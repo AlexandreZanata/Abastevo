@@ -136,3 +136,34 @@ One block holds duplicate detection keys. State and national counters hold
 complete model distributions, not per-year rows. The machine keeps acquisition
 times in local receipts, outside the stable edition. Review all divergences
 before public distribution and retain the previous manifest for rollback.
+## B-BR-MARKET-08 · public vehicle profiles
+
+A national profile identifies one exact RENAVAM description, including the
+import prefix, punctuation and variant. Recompute rank over all identified
+descriptions from the verified source of the same edition. Use only assigned
+geographies and the model denominator. Reconcile states, municipalities,
+years and published local counts. Keep unknown years separate. Display the
+leading municipalities and all recorded state counts. Never estimate fleet
+size by adding local top tens.
+
+BUC-MARKET-08. From a local ranking, a reader can follow an illustrated
+version to its national counts, inspect the illustration, select a state,
+read the annual table and find other versions. National navigation keeps
+the history, price links and all states available without JavaScript. A
+missing illustration never suppresses counts. Never publish review files or
+borrow art from another version. Only an exact approved key and its three
+verified transparent sizes may add an illustration. The 21 decorative vehicle type icons are
+mapped by category in every geography, independent of the row order.
+Keep the original values and the full table when JavaScript is disabled.
+
+### B-BR-MARKET-09 · municipal fleet explorer
+
+Rank municipalities by registered fleet within one UF and edition, giving
+equal counts equal rank. Show Brasília as the only location of the Federal
+District. The locator pin represents an interior point of the municipality,
+not a street address. Regenerate shared locator layers with
+`python3 tools/market-prep/locators.py` when changing the IBGE meshes.
+
+BUC-MARKET-09. From a municipality or state, find a city by name, select
+its IBGE shape or use the paged list. Keep every municipal link on the
+state page without scripting and preserve a return link on city pages.

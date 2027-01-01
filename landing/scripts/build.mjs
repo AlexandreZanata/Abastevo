@@ -1,3 +1,4 @@
+import { addRegions } from './content/market-region.mjs';
 import { addProAssets, renderMarketPro } from './content/market-pro.mjs';
 import fs from 'node:fs';
 import qrcode from 'qrcode-generator';
@@ -33,7 +34,7 @@ import { copyChatCaptures } from './content/ai-guide.mjs';
 import { renderPortugueseLesson } from './content/reader.mjs';
 import { searchIndexes, tollsCsv } from './content/road-data.mjs';
 import { OPEN_DATA_DIR } from './content/road-routes.mjs';
-import { renderMarket } from './content/market.mjs';
+import { renderMarket, vehicleIcons } from './content/market.mjs';
 import { openDataLicense, renderRoad } from './content/roads.mjs';
 import { renderAppHighlights } from './app-highlights.mjs';
 
@@ -196,7 +197,7 @@ function renderAppInvite(locale, family, storeUrl, calculatorPlay) {
     Detail: t(locale, 'home.app.play.publishedDetail'),
     Benefit: t(locale, 'appInvite.benefit'),
   };
-  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))} →</span>
+  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))}<span class="qr-direction"> →</span></span>
     <img src="${calculatorPlay.qr}" width="114" height="114" loading="lazy" alt=""></div>` : '';
   return inviteTemplate.replace('<!-- CALCULATOR_QR -->', () => qr)
     .replaceAll(/\{\{\.(\w+)\}\}/g, (_, key) => {
@@ -396,6 +397,12 @@ export function build(options = {}) {
     addRoadAsset('national-pump.js', fs.readFileSync(path.join(tmpDir, 'national-pump.js'), 'utf8'));
     addRoadAsset('home-pair.css', fs.readFileSync(path.join(staticDir, 'assets', 'home-pair.css'), 'utf8'));
     addRoadAsset('national-pump.css', fs.readFileSync(path.join(staticDir, 'assets', 'national-pump.css'), 'utf8'));
+    addRoadAsset('workshop.js', fs.readFileSync(path.join(tmpDir, 'workshop.js'), 'utf8'));
+    addRoadAsset('workshop.css', fs.readFileSync(path.join(staticDir, 'assets', 'workshop.css'), 'utf8'));
+    for (const fuel of ['ethanol', 'gasoline_regular', 'diesel_s10']) {
+      const name = 'ic_fuel_' + fuel + '.svg';
+      addRoadAsset(name, fs.readFileSync(path.join(DEFAULT_ROOT, '..', 'docs/assets/fuel-icons', name), 'utf8'));
+    }
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
     if (site.market) {
@@ -403,10 +410,21 @@ export function build(options = {}) {
         addRoadAsset(name, content);
         return './' + roadAssets.get(name).name;
       });
+      for (const file of ['market-mt.svg', 'market-arrow.svg', 'market-explorer.css']) {
+        addRoadAsset(file, fs.readFileSync(path.join(staticDir, 'assets', file), 'utf8'));
+      }
       for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css', 'market-feature.css', 'market-feature.js']) {
         const dir = name.endsWith('.js') ? tmpDir : name === 'market-feature.css' ? sharedAssets : path.join(staticDir, 'assets');
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
         addRoadAsset(name, content);
+      }
+      addRegions(site.market, file => fs.readFileSync(path.join(root, 'content/market-locators', file), 'utf8'), addRoadAsset);
+      for (const sheet of ['market-country', 'market-models', 'market-region']) {
+        addRoadAsset(sheet + '.css', fs.readFileSync(path.join(staticDir, 'assets', sheet + '.css'), 'utf8'));
+        addRoadAsset(sheet + '.js', fs.readFileSync(path.join(tmpDir, sheet + '.js'), 'utf8'));
+      }
+      for (const name of ['market-country', ...Array.from(vehicleIcons.values(), key => 'fleet-' + key)]) {
+        addRoadAsset(name + '.svg', fs.readFileSync(path.join(staticDir, 'assets', name + '.svg'), 'utf8'));
       }
       addRoadAsset('market-places.json', JSON.stringify(site.market.search));
       addRoadAsset('market-chart.js', fs.readFileSync(path.join(tmpDir, 'market-chart.js'), 'utf8'));
@@ -499,8 +517,17 @@ export function build(options = {}) {
         const key = 'market-brand-' + file.toLowerCase();
         roadAssets.set(key, { name: key.replace('.', '.' + computeHash(content) + '.'), content });
       }
+      // Use only the exact public model directory and already validated site assets.
+      const icons = Object.fromEntries([...vehicleIcons].map(([type,key]) =>
+        [type, '/assets/' + roadAssets.get('fleet-' + key + '.svg').name]));
+      const brands = Object.fromEntries([...roadAssets].filter(([key]) => key.startsWith('market-brand-'))
+        .map(([key,file]) => [key.slice('market-brand-'.length).split('.')[0], '/assets/' + file.name]));
+      const models = Object.fromEntries([...(site.market.models || [])].map(([name,p]) =>
+        [name, { route:p.route, title:p.full, image:p.art?.[320] }]));
+      addRoadAsset('market-visuals.json', JSON.stringify({month:site.market.meta.month,icons,brands,models}));
     }
 
+    for (const [name, bytes] of site.market?.images || []) fs.writeFileSync(path.join(outDir, 'assets', name), bytes);
     for (const asset of [...storeAssets.values(), ...helpAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
 
     // The toll base is open data (ODbL): the reviewed file as it is, the same
@@ -697,7 +724,7 @@ export function build(options = {}) {
         html = renderPage(site, entry, origin, locale, chatGuides);
       } else if (entry.kind === 'market-pro') {
         html = renderMarketPro(site, entry, origin, locale);
-      } else if (entry.kind === 'market') {
+      } else if (entry.kind === 'market' || entry.kind === 'model') {
         html = renderMarket(site, entry, origin, locale);
       } else if (entry.kind === 'road' || entry.kind === 'road-area') {
         html = renderRoad(site, entry, origin, locale);

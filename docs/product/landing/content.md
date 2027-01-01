@@ -659,3 +659,14 @@ heuristic compares the unrounded price ratio against exactly 70%. The
 full calculator keeps its own tie tolerance and vehicle consumption inputs.
 Invalid or empty entries clear the verdict and the fill. Only the meter
 is capped at 100%. No field value leaves the page.
+
+### Home search alignment
+
+B-BR-LH09-SEARCH. On wide screens the title, state and station fields,
+download actions and pump stay within the same horizontal boundaries as
+the header content. Keep the heading below 4.25rem and the two fields
+between 44 and 56 CSS pixels high at the default text size.
+
+BUC-LH09-SEARCH. A visitor can read the full hint, choose a state and open
+prices at laptop and desktop sizes. Keep the stacked phone controls,
+keyboard access and national source date visible.

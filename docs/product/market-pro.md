@@ -66,3 +66,17 @@ Verify the pinned hashes before parsing and constrain input to the two 2025
 archives. Save BR_Municipios_2025.zip as BR.zip and BR_UF_2025.zip as UF.zip
 in a private directory. Run `python3 tools/market-prep/geometry.py DIR`.
 Recheck licenses and visual coverage before changing source years.
+
+### B-BR-MARKET-PRO-07 · Public examples and comparison
+
+The three Mato Grosso examples link to the current edition's unmetered
+growth view. A total's proportion uses the published parent fleet.
+Segment shares use the local fleet. An absent comparison has no rank.
+Profile links and optional thumbnails follow the public directory's exact
+registration labels. An example may never submit an account or analysis
+request. Selecting another city must distinguish the new selection from
+the last result until a comparison succeeds.
+
+BUC-MARKET-PRO-07. Select an example via keyboard or touch. Follow its
+public link or use the free comparison. Then change the selection without
+changing the displayed result or consuming a query until submission.

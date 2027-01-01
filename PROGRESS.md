@@ -1,5 +1,15 @@
 # Current delivery
 
+- **INTEGRATION_PENDING** in [PR #409](https://github.com/AlexandreZanata/Abastevo/pull/409).
+  The web-only phase follows 6681a12e2 (PR #407) while remote dev is in
+  PR #408. At 09d992498 the isolated chat build loaded calculator artwork
+  and browser checks flagged the search hint and Tools breadcrumb. Load
+  calculator assets only in their renderer, keep both breadcrumb links
+  accessible and stack narrow search controls. The resulting local build
+  passed 418 landing and six chat tests, the browser regressions, 48
+  route and viewport checks and component verification. Verify the new
+  head before guarded integration and compare both signed deployment receipts.
+
 - **INTEGRATED** PR #404 landed at 5d60e56f7. Release run 53161156282 failed
   in the isolated chat build. B-BR-SEO-67 requires the shared header to work
   without the unrelated Mercado template. Build chat with only its offline

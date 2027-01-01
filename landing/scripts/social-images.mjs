@@ -52,6 +52,7 @@ export function writeSocialImages(root, outDir, site) {
   for (const [slug, name] of Object.entries(fuels)) write('/precos/' + slug + '/', name + ' por estado');
   if (site.market) {
     fs.writeFileSync(path.join(assets, 'mercado.png'), marketImage(root, site.market, options));
+    for (const entry of site.registry.values()) if (entry.kind === 'model') urls.set(entry.route, '/assets/social/mercado.png');
     urls.set('/mercado/pro/', '/assets/social/mercado.png');
     for (const route of Object.values(site.market.routes)) urls.set(route, '/assets/social/mercado.png');
   }

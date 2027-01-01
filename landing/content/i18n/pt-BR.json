@@ -361,6 +361,57 @@
     "increase": "Aumentar pessoas",
     "optional": "Opcional",
     "exampleShort": "Ex.: {example}",
+    "workbench": {
+      "first": "Calculadoras",
+      "last": "de combustível",
+      "portal": "Navegação do portal",
+      "menu": "Seções",
+      "search": "Consultar",
+      "market": "Mercado",
+      "enforcement": "Fiscalização",
+      "insights": "Curiosidades",
+      "forum": "Fórum",
+      "methodology": "Metodologia",
+      "lead": "Compare combustíveis, planeje viagens e descubra quanto custa rodar com seu veículo.",
+      "result": "Resultado",
+      "compare": "Comparar",
+      "calculate": "Calcular",
+      "prices": "Consultar preços",
+      "example": "Usar exemplo",
+      "note": "Exemplo preenchido. Você pode editar os valores.",
+      "economy": "Consumo do veículo",
+      "tip": "Selecione um carro ou informe os dois consumos para personalizar a comparação.",
+      "etanol-ou-gasolina": {
+        "lead": "Informe os dois preços por litro para comparar os combustíveis.",
+        "title": "Referência geral",
+        "body": "Sem o consumo do carro, usamos 70% do preço da gasolina como referência para o etanol."
+      },
+      "custo-de-viagem": {
+        "lead": "Calcule o gasto com combustível e pedágios e divida o total entre os passageiros.",
+        "title": "Distância e pedágios",
+        "body": "Busque o trajeto ou informe os valores da viagem manualmente."
+      },
+      "calculadora-de-frete": {
+        "lead": "Estime o piso do frete pelo trajeto, tipo de carga e número de eixos.",
+        "title": "Piso de frete",
+        "body": "Escolha as cidades ou digite a distância e confira os dados do veículo."
+      },
+      "consumo-medio": {
+        "lead": "Use a distância percorrida e os litros que você abasteceu para completar o tanque.",
+        "title": "Quilômetros por litro",
+        "body": "O consumo médio é a distância percorrida dividida pelos litros abastecidos."
+      },
+      "custo-por-km": {
+        "lead": "Compare o custo de rodar com um veículo a combustão e um elétrico.",
+        "title": "Combustão e elétrico",
+        "body": "Informe os custos de energia e combustível e o rendimento de cada veículo."
+      },
+      "encher-o-tanque": {
+        "lead": "Veja quantos litros faltam, o custo para completar o tanque e a autonomia estimada.",
+        "title": "Custo do abastecimento",
+        "body": "Informe a capacidade do tanque, o nível atual e o preço por litro."
+      }
+    },
     "calcNames": {
       "etanol-ou-gasolina": "Etanol ou gasolina?",
       "custo-de-viagem": "Custo da viagem",
@@ -989,7 +1040,7 @@
         "cityExample": "Digite a cidade",
         "vehicle": "Veículo no pedágio",
         "submit": "Buscar pedágios",
-        "manual": "Confira os valores ou preencha à mão:",
+        "manual": "Confira os valores da rota ou preencha os campos abaixo.",
         "loading": "Buscando a rota…",
         "chooseCity": "Escolha uma cidade da lista.",
         "sameCity": "Escolha uma cidade diferente da origem.",
@@ -1019,7 +1070,7 @@
         "noCharge": "Não paga"
       },
       "car": {
-        "label": "Seu carro (opcional)",
+        "label": "Seu carro",
         "example": "Marca, modelo ou versão",
         "use": "Tipo de percurso",
         "city": "Cidade",

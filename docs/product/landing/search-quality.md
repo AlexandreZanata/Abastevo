@@ -44,3 +44,23 @@ station. The proceeding and payment due date must come from the same exported
 record. The static directory remains available on script or data failure.
 The publication disclosure preserves the source period, extraction precision,
 association day and the full selectable provenance identifiers.
+
+### Developer navigation
+
+B-BR-SEO-78. Each developer document, including the console entry, uses
+the shared breadcrumb with an absolute home link and a local API overview
+link on child pages. Keep the current page as text. Public titles align
+with the breadcrumb and header even when the docs sidebar collapses.
+
+BUC-SEO-78. Open each of the nine routes on desktop and phone, follow
+the links to the API and main site, and check the documentation index,
+the API playground and the console without changing authentication.
+
+On two-column calculator pages from 64rem, center the app invitation,
+its Play link and the QR within the results column. Preserve shared
+campaign targets, the original stacked layout and all other placements.
+## B-BR-TOOLS-07 · Calculator workbench
+
+UC-TOOLS-07. A visitor can switch among calculators, see a localized rule before entering anything and explicitly try a labeled example. The tool reads existing deep links and official vehicle or trip choices before enabling examples. Typing, a selection, a prefill, validation errors and a result hide the example. Editing removes its label. Reset restores the initial UI. Examples use the same submit and validation path as manual inputs. No formula, station link or road-service policy changes.
+
+All seven routes keep real links, a single main heading, a mobile picker and the original no-script instructions. The optional official consumption search belongs next to the optional economy fields. Desktop results keep the centered station invitation. Only calculator pages request the four-size transparent illustration, workbench CSS and progressive enhancement module.

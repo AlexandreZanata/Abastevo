@@ -361,6 +361,57 @@
     "increase": "Una persona más",
     "optional": "Opcional",
     "exampleShort": "Ej.: {example}",
+    "workbench": {
+      "first": "Calculadoras",
+      "last": "de combustible",
+      "portal": "Navegación del portal",
+      "menu": "Secciones",
+      "search": "Consultar",
+      "market": "Mercado",
+      "enforcement": "Fiscalización",
+      "insights": "Curiosidades",
+      "forum": "Foro",
+      "methodology": "Metodología",
+      "lead": "Compara combustibles, planifica viajes y descubre cuánto cuesta circular con tu vehículo.",
+      "result": "Resultado",
+      "compare": "Comparar",
+      "calculate": "Calcular",
+      "prices": "Consultar precios",
+      "example": "Usar ejemplo",
+      "note": "Ejemplo cargado. Puedes editar los valores.",
+      "economy": "Consumo del vehículo",
+      "tip": "Elige un coche o indica ambos consumos para personalizar la comparación.",
+      "etanol-ou-gasolina": {
+        "lead": "Indica los dos precios por litro para comparar combustibles.",
+        "title": "Regla general",
+        "body": "Si se desconoce el consumo, usamos el 70% del precio de la gasolina como referencia para el etanol."
+      },
+      "custo-de-viagem": {
+        "lead": "Calcula el gasto en combustible y peajes y divide el total entre los pasajeros.",
+        "title": "Distancia y peajes",
+        "body": "Busca la ruta o introduce los datos del viaje manualmente."
+      },
+      "calculadora-de-frete": {
+        "lead": "Estima el flete mínimo según la ruta, la carga y el número de ejes.",
+        "title": "Flete mínimo",
+        "body": "Elige las ciudades o indica la distancia y verifica los datos del vehículo."
+      },
+      "consumo-medio": {
+        "lead": "Indica la distancia recorrida y los litros necesarios para llenar el depósito.",
+        "title": "Kilómetros por litro",
+        "body": "Divide la distancia recorrida entre los litros repostados."
+      },
+      "custo-por-km": {
+        "lead": "Compara el coste de usar un vehículo de combustión y uno eléctrico.",
+        "title": "Combustión y eléctrico",
+        "body": "Indica los costes de energía y combustible y el rendimiento de ambos vehículos."
+      },
+      "encher-o-tanque": {
+        "lead": "Consulta los litros que faltan, el coste de llenar el depósito y la autonomía.",
+        "title": "Coste del repostaje",
+        "body": "Indica la capacidad del depósito, el nivel actual y el precio por litro."
+      }
+    },
     "calcNames": {
       "etanol-ou-gasolina": "¿Etanol o gasolina?",
       "custo-de-viagem": "Costo del viaje",
