@@ -1,12 +1,14 @@
 // Retain every row in the static document, even with scripts disabled.
 const input = document.querySelector<HTMLInputElement>('#localidade')!;
-input.required = true;
-document.querySelector('.submit-place')!.addEventListener('click', () => {
-  const hit = document.querySelector<HTMLAnchorElement>('#destinos a');
-  if (hit) return hit.click();
-  input.focus();
-  input.reportValidity();
-});
+if (input) {
+  input.required = true;
+  document.querySelector('.submit-place')!.addEventListener('click', () => {
+    const hit = document.querySelector<HTMLAnchorElement>('#destinos a');
+    if (hit) return hit.click();
+    input.focus();
+    input.reportValidity();
+  });
+}
 
 for (const panel of document.querySelectorAll<HTMLDetailsElement>('.section-list,.index-menu')) {
   document.addEventListener('click', e => {

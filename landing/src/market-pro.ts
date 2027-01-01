@@ -6,7 +6,11 @@ type Category = { name:string; count:number; percent:number|null; previous?:numb
 type Fleet = { id:string; name:string; uf:string; total:number; annual:{delta:number;percent:number|null}|null;
   history:Record<string,number|null>; types:Category[]; models:{top:Category[]}; brands:{top:Category[]} };
 type Sample = { files:Record<string,string>; month:string; cities:Fleet[] };
-type Mesh = {uf:string;month:string;box:number[];paths:Record<string,string>;rows:Opportunity[]};
+type Mesh = {uf:string;month:string;box:number[];paths:Record<string,string>;rows:Opportunity[];
+  regionTotal:number;routes:Record<string,string> };
+type Visuals = {month:string; icons:Record<string,string>; brands:Record<string,string>;
+  models:Record<string,{title:string;route:string;image?:string}>};
+let visuals:Visuals = { month:'', icons:{}, brands:{}, models:{} };
 const ns = 'http://www.w3.org/2000/svg';
 const number = Intl.NumberFormat('pt-BR');
 const decimal = Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
@@ -31,6 +35,26 @@ async function asset<T>(file:string):Promise<T> {
   const response=await fetch(new URL(file,import.meta.url),{redirect:'error',referrerPolicy:'no-referrer',credentials:'omit'});
   if (!response.ok) throw Error('Não foi possível abrir os dados. Recarregue a página.');
   return response.json();
+}
+function picture(src:string,width=24,height=24) {
+  const img=html('img');
+  img.src=src; img.width=width; img.height=height; img.alt='';
+  img.addEventListener('error',()=>img.remove(),{once:true});
+  return img;
+}
+function trend(el:HTMLElement) {
+  if (el.textContent?.startsWith('+')) el.dataset.gain='';
+  if (el.textContent?.startsWith('-')) el.dataset.loss='';
+}
+function labelColumns(table:HTMLTableElement, rows:Fleet[]) {
+  for(const tr of table.tBodies[0].rows){
+    tr.cells[0].scope='row';
+    rows.forEach(({name,uf},i)=>{
+      const cell=tr.cells[i+1];
+      cell.dataset.place=name+' · '+uf;
+      trend(cell);
+    });
+  }
 }
 const detail=get('.mp-detail');
 const list=get('.mp-list');
@@ -90,6 +114,16 @@ function setupViewport(): (box:number[])=>void {
 }
 const viewport=setupViewport();
 function renderMap(mesh:Mesh,rows:Opportunity[]) {
+  const total=rows===mesh.rows;
+  const segment=get<HTMLSelectElement>('[name=type]').value;
+  const noun=mesh.uf==='BR'?'UF':mesh.uf==='DF'?'Localidade':'Município';
+  const label=noun==='UF'?'estado ou DF':noun.toLowerCase();
+  filter.placeholder='Buscar '+label;
+  get('.rank-head span:nth-child(2)').textContent=noun;
+  get('.mp-map-head .count').textContent=mesh.uf==='BR'?'26 estados e DF':rows.length+' '+label+(rows.length>1?'s':'');
+  const note=get('.segment-note');
+  note.hidden=!(segment && total);
+  note.textContent='O mapa ainda mostra a frota total. Para filtrar por tipo, selecione “Analisar região”. Uma consulta inédita usa uma análise do mês.';
   viewport(mesh.box);
   svg.replaceChildren();
   filter.value='';
@@ -106,11 +140,21 @@ function renderMap(mesh:Mesh,rows:Opportunity[]) {
     const item=buttons.get(selected);
     item?.setAttribute('aria-pressed','true');
     if (reveal && item) list.scrollTop=item.offsetTop-list.clientHeight/2;
-    detail.replaceChildren(html('strong',r.name));
+    const title=html('div');title.className='detail-title';
+    const link=html('a',mesh.uf==='BR'?'Ver UF':'Ver cidade');
+    link.href=mesh.routes[r.id];
+    link.append(get('.mp-start svg').cloneNode(true));
+    link.setAttribute('aria-label','Ver frota de '+r.name);
+    title.append(html('strong',r.name),link);
+    detail.replaceChildren(title);
+    const regional=total && metric.value!=='share';
+    const part=regional ? mesh.regionTotal ? 100*r.total/mesh.regionTotal : null : share(r);
+    const partTitle=regional ? mesh.uf==='BR'?'Do Brasil':'Da frota ('+mesh.uf+')' : 'Frota local';
     const dl=html('dl');
-    for (const [title,text] of [['Veículos',quantity(r.count)],['Frota local',percent(share(r))],['Em 12 meses',signed(delta(r))],['Variação',signed(growth(r),true)]]) {
+    for (const [title,text] of [['Veículos',quantity(r.count)],[partTitle,percent(part)],['Em 12 meses',signed(delta(r))],['Variação',signed(growth(r),true)]]) {
       const cell=html('div');
-      cell.append(html('dt',title),html('dd',text));dl.append(cell);
+      const dd=html('dd',text);trend(dd);
+      cell.append(html('dt',title),dd);dl.append(cell);
     }
     detail.append(dl);
   }
@@ -121,10 +165,16 @@ function renderMap(mesh:Mesh,rows:Opportunity[]) {
     path.setAttribute('vector-effect','non-scaling-stroke');
     const title=document.createElementNS(ns,'title');
     title.textContent=r.name;path.append(title);
-    path.addEventListener('pointerdown',()=>inspect(r,true));
+    path.dataset.id=r.id;
+    path.addEventListener('pointerdown',()=>{
+      if (filter.value && !buttons.has(r.id)) { filter.value=''; filter.dispatchEvent(new Event('input')); }
+      inspect(r,true);
+    });
     paths.set(r.id,path);svg.append(path);
   }
   function redraw() {
+    get('.rank-head span:last-child').textContent=['Veículos','Em 12 meses','Crescimento','Participação'][metric.selectedIndex];
+    get('.geo-label').hidden=true;
     const ordered=rows.slice().sort((a,b)=>((value(b)??-Infinity)-(value(a)??-Infinity))||a.name.localeCompare(b.name,'pt-BR'));
     const valid=ordered.map(value).filter((n):n is number=>n!==null).reverse();
     const thresholds=colors.slice(1).map((_,i)=>valid[Math.floor((i+1)*valid.length/5)]);
@@ -147,7 +197,8 @@ function renderMap(mesh:Mesh,rows:Opportunity[]) {
       for(const [i,row] of ordered.entries()){
         if(query && !fold(row.name+' '+row.id).includes(query))continue;
         const item=button('',()=>inspect(row));
-        item.append(html('small',String(i+1)),html('span',row.name),html('b',display(value(row))));
+        item.dataset.id=row.id;
+        item.append(html('small',value(row)===null?'—':String(i+1)),html('span',row.name),html('b',display(value(row))));
         item.setAttribute('aria-pressed',String(row.id===selected));
         buttons.set(row.id,item);items.append(item);
       }
@@ -190,16 +241,44 @@ function comparison(rows:Fleet[]):void {
     line.setAttribute('d',points.map((n,i)=>n===null?'':(points[i-1]==null?'M':'L')+(3+154*i/Math.max(1,points.length-1))+','+(50-46*(n-min)/range)).join(''));
     chart.setAttribute('role','img');
     chart.setAttribute('aria-label',known.map(quantity).join(', '));
-    chart.append(line);history.insertCell().append(chart);
+    const end=document.createElementNS(ns,'circle');
+    if (known.length>1 && known.length===points.length) {
+      const shade=document.createElementNS(ns,'path');
+      shade.setAttribute('d',line.getAttribute('d')+'L157,54H3Z');
+      shade.setAttribute('stroke','none');shade.setAttribute('fill','#def7ed');
+      chart.append(shade);
+      end.setAttribute('cx','157');
+      end.setAttribute('cy',String(50-46*(known[known.length-1]-min)/range));
+      end.setAttribute('r','2.4');end.setAttribute('fill','#00825a');
+    }
+    chart.append(line);
+    if (end.hasAttribute('cx')) chart.append(end);
+    history.insertCell().append(chart);
   }
   for(const field of ['brands','models'] as const) {
-    for(let i=0;i<3;i++)add((i+1)+'º · '+(field==='brands'?'Marca':'Modelo'),rows.map(r=>{
-      const item=r[field].top[i];
-      return item?item.name+' · '+percent(item.percent):'—';
-    }));
+    for(let i=0;i<3;i++){
+      const tr=body.insertRow();
+      tr.append(html('th',(i+1)+(field==='brands'?'ª marca':'º modelo')));
+      for (const row of rows) {
+        const item=row[field].top[i];
+        const cell=tr.insertCell();
+        if (!item) { cell.textContent='—'; continue; }
+        const box=html('div');box.className='identity';
+        const brand=field==='brands' && visuals.brands[item.name.toLowerCase()];
+        const model=field==='models' && Object.hasOwn(visuals.models,item.name) ? visuals.models[item.name] : null;
+        if (typeof brand==='string' && brand.startsWith('/assets/')) box.append(picture(brand,31,24));
+        if (model?.image) box.append(picture(model.image,52,36));
+        const label=model ? html('a',model.title) : html('span',item.name);
+        if (model && label instanceof HTMLAnchorElement) label.href=model.route;
+        label.append(html('small',percent(item.percent)));
+        box.append(label);
+        cell.append(box);
+      }
+    }
   }
+  labelColumns(table,rows);
   scroll.append(table);root.append(scroll);
-  const hint=html('p','Os gráficos mostram a tendência de cada cidade em escala própria. Deslize a tabela para ver todas as colunas.');
+  const hint=html('p','Cada gráfico usa a escala da própria cidade. As participações de marcas e modelos usam os totais do RENAVAM.');
   hint.className='mp-note';root.append(hint);
   const controls=html('div');controls.className='mp-controls';
   const by=html('select');by.setAttribute('aria-label','Medida por tipo');
@@ -212,7 +291,10 @@ function comparison(rows:Fleet[]):void {
   function breakdown() {
     typeBody.replaceChildren();
     for(const t of rows[0].types){
-      const tr=typeBody.insertRow();tr.append(html('th',t.name));
+      const tr=typeBody.insertRow();
+      const th=html('th',t.name);
+      if (visuals.icons[t.name]) th.prepend(picture(visuals.icons[t.name]));
+      tr.append(th);
       for(const r of rows){
         const item=r.types.find(x=>x.name===t.name);
         const diff=item?.previous==null?null:item.count-item.previous;
@@ -220,12 +302,17 @@ function comparison(rows:Fleet[]):void {
         tr.append(html('td',measures[by.selectedIndex]??'—'));
       }
     }
+    labelColumns(types,rows);
   }
   by.onchange=breakdown;breakdown();
 }
 
 async function start():Promise<void>{
-  const sample=await asset<Sample>('./market-example.json');
+  const visualFile=get('.mp-tool').dataset.visuals!.replace('/assets/', './');
+  const [sample, catalog]=await Promise.all([
+    asset<Sample>('./market-example.json'), asset<Visuals>(visualFile).catch(()=>null),
+  ]);
+  if(catalog?.month===sample.month) visuals=catalog;
   const mapForm=get<HTMLFormElement>('#mapa form');
   const compareForm=get<HTMLFormElement>('#comparacao form');
   const search=get<HTMLInputElement>('#comparacao input');
@@ -272,6 +359,13 @@ async function start():Promise<void>{
     submitMap.textContent=segment?'Analisar região':'Ver ranking';
     grid.setAttribute('aria-busy','true');
     grid.hidden=true;
+    get('.mp-map-head .count').textContent='';
+    get('.geo-label').hidden=get('.segment-note').hidden=true;
+    const group=category.parentElement!;
+    group.querySelector('img')?.remove();
+    const icon=visuals.icons[segment];
+    group.querySelector('svg')?.toggleAttribute('hidden',!!icon);
+    if(icon)group.prepend(picture(icon));
     filter.oninput=metric.onchange=null;
     metric.disabled=true;
     filter.value='';
@@ -283,7 +377,6 @@ async function start():Promise<void>{
       if(current!==mapToken)return;
       renderMap(mesh,mesh.rows);
       mapTitle('Frota '+area,(segment?'Frota total · ':'Mapa gratuito · ')+name);
-      if(segment&&tab===0)feedback.textContent='O mapa mostra a frota total. Selecione “Analisar região” para aplicar o tipo de veículo.';
       grid.hidden=false;
       metric.disabled=false;
     }catch{
@@ -297,7 +390,17 @@ async function start():Promise<void>{
       }
     }
   }
+  const sampleIds=sample.cities.map(city=>city.id);
+  let displayed=sampleIds;
+  function selectionNote(){
+    const note=get('.compare-note');
+    const same=selected.length===displayed.length && selected.every(([id],i)=>id===displayed[i]);
+    note.textContent=selected.length<2?'Selecione ao menos duas cidades para comparar.':
+      same?titles[1]+'.':'A seleção mudou. Selecione “Comparar cidades” para atualizar a tabela.';
+    search.placeholder=selected.length>=5?'Limite de cinco cidades atingido':'Buscar cidade ou UF';
+  }
   function reset() {
+    displayed=sampleIds;
     ++comparisonToken;mapForm.reset();metric.selectedIndex=0;
     titles[1]='Exemplo gratuito · Três cidades de MT';
     scope.textContent=titles[tab];
@@ -324,6 +427,7 @@ async function start():Promise<void>{
       chip.setAttribute('aria-label','Remover '+name+' de '+uf);chips.append(chip);
     }
     search.disabled=selected.length>=5;
+    selectionNote();
     get<HTMLButtonElement>('#comparacao [type=submit]').disabled=selected.length<2;
   }
   search.oninput=async()=>{
@@ -350,7 +454,8 @@ async function start():Promise<void>{
       const ids=selected.map(c=>c[0]);
       if(i===0 && grid.hidden){await showRegion();return;}
       if(i===0 && !segment){
-        filter.focus();
+        filter.focus({preventScroll:true});
+        get(matchMedia('(max-width:800px)').matches?'.mp-side':'.mp-map-head').scrollIntoView({block:'start'});
         feedback.textContent='Ranking da frota total. Nenhuma análise usada.';
         return;
       }
@@ -378,14 +483,53 @@ async function start():Promise<void>{
           if(result.month!==sample.month||result.rows.length!==ids.length||!ids.every(id=>result.rows.some(r=>r.id===id)))throw Error('Recarregue a página para obter a edição mais recente.');
           comparison(ids.map(id=>result.rows.find(r=>r.id===id)!));
           titles[1]=demo?'Exemplo gratuito · Três cidades de MT':'Sua análise · '+ids.length+' cidades';
+          displayed=ids;selectionNote();
+          if(tab===1)get('.mp-comparison').scrollIntoView({block:'start'});
         }
         if(tab===i){scope.textContent=titles[tab];feedback.textContent=demo?'Exemplo aberto. Nenhuma análise usada.':'Consulta concluída.';}
       }catch(error){if(valid()&&tab===i)feedback.textContent=error instanceof Error?error.message:'Consulta indisponível.';}
       finally{if(valid())submit.disabled=i===1&&selected.length<2;}
     };
   }
+  for(const tag of document.querySelectorAll<HTMLElement>('[data-example]')){
+    tag.addEventListener('click',async e=>{
+      if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
+      e.preventDefault();
+      tabs[0].click();
+      region.value='MT';category.value='';metric.value='growth';
+      const token=mapToken+1;
+      await showRegion();
+      if(token!==mapToken || tab!==0)return;
+      const row=list.querySelector<HTMLButtonElement>('[data-id="'+tag.dataset.example+'"]');
+      if(row) {row.click();row.focus({preventScroll:true});list.scrollTop=Math.max(0,row.offsetTop-110);}
+      get('.mp-map-head').scrollIntoView({block:'start'});
+    });
+  }
+  const close=()=>{ matches.replaceChildren(); search.value=''; };
+  get('.town-field').addEventListener('keydown',e=>{
+    if(e.key==='Escape'){close();search.focus();}
+    if(e.key==='Enter' && e.target===search && search.value){
+      e.preventDefault(); matches.querySelector('button')?.click();
+    }
+    if((e.key==='ArrowDown'||e.key==='ArrowUp') && matches.querySelector('button')){
+      e.preventDefault();
+      const items=[search,...matches.querySelectorAll('button')];
+      const index=items.findIndex(item=>item===document.activeElement);
+      items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+    }
+  });
+  document.addEventListener('click',e=>{
+    if(e.target instanceof Element && !e.target.closest('.town-field') && search.value)close();
+  });
+  svg.addEventListener('pointerover',e=>{
+    if(e.pointerType==='touch'||!(e.target instanceof SVGPathElement))return;
+    const tip=get('.geo-label');tip.textContent=e.target.querySelector('title')!.textContent;tip.hidden=false;
+  });
+  svg.addEventListener('pointerout',()=>get('.geo-label').hidden=true);
   reset();
   get('.mp-tool').hidden=false;
+  if(location.hash==='#comparacao')tabs[1].click();
+  if(['#comparacao','#mapa'].includes(location.hash))requestAnimationFrame(()=>get('.tabs-line').scrollIntoView());
   get<HTMLAnchorElement>('.mp-start a').onclick=e=>{if(!signedIn){e.preventDefault();account.signIn();}};
   if(location.hash==='#conta')get('#conta').scrollIntoView();
 }

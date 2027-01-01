@@ -197,7 +197,7 @@ function renderAppInvite(locale, family, storeUrl, calculatorPlay) {
     Detail: t(locale, 'home.app.play.publishedDetail'),
     Benefit: t(locale, 'appInvite.benefit'),
   };
-  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))} →</span>
+  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))}<span class="qr-direction"> →</span></span>
     <img src="${calculatorPlay.qr}" width="114" height="114" loading="lazy" alt=""></div>` : '';
   return inviteTemplate.replace('<!-- CALCULATOR_QR -->', () => qr)
     .replaceAll(/\{\{\.(\w+)\}\}/g, (_, key) => {
@@ -404,6 +404,9 @@ export function build(options = {}) {
         addRoadAsset(name, content);
         return './' + roadAssets.get(name).name;
       });
+      for (const file of ['market-mt.svg', 'market-arrow.svg', 'market-explorer.css']) {
+        addRoadAsset(file, fs.readFileSync(path.join(staticDir, 'assets', file), 'utf8'));
+      }
       for (const name of ['market-account.js', 'market-pro.js', 'market-pro.css', 'market-account.css', 'market-feature.css', 'market-feature.js']) {
         const dir = name.endsWith('.js') ? tmpDir : name === 'market-feature.css' ? sharedAssets : path.join(staticDir, 'assets');
         const content = fs.readFileSync(path.join(dir, name), 'utf8').replaceAll('./account-forms.js', './' + storeAssets.get('account-forms.js').name);
@@ -508,6 +511,14 @@ export function build(options = {}) {
         const key = 'market-brand-' + file.toLowerCase();
         roadAssets.set(key, { name: key.replace('.', '.' + computeHash(content) + '.'), content });
       }
+      // Use only the exact public model directory and already validated site assets.
+      const icons = Object.fromEntries([...vehicleIcons].map(([type,key]) =>
+        [type, '/assets/' + roadAssets.get('fleet-' + key + '.svg').name]));
+      const brands = Object.fromEntries([...roadAssets].filter(([key]) => key.startsWith('market-brand-'))
+        .map(([key,file]) => [key.slice('market-brand-'.length).split('.')[0], '/assets/' + file.name]));
+      const models = Object.fromEntries([...(site.market.models || [])].map(([name,p]) =>
+        [name, { route:p.route, title:p.full, image:p.art?.[320] }]));
+      addRoadAsset('market-visuals.json', JSON.stringify({month:site.market.meta.month,icons,brands,models}));
     }
 
     for (const [name, bytes] of site.market?.images || []) fs.writeFileSync(path.join(outDir, 'assets', name), bytes);

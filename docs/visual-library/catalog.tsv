@@ -16827,3 +16827,256 @@ AV-016301	add	landing	token	--rule	landing/static/assets/market-country.css
 AV-016302	add	landing	token	--space	landing/static/assets/market-country.css
 AV-016303	add	landing	token	--text-2	landing/static/assets/market-country.css
 AV-016304	add	landing	token	--muted	landing/static/assets/market-models.css
+AV-016305	add	landing	asset	market-arrow	landing/static/assets/market-arrow.svg
+AV-016306	add	landing	asset	market-mt	landing/static/assets/market-mt.svg
+AV-016307	add	landing	css	#comparacao form button[type=submit]:after	landing/static/assets/market-explorer.css
+AV-016308	add	landing	css	.choice	landing/static/assets/market-explorer.css
+AV-016309	add	landing	css	.choice :is(svg,img)	landing/static/assets/market-explorer.css
+AV-016310	add	landing	css	.choice img	landing/static/assets/market-explorer.css
+AV-016311	add	landing	css	.choice svg:last-child	landing/static/assets/market-explorer.css
+AV-016312	add	landing	css	.compare-header	landing/static/assets/market-explorer.css
+AV-016313	add	landing	css	.detail-title a	landing/static/assets/market-explorer.css
+AV-016314	add	landing	css	.detail-title a svg	landing/static/assets/market-explorer.css
+AV-016315	add	landing	css	.detail-title a:hover	landing/static/assets/market-explorer.css
+AV-016316	add	landing	css	.geo-label	landing/static/assets/market-explorer.css
+AV-016317	add	landing	css	.identity	landing/static/assets/market-explorer.css
+AV-016318	add	landing	css	.identity a	landing/static/assets/market-explorer.css
+AV-016319	add	landing	css	.identity a:hover	landing/static/assets/market-explorer.css
+AV-016320	add	landing	css	.identity img	landing/static/assets/market-explorer.css
+AV-016321	add	landing	css	.identity small	landing/static/assets/market-explorer.css
+AV-016322	add	landing	css	.method-grid	landing/static/assets/market-explorer.css
+AV-016323	add	landing	css	.method-grid a	landing/static/assets/market-explorer.css
+AV-016324	add	landing	css	.method-grid svg	landing/static/assets/market-explorer.css
+AV-016325	add	landing	css	.mp-action	landing/static/assets/market-explorer.css
+AV-016326	add	landing	css	.mp-detail [data-gain]	landing/static/assets/market-explorer.css
+AV-016327	add	landing	css	.mp-detail [data-loss]	landing/static/assets/market-explorer.css
+AV-016328	add	landing	css	.mp-example	landing/static/assets/market-explorer.css
+AV-016329	add	landing	css	.mp-example .sample-scene	landing/static/assets/market-explorer.css
+AV-016330	add	landing	css	.mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016331	add	landing	css	.mp-example img	landing/static/assets/market-explorer.css
+AV-016332	add	landing	css	.mp-explanation	landing/static/assets/market-explorer.css
+AV-016333	add	landing	css	.mp-explanation svg	landing/static/assets/market-explorer.css
+AV-016334	add	landing	css	.mp-filters button:after	landing/static/assets/market-explorer.css
+AV-016335	add	landing	css	.mp-list b	landing/static/assets/market-explorer.css
+AV-016336	add	landing	css	.mp-list small	landing/static/assets/market-explorer.css
+AV-016337	add	landing	css	.mp-map-head	landing/static/assets/market-explorer.css
+AV-016338	add	landing	css	.mp-map-head .count	landing/static/assets/market-explorer.css
+AV-016339	add	landing	css	.mp-map-head .count:not(:empty)	landing/static/assets/market-explorer.css
+AV-016340	add	landing	css	.mp-scroll [data-gain]	landing/static/assets/market-explorer.css
+AV-016341	add	landing	css	.mp-scroll [data-loss]	landing/static/assets/market-explorer.css
+AV-016342	add	landing	css	.mp-table	landing/static/assets/market-explorer.css
+AV-016343	add	landing	css	.pro-page #comparacao	landing/static/assets/market-explorer.css
+AV-016344	add	landing	css	.pro-page #comparacao form	landing/static/assets/market-explorer.css
+AV-016345	add	landing	css	.pro-page #comparacao form>.mp-action	landing/static/assets/market-explorer.css
+AV-016346	add	landing	css	.pro-page #conta	landing/static/assets/market-explorer.css
+AV-016347	add	landing	css	.pro-page #conta .ma-intro	landing/static/assets/market-explorer.css
+AV-016348	add	landing	css	.pro-page #conta .ma-intro h2	landing/static/assets/market-explorer.css
+AV-016349	add	landing	css	.pro-page #metodologia	landing/static/assets/market-explorer.css
+AV-016350	add	landing	css	.pro-page #regions	landing/static/assets/market-explorer.css
+AV-016351	add	landing	css	.pro-page #regions .picked	landing/static/assets/market-explorer.css
+AV-016352	add	landing	css	.pro-page #regions path	landing/static/assets/market-explorer.css
+AV-016353	add	landing	css	.pro-page #regions path:hover	landing/static/assets/market-explorer.css
+AV-016354	add	landing	css	.pro-page .choice :is(svg,img)	landing/static/assets/market-explorer.css
+AV-016355	add	landing	css	.pro-page .choice svg:last-child	landing/static/assets/market-explorer.css
+AV-016356	add	landing	css	.pro-page .choice svg[hidden]	landing/static/assets/market-explorer.css
+AV-016357	add	landing	css	.pro-page .compare-header	landing/static/assets/market-explorer.css
+AV-016358	add	landing	css	.pro-page .compare-header .period	landing/static/assets/market-explorer.css
+AV-016359	add	landing	css	.pro-page .compare-note	landing/static/assets/market-explorer.css
+AV-016360	add	landing	css	.pro-page .detail-title a	landing/static/assets/market-explorer.css
+AV-016361	add	landing	css	.pro-page .ma-intro p	landing/static/assets/market-explorer.css
+AV-016362	add	landing	css	.pro-page .ma-links	landing/static/assets/market-explorer.css
+AV-016363	add	landing	css	.pro-page .ma-links a	landing/static/assets/market-explorer.css
+AV-016364	add	landing	css	.pro-page .ma-panel	landing/static/assets/market-explorer.css
+AV-016365	add	landing	css	.pro-page .ma-panel .ma-check	landing/static/assets/market-explorer.css
+AV-016366	add	landing	css	.pro-page .ma-panel .ma-note	landing/static/assets/market-explorer.css
+AV-016367	add	landing	css	.pro-page .ma-panel .ma-tabs	landing/static/assets/market-explorer.css
+AV-016368	add	landing	css	.pro-page .ma-panel .ma-tabs button	landing/static/assets/market-explorer.css
+AV-016369	add	landing	css	.pro-page .ma-panel .ma-tabs button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016370	add	landing	css	.pro-page .ma-panel button:disabled	landing/static/assets/market-explorer.css
+AV-016371	add	landing	css	.pro-page .ma-panel button[type=submit]	landing/static/assets/market-explorer.css
+AV-016372	add	landing	css	.pro-page .ma-panel input:not([type=checkbox])	landing/static/assets/market-explorer.css
+AV-016373	add	landing	css	.pro-page .ma-panel label	landing/static/assets/market-explorer.css
+AV-016374	add	landing	css	.pro-page .ma-plan	landing/static/assets/market-explorer.css
+AV-016375	add	landing	css	.pro-page .ma-plan strong	landing/static/assets/market-explorer.css
+AV-016376	add	landing	css	.pro-page .method-grid	landing/static/assets/market-explorer.css
+AV-016377	add	landing	css	.pro-page .method-grid h3	landing/static/assets/market-explorer.css
+AV-016378	add	landing	css	.pro-page .mp-atlas	landing/static/assets/market-explorer.css
+AV-016379	add	landing	css	.pro-page .mp-brand	landing/static/assets/market-explorer.css
+AV-016380	add	landing	css	.pro-page .mp-brand b	landing/static/assets/market-explorer.css
+AV-016381	add	landing	css	.pro-page .mp-brand svg	landing/static/assets/market-explorer.css
+AV-016382	add	landing	css	.pro-page .mp-caption	landing/static/assets/market-explorer.css
+AV-016383	add	landing	css	.pro-page .mp-caption [data-scope]	landing/static/assets/market-explorer.css
+AV-016384	add	landing	css	.pro-page .mp-chips	landing/static/assets/market-explorer.css
+AV-016385	add	landing	css	.pro-page .mp-chips button	landing/static/assets/market-explorer.css
+AV-016386	add	landing	css	.pro-page .mp-chips button:focus-visible	landing/static/assets/market-explorer.css
+AV-016387	add	landing	css	.pro-page .mp-chips button:hover	landing/static/assets/market-explorer.css
+AV-016388	add	landing	css	.pro-page .mp-comparison	landing/static/assets/market-explorer.css
+AV-016389	add	landing	css	.pro-page .mp-comparison .mp-controls	landing/static/assets/market-explorer.css
+AV-016390	add	landing	css	.pro-page .mp-comparison .mp-controls select	landing/static/assets/market-explorer.css
+AV-016391	add	landing	css	.pro-page .mp-comparison>h2	landing/static/assets/market-explorer.css
+AV-016392	add	landing	css	.pro-page .mp-detail	landing/static/assets/market-explorer.css
+AV-016393	add	landing	css	.pro-page .mp-detail .detail-title	landing/static/assets/market-explorer.css
+AV-016394	add	landing	css	.pro-page .mp-detail dd	landing/static/assets/market-explorer.css
+AV-016395	add	landing	css	.pro-page .mp-detail dl	landing/static/assets/market-explorer.css
+AV-016396	add	landing	css	.pro-page .mp-detail dt	landing/static/assets/market-explorer.css
+AV-016397	add	landing	css	.pro-page .mp-detail strong	landing/static/assets/market-explorer.css
+AV-016398	add	landing	css	.pro-page .mp-detail strong:before	landing/static/assets/market-explorer.css
+AV-016399	add	landing	css	.pro-page .mp-example	landing/static/assets/market-explorer.css
+AV-016400	add	landing	css	.pro-page .mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016401	add	landing	css	.pro-page .mp-explanation p	landing/static/assets/market-explorer.css
+AV-016402	add	landing	css	.pro-page .mp-feedback:not(:empty)	landing/static/assets/market-explorer.css
+AV-016403	add	landing	css	.pro-page .mp-filters	landing/static/assets/market-explorer.css
+AV-016404	add	landing	css	.pro-page .mp-geo	landing/static/assets/market-explorer.css
+AV-016405	add	landing	css	.pro-page .mp-geo:has(#regions.zoomed)	landing/static/assets/market-explorer.css
+AV-016406	add	landing	css	.pro-page .mp-grid	landing/static/assets/market-explorer.css
+AV-016407	add	landing	css	.pro-page .mp-hero	landing/static/assets/market-explorer.css
+AV-016408	add	landing	css	.pro-page .mp-hero .mp-example figcaption	landing/static/assets/market-explorer.css
+AV-016409	add	landing	css	.pro-page .mp-hero .mp-intro	landing/static/assets/market-explorer.css
+AV-016410	add	landing	css	.pro-page .mp-hero .mp-start>span	landing/static/assets/market-explorer.css
+AV-016411	add	landing	css	.pro-page .mp-hero h1	landing/static/assets/market-explorer.css
+AV-016412	add	landing	css	.pro-page .mp-hero h1 span	landing/static/assets/market-explorer.css
+AV-016413	add	landing	css	.pro-page .mp-hero p	landing/static/assets/market-explorer.css
+AV-016414	add	landing	css	.pro-page .mp-list	landing/static/assets/market-explorer.css
+AV-016415	add	landing	css	.pro-page .mp-list b	landing/static/assets/market-explorer.css
+AV-016416	add	landing	css	.pro-page .mp-list button	landing/static/assets/market-explorer.css
+AV-016417	add	landing	css	.pro-page .mp-list button:focus-visible	landing/static/assets/market-explorer.css
+AV-016418	add	landing	css	.pro-page .mp-list button:last-of-type	landing/static/assets/market-explorer.css
+AV-016419	add	landing	css	.pro-page .mp-list button:not([aria-pressed=true]):hover	landing/static/assets/market-explorer.css
+AV-016420	add	landing	css	.pro-page .mp-list button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016421	add	landing	css	.pro-page .mp-list p	landing/static/assets/market-explorer.css
+AV-016422	add	landing	css	.pro-page .mp-map-head	landing/static/assets/market-explorer.css
+AV-016423	add	landing	css	.pro-page .mp-map-head .count	landing/static/assets/market-explorer.css
+AV-016424	add	landing	css	.pro-page .mp-map-head .period	landing/static/assets/market-explorer.css
+AV-016425	add	landing	css	.pro-page .mp-map-head h2	landing/static/assets/market-explorer.css
+AV-016426	add	landing	css	.pro-page .mp-matches button	landing/static/assets/market-explorer.css
+AV-016427	add	landing	css	.pro-page .mp-matches p	landing/static/assets/market-explorer.css
+AV-016428	add	landing	css	.pro-page .mp-matches:not(:empty)	landing/static/assets/market-explorer.css
+AV-016429	add	landing	css	.pro-page .mp-note	landing/static/assets/market-explorer.css
+AV-016430	add	landing	css	.pro-page .mp-scale	landing/static/assets/market-explorer.css
+AV-016431	add	landing	css	.pro-page .mp-scale i	landing/static/assets/market-explorer.css
+AV-016432	add	landing	css	.pro-page .mp-scale span:first-child	landing/static/assets/market-explorer.css
+AV-016433	add	landing	css	.pro-page .mp-scale span:last-child	landing/static/assets/market-explorer.css
+AV-016434	add	landing	css	.pro-page .mp-scroll	landing/static/assets/market-explorer.css
+AV-016435	add	landing	css	.pro-page .mp-scroll .identity	landing/static/assets/market-explorer.css
+AV-016436	add	landing	css	.pro-page .mp-scroll .identity img	landing/static/assets/market-explorer.css
+AV-016437	add	landing	css	.pro-page .mp-scroll .identity small	landing/static/assets/market-explorer.css
+AV-016438	add	landing	css	.pro-page .mp-scroll :is(table,tbody,tr)	landing/static/assets/market-explorer.css
+AV-016439	add	landing	css	.pro-page .mp-scroll :is(td,th)	landing/static/assets/market-explorer.css
+AV-016440	add	landing	css	.pro-page .mp-scroll svg	landing/static/assets/market-explorer.css
+AV-016441	add	landing	css	.pro-page .mp-scroll tbody :is(td,th)	landing/static/assets/market-explorer.css
+AV-016442	add	landing	css	.pro-page .mp-scroll tbody th	landing/static/assets/market-explorer.css
+AV-016443	add	landing	css	.pro-page .mp-scroll tbody tr	landing/static/assets/market-explorer.css
+AV-016444	add	landing	css	.pro-page .mp-scroll tbody tr td	landing/static/assets/market-explorer.css
+AV-016445	add	landing	css	.pro-page .mp-scroll tbody tr td::before	landing/static/assets/market-explorer.css
+AV-016446	add	landing	css	.pro-page .mp-scroll tbody tr th	landing/static/assets/market-explorer.css
+AV-016447	add	landing	css	.pro-page .mp-scroll tbody tr th img	landing/static/assets/market-explorer.css
+AV-016448	add	landing	css	.pro-page .mp-scroll th img	landing/static/assets/market-explorer.css
+AV-016449	add	landing	css	.pro-page .mp-scroll thead	landing/static/assets/market-explorer.css
+AV-016450	add	landing	css	.pro-page .mp-scroll thead th	landing/static/assets/market-explorer.css
+AV-016451	add	landing	css	.pro-page .mp-scroll tr:hover :is(td,th)	landing/static/assets/market-explorer.css
+AV-016452	add	landing	css	.pro-page .mp-scroll tr:hover th	landing/static/assets/market-explorer.css
+AV-016453	add	landing	css	.pro-page .mp-scroll tr:last-child :is(th,td)	landing/static/assets/market-explorer.css
+AV-016454	add	landing	css	.pro-page .mp-scroll:nth-child(2) tbody tr:nth-child(-n+3) td	landing/static/assets/market-explorer.css
+AV-016455	add	landing	css	.pro-page .mp-side	landing/static/assets/market-explorer.css
+AV-016456	add	landing	css	.pro-page .mp-start	landing/static/assets/market-explorer.css
+AV-016457	add	landing	css	.pro-page .mp-start span	landing/static/assets/market-explorer.css
+AV-016458	add	landing	css	.pro-page .mp-start span .divider	landing/static/assets/market-explorer.css
+AV-016459	add	landing	css	.pro-page .mp-start span .no-card	landing/static/assets/market-explorer.css
+AV-016460	add	landing	css	.pro-page .mp-start span .terms	landing/static/assets/market-explorer.css
+AV-016461	add	landing	css	.pro-page .mp-start span svg	landing/static/assets/market-explorer.css
+AV-016462	add	landing	css	.pro-page .mp-tabs	landing/static/assets/market-explorer.css
+AV-016463	add	landing	css	.pro-page .mp-tabs button	landing/static/assets/market-explorer.css
+AV-016464	add	landing	css	.pro-page .mp-tabs button .long	landing/static/assets/market-explorer.css
+AV-016465	add	landing	css	.pro-page .mp-tabs button svg	landing/static/assets/market-explorer.css
+AV-016466	add	landing	css	.pro-page .mp-tabs button:last-child svg	landing/static/assets/market-explorer.css
+AV-016467	add	landing	css	.pro-page .mp-tabs button:not(:disabled):hover	landing/static/assets/market-explorer.css
+AV-016468	add	landing	css	.pro-page .mp-tabs button[aria-pressed=true]	landing/static/assets/market-explorer.css
+AV-016469	add	landing	css	.pro-page .mp-tool .choice [hidden]	landing/static/assets/market-explorer.css
+AV-016470	add	landing	css	.pro-page .mp-tool .mp-filters .mp-action	landing/static/assets/market-explorer.css
+AV-016471	add	landing	css	.pro-page .mp-tool .mp-filters button.mp-action	landing/static/assets/market-explorer.css
+AV-016472	add	landing	css	.pro-page .mp-tool .search-field input	landing/static/assets/market-explorer.css
+AV-016473	add	landing	css	.pro-page .mp-tool :is(select,input)	landing/static/assets/market-explorer.css
+AV-016474	add	landing	css	.pro-page .mp-tool :is(select,input):enabled:hover	landing/static/assets/market-explorer.css
+AV-016475	add	landing	css	.pro-page .mp-tool :is(select,input):focus	landing/static/assets/market-explorer.css
+AV-016476	add	landing	css	.pro-page .mp-tool :where(input,select,button)	landing/static/assets/market-explorer.css
+AV-016477	add	landing	css	.pro-page .mp-tool form	landing/static/assets/market-explorer.css
+AV-016478	add	landing	css	.pro-page .mp-tool input::placeholder	landing/static/assets/market-explorer.css
+AV-016479	add	landing	css	.pro-page .mp-tool label	landing/static/assets/market-explorer.css
+AV-016480	add	landing	css	.pro-page .mp-zoom	landing/static/assets/market-explorer.css
+AV-016481	add	landing	css	.pro-page .mp-zoom button	landing/static/assets/market-explorer.css
+AV-016482	add	landing	css	.pro-page .mpro	landing/static/assets/market-explorer.css
+AV-016483	add	landing	css	.pro-page .mpro .mp-action	landing/static/assets/market-explorer.css
+AV-016484	add	landing	css	.pro-page .mpro .mp-action:not(:disabled):hover	landing/static/assets/market-explorer.css
+AV-016485	add	landing	css	.pro-page .mpro .mp-hero	landing/static/assets/market-explorer.css
+AV-016486	add	landing	css	.pro-page .mpro .mp-start a	landing/static/assets/market-explorer.css
+AV-016487	add	landing	css	.pro-page .mpro :is(a,button,input,select,[tabindex]):focus-visible	landing/static/assets/market-explorer.css
+AV-016488	add	landing	css	.pro-page .mpro :where(h1,h2,h3)	landing/static/assets/market-explorer.css
+AV-016489	add	landing	css	.pro-page .mpro [hidden]	landing/static/assets/market-explorer.css
+AV-016490	add	landing	css	.pro-page .mpro button	landing/static/assets/market-explorer.css
+AV-016491	add	landing	css	.pro-page .mpro button:disabled	landing/static/assets/market-explorer.css
+AV-016492	add	landing	css	.pro-page .mpro h2	landing/static/assets/market-explorer.css
+AV-016493	add	landing	css	.pro-page .period	landing/static/assets/market-explorer.css
+AV-016494	add	landing	css	.pro-page .period i	landing/static/assets/market-explorer.css
+AV-016495	add	landing	css	.pro-page .period svg	landing/static/assets/market-explorer.css
+AV-016496	add	landing	css	.pro-page .road-source	landing/static/assets/market-explorer.css
+AV-016497	add	landing	css	.pro-page .road-source .origin	landing/static/assets/market-explorer.css
+AV-016498	add	landing	css	.pro-page .road-source a	landing/static/assets/market-explorer.css
+AV-016499	add	landing	css	.pro-page .road-source p	landing/static/assets/market-explorer.css
+AV-016500	add	landing	css	.pro-page .road-source p+p	landing/static/assets/market-explorer.css
+AV-016501	add	landing	css	.pro-page .segment-note	landing/static/assets/market-explorer.css
+AV-016502	add	landing	css	.pro-page .shell>.section-list	landing/static/assets/market-explorer.css
+AV-016503	add	landing	css	.pro-page .shell>.site-crumb	landing/static/assets/market-explorer.css
+AV-016504	add	landing	css	.pro-page .site-crumb :is(a:not(:last-of-type),strong)	landing/static/assets/market-explorer.css
+AV-016505	add	landing	css	.pro-page .site-crumb a:last-of-type	landing/static/assets/market-explorer.css
+AV-016506	add	landing	css	.pro-page .site-crumb a:last-of-type::before	landing/static/assets/market-explorer.css
+AV-016507	add	landing	css	.pro-page .tabs-line	landing/static/assets/market-explorer.css
+AV-016508	add	landing	css	.pro-page .tabs-line .help	landing/static/assets/market-explorer.css
+AV-016509	add	landing	css	.pro-page .tabs-line .help span	landing/static/assets/market-explorer.css
+AV-016510	add	landing	css	.pro-page .tabs-line .help:hover	landing/static/assets/market-explorer.css
+AV-016511	add	landing	css	.pro-page .town-tag	landing/static/assets/market-explorer.css
+AV-016512	add	landing	css	.pro-page .town-tag .fall	landing/static/assets/market-explorer.css
+AV-016513	add	landing	css	.pro-page .town-tag:hover	landing/static/assets/market-explorer.css
+AV-016514	add	landing	css	.pro-page :is(#conta,#metodologia,.tabs-line,#mapa,#comparacao)	landing/static/assets/market-explorer.css
+AV-016515	add	landing	css	.pro-page [name=type]:has(option:checked:not(:first-of-type))	landing/static/assets/market-explorer.css
+AV-016516	add	landing	css	.rank-head	landing/static/assets/market-explorer.css
+AV-016517	add	landing	css	.rank-head span:last-child	landing/static/assets/market-explorer.css
+AV-016518	add	landing	css	.search-field	landing/static/assets/market-explorer.css
+AV-016519	add	landing	css	.search-field svg	landing/static/assets/market-explorer.css
+AV-016520	add	landing	css	.town-field	landing/static/assets/market-explorer.css
+AV-016521	add	landing	css	.town-tag	landing/static/assets/market-explorer.css
+AV-016522	add	landing	css	.town-tag b	landing/static/assets/market-explorer.css
+AV-016523	add	landing	css	.town-tag svg	landing/static/assets/market-explorer.css
+AV-016524	add	landing	css	.town-tag:first-of-type	landing/static/assets/market-explorer.css
+AV-016525	add	landing	css	.town-tag:hover	landing/static/assets/market-explorer.css
+AV-016526	add	landing	css	.town-tag:nth-of-type(2)	landing/static/assets/market-explorer.css
+AV-016527	add	landing	css	.town-tag:nth-of-type(3)	landing/static/assets/market-explorer.css
+AV-016528	add	landing	css	.tool-page .calc-result .app-invite	landing/static/assets/styles.css
+AV-016529	add	landing	css	.tool-page .calc-result .invite-actions	landing/static/assets/styles.css
+AV-016530	add	landing	css	.tool-page .calc-result .invite-benefit	landing/static/assets/styles.css
+AV-016531	add	landing	css	.tool-page .calc-result .invite-benefit svg	landing/static/assets/styles.css
+AV-016532	add	landing	css	.tool-page .calc-result .invite-layout	landing/static/assets/styles.css
+AV-016533	add	landing	css	.tool-page .calc-result .invite-layout > strong	landing/static/assets/styles.css
+AV-016534	add	landing	css	.tool-page .calc-result .invite-layout p	landing/static/assets/styles.css
+AV-016535	add	landing	css	.tool-page .calc-result .invite-map	landing/static/assets/styles.css
+AV-016536	add	landing	css	.tool-page .calc-result .invite-play svg	landing/static/assets/styles.css
+AV-016537	add	landing	css	.tool-page .calc-result .invite-qr	landing/static/assets/styles.css
+AV-016538	add	landing	css	.tool-page .calc-result .invite-qr img	landing/static/assets/styles.css
+AV-016539	add	landing	css	.tool-page .calc-result .invite-qr>span	landing/static/assets/styles.css
+AV-016540	add	landing	css	.tool-page .calc-result .invite-qr>span::after	landing/static/assets/styles.css
+AV-016541	add	landing	css	.tool-page .calc-result .invite-qr>span::before	landing/static/assets/styles.css
+AV-016542	add	landing	css	.tool-page .calc-result .qr-direction	landing/static/assets/styles.css
+AV-016543	add	landing	css	.tool-page .calc-result a.invite-play	landing/static/assets/styles.css
+AV-016544	add	landing	renderer	exampleTag	landing/scripts/content/market-pro.mjs
+AV-016545	add	landing	renderer	comparison.end	landing/src/market-pro.ts
+AV-016546	add	landing	renderer	comparison.shade	landing/src/market-pro.ts
+AV-016547	add	landing	renderer	start.close	landing/src/market-pro.ts
+AV-016548	add	landing	renderer	start.selectionNote	landing/src/market-pro.ts
+AV-016549	add	landing	renderer	trend	landing/src/market-pro.ts
+AV-016550	add	landing	token	--accent	landing/static/assets/market-explorer.css
+AV-016551	add	landing	token	--deep	landing/static/assets/market-explorer.css
+AV-016552	add	landing	token	--green	landing/static/assets/market-explorer.css
+AV-016553	add	landing	token	--ink	landing/static/assets/market-explorer.css
+AV-016554	add	landing	token	--line	landing/static/assets/market-explorer.css
+AV-016555	add	landing	token	--muted	landing/static/assets/market-explorer.css
+AV-016556	add	landing	token	--soft	landing/static/assets/market-explorer.css
+AV-016557	add	landing	token	--stone	landing/static/assets/market-explorer.css

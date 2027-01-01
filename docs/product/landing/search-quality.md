@@ -55,3 +55,7 @@ with the breadcrumb and header even when the docs sidebar collapses.
 BUC-SEO-78. Open each of the nine routes on desktop and phone, follow
 the links to the API and main site, and check the documentation index,
 the API playground and the console without changing authentication.
+
+On two-column calculator pages from 64rem, center the app invitation,
+its Play link and the QR within the results column. Preserve shared
+campaign targets, the original stacked layout and all other placements.

@@ -4,6 +4,7 @@ import argparse
 import gzip
 import json
 import os
+import re
 import shutil
 import threading
 from contextlib import contextmanager
@@ -192,6 +193,9 @@ def run(page, directory):
         capture(".market-feature", "home")
         page.locator('.market-feature a[href="/mercado/pro/"]').click()
         expect(page.locator("#regions path")).to_have_count(142)
+        expect(page.locator("article.mpro .mp-start .mp-action")).to_be_visible()
+        examples = page.locator(".mp-example a[data-example]")
+        expect(examples).to_have_count(3)
         capture(".mp-hero", "hero")
         capture("#mapa", "map")
         assert page.locator(".mp-list").evaluate(
@@ -200,6 +204,18 @@ def run(page, directory):
         capture("#conta", "trial")
         check_navigation(page, width, regions, names, capture)
         assert not metered, metered
+        for tag in examples.all():
+            key = tag.get_attribute("data-example")
+            tag.click()
+            expect(page.locator("#metric")).to_have_value("growth")
+            expect(page.locator("#regions .picked")).to_have_attribute("data-id", key)
+            expect(page.locator(".mp-list [aria-pressed=true]")).to_have_attribute(
+                "data-id", key
+            )
+            expect(page.locator(".detail-title a")).to_have_attribute(
+                "href", re.compile(r"^/mercado/mt/[a-z-]+/$")
+            )
+        assert not metered
         page.locator("#metric").select_option("growth")
         page.locator(".mp-side input").fill("sorriso")
         page.locator(".mp-list button").click()
@@ -212,6 +228,10 @@ def run(page, directory):
         expect(page.locator(".mp-chips button")).to_have_count(3)
         expect(page.locator(".mp-comparison")).to_contain_text("Sinop")
         page.locator(".mp-comparison select").select_option(index=2)
+        expect(page.locator(".mp-comparison .mp-scroll").last.locator("th img")).to_have_count(21)
+        assert page.locator(".mp-comparison .mp-scroll").last.locator("th img").evaluate_all(
+            "items => items.every(i => i.width === 24 && i.height === 24)"
+        )
         capture("#comparacao", "compare")
         page.locator("#comparacao input").fill("Cuiaba")
         page.locator(".mp-matches button").first.click()
