@@ -1,10 +1,15 @@
 /* Shared proportions and type from the approved Mercado pages. */
 .workshop { --jade:#006949; --line-soft:#dce5e1; --secondary:#515c56; --mint:#e6f8ef; --rule:#c1cdc6; }
-.workshop .legal-page {padding-top:18px}
 .workshop .legal-page>.shell{max-width:80rem;padding-inline:clamp(16px,4vw,64px)}
-.hub-line{border-bottom:1px solid #e0e4e1}
-.hub-line nav{display:flex;gap:clamp(21px,2.5vw,36px)}
-.hub-line a,.section-list a{display:flex;align-items:center;min-height:56px;font:670 15px var(--display);color:#080908;letter-spacing:-.015em;text-decoration:none}
+/* The page shortcuts share the breadcrumb row when space permits.
+   The global header and the calculator tabs keep their native positions. */
+@media(width > 840px){
+ .workshop .legal-page>.shell{display:flex;align-items:flex-start;flex-wrap:wrap;column-gap:1.5rem}
+ .workshop .legal-page>.shell>article{flex:0 0 100%;min-width:0}
+ .workshop .hub-line{max-width:100%;margin-left:auto;position:relative;top:-10px;margin-bottom:9px}
+}
+.hub-line nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,1.75vw,27px)}
+.hub-line a,.section-list a{display:flex;align-items:center;min-height:44px;font:670 15px var(--display);color:#080908;letter-spacing:-.015em;text-decoration:none}
 .hub-line a:hover{box-shadow:inset 0 -3px #080908}
 .workshop .shell>.site-crumb{min-height:24px}
 .section-list{display:none}
@@ -217,7 +222,6 @@
  .section-list nav{position:absolute;z-index:2;right:0;top:100%;background:#fff;padding:7px;border:1px solid var(--line-soft);width:min(250px,100%);border-radius:14px;box-shadow:0 12px 24px #151f181c}
  .section-list a{min-height:44px;border-radius:8px;padding-inline:14px}
  .section-list a:hover{background:#e7f8ef;color:var(--jade)}
- .workshop .legal-page{padding-top:18px}
  .workshop .browse-head{padding:0 0 17px}
  .workshop .side-list{gap:7px}
  .workshop .side-list a{font-size:12.5px}
@@ -311,8 +315,6 @@
  .workshop .dial{max-width:94px}
  .workshop .browse .tutorial p{font-size:15px}
  .workshop .browse .tool-result .result-row{font-size:15.5px}
- .workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type){display:none}
- .workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before{content:"‹";font-size:22px;line-height:1;margin-right:7px}
 }
 @media(max-width:370px){
  .workshop .browse .browse-title{font-size:7.65vw}

@@ -4,9 +4,6 @@ import { escapeHtml as esc } from './markdown.mjs';
 import { localeRoute } from './i18n.mjs';
 import { pathIcon, down } from './market-country.mjs';
 
-const art = JSON.parse(readFileSync(new URL('../../static/assets/art/provenance.json', import.meta.url), 'utf8'))
-  .outputs.filter(output => output.role === 'ferramentas');
-const srcset = art.map(item => `/assets/art/${item.file} ${item.width}w`).join(', ');
 const glyph = {
   reset: 'M3 10a9 9 0 1 1 .5 6M3 4v6h6',
   arrow: 'M3 12h18m-7-7 7 7-7 7',
@@ -25,6 +22,11 @@ export const symbol = (name, size = 20) =>
 export const fuelIcon = fuel => `<img width="24" height="24" class="fuel" src="/assets/ic_fuel_${fuel}.svg" alt="">`;
 
 export function calculatorShell(site, locale, crumbs, tag) {
+  // Only calculator pages depend on the artwork manifest. Site chrome can
+  // also be built by itself in the offline chat bundle.
+  const art = JSON.parse(readFileSync(new URL('../../static/assets/art/provenance.json', import.meta.url), 'utf8'))
+    .outputs.filter(output => output.role === 'ferramentas');
+  const srcset = art.map(item => `/assets/art/${item.file} ${item.width}w`).join(', ');
   const { workbench: copy, prices } = locale.messages.chrome;
   const links = ['search', 'prices', 'market', 'enforcement', 'insights', 'forum', 'methodology']
     .filter(key => key !== 'market' || site.market)
@@ -33,10 +35,9 @@ export function calculatorShell(site, locale, crumbs, tag) {
       const language = key === 'market' && locale.prefix ? ' hreflang="pt-BR"' : '';
       return `<a href="${route}"${language}>${esc(key === 'prices' ? prices : copy[key])}</a>`;
     }).join('');
-  const navigation = `<nav class="shell" aria-label="${esc(copy.portal)}">${links}</nav>`;
+  const navigation = `<nav aria-label="${esc(copy.portal)}">${links}</nav>`;
   return {
-    hub: `<div class="hub-line">${navigation}</div>`,
-    bar: `${crumbs}<details class="section-list"><summary>${esc(copy.menu)} ${down}</summary><nav aria-label="${esc(copy.portal)}">${links}</nav></details>`,
+    bar: `${crumbs}<div class="hub-line">${navigation}</div><details class="section-list"><summary>${esc(copy.menu)} ${down}</summary>${navigation}</details>`,
     heading: `<div class="browse-head">
       <${tag} class="browse-title">${esc(copy.first)} <span>${esc(copy.last)}</span></${tag}>
       <p class="browse-lead">${esc(copy.lead)}</p>

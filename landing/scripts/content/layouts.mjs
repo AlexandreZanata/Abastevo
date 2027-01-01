@@ -616,7 +616,6 @@ export function renderToolsHub(site, origin, locale) {
       dataScript: isLocale && first ? toolI18nScript(locale, calcSlug(first)) : undefined,
     }),
     bodyClass: 'landing-home learning-page learning-hub tool-page workshop',
-    portalNav: shell.hub,
     main,
     locale,
   });
@@ -781,7 +780,6 @@ export function renderTool(site, tool, origin, locale) {
       dataScript: isLocale && sourceSlug !== FREIGHT_TOOL ? toolI18nScript(locale, sourceSlug) : undefined,
     }),
     bodyClass: 'landing-home learning-page tool-page workshop',
-    portalNav: shell.hub,
     main,
     locale,
   });

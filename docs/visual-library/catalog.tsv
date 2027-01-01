@@ -17323,3 +17323,7 @@ AV-016797	add	landing	token	--line-soft	landing/static/assets/workshop.css
 AV-016798	add	landing	token	--mint	landing/static/assets/workshop.css
 AV-016799	add	landing	token	--rule	landing/static/assets/workshop.css
 AV-016800	add	landing	token	--secondary	landing/static/assets/workshop.css
+AV-016674	retire	landing	css	.workshop .legal-page	landing/static/assets/workshop.css
+AV-016719	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) :is(a:first-child,span:first-of-type,strong,span:last-of-type)	landing/static/assets/workshop.css
+AV-016720	retire	landing	css	.workshop .shell>.site-crumb:has(a:nth-of-type(2)) a:last-of-type:before	landing/static/assets/workshop.css
+AV-016567	retire	landing	css	.hub-line	landing/static/assets/workshop.css
