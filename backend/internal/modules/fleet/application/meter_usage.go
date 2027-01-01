@@ -40,6 +40,11 @@ type MeterWindow struct {
 	ObservedOnly bool
 }
 
+// MeterHistory answers usage intervals from one read of the meters of an asset.
+type MeterHistory interface {
+	Ranges([]MeterWindow) ([]MeterUsage, error)
+}
+
 // MeterUsagePort is the EMP-METER-006 port for other modules (UC-METER-08).
 type MeterUsagePort interface {
 	UsageBetween(ctx context.Context, scope kernel.OrgScope, asset string, kind meter.Kind, from, to time.Time) (MeterUsage, error)
