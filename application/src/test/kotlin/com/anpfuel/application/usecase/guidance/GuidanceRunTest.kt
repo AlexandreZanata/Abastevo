@@ -29,6 +29,14 @@ class GuidanceRunTest {
         owner="different";assertFalse(run.accept(NavigationFix(-25.43,-49.27,5f,1,101),101))
         assertFalse(run.active);assertEquals(1,rt.events.count {it=="gps-stop"})
     }
+    /** B-BR-MAP23-03: a logout ends the guidance by itself, also in a tunnel where no position arrives. */
+    @Test fun `logout stops the guidance without waiting for a position`() {
+        val rt=Runtime();var owner="owner"
+        val run=GuidanceRun(owner,{owner},rt);assertTrue(run.start());assertTrue(run.checkOwner())
+        owner="anonymous";assertFalse(run.checkOwner());assertFalse(run.active)
+        assertEquals(listOf("gps-stop","voice-stop","native-stop"),rt.events.takeLast(3))
+        assertFalse(run.accept(NavigationFix(-25.43,-49.27,5f,1,100),100))
+    }
     @Test fun `stale poor or future GPS pauses speech without advancing or losing the subscription`() {
         val rt=Runtime();val run=GuidanceRun("owner",{"owner"},rt);assertTrue(run.start())
         assertFalse(run.accept(NavigationFix(-25.43,-49.27,500f,1,100),100))
