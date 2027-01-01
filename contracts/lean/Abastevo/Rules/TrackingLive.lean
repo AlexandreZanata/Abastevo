@@ -41,9 +41,13 @@ theorem a_late_batch_never_moves_the_place (seen late : List Fix) (some_ : seen 
 
 /-! ### How fresh it is -/
 
+/-- The heartbeat of a phone that stands still and the time after which it sends what it has, in both apps. -/
+def heartbeat : Nat := 120
+def upload : Nat := 60
+
 /-- `FreshnessLimits.Validate`. -/
 def allowed (fresh old : Nat) : Bool :=
-  decide (60 ≤ fresh ∧ fresh ≤ 600 ∧ 300 ≤ old ∧ old ≤ 3600 ∧ fresh < old)
+  decide (heartbeat + upload ≤ fresh ∧ fresh ≤ 600 ∧ 300 ≤ old ∧ old ≤ 3600 ∧ fresh < old)
 
 /-- A phone that works: in each stretch of `beat` seconds it wrote a fix, and each fix arrived within `send`. -/
 def Working (fixes : List Fix) (beat send now : Nat) : Prop :=
@@ -63,11 +67,32 @@ theorem a_phone_that_works_is_current (fixes : List Fix) (beat send now fresh ol
   have near : now - g.collected ≤ fresh := by omega
   simp [freshness, is, near]
 
-/-- The code accepts a limit that the rule forbids: with one minute, the least that `Validate` takes, a phone that
-stands still and sends every heartbeat in time is shown as out of date. -/
-theorem an_accepted_limit_shows_a_working_phone_as_old :
-    allowed 60 900 = true ∧ 60 < 120 + 60 ∧
-      freshness (follow ([⟨1, 0, 60⟩, ⟨1, 120, 180⟩, ⟨1, 240, 300⟩].filter (·.received ≤ 299))) 299 60 900 =
+/-- A place is current up to the first limit, out of date up to the second one, and without signal beyond it or when
+no fix exists; three and fifteen minutes are allowed limits. Whatever limits a company has, none is so low that a
+phone that stands still and sends every heartbeat in time is shown as out of date. -/
+@[rule "BR-GPS-031"]
+theorem freshness_is_the_age_at_the_reading (l : Live) (now fresh old : Nat) (ok : allowed fresh old = true) :
+    (l.fix = none → freshness l now fresh old = .noSignal) ∧
+      (∀ f, l.fix = some f →
+        (freshness l now fresh old = .current ↔ now - f.collected ≤ fresh) ∧
+        (freshness l now fresh old = .stale ↔ fresh < now - f.collected ∧ now - f.collected ≤ old) ∧
+        (freshness l now fresh old = .noSignal ↔ old < now - f.collected)) ∧
+      heartbeat + upload ≤ fresh ∧ allowed 180 900 = true ∧
+      ∀ fixes, Working fixes heartbeat upload now → heartbeat + upload ≤ now →
+        freshness (follow (fixes.filter (·.received ≤ now))) now fresh old = .current := by
+  have limits := ok
+  simp only [allowed, decide_eq_true_eq] at limits
+  refine ⟨fun no => by simp [freshness, no], fun f is => ?_, limits.1, by decide, fun fixes works begun =>
+    a_phone_that_works_is_current fixes heartbeat upload now fresh old works limits.1 begun⟩
+  simp only [freshness, is]
+  by_cases near : now - f.collected ≤ fresh <;> by_cases far : now - f.collected ≤ old <;>
+    simp [near, far] <;> omega
+
+/-- The least limit is the least that serves: one second less, and such a phone is shown as out of date just before
+its next message arrives. -/
+theorem a_lower_limit_would_show_a_working_phone_as_old :
+    allowed 179 900 = false ∧
+      freshness (follow ([⟨1, 0, 60⟩, ⟨1, 120, 180⟩, ⟨1, 241, 301⟩].filter (·.received ≤ 300))) 300 179 900 =
         .stale := by
   decide
 
@@ -344,7 +369,7 @@ theorem an_alert_of_a_stop_states_what_was_recorded (fixes : List Stop) (now lim
 
 def limitCases : Array Json := Id.run do
   let mut out := #[]
-  for (fresh, old) in ([(59, 900), (60, 900), (180, 900), (600, 900), (601, 900), (180, 299), (180, 300), (180, 3600),
+  for (fresh, old) in ([(60, 900), (179, 900), (180, 900), (600, 900), (601, 900), (180, 299), (180, 300), (180, 3600),
       (180, 3601), (299, 300), (300, 300), (301, 300), (600, 601), (600, 600)] : List (Nat × Nat)) do
     for age in [none, some 0, some fresh, some (fresh + 1), some old, some (old + 1)] do
       let l : Live := { fix := age.map fun _ => ⟨1, 1000, 1000⟩ }
@@ -364,7 +389,7 @@ def viewCases : Array Json := Id.run do
     for (suspended, paused) in [(false, false), (true, false), (false, true), (true, true)] do
       for (now, expires) in ([(1000, none), (1180, none), (1181, none), (1900, none), (1901, none), (1180, some 1181),
           (1180, some 1180), (1180, some 1179)] : List (Nat × Option Nat)) do
-        for (fresh, old) in ([(180, 900), (59, 900)] : List (Nat × Nat)) do
+        for (fresh, old) in ([(180, 900), (179, 900)] : List (Nat × Nat)) do
           let r : Row := ⟨fix, fix.map fun _ => 1100, suspended, paused, expires⟩
           out := out.push (vector (Json.mkObj [
               ("fix", (fix.map fun (f, _) => f.json).getD .null), ("accuracy", optional (fix.map (·.2))),

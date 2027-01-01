@@ -31,6 +31,7 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
   end.append(dest.parentElement!,dlat.parentElement!,dlon.parentElement!,metres.parentElement!,revision.parentElement!);
   first.after(stops.box,end);
   origin.maxLength=dest.maxLength=160;metres.max='100000000';
+  const notGiven=metres.placeholder;
   const pins=make(form,'div','','state-actions');
   first.after(pins);
   let original:RouteWaypoint[]=[], savedKey='', selection=0, dirty=false, hadEngineDistance=false;
@@ -144,6 +145,8 @@ export function routeBuilder(doc:Document, browser:Window, controller:Operations
       show=onFrame;
       const s=controller.state;
       selected.hidden=!s.selectedTripId;
+      // A distance of the app is told below the field, so the field does not say that none was given.
+      metres.placeholder=hadEngineDistance?'':notGiven;
       for(const el of [selected,read,submit,frame]) el.disabled=s.phase==='loading';
       form.inert=s.phase==='loading';
     },

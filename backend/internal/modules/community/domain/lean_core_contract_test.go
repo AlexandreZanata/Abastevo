@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 
@@ -63,8 +62,6 @@ func TestLeanContractConsensus(t *testing.T) {
 		if !got.ExpiresAt.IsZero() {
 			answer.Expires = int64(got.ExpiresAt.Sub(leanEpoch) / time.Minute)
 		}
-		// The exclusions keep the order of the input; the model has them sorted.
-		slices.Sort(answer.Reasons)
 		return answer
 	})
 }

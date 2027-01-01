@@ -1069,8 +1069,8 @@
         "confirmations": 1,
         "groups": 1,
         "reasons": [
-          "stale-vote-excluded",
-          "blocked-voter-excluded"
+          "blocked-voter-excluded",
+          "stale-vote-excluded"
         ],
         "winner_observation_ids": [
           "obs-a",
@@ -1115,8 +1115,8 @@
         "confirmations": 1,
         "groups": 1,
         "reasons": [
-          "stale-vote-excluded",
           "blocked-voter-excluded",
+          "stale-vote-excluded",
           "photo-gate"
         ],
         "winner_observation_ids": [

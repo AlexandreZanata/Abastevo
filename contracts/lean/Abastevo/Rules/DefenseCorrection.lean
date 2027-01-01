@@ -122,11 +122,15 @@ def inBrazil (lat lon : Int) : Bool :=
 
 def keep (texts : List (Member × List Char)) : Stored := ⟨0, 0, texts.filter (fun t => t.2 ≠ [])⟩
 
+/-- The payload has a member of another field. -/
+def Payload.foreign (p : Payload) (f : Field) : Bool :=
+  p.texts.any (fun t => !t.1.owner.contains f) || (decide (f ≠ .location) && decide (p.lat ≠ 0 ∨ p.lon ≠ 0))
+
 def normalize (field : Option Field) (p : Payload) : Option Stored :=
   match field with
   | none => none
   | some f =>
-    if p.unknown = true then none
+    if p.unknown = true ∨ p.foreign f = true then none
     else match f with
       | .location => if inBrazil p.lat p.lon = true then some ⟨p.lat, p.lon, []⟩ else none
       | .displayName | .brand => (clean 1 160 (p.get .value)).map fun v => keep [(.value, v)]
@@ -147,8 +151,12 @@ def normalize (field : Option Field) (p : Payload) : Option Stored :=
 theorem keep_mem (texts : List (Member × List Char)) (t : Member × List Char) (h : t ∈ (keep texts).texts) :
     t ∈ texts ∧ t.2 ≠ [] := by simpa [keep] using h
 
-/-- One correction speaks about one field: whatever else the phone sent, only the members of that field are stored, and
-a point only for a location. It carries no rule: COR-01 also refuses such a payload, and the code takes it. -/
+/-- One correction speaks about one field: a member of another field refuses the whole payload. It carries no rule,
+because COR-01 also speaks of the request around the payload and of what a correction never creates, which have tests. -/
+theorem a_member_of_another_field_is_refused (f : Field) (p : Payload) (h : p.foreign f = true) :
+    normalize (some f) p = none := by simp [normalize, h]
+
+/-- What is stored has only the members of its field, and a point only for a location. -/
 theorem a_correction_carries_only_its_own_field (f : Field) (p : Payload) (s : Stored)
     (h : normalize (some f) p = some s) :
     (∀ t ∈ s.texts, f ∈ t.1.owner) ∧ (f ≠ .location → s.lat = 0 ∧ s.lon = 0) := by
@@ -390,10 +398,20 @@ def valueCase (field : String) (p : Payload) : Json :=
 
 def many (n : Nat) (c : Char := 'a') : String := String.ofList (List.replicate n c)
 
-/-- A payload with every member, so each field has to leave the others out. -/
+/-- A payload with every member, so every field refuses it. -/
 def full : Payload :=
   ⟨-23550, -46630, [(.value, " Posto Alfa "), (.street, "Rua A"), (.number, "100"), (.district, "Centro"),
     (.postalCode, "01000000"), (.city, "3550308"), (.state, "sp"), (.status, "active")], false⟩
+
+/-- The members of one field, and the same with one member of another field. -/
+def own (f : Field) : Payload :=
+  let point (v : Int) : Int := if f = .location then v else 0
+  ⟨point full.lat, point full.lon, full.texts.filter (fun t => t.1.owner.contains f), false⟩
+
+def oneMore (f : Field) : List Payload :=
+  (full.texts.filter (fun t => !t.1.owner.contains f)).map (fun t => { own f with texts := (own f).texts ++ [t] }) ++
+    (full.texts.filter (fun t => !t.1.owner.contains f)).map (fun t => { own f with texts := (own f).texts ++ [(t.1, "")] }) ++
+    (if f = .location then [] else [{ own f with lat := full.lat }, { own f with lon := full.lon }])
 
 def valueCases : Array Json :=
   let names := Field.all.map Field.text ++
@@ -413,7 +431,8 @@ def valueCases : Array Json :=
       (address .postalCode) ++
     ["3550308", "355030", "35503080", "355030x", "-550308", "--50308"].map (address .city) ++
     (states ++ ["sp", " mt ", "S", "SPA", "S1", "", "ZZ", "BR", "PZ", "\u017fp", "\u00e7a"]).map (address .state)
-  (names.map (fun f => valueCase f full) ++ names.map (fun f => valueCase f { full with unknown := true }) ++
+  (names.map (fun f => valueCase f full) ++ Field.all.map (fun f : Field => valueCase f.text (own f)) ++
+    Field.all.flatMap (fun f : Field => (oneMore f).map (valueCase f.text)) ++ names.map (fun f => valueCase f { full with unknown := true }) ++
     points.map (fun (lat, lon) => valueCase "location" { lat, lon }) ++
     ["display_name", "brand"].flatMap (fun f => valueTexts.map fun s => valueCase f { texts := [(.value, s)] }) ++
     addresses.map (valueCase "address") ++

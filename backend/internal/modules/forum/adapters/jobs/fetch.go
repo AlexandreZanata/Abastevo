@@ -229,6 +229,11 @@ func (r *SourceFetchRunner) fetchOneSource(ctx context.Context, src domain.Sourc
 	ingested := 0
 
 	for _, item := range items {
+		// Only the approved host and path of the source (B-BR-FOR-12)
+		if !src.AllowsLink(item.Link) {
+			continue
+		}
+
 		// Deduplicate by GUID / external_id
 		if item.GUID != "" {
 			exists, err := r.Store.HasPostByExternalID(ctx, src.ID, item.GUID)

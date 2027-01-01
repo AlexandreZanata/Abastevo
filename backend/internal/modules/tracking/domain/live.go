@@ -19,12 +19,14 @@ const (
 
 const (
 	DefaultCurrentLimitSeconds int64 = 180
-	MinCurrentLimitSeconds     int64 = 60
-	MaxCurrentLimitSeconds     int64 = 600
-	DefaultStaleLimitSeconds   int64 = 900
-	MinStaleLimitSeconds       int64 = 300
-	MaxStaleLimitSeconds       int64 = 3600
-	LivePositionRetention            = 24 * time.Hour
+	// The heartbeat of a phone that stands still (120 s) plus the upload interval (60 s): below it a phone that works
+	// would be shown as out of date (BR-GPS-031).
+	MinCurrentLimitSeconds   int64 = 120 + 60
+	MaxCurrentLimitSeconds   int64 = 600
+	DefaultStaleLimitSeconds int64 = 900
+	MinStaleLimitSeconds     int64 = 300
+	MaxStaleLimitSeconds     int64 = 3600
+	LivePositionRetention          = 24 * time.Hour
 )
 
 // FreshnessLimits bounds read-time live position classification (§6.3).

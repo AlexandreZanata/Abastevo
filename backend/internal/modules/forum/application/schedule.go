@@ -371,7 +371,8 @@ func checkSourceRights(ctx context.Context, tx pgx.Tx, store sourceReader, post 
 	if src.RightsStatus != domain.RightsApproved || !src.PublicationEnabled || (src.ReviewExpiresAt != nil && src.ReviewExpiresAt.Before(now)) {
 		return domain.ErrMissingRights
 	}
-	if post.Kind == domain.KindNews && (!src.TitleAllowed || post.Excerpt != "" && !src.ExcerptAllowed) {
+	if post.Kind == domain.KindNews && (!src.TitleAllowed || post.Excerpt != "" && !src.ExcerptAllowed ||
+		post.CanonicalURL != "" && !src.AllowsLink(post.CanonicalURL)) {
 		return domain.ErrMissingRights
 	}
 	return nil

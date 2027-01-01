@@ -66,7 +66,10 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   body; it is not scheduled or published like that, and an edit does not empty
   one that is public. A post scheduled before this rule keeps its date. Preserve
   meaningful line breaks. Do not interpret HTML, Markdown, scripts, mentions,
-  remote embeds or automatic link previews.
+  remote embeds or automatic link previews. The body of a post is laid out only
+  by its own lines, in both apps and on the web (B-BR-FOR-19): a short line alone
+  without final punctuation looks like a subheading, and lines that all start
+  with `- ` look like a list. Every other sign stays in the text as written.
 - **B-BR-FOR-07 — Categories and regions.** One code-owned primary category per
   post: `FUELS`, `ELECTRIC`, `TRAFFIC_RULES`, `VEHICLES_TECH`, `ROADS_MOBILITY`,
   `DRIVER_ECONOMY`, `ABASTEVO_DATA`. Localize labels in the client. Optional UF,
@@ -111,9 +114,10 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   defaults to freeze in FOR-01, not claims about current runtime constants.
 - **B-BR-FOR-12 — External links.** Only HTTPS source links, without userinfo,
   fragments or unsafe schemes, are actionable. News links must match the
-  approved source's exact host and allowed path scope. User text links remain
-  non-clickable in this baseline. Opening a source is explicit in the system
-  browser, with the hostname visible; never use an in-app HTML renderer.
+  approved source's exact host and allowed path scope: the address of the source
+  in the register gives both. User text links remain non-clickable in this
+  baseline. Opening a source is explicit in the system browser, with the hostname
+  visible; never use an in-app HTML renderer.
 - **B-BR-FOR-13 — Retention.** Owner removal immediately excludes content from
   reads and clears body/excerpt/alias-bearing revision data; keep only bounded
   non-content tombstone and audit metadata. Account erasure immediately blocks

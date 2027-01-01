@@ -60,7 +60,7 @@ class ForumDomainTest {
     fun `ForumSafeLinks accepts valid HTTPS URLs`() {
         assertTrue(ForumSafeLinks.isAllowedUrl("https://abastevo.com.br/artigo-1"))
         assertTrue(ForumSafeLinks.isAllowedUrl("https://www.gov.br/anp/pt-br/precos"))
-        assertTrue(ForumSafeLinks.isAllowedUrl("https://subdomain.example.org:443/path?query=val#frag"))
+        assertTrue(ForumSafeLinks.isAllowedUrl("https://subdomain.example.org:443/path?query=val"))
 
         val safe = ForumSafeLinks.requireSafeHttpsUrl("https://abastevo.com.br/artigo-1")
         assertEquals("https://abastevo.com.br/artigo-1", safe)
@@ -88,6 +88,12 @@ class ForumDomainTest {
         assertThrows(ForumException.SecurityViolation::class.java) {
             ForumSafeLinks.requireSafeHttpsUrl("https://user:pass@evil.com/phish")
         }
+    }
+
+    @Test
+    fun `ForumSafeLinks refuses fragments`() {
+        assertFalse(ForumSafeLinks.isAllowedUrl("https://abastevo.com.br/artigo#comentarios"))
+        assertFalse(ForumSafeLinks.isAllowedUrl("https://abastevo.com.br/artigo#"))
     }
 
     @Test

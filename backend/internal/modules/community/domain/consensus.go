@@ -174,10 +174,8 @@ func Compute(key PriceKey, votes []Vote, now time.Time, opts Options) (Result, e
 	if err != nil {
 		return Result{}, err
 	}
-	// Exclusion reasons follow input order in v1 and v2; v3 sorts them.
-	if opts.Version == ConsensusShadow {
-		sort.Strings(reasons)
-	}
+	// The explanation never depends on the order of the input (B-BR-007).
+	sort.Strings(reasons)
 	if len(eligible) == 0 {
 		return Result{
 			Verdict: VerdictUnknown, Freshness: FreshUnknown,

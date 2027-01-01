@@ -245,6 +245,13 @@ final class DomainAndFeaturesTests: XCTestCase {
         XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink("http://abastevo.com.br/"))
         XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink("https://user:pass@abastevo.com.br/"))
         XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink("javascript:alert(1)"))
+        XCTAssertTrue(ForumSafeLinks.isAllowedHttpsLink("https://abastevo.com.br:443/artigo?pagina=2"))
+        for refused in [
+            "https://abastevo.com.br/artigo#comentarios", "https://abastevo.com.br/artigo#", "https://abastevo.com.br:8443/artigo",
+            "https://localhost/artigo", "https://abastevo.com.br/" + String(repeating: "a", count: 2048),
+        ] {
+            XCTAssertFalse(ForumSafeLinks.isAllowedHttpsLink(refused), refused)
+        }
     }
 
     func testLegacySampleEnterpriseDataIsDiscardedWithoutLosingUserPreferences() throws {

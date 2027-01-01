@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
@@ -376,5 +378,72 @@ func TestCorrectionIntegrationConcurrentAcceptancesConverge(t *testing.T) {
 	}
 	if open != 0 || decisions != people || last != 1 {
 		t.Fatalf("open=%d decisions=%d newest accepted=%d", open, decisions, last)
+	}
+}
+
+// COR-01: a correction of any field, also accepted, adds rows only to its own
+// tables and to the locations of its station: never a station, a price, a trust
+// rating or a representation.
+func TestCorrectionIntegrationCreatesNothingElse(t *testing.T) {
+	pool, svc := correctionSetup(t)
+	ctx := context.Background()
+	rows := func() map[string]int {
+		t.Helper()
+		names, err := pool.Query(ctx, `SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+			WHERE n.nspname='public' AND c.relkind='r'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tables, err := pgx.CollectRows(names, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int{}
+		for _, table := range tables {
+			var n int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			out[table] = n
+		}
+		return out
+	}
+	before := rows()
+	for _, known := range []string{"directory_stations", "representation_grants", "station_profiles"} {
+		if _, ok := before[known]; !ok {
+			t.Fatalf("the table %s is not among the %d read", known, len(before))
+		}
+	}
+	for _, station := range []string{"posto-alfa", "00000000-0000-4000-8000-0000000000ff"} {
+		if _, _, err := svc.Submit(ctx, "11111111-1111-4111-8111-111111111111", station, application.CorrectionInput{
+			StationID: station, Field: application.CorrectionFieldBrand, ProposedValue: json.RawMessage(`{"value":"Alfa"}`), ClientSubmissionID: station}); err == nil {
+			t.Fatalf("a correction was taken for the station %q", station)
+		}
+	}
+	for field, value := range map[string]string{
+		application.CorrectionFieldLocation:        `{"latitude":-23.55,"longitude":-46.63}`,
+		application.CorrectionFieldDisplayName:     `{"value":"Posto Alfa"}`,
+		application.CorrectionFieldBrand:           `{"value":"Alfa"}`,
+		application.CorrectionFieldAddress:         `{"street":"Rua A","municipality_code":"3550308","state":"SP"}`,
+		application.CorrectionFieldOperatingStatus: `{"status":"permanently_closed"}`,
+	} {
+		created, _, err := svc.Submit(ctx, "11111111-1111-4111-8111-111111111111", field, application.CorrectionInput{
+			StationID: correctionStationID, Field: field, ProposedValue: json.RawMessage(value), ClientSubmissionID: field})
+		if err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		if err := svc.Decide(ctx, created.ID, application.CorrectionAccepted, "seen in the photo", "staff", "op-1", nil); err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+	}
+	added := map[string]int{}
+	for table, n := range rows() {
+		if n != before[table] {
+			added[table] = n - before[table]
+		}
+	}
+	want := map[string]int{"station_corrections": 5, "station_correction_decisions": 5, "directory_location_revisions": 1}
+	if !maps.Equal(added, want) {
+		t.Fatalf("five accepted corrections added %v, want %v", added, want)
 	}
 }

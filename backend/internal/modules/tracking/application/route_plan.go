@@ -133,6 +133,10 @@ func (c RoutePlanSaveCommand) Validate() error {
 		if _, err := domain.ValidateRouteComputation(comp); err != nil {
 			return err
 		}
+		// The distance of the engine is a copy of its computation (BR-ROUTE-004).
+		if compID != "" && (c.PlannedDistanceMetres == nil || *c.PlannedDistanceMetres != comp.DistanceMetres) {
+			return domain.ErrRouteValidation
+		}
 	}
 	return nil
 }

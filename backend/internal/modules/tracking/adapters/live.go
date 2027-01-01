@@ -58,6 +58,8 @@ func freshnessLimitsTx(ctx context.Context, tx pgx.Tx, org string, nowFn func() 
 	if err != nil {
 		return domain.FreshnessLimits{}, time.Time{}, err
 	}
+	// The column also takes shorter limits; a company that has one keeps its live list.
+	limits.CurrentSeconds = max(limits.CurrentSeconds, domain.MinCurrentLimitSeconds)
 	if limits.Validate() != nil {
 		return domain.FreshnessLimits{}, time.Time{}, app.ErrUnavailable
 	}

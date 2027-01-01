@@ -72,7 +72,7 @@ func (h historyFixture) vehicle(t *testing.T, number string) (string, int64) {
 	return installed.AssetID, revision
 }
 
-func (h historyFixture) metered(t *testing.T, number string) (fa.MeterInstallResult, int64) {
+func (h historyFixture) metered(t *testing.T, number string, others ...fleet.Tank) (fa.MeterInstallResult, int64) {
 	t.Helper()
 	input := fleetCreateInput()
 	input.Profile.Kind, input.Profile.UsageBasis, input.Profile.FleetNumber, input.Profile.SerialNumber, input.UnitID = fleet.Vehicle, fleet.Distance, number, "SYNTHETIC-"+number, h.unit
@@ -80,7 +80,7 @@ func (h historyFixture) metered(t *testing.T, number string) (fa.MeterInstallRes
 	if err != nil {
 		t.Fatal(err)
 	}
-	input.Profile.Tanks = []fleet.Tank{tank}
+	input.Profile.Tanks = append([]fleet.Tank{tank}, others...)
 	created, _, err := fleetWrite(t, h.legalFixtureState, h.assets, fleetCommand(t, input))
 	if err != nil {
 		t.Fatal(err)

@@ -250,7 +250,7 @@ Derived when read ([08-state-model](../state-model.md) §4 rule 5); never stored
 
 | State | Condition (defaults) | Range | Display (pt-BR) |
 |---|---|---|---|
-| `CURRENT` | Age up to 180 s | 60 to 600 s, never below heartbeat plus upload interval | "Atual — há 40 s"; solid marker |
+| `CURRENT` | Age up to 180 s | 180 to 600 s: never below heartbeat plus upload interval (120 s and 60 s in both apps) | "Atual — há 40 s"; solid marker |
 | `STALE` | Age above 180 s and up to 900 s | upper limit 300 to 3 600 s | "Desatualizada — há 7 min"; faded marker with a clock |
 | `NO_SIGNAL` | Age above 900 s, or no accepted fix for the trip | — | "Sem sinal desde 13:40"; hollow marker at the last known position, or the trip listed without a position |
 

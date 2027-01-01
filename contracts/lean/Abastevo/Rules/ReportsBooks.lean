@@ -64,7 +64,7 @@ theorem send_litres (y : Yard) (c : Command) :
       have e : send y (.transfer back product quantity) = y.refuse r := by simp only [send, ok]
       rw [e, ite_eq_right (refused y r)]; simp [Yard.refuse]
     | ok u =>
-      obtain ⟨_, _, _, _, _, _, _, one, two⟩ := transfer_ok _ _ u.1 u.2.1 _ u.2.2 _ ok
+      obtain ⟨_, _, _, _, _, _, _, _, one, two⟩ := transfer_ok _ _ u.1 u.2.1 _ u.2.2 _ ok
       simp only [send, ok]
       cases back <;> simp [Yard.put, Yard.tank, one, two, litres] <;> omega
   | adjust second delta reasoned =>
