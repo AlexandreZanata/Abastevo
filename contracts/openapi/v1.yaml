@@ -46563,6 +46563,11 @@ components:
           maxItems: 150
           items:
             $ref: '#/components/schemas/EnterpriseTripTimelineFact'
+        implement_ids:
+          type: array
+          description: The equipment attached to the vehicle when the trip started, in identifier order. A later attachment or detachment does not change it.
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
         timeline_truncated:
           type: boolean
         data_mode:

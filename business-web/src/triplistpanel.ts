@@ -131,6 +131,7 @@ export function mountTripList(doc: Document, api: CompanyTransport, lost: (messa
       for (const [term, value] of [['Responsável', trip.driver], ['Situação da viagem', OPERATION[trip.operation]], ['Sincronização', received(trip.held, dateTime(trip.received))],
         ['Análise', ANALYSIS[trip.review]], ['Início', dateTime(trip.started)],
         ['Fim', trip.by && trip.ended ? ENDED[trip.by] + ' em ' + dateTime(trip.ended) + (trip.closed ? ' · ' + trip.closed.reason : '') : 'Ainda aberta'], ['Dia da viagem', date(trip.day)],
+        ...(state.implements.length ? [['Equipamentos acoplados no início', state.implements.join(', ')]] : []),
         ['Leitura inicial', trip.start], ['Leitura final', trip.final], ['Uso medido', used(trip)]]) {
         make(fields, 'dt', '', term); make(fields, 'dd', '', value);
       }

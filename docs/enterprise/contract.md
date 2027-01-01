@@ -10467,7 +10467,8 @@ operator path; it does not enable anything by itself.
   handovers and the timeline: start, pause, resume, stop, arrival, departure,
   note, report, handover, finish, closure or cancellation, each with its declared
   instant and the instant the server received it. The timeline keeps the first 150 facts and says when there are
-  more. It computes no working time (EDR-028). A trip of another organization
+  more. `implement_ids` lists the equipment attached to the asset when the trip started (B-BR-EMP-327,
+  BR-FLEET-033); the panel reads each name with the reader's own `fleet.asset.read`. It computes no working time (EDR-028). A trip of another organization
   is `NOT_FOUND`; one outside the reach is `FORBIDDEN` with no data. An
   own-records grant opens neither read: the driver's own trips stay on the
   own-trips routes (B-BR-EMP-398).
