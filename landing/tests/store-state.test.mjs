@@ -158,7 +158,7 @@ test('published guides, calculators and lessons link to Play once without sharin
           assert.equal(url.href, storeUrl);
           assert.equal(referral, 'utm_source=abastevo_site&utm_medium=web&utm_campaign=' + family);
           assert.match(links[0][2], /referrerpolicy="no-referrer"/);
-          assert.match(links[0][2], /rel="noopener"/);
+          assert.match(links[0][2], family === 'tutorial' && file === 'index.html' ? /rel="noopener"/ : /rel="noopener noreferrer"/);
           // The tutorial hub offers the app under its subject list.
           const hub = family === 'tutorial' && file === 'index.html';
           const language = dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2;
@@ -169,12 +169,19 @@ test('published guides, calculators and lessons link to Play once without sharin
           };
           const label = hub ? labels.hub : family === 'calculator' ? labels.calculator : labels.other;
           assert.ok(main.includes(label[language]), dir + '/' + file);
+          if (!hub) {
+            const cards = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/g);
+            assert.equal(cards.length, 1);
+            assert.match(cards[0], /invite-map-930w\.[a-f0-9]{8}\.webp" width="930" height="544" alt=""/);
+            assert.match(cards[0], /class="invite-short"/);
+            assert.match(cards[0], /class="invite-benefit"/);
+            assert.match(cards[0], /fill="#4285f4"/);
+            assert.equal(cards[0].match(/<a /g).length, 1);
+          }
           if (family === 'calculator') {
             const card = main.match(/<aside class="app-invite"[\s\S]*?<\/aside>/)[0];
             assert.ok(card.includes(['Compare prices before you travel', 'Compara precios antes de viajar', 'Compare preços antes de viajar'][language]));
             assert.ok(card.includes(['Scan to download', 'Escanea para descargar', 'Escaneie para baixar'][language]));
-            assert.match(card, /map-01-stations-on-map-360w\.webp\?v=[a-f0-9]{8}/);
-            assert.match(card, /© OpenStreetMap/);
             const qr = card.match(/src="(\/assets\/play-calculator\.[a-f0-9]{8}\.svg)"/);
             assert.ok(qr, dir + '/' + file);
             const expected = qrcode(0, 'M');

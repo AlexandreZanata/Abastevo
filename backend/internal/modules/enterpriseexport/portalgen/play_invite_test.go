@@ -52,10 +52,10 @@ func TestPlayInviteRequiresPublicPriceOrStationOnSharedSite(t *testing.T) {
 
 func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
 	t.Helper()
-	links := regexp.MustCompile(`<a [^>]*href="(https://play\.google\.com/[^"]+)"[^>]*>([^<]+)</a>`)
+	links := regexp.MustCompile(`(?s)<a [^>]*href="(https://play\.google\.com/[^"]+)"[^>]*>.*?<span>([^<]+)<small class="invite-wide">[^<]+</small></span>\s*</a>`)
 	type market struct{ prices, stations, action string }
 	markets := []market{
-		{"precos/", "postos/", "Ver no Google Play"},
+		{"precos/", "postos/", "Ver na Google Play"},
 		{"en/fuel-prices/", "en/stations/", "View on Google Play"},
 		{"es/precios/", "es/estaciones/", "Ver en Google Play"},
 	}
@@ -85,7 +85,7 @@ func checkPlayInvites(t *testing.T, pages map[string]string, enabled bool) {
 		}
 		tag, href, label := matches[0][0], html.UnescapeString(matches[0][1]), matches[0][2]
 		want := "https://play.google.com/store/apps/details?id=com.abastevo&referrer=utm_source%3Dabastevo_site%26utm_medium%3Dweb%26utm_campaign%3D" + family
-		if href != want || label != action || !strings.Contains(tag, `referrerpolicy="no-referrer"`) || !strings.Contains(tag, `rel="noopener noreferrer"`) {
+		if !strings.Contains(body, `class="invite-map" src="/assets/art/invite-map-930w.a13d62ce.webp"`) || !strings.Contains(tag, `fill="#4285f4"`) || href != want || label != action || !strings.Contains(tag, `referrerpolicy="no-referrer"`) || !strings.Contains(tag, `rel="noopener noreferrer"`) {
 			t.Fatalf("%s must not leak the page, station, city or fuel: %s", path, tag)
 		}
 		at := strings.Index(body, tag)

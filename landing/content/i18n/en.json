@@ -42,19 +42,25 @@
     "hubLink": "Get it on Google Play",
     "guide": {
       "title": "Compare prices before you fill up",
-      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
+      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed.",
+      "shortTitle": "Compare prices",
+      "shortBody": "Weekly ANP survey in your city."
     },
     "calculator": {
       "title": "Compare prices before you travel",
       "body": "Find stations on the map and get directions.",
       "scan": "Scan to download",
       "download": "Get it on Google Play",
-      "map": "Abastevo map showing stations selling regular gasoline in Sorriso."
+      "shortTitle": "Find stations",
+      "shortBody": "See stations on the map and get directions."
     },
     "tutorial": {
       "title": "Try it in Abastevo",
-      "body": "Open the Android app and choose your city. The latest ANP survey downloads right away, and you can check prices without an account."
-    }
+      "body": "Open the Android app and choose your city. The latest ANP survey downloads right away, and you can check prices without an account.",
+      "shortTitle": "Try the app",
+      "shortBody": "Check ANP prices in your city."
+    },
+    "benefit": "Free, no sign-up"
   },
   "home": {
     "pauta": {

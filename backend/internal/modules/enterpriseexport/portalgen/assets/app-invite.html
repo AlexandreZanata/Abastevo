@@ -1,0 +1,22 @@
+{{define "appInvite"}}
+<aside class="app-invite" aria-labelledby="app-invite-title">
+  <div class="invite-layout">
+    <strong id="app-invite-title"><span class="invite-wide">{{.Title}}</span><span class="invite-short">{{.ShortTitle}}</span></strong>
+    <img class="invite-map" src="/assets/art/invite-map-930w.a13d62ce.webp" width="930" height="544" alt="" loading="lazy" decoding="async">
+    <p><span class="invite-wide">{{.Body}}</span><span class="invite-short">{{.ShortBody}}</span></p>
+    <div class="invite-actions">
+      <a href="{{.Href}}" class="invite-play" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32">
+          <path fill="#4285f4" d="M2 1.1Q1 1.6 1 3v18q0 1.4 1 1.9L13 12Z"/>
+          <path fill="#34a853" d="M2 1.1Q3 .6 4 1.2L17.1 8.6 12.6 13Z"/>
+          <path fill="#ea4335" d="M2 22.9Q3 23.4 4 22.8L17.1 15.4 12.6 11Z"/>
+          <path fill="#fbbc04" d="M12 12 16.3 8.1 22 11.1Q23.6 12 22 12.9L16.3 15.9Z"/>
+        </svg>
+        <span>{{.Action}}<small class="invite-wide">{{.Detail}}</small></span>
+      </a>
+      <span class="invite-benefit"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#009442" stroke-width="2"><path d="M12 2Q8 4.5 3.5 5v6q0 6.6 8.5 11 8.5-4.4 8.5-11V5Q16 4.5 12 2Z"/><path d="m8 11 3 3 5-5"/></svg>{{.Benefit}}</span>
+    </div>
+    <!-- CALCULATOR_QR -->
+  </div>
+</aside>
+{{end}}

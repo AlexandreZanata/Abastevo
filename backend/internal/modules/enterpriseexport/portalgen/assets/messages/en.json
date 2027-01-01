@@ -4,6 +4,13 @@
   "reviewedAt": "2026-12-20",
   "messages": {
     "play.action": "View on Google Play",
+    "play.detail": "Download for Android",
+    "play.prices.shortTitle": "Tank cost",
+    "play.prices.shortBody": "Estimate your fill-up using local prices.",
+    "play.prices.benefit": "First vehicle free",
+    "play.station.shortTitle": "Find stations",
+    "play.station.shortBody": "Compare prices and get directions to the station.",
+    "play.station.benefit": "Free, no sign-up",
     "play.prices.title": "How much does a full tank cost?",
     "play.prices.body": "Add your first vehicle for free in Abastevo and estimate the cost using prices in your city.",
     "play.station.title": "Find stations on the map",

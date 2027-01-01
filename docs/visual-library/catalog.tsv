@@ -14829,3 +14829,47 @@ AV-014519	add	landing	renderer	refresh	landing/src/national-pump.ts
 AV-014520	add	landing	token	--gap	landing/static/assets/national-pump.css
 AV-014521	add	landing	token	--inset	landing/static/assets/national-pump.css
 AV-014522	add	landing	token	--target	landing/static/assets/national-pump.css
+AV-007644	retire	landing	css	.app-invite .store-btn-text	landing/static/assets/styles.css
+AV-007645	move	portal	css	.invite-play small	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-007646	retire	landing	css	.app-invite .store-btn-text strong	landing/static/assets/styles.css
+AV-007647	move	portal	css	.invite-layout	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-007648	move	portal	css	.invite-layout > strong	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-007649	retire	landing	css	.app-invite a.store-btn	landing/static/assets/styles.css
+AV-007650	move	portal	css	.app-invite a.invite-play:focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-007651	retire	landing	css	.app-invite a.store-btn:hover	landing/static/assets/styles.css
+AV-008129	retire	landing	css	.legal-article .app-invite p	landing/static/assets/styles.css
+AV-009830	retire	portal	css	.app-invite > a	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009831	retire	portal	css	.app-invite > a::after	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009832	retire	portal	css	.app-invite > a:focus-visible	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009833	retire	portal	css	.app-invite > a:hover	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009834	retire	portal	css	.app-invite > div	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009835	retire	portal	css	.app-invite p	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009836	retire	portal	css	.app-invite strong	backend/internal/modules/enterpriseexport/portalgen/assets/portal.css
+AV-009295	move	landing	renderer	renderAppInvite	landing/scripts/build.mjs
+AV-014374	move	portal	css	.app-invite .invite-layout p	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014375	move	portal	css	.app-invite a.invite-play	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014376	move	portal	css	.app-invite a.invite-play:hover	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014377	retire	landing	css	.invite-cover	landing/static/assets/styles.css
+AV-014378	retire	landing	css	.invite-cover a.invite-credit	landing/static/assets/styles.css
+AV-014379	retire	landing	css	.invite-cover span	landing/static/assets/styles.css
+AV-014380	retire	landing	css	.invite-cover span img	landing/static/assets/styles.css
+AV-014381	retire	landing	css	.invite-cover strong	landing/static/assets/styles.css
+AV-014382	move	portal	css	.invite-qr	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014383	move	portal	css	.invite-qr img	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014384	retire	landing	css	.invite-info p > span	landing/static/assets/styles.css
+AV-014385	retire	landing	css	.invite-info span span	landing/static/assets/styles.css
+AV-014386	retire	landing	css	.invite-phone	landing/static/assets/styles.css
+AV-014387	retire	landing	css	.invite-phone img	landing/static/assets/styles.css
+AV-014523	add	landing	asset	invite-map-930w.a13d62ce	landing/static/assets/art/invite-map-930w.a13d62ce.webp
+AV-014524	add	landing	renderer	renderAppInvite.qr	landing/scripts/build.mjs
+AV-014525	add	portal	css	.app-invite	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014526	add	portal	css	.invite-actions	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014527	add	portal	css	.invite-benefit	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014528	add	portal	css	.invite-benefit svg	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014529	add	portal	css	.invite-layout > img	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014530	add	portal	css	.invite-play svg	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014531	add	portal	css	.invite-short	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014532	add	portal	css	.invite-wide	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.css
+AV-014533	add	portal	element	#app-invite-title	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html
+AV-014534	add	portal	element	aside.app-invite	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html
+AV-014535	add	portal	page	internal/modules/enterpriseexport/portalgen/assets/app-invite.html	backend/internal/modules/enterpriseexport/portalgen/assets/app-invite.html

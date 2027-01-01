@@ -117,7 +117,7 @@ function renderPlayButton(locale, storeUrl, campaign) {
   if (campaign === 'home_app') {
     return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<strong>${escapeHtml(t(locale, 'home.app.play.download'))}</strong>${externalArrow}</a>`;
   }
-  return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+  throw new Error(`Unknown home store campaign: ${campaign}`);
 }
 
 // The optional connector has its own operating notice. Keep the versioned
@@ -181,29 +181,29 @@ function writeCalculatorPlay(storeUrl, outDir) {
   return { url, qr: `/assets/${file}` };
 }
 
-function renderCalculatorInvite(locale, { url, qr }) {
-  const label = key => escapeHtml(t(locale, 'appInvite.calculator.' + key));
-  return `<aside class="app-invite" aria-labelledby="app-invite-title">
-          <header class="invite-cover">
-            <span><img src="/assets/brand/abastevo-logo.svg" width="30" height="30" alt="">Abastevo</span>
-            <strong id="app-invite-title">${label('title')}</strong>
-            <div class="invite-phone">
-              <img src="/assets/app/map-01-stations-on-map-360w.webp"
-                srcset="/assets/app/map-01-stations-on-map-360w.webp 360w, /assets/app/map-01-stations-on-map-720w.webp 720w"
-                sizes="(max-width: 420px) 40vw, 175px" width="360" height="640" loading="lazy" alt="${label('map')}">
-            </div>
-            <a href="https://www.openstreetmap.org/copyright" class="invite-credit" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
-          </header>
-          <div class="invite-info">
-            <p>${label('body')}<span>${label('scan')} <span aria-hidden="true">→</span></span></p>
-            <img src="${qr}" width="114" height="114" loading="lazy" alt="" aria-hidden="true">
-          </div>
-          <a href="${escapeHtml(url)}" class="invite-play" target="_blank" rel="noopener" referrerpolicy="no-referrer">
-            ${playIcon}
-            ${label('download')}
-            ${externalArrow}
-          </a>
-        </aside>`;
+// portalgen embeds these same two sources. Keep substitutions text-only, with
+// one local, fixed QR fragment in calculator results.
+const sharedAssets = path.resolve(DEFAULT_ROOT, '../backend/internal/modules/enterpriseexport/portalgen/assets');
+const inviteTemplate = fs.readFileSync(path.join(sharedAssets, 'app-invite.html'), 'utf8')
+  .match(/<aside\b[\s\S]*?<\/aside>/)[0];
+function renderAppInvite(locale, family, storeUrl, calculatorPlay) {
+  const label = key => t(locale, `appInvite.${family}.${key}`);
+  const calculator = family === 'calculator';
+  const fields = {
+    Title: label('title'), ShortTitle: label('shortTitle'),
+    Body: label('body'), ShortBody: label('shortBody'),
+    Href: calculator ? calculatorPlay.url : playUrl(storeUrl, family),
+    Action: calculator ? label('download') : t(locale, 'home.app.play.publishedTitle'),
+    Detail: t(locale, 'home.app.play.publishedDetail'),
+    Benefit: t(locale, 'appInvite.benefit'),
+  };
+  const qr = calculator ? `<div class="invite-qr"><span>${escapeHtml(label('scan'))} →</span>
+    <img src="${calculatorPlay.qr}" width="114" height="114" loading="lazy" alt=""></div>` : '';
+  return inviteTemplate.replace('<!-- CALCULATOR_QR -->', () => qr)
+    .replaceAll(/\{\{\.(\w+)\}\}/g, (_, key) => {
+      if (!Object.hasOwn(fields, key)) throw new Error('Unknown app invite field ' + key);
+      return escapeHtml(fields[key]);
+    });
 }
 
 function addPageActions(html, entry, locale, storeUrl, shareOrigin, calculatorPlay) {
@@ -231,18 +231,7 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin, calculatorPl
     ? renderShareActions(entry, locale, shareOrigin) : '';
   if (!storeUrl && !share) return html;
   if (!html.includes(before)) throw new Error(`Missing action placement for ${entry.route}`);
-  let invite = '';
-  if (family === 'calculator' && calculatorPlay) {
-    invite = renderCalculatorInvite(locale, calculatorPlay);
-  } else if (storeUrl) {
-    invite = `<aside class="app-invite" aria-labelledby="app-invite-title">
-          <div>
-            <strong id="app-invite-title">${escapeHtml(t(locale, `appInvite.${family}.title`))}</strong>
-            <p>${escapeHtml(t(locale, `appInvite.${family}.body`))}</p>
-          </div>
-          ${renderPlayButton(locale, storeUrl, family)}
-        </aside>`;
-  }
+  const invite = storeUrl ? renderAppInvite(locale, family, storeUrl, calculatorPlay) : '';
   return html.replace(before, () => [share, invite, before].filter(Boolean).join('\n        '));
 }
 
@@ -460,7 +449,7 @@ export function build(options = {}) {
     }
     const pickerStyles = fs.readFileSync(path.join(staticDir, 'assets', 'language-picker.css'));
     const navigationStyles = fs.readFileSync(path.join(staticDir, 'assets', 'navigation.css'));
-    const cssContent = Buffer.concat([fs.readFileSync(cssPath), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
+    const cssContent = Buffer.concat([fs.readFileSync(cssPath), fs.readFileSync(path.join(sharedAssets, 'app-invite.css')), Buffer.from('\n'), pickerStyles, Buffer.from('\n'), navigationStyles]);
     const cssHash = computeHash(cssContent);
     const fingerprintedCssName = `styles.${cssHash}.css`;
 

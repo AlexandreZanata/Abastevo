@@ -42,19 +42,25 @@
     "hubLink": "Descargar en Google Play",
     "guide": {
       "title": "Compara precios antes de cargar combustible",
-      "body": "Consulta la encuesta semanal de la ANP y los precios de las estaciones de servicio encuestadas en tu ciudad sin crear una cuenta."
+      "body": "Consulta la encuesta semanal de la ANP y los precios de las estaciones de servicio encuestadas en tu ciudad sin crear una cuenta.",
+      "shortTitle": "Compara precios",
+      "shortBody": "Encuesta semanal de la ANP en tu ciudad."
     },
     "calculator": {
       "title": "Compara precios antes de viajar",
       "body": "Encuentra estaciones de servicio en el mapa y mira cómo llegar.",
       "scan": "Escanea para descargar",
       "download": "Descargar en Google Play",
-      "map": "Mapa de Abastevo con estaciones de gasolina común en Sorriso."
+      "shortTitle": "Ver mapa",
+      "shortBody": "Encuentra estaciones y consulta la ruta."
     },
     "tutorial": {
       "title": "Pruébalo en Abastevo",
-      "body": "Abre la app en Android y elige tu ciudad. La encuesta más reciente de la ANP se descarga al momento y puedes consultar precios sin registrarte."
-    }
+      "body": "Abre la app en Android y elige tu ciudad. La encuesta más reciente de la ANP se descarga al momento y puedes consultar precios sin registrarte.",
+      "shortTitle": "Prueba la app",
+      "shortBody": "Consulta los precios de la ANP en tu ciudad."
+    },
+    "benefit": "Gratis y sin registro"
   },
   "home": {
     "pauta": {

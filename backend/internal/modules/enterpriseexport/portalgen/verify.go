@@ -89,6 +89,7 @@ var LandingRoutes = map[string]bool{
 	"/assets/language-picker.0b779891.css":                  true, "/assets/language-picker.0a6803bb.js": true,
 	"/assets/navigation.20813bbe.css": true, "/assets/navigation.04319bdd.js": true,
 	"/favicon.ico": true,
+	"/assets/art/invite-map-930w.a13d62ce.webp":  true,
 	"/assets/art/guide-pumps-480w.bdc1b4e4.webp": true, "/assets/art/guide-pumps-789w.4fb88e58.webp": true,
 	"/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
 	"/": true, "/en/": true, "/es/": true, "/en/guides/": true, "/es/guias/": true, "/en/tools/": true, "/es/herramientas/": true,

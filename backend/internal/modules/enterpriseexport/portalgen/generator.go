@@ -23,6 +23,20 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 )
 
+//go:embed assets/app-invite.html
+var inviteTemplate string
+
+//go:embed assets/app-invite.css
+var inviteCSS []byte
+
+func portalStyles() ([]byte, error) {
+	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	if err != nil {
+		return nil, err
+	}
+	return append(css, inviteCSS...), nil
+}
+
 //go:embed assets/portal.css
 var embeddedAssets embed.FS
 
@@ -171,7 +185,7 @@ func (b pageBase) page() pageBase { return b }
 type routedPage interface{ page() pageBase }
 
 type playInvitation struct {
-	Title, Body, Action, Href string
+	Title, ShortTitle, Body, ShortBody, Action, Detail, Benefit, Href string
 }
 
 // The shared public site ships the verified listing. Portable exports and
@@ -197,10 +211,14 @@ func (g *generator) playInvite(view routedPage) *playInvitation {
 	}
 	referrer := "utm_source=abastevo_site&utm_medium=web&utm_campaign=" + family
 	return &playInvitation{
-		Title:  locale.text("play." + family + ".title"),
-		Body:   locale.text("play." + family + ".body"),
-		Action: locale.text("play.action"),
-		Href:   "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
+		Title:      locale.text("play." + family + ".title"),
+		Body:       locale.text("play." + family + ".body"),
+		ShortTitle: locale.text("play." + family + ".shortTitle"),
+		ShortBody:  locale.text("play." + family + ".shortBody"),
+		Benefit:    locale.text("play." + family + ".benefit"),
+		Detail:     locale.text("play.detail"),
+		Action:     locale.text("play.action"),
+		Href:       "https://play.google.com/store/apps/details?id=com.abastevo&referrer=" + url.QueryEscape(referrer),
 	}
 }
 
@@ -1152,7 +1170,7 @@ func (g *generator) copySearchScript(path string) error {
 }
 
 func (g *generator) copyAssets() error {
-	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	css, err := portalStyles()
 	if err != nil {
 		return err
 	}

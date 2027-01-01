@@ -403,7 +403,7 @@ const GeneratorRevision = "2026-12-30-citable-price-pages"
 
 // allTemplates is the one template source, both parsed and hashed.
 func allTemplates() string {
-	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate
+	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates + trendTemplate + historyTemplate + inviteTemplate
 }
 
 // GenerationKey identifies every non-data input of a generation: generator
@@ -412,7 +412,7 @@ func allTemplates() string {
 // reach the portal even when the source data is unchanged.
 func GenerationKey(opts Options) (string, error) {
 	hash := sha256.New()
-	css, err := embeddedAssets.ReadFile("assets/portal.css")
+	css, err := portalStyles()
 	if err != nil {
 		return "", err
 	}

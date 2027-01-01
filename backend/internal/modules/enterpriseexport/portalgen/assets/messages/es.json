@@ -4,6 +4,13 @@
   "reviewedAt": "2026-12-20",
   "messages": {
     "play.action": "Ver en Google Play",
+    "play.detail": "Descargar para Android",
+    "play.prices.shortTitle": "Costo del tanque",
+    "play.prices.shortBody": "Calcula el costo con los precios de tu ciudad.",
+    "play.prices.benefit": "Primer vehículo gratis",
+    "play.station.shortTitle": "Ver mapa",
+    "play.station.shortBody": "Compara precios y consulta la ruta a la estación.",
+    "play.station.benefit": "Gratis y sin registro",
     "play.prices.title": "¿Cuánto cuesta llenar el tanque?",
     "play.prices.body": "Registra tu primer vehículo gratis en Abastevo y calcula el costo estimado con los precios de tu ciudad.",
     "play.station.title": "Encuentra estaciones de servicio en el mapa",

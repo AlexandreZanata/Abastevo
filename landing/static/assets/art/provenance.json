@@ -134,6 +134,13 @@
       "sha256": "80ed79ac2f899ca07c8e708f014d7b2f47000650e1f6d0f3bd9175da3323e63b",
       "nativeDimensions": "1254x1254",
       "method": "The owner supplied the transparent PNG and 512px WebP in Abastevo-Icones-3D.zip. Both files are unchanged."
+    },
+    {
+      "name": "invite-map",
+      "master": "docs/assets/landing/invite-20270101/map.png",
+      "nativeDimensions": "930x544",
+      "sha256": "88bdbfc9fd150d7cd7bbb5a17d02e667221a8ed755ff6feb83ec2fc6698c6e7a",
+      "source": "Owner-supplied Guias-Desktop illustration isolated with a feathered alpha mask. WebP quality 90, method 6."
     }
   ],
   "outputs": [
@@ -275,6 +282,14 @@
       "sha256": "45a99780df439bf0d478b88f2a8d476533b4a4ecb3f11764b9f55cdb3d2cb95f",
       "bytes": 15046,
       "width": 512
+    },
+    {
+      "role": "invite-map",
+      "file": "invite-map-930w.a13d62ce.webp",
+      "sha256": "a13d62ce5627dfbd49fa1e5713060e29ab8ea648bcee8eee782e220c3e9d37fc",
+      "bytes": 37662,
+      "width": 930,
+      "height": 544
     }
   ],
   "export4k": {
