@@ -109,7 +109,7 @@ func (s *MeterStore) DecideMeterReading(ctx context.Context, scope kernel.OrgSco
 		if _, err := queries.LockMeter(ctx, q.LockMeterParams{OrgID: org, AssetID: v.AssetID, ID: v.MeterID}); err != nil {
 			return err
 		}
-		view, err := loadMeter(ctx, tx, scope, v.AssetID, v.MeterID, false)
+		view, err := loadMeterRecord(ctx, tx, scope, v.AssetID, v.MeterID, v.ReadingID)
 		if err != nil {
 			return err
 		}
@@ -145,6 +145,9 @@ func (s *MeterStore) DecideMeterReading(ctx context.Context, scope kernel.OrgSco
 		if target.Origin == string(meter.Installation) {
 			return meter.ErrInvalid
 		}
+		if !decidable(view, target.State) {
+			return pgx.ErrNoRows
+		}
 		// EMP-METER-005: every opening or closing reading of a segment is an
 		// anchor (B-BR-EMP-486).
 		if anchor, err := queries.MeterReadingIsAnchor(ctx, q.MeterReadingIsAnchorParams{OrgID: org, MeterID: v.MeterID, ReadingID: v.ReadingID}); err != nil {
@@ -168,6 +171,16 @@ func (s *MeterStore) DecideMeterReading(ctx context.Context, scope kernel.OrgSco
 			}
 			for _, f := range target.Flags {
 				if v.Decision == app.MeterConfirm && (f == string(meter.ReadingBelowPrevious) || f == string(meter.ReadingAboveNext) || f == string(meter.PossibleRollover)) {
+					return meter.ErrInvalid
+				}
+			}
+			if view.Period.ClosedAt != nil {
+				// The stored flags may be older than the closure.
+				members, err := segmentSeries(ctx, tx, scope, view)
+				if err != nil {
+					return err
+				}
+				if !fitsNeighbours(members, v.ReadingID) {
 					return meter.ErrInvalid
 				}
 			}
@@ -205,6 +218,13 @@ func (s *MeterStore) DecideMeterReading(ctx context.Context, scope kernel.OrgSco
 		return app.MeterDecisionResult{}, false, meterError(ctx, err)
 	}
 	return result.Clone(), replay, nil
+}
+
+// decidable tells whether a person may still decide a reading. What was valid
+// when its segment closed stays as the closing counted it; a suspect one waits
+// in any segment until it is confirmed, corrected or voided (BR-METER-011).
+func decidable(view app.MeterView, state string) bool {
+	return view.Period.ClosedAt == nil || state == string(meter.Suspect)
 }
 
 func (s *MeterStore) applyDecision(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, view app.MeterView, source app.MeterSource, member, newID string, v app.MeterDecisionInput, digest string, target q.MeterReadingCurrentRow) error {
@@ -262,7 +282,7 @@ func (s *MeterStore) supersede(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 	if v.Declared != nil {
 		declared = *v.Declared
 	}
-	if declared.OccurredAt.Before(view.InstalledAt) || view.RemovedAt != nil && !declared.OccurredAt.Before(*view.RemovedAt) || v.Value.Kind() != view.Reference.Kind() {
+	if declared.OccurredAt.Before(view.Period.OpenedAt) || view.Period.ClosedAt != nil && !declared.OccurredAt.Before(*view.Period.ClosedAt) || v.Value.Kind() != view.Reference.Kind() {
 		return meter.ErrInvalid
 	}
 	value, err := meter.NewValue(view.Reference.Kind(), v.Value.Count(), view.Reference.Modulus())
@@ -281,7 +301,7 @@ func (s *MeterStore) supersede(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 	var changes []meter.Change
 	revisions := map[string]int32{}
 	if s.Plausibility != nil {
-		members, err := meterSeries(ctx, tx, scope, v.MeterID, view.Segment.ID())
+		members, err := segmentSeries(ctx, tx, scope, view)
 		if err != nil {
 			return err
 		}
@@ -384,9 +404,9 @@ func decisionResult(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, view 
 	return result, nil
 }
 
-// MeterReadingHistory reads the open segment's history (B-BR-EMP-291) with the
-// valid neighbours of each reading; with suspects it lists the current SUSPECT
-// readings only.
+// MeterReadingHistory reads the history of every segment of a meter, in
+// service or removed (B-BR-EMP-291), with the valid neighbours of each reading
+// in its own segment; with suspects it lists the current SUSPECT readings only.
 func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member, asset, meterID string, filter app.MeterHistoryFilter, suspects bool) (app.MeterHistoryPage, error) {
 	if err := validCall(scope, actor, member); err != nil {
 		return app.MeterHistoryPage{}, err
@@ -410,15 +430,22 @@ func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgSc
 		if err := s.check(ctx, tx, scope, source, member, asset, action); err != nil {
 			return err
 		}
-		view, err := loadMeter(ctx, tx, scope, asset, meterID, false)
+		view, err := loadMeterRecord(ctx, tx, scope, asset, meterID, "")
 		if err != nil {
 			return err
 		}
 		queries := q.New(tx)
+		if view.RemovedAt != nil {
+			removed, err := withLatest(ctx, queries, scope, view)
+			if err != nil {
+				return err
+			}
+			page.Removed = &removed
+		}
 		if page.At, err = meterDBNow(ctx, queries); err != nil {
 			return err
 		}
-		rows, err := queries.MeterReadingHistoryPage(ctx, q.MeterReadingHistoryPageParams{OrgID: scope.OrgID().String(), MeterID: meterID, SegmentID: view.Segment.ID(), State: string(filter.State), AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
+		rows, err := queries.MeterReadingHistoryPage(ctx, q.MeterReadingHistoryPageParams{OrgID: scope.OrgID().String(), MeterID: meterID, State: string(filter.State), AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}
@@ -427,19 +454,23 @@ func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgSc
 			rows = rows[:filter.Limit]
 		}
 		var neighbours map[string][2]*app.MeterNeighbour
-		if len(rows) > 0 {
-			members, err := meterSeries(ctx, tx, scope, meterID, view.Segment.ID())
-			if err != nil {
-				return err
-			}
-			neighbours = validNeighbours(members)
-		}
+		segment := ""
 		for _, row := range rows {
+			if row.SegmentID != segment {
+				if view, err = loadMeterRecord(ctx, tx, scope, asset, meterID, row.ID); err != nil {
+					return err
+				}
+				members, err := meterSeries(ctx, tx, scope, meterID, row.SegmentID)
+				if err != nil {
+					return err
+				}
+				segment, neighbours = row.SegmentID, validNeighbours(members)
+			}
 			reading, err := meterReading(scope, view, q.GetMeterReadingByOperationRow{ID: row.ID, MeterID: row.MeterID, SegmentID: row.SegmentID, Value: row.Value, OccurredAt: row.OccurredAt, OccurredSubmicro: row.OccurredSubmicro, ReceivedAt: row.ReceivedAt, EntryZone: row.EntryZone, DeviceOffsetSeconds: row.DeviceOffsetSeconds, AuthorMembershipID: row.AuthorMembershipID, CaptureKind: row.CaptureKind, CaptureID: row.CaptureID, OperationID: row.OperationID, RequestHash: row.RequestHash, Origin: row.Origin, Method: row.Method, State: row.State})
 			if err != nil {
 				return err
 			}
-			item := app.MeterHistoryItem{Reading: reading, State: meter.State(row.CurrentState), Flags: flagsOf(row.Flags), Retroactive: row.Retroactive, Revision: int64(row.Revision), SupersededBy: row.SupersededBy, Supersedes: row.Supersedes, Reason: row.Reason}
+			item := app.MeterHistoryItem{Reading: reading, State: meter.State(row.CurrentState), Flags: flagsOf(row.Flags), Retroactive: row.Retroactive, Revision: int64(row.Revision), SupersededBy: row.SupersededBy, Supersedes: row.Supersedes, Reason: row.Reason, Period: view.Period}
 			pair := neighbours[row.ID]
 			item.Previous, item.Next = pair[0], pair[1]
 			page.Items = append(page.Items, item)
@@ -534,7 +565,7 @@ func (s *MeterStore) SupersedeApprovedTx(ctx context.Context, tx pgx.Tx, scope k
 	if _, err := queries.LockMeter(ctx, q.LockMeterParams{OrgID: org, AssetID: in.AssetID, ID: in.MeterID}); err != nil {
 		return err
 	}
-	view, err := loadMeter(ctx, tx, scope, in.AssetID, in.MeterID, false)
+	view, err := loadMeterRecord(ctx, tx, scope, in.AssetID, in.MeterID, in.ReadingID)
 	if err != nil {
 		return err
 	}
@@ -544,6 +575,9 @@ func (s *MeterStore) SupersedeApprovedTx(ctx context.Context, tx pgx.Tx, scope k
 	}
 	if target.State == string(meter.Voided) {
 		return app.ErrReadingAlreadySuperseded
+	}
+	if !decidable(view, target.State) {
+		return pgx.ErrNoRows
 	}
 	if target.Origin == string(meter.Installation) {
 		return meter.ErrInvalid

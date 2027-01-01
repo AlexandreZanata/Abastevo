@@ -18,7 +18,7 @@ object StationProfileUiMapper {
     fun toUi(badge: ProfileBadge): StationProfileBadgeUi = when (badge) {
         ProfileBadge.Unclaimed -> StationProfileBadgeUi(label = "Perfil não reivindicado")
         ProfileBadge.PendingReview -> StationProfileBadgeUi(label = "Em análise")
-        is ProfileBadge.Verified -> StationProfileBadgeUi(label = "Representação verificada")
+        is ProfileBadge.Verified -> StationProfileBadgeUi(label = "Representante da empresa verificado")
         ProfileBadge.StaleUnverified -> StationProfileBadgeUi(label = "Verificação desatualizada")
     }
 }

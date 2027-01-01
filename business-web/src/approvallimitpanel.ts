@@ -8,7 +8,7 @@ export function mountApprovalLimits(doc: Document, browser: Window, api: Company
   const { make, form, area, button, input, panel, title, heading, retry, update } = controls(doc, 'approvallimits');
   title.textContent = 'Alçadas de aprovação';
   button(area(heading, 'state-actions'), 'load', 'Consultar alçadas', () => { void c.load(); });
-  make(panel, 'p', 'help', 'A partir de um valor, um abastecimento ou uma despesa só conta depois da aprovação de mais de uma pessoa. Cada aprovação é de uma pessoa diferente, e nenhuma delas é quem registrou o gasto.', 'field-help');
+  make(panel, 'p', 'help', 'A partir de um valor, um abastecimento, uma despesa ou o orçamento de uma ordem de serviço só vale depois da aprovação de mais de uma pessoa. Cada aprovação é de uma pessoa diferente, e nenhuma delas é quem registrou o gasto.', 'field-help');
   const now = make(panel, 'p', 'now'), edit = form(panel, 'edit'), grid = area(edit, 'field-grid');
   const field = (id: string, label: string) => {
     const box = input(grid, id, label, 'text', false);

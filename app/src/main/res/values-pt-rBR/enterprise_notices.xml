@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">Preços da ANP</string>
     <string name="enterprise_notices_prices_up">O preço acompanhado subiu no levantamento da ANP encerrado em %1$s.</string>
     <string name="enterprise_notices_prices_down">O preço acompanhado caiu no levantamento da ANP encerrado em %1$s.</string>
+    <string name="enterprise_notices_suspension_title">Suspensão da empresa</string>
+    <string name="enterprise_notices_suspended">O Abastevo suspendeu a empresa. %1$s.</string>
+    <string name="enterprise_notices_reactivated">A suspensão da empresa terminou.</string>
+    <string name="enterprise_notices_invitation_title">Convite cancelado</string>
+    <string name="enterprise_notices_invitation">Um convite que você enviou foi cancelado depois de cinco códigos errados. Se a pessoa ainda precisa de acesso, envie outro pelo painel da empresa.</string>
+    <string name="enterprise_notices_tenure_title">Veículos de terceiros</string>
+    <string name="enterprise_notices_tenure">Veículos ou equipamentos de terceiros que chegaram ao término previsto: %1$s. Confira no painel da empresa.</string>
+    <string name="enterprise_notices_service_title">Manutenção vencida</string>
+    <string name="enterprise_notices_service">Manutenções preventivas que venceram: %1$s. Confira no painel da empresa.</string>
+    <string name="enterprise_notices_reading_title">Veículo sem leitura</string>
+    <string name="enterprise_notices_reading">Planos de manutenção que dependem de um veículo sem leitura do medidor além do prazo da empresa: %1$s. Confira no painel da empresa.</string>
     <string name="enterprise_notices_other_title">Aviso da empresa</string>
     <string name="enterprise_notices_other">Esta versão do app ainda não conhece este aviso. Atualize o app ou abra o painel da empresa.</string>
 </resources>

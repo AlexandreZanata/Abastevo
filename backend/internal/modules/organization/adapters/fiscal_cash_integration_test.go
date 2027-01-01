@@ -263,3 +263,31 @@ func TestFiscalCashRejectsClockRegression(t *testing.T) {
 		t.Fatal("clock regression hid a correction")
 	}
 }
+
+// A month with an opening balance, more than one page and a payment with
+// interest carries every total to its second page.
+func TestFiscalCashPagesWithOpeningAndInterest(t *testing.T) {
+	x := expenseSplitFixture(t)
+	month, _ := x.fiscalMonth(t)
+	x.fiscalEntry(t, fiscalBody{"kind": "OPENING_CASH", "amount_centavos": 2500000})
+	var paid string
+	for range 51 {
+		paid = x.fiscalEntry(t, fiscalBody{"kind": "SERVICE", "amount_centavos": 185000})
+	}
+	x.fiscalCash(t, 200, "", fiscalBody{"kind": "ALLOCATE", "reference": "SYNTHETIC-3001", "method": "PIX", "direction": "IN", "revision": 1, "amount_centavos": 186500,
+		"allocations": []fiscalBody{{"entry_id": paid, "revision": 1, "principal_centavos": 185000, "interest_centavos": 1850, "discount_centavos": 0, "fee_centavos": 350}}})
+	totals := fiscalBody{"receivable_centavos": "9250000", "inflow_centavos": "186500", "financial_income_centavos": "1850", "financial_expense_centavos": "350"}
+	cursor, seen := "", 0
+	for _, more := range []bool{true, false} {
+		page := x.valid(t, "EnterpriseFiscalCashOverview", x.call(t, x.finance, fiscalCashRead, fiscalBody{"month": month, "cursor": cursor}, 200, "", ""))
+		totals["more"] = more
+		wantFields(t, page, totals)
+		if balance := page["balance"].(fiscalBody); balance["opening_centavos"] != 2500000.0 || balance["closing_centavos"] != "2686500" {
+			t.Fatal("balance changed between pages", balance)
+		}
+		cursor, seen = page["next_cursor"].(string), seen+len(page["items"].([]any))
+	}
+	if seen != 51 {
+		t.Fatal("accounts", seen)
+	}
+}

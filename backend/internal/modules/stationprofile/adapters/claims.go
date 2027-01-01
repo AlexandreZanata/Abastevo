@@ -72,7 +72,7 @@ func (s ClaimStore) CreateClaim(ctx context.Context, id, accountID, stationID, o
 		}
 		return application.ClaimRow{}, false, err
 	}
-	return mapClaimRow(row), true, nil
+	return mapClaimRow(stationprofile.ProfileClaim(row)), true, nil
 }
 
 func (s ClaimStore) Claim(ctx context.Context, id string) (application.ClaimRow, error) {
@@ -159,6 +159,14 @@ func (s ClaimStore) SetClaimState(ctx context.Context, id, expected, state strin
 	return s.Q.SetClaimState(ctx, stationprofile.SetClaimStateParams{ID: uid, ExpectedState: expected, State: state})
 }
 
+func (s ClaimStore) CancelClaim(ctx context.Context, id, expected string) (int64, error) {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return 0, err
+	}
+	return s.Q.CancelClaim(ctx, stationprofile.CancelClaimParams{ID: uid, ExpectedState: expected})
+}
+
 func (s ClaimStore) CreateDeclaration(ctx context.Context, id, claimID string, version int, nonceDigest, expectedDigest, declaration string, expiresAt time.Time) (application.DeclarationRow, error) {
 	uid, err := mustUUID(id)
 	if err != nil {
@@ -234,15 +242,32 @@ func (s ClaimStore) GetDeclaration(ctx context.Context, id string) (application.
 	return mapDeclarationRow(row), nil
 }
 
-// ReviewMessage gives the reason of the latest decision, or nothing.
-func (s ClaimStore) ReviewMessage(ctx context.Context, claimID string) (string, error) {
+// ReviewOutcome gives nothing while nobody decided.
+func (s ClaimStore) ReviewOutcome(ctx context.Context, claimID string) (string, string, error) {
 	uid, err := mustUUID(claimID)
 	if err != nil {
-		return "", application.ErrClaimNotFound
+		return "", "", application.ErrClaimNotFound
 	}
-	message, err := s.Q.LatestReviewMessage(ctx, uid)
+	row, err := s.Q.ReviewOutcome(ctx, uid)
 	if isNoRows(err) {
-		return "", nil
+		return "", "", nil
 	}
-	return message, err
+	return row.RepresentationStatus, row.Message, err
+}
+
+func (s ClaimStore) ClaimDocuments(ctx context.Context, claimID string) ([]application.ClaimDocument, error) {
+	uid, err := mustUUID(claimID)
+	if err != nil {
+		return nil, application.ErrClaimNotFound
+	}
+	rows, err := s.Q.ListClaimProofs(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]application.ClaimDocument, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, application.ClaimDocument{ID: uuidString(row.ID), Kind: row.EvidenceKind, BytesSize: row.BytesSize,
+			ReceivedAt: row.CreatedAt.Time, Status: row.Status, ExpiresAt: row.ExpiresAt.Time})
+	}
+	return out, nil
 }

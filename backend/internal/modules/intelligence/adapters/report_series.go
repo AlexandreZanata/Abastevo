@@ -58,6 +58,9 @@ func (s reportSeries) limit() int32 {
 	return volumeLimit*volumeRows + 1
 }
 
+// approvedBasis is the review basis of every period report (BR-RPT-007).
+const approvedBasis = "   /   Somente aprovados"
+
 func volumeFingerprint(rows []reportEntry) string {
 	h := sha256.New()
 	for _, v := range rows {
@@ -96,6 +99,8 @@ func (s reportSeries) document(ctx context.Context, r reportPDF) (reportPDF, err
 	if s.asset != "" {
 		index.basis += "   /   Veículo " + s.asset
 	}
+	stated := index.basis
+	index.basis += approvedBasis
 	index.cards = [3]reportMetric{{"Registros", strconv.Itoa(len(r.rows))}, {"Volumes", strconv.Itoa(parts)}, {"Por volume", "Até 200"}}
 	index.columns = [4]string{"Volume", "Linhas", "Registros", "Veículos"}
 	if r.kind == FuelingStatementPDFKind {
@@ -130,7 +135,7 @@ func (s reportSeries) document(ctx context.Context, r reportPDF) (reportPDF, err
 			volume = r
 			volume.paid, volume.internal = total, internal
 			volume.rows = rows
-			volume.basis = fmt.Sprintf("Volume %d de %d   /   %s   /   Índice %s", n, parts, period, domain.ReportSerial(s.indexID))
+			volume.basis = fmt.Sprintf("Volume %d de %d   /   %s%s   /   Índice %s", n, parts, period, approvedBasis, domain.ReportSerial(s.indexID))
 			volume.vehicleFilter = s.asset
 			if volume.kind == TripLogbookPDFKind {
 				// The part digest occupies the logbook's usual footnote.
@@ -150,7 +155,14 @@ func (s reportSeries) document(ctx context.Context, r reportPDF) (reportPDF, err
 		return reportPDF{}, err
 	}
 	if fmt.Sprintf("%x", sha256.Sum256(raw)) != s.expected {
-		return reportPDF{}, domain.ErrIntegrity
+		// An index published before it stated the review basis stays valid.
+		index.basis = stated
+		if raw, err = index.render(ctx); err != nil {
+			return reportPDF{}, err
+		}
+		if fmt.Sprintf("%x", sha256.Sum256(raw)) != s.expected {
+			return reportPDF{}, domain.ErrIntegrity
+		}
 	}
 	return volume, nil
 }

@@ -64,8 +64,10 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 ## Retention, backup and privacy
 
 - Every document, whatever kind its sender declares: 24 h, all copies.
-  One account keeps at most 6 at a time. The decision and the digest
-  stay as audit; expired unused challenges: 24 h. Backups inherit retention and purge expired proof
+  One account keeps at most 6 at a time. The sender reads kind, size, time
+  received and outcome, never the content or the file name. The decision and the digest
+  stay as audit. An expired challenge that no document used is erased 24 h
+  later; its version stays, so the next one goes on from it. Backups inherit retention and purge expired proof
   before restore; restore replays deletion/revocation ledgers first.
 - Public DTOs/logs/jobs/fixtures carry: badge state, business fields,
   at-time reply attribution. Never: CPF, private documents, keys,
@@ -80,6 +82,11 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
   `IN_REVIEW`, `APPROVED`, `DENIED`, `CANCELLED`, `EXPIRED`. Terminal:
   approved/denied/cancelled/expired (appeal opens a linked new
   claim). Source/verifier failure stays pending with a safe reason.
+- Audit: a reviewer's decision is in the audit of the back office. A request,
+  its cancellation, a received document and the end of a grant with its
+  account write one append-only event (`station_claim_events`) in the same
+  transaction, with the actor, the target and a closed reason, and no content
+  of the document. An event lives as long as its request.
 - Grants: `ACTIVE`, `SUSPENDED`, `REVOKED`, `EXPIRED` with query-time
   validity/account/operator checks; suspension/restoration need fresh
   audited decisions; jobs/replays/offline commands never restore

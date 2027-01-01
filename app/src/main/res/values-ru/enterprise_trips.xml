@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">Кража</string>
     <string name="enterprise_incident_fine">Уведомление о штрафе</string>
     <string name="enterprise_incident_other">Другой случай</string>
-    <string name="enterprise_incident_privacy">Опишите только транспортное средство. Не указывайте имена, документы и сведения о здоровье.</string>
+    <string name="enterprise_incident_privacy">Опишите, что произошло с транспортным средством или грузом. Не указывайте данные о здоровье людей.</string>
     <string name="enterprise_incident_description">Что произошло?</string>
     <string name="enterprise_incident_position">Часть транспорта (необязательно)</string>
     <string name="enterprise_incident_question">Можно ли продолжать эксплуатацию?</string>

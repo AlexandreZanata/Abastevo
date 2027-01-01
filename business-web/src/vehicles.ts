@@ -111,7 +111,7 @@ export class Vehicles extends CompanyPanel<State> {
   get standing(): Move | undefined { return this.state.belonging?.moves.find(v => v.state !== 'CANCELLED'); }
   protected override refused(error: ApiError): string {
     if (error.code === 'ASSET_HAS_OPEN_OPERATIONS') return 'Este veículo tem viagem, missão ou ordem de serviço aberta. Encerre essas operações antes de continuar.';
-    if (error.code === 'RESERVATION_CONFLICT') return 'O veículo já está reservado ou bloqueado nesse período. Escolha outro horário.';
+    if (error.code === 'RESERVATION_CONFLICT') return 'O veículo já está reservado ou bloqueado nesse período, ou está na oficina. Escolha outro horário. Se ele foi para a oficina, nenhum horário serve até alguém registrar a volta: na ordem de serviço, use “Liberar veículo”.';
     if (error.code === 'ASSET_IDENTIFIER_TAKEN') return 'Outro veículo já usa esta placa ou este número de frota.';
     if (error.kind === 'invalid' && ['active_unit', 'tanks', 'meters', 'unit_id'].some(f => error.fields.includes(f))) return 'Faltam a unidade, o tanque ou o medidor. Complete o cadastro em Frota antes de reativar.';
     return super.refused(error);

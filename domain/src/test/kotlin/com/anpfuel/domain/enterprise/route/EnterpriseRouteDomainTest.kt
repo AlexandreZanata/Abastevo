@@ -103,6 +103,31 @@ class EnterpriseRouteDomainTest {
     }
 
     @Test
+    fun `a computed route never writes or changes the planned distance`() {
+        fun plan(distance: Long?, source: PlannedDistanceSource?) = EnterpriseRoutePlan.create(
+            id = id1, revision = 1L, ownerKind = RoutePlanOwnerKind.TRIP, ownerId = id2,
+            waypoints = listOf(
+                RouteWaypoint(1, "Base", RouteWaypointSource.COORDINATES, point = GeoPointE7(-156_000_000, -561_000_000)),
+                RouteWaypoint(2, "Filial", RouteWaypointSource.COORDINATES, point = GeoPointE7(-166_000_000, -492_000_000)),
+            ),
+            plannedDistanceMetres = distance, plannedDistanceSource = source, updatedAt = t0,
+        )
+        val computed = EnterpriseRouteComputation(
+            id = id3, ownerKind = RoutePlanOwnerKind.TRIP, ownerId = id2, planRevision = 1L, engineId = "comaps-car-v1",
+            mapDataVersion = "2026.11", kind = RouteComputationKind.DEPARTURE, options = RouteAvoidOptions(),
+            distanceMetres = 181_000L, durationSeconds = 7_200L, line = emptyList(), computedAt = t0,
+        )
+        val absent = plan(null, null).withComputation(computed)
+        assertEquals(null, absent.plannedDistanceMetres)
+        assertEquals(null, absent.plannedDistanceSource)
+        assertEquals(computed, absent.latestComputation)
+        val written = plan(150_000L, PlannedDistanceSource.MANUAL).withComputation(computed)
+        assertEquals(150_000L, written.plannedDistanceMetres)
+        assertEquals(PlannedDistanceSource.MANUAL, written.plannedDistanceSource)
+        assertEquals(computed, written.latestComputation)
+    }
+
+    @Test
     fun `location lease coordinator shares one hardware subscription across consumers`() {
         val coord = LocationLeaseCoordinator()
         val t1 = coord.acquire(LocationConsumer.TRACKING)

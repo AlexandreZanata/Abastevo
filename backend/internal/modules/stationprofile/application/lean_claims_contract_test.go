@@ -66,8 +66,6 @@ func TestLeanClaimsIntake(t *testing.T) {
 					answer = "QUOTA"
 				case errors.Is(err, ErrClaimConflict):
 					answer = "CONFLICT"
-				case errors.Is(err, ErrClaimBusy):
-					answer = "BUSY"
 				case err != nil && (strings.Contains(err.Error(), "scope") || strings.Contains(err.Error(), "unknown role")):
 					answer = "SCOPES"
 				case err != nil:

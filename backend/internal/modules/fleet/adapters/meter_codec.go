@@ -62,6 +62,9 @@ func meterView(scope kernel.OrgScope, row q.GetMeterRow) (app.MeterView, error) 
 		return app.MeterView{}, err
 	}
 	view := app.MeterView{Reference: reference, Label: row.Label, InstalledAt: installed, Segment: segment, OpeningReadingID: row.OpeningReadingID, Segments: row.Segments}
+	if view.Period.OpenedAt, err = exactMeterTime(row.OpenedAt, row.OpenedSubmicro); err != nil {
+		return app.MeterView{}, err
+	}
 	if row.RemovedAt.Valid {
 		removed, err := exactMeterTime(row.RemovedAt, row.RemovedSubmicro)
 		if err != nil {
@@ -121,17 +124,50 @@ func loadMeter(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, asse
 		return app.MeterView{}, err
 	}
 	if latest {
-		last, err := queries.LatestValidMeterReading(ctx, q.LatestValidMeterReadingParams{OrgID: scope.OrgID().String(), MeterID: id, SegmentID: view.Segment.ID()})
-		if err == nil {
-			reading, err := meterReading(scope, view, q.GetMeterReadingByOperationRow(last))
-			if err != nil {
-				return app.MeterView{}, err
-			}
-			view.Latest = &reading
-		} else if err != pgx.ErrNoRows {
-			return app.MeterView{}, err
-		}
+		return withLatest(ctx, queries, scope, view)
 	}
+	return view, nil
+}
+
+// loadMeterRecord reads a meter in service or removed (BR-METER-011 and
+// BR-METER-026) with the segment a reading counts in, open or closed, or with
+// its last segment when no reading is named.
+func loadMeterRecord(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, asset, id, reading string) (app.MeterView, error) {
+	row, err := q.New(db).GetMeterRecord(ctx, q.GetMeterRecordParams{OrgID: scope.OrgID().String(), AssetID: asset, ID: id, ReadingID: reading})
+	if err != nil {
+		return app.MeterView{}, err
+	}
+	view, err := meterView(scope, q.GetMeterRow{ID: row.ID, AssetID: row.AssetID, Kind: row.Kind, Label: row.Label, Modulus: row.Modulus, InstalledAt: row.InstalledAt, InstalledSubmicro: row.InstalledSubmicro, RemovedAt: row.RemovedAt, RemovedSubmicro: row.RemovedSubmicro,
+		SegmentID: row.SegmentID, OpenedAt: row.OpenedAt, OpenedSubmicro: row.OpenedSubmicro, ClosedAt: row.ClosedAt, ClosedSubmicro: row.ClosedSubmicro, OpeningReadingID: row.OpeningReadingID, Segments: row.Segments})
+	if err != nil || !row.ClosedAt.Valid {
+		return view, err
+	}
+	closed, err := exactMeterTime(row.ClosedAt, row.ClosedSubmicro)
+	if err != nil {
+		return app.MeterView{}, err
+	}
+	view.Period.ClosedAt = &closed
+	view.Period.Change = map[string]app.MeterChange{closingRemoval: app.MeterReplace, closingReset: app.MeterReset, closingRollover: app.MeterRollover}[row.ClosingKind]
+	if row.ClosingValue.Valid {
+		view.Period.ClosingValue = &row.ClosingValue.Int64
+	}
+	return view, nil
+}
+
+// withLatest adds the latest valid reading of the view's segment.
+func withLatest(ctx context.Context, queries *q.Queries, scope kernel.OrgScope, view app.MeterView) (app.MeterView, error) {
+	last, err := queries.LatestValidMeterReading(ctx, q.LatestValidMeterReadingParams{OrgID: scope.OrgID().String(), MeterID: view.Reference.ID(), SegmentID: view.Segment.ID()})
+	if err == pgx.ErrNoRows {
+		return view, nil
+	}
+	if err != nil {
+		return app.MeterView{}, err
+	}
+	reading, err := meterReading(scope, view, q.GetMeterReadingByOperationRow(last))
+	if err != nil {
+		return app.MeterView{}, err
+	}
+	view.Latest = &reading
 	return view, nil
 }
 

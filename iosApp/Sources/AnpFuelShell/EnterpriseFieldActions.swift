@@ -21,9 +21,21 @@ extension EnterpriseCoordinator {
     /// New records need an active company and a partition that still takes work.
     var offersNewWork: Bool { active.map { !$0.locked && $0.summary.offersNewWork } ?? false }
 
+    /// BR-ROUTE-006: the driver takes the plan that waits. The signed note names that exact revision, as on Android.
+    func acceptRoutePlan(
+        _ plan: EnterpriseRoutePlan, tripId: String, expectedPartition: EnterprisePartition
+    ) -> Result<Void, AppValidationError> {
+        guard tripRoute(tripId: tripId)?.pending == plan else {
+            return .failure(AppValidationError(String(localized: "android.enterprise_work_route_unavailable")))
+        }
+        return recordTripEvent(tripId: tripId, type: .note, text: EnterpriseRouteHandover.acknowledgement(plan),
+                               expectedPartition: expectedPartition, accepting: plan)
+    }
+
     /// B-BR-IOS-EMP-LOG: one logbook fact, kept with its open trip. It never changes the trip.
     func recordTripEvent(
-        tripId: String, type: EnterpriseTripEventType, text: String, expectedPartition: EnterprisePartition
+        tripId: String, type: EnterpriseTripEventType, text: String, expectedPartition: EnterprisePartition,
+        accepting plan: EnterpriseRoutePlan? = nil
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
@@ -54,6 +66,7 @@ extension EnterpriseCoordinator {
             )
             try enqueue(item, partition: current.partition) { held in
                 if let index = held.trips.firstIndex(where: { $0.id == tripId }) { held.trips[index] = changed }
+                if let plan { held.keepRoutePlan(plan, tripId: tripId) }
             }
             return .success(())
         } catch EnterpriseQueueError.recordUnavailable {

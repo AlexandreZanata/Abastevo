@@ -29,7 +29,7 @@ func TestTripMissionReservationRequestThroughComposedCompanyHTTP(t *testing.T) {
 	grantEmployeeTables(t, fx.legalFixtureState)
 	_ = attachmentStore(t, fx.legalFixtureState)
 	grantChecklistTables(t, fx.legalFixtureState)
-	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON identity_rate_windows TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()+";GRANT SELECT ON org_work_orders,org_work_order_past_holds,org_maintenance_plans,org_maintenance_occurrences TO "+pgx.Identifier{fx.f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)
 	}
 	router := chi.NewRouter()

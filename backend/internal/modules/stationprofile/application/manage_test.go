@@ -5,7 +5,44 @@ import (
 	"errors"
 	"sync"
 	"testing"
+
+	agreeapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/agreement/application"
 )
+
+// openStation is a catalog that lists every station.
+func openStation(context.Context, string) (bool, error) { return true, nil }
+
+// BR-CLAIM-021: a representation is no use over a station that the catalog no
+// longer lists, whatever the surface, and a catalog that does not answer never
+// counts as an open station.
+func TestAuthorityNeedsAStationOpenInTheCatalog(t *testing.T) {
+	broken := errors.New("catalog down")
+	for name, c := range map[string]struct {
+		open StationOpen
+		want error
+	}{
+		"listed":     {openStation, nil},
+		"closed":     {func(context.Context, string) (bool, error) { return false, nil }, ErrStationClosed},
+		"no catalog": {nil, ErrStationClosed},
+		"no answer":  {func(context.Context, string) (bool, error) { return true, broken }, broken},
+	} {
+		grants, _, ports := grantedPorts()
+		ports.StationOpen = c.open
+		grants.grant.Scopes = append(grants.grant.Scopes, "price.publish", "redemption.confirm")
+		_, edit := EditBusinessFields(t.Context(), ports, "acc-1", "station-1", 1, map[string]string{"phone": "+55"})
+		_, reply := PostOfficialReply(t.Context(), ports, "acc-1", "station-1", "GASOLINE_C", "obrigado")
+		_, price := liveCommerceGrant(t.Context(), CommercePorts{Grants: grants, OperatorOf: ports.OperatorOf, AccountLive: ports.AccountLive, StationOpen: c.open}, "acc-1", "station-1")
+		_, redeem := StationAuthority{Grants: grants, OperatorOf: ports.OperatorOf, AccountLive: ports.AccountLive, StationOpen: c.open}.StationGrantTx(t.Context(), "station-1", "acc-1", "redemption.confirm")
+		for surface, got := range map[string]error{"profile": edit, "reply": reply, "price": price, "agreement": redeem} {
+			if !errors.Is(got, c.want) {
+				t.Errorf("%s, %s: %v, want %v", name, surface, got, c.want)
+			}
+		}
+		if errors.Is(redeem, agreeapp.ErrConflict) != errors.Is(c.want, ErrStationClosed) {
+			t.Errorf("%s: the agreement answers %v", name, redeem)
+		}
+	}
+}
 
 type manageGrants struct {
 	mu    sync.Mutex
@@ -70,6 +107,7 @@ func manageTestPorts(grants *manageGrants, profiles *manageProfiles) ManagePorts
 			return "04218406000104", true, nil
 		},
 		AccountLive: func(context.Context, string) (bool, error) { return true, nil },
+		StationOpen: openStation,
 		SubmitReply: func(_ context.Context, accountID, stationID, product, text string) (string, error) {
 			if len([]rune(text)) > 280 {
 				return "", errors.New("text-too-long")

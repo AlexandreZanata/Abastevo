@@ -175,3 +175,71 @@ test('the number in the menu follows the queue, not the empty page that is left'
   await settle();
   assert.equal(badge.hidden, true, 'one page is not the total');
 });
+
+// BO-112: the answer was lost and the person looked at another page first.
+test('an approval without an answer keeps its operation when the page is left', async () => {
+  const keys = [];
+  const page = await openPilots((input, init) => {
+    if (input === '/v1/admin/pilots') return jsonResponse(200, waiting);
+    keys.push(init.headers['Idempotency-Key']);
+    if (keys.length === 1) throw new TypeError('network');
+    return jsonResponse(200, {});
+  });
+  const approve = async () => {
+    reasonInput(page).value = 'Conferida por telefone';
+    form(page).dispatch('submit');
+    await settle();
+  };
+  await approve();
+  page.window.popTo('/admin/accounts/');
+  await settle();
+  assert.equal(page.byId('pilots-error').textContent, '', 'the name of the company leaves with the page');
+  page.window.popTo(path);
+  await settle();
+  assert.equal(reasonInput(page).value, '', 'the typed reason belongs to the open record');
+  await approve();
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+});
+
+// BO-112 and BO-113: one command at a time, and no answer writes on a page that was left.
+test('an approval on its way is not sent again after the page, and its answer waits for the page', async () => {
+  for (const back of [true, false]) {
+    let release;
+    const page = await openPilots((input) => (input === '/v1/admin/pilots' ? jsonResponse(200, waiting) : new Promise((resolve) => { release = () => resolve(jsonResponse(200, {})); })));
+    reasonInput(page).value = 'Conferida por telefone';
+    form(page).dispatch('submit');
+    await settle();
+    page.window.popTo('/admin/accounts/');
+    await settle();
+    if (back) {
+      page.window.popTo(path);
+      await settle();
+      assert.equal(page.byId('pilots-list').querySelector('button').disabled, true);
+      reasonInput(page).value = 'Conferida por telefone';
+      form(page).dispatch('submit');
+      await settle();
+    }
+    assert.equal(page.calls.filter(({ input }) => input.endsWith('/approve')).length, 1);
+    release();
+    await settle();
+    assert.equal(page.byId('pilots-list').children.length, back ? 1 : 0);
+    assert.equal(page.byId('pilots-status').textContent, back ? 'Transportes Piloto liberada. O responsável já pode concluir a configuração.' : '');
+  }
+});
+
+test('a refused approval writes nothing on a page that was left', async () => {
+  let release;
+  const page = await openPilots((input) => (input === '/v1/admin/pilots' ? jsonResponse(200, waiting) : new Promise((resolve) => { release = () => resolve(jsonResponse(409, { error: { code: 'organization.conflict', message: 'x' } })); })));
+  reasonInput(page).value = 'Conferida por telefone';
+  form(page).dispatch('submit');
+  await settle();
+  page.window.popTo('/admin/accounts/');
+  await settle();
+  const reads = page.calls.filter(({ input }) => input === '/v1/admin/pilots').length;
+  release();
+  await settle();
+  assert.equal(page.byId('pilots-error').textContent, '');
+  assert.equal(page.byId('pilots-list').children.length, 0);
+  assert.equal(page.calls.filter(({ input }) => input === '/v1/admin/pilots').length, reads);
+});

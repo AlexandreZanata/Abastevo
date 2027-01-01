@@ -42,6 +42,7 @@ import com.anpfuel.app.ui.enterprise.expense.reais
 import com.anpfuel.app.ui.enterprise.fueling.decimal
 import com.anpfuel.app.ui.enterprise.fueling.productText
 import com.anpfuel.app.ui.enterprise.fueling.unitText
+import com.anpfuel.app.ui.enterprise.label
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.notice.CompanyNoticeViewState
@@ -50,6 +51,7 @@ import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Fleet
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -220,11 +222,18 @@ private fun kindLabel(kind: Decision.Record): Int = when (kind) {
 
 private fun title(subject: CompanyNoticeSubject): Int = when (subject) {
     is CompanyNoticeSubject.Closure -> R.string.enterprise_notices_closure_title
+    is CompanyNoticeSubject.Suspension -> R.string.enterprise_notices_suspension_title
+    CompanyNoticeSubject.InvitationLocked -> R.string.enterprise_notices_invitation_title
     is CompanyNoticeSubject.Reimbursement -> R.string.enterprise_notices_reimbursement_title
     is Advance -> R.string.enterprise_notices_advance_title
     is Delegation -> R.string.enterprise_notices_delegation_title
     is Decision -> if (subject.rejected) R.string.enterprise_notices_rejected_title else R.string.enterprise_notices_returned_title
     is CompanyNoticeSubject.Findings -> R.string.enterprise_notices_findings_title
+    is Fleet -> when (subject.need) {
+        Fleet.Need.TENURE_ENDED -> R.string.enterprise_notices_tenure_title
+        Fleet.Need.SERVICE_OVERDUE -> R.string.enterprise_notices_service_title
+        Fleet.Need.READING_MISSING -> R.string.enterprise_notices_reading_title
+    }
     is CompanyNoticeSubject.PriceSeries -> R.string.enterprise_notices_prices_title
     CompanyNoticeSubject.Other -> R.string.enterprise_notices_other_title
 }
@@ -232,6 +241,10 @@ private fun title(subject: CompanyNoticeSubject): Int = when (subject) {
 @Composable
 private fun sentence(subject: CompanyNoticeSubject): String = when (subject) {
     is CompanyNoticeSubject.Closure -> stringResource(R.string.enterprise_notices_closure, day(subject.closesOn))
+    is CompanyNoticeSubject.Suspension ->
+        if (subject.ended) stringResource(R.string.enterprise_notices_reactivated)
+        else stringResource(R.string.enterprise_notices_suspended, stringResource(subject.reason.label()))
+    CompanyNoticeSubject.InvitationLocked -> stringResource(R.string.enterprise_notices_invitation)
     is CompanyNoticeSubject.Reimbursement ->
         stringResource(if (subject.reversed) R.string.enterprise_notices_reimbursement_reversed else R.string.enterprise_notices_reimbursement_paid)
     is Advance -> stringResource(when (subject.change) {
@@ -253,6 +266,11 @@ private fun sentence(subject: CompanyNoticeSubject): String = when (subject) {
         Decision.Record.TRIP -> if (subject.rejected) R.string.enterprise_notices_rejected_trip else R.string.enterprise_notices_returned_trip
     })
     is CompanyNoticeSubject.Findings -> stringResource(R.string.enterprise_notices_findings, subject.count.toString())
+    is Fleet -> stringResource(when (subject.need) {
+        Fleet.Need.TENURE_ENDED -> R.string.enterprise_notices_tenure
+        Fleet.Need.SERVICE_OVERDUE -> R.string.enterprise_notices_service
+        Fleet.Need.READING_MISSING -> R.string.enterprise_notices_reading
+    }, subject.count.toString())
     is CompanyNoticeSubject.PriceSeries ->
         stringResource(if (subject.rose) R.string.enterprise_notices_prices_up else R.string.enterprise_notices_prices_down, day(subject.surveyEnd))
     CompanyNoticeSubject.Other -> stringResource(R.string.enterprise_notices_other)

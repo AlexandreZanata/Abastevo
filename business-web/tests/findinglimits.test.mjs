@@ -1,21 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { compile, uuid, deferred, json } from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
 const {CompanyApi,ApiError}=await load('api');
 const {FindingLimits,parseLimits}=await load('findinglimits');
 const org=uuid(1),operation=uuid(3),root='/v1/orgs/'+org+'/intelligence/settings/';
 const auth=(state='ACTIVE',...permissions)=>({accountId:uuid(5),organization:{id:org,name:'Empresa A',membershipId:uuid(6),state},permissions:permissions.length?permissions:['org.settings.manage']});
-const ranges={duplicate_window_minutes:[5,1440],max_speed_kmh:[80,200],tank_tolerance_percent:[0,20],outlier_threshold_percent:[10,50],doc_quantity_tolerance_percent:[0,5],doc_date_tolerance_days:[0,7],price_threshold_percent:[1,30],price_min_diff_cents:[0,50000],late_entry_days:[0,90]};
-const values={duplicate_window_minutes:30,max_speed_kmh:150,tank_tolerance_percent:5,outlier_threshold_percent:20,doc_quantity_tolerance_percent:1,doc_date_tolerance_days:1,price_threshold_percent:5,price_min_diff_cents:1000,late_entry_days:7};
+const ranges={duplicate_window_minutes:[5,1440],max_speed_kmh:[80,200],tank_tolerance_percent:[0,20],outlier_threshold_percent:[10,50],doc_quantity_tolerance_percent:[0,5],doc_date_tolerance_days:[0,7],price_threshold_percent:[1,30],price_min_diff_cents:[0,50000],late_entry_days:[0,90],min_sample_intervals:[2,10],missing_reading_days:[7,90]};
+const values={duplicate_window_minutes:30,max_speed_kmh:150,tank_tolerance_percent:5,outlier_threshold_percent:20,doc_quantity_tolerance_percent:1,doc_date_tolerance_days:1,price_threshold_percent:5,price_min_diff_cents:1000,late_entry_days:7,min_sample_intervals:3,missing_reading_days:30};
 const settings=(patch={})=>({data_mode:'SYNTHETIC',settings:{revision:0,reference_source:'COMMUNITY',enabled_types:['FT-001','FT-002','FT-003','FT-004','FT-005'],...values,
   limits:Object.fromEntries(Object.entries(ranges).map(([k,[min,max]])=>[k,{min,max}])),...patch}});
-const input={values:{duplicate_window_minutes:'10',tank_tolerance_percent:'0',outlier_threshold_percent:'35',late_entry_days:'15'},types:['FT-001','FT-004']};
+const input={values:{duplicate_window_minutes:'10',tank_tolerance_percent:'0',outlier_threshold_percent:'35',late_entry_days:'15',min_sample_intervals:'4',missing_reading_days:'21'},types:['FT-001','FT-004']};
 function fixture(handler,who=auth()){
  const calls=[],lost=[];
  const c=new FindingLimits({privatePost(p,b,s){calls.push([p,b,s]);return handler(p,b,s);}},()=>{},message=>lost.push(message));
  c.select(who);return {c,calls,lost};
 }
+// The guide and the contract each keep their own copy of the limits, and the
+// panel refuses an answer without one of them.
+test('BR-KPI-016: the guide and the contract have every limit that the panel reads',()=>{
+ const script=`import ast,json,sys
+tree=ast.parse(open(sys.argv[1]).read())
+names={}
+exec(compile(ast.Module([n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='settings'],[]),'guide','exec'),names)
+print(json.dumps(names['settings']()))`;
+ const guide=JSON.parse(execFileSync('python3',['-c',script,fileURLToPath(new URL('../scripts/guide_finance.py',import.meta.url))],{encoding:'utf8'}));
+ assert.deepEqual(Object.keys(guide.limits).sort(),Object.keys(ranges).sort());
+ assert.deepEqual(parseLimits({data_mode:'SYNTHETIC',settings:guide}).ranges,parseLimits(settings()).ranges);
+});
 test('finding limits use two exact private routes',async()=>{
  const calls=[];
  const api=new CompanyApi(async p=>{
@@ -37,7 +51,7 @@ test('a change keeps every value the panel does not offer and names the revision
  });
  await c.load();assert.match(c.state.message,/limites iniciais/);
  await c.save(input,operation);
- assert.deepEqual(calls[1].slice(0,2),[root+'save',{schema_version:1,operation_id:operation,...values,duplicate_window_minutes:10,tank_tolerance_percent:0,outlier_threshold_percent:35,late_entry_days:15,reference_source:'COMMUNITY',enabled_types:['FT-001','FT-004','FT-005']}]);
+ assert.deepEqual(calls[1].slice(0,2),[root+'save',{schema_version:1,operation_id:operation,...values,duplicate_window_minutes:10,tank_tolerance_percent:0,outlier_threshold_percent:35,late_entry_days:15,min_sample_intervals:4,missing_reading_days:21,reference_source:'COMMUNITY',enabled_types:['FT-001','FT-004','FT-005']}]);
  assert.equal(c.state.settings.revision,1);assert.match(c.state.message,/Limites salvos/);
  await c.save(input,uuid(4));assert.equal(calls[3][1].revision,1);
 });

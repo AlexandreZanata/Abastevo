@@ -418,6 +418,79 @@ func (q *Queries) GetMeterReadingByOperation(ctx context.Context, arg GetMeterRe
 	return i, err
 }
 
+const getMeterRecord = `-- name: GetMeterRecord :one
+SELECT m.id::text AS id,m.asset_id::text AS asset_id,m.kind,m.label,COALESCE(m.modulus,0)::bigint AS modulus,m.installed_at,m.installed_submicro,m.removed_at,m.removed_submicro,s.id::text AS segment_id,s.opened_at,s.opened_submicro,s.closed_at,s.closed_submicro,
+ s.opening_reading_id::text AS opening_reading_id,
+ (SELECT count(*) FROM org_meter_segments h WHERE (h.org_id,h.meter_id)=(m.org_id,m.id))::bigint AS segments,
+ COALESCE(s.closing_kind,'')::text AS closing_kind,s.closing_value
+FROM org_meters m JOIN org_meter_segments s ON(s.org_id,s.meter_id)=(m.org_id,m.id)
+WHERE m.org_id=CAST($1::text AS uuid) AND m.asset_id=CAST($2::text AS uuid) AND m.id=CAST($3::text AS uuid)
+AND($4::text='' OR s.id=(SELECT COALESCE((CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END),r.segment_id) FROM org_meter_readings r
+ WHERE(r.org_id,r.meter_id)=(m.org_id,m.id) AND r.id=CAST(NULLIF($4::text,'') AS uuid)))
+ORDER BY s.opened_at DESC,s.opened_submicro DESC LIMIT 1
+`
+
+type GetMeterRecordParams struct {
+	OrgID     string `json:"org_id"`
+	AssetID   string `json:"asset_id"`
+	ID        string `json:"id"`
+	ReadingID string `json:"reading_id"`
+}
+
+type GetMeterRecordRow struct {
+	ID                string             `json:"id"`
+	AssetID           string             `json:"asset_id"`
+	Kind              string             `json:"kind"`
+	Label             string             `json:"label"`
+	Modulus           int64              `json:"modulus"`
+	InstalledAt       pgtype.Timestamptz `json:"installed_at"`
+	InstalledSubmicro int16              `json:"installed_submicro"`
+	RemovedAt         pgtype.Timestamptz `json:"removed_at"`
+	RemovedSubmicro   int16              `json:"removed_submicro"`
+	SegmentID         string             `json:"segment_id"`
+	OpenedAt          pgtype.Timestamptz `json:"opened_at"`
+	OpenedSubmicro    int16              `json:"opened_submicro"`
+	ClosedAt          pgtype.Timestamptz `json:"closed_at"`
+	ClosedSubmicro    int16              `json:"closed_submicro"`
+	OpeningReadingID  string             `json:"opening_reading_id"`
+	Segments          int64              `json:"segments"`
+	ClosingKind       string             `json:"closing_kind"`
+	ClosingValue      pgtype.Int8        `json:"closing_value"`
+}
+
+// BR-METER-011 and BR-METER-026: one meter in service or removed, with the
+// segment a reading counts in, or its last segment when no reading is named.
+func (q *Queries) GetMeterRecord(ctx context.Context, arg GetMeterRecordParams) (GetMeterRecordRow, error) {
+	row := q.db.QueryRow(ctx, getMeterRecord,
+		arg.OrgID,
+		arg.AssetID,
+		arg.ID,
+		arg.ReadingID,
+	)
+	var i GetMeterRecordRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.Kind,
+		&i.Label,
+		&i.Modulus,
+		&i.InstalledAt,
+		&i.InstalledSubmicro,
+		&i.RemovedAt,
+		&i.RemovedSubmicro,
+		&i.SegmentID,
+		&i.OpenedAt,
+		&i.OpenedSubmicro,
+		&i.ClosedAt,
+		&i.ClosedSubmicro,
+		&i.OpeningReadingID,
+		&i.Segments,
+		&i.ClosingKind,
+		&i.ClosingValue,
+	)
+	return i, err
+}
+
 const insertBoundarySegment = `-- name: InsertBoundarySegment :exec
 INSERT INTO org_meter_segments(org_id,id,meter_id,kind,opened_at,opened_submicro,opening_reading_id,opened_operation_id)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::text,$5::timestamptz,$6::smallint,CAST($7::text AS uuid),CAST($8::text AS uuid))
@@ -930,7 +1003,7 @@ type MeterReadingCurrentRow struct {
 	Revision    int32    `json:"revision"`
 }
 
-// EMP-METER-004: one reading of an open segment with its current state.
+// EMP-METER-004: one reading of a segment with its current state.
 func (q *Queries) MeterReadingCurrent(ctx context.Context, arg MeterReadingCurrentParams) (MeterReadingCurrentRow, error) {
 	row := q.db.QueryRow(ctx, meterReadingCurrent,
 		arg.OrgID,
@@ -951,25 +1024,24 @@ func (q *Queries) MeterReadingCurrent(ctx context.Context, arg MeterReadingCurre
 }
 
 const meterReadingHistoryPage = `-- name: MeterReadingHistoryPage :many
-SELECT r.id::text AS id,r.meter_id::text AS meter_id,CAST($1::text AS uuid)::text AS segment_id,r.value,r.occurred_at,r.occurred_submicro,r.received_at,r.entry_zone,r.device_offset_seconds,r.author_membership_id::text AS author_membership_id,r.capture_kind,COALESCE(r.enrollment_id::text,r.web_session_id::text)::text AS capture_id,r.operation_id::text AS operation_id,r.request_hash,r.origin,r.method,r.state,
+SELECT r.id::text AS id,r.meter_id::text AS meter_id,COALESCE((CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END),r.segment_id)::text AS segment_id,r.value,r.occurred_at,r.occurred_submicro,r.received_at,r.entry_zone,r.device_offset_seconds,r.author_membership_id::text AS author_membership_id,r.capture_kind,COALESCE(r.enrollment_id::text,r.web_session_id::text)::text AS capture_id,r.operation_id::text AS operation_id,r.request_hash,r.origin,r.method,r.state,
  COALESCE(c.state,r.state)::text AS current_state,COALESCE(c.flags,'{}'::text[])::text[] AS flags,COALESCE(c.retroactive,false)::boolean AS retroactive,COALESCE(c.revision,0)::int AS revision,
  COALESCE((SELECT v.superseded_by::text FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.reading_id)=(r.org_id,r.meter_id,r.id) AND v.superseded_by IS NOT NULL),'')::text AS superseded_by,
  COALESCE((SELECT v.reading_id::text FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.superseded_by)=(r.org_id,r.meter_id,r.id)),'')::text AS supersedes,
  COALESCE((SELECT v.reason FROM org_meter_reading_states v WHERE(v.org_id,v.meter_id,v.reading_id)=(r.org_id,r.meter_id,r.id) AND v.reason IS NOT NULL ORDER BY v.revision DESC LIMIT 1),'')::text AS reason
 FROM org_meter_readings r LEFT JOIN LATERAL(SELECT s.state,s.flags,s.retroactive,s.revision FROM org_meter_reading_states s WHERE(s.org_id,s.meter_id,s.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY s.revision DESC LIMIT 1) c ON true
-WHERE r.org_id=CAST($2::text AS uuid) AND r.meter_id=CAST($3::text AS uuid) AND (CASE WHEN r.origin='METER_REMOVAL' THEN r.segment_id ELSE(SELECT g.id FROM org_meter_segments g WHERE(g.org_id,g.meter_id)=(r.org_id,r.meter_id) AND(g.opened_at,g.opened_submicro)<=(r.occurred_at,r.occurred_submicro) AND(g.closed_at IS NULL OR(r.occurred_at,r.occurred_submicro)<(g.closed_at,g.closed_submicro)) ORDER BY g.opened_at DESC,g.opened_submicro DESC LIMIT 1) END)=CAST($1::text AS uuid)
-AND($4::text='' OR COALESCE(c.state,r.state)=$4::text)
-AND($5::text='' OR(r.occurred_at,r.occurred_submicro,r.received_at,r.id)>(SELECT a.occurred_at,a.occurred_submicro,a.received_at,a.id FROM org_meter_readings a WHERE a.org_id=r.org_id AND a.meter_id=r.meter_id AND a.id=CAST(NULLIF($5::text,'') AS uuid)))
-ORDER BY r.occurred_at,r.occurred_submicro,r.received_at,r.id LIMIT $6::int
+WHERE r.org_id=CAST($1::text AS uuid) AND r.meter_id=CAST($2::text AS uuid)
+AND($3::text='' OR COALESCE(c.state,r.state)=$3::text)
+AND($4::text='' OR(r.occurred_at,r.occurred_submicro,r.received_at,r.id)>(SELECT a.occurred_at,a.occurred_submicro,a.received_at,a.id FROM org_meter_readings a WHERE a.org_id=r.org_id AND a.meter_id=r.meter_id AND a.id=CAST(NULLIF($4::text,'') AS uuid)))
+ORDER BY r.occurred_at,r.occurred_submicro,r.received_at,r.id LIMIT $5::int
 `
 
 type MeterReadingHistoryPageParams struct {
-	SegmentID string `json:"segment_id"`
-	OrgID     string `json:"org_id"`
-	MeterID   string `json:"meter_id"`
-	State     string `json:"state"`
-	AfterID   string `json:"after_id"`
-	RowLimit  int32  `json:"row_limit"`
+	OrgID    string `json:"org_id"`
+	MeterID  string `json:"meter_id"`
+	State    string `json:"state"`
+	AfterID  string `json:"after_id"`
+	RowLimit int32  `json:"row_limit"`
 }
 
 type MeterReadingHistoryPageRow struct {
@@ -999,11 +1071,10 @@ type MeterReadingHistoryPageRow struct {
 	Reason              string             `json:"reason"`
 }
 
-// B-BR-EMP-291: the open segment in series order with each reading's current
+// B-BR-EMP-291: every segment in series order with each reading's current
 // state, its supersession links and the reason of its latest person decision.
 func (q *Queries) MeterReadingHistoryPage(ctx context.Context, arg MeterReadingHistoryPageParams) ([]MeterReadingHistoryPageRow, error) {
 	rows, err := q.db.Query(ctx, meterReadingHistoryPage,
-		arg.SegmentID,
 		arg.OrgID,
 		arg.MeterID,
 		arg.State,

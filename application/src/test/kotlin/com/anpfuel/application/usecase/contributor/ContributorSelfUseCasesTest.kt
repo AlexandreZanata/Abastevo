@@ -77,10 +77,10 @@ class ContributorSelfUseCasesTest {
     @Test fun `claim flow carries the session proof`() = runTest {
         assertEquals("c1", OpenClaimUseCase(gateway, sessions)("octocat").claimId)
         assertEquals(1, ReadOwnClaimsUseCase(gateway, sessions)().size)
-        SubmitClaimProofUseCase(gateway, sessions)("c1", "gist1")
+        SubmitClaimProofUseCase(gateway, sessions)("c1", "9f3a")
         WithdrawClaimUseCase(gateway, sessions)("c1")
         assertTrue(calls.contains("open:fam:token:octocat"))
-        assertTrue(calls.contains("proof:c1:gist1"))
+        assertTrue(calls.contains("proof:c1:9f3a"))
         assertTrue(calls.contains("withdraw:c1"))
     }
 
@@ -96,7 +96,9 @@ class ContributorSelfUseCasesTest {
     @Test fun `invalid input refuses before any private call`() = runTest {
         for (block in listOf<suspend () -> Unit>(
             { OpenClaimUseCase(gateway, sessions)("-bad-") },
+            { OpenClaimUseCase(gateway, sessions)("joão") },
             { SubmitClaimProofUseCase(gateway, sessions)("c1", "has space") },
+            { SubmitClaimProofUseCase(gateway, sessions)("c1", "gist1") },
             {
                 UpsertProfileUseCase(gateway, sessions)(
                     ProfileEdit("Ana", emptyList(), ProfileVisibility.PUBLIC, false, false),

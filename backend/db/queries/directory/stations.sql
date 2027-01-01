@@ -230,6 +230,11 @@ WHERE s.current_point IS NULL
 ORDER BY s.created_at ASC, s.id ASC
 LIMIT @limit_n;
 
+-- The catalog lists the station: neither suspended nor revoked, as the lists
+-- and searches read it.
+-- name: StationOpen :one
+SELECT EXISTS(SELECT 1 FROM directory_stations WHERE id = @id AND status NOT IN ('suspended', 'revoked'));
+
 -- name: ActiveReference :one
 SELECT EXISTS(SELECT 1 FROM directory_stations WHERE id=$1 AND status='active');
 

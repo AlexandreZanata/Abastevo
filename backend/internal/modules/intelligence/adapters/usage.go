@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -29,6 +30,31 @@ type usageTotal struct {
 	value             int64
 	windows, excluded int
 	gap               bool
+	// missed are the vehicles with a window without usage, true for a
+	// replacement without the last reading.
+	missed map[string]bool
+}
+
+// covers says whether a vehicle has a usage that the ratio adds up.
+func (u usageTotal) covers(asset string) bool {
+	return slices.ContainsFunc(u.ranges, func(r costRange) bool { return r.Asset == asset })
+}
+
+// missing says why a vehicle has no usage: a replacement without the last
+// reading, or no two readings at all.
+func (u usageTotal) missing(asset string, without intel.InsufficiencyReason) string {
+	if u.missed[asset] {
+		return string(meter.MeterGap)
+	}
+	return string(without)
+}
+
+func (u *usageTotal) miss(asset string, gap bool) {
+	if u.missed == nil {
+		u.missed = map[string]bool{}
+	}
+	u.excluded++
+	u.gap, u.missed[asset] = u.gap || gap, u.missed[asset] || gap
 }
 
 func (u usageTotal) indicator(kind meter.Kind) app.KPIValueView {
@@ -122,7 +148,7 @@ func (u *usageTotal) addAsset(rows []intelligence.ObservedMeterWindowsRow, byUni
 	}
 	for _, obs := range windows {
 		if !obs.last.After(obs.first) {
-			u.excluded++
+			u.miss(rows[0].AssetID, false)
 			continue
 		}
 		usage, err := track.Between(obs.first, obs.last)
@@ -130,8 +156,7 @@ func (u *usageTotal) addAsset(rows []intelligence.ObservedMeterWindowsRow, byUni
 			return app.ErrUnavailable
 		}
 		if !usage.Known() {
-			u.excluded++
-			u.gap = u.gap || usage.Reason == meter.MeterGap
+			u.miss(rows[0].AssetID, usage.Reason == meter.MeterGap)
 			continue
 		}
 		if usage.Value < 0 || u.value > math.MaxInt64-usage.Value {

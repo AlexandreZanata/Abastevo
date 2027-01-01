@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">ANPの価格</string>
     <string name="enterprise_notices_prices_up">%1$sに終了したANPの調査で、追跡中の価格が上がりました。</string>
     <string name="enterprise_notices_prices_down">%1$sに終了したANPの調査で、追跡中の価格が下がりました。</string>
+    <string name="enterprise_notices_suspension_title">会社の利用停止</string>
+    <string name="enterprise_notices_suspended">Abastevoが会社の利用を停止しました。%1$s。</string>
+    <string name="enterprise_notices_reactivated">会社の利用停止が終了しました。</string>
+    <string name="enterprise_notices_invitation_title">招待の取り消し</string>
+    <string name="enterprise_notices_invitation">あなたが送った招待は、コードが5回間違って入力されたため取り消されました。相手にまだアクセスが必要な場合は、会社のパネルから新しい招待を送ってください。</string>
+    <string name="enterprise_notices_tenure_title">第三者の車両</string>
+    <string name="enterprise_notices_tenure">予定の終了日に達した第三者の車両または機器：%1$s件。会社のパネルで確認してください。</string>
+    <string name="enterprise_notices_service_title">整備の期限切れ</string>
+    <string name="enterprise_notices_service">期限が切れた予防整備：%1$s件。会社のパネルで確認してください。</string>
+    <string name="enterprise_notices_reading_title">計器の値がない車両</string>
+    <string name="enterprise_notices_reading">会社の期限を過ぎても計器の値がない車両の整備計画：%1$s件。会社のパネルで確認してください。</string>
     <string name="enterprise_notices_other_title">会社からのお知らせ</string>
     <string name="enterprise_notices_other">このバージョンのアプリはこのお知らせにまだ対応していません。アプリを更新するか、会社のパネルを開いてください。</string>
 </resources>

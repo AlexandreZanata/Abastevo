@@ -112,7 +112,7 @@ Lifecycle:
 Settings:
 
 - **BR-ORG-038 — Settings are versioned.** Each change creates a new revision with author, time and reason; a record is judged by the revision in force when the server received it (BR-TIME-003); earlier revisions stay readable.
-- **BR-ORG-039 — Units of measure are display only.** The organization chooses how consumption is displayed; stored values and arithmetic stay in the base units of BR-MONEY-002 and are never converted in storage.
+- **BR-ORG-039 — Units of measure are display only.** The organization chooses how consumption is displayed; stored values and arithmetic stay in the base units of BR-MONEY-002 and are never converted in storage. The context read of a company names the choice to every member (`consumption_display`). The panel writes the consumption of each vehicle, the fleet average and the findings in that unit, and the overview always shows both. An hour meter has L/h only.
 - **BR-ORG-040 — Policy defaults start safe.** A new organization starts with review required for trips, fuelings and expenses, one approval level and reviewers falling back to the organization's administrators; the policies themselves are specified in [expenses-finance](expenses-finance.md).
 - **BR-ORG-041 — Substitutes route work; they gain no right.** Naming a substitute for a responsibility only redirects notifications and queues when the primary is unavailable; the authority to act still comes from a role assignment or a delegation (BR-AUTH-008).
 

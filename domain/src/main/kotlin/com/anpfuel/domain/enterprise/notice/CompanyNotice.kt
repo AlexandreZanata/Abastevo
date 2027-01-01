@@ -1,6 +1,7 @@
 package com.anpfuel.domain.enterprise.notice
 
 import com.anpfuel.domain.enterprise.EnterprisePartition
+import com.anpfuel.domain.enterprise.EnterpriseSuspensionReason
 import java.time.Instant
 import java.time.LocalDate
 
@@ -12,6 +13,10 @@ import java.time.LocalDate
 /** What one notice says. A closed list, plus [Other] for a kind that this version of the app does not know yet. */
 sealed interface CompanyNoticeSubject {
     data class Closure(val closesOn: LocalDate) : CompanyNoticeSubject
+    /** BR-ORG-029: Abastevo suspended the company or ended the suspension. */
+    data class Suspension(val reason: EnterpriseSuspensionReason, val ended: Boolean) : CompanyNoticeSubject
+    /** BR-IDN-011: wrong codes ended an invitation that the member sent. */
+    data object InvitationLocked : CompanyNoticeSubject
     data class Reimbursement(val reversed: Boolean) : CompanyNoticeSubject
     data class Advance(val change: Change) : CompanyNoticeSubject {
         enum class Change { GIVEN, SETTLEMENT, RETURN, REVERSAL }
@@ -25,6 +30,11 @@ sealed interface CompanyNoticeSubject {
         enum class Record { FUELING, EXPENSE, TRIP }
     }
     data class Findings(val count: Long) : CompanyNoticeSubject { init { require(count > 0) } }
+    /** How many vehicles or services began to need attention (B-BR-EMP-684, BR-MAINT-013, BR-MAINT-009). */
+    data class Fleet(val need: Need, val count: Long) : CompanyNoticeSubject {
+        enum class Need { TENURE_ENDED, SERVICE_OVERDUE, READING_MISSING }
+        init { require(count > 0) }
+    }
     data class PriceSeries(val rose: Boolean, val surveyEnd: LocalDate) : CompanyNoticeSubject
     data object Other : CompanyNoticeSubject
 }

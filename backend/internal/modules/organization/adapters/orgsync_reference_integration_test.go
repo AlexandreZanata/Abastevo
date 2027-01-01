@@ -49,6 +49,11 @@ func referenceStore(x selfIntakeState) *syncpg.ReferenceStore {
 
 func referencePull(t *testing.T, s *syncpg.ReferenceStore, d syncFixtureState, cursor *string) syncapp.ReferenceFeed {
 	t.Helper()
+	return referencePullWith(t, s, d, cursor, false)
+}
+
+func referencePullWith(t *testing.T, s *syncpg.ReferenceStore, d syncFixtureState, cursor *string, equipment bool) syncapp.ReferenceFeed {
+	t.Helper()
 	var opened *syncapp.ReferenceCursor
 	if cursor != nil {
 		c, err := syncapp.OpenReferenceCursor(referenceTestSecret, *cursor)
@@ -57,7 +62,7 @@ func referencePull(t *testing.T, s *syncpg.ReferenceStore, d syncFixtureState, c
 		}
 		opened = &c
 	}
-	feed, err := s.PullReference(t.Context(), d.source, opened)
+	feed, err := s.PullReference(t.Context(), d.source, opened, equipment)
 	if err != nil {
 		t.Fatal("reference pull failed", err)
 	}
@@ -119,6 +124,43 @@ func TestReferenceFeedAssignedEquipmentAndMeterChanges(t *testing.T) {
 	}
 	if len(referencePull(t, store, x.driver(t), nil).Changes) != 0 {
 		t.Fatal("another employee saw vehicle or odometer data")
+	}
+}
+
+// B-BR-EMP-340: a copy made without the equipment is replaced whole, once.
+// A phone in the field holds such a copy: it asked for the tanks with a cursor
+// of an answer that had none, and deltas never bring the unchanged vehicles.
+func TestReferenceFeedCompletesACopyMadeWithoutTheEquipmentOnce(t *testing.T) {
+	x := fuelingFixture(t)
+	x.f.GrantReferenceFeed(t)
+	store := referenceStore(x.selfIntakeState)
+	d := x.driver(t)
+	x.assign(t, d.person.employee, x.vehicle.AssetID, fleet.PrimaryAssignment, nil, nil)
+	bare := referencePullWith(t, store, d, nil, false)
+	if again := referencePullWith(t, store, d, &bare.Cursor, false); again.Mode != syncapp.ReferenceDelta || len(again.Changes) != 0 {
+		t.Fatalf("an app that never asks for the equipment was reset %+v", again)
+	}
+	full := referencePullWith(t, store, d, &bare.Cursor, true)
+	changes := referenceShape(t, full)
+	if full.Mode != syncapp.ReferenceReset || full.Reason != syncapp.ReferenceExpired || full.FromRevision != nil || len(changes) != 1 || changes[x.vehicle.AssetID].Asset == nil || len(changes[x.vehicle.AssetID].Asset.Tanks) != 1 {
+		t.Fatalf("the copy without tanks was not replaced whole %+v", full)
+	}
+	cursor := full.Cursor
+	for range 3 {
+		steady := referencePullWith(t, store, d, &cursor, true)
+		if steady.Mode != syncapp.ReferenceDelta || len(steady.Changes) != 0 {
+			t.Fatalf("the repaired copy was reset again %+v", steady)
+		}
+		cursor = steady.Cursor
+	}
+	// The app falls back to the short question when a server refuses the long
+	// one. What it gets then has no tanks, so the copy is incomplete again.
+	short := referencePullWith(t, store, d, &cursor, false)
+	if short.Mode != syncapp.ReferenceDelta {
+		t.Fatalf("the short question was reset %+v", short)
+	}
+	if mended := referencePullWith(t, store, d, &short.Cursor, true); mended.Mode != syncapp.ReferenceReset || mended.Reason != syncapp.ReferenceExpired {
+		t.Fatalf("a copy with a short answer inside was called complete %+v", mended)
 	}
 }
 
@@ -184,7 +226,7 @@ func TestReferenceFeedDeliversOwnAssetsDeltasAndTombstones(t *testing.T) {
 	} {
 		moved := opened
 		mutate(&moved)
-		feed, err := store.PullReference(t.Context(), d.source, &moved)
+		feed, err := store.PullReference(t.Context(), d.source, &moved, false)
 		if err != nil || feed.Mode != syncapp.ReferenceReset || feed.Reason != reason || feed.FromRevision != nil || len(referenceShape(t, feed)) != 1 {
 			t.Fatalf("%s did not reset to the complete current set %+v %v", reason, feed, err)
 		}
@@ -230,7 +272,7 @@ func TestReferenceFeedConcurrentPullsKeepOneLog(t *testing.T) {
 	for i := range feeds {
 		wg.Go(func() {
 			<-start
-			feeds[i], errs[i] = store.PullReference(t.Context(), d.source, nil)
+			feeds[i], errs[i] = store.PullReference(t.Context(), d.source, nil, false)
 		})
 	}
 	close(start)
@@ -322,6 +364,16 @@ func TestReferenceFeedSignedRouteRefusesForeignCursors(t *testing.T) {
 	}
 	if status, again := post(first["cursor"], nil); status != 200 || again["mode"] != syncapp.ReferenceDelta {
 		t.Fatalf("own cursor refused %d", status)
+	}
+	// B-BR-EMP-340: the phone in the field asks for the tanks with the cursor
+	// of an answer that had none. One reset, then deltas; never a loop.
+	tanks := map[string]any{"equipment": true}
+	status, whole := post(first["cursor"], tanks)
+	if status != 200 || whole["mode"] != syncapp.ReferenceReset || whole["reason"] != syncapp.ReferenceExpired {
+		t.Fatalf("a copy without the equipment was not replaced %d %v", status, whole)
+	}
+	if status, again := post(whole["cursor"], tanks); status != 200 || again["mode"] != syncapp.ReferenceDelta {
+		t.Fatalf("the repaired copy was reset again %d %v", status, again)
 	}
 	key := hmac.New(sha256.New, bytes.Repeat([]byte{93}, 32))
 	key.Write([]byte("abastevo/reference-feed/v1"))

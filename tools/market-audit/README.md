@@ -235,11 +235,15 @@ residual, names, RENAVAM totals, lists and source records. Percentages and
 variations belong to `verify`. Only a documented refusal of the reader is a
 divergence. Another failure proves nothing and stays `unverified`. Measurements
 come from a small helper process, so the memory of the auditor is not counted,
-and only complete runs enter the median.
+and only complete runs enter the median. If Linux hides the exited reader's
+I/O counters, the helper measures the counters transferred at `wait4` and
+subtracts the length of its own sample. Missing counters stay unknown.
 
 **`matrix`** builds small synthetic files, with digests computed again when the
 target failure comes after the integrity check. Synthetic cases show how the
-reader behaves. They are never evidence about an official edition.
+reader behaves. They are never evidence about an official edition. The process
+tests arm a parent death signal and check the parent again before starting the
+reader, including inside the small temporary filesystem.
 
 ## Missing evidence
 
@@ -286,7 +290,14 @@ MARKET_READER="$reader" python3 -m unittest discover -s tests
 ruff check . && ruff format --check .
 ```
 
-Without `MARKET_READER` the tests that start the real reader are skipped.
+Without `MARKET_READER` the tests that start the real reader are skipped. The
+`rust` part of `make quick-verify` builds the reader and runs all of them when
+this folder, the importer, the reader or the IBGE table changes.
+On the GitHub-hosted Rust job, a network and mount namespace probe runs as
+the test user. When Ubuntu restricts user namespaces, the job loads a local
+AppArmor profile for `/usr/bin/unshare` on the disposable runner. It checks
+that the network namespace actually changes before running the suite. The
+runner never uses `--no-isolation` to run the audit.
 `tests/test_matrix.py` keeps the required behaviour apart from `KnownDefects`,
 which fails when a defect is fixed, so that its case moves to the required
 group. [COMPATIBILITY.md](COMPATIBILITY.md) says what to do with the next

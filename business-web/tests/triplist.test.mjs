@@ -53,6 +53,24 @@ test('a row that contradicts itself or the filter is not shown', async () => {
   const { c } = fixture(); await c.list({ ...EVERY, review: 'RETURNED' }); assert.equal(c.state.items.length, 0);
 });
 
+test('BR-FLEET-033: the trip names the equipment attached at the start with the access of the reader', async () => {
+  const near = uuid(41), far = uuid(42), attached = { ...view, implement_ids: [near, far] };
+  const asset = id => ({ ...mode, id, kind: 'IMPLEMENT', name: 'Grade 01', state: 'ACTIVE', revision: 1, unit_id: uuid(50), plate: '', serial_number: '', fleet_number: '',
+    usage_basis: 'NONE', category: { id: uuid(51), label: 'Grade' }, expected_consumption: [], tanks: [] });
+  const answer = tail => tail === 'trips/' + trip + '/read' ? attached : tail === 'fleet/assets/' + near + '/read' ? asset(near) : undefined;
+  const open = async (handler, who) => { const f = fixture(handler, who); await f.c.list(); await f.c.open(trip); return f; };
+  const reader = { ...authority, permissions: [...authority.permissions, 'fleet.asset.read'] };
+  const { c } = await open(tail => { if (tail === 'fleet/assets/' + far + '/read') throw new ApiError('denied'); return answer(tail); }, reader);
+  assert.deepEqual(c.state.implements, ['Grade 01', 'Referência ' + far.slice(-8)]);
+  // Without the right to read the fleet nothing is asked, and the references stay.
+  const plain = await open(answer);
+  assert.deepEqual(plain.c.state.implements, [near, far].map(id => 'Referência ' + id.slice(-8)));
+  assert.equal(plain.calls.some(([tail]) => tail.startsWith('fleet/')), false);
+  // An earlier server does not answer the field.
+  assert.deepEqual((await open()).c.state.implements, []);
+  for (const wrong of ['x', [near, near], ['x'], [uuid(7)]]) assert.throws(() => parseTripRecord({ ...view, implement_ids: wrong }, trip));
+});
+
 test('B-BR-EMP-705: received, finished and approved are three facts', () => {
   assert.equal(received(0), 'Recebida pelo servidor');
   assert.equal(received(1, '14/11/2026, 05:01'), 'Recebida pelo servidor em 14/11/2026, 05:01 · 1 registro desta viagem aguarda conferência');

@@ -17,27 +17,46 @@ private struct EnterpriseNavigatorKey: EnvironmentKey {
     static let defaultValue: ((EnterpriseNavigationRequest) -> Void)? = nil
 }
 
+private struct EnterpriseGuidingKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// Opens the app's route over the company pages, so closing it returns to the same trip.
     var enterpriseNavigator: ((EnterpriseNavigationRequest) -> Void)? {
         get { self[EnterpriseNavigatorKey.self] }
         set { self[EnterpriseNavigatorKey.self] = newValue }
     }
+
+    /// The app is guiding somebody now. Its speed is not known here, so nothing that needs a stopped vehicle is offered.
+    var enterpriseGuiding: Bool {
+        get { self[EnterpriseGuidingKey.self] }
+        set { self[EnterpriseGuidingKey.self] = newValue }
+    }
 }
 
 /// What the company tells the driver of the open trip: its route and the state of documents and maintenance.
 struct EnterpriseTripFieldCards: View {
     @Environment(\.enterpriseNavigator) private var navigate
-    let field: EnterpriseTripField
+    @Environment(\.enterpriseGuiding) private var isGuiding
+    /// Nil before the company answers on this opening; then only the kept route is shown.
+    let field: EnterpriseTripField?
+    let route: EnterpriseRouteHandover?
+    /// Nil while this driver cannot write in the trip.
+    let accept: ((EnterpriseRoutePlan) -> Void)?
 
     var body: some View {
-        if let plan = field.plan { route(plan) }
-        management
+        if let route { card(route.active, pending: route.pending) }
+        if let field { management(field) }
     }
 
-    private func route(_ plan: EnterpriseRoutePlan) -> some View {
+    private func card(_ plan: EnterpriseRoutePlan, pending: EnterpriseRoutePlan?) -> some View {
         FormCard(spacing: 8) {
             title(String(localized: "android.enterprise_route_card_title"))
+            if field == nil {
+                Text(String(localized: "android.enterprise_work_route_offline")).font(.bodySmall)
+            }
+            if let pending { revision(pending) }
             Text(String(format: String(localized: "android.enterprise_route_waypoints_summary"), locale: Locale.current,
                         Int64(1), Int64(plan.stops.count)))
             if plan.warnsHeavyVehicle {
@@ -63,7 +82,22 @@ struct EnterpriseTripFieldCards: View {
         .privacySensitive()
     }
 
-    private var management: some View {
+    /// BR-ROUTE-006: the trip goes on with its plan until the driver, stopped, takes the new one.
+    @ViewBuilder
+    private func revision(_ pending: EnterpriseRoutePlan) -> some View {
+        Text(String(format: String(localized: "android.enterprise_route_pending_revision"), locale: Locale.current, pending.revision))
+            .accessibilityIdentifier("enterprise-trip-route-pending-revision")
+        if let accept {
+            if isGuiding {
+                Text(String(localized: "android.enterprise_work_speed_missing"))
+            } else {
+                Button(String(localized: "android.enterprise_route_apply_revision")) { accept(pending) }
+                    .accessibilityIdentifier("enterprise-trip-route-apply-revision")
+            }
+        }
+    }
+
+    private func management(_ field: EnterpriseTripField) -> some View {
         FormCard(spacing: 8) {
             title(String(localized: "android.enterprise_mgmt_card_title"))
             if field.expiredDocuments > 0 {

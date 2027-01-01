@@ -235,6 +235,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, datapg.KeyAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchAuditDefinitions()...)
 	definitions = append(definitions, orgpg.ClosureReplayAuditDefinitions()...)
+	definitions = append(definitions, orgpg.SuspensionAuditDefinitions()...)
 	definitions = append(definitions, datapg.WatchReplayAuditDefinitions()...)
 	definitions = append(definitions, billpg.VehicleSelectionAuditDefinitions()...)
 	definitions = append(definitions, billpg.AdjustmentAuditDefinitions()...)
@@ -468,7 +469,7 @@ func Register(router chi.Router, o Options) error {
 	// EMP-CHECK-003 (EDR-241): report handling and reads; structural grants
 	// resolve through the report's stored asset, unit and cost centre.
 	incidentStructure := &orgpg.ResourceStructure{Kind: orgpg.IncidentStructure, Pool: o.Pool}
-	incidents := &maintpg.IncidentStore{Pool: o.Pool, Authority: &orgpg.IncidentAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags, Structure: incidentStructure}, Audit: auditStore}
+	incidents := &maintpg.IncidentStore{WorkOrders: true, Pool: o.Pool, Authority: &orgpg.IncidentAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags, Structure: incidentStructure}, Audit: auditStore}
 	incidentQueue := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: maintweb.IncidentRecords{}, Now: time.Now}
 	incidentReports := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: maintweb.IncidentRecords{}, Structure: incidentStructure, Now: time.Now}
 	if err := maintweb.RegisterIncidents(router, maintapp.IncidentService{Enabled: true, Repository: incidents}, cookies, gateway, incidentQueue, incidentReports, incidentQueue); err != nil {
@@ -540,7 +541,8 @@ func Register(router chi.Router, o Options) error {
 	}
 
 	// EMP-TRIP-018 (EDR-260): trips in progress are open responsibilities.
-	offboarding := &member.OffboardingStore{Pool: o.Pool, Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}, Memberships: memberStore, Audit: auditStore, Work: trippg.MembershipOpenWork{}, Owners: roles}
+	openWork := memberapp.OpenWorks{trippg.MembershipOpenWork{}, fleetpg.MembershipOpenWork{}, fuelpg.MembershipOpenWork{}, expensepg.MembershipOpenWork{}, accesspg.MembershipOpenWork{}}
+	offboarding := &member.OffboardingStore{Pool: o.Pool, Authority: &orgpg.OffboardingAuthority{MembershipAccessAuthority: orgpg.MembershipAccessAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}, Memberships: memberStore, Audit: auditStore, Work: openWork, Owners: roles}
 	if e := memberweb.RegisterOffboarding(router, memberapp.OffboardingService{Enabled: true, Repository: offboarding}, cookies, gateway, membershipAccessAuthorization, roots); e != nil {
 		return e
 	}
@@ -613,6 +615,7 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	redemption.Notices = noticeStore
 	// B-BR-EMP-845: the author reads that a record was returned or rejected.
 	decisions := reviewpg.DecisionNotices{Notices: noticeStore}
 	returns := reviewpg.ReturnStore{Pool: o.Pool, Authority: periodAuthority}
@@ -635,7 +638,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	// EMP-TRIP-006 (EDR-419): the list of every trip and one trip's timeline
 	// under trip.trip.read through the same trip structure.
-	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents}
+	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents, Implements: trippg.StartImplements{Trips: &trippg.Store{}, Attachments: assets}}
 	tripRecordsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.TripRecords{}, Structure: tripStructure, Now: time.Now}
 	if err := tripweb.RegisterRecords(router, tripapp.RecordsService{Enabled: true, Repository: tripRecords}, cookies, gateway, tripRecordsAuthorization); err != nil {
 		return err
@@ -835,7 +838,7 @@ func Register(router chi.Router, o Options) error {
 	if err := registerDocuments(router, o, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: documentweb.DocumentRecords{}, Now: time.Now}, roles, auditStore, deviceStore, documentStorage); err != nil {
 		return err
 	}
-	intelStore := &intelpg.Store{ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
+	intelStore := &intelpg.Store{Reports: maintpg.LinkedReports{Audit: auditStore}, ServiceMeter: meters, Usage: meters, Pool: o.Pool, Authority: &orgpg.ManagementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}, Audit: auditStore, NewID: jobs.NewUUIDv4}
 	intelAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: intelweb.ManagementRecords{}, Now: time.Now}
 	if err := intelweb.RegisterManagement(router, intelapp.Service{Enabled: true, Repository: intelStore, Now: time.Now, NewID: jobs.NewUUIDv4}, cookies, gateway, intelAuthorization); err != nil {
 		return err
@@ -862,9 +865,10 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), orgpg.SuspensionNoticeKind(), member.InvitationLockedNoticeKind(), orgpg.CompleteExportNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
+	definitions = append(definitions, intelpg.ServiceNoticeKinds()...)
 	if o.ScheduledWork {
-		definitions = append(definitions, intelpg.FindingOverdueNoticeKind())
+		definitions = append(definitions, intelpg.FindingOverdueNoticeKind(), intelpg.TenureEndNoticeKind())
 		definitions = append(definitions, intelpg.ReportNoticeKinds()...)
 	}
 	if o.BillingEnabled {

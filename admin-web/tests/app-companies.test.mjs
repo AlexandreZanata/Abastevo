@@ -249,3 +249,17 @@ test('a command that needs a recent sign-in says so and loses nothing', async ()
   assert.equal(v.form(0).querySelector('textarea').value, reason);
   assert.equal(v.reads.length, 1);
 });
+
+test('a search that fails does not continue the earlier one', async () => {
+  const v = await open({ list: (n) => (n === 2 ? jsonResponse(503, { error: { code: 'admin.unavailable' } }) : { items: [company(n)], next_cursor: 'c1' }) });
+  assert.equal(v.page.byId('companies-more').hidden, false);
+  v.page.byId('companies-name').value = 'outra';
+  v.page.byId('companies-filter').dispatch('submit');
+  await settle();
+  assert.match(v.error(), /indisponível/);
+  assert.equal(v.page.byId('companies-more').hidden, true, 'the cursor belongs to the earlier search');
+  v.page.byId('companies-filter').dispatch('submit');
+  await settle();
+  assert.deepEqual(v.reads.at(-1), { state: '', name: 'outra', cursor: '' });
+  assert.equal(v.page.byId('companies-more').hidden, false);
+});

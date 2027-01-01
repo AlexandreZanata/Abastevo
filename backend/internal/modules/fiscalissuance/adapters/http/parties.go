@@ -168,7 +168,7 @@ func registerParties(router chi.Router, service app.PartyWorkspace, gateway orga
 	}); err != nil {
 		return err
 	}
-	if err := register(router, "parties/erase", gateway, auth, app.Policy(true), func(ctx context.Context, p app.Principal, in partyErase) (any, error) {
+	if err := register(router, "parties/erase", gateway, auth, app.ErasePolicy(), func(ctx context.Context, p app.Principal, in partyErase) (any, error) {
 		again, err := service.EraseParty(ctx, p, in.OperationID, in.PartyErasure)
 		return receipt{in.OperationID, again}, err
 	}); err != nil {

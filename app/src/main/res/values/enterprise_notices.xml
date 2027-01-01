@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">ANP prices</string>
     <string name="enterprise_notices_prices_up">The followed price went up in the ANP survey that ended on %1$s.</string>
     <string name="enterprise_notices_prices_down">The followed price went down in the ANP survey that ended on %1$s.</string>
+    <string name="enterprise_notices_suspension_title">Company suspension</string>
+    <string name="enterprise_notices_suspended">Abastevo suspended the company. %1$s.</string>
+    <string name="enterprise_notices_reactivated">The suspension of the company ended.</string>
+    <string name="enterprise_notices_invitation_title">Invitation cancelled</string>
+    <string name="enterprise_notices_invitation">An invitation you sent was cancelled after five wrong codes. If the person still needs access, send another one from the company panel.</string>
+    <string name="enterprise_notices_tenure_title">Vehicles held from others</string>
+    <string name="enterprise_notices_tenure">Vehicles or equipment held from others that reached the expected end: %1$s. Check them in the company panel.</string>
+    <string name="enterprise_notices_service_title">Overdue maintenance</string>
+    <string name="enterprise_notices_service">Preventive services that became overdue: %1$s. Check them in the company panel.</string>
+    <string name="enterprise_notices_reading_title">Vehicle without a reading</string>
+    <string name="enterprise_notices_reading">Maintenance plans that depend on a vehicle without a meter reading beyond the limit of the company: %1$s. Check them in the company panel.</string>
     <string name="enterprise_notices_other_title">Company notice</string>
     <string name="enterprise_notices_other">This version of the app does not know this notice yet. Update the app or open the company panel.</string>
 </resources>

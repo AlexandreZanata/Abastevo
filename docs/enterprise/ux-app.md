@@ -280,6 +280,7 @@ flowchart LR
 its date for the current meter segment only. Distinguish that offline copy
 from unsent readings. An online schedule for an assigned vehicle shows
 available intervals and the driver's own requests for the selected local day.
+A vehicle in the workshop has no available interval until its return.
 The driver can request a free interval and cancel their own reservation
 after confirmation. Approval stays with the dispatcher. Refresh before
 relying on availability. Another employee's identity and purpose stay private.
@@ -348,6 +349,9 @@ Show the delivery reference and time window when supplied. Distinct deliveries
 at one address have separate stop numbers. The driver records arrival or
 skips a stop explicitly. Proximity alone cannot attest arrival. The diary
 retains the revision and stop number across delivery retries.
+The iPhone keeps the confirmed plan by the same rules, says in one line that the
+route changed and has one button to accept the new one. The button waits while the
+guidance runs, because the app does not know the speed. It does not show yet what changed.
 When a truck profile is present, show the vehicle dimensions, applicable
 restrictions, source and verification day. The phone computes car guidance
 only. It cannot certify clearance for the truck.

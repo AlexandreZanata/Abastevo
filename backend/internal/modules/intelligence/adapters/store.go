@@ -10,6 +10,8 @@ import (
 	"errors"
 	"time"
 
+	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -24,6 +26,7 @@ import (
 
 var (
 	ErrMeterRequired   = errors.New("intelligence: meter required")
+	ErrReadingRequired = errors.New("intelligence: meter reading required")
 	ErrQuoteRequired   = errors.New("intelligence: quote required")
 	ErrControlDisabled = errors.New("intelligence: control is disabled")
 	ErrExportTooLarge  = errors.New("intelligence: export exceeds limit")
@@ -36,11 +39,25 @@ type Authority interface {
 
 type Store struct {
 	ServiceMeter ServiceMeter
-	Usage        TyreUsage
+	Usage        MeterUsage
 	Pool         *pgxpool.Pool
 	Authority    Authority
 	Audit        auditing.TransactionRunner
 	NewID        func() (string, error)
+	// Reports moves the damage or the incident that an order treats when its
+	// service starts (BR-MAINT-015).
+	Reports LinkedReports
+}
+
+// MeterUsage is the history of the meters, owned by the fleet.
+type MeterUsage interface {
+	TyreUsage
+	MeterHistoryTx(context.Context, pgx.Tx, kernel.OrgScope, string, meter.Kind) (fleet.MeterHistory, error)
+}
+
+// LinkedReports is the maintenance owner of the reports.
+type LinkedReports interface {
+	TreatReportTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member, report, operation, note string) error
 }
 
 var _ app.ManagementRepository = (*Store)(nil)
@@ -62,6 +79,9 @@ func AuditDefinitions() []audit.Definition {
 		{"find.run.completed", "findingrun"},
 		{findingRunAudit, "findingrun"},
 		{findingEscalationAudit, "organization"},
+		{tenureEndAudit, "organization"},
+		{serviceOverdueAudit, "organization"},
+		{missingReadingAudit, "organization"},
 		{scheduleSavedAudit, scheduleTarget},
 		{reportPausedAudit, scheduleTarget},
 		{reportSkippedAudit, scheduleTarget},
@@ -119,9 +139,15 @@ func optText(v string) any {
 }
 
 func (s *Store) appendAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, _ string, action, targetType, targetID, reason string) error {
+	_, err := s.recordAudit(ctx, tx, scope, actor, action, targetType, targetID, reason)
+	return err
+}
+
+// recordAudit also answers the operation of the event.
+func (s *Store) recordAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.Actor, action, targetType, targetID, reason string) (string, error) {
 	opID, err := s.NewID()
 	if err != nil {
-		return app.ErrUnavailable
+		return "", app.ErrUnavailable
 	}
 	sum := sha256.Sum256([]byte(action + ":" + targetType + ":" + targetID + ":" + reason))
 	ev := audit.Event{
@@ -133,7 +159,7 @@ func (s *Store) appendAudit(ctx context.Context, tx pgx.Tx, scope kernel.OrgScop
 		RequestHash: hex.EncodeToString(sum[:]),
 	}
 	_, err = s.Audit.RecordChangeTx(ctx, tx, scope, ev, func(context.Context, pgx.Tx) error { return nil })
-	return err
+	return opID, err
 }
 
 // commandCheck checks idempotency in org_f6_commands; returns (cachedResult, replayed, error).

@@ -334,11 +334,13 @@ func (s *RunStore) ReadRunTx(ctx context.Context, db syncapp.DBTX, scope kernel.
 
 // ---- FLEET-007 checklist block source (EDR-285) ----
 
-// ChecklistBlocks answers the BLOCKING runs of an asset whose period covers
-// the instant, on the caller's transaction (BR-CHECK-010).
-type ChecklistBlocks struct{}
+// ChecklistBlocks answers the BLOCKING runs of an asset, and the open reports
+// that block its use, whose period covers the instant, on the caller's
+// transaction (BR-CHECK-010). PreReportImage is an upgrade rehearsal of a
+// schema before 000705.
+type ChecklistBlocks struct{ PreReportImage bool }
 
-func (ChecklistBlocks) ChecklistBlocksDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, asset string, at time.Time) (fleetapp.ChecklistBlockAnswer, error) {
+func (c ChecklistBlocks) ChecklistBlocksDBTX(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, asset string, at time.Time) (fleetapp.ChecklistBlockAnswer, error) {
 	db = syncapp.Borrow(db)
 	if db == nil || !checklist.CanonicalID(asset) || at.IsZero() || database.ValidateOrgDBTX(ctx, db, scope) != nil {
 		return fleetapp.ChecklistBlockAnswer{}, fleetapp.ErrUnavailable
@@ -362,6 +364,28 @@ func (ChecklistBlocks) ChecklistBlocksDBTX(ctx context.Context, db syncapp.DBTX,
 			fact.To = &to
 		}
 		out.Blocks = append(out.Blocks, fact)
+	}
+	if c.PreReportImage {
+		return out, nil
+	}
+	reports, err := q.New(db).BlockingReports(ctx, q.BlockingReportsParams{OrgID: scope.OrgID().String(), AssetID: asset, At: pgtype.Timestamptz{Time: at.UTC(), Valid: true}})
+	if err != nil {
+		return fleetapp.ChecklistBlockAnswer{}, fleetapp.ErrUnavailable
+	}
+	for _, row := range reports {
+		from, ok := runInstant(row.OccurredAt)
+		if !ok {
+			return fleetapp.ChecklistBlockAnswer{}, fleetapp.ErrUnavailable
+		}
+		fact := fleet.ReportBlockFact{ID: row.ID, From: from}
+		if row.ReleasedAt.Valid {
+			to, ok := runInstant(row.ReleasedAt)
+			if !ok {
+				return fleetapp.ChecklistBlockAnswer{}, fleetapp.ErrUnavailable
+			}
+			fact.To = &to
+		}
+		out.Reports = append(out.Reports, fact)
 	}
 	return out, nil
 }

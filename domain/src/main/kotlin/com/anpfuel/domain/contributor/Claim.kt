@@ -59,8 +59,9 @@ fun isValidGithubLogin(raw: String): Boolean {
     val login = raw.trim()
     if (login.isEmpty() || login.length > 39) return false
     if (login.startsWith('-') || login.endsWith('-') || "--" in login) return false
-    return login.all { it.isLetterOrDigit() || it == '-' }
+    return login.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }
 }
 
+/** CTB-04: 1 to 64 hexadecimal characters, as the server takes it. The screen trims what was typed. */
 fun isValidGistId(raw: String): Boolean =
-    raw.trim().isNotEmpty() && raw.trim().length <= 128 && !raw.trim().any { it.isWhitespace() }
+    raw.length in 1..64 && raw.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }

@@ -102,6 +102,34 @@ class QuickPathSelection(unittest.TestCase):
                     with self.subTest(part=name, path=path):
                         self.assertEqual(expected, self.selection(name, path))
 
+    def test_the_mercado_auditor_runs_with_its_real_reader(self):
+        found = re.search(r"(?ms)^# The offline auditor of Mercado.*?^if [^\n]*\n.*?^fi$", SOURCE)
+        self.assertIsNotNone(found, 'no part of the gate runs the tests of tools/market-audit')
+        # A document alone selects the short gate, and these tests read their own README.
+        self.assertLess(found.start(), SOURCE.index('if [[ "$SELECTION" == "docs-only" ]]; then'))
+        self.assertRegex(found.group(), r'(?m)^if runs rust && ')
+        for changed, expected in [
+            ('tools/market-audit/market_audit/verify.py', True),
+            ('tools/market-audit/README.md', True),
+            ('tools/market-prep/models.py', True),
+            ('tools/station-prep/src/market.rs', True),
+            ('backend/internal/platform/municipalities/ibge-municipalities.json', True),
+            ('scripts/quick-verify.sh', True),
+            ('tools/market-reports/README.md', False),
+            ('landing/static/index.html', False),
+            ('docs/product/market-rust.md', False),
+        ]:
+            with self.subTest(changed=changed):
+                done = subprocess.run(
+                    ['bash', '-c', 'set -euo pipefail\nROOT=/checkout\nCHANGED_ALL=$1\n' + PARTS +
+                     'cargo() { printf "cargo %s\\n" "$*"; }\n'
+                     'python3() { printf "python3 %s reader=%s\\n" "$*" "${MARKET_READER:-none}"; }\n' + found.group(),
+                     'auditor-selection-fixture', changed], capture_output=True, text=True)
+                self.assertEqual(0, done.returncode, done.stderr)
+                self.assertEqual(expected, 'cargo build --locked' in done.stdout)
+                self.assertEqual(expected, '-s /checkout/tools/market-audit/tests reader=/checkout/tools/station-prep/target/debug/prepare_market'
+                                 in done.stdout)
+
     def test_docker_build_filter_runs_full_gate(self):
         result = classify('.dockerignore')
         self.assertEqual(0, result.returncode, result.stderr)

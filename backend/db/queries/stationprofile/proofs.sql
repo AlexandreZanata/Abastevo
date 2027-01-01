@@ -45,12 +45,25 @@ WHERE id = @id AND status = 'received';
 -- name: RestoreProof :exec
 UPDATE claim_proofs SET status = 'received' WHERE id = @id AND status = 'rejected';
 
+-- name: NoteReceivedProof :exec
+INSERT INTO station_claim_events (claim_id, actor, action, target_id, reason)
+SELECT p.claim_id, 'ACCOUNT', 'claim.proof.received', p.id, 'requested' FROM claim_proofs p WHERE p.id = @proof_id
+ON CONFLICT (claim_id, action, target_id) DO NOTHING;
+
+-- What the person who sent a document may see of it: never its content, its
+-- name or its digest (BR-CLAIM-012). One that was not kept is not listed.
+-- name: ListClaimProofs :many
+SELECT id, evidence_kind, bytes_size, created_at, status, expires_at FROM claim_proofs
+WHERE claim_id = @claim_id AND status <> 'deleted'
+ORDER BY created_at DESC, id LIMIT 50;
+
 -- name: CountLiveAccountProofs :one
 SELECT count(*)::int FROM claim_proofs p JOIN profile_claims c ON c.id = p.claim_id
 WHERE c.account_id = @account_id AND p.status NOT IN ('expired', 'deleted');
 
--- name: CountUsableProofs :one
-SELECT count(*)::int FROM claim_proofs
+-- The documents that a reviewer can still open.
+-- name: UsableProofs :many
+SELECT id::text FROM claim_proofs
 WHERE claim_id = @claim_id AND status IN ('received', 'verified') AND expires_at > now();
 
 -- A closed request keeps its documents for a shorter time, never longer.

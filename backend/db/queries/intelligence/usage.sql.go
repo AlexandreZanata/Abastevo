@@ -24,8 +24,11 @@ history AS (
    AND NOT EXISTS(SELECT 1 FROM org_asset_lifecycle_events b WHERE (b.org_id,b.asset_id)=(e.org_id,e.asset_id) AND b.revision>e.revision AND b.command='REVERT_DISPOSAL'))) AS ends_at
  FROM history h CROSS JOIN clock c WHERE h.state='ACTIVE'
  UNION ALL
- SELECT w.asset_id,false,w.hold_started_at,COALESCE(w.hold_ended_at,c.until)
+ SELECT w.asset_id,false,w.hold_started_at,CASE WHEN w.hold_open THEN c.until ELSE COALESCE(w.hold_ended_at,c.until) END
  FROM org_work_orders w CROSS JOIN clock c WHERE w.org_id=$1::text::uuid AND w.hold_started_at IS NOT NULL
+ UNION ALL
+ SELECT h.asset_id,false,h.started_at,h.ended_at
+ FROM org_work_order_past_holds h CROSS JOIN clock c WHERE h.org_id=$1::text::uuid AND h.ended_at>c.since
  UNION ALL
  SELECT b.asset_id,false,b.valid_from,COALESCE(b.valid_to,c.until)
  FROM org_asset_blocks b CROSS JOIN clock c WHERE b.org_id=$1::text::uuid

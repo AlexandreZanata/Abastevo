@@ -92,7 +92,7 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			events = append(events, intel.FuelMeasurement{ID: r.ID, AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID, HourMeter: r.HourMeter,
 				Approved: r.State == "APPROVED", Refused: r.State == "REJECTED" || r.State == "VOIDED", Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible,
 				Full: r.Fill == "FULL", Timed: true, Day: r.ReportingDay, InPeriod: w.contains(r.ReportingDay),
-				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos, Tank: int(r.TankNumber)})
 		}
 		imported, err := queries.ImportedFuelMeasurements(ctx, intelligence.ImportedFuelMeasurementsParams{OrgID: org, AssetIds: ids})
 		if err != nil {
@@ -119,6 +119,9 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			})
 			intel.OrderImportedDays(events)
 		}
+		if err := tankGroups(ctx, queries, org, events); err != nil {
+			return out, err
+		}
 		distance, byDistance := intel.ConsumptionSpans(events, false)
 		hours, byHours := intel.ConsumptionSpans(events, true)
 		spans := slices.DeleteFunc(append(distance, hours...), func(v intel.ConsumptionSpan) bool { return !v.InPeriod })
@@ -130,6 +133,9 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			}
 			vehicle := app.ConsumptionVehicle{AssetID: v.ID, Name: v.Name, Identifier: v.Identifier, Totals: totals[v.ID],
 				Waiting: app.ConsumptionWaiting{Fuelings: tail.Fuelings, Reason: string(tail.Reason)}}
+			if tail.Reason == intel.ReasonTankGroupNotAnchored {
+				vehicle.Waiting.Reason, vehicle.Waiting.ReasonDetail = string(intel.ReasonNoFullTank), string(tail.Reason)
+			}
 			if vehicle.Totals == nil {
 				vehicle.Totals = []app.ConsumptionTotal{}
 			}

@@ -528,7 +528,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			} else if station.CNPJNormalized != nil && *station.CNPJNormalized != cnpj {
 				return false, nil
 			}
-			return (profileadapters.ReviewDecisions{Pool: pool.Underlying()}).HasRepresentation(ctx, stationID, cnpj, func(ctx context.Context, accountID string) (bool, error) {
+			return (profileadapters.ReviewDecisions{Pool: pool.Underlying()}).HasRepresentation(ctx, stationID, cnpj, stations.Open, func(ctx context.Context, accountID string) (bool, error) {
 				account, found, err := accountStore.GetAccount(ctx, accountID)
 				if err != nil || !found {
 					return false, err
@@ -1036,6 +1036,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 				}
 				return acc.Active(), nil
 			},
+			StationOpen: stations.Open,
 			SubmitReply: func(ctx context.Context, accountID, stationID, product, text string) (string, error) {
 				stored, err := feedbackService.SubmitComment(ctx, accountID, stationID, product, text)
 				if err != nil {
@@ -1080,8 +1081,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 				}
 				return acc.Active(), nil
 			},
-			Now:   time.Now,
-			NewID: newUUID,
+			StationOpen: stations.Open,
+			Now:         time.Now,
+			NewID:       newUUID,
 		}
 	}
 	profileadapters.CommerceHandler{
@@ -1135,6 +1137,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 				}
 				return acc.Active(), nil
 			},
+			StationOpen: stations.Open,
 		},
 	}.RegisterStationRoutes(privateProfiles)
 	logger.Info(context.Background(), "api.mail-sink", "sink", cfg.MailMode)

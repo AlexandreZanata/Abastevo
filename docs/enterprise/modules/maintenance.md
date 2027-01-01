@@ -53,9 +53,9 @@ comparison. A comparison records two to six distinct active suppliers, part
 and labour descriptions and cent amounts, time to deliver, warranty, validity,
 the selection and its explanation. The signed choice binds the selected
 supplier and exact total to the order. It creates no expense. The list shows
-the comparison attached to the latest quote revision. A later single quote
-removes the comparison from the active view. Its signed receipt still records
-the earlier offers and choice.
+the comparison attached to the latest quote revision, also after the vehicle
+is handed over or returned. A later single quote removes the comparison from
+the active view. Its signed receipt still records the earlier offers and choice.
 
 For an odometer target, the panel can read an authorized `service_window`
 from the latest meter view. The first and last eligible readings from the
@@ -83,9 +83,10 @@ A dismissal starts a new interval on that day. Recomputing preserves
 the current deadline, including dates published by earlier clients.
 Completing the work order of an occurrence closes it on the day of the
 vehicle, and an order that returns for rework opens no other service. When
-the command brings no reading, the last valid one of the vehicle in use
-starts the next interval; the previous deadline does so only for a vehicle
-without readings.
+the command brings no reading, the last valid one of the vehicle up to the
+moment of the service starts the next interval; the previous deadline does so
+only for a vehicle without readings. A fixed deadline that passed before the
+odometer in use started is answered as zero.
 
 Individual tyres require explicit activation by a workshop manager outside
 the pilot. Commands identify the serial, work order, vehicle, position and
@@ -109,6 +110,8 @@ installation until the workshop reconciles the records.
 ### Work order review and invoice evidence
 
 BR-MAINT-022 through BR-MAINT-027 and UC-MAINT-04/05 apply to each server revision. The direct limit defaults to disabled. No browser field can enable it. Approval requires a current selected quote, an independent reviewer and the exact selected amount. The immutable quote command identifies the selector for that revision. Returning a quote preserves the reason and requires a new selection. The same applies to older quotes with no recorded selector. `quote_required` and `selector_membership_id` distinguish these cases. Rejection with a reason is possible only while requested or quoted. An expired selection requires a new quote for approval. Decision retries are bound to the reviewer.
+
+The approval limits of B-BR-EMP-746 hold for the selected quote. Where they ask for more than one person, an approval that is not the last one is a step: the order stays `QUOTED` at the same revision and no work can start. The next approval is from another person, who is not the requester, the selector, an earlier approver or a substitute of one of them. The steps judge one quote: another quote starts again, and a hold of the vehicle does not. The database records a selection from server 3.1.117 in the quote history too. A selection made before migration 000701 enters the history at its first approval or before another selection replaces it. Choosing the same terms again starts a fresh approval. Moving the vehicle into or out of the workshop preserves the selection. Any reviewer may return or reject the quote at any time. `approvals` says how many people are needed, which approvals exist and whether the reader may give the next one. The database refuses the last approval without the earlier ones.
 
 A new invoice reference must resolve to a stored organization document created by the attaching membership. Closing rechecks a previously attached document and retains an invoice supplied at closing. Browsing a work order grants no content capability. A reference is synthetic receipt evidence, without any assertion of fiscal validation.
 
@@ -175,16 +178,16 @@ Preventive maintenance (`MAINT`):
 
 - **BR-MAINT-001 — Three triggers, whichever comes first.** A plan has at least one of a distance interval in metres, a time interval in calendar months or days, and an hour interval in seconds; its occurrence is evaluated on every trigger it has and the earliest one decides.
 - **BR-MAINT-002 — A trigger needs its meter.** A distance trigger needs an odometer on the asset and an hour trigger needs an hour meter; a plan with a trigger the asset cannot measure is refused with `METER_REQUIRED`.
-- **BR-MAINT-003 — Usage comes from the meter history.** Distance and hours since the baseline are the cumulative usage between the baseline instant and now, taken from the usage query of [fleet](fleet.md), never the subtraction of two raw readings, so a replaced or reset meter does not break a plan.
+- **BR-MAINT-003 — Usage comes from the meter history.** Distance and hours since the baseline are the cumulative usage between the baseline instant and now, taken from the usage query of [fleet](fleet.md), never the subtraction of two raw readings, so a replaced or reset meter does not break a plan. The baseline value belongs to the meter on which the service was read, also when that meter was replaced later on the same day; when that meter left with a value that nobody read, the use is unknown (BR-MAINT-009).
 - **BR-MAINT-004 — The occurrence state is computed.** An occurrence is `UPCOMING` while every trigger has more remaining than its lead, `DUE` when a trigger's remaining is within its lead (the due value included), and `OVERDUE` when a trigger passed its due value.
 - **BR-MAINT-005 — Time triggers use local calendar days.** The due day is the baseline day plus the interval in the time zone of the asset's unit; adding months keeps the day of the month and clamps to the last day of a shorter month; `OVERDUE` starts on the day after the due day (BR-TIME-004).
 - **BR-MAINT-006 — One open occurrence per plan.** An `ACTIVE` plan has exactly one occurrence in `UPCOMING`, `DUE` or `OVERDUE`; `DONE` and `SKIPPED` occurrences are history.
 - **BR-MAINT-007 — Recomputed when readings change.** A new reading, a corrected or voided reading and a meter replacement each cause the asset's open occurrences to be recomputed; the result depends only on the readings that are valid now, never on the order in which events arrived.
 - **BR-MAINT-008 — A correction moves states both ways.** A recomputation may take an occurrence from `OVERDUE` or `DUE` back to an earlier state; the alert is withdrawn, the change records the reading revision that caused it, and a work order already created from the occurrence is kept and flagged, never cancelled automatically.
 - **BR-MAINT-009 — Unknown usage is not zero.** A usage trigger with no valid reading after the baseline is `INSUFFICIENT_DATA` and the other triggers decide; an asset with a usage trigger and no reading for 30 days (default, configurable 7 to 90) raises a missing-reading alert (BR-TRUTH-003).
-- **BR-MAINT-010 — Completion closes the occurrence.** An occurrence becomes `DONE` when its work order is `COMPLETED`, or when a manager records a service done elsewhere, with the completion day and meter values; the next occurrence starts from those actual values (`ACTUAL`, default) or from the previous due values (`SCHEDULED`), as the plan states.
+- **BR-MAINT-010 — Completion closes the occurrence.** An occurrence becomes `DONE` when its work order is `COMPLETED`, or when a manager records a service done elsewhere, with the completion day and meter values; the next occurrence starts from those actual values (`ACTUAL`, default) or from the previous due values (`SCHEDULED`), as the plan states. Without typed meter values, a service takes the last valid reading up to its moment, also of a meter that was replaced since. When the meter was replaced, the previous due value goes to the scale of the new one, so that the same use is left; when a gap makes that unknown, the next occurrence starts from the actual values.
 - **BR-MAINT-011 — Skipping is explicit.** `SKIPPED` needs a reason and `maint.plan.manage`; the next occurrence starts from the values at the moment of the skip.
-- **BR-MAINT-012 — A projection is an estimate.** The projected due day of a usage trigger is the latest reading day plus the remaining usage divided by the average daily usage of the 30 days before that reading, rounded up; it is always labelled as an estimate, and with fewer than two valid readings at least 7 days apart in that window no projection is shown (BR-TRUTH-004).
+- **BR-MAINT-012 — A projection is an estimate.** The projected due day of a usage trigger is the latest reading day plus the remaining usage divided by the average daily usage of the 30 days before that reading, rounded up; it is always labelled as an estimate, and with fewer than two valid readings at least 7 days apart in that window, or with a day more than 3 650 days after that reading, no projection is shown (BR-TRUTH-004).
 - **BR-MAINT-013 — Overdue alerts; it blocks only by choice.** An `OVERDUE` occurrence raises an alert and blocks nothing by default; when the organization marks the plan as blocking, the asset is `BLOCKED` while the occurrence is `OVERDUE`.
 
 Corrective maintenance and work orders:
@@ -210,7 +213,7 @@ Corrective maintenance and work orders:
 
 Unavailability and return to operation:
 
-- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)).
+- **BR-MAINT-032 — In maintenance means unavailable.** From the start of a maintenance hold until the return to operation the asset's availability is `IN_MAINTENANCE`; it cannot be reserved for that period or start a trip ([08-state-model](../state-model.md) §3, [fleet](fleet.md)). Nobody knows when an open hold ends and nothing estimates it, so the period covers every later window, also months ahead, until the return is recorded (BR-MAINT-034). A reservation confirmed before the hold stays.
 - **BR-MAINT-033 — When a hold starts.** A hold starts when the work order enters `IN_EXECUTION`, or earlier when a manager hands the asset over; one work order may have several holds when the asset is released while a part is awaited.
 - **BR-MAINT-034 — Return to operation is explicit.** A hold ends only by the return command of a member with `maint.workorder.manage`, with the instant and, when the asset has a meter, a reading; completing the work order does not end the hold, and a work order with an open hold cannot be closed (`HOLD_OPEN`).
 - **BR-MAINT-035 — Unavailable time is measured.** Unavailability of an asset in a period is the sum of its hold durations in seconds inside the period; holds that overlap count once.
@@ -321,7 +324,7 @@ stateDiagram-v2
 | `REQUESTED` | `QUOTED` | Member with `maint.workorder.manage` | One valid quote selected (`QUOTE_REQUIRED`) | Review case opened | Reviewer returns it: stays `QUOTED` with the reason until the quote is revised |
 | `REQUESTED` | `APPROVED` | Member with `maint.workorder.manage` | Estimate within the direct limit (BR-MAINT-023) | Approved total set | Cancel |
 | `QUOTED` | `APPROVED` | Reviewers with `maint.workorder.review` | All required levels; not the requester or selector; current revision; quote still valid | Approved total set | Cancel before execution |
-| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; linked reports go back to the queue | A new work order |
+| `REQUESTED`, `QUOTED` | `REJECTED` | Manager (request) or reviewer (quote) | Reason | Terminal; an open hold ends; linked reports go back to the queue | A new work order |
 | `APPROVED` | `SCHEDULED` | Member with `maint.workorder.manage` | Planned start; conflicts confirmed (BR-MAINT-037) | Shown on the calendar | Back to `APPROVED` |
 | `APPROVED`, `SCHEDULED` | `IN_EXECUTION` | Member with `maint.workorder.manage` | Start instant | Hold opens; asset `IN_MAINTENANCE`; linked reports `IN_TREATMENT` | Complete with the lines actually executed |
 | `IN_EXECUTION` | `COMPLETED` | Member with `maint.workorder.manage` | Completion instant, lines, reading (BR-MAINT-026) | Linked occurrence `DONE`; resolution of reports proposed | Back to `IN_EXECUTION` with a reason, before closing |
@@ -406,7 +409,7 @@ Inputs and validations:
 | Baseline | Local day plus meter values at that instant | Not in the future; readings must exist or be recorded with it |
 | Line quantity | Milli-units of the line's unit; labour in seconds | `> 0`, at most 10⁹ |
 | Unit price, hourly rate | Milli-BRL per unit or per hour | `≥ 0`, at most 10⁶ (BR-MONEY-010) |
-| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; `paid_cents + discount_cents = Σ line totals`, else warning `ARITHMETIC_MISMATCH` |
+| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; a line total as invoiced against `line_expected`, and `paid_cents + discount_cents` against `Σ line totals`, each within 1 centavo (BR-MONEY-005), else warning `ARITHMETIC_MISMATCH` |
 | Note, description, reason | Text | 140, 1 000 and 500 characters at most (BR-CHECK-015) |
 
 Formulas (integer arithmetic; `round_half_up` as in BR-MONEY-005):
@@ -417,7 +420,7 @@ remaining       = interval − used
 state(trigger)  = OVERDUE if used > interval; DUE if remaining ≤ lead; else UPCOMING
 due_day         = add_interval(baseline_day, interval);  DUE from due_day − lead_days;  OVERDUE from due_day + 1
 state           = the most advanced state among the plan's triggers
-projected_day   = latest_reading_day + ceil(remaining / avg_daily_usage)          # estimate, BR-MAINT-012
+projected_day   = latest_reading_day + ceil(remaining / avg_daily_usage)          # estimate of at most 3 650 days, BR-MAINT-012
 line_expected   = round_half_up(quantity_milli × unit_price_milli / 10 000)       # parts, priced services
 labour_expected = round_half_up(duration_s × hourly_rate_milli / 36 000)          # labour by time
 overrun_ceiling = approved_cents + floor(approved_cents × tolerance_percent / 100)
@@ -433,6 +436,7 @@ Error codes added by this module (shared codes are in [09-architecture](../archi
 | `CHECKLIST_EXPIRED` | 409 | The run is older than its validity |
 | `TEMPLATE_SUPERSEDED` | Flag on an accepted run | The run used a version that was no longer the active one |
 | `METER_REQUIRED` | 422 | The plan has a trigger the asset cannot measure |
+| `READING_REQUIRED` | 422 | The completion or the return of an asset with a meter came without a reading and without the reason why nobody could read it |
 | `QUOTE_REQUIRED`, `QUOTE_EXPIRED` | 409 | No selected quote, or its validity day passed |
 | `OVERRUN_NOT_APPROVED` | 409 | The paid total exceeds the approved total plus tolerance |
 | `HOLD_OPEN` | 409 | The asset was not returned to operation |

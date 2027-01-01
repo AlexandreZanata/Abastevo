@@ -31,7 +31,10 @@ type AccountContextView struct {
 	// FieldGPSUntil is a bounded lease for the selected membership, never a substitute for device or trip authority.
 	FieldGPSUntil string
 	// TimeZone decides which day is today for the company (B-BR-EMP-846).
-	TimeZone                  string
+	TimeZone string
+	// ConsumptionDisplay is the unit that the company chose for its screens
+	// (BR-ORG-039).
+	ConsumptionDisplay        string
 	Permissions               []permissions.Permission
 	FiscalDocumentPreparation bool
 	// ScopedPermissions are held only over a unit, cost centre, team or asset

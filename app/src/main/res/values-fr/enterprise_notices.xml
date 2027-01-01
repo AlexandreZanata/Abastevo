@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">Prix de l’ANP</string>
     <string name="enterprise_notices_prices_up">Le prix suivi a augmenté dans l’enquête de l’ANP terminée le %1$s.</string>
     <string name="enterprise_notices_prices_down">Le prix suivi a baissé dans l’enquête de l’ANP terminée le %1$s.</string>
+    <string name="enterprise_notices_suspension_title">Suspension de l’entreprise</string>
+    <string name="enterprise_notices_suspended">Abastevo a suspendu l’entreprise. %1$s.</string>
+    <string name="enterprise_notices_reactivated">La suspension de l’entreprise est terminée.</string>
+    <string name="enterprise_notices_invitation_title">Invitation annulée</string>
+    <string name="enterprise_notices_invitation">Une invitation que vous avez envoyée a été annulée après cinq codes erronés. Si la personne a encore besoin d’un accès, envoyez-en une autre depuis le panneau de l’entreprise.</string>
+    <string name="enterprise_notices_tenure_title">Véhicules de tiers</string>
+    <string name="enterprise_notices_tenure">Véhicules ou équipements de tiers arrivés au terme prévu : %1$s. Vérifiez-les dans le panneau de l’entreprise.</string>
+    <string name="enterprise_notices_service_title">Entretien en retard</string>
+    <string name="enterprise_notices_service">Entretiens préventifs échus : %1$s. Vérifiez-les dans le panneau de l’entreprise.</string>
+    <string name="enterprise_notices_reading_title">Véhicule sans relevé</string>
+    <string name="enterprise_notices_reading">Plans d’entretien qui dépendent d’un véhicule sans relevé du compteur au-delà du délai de l’entreprise : %1$s. Vérifiez-les dans le panneau de l’entreprise.</string>
     <string name="enterprise_notices_other_title">Avis de l’entreprise</string>
     <string name="enterprise_notices_other">Cette version de l’application ne connaît pas encore cet avis. Mettez l’application à jour ou ouvrez le panneau de l’entreprise.</string>
 </resources>

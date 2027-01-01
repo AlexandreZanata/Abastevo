@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -492,4 +493,73 @@ func (x handlingState) otherScope(t *testing.T) kernel.OrgScope {
 		t.Fatal(err)
 	}
 	return scope
+}
+
+// BR-CHECK-010: a report that says that the vehicle cannot stay in use blocks it
+// for every member, from the declared moment until somebody else resolves or
+// dismisses the report. A report from before migration 000705 blocks nothing.
+func TestAReportThatStopsTheVehicleBlocksItForEverybody(t *testing.T) {
+	x := handlingFixture(t)
+	org := x.scope.OrgID().String()
+	owner := x.handlerFor(t, "OWNER", "ORG", "")
+	reads := func(step string, h incidentHandler, want fleet.Availability, reports ...string) {
+		t.Helper()
+		v, err := x.assets.ReadAvailability(t.Context(), x.scope, fa.FleetActor{AccountID: h.actor.AccountID, SessionID: h.actor.SessionID}, h.member, x.vehicle.AssetID)
+		if err != nil {
+			t.Fatal(step, err)
+		}
+		var found []string
+		for _, cause := range v.Assessment.Causes {
+			if cause.Kind == fleet.ReportCause && cause.Availability == fleet.Blocked && cause.To == nil {
+				found = append(found, cause.ID)
+			}
+		}
+		if v.Assessment.Availability != want || !slices.Equal(found, reports) {
+			t.Fatal(step, v.Assessment)
+		}
+	}
+	x.reported(t, damagePayload(x.vehicle.AssetID, nil))
+	reads("a damage that does not stop the vehicle", owner, fleet.Available)
+
+	stopping := damagePayload(x.vehicle.AssetID, nil)
+	stopping["blocks_use"] = true
+	report := x.reported(t, stopping)
+	reads("the other member", owner, fleet.Blocked, report)
+	reads("the reporter", reporterHandler(x.syncFixtureState), fleet.Blocked, report)
+	for _, s := range []struct {
+		action incident.Action
+		note   *string
+	}{{incident.Acknowledge, nil}, {incident.Treat, text("Guincho chamado")}} {
+		revision := int64(1)
+		if s.action == incident.Treat {
+			revision = 2
+		}
+		if _, _, err := x.decide(owner, report, revision, s.action, s.note, "", onboardingID(t)); err != nil {
+			t.Fatal(s.action, err)
+		}
+		reads(string(s.action), owner, fleet.Blocked, report)
+	}
+	if _, _, err := x.decide(owner, report, 3, incident.Resolve, text("Lanterna trocada"), "", onboardingID(t)); err != nil {
+		t.Fatal(err)
+	}
+	reads("resolved", owner, fleet.Available)
+
+	second := x.reported(t, stopping)
+	reads("another report", owner, fleet.Blocked, second)
+	if _, _, err := x.decide(owner, second, 1, incident.Dismiss, text("Aviso repetido"), "", onboardingID(t)); err != nil {
+		t.Fatal(err)
+	}
+	reads("dismissed", owner, fleet.Available)
+
+	old := x.reported(t, stopping)
+	if _, err := x.f.Admin.Exec(t.Context(), `ALTER TABLE org_incident_reports DISABLE TRIGGER org_incident_report_step_guard`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE org_incident_reports SET blocks_asset=false WHERE org_id=$1 AND id=$2`, org, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.f.Admin.Exec(t.Context(), `ALTER TABLE org_incident_reports ENABLE TRIGGER org_incident_report_step_guard`); err != nil {
+		t.Fatal(err)
+	}
+	reads("a report from before", owner, fleet.Available)
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -42,16 +43,18 @@ type RedemptionStore struct {
 	Audit       auditing.TransactionRunner
 	Secret      []byte
 	NewID       func() (string, error)
+	Notices     MemberNotices
 }
 
 func RedemptionAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
 		{Action: "idn.invitation.accepted", TargetType: "invitation"}, {Action: "idn.invitation.declined", TargetType: "invitation"},
 		{Action: "idn.invitation.confirmed", TargetType: "invitation"}, {Action: "idn.invitation.rejected", TargetType: "invitation"},
+		{Action: lockedNoticeKind, TargetType: "invitation"},
 	}
 }
 func (s *RedemptionStore) ready() bool {
-	return s != nil && s.Pool != nil && s.Authority != nil && s.Managers != nil && s.Memberships != nil && s.Roles != nil && s.Audit != nil && len(s.Secret) >= 32 && s.NewID != nil
+	return s != nil && s.Pool != nil && s.Authority != nil && s.Managers != nil && s.Memberships != nil && s.Roles != nil && s.Audit != nil && len(s.Secret) >= 32 && s.NewID != nil && s.Notices != nil
 }
 func invitationCode(raw string) (id, secret string, ok bool) {
 	parts := strings.Split(raw, ".")
@@ -214,8 +217,14 @@ func (s *RedemptionStore) Redeem(ctx context.Context, actor app.EmployeeActor, c
 			return err
 		}
 		if !matches {
-			if e := queries.FailedInvitationSecret(ctx, q.FailedInvitationSecretParams{OrgID: org, ID: id}); e != nil {
+			failed, e := queries.FailedInvitationSecret(ctx, q.FailedInvitationSecretParams{OrgID: org, ID: id})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 				return e
+			}
+			if failed.State == "REVOKED" {
+				if e := s.notifyIssuer(ctx, tx, scope, id, failed); e != nil {
+					slog.ErrorContext(ctx, "invitation lock notice failed", "error_class", fmt.Sprintf("%T", e))
+				}
 			}
 			refused = ErrWrongInvitationSecret
 			return nil

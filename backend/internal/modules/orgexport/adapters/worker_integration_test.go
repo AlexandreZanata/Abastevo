@@ -16,6 +16,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/jackc/pgx/v5"
 )
@@ -200,6 +201,54 @@ func TestExportLifecycleOnRealStorage(t *testing.T) {
 	}
 	if len(accessRows(t, h, h.a)) != 2 {
 		t.Fatal("refused expired access was recorded")
+	}
+}
+
+// BR-RPT-007: the manifest of a bare table is written with the file, cannot be
+// rewritten, and leaves the job when the file is deleted.
+func TestManifestLivesAndLeavesWithItsFile(t *testing.T) {
+	h := newHarness(t, true)
+	h.format.manifest = `{"row_count":1}`
+	v := h.request(t, h.a, h.requester, 1)
+	exec := func(sql string) error {
+		return database.WithOrgTx(t.Context(), h.f.Runtime, h.a, func(tx pgx.Tx) error {
+			tag, err := tx.Exec(t.Context(), sql, v.ExportID)
+			if err == nil && tag.RowsAffected() != 1 {
+				t.Fatal("the statement reached no job", sql)
+			}
+			return err
+		})
+	}
+	refused := func(name, sql string) {
+		t.Helper()
+		if err := exec(sql); pgCode(err) != "23514" {
+			t.Fatal("guard admitted:", name, err)
+		}
+	}
+	stored := func() (out string) {
+		t.Helper()
+		if err := h.f.Admin.QueryRow(t.Context(), `SELECT COALESCE(manifest,'') FROM org_export_jobs WHERE id=$1`, v.ExportID).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	refused("a manifest before the file", `UPDATE org_export_jobs SET state='RUNNING',attempts=1,lease_token=gen_random_uuid(),lease_expires_at=clock_timestamp()+interval '1 minute',manifest='{"row_count":9}' WHERE id=$1`)
+	if !h.runBuild(t) {
+		t.Fatal("build job not dispatched")
+	}
+	ctx, decision := decisionFor(t, h.a, h.requester, app.ActionRead)
+	service := h.service()
+	if view, err := service.Read(ctx, h.a, h.actor(h.requester), decision, v.ExportID); err != nil || view.State != domain.Ready || string(view.Manifest) != h.format.manifest {
+		t.Fatal("the manifest of a ready file", err, string(view.Manifest))
+	}
+	refused("a rewritten manifest", `UPDATE org_export_jobs SET manifest='{"row_count":9}' WHERE id=$1`)
+	h.expire(t, h.a, v.ExportID)
+	refused("a manifest rewritten at the expiry", `UPDATE org_export_jobs SET state='EXPIRED',manifest='{"row_count":9}' WHERE id=$1`)
+	if stored() != h.format.manifest || !h.runCleanup(t) || stored() != "" {
+		t.Fatal("the manifest outlived the file, or left before it", stored())
+	}
+	if view, err := service.Read(ctx, h.a, h.actor(h.requester), decision, v.ExportID); err != nil || view.State != domain.Expired || len(view.Manifest) != 0 {
+		t.Fatal("an expired job still answers a manifest", err, string(view.Manifest))
 	}
 }
 

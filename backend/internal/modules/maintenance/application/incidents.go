@@ -456,6 +456,16 @@ type ReportView struct {
 	CostCentre  string
 	History     []TransitionView
 	Attachments []AttachmentView
+	// Orders are the work orders that came from the report, newest first, so
+	// that the handler of a repaired one confirms its resolution (BR-MAINT-015).
+	Orders []LinkedOrder
+}
+
+// LinkedOrder is a work order of a report, without description or amount.
+type LinkedOrder struct {
+	private
+	ID, State string
+	Number    int64
 }
 
 // OwnReport is one own-list row: the summary with the reporter's own text.

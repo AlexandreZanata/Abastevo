@@ -130,8 +130,9 @@ func TestActivationUsesAuthorizedConfirmedFactsThroughCompanyHTTP(t *testing.T) 
 	matrixCall(t, fx, router, person("AUDITOR"), path, map[string]any{}, 403, "FORBIDDEN", "kpi.dashboard.read", nil)
 	for _, item := range overview(accountant, map[string]any{})["values"].([]any) {
 		row := item.(map[string]any)
-		if row["indicator_id"] == "IND-015" && (row["status"] != "INSUFFICIENT_DATA" || row["display_value"] != nil) {
-			t.Fatal("exposed a review queue unavailable to the caller")
+		// Finance decides the held fuelings and expenses: none waits here.
+		if row["indicator_id"] == "IND-015" && (row["display_value"] != "0" || row["groups"] != nil) {
+			t.Fatal("exposed a review queue unavailable to the caller", row)
 		}
 	}
 }

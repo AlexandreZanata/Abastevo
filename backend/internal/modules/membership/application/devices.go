@@ -59,7 +59,7 @@ func (v DeviceRecord) Validate(scope kernel.OrgScope) error {
 	if e != nil {
 		return e
 	}
-	if d.ValidateDeviceLabel(v.Label) != nil || v.EnrolledAt.IsZero() || v.LastSyncAt != nil {
+	if d.ValidateDeviceLabel(v.Label) != nil || v.EnrolledAt.IsZero() || v.LastSyncAt != nil && v.LastSyncAt.Before(v.EnrolledAt) {
 		return ErrRegisterUnavailable
 	}
 	switch state.State {

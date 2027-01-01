@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">Theft</string>
     <string name="enterprise_incident_fine">Fine notice</string>
     <string name="enterprise_incident_other">Other incident</string>
-    <string name="enterprise_incident_privacy">Describe the vehicle only. Leave out names, documents and health information.</string>
+    <string name="enterprise_incident_privacy">Describe what happened to the vehicle or the load. Do not give health information about people.</string>
     <string name="enterprise_incident_description">What happened?</string>
     <string name="enterprise_incident_position">Part of the vehicle (optional)</string>
     <string name="enterprise_incident_question">Can the vehicle remain in use?</string>

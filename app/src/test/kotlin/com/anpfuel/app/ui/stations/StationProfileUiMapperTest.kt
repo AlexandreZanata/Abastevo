@@ -27,7 +27,7 @@ class StationProfileUiMapperTest {
     @Test
     fun `verified label names representation only`() {
         val ui = StationProfileUiMapper.toUi(ProfileBadge.Verified(source = "registry"))
-        assertEquals("Representação verificada", ui.label)
+        assertEquals("Representante da empresa verificado", ui.label)
         assertFalse(ui.label.contains("preço", ignoreCase = true))
     }
 

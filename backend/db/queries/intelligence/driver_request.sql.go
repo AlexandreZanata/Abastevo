@@ -50,9 +50,9 @@ SELECT r.asset_id::text AS asset_id, r.description, r.state AS incident_state,
 FROM org_incident_reports r
 LEFT JOIN LATERAL (
  SELECT id,number,state,hold_open FROM org_work_orders w
- WHERE w.org_id=r.org_id AND w.requester_membership_id=r.reporter_membership_id
- AND w.origin_kind='INCIDENT_REPORT' AND w.origin_id=r.id AND w.asset_id=r.asset_id
- ORDER BY created_at,id LIMIT 1
+ WHERE w.org_id=r.org_id AND w.origin_kind='INCIDENT_REPORT' AND w.origin_id=r.id AND w.asset_id=r.asset_id
+ AND (w.requester_membership_id=r.reporter_membership_id OR w.state NOT IN ('CLOSED','REJECTED','CANCELLED'))
+ ORDER BY w.state IN ('CLOSED','REJECTED','CANCELLED'),created_at,id LIMIT 1
 ) w ON true
 WHERE r.org_id=$1::text::uuid AND r.id=$2::text::uuid
  AND r.reporter_account_id=$3::text::uuid AND r.reporter_membership_id=$4::text::uuid
@@ -76,6 +76,8 @@ type DriverRequestStatusRow struct {
 	HoldOpen      bool   `json:"hold_open"`
 }
 
+// The driver sees the open order that covers the report, or the last state of
+// the own order.
 func (q *Queries) DriverRequestStatus(ctx context.Context, arg DriverRequestStatusParams) (DriverRequestStatusRow, error) {
 	row := q.db.QueryRow(ctx, DriverRequestStatus,
 		arg.OrgID,
@@ -120,4 +122,51 @@ func (q *Queries) LockDriverIncident(ctx context.Context, arg LockDriverIncident
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const LockReportedDefect = `-- name: LockReportedDefect :exec
+SELECT id FROM org_incident_reports WHERE org_id=$1::text::uuid AND id=$2::text::uuid FOR UPDATE
+`
+
+type LockReportedDefectParams struct {
+	OrgID      string `json:"org_id"`
+	IncidentID string `json:"incident_id"`
+}
+
+func (q *Queries) LockReportedDefect(ctx context.Context, arg LockReportedDefectParams) error {
+	_, err := q.db.Exec(ctx, LockReportedDefect, arg.OrgID, arg.IncidentID)
+	return err
+}
+
+const OpenOrderOfReport = `-- name: OpenOrderOfReport :one
+SELECT id::text AS id,number,state,revision FROM org_work_orders
+WHERE org_id=$1::text::uuid AND origin_kind='INCIDENT_REPORT' AND origin_id=$2::text::uuid
+ AND asset_id=$3::text::uuid AND state NOT IN ('CLOSED','REJECTED','CANCELLED')
+ORDER BY created_at,id LIMIT 1
+`
+
+type OpenOrderOfReportParams struct {
+	OrgID      string `json:"org_id"`
+	IncidentID string `json:"incident_id"`
+	AssetID    string `json:"asset_id"`
+}
+
+type OpenOrderOfReportRow struct {
+	ID       string      `json:"id"`
+	Number   pgtype.Int8 `json:"number"`
+	State    string      `json:"state"`
+	Revision int64       `json:"revision"`
+}
+
+// BR-MAINT-016: the order that already covers the report, whoever asked for it.
+func (q *Queries) OpenOrderOfReport(ctx context.Context, arg OpenOrderOfReportParams) (OpenOrderOfReportRow, error) {
+	row := q.db.QueryRow(ctx, OpenOrderOfReport, arg.OrgID, arg.IncidentID, arg.AssetID)
+	var i OpenOrderOfReportRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.State,
+		&i.Revision,
+	)
+	return i, err
 }

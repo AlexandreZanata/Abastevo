@@ -8,6 +8,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 )
 
 type TankView struct {
@@ -109,7 +110,11 @@ type PlanView struct {
 	ProjectedDueDay    string `json:"projected_due_day,omitempty"`
 	DecidingTrigger    string `json:"deciding_trigger,omitempty"`
 	ReadingRevision    int64  `json:"reading_revision,omitempty"`
-	Revision           int64  `json:"revision"`
+	// InsufficientTriggers are the usage triggers (DISTANCE, HOURS) whose use
+	// since the last service is not known, so the others decide (BR-MAINT-009).
+	InsufficientTriggers []string `json:"insufficient_triggers,omitempty"`
+	MissingReading       bool     `json:"missing_reading,omitempty"`
+	Revision             int64    `json:"revision"`
 }
 
 type ComplianceView struct {
@@ -122,16 +127,20 @@ type ComplianceView struct {
 	State           string `json:"state"`
 	DocumentID      string `json:"document_id,omitempty"`
 	LicenceCategory string `json:"licence_category,omitempty"`
-	Revision        int64  `json:"revision"`
+	// SkipReason says why the expiry stopped applying (BR-MAINT-038).
+	SkipReason string `json:"skip_reason,omitempty"`
+	Revision   int64  `json:"revision"`
 }
 
 type SavePlanInput struct {
+	// The item that stops applying and, in OccurrenceRevision, its revision.
+	ComplianceItemID   string         `json:"compliance_item_id,omitempty"`
 	OccurrenceID       string         `json:"occurrence_id,omitempty"`
 	OccurrenceRevision int64          `json:"occurrence_revision,omitempty"`
 	ServiceMeterID     string         `json:"service_meter_id,omitempty"`
 	Qualification      *Qualification `json:"qualification,omitempty"`
 	OperationID        string         `json:"operation_id"`
-	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
+	Action             string         `json:"action"` // SAVE | RECOMPUTE | COMPLETE_OCCURRENCE | SKIP_OCCURRENCE | COMPLIANCE_UPSERT | COMPLIANCE_SKIP | COMPLIANCE_TOGGLE_LICENCE | INSURANCE_SAVE | INSURANCE_CLAIM | ALERT_DIGEST
 	PlanID             string         `json:"plan_id,omitempty"`
 	AssetID            string         `json:"asset_id,omitempty"`
 	Name               string         `json:"name,omitempty"`
@@ -196,6 +205,8 @@ type WorkOrderLineInput struct {
 	Kind           string `json:"kind"` // PART | SERVICE | LABOR
 	QuantityMilli  int64  `json:"quantity_milli"`
 	UnitPriceMilli int64  `json:"unit_price_milli"`
+	// LineTotalCents is the total that the invoice states for the line.
+	LineTotalCents *int64 `json:"line_total_cents,omitempty"`
 	Description    string `json:"description,omitempty"`
 }
 
@@ -237,13 +248,33 @@ type WorkOrderView struct {
 	AfterTheFact       bool                 `json:"after_the_fact"`
 	Revision           int64                `json:"revision"`
 	Lines              []WorkOrderLineInput `json:"lines,omitempty"`
+	// OccurrenceRecalculated says that the service from which this order came
+	// went back to an earlier state after it (BR-MAINT-008).
+	OccurrenceRecalculated bool `json:"occurrence_recalculated,omitempty"`
+	// Quotes are the last 60 quotes of the order, newest decision first.
+	Quotes []WorkOrderQuote `json:"quotes,omitempty"`
+	// Approvals says who is missing while the quote waits for more than one
+	// person (BR-MAINT-022, B-BR-EMP-749).
+	Approvals *review.Approvals `json:"approvals,omitempty"`
+}
+
+// WorkOrderQuote is one quote as it was given. Selected marks the only quote
+// under approval; the others are history (BR-MAINT-021).
+type WorkOrderQuote struct {
+	Revision   int64          `json:"revision"`
+	Selected   bool           `json:"selected"`
+	SupplierID string         `json:"supplier_id,omitempty"`
+	TotalCents int64          `json:"total_cents"`
+	ValidUntil string         `json:"valid_until,omitempty"`
+	RecordedAt time.Time      `json:"recorded_at,omitzero"`
+	Offer      *WorkshopOffer `json:"offer,omitempty"`
 }
 
 type SaveWorkOrderInput struct {
 	Tyre               *TyreCommand         `json:"tyre,omitempty"`
 	Comparison         *QuoteComparison     `json:"comparison,omitempty"`
 	OperationID        string               `json:"operation_id"`
-	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | AMEND | COMPONENT_SAVE | PART_MOVEMENT
+	Action             string               `json:"action"` // CREATE | QUOTE | APPROVE_DIRECT | SCHEDULE | START_HOLD | START | COMPLETE | RELEASE_HOLD | CLOSE | CANCEL | COMPONENT_SAVE | PART_MOVEMENT
 	WorkOrderID        string               `json:"work_order_id,omitempty"`
 	AssetID            string               `json:"asset_id,omitempty"`
 	Kind               string               `json:"kind,omitempty"`
@@ -275,6 +306,12 @@ type SaveWorkOrderInput struct {
 	PartUnit           string               `json:"part_unit,omitempty"`
 	PartDeltaMilli     int64                `json:"part_delta_milli,omitempty"`
 	PartAmountCentavos int64                `json:"part_amount_centavos,omitempty"`
+	// When a step happened, in the past or now, and the meter of that moment
+	// (BR-MAINT-026, BR-MAINT-034).
+	OccurredAt           string `json:"occurred_at,omitempty"`
+	ReadingOdometerM     *int64 `json:"reading_odometer_m,omitempty"`
+	ReadingHourS         *int64 `json:"reading_hour_s,omitempty"`
+	MissingReadingReason string `json:"missing_reading_reason,omitempty"`
 }
 
 type ReviewWorkOrderInput struct {
@@ -302,6 +339,80 @@ type KPIValueView struct {
 	ExcludedCount       int    `json:"excluded_count"`
 	SampleSmall         bool   `json:"sample_small"`
 	MethodVersion       string `json:"method_version"`
+	// Products has one line per product and unit when the figure is never
+	// added up across them (BR-KPI-006).
+	Products []KPIProductView `json:"products,omitempty"`
+	// Groups divides a count, with the age of the oldest item of each part.
+	Groups        []KPIGroupView `json:"groups,omitempty"`
+	OldestSeconds *int64         `json:"oldest_seconds,omitempty"`
+	// LeftOut are the vehicles that the ratio does not cover (IND-009, IND-010):
+	// the first ones by name, and how many there are.
+	LeftOut      []KPIAssetView `json:"left_out,omitempty"`
+	LeftOutCount int            `json:"left_out_count,omitempty"`
+	// Changes compares the indicators with the days before (IND-020).
+	Changes []KPIChangeView `json:"changes,omitempty"`
+}
+
+// KPIChangeView is the change of one indicator, or of one of its products,
+// against the previous period. Both values keep the unit of the indicator.
+type KPIChangeView struct {
+	IndicatorID         string `json:"indicator_id"`
+	Product             string `json:"product,omitempty"`
+	Status              string `json:"status"`
+	InsufficiencyReason string `json:"insufficiency_reason,omitempty"`
+	Percent             string `json:"percent,omitempty"`
+	CurrentValue        string `json:"current_value,omitempty"`
+	PreviousValue       string `json:"previous_value,omitempty"`
+	Unit                string `json:"unit"`
+	SampleSmall         bool   `json:"sample_small"`
+}
+
+// KPIProductView is the line of one product in one unit, with the fields of
+// the value it belongs to. ExcludedBy counts what has no figure by its reason.
+type KPIProductView struct {
+	Product             string         `json:"product"`
+	Status              string         `json:"status"`
+	InsufficiencyReason string         `json:"insufficiency_reason,omitempty"`
+	ValueRational       string         `json:"value_rational,omitempty"`
+	DisplayValue        string         `json:"display_value,omitempty"`
+	Unit                string         `json:"unit"`
+	Numerator           int64          `json:"numerator"`
+	Denominator         int64          `json:"denominator"`
+	ApprovedCount       int            `json:"approved_count"`
+	PendingCount        int            `json:"pending_count"`
+	ExcludedCount       int            `json:"excluded_count"`
+	ExcludedBy          map[string]int `json:"excluded_by,omitempty"`
+	SampleSmall         bool           `json:"sample_small"`
+}
+
+// KPIGroupView is one part of a count. Returned records wait for their author
+// and are not in the count of the value (IND-013).
+type KPIGroupView struct {
+	Kind          string `json:"kind"`
+	Severity      string `json:"severity,omitempty"`
+	Returned      bool   `json:"returned,omitempty"`
+	Count         int64  `json:"count"`
+	OldestSeconds int64  `json:"oldest_seconds"`
+}
+
+type KPIAssetView struct {
+	AssetID    string `json:"asset_id"`
+	Name       string `json:"name"`
+	Identifier string `json:"identifier"`
+	Reason     string `json:"reason"`
+}
+
+// KPIBasisView says what the figures cover: the days, in the zone that divides
+// them, and when they were computed (BR-KPI-007). Without a day there is no
+// limit on that side.
+type KPIBasisView struct {
+	PeriodStart string    `json:"period_start,omitempty"`
+	PeriodEnd   string    `json:"period_end,omitempty"`
+	TimeZone    string    `json:"time_zone"`
+	ComputedAt  time.Time `json:"computed_at"`
+	// The days that the changes compare with.
+	PreviousStart string `json:"previous_start,omitempty"`
+	PreviousEnd   string `json:"previous_end,omitempty"`
 }
 
 type PriceComparisonView struct {
@@ -324,6 +435,14 @@ type PriceComparisonView struct {
 // inside the current dashboard transaction. They are never request inputs.
 type ActivationPermissions struct {
 	Invitations, Missions, Trips, Meters, Fuelings, Expenses bool
+	Records                                                  ReadableRecords
+}
+
+// ReadableRecords are what the member reads in the whole organization: the
+// record types of IND-013, the documents of IND-014 and the findings of IND-019.
+type ReadableRecords struct {
+	Trips, Fuelings, Expenses, WorkOrders bool
+	Documents, Findings                   bool
 }
 
 // Pointers distinguish zero from missing authority or an unknown duration.
@@ -347,6 +466,7 @@ type KPIOverviewView struct {
 	Registry         []intel.IndicatorSpec `json:"registry"`
 	Values           []KPIValueView        `json:"values"`
 	PriceComparisons []PriceComparisonView `json:"price_comparisons"`
+	Basis            *KPIBasisView         `json:"basis,omitempty"`
 }
 
 type KPIOverviewQuery struct {
@@ -355,6 +475,9 @@ type KPIOverviewQuery struct {
 	PeriodStart    string `json:"period_start,omitempty"`
 	PeriodEnd      string `json:"period_end,omitempty"`
 	IncludePending bool   `json:"include_pending,omitempty"`
+	// ComparePrevious asks for the change against the same number of days right
+	// before the period, which then needs both ends.
+	ComparePrevious bool `json:"compare_previous,omitempty"`
 }
 
 // ConsumptionQuery selects a page of vehicles, or one vehicle with its spans.
@@ -384,6 +507,9 @@ type ConsumptionWaiting struct {
 	SinceDay string `json:"since_day,omitempty"`
 	Fuelings int    `json:"fuelings"`
 	Reason   string `json:"reason,omitempty"`
+	// ReasonDetail is a cause that a reader of the closed list of Reason may
+	// not know. Reason then has the nearest one of the list.
+	ReasonDetail string `json:"reason_detail,omitempty"`
 }
 
 type ConsumptionVehicle struct {
@@ -455,16 +581,24 @@ type FindingView struct {
 	FollowupAction  string          `json:"followup_action,omitempty"`
 	RunID           string          `json:"run_id,omitempty"`
 	SupersededByRun string          `json:"superseded_by_run_id,omitempty"`
-	Revision        int64           `json:"revision"`
-	CreatedAt       string          `json:"created_at"`
+	// FollowupSubject is the record that a confirmation sends to correction.
+	FollowupSubject string `json:"followup_subject,omitempty"`
+	// UnsupportedByRun is the later run that no longer found the difference of
+	// a decided finding.
+	UnsupportedByRun string `json:"unsupported_by_run_id,omitempty"`
+	Revision         int64  `json:"revision"`
+	CreatedAt        string `json:"created_at"`
 }
 
 type DecideFindingInput struct {
-	OperationID             string `json:"operation_id"`
-	Action                  string `json:"action"` // TAKE | RELEASE | CONFIRM | EXPLAIN | FALSE_POSITIVE | RAISE_OR_DETECT | REPROCESS | BENCHMARK
-	FindingID               string `json:"finding_id,omitempty"`
-	Reason                  string `json:"reason,omitempty"`
-	FollowupAction          string `json:"followup_action,omitempty"`
+	OperationID    string `json:"operation_id"`
+	Action         string `json:"action"` // TAKE | RELEASE | CONFIRM | EXPLAIN | FALSE_POSITIVE | DISMISS | RAISE_OR_DETECT | REPROCESS | BENCHMARK
+	FindingID      string `json:"finding_id,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+	FollowupAction string `json:"followup_action,omitempty"`
+	// FollowupSubject names the record of the evidence that the follow-up is
+	// about, as "fueling:<id>" or "reading:<id>".
+	FollowupSubject         string `json:"followup_subject,omitempty"`
 	Revision                *int64 `json:"revision,omitempty"`
 	PeriodStart             string `json:"period_start,omitempty"`
 	PeriodEnd               string `json:"period_end,omitempty"`
@@ -489,8 +623,10 @@ type FindingSettingsInput struct {
 	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
-	// Absent keeps the stored value: earlier clients do not send it.
-	LateEntryDays *int `json:"late_entry_days,omitempty"`
+	// Absent keeps the stored value: earlier clients do not send them.
+	LateEntryDays      *int `json:"late_entry_days,omitempty"`
+	MinSampleIntervals *int `json:"min_sample_intervals,omitempty"`
+	MissingReadingDays *int `json:"missing_reading_days,omitempty"`
 }
 
 type AuditEventView struct {

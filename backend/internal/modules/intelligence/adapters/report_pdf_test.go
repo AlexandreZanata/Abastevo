@@ -359,3 +359,70 @@ func TestReportDeliveryTransfersFinalBufferAndPreservesProof(t *testing.T) {
 		}
 	}
 }
+
+// BR-RPT-007: each document states inside itself who asked, when, in which time
+// zone, for which period, on what review basis and how many records it has.
+func TestReportStatesItsBasis(t *testing.T) {
+	series, err := parseSeries(map[string]any{"period_start": "2026-12-01", "period_end": "2026-12-20"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, basis := range map[string][]string{
+		TripLogbookPDFKind:      {"Até 200 viagens recentes concluídas e aprovadas"},
+		FuelingStatementPDFKind: {"Até 200 abastecimentos recentes aprovados"},
+		PeriodSummaryPDFKind:    {"01/12/2026 a 20/12/2026   /   Competência   /   kpi-v1   /   Pendentes R$ 1.972,40"},
+	} {
+		r := demoReport(kind, 3)
+		r.orgName = "Transportes Sao Mateus"
+		states(t, kind, r, append(basis, "Registros exibidos 3"))
+	}
+	summary := newReport(PeriodSummaryPDFKind, "Transportes Sao Mateus", "America/Sao_Paulo", demoExport, "d67ab831-6288-4409-a2b9-bd14f688b86c", time.Date(2026, 12, 20, 17, 25, 0, 0, time.UTC))
+	summary.summary(map[string]expenseTotal{"ALL": {}}, 0, 0, map[string]any{})
+	states(t, "approved only", summary, []string{"Todo o histórico   /   Competência   /   kpi-v1   /   Somente aprovados", "Registros exibidos 0"})
+	logbook := demoReport(TripLogbookPDFKind, 3)
+	logbook.orgName = "Transportes Sao Mateus"
+	period, err := series.document(t.Context(), logbook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states(t, "index", period, []string{"01/12/2026 a 20/12/2026   /   Somente aprovados", "Registros exibidos 1", "Registros", "3"})
+	raw, err := period.render(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	series.indexID, series.expected, series.volume = logbook.exportID, fmt.Sprintf("%x", sha256.Sum256(raw)), 1
+	logbook.exportID = "3fd61388-e3a3-4ff1-9f1b-000000000001"
+	volume, err := series.document(t.Context(), logbook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states(t, "volume", volume, []string{"Volume 1 de 1   /   01/12/2026 a 20/12/2026   /   Somente aprovados   /   Índice " + domain.ReportSerial(series.indexID), "Registros exibidos 3"})
+
+	// An index that a company already holds did not state its review basis, and
+	// its volumes can still be asked for.
+	period.basis = "01/12/2026 a 20/12/2026"
+	if raw, err = period.render(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	series.expected = fmt.Sprintf("%x", sha256.Sum256(raw))
+	if _, err := series.document(t.Context(), logbook); err != nil {
+		t.Fatal("an index from before the change lost its volumes", err)
+	}
+}
+
+func states(t *testing.T, name string, r reportPDF, lines []string) {
+	t.Helper()
+	raw, err := r.render(t.Context())
+	if err != nil {
+		t.Fatal(name, err)
+	}
+	head := "Referência 20/12/2026 às 14:25:00   /   America/Sao_Paulo   /   "
+	for _, line := range append([]string{r.orgName, "Emissão " + r.exportID + "     /     Vínculo solicitante d67ab831-6288-4409-a2b9-bd14f688b86c"}, lines...) {
+		if strings.HasPrefix(line, "Registros exibidos") {
+			line = head + line
+		}
+		if !bytes.Contains(raw, pdfLabel(line)) {
+			t.Errorf("%s does not state %q", name, line)
+		}
+	}
+}

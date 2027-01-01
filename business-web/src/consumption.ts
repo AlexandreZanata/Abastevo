@@ -13,10 +13,11 @@ export const REASON = {
   METER_CHANGED: 'o medidor foi trocado',
   MIXED_PRODUCTS: 'houve mais de um combustível no mesmo tanque',
   PRODUCT_NOT_ACCEPTED: 'há combustível que o tanque cadastrado não aceita',
-  SHARED_USAGE: 'o cadastro tem mais de um tanque ou fonte de energia',
+  SHARED_USAGE: 'o cadastro tem tanques ou fontes de energia diferentes',
   CNG_METHOD_UNSUPPORTED: 'o cálculo ainda não atende GNV',
   METHOD_UNSUPPORTED: 'o cálculo ainda não atende esta unidade',
   NO_FULL_TANK: 'nenhum abastecimento completou o tanque',
+  TANK_GROUP_NOT_ANCHORED: 'nem todos os tanques do veículo ficaram cheios com a mesma leitura',
   IMPORTED_MIX: 'o intervalo mistura abastecimento registrado e histórico importado',
   IMPORTED_ORDER: 'há mais de um abastecimento no mesmo dia, e a planilha não diz a ordem',
 };
@@ -39,14 +40,16 @@ function parseVehicle(raw: unknown) {
   const v = record(raw), waiting = record(v.waiting);
   check(isUuid(v.asset_id) && named(v.name) && typeof v.identifier === 'string' && Array.isArray(v.totals) && amount(waiting.fuelings) &&
     (waiting.since === undefined || instant(waiting.since)) && date(waiting.since_day) && (waiting.since !== undefined || waiting.since_day === undefined) && (waiting.reason === undefined || known(REASON, waiting.reason)) &&
-    (waiting.since !== undefined || waiting.reason !== undefined || waiting.fuelings === 0));
+    (waiting.since !== undefined || waiting.reason !== undefined || waiting.fuelings === 0) && (waiting.reason_detail === undefined || named(waiting.reason_detail)));
+  // A precise cause that this panel does not know leaves the reason as it is.
+  const reason: Reason | '' = known(REASON, waiting.reason_detail) ? waiting.reason_detail : waiting.reason ?? '';
   const totals = v.totals.map(value => {
     const t = record(value);
     check(amount(t.spans) && amount(t.insufficient) && t.spans + t.insufficient > 0 && flag(t.imported));
     return { ...figures(t, t.spans > 0), spans: t.spans, insufficient: t.insufficient, imported: !!t.imported };
   });
   return { id: v.asset_id, name: v.name, identifier: v.identifier, totals,
-    waiting: { since: waiting.since ?? '', sinceDay: waiting.since_day ?? '', fuelings: waiting.fuelings, reason: waiting.reason ?? '' as const } };
+    waiting: { since: waiting.since ?? '', sinceDay: waiting.since_day ?? '', fuelings: waiting.fuelings, reason } };
 }
 function parseSpan(raw: unknown) {
   const v = record(raw);

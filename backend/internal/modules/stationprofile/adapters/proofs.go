@@ -25,8 +25,20 @@ func mapProofRow(row stationprofile.ClaimProof) application.ProofRow {
 		DeclarationID: uuidString(row.DeclarationID),
 		SHA256:        row.Sha256, BytesSize: row.BytesSize, Format: row.Format,
 		Kind: row.EvidenceKind, ObjectKey: row.ObjectKey,
-		Status: row.Status, ExpiresAt: expires,
+		Status: row.Status, ExpiresAt: expires, CreatedAt: row.CreatedAt.Time,
 	}
+}
+
+func (s ProofStore) NoteReceived(ctx context.Context, id string) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	return s.Q.NoteReceivedProof(ctx, uid)
+}
+
+func (s ProofStore) EraseUnusedChallenges(ctx context.Context, limit int) (int64, error) {
+	return s.Q.EraseUnusedChallenges(ctx, int32(limit))
 }
 
 func (s ProofStore) CreateProof(ctx context.Context, id, claimID, declarationID, sha, format, kind, objectKey string, bytesSize int64, expiresAt time.Time) (application.ProofRow, bool, error) {

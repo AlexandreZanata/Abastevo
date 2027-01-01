@@ -162,8 +162,11 @@ func (c cashCursors) seal(page *app.CashPage) error {
 	if err != nil {
 		return app.ErrUnavailable
 	}
-	page.Cursor, err = c.gateway.SealCursor(c.subject, c.route, c.filter, string(raw))
-	return err
+	// The request was already accepted, so a refusal here is a fault of ours.
+	if page.Cursor, err = c.gateway.SealCursor(c.subject, c.route, c.filter, string(raw)); err != nil {
+		return app.ErrUnavailable
+	}
+	return nil
 }
 
 func registerCash(router chi.Router, service app.CashWorkspace, gateway orgapi.Gateway, auth access.Authorization) error {

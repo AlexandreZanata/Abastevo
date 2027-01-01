@@ -48,12 +48,16 @@ func Policy(write bool) access.Policy {
 
 // LookupPolicy finishes the lookup of a document that was already sent
 // (B-BR-FIS-243). It creates nothing, so a suspended or read-only company
-// keeps it. Every other write of the module needs Policy or CashPolicy.
+// keeps it.
 func LookupPolicy() access.Policy {
 	p := Policy(true)
 	p.Effect = access.ReduceAccess
 	return p
 }
+
+// ErasePolicy lets a company answer a person who asks for erasure also after
+// its plan ended or while it is suspended (B-BR-FIS-236).
+func ErasePolicy() access.Policy { return LookupPolicy() }
 
 type Input struct {
 	Document         *Order      `json:"document,omitempty"`

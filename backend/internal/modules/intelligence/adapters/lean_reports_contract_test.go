@@ -131,7 +131,7 @@ func TestLeanReportsFleetAvailability(t *testing.T) {
 				}
 			}
 		}
-		got, err := fleetAvailability(t.Context(), intelligence.New(periods), "org")
+		got, _, err := fleetAvailability(t.Context(), intelligence.New(periods), "org")
 		if err != nil || (got.Status == "COMPUTED") != (got.Reason == "") {
 			t.Fatalf("%+v: %+v %v", c, got, err)
 		}

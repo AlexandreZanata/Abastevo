@@ -19,7 +19,7 @@ export function validGrant(value: unknown): value is InvitationGrant {
   const v = record(value);
   return typeof v.role === 'string' && Object.hasOwn(ROLES, v.role) && (v.scope === 'ORG' || v.scope === 'SELF') && (v.role !== 'OWNER' || v.scope === 'ORG');
 }
-const REASONS: Record<string,string> = {
+export const REASONS: Record<string,string> = {
   BILLING: 'situação da cobrança', TERMS: 'termos de uso', SECURITY: 'segurança',
   LEGAL: 'exigência legal', OWNER_REQUEST: 'solicitação do proprietário',
 };
@@ -125,6 +125,6 @@ export class CurrentMemberships implements MembershipSource {
         roleGuide[role] = { assigned: v.assigned.filter(usable), own: v.own.filter(usable) };
       }
     }
-    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(raw.features ? { features: [...raw.features as string[]] } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    return { accountId, organization: selected, permissions, ...(Object.keys(roleGuide).length && { roleGuide }), ...(scoped.length ? { scoped } : {}), ...(raw.features ? { features: [...raw.features as string[]] } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), ...(raw.consumption_display === 'L_PER_100KM' ? { consumptionPer100: true } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

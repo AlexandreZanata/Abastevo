@@ -389,6 +389,29 @@ func TestExportMigrationPopulatedUpgradeFailureAndRecovery(t *testing.T) {
 	if err := f.Admin.QueryRow(ctx, `SELECT relforcerowsecurity, relrowsecurity FROM pg_class WHERE oid='org_export_jobs'::regclass`).Scan(&forced, &owned); err != nil || !forced || !owned {
 		t.Fatal("forced RLS missing after upgrade", err)
 	}
+	// Migration 000722 adds the manifest column over the stored jobs: a failure
+	// leaves no column, and the chain without it stays compatible.
+	if raw, err = fs.ReadFile(dbmigrations.Files, manifestMigration); err != nil {
+		t.Fatal(err)
+	}
+	earlier := fstest.MapFS{}
+	for name, file := range current {
+		earlier[name] = file
+	}
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, fstest.MapFS{manifestMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}); err == nil {
+		t.Fatal("broken manifest migration succeeded")
+	}
+	if err := f.Admin.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='org_export_jobs'::regclass AND attname='manifest' AND NOT attisdropped)
+		AND to_regprocedure('org_export_manifest_guard()') IS NULL`).Scan(&clean); err != nil || !clean {
+		t.Fatal("failed manifest migration left schema state", err)
+	}
+	current[manifestMigration] = &fstest.MapFile{Data: raw}
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 1 {
+		t.Fatal("manifest migration retry", applied, err)
+	}
+	if err := migrate.Check(ctx, f.Admin, earlier); err != nil {
+		t.Fatal("the chain without the manifest became incompatible", err)
+	}
 	// The upgraded schema accepts real requests through the ordinary login.
 	grantExports(t, f)
 	scope := a.Scope(t)

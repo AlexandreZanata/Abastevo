@@ -66,6 +66,7 @@ const (
 	GeofenceInvalidGeometry Code = "GEOFENCE_INVALID_GEOMETRY"
 	// F6 management, stock, maintenance, finding, and report refusals.
 	MeterRequired        Code = "METER_REQUIRED"
+	ReadingRequired      Code = "READING_REQUIRED"
 	QuoteRequired        Code = "QUOTE_REQUIRED"
 	QuoteExpired         Code = "QUOTE_EXPIRED"
 	OverrunNotApproved   Code = "OVERRUN_NOT_APPROVED"
@@ -107,7 +108,7 @@ var statuses = map[Code]int{
 	ExportQueueFull: 429, ExportNotReady: 409, ExportExpired: 410, ExportFormatUnavailable: 422, ExportTooLarge: 422,
 	ReadingAlreadySuperseded: 409, AmendmentRequired: 409,
 	RoutePointLimit: 422, GeofenceInvalidGeometry: 422,
-	MeterRequired: 422, QuoteRequired: 409, QuoteExpired: 409, OverrunNotApproved: 409,
+	MeterRequired: 422, ReadingRequired: 422, QuoteRequired: 409, QuoteExpired: 409, OverrunNotApproved: 409,
 	HoldOpen: 409, InvoiceRequired: 409, ControlDisabled: 409, FindingClosed: 409,
 	StockInsufficient: 409, StockProductMismatch: 422,
 	StockChanged: 409, BankReferenceInUse: 409, OpeningUnavailable: 409, DraftReserved: 409, PartyDocumentTaken: 409,

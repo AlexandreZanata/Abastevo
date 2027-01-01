@@ -5,7 +5,7 @@ import { check, day } from './reviewqueue.js';
 
 const ROOT = 'intelligence/settings/', MANAGE = 'org.settings.manage', RESOLVE = 'find.finding.resolve', LONGEST = 400 * 86400000;
 const FIELDS = ['duplicate_window_minutes', 'max_speed_kmh', 'tank_tolerance_percent', 'outlier_threshold_percent', 'doc_quantity_tolerance_percent',
-  'doc_date_tolerance_days', 'price_threshold_percent', 'price_min_diff_cents', 'late_entry_days'] as const;
+  'doc_date_tolerance_days', 'price_threshold_percent', 'price_min_diff_cents', 'late_entry_days', 'min_sample_intervals', 'missing_reading_days'] as const;
 type Field = typeof FIELDS[number];
 const TYPES = ['FT-001', 'FT-002', 'FT-003', 'FT-004', 'FT-005', 'FT-006'];
 const SOURCES = ['OFFICIAL', 'COMMUNITY', 'ANNOUNCED', 'NEGOTIATED'];
@@ -14,7 +14,9 @@ export const LIMITS = {
   duplicate_window_minutes: 'Intervalo para dois abastecimentos iguais (minutos)',
   tank_tolerance_percent: 'Folga sobre a capacidade do tanque (%)',
   outlier_threshold_percent: 'Diferença de consumo sobre o costume do veículo (%)',
+  min_sample_intervals: 'Menor número de intervalos de consumo para comparar e para não avisar “amostra pequena”',
   late_entry_days: 'Prazo para registrar um abastecimento sem alerta de atraso (dias)',
+  missing_reading_days: 'Prazo sem leitura do medidor para avisar a manutenção (dias)',
 } as const;
 export type LimitName = keyof typeof LIMITS;
 export const LIMIT_NAMES = Object.keys(LIMITS) as LimitName[];

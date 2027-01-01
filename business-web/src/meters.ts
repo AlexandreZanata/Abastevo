@@ -12,6 +12,7 @@ export const STATES = { VALID: 'Válida', SUSPECT: 'Suspeita', VOIDED: 'Anulada'
 export const FLAGS = { READING_BELOW_PREVIOUS: 'Abaixo da leitura anterior', READING_ABOVE_NEXT: 'Acima da leitura seguinte',
   IMPLAUSIBLE_RATE: 'Variação incomum', FUTURE_INSTANT: 'Horário no futuro', POSSIBLE_ROLLOVER: 'Possível virada do medidor' };
 export const ACTIONS = { SUPERSEDE: 'Corrigir leitura', VOID: 'Anular leitura', CONFIRM: 'Confirmar leitura', CONFIRM_ROLLOVER: 'Confirmar virada do medidor' };
+export const CLOSURES = { RESET: 'reinício do medidor', REPLACE: 'troca do medidor', ROLLOVER: 'virada do medidor' };
 const CAPTURE = { WEB_SESSION: 'Painel da empresa', ENROLLED_DEVICE: 'Dispositivo cadastrado' };
 type Kind = keyof typeof KINDS;
 type Decision = keyof typeof ACTIONS;
@@ -53,6 +54,16 @@ function status(v: Json) {
   check(new Set(flags).size === flags.length && (v.state !== 'SUSPECT' || flags.length));
   return { revision: v.revision, state: v.state, flags };
 }
+// The period of the meter in which a reading counts. A reset, a replacement or
+// a rollover closes it, with the value recorded then when it is known.
+function period(raw: unknown, kind: Kind) {
+  if (raw === undefined) return null;
+  const v = record(raw);
+  check(isUuid(v.id) && instant(v.opened_at));
+  if (v.closed_at === null) { check(v.change === null && v.closing_value === null); return { id: v.id, from: v.opened_at, closed: null }; }
+  check(instant(v.closed_at) && known(CLOSURES, v.change) && (v.closing_value === null || count(v.closing_value, max[kind] + 1)));
+  return { id: v.id, from: v.opened_at, closed: { at: v.closed_at, change: v.change, value: v.closing_value } };
+}
 export function parseReading(raw: unknown, kind: Kind, queue = false) {
   const v = record(raw);
   check(known(STATES, v.recorded_state) && typeof v.retroactive === 'boolean' && (v.reason === null || validReason(v.reason)) &&
@@ -66,7 +77,7 @@ export function parseReading(raw: unknown, kind: Kind, queue = false) {
   const previous = near(v.previous_valid), next = near(v.next_valid);
   check(!queue || v.previous_reading_id === (previous?.id ?? null) && v.next_reading_id === (next?.id ?? null));
   return { ...source(v, kind), ...status(v), original: v.recorded_state, reason: v.reason, retroactive: v.retroactive,
-    replacement: v.superseded_by, replaces: v.supersedes, previous, next };
+    replacement: v.superseded_by, replaces: v.supersedes, previous, next, period: period(v.segment, kind) };
 }
 export function latest(raw: Json, asset: string, meter: Meter) {
   check(isDataMode(raw.data_mode) && raw.id === meter.id && raw.asset_id === asset && isUuid(raw.segment_id) &&
@@ -83,7 +94,7 @@ type Row = ReturnType<typeof parseReading>;
 // What a decision does to the use between the neighbours, in the meter's own
 // unit. A value that does not fit between them says so before it is sent.
 export function effect(item: Row, meter: Latest, decision: Decision | '', text: string): string {
-  const { previous, next } = item, use = (a: string, b: string) => formatMeter(meter.kind, String(Number(b) - Number(a)));
+  const { previous, next } = item, end = next ? null : item.period?.closed?.value, use = (a: string, b: string) => formatMeter(meter.kind, String(Number(b) - Number(a)));
   if (!decision) return '';
   if (decision === 'CONFIRM_ROLLOVER') return 'O medidor voltou a zero depois da leitura anterior.';
   let value = item.value;
@@ -91,16 +102,21 @@ export function effect(item: Row, meter: Latest, decision: Decision | '', text: 
   if (decision === 'SUPERSEDE') try { value = baseValue(meter.kind, text); } catch { return text.trim() ? 'Confira o valor da leitura.' : ''; }
   if (previous && Number(value) < Number(previous.value)) return 'Este valor fica abaixo da leitura anterior e continuará suspeito.';
   if (next && Number(value) > Number(next.value)) return 'Este valor fica acima da leitura seguinte e continuará suspeito.';
-  return ['Uso calculado', previous && use(previous.value, value) + ' desde a anterior', next && use(value, next.value) + ' até a seguinte'].filter(Boolean).join(' · ') + '.';
+  if (end && Number(value) > Number(end)) return 'Este valor fica acima do valor registrado no encerramento do período e continuará suspeito.';
+  return ['Uso calculado', previous && use(previous.value, value) + ' desde a anterior', next && use(value, next.value) + ' até a seguinte', end && use(value, end) + ' até o encerramento'].filter(Boolean).join(' · ') + '.';
 }
 type Latest = ReturnType<typeof latest>;
 export function choices(item: Row, meter: Latest): Decision[] {
-  if (meter.removed || item.id === meter.anchor || item.state === 'VOIDED' || item.replacement ||
+  const closed = item.period?.closed, end = item.next?.value ?? closed?.value, value = Number(item.value);
+  // The stored alerts may be older than the end of the period.
+  const outside = closed && (item.previous && value < Number(item.previous.value) || end && value > Number(end));
+  // What was valid when its period closed is not decided again.
+  if ((closed ? item.state !== 'SUSPECT' : meter.removed) || item.id === meter.anchor || item.state === 'VOIDED' || item.replacement ||
       item.origin === 'METER_INSTALLATION' || item.origin === 'METER_REMOVAL' || item.revision >= 1_000_000) return [];
   const result: Decision[] = ['SUPERSEDE', 'VOID'];
   if (item.state === 'SUSPECT') {
-    if (item.flags.every(f => f === 'IMPLAUSIBLE_RATE' || f === 'FUTURE_INSTANT')) result.push('CONFIRM');
-    if (item.flags.includes('POSSIBLE_ROLLOVER') && meter.modulus && !item.next) result.push('CONFIRM_ROLLOVER');
+    if (!outside && item.flags.every(f => f === 'IMPLAUSIBLE_RATE' || f === 'FUTURE_INSTANT')) result.push('CONFIRM');
+    if (item.flags.includes('POSSIBLE_ROLLOVER') && meter.modulus && !item.next && !closed) result.push('CONFIRM_ROLLOVER');
   }
   return result;
 }
@@ -203,13 +219,15 @@ export class Meters extends MeterSession<View> {
     this.show({ latest: null, items: [], filter, cursor: '', evaluated: '' });
     await this.run(async (org, signal) => {
       const root = '/v1/orgs/' + org + '/' + path(asset.id, meterId);
-      const data = latest(await this.api.privatePost(root + 'latest', {}, signal), asset.id, meter);
+      // A removed meter has no current value, so its history describes it.
+      const head = meter.removed_at ? null : await this.api.privatePost(root + 'latest', {}, signal);
       if (signal.aborted) return;
       const route = queue ? 'readings/suspect/list' : 'readings/list';
       const page = await this.api.privatePost(root + route, { limit: 20, ...(!queue && filter && { state: filter }), ...(next && { cursor }) }, signal);
       if (signal.aborted) return;
       check(isDataMode(page.data_mode) && instant(page.evaluated_at) && Array.isArray(page.items) && page.items.length <= 20 &&
         typeof page.next_cursor === 'string' && page.next_cursor.length <= 8192 && (!next || page.next_cursor !== cursor));
+      const data = latest(head ?? record(page.meter), asset.id, meter);
       const items = page.items.map(v => parseReading(v, data.kind, queue));
       check(new Set(items.map(i => i.id)).size === items.length && items.every(i => !filter || i.state === (queue ? 'SUSPECT' : filter)));
       this.show({ phase: 'ready', latest: data, items, filter, message, cursor: page.next_cursor, evaluated: page.evaluated_at });

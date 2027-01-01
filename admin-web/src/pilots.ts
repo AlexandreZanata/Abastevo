@@ -21,6 +21,8 @@ export class PilotsView {
   private readonly commands = new Commands('pilots-status', 'pilots-error', restInside('pilots-list'));
   // What is typed for a company is there again when the list is read again.
   private reasons = new Map<string, HTMLInputElement>();
+  // False after the page is left: an answer that arrives then writes nothing.
+  private open = false;
 
   constructor(
     private readonly api: AdminApi,
@@ -30,14 +32,22 @@ export class PilotsView {
     node('pilots-refresh').addEventListener('click', () => void this.load());
   }
 
+  // The approval on its way, or without an answer, keeps its operation: the same
+  // person who comes back recovers it instead of sending another (B-BR-BO-112).
   leave(): void {
     ++this.generation;
+    this.open = false;
     this.render([], false);
+    for (const id of ['pilots-status', 'pilots-error']) node(id).textContent = '';
+  }
+
+  reset(): void {
     this.commands.reset();
   }
 
   async load(done = ''): Promise<void> {
     const ticket = ++this.generation;
+    this.open = true;
     node('pilots-error').textContent = '';
     node('pilots-status').textContent = 'Carregando…';
     try {
@@ -66,13 +76,13 @@ export class PilotsView {
         await this.api.approvePilot(pilot.organization_id, pilot.revision, text, operation);
       } catch (failure) {
         // Someone changed it first: show what is true now, then say why.
-        if (failure instanceof ApiError && [404, 409].includes(failure.status) && waited()) await this.load();
+        if (failure instanceof ApiError && [404, 409].includes(failure.status) && waited() && this.open) await this.load();
         throw failure;
       }
-      if (!waited()) return;
+      if (!waited() || !this.open) return;
       this.approved();
       await this.load(`${name} liberada. O responsável já pode concluir a configuração.`);
-    }, (message) => { node('pilots-error').textContent = message === '' ? '' : `${name}: ${message}`; });
+    }, (message) => { node('pilots-error').textContent = message === '' || !this.open ? '' : `${name}: ${message}`; });
   }
 
   private render(items: WaitingPilot[], more: boolean): void {

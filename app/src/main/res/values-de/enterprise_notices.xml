@@ -46,6 +46,17 @@
     <string name="enterprise_notices_prices_title">ANP-Preise</string>
     <string name="enterprise_notices_prices_up">Der beobachtete Preis ist in der am %1$s beendeten ANP-Erhebung gestiegen.</string>
     <string name="enterprise_notices_prices_down">Der beobachtete Preis ist in der am %1$s beendeten ANP-Erhebung gesunken.</string>
+    <string name="enterprise_notices_suspension_title">Sperrung der Firma</string>
+    <string name="enterprise_notices_suspended">Abastevo hat die Firma gesperrt. %1$s.</string>
+    <string name="enterprise_notices_reactivated">Die Sperrung der Firma ist beendet.</string>
+    <string name="enterprise_notices_invitation_title">Einladung aufgehoben</string>
+    <string name="enterprise_notices_invitation">Eine von dir gesendete Einladung wurde nach fünf falschen Codes aufgehoben. Wenn die Person noch Zugang braucht, sende im Firmenportal eine neue.</string>
+    <string name="enterprise_notices_tenure_title">Fahrzeuge von Dritten</string>
+    <string name="enterprise_notices_tenure">Fahrzeuge oder Geräte von Dritten, die das geplante Ende erreicht haben: %1$s. Prüfe sie im Firmenportal.</string>
+    <string name="enterprise_notices_service_title">Überfällige Wartung</string>
+    <string name="enterprise_notices_service">Überfällig gewordene vorbeugende Wartungen: %1$s. Prüfe sie im Firmenportal.</string>
+    <string name="enterprise_notices_reading_title">Fahrzeug ohne Zählerstand</string>
+    <string name="enterprise_notices_reading">Wartungspläne mit einem Fahrzeug, dessen Zählerstand länger als die Frist der Firma fehlt: %1$s. Prüfe sie im Firmenportal.</string>
     <string name="enterprise_notices_other_title">Hinweis der Firma</string>
     <string name="enterprise_notices_other">Diese Version der App kennt diesen Hinweis noch nicht. Aktualisiere die App oder öffne das Firmenportal.</string>
 </resources>

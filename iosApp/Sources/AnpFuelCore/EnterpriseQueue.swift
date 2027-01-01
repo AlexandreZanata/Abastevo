@@ -141,8 +141,9 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     /// The departure checklist run the start names; absent in snapshots written before it was kept.
     public let departureRunId: String?
     public var lifecycle: [EnterpriseTripLifecycleFact]?
-    public var finishOperationId: String?
-    public var finishedAtMillis: Int64?
+    /// Set only by `recordFinish`.
+    public internal(set) var finishOperationId: String?
+    public internal(set) var finishedAtMillis: Int64?
     /// Logbook facts in recorded order; absent in snapshots written before iOS kept them.
     public internal(set) var events: [EnterpriseTripEventFact]?
     /// Optional so pre-submission logbooks still decode. Review reasons never enter the snapshot.
@@ -151,6 +152,8 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
     public let reviewWarningAccepted: Bool?
     var trackingJournal: EnterpriseTrackingJournal?
     public internal(set) var submissionOperationIds: [String]?
+    /// The route plan that the driver follows; absent in snapshots written before it was kept (BR-ROUTE-006).
+    public internal(set) var routePlan: EnterpriseRoutePlan?
 
     public var isOpen: Bool { localState == .running || localState == .paused }
 
@@ -172,6 +175,7 @@ public struct EnterpriseTripRecord: Codable, Equatable, Sendable, Identifiable {
         self.authorMembershipId = authorMembershipId
         self.reviewWarningAccepted = reviewWarningAccepted
         self.submissionOperationIds = nil
+        self.routePlan = nil
     }
 }
 

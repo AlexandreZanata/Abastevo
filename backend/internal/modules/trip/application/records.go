@@ -174,6 +174,9 @@ type TripView struct {
 	Handovers         []TripHandover
 	Timeline          []TripFact
 	TimelineTruncated bool
+	// ImplementIDs are the implements attached when the trip started
+	// (BR-FLEET-033), derived from the attachment periods.
+	ImplementIDs []string
 }
 
 // readings returns the values in use at the effective revision, or the stored

@@ -91,7 +91,7 @@
     <string name="enterprise_incident_theft">Diebstahl</string>
     <string name="enterprise_incident_fine">Bußgeldbescheid</string>
     <string name="enterprise_incident_other">Anderer Vorfall</string>
-    <string name="enterprise_incident_privacy">Beschreiben Sie nur das Fahrzeug. Lassen Sie Namen, Dokumente und Gesundheitsdaten weg.</string>
+    <string name="enterprise_incident_privacy">Beschreiben Sie, was mit dem Fahrzeug oder der Ladung passiert ist. Geben Sie keine Gesundheitsdaten von Personen an.</string>
     <string name="enterprise_incident_description">Was ist passiert?</string>
     <string name="enterprise_incident_position">Fahrzeugteil (optional)</string>
     <string name="enterprise_incident_question">Kann das Fahrzeug weiter genutzt werden?</string>
