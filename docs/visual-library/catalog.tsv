@@ -14954,3 +14954,4 @@ AV-014573	add	landing	renderer	guideIcons	landing/scripts/content/layouts.mjs
 AV-014574	add	landing	token	--divider	landing/static/assets/home-pair.css
 AV-014575	add	landing	token	--link	landing/static/assets/home-pair.css
 AV-014576	add	landing	token	--pad	landing/static/assets/home-pair.css
+AV-014577	add	landing	css	.hero .field input:placeholder-shown::-webkit-search-cancel-button	landing/static/assets/national-pump.css

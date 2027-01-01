@@ -105,8 +105,35 @@ def test_home(browser):
     assert not errors, errors
 
 
+def test_search_hint(browser):
+    page = browser.new_page(reduced_motion="reduce")
+    page.route("**/*", serve)
+    for locale in ("", "en/", "es/"):
+        page.goto(ORIGIN + "/" + locale)
+        query = page.locator(".lp-search input[name=q]")
+        for width in (320, 463, 913, 1024, 1586):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.evaluate("document.fonts.ready")
+            fits = query.evaluate("""field => {
+              const style = getComputedStyle(field, '::placeholder')
+              const hint = document.createElement('span')
+              Object.assign(hint.style, {
+                position: 'absolute', whiteSpace: 'nowrap', fontFamily: style.fontFamily,
+                fontSize: style.fontSize, fontWeight: style.fontWeight, letterSpacing: style.letterSpacing
+              })
+              hint.textContent = field.placeholder
+              document.body.appendChild(hint)
+              const needed = hint.getBoundingClientRect().width
+              hint.remove()
+              return needed <= field.clientWidth
+            }""")
+            assert fits, (locale, width)
+    page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         chrome = p.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
         test_home(chrome)
+        test_search_hint(chrome)
         chrome.close()
