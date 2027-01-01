@@ -127,3 +127,62 @@ func TestAQuoteAboveTheLimitNeedsAnotherPerson(t *testing.T) {
 		t.Fatal("return", status, out)
 	}
 }
+
+// BR-MAINT-022, BR-REV-007: the server of 3.1.117 writes a quote on the order
+// and no row in its history. An approval of the quote before it does not count.
+func TestAnApprovalDoesNotCountForAQuoteOfTheEarlierServer(t *testing.T) {
+	x := payableHTTP(t)
+	worker := func(role string) matrixPerson {
+		t.Helper()
+		v := matrixNewPerson(t, x.deviceFixtureState, x.router)
+		matrixAssign(t, x.deviceFixtureState, v, role, "ORG", "ACTIVE")
+		return v
+	}
+	admin, first, second := worker("ADMIN"), worker("FINANCE"), worker("FINANCE")
+	plantRow(t, x.f, `INSERT INTO org_approval_policies(org_id,revision,second_centavos,operation_id,changed_by) VALUES($1,1,100000,gen_random_uuid(),$2)`, x.org, x.owner.member)
+	const save, decide = "/maintenance/work-orders/save", "/maintenance/work-orders/review/decide"
+	approve := func(who matrixPerson, order string, revision int, cents int64) map[string]any {
+		t.Helper()
+		return x.ask(t, who, decide, advanceCommand(t, revision, map[string]any{"work_order_id": order, "decision": "APPROVE", "approved_cents": cents, "reason": "Synthetic approval"}), 200, "")["work_order"].(map[string]any)
+	}
+	for name, later := range map[string]struct {
+		cents int64
+		until any
+	}{"another total": {9_000_000, "2099-01-31"}, "another validity": {100_000, "2099-02-28"}, "no validity": {100_000, nil}} {
+		order := x.ask(t, x.owner, save, advanceCommand(t, 0, map[string]any{"action": "CREATE", "asset_id": x.vehicle.AssetID, "description": "Synthetic engine repair"}), 200, "")["result"].(map[string]any)["work_order_id"].(string)
+		x.ask(t, admin, save, advanceCommand(t, 1, map[string]any{"action": "QUOTE", "work_order_id": order, "selected_quote_cents": 100_000, "quote_valid_until": "2099-01-31"}), 200, "")
+		if got := approve(first, order, 2, 100_000); got["state"] != "QUOTED" {
+			t.Fatal(name, "the first approval", got)
+		}
+		// The QUOTE of 3.1.117: its statement and its command.
+		for _, statement := range []struct {
+			sql  string
+			args []any
+		}{
+			{`UPDATE org_work_orders SET state='QUOTED',reviewer_membership_id=NULL,reason='',selected_quote_cents=$3,quote_valid_until=$4,supplier_id=COALESCE($5::uuid,supplier_id),revision=revision+1 WHERE org_id=$1 AND id=$2`, []any{x.org, order, later.cents, later.until, nil}},
+			{`INSERT INTO org_f6_commands(org_id,scope_kind,operation_id,entity_id,request_hash,result_json)
+ VALUES($1,'maint.wo.save',gen_random_uuid(),$2::uuid,repeat('0',64),jsonb_build_object('work_order_id',$2::uuid,'state','QUOTED','revision',3,'selector_membership_id',$3::text))`, []any{x.org, order, admin.member}},
+		} {
+			if err := supplierAdminExec(t, x.f.Admin, x.org, statement.sql, statement.args...); err != nil {
+				t.Fatal(name, err)
+			}
+		}
+		listed := x.ask(t, first, "/maintenance/work-orders/review/list", map[string]any{"work_order_id": order}, 200, "")["work_orders"].([]any)[0].(map[string]any)
+		if a := listed["approvals"].(map[string]any); a["required"] != float64(2) || len(a["given"].([]any)) != 0 || a["open_to_you"] != true {
+			t.Error(name, "an approval of the quote before it", a)
+		}
+		// The earlier server cannot approve it with the one person who is left.
+		err := supplierAdminExec(t, x.f.Admin, x.org, `UPDATE org_work_orders SET state='APPROVED',approved_cents=selected_quote_cents,reviewer_membership_id=$3,revision=revision+1 WHERE org_id=$1 AND id=$2`, x.org, order, second.member)
+		var refused *pgconn.PgError
+		if !errors.As(err, &refused) || refused.ConstraintName != "org_approval_levels" {
+			t.Error(name, "the earlier server approved with one person", err)
+			continue
+		}
+		if got := approve(second, order, 3, later.cents); got["state"] != "QUOTED" {
+			t.Fatal(name, "one person approved it", got)
+		}
+		if got := approve(first, order, 3, later.cents); got["state"] != "APPROVED" || got["approved_cents"] != float64(later.cents) {
+			t.Fatal(name, "two people", got)
+		}
+	}
+}
