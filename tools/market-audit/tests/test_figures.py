@@ -190,6 +190,21 @@ class Lists(unittest.TestCase):
         found = rows(judge(change), "published-without-source")
         self.assertEqual([r["month"] for r in found], ["2026-05"])
 
+    def test_the_smaller_fleets_and_the_gaps_of_the_window(self):
+        def change(places, _):
+            history = places[CITY]["history"]
+            first, *_, last = history
+            history[first] = history[last] + 1
+            places[OTHER]["history"]["2026-05"] = None
+
+        report = judge(change)
+        self.assertEqual(report.figures["placesWithSmallerFleet"], 1)
+        self.assertEqual(report.figures["placesWithoutObservation"], {"2026-05": 1})
+        (months,) = (t for t in report.tables if t["title"] == "Months")
+        at = months["columns"].index("Places without observation")
+        gaps = {row[0]: row[at] for row in months["rows"]}
+        self.assertEqual(gaps, dict.fromkeys(gaps, 0) | {"2026-05": 1})
+
     def test_the_variation_that_should_be_there(self):
         def wrong(places, _):
             places[CITY]["monthly"]["delta"] += 1
