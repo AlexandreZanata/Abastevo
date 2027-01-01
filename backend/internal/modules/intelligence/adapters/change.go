@@ -13,12 +13,12 @@ import (
 
 // comparePrevious is IND-020: each indicator of the period against the same
 // number of days right before it, in the same scope and by the same method.
-func comparePrevious(ctx context.Context, tx pgx.Tx, q *intelligence.Queries, org string, w costWindow, includePending bool, values []app.KPIValueView, basis *app.KPIBasisView) (app.KPIValueView, error) {
+func comparePrevious(ctx context.Context, tx pgx.Tx, q *intelligence.Queries, org string, w costWindow, includePending bool, fuelings []intelligence.FuelMeasurementsRow, values []app.KPIValueView, basis *app.KPIBasisView) (app.KPIValueView, error) {
 	earlier, err := w.before()
 	if err != nil {
 		return app.KPIValueView{}, err
 	}
-	previous, err := periodValues(ctx, tx, q, org, earlier, includePending)
+	previous, err := periodValues(ctx, tx, q, org, earlier, includePending, fuelings)
 	if err != nil {
 		return app.KPIValueView{}, err
 	}

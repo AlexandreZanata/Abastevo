@@ -67,7 +67,11 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		values, err := periodValues(ctx, tx, queries, org, w, q.IncludePending)
+		fuelings, err := everyFueling(ctx, queries, org, w)
+		if err != nil {
+			return app.KPIOverviewView{}, err
+		}
+		values, err := periodValues(ctx, tx, queries, org, w, q.IncludePending, fuelings)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
@@ -76,7 +80,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 			return app.KPIOverviewView{}, err
 		}
 		if q.ComparePrevious {
-			change, err := comparePrevious(ctx, tx, queries, org, w, q.IncludePending, values, basis)
+			change, err := comparePrevious(ctx, tx, queries, org, w, q.IncludePending, fuelings, values, basis)
 			if err != nil {
 				return app.KPIOverviewView{}, err
 			}
