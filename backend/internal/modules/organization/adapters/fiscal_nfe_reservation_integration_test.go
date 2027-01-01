@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"maps"
 	"testing"
+	"time"
 
 	fiscal "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/adapters/nfe"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -78,6 +80,13 @@ func fiscalNFeReservation(t *testing.T, model string) {
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.Policy = (*nfeTestPolicy)(nil) },
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.Vault = nil },
 		func(w *fiscal.NFeWorker, _ *nfeCommand) { w.LeafDER = []byte("other synthetic leaf") },
+		// BR-FIS-006. A usable certificate that was not in the review.
+		func(w *fiscal.NFeWorker, _ *nfeCommand) {
+			key, der := nfeTestIdentity()
+			if w.LeafDER = renewedLeaf(key, []byte(der)); !nfe.CompatibleLeaf55(w.LeafDER, time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC)) {
+				t.Fatal("the renewed certificate must be usable")
+			}
+		},
 		// A matching hash cannot authorize a certificate the signer cannot use.
 		func(w *fiscal.NFeWorker, c *nfeCommand) {
 			w.LeafDER = []byte("unparseable approved signing credential")

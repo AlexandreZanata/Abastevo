@@ -55,6 +55,21 @@ func nfeTestLeafDER() []byte {
 	return []byte(der)
 }
 
+// renewedLeaf is a second usable certificate of the same key, as after a
+// renewal that nobody reviewed.
+func renewedLeaf(key *rsa.PrivateKey, der []byte) []byte {
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil
+	}
+	cert.SerialNumber = big.NewInt(3)
+	renewed, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
+	if err != nil {
+		return nil
+	}
+	return renewed
+}
+
 // Rebuild only goodsAt's two synthetic date/code combinations. An arbitrary
 // document, even with the right access key, cannot become a signing target.
 func nfeTestPreview(key string) []byte {
