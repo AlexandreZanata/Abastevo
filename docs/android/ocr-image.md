@@ -20,9 +20,16 @@ its heading must not revive suggestions or manual amounts. When the first
 full reading already identifies the document, keep that frame and its
 warnings and skip further recognition passes. A withdrawn offer or a
 line-specific notice alone cannot trigger that shortcut. Only a title
-identifies the document: it opens its line, stands above the first price,
+identifies the document. A top title opens its line, stands above the first price,
 is about as large as the fuel names and has no amount or percentage of its
-own. A sticker, a slogan, a small notice or a footer never removes the
+own. A two-line side title may identify a closed quote or tax breakdown
+when it stands immediately left of the first of at least three stacked
+fuel names. Both lines must match the explicit phrase and be comparable
+in size to the names. A zero in the final letter of COTAÇÃO is allowed
+only inside this phrase. A tax breakdown must also show repeated ICMS
+captions and percentages at the fuel rows. A current price heading,
+a separated caption or an amount in the title column vetoes the shortcut.
+A sticker, a slogan, a small notice or a footer never removes the
 prices of the board. When such text says that the amounts are no longer
 valid, as in "sem vigência", keep them for manual choice in every reading.
 "Preço anterior" beside an amount is about that amount only: it stays for

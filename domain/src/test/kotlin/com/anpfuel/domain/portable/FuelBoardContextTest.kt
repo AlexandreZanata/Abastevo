@@ -28,6 +28,41 @@ class FuelBoardContextTest {
         }
     }
 
+    @Test fun aTwoLineTitleInTheMarginCanIdentifyAnEntireClosedQuotationOrTaxTable() {
+        val captions = listOf("ETANOL", "GASOLINA", "DIESEL S10").mapIndexed { i, text ->
+            Token(text, 300, 110 + 160 * i, 523, 160 + 160 * i)
+        }
+        val amounts = listOf("4,32", "6,31", "6,89").mapIndexed { i, text ->
+            Token(text, 570, 100 + 160 * i, 695, 165 + 160 * i)
+        }
+        val tax = captions.map { Token("ICMS", it.left, it.top - 48, it.left + 94, it.top - 7) }
+        val rates = amounts.mapIndexed { i, value -> if (i == 0) value else value.copy(text = value.text + "%") }
+        val quote = listOf(Token("COTAÇÃ0", 39, 106, 220, 147), Token("ENCERRADA", 40, 150, 265, 190))
+        val report = listOf(Token("COMPOSIÇÃO", 30, 93, 260, 145), Token("TRIBUTÁRIA", 31, 144, 247, 185))
+        val current = captions + amounts
+        val active = FuelBoardOcr.associate(current)
+        assertEquals(3, active.rows.size)
+        for (doc in listOf(current + quote, current + quote.first().copy(text = "COTAÇÃO") + quote.last(),
+            captions + tax + rates + report)) {
+            val full = FuelBoardOcr.associate(doc.reversed())
+            assertTrue(full.nonOfferDocument)
+            assertTrue(full.rows.isEmpty())
+            assertTrue(FuelBoardOcr.reconcile(listOf(active, full)).rows.isEmpty())
+        }
+        val competing = Token("PREÇOS DE HOJE", 250, 10, 510, 52)
+        for (notice in listOf(report, quote.take(1), quote.drop(1), quote + competing,
+            quote + Token("2,99", 55, 217, 162, 259),
+            quote.map { it.copy(top = it.top + 330, bottom = it.bottom + 330) },
+            quote.map { it.copy(bottom = it.top + 10) },
+            listOf(quote.first(), quote.last().copy(top = 281, bottom = 321)))) {
+            val view = FuelBoardOcr.associate(current + notice)
+            assertFalse(view.nonOfferDocument, notice.toString())
+        }
+        assertFalse(FuelBoardOcr.associate(current + tax + report).nonOfferDocument)
+        assertFalse(FuelBoardOcr.associate(captions + rates + report).nonOfferDocument)
+        assertFalse(FuelBoardOcr.associate(offer + quote).nonOfferDocument)
+    }
+
     @Test fun aNonOfferDocumentVetoIsInvariantAcrossRedundantOfferReads() {
         val report = FuelBoardOcr.associate(offer + heading("HISTÓRICO DE PREÇOS") + heading("PIX"))
         val conditionalOffer = FuelBoardOcr.associate(offer + heading("PIX"))

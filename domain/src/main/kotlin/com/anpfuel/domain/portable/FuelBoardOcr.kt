@@ -371,6 +371,48 @@ object FuelBoardOcr {
             (names.isEmpty() || title.height >= names.map { it.height }.sorted()[names.size / 2] * 0.6)
     }
 
+    private val sideCaption = Regex("""^(?:GASOLINA|ETANOL|ALCOOL|DIESEL|GNV|GAS NATURAL)\b""")
+    private val priceHeading = Regex("""\bPRECOS?\b""")
+
+    /** A stacked, two-line margin heading must refer to the table, not to an offer or a sticker. */
+    private fun sideDocumentTitle(words: List<Token>): Boolean {
+        val start = words.singleOrNull {
+            it.text.length in 7..10 && it.text.startsWith("C", ignoreCase = true) &&
+                normalize(it.text) in sideTitles
+        } ?: return false
+        val tax = normalize(start.text) == "COMPOSICAO"
+        val second = if (tax) "TRIBUTARIA" else "ENCERRADA"
+        val end = words.singleOrNull { normalize(it.text) == second } ?: return false
+        if (abs(end.left - start.left) > start.height || end.top - start.bottom !in -start.height / 2..start.height ||
+            end.cy <= start.cy || words.any { priceHeading.containsMatchIn(normalize(it.text)) }
+        ) return false
+        val rows = words.filter {
+            !price.containsMatchIn(it.text) && sideCaption.containsMatchIn(normalize(it.text))
+        }.sortedBy { it.cy }.fold(mutableListOf<Token>()) { list, token ->
+            if (list.isEmpty() || token.cy - list.last().cy > token.height) list += token
+            list
+        }
+        if (rows.size !in 3..7) return false
+        val first = rows.first()
+        val size = rows.map { it.height }.sorted()[rows.size / 2]
+        if (minOf(start.height, end.height) < size * .55 || abs(start.cy - first.cy) > size * 1.3 ||
+            end.bottom >= rows[1].top || first.left - maxOf(start.right, end.right) !in 0..size * 2 ||
+            rows.any { abs(it.left - first.left) > size } || words.any {
+                it.right <= first.left && (price.containsMatchIn(it.text) || '%' in it.text)
+            }
+        ) return false
+        return rows.count { row ->
+            words.any {
+                it.left >= row.right && abs(it.cy - row.cy) <= size && price.containsMatchIn(it.text) &&
+                    (!tax || '%' in it.text)
+            } && (!tax || words.any {
+                normalize(it.text) == "ICMS" && abs(it.left - row.left) <= size &&
+                    row.top - it.bottom in -size / 4..size
+            })
+        } >= 2
+    }
+
+    private val sideTitles = setOf("COTACAO", "COTACA0", "COMPOSICAO")
     private val previousPrice = Regex("""\bPRECOS?\s+ANTERIOR(?:ES)?\b""")
 
     /** "PREÇO ANTERIOR 6,19" speaks only of the amounts on its line, or of the next amount when that is a separate box. */
@@ -661,7 +703,9 @@ object FuelBoardOcr {
 
     fun associate(input: List<Token>): Result {
         val prepared = prepareTokens(input)
-        if (prepared.any { nonOfferTitle.containsMatchIn(normalize(it.text)) && titlesTheBoard(it, prepared) }) {
+        if (prepared.any { nonOfferTitle.containsMatchIn(normalize(it.text)) && titlesTheBoard(it, prepared) } ||
+            sideDocumentTitle(prepared)
+        ) {
             return Result(emptyList(), prepared.any { warnsAboutPayment(normalize(it.text)) },
                 unresolved = true, nonOfferDocument = true)
         }

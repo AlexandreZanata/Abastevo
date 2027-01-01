@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "a61e58f3f15c",
+        "change": "26d4ea68ba68",
         "as": "pending",
-        "why": "Port verification of adjacent and overhead seven-segment prices, dark segment and decimal column checks, and the early non-offer document exit. Compare exact pairs, payment warnings and latency on the shared fixed datasets."
+        "why": "Port adjacent and overhead price displays, dark segments and decimal column checks, and the non-offer veto for top and two-line side headings. Verify exact pairs, review warnings and latency on the shared datasets."
       }
     },
     "rules-community": {
@@ -4107,7 +4107,7 @@
     {
       "unit": "rules-price-board",
       "state": "pending",
-      "what": "Port verification of adjacent and overhead seven-segment prices, dark segment and decimal column checks, and the early non-offer document exit. Compare exact pairs, payment warnings and latency on the shared fixed datasets.",
+      "what": "Port adjacent and overhead price displays, dark segments and decimal column checks, and the non-offer veto for top and two-line side headings. Verify exact pairs, review warnings and latency on the shared datasets.",
       "risk": "high",
       "since": "a8d82c812"
     },
