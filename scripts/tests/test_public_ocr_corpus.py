@@ -100,7 +100,7 @@ class PublicOcrCorpusTest(unittest.TestCase):
         }
         for split, count in (
             ("stress-development", 80), ("stress-held-out", 80), ("extended", 8), ("reserve", 32),
-            ("price-order", 3),
+            ("price-order", 3), ("fractions", 24),
         ):
             images, samples = runner["inputs"](split)
             self.assertEqual(len(samples), count)
@@ -114,6 +114,12 @@ class PublicOcrCorpusTest(unittest.TestCase):
                 self.assertEqual(sum(len(s["expected_rows"]) for s in samples), 9)
                 self.assertEqual(sum(s["conditional_required"] for s in samples), 1)
                 self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+            if split == "fractions":
+                self.assertEqual({s["file"] for s in samples}, {p.name for p in images.iterdir()})
+                self.assertEqual(sum(s["scenario"] == "raised-final-digit" for s in samples), 12)
+                self.assertEqual(sum(s["scenario"] == "two-decimal-control" for s in samples), 6)
+                self.assertEqual(sum(s["scenario"] == "normal-three-decimals" for s in samples), 4)
+                self.assertEqual(sum(s["scenario"] == "no-price" for s in samples), 2)
             self.assertTrue(hashes.isdisjoint(row["sha256"] for row in samples))
             hashes.update(row["sha256"] for row in samples)
             with tarfile.open(fileobj=io.BytesIO(runner["archive"](images, samples))) as archive:
@@ -129,5 +135,7 @@ class PublicOcrCorpusTest(unittest.TestCase):
                             self.assertIn(b"c2pa", data)
                         else:
                             self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+                    if split == "fractions":
+                        self.assertEqual(sample["image"]["bytes"], len(data))
                 self.assertEqual(len(archive.getmembers()), count)
-        self.assertEqual(len(hashes), 1512)
+        self.assertEqual(len(hashes), 1536)

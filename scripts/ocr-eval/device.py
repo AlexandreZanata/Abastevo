@@ -26,6 +26,7 @@ SPLITS = {
     "stress-held-out": ("ocr-eval/corpus/stress", "held-out", 80),
     "extended": ("ocr-scenes/extended", "challenge", 8),
     "reserve": ("ocr-eval/corpus/reserve", "held-out", 32),
+    "fractions": ("ocr-eval/corpus/fractions", "held-out", 24),
     "price-order": ("ocr-scenes/price-order", "challenge", 3),
 }
 
