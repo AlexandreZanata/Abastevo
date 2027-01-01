@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +51,9 @@ def failure(exc):
         return Failure(
             f"http-{exc.code}", 3 if exc.code in (408, 429) or exc.code >= 500 else 1
         )
-    if isinstance(exc, (URLError, ConnectionError, TimeoutError, HTTPException)):
+    if isinstance(
+        exc, (URLError, ConnectionError, TimeoutError, ssl.SSLError, HTTPException)
+    ):
         return Failure("unreachable", 3)
     if isinstance(exc, release.Coverage):
         return Failure("incomplete-output")

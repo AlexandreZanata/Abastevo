@@ -164,7 +164,7 @@ def run(args, health, today):
             ) != identity(inputs["sources"]):
                 raise sources.Failure("incomplete-output")
         except release.Coverage:
-            raise
+            raise  # `failure` has its own reason for it.
         except (KeyError, ValueError, TypeError, IndexError) as exc:
             raise sources.Failure("invalid-edition") from exc
         if same and release.content(data, meta) != release.unpack(
@@ -201,11 +201,18 @@ def markdown(health):
 
 
 def record(args, health):
-    args.health.parent.mkdir(parents=True, exist_ok=True)
-    release.replace(args.health, release.encode(health))
+    files = {args.health: release.encode(health)}
     if args.report:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        release.replace(args.report, markdown(health))
+        files[args.report] = markdown(health)
+    try:
+        for path, payload in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            release.replace(path, payload)
+    except OSError:
+        # A full disk can still lose the result of an earlier run.
+        for path in files:
+            path.unlink(missing_ok=True)
+        raise
 
 
 def origin(exc):

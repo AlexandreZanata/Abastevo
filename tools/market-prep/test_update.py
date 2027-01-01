@@ -1,8 +1,10 @@
 """Synthetic source health, selective acquisition and job isolation checks."""
 
+import errno
 import io
 import json
 import signal
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -76,6 +78,7 @@ class SelectionTests(unittest.TestCase):
             exc = HTTPError(BOOK, status, "private response", {}, None)
             self.assertEqual(sources.failure(exc).exit, expected)
         self.assertEqual(sources.failure(URLError("network")).exit, 3)
+        self.assertEqual(sources.failure(ssl.SSLError("bad record")).exit, 3)
         self.assertEqual(sources.failure(PermissionError("private path")).exit, 2)
         for error, code, reason in [
             (AttributeError("private row"), 2, "internal-error"),
@@ -640,6 +643,32 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(update.main(self.argv), 2)
                 status = json.loads(self.health.read_bytes())
                 self.assertEqual(status["reason"], "invalid-receipt")
+
+    def test_a_full_disk_does_not_leave_the_receipt_of_the_day_before(self):
+        report = self.health.with_suffix(".md")
+        for name in (self.health, report):
+            name.write_text("prepared")
+        for written in (0, 1, 2, 3):
+            real = release.replace
+            calls = iter([real] * written)
+
+            def replace(*args, calls=calls):
+                try:
+                    return next(calls)(*args)
+                except StopIteration:
+                    raise OSError(errno.ENOSPC, "PRIVATE") from None
+
+            with (
+                self.subTest(written=written),
+                patch("sources.collect", side_effect=URLError("")),
+                patch("release.replace", replace),
+                redirect_stderr(io.StringIO()) as errors,
+            ):
+                code = update.main([*self.argv, "--report", str(report)])
+                self.assertEqual(code, 2)
+                self.assertNotIn("PRIVATE", errors.getvalue())
+            for name in (self.health, report):
+                self.assertNotIn("prepared", name.read_text() if name.exists() else "")
 
     def test_a_run_that_is_stopped_leaves_its_own_receipt(self):
         code = (
