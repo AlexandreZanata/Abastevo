@@ -88,7 +88,9 @@ does not contain the failing row, a local filename or a URL.
   trail for raw labels.
 - The fuel file controls the RENAVAM total for each city and each
   unassigned geography independently. A duplicate fuel dimension or
-  difference fails validation. No fuel category is inferred for any
+  difference fails validation. One last row with only a count is the
+  [grand total](market-models.md#october-2026--two-official-universes) and
+  must equal the rows above it. No fuel category is inferred for any
   combined description. Compare the separate totals to the plated fleet
   and retain the count of differing areas in the metadata.
 

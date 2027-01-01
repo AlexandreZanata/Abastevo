@@ -412,14 +412,23 @@ struct Control<'a> {
     columns: Option<[usize; 4]>,
     seen: HashSet<(&'a str, String)>,
     totals: HashMap<&'a str, u64>,
+    closed: bool,
 }
 
 impl<'a> Control<'a> {
     fn observe(&mut self, geo: &'a Geography, row: &[String]) -> Result<()> {
-        if row.len() != CONTROL.len() {
+        if row.len() != CONTROL.len() || self.closed {
             return Err(Error::InvalidSchema);
         }
         if let Some([state, city, category, amount]) = self.columns {
+            // The table of August 2026 ends with its sum, without a label.
+            if [state, city, category].iter().all(|&i| row[i].is_empty()) {
+                self.closed = true;
+                if count(&row[amount])? != self.totals.values().sum::<u64>() {
+                    return Err(Error::Mismatch);
+                }
+                return Ok(());
+            }
             let key = location(geo, &row[state], &row[city])?;
             if row[category].is_empty() {
                 return Err(Error::InvalidSchema);
@@ -609,6 +618,41 @@ mod tests {
         );
         assert_eq!(check(&[(a, "3")]), Err(Error::Mismatch));
         assert_eq!(check(&[(a, "4"), (c, "8")]), Err(Error::Mismatch));
+    }
+
+    #[test]
+    fn accepts_only_a_last_unlabelled_row_with_the_sum_of_the_table() {
+        let geo = Geography::new().unwrap();
+        let data = sample(&geo, "MT;SORRISO;VW/GOL;2000;3\nMT;SINOP;VW/GOL;2000;4").unwrap();
+        let check = |rows: &[[&str; 4]]| {
+            let mut control = Control::default();
+            control.observe(&geo, &CONTROL.map(String::from))?;
+            for row in rows {
+                control.observe(&geo, &row.map(String::from))?;
+            }
+            control.verify(&data)
+        };
+        let a = ["MT", "SORRISO", "A", "3"];
+        let b = ["MT", "SINOP", "A", "4"];
+        let total = ["", "", "", "7"];
+        // The grand total is not a row of the table.
+        assert_eq!(check(&[a, b, total]), Ok(2));
+        for wrong in ["0", "6", "8", "14"] {
+            let row = ["", "", "", wrong];
+            assert_eq!(check(&[a, b, row]), Err(Error::Mismatch), "{wrong}");
+        }
+        assert_eq!(check(&[a, b, ["", "", "", "x"]]), Err(Error::InvalidCount));
+        // In another place, twice or with any label it is not a grand total.
+        let early = ["", "", "", "3"];
+        assert_eq!(check(&[a, early, b]), Err(Error::InvalidSchema));
+        assert_eq!(check(&[a, b, total, total]), Err(Error::InvalidSchema));
+        for labelled in [
+            ["Total", "", "", "7"],
+            ["", "Total", "", "7"],
+            ["", "", "Total", "7"],
+        ] {
+            assert_eq!(check(&[a, b, labelled]), Err(Error::InvalidLocation));
+        }
     }
 
     #[test]

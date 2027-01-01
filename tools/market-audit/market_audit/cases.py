@@ -205,6 +205,16 @@ def percent_label(value):
     return run
 
 
+def grand_total(extra=0, before=0):
+    """The sum of the fuel table in a row of its own, as in August 2026."""
+
+    def run(lines):
+        at = len(lines) - before
+        lines.insert(at, [None, None, None, sum(r[3] for r in lines[1:at]) + extra])
+
+    return run
+
+
 def without_percentages(lines):
     stop = next(i for i, r in enumerate(lines) if str(r[0]).startswith("Tabela 2"))
     return lines[:stop]
@@ -808,6 +818,28 @@ RENAVAM = (
         "models-control",
     ),
     Case(
+        "control-grand-total",
+        "supported",
+        "Unlabelled grand total after the last row, seen in August 2026",
+        rows("models-control", grand_total()),
+    ),
+    Case(
+        "control-grand-total-wrong",
+        "reject",
+        "Unlabelled last row that is not the sum of the rows above",
+        rows("models-control", grand_total(extra=1)),
+        "mismatch",
+        "models-control",
+    ),
+    Case(
+        "control-grand-total-inside",
+        "reject",
+        "Unlabelled sum with one more row below it",
+        rows("models-control", grand_total(before=1)),
+        "invalid_schema",
+        "models-control",
+    ),
+    Case(
         "control-other-address",
         "review",
         "The address of the fuel table names September",
@@ -852,23 +884,7 @@ def missing_label(value):
     return _label(lambda v: value if v == UNKNOWN else v)
 
 
-def grand_total(lines):
-    lines.append([None, None, None, sum(r[3] for r in lines[1:])])
-
-
 DEFECTS = (
-    Defect(
-        "control-grand-total",
-        "Unlabelled grand total after the last row of the fuel table",
-        rows("models-control", grand_total),
-        now="invalid_location",
-        wanted="same",
-        kind="models-control",
-        rule="Official file of August 2026",
-        impact="The August 2026 edition cannot be built. The next file may repeat it.",
-        priority="P1",
-        fix="models.rs, `control`: accept one last row that has only a count, and require it to equal the sum of the rows above.",
-    ),
     Defect(
         "coverage-previous-month",
         "Municipality absent from both workbooks of the comparison month",

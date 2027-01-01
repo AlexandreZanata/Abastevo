@@ -10,7 +10,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from support import HOME, READER, Case, needs_namespaces, needs_reader
+from support import HOME, INVENTED, READER, Case, needs_namespaces, needs_reader
 from test_replay import Replay
 
 from market_audit import admission, cases, matrix, synthetic
@@ -140,9 +140,12 @@ class Matrix(Case):
         args = ("matrix", "--reader", READER, "--output", self.out, "--case")
         for name, code, group in (
             ("new-year", 0, "fleet"),
-            ("missing-label-capitals", 1, "defects"),
+            ("invented", 1, "defects"),
         ):
-            with self.subTest(name):
+            with (
+                self.subTest(name),
+                unittest.mock.patch.object(matrix, "DEFECTS", (INVENTED,)),
+            ):
                 self.assertEqual(self.call(*args, name), code, self.stderr)
                 self.assertEqual(self.report()["subject"], {"groups": [group]})
                 self.assertEqual(list(self.result()), [name])
@@ -312,10 +315,12 @@ class KnownDefects(Case):
             "--group",
             "defects",
         )
-        self.assertEqual(self.call(*args), 1)
+        defects = (*cases.DEFECTS, INVENTED)
+        with unittest.mock.patch.object(matrix, "DEFECTS", defects):
+            self.assertEqual(self.call(*args), 1)
         self.assertEqual(self.classes(), {"known-defect"})
         notes = {r["type"]: r["note"] for r in self.rows()}
-        wanted = {d.name for d in (*cases.DEFECTS, *admission.DEFECTS)}
+        wanted = {d.name for d in (*defects, *admission.DEFECTS)}
         self.assertEqual(set(notes), wanted)
         for name, note in notes.items():
             self.assertTrue(note.startswith("reproduced"), f"{name}: {note}")

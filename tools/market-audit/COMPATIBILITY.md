@@ -74,7 +74,8 @@ before the change in the reader.
 
 | Situation | Current answer | Reproduction |
 |---|---|---|
-| A grand total without a label ends the fuel table. Official, August 2026 | refused, `invalid_location` | `one control-grand-total` |
+| A grand total without a label ends the fuel table. Official, August 2026 | accepted when it is the sum of the rows above | `one control-grand-total` |
+| The last row of the fuel table has only another number, or rows follow it | refused, `mismatch`, `invalid_schema` | `one control-grand-total-wrong`, `one control-grand-total-inside` |
 | Title with two months, or of a partial table | accepted | `one title-two-periods`, `one title-other-scope` |
 | No percentage table | accepted, the audit stays incomplete | `one percentages-absent` |
 | HTML with status 200 | stored, then refused by the reader | `one html-with-status-200`, `one archive-html` |
@@ -82,9 +83,7 @@ before the change in the reader.
 
 Evidence to accept a new layout: the official file and its digest, a synthetic
 case that fails before the change and passes after it, the same output digests
-for the editions already prepared, and `verify` on the new one. For the August
-case the last row must equal the sum of the rows above it. A row with only a
-number and another value must stay refused.
+for the editions already prepared, and `verify` on the new one.
 
 ## A month is missing
 

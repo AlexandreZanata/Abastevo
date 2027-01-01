@@ -60,6 +60,12 @@ residuals. A difference on even one key blocks preparation. Discard the fuel
 dimension after checking it for duplicates. The tool never estimates a
 model's fuel or a fuel's model mix.
 
+* **B-BR-MARKET-MODELS-01 · Grand total of the fuel table.** The last row may
+  carry only a count, without UF, municipality or fuel, when that count is
+  the sum of every row above it. It is checked and never added. Any other
+  value, a row after it or a label in it refuses the file. The official
+  August 2026 table ends this way.
+
 ## Rules version `renavam-brands-v1`
 
 The code table lives in [models.py](../../tools/market-prep/models.py). Read
