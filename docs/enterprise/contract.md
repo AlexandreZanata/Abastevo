@@ -10598,10 +10598,12 @@ operator path; it does not enable anything by itself.
   it happened is stored with `LATE_ENTRY`. It keeps its real instant and its
   place among the other fuelings. Approving it needs a note. The limit is 7
   days, and the company may choose from 0 to 90 in the finding settings. The
-  limit in force at the receipt decides, so a later change moves no warning. A
-  request without the limit keeps the stored one. Fuelings stored before this
-  rule have no warning. In a closed month it can be stored, but its approval is
-  refused with `PERIOD_LOCKED` until the month is reopened.
+  limit in force at the receipt decides, so a later change moves no warning,
+  not even of a fueling that still waits in the review of late work: the
+  settings keep each limit that ended, and when. A request without the limit
+  keeps the stored one. Fuelings stored before this rule have no warning. In a
+  closed month it can be stored, but its approval is refused with
+  `PERIOD_LOCKED` until the month is reopened.
 - **B-BR-EMP-744 — Link a fueling to a supplier (BR-FUEL-011..014, UC-FUEL-05).**
   Whoever maintains the suppliers for the whole organization may say which
   supplier in use is the place of a stored fueling, change it, or remove the
