@@ -525,22 +525,22 @@ mod tests {
     fn a_zero_is_real_only_in_a_very_small_place_or_after_a_zero() {
         let geo = Geography::new().unwrap();
         let full: History = std::array::from_fn(|i| Some(100 + i as u64));
-        let place = |before: u64, month: usize| {
+        let place = |before: u64, now: u64, month: usize| {
             let mut months: History = [Some(before); 13];
-            months[month] = Some(0);
+            months[month] = Some(now);
             comparable(&series([("5107925", full), ("5107909", months)]), &geo)
         };
         for month in 1..13 {
-            assert_eq!(place(VERY_SMALL, month), Ok(()));
-            assert_eq!(
-                place(VERY_SMALL + 1, month),
-                Err((month, Error::SuddenZero))
-            );
+            assert_eq!(place(10, 0, month), Ok(()));
+            assert_eq!(place(11, 0, month), Err((month, Error::SuddenZero)));
+            // A fall that leaves one vehicle is not a zero.
+            assert_eq!(place(5000, 1, month), Ok(()));
         }
         // A place without vehicles in the whole window.
-        assert_eq!(place(0, 12), Ok(()));
-        // A month without the place does not excuse the zero.
+        assert_eq!(place(0, 0, 12), Ok(()));
+        // Neither a month without the place nor an older zero excuses it.
         let mut months: History = [Some(50); 13];
+        months[0] = Some(0);
         months[5] = None;
         months[6] = Some(0);
         assert_eq!(
