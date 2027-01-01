@@ -14604,3 +14604,5 @@ AV-014363	add	portal	template	navLinks	backend/internal/modules/enterpriseexport
 AV-014364	add	portal	template	priceSource	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014365	add	portal	template	updated	backend/internal/modules/enterpriseexport/portalgen/templates.go
 AV-014366	add	admin-web	renderer	PilotsView.leave	admin-web/src/pilots.ts
+AV-005933	move	ios	swiftui-part	EnterpriseTripFieldCards.card	iosApp/Sources/AnpFuelShell/EnterpriseTripFieldViews.swift
+AV-014367	add	ios	swiftui-part	EnterpriseTripFieldCards.revision	iosApp/Sources/AnpFuelShell/EnterpriseTripFieldViews.swift
