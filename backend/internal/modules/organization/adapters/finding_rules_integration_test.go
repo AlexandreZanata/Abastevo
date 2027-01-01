@@ -222,9 +222,13 @@ func TestOneInvoiceOfManyFuelingsAsksOnceForEach(t *testing.T) {
 	}
 	x.decide(t, bought[20], "OPEN", "", 1, nil)
 	x.decide(t, bought[20], "REJECT", "Synthetic reason", 2, nil)
+	// A person kept the nearest pair of one more: the question goes one back.
+	plantRow(t, x.f, `INSERT INTO org_fueling_duplicate_decisions(org_id,fueling_id,other_id,revision,other_revision,opened_id,opened_sequence,reason,actor_membership_id,operation_id)
+		VALUES($1,$2,$3,1,1,$2,1,'Synthetic shared receipt',$4,$5)`, x.scope.OrgID().String(), min(bought[30], bought[31]), max(bought[30], bought[31]), x.owner.member, onboardingID(t))
 	x.detect(t)
 	got := x.findings(t)
-	for line, state := range map[string]string{question(19, 20): " SUPERSEDED", question(20, 21): " SUPERSEDED", question(19, 21): " OPEN", question(0, 1): " OPEN"} {
+	for line, state := range map[string]string{question(19, 20): " SUPERSEDED", question(20, 21): " SUPERSEDED", question(19, 21): " OPEN", question(0, 1): " OPEN",
+		question(30, 31): " SUPERSEDED", question(29, 31): " OPEN", question(31, 32): " OPEN"} {
 		if !strings.Contains(got, line+state) {
 			t.Errorf("want %s%s in\n%s", line, state, got)
 		}

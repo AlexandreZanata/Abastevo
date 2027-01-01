@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,15 @@ type detection struct {
 	// only limits the run to one type and one subject key: it answers whether
 	// that difference exists and withdraws nothing.
 	onlyType, onlySubject string
+	// fuel reads the measured fuelings once for the types that need them.
+	fuel func() (measuredFuel, error)
+}
+
+// measuredFuel is every fueling that entered a tank, in the order of the
+// consumption rules, with the instant of each one.
+type measuredFuel struct {
+	when   map[string]time.Time
+	events []intel.FuelMeasurement
 }
 
 type detected struct {
@@ -64,6 +74,7 @@ func detectTx(ctx context.Context, tx pgx.Tx, newID func() (string, error), d de
 	} else if err != nil {
 		return 0, 0, err
 	}
+	d.fuel = sync.OnceValues(func() (measuredFuel, error) { return measurements(ctx, q, d.org) })
 	var found []detected
 	evaluated, used := []string{}, []string{}
 	for _, kind := range rules.Enabled {
@@ -206,11 +217,11 @@ func incoherentReadings(ctx context.Context, q *intelligence.Queries, d detectio
 	}
 	broken := map[string]bool{}
 	if slices.ContainsFunc(rows, func(r intelligence.SuspectReadingsRow) bool { return len(r.FuelingIds) > 0 }) {
-		_, events, err := measurements(ctx, q, d.org)
+		fuel, err := d.fuel()
 		if err != nil {
 			return nil, false, err
 		}
-		broken = intel.SuspectReadingsInSpans(events)
+		broken = intel.SuspectReadingsInSpans(fuel.events)
 	}
 	out := make([]detected, 0, len(rows))
 	for _, r := range rows {
@@ -261,10 +272,11 @@ func tankMismatches(ctx context.Context, q *intelligence.Queries, d detection, _
 }
 
 func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detection, rules intelligence.FindingRulesRow) ([]detected, bool, error) {
-	when, events, err := measurements(ctx, q, d.org)
+	fuel, err := d.fuel()
 	if err != nil {
 		return nil, false, err
 	}
+	when, events := fuel.when, fuel.events
 	distance, _ := intel.ClosedIntervals(events)
 	hours, _ := intel.ClosedHourIntervals(events)
 	threshold, minimum := int(rules.OutlierThresholdPercent), int(rules.MinSampleIntervals)
@@ -292,6 +304,7 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 		return nil, false, err
 	}
 	out := make([]detected, 0, len(owners))
+	between := intel.SpanFuelings(events)
 	for _, r := range owners {
 		v := outliers[r.ID]
 		unit := "METRE"
@@ -299,7 +312,7 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 			unit = "SECOND"
 		}
 		interval := []string{spans[r.ID].OpenedBy}
-		for _, m := range intel.SpanFuelings(events, spans[r.ID]) {
+		for _, m := range between(spans[r.ID]) {
 			interval = append(interval, m.ID)
 		}
 		out = append(out, detected{signal: v.Signal, subject: "interval:" + r.ID, asset: v.AssetID, unit: r.UnitID, centre: r.CostCentreID, author: r.AuthorID, at: when[r.ID],
@@ -310,12 +323,10 @@ func consumptionOutliers(ctx context.Context, q *intelligence.Queries, d detecti
 	return out, complete, nil
 }
 
-// measurements reads every fueling that entered a tank, in the order of the
-// consumption rules, with the instant of each one.
-func measurements(ctx context.Context, q *intelligence.Queries, org string) (map[string]time.Time, []intel.FuelMeasurement, error) {
+func measurements(ctx context.Context, q *intelligence.Queries, org string) (measuredFuel, error) {
 	rows, err := q.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org})
 	if err != nil {
-		return nil, nil, err
+		return measuredFuel{}, err
 	}
 	when := make(map[string]time.Time, len(rows))
 	events := make([]intel.FuelMeasurement, 0, len(rows))
@@ -327,9 +338,9 @@ func measurements(ctx context.Context, q *intelligence.Queries, org string) (map
 		}
 	}
 	if err := tankGroups(ctx, q, org, events); err != nil {
-		return nil, nil, err
+		return measuredFuel{}, err
 	}
-	return when, events, nil
+	return measuredFuel{when: when, events: events}, nil
 }
 
 // raiseNamed evaluates one type over the records that its subject key names and

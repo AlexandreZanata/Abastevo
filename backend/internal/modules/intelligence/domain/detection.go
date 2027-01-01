@@ -1,7 +1,5 @@
 package domain
 
-import "slices"
-
 const (
 	baselineSpans = 6
 	// DefaultMinSample is how many closed intervals make a full sample while
@@ -63,28 +61,36 @@ func ConsumptionOutliers(spans []RatioInterval, thresholdPct, minSample int) []C
 	return out
 }
 
-// SpanFuelings names the fuelings after the opening one up to the closing one,
-// in the order of the events that made the span.
-func SpanFuelings(events []FuelMeasurement, span ConsumptionSpan) []FuelMeasurement {
-	from := slices.IndexFunc(events, func(m FuelMeasurement) bool { return m.ID == span.OpenedBy })
-	to := slices.IndexFunc(events, func(m FuelMeasurement) bool { return m.ID == span.ClosedBy })
-	if from < 0 || to <= from {
-		return nil
+// SpanFuelings names the fuelings of a span: after the opening one up to the
+// closing one, in the order of the events that made it. The places are found
+// once, because a company asks about many spans of the same events.
+func SpanFuelings(events []FuelMeasurement) func(ConsumptionSpan) []FuelMeasurement {
+	place := make(map[string]int, len(events))
+	for i, m := range events {
+		place[m.ID] = i
 	}
-	return events[from+1 : to+1]
+	return func(span ConsumptionSpan) []FuelMeasurement {
+		from, opened := place[span.OpenedBy]
+		to, closed := place[span.ClosedBy]
+		if !opened || !closed || to <= from {
+			return nil
+		}
+		return events[from+1 : to+1]
+	}
 }
 
 // SuspectReadingsInSpans names the fuelings whose suspect reading left a closed
 // consumption span without its figure (FT-002).
 func SuspectReadingsInSpans(events []FuelMeasurement) map[string]bool {
 	broken := map[string]bool{}
+	fuelings := SpanFuelings(events)
 	for _, hours := range []bool{false, true} {
 		spans, _ := ConsumptionSpans(events, hours)
 		for _, span := range spans {
 			if span.Reason != ReasonReadingSuspect {
 				continue
 			}
-			for _, m := range SpanFuelings(events, span) {
+			for _, m := range fuelings(span) {
 				if m.problem(hours) == ReasonReadingSuspect {
 					broken[m.ID] = true
 				}

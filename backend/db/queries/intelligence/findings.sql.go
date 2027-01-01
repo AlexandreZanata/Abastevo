@@ -701,40 +701,47 @@ func (q *Queries) SharedDocuments(ctx context.Context, arg SharedDocumentsParams
 }
 
 const SharedReceipts = `-- name: SharedReceipts :many
-WITH linked AS (
+WITH RECURSIVE linked AS (
  SELECT DISTINCT l.org_id,l.target_id AS fueling_id,CASE WHEN d.storage_state='STORED' THEN d.original_sha256 ELSE d.id::text END AS receipt
  FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
- WHERE l.org_id=$4::text::uuid AND l.target_kind='FUELING'
+ WHERE l.org_id=$2::text::uuid AND l.target_kind='FUELING'
 ),repeated AS (
  SELECT r.org_id,r.fueling_id,r.receipt FROM (SELECT linked.org_id, linked.fueling_id, linked.receipt,count(*) OVER(PARTITION BY linked.receipt) AS fuelings FROM linked) r WHERE r.fuelings>1
 ),accepted AS (
- SELECT r.receipt,f.org_id,f.id,f.asset_id,f.product,f.occurred_at,f.author_membership_id,f.unit_id,f.cost_centre_id,h.revision,
+ SELECT row_number() OVER(ORDER BY r.receipt,f.occurred_at,f.id) AS place,row_number() OVER(PARTITION BY r.receipt ORDER BY f.occurred_at,f.id)>1 AS follows,
+  f.org_id,f.id,f.asset_id,f.product,f.occurred_at,f.author_membership_id,f.unit_id,f.cost_centre_id,h.revision,
   COALESCE(h.corrected_quantity,f.quantity) AS quantity,COALESCE(h.corrected_paid_centavos,f.paid_centavos) AS paid
  FROM repeated r JOIN org_fuelings f ON (f.org_id,f.id)=(r.org_id,r.fueling_id) JOIN LATERAL (
   SELECT a.state,a.revision,a.corrected_quantity,a.corrected_paid_centavos FROM org_fueling_review_entries a
   WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
  ) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
- WHERE f.occurred_at<$5
+ WHERE f.occurred_at<$3
+),walk AS (
+ SELECT b.id,b.asset_id,b.product,b.occurred_at,b.author_membership_id,b.unit_id,b.cost_centre_id,b.revision,b.quantity,b.paid,
+  b.id AS first_id,b.occurred_at AS first_at,b.quantity AS first_quantity,b.paid AS first_paid,b.place,b.follows,true AS skipped
+ FROM accepted b WHERE b.occurred_at>=$4::timestamptz
+ UNION ALL
+ SELECT b.id,b.asset_id,b.product,b.occurred_at,b.author_membership_id,b.unit_id,b.cost_centre_id,b.revision,b.quantity,b.paid,
+  a.id,a.occurred_at,a.quantity,a.paid,a.place,a.follows,
+  (a.asset_id=b.asset_id AND a.product<>b.product AND b.occurred_at-a.occurred_at<=make_interval(mins=>$5::int)) OR EXISTS (
+   SELECT 1 FROM org_fueling_duplicate_decisions d WHERE d.org_id=a.org_id AND (d.fueling_id,d.other_id)=(LEAST(a.id,b.id),GREATEST(a.id,b.id))
+    AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN a.revision ELSE b.revision END,CASE WHEN a.id<b.id THEN b.revision ELSE a.revision END))
+ FROM walk b JOIN accepted a ON a.place=b.place-1 WHERE b.skipped AND b.follows
 )
-SELECT DISTINCT ON(b.occurred_at,b.id) a.id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
+SELECT DISTINCT ON(b.occurred_at,b.id) b.first_id::text AS first_id,b.id::text AS second_id,b.asset_id::text AS asset_id,b.author_membership_id::text AS author_id,
  COALESCE(b.unit_id::text,'')::text AS unit_id,COALESCE(b.cost_centre_id::text,'')::text AS cost_centre_id,
- a.occurred_at AS first_at,b.occurred_at AS second_at,b.product,b.quantity::bigint AS quantity,b.paid::bigint AS paid,
- a.quantity::bigint AS first_quantity,a.paid::bigint AS first_paid
-FROM accepted a JOIN accepted b ON a.receipt=b.receipt AND (a.occurred_at,a.id)<(b.occurred_at,b.id)
-WHERE b.occurred_at>=$1::timestamptz
- AND NOT (a.asset_id=b.asset_id AND a.product<>b.product AND b.occurred_at-a.occurred_at<=make_interval(mins=>$2::int))
- AND NOT EXISTS (
- SELECT 1 FROM org_fueling_duplicate_decisions d WHERE d.org_id=a.org_id AND (d.fueling_id,d.other_id)=(LEAST(a.id,b.id),GREATEST(a.id,b.id))
-  AND (d.revision,d.other_revision)=(CASE WHEN a.id<b.id THEN a.revision ELSE b.revision END,CASE WHEN a.id<b.id THEN b.revision ELSE a.revision END))
-ORDER BY b.occurred_at DESC,b.id,a.occurred_at DESC,a.id LIMIT $3
+ b.first_at::timestamptz AS first_at,b.occurred_at AS second_at,b.product,b.quantity::bigint AS quantity,b.paid::bigint AS paid,
+ b.first_quantity::bigint AS first_quantity,b.first_paid::bigint AS first_paid
+FROM walk b WHERE NOT b.skipped
+ORDER BY b.occurred_at DESC,b.id,b.first_at DESC,b.first_id LIMIT $1
 `
 
 type SharedReceiptsParams struct {
-	StartsAt      pgtype.Timestamptz `json:"starts_at"`
-	WindowMinutes int32              `json:"window_minutes"`
 	RowLimit      int32              `json:"row_limit"`
 	OrgID         string             `json:"org_id"`
 	EndsAt        pgtype.Timestamptz `json:"ends_at"`
+	StartsAt      pgtype.Timestamptz `json:"starts_at"`
+	WindowMinutes int32              `json:"window_minutes"`
 }
 
 type SharedReceiptsRow struct {
@@ -756,14 +763,16 @@ type SharedReceiptsRow struct {
 // FT-001. Two accepted fuelings that carry the same receipt: one document, or
 // two stored files with the same bytes (B-BR-EMP-843), at any distance in time.
 // Two products of one vehicle inside the window are one stop that shares its
-// receipt (BR-FUEL-001). One row for each later fueling, as above.
+// receipt (BR-FUEL-001). One row for each later fueling, as above. One invoice
+// may cover every fueling of a month, so the pairs of a receipt are never
+// listed: each later fueling walks back to the nearest one that is a question.
 func (q *Queries) SharedReceipts(ctx context.Context, arg SharedReceiptsParams) ([]SharedReceiptsRow, error) {
 	rows, err := q.db.Query(ctx, SharedReceipts,
-		arg.StartsAt,
-		arg.WindowMinutes,
 		arg.RowLimit,
 		arg.OrgID,
 		arg.EndsAt,
+		arg.StartsAt,
+		arg.WindowMinutes,
 	)
 	if err != nil {
 		return nil, err
@@ -867,20 +876,26 @@ func (q *Queries) SupersedeFindings(ctx context.Context, arg SupersedeFindingsPa
 }
 
 const SuspectReadings = `-- name: SuspectReadings :many
-SELECT r.id::text AS id,m.asset_id::text AS asset_id,m.kind,r.value,r.occurred_at,r.author_membership_id::text AS author_id,r.origin,s.flags,
+WITH suspect AS MATERIALIZED (
+ SELECT r.org_id,r.id,r.meter_id,m.asset_id,m.kind,r.value,r.occurred_at,r.occurred_submicro,r.author_membership_id,r.origin,s.flags
+ FROM org_meter_readings r
+ JOIN org_meters m ON (m.org_id,m.id)=(r.org_id,r.meter_id)
+ JOIN LATERAL (
+  SELECT x.state,x.flags FROM org_meter_reading_states x WHERE (x.org_id,x.meter_id,x.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY x.revision DESC LIMIT 1
+ ) s ON s.state='SUSPECT' AND s.flags && ARRAY['READING_BELOW_PREVIOUS','IMPLAUSIBLE_RATE']
+ WHERE r.org_id=$1::text::uuid AND r.occurred_at>=$2 AND r.occurred_at<$3
+ ORDER BY r.occurred_at DESC,r.id LIMIT $4
+)
+SELECT r.id::text AS id,r.asset_id::text AS asset_id,r.kind,r.value,r.occurred_at,r.author_membership_id::text AS author_id,r.origin,r.flags,
  COALESCE(p.id::text,'')::text AS previous_id,COALESCE(p.value,0)::bigint AS previous_value,p.occurred_at AS previous_at,
  COALESCE(n.id::text,'')::text AS next_id,COALESCE(n.value,0)::bigint AS next_value,n.occurred_at AS next_at,
- ARRAY(SELECT f.id::text FROM org_fuelings f WHERE (f.org_id,f.meter_id,f.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY f.id)::text[] AS fueling_ids,
+ ARRAY(SELECT f.id::text FROM org_fuelings f WHERE (f.org_id,f.asset_id,f.meter_id,f.reading_id)=(r.org_id,r.asset_id,r.meter_id,r.id) ORDER BY f.id)::text[] AS fueling_ids,
  ARRAY(SELECT t.id::text FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
-  WHERE (t.org_id,t.asset_id)=(r.org_id,m.asset_id) AND r.id IN(t.reading_id,e.reading_id) ORDER BY t.id)::text[] AS trip_ids,
+  WHERE (t.org_id,t.asset_id)=(r.org_id,r.asset_id) AND r.id IN(t.reading_id,e.reading_id) ORDER BY t.id)::text[] AS trip_ids,
  EXISTS(SELECT 1 FROM org_trips t LEFT JOIN org_trip_finishes e ON (e.org_id,e.trip_id)=(t.org_id,t.id)
   CROSS JOIN LATERAL (SELECT h.state FROM org_trip_review_entries h WHERE (h.org_id,h.trip_id)=(t.org_id,t.id) ORDER BY h.sequence DESC LIMIT 1) v
-  WHERE (t.org_id,t.asset_id)=(r.org_id,m.asset_id) AND r.id IN(t.reading_id,e.reading_id) AND v.state='APPROVED') AS approved_trip
-FROM org_meter_readings r
-JOIN org_meters m ON (m.org_id,m.id)=(r.org_id,r.meter_id)
-JOIN LATERAL (
- SELECT x.state,x.flags FROM org_meter_reading_states x WHERE (x.org_id,x.meter_id,x.reading_id)=(r.org_id,r.meter_id,r.id) ORDER BY x.revision DESC LIMIT 1
-) s ON s.state='SUSPECT' AND s.flags && ARRAY['READING_BELOW_PREVIOUS','IMPLAUSIBLE_RATE']
+  WHERE (t.org_id,t.asset_id)=(r.org_id,r.asset_id) AND r.id IN(t.reading_id,e.reading_id) AND v.state='APPROVED') AS approved_trip
+FROM suspect r
 LEFT JOIN LATERAL (
  SELECT q.id,q.value,q.occurred_at FROM org_meter_readings q
  WHERE (q.org_id,q.meter_id)=(r.org_id,r.meter_id) AND (q.occurred_at,q.occurred_submicro,q.id)<(r.occurred_at,r.occurred_submicro,r.id)
@@ -893,8 +908,7 @@ LEFT JOIN LATERAL (
   AND org_meter_reading_state(q.org_id,q.meter_id,q.id)='VALID'
  ORDER BY q.occurred_at,q.occurred_submicro,q.id LIMIT 1
 ) n ON true
-WHERE r.org_id=$1::text::uuid AND r.occurred_at>=$2 AND r.occurred_at<$3
-ORDER BY r.occurred_at DESC,r.id LIMIT $4
+ORDER BY r.occurred_at DESC,r.id
 `
 
 type SuspectReadingsParams struct {
@@ -926,7 +940,8 @@ type SuspectReadingsRow struct {
 
 // FT-002. The meter rules marked the reading and nobody decided it yet. The
 // valid readings around it, the fuelings and the trips that use it, and
-// whether one of those trips was approved.
+// whether one of those trips was approved. The newest ones are chosen first:
+// what stands around a reading is searched for these and no other.
 func (q *Queries) SuspectReadings(ctx context.Context, arg SuspectReadingsParams) ([]SuspectReadingsRow, error) {
 	rows, err := q.db.Query(ctx, SuspectReadings,
 		arg.OrgID,
