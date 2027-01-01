@@ -66,7 +66,9 @@ theorem removed_post_is_never_public_again (list : List Move) (p : Post) (gone :
     | hide => exact gone
     | restore => exact gone
 
-/-! ### Text of topics and comments. No theorem carries B-BR-FOR-06: editorials break it (blank body). -/
+/-! ### Text (B-BR-FOR-06)
+
+No theorem carries the rule: how the phone draws a text is outside this model, see its row. -/
 
 /-- `domain.ValidateTopicTitle`, `ValidateTopicBody` and `ValidateCommentBody`. -/
 def plain (limit : Nat) (raw : List Char) : Option (List Char) :=
@@ -89,6 +91,50 @@ theorem accepted_text_is_whole_and_bounded (limit : Nat) (raw kept : List Char) 
 /-- A text of spaces and line breaks is a missing text. -/
 theorem blank_text_is_refused (limit : Nat) (raw : List Char) (h : trim raw = []) : plain limit raw = none := by
   simp [plain, h]
+
+/-- The words of an editorial, a news item or a bulletin as they are kept. -/
+structure Words where
+  title : List Char
+  introduction : List Char
+  body : List Char
+  deriving DecidableEq
+
+/-- `AdminService.EditPost`: the outer spaces go, then `Post.Validate` reads the three texts. -/
+def written (title introduction body : List Char) : Option Words :=
+  if code 0 ∈ trim title ++ trim introduction ++ trim body then none
+  else if trim title = [] ∨ 120 < (trim title).length then none
+  else if 400 < (trim introduction).length ∨ 4000 < (trim body).length then none
+  else some ⟨trim title, trim introduction, trim body⟩
+
+/-- `Post.CheckText`, asked before a post is scheduled or published and when a public one is edited. -/
+def ready (kind : String) (w : Words) : Bool := kind != "EDITORIAL" || !w.body.isEmpty
+
+/-- What is kept is what the author wrote, inside every bound. A missing introduction is allowed. -/
+theorem kept_words_are_whole_and_bounded (title introduction body : List Char) (w : Words)
+    (h : written title introduction body = some w) :
+    w = ⟨trim title, trim introduction, trim body⟩ ∧ 1 ≤ w.title.length ∧ w.title.length ≤ 120 ∧
+      w.introduction.length ≤ 400 ∧ w.body.length ≤ 4000 ∧ code 0 ∉ w.title ++ w.introduction ++ w.body := by
+  unfold written at h
+  split at h
+  · simp at h
+  · next clean =>
+    split at h
+    · simp at h
+    · next title =>
+      split at h
+      · simp at h
+      · next long =>
+        cases h
+        simp only [not_or, Nat.not_lt] at title long
+        exact ⟨rfl, List.length_pos_iff.mpr title.1, title.2, long.1, long.2, clean⟩
+
+/-- Readers never meet an editorial made of a title and spaces. The other kinds carry no text of ours. -/
+theorem a_public_editorial_has_a_body (title introduction body : List Char) (w : Words)
+    (h : written title introduction body = some w) :
+    ready "EDITORIAL" w = true ↔ trim body ≠ [] := by
+  obtain ⟨same, _⟩ := kept_words_are_whole_and_bounded _ _ _ _ h
+  subst same
+  simp [ready]
 
 /-! ### Categories and regions (B-BR-FOR-07) -/
 
@@ -382,6 +428,23 @@ def plainCases : Array Json :=
       | some kept => Json.mkObj [("accepted", true), ("text", text kept)]
       | none => Json.mkObj [("accepted", false), ("text", "")])).toArray
 
+def writtenCases : Array Json :=
+  let one (kind : String) (title introduction body : List Char) : Json :=
+    vector (Json.mkObj
+      [("kind", kind), ("title", text title), ("introduction", text introduction), ("body", text body)])
+      (match written title introduction body with
+        | some w => Json.mkObj [("title", text w.title), ("introduction", text w.introduction), ("body", text w.body),
+            ("ready", ready kind w)]
+        | none => Json.null)
+  let blank : List Char := [' ', '\n', '\t']
+  let edge (limit : Nat) : List (List Char) :=
+    [blank, many limit 'x', many (limit + 1) 'x', ' ' :: many limit '⛽' ++ ['\n'], many (limit + 1) '⛽', ['a', code 0]]
+  (["EDITORIAL", "NEWS"].flatMap fun kind =>
+    [one kind "Title".toList [] "one\n\ntwo".toList, one kind "Title".toList "<b>x</b>".toList [],
+     one kind [] [] ['a']] ++
+      (edge 120).map (one kind · ['b'] ['c']) ++ (edge 400).map (one kind ['a'] · ['c']) ++
+      (edge 4000).map (one kind ['a'] ['b'] ·)).toArray
+
 def categoryCases : Array Json :=
   ((categories ++ ["", "fuels", "NEWS", "OTHER"]).map fun (c : String) =>
     vector (Json.mkObj [("category", c)]) (categories.contains c)).toArray
@@ -458,6 +521,7 @@ def agendaCases : Array Json :=
 def vectors : List Vectors :=
   [ ⟨"community/forum-public", ["B-BR-FOR-04", "B-BR-FOR-08"], publicCases⟩,
     ⟨"community/forum-text", ["B-BR-FOR-06"], plainCases⟩,
+    ⟨"community/forum-written", ["B-BR-FOR-06"], writtenCases⟩,
     ⟨"community/forum-category", ["B-BR-FOR-07"], categoryCases⟩,
     ⟨"community/forum-region", ["B-BR-FOR-07"], regionCases⟩,
     ⟨"community/forum-reaction", ["B-BR-FOR-17"], reactionCases⟩,

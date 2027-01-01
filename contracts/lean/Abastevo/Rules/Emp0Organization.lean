@@ -428,6 +428,7 @@ theorem assess_judged (state : State) (periods : List Period) (w : Work)
     | _ => simp at h
 
 /-- Work passes without a look only when every suspension was over before it and before its record was opened. -/
+@[rule "B-BR-EMP-70"]
 theorem work_passes_alone_only_outside_every_suspension (state : State) (periods : List Period) (w : Work)
     (h : assess state periods w = .allow) (p : Period) (known : p ∈ periods) :
     ∃ stop, p.stop = some stop ∧ stop ≤ w.declared ∧ ∀ opened, w.opened = some opened → stop ≤ opened := by
@@ -439,6 +440,7 @@ theorem work_passes_alone_only_outside_every_suspension (state : State) (periods
   | some stop => cases o : w.opened <;> simp_all
 
 /-- While a company is suspended nothing enters without a look. -/
+@[rule "B-BR-EMP-70"]
 theorem nothing_passes_alone_while_suspended (periods : List Period) (w : Work) :
     assess .suspended periods w ≠ .allow := by
   intro h
@@ -448,6 +450,7 @@ theorem nothing_passes_alone_while_suspended (periods : List Period) (w : Work) 
 
 /-- New work of a suspended company is refused: a record that the server did not know is only looked at when it was
 declared before the cause and arrived in the seven days, the last second included. -/
+@[rule "B-BR-EMP-70"]
 theorem new_work_needs_an_earlier_time_and_the_seven_days (periods : List Period) (w : Work) (p : Period)
     (known : p ∈ periods) (still : p.stop = none) (new : w.opened = none) (state : State)
     (h : assess state periods w = .allow ∨ assess state periods w = .review) :
@@ -463,6 +466,7 @@ theorem new_work_needs_an_earlier_time_and_the_seven_days (periods : List Period
     omega
 
 /-- The end of the suspension does not turn what happened inside it into ordinary work. -/
+@[rule "B-BR-EMP-70"]
 theorem work_done_while_suspended_never_passes_alone_later (state : State) (periods : List Period) (w : Work)
     (p : Period) (stop : Nat) (known : p ∈ periods) (ended : p.stop = some stop) (inside : w.declared < stop) :
     assess state periods w ≠ .allow := by

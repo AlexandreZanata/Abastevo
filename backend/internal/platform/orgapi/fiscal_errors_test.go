@@ -38,3 +38,17 @@ func TestGoodsPreviewRefusalIsRegistered(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-FIS-104: only the four RTC codes, each at most once.
+func TestIncompleteRTCIsRegistered(t *testing.T) {
+	w := httptest.NewRecorder()
+	WriteError(w, httptest.NewRequest("POST", "/", nil), IncompleteRTC([]string{"nbs", "operation", "cst", "classification"}))
+	if w.Code != 422 || strings.Count(w.Body.String(), `"code":"REQUIRED"`) != 4 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for _, fields := range [][]string{nil, {"120012000"}, {"nbs", "nbs"}, {"unit_id"}, {"nbs", "operation", "cst", "classification", "nbs"}} {
+		if IncompleteRTC(fields) != Unavailable {
+			t.Fatal("an unregistered refusal was accepted", fields)
+		}
+	}
+}

@@ -357,6 +357,7 @@ func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.G
 const busyRetry = 2 * time.Second
 
 func mapped(err error, permission string) error {
+	var rtc app.RTCMissing
 	switch {
 	case err == nil:
 		return nil
@@ -382,6 +383,8 @@ func mapped(err error, permission string) error {
 		return orgapi.PartyValidation("buyer", "PARTY_ERASED")
 	case errors.Is(err, app.ErrPartySupplier):
 		return orgapi.PartyValidation("supplier_id", "NOT_MATCHING")
+	case errors.As(err, &rtc):
+		return orgapi.IncompleteRTC(rtc.Fields)
 	case errors.Is(err, app.ErrInvalid), errors.Is(err, ledger.ErrInvalid), errors.Is(err, cash.ErrInvalid):
 		return orgapi.ValidationFailed
 	// These come first because most of them are also conflicts (B-BR-FIS-148).

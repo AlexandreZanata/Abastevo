@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fiscalissuance/domain/product"
@@ -164,6 +166,40 @@ func TestDocumentAssessment(t *testing.T) {
 	simples.Layout = ItemsSimplesV1
 	if changed.Valid() || simples.Valid() {
 		t.Fatal("assessment used for another document")
+	}
+	// The amount stays the same, so only the item itself tells the two apart.
+	for name, change := range map[string]func(*Document){
+		"sku":         func(d *Document) { d.Items[1].SKU = "ITEM-9" },
+		"ncm":         func(d *Document) { d.Items[1].Profile.NCM = "94036000" },
+		"description": func(d *Document) { d.Items[1].Profile.Description = "Outra mesa" },
+		"gtin":        func(d *Document) { d.Items[1].Profile.GTIN = "00203043" },
+		"unit":        func(d *Document) { d.Items[1].Unit = "KG" },
+		"quantity":    func(d *Document) { d.Items[1].QuantityMilli = 2000 },
+		"day":         func(d *Document) { d.Head.IssuedAt = d.Head.IssuedAt.AddDate(0, 0, -1) },
+		"order":       func(d *Document) { slices.Reverse(d.Items) },
+	} {
+		other := d
+		other.Items = slices.Clone(d.Items)
+		change(&other)
+		stale := other.Assessment
+		if other.Valid() || other.AccessKey() != "" {
+			t.Errorf("%s: a changed document kept the old taxes", name)
+		}
+		if other.Assessment, err = Assess(other, rates(t, false), classes, tax.DutiesMet, tax.HalfUp); err != nil || !other.Valid() || other.Assessment == stale {
+			t.Errorf("%s: a new assessment refused: %v", name, err)
+		}
+	}
+	// The assessment keeps its own copy of the items.
+	d.Items[1].SKU = "ITEM-9"
+	if d.Valid() {
+		t.Fatal("a change in place kept the old taxes")
+	}
+	d.Items[1].SKU = "ITEM-1"
+	if !d.Valid() {
+		t.Fatal("the assessed items were refused")
+	}
+	if text := fmt.Sprintf("%v %+v %#v", *a, a, *a); strings.Contains(text, "ITEM") || strings.Contains(text, "mesa") {
+		t.Fatal("unredacted assessment", text)
 	}
 	for name, run := range map[string]func() (*Assessment, error){
 		"in total":    func() (*Assessment, error) { return Assess(d, rates(t, true), classes, tax.DutiesMet, tax.HalfUp) },

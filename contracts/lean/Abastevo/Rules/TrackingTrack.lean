@@ -11,6 +11,8 @@ of the sampler of the phone (`Emp5Sampler`), of the intake (`Emp4Batch`), of the
 
 namespace Abastevo.TrackingTrack
 
+open Lean (Json toJson)
+
 /-! ### Approximate positions (BR-GPS-007 and 037) -/
 
 /-- A position that was recorded only under an approximate permission is stored as approximate, whatever the phone says
@@ -58,7 +60,7 @@ theorem an_approximate_recording_measures_no_way (i : Input) (r : Result) (h : i
 open CoreFleet in
 /-- A fence sees only precise positions: with any number of approximate or inaccurate ones in between, it tells exactly
 the same crossings at the same instants. With no precise one it tells nothing. -/
-@[rule "BR-GPS-007" "BR-GPS-037"]
+@[rule "BR-GPS-007" "BR-GPS-037" "B-BR-EMP-567"]
 theorem a_fence_sees_only_precise_positions (g : Fence) (now : Nat) (s : Side) (fixes : List Seen) :
     watch g now s fixes = watch g now s (fixes.filter (·.precise)) := by
   induction fixes generalizing s with
@@ -74,7 +76,7 @@ theorem a_fence_sees_only_precise_positions (g : Fence) (now : Nat) (s : Side) (
 open CoreFleet in
 /-- Each crossing has the instant of its position and says whether it is too late for an alert: exactly when it was
 found more than half an hour after the position. It is kept in both cases. -/
-@[rule "BR-GPS-037"]
+@[rule "BR-GPS-037" "B-BR-EMP-567"]
 theorem a_late_crossing_is_kept_without_an_alert (g : Fence) (now : Nat) (s : Side) (fixes : List Seen) (e : Event)
     (h : e ∈ watch g now s fixes) :
     (∃ f ∈ fixes, f.precise = true ∧ f.time = e.time) ∧ (e.late = true ↔ e.time + 1800 < now) := by
@@ -90,6 +92,86 @@ theorem a_late_crossing_is_kept_without_an_alert (g : Fence) (now : Nat) (s : Si
       all_goals simp only [List.mem_singleton, List.not_mem_nil] at here
       all_goals subst here; simp
     · exact ih _ later
+
+/-! ### The shape of a fence (B-BR-EMP-567) -/
+
+/-- A corner on a flat grid. The code measures in metres around the first corner. -/
+abbrev Corner := Int × Int
+
+/-- Which side of the line from `o` to `a` holds `b`: positive, negative, or zero on the line. -/
+def turn (o a b : Corner) : Int := (a.1 - o.1) * (b.2 - o.2) - (a.2 - o.2) * (b.1 - o.1)
+
+def between (a b p : Corner) : Bool :=
+  decide (min a.1 b.1 ≤ p.1 ∧ p.1 ≤ max a.1 b.1 ∧ min a.2 b.2 ≤ p.2 ∧ p.2 ≤ max a.2 b.2)
+
+def opposite (a b : Int) : Bool := decide ((0 < a ∧ b < 0) ∨ (a < 0 ∧ 0 < b))
+
+/-- `segmentsIntersect`: two edges cross, or one touches the other. -/
+def meet (a b c d : Corner) : Bool :=
+  opposite (turn c d a) (turn c d b) && opposite (turn a b c) (turn a b d)
+    || turn c d a == 0 && between c d a || turn c d b == 0 && between c d b
+    || turn a b c == 0 && between a b c || turn a b d == 0 && between a b d
+
+def corner (c : List Corner) (i : Nat) : Corner := c.getD (i % c.length) (0, 0)
+
+/-- Two edges that are not neighbours meet. Edge `i` goes from corner `i` to the next one. -/
+def tangled (c : List Corner) : Bool :=
+  (List.range c.length).any fun i => (List.range c.length).any fun j =>
+    decide (i < j) && (i + 1) % c.length != j && (j + 1) % c.length != i &&
+      meet (corner c i) (corner c (i + 1)) (corner c j) (corner c (j + 1))
+
+/-- An edge without length. -/
+def still (c : List Corner) : Bool := (List.range c.length).any fun i => corner c i == corner c (i + 1)
+
+/-- Twice the area, with the sign of the direction in which the corners go. -/
+def area (c : List Corner) : Int :=
+  ((List.range c.length).map fun i => (corner c i).1 * (corner c (i + 1)).2 - (corner c (i + 1)).1 * (corner c i).2).sum
+
+inductive Shape
+  | circle (radius : Int)
+  | polygon (corners : List Corner)
+
+/-- `GeofenceSpec.Validate`, the part about the drawing. -/
+def drawn : Shape → Bool
+  | .circle radius => decide (50 ≤ radius ∧ radius ≤ 50000)
+  | .polygon c => decide (3 ≤ c.length ∧ c.length ≤ 100) && !still c && area c != 0 && !tangled c
+
+/-- A circle has 50 m to 50 km and a polygon 3 to 100 corners, with some area. -/
+@[rule "B-BR-EMP-567"]
+theorem a_fence_has_a_size (s : Shape) (ok : drawn s = true) :
+    match s with
+    | .circle radius => 50 ≤ radius ∧ radius ≤ 50000
+    | .polygon c => 3 ≤ c.length ∧ c.length ≤ 100 ∧ area c ≠ 0 := by
+  cases s with
+  | circle radius => simpa [drawn] using ok
+  | polygon c =>
+    simp only [drawn, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at ok
+    exact ⟨ok.1.1.1.1, ok.1.1.1.2, ok.1.2⟩
+
+/-- The border never passes twice by one corner: the test of the edges sees it even when no two of them cross. -/
+@[rule "B-BR-EMP-567"]
+theorem no_corner_is_used_twice (c : List Corner) (ok : drawn (.polygon c) = true) (i j : Nat) (before : i < j)
+    (inside : j < c.length) : corner c i ≠ corner c j := by
+  intro same
+  simp only [drawn, Bool.and_eq_true, Bool.not_eq_true'] at ok
+  have moving : ∀ k, k < c.length → corner c k ≠ corner c (k + 1) := fun k small equal => by
+    have : still c = true := List.any_eq_true.mpr ⟨k, List.mem_range.mpr small, by simpa using equal⟩
+    simp [this] at ok
+  have wrap : ∀ k, corner c k = corner c (k % c.length) := fun k => by simp [corner]
+  by_cases next : (i + 1) % c.length = j
+  · exact moving i (by omega) (by rw [wrap (i + 1), next]; exact same)
+  by_cases last : (j + 1) % c.length = i
+  · exact moving j inside (by rw [wrap (j + 1), last]; exact same.symm)
+  have touch : ∀ a b d : Corner, meet a b a d = true := fun a b d => by
+    have on : turn a d a = 0 := by simp [turn]
+    have edge : between a d a = true := by simp only [between, decide_eq_true_eq]; omega
+    simp [meet, on, edge]
+  have : tangled c = true := by
+    refine List.any_eq_true.mpr ⟨i, List.mem_range.mpr (by omega), ?_⟩
+    refine List.any_eq_true.mpr ⟨j, List.mem_range.mpr inside, ?_⟩
+    rw [← same]
+    simp [before, next, last, touch]
+  simp [this] at ok
 
 /-! ### The filter and the pace of the phone (BR-GPS-017, 018 and 019) -/
 
@@ -515,6 +597,35 @@ theorem the_quality_follows_the_coverage (i : Input) (valid : i.valid = true) (r
 
 end
 
-def vectors : List Vectors := []
+/-! ### Cases -/
+
+def shapeCases : Array Json :=
+  let circle (radius : Int) : Json := vector (Json.mkObj [("radius", radius)]) (drawn (.circle radius))
+  let polygon (c : List Corner) : Json :=
+    vector (Json.mkObj [("corners", toJson (c.map fun p => [p.1, p.2]))]) (drawn (.polygon c))
+  -- `n` corners of a comb: one side goes along a line, the other comes back above it.
+  let comb (n : Nat) : List Corner :=
+    let half := n / 2
+    (List.range half).map (fun (i : Nat) => ((i : Int), (0 : Int))) ++
+      ((List.range (n - half)).reverse.map fun (i : Nat) => ((i : Int), (2 : Int) + (i % 2 : Nat)))
+  let shapes : List (List Corner) :=
+    [ [(0, 0), (4, 0), (4, 4), (0, 4)], [(0, 4), (4, 4), (4, 0), (0, 0)], [(0, 0), (4, 0), (0, 4)],
+      -- a bow tie, a flat line, a corner repeated, a spike and a corner that is met twice
+      [(0, 0), (4, 4), (4, 0), (0, 4)], [(0, 0), (4, 4), (8, 8)], [(0, 0), (0, 0), (4, 0), (4, 4)],
+      [(0, 0), (4, 0), (4, 4), (0, 0)], [(0, 0), (8, 0), (4, 0), (4, 4)], [(8, 0), (4, 0), (4, 4), (0, 0)],
+      [(0, 0), (4, 0), (4, 4), (8, 4), (8, 8), (4, 4), (0, 4)],
+      -- an edge that touches the middle of another one, and a shape that turns inwards without touching
+      [(0, 0), (8, 0), (8, 8), (4, 0), (0, 8)], [(4, 0), (0, 8), (0, 0), (8, 0), (8, 8)],
+      [(0, 8), (0, 0), (8, 0), (8, 8), (4, 0)],
+      [(0, 0), (8, 0), (8, 8), (4, 1), (0, 8)],
+      -- two edges that cross and leave some area, in both directions: the bow tie above has none and says nothing here
+      [(0, 0), (8, 0), (2, 6), (6, 6)], [(6, 6), (2, 6), (8, 0), (0, 0)], [(8, 0), (2, 6), (6, 6), (0, 0)],
+      -- a spike that only the end of an edge touches
+      [(4, 4), (4, 0), (8, 0), (0, 0)], [(8, 0), (0, 0), (4, 4), (4, 0)],
+      [], [(0, 0)], [(0, 0), (4, 0)] ]
+  ([49, 50, 51, 200, 49999, 50000, 50001, 0, -200].map circle ++
+    (shapes ++ [3, 32, 33, 99, 100, 101].map comb).map polygon).toArray
+
+def vectors : List Vectors := [⟨"tracking/fence-shape", ["B-BR-EMP-567"], shapeCases⟩]
 
 end Abastevo.TrackingTrack

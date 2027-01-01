@@ -1,12 +1,7 @@
 import Abastevo.Kernel.Contract
 
 /-! What the electric energy of one car says (`docs/product/ev/README.md`, B-BR-EV-17 and -18). Energy is Wh, money
-is centavos and distance is metres.
-
-The two functions of B-BR-EV-18 do what the theorems say, but the monthly reports of this tree call the second one with
-the sum of the amounts that are known: a charge without an amount is left out and the cost still looks complete.
-`monthly` is the corrected report (`charge-cost-missing`). It has no cases, and the theorems of B-BR-EV-18 carry no
-rule, until that correction is in the tree. -/
+is centavos and distance is metres. -/
 
 namespace Abastevo.VehiclesMetrics
 
@@ -64,6 +59,7 @@ theorem a_value_needs_a_complete_matched_window (i : Interval) (wh cents : Int �
 
 /-- A car that burned fuel and charged in the same distance gets no value for one of them: no kilometre is given to
 the battery or to the tank without evidence. -/
+@[rule "B-BR-EV-18"]
 theorem a_shared_distance_is_not_split (i : Interval) (h : i.mixed = true) (wh cents : Int × Int) :
     i.compute ≠ .perKm wh cents := by
   unfold Interval.compute
@@ -81,6 +77,7 @@ def combined (fuel charge metres : Int) : Cost :=
   else .known (fuel + charge) metres
 
 /-- The cost of the car is the fuel and the charging together, each once, over the one distance that both share. -/
+@[rule "B-BR-EV-18"]
 theorem fuel_and_charging_count_once_over_one_distance (fuel charge metres total over : Int)
     (h : combined fuel charge metres = .known total over) : total = fuel + charge ∧ over = metres ∧ 0 < metres := by
   unfold combined at h
@@ -92,10 +89,30 @@ theorem one_source_alone_is_the_whole_cost (paid metres : Int) : combined paid 0
   have zero : fits maxMoney 0 = true := by decide
   unfold combined; simp [zero]
 
-/-- The cost of a month in the corrected reports: each fuel purchase has its amount, a charge may have none. -/
-def monthly (fuels : List Nat) (charges : List (Option Nat)) (metres : Int) : Cost :=
-  if charges.any (·.isNone) then .unknown "charge-cost-missing"
-  else combined fuels.sum (charges.filterMap id).sum metres
+/-- What the diary of one car holds in a month. -/
+structure Month where
+  /-- What each fuel purchase cost. -/
+  fuels : List Nat := []
+  /-- What each charge cost, or nothing when the driver did not say. -/
+  charges : List (Option Nat) := []
+  /-- Shown apart: whether the amount of a charge holds them is not known. -/
+  fees : Nat := 0
+  expenses : Nat := 0
+  metres : Int := 300000
+  noOdometer : Bool := false
+  gap : Bool := false
+  segment : Bool := false
+
+/-- `Store.BuildReport`, the cost of the car for each km. -/
+def Month.cost (m : Month) : Cost :=
+  if m.noOdometer then .unknown "odometer-missing"
+  else if m.gap then .unknown "declared-fill-gap"
+  else if m.segment then .unknown "odometer-segment-boundary"
+  else if m.charges.any (·.isNone) then .unknown "charge-cost-missing"
+  else combined m.fuels.sum (m.charges.filterMap id).sum m.metres
+
+/-- `Store.BuildReport`, the consumption of each source: one distance for both has no value for either. -/
+def Month.shared (m : Month) : Bool := !m.fuels.isEmpty && !m.charges.isEmpty
 
 theorem sum_of_known : (charges : List (Option Nat)) → (∀ c ∈ charges, c ≠ none) →
     ∃ all : List Nat, charges = all.map some ∧ (charges.filterMap id).sum = all.sum
@@ -106,25 +123,35 @@ theorem sum_of_known : (charges : List (Option Nat)) → (∀ c ∈ charges, c �
     exact ⟨n :: all, by simp [same], by simp [sum]⟩
 
 /-- A cost per km exists only when every charge of the month says what it cost, and then it holds all of them: the
-known part is never shown as if it were the whole. -/
-theorem a_month_is_whole_or_unknown (fuels : List Nat) (charges : List (Option Nat)) (metres total over : Int)
-    (h : monthly fuels charges metres = .known total over) :
-    ∃ all : List Nat, charges = all.map some ∧ total = fuels.sum + all.sum ∧ over = metres ∧ 0 < metres := by
-  unfold monthly at h
-  split at h
-  · contradiction
-  · rename_i whole
-    have each : ∀ c ∈ charges, c ≠ none := by
-      rintro _ m rfl
-      exact whole (List.any_eq_true.mpr ⟨none, m, rfl⟩)
-    obtain ⟨all, same, sum⟩ := sum_of_known charges each
-    obtain ⟨a, b, c⟩ := fuel_and_charging_count_once_over_one_distance _ _ _ _ _ h
-    exact ⟨all, same, by rw [a, sum], b, c⟩
+known part is never shown as if it were the whole. Fees and other expenses are not in it. -/
+@[rule "B-BR-EV-18"]
+theorem a_month_is_whole_or_unknown (m : Month) (total over : Int) (h : m.cost = .known total over) :
+    ∃ all : List Nat, m.charges = all.map some ∧ total = m.fuels.sum + all.sum ∧ over = m.metres ∧ 0 < m.metres ∧
+      m.noOdometer = false ∧ m.gap = false ∧ m.segment = false := by
+  unfold Month.cost at h
+  split at h; · contradiction
+  rename_i odometer
+  split at h; · contradiction
+  rename_i gap
+  split at h; · contradiction
+  rename_i segment
+  split at h; · contradiction
+  rename_i whole
+  have each : ∀ c ∈ m.charges, c ≠ none := by
+    rintro _ i rfl
+    exact whole (List.any_eq_true.mpr ⟨none, i, rfl⟩)
+  obtain ⟨all, same, sum⟩ := sum_of_known m.charges each
+  obtain ⟨a, b, c⟩ := fuel_and_charging_count_once_over_one_distance _ _ _ _ _ h
+  exact ⟨all, same, by rw [a, sum], b, c, by simpa using odometer, by simpa using gap, by simpa using segment⟩
 
 /-- One charge without an amount hides the number, whatever the others say. -/
-theorem one_silent_charge_leaves_the_month_unknown (fuels : List Nat) (before after : List (Option Nat))
-    (metres : Int) :
-    monthly fuels (before ++ none :: after) metres = .unknown "charge-cost-missing" := by simp [monthly]
+@[rule "B-BR-EV-18"]
+theorem one_silent_charge_leaves_the_month_unknown (m : Month) (before after : List (Option Nat))
+    (silent : m.charges = before ++ none :: after) (total over : Int) : m.cost ≠ .known total over := by
+  intro h
+  obtain ⟨all, same, _⟩ := a_month_is_whole_or_unknown m total over h
+  have : (none : Option Nat) ∈ all.map some := same ▸ silent ▸ by simp
+  simp at this
 
 /-! ### Cases for the code -/
 
@@ -160,8 +187,29 @@ def costCases : Array Json :=
   let ways : List Int := [-1, 0, 1, 300000, 1000000000000, 1000000000001]
   (money.flatMap fun a => money.flatMap fun b => ways.map fun m => one a b m).toArray
 
+def monthCases : Array Json :=
+  let one (m : Month) := vector (Json.mkObj
+      [("fuels", toJson m.fuels),
+       ("charges", Json.arr (m.charges.map fun | some n => toJson n | none => Json.null).toArray),
+       ("fees", m.fees), ("expenses", m.expenses), ("metres", m.metres), ("no_odometer", m.noOdometer), ("gap", m.gap),
+       ("segment", m.segment)])
+    (Json.mkObj [("cost", match m.cost with | .unknown r => r | .known t over => fraction (t * 1000) over),
+      ("shared", m.shared)])
+  let diaries : List Month :=
+    [ { fuels := [20000, 15000] }, { charges := [some 6000, some 4500] }, { charges := [some 0, some 0] },
+      { fuels := [20000], charges := [some 6000] }, { charges := [some 6000, none] }, { charges := [none, some 6000] },
+      { charges := [none, none] }, { fuels := [20000], charges := [none] },
+      { fuels := [20000, 15000], charges := [some 6000, none, some 1] },
+      { fuels := [20000], charges := [some 6000], fees := 700, expenses := 9900 },
+      { charges := [some 6000, none], fees := 700 } ]
+  let flags : List Bool := [false, true]
+  (diaries.flatMap fun d => ([-5, 0, 1, 7000, 300000] : List Int).map (fun metres => one { d with metres }) ++
+    flags.flatMap fun a => flags.flatMap fun b => flags.map fun c =>
+      one { d with noOdometer := a, gap := b, segment := c }).toArray
+
 def vectors : List Vectors :=
-  [ ⟨"vehicles/energy-per-km", ["B-BR-EV-17", "B-BR-EV-18"], intervalCases⟩,
+  [ ⟨"vehicles/month-cost", ["B-BR-EV-18"], monthCases⟩,
+    ⟨"vehicles/energy-per-km", ["B-BR-EV-17", "B-BR-EV-18"], intervalCases⟩,
     ⟨"vehicles/combined-cost", ["B-BR-EV-18"], costCases⟩ ]
 
 end Abastevo.VehiclesMetrics

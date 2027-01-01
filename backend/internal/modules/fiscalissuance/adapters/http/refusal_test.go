@@ -55,6 +55,17 @@ func TestSpecificRefusals(t *testing.T) {
 	}
 }
 
+// B-BR-FIS-104. The panel receives the name of each missing code and nothing else.
+func TestMissingCodesRefusal(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := fmt.Errorf("private detail: %w", app.RTCMissing{Fields: []string{"operation", "cst", "classification"}})
+	orgapi.WriteError(w, httptest.NewRequest("POST", "/", nil), mapped(err, ""))
+	want := `"details":[{"field":"operation","code":"REQUIRED"},{"field":"cst","code":"REQUIRED"},{"field":"classification","code":"REQUIRED"}]`
+	if w.Code != 422 || !strings.Contains(w.Body.String(), `"code":"VALIDATION_FAILED"`) || !strings.Contains(w.Body.String(), want) || strings.Contains(w.Body.String(), "private") {
+		t.Fatal(w.Code, w.Body)
+	}
+}
+
 // B-BR-FIS-231/232. Only the panel names this refusal. A signed client has no
 // party operation, so there it stays an unexpected failure.
 func TestPartyDocumentRefusal(t *testing.T) {

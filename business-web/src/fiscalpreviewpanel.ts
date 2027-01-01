@@ -170,7 +170,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
   rate.pattern = '([1-9][0-9]?|[1-4][0-9]{2}|500)';
   rate.placeholder = 'Ex. 201 para 2,01%';
 
-  const codes = group('Classificação e tributos', 'A partir da competência de 1º de março de 2027, o ensaio exige os quatro códigos. Antes disso, eles são opcionais. Ao indicar a operação, o CST ou a classificação, informe os quatro.');
+  const codes = group('Classificação e tributos', 'A partir da competência de 1º de março de 2027, o ensaio exige os quatro códigos. Antes disso, informe os quatro ou deixe todos em branco.');
   const conflict = make(codes.parentElement!, 'p', 'preview-rtc-conflict', 'Atenção: as fontes oficiais divergem para janeiro e fevereiro de 2027. O Ato Conjunto RFB/CGIBS 27/2026 começa a exigir o grupo de IBS e CBS em 1º de março para o Simples fora do regime regular. O Anexo I de teste da NFS-e, mais antigo, ainda indica datas anteriores. O serviço pode recusar uma declaração real sem o grupo. Confirme com a contabilidade.', 'setup-notice');
   conflict.setAttribute('role','note');
   const nbs = digits(codes, 'nbs', 'NBS do serviço', 9);
@@ -203,7 +203,7 @@ export function mountFiscalPreview(ui: ReturnType<typeof controls>, host: HTMLEl
     validatePreviewText(im,15);
     validatePreviewText(name,300);
     validatePreviewText(description,2000);
-    const full = (c.state.reviewInput?.competence ?? '') >= RTC_REQUIRED || !!(operation.value || cst.value || classification.value);
+    const full = (c.state.reviewInput?.competence ?? '') >= RTC_REQUIRED || !!(nbs.value || operation.value || cst.value || classification.value);
     for (const field of [operation,cst,classification,nbs]) field.required = full;
     for (const code of [municipal,postal,buyerCity,nbs,operation,classification]) {
       code.setCustomValidity(/^0+$/.test(code.value) ? 'O código não pode conter apenas zeros.' : '');

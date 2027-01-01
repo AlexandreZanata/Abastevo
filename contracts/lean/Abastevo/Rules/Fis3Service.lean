@@ -1,8 +1,7 @@
 import Abastevo.Rules.Fis3Operation
 
 /-! B-BR-FIS-157: the service tax and the net value of a service (`docs/enterprise/fiscal/tax-calculation.md`,
-`internal/modules/fiscalissuance/domain/tax/service.go`). No theorem carries the rule: its floor of 2% has no exception
-for a row that is already adjusted, and the code accepts such a row below it in every year. -/
+`internal/modules/fiscalissuance/domain/tax/service.go`). The bounds of the rate of a city are in `Fis3Table`. -/
 
 namespace Abastevo.Fis3Service
 
@@ -153,6 +152,7 @@ theorem city_ok {row : Row} {s : Service} {c : City} (h : city row s = .ok c) :
 
 /-- The base of the city is the price less the discount, the deduction and the benefit, never below zero. A percentage
 of deduction is of the price after the discount, and one of benefit is of what remains after the deduction. -/
+@[rule "B-BR-FIS-157"]
 theorem the_base_takes_each_reduction_in_its_order {t : Table} {s : Service} {a : Answered}
     (h : calculate t s = .ok a) :
     0 ≤ a.base ∧ a.base = s.price - s.discount - a.deduction - a.benefit ∧
@@ -168,6 +168,7 @@ theorem the_base_takes_each_reduction_in_its_order {t : Table} {s : Service} {a 
   exact ⟨p, b, (adjust_ok d).1, (adjust_ok d).2, (adjust_ok e).1, (adjust_ok e).2⟩
 
 /-- A deduction, a benefit or a withholding exists only when the row of the city permits it. -/
+@[rule "B-BR-FIS-157"]
 theorem the_city_permits_each_adjustment {t : Table} {s : Service} {a : Answered} (h : calculate t s = .ok a) :
     ∃ row, look t.rates "ISS" s.incidence s.code s.date = .ok row ∧
       (s.deduction.present = true → row.deduction = true) ∧
@@ -182,6 +183,7 @@ theorem the_city_permits_each_adjustment {t : Table} {s : Service} {a : Answered
 
 /-- A deduction or a benefit never takes the tax below 2% of the full price, compared before the rounding, unless the
 row says that the floor does not apply. -/
+@[rule "B-BR-FIS-157"]
 theorem a_reduction_keeps_two_percent_of_the_full_price {t : Table} {s : Service} {a : Answered}
     (h : calculate t s = .ok a) (less : s.deduction.present = true ∨ s.benefit.present = true) :
     ∃ row, look t.rates "ISS" s.incidence s.code s.date = .ok row ∧
@@ -194,6 +196,7 @@ theorem a_reduction_keeps_two_percent_of_the_full_price {t : Table} {s : Service
 
 /-- The net value is the price less both discounts and everything that is withheld. The tax of the city is withheld only
 when the customer owes it. -/
+@[rule "B-BR-FIS-157"]
 theorem the_net_takes_both_discounts_and_the_withheld {t : Table} {s : Service} {a : Answered}
     (h : calculate t s = .ok a) : 0 ≤ a.net ∧ a.net = s.price - s.discount - s.conditional - s.withheld.sum -
       (if s.party = "CUSTOMER" then a.iss else 0) := by
@@ -201,6 +204,7 @@ theorem the_net_takes_both_discounts_and_the_withheld {t : Table} {s : Service} 
   exact ⟨pos, by rw [n, w]; omega⟩
 
 /-- Who owes the tax changes the net value and never the tax, nor its base, nor the other taxes. -/
+@[rule "B-BR-FIS-157"]
 theorem withholding_changes_the_net_and_not_the_tax {t : Table} {s : Service} {a b : Answered}
     (ha : calculate t { s with party := "PROVIDER" } = .ok a) (hb : calculate t { s with party := "CUSTOMER" } =
       .ok b) :
@@ -219,6 +223,7 @@ theorem withholding_changes_the_net_and_not_the_tax {t : Table} {s : Service} {a
   exact ⟨iss, base, Except.ok.inj (t1.symm.trans t2), by omega⟩
 
 /-- The tax of the city is not in the base of the federal and state taxes. -/
+@[rule "B-BR-FIS-157"]
 theorem the_city_tax_leaves_the_other_base {t : Table} {s : Service} {a : Answered} (h : calculate t s = .ok a) :
     ∀ x ∈ a.taxes.lines, x.base = s.price - s.discount - s.adjustment - a.iss - s.pis - s.cofins := by
   obtain ⟨_, _, _, _, _, _, _, o, _⟩ := calculate_ok h
@@ -239,7 +244,8 @@ def table_ : Table :=
     { r with subject := code, deduction := d, benefit := b, withholding := w }
   { table with rates := table.rates ++ [row "9999999" 5000000, closed (row "9999999" 4000000) "020202" false true true,
     closed (row "9999999" 4000000) "030303" true false true, closed (row "9999999" 4000000) "040404" true true false,
-    row "8888888" 2000000, row "7777777" 1000000 "STATUTORY" true, row "6666666" 1800000 "ADJUSTED",
+    row "8888888" 2000000, row "7777777" 1000000 "STATUTORY" true, row "4444444" 2000000 "ADJUSTED",
+    { row "6666666" 1800000 "ADJUSTED" with since := 20290101 },
     row "5555555" 2000001] }
 
 def services : List Service :=
@@ -269,14 +275,16 @@ def services : List Service :=
     { s with deduction := ⟨30000, 0⟩, benefit := ⟨30001, 0⟩ },
     { s with discount := 20000, deduction := ⟨40000, 0⟩ }, { s with discount := 20000, deduction := ⟨40001, 0⟩ },
     { s with incidence := "8888888" }, { s with incidence := "8888888", discount := 1 },
-    { s with incidence := "8888888", deduction := ⟨1, 0⟩ }, { s with incidence := "6666666" },
-    { s with incidence := "6666666", deduction := ⟨1, 0⟩ },
+    { s with incidence := "8888888", deduction := ⟨1, 0⟩ }, { s with incidence := "4444444" },
+    { s with incidence := "4444444", deduction := ⟨1, 0⟩ }, { s with incidence := "6666666" },
+    { s with incidence := "6666666", date := 20290601, duties := "" },
     { s with incidence := "5555555", date := 20290601, duties := "" }] ++
   ["020202", "030303", "040404"].flatMap (fun c => [{ s with code := c }, { s with code := c, deduction := ⟨1, 0⟩ },
     { s with code := c, benefit := ⟨0, 1⟩ }, { s with code := c, party := "CUSTOMER" }]) ++
   ([(20261231, "MET"), (20270101, ""), (20281231, ""), (20290101, "")] : List (Nat × String)).flatMap (fun (d, u) =>
     [{ s with date := d, duties := u, deduction := ⟨100, 0⟩ }, { s with date := d, duties := u, benefit := ⟨100, 0⟩ },
       { s with date := d, duties := u, pis := 1 }, { s with date := d, duties := u, withheld := [0, 0, 0, 0, 1] },
+      { s with date := d, duties := u, incidence := "4444444" },
       { s with date := d, duties := u, incidence := "6666666" }]) ++
   [{ s with withheld := [maxMoney, 1, 0, 0, 0] }, { s with withheld := [-1, 0, 0, 0, 0] }]
 

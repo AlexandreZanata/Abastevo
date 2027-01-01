@@ -2,7 +2,8 @@ import Abastevo.Kernel.Contract
 
 /-! The rules of the driver's app over the ANP survey on the phone (`docs/product/glossary.md`): the week that is
 shown (BR-006, BR-019), the first screen (BR-018, BR-020), the price of a vehicle and its alert (BR-022, BR-023,
-BR-025), the nearest cheap station (BR-028), the pace of the address service (BR-021) and the garage (BR-027).
+BR-025), the search for a city (BR-017), the nearest cheap station (BR-028), the pace of the address service (BR-021)
+and the garage (BR-027).
 The functions are in Kotlin, module `:domain`. -/
 
 namespace Abastevo.CoreApp
@@ -335,6 +336,271 @@ theorem an_alert_has_one_direction (v : Vehicle) (now before : Week) (told : ale
     constructor <;> simp <;> omega
   · simp at told
 
+/-! ### The search for a city (BR-017) -/
+
+/-- Each letter with accent in Brazilian names of cities: small, capital and without accent. -/
+def accents : List (Char × Char × Char) :=
+  [ ('á', 'Á', 'A'), ('à', 'À', 'A'), ('â', 'Â', 'A'), ('ã', 'Ã', 'A'), ('é', 'É', 'E'), ('ê', 'Ê', 'E'),
+    ('í', 'Í', 'I'), ('ó', 'Ó', 'O'), ('ô', 'Ô', 'O'), ('õ', 'Õ', 'O'), ('ú', 'Ú', 'U'), ('ü', 'Ü', 'U'),
+    ('ç', 'Ç', 'C') ]
+
+def upper (c : Char) : Char :=
+  match accents.find? (·.1 == c) with
+  | some (_, capital, _) => capital
+  | none => c.toUpper
+
+def bare (c : Char) : Char :=
+  match accents.find? (·.2.1 == upper c) with
+  | some (_, _, letter) => letter
+  | none => upper c
+
+/-- The parts between spaces, the empty ones too. -/
+def parts : List Char → List (List Char)
+  | [] => [[]]
+  | c :: rest => match parts rest with
+    | [] => [[c]]
+    | word :: more => if c = ' ' then [] :: word :: more else (c :: word) :: more
+
+/-- The words of a name without case, accents, hyphens and apostrophes. -/
+def words (text : String) : List (List Char) :=
+  (parts (text.toList.filterMap fun c =>
+    if c = '\'' then none else some (if c = '-' then ' ' else bare c))).filter (· ≠ [])
+
+/-- `MunicipalitySearchTextNormalizer.normalize`. -/
+def key (text : String) : List Char := [' '].intercalate (words text)
+
+def trimmed (text : String) : List Char :=
+  ((text.toList.dropWhile (· = ' ')).reverse.dropWhile (· = ' ')).reverse
+
+def holds (part : List Char) : List Char → Bool
+  | [] => part.isPrefixOf []
+  | c :: rest => part.isPrefixOf (c :: rest) || holds part rest
+
+/-- The same word, or one letter changed, missing or in excess. -/
+def close : List Char → List Char → Bool
+  | [], [] => true
+  | [], [_] => true
+  | [_], [] => true
+  | x :: a, y :: b => if x = y then close a b else a == b || a == y :: b || x :: a == b
+  | _, _ => false
+
+/-- One letter changed, missing or in excess, in any place. -/
+def OneSlip (a b : List Char) : Prop :=
+  ∃ start rest x y, (a = start ++ x :: rest ∧ b = start ++ y :: rest) ∨
+    (a = start ++ x :: rest ∧ b = start ++ rest) ∨ (a = start ++ rest ∧ b = start ++ y :: rest)
+
+theorem close_same (a : List Char) : close a a = true := by
+  induction a with
+  | nil => rfl
+  | cons x a ih => simp [close, ih]
+
+theorem close_excess (x : Char) (rest : List Char) :
+    close (x :: rest) rest = true ∧ close rest (x :: rest) = true := by
+  induction rest generalizing x with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons z rest ih =>
+    constructor <;> simp only [close] <;> split <;> first | exact (ih _).1 | exact (ih _).2 | simp
+
+theorem close_slip (start rest : List Char) (x y : Char) :
+    close (start ++ x :: rest) (start ++ y :: rest) = true ∧
+      close (start ++ x :: rest) (start ++ rest) = true ∧ close (start ++ rest) (start ++ y :: rest) = true := by
+  induction start with
+  | cons z start ih => simpa [close] using ih
+  | nil =>
+    refine ⟨?_, (close_excess x rest).1, (close_excess y rest).2⟩
+    simp only [List.nil_append, close]
+    split
+    · exact close_same rest
+    · simp
+
+theorem close_iff (a b : List Char) : close a b = true ↔ a = b ∨ OneSlip a b := by
+  constructor
+  · intro h
+    induction a generalizing b with
+    | nil =>
+      match b with
+      | [] => exact .inl rfl
+      | [y] => exact .inr ⟨[], [], y, y, .inr (.inr ⟨rfl, rfl⟩)⟩
+      | _ :: _ :: _ => simp [close] at h
+    | cons x a ih =>
+      match b with
+      | [] =>
+        match a with
+        | [] => exact .inr ⟨[], [], x, x, .inr (.inl ⟨rfl, rfl⟩)⟩
+        | _ :: _ => simp [close] at h
+      | y :: b =>
+        simp only [close] at h
+        split at h
+        · rename_i e
+          subst e
+          rcases ih b h with same | ⟨start, rest, p, q, slip⟩
+          · exact .inl (by rw [same])
+          · exact .inr ⟨x :: start, rest, p, q, by simpa using slip⟩
+        · simp only [Bool.or_eq_true, beq_iff_eq] at h
+          rcases h with (h | h) | h
+          · exact .inr ⟨[], a, x, y, .inl ⟨rfl, by rw [h]; rfl⟩⟩
+          · exact .inr ⟨[], a, x, y, .inr (.inl ⟨rfl, by rw [h]; rfl⟩)⟩
+          · exact .inr ⟨[], b, x, y, .inr (.inr ⟨h, rfl⟩)⟩
+  · rintro (same | ⟨start, rest, x, y, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩)
+    · rw [same]; exact close_same b
+    · exact (close_slip start rest x y).1
+    · exact (close_slip start rest x y).2.1
+    · exact (close_slip start rest x y).2.2
+
+inductive Kind | exact | accent | typo | inside
+  deriving DecidableEq
+
+def Kind.rank : Kind → Nat
+  | exact => 0 | accent => 1 | typo => 2 | inside => 3
+
+def Kind.code : Kind → String
+  | exact => "EXACT_PREFIX" | accent => "ACCENT_NORMALIZED" | typo => "TYPO_TOLERANT" | inside => "SUBSTRING"
+
+/-- The name starts with the text; it does without accents; each typed word is one slip away at most from the word in
+the same place; or the text is somewhere in the name. -/
+def Kind.fits (query name : String) : Kind → Bool
+  | exact => ((trimmed query).map upper).isPrefixOf ((trimmed name).map upper)
+  | accent => (key query).isPrefixOf (key name)
+  | typo => words query ≠ [] && decide ((words query).length ≤ (words name).length) &&
+      ((words query).zip (words name)).all fun p => close p.1 p.2
+  | inside => holds (key query) (key name)
+
+/-- `classifyMatch`. -/
+def kindOf (query name : String) : Option Kind :=
+  if (trimmed query).length < 2 then none
+  else [Kind.exact, .accent, .typo, .inside].find? (Kind.fits query name)
+
+/-- A city is found by the best kind of match that it has, and only a text of fewer than two characters, or no kind of
+match, leaves it out. -/
+@[rule "BR-017"]
+theorem a_city_counts_by_its_best_match (query name : String) :
+    (∀ k, kindOf query name = some k → k.fits query name = true ∧ ∀ j : Kind, j.fits query name = true →
+      k.rank ≤ j.rank) ∧
+      (kindOf query name = none ↔ (trimmed query).length < 2 ∨ ∀ j : Kind, j.fits query name = false) := by
+  unfold kindOf
+  split
+  · rename_i short
+    simp [short]
+  · rename_i long
+    refine ⟨fun k h => ?_, ?_⟩
+    · simp only [List.find?] at h
+      cases e : Kind.fits query name .exact <;> cases a : Kind.fits query name .accent <;>
+        cases t : Kind.fits query name .typo <;> cases i : Kind.fits query name .inside <;>
+        simp [e, a, t, i] at h <;> subst h <;>
+        refine ⟨by assumption, fun j fits => ?_⟩ <;> cases j <;> simp_all [Kind.rank]
+    · simp only [List.find?_eq_none, long, false_or]
+      constructor
+      · intro none_ j
+        have := none_ j (by cases j <;> simp)
+        simpa using this
+      · intro none_ j _
+        simp [none_ j]
+
+/-- A typed word with one letter changed, missing or in excess still finds the word in the same place. -/
+@[rule "BR-017"]
+theorem one_slip_in_each_typed_word_is_forgiven (query name : String) :
+    Kind.typo.fits query name = true ↔ words query ≠ [] ∧ (words query).length ≤ (words name).length ∧
+      ∀ p ∈ (words query).zip (words name), p.1 = p.2 ∨ OneSlip p.1 p.2 := by
+  simp only [Kind.fits, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, close_iff, and_assoc]
+
+structure City where
+  state : String
+  name : String
+  deriving DecidableEq
+
+structure Found where
+  city : City
+  kind : Kind
+
+/-- The difference between the number of words of the city and of the text. -/
+def Found.far (query : String) (f : Found) : Nat :=
+  let typed := (words query).length
+  let has := (words f.city.name).length
+  if has ≤ typed then typed - has else has - typed
+
+def Found.length (f : Found) : Nat := (words f.city.name).length
+
+def Found.spelling (f : Found) : String := String.ofList (key f.city.name)
+
+/-- The first order decides; the second decides what the first leaves tied. -/
+def tied {α : Type} (first second : α → α → Bool) (a b : α) : Bool := first a b && (!first b a || second a b)
+
+def Total {α : Type} (le : α → α → Bool) : Prop :=
+  (∀ a b c, le a b = true → le b c = true → le a c = true) ∧ ∀ a b, (le a b || le b a) = true
+
+theorem tied_total {α : Type} {first second : α → α → Bool} (f : Total first) (s : Total second) :
+    Total (tied first second) := by
+  refine ⟨fun a b c ab bc => ?_, fun a b => ?_⟩
+  · simp only [tied, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at ab bc ⊢
+    refine ⟨f.1 a b c ab.1 bc.1, ?_⟩
+    cases ca : first c a with
+    | false => exact .inl rfl
+    | true =>
+      have ba := f.1 b c a bc.1 ca
+      have cb := f.1 c a b ca ab.1
+      exact .inr (s.1 a b c (by simpa [ba] using ab.2) (by simpa [cb] using bc.2))
+  · have := f.2 a b
+    have := s.2 a b
+    simp only [tied]
+    cases h : first a b <;> cases h' : first b a <;> simp_all
+
+def byNumber (of : Found → Nat) (a b : Found) : Bool := decide (of a ≤ of b)
+
+def byText (of : Found → String) (a b : Found) : Bool := decide (of a ≤ of b)
+
+theorem byNumber_total (of : Found → Nat) : Total (byNumber of) :=
+  ⟨by simp [byNumber]; omega, by simp [byNumber]; omega⟩
+
+theorem byText_total (of : Found → String) : Total (byText of) :=
+  ⟨fun a b c => by simp only [byText, decide_eq_true_eq]; exact Std.le_trans,
+    fun a b => by simp only [byText, Bool.or_eq_true, decide_eq_true_eq]; exact Std.le_total⟩
+
+/-- `comparator`. -/
+def before (query : String) : Found → Found → Bool :=
+  tied (byNumber (·.kind.rank)) <| tied (byNumber (·.far query)) <| tied (byNumber (·.length)) <|
+    tied (byText (·.city.state)) (byText (·.spelling))
+
+theorem before_total (query : String) : Total (before query) :=
+  tied_total (byNumber_total _) <| tied_total (byNumber_total _) <| tied_total (byNumber_total _) <|
+    tied_total (byText_total _) (byText_total _)
+
+/-- `rank`. -/
+def search (query : String) (cities : List City) : List Found :=
+  (cities.filterMap fun c => (kindOf query c.name).map (⟨c, ·⟩)).mergeSort (before query)
+
+/-- A better kind of match comes first; then the number of words closest to the text, fewer words, the state and the
+name, each only for what the ones before leave tied. -/
+@[rule "BR-017"]
+theorem the_order_of_the_answer (query : String) (cities : List City) :
+    (search query cities).Pairwise fun a b =>
+      a.kind.rank ≤ b.kind.rank ∧ (a.kind.rank = b.kind.rank → a.far query ≤ b.far query ∧
+        (a.far query = b.far query → a.length ≤ b.length ∧
+          (a.length = b.length → a.city.state ≤ b.city.state ∧
+            (a.city.state = b.city.state → a.spelling ≤ b.spelling)))) := by
+  have sorted := List.pairwise_mergeSort (le := before query) (before_total query).1 (before_total query).2
+    (cities.filterMap fun c => (kindOf query c.name).map (⟨c, ·⟩))
+  refine sorted.imp fun {a b} h => ?_
+  simp only [before, tied, byNumber, byText, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+    decide_eq_false_iff_not] at h
+  obtain ⟨kind, h⟩ := h
+  refine ⟨kind, fun same => ?_⟩
+  obtain ⟨far, h⟩ := h.resolve_left (by omega)
+  refine ⟨far, fun same => ?_⟩
+  obtain ⟨length, h⟩ := h.resolve_left (by omega)
+  refine ⟨length, fun same => ?_⟩
+  obtain ⟨state, h⟩ := h.resolve_left (by omega)
+  exact ⟨state, fun same => h.resolve_left (fun no => no (by rw [same]; exact Std.le_refl _))⟩
+
+/-- Each city that has a kind of match is in the answer once, and no other city is. -/
+@[rule "BR-017"]
+theorem every_match_is_answered_once (query : String) (cities : List City) :
+    ((search query cities).map (·.city)).Perm (cities.filter fun c => (kindOf query c.name).isSome) := by
+  refine ((List.mergeSort_perm _ _).map _).trans ?_
+  induction cities with
+  | nil => simp
+  | cons c rest ih =>
+    cases k : kindOf query c.name <;> simp [k, ih]
+
 /-! ### The nearest cheap station (BR-028). Distances are steps on one meridian. -/
 
 structure Offer where
@@ -352,8 +618,8 @@ def offerLe (a b : Offer) : Bool := decide (a.price < b.price) || (a.price == b.
 /-- `selectCandidates`. -/
 def candidates (all : List Offer) : List Offer := (all.mergeSort offerLe).take maxCandidates
 
-/-- The code rounds 2% above the cheapest to a whole cent, half a cent up. -/
-def band (cheapest : Nat) : Nat := (cheapest * 102 + 50) / 100
+/-- At most 2% above the cheapest, without rounding. -/
+def fair (cheapest price : Nat) : Bool := decide (100 * price ≤ 102 * cheapest)
 
 def lowerOffer (a b : Offer) : Bool := decide (a.price < b.price)
 
@@ -365,13 +631,14 @@ def select (resolved : List Offer) (radius : Nat) : Option Offer :=
   match best lowerOffer resolved with
   | none => none
   | some low =>
-    best nearer ((resolved.filter fun o => decide (o.price ≤ band low.price)).filter fun o =>
+    best nearer ((resolved.filter fun o => fair low.price o.price).filter fun o =>
       decide (o.distance ≤ radius))
 
 /-- What the driver gets. -/
 def recommend (all : List Offer) (radius : Nat) : Option Offer := select ((candidates all).filter (·.found)) radius
 
 /-- At most eight addresses are asked, and no station left out is cheaper than one of them. -/
+@[rule "BR-028"]
 theorem only_the_eight_cheapest_are_asked (all : List Offer) :
     (candidates all).length ≤ maxCandidates ∧
       ∀ o ∈ all, o ∉ candidates all → ∀ c ∈ candidates all, c.price ≤ o.price := by
@@ -385,38 +652,65 @@ theorem only_the_eight_cheapest_are_asked (all : List Offer) :
     simp [offerLe] at this
     omega
 
-/-- The recommended station was asked and found, is inside the radius and at most 2% above the cheapest that was found,
-with the half cent of the rounding. Of the others in the same limits, none is nearer, and none at the same distance is
-cheaper. -/
-theorem the_recommended_station (all : List Offer) (radius : Nat) (r : Offer) (h : recommend all radius = some r) :
-    r ∈ candidates all ∧ r.found = true ∧ r.distance ≤ radius ∧
-      ∀ o ∈ candidates all, o.found = true →
-        100 * r.price ≤ 102 * o.price + 50 ∧
-          (o.distance ≤ radius → (∀ x ∈ candidates all, x.found = true → 100 * o.price ≤ 102 * x.price) →
-            r.distance < o.distance ∨ (r.distance = o.distance ∧ r.price ≤ o.price)) := by
+/-- A station that may be recommended: asked, found, inside the radius and at most 2% above every other that was
+found. -/
+def Fit (all : List Offer) (radius : Nat) (o : Offer) : Prop :=
+  o ∈ candidates all ∧ o.found = true ∧ o.distance ≤ radius ∧
+    ∀ x ∈ candidates all, x.found = true → 100 * o.price ≤ 102 * x.price
+
+/-- `select` keeps exactly the stations that fit. -/
+theorem kept_iff (all : List Offer) (radius : Nat) (low : Offer)
+    (is : best lowerOffer ((candidates all).filter (·.found)) = some low) (o : Offer) :
+    o ∈ (((candidates all).filter (·.found)).filter fun o => fair low.price o.price).filter
+        (fun o => decide (o.distance ≤ radius)) ↔ Fit all radius o := by
+  obtain ⟨lowIn, lowest⟩ := best_spec lowerOffer (by simp [lowerOffer]; omega) (by simp [lowerOffer]; omega) _ low is
+  have low' := List.mem_filter.1 lowIn
+  simp only [List.mem_filter, fair, decide_eq_true_eq, Fit]
+  constructor
+  · rintro ⟨⟨⟨asked, found⟩, cheap⟩, near⟩
+    refine ⟨asked, found, near, fun x hx fx => ?_⟩
+    have := lowest x (List.mem_filter.2 ⟨hx, fx⟩)
+    simp [lowerOffer] at this
+    omega
+  · rintro ⟨asked, found, near, cheap⟩
+    exact ⟨⟨⟨asked, found⟩, cheap low low'.1 low'.2⟩, near⟩
+
+/-- The recommended station fits. Of the others that fit, none is nearer, and none at the same distance is cheaper. -/
+@[rule "BR-028"]
+theorem the_nearest_station_of_the_cheap_ones_is_recommended (all : List Offer) (radius : Nat) (r : Offer)
+    (h : recommend all radius = some r) :
+    Fit all radius r ∧ ∀ o, Fit all radius o →
+      r.distance < o.distance ∨ (r.distance = o.distance ∧ r.price ≤ o.price) := by
   unfold recommend select at h
   split at h
   · simp at h
   · rename_i low is
-    obtain ⟨lowIn, lowest⟩ := best_spec lowerOffer (by simp [lowerOffer]; omega) (by simp [lowerOffer]; omega) _ low is
     obtain ⟨inside, most⟩ := best_spec nearer (by simp [nearer]; omega) (by simp [nearer]; omega) _ r h
-    simp only [List.mem_filter, decide_eq_true_eq] at inside
-    obtain ⟨⟨⟨asked, found⟩, cheap⟩, near⟩ := inside
-    refine ⟨asked, found, near, fun o ho fo => ⟨?_, fun close fair => ?_⟩⟩
-    · have := lowest o (List.mem_filter.2 ⟨ho, fo⟩)
-      simp [lowerOffer] at this
-      unfold band at cheap
-      omega
-    · have low' := List.mem_filter.1 lowIn
-      have cheapEnough : o.price ≤ band low.price := by have := fair low low'.1 low'.2; unfold band; omega
-      have := most o (by simp only [List.mem_filter, decide_eq_true_eq]; exact ⟨⟨⟨ho, fo⟩, cheapEnough⟩, close⟩)
-      simp [nearer] at this
-      omega
+    refine ⟨(kept_iff all radius low is r).1 inside, fun o fits => ?_⟩
+    have := most o ((kept_iff all radius low is o).2 fits)
+    simp [nearer] at this
+    omega
 
-/-- The rounding lets a price above 2% in: R$ 6.01 is 2.04% above R$ 5.89. The written limit is 2%. -/
-theorem the_rounding_passes_the_written_limit :
-    select [⟨1, 589, 9, true⟩, ⟨2, 601, 1, true⟩] 10 = some ⟨2, 601, 1, true⟩ ∧ 102 * 589 < 100 * 601 := by
-  decide
+/-- No answer means that no station fits, and a station that fits always gives an answer. -/
+@[rule "BR-028"]
+theorem without_a_station_that_fits_nothing_is_recommended (all : List Offer) (radius : Nat) :
+    recommend all radius = none ↔ ∀ o, ¬ Fit all radius o := by
+  unfold recommend select
+  split
+  · rename_i none_
+    have empty := (best_none lowerOffer _).1 none_
+    refine ⟨fun _ o fits => ?_, fun _ => rfl⟩
+    have : o ∈ (candidates all).filter (·.found) := List.mem_filter.2 ⟨fits.1, fits.2.1⟩
+    simp [empty] at this
+  · rename_i low is
+    rw [best_none]
+    constructor
+    · intro empty o fits
+      have := (kept_iff all radius low is o).2 fits
+      rw [empty] at this
+      simp at this
+    · intro nobody
+      exact List.eq_nil_iff_forall_not_mem.2 fun o ho => nobody o ((kept_iff all radius low is o).1 ho)
 
 /-! ### The pace of the address service (BR-021). Times are milliseconds. -/
 
@@ -551,6 +845,26 @@ def alertCases : Array Json :=
   (vehicles.flatMap fun v => weeks.flatMap fun now => (weeks.take 6).map fun before =>
     vector (Json.mkObj <| v.fields ++ [("now", now.json), ("before", before.json)]) (alert v now before)).toArray
 
+def Found.json (f : Found) : Json := Json.arr #[f.city.state, f.city.name, f.kind.code]
+
+def searchCases : Array Json :=
+  let cities : List City :=
+    [ ⟨"SP", "São Paulo"⟩, ⟨"RN", "São Paulo do Potengi"⟩, ⟨"AM", "São Paulo de Olivença"⟩, ⟨"SP", "São Pedro"⟩,
+      ⟨"BA", "Paulo Afonso"⟩, ⟨"PE", "Paulista"⟩, ⟨"PB", "Paulista"⟩, ⟨"PR", "Palotina"⟩, ⟨"RJ", "NITEROI"⟩,
+      ⟨"RJ", "Niterói"⟩, ⟨"RS", "Bom Jesus"⟩, ⟨"SC", "Bom Jesus"⟩, ⟨"PI", "Bom Jesus"⟩, ⟨"BA", "Bom Jesus da Lapa"⟩,
+      ⟨"RJ", "Bom Jesus do Itabapoana"⟩, ⟨"SC", "Bom Jesus do Oeste"⟩, ⟨"MG", "Bom Jesus do Galho"⟩,
+      ⟨"RO", "Ji-Paraná"⟩, ⟨"RN", "Paraná"⟩, ⟨"PB", "Olho d'Água"⟩, ⟨"RN", "Olho-d'Água do Borges"⟩,
+      ⟨"SP", "Santa Bárbara d'Oeste"⟩, ⟨"MG", "Conceição das Alagoas"⟩, ⟨"AC", "Acrelândia"⟩, ⟨"SP", "Assis"⟩ ]
+  let texts := [ "sao paulo", "SÃO PAULO", "são", "sa", " sao ", "a", "  a ", "as", "bom jesus", "bom jezus",
+    "bon jesu", "bom jesus do", "bomjesus", "jesus", "ji parana", "ji-paraná", "ji", "parana", "paranaa", "prana",
+    "olho dagua", "olho d'agua", "OLHO-D'ÁGUA", "san paolo", "sao paulo do potengy", "paulo", "paul", "oeste",
+    "d'oeste", "niteroi", "niterói", "teroi", "conceicao", "conceiçao", "çao", "xx", "" ]
+  let rows := texts.flatMap fun text => [cities, cities.reverse].map fun list => (text, list)
+  (rows.map fun (text, list) =>
+    vector (Json.mkObj
+        [("query", text), ("cities", Json.arr (list.map fun c => Json.arr #[c.state, c.name]).toArray)])
+      (Json.arr ((search text list).map (·.json)).toArray)).toArray
+
 def Offer.json (o : Offer) : Json :=
   Json.mkObj [("id", o.id), ("price", o.price), ("distance", o.distance), ("found", o.found)]
 
@@ -561,8 +875,10 @@ def nearestCases : Array Json :=
         optional "best" ((recommend all radius).map (·.id)))
   let row (n : Nat) (price : Nat → Nat) (distance : Nat → Nat) : List Offer :=
     (List.range n).map fun i => ⟨i + 1, price i, distance i, true⟩
-  let pairs := [588, 589, 590, 600, 601, 602, 612].flatMap fun p => [1, 9, 10, 11].map fun d =>
-    ask [⟨1, 589, 9, true⟩, ⟨2, p, d, true⟩] 10
+  let pairs := ([588, 589, 590, 600, 601, 602, 612].flatMap fun p => [1, 9, 10, 11].map fun d =>
+      ask [⟨1, 589, 9, true⟩, ⟨2, p, d, true⟩] 10) ++
+    -- The limit of R$ 5.00 is exactly R$ 5.10; the one of R$ 5.89 is R$ 6.0078.
+    [500, 509, 510, 511].flatMap fun p => [1, 5].map fun d => ask [⟨1, 500, 4, true⟩, ⟨2, p, d, true⟩] 5
   let lost := bools.flatMap fun a => bools.flatMap fun b => bools.map fun c =>
     ask [⟨3, 500, 4, a⟩, ⟨2, 505, 2, b⟩, ⟨1, 512, 1, c⟩] 5
   let crowds := [7, 8, 9, 12].flatMap fun n =>
@@ -592,6 +908,7 @@ def vectors : List Vectors :=
     ⟨"core/start-screen", ["BR-018", "BR-020"], startCases⟩,
     ⟨"core/tank-fill", ["BR-022", "BR-023"], fillCases⟩,
     ⟨"core/price-drop", ["BR-025"], alertCases⟩,
+    ⟨"core/city-search", ["BR-017"], searchCases⟩,
     ⟨"core/nearest-station", ["BR-028"], nearestCases⟩,
     ⟨"core/geocode-pace", ["BR-021"], paceCases⟩,
     ⟨"core/garage", ["BR-027"], garageCases⟩ ]

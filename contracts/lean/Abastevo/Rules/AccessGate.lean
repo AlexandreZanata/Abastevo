@@ -86,8 +86,8 @@ def companyGate : Company → Effect → Answer
   | .active, _ => .allowed
   | .pendingSetup, .operationalWrite => .setupIncomplete
   | .pendingSetup, _ => .allowed
-  | .suspended, .read | .suspended, .reduceAccess | .suspended, .regularizePlan => .allowed
-  | .suspended, _ => .companySuspended
+  | .suspended, .operationalWrite | .suspended, .configurationWrite | .suspended, .restore => .companySuspended
+  | .suspended, _ => .allowed
   | .archived, .operationalWrite | .archived, .configurationWrite => .companyArchived
   | .archived, _ => .allowed
   | .closed, _ => .notFound
@@ -180,6 +180,29 @@ theorem the_plan_is_asked_last_about_the_company (q : Request) (h : gate q = .en
     rcases membership with m | m | m <;>
     by_cases c : companyGate q.company q.effect = .allowed <;>
     simp_all [Answer.then_, targetGate]
+
+/-- The suspension of the company takes away no right to what it already has: reading, exporting, taking an access away
+and putting the plan in order answer, for everybody and for every record, what they answer in a company in use. -/
+@[rule "BR-ORG-030" "B-BR-EMP-70"]
+theorem a_suspended_company_keeps_what_is_not_new_work (q : Request) (effect : Effect)
+    (kept : effect = .read ∨ effect = .retainedExport ∨ effect = .reduceAccess ∨ effect = .regularizePlan) :
+    gate { q with company := .suspended, effect } = gate { q with company := .active, effect } := by
+  rcases kept with rfl | rfl | rfl | rfl <;> rfl
+
+/-- New work and new settings are never served in a suspended company, whatever the role, the plan and the sign-in, and
+a current member hears that the suspension is the reason. -/
+@[rule "BR-ORG-030" "B-BR-EMP-70"]
+theorem a_suspended_company_takes_no_new_work (q : Request) (effect : Effect)
+    (work : effect = .operationalWrite ∨ effect = .configurationWrite) :
+    gate { q with company := .suspended, effect } ≠ .allowed ∧
+      (q.signedIn = true → q.membership = .active ∧ q.employed = true ∧ q.managedOnWeb = false →
+        gate { q with company := .suspended, effect } = .companySuspended) := by
+  constructor
+  · intro yes
+    have := ((allowed_exactly_when_the_four_conditions_hold _).mp yes).2.2.2.1.1
+    rcases work with rfl | rfl <;> simp [companyGate] at this
+  · intro signed member
+    rcases work with rfl | rfl <;> simp [gate, membershipGate, signed, member, companyGate, Answer.then_]
 
 /-! ### Sensitive acts need a recent sign-in (BR-AUTH-010). Times are seconds. -/
 
@@ -277,7 +300,8 @@ def policyCases : Array Json :=
     vector (Json.mkObj [("permission", p), ("asksFresh", asks)]) (toJson (policyServes p asks))).toArray
 
 def vectors : List Vectors := [
-  ⟨"access/gate", ["BR-AUTH-001", "BR-AUTH-009", "BR-AUTH-010", "BR-AUTH-013", "BR-TEN-006"], gateCases⟩,
+  ⟨"access/gate", ["BR-AUTH-001", "BR-AUTH-009", "BR-AUTH-010", "BR-AUTH-013", "BR-TEN-006", "BR-ORG-030",
+    "B-BR-EMP-70"], gateCases⟩,
   ⟨"access/fresh", ["BR-AUTH-010"], freshCases⟩,
   ⟨"access/fresh-policy", ["BR-AUTH-010"], policyCases⟩]
 

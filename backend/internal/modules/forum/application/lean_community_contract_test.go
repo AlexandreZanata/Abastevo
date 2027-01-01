@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -80,5 +81,134 @@ func TestLeanCommunityAgenda(t *testing.T) {
 		}
 		return out{State: store.posts[agendaPost].PublicationState, Revision: store.posts[agendaPost].Revision,
 			Agenda: store.schedules[agendaPost].State, Times: times}
+	})
+}
+
+// leanRights tells a refusal for a missing right from any other error, which fails the test.
+func leanRights(t *testing.T, err error) bool {
+	t.Helper()
+	if err != nil && !errors.Is(err, domain.ErrMissingRights) {
+		t.Fatal(err)
+	}
+	return err == nil
+}
+
+// B-BR-FOR-03: a publication by hand, a schedule and the date of a schedule ask the same.
+func TestLeanCommunityRights(t *testing.T) {
+	type in struct {
+		Kind                       domain.PostKind
+		Approved, Enabled, Expired bool
+		Title, Introduction        bool
+		Introduced                 bool
+	}
+	leancontract.Replay(t, "community/forum-rights", func(c in) bool {
+		statuses := []domain.RightsStatus{domain.RightsApproved}
+		if !c.Approved {
+			statuses = []domain.RightsStatus{domain.RightsPending, domain.RightsDenied, ""}
+		}
+		var answers []bool
+		for _, status := range statuses {
+			prepare := func() (*forumapp.AdminService, *mockAdminStore) {
+				service, store, _ := agendaService(t)
+				source := store.sources["source"]
+				source.RightsStatus, source.PublicationEnabled = status, c.Enabled
+				source.TitleAllowed, source.ExcerptAllowed = c.Title, c.Introduction
+				if c.Expired {
+					before := agendaNow.Add(-time.Second)
+					source.ReviewExpiresAt = &before
+				}
+				post := store.posts[agendaPost]
+				post.Kind, post.SourcePublishedAt = c.Kind, &agendaNow
+				if c.Introduced {
+					post.Excerpt = "Introduction"
+				}
+				return service, store
+			}
+			service, _ := prepare()
+			_, err := service.PublishPost(t.Context(), agendaMutation(), agendaPost, 3)
+			answers = append(answers, leanRights(t, err))
+			service, _ = prepare()
+			_, err = service.SchedulePost(t.Context(), agendaMutation(), scheduleInput())
+			answers = append(answers, leanRights(t, err))
+
+			_, store := prepare()
+			store.schedules[agendaPost] = &domain.PostSchedule{PostID: agendaPost, PublishAt: agendaNow,
+				ApprovedRevision: 3, State: domain.ScheduleWaiting, Format: domain.FormatNews, AuditRef: "audit"}
+			publisher := forumapp.ScheduledPublisher{Store: leanAgenda{store}, DB: leanDB{},
+				Clock: func() time.Time { return agendaNow }}
+			if _, err := publisher.PublishDue(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			answers = append(answers, store.posts[agendaPost].PublicationState == domain.StatePublished)
+		}
+		for _, other := range answers[1:] {
+			if other != answers[0] {
+				t.Errorf("%+v: the ways to publish differ: %v", c, answers)
+			}
+		}
+		return answers[0]
+	})
+}
+
+func TestLeanCommunityEditRights(t *testing.T) {
+	type in struct {
+		Kind                domain.PostKind
+		Title, Introduction bool
+		NewTitle            bool `json:"new_title"`
+		Edit                string
+	}
+	leancontract.Replay(t, "community/forum-edit-rights", func(c in) bool {
+		service, store, _ := agendaService(t)
+		source, post := store.sources["source"], store.posts[agendaPost]
+		source.TitleAllowed, source.ExcerptAllowed = c.Title, c.Introduction
+		post.Kind, post.SourcePublishedAt, post.Excerpt = c.Kind, &agendaNow, "Introduction"
+		post.PublicationState = domain.StatePublished
+		edit := forumapp.EditPostInput{ID: agendaPost, Title: post.Title, Excerpt: post.Excerpt, Body: "text",
+			Category: "FUELS", ExpectedRevision: 3}
+		if c.NewTitle {
+			edit.Title = "New title"
+		}
+		switch c.Edit {
+		case "new":
+			edit.Excerpt = "New introduction"
+		case "removed":
+			edit.Excerpt = ""
+		}
+		_, err := service.EditPost(t.Context(), agendaMutation(), edit)
+		return leanRights(t, err)
+	})
+}
+
+// B-BR-FOR-06: what is kept of an editorial or a news item, and whether it may be approved like that.
+func TestLeanCommunityWritten(t *testing.T) {
+	type in struct {
+		Kind                      domain.PostKind
+		Title, Introduction, Body string
+	}
+	type out struct {
+		Title        string `json:"title"`
+		Introduction string `json:"introduction"`
+		Body         string `json:"body"`
+		Ready        bool   `json:"ready"`
+	}
+	leancontract.Replay(t, "community/forum-written", func(c in) *out {
+		service, store, _ := agendaService(t)
+		store.sources["source"].TitleAllowed, store.sources["source"].ExcerptAllowed = true, true
+		post := store.posts[agendaPost]
+		post.Kind, post.SourcePublishedAt = c.Kind, &agendaNow
+		kept, err := service.EditPost(t.Context(), agendaMutation(), forumapp.EditPostInput{ID: agendaPost,
+			Title: c.Title, Excerpt: c.Introduction, Body: c.Body, Category: "FUELS", ExpectedRevision: 3})
+		if err != nil {
+			return nil
+		}
+		answer := out{Title: kept.Title, Introduction: kept.Excerpt, Body: kept.BodyText}
+		post = store.posts[agendaPost]
+		post.Title, post.Excerpt, post.BodyText, post.Revision = kept.Title, kept.Excerpt, kept.BodyText, 4
+		_, err = service.PublishPost(t.Context(), agendaMutation(), agendaPost, 4)
+		if err != nil && !errors.Is(err, domain.ErrBodyEmpty) {
+			t.Fatal(err)
+		}
+		answer.Ready = err == nil
+		return &answer
 	})
 }

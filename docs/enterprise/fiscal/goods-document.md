@@ -41,13 +41,16 @@ reserves a number, signs a document or approves tax treatment.
   Cofins CST 49 with zero amounts. The assessed layout takes CBS and IBS only
   from the [calculation engine](tax-calculation.md). The engine receives the
   same items, shares and date, and the result stays bound to them. A changed
-  item, share or date invalidates the document. Accept only CST 000 with
+  item, share or date invalidates the document until it is assessed again, also
+  when another product, NCM, unit or quantity leaves the amount as it was,
+  because the treatment can differ. Accept only CST 000 with
   cClassTrib 000001 and a 2026 window in which both taxes stay outside the
   total. Refuse a rate with more than four decimals. The municipal group shows
   zero, because LC 214/2025, art. 343 has only a state rate in 2026. ICMS CST
   41 and PIS and Cofins CST 07 state an invented untaxed operation. They are
   not a treatment for a real sale. No reviewed rate table exists, so only
-  tests can build this layout.
+  tests can build this layout. The [service rehearsal](nfse-preview.md) writes
+  codes and no calculated CBS or IBS, so it has no old result to keep.
 
 The [printable rehearsal](print-preview.md) shows the Simples layout with several
 items (B-BR-FIS-274) and refuses the assessed one.

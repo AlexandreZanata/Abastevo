@@ -89,6 +89,19 @@ export const validLocalTime = (v: string) => /^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]
 export const RTC_REQUIRED = '2027-03-01';
 export const rtcConflict = (competence: string) => competence >= '2027-01-01' && competence < RTC_REQUIRED;
 
+// All four codes or none before that day. The names are those of the form.
+const RTC_CODES = {nbs:'NBS do serviço', operation:'Indicador da operação', cst:'Código de situação tributária (CST)',
+  classification:'Classificação tributária'} as const;
+type RTCCodes = {[code in keyof typeof RTC_CODES]: string};
+export function rtcMissing(v: RTCCodes, competence: string) {
+  const missing = (Object.keys(RTC_CODES) as (keyof RTCCodes)[]).filter(code => !v[code]).map(code => RTC_CODES[code]);
+  const required = competence >= RTC_REQUIRED;
+  if (!missing.length || missing.length === 4 && !required) return '';
+  return (required ? 'A partir da competência de 1º de março de 2027, informe os quatro códigos de IBS e CBS. '
+    : 'Informe os quatro códigos de IBS e CBS ou deixe todos em branco. ') +
+    (missing.length > 1 ? 'Faltam: ' : 'Falta: ') + missing.join(', ') + '.';
+}
+
 // LC 116/2003, art. 3, XX and XXIII to XXV place the ISS of these where the
 // buyer is, so the rehearsal cannot assume Sorriso for a buyer elsewhere.
 const BUYER_PLACE = ['0422','0423','0509','1501','1509','1705'];
@@ -116,10 +129,8 @@ export function previewRequest(input: PreviewInput, source: ReviewInput, sale: s
   const variant = options && variation(options,v.buyer_cnpj,v.buyer_city,source.service_code,review.amount);
   check((variant?.buyer_cpf || cnpj(v.buyer_cnpj)) && v.buyer_cnpj !== place.cnpj && line(v.buyer_name,300) && code(v.buyer_postal_code,8) &&
     line(v.buyer_street,255,true) && line(v.buyer_number,60,true) && line(v.buyer_district,60,true));
-  if (v.nbs) check(code(v.nbs,9));
-  if (source.competence >= RTC_REQUIRED || v.operation || v.cst || v.classification) {
-    check(v.nbs && code(v.operation,6) && code(v.classification,6) && v.cst === v.classification.slice(0,3));
-  }
+  check(!rtcMissing(v,source.competence));
+  if (v.nbs) check(code(v.nbs,9) && code(v.operation,6) && code(v.classification,6) && v.cst === v.classification.slice(0,3));
   const body = {...v, ...source, sale_id:sale, legal_entity_id:entity.id, entity_revision:entity.revision,
     establishment_id:place.id, establishment_revision:place.revision, profile:variant ? 'DOMESTIC_SIMPLES_SERVICE_V1' : 'DOMESTIC_B2B_SIMPLIFIED', ...(variant && {variant}),
     issued_at:v.issued_at + (v.issued_at.length === 16 ? ':00' : '') + '-04:00',

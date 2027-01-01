@@ -1,4 +1,4 @@
-{"model":"organization/command-effect","rules":["BR-ORG-033"],"cases":[
+{"model":"organization/command-effect","rules":["BR-ORG-030","BR-ORG-033"],"cases":[
 {"in":{"command":"EMPLOYEE_READ"},"out":{"effect":"READ","right":"idn.employee.read"}},
 {"in":{"command":"EMPLOYEE_REVIEW"},"out":{"effect":"READ","right":"idn.employee.manage"}},
 {"in":{"command":"EMPLOYEE_WRITE"},"out":{"effect":"CONFIGURATION_WRITE","right":"idn.employee.manage"}},
@@ -28,5 +28,13 @@
 {"in":{"command":"TRANSFER_ACCEPT"},"out":{"effect":"CONFIGURATION_WRITE","right":"org.ownership.respond"}},
 {"in":{"command":"TRANSFER_STOP"},"out":{"effect":"REDUCE_ACCESS","right":"org.ownership.respond"}},
 {"in":{"command":"LIFECYCLE_READ"},"out":{"effect":"READ","right":"org.lifecycle.manage"}},
-{"in":{"command":"LIFECYCLE_MOVE"},"out":{"effect":"REDUCE_ACCESS","right":"org.lifecycle.manage"}}
+{"in":{"command":"LIFECYCLE_MOVE"},"out":{"effect":"REDUCE_ACCESS","right":"org.lifecycle.manage"}},
+{"in":{"command":"PROTECT"},"out":{"effect":"REDUCE_ACCESS","right":"org.settings.manage"}},
+{"in":{"command":"GOVERNANCE_ROUTE"},"out":{"effect":"REDUCE_ACCESS","right":"org.group.manage"}},
+{"in":{"command":"GRANTS_READ"},"out":{"effect":"READ","right":"org.group.manage"}},
+{"in":{"command":"GRANTS_WRITE"},"out":{"effect":"CONFIGURATION_WRITE","right":"org.group.manage"}},
+{"in":{"command":"EXPORT_REQUEST"},"out":{"effect":"RETAINED_EXPORT","right":"rpt.export.run"}},
+{"in":{"command":"EXPORT_READ"},"out":{"effect":"READ","right":"rpt.export.run"}},
+{"in":{"command":"PLAN_READ"},"out":{"effect":"READ","right":"subs.plan.read"}},
+{"in":{"command":"PLAN_VEHICLES"},"out":{"effect":"CONFIGURATION_WRITE","right":"subs.plan.manage"}}
 ]}

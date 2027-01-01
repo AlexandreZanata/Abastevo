@@ -404,8 +404,10 @@ go test -tags=integration -run '^$' -bench '^BenchmarkFiscalReads$' -benchtime=1
 For `entries/post`, omit optional fields that do not apply. Explicit
 `null`, empty product identifiers, empty units and empty original references
 are malformed. A count requires `expected_revision` in addition to its
-absolute quantity. Other movement types reject that field. An unexpected
-key or a duplicated key is always malformed, even if values agree.
+absolute quantity. A transfer, a purchase correction and a return by quantity
+also require it (B-BR-FIS-WEB-007 in [the panel](panel.md)). Every other entry
+rejects that field. An unexpected key or a duplicated key is always malformed,
+even if values agree.
 
 ## Contract for agents
 

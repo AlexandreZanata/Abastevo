@@ -5,6 +5,7 @@ import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.model.PriceSurvey
 import com.anpfuel.domain.model.RetailStation
 import com.anpfuel.domain.model.StationPrice
+import com.anpfuel.domain.model.UserPreferences
 import com.anpfuel.domain.model.Vehicle
 import com.anpfuel.domain.premium.AdmissionAuthority
 import com.anpfuel.domain.premium.AdmissionOutcome
@@ -13,6 +14,7 @@ import com.anpfuel.domain.premium.VehicleAdmissionRule
 import com.anpfuel.domain.rule.ActiveSurveyWeekRule
 import com.anpfuel.domain.rule.AppStartDestinationRule
 import com.anpfuel.domain.rule.GeoDistanceRule
+import com.anpfuel.domain.rule.IntelligentSearchRankingRule
 import com.anpfuel.domain.rule.MaxRegisteredVehiclesRule
 import com.anpfuel.domain.rule.NearestBestPriceStationRule
 import com.anpfuel.domain.rule.NominatimRateLimitRule
@@ -25,6 +27,7 @@ import com.anpfuel.domain.valueobject.Cnpj
 import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.GeoCoordinates
+import com.anpfuel.domain.valueobject.MunicipalityCatalogEntry
 import com.anpfuel.domain.valueobject.PriceAmount
 import com.anpfuel.domain.valueobject.Propulsion
 import com.anpfuel.domain.valueobject.SurveyWeek
@@ -100,6 +103,27 @@ class LeanCoreAppContractTest {
             previousWeek = PriceDropDetectionRule.WeekPriceContext(oldStations, oldAverage),
         )
         PriceDropDetectionRule.shouldNotify(current, previous)
+    }
+
+    @Test
+    fun theSearchForACity() = LeanContract.replay("core/city-search") { input ->
+        val cities = (input["cities"] as List<*>).map { city ->
+            val (state, name) = city as List<*>
+            MunicipalityCatalogEntry(requireNotNull(BrazilianState.fromAbbreviation(state as String)), name as String)
+        }
+        IntelligentSearchRankingRule.rank(input["query"] as String, cities).map {
+            listOf(it.entry.state.abbreviation, it.entry.municipality, it.matchType.name)
+        }
+    }
+
+    /** BR-028: the four distances that a person may choose, and the one before any choice. */
+    @Test
+    fun theRadiusOfTheSearchHasFourChoices() {
+        assertEquals(listOf(3, 5, 10, 15), UserPreferences.NEAREST_STATION_RADIUS_KM_OPTIONS)
+        assertEquals(3_000.0, UserPreferences().getNearestStationRadiusMeters())
+        for (km in listOf(3, 5, 10, 15)) {
+            assertEquals(km * 1_000.0, UserPreferences(nearestStationRadiusKm = km).getNearestStationRadiusMeters())
+        }
     }
 
     @Test

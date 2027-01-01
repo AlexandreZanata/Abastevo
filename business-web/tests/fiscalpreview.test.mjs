@@ -128,6 +128,17 @@ test('invalid inputs never submit or infer fields, including registration, profi
     const early = await prepared({[preview]:{...answer,xml:plain,sha256:digest(plain)}},{...facts,competence});
     await early.c.preparePreview({...form,issued_at:'2027-02-28T12:30:45'});
     assert.equal(early.c.state.preview.result.xml,plain);
+    // All four codes or none, and the message names what is missing.
+    const codes = {nbs:'123456789',operation:'010101',cst:'000',classification:'000001'};
+    for (const [filled,missing] of [
+      [['nbs'],'Faltam: Indicador da operação, Código de situação tributária (CST), Classificação tributária.'],
+      [['operation','cst','classification'],'Falta: NBS do serviço.'],
+      [['nbs','operation','cst'],'Falta: Classificação tributária.']]) {
+      const sent = early.calls.length;
+      await early.c.preparePreview({...form,issued_at:'2027-02-28T12:30:45',...Object.fromEntries(filled.map(k=>[k,codes[k]]))});
+      assert.equal(early.calls.length,sent,filled.join());
+      assert.equal(early.c.state.message,'Informe os quatro códigos de IBS e CBS ou deixe todos em branco. ' + missing);
+    }
   }
   assert.deepEqual(['2026-12-31','2027-01-01','2027-02-28','2027-03-01',''].map(rtcConflict),[false,true,true,false,false]);
   const future = {...facts,competence:'2027-03-01'};
@@ -137,6 +148,8 @@ test('invalid inputs never submit or infer fields, including registration, profi
   const later={...form,issued_at:'2027-03-01T12:30:45'};
   await next.c.preparePreview(later);
   assert.equal(next.calls.some(v=>v.path===preview),false);
+  assert.equal(next.c.state.message,'A partir da competência de 1º de março de 2027, informe os quatro códigos de IBS e CBS. ' +
+    'Faltam: NBS do serviço, Indicador da operação, Código de situação tributária (CST), Classificação tributária.');
   await next.c.preparePreview({...later,nbs:'123456789',operation:'010101',cst:'000',classification:'000001'});
   assert.equal(next.calls.at(-1).body.issued_at,'2027-03-01T12:30:45-04:00');
   assert.equal(next.c.state.preview.result.xml,xml2027);

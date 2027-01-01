@@ -36,7 +36,7 @@ No nulls, credentials, keys, XML, URLs, amount or provider CNPJ fields.
 | `description`, `simples_basis_points` | 1–2000 characters and an explicit integer 0–9999, including zero. |
 | `buyer_cnpj`, `buyer_name` | Valid normalized uppercase 14-character corporate identifier different from the establishment and a 1–300 character name. |
 | `buyer_postal_code`, `buyer_street`, `buyer_number`, `buyer_district` | Eight digits, then 1–255, 1–60 and 1–60 printable Latin-1 characters respectively. |
-| `nbs`, `operation`, `cst`, `classification` | Nine, six, three and six digits respectively. Use empty strings if absent. Operation, CST and classification travel together with NBS. CST matches the classification prefix. Require all four for competence from 2027-03-01 in this rehearsal. See [the window](#rtc-window). |
+| `nbs`, `operation`, `cst`, `classification` | Nine, six, three and six digits respectively. Use empty strings if absent. The four travel together, so none is accepted alone. CST matches the classification prefix. Require all four for competence from 2027-03-01 in this rehearsal. See [the window](#rtc-window). |
 
 Use printable single-line text without outer spaces. Numeric codes cannot
 be all zeros except CST. The beta models a narrow rehearsal. Digit checks
@@ -49,6 +49,12 @@ current law. Preserve [the unresolved RTC timing review](nfse-integration.md).
 the regular CBS/IBS regime. The operator confirms that. Up to competence
 2027-02-28 the RTC group is optional, all four codes or none. From
 2027-03-01 it is required.
+
+The NBS counts as one of the four: alone, it is an incomplete group and is
+refused. The refusal names every code that is missing and never a value. The
+server answers 422 with `REQUIRED` for each of `nbs`, `operation`, `cst` and
+`classification` that is empty, and the panel says it with the names of the
+form before it sends anything.
 
 [Joint Act 27](https://www.cgibs.gov.br/upload/arquivos/202612/23212123-ato-conjunto-rfb-cgibs-27pdf-261223-212048.pdf),
 of 22 December 2026, art. 1 §1, sets 1 March 2027 for Simples taxpayers who

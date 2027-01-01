@@ -3,9 +3,12 @@ package application_test
 import (
 	"testing"
 
+	intelligence "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/application"
+	exports "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/leancontract"
 )
 
@@ -43,6 +46,14 @@ func TestLeanOrganizationCommandEffect(t *testing.T) {
 		"TRANSFER_STOP":     app.OwnershipTransferCancelPolicy(),
 		"LIFECYCLE_READ":    app.LifecyclePolicy(false),
 		"LIFECYCLE_MOVE":    app.LifecyclePolicy(true),
+		"PROTECT":           intelligence.ProtectionPolicy(),
+		"GOVERNANCE_ROUTE":  intelligence.ConsolidationRoutePolicy(),
+		"GRANTS_READ":       intelligence.GroupManagePolicy(false),
+		"GRANTS_WRITE":      intelligence.GroupManagePolicy(true),
+		"EXPORT_REQUEST":    exports.Policy(exports.ActionRequest),
+		"EXPORT_READ":       exports.Policy(exports.ActionRead),
+		"PLAN_READ":         billing.ReadPlanPolicy(),
+		"PLAN_VEHICLES":     billing.SelectVehiclesPolicy(),
 	}
 	effects := map[access.Effect]string{access.Read: "READ", access.OperationalWrite: "OPERATIONAL_WRITE",
 		access.ConfigurationWrite: "CONFIGURATION_WRITE", access.ReduceAccess: "REDUCE_ACCESS",

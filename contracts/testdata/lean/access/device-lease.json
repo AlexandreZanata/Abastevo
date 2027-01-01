@@ -1,4 +1,4 @@
-{"model":"access/device-lease","rules":["BR-PRIV-018"],"cases":[
+{"model":"access/device-lease","rules":["BR-PRIV-018","B-BR-EMP-34"],"cases":[
 {"in":{"boot":7,"contactBoot":7,"contactElapsed":1000,"contactWall":50000,"elapsed":999,"wall":0},"out":"RECONFIRM"},
 {"in":{"boot":7,"contactBoot":7,"contactElapsed":1000,"contactWall":50000,"elapsed":999,"wall":49999},"out":"RECONFIRM"},
 {"in":{"boot":7,"contactBoot":7,"contactElapsed":1000,"contactWall":50000,"elapsed":999,"wall":50000},"out":"RECONFIRM"},

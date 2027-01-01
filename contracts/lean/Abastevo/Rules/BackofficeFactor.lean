@@ -90,7 +90,10 @@ theorem no_step_opens_twice_or_after_a_newer_one (code : Int → Nat) (last : In
       exact List.pairwise_cons.mpr ⟨accepted_after code m rest, ih m⟩
     · exact ih last
 
-/-! ### Refused codes (B-BR-BO-65). Times are milliseconds. -/
+/-! ### Refused codes (B-BR-BO-65). Times are milliseconds.
+
+A count is two lists: the times that the table keeps, and every code that was judged and refused since the last
+accepted one. -/
 
 def window : Int := 15 * 60 * 1000
 def limit : Nat := 5
@@ -137,11 +140,15 @@ theorem recent_again (l : List Int) (now later : Int) (h : now ≤ later) :
   · exact fun ⟨a, _⟩ => a
   · exact fun a => ⟨a, by omega⟩
 
+theorem Sound.later {state : List Int × List Int} {now : Int} (s : Sound state now) (next : Int) (h : now ≤ next) :
+    Sound state next :=
+  ⟨fun x m => by have := s.past x m; omega, fun later l => s.same later (by omega), s.few⟩
+
 theorem refuse_sound (state : List Int × List Int) (now next : Int) (h : now ≤ next) (s : Sound state now) :
     Sound (refuse state next) next := by
   unfold refuse
   split
-  · exact ⟨fun x m => by have := s.past x m; omega, fun later l => s.same later (by omega), s.few⟩
+  · exact s.later next h
   · rename_i free
     have room : (recent state.2 next).length < limit := by
       rw [← s.same next h]
@@ -181,37 +188,134 @@ theorem refuse_sound (state : List Int × List Int) (now next : Int) (h : now �
         unfold within at this
         omega
 
-theorem all_sound (times : List Int) (state : List Int × List Int) (now : Int) (s : Sound state now)
-    (order : (now :: times).Pairwise (· ≤ ·)) : ∃ last, Sound (refuseAll state times) last := by
-  induction times generalizing state now with
-  | nil => exact ⟨now, s⟩
-  | cons next rest ih =>
-    have ⟨first, others⟩ := List.pairwise_cons.mp order
-    exact ih (refuse state next) next (refuse_sound state now next (first next List.mem_cons_self) s) others
+/-- What a person sends when a code is asked for. -/
+inductive Typed
+  | missing | wrong | right
+  /-- A right code whose time step was already used. -/
+  | used
+  /-- An unused recovery code. -/
+  | recovery
+  /-- A recovery code that was used before, or that nobody has. -/
+  | oldRecovery
+  deriving DecidableEq, Repr
 
-/-- However many wrong codes arrive, at most five are judged in any 15 minutes, wherever the
-window starts, while no right code comes between them. -/
-theorem at_most_five_wrong_codes_are_judged_in_any_window (times : List Int) (order : times.Pairwise (· ≤ ·))
-    (start : Int) : within start (refuseAll ([], []) times).2 ≤ 5 := by
-  cases times with
-  | nil => exact Nat.zero_le 5
-  | cons first rest =>
-    have empty : Sound ([], []) first := ⟨by simp, fun _ _ => rfl, fun _ => Nat.zero_le 5⟩
-    have ⟨_, s⟩ := all_sound (first :: rest) ([], []) first empty
-      (List.pairwise_cons.mpr ⟨fun x m => by
-        rcases List.mem_cons.mp m with e | e
-        · omega
-        · exact (List.pairwise_cons.mp order).1 x e, order⟩)
-    exact s.few start
+namespace Typed
+def all : List Typed := [missing, wrong, right, used, recovery, oldRecovery]
+def code : Typed → String
+  | missing => "MISSING" | wrong => "WRONG" | right => "RIGHT" | used => "USED" | recovery => "RECOVERY"
+  | oldRecovery => "OLD_RECOVERY"
+end Typed
 
-/-- `Store.checkSecondFactor` with an accepted code, or an unused recovery code: the count is cleared. -/
-def accept (state : List Int × List Int) : List Int × List Int := ([], state.2)
+inductive Verdict | asked | refused | accepted | wait (ms : Int)
+  deriving DecidableEq, Repr
 
-/-- Why no theorem here carries B-BR-BO-65: a right code between them lets ten wrong codes be
-judged in ten seconds, and the rule allows five in any 15 minutes. -/
-theorem ten_wrong_codes_are_judged_around_a_right_one :
-    within 0 (refuseAll (accept (refuseAll ([], []) [0, 1000, 2000, 3000, 4000]))
-      [5000, 6000, 7000, 8000, 9000]).2 = 10 := by decide
+/-- One person: the count of the login and the one of disabling the second factor. -/
+structure Person where
+  login : List Int × List Int := ([], [])
+  disable : List Int × List Int := ([], [])
+  deriving DecidableEq, Repr
+
+structure Attempt where
+  now : Int
+  typed : Typed
+  disabling : Bool := false
+  /-- Where it comes from; no answer depends on it. -/
+  address : Nat := 0
+  deriving DecidableEq, Repr
+
+def Person.count (p : Person) (disabling : Bool) : List Int × List Int := if disabling then p.disable else p.login
+
+/-- One more refused code. -/
+def Person.wrong (p : Person) (disabling : Bool) (now : Int) : Person :=
+  if disabling then { p with disable := refuse p.disable now } else { p with login := refuse p.login now }
+
+/-- `Store.checkSecondFactor`, in the order of the code. An accepted code clears the count of the login; one that
+disables the second factor deletes both with it. -/
+def Person.judge (p : Person) (a : Attempt) : Verdict × Person :=
+  let free (yes : Verdict × Person) : Verdict × Person :=
+    match locked (p.count a.disabling).1 a.now with
+    | some ms => (.wait ms, p)
+    | none => yes
+  match a.typed with
+  | .missing => (.asked, p)
+  | .recovery => (.accepted, { p with login := ([], []) })
+  | .wrong | .oldRecovery => free (.refused, p.wrong a.disabling a.now)
+  | .used => free (.refused, p)
+  | .right => free (.accepted, { p with login := ([], []) })
+
+def Person.play (p : Person) (attempts : List Attempt) : Person := attempts.foldl (fun p a => (p.judge a).2) p
+
+theorem judge_sound (p : Person) (now : Int) (a : Attempt) (h : now ≤ a.now)
+    (s : Sound p.login now ∧ Sound p.disable now) :
+    Sound (p.judge a).2.login a.now ∧ Sound (p.judge a).2.disable a.now := by
+  have same := And.intro (s.1.later a.now h) (s.2.later a.now h)
+  have clear : Sound ([], []) a.now := ⟨by simp, fun _ _ => rfl, fun _ => Nat.zero_le 5⟩
+  have more : Sound (p.wrong a.disabling a.now).login a.now ∧ Sound (p.wrong a.disabling a.now).disable a.now := by
+    unfold Person.wrong
+    split
+    · exact ⟨same.1, refuse_sound _ now _ h s.2⟩
+    · exact ⟨refuse_sound _ now _ h s.1, same.2⟩
+  unfold Person.judge
+  cases a.typed <;> dsimp only
+  · exact same
+  · split
+    · exact same
+    · exact more
+  · split
+    · exact same
+    · exact ⟨clear, same.2⟩
+  · split <;> exact same
+  · exact ⟨clear, same.2⟩
+  · split
+    · exact same
+    · exact more
+
+/-- Whatever a person sends, in whatever order and from any address, at most five codes are judged and refused in any
+15 minutes, wherever the window starts, counted since the last accepted one; and disabling has its own five. -/
+@[rule "BO-65"]
+theorem at_most_five_refused_codes_since_the_last_accepted_one (attempts : List Attempt)
+    (order : (attempts.map (·.now)).Pairwise (· ≤ ·)) (start : Int) :
+    within start (Person.play {} attempts).login.2 ≤ 5 ∧ within start (Person.play {} attempts).disable.2 ≤ 5 := by
+  have go : ∀ (attempts : List Attempt) (p : Person) (now : Int), Sound p.login now ∧ Sound p.disable now →
+      (now :: attempts.map (·.now)).Pairwise (· ≤ ·) →
+      ∃ last, Sound (p.play attempts).login last ∧ Sound (p.play attempts).disable last := by
+    intro attempts
+    induction attempts with
+    | nil => exact fun p now s _ => ⟨now, s⟩
+    | cons a rest ih =>
+      intro p now s order
+      have ⟨first, others⟩ := List.pairwise_cons.mp order
+      exact ih (p.judge a).2 a.now (judge_sound p now a (first a.now (by simp)) s) others
+  cases attempts with
+  | nil => exact ⟨Nat.zero_le 5, Nat.zero_le 5⟩
+  | cons a rest =>
+    have empty : Sound ([], []) a.now := ⟨by simp, fun _ _ => rfl, fun _ => Nat.zero_le 5⟩
+    have ⟨_, s⟩ := go (a :: rest) {} a.now ⟨empty, empty⟩ (List.pairwise_cons.mpr ⟨fun x m => by
+      rcases List.mem_cons.mp m with e | e
+      · exact Int.le_of_eq e.symm
+      · exact (List.pairwise_cons.mp order).1 x e, order⟩)
+    exact ⟨s.1.few start, s.2.few start⟩
+
+/-- While the person waits every code is refused unjudged, a right one too, and nothing is written. Only an unused
+recovery code opens, and without a code the answer is still the question. -/
+@[rule "BO-65"]
+theorem while_waiting_only_an_unused_recovery_code_opens (p : Person) (a : Attempt) (ms : Int)
+    (waits : locked (p.count a.disabling).1 a.now = some ms) :
+    (a.typed = .recovery → (p.judge a).1 = .accepted) ∧ (a.typed = .missing → p.judge a = (.asked, p)) ∧
+      (a.typed ≠ .recovery → a.typed ≠ .missing → p.judge a = (.wait ms, p)) := by
+  unfold Person.judge
+  cases a.typed <;> simp [waits]
+
+/-- What the count holds: an accepted code clears it, a missing one and a right one that was already used leave it as it
+was, and the refusals of a login and those of disabling never touch each other. -/
+@[rule "BO-65"]
+theorem only_a_refused_guess_is_counted (p : Person) (a : Attempt) :
+    ((p.judge a).1 = .accepted → (p.judge a).2.login = ([], [])) ∧
+      (a.typed = .missing ∨ a.typed = .used → (p.judge a).2 = p) ∧
+      (a.typed = .wrong ∨ a.typed = .oldRecovery →
+        if a.disabling then (p.judge a).2.login = p.login else (p.judge a).2.disable = p.disable) := by
+  unfold Person.judge
+  cases locked (p.count a.disabling).1 a.now <;> cases a.typed <;> cases a.disabling <;> simp [Person.wrong]
 
 theorem oldest_spec (l : List Int) (h : l ≠ []) : oldest l ∈ l ∧ ∀ x ∈ l, oldest l ≤ x := by
   induction l with
@@ -234,6 +338,7 @@ theorem oldest_spec (l : List Int) (h : l ≠ []) : oldest l ∈ l ∧ ∀ x ∈
 
 /-- The wait that the person reads is the true one: until then every code is refused, and at its
 end the oldest refusal left the window and a code is judged again. -/
+@[rule "BO-65"]
 theorem the_wait_ends_when_the_oldest_refusal_leaves (failures : List Int) (now wait : Int)
     (h : locked failures now = some wait) (five : (recent failures now).length = 5)
     (past : ∀ at_ ∈ failures, at_ ≤ now) :
@@ -301,8 +406,50 @@ def lockCases : Array Json :=
       [[oldest, other, 2, 1, 0], [2, other, oldest, 1, 0], [oldest, oldest, other, 1, 0, 0], [oldest, other, 1, 0]])
   ).map case_ |>.toArray
 
+/-- A story is what one person sends, in order. The times are milliseconds from its start, and each attempt comes from
+another address than the one before. -/
+def story (attempts : List Attempt) : Json :=
+  let base : Int := 1000000000000
+  let (said, person) := attempts.foldl (fun (said, p) a =>
+    let (verdict, next) := p.judge { a with now := base + a.now }
+    (said ++ [match verdict with
+      | .asked => ("ASKED", (0 : Int)) | .refused => ("REFUSED", 0) | .accepted => ("ACCEPTED", 0)
+      | .wait ms => ("WAIT", ms)], next)) (([] : List (String × Int)), ({} : Person))
+  vector (Json.arr (attempts.mapIdx fun i a => Json.mkObj [("at", toJson a.now), ("typed", a.typed.code),
+      ("disabling", a.disabling), ("address", toJson (i % 3 : Nat))]).toArray)
+    (Json.mkObj [("answers", toJson (said.map (·.1))), ("waits", toJson (said.map (·.2))),
+      ("login", toJson (person.login.1.map (· - base))), ("disable", toJson (person.disable.1.map (· - base)))])
+
+def countCases : Array Json :=
+  let w := window
+  let wrong (n : Nat) (from_ : Int := 0) (disabling : Bool := false) : List Attempt :=
+    (List.range n).map fun (i : Nat) => { now := from_ + 1000 * (i : Int), typed := .wrong, disabling }
+  let one (now : Int) (typed : Typed) (disabling : Bool := false) : List Attempt := [{ now, typed, disabling }]
+  let stories : List (List Attempt) :=
+    (Typed.all.flatMap fun t => [[], wrong 4, wrong 5].map fun before => before ++ one 5000 t ++ one 5001 .right) ++
+    -- The edge of the window: the oldest refusal leaves at exactly 15 minutes.
+    ([w - 1, w, w + 999, w + 1000].flatMap fun t => [Typed.right, .wrong, .used].map fun typed =>
+      wrong 5 ++ one t typed ++ one (t + 1) .right) ++
+    -- An accepted code starts the count again; a used one and a missing one do not add to it.
+    [wrong 4 ++ one 4000 .right ++ wrong 5 5000 ++ one 10000 .right,
+      wrong 4 ++ one 4000 .recovery ++ wrong 4 5000 ++ one 9000 .right,
+      wrong 5 ++ one 5000 .recovery ++ wrong 5 6000 ++ one 11000 .right ++ one 11001 .recovery,
+      wrong 4 ++ (List.replicate 6 (one 4000 .used)).flatten ++ one 4001 .wrong ++ one 4002 .right,
+      (List.replicate 6 (one 0 .missing)).flatten ++ wrong 4 ++ one 4000 .right,
+      (List.replicate 6 (one 0 .oldRecovery)).flatten ++ one 1 .right,
+      -- One refusal long ago, and the window moves with the others.
+      one 0 .wrong ++ wrong 4 (w - 4000) ++ one w .wrong ++ one (w + 1) .right,
+      -- Each count has its own five.
+      wrong 5 0 true ++ one 5000 .right true ++ one 5001 .right ++ one 5002 .wrong true,
+      wrong 5 ++ one 5000 .right ++ one 5001 .right true,
+      wrong 4 ++ wrong 4 4000 true ++ one 9000 .wrong ++ one 9001 .used true ++ one 9002 .wrong true ++
+        one 9003 .right ++ one 9004 .right true,
+      wrong 5 0 true ++ one 5000 .recovery true]
+  (stories.map story).toArray
+
 def vectors : List Vectors :=
   [ ⟨"backoffice/totp-step", ["BO-61"], stepCases⟩,
-    ⟨"backoffice/code-lock", ["BO-65"], lockCases⟩ ]
+    ⟨"backoffice/code-lock", ["BO-65"], lockCases⟩,
+    ⟨"backoffice/code-count", ["BO-65"], countCases⟩ ]
 
 end Abastevo.BackofficeFactor

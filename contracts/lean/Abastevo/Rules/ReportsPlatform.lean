@@ -127,19 +127,8 @@ theorem a_lost_plan_leaves_the_history_and_its_export (s : Emp0Access.Switch) (e
       · split
         · simp
         · rename_i no
-          have only : effect = .retainedExport := by
-            rcases kept with e | e | e | e
-            · exact absurd (by rw [e]; rfl) no
-            · exact e
-            · exact absurd (by rw [e]; rfl) no
-            · exact absurd (by rw [e]; rfl) no
-          subst only
-          cases s.plan <;> simp only [ne_eq, not_true_eq_false, or_false] <;> intro h
-          · revert h; cases s.enabled <;> simp
-          · revert h; cases s.enabled <;> simp
-          · revert h; split <;> simp_all
-          · exact h
-          · cases h
+          have keep : Emp0Access.keeps effect = true := by rcases kept with rfl | rfl | rfl | rfl <;> rfl
+          exact absurd keep no
 
 end Plan
 

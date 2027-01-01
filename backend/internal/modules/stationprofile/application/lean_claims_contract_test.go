@@ -24,7 +24,7 @@ func (s countingClaimStore) CountOpenClaims(_ context.Context, accountID string)
 	return open, nil
 }
 
-// BR-CLAIM-008: contracts/lean/Abastevo/Rules/ClaimsIntake.lean. One case is a
+// BR-CLAIM-007 and 008: contracts/lean/Abastevo/Rules/ClaimsIntake.lean. One case is a
 // story: requests, and what happens to them in between.
 func TestLeanClaimsIntake(t *testing.T) {
 	type step struct {
@@ -60,6 +60,8 @@ func TestLeanClaimsIntake(t *testing.T) {
 				switch {
 				case errors.Is(err, ErrClaimAuth):
 					answer = "ACCOUNT"
+				case errors.Is(err, ErrClaimDuplicate):
+					answer = "DUPLICATE"
 				case errors.Is(err, ErrClaimQuota):
 					answer = "QUOTA"
 				case errors.Is(err, ErrClaimConflict):

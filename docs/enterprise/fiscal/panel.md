@@ -24,9 +24,11 @@ substitute for the documents in the
   explicitly. Never mix company-wide totals with partial results. Count
   returns and reversals with their signed amounts. Keep the expense review
   and payable screens separate. Never repeat a cost already entered there.
-- **B-BR-FIS-WEB-003** Require the server's write capability and billing
-  state `ACTIVE` or the unbilled beta state `DISABLED` before recording an
-  entry or saving a draft. Select the original before a correction.
+- **B-BR-FIS-WEB-003** Require the server's write capability and a billing
+  state that gives access before recording an entry or saving a draft. The
+  states are `ACTIVE`, the renewal grace `GRACE`
+  ([B-BR-FIS-112](../modules/fiscal-issuance.md)) and the unbilled beta state
+  `DISABLED`. Select the original before a correction.
   Show the company, operation and relevant values before
   confirmation. Honor each original's optional `corrected: true` and
   `draft_model` at the overview cutoff, including links outside this page.
@@ -131,9 +133,13 @@ substitute for the documents in the
 - **B-BR-FIS-WEB-007** A physical count replaces the balance seen by the
   operator. Require a positive safe integer `revision` on each inventory
   item. Send exactly that revision in `expected_revision` for a count.
-  Only an explicit initial count for a new SKU may send zero. No other
-  operation may send this field. The server checks it atomically against
-  the current SKU in the selected organization.
+  Only an explicit initial count for a new SKU may send zero. Three other
+  entries also depend on the balance that the operator reviewed and send its
+  positive revision in this field: a transfer
+  ([B-BR-FIS-205](establishments.md)), a purchase correction (B-BR-FIS-132)
+  and a return by quantity (B-BR-FIS-275). No other ledger entry may send it.
+  The server checks it atomically against the current SKU in the selected
+  organization.
 - **B-BR-FIS-WEB-008** The [cash workspace](cash.md) requires both
   `fiscal.ledger.manage` and `fin.payment.record` across the whole company.
   Both grants must be direct. Generic context hints can include temporary
@@ -370,7 +376,9 @@ substitute for the documents in the
 2. Check the simulated time in Cuiabá, the service, buyer and Simples
    declaration. Never suggest sequence availability or infer the tax
    profile. Only enter fabricated values. Confirm the scope explicitly.
-   The four RTC codes are required from the competence of 1 March 2027. For
+   The four RTC codes are required from the competence of 1 March 2027.
+   Before that day, one filled code requires the other three, and the message
+   names what is missing. For
    January and February 2027, show the [source conflict](nfse-preview.md)
    beside them (B-BR-FIS-104).
    Send the [service variant](nfse-variants.md) only when the user chooses a

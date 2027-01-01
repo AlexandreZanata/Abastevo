@@ -152,3 +152,25 @@ func TestLeanTrackingFourDistances(t *testing.T) {
 		return nil
 	})
 }
+
+// The model is contracts/lean/Abastevo/Rules/TrackingTrack.lean: one step of its grid is about eleven metres here.
+func TestLeanTrackingFenceShape(t *testing.T) {
+	type in struct {
+		Radius  int32
+		Corners [][2]int32
+	}
+	leancontract.Replay(t, "tracking/fence-shape", func(c in) bool {
+		fence := GeofenceSpec{Name: "Synthetic yard", OnEnter: true, Kind: GeofencePolygon}
+		if c.Corners == nil {
+			fence.Kind, fence.CenterLat, fence.CenterLon, fence.RadiusMetres = GeofenceCircle, 1000, 1000, c.Radius
+		}
+		for _, corner := range c.Corners {
+			fence.Vertices = append(fence.Vertices, Point{Lat: 1000 * (1 + corner[1]), Lon: 1000 * (1 + corner[0])})
+		}
+		err := fence.Validate()
+		if err != nil && !errors.Is(err, ErrGeofenceInvalidGeometry) {
+			t.Fatal(err)
+		}
+		return err == nil
+	})
+}

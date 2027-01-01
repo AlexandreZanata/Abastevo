@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,6 +199,30 @@ func signedDocument(t *testing.T, d goods.Document) ([]byte, []byte) {
 	return signSynthetic(t, d.Head, func(der []byte) (string, string, string, [sha1.Size]byte, error) {
 		return unsignedParts(d.Head, d.AccessKey(), raw, der)
 	})
+}
+
+// B-BR-FIS-263. Another product at the same price never leaves with the taxes
+// of the first one.
+func TestChangedItemIsNotSerialized(t *testing.T) {
+	for _, model := range []string{"55", "65"} {
+		d := assessedDocument(t, model)
+		if _, err := PrepareDocument(d); err != nil {
+			t.Fatal(err)
+		}
+		for name, change := range map[string]func(*goods.Item){
+			"sku":      func(i *goods.Item) { i.SKU = "CAD-03" },
+			"ncm":      func(i *goods.Item) { i.Profile.NCM = "94036000" },
+			"unit":     func(i *goods.Item) { i.Unit = "UN" },
+			"quantity": func(i *goods.Item) { i.QuantityMilli++ },
+		} {
+			other := d
+			other.Items = slices.Clone(d.Items)
+			change(&other.Items[1])
+			if raw, err := PrepareDocument(other); err != ErrInvalid || raw != nil {
+				t.Errorf("model %s: a changed %s kept the old taxes", model, name)
+			}
+		}
+	}
 }
 
 func TestOfficialDocumentXSD(t *testing.T) {

@@ -200,9 +200,13 @@ class Table:
             return digits(place, 7)
         if kind != "ISS" or not digits(place, 7) or not subject or rate > 5:
             return False
-        return bool(
-            rate >= 2 or row.get("floor_exempt") or row["transition"] == "ADJUSTED"
-        )
+        if row.get("floor_exempt"):
+            return True
+        floor = Decimal(2)
+        if row["transition"] == "ADJUSTED":
+            # A row may start outside the years that this engine calculates.
+            floor *= FACTORS.get(int(row["from"][:4]), Decimal(1))
+        return rate >= floor
 
     @staticmethod
     def _window_ok(row):
