@@ -189,6 +189,7 @@ lead_days
 legal_name
 limit_centavos
 line
+line_total_cents
 lines
 link_id
 link_revision
