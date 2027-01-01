@@ -72,7 +72,7 @@ What the asset record holds, and why (BR-PRIV-005):
 | Expected consumption (optional) | A comparison reference for findings, never a measured value |
 | Tenure and counterpart | Know who owns or leases the asset and when it must be returned |
 | Unit and cost centre | Scope of access and attribution of cost |
-| Acquisition and disposal date and kind (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
+| Acquisition and disposal date, disposal kind and reason (amounts optional, informational) | Bound the period in which the asset can have operations; amounts create no expense here ([expenses-finance](expenses-finance.md)) |
 
 Registration numbers of official documents, insurance policy numbers and similar data stay on the linked document, not on the asset record. For a third-party asset the record holds the holder's name and the contract reference, nothing else about the holder.
 
