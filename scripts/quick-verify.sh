@@ -91,6 +91,9 @@ echo "== business rules and forum agenda =="
 python3 "$ROOT/scripts/rule_contracts.py" check
 python3 -m unittest scripts.tests.test_rule_contracts scripts.tests.test_forum_agenda
 
+echo "== layers and boundaries of the apps =="
+python3 -B -m unittest scripts.tests.test_android_architecture scripts.tests.test_source_boundaries
+
 echo "== Android release guards =="
 python3 -m unittest discover -s "$ROOT/scripts/android" -p 'test_*.py'
 
@@ -131,7 +134,8 @@ make -C "$ROOT" test-seo
 echo "== CI, release and source tooling =="
 for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backend-integration-shard test-api-parity \
     test-anp-source-census test-anp-source-canary test-enforcement-privacy test-quick-path-selection test-enterprise-protection test-fiscal-checks \
-    test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
+    test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql \
+    test-station-retention-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
 python3 "$ROOT/scripts/make-anp-source-cases.py" --check

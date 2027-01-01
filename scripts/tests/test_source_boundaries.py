@@ -1,0 +1,410 @@
+"""What a part of the apps may not reach, read from its sources. A rule that
+says "never" is broken by one new line, and no screen shows it. Runs in the
+quick verification, without Gradle and without a Mac."""
+import json
+import os
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+ANDROID = ("app", "application", "data", "domain", "maps/engine")
+
+
+def code(path):
+    """The source without its comments."""
+    text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+    return re.sub(r"(?m)(?<!:)//.*$", "", text)
+
+
+def sources(*folders, suffix=".kt"):
+    found = {str(path.relative_to(ROOT)): code(path) for folder in folders for path in sorted((ROOT / folder).rglob("*" + suffix))}
+    if not found:
+        raise AssertionError(f"no {suffix} file in {folders}")
+    return found
+
+
+def android(suffix=".kt"):
+    return sources(*(f"{module}/src/main" for module in ANDROID), suffix=suffix)
+
+
+def names_outside(text, allowed):
+    """The packages that a Kotlin file uses, in an import or written in full, and that are not allowed."""
+    used = re.findall(r"(?<![\w.@])(?:androidx?|com|java|javax|kotlin|kotlinx|okhttp3|dagger|org)(?:\.\w+)+", re.sub(r"(?m)^package .*$", "", text))
+    return sorted({name for name in used if not re.match(allowed, name)})
+
+
+class GamesTest(unittest.TestCase):
+    """B-BR-GAME-01: no network, account, location, advert, reward or download, no price, trust or coin."""
+
+    ANDROID = re.compile(
+        r"(?:kotlin|kotlinx\.coroutines|java\.(?:lang|text)|androidx\.(?:compose|activity|lifecycle))\."
+        r"|android\.(?:graphics|view)\.|android\.content\.(?:Context|SharedPreferences|res\.Resources)\b"
+        r"|com\.anpfuel\.domain\.games\.|com\.anpfuel\.app\.R\b|com\.anpfuel\.app\.ui\.(?:designsystem|theme)\."
+        r"|com\.anpfuel\.app\.ui\.components\.(?:AnpScaffold|AnpTopAppBar)\b")
+    FILE = re.compile(r"/(?:Games?[A-Z]\w*|(?:Cargo|Checkers|Domino|Solitaire|Tiles)[A-Z]\w*)\.swift$")
+    SYSTEM = {"AnpFuelCore", "Foundation", "Observation", "SwiftUI", "UIKit"}
+    LOOK = {"AbIcon", "AbastevoTheme", "CardPage", "HidesTabBar", "IosHaptics", "PageBackButton", "WeightedRow"}
+    # Names that SwiftUI and Swift also have: a nested type of another file is not what the games use.
+    COMMON = {"Content", "Context", "Layout", "Observation", "Result", "State"}
+    REACH = re.compile(r"\b(?:URL\w*|NW[A-Z]\w*|CL[A-Z]\w*|GK[A-Z]\w*|GAD\w*|SK[A-Z]\w*|StoreKit|NSUbiquitous\w*|Keychain\w*)\b")
+
+    def test_the_android_games_reach_only_the_drawing_and_their_own_rules(self):
+        found = sources("app/src/main/kotlin/com/anpfuel/app/games", "domain/src/main/kotlin/com/anpfuel/domain/games")
+        self.assertEqual({}, {name: extra for name, text in found.items() if (extra := names_outside(text, self.ANDROID))})
+
+    def test_the_iphone_games_reach_only_the_drawing_and_their_own_rules(self):
+        files = {name: re.sub(r'"(?:\\.|[^"\\])*"', '""', text) for name, text in sources("iosApp/Sources", suffix=".swift").items()}
+        games = {name for name in files if self.FILE.search(name)}
+        self.assertGreater(len(games), 30)
+        declared = re.compile(r"\b(?:class|struct|enum|actor|protocol|typealias)\s+([A-Z]\w*)")
+        own = {kind for name in games for kind in declared.findall(files[name])}
+        others = {kind for name in files.keys() - games for kind in declared.findall(files[name])} - own - self.COMMON - self.LOOK
+        for name in sorted(games):
+            with self.subTest(name):
+                self.assertEqual(set(), set(re.findall(r"(?m)^import (\w+)", files[name])) - self.SYSTEM)
+                self.assertEqual(set(), others & set(re.findall(r"\b[A-Z]\w*", files[name])))
+                self.assertEqual([], self.REACH.findall(files[name]))
+
+
+class MapEngineTest(unittest.TestCase):
+    """B-BR-MAP-14: one narrow adapter to the native engine, and nothing that could take its place in silence."""
+
+    def test_the_types_of_the_engine_stay_in_the_adapter(self):
+        # A drawing of the SDK is a resource of the app, not a native type.
+        native = re.compile(r"\bapp\.organicmaps\.(?!sdk\.R\.)[\w.]+")
+        self.assertEqual({}, {name: found for name, text in {**android(), **android(".java")}.items()
+                              if not name.startswith("maps/engine/") and (found := native.findall(text))})
+
+    def test_the_adapter_keeps_no_data_of_the_product(self):
+        kept = re.compile(r"androidx\.room|SQLite\w*|DataStore|com\.anpfuel\.(?:data|application|app)\.")
+        self.assertEqual({}, {name: found for name, text in {**sources("maps/engine/src/main"), **sources("maps/engine/src/main", suffix=".java")}.items()
+                              if (found := kept.findall(text))})
+
+    def test_no_other_map_is_in_the_app(self):
+        other = re.compile(r"webview|maplibre|mapbox|osmdroid|play-services-maps|gms\.maps|libraries\.maps", re.I)
+        builds = {name: (ROOT / name).read_text(encoding="utf-8") for name in (
+            "settings.gradle.kts", "build.gradle.kts", "gradle/libs.versions.toml", *(f"{module}/build.gradle.kts" for module in ANDROID))}
+        self.assertEqual({}, {name: found for name, text in {**android(), **android(".java"), **android(".xml"), **builds}.items()
+                              if (found := other.findall(text))})
+
+    def test_the_name_of_the_app_and_the_first_licence_stay(self):
+        self.assertTrue('namespace = "com.anpfuel.app"' in (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
+        self.assertTrue("MIT License" in (ROOT / "LICENSES/MIT-original.txt").read_text(encoding="utf-8"))
+
+
+class PositionOfThePhoneTest(unittest.TestCase):
+    """B-BR-LOC-04: the position lives in memory for one lookup; only the city is stored."""
+
+    APP = "app/src/main/kotlin/com/anpfuel/app"
+    LOOKUP = (f"{APP}/location/LocationPermissionHandler.kt", f"{APP}/location/DeviceCityFollowGate.kt",
+              "application/src/main/kotlin/com/anpfuel/application/usecase/location/FollowDeviceCityUseCase.kt",
+              "domain/src/main/kotlin/com/anpfuel/domain/discovery/DeviceProximityRule.kt",
+              "domain/src/main/kotlin/com/anpfuel/domain/valueobject/DeviceLocation.kt",
+              "data/src/main/kotlin/com/anpfuel/data/remote/DirectoryStationHttpClient.kt")
+    PLACE = re.compile(r"latitude|longitude|\blat\b|\blon\b|\bfix\b|lastLookup|stationsAround|surroundings|DeviceLocation", re.I)
+
+    def test_the_lookup_has_no_way_to_store_or_log(self):
+        keeps = re.compile(r"SharedPreferences|DataStore|\w*Dao\b|room\.|SQLite\w*|SavedStateHandle|savedState|\bFile\w*\(|OutputStream"
+                           r"|WorkManager|\bcache\(|\bLog\.|println|\bstore\b|Repository\b(?<!MunicipalityCatalogRepository)")
+        self.assertEqual({}, {name: found for name in self.LOOKUP if (found := keeps.findall(code(ROOT / name)))})
+
+    def test_no_log_line_of_the_app_names_a_place(self):
+        lines = {}
+        for name, text in {**android(), **android(".java")}.items():
+            for call in re.finditer(r"\bLog\.\w+\(|\bprintln\(", text):
+                line = text[call.start():text.index("\n", text.index(")", call.end()))]
+                values = re.sub(r'"(?:\\.|[^"\\])*"', lambda said: " ".join(re.findall(r"\$\{[^}]*\}|\$\w+", said.group())), line)
+                if self.PLACE.search(values):
+                    lines[name] = line
+        self.assertEqual({}, lines)
+
+    def test_the_picker_never_saves_where_the_driver_is(self):
+        text = code(ROOT / self.APP / "capture/CaptureOcrViewModel.kt")
+        saved = re.findall(r"savedState\[[^\]]*\]\s*=.*|savedState\.set\(.*", text)
+        self.assertGreater(len(saved), 5)
+        self.assertEqual([], [line for line in saved if self.PLACE.search(line)])
+
+    def test_the_city_follow_gives_the_position_to_the_nearby_read_only(self):
+        text = code(ROOT / self.APP / "ui/home/HomeViewModel.kt")
+        self.assertEqual(["handler"], re.findall(r"val fix = (\w+)\.getCurrentLocation\(\)", text))
+        self.assertEqual(["follow.surroundings(fix)"], re.findall(r"[\w.]+\([^()]*\bfix\b[^()]*\)", text))
+        self.assertEqual(2, len(re.findall(r"\bfix\b", text)))
+
+
+class PurchaseTest(unittest.TestCase):
+    """B-BR-STORE-01: an app sells only through the store of its phone, and the site never through a store."""
+
+    # The pages of the site that the apps open by a fixed address. None of them sells.
+    PAGES = {"", "/", "/app-novidades.json", "/empresas/", "/ia/", "/en/ai/", "/es/ia/", "/conectar/", "/excluir-conta/",
+             "/ns/saved/1", "/privacidade/", "/regulamento-abastevo-coins/", "/termos/"}
+    CHECKOUT = re.compile(r"stripe|asaas|paypal|mercado ?pago|pagseguro|PaymentsClient|PaymentSheet|PKPayment\w*|PassKit", re.I)
+
+    def apps(self):
+        return {**android(), **android(".xml"), **sources("iosApp/Sources", suffix=".swift")}
+
+    def test_the_apps_hold_no_other_checkout(self):
+        builds = {f"{module}/build.gradle.kts": (ROOT / module / "build.gradle.kts").read_text(encoding="utf-8") for module in ANDROID}
+        self.assertEqual({}, {name: found for name, text in {**self.apps(), **builds}.items() if (found := self.CHECKOUT.findall(text))})
+
+    def test_only_one_file_speaks_to_play_billing(self):
+        found = [name for name, text in android().items() if "com.android.billingclient" in text]
+        self.assertEqual(["data/src/main/kotlin/com/anpfuel/data/billing/PlayBillingGateway.kt"], found)
+
+    def test_no_fixed_address_of_the_apps_is_a_page_that_sells(self):
+        opened = {path for text in self.apps().values() for path in re.findall(r"https://(?:www\.)?abastevo\.com\.br(/[\w./-]*)?", text)}
+        self.assertEqual(set(), opened - self.PAGES)
+
+    def test_no_price_of_a_plan_is_written_in_the_apps(self):
+        texts = {str(path.relative_to(ROOT)): path.read_text(encoding="utf-8") for path in sorted((ROOT / "app/src/main/res").glob("values*/*premium*.xml"))}
+        catalog = json.loads((ROOT / "iosApp/Sources/AnpFuelShell/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        iphone = {key: json.dumps(entry, ensure_ascii=False) for key, entry in catalog.items() if "premium" in key}
+        self.assertTrue(len(texts) >= 32 and len(iphone) > 50, (len(texts), len(iphone)))
+        texts.update(iphone)
+        self.assertEqual({}, {name: found for name, text in texts.items() if (found := re.findall(r"(?:R\$|US\$|€)\s?\d[\d.,]*", text))})
+
+    def test_the_site_never_sells_through_a_store(self):
+        store = re.compile(r"getDigitalGoodsService|DigitalGoods|PaymentRequest\b|play\.google\.com/billing|StoreKit")
+        self.assertEqual({}, {name: found for name, text in sources("landing/src", suffix=".ts").items() if (found := store.findall(text))})
+
+
+class FreeFlowNoticeTest(unittest.TestCase):
+    """B-BR-ROAD-08: a gantry is announced on every phone screen with a toll, and only the operator takes the payment."""
+
+    ROAD = "app/src/main/kotlin/com/anpfuel/app/ui/roadcost"
+    SCREENS = {"TollDetailSheet.kt": "toll.kind == TollKind.FREE_FLOW", "TripCalculatorScreen.kt": "tolls.hasFreeFlow",
+               "RouteTollsSection.kt": "summary.hasFreeFlow"}
+
+    def test_every_screen_of_a_toll_shows_the_notice_when_there_is_a_gantry(self):
+        found = {pathlib.Path(name).name: re.findall(r"if \((.+)\) \{\s*RoadCard \{ FreeFlowNotice\((.+)\) \}", text)
+                 for name, text in android().items() if "FreeFlowNotice(" in text and "fun FreeFlowNotice(" not in text}
+        self.assertEqual(self.SCREENS, {name: uses[0][0] for name, uses in found.items() if len(uses) == 1})
+        for name, uses in found.items():
+            self.assertRegex(uses[0][1], r"freeFlowDueDays, .*(?:selection\.operator|freeFlowOperators)", name)
+
+    def test_the_three_screens_of_the_iphone_do_the_same(self):
+        texts = sources("iosApp/Sources/AnpFuelShell", suffix=".swift")
+        found = {pathlib.Path(name).name: re.findall(r"if (.+) \{\s*FormCard\(spacing: 8\) \{\s*FreeFlowNotice\(\s*dueDays: \S+\.freeFlowDueDays, operators: (\S+)", text)
+                 for name, text in texts.items() if "FreeFlowNotice(" in text}
+        self.assertEqual({"TollDetailSheet.swift": [("toll.kind == .freeFlow", "selection.roadOperator.map")],
+                          "TripCalculatorViews.swift": [("tolls.hasFreeFlow", "tolls.freeFlowOperators(result.directory)")],
+                          "RouteTollsSection.swift": [("summary.hasFreeFlow", "summary.freeFlowOperators(state.directory))")]}, found)
+        notice = re.search(r"struct FreeFlowNotice: View \{.*?\n\}\n", texts["iosApp/Sources/AnpFuelShell/RoadCostViews.swift"], re.S)[0]
+        self.assertEqual({"title", "body", "body_no_days", "pay"}, set(re.findall(r"android\.road_free_flow_(\w+)", notice)))
+        self.assertIn("if let address = company.paymentUrl, let page = URL(string: address) {", notice)
+        self.assertEqual(["page"], re.findall(r"openURL\((\w+)\)", notice))
+
+    def test_the_help_button_calls_the_operator_of_the_toll(self):
+        android_sheet = code(ROOT / self.ROAD / "TollDetailSheet.kt")
+        self.assertRegex(android_sheet, r"selection\.operator\?\.phone\?\.let \{ phone ->\s*Button\(\s*onClick = \{ context\.dial\(phone\) \}")
+        apple_sheet = code(ROOT / "iosApp/Sources/AnpFuelShell/TollDetailSheet.swift")
+        self.assertIn("if let phone = selection.roadOperator?.phone { TollHelpButton(phone: phone) }", apple_sheet)
+
+    def test_the_deadline_that_the_data_brings_is_thirty_days(self):
+        self.assertIn("free_flow_due_days: 30,", code(ROOT / "tools/station-prep/src/road/operators.rs"))
+
+    def test_the_notice_says_no_booth_and_the_deadline_and_links_only_to_the_operator(self):
+        text = code(ROOT / self.ROAD / "RoadCostComponents.kt")
+        notice = re.search(r"internal fun FreeFlowNotice\(.*?\n\}\n", text, re.S)[0]
+        self.assertEqual(["road_free_flow_title", "road_free_flow_body", "road_free_flow_body_no_days", "road_free_flow_pay"], re.findall(r"R\.string\.(\w+)", notice))
+        self.assertIn("if (dueDays != null) stringResource(R.string.road_free_flow_body, dueDays)", notice)
+        self.assertEqual(["context.openOfficialPage(url)"], re.findall(r"onClick = \{ (.*?) \}", notice))
+        self.assertEqual(["operator.paymentUrl?.let { url ->"], re.findall(r"\S+ \{ url ->", notice))
+
+    def test_every_language_has_the_booth_the_days_and_the_official_channel(self):
+        folders = sorted(path.parent for path in (ROOT / "app/src/main/res").glob("values*/road_tolls.xml"))
+        self.assertEqual(8, len(folders))
+        seen = {}
+        for folder in folders:
+            texts = dict(re.findall(r'<string name="(road_free_flow_\w+)">(.*?)</string>', (folder / "road_tolls.xml").read_text(encoding="utf-8")))
+            self.assertEqual({"road_free_flow_title", "road_free_flow_body", "road_free_flow_body_no_days", "road_free_flow_pay"}, set(texts), folder.name)
+            self.assertEqual(1, texts["road_free_flow_body"].count("%1$d"), folder.name)
+            self.assertEqual(2, sum("Abastevo" in texts[name] for name in ("road_free_flow_body", "road_free_flow_body_no_days")), folder.name)
+            seen[folder.name] = texts
+        for folder, words in {"values": ("without a booth", "official channel", "does not collect tolls"),
+                              "values-pt-rBR": ("sem cabine", "canal oficial", "não recebe pedágio")}.items():
+            self.assertIn(words[0], seen[folder]["road_free_flow_title"])
+            for word in words[1:]:
+                self.assertIn(word, seen[folder]["road_free_flow_body"])
+
+    def test_the_road_screens_ask_for_no_plate_and_take_no_payment(self):
+        plate = re.compile(r"(?i)licen[cs]e.?plate|\bplacas?\b|(?<![a-z])plate(?:number|text)?\b|stripe|PaymentRequest|BillingClient")
+        folders = (self.ROAD, "domain/src/main/kotlin/com/anpfuel/domain/roadcost", "data/src/main/kotlin/com/anpfuel/data/roadcost")
+        self.assertEqual({}, {name: found for name, text in sources(*folders).items() if (found := plate.findall(text))})
+
+
+class FuelingSwitchTest(unittest.TestCase):
+    """B-BR-EMP-460: the switch of the company fuelings hides the entry, and what waits on the phone is still delivered."""
+
+    SCREEN = "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseContextScreen.kt"
+
+    def test_the_only_way_in_is_the_card_behind_the_switch(self):
+        text = android()[self.SCREEN]
+        self.assertEqual(1, text.count("BuildConfig.ENTERPRISE_FUELING_UI_ENABLED"))
+        card = re.search(r"if \(BuildConfig\.ENTERPRISE_FUELING_UI_ENABLED\) FuelingsHomeCard\(onOpen = \{\n(.*?)\n {20}\}\)\n", text, re.S)[1]
+        self.assertIn("showFuelings = true", card)
+        uses = {name: found for name, source in android().items() if (found := len(re.findall(r"(?<!fun )\bFuelings(?:HomeCard)\(", source)))}
+        self.assertEqual({self.SCREEN: 1}, uses)
+        # The other place only puts back a fueling that was open when Android closed the app for the camera.
+        outside = text.replace(card, "")
+        self.assertEqual(1, outside.count("showFuelings = true"))
+        self.assertRegex(outside, r"ReceiptEditor\.Area\.FUELING -> \{[^}]*showFuelings = true\n")
+
+    def test_nothing_that_delivers_reads_a_switch_of_a_screen(self):
+        readers = {name for name, text in android().items() if re.search(r"ENTERPRISE_\w+_UI_ENABLED", text)}
+        self.assertEqual([], sorted(name for name in readers if "/app/ui/" not in name))
+        self.assertEqual({self.SCREEN}, {name for name in readers if "ENTERPRISE_FUELING_UI_ENABLED" in android()[name]})
+
+
+class CommunityOrderTest(unittest.TestCase):
+    """B-BR-FOR-01: on Comunidade the contribution of a price comes first, the forum after it, and the feed last."""
+
+    UI = "app/src/main/kotlin/com/anpfuel/app/ui"
+    SHELL = "iosApp/Sources/AnpFuelShell"
+
+    def order(self, text, *names):
+        """Each name once, in this order, and the first one before everything else of the block."""
+        self.assertEqual([1] * len(names), [text.count(name) for name in names], names)
+        places = [text.index(name) for name in names]
+        self.assertEqual(sorted(places), places, names)
+        return places
+
+    def test_the_android_screen(self):
+        text = code(ROOT / self.UI / "community/CommunityScreen.kt")
+        page = text[text.index("LazyColumn(Modifier.fillMaxSize()"):]
+        on, off = re.match(r"LazyColumn\([^{]*\{\s*if \(withCoins != null\) \{\n(.*?)\n {12}\} else \{\n(.*?)\n {12}\}\n", page, re.S).groups()
+        self.assertEqual(0, self.order(on.strip(), "communityCoins(", "ForumEntryRow(")[0])
+        self.order(off, "ContributePriceCard(onContribute = { onNavigate(Routes.CAPTURE) })", "ForumCommunityCard(")
+        self.assertRegex(off, r"^\s*item \{\s*ContributePriceCard\(")
+        self.order(page, "ForumCommunityCard(onExplore", "R.string.feed_prices_title")
+        self.assertIn("onLocationClick = { onNavigate(Routes.LOCATION) }", text[:text.index("LazyColumn(Modifier.fillMaxSize()")])
+        coins = code(ROOT / self.UI / "coins/CommunityCoinsSection.kt")
+        section = re.search(r"fun LazyListScope\.communityCoins\(.*?\n\) \{\n(.*?)\n\}\n", coins, re.S)[1]
+        first = re.findall(r"(?m)^ {4}item\(key = \"([\w-]+)\"\) \{\n(.*?)^ {4}\}", section, re.S)[0]
+        self.assertEqual("coins-hero", first[0])
+        self.assertEqual(["Routes.capture(hero.stationId)", "Routes.CAPTURE"], re.findall(r"onContribute = \{ onNavigate\((.*?)\) \}\)", first[1]))
+        self.assertLess(section.index('"coins-hero"'), section.index("if (tab.board.rows"))
+
+    def test_the_iphone_screen(self):
+        text = code(ROOT / self.SHELL / "CommunityFeedViews.swift")
+        page = re.search(r"VStack\(alignment: \.leading, spacing: 12\) \{\n(.*?)\n {16}\}\n", text, re.S)[1]
+        self.assertEqual(0, self.order(page.strip(), "entries", "feedHeading", "CommunityPriceFeed(")[0])
+        on, off = re.search(r"private var entries: some View \{\s*if let tab = [\w.]+ \{\n(.*?)\n {8}\} else \{\n(.*?)\n {8}\}\n", text, re.S).groups()
+        self.assertEqual(0, self.order(on.strip(), "CommunityCoinsSection(", "android.forum_card_title")[0])
+        self.assertEqual(0, self.order(off.strip(), "ContributePriceCard {", "ForumEntryCard {")[0])
+        coins = code(ROOT / self.SHELL / "CommunityCoinsViews.swift")
+        body = coins[coins.index("struct CommunityCoinsSection: View {"):].split("var body: some View {", 1)[1]
+        self.assertEqual("hero", body.split()[0])
+
+
+class AppleExitTest(unittest.TestCase):
+    """B-BR-STORE-09 on the iPhone: who deletes the account reads that the store keeps charging, and where to stop it."""
+
+    SHELL = "iosApp/Sources/AnpFuelShell"
+
+    def test_the_only_deletion_of_the_account_shows_the_warning_first(self):
+        texts = sources(self.SHELL, suffix=".swift")
+        callers = [name for name, text in texts.items() if re.search(r"(?<!func )\bdeleteAccountAndPurge\(\)", text)]
+        self.assertEqual([f"{self.SHELL}/ProfileTabViews.swift"], callers)
+        text = texts[callers[0]]
+        notes = re.search(r"private var deletionNotes: \[String\] \{\n(.*?)\n    \}\n", text, re.S)[1]
+        self.assertEqual('return notes + [String(localized: "premium.delete_warning")]', notes.splitlines()[-1].strip())
+        self.assertEqual(1, notes.count("return"))
+        alert = re.search(r'\.alert\(String\(localized: "android\.auth_delete_title"\), isPresented: \$confirmDelete\) \{(.*?)\n            \}\n', text, re.S)[1]
+        self.assertEqual(1, alert.count("deleteAccountAndPurge()"))
+        self.assertEqual(1, text.count("deleteAccountAndPurge()"))
+        self.assertIn("message: {\n                Text(deletionNotes.joined(", alert)
+
+    def test_the_warning_is_written_in_every_language_of_the_iphone(self):
+        strings = json.loads((ROOT / self.SHELL / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        languages = set(strings["android.auth_delete_title"]["localizations"])
+        warning = {language: entry["stringUnit"]["value"] for language, entry in strings["premium.delete_warning"]["localizations"].items()}
+        self.assertEqual(languages, set(warning))
+        self.assertEqual(len(warning), len({value for value in warning.values() if value.strip()}))
+        for language, words in {"en": ("will not stop billing", "Cancel", "store"), "pt-BR": ("não encerra a cobrança", "Cancele", "loja")}.items():
+            for word in words:
+                self.assertIn(word, warning[language])
+
+    def test_the_subscription_is_managed_on_the_page_of_apple(self):
+        texts = sources(self.SHELL, suffix=".swift")
+        sheets = {name: text for name, text in texts.items() if "manageSubscriptionsSheet" in text}
+        self.assertEqual([f"{self.SHELL}/PremiumPageViews.swift"], list(sheets))
+        page = sheets[f"{self.SHELL}/PremiumPageViews.swift"]
+        self.assertEqual(["$model.showManageSheet"], re.findall(r"\.manageSubscriptionsSheet\(isPresented: (.*?)\)", page))
+        self.assertEqual(1, page.count("model.showManageSheet = true"))
+        other = re.compile(r"play\.google\.com/store/account|billing\.stripe|customer.?portal", re.I)
+        self.assertEqual({}, {name: found for name, text in texts.items() if (found := other.findall(text))})
+
+
+class PortalFrameTest(unittest.TestCase):
+    """B-BR-PORTAL-01: the four signed-in portals take the frame from one place and add only what their pages need."""
+
+    SHELL = "landing/scripts/portal/shell.mjs"
+    PORTALS = {"admin-web": "admin-web/scripts/build.mjs", "business-web": "business-web/scripts/build.mjs",
+               "developer-web": "developer-web/scripts/build.mjs", "chat-web": "chat-web/build.mjs"}
+    FRAME = r"portal-(?:bar|menu|brand|search|field|found|sr|session|nav|group|icon|count|tabs|chip)"
+    # A page may place a piece of the frame, or undo the site styles around it. The list only gets shorter.
+    ADJUSTED = {
+        "admin-web": {"portal-tabs", "portal-nav", "portal-chip"},
+        "business-web": {"portal-chip", "portal-count", "portal-icon"},
+        "developer-web": {"portal-nav", "portal-bar"},
+        "chat-web": set(),
+    }
+
+    def files(self, portal, *suffixes):
+        """The sources of a portal by name, without its tests, its packages and what it built."""
+        found = {}
+        for folder, folders, names in os.walk(ROOT / portal):
+            folders[:] = sorted(set(folders) - {"tests", "node_modules", "dist"})
+            found.update({os.path.relpath(os.path.join(folder, name), ROOT): pathlib.Path(folder, name).read_text(encoding="utf-8")
+                          for name in sorted(names) if name.endswith(suffixes)})
+        self.assertTrue(found, portal)
+        return found
+
+    def test_every_build_writes_the_shared_files_as_they_are(self):
+        for portal, build in self.PORTALS.items():
+            with self.subTest(portal):
+                text = code(ROOT / build)
+                taken = re.search(r"import \{([^}]*)\} from '([^']*/portal/shell\.mjs)'", text)
+                self.assertTrue(taken, "the build does not import the shared frame")
+                self.assertEqual(ROOT / self.SHELL, (ROOT / build).parent.joinpath(taken[2]).resolve())
+                self.assertLessEqual({"PORTAL_FILES", "portalFile"}, set(re.findall(r"\w+", taken[1])))
+                whole = (r"for\s*\(const (\w+) of PORTAL_FILES\)\s*\w+\(\1,\s*portalFile\(\1\)\);"
+                         r"|PORTAL_FILES\.map\(\((\w+)\) => \{\s*const content = portalFile\(\2\);(?:(?!content =).)*?writeFileSync\([^;]*, content\);")
+                self.assertEqual(1, len(re.findall(whole, text, re.S)))
+                self.assertEqual(1, len(re.findall(r"portalFile\(", text)))
+
+    def test_every_portal_draws_the_strip_and_the_menu_with_the_shared_functions(self):
+        for portal in self.PORTALS:
+            with self.subTest(portal):
+                texts = self.files(portal, ".mjs")
+                for function in ("portalBar", "portalNav"):
+                    users = [name for name, text in texts.items() if f"{function}({{" in text]
+                    self.assertEqual(1, len(users), (function, users))
+                    self.assertRegex(texts[users[0]], rf"import \{{[^}}]*\b{function}\b[^}}]*\}} from '[^']*/landing/scripts/portal/shell\.mjs'")
+
+    def test_no_portal_keeps_a_copy_of_the_frame(self):
+        for portal in self.PORTALS:
+            with self.subTest(portal):
+                files = self.files(portal, ".html", ".mjs", ".js", ".ts", ".css")
+                self.assertEqual([], [name for name in files if os.path.basename(name) in {"portal.css", "portal.js", "shell.mjs"}])
+                frame = re.compile(r"class=\"portal-(?:bar|nav|search|menu|brand)\"|id=\"portal-(?:query|results)\"")
+                self.assertEqual([], [name for name, text in files.items() if frame.search(text)])
+
+    def test_a_portal_adds_only_the_styles_of_its_pages(self):
+        shared = (ROOT / "landing/scripts/portal/portal.css").read_text(encoding="utf-8")
+        for name in ("bar", "nav", "search", "tabs"):
+            self.assertIn(f".portal-{name}", shared)
+        for portal, allowed in self.ADJUSTED.items():
+            with self.subTest(portal):
+                css = re.sub(r"/\*.*?\*/", "", "".join(self.files(portal, ".css").values()), flags=re.S)
+                used = set(re.findall(rf"\.({self.FRAME})\b(?!-)", css))
+                self.assertEqual(allowed, used)
+                # None of them is a rule for the piece alone: each one names the page around it.
+                alone = [selector for rule in re.findall(r"([^{}]+)\{", css) for selector in rule.split(",")
+                         if re.fullmatch(rf"\.{self.FRAME}(?:[:\[][^ ]*)?", selector.strip())]
+                self.assertEqual([], alone)
+
+
+if __name__ == "__main__":
+    unittest.main()

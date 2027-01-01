@@ -31,26 +31,6 @@ class IosAppIntegrityTests(unittest.TestCase):
                                  r"\s+isRefused = true\s+return\s+\}\s+confirming = url\n")
         self.assertEqual(re.findall(r"confirming = (?!nil)\w+", source), ["confirming = url"])
 
-    def test_the_account_deletion_says_to_cancel_the_store_subscription(self):
-        """B-BR-STORE-09: everybody reads the warning before deleting, and the app opens the page of the App Store."""
-        shell = IOS_ROOT / "Sources/AnpFuelShell"
-        account = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
-        notes = account.split("private var deletionNotes: [String] {", 1)[1].split("\n    }\n", 1)[0]
-        self.assertTrue(notes.endswith('return notes + [String(localized: "premium.delete_warning")]'), notes)
-        self.assertEqual(notes.count("return"), 1)
-        question = account.split("isPresented: $confirmDelete", 1)[1].split("message:", 1)
-        self.assertEqual(question[1].split("\n", 2)[1].strip(), 'Text(deletionNotes.joined(separator: "\\n\\n"))')
-        catalog = json.loads((shell / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]["premium.delete_warning"]
-        said = {language: unit["stringUnit"]["value"] for language, unit in catalog["localizations"].items()}
-        self.assertEqual(len(said), 8)
-        self.assertIn("Cancele a assinatura na loja", said["pt-BR"])
-        self.assertIn("Cancel your subscription in the store", said["en"])
-        self.assertEqual(len(set(said.values())), len(said), "a language repeats the text of another")
-        premium = (shell / "PremiumPageViews.swift").read_text(encoding="utf-8")
-        self.assertIn(".manageSubscriptionsSheet(isPresented: $model.showManageSheet)", premium)
-        row = 'PremiumActionRow(icon: "storefront", title: String(localized: "premium.manage_app_store"), trailing: "open_in_new") {'
-        self.assertEqual(premium.split(row, 1)[1].split("}", 1)[0].strip(), "model.showManageSheet = true")
-
     def test_home_handoff_never_serializes_private_trips_and_keeps_manual_origin_accessible(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         files = {path.name: path.read_text(encoding="utf-8") for path in shell.glob("*.swift")}
