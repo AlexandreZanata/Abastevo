@@ -161,37 +161,7 @@ const localizedHubTemplates = `
   <div class="page-foot"><p>{{msg $locale "insights.caveat"}}</p></div>
 {{end}}
 
-{{define "localizedForumHub"}}{{$locale := .Locale}}{{with .Forum}}
-  <div data-portal-forum data-forum-total="{{.Total}}" data-forum-none="{{msg $locale "hub.forum.none"}}">
-  <div class="page-head ruled">
-    <div><h1>{{.Brand}}</h1><p>{{msg $locale "hub.forum.lead"}}</p></div>
-    <div class="forum-search" role="search" data-forum-search hidden><span class="ico ico-search" aria-hidden="true"></span><input type="search" data-forum-query maxlength="80" autocomplete="off" aria-label="{{msg $locale "hub.forum.search"}}" placeholder="{{msg $locale "hub.forum.search"}}"></div>
-  </div>
-  <p class="forum-results-status" data-forum-status role="status" aria-live="polite"></p>
-  <ul class="rows post-rows" data-forum-results aria-label="{{msg $locale "search.results"}}" hidden></ul>
-  <div class="forum-hub" data-forum-browse>
-    <div class="split split-55">
-      {{with .Featured}}<article class="feature-post" data-forum-item>
-        {{template "forumMedia" .}}
-        <p class="post-meta">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</p>
-        <h2><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a></h2>
-        {{if .Excerpt}}<p lang="{{.Language}}">{{.Excerpt}}</p>{{end}}
-        <span class="arrow-link" aria-hidden="true">{{msg $locale "hub.forum.read"}} <span class="ico ico-arrow"></span></span>
-      </article>{{end}}
-      {{if .More}}<section aria-labelledby="mais-publicacoes">
-        <h2 id="mais-publicacoes">{{msg $locale "hub.forum.more"}}</h2>
-        <ul class="rows post-rows">{{range .More}}<li data-forum-item><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a><span class="row-meta">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</span></li>{{end}}</ul>
-      </section>{{end}}
-    </div>
-    {{if .Rest}}<h2>{{msg $locale "hub.forum.earlier"}}</h2>
-    <ul class="rows post-rows rows-columns">{{range .Rest}}<li data-forum-item><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a><span class="row-meta">{{.Category}} · {{.Date}}</span></li>{{end}}</ul>{{end}}
-    {{if .Limit}}<p class="muted">{{.Limit}}</p>{{end}}
-    {{if .Categories}}<h2>{{msg $locale "forum.categories"}}</h2><ul class="rows rows-columns">{{range .Categories}}<li><a data-forum-category href="{{.Href}}">{{.Label}}</a><span class="row-meta">{{.Note}}</span></li>{{end}}</ul>{{end}}
-  </div>
-  </div>
-  {{if .AppHref}}<p><a class="arrow-link" href="{{.AppHref}}">{{msg $locale "forum.app"}} <span class="ico ico-arrow" aria-hidden="true"></span></a></p>{{end}}
-  <div class="source"><p>{{msg $locale "forum.lead"}}</p></div>{{end}}
-{{end}}
+{{define "localizedForumHub"}}{{template "journal" .Forum.Journal}}{{end}}
 
 {{define "localizedDoc"}}{{$locale := .Locale}}{{with .Doc}}
   <div class="page-head ruled"><div><h1>{{msg $locale "hub.method.title"}}</h1><p>{{msg $locale "hub.method.lead"}}</p></div></div>

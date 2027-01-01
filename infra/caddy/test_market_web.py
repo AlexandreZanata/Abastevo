@@ -37,6 +37,10 @@ def check():
         root = Path(tmp)
         landing = root / "landing"
         portal = root / "portal"
+        national = root / "national"
+        national.mkdir()
+        (national / "weekly.json").write_text('{"edition":"test"}')
+        (national / ".probe").write_text("private")
         pages = ["/mercado/", "/mercado/mt/sorriso/", "/mercado/pro/"]
         for path in pages:
             folder = landing / path.strip("/")
@@ -64,6 +68,8 @@ def check():
             f"{landing}:/srv/landing/current:ro",
             "-v",
             f"{portal}:/srv/portal/current:ro",
+            "-v",
+            f"{national}:/srv/portal/national:ro",
             IMAGE,
         )
         try:
@@ -85,6 +91,12 @@ def check():
             assert headers["Cache-Control"] == "no-store"
             assert headers["X-Robots-Tag"] == "noindex"
             assert "Cloudflare-CDN-Cache-Control" not in headers
+            status, headers, body = get(port, "/dados/anp/medias-nacionais.json")
+            assert status == 200 and json.loads(body) == {"edition": "test"}
+            assert "max-age=300" in headers["Cache-Control"]
+            assert get(port, "/dados/anp/.probe")[0] == 404
+            (national / "weekly.json").unlink()
+            assert get(port, "/dados/anp/medias-nacionais.json")[0] == 404
             index.unlink()
             assert get(port, "/precos/market-routes.json")[0] == 404
             (portal / "portal-manifest.json").unlink()

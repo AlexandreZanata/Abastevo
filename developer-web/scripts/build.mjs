@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { publicFooter, publicSite } from '../../landing/scripts/site-footer.mjs';
 import { collection, requestExample } from './collection.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -37,6 +38,7 @@ function writeAsset(name, bytes) {
   versions.set(name, crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8));
 }
 
+const SITE_FOOTER = publicFooter(publicSite(), 'pt-BR', '/developers/assets/brand');
 const SITE_HEADER = siteHeader({ origin: SITE_ORIGIN, brand: '/developers/assets/brand' })
   .replaceAll(`href="${PORTAL_URL}"`, 'href="/developers/" aria-current="true"');
 
@@ -102,37 +104,7 @@ function layout({ title, description, active, body, noindex = false, scripts = [
 ${frame}  <main id="conteudo" class="shell">
 ${body}
   </main>
-  <footer class="footer">
-    <div class="shell">
-      <div class="footer-top">
-        <a href="${SITE_ORIGIN}/" class="brand" aria-label="abastevo - início">
-          <img src="/developers/assets/brand/abastevo-logo.svg" alt="" width="28" height="28">
-          <img src="/developers/assets/brand/abastevo-wordmark.svg" alt="abastevo" class="brand-word" width="96" height="12">
-        </a>
-        <p class="footer-tagline"><strong>Abastevo API</strong> — Infraestrutura gerenciada de dados de combustíveis do Brasil.</p>
-      </div>
-      <div class="footer-cols">
-        <nav aria-label="Portal">
-          <h2>Portal</h2>
-          ${PAGES.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}
-        </nav>
-        <nav aria-label="Contrato">
-          <h2>Contrato</h2>
-          <a href="/developers/openapi.yaml">OpenAPI YAML</a>
-          <a href="/developers/openapi.json">OpenAPI JSON</a>
-          <a href="/developers/llms.txt">llms.txt</a>
-        </nav>
-        <nav aria-label="Condições">
-          <h2>Condições</h2>
-          <a href="/developers/terms/">Termos da API</a>
-          <a href="/developers/sla/">SLA</a>
-        </nav>
-      </div>
-      <div class="footer-legal">
-        <p>Dados públicos em <a href="${SITE_ORIGIN}/">abastevo.com.br</a> permanecem gratuitos. Fonte: ANP.</p>
-      </div>
-    </div>
-  </footer>
+  ${SITE_FOOTER}
 </body>
 </html>
 `;
@@ -144,7 +116,8 @@ fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
 for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
   if (file !== 'reference.js') writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
-writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }));
+writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }) +
+  fs.readFileSync(path.join(REPO_ROOT, 'backend/internal/modules/enterpriseexport/portalgen/assets/site-footer.css'), 'utf8'));
 for (const name of PORTAL_FILES) writeAsset(name, portalFile(name));
 for (const { file, bytes } of siteFonts()) write(path.join('assets', 'fonts', file), bytes);
 for (const name of BRAND_FILES) write(path.join('assets', 'brand', name), brandFile(name));

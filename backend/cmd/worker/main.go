@@ -668,6 +668,10 @@ func run() error {
 		return nil
 	}
 	billingExits := composeBillingExits(cfg, raw, time.Now)
+	var nationalRoot string
+	if cfg.EnterprisePortalRefreshEnabled {
+		nationalRoot = cfg.EnterprisePortalRoot
+	}
 	handlers := map[string]jobs.Handler{
 		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
 		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
@@ -677,13 +681,14 @@ func run() error {
 		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		payjobs.KindBillingExit:       billingExits,
 		"anp-discovery": officialjobs.Discovery{
-			Fetch:       &fetcher,
-			ListingURL:  source.ANPListingURL,
-			ListingBase: source.ANPFilesBase,
-			Second:      &secondRoot,
-			Enqueue:     enqueueOfficialImport(raw),
-			Published:   importer.CurrentSheet,
-			Warn:        logger.Warn,
+			NationalRoot: nationalRoot,
+			Fetch:        &fetcher,
+			ListingURL:   source.ANPListingURL,
+			ListingBase:  source.ANPFilesBase,
+			Second:       &secondRoot,
+			Enqueue:      enqueueOfficialImport(raw),
+			Published:    importer.CurrentSheet,
+			Warn:         logger.Warn,
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,

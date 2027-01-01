@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "AI review (Codex)",
-    "reviewedAt": "2026-12-30"
+    "reviewedAt": "2027-01-01"
   },
   "ai": {
     "status": "In testing",
@@ -20,12 +20,11 @@
     "gemini": "Private app for the account holder",
     "claude": "Setup by the organization owner",
     "back": "Choose a different chat",
-    "example": "Simulation with fictitious data",
+    "example": "Fictional data",
     "question": "How much will I spend on regular gasoline in SP?",
     "litres": "Litres per month",
     "estimate": "Monthly estimate",
-    "price": "Example price",
-    "pending": "This example sends nothing to your chat.",
+    "pending": "This simulation sends no data to your chat.",
     "disclosure": "Translated and reviewed with AI. The Portuguese original prevails.",
     "search": "This page connects your account to a chat. To research and cite without an account, use the"
   },
@@ -43,16 +42,25 @@
     "hubLink": "Get it on Google Play",
     "guide": {
       "title": "Compare prices before you fill up",
-      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
+      "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed.",
+      "shortTitle": "Compare prices",
+      "shortBody": "Weekly ANP survey in your city."
     },
     "calculator": {
-      "title": "How much does a full tank cost?",
-      "body": "Add one vehicle for free in Abastevo and estimate the cost using your tank capacity and local prices."
+      "title": "Compare prices before you travel",
+      "body": "Find stations on the map and get directions.",
+      "scan": "Scan to download",
+      "download": "Get it on Google Play",
+      "shortTitle": "Find stations",
+      "shortBody": "See stations on the map and get directions."
     },
     "tutorial": {
       "title": "Try it in Abastevo",
-      "body": "Open the Android app and choose your city. The latest ANP survey downloads right away, and you can check prices without an account."
-    }
+      "body": "Open the Android app and choose your city. The latest ANP survey downloads right away, and you can check prices without an account.",
+      "shortTitle": "Try the app",
+      "shortBody": "Check ANP prices in your city."
+    },
+    "benefit": "Free, no sign-up"
   },
   "home": {
     "pauta": {
@@ -95,23 +103,30 @@
     "title": "Fuel prices in Brazil by state and city",
     "description": "Compare gasoline, ethanol and diesel prices in Brazil by city and station, in BRL per litre. Check the date of the weekly ANP survey and see driver reports.",
     "hero": {
-      "kicker": "Fuel prices in Brazil",
       "title": "More information for life on the road.",
-      "lead": "Find fuel prices across Brazil in Brazilian reais per litre. Check when ANP surveyed each station and see driver reports separately.",
-      "artLabel": "Illustration: the abastevo mark among routes, map markers and price cards",
+      "lead": "Compare gasoline, ethanol and diesel in your city.",
       "status": {
         "prelaunch": "In development · Not yet on Google Play.",
         "published": "Check prices without an account. To join the forum, create a free account in Profile. Use “Continue with Google” if available."
-      }
+      },
+      "averages": "National averages (R$/L)",
+      "unavailable": "ANP averages temporarily unavailable",
+      "stale": "Older data",
+      "through": "to",
+      "gas": "Gasoline",
+      "ethanol": "Ethanol",
+      "diesel": "Diesel S10",
+      "gasName": "Regular gasoline",
+      "ethanolName": "Hydrous ethanol",
+      "dieselName": "B S10 diesel"
     },
     "search": {
       "label": "Search fuel prices",
       "state": "State",
-      "statePrompt": "Choose a state",
+      "statePrompt": "State",
       "query": "Station, CNPJ or brand",
       "app": "See the app",
-      "title": "Search the website",
-      "guest": "Search for free without an account or location access"
+      "guest": "Free, without an account or location access"
     },
     "explore": {
       "title": "Explore what you can do",
@@ -139,22 +154,24 @@
       "tutorial": "See the step-by-step app guide",
       "android": {
         "prelaunch": "Follow the Android test releases on GitHub. The app is not yet available on Google Play.",
-        "published": "Add your first vehicle for free and estimate the cost of a full tank. Premium lets you track fuel costs for up to 3 vehicles on this device. Explore Premium in Profile."
+        "published": "Add your first vehicle for free and estimate the cost of a full tank. With Premium, track expenses for up to 3 vehicles on this device."
       },
       "play": {
         "prelaunchTitle": "Coming soon to Google Play",
         "prelaunchDetail": "In development",
         "publishedTitle": "View on Google Play",
-        "publishedDetail": "Download for Android"
+        "publishedDetail": "Download for Android",
+        "available": "Available",
+        "download": "Get it on Google Play"
       },
       "code": {
-        "title": "Public source code",
-        "body": "The Abastevo license requires visible credit to the project and its creator. This site does not ask for an account or email address.",
+        "title": "Source code",
+        "body": "View the code on GitHub. The Abastevo License requires visible credit to the project and its creator.",
         "github": "View on GitHub",
-        "attribution": "Code with visible attribution",
         "copyLabel": "Copy link to the repository",
         "copy": "Copy link",
-        "copied": "Copied!"
+        "copied": "Copied!",
+        "manual": "Copy the selected link manually."
       },
       "features": {
         "weekly": {
@@ -181,6 +198,11 @@
           "title": "Community forum.",
           "body": "Posts and discussions by category, separate from official data."
         }
+      },
+      "iphone": {
+        "status": "Coming soon",
+        "body": "Abastevo for iOS is coming to the App Store. Until then, check fuel prices on the website.",
+        "search": "Check prices online"
       }
     },
     "faq": {
@@ -208,28 +230,16 @@
       "read": "Read guide",
       "cards": {
         "etanol-ou-gasolina": {
-          "title": "Ethanol or gasoline?\nWhen to use the 70% rule",
-          "summary": "Compare the price per liter and your car’s fuel economy to decide which fuel pays off."
+          "title": "The 70% rule"
         },
         "como-e-formado-o-preco-da-gasolina": {
-          "title": "How is the gasoline price formed?",
-          "summary": "Meet the five parts that make up the price at the pump."
-        },
-        "icms-sobre-combustiveis": {
-          "title": "How does ICMS tax on fuel work?",
-          "summary": "Understand the per-liter charge and the case of hydrous ethanol."
+          "title": "Gasoline prices"
         },
         "como-economizar-combustivel": {
-          "title": "How to save fuel day to day",
-          "summary": "What changes with driving, tire pressure and maintenance."
+          "title": "How to save fuel"
         },
         "combustivel-adulterado": {
-          "title": "How to spot adulterated fuel",
-          "summary": "Know which tests to ask for and where to report."
-        },
-        "direitos-do-consumidor-no-posto": {
-          "title": "Your rights at the fuel station",
-          "summary": "See what to check at the pump, at payment and on the receipt."
+          "title": "Adulterated fuel"
         }
       }
     },
@@ -243,31 +253,20 @@
         "exampleGasoline": "R$6.29",
         "ethanolWins": "Ethanol tends to pay off",
         "gasolineWins": "Gasoline tends to pay off",
-        "tie": "The two are practically even",
+        "tie": "Equivalent under the 70% rule",
         "ratio": "It costs {percent} of the gasoline price.",
         "invalid": "Enter both prices to compare.",
         "more": "Use my car’s fuel economy"
       },
       "cards": {
         "custo-de-viagem": {
-          "title": "Trip cost",
-          "summary": "Add fuel and tolls and split the cost per person."
+          "title": "Trip cost"
         },
         "calculadora-de-frete": {
-          "title": "Freight cost",
-          "summary": "ANTT's minimum rate plus tolls, by cargo and axles."
+          "title": "Freight cost"
         },
         "consumo-medio": {
-          "title": "Fuel economy",
-          "summary": "Work out km/l, liters per 100 km and cost per kilometer."
-        },
-        "custo-por-km": {
-          "title": "Cost per km",
-          "summary": "Compare a combustion car with an electric one."
-        },
-        "encher-o-tanque": {
-          "title": "How much to fill the tank?",
-          "summary": "See how many liters are missing, the price and the estimated range."
+          "title": "Fuel economy"
         }
       }
     }

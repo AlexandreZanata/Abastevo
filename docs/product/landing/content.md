@@ -94,6 +94,26 @@ This contract does not cover a blog, dashboards, forms or a newsletter. Guides, 
 - The app has paid features. A page says so in the present and repeats that no
   payment changes the trust of a price.
 
+### Application cards
+
+- **B-BR-WEB-04.** Only published homes mark Android available and use the
+  verified `home_app` campaign. Keep the first vehicle free and the Premium
+  limit of three on the same device. The iPhone card offers the local price
+  search until the App Store release. It has no install URL or offer.
+- **BUC-WEB-04.** After the gallery, readers can open Google Play, check
+  prices online or view the repository and copy its address. Show success
+  for two seconds only after a confirmed write. Otherwise offer manual copy.
+  Retain visible credit to the project and its creator.
+
+### Calculator download card
+
+- **B-BR-WEB-03.** Only published calculators and their hub offer the map
+  card. Encode the same verified Play URL and fixed calculator campaign in
+  a local QR image at build time. Never include the page or form values.
+- **BUC-WEB-03.** A desktop reader scans the code beside the description.
+  On a phone the description fills the row. Both readers can use the same
+  Play link without JavaScript. The result and sharing controls stay separate.
+
 ### Navigation and anonymous counts
 
 - **B-BR-WEB-01.** Keep the HTML, canonical links, focus, browser history and
@@ -170,11 +190,12 @@ Frozen strings for the home page. Section order matches the [wireframes](#visual
 **Meta description** `Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.`
 **H1 (owner-approved):** `Mais informação para quem vive na estrada.` The visible heading comes from `home.hero.title` in each locale dictionary. The page title metadata retains the descriptive fuel-price wording.
 **Language picker:** The shared header marks the current language and offers plain links to published translations, falling back to the corresponding locale home. Draft languages are omitted.
-**Lead:** `Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.`
-**Android installation and guest search.** The shared home template places the
-app actions before a separate, account-free price search. The form keeps its
-native state picker, optional station query and localized search destination.
-Phone layouts keep both actions and search ahead of the decorative artwork.
+**Lead:** `Compare gasolina, etanol e diesel na sua cidade.`
+**Guest search and Android installation.** The localized GET form precedes
+both app actions. It works without JavaScript and never requests location.
+The [national retail display](../../backend/anp-ingestion.md#weekly-national-retail-display)
+uses the same inline vector pump at every width. The selector changes only
+the search. Forum account instructions belong in the account FAQ.
 
 - A published build places the verified `com.abastevo` Google Play link in
   the hero and again in the Android card after the gallery. Both use the
@@ -184,8 +205,8 @@ Phone layouts keep both actions and search ahead of the decorative artwork.
   availability notice on the Android card. It omits store links, installation
   metadata and Google sign-in instructions from the home.
 - Published homes invite readers to create a free account **inside the
-  Android app** for forum participation. The Android card gives the exact
-  Profile steps. “Continue with Google” depends on the app configuration,
+  Android app** for forum participation. The Android card explains the local
+  vehicle limits. “Continue with Google” depends on the app configuration,
   so show it as an option when available and retain “Create account” as the
   alternative. The site collects no credentials or payment information.
 - All three languages follow this flow without JavaScript. A shared template
@@ -628,3 +649,13 @@ of LH08–LH11. The rules and the data contract are in
 - **Acceptance:** the full lists are in the HTML and work without JavaScript;
   search, tables and forms work at 390 and 1440 CSS pixels and with the
   keyboard; `tests/roads.test.mjs`.
+
+### Home guides and quick fuel comparison
+
+The home shows one linked 70% guide, three more guides and three tool
+shortcuts. Full indexes and individual calculators retain their routes.
+The shortcut uses illustrative per-litre inputs in local format. Its
+heuristic compares the unrounded price ratio against exactly 70%. The
+full calculator keeps its own tie tolerance and vehicle consumption inputs.
+Invalid or empty entries clear the verdict and the fill. Only the meter
+is capped at 100%. No field value leaves the page.

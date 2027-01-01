@@ -57,7 +57,7 @@ const templates = `
   <meta property="article:modified_time" content="{{.ArticleModified}}">
   {{end}}{{end}}{{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}  {{if .CSSURL}}<link rel="stylesheet" href="{{.CSSURL}}">{{end}}
 </head>
-<body{{with .Hub}} class="hub hub-{{.}}"{{end}}>
+<body{{if .Hub}} class="hub hub-{{.Hub}}"{{else if eq .IndexFacts.Family "state"}} class="hub hub-precos"{{end}}>
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
@@ -118,6 +118,15 @@ const templates = `
 </details>{{end}}{{end}}
 
 {{define "foot"}}
+  {{if publicSite}}
+  <div class="wrap portal-provenance">
+        <p>{{template "anpPriceSource"}}. Cálculo e exibição: Abastevo.</p>
+        <p>Publicação Abastevo: {{if .PublishedAt}}{{.PublishedAt}}{{else}}não publicada{{end}} · Pesquisa: {{if .Period}}{{.Period}}{{else}}sem pesquisa publicada{{end}}</p>
+        <p>Não afiliado à ANP. Código sob licença de atribuição visível Abastevo. Dados datados; não é preço ao vivo.</p>
+        <p><a href="/dados/">Baixar dados públicos</a> · <a href="/curiosidades/">Perguntas aprovadas</a></p>
+  </div>
+  {{template "publicFooter" .}}
+  {{else}}
   <footer class="footer">
     <div class="wrap">
       <div class="footer-top">
@@ -144,15 +153,13 @@ const templates = `
       </div>
     </div>
   </footer>
+  {{end}}
   {{if .ScriptURL}}<script type="module" src="{{.ScriptURL}}" defer></script>{{end}}
 </body>
 </html>{{end}}
 
 {{define "modules"}}{{with playInvite .}}
-<aside class="app-invite" aria-labelledby="app-invite-title">
-  <div><strong id="app-invite-title">{{.Title}}</strong><p>{{.Body}}</p></div>
-  <a href="{{.Href}}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{.Action}}</a>
-</aside>
+{{template "appInvite" .}}
 {{end}}{{range .Modules}}{{if .Links}}<section class="link-module">
   <h2>{{.Title}}</h2>
   <ul class="link-list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a>{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</li>{{end}}</ul>
@@ -305,22 +312,7 @@ const templates = `
 </div>{{else}}<div class="notice"><strong>Sem postos nesta amostra.</strong></div>{{end}}{{end}}
 
 {{define "state"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Preços em {{.Name}} ({{.UF}})</h1>
-  {{with .Answer}}<p class="lead" data-answer>{{.}}</p>{{end}}
-  <p class="{{if .Answer}}muted{{else}}lead{{end}}">Preços encontrados na pesquisa da ANP para os postos com identidade e observação neste estado.</p>{{if .MarketHref}}
-  <p><a class="sample-link" href="{{.MarketHref}}">Ver a frota de {{.Name}} no Abastevo Mercado</a></p>{{end}}
-  <h2>Resumo por combustível</h2>
-  {{template "summary" (summaryTable .Summaries .Period)}}
-  {{template "parityLine" .Parity}}
-  {{template "comparison" .Comparison}}
-  {{if .Rankings}}<h2>Menores preços encontrados na amostra</h2>{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="notice"><strong>Sem ranking estadual.</strong></div>{{end}}
-  <h2>Municípios</h2>
-  {{if .Municipalities}}<div class="grid cards">{{range .Municipalities}}<article class="card"><h3><a href="{{.Href}}">{{.Name}}</a></h3><p>{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra</p>{{if .Insufficient}}<p><span class="tag tag-warn">Amostra insuficiente (mínimo 5)</span></p>{{end}}</article>{{end}}</div>{{else}}<div class="notice"><strong>Sem municípios com resumo.</strong></div>{{end}}
-  {{if .NoDataCities}}<section class="link-module"><h2>Cidades sem preço na pesquisa ANP mais recente</h2><p class="muted">Postos cadastrados na ANP, sem observação nesta pesquisa; a ausência não significa preço zero.</p><ul class="link-list">{{range .NoDataCities}}<li><a href="{{.Href}}">Postos em {{.Name}}</a> <span class="muted">{{.Stations}} {{plural .Stations "posto" "postos"}}</span></li>{{end}}</ul></section>{{end}}
-  {{template "modules" .}}
-  {{template "priceSource" .}}
-</main>
+{{template "priceOverview" .}}
 {{template "foot" .}}{{end}}
 
 {{define "municipality"}}{{template "head" .}}{{template "crumbs" .}}
@@ -561,7 +553,7 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
-{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li data-forum-item><a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
+{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li data-forum-item>{{with .Image}}<img class="forum-thumb" src="{{.Src}}" srcset="{{.Srcset}}" sizes="(max-width: 40rem) 24vw, 180px" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="lazy" decoding="async">{{end}}<a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
 
 {{define "forumCategory"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">

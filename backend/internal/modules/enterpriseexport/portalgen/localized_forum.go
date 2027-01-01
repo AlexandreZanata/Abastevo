@@ -10,16 +10,14 @@ type localizedForumPage struct {
 	Kind, Brand, Team, ListTitle, Limit, AppHref string
 	Categories                                   []moduleLink
 	Posts                                        []localizedForumItem
-	// The hub shows one post large, a short list and then the earlier ones.
-	Featured   *localizedForumItem
-	More, Rest []localizedForumItem
-	Total      int
-	Post       *forumReading
+	Journal                                      *journalView
+	Total                                        int
+	Post                                         *forumReading
 }
 
 type localizedForumItem struct {
 	Title, Excerpt, Route, Category, CategoryRoute, Date, Language string
-	Image                                                          *forumImage
+	Image                                                          *forumCoverView
 }
 
 type forumContent struct {
@@ -58,6 +56,7 @@ func (p localizedPortal) forumItems(posts []*forumPost) []localizedForumItem {
 	for _, post := range posts {
 		copy := p.forumCopy(post)
 		items = append(items, localizedForumItem{
+			Image: p.forumListImage(post, p.Code),
 			Title: copy.Title, Excerpt: copy.Excerpt, Language: copy.Language,
 			Route: p.routes[post.Route], Category: p.forumCategory(post.Category),
 			CategoryRoute: p.routes[post.Category.Route], Date: p.forumDate(post.Published),
@@ -112,10 +111,6 @@ func (p localizedPortal) addForumHub(data *localizedPage) ldNode {
 	posts := p.forum.Posts[:min(forumHubLatest, len(p.forum.Posts))]
 	view.Posts, view.Categories = p.forumItems(posts), p.forumCategories(nil)
 	view.ListTitle = p.text("forum.latest")
-	view.Featured, view.More, view.Rest = splitHub(view.Posts)
-	if view.Featured != nil {
-		view.Featured.Image = p.forumImage(posts[0].Category.Code)
-	}
 	view.Total = len(p.forum.Posts)
 	if len(posts) < len(p.forum.Posts) {
 		view.Limit = p.text("forum.hubLimit", "shown", p.integer(len(posts)), "total", p.integer(len(p.forum.Posts)))

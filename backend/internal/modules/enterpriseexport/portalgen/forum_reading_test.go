@@ -96,8 +96,9 @@ func TestForumReadingLeavesOutWhatAPostDoesNotHave(t *testing.T) {
 }
 
 func TestForumCoverIsOptionalAndServedByTheLanding(t *testing.T) {
-	t.Parallel()
-	forumCovers["f0000001"] = forumCovers["3c8b784f"]
+	// This fixture temporarily mutates the package cover registry. Other
+	// generators must never observe its assignment or cleanup.
+	forumCovers["f0000001"] = forumCovers["c4623570"]
 	t.Cleanup(func() { delete(forumCovers, "f0000001") })
 	out := generateForumPortal(t, seoSite, seoForumFixture())
 	page := readPortal(t, out, forumPost1)

@@ -20,12 +20,11 @@
     "gemini": "App privado do titular",
     "claude": "Configuração pelo proprietário",
     "back": "Escolher outro chat",
-    "example": "Simulação com dados fictícios",
+    "example": "Dados fictícios",
     "question": "Quanto vou gastar com gasolina comum em SP?",
     "litres": "Litros por mês",
     "estimate": "Estimativa mensal",
-    "price": "Preço de exemplo",
-    "pending": "Este exemplo não envia nada ao chat.",
+    "pending": "Esta simulação não envia dados ao chat.",
     "disclosure": "Original em português.",
     "search": "Esta página liga a sua conta a um chat. Para pesquisar e citar sem conta, use o"
   },
@@ -43,16 +42,25 @@
     "hubLink": "Baixar no Google Play",
     "guide": {
       "title": "Compare antes de abastecer",
-      "body": "Consulte a pesquisa semanal da ANP e veja os preços dos postos pesquisados na sua cidade, sem criar conta."
+      "body": "Consulte os preços dos postos da sua cidade na pesquisa semanal da ANP.",
+      "shortTitle": "Compare preços",
+      "shortBody": "Pesquisa semanal da ANP na sua cidade."
     },
     "calculator": {
-      "title": "Quanto custa encher seu tanque?",
-      "body": "Cadastre um veículo grátis no Abastevo e estime o custo com a capacidade do tanque e os preços da sua cidade."
+      "title": "Compare preços antes de viajar",
+      "body": "Encontre postos no mapa e veja como chegar até eles.",
+      "scan": "Escaneie para baixar",
+      "download": "Baixar na Google Play",
+      "shortTitle": "Postos no mapa",
+      "shortBody": "Veja como chegar aos postos."
     },
     "tutorial": {
       "title": "Experimente no Abastevo",
-      "body": "Abra o app no Android e escolha sua cidade. A pesquisa mais recente da ANP baixa na hora, e você consulta os preços sem cadastro."
-    }
+      "body": "Abra o app no Android e escolha sua cidade. A pesquisa mais recente da ANP baixa na hora, e você consulta os preços sem cadastro.",
+      "shortTitle": "Teste o app",
+      "shortBody": "Consulte os preços da ANP na sua cidade."
+    },
+    "benefit": "Grátis e sem cadastro"
   },
   "home": {
     "pauta": {
@@ -95,23 +103,30 @@
     "title": "Preços de combustíveis no Brasil por cidade",
     "description": "Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.",
     "hero": {
-      "kicker": "Preços de combustíveis no Brasil",
       "title": "Mais informação para quem vive na estrada.",
-      "lead": "Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.",
-      "artLabel": "Ilustração: o símbolo do abastevo entre rotas, marcadores de mapa e cartões de preço",
+      "lead": "Compare gasolina, etanol e diesel na sua cidade.",
       "status": {
         "prelaunch": "Em desenvolvimento · Google Play não publicado.",
         "published": "Consulte preços sem conta. Para participar do fórum, crie uma conta grátis em Perfil. Use “Continuar com o Google” se essa opção aparecer."
-      }
+      },
+      "averages": "Médias nacionais (R$/L)",
+      "unavailable": "Médias da ANP temporariamente indisponíveis",
+      "stale": "Dados antigos",
+      "through": "a",
+      "gas": "Gasolina",
+      "ethanol": "Etanol",
+      "diesel": "Diesel S10",
+      "gasName": "Gasolina comum",
+      "ethanolName": "Etanol hidratado",
+      "dieselName": "Óleo diesel B S10"
     },
     "search": {
       "label": "Consultar preços",
       "state": "Estado",
-      "statePrompt": "Escolha o estado",
+      "statePrompt": "Estado",
       "query": "Posto, CNPJ ou marca",
       "app": "Ver o app",
-      "title": "Pesquise no site",
-      "guest": "Consulta gratuita, sem conta nem acesso à localização"
+      "guest": "Grátis, sem conta e sem localização"
     },
     "explore": {
       "title": "Explore o que dá para fazer",
@@ -139,22 +154,24 @@
       "tutorial": "Ver o passo a passo de cada tela",
       "android": {
         "prelaunch": "Acompanhe as versões de teste do Android no GitHub. A publicação na Google Play ainda não está disponível.",
-        "published": "Cadastre o primeiro veículo grátis e estime quanto custa encher o tanque. Com o Premium, acompanhe os gastos com combustível de até 3 veículos neste aparelho. Conheça o Premium em Perfil."
+        "published": "Cadastre o primeiro veículo grátis e estime o custo do tanque. Com o Premium, acompanhe os gastos de até 3 veículos neste aparelho."
       },
       "play": {
         "prelaunchTitle": "Em breve no Google Play",
         "prelaunchDetail": "Em desenvolvimento",
         "publishedTitle": "Ver na Google Play",
-        "publishedDetail": "Baixar para Android"
+        "publishedDetail": "Baixar para Android",
+        "available": "Disponível",
+        "download": "Baixar na Google Play"
       },
       "code": {
-        "title": "Código disponível",
-        "body": "Licença Abastevo com crédito visível ao projeto e ao criador. Este site não pede cadastro nem e-mail.",
+        "title": "Código-fonte",
+        "body": "Consulte o código no GitHub. A Licença Abastevo exige crédito visível ao projeto e ao criador.",
         "github": "Ver no GitHub",
-        "attribution": "Código com atribuição visível",
         "copyLabel": "Copiar link do repositório",
         "copy": "Copiar link",
-        "copied": "Copiado!"
+        "copied": "Copiado!",
+        "manual": "Copie o link selecionado manualmente."
       },
       "features": {
         "weekly": {
@@ -181,6 +198,11 @@
           "title": "Fórum da comunidade.",
           "body": "Publicações e discussões por categoria, sempre separadas dos dados oficiais."
         }
+      },
+      "iphone": {
+        "status": "Em breve",
+        "body": "O Abastevo para iOS chegará à App Store. Enquanto isso, consulte os preços dos combustíveis pelo site.",
+        "search": "Consultar preços no site"
       }
     },
     "faq": {
@@ -208,28 +230,16 @@
       "read": "Ler guia",
       "cards": {
         "etanol-ou-gasolina": {
-          "title": "Etanol ou gasolina?\nQuando usar a regra dos 70%",
-          "summary": "Compare o preço por litro e o consumo do seu carro para decidir qual combustível compensa."
+          "title": "A regra dos 70%"
         },
         "como-e-formado-o-preco-da-gasolina": {
-          "title": "Como é formado o preço da gasolina?",
-          "summary": "Conheça as cinco parcelas que compõem o preço na bomba."
-        },
-        "icms-sobre-combustiveis": {
-          "title": "Como funciona o ICMS sobre combustíveis?",
-          "summary": "Entenda a cobrança por litro e o caso do etanol hidratado."
+          "title": "Preço da gasolina"
         },
         "como-economizar-combustivel": {
-          "title": "Como economizar combustível no dia a dia",
-          "summary": "O que muda com a direção, a calibragem e a manutenção."
+          "title": "Como economizar combustível"
         },
         "combustivel-adulterado": {
-          "title": "Como identificar combustível adulterado",
-          "summary": "Saiba quais testes pedir e onde denunciar."
-        },
-        "direitos-do-consumidor-no-posto": {
-          "title": "Seus direitos no posto de combustível",
-          "summary": "Veja o que conferir na bomba, no pagamento e na nota fiscal."
+          "title": "Combustível adulterado"
         }
       }
     },
@@ -241,33 +251,22 @@
         "gasoline": "Gasolina",
         "exampleEthanol": "R$ 4,19",
         "exampleGasoline": "R$ 6,29",
-        "ethanolWins": "O etanol tende a compensar",
-        "gasolineWins": "A gasolina tende a compensar",
-        "tie": "Os dois praticamente empatam",
+        "ethanolWins": "Etanol tende a compensar",
+        "gasolineWins": "Gasolina tende a compensar",
+        "tie": "Valores equivalentes pela regra dos 70%",
         "ratio": "Custa {percent} do preço da gasolina.",
         "invalid": "Informe os dois preços para comparar.",
         "more": "Usar o consumo do meu carro"
       },
       "cards": {
         "custo-de-viagem": {
-          "title": "Custo da viagem",
-          "summary": "Some combustível e pedágios e divida o custo por pessoa."
+          "title": "Custo da viagem"
         },
         "calculadora-de-frete": {
-          "title": "Cálculo de frete",
-          "summary": "Piso mínimo da ANTT mais o pedágio, por carga e eixos."
+          "title": "Cálculo de frete"
         },
         "consumo-medio": {
-          "title": "Consumo médio",
-          "summary": "Calcule km/l, litros por 100 km e custo por quilômetro."
-        },
-        "custo-por-km": {
-          "title": "Custo por km",
-          "summary": "Compare um carro a combustão com um elétrico."
-        },
-        "encher-o-tanque": {
-          "title": "Quanto custa encher o tanque?",
-          "summary": "Veja quantos litros faltam, o preço e a autonomia estimada."
+          "title": "Consumo médio"
         }
       }
     }

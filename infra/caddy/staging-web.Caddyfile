@@ -229,6 +229,14 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 	@portalBare path /consultar /precos /forum /fiscalizacao /curiosidades /dados /metodologia /en/fuel-prices /en/methodology /en/data /en/insights /es/precios /es/metodologia /es/datos /es/curiosidades /en/search /es/buscar /en/forum /es/foro /en/enforcement /es/fiscalizacion
 	redir @portalBare {path}/ 308
 
+	# One atomic file, independent of station and portal refreshes.
+	handle /dados/anp/medias-nacionais.json {
+		root * /srv/portal/national
+		rewrite * /weekly.json
+		header Cache-Control "public, max-age=300, stale-if-error=86400"
+		file_server
+	}
+
 	# Static map overlay releases are content-addressed and never change.
 	handle_path /dados/mapa/* {
 		root * /srv/portal/map

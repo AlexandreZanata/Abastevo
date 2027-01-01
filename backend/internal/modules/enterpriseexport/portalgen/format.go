@@ -228,3 +228,33 @@ func isUUID(value string) bool {
 	}
 	return true
 }
+
+// Keep extraction precision distinct from the day on which a link was checked.
+func sourceDate(value, precision string) string {
+	if value == "" {
+		return "Não informada"
+	}
+	switch precision {
+	case "MONTH":
+		if d, err := time.Parse("2006-01", value); err == nil {
+			month := monthNames[d.Month()-1]
+			return strings.ToUpper(month[:1]) + month[1:] + " de " + strconv.Itoa(d.Year())
+		}
+	case "DAY":
+		if d, err := time.Parse("2006-01-02", value); err == nil {
+			return fmt.Sprintf("%d de %s de %d", d.Day(), monthNames[d.Month()-1], d.Year())
+		}
+	case "":
+		return value
+	}
+	return value + " (" + precision + ")"
+}
+
+func calendarDate(value string) bool {
+	for _, layout := range []string{"2006", "2006-01", "2006-01-02"} {
+		if _, err := time.Parse(layout, value); err == nil {
+			return true
+		}
+	}
+	return false
+}

@@ -50,7 +50,7 @@ const stationForumTemplates = `
     <h1>{{$page.Title}}</h1>
     {{if $page.Lead}}<p class="lead">{{$page.Lead}}</p>{{end}}
     <h2>{{.ListTitle}}</h2>
-    <ul class="station-list forum-list">{{range .Posts}}<li data-forum-item><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a> <span class="muted">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</span>{{if .Excerpt}}<br><span class="muted" lang="{{.Language}}">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>
+    <ul class="station-list forum-list">{{range .Posts}}<li data-forum-item>{{with .Image}}<img class="forum-thumb" src="{{.Src}}" srcset="{{.Srcset}}" sizes="(max-width: 40rem) 24vw, 180px" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="lazy" decoding="async">{{end}}<a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a> <span class="muted">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</span>{{if .Excerpt}}<br><span class="muted" lang="{{.Language}}">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>
     {{if .Limit}}<p class="muted">{{.Limit}}</p>{{end}}
     {{if .Categories}}<h2>{{msg $locale "forum.categories"}}</h2><ul class="station-list">{{range .Categories}}<li><a href="{{.Href}}">{{.Label}}</a> <span class="muted">{{.Note}}</span></li>{{end}}</ul>{{end}}
   {{if .AppHref}}<p><a href="{{.AppHref}}">{{msg $locale "forum.app"}}</a></p>{{end}}

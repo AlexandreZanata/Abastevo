@@ -46,6 +46,7 @@ ELSEWHERE = {
     "company": COMPANY_ELSEWHERE,
     "fiscal": COMPANY_ELSEWHERE,
     "sites": {
+        "app_channels_browser.py": "real price portal: the Mercado job in sites.yml",
         "market_browser.py": "real price portal: the Mercado job in sites.yml",
         "market_billing_browser.py": "real API and PostGIS: the Mercado job in sites.yml",
     },
