@@ -342,6 +342,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	checks := databaseChecks(probes.Ping, func(ctx context.Context) (migrate.Database, error) {
 		return schemaChecker.Inspect(ctx, probes.Underlying())
 	})
+	var restoreGate trackingRestore
+	if cfg.EnterpriseEnabled {
+		checks = append(checks, health.Check{Name: "tracking-restore", Fn: restoreGate.ready})
+	}
 	var nearby *directoryread.NearbyIndex
 	if cfg.NearbyIndexEnabled {
 		nearby = directoryread.NewNearbyIndex(pool.Underlying())
@@ -2012,6 +2016,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return err
 		}
 	}
+	var trafficHandler http.Handler = router
+	if cfg.EnterpriseEnabled {
+		trafficHandler = restoreGate.middleware(trafficHandler)
+	}
 	server, err := httpserver.New(httpserver.Options{
 		Addr:               cfg.HTTPAddr,
 		ReadTimeout:        httpserver.DefaultReadTimeout,
@@ -2026,13 +2034,20 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		LongLived:          isConversationStream,
 		Deadline:           transferDeadline(cfg),
 		Logger:             logger,
-	}, router)
+	}, trafficHandler)
 	if err != nil {
 		return err
 	}
 	logger.Info(context.Background(), "api.startup", "api serving")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if cfg.EnterpriseEnabled {
+		go restoreGate.run(ctx, func(attempt context.Context) error {
+			return enterprisesuite.RecoverTracking(attempt, enterprisesuite.Options{Enabled: true, Pool: pool.Underlying()})
+		}, time.Second, func() {
+			logger.Warn(ctx, "api.tracking-restore", "waiting for the tracking retention check before opening traffic")
+		})
+	}
 	// Open conversation streams end first, so they never hold the drain.
 	go func() {
 		<-ctx.Done()

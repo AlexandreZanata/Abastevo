@@ -158,6 +158,22 @@ else
     fail "restored counts match source"
 fi
 
+# VAL-38: post-data must create a fresh incarnation. The receipt stays
+# the one from the data section until the startup retention pass finishes.
+check_tracking_generation() {
+    local restored="$1" receipt current
+    receipt="$(psql_dev anpfuel 'SELECT generation FROM public.tracking_restore_receipt WHERE singleton')" || return 1
+    current="$(psql_dev "$restored" 'SELECT generation FROM public.tracking_restore_generation')" || return 1
+    [[ -n "$receipt" && -n "$current" && "$current" != "$receipt" ]] || return 1
+    [[ "$(psql_dev "$restored" 'SELECT generation FROM public.tracking_restore_receipt WHERE singleton')" == "$receipt" ]] || return 1
+    [[ "$(psql_dev anpfuel 'SELECT generation FROM public.tracking_restore_generation')" != "$current" ]]
+}
+if check_tracking_generation "$DRILL"; then
+    pass "restored tracking requires a new retention receipt"
+else
+    fail "restored tracking requires a new retention receipt"
+fi
+
 KEPT=""
 for t in $TRANSIENT; do
     if [[ "$(psql_dev anpfuel "SELECT COUNT(*) > 0 FROM $t;")" != "t" ]] \
@@ -281,6 +297,7 @@ for copy in "$WORK"/backup/daily-*/db.dump.gpg "$WORK/backup/pre-drill.dump.gpg"
     owner_gpg --decrypt "$copy" >"$WORK/db.dump"
     docker compose -f "$COMPOSE" exec -T -e PGPASSWORD=anpfuel db \
         pg_restore -h 127.0.0.1 -U anpfuel -d "$DRILL$n" --no-owner --exit-on-error <"$WORK/db.dump" || WRONG=" pg_restore"
+    check_tracking_generation "$DRILL$n" || WRONG="$WRONG tracking_generation"
     for t in $TABLES; do
         [[ "$(psql_dev anpfuel "SELECT COUNT(*) FROM $t;")" == "$(psql_dev "$DRILL$n" "SELECT COUNT(*) FROM $t;")" ]] || WRONG="$WRONG $t"
     done

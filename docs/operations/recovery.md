@@ -58,9 +58,11 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    must explain this accurately (SECURITY_PRIVACY).
 5. Run retention expiry (P07-T05 sweeper) so transient rows older than
    their caps do not survive through the backup.
-   The worker does it in its first hourly run, so start it before the API.
-   That run also deletes the expired raw tracks and licence data of every
-   company again; no read serves an expired track while it waits.
+   Start the worker before the API and confirm the retention passes,
+   including expired licence data. On a logical restore, verify the
+   [tracking retention gate](#tracking-retention-after-a-logical-restore)
+   before opening company traffic. Keep the edge closed for every other
+   recovery step, even when this gate reports ready.
    With an external storage in use, also remove the
    [files that the restored database does not know](backup.md#photos-in-an-external-storage).
 6. Rebuild projections that depend on unlinked rows (community
@@ -76,6 +78,52 @@ has the commands, from choosing the copy to the two open files, `db.dump` and
    [Fiscal after a restore](../enterprise/fiscal/operations.md#after-a-restore).
 9. Smoke the release endpoints, then reopen traffic. Fiscal stays out of this
    step until its own list is done.
+
+## Tracking retention after a logical restore
+
+Migration `000790` records a generation in a one-row materialized view and
+its matching receipt in a table. A full `pg_dump` copies the receipt.
+`pg_restore` refreshes the view during post-data, producing a new generation.
+An ordinary restart checks these two rows once. A process with company
+routes keeps its readiness check and application traffic closed on a
+mismatch. Liveness remains available. The first replica to lock the receipt
+runs tracking retention under the normal per-company scopes, including
+legal holds. It acknowledges only after all companies succeed. A failed
+pass leaves the old receipt intact and retries. Another replica waits for
+the same receipt. A read-only server needs its primary to complete this step.
+
+Finish all three restore sections before launching the API. On the isolated
+target, the database owner can inspect the gate without reading any location.
+
+```sql
+SELECT r.generation = g.generation AS retention_confirmed
+FROM public.tracking_restore_receipt r
+CROSS JOIN public.tracking_restore_generation g
+WHERE r.singleton;
+```
+
+For a full logical backup taken at schema `000790` or later expect exactly
+one false value before startup and one true value after successful retention.
+If the view is unpopulated, complete the failed post-data stage first.
+For a backup taken **before** `000790`, migrate the isolated target through
+the current schema first. Installing the migration creates a matching pair,
+so it cannot detect that older restore. In this case, or when recovering a
+previously unpopulated view, run the following once as the restore owner
+before starting the API and verify a false value above.
+
+```sql
+REFRESH MATERIALIZED VIEW public.tracking_restore_generation;
+```
+
+The serving role cannot refresh the view. If the receipt is missing,
+restore the missing table data from the same backup. Never stamp the
+receipt manually. If an expired, unheld session is missing its summary,
+complete its tracking processing while traffic stays isolated. The gate
+will retry retention and preserve the summary. Keep all manual deletion
+ledger, object storage and fiscal safeguards in force. This generation
+check covers a full logical restore into a fresh database. Physical
+restores and data-only loads do not refresh a materialized view. Run
+the same owner refresh on an isolated writable target in those cases.
 
 ## Empty helpdesk storage
 

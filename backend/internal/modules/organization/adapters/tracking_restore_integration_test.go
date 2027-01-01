@@ -102,4 +102,29 @@ func TestExpiredPositionsAreNeverServedAfterARestore(t *testing.T) {
 	read("restored, before the job", false)
 	run("run after the restore", "0 1")
 	read("after the restore", false)
+
+	// A second logical restore has to finish retention before readiness. A
+	// missing summary keeps the gate closed until its processing completes.
+	role, secret := x.f.ProvisionScriptRole(t)
+	recovery := trackingpg.RetentionPGStore{Pool: x.f.ScriptRuntimePool(t, role, secret, 4)}
+	admin(`INSERT INTO org_tracking_segments SELECT * FROM synthetic_backup`)
+	admin(`DELETE FROM org_tracking_purge_receipts WHERE org_id=$1`, org)
+	admin(`CREATE TABLE synthetic_summary_backup AS SELECT * FROM org_tracking_summaries WHERE org_id=$1`, org)
+	admin(`DELETE FROM org_tracking_summaries WHERE org_id=$1`, org)
+	admin(`REFRESH MATERIALIZED VIEW public.tracking_restore_generation`)
+	if err := recovery.PurgeAfterRestore(t.Context()); err == nil {
+		t.Fatal("expired segments without a summary opened traffic")
+	}
+	admin(`INSERT INTO org_tracking_summaries SELECT * FROM synthetic_summary_backup`)
+	if err := recovery.PurgeAfterRestore(t.Context()); err != nil {
+		t.Fatal("restore did not retry", err)
+	}
+	// Inspect before running another job, so the job cannot conceal a
+	// missed purge during startup.
+	var segments, receipts int
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_tracking_segments WHERE org_id=$1),(SELECT count(*) FROM org_tracking_purge_receipts WHERE org_id=$1)`, org).Scan(&segments, &receipts); err != nil || segments != 0 || receipts != 1 {
+		t.Fatal("restore did not purge exactly once before admitting traffic", segments, receipts, err)
+	}
+	read("after the startup gate", false)
+	run("first scheduled pass after the startup gate", "0 1")
 }

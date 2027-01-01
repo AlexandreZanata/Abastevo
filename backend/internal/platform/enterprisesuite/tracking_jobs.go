@@ -1,6 +1,7 @@
 package enterprisesuite
 
 import (
+	"context"
 	"errors"
 
 	trackingpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/tracking/adapters"
@@ -27,4 +28,16 @@ func TrackingHandlers(o Options) ([]jobs.Handler, error) {
 		trackingapp.RetentionHandler{Store: retention},
 		trackingpg.SilenceHandler{Pool: o.Pool},
 	}, nil
+}
+
+// RecoverTracking runs before company traffic is admitted. Only a new
+// logical restore triggers work beyond checking the generation receipt.
+func RecoverTracking(ctx context.Context, o Options) error {
+	if !o.Enabled {
+		return nil
+	}
+	if o.Pool == nil {
+		return errTrackingComposition
+	}
+	return (&trackingpg.RetentionPGStore{Pool: o.Pool}).PurgeAfterRestore(ctx)
 }

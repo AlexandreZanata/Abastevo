@@ -31,7 +31,20 @@ const heldTrip = `EXISTS(SELECT 1 FROM org_retention_and_holds h
    AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD'
     AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id)))`
 
+const expiredTrackingSessions = ` FROM org_tracking_sessions s
+ JOIN LATERAL(SELECT COALESCE(
+  (SELECT f.occurred_at FROM org_trip_finishes f WHERE f.org_id=s.org_id AND f.trip_id=s.trip_id),
+  (SELECT tr.occurred_at FROM org_trip_transitions tr WHERE tr.org_id=s.org_id AND tr.trip_id=s.trip_id AND tr.command='CANCEL' LIMIT 1)
+ ) AS ended_at) end_ref ON end_ref.ended_at IS NOT NULL
+ WHERE s.org_id=$1 AND end_ref.ended_at<=$2 AND NOT ` + heldTrip + `
+  AND EXISTS(SELECT 1 FROM org_tracking_segments g WHERE g.org_id=s.org_id AND g.session_id=s.id)
+`
+
 func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID, now time.Time) (app.RetentionResult, error) {
+	return s.purge(ctx, orgID, now, false)
+}
+
+func (s *RetentionPGStore) purge(ctx context.Context, orgID *kernel.OrgID, now time.Time, restoring bool) (app.RetentionResult, error) {
 	if s == nil || s.Pool == nil {
 		return app.RetentionResult{}, app.ErrUnavailable
 	}
@@ -71,7 +84,7 @@ func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID
 		if err := ctx.Err(); err != nil {
 			return total, errors.Join(failed, err)
 		}
-		done, err := s.purgeCompany(ctx, id, now.UTC())
+		done, err := s.purgeCompany(ctx, id, now.UTC(), restoring)
 		if err != nil {
 			failed = errors.Join(failed, storeError(err))
 			continue
@@ -85,7 +98,7 @@ func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID
 }
 
 // purgeCompany discards what expired in one company, all of it or nothing.
-func (s *RetentionPGStore) purgeCompany(ctx context.Context, id kernel.OrgID, refNow time.Time) (app.RetentionResult, error) {
+func (s *RetentionPGStore) purgeCompany(ctx context.Context, id kernel.OrgID, refNow time.Time, restoring bool) (app.RetentionResult, error) {
 	scope, err := kernel.NewOrgScope(id)
 	if err != nil {
 		return app.RetentionResult{}, err
@@ -114,14 +127,7 @@ func (s *RetentionPGStore) purgeCompany(ctx context.Context, id kernel.OrgID, re
 		}
 		cutoff := refNow.Add(-time.Duration(retentionDays) * 24 * time.Hour)
 		rows, err := tx.Query(ctx, `SELECT s.trip_id::text,s.id::text,end_ref.ended_at,(SELECT count(*) FROM org_tracking_segments g WHERE g.org_id=s.org_id AND g.session_id=s.id)
- FROM org_tracking_sessions s
- JOIN LATERAL(SELECT COALESCE(
-  (SELECT f.occurred_at FROM org_trip_finishes f WHERE f.org_id=s.org_id AND f.trip_id=s.trip_id),
-  (SELECT tr.occurred_at FROM org_trip_transitions tr WHERE tr.org_id=s.org_id AND tr.trip_id=s.trip_id AND tr.command='CANCEL' LIMIT 1)
- ) AS ended_at) end_ref ON end_ref.ended_at IS NOT NULL
- WHERE s.org_id=$1 AND end_ref.ended_at<=$2 AND NOT `+heldTrip+`
-  AND EXISTS(SELECT 1 FROM org_tracking_segments g WHERE g.org_id=s.org_id AND g.session_id=s.id)
-  AND (EXISTS(SELECT 1 FROM org_tracking_summaries sm WHERE sm.org_id=s.org_id AND sm.session_id=s.id)
+`+expiredTrackingSessions+`  AND (EXISTS(SELECT 1 FROM org_tracking_summaries sm WHERE sm.org_id=s.org_id AND sm.session_id=s.id)
    OR NOT EXISTS(SELECT 1 FROM org_tracking_transitions tr WHERE tr.org_id=s.org_id AND tr.session_id=s.id AND tr.state='ENDED'))`,
 			org, cutoff)
 		if err != nil {
@@ -158,6 +164,19 @@ func (s *RetentionPGStore) purgeCompany(ctx context.Context, id kernel.OrgID, re
 			}
 			result.PurgedSessions++
 			result.DeletedSegments += int(dtag.RowsAffected())
+		}
+
+		if restoring {
+			// A backup may contain an ended session whose summary has
+			// not been built. Keep its raw data for processing, but refuse
+			// to acknowledge the restore while expired segments remain.
+			var pending bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1`+expiredTrackingSessions+`)`, org, cutoff).Scan(&pending); err != nil {
+				return err
+			}
+			if pending {
+				return app.ErrUnavailable
+			}
 		}
 
 		// Trim whole segments collected strictly after an effective trip end
