@@ -1593,9 +1593,9 @@
         "PortableOcrAndFraming"
       ],
       "reviewed": {
-        "change": "dc4a52198e24",
+        "change": "d7d67d195182",
         "as": "pending",
-        "why": "Verify exact currency echoes and independent strip confirmation of raised digits across labelled rows. Check divider fragments and currency boxes touching a price. Preserve conflicts, explicit zeroes and ambiguous horizontal quotations for manual choice."
+        "why": "Android now checks clipped or tilted raised price columns, rechecks apparent fours against the same ink, and skips a generic retry only after the detail strip confirms every amount and both readings agree on products. Evaluate equivalent Vision evidence and explicit-zero guards when native iOS work resumes."
       }
     },
     "rules-community": {
@@ -4131,6 +4131,13 @@
       "what": "Verify exact currency echoes and independent strip confirmation of raised digits across labelled rows. Check divider fragments and currency boxes touching a price. Preserve conflicts, explicit zeroes and ambiguous horizontal quotations for manual choice.",
       "risk": "high",
       "since": "22db31f58"
+    },
+    {
+      "unit": "rules-price-board",
+      "state": "pending",
+      "what": "Android now checks clipped or tilted raised price columns, rechecks apparent fours against the same ink, and skips a generic retry only after the detail strip confirms every amount and both readings agree on products. Evaluate equivalent Vision evidence and explicit-zero guards when native iOS work resumes.",
+      "risk": "high",
+      "since": "36c718726"
     },
     {
       "unit": "rules-community",

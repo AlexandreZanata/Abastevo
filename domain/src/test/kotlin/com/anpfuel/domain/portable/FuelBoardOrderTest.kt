@@ -161,6 +161,34 @@ class FuelBoardOrderTest {
         }
     }
 
+    @Test fun onlyACompletelyRereadStackCanRetireTheRemainingGenericRetries() {
+        val diesel = Row(FuelProduct.DIESEL_S10, 6365)
+        val exact = FuelBoardOcr.Result(listOf(first, second.copy(amountMilli = 5748), diesel), false, false)
+        val overview = exact.copy(rows = listOf(first, second, diesel))
+        val crop = exact.copy(rows = listOf(first.copy(amountMilli = 4360), second, diesel.copy(amountMilli = 6360)))
+        val read = exact.rows.map { it.amountMilli }.toSet()
+        fun canStop(other: FuelBoardOcr.Result, strip: FuelBoardOcr.Result = exact, seen: Set<Long> = read) =
+            FuelBoardOcr.confirmedFractions(listOf(overview, other), strip, seen)
+        assertTrue(canStop(crop))
+        assertTrue(canStop(exact))
+        assertFalse(canStop(exact.copy(explicitThousandths = setOf(6360L))))
+        assertFalse(canStop(crop, seen = read - 6365L))
+        assertFalse(canStop(crop, strip = exact.copy(unresolved = true)))
+        assertFalse(canStop(crop, strip = exact.copy(rows = exact.rows.reversed().drop(1))))
+        for (other in listOf(
+            crop.copy(explicitThousandths = setOf(4360L)),
+            crop.copy(conditional = true),
+            crop.copy(withdrawnOffers = true),
+            crop.copy(bareDieselOnly = true),
+            crop.copy(orphans = listOf(5741L)),
+            crop.copy(unreadBrands = setOf(5740L)),
+            crop.copy(conflictingProducts = setOf(first.product)),
+            crop.copy(rows = listOf(first, second, diesel.copy(amountMilli = 6366))),
+            crop.copy(rows = listOf(first, second, diesel.copy(product = FuelProduct.DIESEL_S500))),
+            crop.copy(rows = listOf(first, second, diesel.copy(amountMilli = 4360))),
+        )) assertFalse(canStop(other), other.toString())
+    }
+
     @Test fun aTwoLinePurchaseTotalDoesNotCompeteWithTheFuelAboveIt() {
         for (left in listOf(true, false)) {
             val captionX = if (left) 350 else 30

@@ -3,6 +3,7 @@ package com.anpfuel.domain.portable
 import com.anpfuel.domain.portable.FuelBoardOcr.Token
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -361,6 +362,87 @@ class FuelBoardRaisedDigitsTest {
         assertEquals(listOf("6,38", "7,48"), board.tiles().map { it.source.text })
     }
 
+    @Test fun anRsEchoNeedsBothEnclosedChildrenAndAnotherLiteralCurrencyLine() {
+        val board = currencyBoard()
+        val sign = board.tokens.indexOfLast { it.text == "R$" }
+        val price = board.tokens[sign - 2]
+        board.tokens[sign] = board.tokens[sign].copy(text = "RS")
+        board.tokens[sign - 1] = board.tokens[sign - 1].copy(text = "RS 5,38")
+        assertEquals(3, board.tiles().size)
+        val changes = mapOf(price to price.copy(text = "5,384"))
+        assertFalse(FuelBoardRaisedDigits.corrected(board.tokens, changes).any { it.text == "RS 5,38" })
+        board.tokens.removeIf { it.text.startsWith("R$") }
+        assertTrue(FuelBoardRaisedDigits.corrected(board.tokens, changes).any { it.text == "RS 5,38" })
+        assertTrue(board.tiles().none { it.source == price })
+    }
+
+    @Test fun thePrintedBaselineCanCorrectASkewedAndClippedTextBoxButNotAnUnrelatedHeading() {
+        val board = currencyBoard()
+        val middle = board.tokens.indexOfFirst { it.text == "7,48" }
+        val line = board.tokens[middle]
+        board.tokens[middle] = line.copy(right = line.left + 87, angle = -9f)
+        val caption = board.tokens[middle - 1]
+        board.tokens[middle - 1] = caption.copy(top = caption.top - 30, bottom = caption.bottom - 30, angle = 7f)
+        assertEquals(3, board.tiles().size)
+        board.tokens[middle - 1] = board.tokens[middle - 1].copy(angle = -7f)
+        assertTrue(board.tiles().none { it.source.text == "7,48" })
+    }
+
+    @Test fun aQuotedPriceNeedsTwoRaisedFullSiblingsWhenThereIsNoCurrencySign() {
+        fun plain(last: String): Board {
+            val board = Board(width = 420)
+            for ((i, text) in listOf("6,38'", "7,484", last).withIndex()) {
+                val y = 44 + i * 96
+                board.price(text, 206, y, heading = listOf("ETANOL", "GASOLINA", "DIESEL S10")[i])
+            }
+            return board
+        }
+        val tiles = plain("5,384").tiles()
+        assertEquals(listOf("6,38'", "7,484", "5,384"), tiles.map { it.source.text })
+        assertNull(tiles[1].replacement("7,489"))
+        assertEquals("7,484", tiles[1].replacement("7,484")?.text)
+        assertTrue(plain("5,38").tiles().none { it.source.text.endsWith("'") })
+    }
+
+    @Test fun anOrdinaryStackWithoutQuotesRetainsItsSinglePriceRetry() {
+        val board = Board(width = 420)
+        for ((i, text) in listOf("6,38", "7,484", "5,384").withIndex()) {
+            board.price(text, 206, 44 + i * 96, heading = listOf("ETANOL", "GASOLINA", "DIESEL S10")[i])
+        }
+        assertEquals(listOf("6,38"), board.tiles().map { it.source.text })
+    }
+
+    @Test fun aClosedFourNeedsItsOwnCrossbarAndRereadWhenTextSaysStar() {
+        val board = currencyBoard(Glyph.CLOSED_FOUR)
+        val i = board.tokens.indexOfLast { it.text == "5,38" }
+        board.tokens[i] = board.tokens[i].copy(text = "5,38*")
+        board.tokens[i + 1] = board.tokens[i + 1].copy(text = "R$ 5,38*")
+        val tile = board.tiles().single { it.source.text == "5,38*" }
+        assertEquals("5,384", tile.replacement("5,384")?.text)
+        assertNull(tile.replacement("5,389"))
+        assertNull(tile.replacement("5,394"))
+    }
+
+    @Test fun neitherASymbolNorAConflictingCurrencyLineCanConfirmAnApparentFour() {
+        for (symbol in listOf(Glyph.ASTERISK, Glyph.SQUARE, Glyph.SEVEN, Glyph.NORMAL, Glyph.NONE, Glyph.EXTRA)) {
+            val board = currencyBoard(symbol)
+            val i = board.tokens.indexOfLast { it.text == "5,38" }
+            board.tokens[i] = board.tokens[i].copy(text = "5,38*")
+            board.tokens[i + 1] = board.tokens[i + 1].copy(text = "R$ 5,38*")
+            assertTrue(board.tiles().none { it.source.text.endsWith('*') }, symbol.name)
+        }
+        val board = currencyBoard(Glyph.CLOSED_FOUR)
+        val i = board.tokens.indexOfLast { it.text == "5,38" }
+        board.tokens[i] = board.tokens[i].copy(text = "5,38*")
+        board.tokens[i + 1] = board.tokens[i + 1].copy(text = "R$ 5,39*")
+        assertTrue(board.tiles().none { it.source.text.endsWith('*') })
+    }
+
+    @Test fun aNarrowSevenCanHaveAFullTopBarAndAThinStem() {
+        val board = currencyBoard(Glyph.SEVEN)
+        assertEquals(3, board.tiles().size)
+    }
+
     private fun currencyBoard(tail: Glyph = Glyph.HIGH): Board {
         val board = Board(width = 420)
         for ((i, text) in listOf("6,38", "7,48", "5,38").withIndex()) {
@@ -379,7 +461,7 @@ class FuelBoardRaisedDigitsTest {
         return board
     }
 
-    private enum class Glyph { SIX, HIGH, HIGHER, RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
+    private enum class Glyph { CLOSED_FOUR, SEVEN, SIX, HIGH, HIGHER, RAISED, NORMAL, NONE, ASTERISK, SQUARE, BLOB, EXTRA }
 
     private class Board(invert: Boolean = false, private val width: Int = 360) {
         private val height = 320
@@ -399,6 +481,10 @@ class FuelBoardRaisedDigitsTest {
             draw(DIGITS.getValue(text[2]), left + 41, top, 5)
             draw(DIGITS.getValue(text[3]), left + 70, top, 5)
             when (tail) {
+                Glyph.CLOSED_FOUR -> draw(listOf(".....###.", "....####.", "...##.##.", "..##..##.", ".##...##.",
+                    "##....##.", "#########", "#########", "......##.", "......##."), left + 100, top - 18, 2)
+                Glyph.SEVEN -> draw(listOf("########", "########", ".....##.", ".....##.", "....##..",
+                    "....##..", "...##...", "...##...", "..##....", "..##...."), left + 100, top - 18, 2)
                 Glyph.SIX -> draw(DIGITS.getValue('6'), left + 100, top - 3, 3)
                 Glyph.HIGHER -> draw(DIGITS.getValue('4'), left + 100, top - 21, 3)
                 Glyph.HIGH -> draw(DIGITS.getValue('4'), left + 100, top - 18, 3)

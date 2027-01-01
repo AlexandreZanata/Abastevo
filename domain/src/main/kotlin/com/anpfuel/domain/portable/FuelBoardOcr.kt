@@ -254,6 +254,26 @@ object FuelBoardOcr {
         }
     }
 
+    /** The same fuels must occupy both views. The strip independently supplied every full amount. */
+    fun confirmedFractions(views: List<Result>, strip: Result, observed: Set<Long>): Boolean {
+        if (views.size != 2 || observed.size !in 3..6 || observed.any { !plausible(it) } ||
+            observed.map { it / 10 }.distinct().size != observed.size ||
+            strip.rows.map { it.amountMilli }.toSet() != observed ||
+            strip.rows.map { it.product }.distinct().size != observed.size
+        ) return false
+        return (views + strip).all { view ->
+            view.rows.size == observed.size && view.explicitThousandths.all { it in observed } &&
+                !view.conditional && !view.unresolved && !view.nonOfferDocument &&
+                !view.withdrawnOffers && !view.bareDieselOnly && !view.separateSoldOutS500 && !view.namesBelow &&
+                !view.onlyPartialColumns && view.orphans.isEmpty() && view.conflictingProducts.isEmpty() &&
+                view.competingAmounts.isEmpty() && view.previousAmounts.isEmpty() && view.unreadBrands.isEmpty() &&
+                strip.rows.all price@{ full ->
+                    val row = view.rows.singleOrNull { it.product == full.product } ?: return@price false
+                    row == full || row.amountMilli == full.amountMilli / 10 * 10
+                }
+        }
+    }
+
     /**
      * The detail strip contains the original glyphs at a common baseline. It
      * may complete an amount once, never add a second vote or change its fuel.

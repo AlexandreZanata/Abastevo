@@ -151,9 +151,28 @@ sit just above the tops of the large digits. A quote alone supplies
 no value. When two plain prices agree in layout, a third matching ink
 pattern can support the layout even when its text ends in an asterisk.
 Keep the additional numeral-shape check for changing that marked price.
-A quote can nominate a glyph only in a verified currency column.
+A quote can nominate a glyph only in a verified vertical column.
 If a horizontal line contains such a mark, preserve it for review and
 never drop it as a duplicate of plain price boxes.
+
+B-BR-PC02-STACK-DETAIL / BUC-PC02-STACK-DETAIL. Check row captions
+along their measured angle. A small elevated digit can tilt its text box
+or leave part of the cents outside it. Measure the large digits themselves
+and avoid adjacent dividers. Accept an exact RS echo only alongside an
+independent R$ line in the same column. Without a currency line, require
+at least two full prices with the same raised layout before inspecting a
+quote. A printed asterisk remains a note. An apparent asterisk may also
+nominate a closed four if the pixels show a stem, enclosed space and a
+crossbar extending beyond the stem. Require the normalized read of that
+same price to confirm the four, separator and entire prefix.
+
+On a column with at least three distinct prices, include complete raised
+amounts in the same strip. A full reading must repeat its last digit.
+Stop before further generic retries only if the strip independently reads
+every price, both overview and crop agree on each fuel and prefix, and
+the only difference is a missing last digit. Count this as one observation.
+Keep competing amounts, explicit zeros, partial boards, payment conditions
+and uncertain labels on the ordinary review path.
 
 B-BR-PC02-COMPACT / BUC-PC02-COMPACT. On a narrow sign the initial
 recognizer may omit every separator and every raised last digit. With

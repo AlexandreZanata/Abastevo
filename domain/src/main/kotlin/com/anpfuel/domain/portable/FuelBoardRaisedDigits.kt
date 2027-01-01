@@ -30,6 +30,7 @@ object FuelBoardRaisedDigits {
         private val extent: Token,
         private val confirmedMark: Char?,
         val repeatsSix: Boolean,
+        val inColumn: Boolean,
     ) {
         /** On the isolated strip a line break may split off the last digit. Require its own ink box. */
         fun splitReplacement(parts: List<Token>): Token? {
@@ -82,7 +83,7 @@ object FuelBoardRaisedDigits {
         }.distinct()
         val possible = valid.filter {
             it.text.length <= 12 && columnPrice.matches(it.text.trim()) &&
-                it.height in 22..240 && it.right - it.left <= it.height * 3.5 && abs(it.angle) <= 8f
+                it.height in 22..240 && it.right - it.left <= it.height * 3.5 && abs(it.angle) <= 10f
         }
         if (possible.size < 2 || possible.none(::fewerDecimals)) return emptyList()
         val captions = valid.filter { '.' !in it.text && ',' !in it.text && FuelBoardOcr.isFuelLabel(it.text) }
@@ -90,13 +91,14 @@ object FuelBoardRaisedDigits {
 
         // Reuse the board's tax, quantity and other non-price context checks.
         val admissible = FuelBoardOcr.priceBoardTokens(valid).toSet()
-        // A quote may be a raised digit in a currency column. Elsewhere it can be a footnote.
+        // A quote may be a raised digit in a labelled price column. Elsewhere it can be a footnote.
         val candidates = if (possible.size in 3..MAX_BOXES) uniqueElements(possible) else emptyList()
-        val currency = if (labelledColumn(candidates, captions) && candidates.all { it in admissible }) {
-            valid.filter { currencyEcho(it, valid) in candidates }
-        } else emptyList()
-        val column = currency.isNotEmpty()
-        val amounts = if (column) possible else possible.filter { sourcePrice.matches(it.text.trim()) }
+        val labelled = labelledColumn(candidates, captions) && candidates.all { it in admissible }
+        val currency = if (labelled) currencyLines(valid, candidates) else emptyList()
+        val quoted = labelled && candidates.any { !sourcePrice.matches(it.text.trim()) } &&
+            candidates.count { !fewerDecimals(it) } >= 2
+        val column = currency.isNotEmpty() || quoted
+        val amounts = if (column) possible else possible.filter { abs(it.angle) <= 8f && sourcePrice.matches(it.text.trim()) }
         if (amounts.size !in 2..MAX_BOXES || amounts.none(::fewerDecimals)) return emptyList()
         val distinctAmounts = if (column) candidates else uniqueElements(amounts)
         val repeatedLines = valid.filter { line ->
@@ -111,16 +113,16 @@ object FuelBoardRaisedDigits {
         }.toSet()
         val ignored = repeatedLines + (amounts.toSet() - distinctAmounts.toSet()) + currency
         val observations = distinctAmounts.filter { it in admissible }.mapNotNull { source ->
-            observe(source, width, height, fewerDecimals(source), valid, ignored, pixels, column)?.let { observation ->
-                val sides = captions.filter { abs(it.cy - source.cy) <= source.height * 0.6 }.mapNotNull {
-                    when {
-                        it.left - source.right in 0..6 * source.height -> 1
-                        source.left - it.right in 0..6 * source.height -> -1
-                        else -> null
-                    }
+            val observation = observe(source, width, height, fewerDecimals(source), valid, ignored, pixels, column,
+                currency.isNotEmpty()) ?: return@mapNotNull null
+            val sides = captions.filter { abs(it.cy - source.cy) <= source.height * 0.6 }.mapNotNull {
+                when {
+                    it.left - source.right in 0..6 * source.height -> 1
+                    source.left - it.right in 0..6 * source.height -> -1
+                    else -> null
                 }
-                observation.copy(captionSide = sides.distinct().singleOrNull() ?: 0)
             }
+            observation.copy(captionSide = sides.distinct().singleOrNull() ?: 0)
         }
         val (markers, plain) = observations.partition { it.source.text.trim().endsWith('*') }
         val strip = stripSlope(plain)
@@ -134,15 +136,24 @@ object FuelBoardRaisedDigits {
             }
         val votes = families.maxOfOrNull { it.size } ?: return emptyList()
         val family = families.singleOrNull { it.size == votes } ?: return emptyList()
-        val retries = family.mapNotNull { it.tile(null) }.toMutableList()
+        if (column && currency.isEmpty() && family.count { !fewerDecimals(it.source) } < 2) return emptyList()
+        val retries = family.mapNotNull { it.tile(null, column) }.toMutableList()
         for (mark in markers) {
             if (!fits(mark, family)) continue
-            // A recognized footnote marker needs the shape of an already read numeral as well.
+            // A star needs independent shape evidence before the strip may verify a digit.
             val support = family.filter { !fewerDecimals(it.source) && mark.shape.matches(it.shape) }
-                .map { it.source.text.trim().last() }.distinct().singleOrNull() ?: continue
-            mark.tile(support)?.let(retries::add)
+                .map { it.source.text.trim().last() }.distinct()
+            val digit = when {
+                support.isNotEmpty() -> support.singleOrNull()
+                column && mark.shape.closedFour() -> '4'
+                else -> null
+            } ?: continue
+            mark.tile(digit, column)?.let(retries::add)
         }
-        return retries.sortedWith(compareBy<Tile> { it.source.top }.thenBy { it.source.left }).take(MAX_TILES)
+        if (retries.none { fewerDecimals(it.source) || it.repeatsSix }) return emptyList()
+        // Complete siblings can verify a stack but must never displace an incomplete price.
+        return retries.sortedBy { !fewerDecimals(it.source) && !it.repeatsSix }.take(MAX_TILES)
+            .sortedWith(compareBy<Tile> { it.source.top }.thenBy { it.source.left })
     }
 
     private val compactDigits = Regex("""[1-9][0-9]{2}""")
@@ -181,9 +192,10 @@ object FuelBoardRaisedDigits {
         if (changes.isEmpty() || raw.size > MAX_TOKENS) return raw
         val amounts = raw.filter { columnPrice.matches(it.text.trim()) }.distinct()
         val covered = amounts.filter { amount -> changes.keys.any { sameElement(amount, it) } }.toSet()
+        val currency = currencyLines(raw, uniqueElements(amounts)).toSet()
         return raw.mapNotNull { line ->
             changes[line]?.let { return@mapNotNull it }
-            if (line in covered || captionEcho(line, raw) in changes || currencyEcho(line, raw) in covered) {
+            if (line in covered || captionEcho(line, raw) in changes || line in currency && currencyEcho(line, raw) in covered) {
                 return@mapNotNull null
             }
             val parts = line.text.trim().split(words)
@@ -223,15 +235,26 @@ object FuelBoardRaisedDigits {
         return source.takeIf { raw.any { it.text == suffix && enclosed(it) && it.left >= source.right } }
     }
 
+    /** A joined RS can only echo a price alongside a separately verified R$ row. */
+    private fun currencyLines(raw: List<Token>, amounts: List<Token>): List<Token> {
+        val lines = raw.filter { currencyEcho(it, raw) in amounts }
+        val literal = lines.filter { it.text.startsWith("R$ ") }
+        if (literal.isEmpty() || literal.size == lines.size || amounts.size !in 3..MAX_BOXES) return literal
+        val labels = raw.filter { '.' !in it.text && ',' !in it.text && FuelBoardOcr.isFuelLabel(it.text) }
+        if (!labelledColumn(amounts, labels)) return literal
+        return lines.filter { line -> line in literal || literal.any { it.bottom < line.top || line.bottom < it.top } }
+    }
+
     /** Require both children within a currency line, preserving other amounts and payment text. */
     private fun currencyEcho(line: Token, raw: List<Token>): Token? {
-        if (!line.text.startsWith("R$ ") || line.text.length > 16) return null
+        if (line.text.length > 16 || !line.text.startsWith("R$ ") && !line.text.startsWith("RS ")) return null
+        val sign = line.text.take(2)
         val price = line.text.substring(3).trim()
         if (!columnPrice.matches(price)) return null
         fun enclosed(t: Token) = t.left >= line.left - 2 && t.right <= line.right + 2 &&
             t.top >= line.top - 2 && t.bottom <= line.bottom + 2
         val source = raw.singleOrNull { it.text == price && enclosed(it) } ?: return null
-        return source.takeIf { raw.any { it.text == "R$" && enclosed(it) && it.right <= source.left } }
+        return source.takeIf { raw.any { it.text == sign && enclosed(it) && it.right <= source.left } }
     }
 
     private fun labelledColumn(amounts: List<Token>, captions: List<Token>): Boolean {
@@ -240,8 +263,12 @@ object FuelBoardRaisedDigits {
         }
         if (amounts.sortedBy { it.cy }.zipWithNext().any { (a, b) -> a.bottom >= b.top }) return false
         return amounts.all { amount ->
-            captions.any { it.right < amount.left && abs(it.cy - amount.cy) <= amount.height * 0.65 &&
-                amount.left - it.right <= amount.height * 10 }
+            captions.any { label ->
+                if (amount.left - label.right !in 1..amount.height * 10) return@any false
+                val slope = tan(Math.toRadians(label.angle.toDouble()))
+                abs(label.cy - amount.cy) <= amount.height * 0.65 ||
+                    abs(label.angle) <= 10f && abs(label.cy + slope * (amount.cx - label.cx) - amount.cy) <= amount.height * 0.5
+            }
         }
     }
 
@@ -258,6 +285,19 @@ object FuelBoardRaisedDigits {
 
     private data class Glyph(val box: Rect, val area: Int, val label: Int)
     private data class Shape(val rows: IntArray) {
+        /** A right stem with an overhanging crossbar and a triangular opening above it. */
+        fun closedFour(): Boolean {
+            fun ink(x: Int, y: Int) = rows[y] and (1 shl x) != 0
+            if ((7..9).none { x -> rows.indices.all { y -> ink(x, y) } }) return false
+            if ((13..15).any { y -> ink(11, y) || (0..4).any { x -> ink(x, y) } }) return false
+            val overhang = if ((13..15).any { y -> ink(10, y) }) 11 else 10
+            if ((9..12).none { y -> (1..overhang).all { x -> ink(x, y) } }) return false
+            fun gap(y: Int) = (2..6).firstOrNull { x -> !ink(x, y) && ink(x - 1, y) }
+            val top = (3..6).mapNotNull(::gap).maxOrNull() ?: return false
+            val bottom = (7..9).mapNotNull(::gap).minOrNull() ?: return false
+            return top > bottom && bottom <= 4
+        }
+
         /** Compare sampled ink, allowing small quantization and print differences. */
         fun matches(other: Shape, minimum: Double = 0.82): Boolean {
             val overlap = rows.indices.sumOf { (rows[it] and other.rows[it]).countOneBits() }
@@ -281,7 +321,9 @@ object FuelBoardRaisedDigits {
         val detachedDigit: Char?,
         val captionSide: Int = 0,
     ) {
-        fun tile(mark: Char?) = normalized?.let { Tile(source, TILE_WIDTH, TILE_HEIGHT, it, extent, mark ?: detachedDigit, repeatsSix) }
+        fun tile(mark: Char?, column: Boolean = false) = normalized?.let {
+            Tile(source, TILE_WIDTH, TILE_HEIGHT, it, extent, mark ?: detachedDigit, repeatsSix, column)
+        }
     }
 
     /** An end box can have a noisy angle. Require the measured baselines of the entire strip to agree. */
@@ -329,28 +371,40 @@ object FuelBoardRaisedDigits {
         repeatedLines: Set<Token>,
         pixels: (Int, Int, Int, Int) -> IntArray,
         column: Boolean = false,
+        currency: Boolean = false,
     ): Observation? {
         val h = source.height
         val compact = source.text.length == 3
         // Oversized narrow boxes often include the row separators above and below the digits.
         val tall = compact && h >= source.right - source.left
+        // A tall currency element already includes the top margin. Avoid the adjacent row rules.
+        val deep = currency && h * 2 >= source.right - source.left
         val above = when {
-            column -> 0.60
+            deep -> 0.48
+            currency -> 0.60
+            column -> 0.24
             tall -> 0.04
             compact -> 0.13
             else -> 0.19
         }
         val after = when {
-            column -> 0.96
+            currency -> 0.96
+            column -> 0.45
             compact -> 0.28
             needsRetry -> 0.67
             else -> 0.32
+        }
+        val below = when {
+            tall -> 0.04
+            compact -> 0.18
+            deep || column && !currency -> 0.08
+            else -> 0.14
         }
         val region = Rect(
             (source.left - (h * if (column) 0.68 else if (compact) 0.26 else 0.49).roundToInt()).coerceAtLeast(0),
             (source.top - (h * above).roundToInt()).coerceAtLeast(0),
             (source.right + (h * after).roundToInt()).coerceAtMost(width),
-            (source.bottom + (h * if (tall) 0.04 else if (compact) 0.18 else 0.14).roundToInt()).coerceAtMost(height),
+            (source.bottom + (h * below).roundToInt()).coerceAtMost(height),
         )
         if (region.width * region.height > MAX_RECT_PIXELS) return null
         val colors = pixels(region.left, region.top, region.width, region.height)
@@ -381,7 +435,7 @@ object FuelBoardRaisedDigits {
         val last = run.glyphs.last().box
         val bounds = Rect(first.left, run.glyphs.minOf { it.box.top }, run.glyphs.maxOf { it.box.right },
             run.glyphs.maxOf { it.box.bottom })
-        fun currencySign(token: Token) = column && token.text == "R$" &&
+        fun currencySign(token: Token) = currency && (token.text == "R$" || token.text == "RS") &&
             token.right <= bounds.left + run.capHeight * 0.08 && repeatedLines.any { line ->
                 token.left >= line.left - 2 && token.top >= line.top - 2 && token.bottom <= line.bottom + 2 &&
                     currencyEcho(line, tokens) == source
@@ -406,10 +460,13 @@ object FuelBoardRaisedDigits {
         )
         val raised = patch.shape(run.glyphs.last())
         val six = !compact && patch.repeatedSix(run, source.text.trim(), raised)
+        val complete = column && !needsRetry && !six
+        val lastDigit = if (complete) source.text.trim().last() else detached
+        if (detached != null && detached != lastDigit) return null
         return Observation(
             source, extent, first.left, run.base + (first.cx - source.cx) * slope, run.capHeight,
             last.height / run.capHeight.toDouble(), run.lift, patch.lightForeground, raised,
-            if (needsRetry || six) patch.render(run, slope, source.cx, compact) else null, six, detached,
+            if (needsRetry || six || complete) patch.render(run, slope, source.cx, compact) else null, six, lastDigit,
         )
     }
 
@@ -449,7 +506,7 @@ object FuelBoardRaisedDigits {
             } ||
             baselines.last() - baselines.first() > height * 0.18 ||
             (source.left - first.left).toDouble() !in -height * 0.22..source.height * (if (column) 0.62 else 0.45) ||
-            source.right - third.right < -height * 0.17 || source.right - raised.right > height * 0.28 ||
+            source.right - third.right < -height * (if (column) 0.26 else 0.17) || source.right - raised.right > height * 0.28 ||
             (!fewerDecimals(source) && raised.right - source.right > height * 0.12) ||
             first.top < source.top - height * 0.14 || abs(base - source.bottom) > height * (if (column) 0.5 else 0.42)
         ) return null
@@ -461,7 +518,7 @@ object FuelBoardRaisedDigits {
         val minHeight = if (compact) 0.34 else 0.43
         if (raised.height.toDouble() !in height * minHeight..height * 0.76 || lift !in 0.26..(if (column) 1.04 else 0.95) ||
             raised.width.toDouble() !in raised.height * 0.35..raised.height * 0.91 ||
-            !patch.digitShape(run.last())
+            !patch.digitShape(run.last(), column)
         ) return null
         for ((a, b) in run.zipWithNext()) {
             val spacing = when {
@@ -528,7 +585,7 @@ object FuelBoardRaisedDigits {
         private fun hasInk(glyph: Glyph, x: Int, y: Int): Boolean =
             labels[(glyph.box.top + y - rect.top) * width + glyph.box.left + x - rect.left] == glyph.label
 
-        fun digitShape(glyph: Glyph): Boolean {
+        fun digitShape(glyph: Glyph, column: Boolean): Boolean {
             val box = glyph.box
             if (glyph.area / (box.width * box.height).toDouble() !in 0.22..0.76) return false
             fun longestStroke(rows: IntRange): Int {
@@ -545,6 +602,8 @@ object FuelBoardRaisedDigits {
             // Asterisks often have long strokes only in the middle of the raised box.
             val upper = longestStroke(0 until box.height / 3)
             val lower = longestStroke(box.height * 2 / 3 until box.height)
+            // A seven can have a full top bar and a thin lower diagonal.
+            if (column && upper >= box.width * 0.85 && lower >= box.width * 0.24) return true
             return minOf(upper, lower) >= box.width * 0.28 && maxOf(upper, lower) >= box.width * 0.36
         }
 
