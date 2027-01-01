@@ -10,7 +10,7 @@ The company overview resolves `ORG`, `ASSET` and `UNIT` against the authorized o
 
 - IND-001, IND-008 and IND-011 use the latest review of each expense origin. Corrected direct expenses use the resubmitted category and company share. An approved fueling contributes its projected expense exactly once. Pending counts and centavos stay separate. Only an explicit `include_pending` adds submitted and in-review amounts to the labeled dashboard totals.
 - The competence CSV and period PDF use the same cost query at the export request cutoff. The CSV includes approved rows only. The PDF can show the pending amount on its own line. Cash settlement remains separate.
-- IND-002 reports approved volume for a homogeneous fuel product. IND-003, IND-004 and IND-006 use complete spans between approved full fills on the same asset and odometer segment. The opening purchase is excluded. The closing reporting day selects the span. A partial purchase must also be approved and measured. A missing reading, other product, gap, incompatible tank or intervening purchase outside the unit cannot be skipped. These values are calculated at read time. Persisted interval revisions, trip allocations, multiple-tank anchors and mixed-product breakdowns remain separate work.
+- IND-002 has one line in `products` for each fuel product and unit, the additive among them. Its own value is filled only while the scope has one fuel in litres, and is never a sum of two products. IND-003, IND-004 and IND-006 use complete spans between approved full fills on the same asset and odometer segment. The opening purchase is excluded. The closing reporting day selects the span. A partial purchase must also be approved and measured. A missing reading, other product, gap, incompatible tank or intervening purchase outside the unit cannot be skipped. These values are calculated at read time. Persisted interval revisions, trip allocations and multiple-tank anchors remain separate work.
 
 `TestApprovedExpenseBasisInKPIAndExports` uses signed submissions, company HTTP, the runtime database role and the private export worker with disposable PostgreSQL/PostGIS and object storage. It checks an out-of-order approval, correction, cutoff, exact file contents, empty scopes and foreign organization refusals.
 
@@ -35,6 +35,16 @@ IND-017 and IND-018 use the current valid readings of the selected organization 
 IND-005 and IND-007 use the same approved full-fill rules as IND-003, with seconds from a single hour-meter segment. The server sends litres per hour with two decimals and centavos per hour as an integer. A missing, pending or incompatible purchase invalidates the span. Distance and operating time never share a denominator.
 
 IND-009 and IND-010 count the approved company share of each operating cost once in the same asset and assignment window as IND-017 and IND-018, respectively. As in `MatchedWindowCost`, the first instant is included and the last is excluded, preserving submicrosecond order. A pending amount can appear in the labeled IND-008 total but never enters a matched ratio. The server divides summed centavos by summed metres or seconds and scales once, rounding half up to whole centavos per kilometre or hour. Missing windows, an unknown replacement and a zero denominator have distinct reasons. A cost outside every observed window stays in IND-008.
+
+### Parts, basis and comparison of the overview
+
+Every part below is an optional field of the overview answer, so an older reader keeps working.
+
+- `basis` names the first and the last day asked for, the time zone that divides the days (the one of the unit asked for, or of the company) and the instant of the computation. The figures are computed at each read; stored revisions (BR-KPI-008) and a list of the records behind a figure are separate work.
+- `products` has one line per product in IND-002 to IND-007, with its own value, counts and `excluded_by`, which counts what has no figure by its reason. A span that changes the product belongs to the product that opened it. Volume is in mL, in thousandths of m³ (`milli_m3`) or in Wh.
+- `groups` divides IND-013 by record type, IND-014 by reconciliation state, IND-015 by reason and IND-019 by type and severity, each with `oldest_seconds`. The wait of a record starts at the submission it still has; a returned record is in a group of its own, marked `returned`, and is not in the count. A record type that the member does not read is left out, and so is a finding type that the company switched off. No document stores a total, so IND-014 has no sum.
+- `left_out` names up to 200 assets that IND-009 or IND-010 does not cover, with the reason, and `left_out_count` counts all of them. The assets are the vehicles and machines in service, and any asset with a cost in the period or with readings that gave no usage.
+- With both ends of a period, `compare_previous` adds `changes` to IND-020: each indicator against the same number of days right before the period, in the same scope and by the same method, by product once there are two. A side without a figure gives a reason instead of a change.
 
 ## 1. Purpose
 

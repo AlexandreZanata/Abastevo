@@ -33,7 +33,8 @@ WHERE x.operating_cost AND x.created_at<=p.cutoff AND x.occurred_at<=p.cutoff
 -- name: FuelMeasurements :many
 -- Do not filter out pending, invalid or unmeasured fuelings before checking
 -- intervals. The entire span must be proven. Internal stock has no linked
--- fleet reading and therefore breaks a span but still contributes volume.
+-- fleet reading and therefore breaks a span but still contributes volume. An
+-- additive never belongs to a span, so only the volume asks for it.
 SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity)::bigint AS quantity,
  COALESCE(h.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
  COALESCE(h.corrected_fill,f.fill)::text AS fill,h.state,f.occurred_at,f.occurred_submicro,
@@ -57,7 +58,7 @@ LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_i
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR f.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
  AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR f.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
- AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
+ AND h.state<>'CANCELLED' AND (sqlc.arg(additives)::boolean OR f.product<>'ARLA_32') AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
@@ -66,14 +67,8 @@ SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_cent
  true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR x.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
  AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR x.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
- AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
+ AND (sqlc.arg(additives)::boolean OR x.product<>'ARLA_32') AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id;
-
--- name: PendingTripCount :one
-SELECT count(*) FROM (
- SELECT DISTINCT ON (h.trip_id) h.state FROM org_trip_review_entries h
- WHERE h.org_id=sqlc.arg(org_id)::text::uuid ORDER BY h.trip_id,h.sequence DESC
-) x WHERE x.state IN ('SUBMITTED','IN_REVIEW');
 
 -- name: KnownKPIDimension :one
 SELECT EXISTS (

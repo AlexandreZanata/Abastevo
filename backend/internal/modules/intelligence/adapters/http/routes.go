@@ -512,6 +512,8 @@ type kpiOverviewRequest struct {
 	PeriodStart    string `json:"period_start"`
 	PeriodEnd      string `json:"period_end"`
 	IncludePending bool   `json:"include_pending"`
+	// ComparePrevious is absent in the calls of earlier panels.
+	ComparePrevious bool `json:"compare_previous"`
 }
 
 func (kpiOverviewRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -922,7 +924,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			return nil, mappedError(err)
 		}
 		view, err := service.KPIOverview(ctx, p.Scope, actor, p.MembershipID, app.KPIOverviewQuery{
-			Dimension: in.Dimension, DimensionID: in.DimensionID, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, IncludePending: in.IncludePending,
+			Dimension: in.Dimension, DimensionID: in.DimensionID, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, IncludePending: in.IncludePending, ComparePrevious: in.ComparePrevious,
 		})
 		if err != nil {
 			return nil, mappedError(err)

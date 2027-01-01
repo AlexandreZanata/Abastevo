@@ -88,6 +88,8 @@ export function kpiValue(display: string, unit: string): string {
     case 'centavos/km': return `${money(display)}/km`;
     case 'centavos/h': return `${money(display)}/h`;
     case 'mL': case 'milli': return quantity(n, 'L');
+    case 'milli_m3': return quantity(n, 'M3');
+    case 'Wh': return quantity(n, 'KWH');
     case 'm': return `${DECIMAL.format(n / 1000)} km`;
     case 's': return `${DECIMAL.format(n / 3600)} h`;
     case '%': return `${DECIMAL.format(n)}%`;

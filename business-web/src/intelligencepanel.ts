@@ -2,24 +2,11 @@ import { mountFleetPlanning } from './fleetplanningpanel.js';
 import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
 import { type Activation, type FindingItem, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
-import { DECISIONS, evidenceLine, isDecision, undecided } from './findings.js';
+import { DECISIONS, evidenceLine, FINDING_TYPES, isDecision, SEVERITY, undecided } from './findings.js';
+import { basisLine, detailLines, divided, INSUFFICIENCY, leftOutLines, waitingSince } from './kpidetails.js';
 import { count, duration, dateTime, kpiValue, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
-export const INSUFFICIENCY: Record<string, string> = {
-  NO_CLOSED_INTERVAL: 'ainda não há intervalo fechado entre abastecimentos', METHOD_UNSUPPORTED: 'método de cálculo não disponível para este recorte',
-  METER_GAP: 'faltam leituras na troca de medidor',
-  NO_DISTANCE_BASIS: 'faltam leituras de hodômetro válidas', NO_HOUR_BASIS: 'faltam leituras de horímetro válidas', ZERO_DENOMINATOR: 'a base do cálculo é zero',
-  NO_AVAILABILITY_HISTORY: 'sem histórico de disponibilidade', MIXED_DRIVERS: 'intervalos com motoristas diferentes', ZERO_BASELINE: 'o período de comparação é zero',
-  METHOD_MISMATCH: 'métodos de cálculo diferentes entre períodos', NO_REFERENCE: 'sem preço de referência', PLACE_UNKNOWN: 'local do abastecimento não identificado',
-  REFERENCE_STALE: 'preço de referência desatualizado', LOW_COVERAGE: 'amostra de referência insuficiente', CONDITION_MISMATCH: 'condições de compra diferentes da referência',
-  CONDITION_UNKNOWN: 'condição de compra não informada',
-};
-export const FINDING_TYPES: Record<string, string> = {
-  'FT-001': 'Possível abastecimento duplicado', 'FT-002': 'Leitura de medidor incoerente', 'FT-003': 'Volume acima da capacidade do tanque',
-  'FT-004': 'Consumo fora do padrão', 'FT-005': 'Documento divergente', 'FT-006': 'Preço acima da referência',
-};
-const SEVERITY: Record<string, string> = { LOW: 'Prioridade baixa', MEDIUM: 'Prioridade média', HIGH: 'Prioridade alta' };
 const FINDING_STATES: Record<string, string> = { OPEN: 'Aberto', IN_REVIEW: 'Em análise', CONFIRMED: 'Confirmado', EXPLAINED: 'Justificado', FALSE_POSITIVE: 'Descartado (falso positivo)', SUPERSEDED: 'Substituído por nova execução' };
 const DUE: Record<string, string> = { UPCOMING: 'Próximo', DUE: 'Vencendo', OVERDUE: 'Vencido', DONE: 'Realizado' };
 const TRIGGERS: Record<string, string> = { DISTANCE: 'por quilometragem', HOURS: 'por horas de uso', TIME: 'por prazo', NONE: 'sem gatilho definido' };
@@ -65,7 +52,8 @@ export function activationRows(a?: Activation): [string, string][] {
 }
 
 export function kpiLine(k: KpiValueItem): string {
-  const name = k.namePt || 'Indicador';
+  const name = k.namePt || 'Indicador', part = divided(k);
+  if (part !== null) return name + part;
   const parts = [k.status === 'COMPUTED'
     ? `${name}: ${kpiValue(k.displayValue, k.unit)}${k.sampleSmall ? ' (amostra reduzida)' : ''}`
     : `${name}: sem dados suficientes — ${INSUFFICIENCY[k.insufficiencyReason] ?? 'dados insuficientes no período'}`];
@@ -76,6 +64,7 @@ export function kpiLine(k: KpiValueItem): string {
     parts.push(k.approvedCount + (k.approvedCount === 1 ? ' intervalo fechado' : ' intervalos fechados'));
   }
   if (k.excludedCount > 0) parts.push(k.excludedCount + (k.excludedCount === 1 ? ' excluído' : ' excluídos'));
+  if (k.parts?.oldest !== undefined) parts.push(`mais antigo ${waitingSince(k.parts.oldest)}`);
   return parts.join(' · ');
 }
 
@@ -96,6 +85,10 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   note.textContent = 'Os envios incluem apenas operações recebidas pelo servidor que você pode acompanhar. Um envio aceito ainda pode precisar de aprovação.';
   activation.append(title, numbers, note);
   el('intel-filters').after(activation);
+  const basis = doc.createElement('p');
+  basis.className = 'field-help';
+  basis.id = 'intel-kpi-basis';
+  el('intel-kpi-list').before(basis);
   const dimension = el<HTMLSelectElement>('intel-dimension');
   const choice = doc.createElement('select');
   choice.id = 'intel-target';
@@ -127,6 +120,24 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     else if (lines.length === 0) list.append(txt('li', empty));
   }
 
+  // An indicator with parts shows them under its own line.
+  function indicators(state: IntelligenceState): void {
+    section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
+    if (!state.loaded.includes('kpis') || state.failed.includes('kpis')) return;
+    const names = new Map(state.kpis.map(k => [k.indicatorId, k.namePt]));
+    state.kpis.forEach((k, i) => {
+      const item = el('intel-kpi-list').children[i], details = detailLines(k, names), left = leftOutLines(k);
+      const bullets = (lines: string[]): HTMLElement => { const list = doc.createElement('ul'); list.append(...lines.map(text => txt('li', text))); return list; };
+      if (details.length) item?.append(bullets(details));
+      if (!left) return;
+      const box = doc.createElement('details'), title = doc.createElement('summary');
+      title.textContent = left.title;
+      box.append(title, bullets(left.lines));
+      item?.append(box);
+    });
+  }
+
+  const start = el<HTMLInputElement>('intel-period-start'), end = el<HTMLInputElement>('intel-period-end'), compare = el<HTMLInputElement>('intel-compare');
   const finding = el<HTMLSelectElement>('intel-finding-choice'), decision = el<HTMLSelectElement>('intel-finding-decision');
   for (const [value, name] of Object.entries(DECISIONS)) {
     const option = doc.createElement('option');
@@ -190,12 +201,17 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     }
     choice.value = state.dimensionId;
     el<HTMLInputElement>('intel-include-pending').checked = state.includePending;
+    start.value = state.period.start;
+    end.value = state.period.end;
+    compare.checked = state.period.compare;
 
     if (state.dimension !== 'ORG' && !state.dimensionId) {
       const message = state.phase === 'loading' ? WAITING : state.phase === 'failed' ? UNAVAILABLE :
         state.targets.length ? 'Selecione uma opção para consultar os indicadores.' : 'Nenhuma opção disponível neste recorte.';
       el('intel-kpi-list').replaceChildren(txt('li', message));
-    } else section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
+    } else indicators(state);
+    basis.textContent = state.basis ? basisLine(state.basis) : '';
+    basis.hidden = !state.basis;
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
       `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
     const waiting = access.detect ? state.findings.filter(f => undecided(f.state)) : [];
@@ -217,7 +233,7 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     section(state, ['audit'], 'intel-audit-list', 'Nenhum evento de auditoria recente.', state.auditEvents.map(auditLine));
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) {
       if (control.closest('#stock-entry')) continue;
-      control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length);
+      control.disabled = state.phase === 'loading' || (control === choice && !state.targets.length) || (control === compare && !(state.period.start && state.period.end));
     }
     stock.render(state);
     planning.render(state);
@@ -227,7 +243,9 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   el('intel-detect-btn').addEventListener('click', () => {
     void controller.detectFindings(browser.crypto.randomUUID());
   });
-  const filters = (): void => controller.setFilters(dimension.value, el<HTMLInputElement>('intel-include-pending').checked, choice.value);
+  const filters = (): void => controller.setFilters(dimension.value, el<HTMLInputElement>('intel-include-pending').checked, choice.value,
+    { start: start.value, end: end.value, compare: compare.checked && start.value !== '' && end.value !== '' });
+  for (const control of [start, end, compare]) control.addEventListener('change', filters);
   dimension.addEventListener('change', () => { choice.value = ''; filters(); });
   choice.addEventListener('change', filters);
   more.addEventListener('click', () => { void controller.moreTargets(); });

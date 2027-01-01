@@ -62,35 +62,25 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		usage, err := readObservedUsage(ctx, queries, org, w)
+		values, err := periodValues(ctx, tx, queries, org, w, q.IncludePending)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		totals, err := costTotals(ctx, tx, org, nil, w, q.IncludePending, usage)
+		basis, err := figureBasis(ctx, queries, org, w)
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		fuel, err := fuelIndicators(ctx, queries, org, w)
-		if err != nil {
-			return app.KPIOverviewView{}, err
+		if q.ComparePrevious {
+			change, err := comparePrevious(ctx, tx, queries, org, w, q.IncludePending, values, basis)
+			if err != nil {
+				return app.KPIOverviewView{}, err
+			}
+			values = append(values, change)
 		}
-		values := []app.KPIValueView{
-			totals["FUEL"].value("IND-001", "Gasto com combustível", q.IncludePending),
-			totals["ALL"].value("IND-008", "Custo operacional total", q.IncludePending),
-			totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", q.IncludePending),
-		}
-		values = append(values, fuel...)
-		values = append(values, usage.indicators(totals["ALL"])...)
 		if w != (costWindow{}) {
-			return completeOverview(q, values, []app.PriceComparisonView{}, true), nil
-		}
-		pendingTrips, err := queries.PendingTripCount(ctx, org)
-		if err != nil {
-			return app.KPIOverviewView{}, err
-		}
-		var openFindings, pendingReview, unrecDocs int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_findings WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org).Scan(&openFindings); err != nil {
-			return app.KPIOverviewView{}, err
+			out := completeOverview(q, values, []app.PriceComparisonView{}, true)
+			out.Basis = basis
+			return out, nil
 		}
 		allowed, err := s.Authority.ActivationPermissionsTx(ctx, tx, scope, actor, member)
 		if err != nil {
@@ -100,14 +90,10 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_work_orders WHERE org_id=$1::uuid AND state IN('REQUESTED','QUOTED')`, org).Scan(&pendingReview); err != nil {
+		queues, err := waitingValues(ctx, queries, org, allowed)
+		if err != nil {
 			return app.KPIOverviewView{}, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM org_documents WHERE org_id=$1::uuid AND storage_state='STORED'`, org).Scan(&unrecDocs); err != nil {
-			return app.KPIOverviewView{}, err
-		}
-
-		pendingReview += totals["ALL"].directPending + int(pendingTrips)
 		avail, err := fleetAvailability(ctx, queries, org)
 		if err != nil {
 			return app.KPIOverviewView{}, err
@@ -143,13 +129,8 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 		cmpRows.Close()
 
-		values = append(values, []app.KPIValueView{
-			{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-013", NamePT: "Registros aguardando revisão", Status: "COMPUTED", DisplayValue: strconv.Itoa(pendingReview), Unit: "count", Numerator: int64(pendingReview), MethodVersion: intel.KPIVersion},
-			{IndicatorID: "IND-014", NamePT: "Documentos não conciliados", Status: "COMPUTED", DisplayValue: strconv.Itoa(unrecDocs), Unit: "count", Numerator: int64(unrecDocs), MethodVersion: intel.KPIVersion},
-			syncReviewValue(activation),
-			{IndicatorID: "IND-019", NamePT: "Achados em aberto", Status: "COMPUTED", DisplayValue: strconv.Itoa(openFindings), Unit: "count", Numerator: int64(openFindings), MethodVersion: intel.KPIVersion},
-		}...)
+		values = append(values, app.KPIValueView{IndicatorID: "IND-012", NamePT: "Disponibilidade da frota", Status: avail.Status, InsufficiencyReason: string(avail.Reason), ValueRational: avail.Ratio, DisplayValue: avail.Percent1DP, Unit: "%", Numerator: avail.AvailableSeconds, Denominator: avail.ActiveSeconds, MethodVersion: intel.KPIVersion})
+		values = append(values, queues...)
 		if comparedN > 0 {
 			values = append(values, app.KPIValueView{IndicatorID: "IND-016", NamePT: fmt.Sprintf("Diferença em relação à referência (%d de %d comparados)", comparedN, totalCmp), Status: "COMPUTED", DisplayValue: strconv.FormatInt(priceDiffSum, 10), Unit: "centavos", Numerator: priceDiffSum, ApprovedCount: comparedN, MethodVersion: intel.PriceMethodologyVersion})
 		} else {
@@ -157,7 +138,7 @@ func (s *Store) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor ap
 		}
 
 		out := completeOverview(q, values, cmps, false)
-		out.Activation = activation
+		out.Activation, out.Basis = activation, basis
 		return out, nil
 	})
 }

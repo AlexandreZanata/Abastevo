@@ -4,6 +4,7 @@ package adapters_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,7 +98,7 @@ func TestKPITracksMeterReplacementsAndGaps(t *testing.T) {
 	if k := panel.read(query)["IND-017"]; k["status"] != "INSUFFICIENT_DATA" || k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
 		t.Fatal("invented usage across a missing closing value", k)
 	}
-	if k := panel.read(query)["IND-009"]; k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil {
+	if k := panel.read(query)["IND-009"]; k["insufficiency_reason"] != "METER_GAP" || k["display_value"] != nil || !slices.Equal(lines(k, "left_out", "asset_id", "reason"), []string{installed.AssetID + " METER_GAP"}) {
 		t.Fatal("cost rate based on a missing closing value", k)
 	}
 	query["period_start"] = base.Add(216 * time.Hour).Format(time.DateOnly)
@@ -145,6 +146,11 @@ func TestKPIKeepsHoursSeparateByUnitAndApproval(t *testing.T) {
 	for id, want := range map[string][2]string{"IND-010": {"17307", "centavos/h"}, "IND-005": {"10.00", "L/h"}, "IND-007": {"6490", "centavos/h"}, "IND-018": {"10800", "s"}} {
 		if k := values[id]; k["status"] != "COMPUTED" || k["display_value"] != want[0] || k["unit"] != want[1] {
 			t.Fatal("hour basis", id, k)
+		}
+	}
+	for id, want := range map[string]bool{"IND-009": true, "IND-010": false} {
+		if got := slices.ContainsFunc(lines(values[id], "left_out", "asset_id"), func(l string) bool { return l == x.vehicle.AssetID }); got != want {
+			t.Fatal("the vehicle with hours and without kilometres", id, values[id])
 		}
 	}
 	if values["IND-003"]["display_value"] != nil || values["IND-017"]["display_value"] != nil {

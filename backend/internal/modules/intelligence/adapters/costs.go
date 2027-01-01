@@ -2,7 +2,6 @@ package adapters
 
 import (
 	"context"
-	"math"
 	"strconv"
 	"time"
 
@@ -13,8 +12,8 @@ import (
 )
 
 type expenseTotal struct {
-	amount, pending, distanceCost, hourCost                   int64
-	approvedCount, pendingCount, excludedCount, directPending int
+	amount, pending, distanceCost, hourCost    int64
+	approvedCount, pendingCount, excludedCount int
 }
 
 func (s expenseTotal) value(id, name string, includePending bool) app.KPIValueView {
@@ -37,7 +36,6 @@ const summarizedCosts = `SELECT COALESCE(category,'ALL'),
  COUNT(*) FILTER(WHERE counted AND review_state='APPROVED'),
  COUNT(*) FILTER(WHERE counted AND review_state IN ('SUBMITTED','IN_REVIEW')),
  COUNT(*) FILTER(WHERE counted AND review_state NOT IN ('APPROVED','SUBMITTED','IN_REVIEW')),
- COUNT(*) FILTER(WHERE counted AND origin_kind IN ('FUELING','DIRECT') AND review_state IN ('SUBMITTED','IN_REVIEW')),
  COALESCE(SUM(amount) FILTER(WHERE review_state='APPROVED' AND d.asset IS NOT NULL),0),
  COALESCE(SUM(amount) FILTER(WHERE review_state='APPROVED' AND h.asset IS NOT NULL),0)
  FROM (SELECT c.category,c.origin_kind,c.review_state,c.unit_id,c.occurred_at,c.occurred_submicro,
@@ -74,6 +72,22 @@ func (w costWindow) validateDates() error {
 		return app.ErrInvalid
 	}
 	return nil
+}
+
+// before is the window of the same number of days that ends right before this
+// one starts. It needs both ends.
+func (w costWindow) before() (costWindow, error) {
+	start, err := time.Parse(time.DateOnly, w.start)
+	if err != nil {
+		return w, app.ErrInvalid
+	}
+	end, err := time.Parse(time.DateOnly, w.end)
+	if err != nil {
+		return w, app.ErrInvalid
+	}
+	days := int(end.Sub(start).Hours()/24) + 1
+	w.start, w.end = start.AddDate(0, 0, -days).Format(time.DateOnly), start.AddDate(0, 0, -1).Format(time.DateOnly)
+	return w, w.validateDates()
 }
 
 func resolveWindow(ctx context.Context, queries *intelligence.Queries, org string, q app.KPIOverviewQuery) (costWindow, error) {
@@ -120,7 +134,7 @@ func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w
 	for rows.Next() {
 		var value expenseTotal
 		var category string
-		if err := rows.Scan(&category, &value.amount, &value.pending, &value.approvedCount, &value.pendingCount, &value.excludedCount, &value.directPending, &value.distanceCost, &value.hourCost); err != nil {
+		if err := rows.Scan(&category, &value.amount, &value.pending, &value.approvedCount, &value.pendingCount, &value.excludedCount, &value.distanceCost, &value.hourCost); err != nil {
 			return nil, err
 		}
 		totals[category] = value
@@ -128,13 +142,15 @@ func costTotals(ctx context.Context, tx pgx.Tx, org string, cutoff *time.Time, w
 	return totals, rows.Err()
 }
 
+// fuelIndicators gives the volume and the consumption of the scope. Each has
+// one line per product; the value itself is filled only while there is one
+// product to show, and never mixes two (BR-KPI-006).
 func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org string, w costWindow) ([]app.KPIValueView, error) {
-	volume := app.KPIValueView{IndicatorID: "IND-002", NamePT: "Volume por produto", Status: "COMPUTED", Unit: "mL", Denominator: 1, MethodVersion: intel.KPIVersion}
-	rows, err := queries.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org, AssetID: w.asset})
+	rows, err := queries.FuelMeasurements(ctx, intelligence.FuelMeasurementsParams{OrgID: org, AssetID: w.asset, Additives: true})
 	if err != nil {
 		return nil, err
 	}
-	var product string
+	var purchases, fuels []intel.FuelPurchase
 	measurements := make([]intel.FuelMeasurement, 0, len(rows))
 	for _, r := range rows {
 		if !r.EnteredTank {
@@ -143,30 +159,58 @@ func fuelIndicators(ctx context.Context, queries *intelligence.Queries, org stri
 		// Keep intervening purchases in other units visible to the
 		// interval builder. A change of unit cannot silently remove fuel.
 		inUnit := w.unit == "" || r.UnitID == w.unit
-		inPeriod := inUnit && (w.start == "" || r.ReportingDay >= w.start) && (w.end == "" || r.ReportingDay <= w.end)
+		inPeriod := inUnit && w.contains(r.ReportingDay)
 		approved := r.State == "APPROVED"
-		if approved && inPeriod {
-			if product == "" {
-				product = r.Product
+		additive := r.Product == additiveProduct
+		if inPeriod {
+			bought := intel.FuelPurchase{Product: r.Product, Unit: r.Unit, State: r.State, QuantityMilli: r.Quantity}
+			purchases = append(purchases, bought)
+			if !additive {
+				fuels = append(fuels, bought)
 			}
-			volume.ApprovedCount++
-			if r.Product != product || r.Unit != "L" || r.Quantity <= 0 || volume.Numerator > math.MaxInt64-r.Quantity {
-				volume.Status, volume.InsufficiencyReason = "INSUFFICIENT_DATA", string(intel.ReasonMethodUnsupported)
-			} else if volume.Status == "COMPUTED" {
-				volume.Numerator += r.Quantity
-			}
+		}
+		if additive {
+			continue
 		}
 		measurements = append(measurements, intel.FuelMeasurement{AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID,
 			HourMeter: r.HourMeter, Approved: approved && inUnit, Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible, Full: r.Fill == "FULL",
 			InPeriod: inPeriod, Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
 	}
-	if volume.Status == "COMPUTED" {
-		volume.DisplayValue = strconv.FormatInt(volume.Numerator, 10)
-	} else {
-		volume.Numerator = 0
-	}
+	values := []app.KPIValueView{volumeValue(purchases, fuels)}
 	intervals, excluded := intel.ClosedIntervals(measurements)
-	values := append([]app.KPIValueView{volume}, consumptionValues(intel.ComputeDistanceConsumption(intervals), excluded, false)...)
+	values = append(values, consumptionValues(intel.ComputeDistanceConsumption(intervals), excluded, false)...)
 	hours, omitted := intel.ClosedHourIntervals(measurements)
-	return append(values, consumptionValues(intel.ComputeHourConsumption(hours), omitted, true)...), nil
+	values = append(values, consumptionValues(intel.ComputeHourConsumption(hours), omitted, true)...)
+	for _, byHours := range []bool{false, true} {
+		for _, line := range intel.IntervalsByProduct(measurements, byHours) {
+			addConsumptionLine(values, line, byHours)
+		}
+	}
+	return values, nil
+}
+
+// periodValues are the indicators of the records dated inside the window.
+func periodValues(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries, org string, w costWindow, includePending bool) ([]app.KPIValueView, error) {
+	usage, err := readObservedUsage(ctx, queries, org, w)
+	if err != nil {
+		return nil, err
+	}
+	totals, err := costTotals(ctx, tx, org, nil, w, includePending, usage)
+	if err != nil {
+		return nil, err
+	}
+	fuel, err := fuelIndicators(ctx, queries, org, w)
+	if err != nil {
+		return nil, err
+	}
+	rates := usage.indicators(totals["ALL"])
+	if err := leftOut(ctx, queries, org, w, usage, &rates[2], &rates[3]); err != nil {
+		return nil, err
+	}
+	values := []app.KPIValueView{
+		totals["FUEL"].value("IND-001", "Gasto com combustível", includePending),
+		totals["ALL"].value("IND-008", "Custo operacional total", includePending),
+		totals["MAINTENANCE"].value("IND-011", "Custo de manutenção", includePending),
+	}
+	return append(append(values, fuel...), rates...), nil
 }

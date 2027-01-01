@@ -302,6 +302,80 @@ type KPIValueView struct {
 	ExcludedCount       int    `json:"excluded_count"`
 	SampleSmall         bool   `json:"sample_small"`
 	MethodVersion       string `json:"method_version"`
+	// Products has one line per product and unit when the figure is never
+	// added up across them (BR-KPI-006).
+	Products []KPIProductView `json:"products,omitempty"`
+	// Groups divides a count, with the age of the oldest item of each part.
+	Groups        []KPIGroupView `json:"groups,omitempty"`
+	OldestSeconds *int64         `json:"oldest_seconds,omitempty"`
+	// LeftOut are the vehicles that the ratio does not cover (IND-009, IND-010):
+	// the first ones by name, and how many there are.
+	LeftOut      []KPIAssetView `json:"left_out,omitempty"`
+	LeftOutCount int            `json:"left_out_count,omitempty"`
+	// Changes compares the indicators with the days before (IND-020).
+	Changes []KPIChangeView `json:"changes,omitempty"`
+}
+
+// KPIChangeView is the change of one indicator, or of one of its products,
+// against the previous period. Both values keep the unit of the indicator.
+type KPIChangeView struct {
+	IndicatorID         string `json:"indicator_id"`
+	Product             string `json:"product,omitempty"`
+	Status              string `json:"status"`
+	InsufficiencyReason string `json:"insufficiency_reason,omitempty"`
+	Percent             string `json:"percent,omitempty"`
+	CurrentValue        string `json:"current_value,omitempty"`
+	PreviousValue       string `json:"previous_value,omitempty"`
+	Unit                string `json:"unit"`
+	SampleSmall         bool   `json:"sample_small"`
+}
+
+// KPIProductView is the line of one product in one unit, with the fields of
+// the value it belongs to. ExcludedBy counts what has no figure by its reason.
+type KPIProductView struct {
+	Product             string         `json:"product"`
+	Status              string         `json:"status"`
+	InsufficiencyReason string         `json:"insufficiency_reason,omitempty"`
+	ValueRational       string         `json:"value_rational,omitempty"`
+	DisplayValue        string         `json:"display_value,omitempty"`
+	Unit                string         `json:"unit"`
+	Numerator           int64          `json:"numerator"`
+	Denominator         int64          `json:"denominator"`
+	ApprovedCount       int            `json:"approved_count"`
+	PendingCount        int            `json:"pending_count"`
+	ExcludedCount       int            `json:"excluded_count"`
+	ExcludedBy          map[string]int `json:"excluded_by,omitempty"`
+	SampleSmall         bool           `json:"sample_small"`
+}
+
+// KPIGroupView is one part of a count. Returned records wait for their author
+// and are not in the count of the value (IND-013).
+type KPIGroupView struct {
+	Kind          string `json:"kind"`
+	Severity      string `json:"severity,omitempty"`
+	Returned      bool   `json:"returned,omitempty"`
+	Count         int64  `json:"count"`
+	OldestSeconds int64  `json:"oldest_seconds"`
+}
+
+type KPIAssetView struct {
+	AssetID    string `json:"asset_id"`
+	Name       string `json:"name"`
+	Identifier string `json:"identifier"`
+	Reason     string `json:"reason"`
+}
+
+// KPIBasisView says what the figures cover: the days, in the zone that divides
+// them, and when they were computed (BR-KPI-007). Without a day there is no
+// limit on that side.
+type KPIBasisView struct {
+	PeriodStart string    `json:"period_start,omitempty"`
+	PeriodEnd   string    `json:"period_end,omitempty"`
+	TimeZone    string    `json:"time_zone"`
+	ComputedAt  time.Time `json:"computed_at"`
+	// The days that the changes compare with.
+	PreviousStart string `json:"previous_start,omitempty"`
+	PreviousEnd   string `json:"previous_end,omitempty"`
 }
 
 type PriceComparisonView struct {
@@ -324,6 +398,13 @@ type PriceComparisonView struct {
 // inside the current dashboard transaction. They are never request inputs.
 type ActivationPermissions struct {
 	Invitations, Missions, Trips, Meters, Fuelings, Expenses bool
+	Records                                                  ReadableRecords
+}
+
+// ReadableRecords are the record types that the member reads in the whole
+// organization (IND-013).
+type ReadableRecords struct {
+	Trips, Fuelings, Expenses, WorkOrders bool
 }
 
 // Pointers distinguish zero from missing authority or an unknown duration.
@@ -347,6 +428,7 @@ type KPIOverviewView struct {
 	Registry         []intel.IndicatorSpec `json:"registry"`
 	Values           []KPIValueView        `json:"values"`
 	PriceComparisons []PriceComparisonView `json:"price_comparisons"`
+	Basis            *KPIBasisView         `json:"basis,omitempty"`
 }
 
 type KPIOverviewQuery struct {
@@ -355,6 +437,9 @@ type KPIOverviewQuery struct {
 	PeriodStart    string `json:"period_start,omitempty"`
 	PeriodEnd      string `json:"period_end,omitempty"`
 	IncludePending bool   `json:"include_pending,omitempty"`
+	// ComparePrevious asks for the change against the same number of days right
+	// before the period, which then needs both ends.
+	ComparePrevious bool `json:"compare_previous,omitempty"`
 }
 
 // ConsumptionQuery selects a page of vehicles, or one vehicle with its spans.

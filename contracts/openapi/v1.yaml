@@ -41438,6 +41438,12 @@ paths:
             string, unit, method_version, approved_count, pending_count and excluded_count.
             Cost indicators include pending_centavos as a separate integer string.
             Unavailable indicators carry insufficiency_reason instead of display_value.
+            basis has the optional period_start and period_end, time_zone, computed_at and, for a
+            comparison, previous_start and previous_end. Optional parts of a value are products,
+            one line per product and unit with excluded_by reason; groups, the parts of a count
+            with kind, severity, returned, count and oldest_seconds; oldest_seconds; left_out and
+            left_out_count, the assets that a cost per km or hour does not cover with their reason;
+            and changes, the change of each indicator against the previous period.
           headers:
             Cache-Control:
               $ref: '#/components/headers/EnterpriseNoStore'
@@ -79708,6 +79714,10 @@ components:
         period_start: {type: string, format: date}
         period_end: {type: string, format: date}
         include_pending: {type: boolean, default: false}
+        compare_previous:
+          description: Compares with the same number of days right before the period. Needs both ends of the period.
+          type: boolean
+          default: false
       oneOf:
       - properties:
           dimension: {enum: [ORG]}

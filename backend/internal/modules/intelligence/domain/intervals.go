@@ -191,14 +191,19 @@ func closedIntervals(events []FuelMeasurement, hours bool) ([]RatioInterval, int
 		case v.Reason != "":
 			excluded++
 		default:
-			interval := RatioInterval{ClosedBy: v.ClosedBy, AssetID: v.AssetID, Product: v.Product, QuantityMilli: v.QuantityMilli, CostCentavos: v.CostCentavos}
-			if hours {
-				interval.HourSeconds = v.Usage
-			} else {
-				interval.DistanceM = v.Usage
-			}
-			intervals = append(intervals, interval)
+			intervals = append(intervals, v.interval())
 		}
 	}
 	return intervals, excluded
+}
+
+// interval is the ratio input of a span that has a figure.
+func (v ConsumptionSpan) interval() RatioInterval {
+	out := RatioInterval{ClosedBy: v.ClosedBy, AssetID: v.AssetID, Product: v.Product, QuantityMilli: v.QuantityMilli, CostCentavos: v.CostCentavos}
+	if v.HourMeter {
+		out.HourSeconds = v.Usage
+	} else {
+		out.DistanceM = v.Usage
+	}
+	return out
 }

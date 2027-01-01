@@ -137,7 +137,7 @@ LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_i
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=$1::text::uuid AND ($2::text='' OR f.asset_id=NULLIF($2::text,'')::uuid)
  AND (COALESCE(cardinality($3::text[]),0)=0 OR f.asset_id=ANY($3::text[]::uuid[]))
- AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
+ AND h.state<>'CANCELLED' AND ($4::boolean OR f.product<>'ARLA_32') AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
@@ -146,14 +146,15 @@ SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_cent
  true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=$1::text::uuid AND ($2::text='' OR x.asset_id=NULLIF($2::text,'')::uuid)
  AND (COALESCE(cardinality($3::text[]),0)=0 OR x.asset_id=ANY($3::text[]::uuid[]))
- AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
+ AND ($4::boolean OR x.product<>'ARLA_32') AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id
 `
 
 type FuelMeasurementsParams struct {
-	OrgID    string   `json:"org_id"`
-	AssetID  string   `json:"asset_id"`
-	AssetIds []string `json:"asset_ids"`
+	OrgID     string   `json:"org_id"`
+	AssetID   string   `json:"asset_id"`
+	AssetIds  []string `json:"asset_ids"`
+	Additives bool     `json:"additives"`
 }
 
 type FuelMeasurementsRow struct {
@@ -180,9 +181,15 @@ type FuelMeasurementsRow struct {
 
 // Do not filter out pending, invalid or unmeasured fuelings before checking
 // intervals. The entire span must be proven. Internal stock has no linked
-// fleet reading and therefore breaks a span but still contributes volume.
+// fleet reading and therefore breaks a span but still contributes volume. An
+// additive never belongs to a span, so only the volume asks for it.
 func (q *Queries) FuelMeasurements(ctx context.Context, arg FuelMeasurementsParams) ([]FuelMeasurementsRow, error) {
-	rows, err := q.db.Query(ctx, FuelMeasurements, arg.OrgID, arg.AssetID, arg.AssetIds)
+	rows, err := q.db.Query(ctx, FuelMeasurements,
+		arg.OrgID,
+		arg.AssetID,
+		arg.AssetIds,
+		arg.Additives,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -369,20 +376,6 @@ func (q *Queries) KnownKPIDimension(ctx context.Context, arg KnownKPIDimensionPa
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const PendingTripCount = `-- name: PendingTripCount :one
-SELECT count(*) FROM (
- SELECT DISTINCT ON (h.trip_id) h.state FROM org_trip_review_entries h
- WHERE h.org_id=$1::text::uuid ORDER BY h.trip_id,h.sequence DESC
-) x WHERE x.state IN ('SUBMITTED','IN_REVIEW')
-`
-
-func (q *Queries) PendingTripCount(ctx context.Context, orgID string) (int64, error) {
-	row := q.db.QueryRow(ctx, PendingTripCount, orgID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const ReviewedCosts = `-- name: ReviewedCosts :many

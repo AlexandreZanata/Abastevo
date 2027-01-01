@@ -102,6 +102,8 @@ func (g *ManagementAuthority) ActivationPermissionsTx(ctx context.Context, tx pg
 	allowed.Meters = covers("meter.reading.correct")
 	allowed.Fuelings = covers("fuel.fueling.review")
 	allowed.Expenses = covers("exp.expense.review")
+	allowed.Records = intelapp.ReadableRecords{Trips: covers("trip.trip.read"), Fuelings: covers("fuel.fueling.read"), Expenses: covers("exp.expense.read"),
+		WorkOrders: covers("maint.workorder.manage") || covers("maint.workorder.review")}
 	// Invitation reads additionally require fresh proof. Do not upgrade the
 	// shared root lock to re-run the invitation settings bootstrap.
 	if covers(members.InvitationPolicy(members.InvitationRead).Permission) {

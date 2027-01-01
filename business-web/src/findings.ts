@@ -1,5 +1,10 @@
 import { consumptionRate, count, dateTime, distance, duration, money, product, quantity } from './format.js';
 
+export const FINDING_TYPES: Record<string, string> = {
+  'FT-001': 'Possível abastecimento duplicado', 'FT-002': 'Leitura de medidor incoerente', 'FT-003': 'Volume acima da capacidade do tanque',
+  'FT-004': 'Consumo fora do padrão', 'FT-005': 'Documento divergente', 'FT-006': 'Preço acima da referência',
+};
+export const SEVERITY: Record<string, string> = { LOW: 'Prioridade baixa', MEDIUM: 'Prioridade média', HIGH: 'Prioridade alta' };
 // Fixed pt-BR copy of the evidence each detector stores (BR-FIND-002). A value
 // that is missing or of another shape is left out, never echoed.
 const FLAGS: Record<string, string> = { READING_BELOW_PREVIOUS: 'menor que a anterior', IMPLAUSIBLE_RATE: 'uso acima do plausível no intervalo' };
