@@ -97,23 +97,30 @@
     "title": "Fuel prices in Brazil by state and city",
     "description": "Compare gasoline, ethanol and diesel prices in Brazil by city and station, in BRL per litre. Check the date of the weekly ANP survey and see driver reports.",
     "hero": {
-      "kicker": "Fuel prices in Brazil",
       "title": "More information for life on the road.",
-      "lead": "Find fuel prices across Brazil in Brazilian reais per litre. Check when ANP surveyed each station and see driver reports separately.",
-      "artLabel": "Illustration: the abastevo mark among routes, map markers and price cards",
+      "lead": "Compare gasoline, ethanol and diesel in your city.",
       "status": {
         "prelaunch": "In development · Not yet on Google Play.",
         "published": "Check prices without an account. To join the forum, create a free account in Profile. Use “Continue with Google” if available."
-      }
+      },
+      "averages": "National averages (R$/L)",
+      "unavailable": "ANP averages temporarily unavailable",
+      "stale": "Older data",
+      "through": "to",
+      "gas": "Gasoline",
+      "ethanol": "Ethanol",
+      "diesel": "Diesel S10",
+      "gasName": "Regular gasoline",
+      "ethanolName": "Hydrous ethanol",
+      "dieselName": "B S10 diesel"
     },
     "search": {
       "label": "Search fuel prices",
       "state": "State",
-      "statePrompt": "Choose a state",
+      "statePrompt": "State",
       "query": "Station, CNPJ or brand",
       "app": "See the app",
-      "title": "Search the website",
-      "guest": "Search for free without an account or location access"
+      "guest": "Free, without an account or location access"
     },
     "explore": {
       "title": "Explore what you can do",

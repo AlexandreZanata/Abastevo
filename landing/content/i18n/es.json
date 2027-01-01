@@ -97,23 +97,30 @@
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Compara precios de gasolina (nafta), etanol y diésel en Brasil por ciudad y estación, en reales por litro. Consulta la fecha de la encuesta semanal de la ANP.",
     "hero": {
-      "kicker": "Precios de combustibles en Brasil",
       "title": "Más información para quien vive en la ruta.",
-      "lead": "Busca precios en Brasil en reales por litro. Consulta la fecha de la encuesta de la ANP y revisa por separado los precios que informan los conductores.",
-      "artLabel": "Ilustración: el símbolo de abastevo entre rutas, marcadores de mapa y tarjetas de precios",
+      "lead": "Compara gasolina, etanol y diésel en tu ciudad.",
       "status": {
         "prelaunch": "En desarrollo · Aún no disponible en Google Play.",
         "published": "Consulta precios sin cuenta. Para participar en el foro, crea una cuenta gratuita en Perfil. Usa «Continuar con Google» si aparece esa opción."
-      }
+      },
+      "averages": "Promedios nacionales (R$/L)",
+      "unavailable": "Promedios de la ANP no disponibles temporalmente",
+      "stale": "Datos antiguos",
+      "through": "a",
+      "gas": "Gasolina",
+      "ethanol": "Etanol",
+      "diesel": "Diésel S10",
+      "gasName": "Gasolina común",
+      "ethanolName": "Etanol hidratado",
+      "dieselName": "Diésel B S10"
     },
     "search": {
       "label": "Consultar precios",
       "state": "Estado",
-      "statePrompt": "Elige un estado",
-      "query": "Estación de servicio, CNPJ o marca",
-      "app": "Ver la aplicación",
-      "title": "Busca en el sitio",
-      "guest": "Consulta gratis, sin cuenta ni acceso a tu ubicación"
+      "statePrompt": "Estado",
+      "query": "Estación, CNPJ o marca",
+      "app": "Ver la app",
+      "guest": "Gratis, sin cuenta ni ubicación"
     },
     "explore": {
       "title": "Explora lo que puedes hacer",

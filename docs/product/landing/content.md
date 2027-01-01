@@ -190,11 +190,12 @@ Frozen strings for the home page. Section order matches the [wireframes](#visual
 **Meta description** `Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.`
 **H1 (owner-approved):** `Mais informação para quem vive na estrada.` The visible heading comes from `home.hero.title` in each locale dictionary. The page title metadata retains the descriptive fuel-price wording.
 **Language picker:** The shared header marks the current language and offers plain links to published translations, falling back to the corresponding locale home. Draft languages are omitted.
-**Lead:** `Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.`
-**Android installation and guest search.** The shared home template places the
-app actions before a separate, account-free price search. The form keeps its
-native state picker, optional station query and localized search destination.
-Phone layouts keep both actions and search ahead of the decorative artwork.
+**Lead:** `Compare gasolina, etanol e diesel na sua cidade.`
+**Guest search and Android installation.** The localized GET form precedes
+both app actions. It works without JavaScript and never requests location.
+The [national retail display](../../backend/anp-ingestion.md#weekly-national-retail-display)
+uses the same inline vector pump at every width. The selector changes only
+the search. Forum account instructions belong in the account FAQ.
 
 - A published build places the verified `com.abastevo` Google Play link in
   the hero and again in the Android card after the gallery. Both use the

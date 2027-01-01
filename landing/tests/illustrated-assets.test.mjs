@@ -32,7 +32,7 @@ test('illustrated scenes ship responsive bounded derivatives with distinct categ
   assert.equal(hero.length, 1);
   assert.match(hero[0].file, /^hero-mark\.[a-f0-9]{8}\.svg$/);
   assert.ok(hero[0].bytes <= 40 * 1024, 'hero art stays small');
-  assert.ok(html.includes(`/assets/art/${hero[0].file}`), 'hero references the shipped art');
+  assert.ok(!html.includes(hero[0].file) && html.includes('<!-- HOME_PUMP -->'), 'the inline price display replaces the static illustration');
   const heroSvg = fs.readFileSync(path.join(root, 'static/assets/art', hero[0].file), 'utf8');
   assert.doesNotMatch(heroSvg, /<text\b|<image\b|<script\b|href=/, 'hero art is local vector geometry without text');
   const heroSource = art.sources.find(source => source.name === 'hero-mark');

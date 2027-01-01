@@ -274,7 +274,7 @@ function setupCaptureZoom(): void {
 function setupStatePicker(): void {
   const select = document.querySelector<HTMLSelectElement>('.lp-search select[name="uf"]');
   const field = select?.closest<HTMLElement>('.field');
-  if (!select || !field) return;
+  if (!select || !field || field.classList.contains('uf-enhanced')) return;
 
   const options = Array.from(select.options);
   const placeholder = options.find((option) => option.value === '')?.textContent ?? '';
@@ -857,6 +857,7 @@ init();
 
 // The calculators swap page content in place and ask for it to be enhanced.
 document.addEventListener?.('abastevo:page', () => {
+  setupStatePicker();
   setupPageShare();
   setupCaptureZoom();
 });

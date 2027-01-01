@@ -97,23 +97,30 @@
     "title": "Preços de combustíveis no Brasil por cidade",
     "description": "Compare preços de gasolina, etanol e diesel no Brasil por cidade e posto, em reais por litro. Confira a data da pesquisa da ANP e os relatos da comunidade.",
     "hero": {
-      "kicker": "Preços de combustíveis no Brasil",
       "title": "Mais informação para quem vive na estrada.",
-      "lead": "Compare gasolina, etanol e diesel na sua cidade. Veja a data da pesquisa da ANP e confira, em separado, os preços informados por motoristas.",
-      "artLabel": "Ilustração: o símbolo do abastevo entre rotas, marcadores de mapa e cartões de preço",
+      "lead": "Compare gasolina, etanol e diesel na sua cidade.",
       "status": {
         "prelaunch": "Em desenvolvimento · Google Play não publicado.",
         "published": "Consulte preços sem conta. Para participar do fórum, crie uma conta grátis em Perfil. Use “Continuar com o Google” se essa opção aparecer."
-      }
+      },
+      "averages": "Médias nacionais (R$/L)",
+      "unavailable": "Médias da ANP temporariamente indisponíveis",
+      "stale": "Dados antigos",
+      "through": "a",
+      "gas": "Gasolina",
+      "ethanol": "Etanol",
+      "diesel": "Diesel S10",
+      "gasName": "Gasolina comum",
+      "ethanolName": "Etanol hidratado",
+      "dieselName": "Óleo diesel B S10"
     },
     "search": {
       "label": "Consultar preços",
       "state": "Estado",
-      "statePrompt": "Escolha o estado",
+      "statePrompt": "Estado",
       "query": "Posto, CNPJ ou marca",
       "app": "Ver o app",
-      "title": "Pesquise no site",
-      "guest": "Consulta gratuita, sem conta nem acesso à localização"
+      "guest": "Grátis, sem conta e sem localização"
     },
     "explore": {
       "title": "Explore o que dá para fazer",

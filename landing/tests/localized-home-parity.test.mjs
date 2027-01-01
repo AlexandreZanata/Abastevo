@@ -28,8 +28,8 @@ test('localized homes retain the Portuguese modules and usable controls without 
       return [...section.matchAll(/<li>/g)].length;
     };
     for (const [html, location, type, route] of [
-      [en, 'Choose a state', 'Station, CNPJ or brand', '/en/search/'],
-      [es, 'Elige un estado', 'Estación de servicio, CNPJ o marca', '/es/buscar/'],
+      [en, 'State', 'Station, CNPJ or brand', '/en/search/'],
+      [es, 'Estado', 'Estación, CNPJ o marca', '/es/buscar/'],
     ]) {
       assert.deepEqual(sections(html), sections(pt));
       assert.equal(faqItems(html), faqItems(pt));
@@ -75,10 +75,10 @@ test('the locale homes respect the verified Play Store publication switch', () =
       const hero = html.match(/<section class="hero">([\s\S]+?)<\/section>/)[1];
       const heroLink = hero.indexOf(play('home_hero'));
       assert.equal([...html.matchAll(/href="https:\/\/play\.google\.com\//g)].length, 2, path);
-      assert.ok(heroLink >= 0 && heroLink < hero.indexOf('<form'), path + ' opens with a direct Play link before the search form');
+      assert.ok(heroLink > hero.indexOf('</form>') && heroLink < hero.indexOf('class="national-pump"'), path + ' places Play between search and the pump');
       assert.ok(html.match(/<section id="aplicativo"[\s\S]*?<\/section>/)[0].includes(play('home_app')), path + ' retains the gallery link');
       assert.ok(hero.includes(guest), path + ' explains guest search');
-      assert.ok(hero.includes(signUp), path + ' explains Google sign-up in the Android app');
+      assert.ok(!hero.includes(signUp) && html.split('class="faq-list"')[1].includes(signUp), path + ' explains Google sign-up in the FAQ');
       const cards = html.split('class="app-channels"')[1].split('</section>')[0];
       assert.deepEqual([...cards.matchAll(/data-channel="(\w+)"/g)].map(m => m[1]), ['android', 'iphone', 'github']);
       assert.equal([...cards.matchAll(/<img [^>]+\.webp" width="512" height="512" loading="lazy" decoding="async" alt=""/g)].length, 3);

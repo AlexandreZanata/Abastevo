@@ -1,3 +1,4 @@
+import { nationalPump } from './national-pump.mjs';
 import { marketFeature } from './market-feature.mjs';
 // HTML layouts for generated landing pages (guides, hubs, tools, E-E-A-T
 // pages), the shared footer columns and the home integration sections.
@@ -989,8 +990,7 @@ export function renderHomeStates(locale) {
 }
 
 export function renderHomeHero(locale) {
-  return `<p class="kicker"><span class="dot" aria-hidden="true"></span>${esc(t(locale, 'home.hero.kicker'))}</p>
-          <h1 class="lp-title">${esc(t(locale, 'home.hero.title'))}</h1>
+  return `<h1 class="lp-title">${esc(t(locale, 'home.hero.title'))}</h1>
           <p class="lp-lead">${esc(t(locale, 'home.hero.lead'))}</p>`;
 }
 
@@ -1109,6 +1109,9 @@ export function renderHomeMain(template, site, locale, storeState) {
     .replace('<!-- HOME_ANDROID_STATUS -->', () => storeState === 'published'
       ? `<span class="channel-ready">${copy('app.play.available')}</span>` : '')
     .replace('<!-- HOME_HERO -->', () => renderHomeHero(locale))
+    .replace('<!-- HOME_PUMP -->', () => nationalPump(key => copy('hero.' + key)))
+    .replace('<!-- HOME_PRELAUNCH -->', () => storeState === 'published' ? '' : `<p class="fine">${copy('hero.status.prelaunch')}</p>`)
+    .replace('<!-- HOME_ACCOUNT -->', () => storeState === 'published' ? `<p>${copy('hero.status.published')}</p>` : '')
     .replace('<!-- HOME_STATES -->', () => renderHomeStates(locale))
     .replace('<!-- HOME_GUIDES -->', () => renderHomeGuides(site, locale))
     .replace('<!-- HOME_TOOLS -->', () => renderHomeTools(site, locale))

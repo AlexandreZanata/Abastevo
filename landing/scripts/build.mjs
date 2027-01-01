@@ -111,6 +111,9 @@ const playIcon = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height=
 const externalArrow = `<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg>`;
 
 function renderPlayButton(locale, storeUrl, campaign) {
+  if (campaign === 'home_hero') {
+    return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+  }
   if (campaign === 'home_app') {
     return `<a href="${escapeHtml(playUrl(storeUrl, campaign))}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer">${playIcon}<strong>${escapeHtml(t(locale, 'home.app.play.download'))}</strong>${externalArrow}</a>`;
   }
@@ -412,6 +415,8 @@ export function build(options = {}) {
     };
     for (const [name, list] of Object.entries(searchIndexes(site.roads))) addRoadAsset(name, JSON.stringify(list));
     for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
+    addRoadAsset('national-pump.js', fs.readFileSync(path.join(tmpDir, 'national-pump.js'), 'utf8'));
+    addRoadAsset('national-pump.css', fs.readFileSync(path.join(staticDir, 'assets', 'national-pump.css'), 'utf8'));
     addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
 
     if (site.market) {
@@ -736,6 +741,11 @@ export function build(options = {}) {
         '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/brand/favicon.svg?v=2" media="(prefers-color-scheme: light)">',
       ].join('\n  '));
 
+      if (entry.chrome === 'home' || entry.kind === 'locale-home') {
+        html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/national-pump.css">
+  <script type="module" src="/assets/national-pump.js"></script>
+</head>`);
+      }
       // The Portuguese feature uses only the public national mesh, never the Pro client.
       if (destRel === 'index.html' && site.market) {
         html = html.replace('</head>', `  <link rel="stylesheet" href="/assets/market-feature.css">
