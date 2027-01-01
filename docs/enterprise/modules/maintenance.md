@@ -406,7 +406,7 @@ Inputs and validations:
 | Baseline | Local day plus meter values at that instant | Not in the future; readings must exist or be recorded with it |
 | Line quantity | Milli-units of the line's unit; labour in seconds | `> 0`, at most 10⁹ |
 | Unit price, hourly rate | Milli-BRL per unit or per hour | `≥ 0`, at most 10⁶ (BR-MONEY-010) |
-| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; `paid_cents + discount_cents = Σ line totals`, else warning `ARITHMETIC_MISMATCH` |
+| Line total, discount, paid total, approved total | Integer centavos | `≥ 0`; a line total as invoiced against `line_expected`, and `paid_cents + discount_cents` against `Σ line totals`, each within 1 centavo (BR-MONEY-005), else warning `ARITHMETIC_MISMATCH` |
 | Note, description, reason | Text | 140, 1 000 and 500 characters at most (BR-CHECK-015) |
 
 Formulas (integer arithmetic; `round_half_up` as in BR-MONEY-005):

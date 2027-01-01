@@ -864,7 +864,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				}
 				var lines []plan.WorkOrderLine
 				for _, l := range in.Lines {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
 				}
 				paid := int64(0)
 				if in.PaidCents != nil {
@@ -914,7 +914,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				var decoded []app.WorkOrderLineInput
 				_ = json.Unmarshal(linesRaw, &decoded)
 				for _, l := range decoded {
-					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli})
+					lines = append(lines, plan.WorkOrderLine{Kind: plan.LineKind(l.Kind), QuantityMilli: l.QuantityMilli, UnitPriceMilli: l.UnitPriceMilli, InvoicedCents: l.LineTotalCents})
 				}
 				rec, errRec := plan.EvaluateWorkOrder(lines, approvedCents, tol, discountCents, paidCents)
 				if errRec != nil {
@@ -927,7 +927,7 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 				if completedAt.Valid {
 					compTime = completedAt.Time.UTC()
 				}
-				unit, _, err := assetPlace(ctx, tx, org, assetID, compTime)
+				unit, centre, err := assetPlace(ctx, tx, org, assetID, compTime)
 				if err != nil {
 					return err
 				}
@@ -944,9 +944,9 @@ func (s *Store) SaveWorkOrder(ctx context.Context, scope kernel.OrgScope, actor 
 					return mapPGErr(err)
 				}
 				if _, err := tx.Exec(ctx, `
-					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
-					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,'MAINTENANCE',true,$5,$5,$6::date,$7,'APPROVED')`,
-					org, expID, in.WorkOrderID, assetID, paidCents, day, compTime); err != nil {
+					INSERT INTO org_operating_cost_entries(org_id,id,origin_kind,source_id,work_order_id,asset_id,unit_id,cost_centre_id,category,operating_cost,paid_centavos,company_centavos,reporting_day,occurred_at,review_state)
+					VALUES($1::uuid,$2::uuid,'WORK_ORDER',$3::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,'MAINTENANCE',true,$7,$7,$8::date,$9,'APPROVED')`,
+					org, expID, in.WorkOrderID, assetID, optText(unit), optText(centre), paidCents, day, compTime); err != nil {
 					return mapPGErr(err)
 				}
 				out = map[string]any{"work_order_id": in.WorkOrderID, "state": "CLOSED", "expense_id": expID, "recognized_expense_cents": paidCents, "revision": rev + 1}

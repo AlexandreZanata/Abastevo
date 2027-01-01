@@ -196,6 +196,8 @@ type WorkOrderLineInput struct {
 	Kind           string `json:"kind"` // PART | SERVICE | LABOR
 	QuantityMilli  int64  `json:"quantity_milli"`
 	UnitPriceMilli int64  `json:"unit_price_milli"`
+	// LineTotalCents is the total that the invoice states for the line.
+	LineTotalCents *int64 `json:"line_total_cents,omitempty"`
 	Description    string `json:"description,omitempty"`
 }
 

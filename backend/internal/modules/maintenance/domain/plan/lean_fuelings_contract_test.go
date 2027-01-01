@@ -100,6 +100,7 @@ func TestLeanContractWorkOrderTotal(t *testing.T) {
 		Lines []struct {
 			Kind            LineKind
 			Quantity, Price int64
+			Invoiced        *int64
 		}
 		Approved       int64
 		Tolerance      int
@@ -113,7 +114,7 @@ func TestLeanContractWorkOrderTotal(t *testing.T) {
 	leancontract.Replay(t, "fuelings/work-order-total", func(c in) out {
 		var lines []WorkOrderLine
 		for _, l := range c.Lines {
-			lines = append(lines, WorkOrderLine{Kind: l.Kind, QuantityMilli: l.Quantity, UnitPriceMilli: l.Price})
+			lines = append(lines, WorkOrderLine{Kind: l.Kind, QuantityMilli: l.Quantity, UnitPriceMilli: l.Price, InvoicedCents: l.Invoiced})
 		}
 		got, err := EvaluateWorkOrder(lines, c.Approved, c.Tolerance, c.Discount, c.Paid)
 		if err != nil {

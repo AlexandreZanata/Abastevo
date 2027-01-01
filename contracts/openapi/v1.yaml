@@ -41051,7 +41051,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseWorkOrdersSave
       summary: Create or advance a maintenance work order, component, or parts stock movement
-      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion in the unit of the asset, whose month cannot be locked.
+      description: Executes work order lifecycle actions, components, and parts stock movements under fresh maint.workorder.manage. Direct approval remains disabled without an organization limit. A new invoice must be a stored document of the same membership and organization. Closing verifies any existing invoice and requires one when configured. The asset, work order, component and origin that the command names are records of the organization. PREVENTIVE_OCCURRENCE, INCIDENT_REPORT and CHECKLIST_RUN name their origin; MANUAL and DRIVER_REQUEST name none. For a component the revision is optional, and a stale one is a conflict. The cost of a closed work order belongs to the local day of its completion, and to the unit and cost centre that the asset had then; the month of that day cannot be locked.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -79668,7 +79668,17 @@ components:
         tolerance_percent: {type: integer}
         invoice_required: {type: boolean}
         invoice_document_id: {type: string}
-        lines: {type: array, items: {type: object}}
+        lines:
+          type: array
+          description: For COMPLETE. line_total_cents is the total that the invoice states for the line; without it the total is quantity times unit price, half up. A difference above one centavo only sets arithmetic_mismatch.
+          items:
+            type: object
+            properties:
+              kind: {type: string, enum: [PART, SERVICE, LABOR]}
+              quantity_milli: {type: integer, format: int64, minimum: 1, description: Seconds for LABOR.}
+              unit_price_milli: {type: integer, format: int64, minimum: 0}
+              line_total_cents: {type: integer, format: int64, minimum: 0}
+              description: {type: string}
         discount_cents: {type: integer}
         paid_cents: {type: integer}
         scheduled_at: {type: string}
