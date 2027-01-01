@@ -41837,49 +41837,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Describe the vehicle only. Leave out names, documents and health information."
+            "value": "Describe what happened to the vehicle or the load. Do not give health information about people."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Descreva apenas o veículo. Não inclua nomes, documentos ou informações de saúde."
+            "value": "Descreva o que aconteceu com o veículo ou a carga. Não informe dados de saúde de pessoas."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Describe solo el vehículo. Omite nombres, documentos y datos de salud."
+            "value": "Describe lo que pasó con el vehículo o la carga. No indiques datos de salud de personas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beschreiben Sie nur das Fahrzeug. Lassen Sie Namen, Dokumente und Gesundheitsdaten weg."
+            "value": "Beschreiben Sie, was mit dem Fahrzeug oder der Ladung passiert ist. Geben Sie keine Gesundheitsdaten von Personen an."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Décrivez uniquement le véhicule. Évitez les noms, les documents et les données de santé."
+            "value": "Décrivez ce qui est arrivé au véhicule ou au chargement. N’indiquez pas de données de santé de personnes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "車両についてのみ説明してください。氏名、書類、健康情報は含めないでください。"
+            "value": "車両または積荷に何が起きたかを説明してください。人の健康情報は書かないでください。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Опишите только транспортное средство. Не указывайте имена, документы и сведения о здоровье."
+            "value": "Опишите, что произошло с транспортным средством или грузом. Не указывайте данные о здоровье людей."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅描述车辆情况。请勿填写姓名、证件或健康信息。"
+            "value": "请描述车辆或货物发生的情况。请勿填写人员的健康信息。"
           }
         }
       }
@@ -117735,49 +117735,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified representation"
+            "value": "Verified company representative"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representação verificada"
+            "value": "Representante da empresa verificado"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representación verificada"
+            "value": "Representante de la empresa verificado"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geprüfte Vertretung"
+            "value": "Geprüfter Vertreter des Unternehmens"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Représentation vérifiée"
+            "value": "Représentant de l’entreprise vérifié"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "代表権確認済み"
+            "value": "会社の代表者を確認済み"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Представительство проверено"
+            "value": "Проверенный представитель компании"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代表资格已验证"
+            "value": "企业代表已验证"
           }
         }
       },
@@ -176123,49 +176123,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live availability, reservation and guaranteed power are not available."
+            "value": "There is no live availability or reservation. Power and arrival are not guaranteed."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disponibilidade ao vivo, reserva e potência garantida não estão disponíveis."
+            "value": "Não há disponibilidade ao vivo nem reserva. A potência e a chegada não são garantidas."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La disponibilidad en vivo, la reserva y la potencia garantizada no están disponibles."
+            "value": "No hay disponibilidad en vivo ni reserva. La potencia y la llegada no están garantizadas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-Verfügbarkeit, Reservierung und garantierte Leistung sind nicht verfügbar."
+            "value": "Es gibt keine Live-Verfügbarkeit und keine Reservierung. Leistung und Ankunft sind nicht garantiert."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La disponibilité en direct, la réservation et la puissance garantie ne sont pas disponibles."
+            "value": "Il n’y a ni disponibilité en direct ni réservation. La puissance et l’arrivée ne sont pas garanties."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リアルタイム空き状況・予約・保証電力は利用できません。"
+            "value": "リアルタイムの空き状況と予約には対応していません。出力と到着は保証されません。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные о занятости, бронирование и гарантированная мощность недоступны."
+            "value": "Нет данных о занятости и бронирования. Мощность и прибытие не гарантируются."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不提供实时可用性、预约或保证功率。"
+            "value": "不提供实时可用性和预约。不保证功率和到达。"
           }
         }
       }

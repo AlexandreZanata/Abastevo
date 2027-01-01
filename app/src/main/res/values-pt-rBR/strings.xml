@@ -858,7 +858,7 @@
     <string name="capture_submit_failed">Não foi enfileirar (%1$s). Nada foi enviado.</string>
     <string name="station_profile_title">Perfil do posto</string>
     <string name="station_profile_unavailable">Perfil indisponível. Tente novamente quando houver conexão.</string>
-    <string name="station_profile_verified">Representação verificada</string>
+    <string name="station_profile_verified">Representante da empresa verificado</string>
     <string name="station_profile_stale">Verificação desatualizada · conecte-se para consultar</string>
     <string name="station_profile_unclaimed">Perfil não reivindicado</string>
     <string name="station_profile_representation_note">A representação é independente da qualidade do combustível, dos preços e das avaliações da comunidade.</string>
@@ -1291,7 +1291,7 @@
     <string name="ev_operation_unknown">Operação, horários e disponibilidade não confirmados.</string>
     <string name="ev_fail_primary">Este carregador falhou</string>
     <string name="ev_replanned">Replanejado com a carga de chegada ao carregador que falhou. Nenhuma energia da unidade com falha foi contada.</string>
-    <string name="ev_no_live">Disponibilidade ao vivo, reserva e potência garantida não estão disponíveis.</string>
+    <string name="ev_no_live">Não há disponibilidade ao vivo nem reserva. A potência e a chegada não são garantidas.</string>
     <string name="ev_save">Salvar plano elétrico</string>
     <string name="ev_saved">Plano salvo</string>
     <string name="ev_downloads">Baixar mapas</string>

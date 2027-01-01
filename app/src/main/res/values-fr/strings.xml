@@ -777,7 +777,7 @@
     <string name="capture_submit_failed">Mise en file impossible (%1$s). Rien n’a été envoyé.</string>
     <string name="station_profile_title">Profil de la station</string>
     <string name="station_profile_unavailable">Profil indisponible. Réessayez une fois connecté.</string>
-    <string name="station_profile_verified">Représentation vérifiée</string>
+    <string name="station_profile_verified">Représentant de l’entreprise vérifié</string>
     <string name="station_profile_stale">Vérification ancienne · reconnectez-vous pour vérifier</string>
     <string name="station_profile_unclaimed">Profil non revendiqué</string>
     <string name="station_profile_representation_note">La représentation est indépendante de la qualité du carburant, des prix et des avis communautaires.</string>
@@ -1278,7 +1278,7 @@
     <string name="ev_operation_unknown">Exploitation, horaires et disponibilité non confirmés.</string>
     <string name="ev_fail_primary">Cette borne est en panne</string>
     <string name="ev_replanned">Replanifié avec la charge d’arrivée à la borne en panne. Aucune énergie de la borne en panne n’a été comptée.</string>
-    <string name="ev_no_live">La disponibilité en direct, la réservation et la puissance garantie ne sont pas disponibles.</string>
+    <string name="ev_no_live">Il n’y a ni disponibilité en direct ni réservation. La puissance et l’arrivée ne sont pas garanties.</string>
     <string name="ev_save">Enregistrer le trajet électrique</string>
     <string name="ev_saved">Trajet enregistré</string>
     <string name="ev_downloads">Télécharger les cartes</string>

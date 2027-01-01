@@ -6,6 +6,7 @@ import os
 import pathlib
 import re
 import unittest
+import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ANDROID = ("app", "application", "data", "domain", "maps/engine")
@@ -295,6 +296,100 @@ class CommunityOrderTest(unittest.TestCase):
         coins = code(ROOT / self.SHELL / "CommunityCoinsViews.swift")
         body = coins[coins.index("struct CommunityCoinsSection: View {"):].split("var body: some View {", 1)[1]
         self.assertEqual("hero", body.split()[0])
+
+
+class WordsOfTheRulesTest(unittest.TestCase):
+    """BR-CLAIM-034, BR-CHECK-015 and B-BR-MAP28-02: the words that a rule asks for, in every language of both phones."""
+
+    SHELL = "iosApp/Sources/AnpFuelShell"
+    LANGUAGES = {"en": "values", "pt-BR": "values-pt-rBR", "es": "values-es", "de": "values-de", "fr": "values-fr",
+                 "ja": "values-ja", "ru": "values-ru", "zh-Hans": "values-zh-rCN"}
+
+    def texts(self, name, file="strings.xml"):
+        """The text of a resource in the eight languages, after asking that the iPhone has the same words."""
+        android = {language: ElementTree.parse(ROOT / f"app/src/main/res/{folder}/{file}").find(f"string[@name='{name}']").text
+                   for language, folder in self.LANGUAGES.items()}
+        catalog = json.loads((ROOT / self.SHELL / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        iphone = {language: entry["stringUnit"]["value"] for language, entry in catalog[f"android.{name}"]["localizations"].items()}
+        self.assertEqual(android, iphone)
+        return android
+
+    def rule(self, document, name):
+        """The first sentence between quotes in the text of a rule."""
+        text = (ROOT / document).read_text(encoding="utf-8")
+        return re.search(rf'(?m)^- \*\*{name} [^"\n]*"([^"]+)"', text)[1]
+
+    def assert_says(self, texts, words):
+        self.assertEqual(texts.keys(), words.keys())
+        for language, expected in words.items():
+            for word in expected:
+                self.assertIn(word, texts[language].lower(), language)
+
+    def test_the_badge_names_the_representative_and_nothing_else(self):
+        badge = self.texts("station_profile_verified")
+        self.assertEqual(self.rule("docs/enterprise/modules/station-claims.md", "BR-CLAIM-034"), badge["pt-BR"])
+        self.assert_says(badge, {"en": ["company representative"], "pt-BR": ["representante da empresa"], "es": ["representante de la empresa"],
+                                 "de": ["vertreter des unternehmens"], "fr": ["représentant de l’entreprise"], "ja": ["会社の代表者"],
+                                 "ru": ["представитель компании"], "zh-Hans": ["企业代表"]})
+        # One text for every station: no screen builds another one, with a plan, a fuel or a price in it.
+        drawn = {name: re.findall(r".*R\.string\.station_profile_verified\b.*", text) for name, text in android().items()
+                 if "R.string.station_profile_verified" in text}
+        self.assertEqual({"app/src/main/kotlin/com/anpfuel/app/ui/stationprofile/StationProfileScreen.kt",
+                          "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"}, set(drawn))
+        for name, lines in drawn.items():
+            self.assertEqual(1, len(lines), name)
+            self.assertRegex(code(ROOT / name), r"is ProfileBadge\.Verified(?:\) \{\s*Text\(stringResource\(| -> )R\.string\.station_profile_verified\b")
+        iphone = {name: text for name, text in sources(self.SHELL, suffix=".swift").items() if "android.station_profile_verified" in text}
+        self.assertEqual({f"{self.SHELL}/StationBusinessProfileViews.swift", f"{self.SHELL}/StationPageViews.swift"}, set(iphone))
+        for name, text in iphone.items():
+            self.assertEqual(1, text.count("android.station_profile_verified"), name)
+            self.assertRegex(text, r'(?:profile\.verifiedRepresentation \?|if isVerified \{ Text\() ?String\(localized: "android\.station_profile_verified"\)')
+
+    def test_the_description_of_an_incident_has_its_sentence_right_above(self):
+        sentence = self.texts("enterprise_incident_privacy", "enterprise_trips.xml")
+        self.assertEqual(self.rule("docs/enterprise/modules/maintenance.md", "BR-CHECK-015"), sentence["pt-BR"])
+        self.assert_says(sentence, {"en": ["vehicle", "load", "health"], "pt-BR": ["veículo", "carga", "saúde"], "es": ["vehículo", "carga", "salud"],
+                                    "de": ["fahrzeug", "ladung", "gesundheit"], "fr": ["véhicule", "chargement", "santé"], "ja": ["車両", "積荷", "健康"],
+                                    "ru": ["транспортным средством", "грузом", "здоровье"], "zh-Hans": ["车辆", "货物", "健康"]})
+        form = code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/TripIncident.kt")
+        self.assertRegex(form, r"Text\(stringResource\(R\.string\.enterprise_incident_privacy\)[^\n]*\n\s*OutlinedTextField\(description,")
+        iphone = code(ROOT / self.SHELL / "EnterpriseTripViews.swift")
+        self.assertRegex(iphone, r'Text\(String\(localized: "android\.enterprise_incident_privacy"\)\)[^\n]*\n\s*FormField\(String\(localized: "android\.enterprise_incident_description"\)')
+
+    def test_an_electric_trip_says_what_it_does_not_promise(self):
+        self.assert_says(self.texts("ev_no_live"), {
+            "en": ["live availability", "reservation", "power and arrival are not guaranteed"],
+            "pt-BR": ["disponibilidade ao vivo", "reserva", "a potência e a chegada não são garantidas"],
+            "es": ["disponibilidad en vivo", "reserva", "la potencia y la llegada no están garantizadas"],
+            "de": ["live-verfügbarkeit", "reservierung", "leistung und ankunft sind nicht garantiert"],
+            "fr": ["disponibilité en direct", "réservation", "la puissance et l’arrivée ne sont pas garanties"],
+            "ja": ["リアルタイムの空き状況", "予約", "出力と到着は保証されません"],
+            "ru": ["занятости", "бронирования", "мощность и прибытие не гарантируются"],
+            "zh-Hans": ["实时可用性", "预约", "不保证功率和到达"]})
+        above = {language: ElementTree.parse(ROOT / f"app/src/main/res/{folder}/strings.xml").find("string[@name='ev_assumptions']").text
+                 for language, folder in self.LANGUAGES.items()}
+        catalog = json.loads((ROOT / self.SHELL / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        iphone = {language: entry["stringUnit"]["value"] for language, entry in catalog["ev.trip.assumptions"]["localizations"].items()}
+        roads = {"en": ["traffic", "elevation"], "pt-BR": ["trânsito", "elevação"], "es": ["tráfico", "elevación"], "de": ["verkehr", "höhenlage"],
+                 "fr": ["trafic", "relief"], "ja": ["交通", "標高"], "ru": ["проб", "рельеф"], "zh-Hans": ["交通", "海拔"]}
+        self.assert_says(above, roads)
+        self.assert_says(iphone, roads | {"pt-BR": ["trânsito", "relevo"], "es": ["tráfico", "desnivel"], "de": ["verkehr", "steigungen"]})
+        section = code(ROOT / "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTripSection.kt")
+        # Under every plan, and not behind a condition: four spaces are the first level of the function.
+        plan = re.search(r"private fun PlanContent\(.*?\n\) \{\n(.*?)\n\}\n", section, re.S)[1]
+        self.assertRegex(plan, r"(?m)^ {4}Text\(stringResource\(R\.string\.ev_no_live\)")
+        self.assertRegex(section, r"(?m)^ {8}Text\(stringResource\(R\.string\.ev_assumptions\)")
+        page = code(ROOT / self.SHELL / "EvCatalogViews.swift")
+        notes = re.search(r"private func planNotes\(.*?\n        Group \{\n(.*?)\n        \}\n", page, re.S)[1]
+        self.assertRegex(notes, r'(?m)^ {12}Text\(String\(localized: "android\.ev_no_live"\)\)')
+        self.assertRegex(page, r"(?m)^ {8}planNotes\(plan\)")
+        self.assertRegex(page, r'(?m)^ {12}Text\(String\(localized: "ev\.trip\.assumptions"\)\)')
+        # What the result has to show, known or not.
+        for name in ("route", "stop", "arrival_soc", "target_soc", "charge_energy", "charge_time", "charge_cost", "tariff", "power", "final_arrival",
+                     "alternative", "alternative_arrival", "no_alternative", "operation_unknown", "provenance_static", "provenance_community",
+                     "access_unknown", "hours_unknown", "report_unknown"):
+            self.assertRegex(section, rf"R\.string\.ev_{name}\b")
+            self.assertIn(f'"android.ev_{name}"', page)
 
 
 class AppleExitTest(unittest.TestCase):
