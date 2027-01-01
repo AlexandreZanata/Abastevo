@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">Note (optional)</string>
     <string name="enterprise_checklists_save_note">Save note</string>
     <string name="enterprise_checklists_photo_required">This item needs a photo when it is not OK. Checklist photos are not available in this app yet, so it cannot be completed as Not OK here.</string>
+    <string name="enterprise_checklists_known_issue_toggle">Already reported on %1$s</string>
     <string name="enterprise_checklists_complete">Complete checklist</string>
     <string name="enterprise_checklists_acknowledge">I am aware of the pending issues</string>
     <string name="enterprise_checklists_acknowledge_copy">Critical items are not OK. The company allows use with a warning.</string>

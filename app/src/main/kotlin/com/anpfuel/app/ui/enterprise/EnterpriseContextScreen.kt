@@ -360,6 +360,7 @@ fun EnterpriseContextScreen(
         },
         onStart = { if (checklistMatch) checklistViewModel.start(renderedEpoch, checklistState.generation) },
         onAnswer = { run, position, answer, note -> if (checklistMatch) checklistViewModel.answer(run, position, answer, note, renderedEpoch, checklistState.generation) },
+        onKnownIssue = { run, position, knownRunId -> if (checklistMatch) checklistViewModel.markKnownIssue(run, position, knownRunId, renderedEpoch, checklistState.generation) },
         onComplete = { run, acknowledged -> if (checklistMatch) checklistViewModel.complete(run, acknowledged, renderedEpoch, checklistState.generation) },
         onSend = { if (checklistMatch) checklistViewModel.sendNow(renderedEpoch, checklistState.generation) },
     )
@@ -568,6 +569,7 @@ fun EnterpriseContextScreen(
             onChoose = { id, warning -> if (assetsMatches) assetsViewModel.choose(id, warning, renderedEpoch, assetsState.generation) else null },
             onSave = { choice, form, draft -> if (fuelingsMatch) fuelingViewModel.record(choice, form, draft, renderedEpoch, fuelingState.generation) },
             warnings = { form -> fuelingViewModel.warnings(form) },
+            catalog = { request -> if (fuelingsMatch) fuelingViewModel.search(request, renderedEpoch, fuelingState.generation) else null },
             onSend = { if (fuelingsMatch) fuelingViewModel.sendNow(renderedEpoch, fuelingState.generation) },
             modifier = Modifier.fillMaxSize().padding(padding),
             capture = receiptCapture,
@@ -601,7 +603,10 @@ fun EnterpriseContextScreen(
             onIncident = { trip, report ->
                 if (tripsMatch && currentGesture()) tripViewModel.reportIncident(trip, report, renderedEpoch, tripState.generation)
             },
-            onLog = { trip, type, text -> if (tripsMatch) tripViewModel.log(trip, type, text, renderedEpoch, tripState.generation) },
+            onLog = { trip, type, text ->
+                if (tripsMatch && currentGesture() && mayReviewNow())
+                    tripViewModel.log(trip, type, text, renderedEpoch, tripState.generation)
+            },
             onReturnCheck = { asset -> checklistViewModel.open(renderedSelected, asset, ChecklistContext.RETURN, renderedEpoch) },
             onFinish = { trip, final ->
                 val run = tripState.openTrip?.takeIf { it.trip.tripId == trip && BuildConfig.ENTERPRISE_CHECKLIST_UI_ENABLED }
@@ -650,6 +655,10 @@ fun EnterpriseContextScreen(
                         it.value.tripId == trip.trip.tripId && tripViewModel.matchesField(it, tripState)
                 }
                 if (snapshot != null) TripFieldCards(snapshot.value, trip, speed, canReview, busy = tripState.busy,
+                    permit = { plan, sequence ->
+                        if (currentGesture() && mayReviewNow() && tripViewModel.isCurrent(renderedEpoch, renderedTripGeneration))
+                            tripViewModel.stopPermit(snapshot, plan, sequence) else null
+                    },
                     onLog = if (renderedSelected.offersNewWork) { type, text ->
                         val safe = type == com.anpfuel.domain.enterprise.trip.TripLogbookType.ARRIVAL || mayReviewNow()
                         if (safe && currentGesture() && tripViewModel.matchesField(snapshot, tripViewModel.state.value))

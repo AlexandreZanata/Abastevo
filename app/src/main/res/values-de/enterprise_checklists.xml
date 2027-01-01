@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">Notiz (optional)</string>
     <string name="enterprise_checklists_save_note">Notiz speichern</string>
     <string name="enterprise_checklists_photo_required">Dieser Punkt braucht ein Foto, wenn er nicht OK ist. Checklisten-Fotos sind in dieser App noch nicht verfügbar, daher kann er hier nicht als Nicht OK abgeschlossen werden.</string>
+    <string name="enterprise_checklists_known_issue_toggle">Bereits gemeldet am %1$s</string>
     <string name="enterprise_checklists_complete">Checkliste abschließen</string>
     <string name="enterprise_checklists_acknowledge">Mir sind die offenen Mängel bekannt</string>
     <string name="enterprise_checklists_acknowledge_copy">Kritische Punkte sind nicht OK. Das Unternehmen erlaubt die Nutzung mit Warnung.</string>

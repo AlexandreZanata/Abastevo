@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">メモ (任意)</string>
     <string name="enterprise_checklists_save_note">メモを保存</string>
     <string name="enterprise_checklists_photo_required">この項目は不良の場合に写真が必要です。このアプリではまだチェックリストの写真を使えないため、ここでは不良として完了できません。</string>
+    <string name="enterprise_checklists_known_issue_toggle">%1$s に報告済み</string>
     <string name="enterprise_checklists_complete">チェックリストを完了</string>
     <string name="enterprise_checklists_acknowledge">未解決の不具合を確認しました</string>
     <string name="enterprise_checklists_acknowledge_copy">重要項目に不良があります。会社は警告付きで使用を認めています。</string>

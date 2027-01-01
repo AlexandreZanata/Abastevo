@@ -276,4 +276,40 @@ class EnterpriseChecklistBookTest {
         assertEquals(limit, next.runs.size)
         assertNotNull(next.run(f.id(9000)))
     }
+
+    @Test fun `known issue reference round-trips through book and operation while omitting null keeps v1 canonical`() {
+        val first = f.answered(f.book(), 201, ChecklistAnswer.OK to null, ChecklistAnswer.NOT_OK to "Noise", ChecklistAnswer.OK to null)
+            .withCompletion(f.id(201), f.id(601), f.t0.plusSeconds(90), false)
+        // Existing answers without knownRunId decode cleanly and emit no known_run_id field.
+        val decodedFirst = ChecklistBook.decode(first.canonicalBytes)
+        assertArrayEquals(first.canonicalBytes, decodedFirst.canonicalBytes)
+        assertNull(decodedFirst.run(f.id(201))!!.answers[1].knownRunId)
+        assertFalse(String(decodedFirst.canonicalBytes).contains("known_run_id"))
+
+        val secondStart = decodedFirst.withStart(f.id(202), f.asset, ChecklistContext.DEPARTURE, f.t0.plusSeconds(120))
+            .withAnswer(f.id(202), 1, ChecklistAnswer.OK, null, f.t0.plusSeconds(150))
+            .withAnswer(f.id(202), 2, ChecklistAnswer.NOT_OK, "Same noise", f.t0.plusSeconds(150), knownRunId = f.id(201))
+            .withAnswer(f.id(202), 3, ChecklistAnswer.OK, null, f.t0.plusSeconds(150))
+        val decodedSecond = ChecklistBook.decode(secondStart.canonicalBytes)
+        assertArrayEquals(secondStart.canonicalBytes, decodedSecond.canonicalBytes)
+        assertEquals(f.id(201), decodedSecond.run(f.id(202))!!.answers[1].knownRunId)
+        // Self-reference or non-NOT_OK with knownRunId is refused.
+        assertEquals(ChecklistLocalFailure.INVALID_ANSWER, failure {
+            secondStart.withAnswer(f.id(202), 2, ChecklistAnswer.NOT_OK, null, f.t0.plusSeconds(150), knownRunId = f.id(202))
+        })
+        assertEquals(ChecklistLocalFailure.INVALID_ANSWER, failure {
+            secondStart.withAnswer(f.id(202), 1, ChecklistAnswer.OK, null, f.t0.plusSeconds(150), knownRunId = f.id(201))
+        })
+        // Operation round-trips known_run_id strictly.
+        val op = ChecklistRunOperations.complete(
+            ChecklistRunEnvelope(f.binding, f.MEMBER, f.ENROLLMENT, f.id(602), TimeDeclaration(f.t0.plusSeconds(180), "America/Cuiaba", -14_400)),
+            f.id(202), f.asset, "DEPARTURE", decodedSecond.run(f.id(202))!!.template.templateId, 1, 1,
+            com.anpfuel.domain.enterprise.EnterpriseTime.formatInstant(f.t0.plusSeconds(120)),
+            decodedSecond.run(f.id(202))!!.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note, knownRunId = it.knownRunId) },
+            "BLOCKING", false,
+        )
+        val fact = ChecklistRunOperations.read(op)
+        assertEquals(f.id(201), fact.answers[1].knownRunId)
+        assertNull(fact.answers[0].knownRunId)
+    }
 }

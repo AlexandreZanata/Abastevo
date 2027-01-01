@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">备注（可选）</string>
     <string name="enterprise_checklists_save_note">保存备注</string>
     <string name="enterprise_checklists_photo_required">此项目异常时需要照片。本应用暂不支持检查清单照片，因此无法在此以“异常”完成。</string>
+    <string name="enterprise_checklists_known_issue_toggle">已于 %1$s 报告</string>
     <string name="enterprise_checklists_complete">完成检查清单</string>
     <string name="enterprise_checklists_acknowledge">我已知悉待处理问题</string>
     <string name="enterprise_checklists_acknowledge_copy">关键项目异常。公司允许在提示下使用。</string>

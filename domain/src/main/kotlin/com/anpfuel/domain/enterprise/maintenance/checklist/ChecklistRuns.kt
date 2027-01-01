@@ -41,14 +41,14 @@ data class ChecklistEvidence(val ownerId: String, val documentId: String, val ha
     }
     override fun toString() = "ChecklistEvidence(redacted)"
 }
-class ChecklistRunAnswerInput(val answer: String, val note: String?, val photo: Boolean = false, val evidence: ChecklistEvidence? = null) {
+class ChecklistRunAnswerInput(val answer: String, val note: String?, val photo: Boolean = false, val evidence: ChecklistEvidence? = null, val knownRunId: String? = null) {
     override fun toString(): String = "EnterpriseChecklistRunAnswerInput(redacted)"
 }
 
 /** One decoded answer; the note is private field text and never rendered by a log. */
-class ChecklistRunAnswer(val answer: String, val note: String?, val evidence: ChecklistEvidence? = null) {
-    override fun equals(other: Any?): Boolean = other is ChecklistRunAnswer && answer == other.answer && note == other.note && evidence == other.evidence
-    override fun hashCode(): Int = 31 * answer.hashCode() + (note?.hashCode() ?: 0)
+class ChecklistRunAnswer(val answer: String, val note: String?, val evidence: ChecklistEvidence? = null, val knownRunId: String? = null) {
+    override fun equals(other: Any?): Boolean = other is ChecklistRunAnswer && answer == other.answer && note == other.note && evidence == other.evidence && knownRunId == other.knownRunId
+    override fun hashCode(): Int = 31 * (31 * answer.hashCode() + (note?.hashCode() ?: 0)) + (knownRunId?.hashCode() ?: 0)
     override fun toString(): String = "EnterpriseChecklistRunAnswer(redacted)"
 }
 
@@ -67,6 +67,7 @@ private val ANSWERS = setOf(ChecklistAnswer.OK, ChecklistAnswer.NOT_OK, Checklis
 private val RUN_KEYS = setOf("asset_id", "context", "template_id", "template_version", "policy_revision", "started_at", "answers",
     "device_outcome", "acknowledged")
 private val ANSWER_KEYS = setOf("answer", "note", "photo")
+private val ANSWER_KEYS_WITH_KNOWN = setOf("answer", "note", "photo", "known_run_id")
 
 private fun validNote(note: String) = validText(note, ChecklistDefinition.MAX_NOTE, true)
 private fun context(raw: String): ChecklistContext = ChecklistContext.entries.firstOrNull { it.name == raw } ?: throw malformed()
@@ -103,6 +104,7 @@ object ChecklistRunOperations {
         for (answer in answers) {
             if (answer.answer !in ANSWERS || answer.note != null && !validNote(answer.note)) throw malformed()
             if (answer.photo) { if (answer.answer != ChecklistAnswer.NOT_OK) throw malformed(); photo = true }
+            if (answer.knownRunId != null && (answer.answer != ChecklistAnswer.NOT_OK || !Checklist.canonicalId(answer.knownRunId) || answer.knownRunId == runId)) throw malformed()
         }
         val claimed = outcome(deviceOutcome)
         if (acknowledged && claimed != ChecklistOutcome.COMPLETED_WITH_ISSUES) throw malformed()
@@ -117,7 +119,12 @@ object ChecklistRunOperations {
             "template_version" to SyncJson.Integer(templateVersion.toString()), "policy_revision" to SyncJson.Integer(policyRevision.toString()),
             "started_at" to text(startedAt),
             "answers" to SyncJson.Array(answers.map {
-                SyncJson.Object(mapOf("answer" to text(it.answer), "note" to (it.note?.let(::text) ?: SyncJson.Null), "photo" to SyncJson.Bool(it.photo)))
+                SyncJson.Object(buildMap {
+                    put("answer", text(it.answer))
+                    put("note", it.note?.let(::text) ?: SyncJson.Null)
+                    put("photo", SyncJson.Bool(it.photo))
+                    it.knownRunId?.let { known -> put("known_run_id", text(known)) }
+                })
             }),
             "device_outcome" to text(claimed.name), "acknowledged" to SyncJson.Bool(acknowledged),
         )
@@ -170,7 +177,7 @@ object ChecklistRunOperations {
         val photos = operation.attachments.iterator()
         val answers = items.map { item ->
             val answer = (item as? SyncJson.Object)?.fields ?: throw malformed()
-            if (answer.keys != ANSWER_KEYS) throw malformed()
+            if (answer.keys != ANSWER_KEYS && answer.keys != ANSWER_KEYS_WITH_KNOWN) throw malformed()
             val token = textOf(answer, "answer")
             if (token !in ANSWERS) throw malformed()
             val note = when (val raw = answer["note"]) {
@@ -180,6 +187,13 @@ object ChecklistRunOperations {
             }
             val declared = flag(answer["photo"])
             if (declared && token != ChecklistAnswer.NOT_OK) throw malformed()
+            val knownRunId = when (val raw = answer["known_run_id"]) {
+                null, SyncJson.Null -> null
+                is SyncJson.Text -> raw.value.also {
+                    if (token != ChecklistAnswer.NOT_OK || !Checklist.canonicalId(it) || it == entity.reference.id) throw malformed()
+                }
+                else -> throw malformed()
+            }
             photo = photo || declared
             val manifest = if (declared && photos.hasNext()) {
                 val file = photos.next()
@@ -187,7 +201,7 @@ object ChecklistRunOperations {
                 try { ChecklistEvidence(operation.operationId, file.id, file.sha256, file.bytes) }
                 catch (_: IllegalArgumentException) { throw malformed() }
             } else null
-            ChecklistRunAnswer(token, note, manifest)
+            ChecklistRunAnswer(token, note, manifest, knownRunId)
         }
         if (!Checklist.canonicalId(asset) || !Checklist.canonicalId(template)) throw malformed()
         val moment = context(rawContext)
@@ -270,11 +284,21 @@ class ChecklistApplicable(val assetId: String, val context: ChecklistContext, va
 }
 
 /** One saved answer of a run in progress; null is unanswered. */
-class ChecklistSavedAnswer(val answer: String?, val note: String?, val evidence: ChecklistEvidence? = null) {
-    init { require(evidence == null || answer == ChecklistAnswer.NOT_OK); require((answer == null || answer in ANSWERS) && (note == null || answer != null && validNote(note))) }
-    override fun equals(other: Any?): Boolean = other is ChecklistSavedAnswer && answer == other.answer && note == other.note && evidence == other.evidence
-    override fun hashCode(): Int = 31 * (answer?.hashCode() ?: 0) + (note?.hashCode() ?: 0)
+class ChecklistSavedAnswer(val answer: String?, val note: String?, val evidence: ChecklistEvidence? = null, val knownRunId: String? = null) {
+    init {
+        require(evidence == null || answer == ChecklistAnswer.NOT_OK)
+        require(knownRunId == null || answer == ChecklistAnswer.NOT_OK && Checklist.canonicalId(knownRunId))
+        require((answer == null || answer in ANSWERS) && (note == null || answer != null && validNote(note)))
+    }
+    override fun equals(other: Any?): Boolean = other is ChecklistSavedAnswer && answer == other.answer && note == other.note && evidence == other.evidence && knownRunId == other.knownRunId
+    override fun hashCode(): Int = 31 * (31 * (answer?.hashCode() ?: 0) + (note?.hashCode() ?: 0)) + (knownRunId?.hashCode() ?: 0)
     override fun toString(): String = "EnterpriseChecklistSavedAnswer(redacted)"
+}
+
+/** BR-CHECK-009: a prior completed NOT_OK item on the same vehicle and position that may be referenced as already reported. */
+data class KnownChecklistIssue(val runId: String, val completedAt: Instant, val note: String?) {
+    init { require(Checklist.canonicalId(runId)) }
+    override fun toString(): String = "KnownChecklistIssue(redacted)"
 }
 
 private fun positions(values: List<Int>) = values.all { it in 1..ChecklistDefinition.MAX_ITEMS } && values.zipWithNext().all { (a, b) -> a < b }
@@ -409,13 +433,30 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
     }
 
     /** Keeps one answer of a run in progress; the latest answer of a position replaces the earlier one. */
-    fun withAnswer(runId: String, position: Int, answer: String, note: String?, at: Instant): ChecklistBook {
+    fun withAnswer(runId: String, position: Int, answer: String, note: String?, at: Instant, knownRunId: String? = null): ChecklistBook {
         val run = open(runId)
         if (position !in 1..run.answers.size || answer !in ANSWERS || note != null && !validNote(note)) refuse(ChecklistLocalFailure.INVALID_ANSWER)
+        if (knownRunId != null && (answer != ChecklistAnswer.NOT_OK || !Checklist.canonicalId(knownRunId) || knownRunId == runId)) refuse(ChecklistLocalFailure.INVALID_ANSWER)
         if (run.expiredAt(at)) refuse(ChecklistLocalFailure.CHECKLIST_EXPIRED)
         val photo = run.answers[position - 1].evidence.takeIf { answer == ChecklistAnswer.NOT_OK }
-        val answers = run.answers.toMutableList().also { it[position - 1] = ChecklistSavedAnswer(answer, note, photo) }
+        val known = knownRunId.takeIf { answer == ChecklistAnswer.NOT_OK }
+        val answers = run.answers.toMutableList().also { it[position - 1] = ChecklistSavedAnswer(answer, note, photo, known) }
         return replace(run.copy(answers = answers))
+    }
+
+    /** Finds the latest completed non-rejected NOT_OK answer of the same asset and item so drivers never type a UUID. */
+    fun knownIssue(run: LocalChecklistRun, position: Int, rejectedOperationIds: Set<String> = emptySet()): KnownChecklistIssue? {
+        val item = run.template.items.getOrNull(position - 1) ?: return null
+        return runValues
+            .filter { prior ->
+                prior.completed && prior.runId != run.runId && prior.assetId == run.assetId &&
+                    prior.operationId !in rejectedOperationIds &&
+                    prior.answers.getOrNull(position - 1)?.answer == ChecklistAnswer.NOT_OK &&
+                    (prior.template.templateId == run.template.templateId && prior.template.version == run.template.version ||
+                        prior.template.items.getOrNull(position - 1)?.label == item.label)
+            }
+            .maxWithOrNull(compareBy<LocalChecklistRun> { it.completedAt }.thenBy { it.runId })
+            ?.let { prior -> KnownChecklistIssue(prior.runId, prior.completedAt!!, prior.answers[position - 1].note) }
     }
 
     fun withEvidence(runId: String, position: Int, photo: ChecklistEvidence, at: Instant): ChecklistBook {
@@ -426,7 +467,7 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
             run.answers.mapNotNull { it.evidence }.any { it.ownerId != photo.ownerId || it.documentId == photo.documentId })
             refuse(ChecklistLocalFailure.INVALID_ANSWER)
         val changed = run.answers.toMutableList()
-        changed[position - 1] = ChecklistSavedAnswer(answer.answer, answer.note, photo)
+        changed[position - 1] = ChecklistSavedAnswer(answer.answer, answer.note, photo, answer.knownRunId)
         return replace(run.copy(answers = changed))
     }
 
@@ -589,6 +630,7 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
                 put("note", optional(a.note))
                 a.evidence?.let { put("photo", SyncJson.Object(mapOf("owner" to SyncJson.Text(it.ownerId),
                     "id" to SyncJson.Text(it.documentId), "hash" to SyncJson.Text(it.hash), "bytes" to int(it.bytes)))) }
+                a.knownRunId?.let { put("known_run_id", SyncJson.Text(it)) }
             }) }),
             "operation_id" to optional(value.operationId), "completed_at" to (value.completedAt?.let(::stamp) ?: SyncJson.Null),
             "device_outcome" to optional(value.deviceOutcome?.name), "acknowledged" to SyncJson.Bool(value.acknowledged),
@@ -605,7 +647,9 @@ class ChecklistBook private constructor(val membershipId: String, val enrollment
                         val photo = obj(value, setOf("owner", "id", "hash", "bytes"))
                         ChecklistEvidence(text(photo, "owner"), text(photo, "id"), text(photo, "hash"), integer(photo, "bytes"))
                     }
-                    ChecklistSavedAnswer(nullableText(answer, "answer"), nullableText(answer, "note"), file)
+                    require(answer.fields.keys.all { it in setOf("answer", "note", "photo", "known_run_id") })
+                    val knownRun = answer.fields["known_run_id"]?.let { (it as? SyncJson.Text)?.value ?: throw IllegalArgumentException() }
+                    ChecklistSavedAnswer(nullableText(answer, "answer"), nullableText(answer, "note"), file, knownRun)
                 },
                 nullableText(r, "operation_id"), nullableText(r, "completed_at")?.let(::instant),
                 nullableText(r, "device_outcome")?.let { enumOf(ChecklistOutcome.entries, it) }, bool(r, "acknowledged"),

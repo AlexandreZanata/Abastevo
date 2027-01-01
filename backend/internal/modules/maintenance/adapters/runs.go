@@ -6,7 +6,9 @@ package adapters
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -186,8 +188,27 @@ func (s *RunStore) RunTemplateTx(ctx context.Context, db syncapp.DBTX, scope ker
 	return app.RunTemplate{Facts: facts, CategoryID: category}, nil
 }
 
-// InsertRunTx writes the accepted run and its answers (B-BR-EMP-441); the
-// database re-proves the source, the asset, the allocation and the recheck.
+// checklistDamageID derives a deterministic canonical UUIDv5 for one
+// checklist-origin DAMAGE report (BR-CHECK-009).
+func checklistDamageID(orgID, runID string, position int) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("abastevo.checklist.damage.v1\x00%s\x00%s\x00%d", orgID, runID, position)))
+	var b [16]byte
+	copy(b[:], sum[:16])
+	b[6] = (b[6] & 0x0f) | 0x50
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+func damageDescription(label, note string) string {
+	if note == "" {
+		return label
+	}
+	return label + ": " + note
+}
+
+// InsertRunTx writes the accepted run, its generated/reused damage reports and
+// its answers atomically (B-BR-EMP-441, BR-CHECK-009); the database re-proves
+// the source, the asset, the allocation, the recheck and every damage link.
 func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kernel.OrgScope, source syncapp.Source, command app.RunCommand, result checklist.Recheck, facts app.RunFacts) error {
 	queries, err := s.port(ctx, db, scope)
 	if err != nil {
@@ -202,6 +223,60 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 		return app.ErrUnavailable
 	}
 	org := scope.OrgID().String()
+	// Resolve every NOT_OK item's damage link BEFORE inserting anything so an
+	// invalid/foreign known_run_id fails cleanly as MALFORMED with zero writes.
+	damageIDs := make([]string, len(v.Responses))
+	createDamage := make([]bool, len(v.Responses))
+	descriptions := make([]string, len(v.Responses))
+	for i, r := range v.Responses {
+		if r.Answer != checklist.AnswerNotOK {
+			if r.KnownRunID != "" {
+				return app.ErrMalformed
+			}
+			continue
+		}
+		pos := i + 1
+		label := "Checklist issue"
+		if i < len(facts.Items) && facts.Items[i].Label != "" {
+			label = facts.Items[i].Label
+		}
+		descriptions[i] = damageDescription(label, r.Note)
+		if r.KnownRunID == "" {
+			damageIDs[i] = checklistDamageID(org, v.RunID, pos)
+			createDamage[i] = true
+			continue
+		}
+		if r.KnownRunID == v.RunID {
+			return app.ErrMalformed
+		}
+		prior, err := queries.LookupKnownChecklistDamage(ctx, q.LookupKnownChecklistDamageParams{
+			OrgID:    org,
+			RunID:    r.KnownRunID,
+			Position: int32(pos),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return app.ErrMalformed
+		}
+		if err != nil {
+			return intakeError(err)
+		}
+		sameItem := (prior.TemplateID == v.TemplateID && int64(prior.TemplateVersion) == v.Version) || (i < len(facts.Items) && prior.ItemLabel == facts.Items[i].Label)
+		if prior.AssetID != v.AssetID || prior.Answer != string(checklist.AnswerNotOK) || !checklist.CanonicalID(prior.DamageID) || !sameItem {
+			return app.ErrMalformed
+		}
+		// Reuse only an open damage; lock the mutable report row directly so
+		// concurrent dismissal cannot race reuse (BR-CHECK-009).
+		state, err := queries.LockChecklistDamageState(ctx, q.LockChecklistDamageStateParams{OrgID: org, ID: prior.DamageID})
+		if err != nil {
+			return intakeError(err)
+		}
+		if state != "RESOLVED" && state != "DISMISSED" {
+			damageIDs[i] = prior.DamageID
+			continue
+		}
+		damageIDs[i] = checklistDamageID(org, v.RunID, pos)
+		createDamage[i] = true
+	}
 	at, sub := exactInstant(v.Declared.OccurredAt)
 	if err := queries.InsertChecklistRun(ctx, q.InsertChecklistRunParams{OrgID: org, ID: v.RunID, OperationID: v.OperationID, PayloadDigest: v.PayloadDigest,
 		AssetID: v.AssetID, UnitID: nullable(facts.UnitID), CostCentreID: nullable(facts.CostCentreID), Context: string(v.Context), TemplateID: v.TemplateID,
@@ -213,6 +288,31 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 		return intakeError(err)
 	}
 	for i, r := range v.Responses {
+		pos := int32(i + 1)
+		if createDamage[i] {
+			if err := queries.InsertChecklistDamageReport(ctx, q.InsertChecklistDamageReportParams{
+				OrgID:                org,
+				ID:                   damageIDs[i],
+				OperationID:          v.OperationID,
+				PayloadDigest:        v.PayloadDigest,
+				AssetID:              v.AssetID,
+				UnitID:               nullable(facts.UnitID),
+				CostCentreID:         nullable(facts.CostCentreID),
+				Description:          descriptions[i],
+				ReporterAccountID:    source.Actor.AccountID,
+				ReporterMembershipID: source.MembershipID,
+				ReporterEmployeeID:   facts.EmployeeID,
+				EnrollmentID:         source.EnrollmentID,
+				OccurredAt:           at,
+				OccurredSubmicro:     sub,
+				EntryZone:            v.Declared.EntryZone,
+				DeviceOffsetSeconds:  v.Declared.DeviceOffsetSeconds,
+				ChecklistRunID:       v.RunID,
+				ChecklistPosition:    pos,
+			}); err != nil {
+				return intakeError(err)
+			}
+		}
 		note := pgtype.Text{String: r.Note, Valid: r.Note != ""}
 		if !r.Photo {
 			if r.PhotoDocumentID != "" || r.PhotoSHA256 != "" || r.PhotoBytes != 0 {
@@ -220,16 +320,18 @@ func (s *RunStore) InsertRunTx(ctx context.Context, db syncapp.DBTX, scope kerne
 			}
 			if err := queries.InsertChecklistRunAnswerWithoutPhoto(ctx, q.InsertChecklistRunAnswerWithoutPhotoParams{
 				OrgID: org, RunID: v.RunID, TemplateID: v.TemplateID, TemplateVersion: int32(v.Version),
-				Position: int32(i + 1), Answer: string(r.Answer), Note: note,
+				Position: pos, Answer: string(r.Answer), Note: note,
+				DamageID: nullable(damageIDs[i]), KnownRunID: nullable(r.KnownRunID),
 			}); err != nil {
 				return intakeError(err)
 			}
 			continue
 		}
 		if err := queries.InsertChecklistRunAnswer(ctx, q.InsertChecklistRunAnswerParams{OrgID: org, RunID: v.RunID, TemplateID: v.TemplateID,
-			TemplateVersion: int32(v.Version), Position: int32(i + 1), Answer: string(r.Answer), Note: note,
+			TemplateVersion: int32(v.Version), Position: pos, Answer: string(r.Answer), Note: note,
 			Photo: true, PhotoDocumentID: nullable(r.PhotoDocumentID), PhotoSha256: nullable(r.PhotoSHA256),
-			PhotoBytes: pgtype.Int8{Int64: r.PhotoBytes, Valid: true}}); err != nil {
+			PhotoBytes: pgtype.Int8{Int64: r.PhotoBytes, Valid: true},
+			DamageID:   nullable(damageIDs[i]), KnownRunID: nullable(r.KnownRunID)}); err != nil {
 			return intakeError(err)
 		}
 	}
@@ -276,7 +378,7 @@ func runRecord(row q.GetChecklistRunRow, answers []q.ChecklistRunAnswersRow) (ap
 		if a.Position != int32(i+1) {
 			return app.RunRecord{}, app.ErrUnavailable
 		}
-		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo})
+		r.Responses = append(r.Responses, checklist.Response{Answer: checklist.Answer(a.Answer), Note: a.Note.String, Photo: a.Photo, DamageID: a.DamageID, KnownRunID: a.KnownRunID})
 		if a.Answer == string(checklist.AnswerNotOK) {
 			r.Issues = append(r.Issues, i+1)
 			if a.Critical {

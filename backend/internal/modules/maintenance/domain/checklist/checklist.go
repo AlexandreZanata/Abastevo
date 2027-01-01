@@ -244,8 +244,9 @@ const (
 	AnswerNotApplicable Answer = "NOT_APPLICABLE"
 )
 
-// Response is the answer to one item with its optional note and photo
-// declaration. The note is private field text and never formatted.
+// Response is the answer to one item with its optional note, photo
+// declaration and optional known-run reference (BR-CHECK-009). The note is
+// private field text and never formatted.
 type Response struct {
 	private
 	Answer                       Answer
@@ -254,6 +255,8 @@ type Response struct {
 	PhotoDocumentID, PhotoSHA256 string
 	PhotoBytes                   int64
 	PhotoStored                  bool
+	KnownRunID                   string
+	DamageID                     string
 }
 
 // Outcome is the computed result of a completed answer set (BR-CHECK-004).

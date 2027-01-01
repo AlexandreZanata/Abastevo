@@ -83,7 +83,7 @@ class EnterpriseChecklistProducer : EnterpriseQueueProducer {
         // The operation must be exactly the saved run: what it pins and every answer as written before completion.
         require(fact.assetId == run.assetId && fact.context == run.context && fact.templateId == run.template.templateId &&
             fact.templateVersion == run.template.version && fact.policyRevision == run.policy.revision && fact.startedAt == run.startedAt &&
-            run.answers.all { it.answer != null } && fact.answers == run.answers.map { ChecklistRunAnswer(it.answer!!, it.note, it.evidence) })
+            run.answers.all { it.answer != null } && fact.answers == run.answers.map { ChecklistRunAnswer(it.answer!!, it.note, it.evidence, it.knownRunId) })
         val next = book.withCompletion(fact.runId, operation.operationId, fact.declared.occurredAt, fact.acknowledged)
         val completed = next.run(fact.runId)!!
         require(completed.deviceOutcome == fact.deviceOutcome && completed.acknowledged == fact.acknowledged)
@@ -162,10 +162,30 @@ class EnterpriseChecklistService(
 
     /** Durable before it returns; a refusal or a failed write saves nothing. */
     suspend fun answer(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, runId: String, position: Int, answer: String,
-        note: String?) {
+        note: String?, knownRunId: String? = null) {
         val attempt = attempt(account, partition)
         val at = now()
-        store.update(attempt) { it.withAnswer(runId, position, answer, note?.takeIf { text -> text.isNotEmpty() }, at) }
+        store.update(attempt) { book ->
+            val current = book.run(runId)?.answers?.getOrNull(position - 1)
+            val resolvedKnown = when {
+                answer != ChecklistAnswer.NOT_OK -> null
+                knownRunId != null -> knownRunId
+                else -> current?.knownRunId
+            }
+            book.withAnswer(runId, position, answer, note?.takeIf { text -> text.isNotEmpty() }, at, resolvedKnown)
+        }
+    }
+
+    /** Links or clears a prior known open defect reference on an already-answered NOT_OK item (BR-CHECK-009). */
+    suspend fun markKnownIssue(account: EnterpriseQueueAccountLease, partition: EnterprisePartition, runId: String, position: Int,
+        knownRunId: String?) {
+        val attempt = attempt(account, partition)
+        val at = now()
+        store.update(attempt) { book ->
+            val current = book.run(runId)?.answers?.getOrNull(position - 1) ?: throw ChecklistLocalException(ChecklistLocalFailure.INVALID_ANSWER)
+            if (current.answer != ChecklistAnswer.NOT_OK) throw ChecklistLocalException(ChecklistLocalFailure.INVALID_ANSWER)
+            book.withAnswer(runId, position, current.answer!!, current.note, at, knownRunId)
+        }
     }
 
     suspend fun evidence(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary, runId: String,
@@ -200,7 +220,7 @@ class EnterpriseChecklistService(
             attempt.enrollment.target.membershipId, attempt.enrollment.enrollmentId, operationId, declared)
         val operation = try {
             ChecklistRunOperations.complete(envelope, runId, run.assetId, run.context.name, run.template.templateId, run.template.version,
-                run.policy.revision, EnterpriseTime.formatInstant(run.startedAt), run.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note, it.evidence != null, it.evidence) },
+                run.policy.revision, EnterpriseTime.formatInstant(run.startedAt), run.answers.map { ChecklistRunAnswerInput(it.answer!!, it.note, it.evidence != null, it.evidence, it.knownRunId) },
                 evaluation.outcome.name, evaluation.acknowledgementRequired)
         } catch (_: ChecklistRunOperationException) { throw EnterprisePersistenceUnavailable() }
         save(partition, operation)
@@ -254,6 +274,8 @@ data class ChecklistViewState(
     /** The latest valid DEPARTURE run of the asset (the trip start form). */
     val departure: ChecklistRunView? = null,
     val previousDepartures: List<LocalChecklistRun> = emptyList(),
+    /** BR-CHECK-009: prior open defects on the same asset/item, keyed by 1-based item position. */
+    val knownIssues: Map<Int, KnownChecklistIssue> = emptyMap(),
     /** The device instant the views were computed at (template age, validity). */
     val at: Instant? = null,
     /** The latest action was refused on the device; nothing was saved. */
@@ -349,12 +371,22 @@ class ChecklistFlow(
             it.assetId == request.assetId && it.context == ChecklistContext.DEPARTURE && it.completed &&
                 ChecklistPresentation.view(it, entries, at).sync != com.anpfuel.domain.enterprise.sync.EnterpriseSyncStatus.REJECTED
         } else emptyList()
+        val rejected = entries.values
+            .filter { it.acknowledgement?.result == SyncResult.REJECTED }
+            .map { it.operation.operationId }
+            .toSet()
+        val knownIssues = if (open != null && book != null) {
+            open.run.template.items.indices.mapNotNull { idx ->
+                val pos = idx + 1
+                book.knownIssue(open.run, pos, rejected)?.let { pos to it }
+            }.toMap()
+        } else emptyMap()
         if (!retained(request)) { invalidateIfStale(); return }
         synchronized(monitor) {
             if (owner !== request || !viewCurrent(request)) return
             val done = completed ?: mutable.value.completed?.takeIf { id -> book?.run(id)?.completed == true }
             mutable.value = mutable.value.copy(busy = false, loaded = true, applicable = applicable, open = open, latest = latest, departure = departure, previousDepartures = previous,
-                at = at, lastSaved = saved, completed = done, sendFailed = sendFailed, refreshFailed = refreshFailed, error = null,
+                knownIssues = knownIssues, at = at, lastSaved = saved, completed = done, sendFailed = sendFailed, refreshFailed = refreshFailed, error = null,
                 unlockRequired = false, unrecoverable = false)
         }
     }
@@ -443,6 +475,12 @@ class ChecklistFlow(
         write(renderedEpoch, generation, completes = false) { request, account ->
             service.answer(account, request.context.partition, runId, position, answer, note)
             "$runId:$position"
+        }
+
+    suspend fun markKnownIssue(runId: String, position: Int, knownRunId: String?, renderedEpoch: Long, generation: Long) =
+        write(renderedEpoch, generation, completes = false) { request, account ->
+            service.markKnownIssue(account, request.context.partition, runId, position, knownRunId)
+            "known:$runId:$position"
         }
 
     suspend fun attach(runId: String, position: Int, draft: ReceiptDraft, renderedEpoch: Long, generation: Long) =

@@ -25,15 +25,51 @@ VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAS
 
 -- name: InsertChecklistRunAnswerWithoutPhoto :exec
 -- Answers without a manifest retain the original pre-evidence projection.
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo)
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,damage_id,known_run_id)
 VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
- sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,false);
+ sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,false,
+ CAST(sqlc.narg(damage_id)::text AS uuid),CAST(sqlc.narg(known_run_id)::text AS uuid));
 
 -- name: InsertChecklistRunAnswer :exec
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes)
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes,damage_id,known_run_id)
 VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(run_id)::text AS uuid),CAST(sqlc.arg(template_id)::text AS uuid),sqlc.arg(template_version)::int,
  sqlc.arg(position)::int,sqlc.arg(answer)::text,sqlc.narg(note)::text,sqlc.arg(photo)::bool,
- CAST(sqlc.narg(photo_document_id)::text AS uuid),sqlc.narg(photo_sha256)::text,sqlc.narg(photo_bytes)::bigint);
+ CAST(sqlc.narg(photo_document_id)::text AS uuid),sqlc.narg(photo_sha256)::text,sqlc.narg(photo_bytes)::bigint,
+ CAST(sqlc.narg(damage_id)::text AS uuid),CAST(sqlc.narg(known_run_id)::text AS uuid));
+
+-- name: LookupKnownChecklistDamage :one
+-- Reads the referenced answer, run and item metadata without locking joined immutable tables (BR-CHECK-009).
+SELECT i.id::text AS damage_id,i.asset_id::text AS asset_id,
+ r.template_id::text AS template_id,r.template_version,ti.label AS item_label,a.answer
+FROM org_checklist_run_answers a
+JOIN org_checklist_runs r ON (r.org_id,r.id)=(a.org_id,a.run_id)
+JOIN org_checklist_template_items ti ON (ti.org_id,ti.template_id,ti.version,ti.position)=(a.org_id,a.template_id,a.template_version,a.position)
+JOIN org_incident_reports i ON (i.org_id,i.id)=(a.org_id,a.damage_id)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid)
+ AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid)
+ AND a.position=sqlc.arg(position)::int
+ AND i.report_type='DAMAGE';
+
+-- name: LockChecklistDamageState :one
+-- Locks only the mutable damage report row so concurrent dismissal cannot race reuse (BR-CHECK-009).
+SELECT state AS damage_state FROM org_incident_reports
+WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid)
+ AND id=CAST(sqlc.arg(id)::text AS uuid)
+ AND report_type='DAMAGE'
+FOR UPDATE;
+
+-- name: InsertChecklistDamageReport :exec
+-- Creates one non-blocking DAMAGE report linked atomically to its checklist answer (BR-CHECK-009).
+INSERT INTO org_incident_reports(org_id,id,operation_id,payload_digest,report_type,incident_kind,asset_id,unit_id,cost_centre_id,trip_id,description,location,blocks_use,
+ reporter_account_id,reporter_membership_id,reporter_employee_id,enrollment_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,state,revision,
+ checklist_run_id,checklist_position)
+VALUES(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid),CAST(sqlc.arg(operation_id)::text AS uuid),sqlc.arg(payload_digest)::text,
+ 'DAMAGE',NULL,CAST(sqlc.arg(asset_id)::text AS uuid),CAST(sqlc.narg(unit_id)::text AS uuid),CAST(sqlc.narg(cost_centre_id)::text AS uuid),NULL,
+ sqlc.arg(description)::text,NULL,false,
+ CAST(sqlc.arg(reporter_account_id)::text AS uuid),CAST(sqlc.arg(reporter_membership_id)::text AS uuid),CAST(sqlc.arg(reporter_employee_id)::text AS uuid),
+ CAST(sqlc.arg(enrollment_id)::text AS uuid),sqlc.arg(occurred_at)::timestamptz,sqlc.arg(occurred_submicro)::smallint,sqlc.arg(entry_zone)::text,
+ sqlc.arg(device_offset_seconds)::bigint,'REPORTED',1,
+ CAST(sqlc.arg(checklist_run_id)::text AS uuid),sqlc.arg(checklist_position)::int);
 
 -- name: GetChecklistRun :one
 SELECT r.id::text AS id,r.operation_id::text AS operation_id,r.payload_digest,r.asset_id::text AS asset_id,COALESCE(r.unit_id::text,'')::text AS unit_id,
@@ -46,7 +82,10 @@ FROM org_checklist_runs r LEFT JOIN org_checklist_run_releases l ON(l.org_id,l.r
 WHERE r.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND r.id=CAST(sqlc.arg(id)::text AS uuid);
 
 -- name: ChecklistRunAnswers :many
-SELECT a.position,a.answer,a.note,a.photo,i.critical FROM org_checklist_run_answers a
+SELECT a.position,a.answer,a.note,a.photo,i.critical,
+ COALESCE(a.damage_id::text,'')::text AS damage_id,
+ COALESCE(a.known_run_id::text,'')::text AS known_run_id
+FROM org_checklist_run_answers a
 JOIN org_checklist_template_items i ON(i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
 WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.run_id=CAST(sqlc.arg(run_id)::text AS uuid) ORDER BY a.position;
 

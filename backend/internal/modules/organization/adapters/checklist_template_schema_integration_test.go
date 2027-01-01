@@ -41,6 +41,11 @@ func TestChecklistTemplateSchemaGuardsAndIsolation(t *testing.T) {
 	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_checklist_links,org_trip_checklist_holds TO "+role); err != nil {
 		t.Fatal(err)
 	}
+	// BR-CHECK-009 (000801) and document balances (000800): checklist-origin
+	// damage reports reference runs; balances reference document links.
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_incident_reports,org_incident_report_transitions,org_document_balances TO "+role); err != nil {
+		t.Fatal(err)
+	}
 	for label, statement := range map[string]string{
 		"rewrite a published version name": `UPDATE org_checklist_template_versions SET name='Reescrita' WHERE org_id=$1 AND template_id=$2 AND version=1`,
 		"rewrite a published item":         `UPDATE org_checklist_template_items SET critical=false WHERE org_id=$1 AND template_id=$2 AND version=1`,

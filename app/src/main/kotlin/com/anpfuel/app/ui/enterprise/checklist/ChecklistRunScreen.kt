@@ -98,6 +98,7 @@ internal class ChecklistActions(
     val onSend: () -> Unit,
     val capture: ReceiptCaptureUi? = null,
     val onAttach: ((String, Int, ReceiptDraft) -> Unit)? = null,
+    val onKnownIssue: ((runId: String, position: Int, knownRunId: String?) -> Unit)? = null,
 )
 
 internal fun outcomeText(outcome: ChecklistOutcome): Int = when (outcome) {
@@ -211,7 +212,7 @@ private fun LazyListScope.runContent(state: ChecklistViewState, connected: Boole
         }
     }
     if (open != null) {
-        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true, editing, edit, onInspect)
+        openRun(open, state.busy || state.context?.offersFinish != true, actions, state.context?.offersNewWork == true, editing, edit, onInspect, state.knownIssues)
     } else {
         state.latest?.let { latest -> item(key = "outcome-" + latest.run.runId) { Outcome(latest, connected, state.busy, actions.onSend) } }
         if (state.context?.offersNewWork == true && applicable?.required == true) item(key = "start") {
@@ -254,7 +255,16 @@ private fun InspectionGuide(view: ChecklistRunView, onInspect: (Int) -> Unit) {
     }
 }
 
-private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions: ChecklistActions, offersNewWork: Boolean, editing: Int?, edit: (Int?) -> Unit, onInspect: (Int) -> Unit) {
+private fun LazyListScope.openRun(
+    view: ChecklistRunView,
+    busy: Boolean,
+    actions: ChecklistActions,
+    offersNewWork: Boolean,
+    editing: Int?,
+    edit: (Int?) -> Unit,
+    onInspect: (Int) -> Unit,
+    knownIssues: Map<Int, com.anpfuel.domain.enterprise.maintenance.checklist.KnownChecklistIssue> = emptyMap(),
+) {
     val run = view.run
     item(key = "progress-" + run.runId) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,6 +327,31 @@ private fun LazyListScope.openRun(view: ChecklistRunView, busy: Boolean, actions
                         }
                         item.photoOnNotOk -> Notice(stringResource(R.string.enterprise_checklists_photo_required),
                             Modifier.testTag("enterprise-checklist-photo-$position"))
+                    }
+                    val known = knownIssues[position]
+                    val toggleKnown = actions.onKnownIssue
+                    if (known != null && toggleKnown != null) {
+                        val linked = saved.knownRunId == known.runId
+                        val label = stringResource(
+                            R.string.enterprise_checklists_known_issue_toggle,
+                            formatted(known.completedAt),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                .toggleable(
+                                    value = linked,
+                                    enabled = !busy && !view.expired,
+                                    role = Role.Checkbox,
+                                    onValueChange = { checked ->
+                                        toggleKnown(run.runId, position, if (checked) known.runId else null)
+                                    },
+                                )
+                                .testTag("enterprise-checklist-known-issue-$position"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = linked, onCheckedChange = null, enabled = !busy && !view.expired)
+                            Text(label, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
                 val chosen = saved.answer

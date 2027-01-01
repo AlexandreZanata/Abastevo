@@ -218,6 +218,11 @@ func (h *runHandler) Apply(ctx context.Context, db syncapp.DBTX, source syncapp.
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
 	facts := app.RunFacts{EmployeeID: employee}
+	if tmpl, tmplErr := h.store.RunTemplateTx(ctx, syncapp.Borrow(db), source.Scope, in.TemplateID, in.Version, in.AssetID); tmplErr == nil {
+		facts.Items = tmpl.Facts.Items
+	} else {
+		return syncapp.Outcome{}, syncapp.ErrUnavailable
+	}
 	snapshot, err := h.allocations.UnitAndCostCentreAtDBTX(ctx, syncapp.Borrow(db), source.Scope, in.AssetID, in.Declared.OccurredAt)
 	switch {
 	case err == nil:
@@ -230,6 +235,9 @@ func (h *runHandler) Apply(ctx context.Context, db syncapp.DBTX, source syncapp.
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
 	if err := h.store.InsertRunTx(ctx, syncapp.Borrow(db), source.Scope, source, command, result, facts); err != nil {
+		if errors.Is(err, app.ErrMalformed) {
+			return malformed(), nil
+		}
 		return syncapp.Outcome{}, syncapp.ErrUnavailable
 	}
 	if disposition, err := h.classify(ctx, db, source, in); err != nil || disposition != app.ReportApply {
@@ -300,7 +308,7 @@ func sameRun(source syncapp.Source, in app.RunInput, r app.RunRecord) bool {
 	for i := range in.Responses {
 		if r.Responses[i].Answer != in.Responses[i].Answer || r.Responses[i].Note != in.Responses[i].Note || r.Responses[i].Photo != in.Responses[i].Photo ||
 			r.Responses[i].PhotoDocumentID != in.Responses[i].PhotoDocumentID || r.Responses[i].PhotoBytes != in.Responses[i].PhotoBytes ||
-			r.Responses[i].PhotoSHA256 != in.Responses[i].PhotoSHA256 {
+			r.Responses[i].PhotoSHA256 != in.Responses[i].PhotoSHA256 || r.Responses[i].KnownRunID != in.Responses[i].KnownRunID {
 			return false
 		}
 	}

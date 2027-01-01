@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">Заметка (необязательно)</string>
     <string name="enterprise_checklists_save_note">Сохранить заметку</string>
     <string name="enterprise_checklists_photo_required">Для этого пункта нужно фото, если он не в норме. Фото чек-листов в этом приложении пока недоступны, поэтому здесь его нельзя завершить как «Не в норме».</string>
+    <string name="enterprise_checklists_known_issue_toggle">Уже сообщено %1$s</string>
     <string name="enterprise_checklists_complete">Завершить чек-лист</string>
     <string name="enterprise_checklists_acknowledge">Я знаю о выявленных проблемах</string>
     <string name="enterprise_checklists_acknowledge_copy">Критичные пункты не в норме. Компания разрешает использование с предупреждением.</string>

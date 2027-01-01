@@ -144,9 +144,19 @@ func parseAnswers(raw json.RawMessage) ([]checklist.Response, bool, bool) {
 	out := make([]checklist.Response, 0, len(items))
 	photo := false
 	for _, item := range items {
-		fields, ok := exactObject(item, answerKeys)
-		if !ok {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(item, &fields) != nil || fields == nil || (len(fields) != len(answerKeys) && len(fields) != len(answerKeys)+1) {
 			return nil, false, false
+		}
+		for _, key := range answerKeys {
+			if _, ok := fields[key]; !ok {
+				return nil, false, false
+			}
+		}
+		for key := range fields {
+			if key != "known_run_id" && !slices.Contains(answerKeys, key) {
+				return nil, false, false
+			}
 		}
 		var answer string
 		if isNull(fields["answer"]) || json.Unmarshal(fields["answer"], &answer) != nil {
@@ -165,8 +175,14 @@ func parseAnswers(raw json.RawMessage) ([]checklist.Response, bool, bool) {
 		if !ok || declared && checklist.Answer(answer) != checklist.AnswerNotOK {
 			return nil, false, false
 		}
+		var knownRunID string
+		if rawKnown, hasKnown := fields["known_run_id"]; hasKnown && !isNull(rawKnown) {
+			if json.Unmarshal(rawKnown, &knownRunID) != nil || !checklist.CanonicalID(knownRunID) || checklist.Answer(answer) != checklist.AnswerNotOK {
+				return nil, false, false
+			}
+		}
 		photo = photo || declared
-		r := checklist.Response{Answer: checklist.Answer(answer), Photo: declared}
+		r := checklist.Response{Answer: checklist.Answer(answer), Photo: declared, KnownRunID: knownRunID}
 		if note != nil {
 			r.Note = *note
 		}
@@ -263,6 +279,7 @@ type RunAuthority interface {
 type RunFacts struct {
 	private
 	EmployeeID, UnitID, CostCentreID string
+	Items                            []checklist.Item
 }
 
 // RunTemplate is the stored template facts the recheck reads, with the

@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">Remarque (facultative)</string>
     <string name="enterprise_checklists_save_note">Enregistrer la remarque</string>
     <string name="enterprise_checklists_photo_required">Cet élément exige une photo lorsqu’il n’est pas OK. Les photos de liste ne sont pas encore disponibles dans cette app ; il ne peut donc pas être terminé comme Pas OK ici.</string>
+    <string name="enterprise_checklists_known_issue_toggle">Déjà signalé le %1$s</string>
     <string name="enterprise_checklists_complete">Terminer la liste</string>
     <string name="enterprise_checklists_acknowledge">J’ai pris connaissance des anomalies</string>
     <string name="enterprise_checklists_acknowledge_copy">Des éléments critiques ne sont pas OK. L’entreprise autorise l’utilisation avec un avertissement.</string>

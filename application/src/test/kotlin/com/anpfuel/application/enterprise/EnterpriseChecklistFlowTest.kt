@@ -336,4 +336,46 @@ class EnterpriseChecklistFlowTest {
         assertTrue(f.queueService.save(f.a.partition, op(listOf("OK", "OK", "OK"), "COMPLETED_OK")))
         assertEquals(cid(900), f.storedBook()!!.run(run)!!.operationId)
     }
+
+    @Test fun `a NOT_OK answer can reference a prior known defect of the same asset and item`() = runTest {
+        val f = ChecklistFlowFixture(); f.server.applicable = f.applicable()
+        val flow = f.flow()
+        flow.open(f.a, f.asset, ChecklistContext.DEPARTURE, 0); flow.refresh(0, flow.g()); flow.start(0, flow.g())
+        val firstRun = flow.state.value.open!!.run.runId
+        flow.answer(firstRun, 1, ChecklistAnswer.OK, null, 0, flow.g())
+        flow.answer(firstRun, 2, ChecklistAnswer.NOT_OK, "Synthetic brake noise", 0, flow.g())
+        flow.answer(firstRun, 3, ChecklistAnswer.OK, null, 0, flow.g())
+        flow.complete(firstRun, false, 0, flow.g())
+        assertTrue(flow.state.value.knownIssues.isEmpty())
+
+        // Second run on the same asset surfaces the prior NOT_OK at position 2 without exposing raw UUIDs.
+        flow.start(0, flow.g())
+        val secondRun = flow.state.value.open!!.run.runId
+        assertEquals(firstRun, flow.state.value.knownIssues[2]?.runId)
+        assertNull(flow.state.value.knownIssues[1])
+        flow.answer(secondRun, 1, ChecklistAnswer.OK, null, 0, flow.g())
+        flow.answer(secondRun, 2, ChecklistAnswer.NOT_OK, "Still noisy", 0, flow.g())
+        flow.markKnownIssue(secondRun, 2, firstRun, 0, flow.g())
+        assertEquals(firstRun, flow.state.value.open!!.run.answers[1].knownRunId)
+        // Changing back to OK clears knownRunId.
+        flow.answer(secondRun, 2, ChecklistAnswer.OK, null, 0, flow.g())
+        assertNull(flow.state.value.open!!.run.answers[1].knownRunId)
+        // Re-linking and completing includes known_run_id in the signed operation.
+        flow.answer(secondRun, 2, ChecklistAnswer.NOT_OK, "Still noisy", 0, flow.g())
+        flow.markKnownIssue(secondRun, 2, firstRun, 0, flow.g())
+        flow.answer(secondRun, 3, ChecklistAnswer.OK, null, 0, flow.g())
+        flow.complete(secondRun, false, 0, flow.g())
+        val queued = f.entries().values.single { it.operation.entity.reference.id == secondRun }
+        val fact = ChecklistRunOperations.read(queued.operation)
+        assertEquals(firstRun, fact.answers[1].knownRunId)
+        assertNull(fact.answers[0].knownRunId)
+        // Clearing before completion omits known_run_id.
+        flow.start(0, flow.g())
+        val thirdRun = flow.state.value.open!!.run.runId
+        flow.answer(thirdRun, 1, ChecklistAnswer.OK, null, 0, flow.g())
+        flow.answer(thirdRun, 2, ChecklistAnswer.NOT_OK, "New noise", 0, flow.g())
+        flow.markKnownIssue(thirdRun, 2, secondRun, 0, flow.g())
+        flow.markKnownIssue(thirdRun, 2, null, 0, flow.g())
+        assertNull(flow.state.value.open!!.run.answers[1].knownRunId)
+    }
 }

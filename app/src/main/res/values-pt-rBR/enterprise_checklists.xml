@@ -32,6 +32,7 @@
     <string name="enterprise_checklists_note">Observação (opcional)</string>
     <string name="enterprise_checklists_save_note">Salvar observação</string>
     <string name="enterprise_checklists_photo_required">Este item exige foto quando não está OK. Fotos de checklist ainda não estão disponíveis neste app, por isso ele não pode ser concluído como Não OK aqui.</string>
+    <string name="enterprise_checklists_known_issue_toggle">Já informada em %1$s</string>
     <string name="enterprise_checklists_complete">Concluir checklist</string>
     <string name="enterprise_checklists_acknowledge">Estou ciente das pendências</string>
     <string name="enterprise_checklists_acknowledge_copy">Há itens críticos com problema. A empresa permite o uso com aviso.</string>

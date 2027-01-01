@@ -114,7 +114,10 @@ func (q *Queries) ChecklistPolicyHistory(ctx context.Context, arg ChecklistPolic
 }
 
 const checklistRunAnswers = `-- name: ChecklistRunAnswers :many
-SELECT a.position,a.answer,a.note,a.photo,i.critical FROM org_checklist_run_answers a
+SELECT a.position,a.answer,a.note,a.photo,i.critical,
+ COALESCE(a.damage_id::text,'')::text AS damage_id,
+ COALESCE(a.known_run_id::text,'')::text AS known_run_id
+FROM org_checklist_run_answers a
 JOIN org_checklist_template_items i ON(i.org_id,i.template_id,i.version,i.position)=(a.org_id,a.template_id,a.template_version,a.position)
 WHERE a.org_id=CAST($1::text AS uuid) AND a.run_id=CAST($2::text AS uuid) ORDER BY a.position
 `
@@ -125,11 +128,13 @@ type ChecklistRunAnswersParams struct {
 }
 
 type ChecklistRunAnswersRow struct {
-	Position int32       `json:"position"`
-	Answer   string      `json:"answer"`
-	Note     pgtype.Text `json:"note"`
-	Photo    bool        `json:"photo"`
-	Critical bool        `json:"critical"`
+	Position   int32       `json:"position"`
+	Answer     string      `json:"answer"`
+	Note       pgtype.Text `json:"note"`
+	Photo      bool        `json:"photo"`
+	Critical   bool        `json:"critical"`
+	DamageID   string      `json:"damage_id"`
+	KnownRunID string      `json:"known_run_id"`
 }
 
 func (q *Queries) ChecklistRunAnswers(ctx context.Context, arg ChecklistRunAnswersParams) ([]ChecklistRunAnswersRow, error) {
@@ -147,6 +152,8 @@ func (q *Queries) ChecklistRunAnswers(ctx context.Context, arg ChecklistRunAnswe
 			&i.Note,
 			&i.Photo,
 			&i.Critical,
+			&i.DamageID,
+			&i.KnownRunID,
 		); err != nil {
 			return nil, err
 		}
@@ -507,6 +514,65 @@ func (q *Queries) GetChecklistRun(ctx context.Context, arg GetChecklistRunParams
 	return i, err
 }
 
+const insertChecklistDamageReport = `-- name: InsertChecklistDamageReport :exec
+INSERT INTO org_incident_reports(org_id,id,operation_id,payload_digest,report_type,incident_kind,asset_id,unit_id,cost_centre_id,trip_id,description,location,blocks_use,
+ reporter_account_id,reporter_membership_id,reporter_employee_id,enrollment_id,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,state,revision,
+ checklist_run_id,checklist_position)
+VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::text,
+ 'DAMAGE',NULL,CAST($5::text AS uuid),CAST($6::text AS uuid),CAST($7::text AS uuid),NULL,
+ $8::text,NULL,false,
+ CAST($9::text AS uuid),CAST($10::text AS uuid),CAST($11::text AS uuid),
+ CAST($12::text AS uuid),$13::timestamptz,$14::smallint,$15::text,
+ $16::bigint,'REPORTED',1,
+ CAST($17::text AS uuid),$18::int)
+`
+
+type InsertChecklistDamageReportParams struct {
+	OrgID                string             `json:"org_id"`
+	ID                   string             `json:"id"`
+	OperationID          string             `json:"operation_id"`
+	PayloadDigest        string             `json:"payload_digest"`
+	AssetID              string             `json:"asset_id"`
+	UnitID               pgtype.Text        `json:"unit_id"`
+	CostCentreID         pgtype.Text        `json:"cost_centre_id"`
+	Description          string             `json:"description"`
+	ReporterAccountID    string             `json:"reporter_account_id"`
+	ReporterMembershipID string             `json:"reporter_membership_id"`
+	ReporterEmployeeID   string             `json:"reporter_employee_id"`
+	EnrollmentID         string             `json:"enrollment_id"`
+	OccurredAt           pgtype.Timestamptz `json:"occurred_at"`
+	OccurredSubmicro     int16              `json:"occurred_submicro"`
+	EntryZone            string             `json:"entry_zone"`
+	DeviceOffsetSeconds  int64              `json:"device_offset_seconds"`
+	ChecklistRunID       string             `json:"checklist_run_id"`
+	ChecklistPosition    int32              `json:"checklist_position"`
+}
+
+// Creates one non-blocking DAMAGE report linked atomically to its checklist answer (BR-CHECK-009).
+func (q *Queries) InsertChecklistDamageReport(ctx context.Context, arg InsertChecklistDamageReportParams) error {
+	_, err := q.db.Exec(ctx, insertChecklistDamageReport,
+		arg.OrgID,
+		arg.ID,
+		arg.OperationID,
+		arg.PayloadDigest,
+		arg.AssetID,
+		arg.UnitID,
+		arg.CostCentreID,
+		arg.Description,
+		arg.ReporterAccountID,
+		arg.ReporterMembershipID,
+		arg.ReporterEmployeeID,
+		arg.EnrollmentID,
+		arg.OccurredAt,
+		arg.OccurredSubmicro,
+		arg.EntryZone,
+		arg.DeviceOffsetSeconds,
+		arg.ChecklistRunID,
+		arg.ChecklistPosition,
+	)
+	return err
+}
+
 const insertChecklistRun = `-- name: InsertChecklistRun :exec
 INSERT INTO org_checklist_runs(org_id,id,operation_id,payload_digest,asset_id,unit_id,cost_centre_id,context,template_id,template_version,policy_revision,
  server_policy_revision,started_at,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,device_outcome,recheck_outcome,outcome,outcome_differs,
@@ -582,10 +648,11 @@ func (q *Queries) InsertChecklistRun(ctx context.Context, arg InsertChecklistRun
 }
 
 const insertChecklistRunAnswer = `-- name: InsertChecklistRunAnswer :exec
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes)
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,photo_document_id,photo_sha256,photo_bytes,damage_id,known_run_id)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::int,
  $5::int,$6::text,$7::text,$8::bool,
- CAST($9::text AS uuid),$10::text,$11::bigint)
+ CAST($9::text AS uuid),$10::text,$11::bigint,
+ CAST($12::text AS uuid),CAST($13::text AS uuid))
 `
 
 type InsertChecklistRunAnswerParams struct {
@@ -600,6 +667,8 @@ type InsertChecklistRunAnswerParams struct {
 	PhotoDocumentID pgtype.Text `json:"photo_document_id"`
 	PhotoSha256     pgtype.Text `json:"photo_sha256"`
 	PhotoBytes      pgtype.Int8 `json:"photo_bytes"`
+	DamageID        pgtype.Text `json:"damage_id"`
+	KnownRunID      pgtype.Text `json:"known_run_id"`
 }
 
 func (q *Queries) InsertChecklistRunAnswer(ctx context.Context, arg InsertChecklistRunAnswerParams) error {
@@ -615,14 +684,17 @@ func (q *Queries) InsertChecklistRunAnswer(ctx context.Context, arg InsertCheckl
 		arg.PhotoDocumentID,
 		arg.PhotoSha256,
 		arg.PhotoBytes,
+		arg.DamageID,
+		arg.KnownRunID,
 	)
 	return err
 }
 
 const insertChecklistRunAnswerWithoutPhoto = `-- name: InsertChecklistRunAnswerWithoutPhoto :exec
-INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo)
+INSERT INTO org_checklist_run_answers(org_id,run_id,template_id,template_version,position,answer,note,photo,damage_id,known_run_id)
 VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::int,
- $5::int,$6::text,$7::text,false)
+ $5::int,$6::text,$7::text,false,
+ CAST($8::text AS uuid),CAST($9::text AS uuid))
 `
 
 type InsertChecklistRunAnswerWithoutPhotoParams struct {
@@ -633,6 +705,8 @@ type InsertChecklistRunAnswerWithoutPhotoParams struct {
 	Position        int32       `json:"position"`
 	Answer          string      `json:"answer"`
 	Note            pgtype.Text `json:"note"`
+	DamageID        pgtype.Text `json:"damage_id"`
+	KnownRunID      pgtype.Text `json:"known_run_id"`
 }
 
 // Answers without a manifest retain the original pre-evidence projection.
@@ -645,6 +719,8 @@ func (q *Queries) InsertChecklistRunAnswerWithoutPhoto(ctx context.Context, arg 
 		arg.Position,
 		arg.Answer,
 		arg.Note,
+		arg.DamageID,
+		arg.KnownRunID,
 	)
 	return err
 }
@@ -810,4 +886,68 @@ func (q *Queries) ListChecklistRunQueue(ctx context.Context, arg ListChecklistRu
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockChecklistDamageState = `-- name: LockChecklistDamageState :one
+SELECT state AS damage_state FROM org_incident_reports
+WHERE org_id=CAST($1::text AS uuid)
+ AND id=CAST($2::text AS uuid)
+ AND report_type='DAMAGE'
+FOR UPDATE
+`
+
+type LockChecklistDamageStateParams struct {
+	OrgID string `json:"org_id"`
+	ID    string `json:"id"`
+}
+
+// Locks only the mutable damage report row so concurrent dismissal cannot race reuse (BR-CHECK-009).
+func (q *Queries) LockChecklistDamageState(ctx context.Context, arg LockChecklistDamageStateParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockChecklistDamageState, arg.OrgID, arg.ID)
+	var damage_state string
+	err := row.Scan(&damage_state)
+	return damage_state, err
+}
+
+const lookupKnownChecklistDamage = `-- name: LookupKnownChecklistDamage :one
+SELECT i.id::text AS damage_id,i.asset_id::text AS asset_id,
+ r.template_id::text AS template_id,r.template_version,ti.label AS item_label,a.answer
+FROM org_checklist_run_answers a
+JOIN org_checklist_runs r ON (r.org_id,r.id)=(a.org_id,a.run_id)
+JOIN org_checklist_template_items ti ON (ti.org_id,ti.template_id,ti.version,ti.position)=(a.org_id,a.template_id,a.template_version,a.position)
+JOIN org_incident_reports i ON (i.org_id,i.id)=(a.org_id,a.damage_id)
+WHERE a.org_id=CAST($1::text AS uuid)
+ AND a.run_id=CAST($2::text AS uuid)
+ AND a.position=$3::int
+ AND i.report_type='DAMAGE'
+`
+
+type LookupKnownChecklistDamageParams struct {
+	OrgID    string `json:"org_id"`
+	RunID    string `json:"run_id"`
+	Position int32  `json:"position"`
+}
+
+type LookupKnownChecklistDamageRow struct {
+	DamageID        string `json:"damage_id"`
+	AssetID         string `json:"asset_id"`
+	TemplateID      string `json:"template_id"`
+	TemplateVersion int32  `json:"template_version"`
+	ItemLabel       string `json:"item_label"`
+	Answer          string `json:"answer"`
+}
+
+// Reads the referenced answer, run and item metadata without locking joined immutable tables (BR-CHECK-009).
+func (q *Queries) LookupKnownChecklistDamage(ctx context.Context, arg LookupKnownChecklistDamageParams) (LookupKnownChecklistDamageRow, error) {
+	row := q.db.QueryRow(ctx, lookupKnownChecklistDamage, arg.OrgID, arg.RunID, arg.Position)
+	var i LookupKnownChecklistDamageRow
+	err := row.Scan(
+		&i.DamageID,
+		&i.AssetID,
+		&i.TemplateID,
+		&i.TemplateVersion,
+		&i.ItemLabel,
+		&i.Answer,
+	)
+	return i, err
 }
