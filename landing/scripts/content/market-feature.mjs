@@ -16,9 +16,9 @@ export function fleetSummary({ id, total, annual }, locale) {
 
 // Shared with the price generator. Only escaped values and the trusted
 // local SVG and option elements are interpolated.
-const feature = fs.readFileSync(new URL('../../../backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html', import.meta.url), 'utf8').trim();
-
 export function marketFeature({ places, month, meta, children }, arrow, locale) {
+  // Header-only consumers such as the offline chat portal have no backend templates.
+  const feature = fs.readFileSync(new URL('../../../backend/internal/modules/enterpriseexport/portalgen/assets/market-feature.html', import.meta.url), 'utf8').trim();
   const country = fleetSummary(places.BR, locale);
   const options = [places.BR, ...children.get('BR')].map(place => {
     const { title, total, change, direction } = fleetSummary(place, locale);
